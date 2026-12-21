@@ -13,6 +13,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, cardCorners, spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { Text } from '../Text';
+import { ContributorPointsNote } from './ContributorPointsNote';
 
 export function ReferralCard({
   title,
@@ -107,9 +108,7 @@ export function PersonalProgress({ dashboard }: { dashboard: ReferralDashboard }
           .map(({ key, target, threshold }) => (
             <Progress key={key} label={t(`achievement.${key}`)} current={counts[target]} goal={threshold} />
           ))}
-        <Text variant="footnote" tone="secondary">
-          {t('contribution')}
-        </Text>
+        <ContributorPointsNote contributorPoints={dashboard.contributorPoints} />
       </ReferralCard>
     </>
   );

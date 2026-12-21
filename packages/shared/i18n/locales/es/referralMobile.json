@@ -30,6 +30,8 @@
     "ambassador": "Embajador · Han empezado"
   },
   "contribution": "Guardamos tus invitaciones. Los puntos de contribución aún no están disponibles.",
+  "contributionFootnote": "Cada mes, las primeras {{full}} personas que invitas y empiezan a escalar te dan {{activation}} puntos cada una, y {{retention}} más cuando vuelven. Los puntos llegan una semana después de que se registren.",
+  "seeYourPoints": "Ver tus puntos",
   "deal": "Colaboración · @{{handle}}",
   "dealStatus": {
     "active": "Activa",

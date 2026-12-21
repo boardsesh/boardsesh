@@ -126,7 +126,7 @@ function screenStory(name: string, props: Omit<StoryProps, keyof StoryRenderCont
 const stories: StoryModule = {
   title: 'Contributions / Your points',
   stories: {
-    populated: screenStory('Two months: climbing, beta, stars, setting and invites', {
+    populated: screenStory('Invites all time, then two months: climbing, beta, stars and setting', {
       standing: STORY_STANDING,
       groups: STORY_POPULATED_GROUPS,
     }),

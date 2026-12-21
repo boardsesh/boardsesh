@@ -38,7 +38,7 @@ beforeAll(async () => {
 });
 
 /** December 2026 is this month; every page is loaded. */
-const WHOLE: MonthTotalsInput = { currentMonth: '2026-12', pointsThisMonth: 99, historyComplete: true };
+const WHOLE: MonthTotalsInput = { currentMonth: '2026-12', pointsThisMonth: 79, historyComplete: true };
 
 function monthCaptions(rows: ContributionListRow[]) {
   return rows.flatMap((row) => (row.type === 'month' ? [[row.title, row.caption]] : []));
@@ -114,17 +114,21 @@ describe('buildContributionHeader', () => {
 });
 
 describe('buildContributionListRows', () => {
-  it('sections by month with live totals and card positions', () => {
+  it('sections invites as "All time" ahead of the months, with live totals and card positions', () => {
     const rows = buildContributionListRows(STORY_REVOKED_GROUPS, t, 'en-US', (month) => month, WHOLE);
     const months = rows.flatMap((row) => (row.type === 'month' ? [row] : []));
     expect(months.map((month) => [month.title, month.caption])).toEqual([
-      ['2026-12', '99 points'],
+      // The invite taken back counts nothing; the section never names a month.
+      ['All time', '20 points'],
+      ['2026-12', '79 points'],
       // Every November row was taken back: nothing live that month.
       ['2026-11', '0 points'],
     ]);
     expect(groupRows(rows).map((row) => row.position)).toEqual([
       'first',
-      ...Array<string>(5).fill('middle'),
+      'last',
+      'first',
+      ...Array<string>(4).fill('middle'),
       'last',
       'first',
       'middle',
@@ -133,8 +137,20 @@ describe('buildContributionListRows', () => {
     ]);
   });
 
+  it('words both invite groups and the invite that no longer counts', () => {
+    const cameBack = { ...STORY_POPULATED_GROUPS[0]!, kind: 'referralRetention' as const, count: 1, points: 20 };
+    const rows = groupRows(
+      buildContributionListRows([...STORY_REVOKED_GROUPS.slice(0, 2), cameBack], t, 'en-US', String, WHOLE),
+    ).map(({ row }) => [row.title, row.subtitle, row.takenBackLabel]);
+    expect(rows).toEqual([
+      ['2 climbers you invited started climbing', null, null],
+      ['A climber you invited started climbing', 'Invite no longer counts', 'Taken back'],
+      ['A climber you invited came back', null, null],
+    ]);
+  });
+
   it('gives a month of one row a whole card', () => {
-    const rows = buildContributionListRows([STORY_POPULATED_GROUPS[0]!], t, 'en-US', (month) => month, WHOLE);
+    const rows = buildContributionListRows([STORY_POPULATED_GROUPS[1]!], t, 'en-US', (month) => month, WHOLE);
     expect(groupRows(rows).map((row) => row.position)).toEqual(['only']);
   });
 
@@ -155,7 +171,7 @@ describe('buildContributionListRows', () => {
 
   it('keeps every list key unique', () => {
     const rows = buildContributionListRows(
-      [...STORY_POPULATED_GROUPS, ...STORY_REVOKED_GROUPS.slice(7)],
+      [...STORY_POPULATED_GROUPS, ...STORY_REVOKED_GROUPS.slice(8)],
       t,
       'en-US',
       String,
@@ -165,16 +181,20 @@ describe('buildContributionListRows', () => {
   });
 
   it('totals a month only once every page of it is loaded, and this month from the standing', () => {
-    // Page 1 stops two groups into November: December 2026 has 99 live points, November 26.
-    const firstPage = STORY_POPULATED_GROUPS.slice(0, 2);
+    // December 2026 has 79 live points, November 26; invites have 20 all time.
+    const firstPage = STORY_POPULATED_GROUPS.slice(0, 3);
     const partial = { ...WHOLE, historyComplete: false };
     expect(monthCaptions(buildContributionListRows(firstPage, t, 'en-US', String, partial))).toEqual([
+      // Invite groups come whole on page 1.
+      ['All time', '20 points'],
       // Only 25 of December's points are loaded; the standing knows the month's whole total.
-      ['2026-12', '99 points'],
+      ['2026-12', '79 points'],
     ]);
+    // Page 2 stops two groups into November.
     const throughNovember = STORY_POPULATED_GROUPS.slice(0, 9);
     expect(monthCaptions(buildContributionListRows(throughNovember, t, 'en-US', String, partial))).toEqual([
-      ['2026-12', '99 points'],
+      ['All time', '20 points'],
+      ['2026-12', '79 points'],
       // November is cut by the page: no total until it is whole.
       ['2026-11', null],
     ]);
@@ -182,7 +202,8 @@ describe('buildContributionListRows', () => {
     expect(
       monthCaptions(buildContributionListRows([...throughNovember, ...lastPage], t, 'en-US', String, WHOLE)),
     ).toEqual([
-      ['2026-12', '99 points'],
+      ['All time', '20 points'],
+      ['2026-12', '79 points'],
       ['2026-11', '26 points'],
     ]);
   });
@@ -194,7 +215,8 @@ describe('buildContributionListRows', () => {
       historyComplete: false,
     });
     expect(monthCaptions(rows)).toEqual([
-      ['2026-12', '99 points'],
+      ['All time', '20 points'],
+      ['2026-12', '79 points'],
       ['2026-11', '23 points'],
       ['2026-10', null],
     ]);
@@ -232,7 +254,8 @@ describe('buildContributionsBody', () => {
       return;
     }
     expect(body.header.title).toBe('Rung 4');
-    expect(body.rows[0]).toMatchObject({ type: 'month', title: 'December', caption: '99 points' });
+    expect(body.rows[0]).toMatchObject({ type: 'month', title: 'All time', caption: '20 points' });
+    expect(body.rows[2]).toMatchObject({ type: 'month', title: 'December', caption: '79 points' });
   });
 
   it('leads the empty state with the first rung, and never with an account-age date', () => {

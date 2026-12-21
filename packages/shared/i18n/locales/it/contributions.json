@@ -20,6 +20,9 @@
     "total_one": "{{points}} punto",
     "total_other": "{{points}} punti"
   },
+  "period": {
+    "allTime": "Da sempre"
+  },
   "row": {
     "boardAngle": "{{board}} {{angle}}°",
     "activeWeek": "Una settimana sul pannello",
@@ -96,7 +99,8 @@
     },
     "invites": {
       "title": "Inviti",
-      "body": "Quando una persona che hai invitato inizia ad arrampicare, e di nuovo quando torna."
+      "body": "Quando una persona che hai invitato inizia ad arrampicare, e di nuovo quando torna.",
+      "taper": "I tuoi primi {{full}} inviti del mese valgono tutti i punti, i {{half}} successivi la metà, e ognuno dopo un po’ meno ancora."
     },
     "limits": {
       "title": "Limiti settimanali",
@@ -111,7 +115,7 @@
       "sprayWalls": "Blocchi su una Spraywall",
       "unverifiedBeta": "Link alla beta che non possiamo verificare, come quelli di TikTok"
     },
-    "takenBack": "I punti vengono ritirati se una ripetizione viene eliminata o resa privata, un blocco nascosto o un video rimosso.",
+    "takenBack": "I punti vengono ritirati se una ripetizione viene eliminata o resa privata, un blocco nascosto, un video rimosso o se un invito non conta più.",
     "rungs": {
       "title": "Pioli",
       "body": "Sali di piolo in piolo con il totale dei tuoi punti, su tutti i pannelli."

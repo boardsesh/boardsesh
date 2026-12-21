@@ -20,6 +20,9 @@
     "total_one": "{{points}} punto",
     "total_other": "{{points}} puntos"
   },
+  "period": {
+    "allTime": "Desde siempre"
+  },
   "row": {
     "boardAngle": "{{board}} {{angle}}°",
     "activeWeek": "Una semana en el plafón",
@@ -96,7 +99,8 @@
     },
     "invites": {
       "title": "Invitaciones",
-      "body": "Cuando alguien a quien invitaste empieza a escalar, y otra vez cuando vuelve."
+      "body": "Cuando alguien a quien invitaste empieza a escalar, y otra vez cuando vuelve.",
+      "taper": "Tus primeras {{full}} invitaciones de cada mes dan los puntos completos, las {{half}} siguientes dan la mitad, y cada una a partir de ahí da algo menos."
     },
     "limits": {
       "title": "Límites semanales",
@@ -111,7 +115,7 @@
       "sprayWalls": "Bloques en Spraywalls",
       "unverifiedBeta": "Enlaces de beta que no podemos comprobar, como los de TikTok"
     },
-    "takenBack": "Los puntos se retiran si se borra un encadene o se hace privado, se oculta un bloque o se elimina un vídeo.",
+    "takenBack": "Los puntos se retiran si se borra un encadene o se hace privado, se oculta un bloque, se elimina un vídeo o una invitación deja de contar.",
     "rungs": {
       "title": "Peldaños",
       "body": "Tu peldaño sube con tus puntos totales, en todos tus plafones."

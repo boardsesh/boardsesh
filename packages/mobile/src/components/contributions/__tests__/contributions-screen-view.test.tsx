@@ -239,8 +239,10 @@ describe('ContributionsScreenView', () => {
     expect(screen.getByTestId('contributions-header').textContent).toContain(
       'Climbing 150 · Setting 26 · Help 64 · Invites 20',
     );
+    // Invites come first, never dated, then the months.
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      'December | 99 points',
+      'All time | 20 points',
+      'December | 79 points',
       'November | 26 points',
     ]);
     // Rating groups keep their tile, the one-climb grade group too.
@@ -266,12 +268,16 @@ describe('ContributionsScreenView', () => {
   it('shows a revoked row as a neutral "Taken back" pill and a dash, with the reason read out', () => {
     renderView({ body: body({ groups: STORY_REVOKED_GROUPS }) });
     const pills = screen.getAllByTestId('pill-neutral');
-    expect(pills).toHaveLength(4);
+    // The invite that no longer counts and four November rows.
+    expect(pills).toHaveLength(5);
     expect(pills.every((pill) => pill.textContent === 'Taken back')).toBe(true);
     const row = screen.getByLabelText('Undercling Ave, First beta, 20 points, taken back. Climb hidden');
     expect(row.textContent).toContain('—');
     expect(row.textContent).not.toContain('+20');
     expect(screen.getByLabelText('Corrected · 10 sends, 30 points, taken back. Corrected')).toBeTruthy();
+    expect(
+      screen.getByLabelText('A climber you invited started climbing, 10 points, taken back. Invite no longer counts'),
+    ).toBeTruthy();
   });
 
   it('shows the empty state below the first rung, and its action opens the explainer', () => {

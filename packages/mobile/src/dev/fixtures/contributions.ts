@@ -2,7 +2,7 @@
 // GraphQL shape, so the stories run the same view model the screen does.
 // Climb holds are the story board's real Kilter frames; names are made up.
 
-import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
+import { FIRST_RUNG_AT, LIFETIME_PERIOD } from '@boardsesh/contribution-points';
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 
@@ -53,7 +53,7 @@ export const STORY_STANDING: ContributionStanding = {
   settingPoints: 26,
   helpPoints: 64,
   communityPoints: 20,
-  pointsThisMonth: 99,
+  pointsThisMonth: 79,
   rung: 4,
   rungFloor: 250,
   nextRungAt: 500,
@@ -73,11 +73,30 @@ const DECEMBER: ContributionHistoryGroup[] = [
   group({ period: '2026-12-14', periodKind: 'week', kind: 'activeWeek', points: 5 }),
   group({ period: '2026-12-14', kind: 'betaWanted', climb: SLAB, boardType: 'kilter', angle: 35, points: 30 }),
   group({ period: '2026-12-10', kind: 'ratingQuality', count: 4, points: 10 }),
-  group({ period: '2026-12', periodKind: 'month', kind: 'referralActivation', count: 2, points: 20 }),
 ];
 
-/** Shot 1: two months: climbing, a first send, beta, stars, setting and an invite month row. */
+/** Invite points are lifetime groups, never dated: the server sends them first on page 1. */
+const INVITES_STARTED = group({
+  period: LIFETIME_PERIOD,
+  periodKind: 'all',
+  kind: 'referralActivation',
+  count: 2,
+  points: 20,
+});
+
+/** An invite that no longer counts: its points come back off in the same lifetime section. */
+const INVITE_TAKEN_BACK = group({
+  period: LIFETIME_PERIOD,
+  periodKind: 'all',
+  kind: 'referralActivation',
+  points: 10,
+  revoked: true,
+  revokeReason: 'inviteRemoved',
+});
+
+/** Shot 1: invites "All time", then two months: climbing, a first send, beta, stars and setting. */
 export const STORY_POPULATED_GROUPS: ContributionHistoryGroup[] = [
+  INVITES_STARTED,
   ...DECEMBER,
   group({
     period: '2026-11-22',
@@ -100,8 +119,13 @@ export const STORY_POPULATED_GROUPS: ContributionHistoryGroup[] = [
   group({ period: '2026-11-03', kind: 'ratingGrade', climb: CRIMPY, boardType: 'kilter', angle: 40, points: 3 }),
 ];
 
-/** Shot 2: a live month, then a month of points taken back, including the collapsed and the "A climb" rows. */
+/**
+ * Shot 2: an invite taken back, a live month, then a month of points taken
+ * back, including the collapsed and the "A climb" rows.
+ */
 export const STORY_REVOKED_GROUPS: ContributionHistoryGroup[] = [
+  INVITES_STARTED,
+  INVITE_TAKEN_BACK,
   ...DECEMBER,
   group({
     period: '2026-11-22',

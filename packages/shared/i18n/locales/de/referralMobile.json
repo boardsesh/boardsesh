@@ -30,6 +30,8 @@
     "ambassador": "Botschafter*in · Aktiv"
   },
   "contribution": "Deine Einladungen werden erfasst. Beitragspunkte sind noch nicht verfügbar.",
+  "contributionFootnote": "Jeden Monat bringen dir die ersten {{full}} eingeladenen Personen, die mit dem Klettern anfangen, je {{activation}} Punkte und {{retention}} weitere, wenn sie zurückkommen. Die Punkte kommen eine Woche nach der Anmeldung.",
+  "seeYourPoints": "Deine Punkte ansehen",
   "deal": "Partnerschaft · @{{handle}}",
   "dealStatus": {
     "active": "Aktiv",

@@ -1,10 +1,10 @@
-// "Your points" (#8409) as plain data: the standing header, the month
-// sections and the screen's body. The views render what this returns and
+// "Your points" (#8409) as plain data: the standing header, the "All time"
+// invites section and the month sections, and the screen's body. The views render what this returns and
 // decide nothing. Grouping rules live in @boardsesh/contribution-points
 // (history-model.ts); the server already grouped the rows, so this only
 // sections and lays them out. Each row's words are contribution-row-model.ts.
 
-import { FIRST_RUNG_AT, groupHistorySections } from '@boardsesh/contribution-points';
+import { FIRST_RUNG_AT, groupHistorySections, LIFETIME_PERIOD } from '@boardsesh/contribution-points';
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
 import type { OfflineQueryReason } from '../../hooks/use-offline-query-state';
 import { getCachedDateTimeFormat } from '../../lib/intl-formatter-cache';
@@ -68,7 +68,7 @@ function firstRungLine(firstRungAt: number, t: Translate, locale: string): strin
 
 export type ContributionCardPosition = 'first' | 'middle' | 'last' | 'only';
 
-/** A FlashList row: a month heading, or one history row in its month's card. */
+/** A FlashList row: a section heading ("All time" or a month), or one history row in its section's card. */
 export type ContributionListRow =
   /** `caption` is null while a past month is only partly loaded: a partial total would jump as pages arrive. */
   | { type: 'month'; key: string; title: string; caption: string | null }
@@ -140,13 +140,21 @@ export function utcMonthKey(date: Date): string {
  * no page is left. This month reads the standing's total instead.
  */
 function monthTotal(month: string, livePoints: number, whole: boolean, totals: MonthTotalsInput): number | null {
+  // Invite groups are lifetime groups the server sends whole, first on page 1.
+  if (month === LIFETIME_PERIOD) {
+    return livePoints;
+  }
   if (month === totals.currentMonth) {
     return totals.pointsThisMonth;
   }
   return whole ? livePoints : null;
 }
 
-/** Every loaded page's groups as list rows, month by month. */
+/**
+ * Every loaded page's groups as list rows: the invites' "All time" section
+ * first (never dated, so an invite never shows a climber's join month), then
+ * month by month.
+ */
 export function buildContributionListRows(
   groups: readonly ContributionHistoryGroup[],
   t: Translate,
@@ -162,7 +170,7 @@ export function buildContributionListRows(
     rows.push({
       type: 'month',
       key: `month:${section.month}`,
-      title: formatMonth(section.month),
+      title: section.month === LIFETIME_PERIOD ? t('period.allTime') : formatMonth(section.month),
       caption: points == null ? null : pointsTotal(points, t, locale),
     });
     section.groups.forEach((group, index) => {

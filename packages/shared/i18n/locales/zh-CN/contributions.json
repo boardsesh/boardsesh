@@ -20,6 +20,9 @@
     "total_one": "{{points}} 积分",
     "total_other": "{{points}} 积分"
   },
+  "period": {
+    "allTime": "累计"
+  },
   "row": {
     "boardAngle": "{{board}} {{angle}}°",
     "activeWeek": "攀爬的一周",
@@ -96,7 +99,8 @@
     },
     "invites": {
       "title": "邀请",
-      "body": "当你邀请的岩友开始攀爬时，以及他们回来时。"
+      "body": "当你邀请的岩友开始攀爬时，以及他们回来时。",
+      "taper": "每月你的前 {{full}} 个邀请可获得全额积分，接下来的 {{half}} 个获得一半，之后每个邀请获得的积分再少一些。"
     },
     "limits": {
       "title": "每周上限",
@@ -111,7 +115,7 @@
       "sprayWalls": "Spraywall（喷点墙）上的线路",
       "unverifiedBeta": "无法核实的 Beta 链接，例如 TikTok"
     },
-    "takenBack": "如果完攀被删除或设为私密、线路被隐藏或视频被移除，积分会被收回。",
+    "takenBack": "如果完攀被删除或设为私密、线路被隐藏、视频被移除，或邀请不再计入，积分会被收回。",
     "rungs": {
       "title": "阶",
       "body": "你的阶会随总积分提升，涵盖所有训练板。"

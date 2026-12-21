@@ -20,6 +20,9 @@
     "total_one": "{{points}} point",
     "total_other": "{{points}} points"
   },
+  "period": {
+    "allTime": "Depuis le début"
+  },
   "row": {
     "boardAngle": "{{board}} {{angle}}°",
     "activeWeek": "Une semaine de grimpe",
@@ -96,7 +99,8 @@
     },
     "invites": {
       "title": "Invitations",
-      "body": "Quand une personne que tu as invitée commence à grimper, puis quand elle revient."
+      "body": "Quand une personne que tu as invitée commence à grimper, puis quand elle revient.",
+      "taper": "Tes {{full}} premières invitations du mois rapportent tous les points, les {{half}} suivantes la moitié, et chacune des suivantes un peu moins encore."
     },
     "limits": {
       "title": "Limites par semaine",
@@ -111,7 +115,7 @@
       "sprayWalls": "Les blocs sur un Spraywall",
       "unverifiedBeta": "Les liens de beta qu'on ne peut pas vérifier, comme TikTok"
     },
-    "takenBack": "Les points sont retirés si une croix est effacée ou passée en privé, un bloc masqué ou une vidéo supprimée.",
+    "takenBack": "Les points sont retirés si une croix est effacée ou passée en privé, un bloc masqué, une vidéo supprimée ou si une invitation ne compte plus.",
     "rungs": {
       "title": "Échelons",
       "body": "Ton échelon monte avec ton total de points, sur toutes les boards."

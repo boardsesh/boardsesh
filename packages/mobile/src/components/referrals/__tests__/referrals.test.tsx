@@ -19,6 +19,7 @@ const calls = vi.hoisted(() => ({
   toast: vi.fn(),
   clear: vi.fn(),
   consumePlay: vi.fn(async () => {}),
+  push: vi.fn(),
 }));
 type BoxProps = { children?: ReactNode };
 vi.mock('react-native', () => ({
@@ -31,6 +32,11 @@ vi.mock('react-i18next', () => ({
     i18n: { language: 'en-US' },
     t: (label: string, parts?: Record<string, unknown>) => [label, ...Object.values(parts ?? {})].join(' '),
   }),
+}));
+vi.mock('expo-router', () => ({ useRouter: () => ({ push: calls.push }) }));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, label),
 }));
 vi.mock('../../../lib/referrals/play', () => ({ consumePlayInvite: calls.consumePlay }));
 vi.mock('../../../lib/referrals/invitation', () => ({ clearInvitation: calls.clear }));
@@ -211,6 +217,22 @@ describe('Referrals', () => {
     const labels = screen.getAllByText(/^achievement\./).map((label) => label.textContent);
     expect(labels.slice(0, 2)).toEqual(['achievement.firstInvite', 'achievement.communityBuilder']);
     expect(screen.getByText('2 / 3')).toBeDefined();
+  });
+
+  it('keeps the placeholder while contributor points are off, with no way to Your points', () => {
+    render(<PersonalProgress dashboard={dashboard} />, { wrapper });
+    expect(screen.getByText('contribution')).toBeDefined();
+    expect(screen.queryByText(/^contributionFootnote/)).toBeNull();
+    expect(screen.queryByText('seeYourPoints')).toBeNull();
+  });
+
+  it('names the first tier of the taper in force and opens Your points', () => {
+    render(<PersonalProgress dashboard={{ ...dashboard, contributorPoints: true }} />, { wrapper });
+    expect(screen.queryByText('contribution')).toBeNull();
+    // The first 3 invites of a month earn 10 when they start climbing and 20 more when they come back.
+    expect(screen.getByText('contributionFootnote 3 10 20')).toBeDefined();
+    fireEvent.click(screen.getByText('seeYourPoints'));
+    expect(calls.push).toHaveBeenCalledWith('/contributions');
   });
 
   it('keeps 1,000 recurring bonuses independently renderable alongside previous deals', () => {

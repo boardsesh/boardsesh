@@ -30,6 +30,8 @@
     "ambassador": "Ambasciatore · Attivi"
   },
   "contribution": "Registriamo i tuoi inviti. I punti contributo non sono ancora disponibili.",
+  "contributionFootnote": "Ogni mese, le prime {{full}} persone che inviti e che iniziano ad arrampicare ti fanno guadagnare {{activation}} punti ciascuna, e altri {{retention}} quando tornano. I punti arrivano una settimana dopo l’iscrizione.",
+  "seeYourPoints": "Vedi i tuoi punti",
   "deal": "Collaborazione · @{{handle}}",
   "dealStatus": {
     "active": "Attiva",
