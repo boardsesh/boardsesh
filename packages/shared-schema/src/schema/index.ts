@@ -59,6 +59,7 @@ import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
 import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
+import { compsTypeDefs } from './comps';
 
 export const typeDefs = [
   offlineWriteDeliveryTypeDefs,
@@ -124,4 +125,5 @@ export const typeDefs = [
   newBenchmarksTypeDefs,
   logbookImportTypeDefs,
   logbookSessionsTypeDefs,
+  compsTypeDefs,
 ];

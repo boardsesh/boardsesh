@@ -2633,6 +2633,13 @@
       "when": 1797330758488,
       "tag": "0375_moonboard_variant_tick_note",
       "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1797810865895,
+      "tag": "0376_gym_comps",
+      "breakpoints": true
     }
   ]
 }
