@@ -221,6 +221,22 @@ export function buildCompScreenModel(snapshot: CompLiveSnapshot | null, now: num
   }
 }
 
+/**
+ * The kiosk's lead-up card for a comp that has not started: the comp, its
+ * doors and the schedule with the server's current estimates. Unlike the full
+ * screen it ignores the doors time, since the kiosk only takes over once a
+ * category starts.
+ */
+export function buildCompLeadUpCard(snapshot: CompLiveSnapshot): Extract<CompScreenModel, { kind: 'lead_up' }> {
+  const { comp } = snapshot;
+  return {
+    kind: 'lead_up',
+    heading: heading(comp),
+    doorsAt: parseTime(comp.startsAt) === null ? null : comp.startsAt,
+    schedule: buildCompSchedule(indexCategories(snapshot)),
+  };
+}
+
 /** The lead-up card from `boardUpcomingComp`, which carries the comp but no live state. */
 export function buildCompLeadUpModel(comp: CompPublic | null): CompScreenModel | null {
   if (comp === null || comp.status !== 'scheduled') {

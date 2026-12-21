@@ -145,6 +145,12 @@ export function simulateFixtureCategory(
 
   const live: CompLiveCategory = {
     categoryUuid: category.uuid,
+    status: run.status,
+    revision: 1,
+    lastSeq: state.lastSeq,
+    // The public stream never carries the host's console state.
+    hostPrompt: null,
+    lastUndoableEventId: null,
     liveRung: state.liveRung && {
       rungUuid: state.liveRung.rungId,
       position: state.liveRung.position,

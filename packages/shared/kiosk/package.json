@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@boardsesh/comp-scoring": "workspace:*",
+    "@boardsesh/shared-schema": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {
