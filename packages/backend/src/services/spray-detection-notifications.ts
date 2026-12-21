@@ -36,8 +36,7 @@ import { safeExpoPushError, type PushDeliveryDiagnostic } from './notification-p
 import { logger } from '../utils/logger';
 import { logbookArrivalPushTarget } from './logbook-import/arrival-sweep';
 import { yearRecapPushTarget } from './year-recap-push/push';
-import { referralPushTarget } from './referrals/push';
-import { isContributionPointsReadEnabledNow } from './contribution-points/read-flag';
+import { referralContributorsShown, referralPushTarget } from './referrals/push';
 import english from '@boardsesh/i18n/locales/en-US/notifications.json';
 import spanish from '@boardsesh/i18n/locales/es/notifications.json';
 import french from '@boardsesh/i18n/locales/fr/notifications.json';
@@ -235,6 +234,8 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
     // before the Expo call below, so a slow push never stalls wall edits. Only
     // this delivery's lock is held across the HTTP request.
     let skipReason: 'device_unavailable' | 'target_unavailable' = 'target_unavailable';
+    // Can wait on PostHog, so asked here, under only this delivery's lock (referrals/push.ts).
+    const contributors = await referralContributorsShown(transaction, delivery.notificationUuid, delivery.recipientId);
     const target = await db.transaction(async (validation) => {
       const [device] = await validation
         .select({ installationId: notificationDevices.installationId })
@@ -321,9 +322,8 @@ export async function deliverSprayNotification(boss: PgBoss, deliveryId: string)
         return yearRecapPushTarget(delivery.notificationUuid, delivery.recipientId, delivery.locale, validation);
       }
       if (notice?.type === 'referral_milestone') {
-        // The flag's cached answer: this runs inside the validation transaction (referral-integration.md 6.2).
         return referralPushTarget(delivery.notificationUuid, delivery.recipientId, delivery.locale, validation, {
-          contributors: isContributionPointsReadEnabledNow(),
+          contributors,
         });
       }
       if (notice?.type !== 'spray_wall_detection_completed') {

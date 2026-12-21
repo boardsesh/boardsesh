@@ -308,15 +308,31 @@ The referral dashboard's `contributors` count (Community builder, threshold
 3) is invitees holding a live activation row (`countContributors`), so it
 moves at signup + 7 days, when the row is written, not when `activated_at` is
 set. It is filled only while the `contribution-points` flag is on, and never
-for a deal's counts, so no cash rule can read it. The flag is read awaited
-outside a transaction (`dashboard()`, and the worker once per run) and
-without waiting inside one (`isContributionPointsReadEnabledNow`: Codex's
-`reconcile` in `claimReferral`, `refreshClaim` and `setExclusion`, and the
-referral push revalidation, which must pass it or a Community builder push is
-dropped at delivery). Boot warms that cached answer before the sweep and the
-push worker start; a cold cache reads as off. The dashboard returns the flag
-as `contributorPoints`, and the app shows the Community builder bar only
-then. The bar shows the live count, like the other four achievements; the
+for a deal's counts, so no cash rule can read it.
+
+Two answers of that flag are read:
+
+- The service-wide answer (`system:contribution-points`) moves the alert
+  stages. The worker awaits it once per run. Codex's `reconcile` in
+  `claimReferral`, `refreshClaim` and `setExclusion` reads the cached answer
+  without waiting (`isContributionPointsReadEnabledNow`), because it holds row
+  locks. Boot warms that cache; a cold cache reads as off and the next worker
+  run catches up.
+- What the climber sees asks for their own `users.id` as well
+  (`isContributionPointsShownTo`: service-wide AND per person, both awaited).
+  During QA the service-wide answer is on for every climber, so only the
+  per-person answer keeps Community builder to testers. `dashboard()` asks it
+  before its transaction and returns it as `contributorPoints`; the app shows
+  the Community builder bar only then. `enqueueReferralPush` asks it before
+  queueing, and the delivery driver asks it before its validation
+  transaction (`referralContributorsShown`), so a Community builder push
+  reaches only a climber who sees points.
+
+A climber who is not a tester can still cross the 100 % stage during QA. Their
+unlock alert is dropped, and because stages are high-water marks it does not
+fire again at launch; the bar shows the live count once they can see it.
+
+The bar shows the live count, like the other four achievements; the
 100 % alert fires once (stages are high-water marks).
 
 Cash stays independent (`referral-integration.md` 7): no ledger source

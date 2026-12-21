@@ -245,6 +245,28 @@ describe('myContributionHistory grouping', () => {
     expect(paged[lifetime.length]).toMatchObject({ kind: 'activeWeek', period: '2026-11-30' });
   });
 
+  it('leaves a re-tiered (superseded) invite row out of the lifetime groups', async () => {
+    referrals.countedSignups = REFERRAL_DISPLAY_FLOOR;
+    // A late activation pushed invitee-2 down a tier: its 10-point row was
+    // superseded by a live 5-point row. Nothing was taken back.
+    await insertLedgerRows([
+      { kind: 'community_referral_activation', climbUuid: null, earnedAt: NOV_3, sourceId: 'invitee-1', points: 10 },
+      {
+        kind: 'community_referral_activation',
+        climbUuid: null,
+        earnedAt: NOV_9,
+        sourceId: 'invitee-2',
+        points: 10,
+        revokeReason: 'superseded',
+      },
+      { kind: 'community_referral_activation', climbUuid: null, earnedAt: NOV_9, sourceId: 'invitee-2', points: 5 },
+    ]);
+    const groups = await readAllPages(EARNER, 50);
+    expect(groups.map(({ kind, revoked, count, points }) => ({ kind, revoked, count, points }))).toEqual([
+      { kind: 'referralActivation', revoked: false, count: 2, points: 15 },
+    ]);
+  });
+
   it('pages a cohort whose rows straddle months: every group once, invites first, no day skipped', async () => {
     referrals.countedSignups = REFERRAL_DISPLAY_FLOOR;
     // Signed up 2 January (activation 9 Jan, retention 30 Jan) and 28 January (4 Feb, 25 Feb).

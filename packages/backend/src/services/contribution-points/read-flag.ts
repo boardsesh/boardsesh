@@ -1,3 +1,4 @@
+import { createPersonServerFlag } from '../person-server-flag';
 import { createSystemServerFlag, type FlagEnvironment } from '../system-server-flag';
 
 /**
@@ -32,12 +33,32 @@ export function isContributionPointsReadEnabled(environment: FlagEnvironment = p
   return contributionPointsFlag.isEnabled(environment);
 }
 
+/** The same flag asked for one climber's `users.id`, as the app's drawer row asks it. */
+const contributionPointsPersonFlag = createPersonServerFlag(CONTRIBUTION_POINTS_FLAG);
+
+/**
+ * Whether this climber is shown what the ledger says about them outside the
+ * points screens: the Community builder bar on the referral dashboard and its
+ * pushes. The service-wide answer AND the climber's own answer. During QA the
+ * condition lists `system:contribution-points` plus the testers' ids, so the
+ * service-wide answer is on for everyone; only the per-person answer keeps
+ * Community builder to testers. Awaits PostHog (at most 1.5 s each, in
+ * parallel), so never call it while a row lock is held. Never throws.
+ */
+export async function isContributionPointsShownTo(userId: string): Promise<boolean> {
+  const [service, person] = await Promise.all([
+    contributionPointsFlag.isEnabled(),
+    contributionPointsPersonFlag.isEnabledFor(userId),
+  ]);
+  return service && person;
+}
+
 /**
  * Whether the ledger may be read, from the override or the cached answer,
  * without waiting (`referral-integration.md` 6.2). For code inside a
  * transaction that holds row locks: Codex's `reconcile` in `claimReferral`,
- * `refreshClaim` and `setExclusion`, and the referral push revalidation. A
- * stale cache starts a refresh in the background and answers with what it
+ * `refreshClaim` and `setExclusion`. The referral pushes ask
+ * `isContributionPointsShownTo` instead, before any lock. A stale cache starts a refresh in the background and answers with what it
  * has; a cold cache reads as off, so `contributors` is null for that call, no
  * Community builder stage moves, and the next worker run catches up.
  */
@@ -48,9 +69,9 @@ export function isContributionPointsReadEnabledNow(environment: FlagEnvironment 
 /**
  * Read the first answer (at most 1.5 s) and keep it fresh, so
  * `isContributionPointsReadEnabledNow()` rarely reads a stale one. Boot awaits
- * it before the server, the referral sweep and the push worker start: a cold
- * cache reads as off, and the sweep marks an alert queued even when its
- * revalidation drops it, so a cold read would lose a Community builder push.
+ * it before the server and the referral sweep start: a cold cache reads as
+ * off, so Codex's referral writes would move no Community builder stage until
+ * the next worker run.
  */
 export function startContributionPointsFlagRefresh(): Promise<() => void> {
   return contributionPointsFlag.startRefresh();
@@ -58,4 +79,5 @@ export function startContributionPointsFlagRefresh(): Promise<() => void> {
 
 export function __resetContributionPointsFlagForTests(): void {
   contributionPointsFlag.resetForTests();
+  contributionPointsPersonFlag.resetForTests();
 }

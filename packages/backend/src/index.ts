@@ -88,8 +88,8 @@ async function main() {
   // without waiting starts: the server's mutations and the push worker
   // (services/directory-reports-flag.ts). Kept warm from here on. Never throws.
   await startDirectoryReportsFlagRefresh();
-  // The same for `contribution-points`: Codex's referral writes and the
-  // referral push revalidation read it without waiting (contributors).
+  // The same for `contribution-points`: Codex's referral writes read it
+  // without waiting (contributors).
   await startContributionPointsFlagRefresh();
   // One line saying whether new partner app registration starts open or
   // paused, and why (services/partner-registration-flag.ts). Never throws.

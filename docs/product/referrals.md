@@ -21,7 +21,7 @@ Signup uses the account creation timestamp. Activation requires a confirmed clim
 
 The account dashboard shows lifetime signups immediately. Lifetime activation and retention counts unlock at five signups. Partners also see their deal totals immediately. No climber names appear on the dashboard. A single referral can reveal activity through changes in totals. The signup prompt explains that tradeoff.
 
-Invites earn [contributor points](https://github.com/boardsesh/boardsesh/issues/8409) through the contribution ledger, which reads the referred account ID, referrer ID, original creation time and exclusion flag (see `docs/product/contribution-points.md`). The Community builder achievement counts invitees earning the inviter points and shows only while the `contribution-points` flag is on (`contributorPoints` on the dashboard). The other achievements and cash rewards work independently: the ledger never reads or writes deal, bonus or review rows.
+Invites earn [contributor points](https://github.com/boardsesh/boardsesh/issues/8409) through the contribution ledger, which reads the referred account ID, referrer ID, original creation time and exclusion flag (see `docs/product/contribution-points.md`). The Community builder achievement counts invitees earning the inviter points and shows only while the `contribution-points` flag is on for that climber (`contributorPoints` on the dashboard; testers only during QA). The other achievements and cash rewards work independently: the ledger never reads or writes deal, bonus or review rows.
 
 ## Run a deal
 
