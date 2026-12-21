@@ -4,7 +4,7 @@ import { getStaticAssetObjectKey } from '@boardsesh/static-assets';
  * Resolve a repository-owned runtime image.
  *
  * Production builds receive NEXT_PUBLIC_STATIC_ASSET_BASE_URL and use the
- * immutable Tigris object from the generated catalog. Local development and
+ * immutable R2 object from the generated catalog. Local development and
  * branch previews deliberately leave the variable unset so newly-added images
  * remain reviewable from packages/web/public before main publishes them.
  */

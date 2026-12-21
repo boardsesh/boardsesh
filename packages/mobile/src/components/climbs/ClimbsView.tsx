@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { memo, useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   StyleSheet,
   View,
@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { FlashList, type FlashListProps, type FlashListRef } from '@shopify/flash-list';
 import type { Climb } from '@boardsesh/shared-schema';
+import { NudgeViewport, useNudgeViewport } from '../../lib/offline-nudges/nudge-viewport';
 import { useTheme } from '../../providers/theme-provider';
 import { ContentRenderMarker } from '../ContentRenderObserver';
 import { ClimbListThumbnailSizeContext, type ClimbListThumbnailSize } from '../climb-list-thumbnail-metrics';
@@ -45,19 +46,46 @@ export function ClimbsView({
   listEffects,
 }: ClimbsViewProps) {
   const { systemColors } = useTheme();
+  const clipRef = useRef<React.ComponentRef<typeof View>>(null);
+  const viewport = useNudgeViewport(clipRef);
+  const { onScroll } = listProps;
+  // Only an empty list can host the catalog offer. Leave row scrolling untouched.
+  const isEmpty = !listProps.data?.length;
+  const onEmptyLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      onClipLayout?.(event);
+      viewport.onScroll();
+    },
+    [onClipLayout, viewport],
+  );
+  const onEmptyScroll = useCallback<NonNullable<FlashListProps<Climb>['onScroll']>>(
+    (event) => {
+      onScroll?.(event);
+      viewport.onScroll();
+    },
+    [onScroll, viewport],
+  );
   return (
     <View testID="climbs-screen" style={[styles.container, { backgroundColor: systemColors.background }]}>
       <ContentRenderMarker route="/climbs" count={listProps.data?.length ?? 0} />
-      <View style={[styles.listClip, clipStyle]} onLayout={onClipLayout}>
+      <View
+        ref={clipRef}
+        collapsable={false}
+        style={[styles.listClip, clipStyle]}
+        onLayout={isEmpty ? onEmptyLayout : onClipLayout}
+      >
         {listReset}
         <ClimbListThumbnailSizeContext.Provider value={thumbnailSize}>
-          {/* FlashList must remount when changing between its grid and linear layouts. */}
-          <FlashList
-            key={`climb-list-${listProps.numColumns ?? 1}-columns`}
-            ref={listRef}
-            testID="climb-list"
-            {...listProps}
-          />
+          <NudgeViewport.Provider value={viewport}>
+            {/* FlashList must remount when changing between its grid and linear layouts. */}
+            <FlashList
+              key={`climb-list-${listProps.numColumns ?? 1}-columns`}
+              ref={listRef}
+              testID="climb-list"
+              {...listProps}
+              onScroll={isEmpty ? onEmptyScroll : onScroll}
+            />
+          </NudgeViewport.Provider>
           {listEffects}
         </ClimbListThumbnailSizeContext.Provider>
       </View>

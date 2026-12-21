@@ -1,8 +1,8 @@
 import { distanceToRing, isValidOutlineRing, pointInRing } from '@boardsesh/board-art-geometry/ring';
 import type { CanonicalSprayHold } from './hold-projection';
-import { homographyFromAnchors, mapPoint, type ReferenceSize } from './homography';
+import { mapPoint, type ReferenceSize } from './homography';
 import { assignLedIndices, generateLedPositions, type LedPosition } from './led-layout';
-import { generateTnutGrid, isValidTnutCorners, type TnutLayout, type TnutPoint } from './tnut-layout';
+import { generateTnutGrid, wallFrame, type TnutLayout, type TnutPoint } from './tnut-layout';
 import { readTnutLedLinks } from './tnut-led-links';
 import type { SprayLedLinkLayer } from './tnut-led-links';
 import { clearHoldLedLink, setHoldLedLink } from './hold-led-links';
@@ -103,7 +103,7 @@ export function findSprayHoldAtPoint(
 }
 
 /** The generated ID remembers the original slot even after an older LED was moved. */
-function originalPosition(led: LedPosition): TnutPoint {
+export function originalPosition(led: LedPosition): TnutPoint {
   if (led.origin) {
     return led.origin;
   }
@@ -201,14 +201,8 @@ function customSpacing(layout: TnutLayout): number {
 
 /** Direction and spacing belong to the calibrated grid, not the displayed photo. */
 function verticalGrid(layout: TnutLayout) {
-  const { topLeft, topRight, bottomRight, bottomLeft } = layout.corners;
-  const matrix =
-    layout.pattern !== 'custom' && isValidTnutCorners(layout.corners)
-      ? homographyFromAnchors(
-          [topLeft, topRight, bottomRight, bottomLeft].map(({ x, y }) => [x, y]),
-          { width: 1, height: 1 },
-        )
-      : null;
+  const { topLeft, topRight, bottomLeft } = layout.corners;
+  const matrix = layout.pattern === 'custom' ? null : wallFrame(layout)?.toUnit;
   const horizontal = { x: topRight.x - topLeft.x, y: topRight.y - topLeft.y };
   const vertical = { x: bottomLeft.x - topLeft.x, y: bottomLeft.y - topLeft.y };
   const determinant = horizontal.x * vertical.y - horizontal.y * vertical.x;
@@ -255,7 +249,7 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
   const { toGrid, columnStep, lowerGap, upperGap } = verticalGrid(layout);
   const available = (layout.ledPositions ?? []).map((led) => ({ led, point: toGrid(originalPosition(led)) }));
   const holes = layout.holes.map((hole, holeIndex) => ({ holeIndex, key: keyFor(hole), point: toGrid(hole) }));
-  const singleColumnGaps = new Map<string, { lower: number | null; upper: number | null }>();
+  const singleColumnGaps = new Map<string, { lower: number | null; upper: number | null; upperFor?: string }>();
   if (layout.pattern !== 'custom' && layout.columns === 1) {
     // One-axis nuts interpolate along the active edge, while LED offsets use
     // the full saved perspective. Their spacing in that plane is not uniform.
@@ -275,6 +269,9 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
         return lowerGap;
       };
       singleColumnGaps.set(hole.key, {
+        // Tilting the active edge leaves the hidden corners behind. A bound
+        // below-LED remains the upper light for the next nominal nut.
+        upperFor: layout.ledPlacement === 'below' ? next?.key : undefined,
         lower: resolveLower(),
         upper: previous
           ? hole.point.y - previous.point.y - (layout.ledPlacement === 'alternating' ? 0 : lowerGap)
@@ -290,10 +287,9 @@ function verticalBindings(layout: TnutLayout): { main: Map<string, number[]>; ab
     for (const candidate of available) {
       // Only primary bindings are authoritative. Upper metadata is a derived
       // cache, so older clients dropping that key cannot change selection.
-      const bound = direction === 1 ? candidate.led.hole : undefined;
-      const key = bound
-        ? keyFor(bound)
-        : bucketKey(Math.floor(candidate.point.x / columnStep), Math.floor(candidate.point.y / gap));
+      const primary = candidate.led.hole && keyFor(candidate.led.hole);
+      const bound = direction === 1 || !primary ? primary : singleColumnGaps.get(primary)?.upperFor;
+      const key = bound ?? bucketKey(Math.floor(candidate.point.x / columnStep), Math.floor(candidate.point.y / gap));
       const index = bound ? byHole : bySlot;
       const bucket = index.get(key);
       if (bucket) {

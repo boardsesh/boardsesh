@@ -7,7 +7,8 @@ import { db } from '../../../db/client';
 import type { DbTransaction } from '../../../db/after-commit';
 import { isGymCompsEnabled } from '../../../services/gym-comps-flag';
 import { requireAuthenticated } from '../shared/helpers';
-import { resolveCanonicalGym, userCanEditGym } from '../social/gyms';
+import { userCanEditGym } from '../social/gyms';
+import { resolveCompGym } from './comp-gym';
 
 /**
  * Who may do what with a comp (docs/product/gym-comps.md, "Roles"):
@@ -61,11 +62,12 @@ export function requireCompCaller(ctx: ConnectionContext): string {
 }
 
 /**
- * The caller's role on a comp, or null when they have none. A comp whose gym
- * was merged is run by the surviving gym's staff; a deleted gym has none.
+ * The caller's role on a comp, or null when they have none. The gym whose
+ * editors host it is `resolveCompGym`'s: the comp's own gym, or its survivor
+ * after a merge.
  */
 export async function resolveCompRole(
-  comp: Pick<CompRow, 'id' | 'gymId'>,
+  comp: Pick<CompRow, 'id' | 'gymId' | 'boardId'>,
   userId: string | null | undefined,
   executor: CompExecutor = db,
 ): Promise<CompRole | null> {
@@ -80,9 +82,8 @@ export async function resolveCompRole(
   if (staffRow?.role === 'host') {
     return 'host';
   }
-  const [gym] = await executor.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, comp.gymId)).limit(1);
-  const canonicalGym = gym ? await resolveCanonicalGym(gym, executor) : null;
-  if (canonicalGym && (await userCanEditGym(canonicalGym, userId, executor))) {
+  const compGym = await resolveCompGym(comp, executor);
+  if (compGym && (await userCanEditGym(compGym, userId, executor))) {
     return 'host';
   }
   return staffRow?.role ?? null;

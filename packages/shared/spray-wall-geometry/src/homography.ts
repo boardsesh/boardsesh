@@ -273,6 +273,21 @@ export function homographyFromAnchors(quad: unknown, referenceSize: ReferenceSiz
   return [...solved, 1];
 }
 
+/** Row-major 3x3 product `left * right`. */
+export function multiply(left: Homography, right: Homography): Homography {
+  const product: number[] = [];
+  for (let row = 0; row < 3; row++) {
+    for (let column = 0; column < 3; column++) {
+      let sum = 0;
+      for (let index = 0; index < 3; index++) {
+        sum += left[row * 3 + index] * right[index * 3 + column];
+      }
+      product.push(sum);
+    }
+  }
+  return product;
+}
+
 /** Map one point through a row-major 3x3 homography. */
 export function mapPoint(homography: Homography, x: number, y: number): [number, number] {
   const [h00, h01, h02, h10, h11, h12, h20, h21, h22] = homography;

@@ -13,6 +13,7 @@ import { useToast } from '../../providers/toast-provider';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { hapticSelection } from '../../lib/haptics';
 import { useShareLinkAction } from '../../hooks/use-share-link-action';
+import { useSheetShareUrl } from '../../hooks/use-short-share-link';
 import { openExternalUrl } from '../../lib/open-url';
 import { spacing, borderRadius } from '../../theme/tokens';
 import type { SprayWallVisibility } from '../../lib/spray/spray-share';
@@ -87,20 +88,25 @@ export function BoardShareSheet({
   const { t: tSession } = useTranslation('session');
   const { systemColors } = useTheme();
   const { showToast } = useToast();
+  // Unlisted home boards have ordinary-looking URLs. Only a public board
+  // can go to the shortener. Older in-app scanners still need the full QR.
+  const publicUrl = useSheetShareUrl(visible && visibility === 'public' ? shareUrl : null);
+  const outgoingUrl = publicUrl ?? shareUrl;
 
   const handleCopyLink = useCallback(() => {
-    if (!shareUrl) {
+    if (!outgoingUrl) {
       return;
     }
     hapticSelection();
-    void Clipboard.setStringAsync(shareUrl).then(() => {
+    void Clipboard.setStringAsync(outgoingUrl).then(() => {
       showToast(t('mobile.sprayShare.copied'), 'success');
     });
-  }, [shareUrl, showToast, t]);
+  }, [outgoingUrl, showToast, t]);
 
   const handleShare = useShareLinkAction({
-    url: shareUrl,
-    message: shareUrl ?? '',
+    url: outgoingUrl,
+    shorten: false,
+    message: outgoingUrl ?? '',
     copiedMessage: t('mobile.sprayShare.copied'),
     errorMessage: tSession('detail.shareError'),
   });
@@ -156,7 +162,7 @@ export function BoardShareSheet({
             {t('mobile.boardShare.qrCaption')}
           </Text>
           <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={2} style={styles.url}>
-            {shareUrl}
+            {outgoingUrl}
           </Text>
         </>
       ) : (

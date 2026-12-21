@@ -16,7 +16,7 @@ import * as Sentry from '@sentry/node';
 import type { ConnectionContext, SessionEvent, ClimbQueueItem } from '@boardsesh/shared-schema';
 import { roomManager } from '../../../services/room-manager';
 import { ensureSessionRecordExists } from '../../../services/room-manager/client-lifecycle';
-import type { SessionLeaveResult } from '../../../services/room-manager/types';
+import { leaveSession, publishSessionDeparture } from './leave-session';
 import { pubsub } from '../../../pubsub/index';
 import { updateContext } from '../../context';
 import {
@@ -113,23 +113,6 @@ async function authorizeUserControllersForSession(userId: string, sessionId: str
 
 // Debug logging flag - only log in development
 const DEBUG = process.env.NODE_ENV === 'development';
-
-function publishSessionDeparture(result: SessionLeaveResult, fallbackParticipantId: string) {
-  // A participant's other connections still represent them to the crew.
-  if (result.participantFullyLeft) {
-    pubsub.publishSessionEvent(result.sessionId, {
-      __typename: 'UserLeft',
-      userId: result.participantId || fallbackParticipantId,
-    });
-  }
-  if (result.newLeaderId) {
-    pubsub.publishSessionEvent(result.sessionId, {
-      __typename: 'LeaderChanged',
-      leaderId: result.newLeaderParticipantId || result.newLeaderId,
-      leaderConnectionId: result.newLeaderId,
-    });
-  }
-}
 
 export const sessionMutations = {
   /**
@@ -659,27 +642,7 @@ export const sessionMutations = {
     }
   },
 
-  /**
-   * Leave the current session
-   * Cleans up connection context and notifies other session members
-   */
-  leaveSession: async (_: unknown, __: unknown, ctx: ConnectionContext) => {
-    if (!ctx.sessionId) {
-      return false;
-    }
-
-    const result = await roomManager.leaveSession(ctx.connectionId);
-
-    if (result) {
-      publishSessionDeparture(result, ctx.participantId || ctx.connectionId);
-      // Only clear session/participant state. Auth set userId to the real
-      // UUID at connection time and downstream resolvers on this same
-      // WebSocket still need it.
-      updateContext(ctx.connectionId, { sessionId: undefined, participantId: undefined });
-    }
-
-    return true;
-  },
+  leaveSession,
 
   /**
    * Report that the wall connection relaying this session's current climb has

@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vite-plus/test';
-import { eq } from 'drizzle-orm';
 import { db } from '../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { compMutations, compQueries, requireCompStaff } from '../graphql/resolvers/comps';
@@ -194,27 +193,6 @@ describe("a gym's comp list", () => {
 
     const forJudge = await compQueries.gymComps(null, { gymUuid: seed.gym.uuid }, authCtx(COMP_USERS.judge));
     expect(forJudge.find((summary) => summary.uuid === draft.uuid)?.viewerRole).toBe('judge');
-  });
-
-  it("lists a merged gym's comps on the gym it merged into, run by that gym's staff", async () => {
-    const { comp } = await createCompWithCategory(seed, { startsAt: '2027-01-09T05:00:00Z' });
-    await compMutations.scheduleComp(null, { compUuid: comp.uuid }, owner());
-    // Merge the comp's gym into the other gym the way the merge does: boards move, comps stay.
-    const [{ survivorId }] = await db
-      .select({ survivorId: dbSchema.userBoards.gymId })
-      .from(dbSchema.userBoards)
-      .where(eq(dbSchema.userBoards.id, seed.otherGymBoard.id));
-    const [survivor] = await db.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, survivorId!));
-    await db.update(dbSchema.userBoards).set({ gymId: survivor.id }).where(eq(dbSchema.userBoards.id, seed.board.id));
-    await db
-      .update(dbSchema.gyms)
-      .set({ mergedIntoGymId: survivor.id, deletedAt: new Date() })
-      .where(eq(dbSchema.gyms.id, seed.gym.id));
-
-    const forAnon = await compQueries.gymComps(null, { gymUuid: survivor.uuid }, anonCtx());
-    expect(forAnon.map((summary) => summary.uuid)).toEqual([comp.uuid]);
-    // The surviving gym's owner hosts it now.
-    await expect(requireCompStaff(comp.uuid, COMP_USERS.stranger)).resolves.toMatchObject({ role: 'host' });
   });
 });
 

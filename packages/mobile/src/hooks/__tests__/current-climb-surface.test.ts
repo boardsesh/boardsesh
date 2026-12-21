@@ -3,7 +3,6 @@ import { resolveCurrentClimbSurface, type CurrentClimbSurfaceInputs } from '../c
 
 // An iOS 26 iPhone on Liquid Glass: native bar and accessory.
 const IPHONE: CurrentClimbSurfaceInputs = {
-  isTablet: false,
   widthClass: 'compact',
   windowWidth: 402,
   nativeTabBar: true,
@@ -14,7 +13,6 @@ const IPHONE: CurrentClimbSurfaceInputs = {
 // An iOS 26 iPad on Liquid Glass: UIKit sidebar (or top tab bar) and the accessory.
 const NATIVE_IPAD: CurrentClimbSurfaceInputs = {
   ...IPHONE,
-  isTablet: true,
   widthClass: 'regular',
   windowWidth: 1376,
 };
@@ -75,34 +73,31 @@ describe('resolveCurrentClimbSurface', () => {
 
   it('never floats the bar over a mounted accessory, and never calls the native iPad the sidebar shell', () => {
     const bools = [true, false];
-    for (const isTablet of bools) {
-      for (const widthClass of ['compact', 'regular'] as const) {
-        for (const windowWidth of [402, 744, 1024, 1376]) {
-          for (const nativeTabBar of bools) {
-            for (const nativeAccessory of bools) {
-              for (const phoneSplit of bools) {
-                // The accessory lives inside the native bar (`resolveTabChrome`).
-                if (nativeAccessory && !nativeTabBar) {
-                  continue;
-                }
-                const surface = resolveCurrentClimbSurface({
-                  isTablet,
-                  widthClass,
-                  windowWidth,
-                  nativeTabBar,
-                  nativeAccessory,
-                  phoneSplit,
-                });
-                if (nativeAccessory) {
-                  expect(surface.home).toBe('nativeAccessory');
-                }
-                if (nativeTabBar) {
-                  expect(surface.sidebarShell).toBe(false);
-                  expect(surface.home).not.toBe('detailPane');
-                }
-                if (surface.home === 'detailPane') {
-                  expect(surface.sidebarShell).toBe(true);
-                }
+    for (const widthClass of ['compact', 'regular'] as const) {
+      for (const windowWidth of [402, 744, 1024, 1376]) {
+        for (const nativeTabBar of bools) {
+          for (const nativeAccessory of bools) {
+            for (const phoneSplit of bools) {
+              // The accessory lives inside the native bar (`resolveTabChrome`).
+              if (nativeAccessory && !nativeTabBar) {
+                continue;
+              }
+              const surface = resolveCurrentClimbSurface({
+                widthClass,
+                windowWidth,
+                nativeTabBar,
+                nativeAccessory,
+                phoneSplit,
+              });
+              if (nativeAccessory) {
+                expect(surface.home).toBe('nativeAccessory');
+              }
+              if (nativeTabBar) {
+                expect(surface.sidebarShell).toBe(false);
+                expect(surface.home).not.toBe('detailPane');
+              }
+              if (surface.home === 'detailPane') {
+                expect(surface.sidebarShell).toBe(true);
               }
             }
           }

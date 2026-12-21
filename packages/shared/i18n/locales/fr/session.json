@@ -472,6 +472,7 @@
       "noSticker": "Aucun",
       "chooseClip": "Choisir une vidéo pour Instagram",
       "stickerHint": "On copie ta légende. Colle-la dans Instagram avant de publier.",
+      "stickerHintIos": "Avant de publier, reviens dans Boardsesh, appuie sur « Copier la légende », puis colle-la dans Instagram. Sur un iPhone avec Face ID, balaie le bas de l’écran pour changer d’app.",
       "stickerFailed": "Impossible d’ajouter le sticker. Réessaie ou choisis « Aucun » pour ouvrir Instagram.",
       "instagramNotInstalled": "Instagram n'est pas installé — on a ouvert le site web",
       "instagramOpenFailed": "Impossible d'ouvrir Instagram",
@@ -489,6 +490,8 @@
     "queue": {
       "unknownClimb": "Bloc inconnu",
       "removeClimb": "Supprimer le bloc",
+      "skipList": "Liste · sauté au balayage",
+      "skipBoard": "Autre board · ignoré",
       "positionLabel": "position {{position}}",
       "addedByAria": "Ajouté par {{name}}",
       "syncError": "Erreur de synchronisation de la file",

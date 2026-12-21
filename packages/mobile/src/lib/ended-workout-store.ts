@@ -49,7 +49,7 @@ function emit(): void {
 
 function ignoreStorageError(): void {}
 
-function readEndedWorkout(candidate: unknown): EndedWorkoutRecord | null {
+export function readEndedWorkout(candidate: unknown): EndedWorkoutRecord | null {
   const record = readWorkoutRunRecord(candidate);
   const fields = candidate as { endedAtMs?: unknown; userId?: unknown } | null;
   const endedAtMs = fields?.endedAtMs;

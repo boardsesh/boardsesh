@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import React, { createElement, type ReactNode } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { OfflineNudgeState as OfflineNudgeStateShape } from '../../../lib/offline-nudges/nudge-policy';
 
@@ -13,6 +13,9 @@ const state = vi.hoisted(() => ({
   autoOfflineBoards: false,
   offlineEngineEnabled: true,
   isOffline: false,
+  top: 20,
+  focused: true,
+  route: {},
   nudgeState: null as unknown,
 }));
 
@@ -26,9 +29,16 @@ const spies = vi.hoisted(() => ({
   saveNudgeState: vi.fn(async (_next: unknown) => undefined),
 }));
 
+vi.mock('expo-router', () => ({ useIsFocused: () => state.focused, useNavigation: () => state.route }));
 vi.mock('react-native', () => ({
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
+  Dimensions: { get: () => ({ width: 320, height: 600 }) },
+  View: ({ children, testID, ref }: { children?: ReactNode; testID?: string; ref?: React.Ref<unknown> }) => {
+    React.useImperativeHandle(ref, () => ({
+      measureInWindow: (report: (...bounds: number[]) => void) => report(0, state.top, 320, 100),
+    }));
+    return createElement('div', { 'data-testid': testID }, children);
+  },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('../../Text', () => ({
@@ -117,6 +127,9 @@ beforeEach(() => {
   state.offlineEngineEnabled = true;
   state.isOffline = false;
   state.nudgeState = null;
+  state.top = 20;
+  state.focused = true;
+  state.route = {};
 });
 afterEach(() => cleanup());
 
@@ -134,7 +147,13 @@ describe('PostSessionOfflineNudge', () => {
     await waitFor(() =>
       expect(spies.track).toHaveBeenCalledWith(
         SHARED_EVENTS.OfflineNudgeShown,
-        expect.objectContaining({ surface: 'post_session', scopeKey: 'kilter:1:10', downloadedBoardCount: 0 }),
+        expect.objectContaining({
+          surface: 'post_session',
+          scopeKey: 'kilter:1:10',
+          downloadedBoardCount: 0,
+          offersAllBoards: true,
+          primaryAction: 'single_board',
+        }),
       ),
     );
   });
@@ -146,6 +165,31 @@ describe('PostSessionOfflineNudge', () => {
     await waitFor(() =>
       expect(spies.track.mock.calls.filter(([event]) => event === SHARED_EVENTS.OfflineNudgeShown)).toHaveLength(1),
     );
+  });
+
+  it('does not spend a prompt on a preloaded screen or a card below the fold', async () => {
+    state.focused = false;
+    const first = await renderNudge();
+    expect(spies.track).not.toHaveBeenCalled();
+    first.unmount();
+    state.focused = true;
+    state.top = 700;
+    await renderNudge();
+    expect(spies.track).not.toHaveBeenCalled();
+    expect(spies.saveNudgeState).not.toHaveBeenCalled();
+  });
+
+  it('deduplicates visible remounts in this route and counts a board switch', async () => {
+    const first = await renderNudge();
+    await waitFor(() => expect(spies.track).toHaveBeenCalledTimes(1));
+    first.unmount();
+    const second = await renderNudge();
+    expect(spies.track).toHaveBeenCalledTimes(1);
+    state.activeBoard = { ...board, sizeId: 19 };
+    second.rerender(createElement(PostSessionOfflineNudge, { storeReviewWillPrompt: false }));
+    await waitFor(() => expect(spies.track).toHaveBeenCalledTimes(2));
+    expect(spies.track.mock.calls[1][1].scopeKey).toBe('kilter:1:19');
+    expect(spies.track.mock.calls[1][1].nudgeExposureId).not.toBe(spies.track.mock.calls[0][1].nudgeExposureId);
   });
 
   it('stands down when the store review is going to prompt', async () => {
@@ -177,11 +221,14 @@ describe('PostSessionOfflineNudge', () => {
     await renderNudge();
     fireEvent.click(screen.getByText('mobile.offline.nudge.postSession.cta'));
 
-    expect(spies.confirmAndDownload).toHaveBeenCalledWith(board);
+    expect(spies.confirmAndDownload).toHaveBeenCalledWith(
+      board,
+      expect.objectContaining({ nudgeExposureId: expect.any(String) }),
+    );
     await waitFor(() =>
       expect(spies.track).toHaveBeenCalledWith(
         SHARED_EVENTS.OfflineNudgeAccepted,
-        expect.objectContaining({ surface: 'post_session', armedOnly: false }),
+        expect.objectContaining({ surface: 'post_session', action: 'single_board', armedOnly: false }),
       ),
     );
   });
@@ -198,7 +245,7 @@ describe('PostSessionOfflineNudge', () => {
     await waitFor(() =>
       expect(spies.track).toHaveBeenCalledWith(
         SHARED_EVENTS.OfflineNudgeAccepted,
-        expect.objectContaining({ surface: 'post_session', armedOnly: false }),
+        expect.objectContaining({ surface: 'post_session', action: 'single_board', armedOnly: false }),
       ),
     );
   });
@@ -218,7 +265,10 @@ describe('PostSessionOfflineNudge', () => {
     await renderNudge();
     fireEvent.click(screen.getByText('mobile.offline.nudge.postSession.allBoardsCta'));
 
-    expect(spies.confirmAndDownload).toHaveBeenCalledWith(board);
+    expect(spies.confirmAndDownload).toHaveBeenCalledWith(
+      board,
+      expect.objectContaining({ nudgeExposureId: expect.any(String) }),
+    );
     await waitFor(() => expect(spies.setSetting).toHaveBeenCalledWith('autoOfflineBoards', true));
   });
 
@@ -235,7 +285,15 @@ describe('PostSessionOfflineNudge', () => {
     await renderNudge();
     fireEvent.click(screen.getByText('mobile.offline.nudge.postSession.allBoardsCta'));
 
-    await waitFor(() => expect(spies.enableBoardsOffline).toHaveBeenCalledWith([otherBoard]));
+    await waitFor(() => expect(spies.enableBoardsOffline).toHaveBeenCalledTimes(1));
+    const nudgeExposureId = spies.track.mock.calls[0][1].nudgeExposureId;
+    expect(nudgeExposureId).toEqual(expect.any(String));
+    expect(spies.track).toHaveBeenCalledWith(
+      SHARED_EVENTS.OfflineNudgeAccepted,
+      expect.objectContaining({ action: 'all_boards', nudgeExposureId }),
+    );
+    expect(spies.confirmAndDownload).toHaveBeenCalledWith(board, expect.objectContaining({ nudgeExposureId }));
+    expect(spies.enableBoardsOffline).toHaveBeenCalledWith([otherBoard], expect.objectContaining({ nudgeExposureId }));
   });
 
   // Re-enabling the board confirmAndDownload just enabled would kick a second
@@ -261,6 +319,8 @@ describe('PostSessionOfflineNudge', () => {
 
     await waitFor(() => expect(spies.confirmAndDownload).toHaveBeenCalled());
     expect(spies.setSetting).not.toHaveBeenCalled();
+    expect(spies.enableBoardsOffline).not.toHaveBeenCalled();
+    expect(spies.track).not.toHaveBeenCalledWith(SHARED_EVENTS.OfflineNudgeAccepted, expect.anything());
   });
 
   // The impression is a write too. Building accept/dismiss on the pre-impression

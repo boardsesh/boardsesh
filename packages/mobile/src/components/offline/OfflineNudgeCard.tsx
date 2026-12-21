@@ -13,6 +13,8 @@ import { PromptCardShell } from './PromptCardShell';
 export type OfflineNudgeCardProps = {
   /** Already-translated. */
   title: string;
+  viewRef?: React.Ref<React.ComponentRef<typeof View>>;
+  onLayout?: () => void;
   body: string;
   primaryLabel: string;
   onPrimary: () => void;
@@ -30,6 +32,8 @@ export type OfflineNudgeCardProps = {
 
 function OfflineNudgeCardComponent({
   title,
+  viewRef,
+  onLayout,
   body,
   primaryLabel,
   onPrimary,
@@ -46,7 +50,14 @@ function OfflineNudgeCardComponent({
 
   const hasDismissActions = Boolean((dismissLabel && onDismiss) || (neverLabel && onNever));
   return (
-    <PromptCardShell icon="offline.download" title={title} style={style} testID={testID ?? 'offline-nudge-card'}>
+    <PromptCardShell
+      viewRef={viewRef}
+      onLayout={onLayout}
+      icon="offline.download"
+      title={title}
+      style={style}
+      testID={testID ?? 'offline-nudge-card'}
+    >
       <Text variant="subheadline" color={systemColors.secondaryLabel}>
         {body}
       </Text>

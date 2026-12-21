@@ -18,6 +18,15 @@ Nothing on the monorepo side ever touches the homelab network directly.
 A pull request build never dispatches. `dispatch-homelab` only runs on `push`
 to `main`.
 
+The worker image installs the backend dependency tree from a separate
+`fetch` stage. Keep the pnpm store and its verification metadata in the
+registry build cache (`mode=max`). A new builder needs both to repeat the
+offline install after a workspace manifest changes. If the worker inherits
+the fetch stage, each host downloads the entire workspace dependency layer
+even if a later layer removes the extra files. Before publishing, the build
+imports the worker configuration as the runtime user with no network or
+store mount.
+
 There is also no manual redeploy trigger from this repo. The workflow keeps
 `workflow_dispatch` for the `image` job (so a maintainer can rebuild the image
 by hand), but `dispatch-homelab` is deliberately excluded from that trigger:

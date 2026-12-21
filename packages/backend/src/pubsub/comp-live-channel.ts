@@ -4,6 +4,7 @@ import type { CompLiveSnapshot } from '@boardsesh/shared-schema/generated';
 import { redisClientManager } from '../redis/client';
 import { logger } from '../utils/logger';
 import { PubSubChannel, type ChannelSubscriber } from './channel';
+import { pubsub } from './index';
 
 /**
  * The live comp streams (docs/backend/websocket-implementation.md, "Live comp
@@ -21,6 +22,12 @@ import { PubSubChannel, type ChannelSubscriber } from './channel';
  * connection. The main adapter ignores these prefixes (it only routes its own),
  * and this listener ignores everything else. Without REDIS_URL the channels
  * dispatch in this process only, like every other domain.
+ *
+ * Redis is required exactly when the main pubsub says so (`pubsub.initialize`
+ * connected it at startup), so these channels fail the same way as
+ * `boardQueuePreview` during an outage: subscribing throws "Redis is required
+ * but not connected" and the subscription errors; publishing still reaches
+ * this instance's subscribers.
  */
 
 export const BOARD_COMP_CHANNEL_PREFIX = 'boardsesh:board-comp:';
@@ -36,8 +43,8 @@ const listeningSubscribers = new WeakSet<Redis>();
 
 function redisSubscriber(): Redis | null {
   if (!redisClientManager.isRedisConnected()) {
-    if (redisClientManager.isRedisConfigured()) {
-      throw new Error('Redis is configured but not connected');
+    if (pubsub.isRedisRequired()) {
+      throw new Error('Redis is required but not connected');
     }
     return null;
   }
@@ -76,7 +83,7 @@ function makeChannel(label: string, prefix: string): PubSubChannel<CompLiveMessa
         await redisClientManager.getClients().publisher.publish(`${prefix}${key}`, JSON.stringify(envelope));
       }
     },
-    isRedisRequired: () => redisClientManager.isRedisConfigured(),
+    isRedisRequired: () => pubsub.isRedisRequired(),
     logger,
   });
 }

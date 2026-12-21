@@ -47,6 +47,12 @@ export type ToggleSource =
   | 'hold_filter'
   | 'owned_wall';
 
+export type BoardDownloadOptions = {
+  trigger?: OfflineDownloadTrigger;
+  source?: ToggleSource;
+  nudgeExposureId?: string;
+};
+
 const ARM_REACHABILITY_RETRY_DELAYS_MS = [750, 3_000] as const;
 
 /**
@@ -181,60 +187,57 @@ export function useBoardDownloads() {
   // nudges), so the offline picker gets its rows without any caller having to
   // remember to persist them. A scope key alone can't name a board — see
   // settings/offline-boards.ts.
-  const markBoardsEnabled = useCallback(
-    (list: UserBoard[], options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource }) => {
-      const trigger = options?.trigger ?? 'unknown';
-      const source = options?.source ?? 'manage';
-      const previouslyEnabled = new Set(getSetting('syncEnabledBoards'));
-      void rememberSprayWallDownloadCapability(list);
-      // Two boards can share one offline scope — the key is board type + layout +
-      // size, so a climber who follows two gyms with the same wall gets one entry
-      // in `syncEnabledBoards` and ONE download for both. The enable work is
-      // per-scope for that reason: emitting a Toggled per board would count two
-      // enables against the single Started the downloader emits, and the
-      // download-all path is exactly where the duplicates arrive (its "missing"
-      // filter runs against the pre-batch enabled set, so siblings all pass).
-      // Every board card is still remembered below — that list is per-board.
-      const seenScopeKeys = new Set<string>();
-      for (const board of list) {
-        const scopeKey = offlineBoardKeyForBoard(board);
-        if (seenScopeKeys.has(scopeKey)) {
-          continue;
-        }
-        seenScopeKeys.add(scopeKey);
-        setOfflineBoardEnabled(offlineBoardScopeForBoard(board), true, { trigger });
-        // Persisted, then consumed when the download actually starts — which can
-        // be a later app launch entirely if the board was enabled with no signal,
-        // which is exactly what the arm path below leaves behind.
-        rememberDownloadTrigger(scopeKey, trigger);
-        // A tap, as opposed to a setting acting on its own, holds the screen
-        // awake until the download finishes (issue #4310). After the enable
-        // above on purpose: the mark only sticks for an enabled board.
-        if (isUserStartedTrigger(trigger)) {
-          markUserStartedDownload(scopeKey);
-        }
-        track(SHARED_EVENTS.OfflineBoardToggled, {
-          scopeKey,
-          requestId: getDownloadRequest(scopeKey)?.requestId,
-          enabled: true,
-          source,
-          offlineEngineEnabled: isOfflineEngineEnabled(),
-        });
+  const markBoardsEnabled = useCallback((list: UserBoard[], options?: BoardDownloadOptions) => {
+    const trigger = options?.trigger ?? 'unknown';
+    const source = options?.source ?? 'manage';
+    const previouslyEnabled = new Set(getSetting('syncEnabledBoards'));
+    void rememberSprayWallDownloadCapability(list);
+    // Two boards can share one offline scope — the key is board type + layout +
+    // size, so a climber who follows two gyms with the same wall gets one entry
+    // in `syncEnabledBoards` and ONE download for both. The enable work is
+    // per-scope for that reason: emitting a Toggled per board would count two
+    // enables against the single Started the downloader emits, and the
+    // download-all path is exactly where the duplicates arrive (its "missing"
+    // filter runs against the pre-batch enabled set, so siblings all pass).
+    // Every board card is still remembered below — that list is per-board.
+    const seenScopeKeys = new Set<string>();
+    for (const board of list) {
+      const scopeKey = offlineBoardKeyForBoard(board);
+      if (seenScopeKeys.has(scopeKey)) {
+        continue;
       }
-      rememberOfflineBoards(list);
-      recordDownloadRequests(
-        [...seenScopeKeys].filter((scopeKey) => !previouslyEnabled.has(scopeKey)),
-        { trigger, source, replaceDisabled: true },
-      );
-      if (!schemaReadyRef.current) {
-        deferRequestedDownloads('schema-unready');
+      seenScopeKeys.add(scopeKey);
+      setOfflineBoardEnabled(offlineBoardScopeForBoard(board), true, { trigger });
+      // Persisted, then consumed when the download actually starts — which can
+      // be a later app launch entirely if the board was enabled with no signal,
+      // which is exactly what the arm path below leaves behind.
+      rememberDownloadTrigger(scopeKey, trigger);
+      // A tap, as opposed to a setting acting on its own, holds the screen
+      // awake until the download finishes (issue #4310). After the enable
+      // above on purpose: the mark only sticks for an enabled board.
+      if (isUserStartedTrigger(trigger)) {
+        markUserStartedDownload(scopeKey);
       }
-    },
-    [],
-  );
+      track(SHARED_EVENTS.OfflineBoardToggled, {
+        scopeKey,
+        requestId: getDownloadRequest(scopeKey)?.requestId,
+        enabled: true,
+        source,
+        offlineEngineEnabled: isOfflineEngineEnabled(),
+      });
+    }
+    rememberOfflineBoards(list);
+    recordDownloadRequests(
+      [...seenScopeKeys].filter((scopeKey) => !previouslyEnabled.has(scopeKey)),
+      { trigger, source, replaceDisabled: true, nudgeExposureId: options?.nudgeExposureId },
+    );
+    if (!schemaReadyRef.current) {
+      deferRequestedDownloads('schema-unready');
+    }
+  }, []);
 
   const enableBoardsOffline = useCallback(
-    (boards: UserBoard | UserBoard[], options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource }) => {
+    (boards: UserBoard | UserBoard[], options?: BoardDownloadOptions) => {
       const list = Array.isArray(boards) ? boards : [boards];
       if (list.length === 0) {
         return;
@@ -298,7 +301,7 @@ export function useBoardDownloads() {
    * start a cycle.
    */
   const armBoardsOffline = useCallback(
-    (boards: UserBoard | UserBoard[], options?: { trigger?: OfflineDownloadTrigger; source?: ToggleSource }) => {
+    (boards: UserBoard | UserBoard[], options?: BoardDownloadOptions) => {
       const list = Array.isArray(boards) ? boards : [boards];
       if (list.length === 0) {
         return;

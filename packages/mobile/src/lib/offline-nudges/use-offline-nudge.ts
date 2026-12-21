@@ -8,7 +8,7 @@
 // frame adds nothing but a re-render on every progress tick, on screens that are
 // virtualised lists (see docs/mobile/react-native-performance.md).
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { boardDownloadState } from '../../components/board-discovery/board-offline-state';
 import { useOfflineDownloadsEnabled } from '../../providers/feature-flags-provider';
@@ -23,6 +23,7 @@ import {
 } from './nudge-policy';
 import type { NudgeSurface, OfflineNudgeState } from './nudge-policy';
 import { loadNudgeState, updateNudgeState } from './nudge-storage';
+import { useNudgeExposure } from './use-nudge-exposure';
 import { trackNudgeAccepted, trackNudgeDismissed, trackNudgeShown } from './nudge-analytics';
 import type { NudgeAcceptAction, NudgeEventContext } from './nudge-analytics';
 
@@ -36,9 +37,11 @@ export type UseOfflineNudgeInput = {
    * "≥3 sends" eligibility — see `usePostSessionPrompt`.
    */
   storeReviewWillPrompt?: boolean;
+  /** Similar Climbs changes its action when the connection changes. */
+  armOnly?: boolean;
 };
 
-export type OfflineNudgeController = {
+export type OfflineNudgeController = ReturnType<typeof useNudgeExposure> & {
   /** Render the nudge. False until the persisted state has loaded. */
   visible: boolean;
   /**
@@ -46,11 +49,11 @@ export type OfflineNudgeController = {
    * caller knows: the hook can see connectivity, and connectivity is exactly
    * what lies on captive-portal wifi.
    */
-  accept: (action: NudgeAcceptAction) => void;
+  accept: (action: NudgeAcceptAction, nudgeExposureId?: string) => void;
   dismiss: (dismissKind: 'once' | 'forever') => void;
 };
 
-export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOfflineNudgeInput) {
+export function useOfflineNudge({ surface, board, storeReviewWillPrompt, armOnly }: UseOfflineNudgeInput) {
   const offlineEngineEnabled = useOfflineDownloadsEnabled();
   const [enabledBoards] = useSetting('syncEnabledBoards');
   const [autoOfflineBoards] = useSetting('autoOfflineBoards');
@@ -129,60 +132,58 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
       storeReviewWillPrompt,
     });
 
+  const offersAllBoards = surface === 'post_session' && enabledBoards.length === 0;
+  const downloadAction = surface === 'no_catalog' || armOnly ? 'armed' : 'single_board';
+  const primaryAction = surface === 'whats_new' ? 'handoff' : downloadAction;
+
   const eventContext = useMemo<NudgeEventContext | null>(
     () =>
       board && scopeKey
         ? {
             surface,
+            primaryAction,
+            offersAllBoards,
             boardType: board.boardType,
             layoutId: board.layoutId,
             scopeKey,
             downloadedBoardCount: (downloadedScopeKeys ?? []).length,
           }
         : null,
-    [surface, board, scopeKey, downloadedScopeKeys],
+    [surface, board, scopeKey, downloadedScopeKeys, primaryAction, offersAllBoards],
   );
 
-  // One impression per scope per mount. Keyed on the scope so switching boards
-  // on a live screen still counts, but a re-render never double-counts.
-  const shownScopeKeyRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!visible || !eventContext || nudgeState === null) {
-      return;
-    }
-    if (shownScopeKeyRef.current === eventContext.scopeKey) {
-      return;
-    }
-    shownScopeKeyRef.current = eventContext.scopeKey;
-    trackNudgeShown(eventContext);
-    // Stored only: `nudgeState` keeps driving visibility, so this can't retract
-    // the card it just counted.
-    const shownAtMs = Date.now();
-    persist((current) => withNudgeShown(current, surface, shownAtMs));
-    // Deliberately not re-running on `nudgeState`: recording the show writes it
-    // back, and depending on it would loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, eventContext, surface, persist]);
+  const onShown = useCallback(
+    (shown: NudgeEventContext) => {
+      trackNudgeShown(shown);
+      // Keep the mount snapshot unchanged so the cooldown starts on the next visit.
+      const shownAtMs = Date.now();
+      persist((current) => withNudgeShown(current, surface, shownAtMs));
+    },
+    [surface, persist],
+  );
+  const exposure = useNudgeExposure(visible ? eventContext : null, onShown);
 
   const accept = useCallback(
-    (action: NudgeAcceptAction) => {
-      if (eventContext) {
-        trackNudgeAccepted(eventContext, action);
+    (action: NudgeAcceptAction, nudgeExposureId = exposure.expose()) => {
+      if (!eventContext || !exposure.current()) {
+        return;
       }
+      trackNudgeAccepted({ ...eventContext, nudgeExposureId }, action);
       const acceptedAtMs = Date.now();
       const transition = (current: OfflineNudgeState) => withNudgeAccepted(current, surface, acceptedAtMs);
       persist(transition);
       // The snapshot takes the accept too, so the post-accept quiet hides the card.
       setNudgeState((current) => transition(current ?? emptyNudgeState()));
     },
-    [eventContext, surface, persist],
+    [eventContext, exposure, surface, persist],
   );
 
   const dismiss = useCallback(
     (dismissKind: 'once' | 'forever') => {
-      if (eventContext) {
-        trackNudgeDismissed(eventContext, dismissKind);
+      if (!eventContext || !exposure.current()) {
+        return;
       }
+      trackNudgeDismissed({ ...eventContext, nudgeExposureId: exposure.expose() }, dismissKind);
       const dismissedAtMs = Date.now();
       const transition = (current: OfflineNudgeState) =>
         withNudgeDismissed(current, surface, dismissKind, dismissedAtMs);
@@ -190,8 +191,8 @@ export function useOfflineNudge({ surface, board, storeReviewWillPrompt }: UseOf
       setNudgeState((current) => transition(current ?? emptyNudgeState()));
       setDismissedThisMount(true);
     },
-    [eventContext, surface, persist],
+    [eventContext, exposure, surface, persist],
   );
 
-  return { visible, accept, dismiss } satisfies OfflineNudgeController;
+  return { visible, accept, dismiss, ...exposure } satisfies OfflineNudgeController;
 }

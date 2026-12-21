@@ -1,3 +1,4 @@
+import { endedWorkoutDigest } from './workout-delivery-proof';
 import { offlineWriteFetch } from './offline-write-transport';
 import { enqueueMeasuredMutation as enqueue } from './offline-write-context';
 // Sends the phone's workout to the server (#6903) through the offline outbox:
@@ -128,8 +129,9 @@ async function queueWrite(
   input: RecordSessionWorkoutInput,
   queryClient: QueryClient,
   ownerUserId: string | null,
-  path: 'live' | 'ended',
+  source: 'live' | { endedRevision: number | undefined },
 ): Promise<SessionWorkoutWriteOutcome> {
+  const path = source === 'live' ? 'live' : 'ended';
   if (!ownerUserId) {
     noteSkippedWrite('no-owner', path);
     return 'skipped';
@@ -139,6 +141,7 @@ async function queueWrite(
     return sendDirectly(input);
   }
   const { sessionId, revision } = input;
+  const digest = source === 'live' ? undefined : await endedWorkoutDigest(ownerUserId, source.endedRevision, input);
   let queued = false;
   let ownerMismatch = false;
   try {
@@ -168,6 +171,7 @@ async function queueWrite(
             'create',
             input,
             sessionWorkoutIdempotencyKey(sessionId, revision),
+            { endedWorkoutDigest: digest },
           );
           queued = true;
         });
@@ -316,10 +320,7 @@ export async function enqueueEndedSessionWorkout(
   if (await lastCopyCovers(record, sessionWorkoutDigest(content))) {
     return 'skipped';
   }
-  return queueWrite(
-    { ...content, revision: revisionAfter(record.revision, nowMs()) },
-    queryClient,
-    ownerUserId,
-    'ended',
-  );
+  return queueWrite({ ...content, revision: revisionAfter(record.revision, nowMs()) }, queryClient, ownerUserId, {
+    endedRevision: record.revision,
+  });
 }

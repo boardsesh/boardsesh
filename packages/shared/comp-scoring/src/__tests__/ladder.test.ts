@@ -143,6 +143,71 @@ describe('rung_swapped', () => {
   });
 });
 
+describe('spare takeover order', () => {
+  // [id, spare of, position]. Each case swaps the rung climbed at position 1
+  // until no spare is left; `order` is who takes over, first to last.
+  const cases: Array<{ name: string; spares: Array<[string, string, number]>; order: string[] }> = [
+    {
+      name: 'a spare of a spare follows its parent even when its id sorts first',
+      spares: [
+        ['z-parent', 'r1', 1],
+        ['a-child', 'z-parent', 1],
+      ],
+      order: ['z-parent', 'a-child'],
+    },
+    {
+      name: 'two spares of the same rung keep id order at the same position',
+      spares: [
+        ['s-b', 'r1', 1],
+        ['s-a', 'r1', 1],
+      ],
+      order: ['s-a', 's-b'],
+    },
+    {
+      name: 'spares of the same rung go by position before id',
+      spares: [
+        ['a-late', 'r1', 3],
+        ['z-early', 'r1', 1],
+      ],
+      order: ['z-early', 'a-late'],
+    },
+    {
+      name: 'a three-deep chain hands down one level at a time',
+      spares: [
+        ['a-3', 'b-2', 1],
+        ['b-2', 'c-1', 1],
+        ['c-1', 'r1', 1],
+      ],
+      order: ['c-1', 'b-2', 'a-3'],
+    },
+    {
+      name: 'a broken spare hands over to its own spare before its sibling',
+      spares: [
+        ['s1', 'r1', 1],
+        ['s2', 'r1', 1],
+        ['c1', 's1', 1],
+      ],
+      order: ['s1', 'c1', 's2'],
+    },
+  ];
+
+  it.each(cases)('$name', ({ spares, order }) => {
+    const rungs = [
+      ...makeLadder(2, 1),
+      ...spares.map(([id, spareOfRungId, position]) => makeRung(id, position, { spareOfRungId })),
+    ];
+    const swappedOut = ['r1', ...order.slice(0, -1)];
+    const log = new EventLog();
+    for (const rungId of swappedOut) {
+      log.swap(rungId);
+    }
+    const oneTooMany = log.swap(order.at(-1) ?? '');
+    const state = fold({ ...simpleScenario(['a'], 1, 2), rungs, events: log.events });
+    expect(state.ladder[0]).toMatchObject({ rungId: order.at(-1), replacedRungIds: swappedOut });
+    expect(reasonsOf(state)).toEqual({ [oneTooMany]: 'no_spare' });
+  });
+});
+
 describe('rung_skipped', () => {
   it('cancels the goes on the rung; a climber out on it comes back', () => {
     const log = new EventLog();

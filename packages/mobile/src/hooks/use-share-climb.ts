@@ -1,9 +1,9 @@
 import { useHighlightShare } from './use-highlight-share';
+import { useShortShareLink } from './use-short-share-link';
 import { useCallback } from 'react';
 import { Share } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../providers/toast-provider';
-import { shareLink } from '../lib/share-link';
 import { buildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 import type { Climb } from '@boardsesh/shared-schema';
 import { climbShareTarget } from '../lib/climb-share-target';
@@ -76,43 +76,49 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
   const { t } = useTranslation('session');
   const openHighlight = useHighlightShare();
   const { showToast } = useToast();
-  return useCallback(async () => {
+  // Re-read the registry at tap time even if web prepared a code earlier.
+  const getTarget = useCallback(() => {
     const board = { boardName, layoutId, sizeId, setIds, angle };
     const share = climb && climbShareTarget(climb, board, mirrored);
     if (!climb || !share) {
-      return;
+      return null;
     }
     const { path, sprayVisibility } = resolveShareTarget(climb, board);
-
-    if (!path) {
-      await Share.share({ message: climb.name });
+    const url = path ? `${CLIMB_SHARE_BASE_URL}${path}` : null;
+    const isPublic = !climb.is_hidden && (sprayVisibility === null || sprayVisibility === 'public');
+    return { climb, board, url, isPublic, sprayVisibility, highlight: share.highlight };
+  }, [climb, boardName, layoutId, sizeId, setIds, angle, mirrored]);
+  const webTarget = useCallback(() => {
+    const target = getTarget();
+    return target?.isPublic ? target.url : null;
+  }, [getTarget]);
+  const shareLink = useShortShareLink(webTarget);
+  return useCallback(async () => {
+    const target = getTarget();
+    if (!target) {
       return;
     }
-
-    const url = `${CLIMB_SHARE_BASE_URL}${path}`;
-    if (openHighlight && share.highlight) {
+    const { url, highlight, sprayVisibility, isPublic, board } = target;
+    if (!url) {
+      await Share.share({ message: target.climb.name });
+      return;
+    }
+    if (openHighlight && highlight) {
       const outcome = await openHighlight({
-        target: share.highlight,
-        climbFrames: climb.frames,
+        target: highlight,
+        climbFrames: target.climb.frames,
         url,
       });
       if (outcome !== 'more') {
         return;
       }
     }
-    const fallbackOgImageUrl = buildOgImageUrl({
-      boardName,
-      layoutId,
-      sizeId,
-      setIds,
-      frames: climb.frames,
-      sprayVisibility,
-    });
+    const fallbackOgImageUrl = buildOgImageUrl({ ...board, frames: target.climb.frames, sprayVisibility });
     void prewarmShareCaches(url, fallbackOgImageUrl);
 
-    const result = await shareLink({ url, message: climb.name });
+    const result = await shareLink({ url, message: target.climb.name }, isPublic);
     if (result === 'copied') {
       showToast(t('detail.shareSuccess'), 'success');
     }
-  }, [climb, boardName, layoutId, sizeId, setIds, angle, mirrored, showToast, t, openHighlight]);
+  }, [getTarget, showToast, t, openHighlight, shareLink]);
 }

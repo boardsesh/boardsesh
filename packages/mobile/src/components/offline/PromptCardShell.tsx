@@ -15,6 +15,8 @@ import { borderRadius, spacing } from '../../theme/tokens';
 
 export type PromptCardShellProps = {
   icon: IconName;
+  viewRef?: React.Ref<React.ComponentRef<typeof View>>;
+  onLayout?: () => void;
   /** Defaults to the brand accent. */
   iconColor?: ColorValue;
   /** Already-translated. */
@@ -24,10 +26,21 @@ export type PromptCardShellProps = {
   testID?: string;
 };
 
-function PromptCardShellComponent({ icon, iconColor, title, children, style, testID }: PromptCardShellProps) {
+function PromptCardShellComponent({
+  icon,
+  iconColor,
+  title,
+  children,
+  style,
+  testID,
+  viewRef,
+  onLayout,
+}: PromptCardShellProps) {
   const { brandColors, systemColors } = useTheme();
   return (
     <View
+      ref={viewRef}
+      onLayout={onLayout}
       testID={testID}
       style={[
         styles.card,

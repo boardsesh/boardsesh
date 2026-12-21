@@ -1,0 +1,44 @@
+{
+  "$schema": "https://developers.reddit.com/schema/config-file.v1.json",
+  "name": "boardsesh-links",
+  "server": {
+    "dir": "dist/server",
+    "entry": "index.cjs"
+  },
+  "permissions": {
+    "reddit": {
+      "enable": true
+    },
+    "redis": true,
+    "media": true,
+    "http": {
+      "enable": true,
+      "domains": ["ws.boardsesh.com"]
+    }
+  },
+  "settings": {
+    "subreddit": {
+      "reply": {
+        "type": "boolean",
+        "label": "Reply to Kilter posts and preview Boardsesh climbs in posts and comments",
+        "defaultValue": false
+      },
+      "diagram": {
+        "type": "boolean",
+        "label": "Attach the Boardsesh smartlink graphic when images are allowed",
+        "defaultValue": true
+      }
+    }
+  },
+  "triggers": {
+    "onPostCreate": "/internal/kilter",
+    "onCommentCreate": "/internal/kilter"
+  },
+  "scripts": {
+    "build": "vp exec esbuild src/server.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/server/index.cjs",
+    "dev": "vp exec esbuild src/server.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/server/index.cjs --watch"
+  },
+  "dev": {
+    "subreddit": "boardsesh_links_dev"
+  }
+}
