@@ -38,6 +38,12 @@ export function gymListingState(ownerId: string, ownerHoldsClaimOrHandover: bool
   return ownerHoldsClaimOrHandover ? 'RUN_BY_GYM' : 'CLIMBER_LISTED';
 }
 
+/**
+ * Fields that read the same for every viewer, so signed-in searches take this
+ * path too. searchGyms enriches with the 'directory' scope, which already uses
+ * the anonymous board rules. Never add a viewer field (isFollowedByMe, isMember,
+ * myRole, canEdit, canGrantAccess, canClaim) or the owner's profile here.
+ */
 const DIRECTORY_FIELDS = new Set([
   'uuid',
   'slug',

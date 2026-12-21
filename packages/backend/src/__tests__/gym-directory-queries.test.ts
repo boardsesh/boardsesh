@@ -183,8 +183,29 @@ describe('public gym directory SQL', () => {
     });
   });
 
-  it('preserves viewer enrichment when a signed-in client requests directory fields', async () => {
-    await search(SEARCH_GYMS_DIRECTORY, { ...directoryInput, limit: 1 }, 'viewer');
+  it.each([{}, proximity])('gives a signed-in directory search the anonymous cards for %o', async (location) => {
+    const input = { ...directoryInput, ...location };
+    const anonymous = await search(SEARCH_GYMS_DIRECTORY, input);
+    const anonymousStatements = [...submit.mock.calls];
+    submit.mockClear();
+
+    expect(await search(SEARCH_GYMS_DIRECTORY, input, 'viewer')).toEqual(anonymous);
+    // Same four batched statements with the same parameters: nothing per gym,
+    // nothing about the viewer (no membership, follow, role or owner reads).
+    expect(submit.mock.calls).toEqual(anonymousStatements);
+    expect(submit).toHaveBeenCalledTimes(4);
+    for (const [statement, params] of submit.mock.calls) {
+      expect(statement).not.toMatch(/"(gym_members|gym_follows|community_roles|comments|users)"/);
+      expect(params).not.toContain('viewer');
+    }
+  });
+
+  it('still enriches each gym when a signed-in client selects canClaim', async () => {
+    const document = `
+      query Claimable($input: SearchGymsInput!) { searchGyms(input: $input) { gyms { uuid canClaim } } }
+    `;
+    const result = await search(document, { ...directoryInput, limit: 1 }, 'viewer');
+    expect(result?.searchGyms).toEqual({ gyms: [{ uuid: 'gym-1', canClaim: true }] });
     const readsViewerMembership = submit.mock.calls.some(
       ([statement, params]) => statement.includes('from "gym_members"') && params.includes('viewer'),
     );

@@ -116,6 +116,37 @@ it.each([false, true])(
   },
 );
 
+it('gives signed-in viewers, the gym owner included, the anonymous directory card', async () => {
+  const { uuid, ownerId, addBoard, search } = await makeGym();
+  await addBoard('kilter', 40);
+  await addBoard('kilter', 15, false);
+  await addBoard('moonboard', 25, true, true);
+  const resourceId = await addBoard('tension', 30);
+  await db.insert(resourcePrivacy).values({ kind: 'board', resourceId, ownerId, audience: 'only_me' });
+
+  // Every DIRECTORY_FIELDS entry: these selections take the batched projection.
+  const directoryFields = 'slug name address latitude longitude isClaimed listingState __typename';
+  type DirectoryPage = { totalCount: number; gyms: Record<string, unknown>[] };
+  const anonymous = (await search({}, directoryFields)) as DirectoryPage;
+  expect(anonymous.gyms).toEqual([
+    expect.objectContaining({
+      uuid,
+      isClaimed: true,
+      listingState: 'CLIMBER_LISTED',
+      boardSummaries: [{ boardType: 'kilter', angle: 40 }],
+    }),
+  ]);
+
+  for (const viewerId of [ownerId, randomUUID()]) {
+    expect(await search({}, directoryFields, viewerId)).toEqual(anonymous);
+    // canEdit forces the per-gym enrichment; its directory fields must agree.
+    expect(await search({}, `${directoryFields} canEdit`, viewerId)).toEqual({
+      totalCount: 1,
+      gyms: [{ ...anonymous.gyms[0], canEdit: viewerId === ownerId }],
+    });
+  }
+});
+
 it('keeps private boards out of filter matches and totals', async () => {
   const { ownerId, addBoard, search } = await makeGym();
   await addBoard('kilter', 40);
