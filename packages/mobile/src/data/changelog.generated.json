@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-21T19:10:46.308Z",
+  "generatedAt": "2026-12-21T21:09:55.918Z",
   "entries": [
+    {
+      "prNumber": 8973,
+      "category": "new",
+      "title": "Your gym's wall iPad follows the comp: who's up, who's out, then the podiums",
+      "mergedAt": "2026-12-21T21:06:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8973"
+    },
     {
       "prNumber": 8945,
       "category": "new",
