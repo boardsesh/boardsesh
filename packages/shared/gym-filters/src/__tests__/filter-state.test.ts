@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   EMPTY_GYM_BOARD_FILTER,
+  boardFilterShowingGym,
   clearBoardFilters,
   hasActiveBoardFilter,
   setBoardTypesFilter,
@@ -155,5 +156,41 @@ describe('generic over the carrier', () => {
     const cleared = clearBoardFilters(carrier);
     expect(cleared.page).toBe(3);
     expect(cleared.query).toBe('bristol');
+  });
+});
+
+const boards = (...boardTypes: string[]) => boardTypes.map((boardType) => ({ boardType, angle: 40 }));
+
+describe('boardFilterShowingGym', () => {
+  it('drops a board type chip the picked gym has none of', () => {
+    const filter = { boardTypes: ['kilter' as const], name: 'x' };
+    expect(boardFilterShowingGym(filter, boards('tension'))).toEqual({ name: 'x', boardTypes: undefined });
+  });
+
+  it('keeps board type chips when the gym has one of them', () => {
+    const filter: GymBoardFilter = { boardTypes: ['kilter', 'tension'] };
+    expect(boardFilterShowingGym(filter, boards('tension'))).toEqual(filter);
+  });
+
+  it('drops "two or more board types" on a gym with one type at two angles, keeps it with two types', () => {
+    const filter: GymBoardFilter = { multiBoardTypeOnly: true };
+    expect(boardFilterShowingGym(filter, boards('kilter', 'kilter')).multiBoardTypeOnly).toBeUndefined();
+    expect(boardFilterShowingGym(filter, boards('kilter', 'spray')).multiBoardTypeOnly).toBe(true);
+  });
+
+  it('clears every board filter when a layout, size or angle is set, since the listing cannot answer them', () => {
+    for (const narrow of [{ layoutIds: [1] }, { sizeIds: [10] }, { angles: [40] }]) {
+      const filter: GymBoardFilter = { boardTypes: ['kilter'], multiBoardTypeOnly: true, ...narrow };
+      expect(hasActiveBoardFilter(boardFilterShowingGym(filter, boards('kilter', 'tension')))).toBe(false);
+    }
+  });
+
+  it('clears every board filter when the gym carries no board summaries', () => {
+    const filter: GymBoardFilter = { boardTypes: ['kilter'], multiBoardTypeOnly: true };
+    expect(hasActiveBoardFilter(boardFilterShowingGym(filter, undefined))).toBe(false);
+  });
+
+  it('leaves an empty filter alone', () => {
+    expect(hasActiveBoardFilter(boardFilterShowingGym(EMPTY_GYM_BOARD_FILTER, boards()))).toBe(false);
   });
 });

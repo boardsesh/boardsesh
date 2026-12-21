@@ -150,3 +150,28 @@ export function toggleMultiBoardTypeFilter<T extends GymBoardFilter>(filter: T):
 export function clearBoardFilters<T extends GymBoardFilter>(filter: T): T & GymBoardFilter {
   return { ...clearedBelowBoardType(filter), boardTypes: undefined, multiBoardTypeOnly: undefined };
 }
+
+/**
+ * The board filter after someone picks one gym by name. Picking it is an explicit
+ * ask to see it, so a term that would hide it goes: board types it has none of,
+ * or "two or more board types" on a gym with fewer. `gymBoards` is the gym's
+ * listed board summaries: they carry its board types but not every layout, size
+ * or angle, so with any of those set, or no summaries to read, the board filter
+ * clears whole rather than guess.
+ */
+export function boardFilterShowingGym<T extends GymBoardFilter>(
+  filter: T,
+  gymBoards: readonly { boardType: string }[] | null | undefined,
+): T & GymBoardFilter {
+  if (!gymBoards || filter.layoutIds?.length || filter.sizeIds?.length || filter.angles?.length) {
+    return clearBoardFilters(filter);
+  }
+  const owned = new Set(gymBoards.map((board) => board.boardType));
+  const keepsBoardTypes = filter.boardTypes?.some((boardType) => owned.has(boardType)) ?? true;
+  const keepsMultiBoardType = !filter.multiBoardTypeOnly || owned.size > 1;
+  return {
+    ...filter,
+    boardTypes: keepsBoardTypes ? filter.boardTypes : undefined,
+    multiBoardTypeOnly: keepsMultiBoardType ? filter.multiBoardTypeOnly : undefined,
+  };
+}
