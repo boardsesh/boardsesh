@@ -1,0 +1,17 @@
+/* The lead-up card above the leaderboard, sharing the rail column. */
+.railStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-4);
+  height: 100%;
+  min-height: 0;
+}
+
+.railStack > :first-child {
+  flex-shrink: 0;
+}
+
+.railRest {
+  flex: 1;
+  min-height: 0;
+}

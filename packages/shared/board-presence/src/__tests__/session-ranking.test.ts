@@ -265,4 +265,36 @@ describe('rankSessionClimbers', () => {
     expect(withAvatar?.avatarUrl).toBe('https://example.com/avatar.png');
     expect(withoutAvatar?.avatarUrl).toBeNull();
   });
+
+  describe('excludeClimb (comp lights stay out of the session rail)', () => {
+    const history: BoardPresenceClimb[] = [
+      makeClimb({ seq: 1, climbUuid: 'comp-rung-1', sentByUserId: 'host', sentByDisplayName: 'Gym Host' }),
+      makeClimb({ seq: 2, climbUuid: 'comp-rung-2', sentByUserId: 'host', sentByDisplayName: 'Gym Host' }),
+      makeClimb({ seq: 3, climbUuid: 'free-climb', sentByUserId: 'climber', sentByDisplayName: 'Mia' }),
+    ];
+
+    it('counts every climb when no predicate is given', () => {
+      const ranked = rankSessionClimbers(history, { now: NOW });
+      expect(ranked.map((climber) => [climber.userId, climber.sendCount])).toEqual([
+        ['host', 2],
+        ['climber', 1],
+      ]);
+    });
+
+    it.each<[string, (climb: BoardPresenceClimb) => boolean, [string | null, number][]]>([
+      ['by lighting user', (climb) => climb.sentByUserId === 'host', [['climber', 1]]],
+      ['by comp climb', (climb) => climb.climbUuid.startsWith('comp-'), [['climber', 1]]],
+      [
+        'matching nothing',
+        () => false,
+        [
+          ['host', 2],
+          ['climber', 1],
+        ],
+      ],
+    ])('skips climbs the predicate matches (%s)', (_label, excludeClimb, expected) => {
+      const ranked = rankSessionClimbers(history, { now: NOW, excludeClimb });
+      expect(ranked.map((climber) => [climber.userId, climber.sendCount])).toEqual(expected);
+    });
+  });
 });

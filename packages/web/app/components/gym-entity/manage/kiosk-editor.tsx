@@ -34,6 +34,7 @@ import {
   moveBoardSlot,
   removeBoardSlot,
   serializeKioskLayout,
+  setCompsShown,
   setInstallQrEnabled,
   setKioskTheme,
   setLeaderboardEnabled,
@@ -48,6 +49,7 @@ import KioskBoardSlots, { type KioskEditorSlot } from './kiosk-board-slots';
 import KioskLayoutBadge from './kiosk-layout-badge';
 import KioskLeaderboardSettings from './kiosk-leaderboard-settings';
 import KioskInstallQrSettings from './kiosk-install-qr-settings';
+import KioskCompSettings from './kiosk-comp-settings';
 import KioskAppearanceSettings from './kiosk-appearance-settings';
 import KioskPreview from './kiosk-preview';
 import EmbedCodeDialog, { type EmbedCodeDialogState } from './embed-code-dialog';
@@ -59,6 +61,8 @@ type KioskEditorProps = {
   gymBoards: UserBoard[] | null;
   /** True when the gymBoards fetch settled into an error — renders an error state instead of an endless spinner. */
   gymBoardsLoadFailed: boolean;
+  /** True when the gym has at least one comp (none while the gym-comps flag is off). */
+  gymHasComps: boolean;
   onBack: () => void;
   /** Called with the updated kiosk after a successful save. */
   onSaved: (kiosk: GymKioskOperationResult) => void;
@@ -78,6 +82,7 @@ export default function KioskEditor({
   kiosk,
   gymBoards,
   gymBoardsLoadFailed,
+  gymHasComps,
   onBack,
   onSaved,
   onDirtyChange,
@@ -94,6 +99,9 @@ export default function KioskEditor({
   const [embedDialog, setEmbedDialog] = useState<EmbedCodeDialogState | null>(null);
 
   const isDirty = !editorStatesEqual(editorState, baselineState);
+  // The comps switch is for gyms with comps, and for a saved layout that
+  // already hides them, so that choice can always be undone.
+  const showCompSettings = gymHasComps || baselineState.hideComps;
 
   // Tell the shell about unsaved edits (tab switch / "Back to gym" guard);
   // report clean on unmount so a confirmed navigation clears the flag.
@@ -351,6 +359,22 @@ export default function KioskEditor({
               onToggle={(enabled) => applyStateChange(setInstallQrEnabled(editorState, enabled))}
             />
           </Box>
+
+          {showCompSettings ? (
+            <>
+              <Divider />
+
+              <Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1 }}>
+                  {t('manage.editor.compsHeading')}
+                </Typography>
+                <KioskCompSettings
+                  showComps={!editorState.hideComps}
+                  onToggle={(shown) => applyStateChange(setCompsShown(editorState, shown))}
+                />
+              </Box>
+            </>
+          ) : null}
         </Box>
 
         <Box sx={{ position: { md: 'sticky' }, top: { md: 'calc(var(--global-header-height) + 16px)' } }}>

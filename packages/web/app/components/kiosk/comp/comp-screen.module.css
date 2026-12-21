@@ -1,0 +1,105 @@
+/* The comp takeover fills the viewport with a 16:9 frame. Everything inside is
+ * sized in --comp-u: 1vh on a 16:9 screen, smaller on a narrower one so the
+ * frame still fits. Type is never sized in px: TV browsers report 960 to
+ * 1920 px wide. */
+.stage {
+  --comp-u: min(1vh, calc(100vw / 177.78));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--kiosk-surface);
+  color: var(--kiosk-text);
+}
+
+/* Header 8vh, main 70vh, band 22vh. */
+.frame {
+  display: grid;
+  grid-template-rows: calc(var(--comp-u) * 8) minmax(0, 1fr) calc(var(--comp-u) * 22);
+  width: calc(var(--comp-u) * 177.78);
+  height: calc(var(--comp-u) * 100);
+  overflow: hidden;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 3);
+  padding: 0 calc(var(--comp-u) * 2.5);
+  min-width: 0;
+  border-bottom: 1px solid var(--kiosk-border);
+  background: var(--kiosk-surface-raised);
+}
+
+.logo {
+  flex-shrink: 0;
+  height: calc(var(--comp-u) * 5.5);
+  width: auto;
+  max-width: calc(var(--comp-u) * 30);
+  object-fit: contain;
+}
+
+.gymName,
+.heading,
+.status {
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.gymName {
+  flex-shrink: 0;
+  max-width: calc(var(--comp-u) * 40);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.status {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 1.2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--kiosk-accent-text);
+}
+
+/* A steady dot while a climb is live: no pulsing. */
+.statusLive::before {
+  content: '';
+  width: calc(var(--comp-u) * 2);
+  height: calc(var(--comp-u) * 2);
+  border-radius: 50%;
+  background: var(--color-live);
+}
+
+/* Art column 60vh, field 111vh (COMP_FIELD_GEOMETRY). */
+.main,
+.mainWide {
+  display: grid;
+  gap: calc(var(--comp-u) * 2);
+  padding: calc(var(--comp-u) * 1.5) calc(var(--comp-u) * 2);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.main {
+  grid-template-columns: calc(var(--comp-u) * 60) minmax(0, 1fr);
+}
+
+.mainWide {
+  grid-template-columns: minmax(0, 1fr);
+}

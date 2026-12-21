@@ -1,0 +1,222 @@
+.podiums {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  min-height: 0;
+  min-width: 0;
+}
+
+.podium {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--comp-u) * 1.2);
+  min-width: 0;
+  padding: 0 calc(var(--comp-u) * 3);
+}
+
+.podium + .podium {
+  border-left: 1px solid var(--kiosk-border);
+}
+
+.division {
+  margin: 0;
+  font-size: calc(var(--comp-u) * 6);
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--kiosk-accent-text);
+}
+
+.winner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+/* Crowd tier: the winner reads from 10 m. */
+.winnerName {
+  max-width: 100%;
+  font-size: calc(var(--comp-u) * 10);
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.winnerGrade {
+  font-size: calc(var(--comp-u) * 6);
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: calc(var(--comp-u) * 1);
+  width: min(100%, calc(var(--comp-u) * 90));
+}
+
+.stepColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: calc(var(--comp-u) * 0.8);
+  min-width: 0;
+}
+
+.stepWho {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+.stepName {
+  max-width: 100%;
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stepGrade {
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 600;
+  color: var(--kiosk-text-muted);
+  white-space: nowrap;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  font-size: calc(var(--comp-u) * 8);
+  font-weight: 800;
+  border: 1px solid var(--kiosk-border);
+  border-bottom: none;
+  border-radius: var(--border-radius-md) var(--border-radius-md) 0 0;
+  background: var(--kiosk-surface-raised);
+}
+
+.stepFirst {
+  height: calc(var(--comp-u) * 20);
+  background: var(--kiosk-accent);
+  color: var(--kiosk-on-accent);
+}
+
+.stepSecond {
+  height: calc(var(--comp-u) * 14);
+}
+
+.stepThird {
+  height: calc(var(--comp-u) * 10);
+}
+
+.rest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--comp-u) * 1) calc(var(--comp-u) * 3);
+  margin: 0;
+  max-width: 100%;
+  font-size: calc(var(--comp-u) * 4);
+  color: var(--kiosk-text-muted);
+}
+
+.placeLine {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45em;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.placeNumber,
+.placeGrade {
+  font-weight: 700;
+}
+
+.placeName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The whole night: a row per category, a column per division. `safe` keeps
+ * the newest row on screen if the rows ever outgrow the area. */
+.results {
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  gap: calc(var(--comp-u) * 3);
+  min-height: 0;
+  min-width: 0;
+  padding: 0 calc(var(--comp-u) * 2);
+  overflow: hidden;
+  line-height: 1.15;
+}
+
+.resultRow {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: calc(var(--comp-u) * 30);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: calc(var(--comp-u) * 3);
+  padding-bottom: calc(var(--comp-u) * 2);
+  border-bottom: 1px solid var(--kiosk-border);
+}
+
+.resultCategory {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 800;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.resultAngle {
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 600;
+  color: var(--kiosk-text-muted);
+}
+
+.resultDivision {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.4);
+  min-width: 0;
+  font-size: calc(var(--comp-u) * 6);
+  font-weight: 700;
+}
+
+.resultDivisionName {
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--kiosk-accent-text);
+}
+
+.resultOthers {
+  display: flex;
+  gap: calc(var(--comp-u) * 2.5);
+  min-width: 0;
+  overflow: hidden;
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 500;
+  color: var(--kiosk-text-muted);
+}

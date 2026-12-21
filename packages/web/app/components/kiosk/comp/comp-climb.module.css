@@ -1,0 +1,64 @@
+/* The art column: 60vh wide on a 16:9 screen (COMP_FIELD_GEOMETRY leaves the
+ * other 111vh to the field). */
+.artColumn {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 1);
+  min-height: 0;
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 2);
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+/* Hero tier: 20vh, read from 16 m. Never shrinks, so the V-grade is never cut. */
+.gradeChip {
+  flex-shrink: 0;
+  font-size: calc(var(--comp-u) * 20);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  padding: 0 calc(var(--comp-u) * 1.5);
+  border-radius: var(--border-radius-lg);
+  background: var(--kiosk-accent);
+  color: var(--kiosk-on-accent);
+  white-space: nowrap;
+}
+
+.headingText {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.5);
+  min-width: 0;
+}
+
+.climbName {
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 700;
+  line-height: 1.1;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.climbMeta {
+  font-size: calc(var(--comp-u) * 4);
+  color: var(--kiosk-text-muted);
+  line-height: 1.15;
+}
+
+.caption {
+  flex-shrink: 0;
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
