@@ -68,7 +68,7 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
   aliases: 'board_climb_aliases',
 });
 import type { z } from 'zod';
-import { getMyClimbOpinion, ownerTickOpinions } from './climb-opinion-reads';
+import { getMyClimbOpinion, matchesOwnerClimb, ownerTickOpinions } from './climb-opinion-reads';
 import { logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
 
 import {
@@ -331,7 +331,6 @@ export const tickQueries = {
       throw err;
     };
 
-    // Build query conditions
     const conditions = [
       eq(dbSchema.boardseshTicks.userId, userId),
       eq(dbSchema.boardseshTicks.boardType, input.boardType),
@@ -340,7 +339,7 @@ export const tickQueries = {
     ];
 
     if (input.climbUuids && input.climbUuids.length > 0) {
-      conditions.push(inArray(dbSchema.boardseshTicks.climbUuid, input.climbUuids));
+      conditions.push(matchesOwnerClimb(input.climbUuids));
     }
 
     const opinions = ownerTickOpinions();
@@ -368,8 +367,6 @@ export const tickQueries = {
           eq(dbSchema.boardClimbs.boardType, input.boardType),
         ),
       )
-      // Boardsesh grade for this tick's climb at the tick's OWN angle (aliases
-      // resolved via the join above). LEFT JOIN so an ungraded climb still returns.
       .leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN)
       .leftJoin(dbSchema.boardClimbRatings, opinions.join)
       .where(and(...conditions))
@@ -422,7 +419,7 @@ export const tickQueries = {
         uuid: tick.uuid,
         userId: tick.userId,
         boardType: tick.boardType,
-        climbUuid: tick.climbUuid,
+        climbUuid: currentOpinion?.climbUuid ?? tick.climbUuid,
         climbRevision: tick.climbRevision,
         angle: tick.angle,
         isMirror: tick.isMirror,
