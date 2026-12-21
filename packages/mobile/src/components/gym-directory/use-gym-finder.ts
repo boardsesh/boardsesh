@@ -10,76 +10,20 @@
 // to make it active. Only the frame differs, so the frame is the only thing
 // each shell owns; the one thing the hook needs back from it is how to bring a
 // row into view after a pin tap (`revealRow`).
+//
+// This hook only composes three focused ones, called in dependency order:
+//  - `useGymFinderData`: the filter, the view centre and the gyms loaded around it;
+//  - `useGymFinderSelection`: the open gym, the camera, and what a pick does;
+//  - `useGymFinderSearch`: the field, its gym suggestions, and its picks.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { BoardName, Gym, PlaceSuggestion, UserBoard } from '@boardsesh/shared-schema';
-import type { GymFinderGym } from '@boardsesh/graphql/operations';
-import { looksLikePostcode } from '@boardsesh/gym-finder';
-import {
-  gymClaimCtaClicked,
-  gymFinderGymPicked,
-  gymFinderSearchUsed,
-  type GymFinderSearchKind,
-} from '@boardsesh/analytics';
-import { boardFilterShowingGym, placeSuggestionLabel } from '@boardsesh/gym-filters';
-import { useIsBoardTypeVisible } from '../../hooks/use-board-visibility';
-import { useGym } from '../../lib/graphql/hooks';
-import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
+import { useEffect, useRef } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useDeviceLocation } from '../../lib/use-device-location';
 import { useDistanceLabel } from '../../lib/gym-finder-distance';
-import { useGymBoards } from '../../lib/graphql/hooks/use-gym-boards';
-import { useActiveBoard } from '../../lib/graphql/use-active-board';
-import { useDeviceLocation, type Coords } from '../../lib/use-device-location';
-import { useGeocodePlace } from '../../lib/use-place-search';
-import { useDiscoverySearch } from '../../lib/use-discovery-search';
-import { useRetainedQueryData } from '../../lib/use-retained-query-data';
-import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
-import { hapticSelection } from '../../lib/haptics';
-import { track } from '../../lib/analytics';
-import { resolveBoardReturnTo } from '../../lib/boards/board-return-to';
-import { useActivateBoard } from '../../lib/boards/use-activate-board';
-import { useBoardPickerAnalytics } from '../../lib/boards/use-board-picker-analytics';
-import { isNoBoardEntry } from '../../lib/boards/first-board-mode';
-import {
-  DEFAULT_WALL_FINDER_FILTER,
-  buildLayoutOptions,
-  buildSizeOptions,
-  clearWallFinderChipFilters,
-  initialWallFinderFilter,
-  toggleBoardTypeFilter,
-  toggleLayoutFilter,
-  toggleMultiBoardTypeFilter,
-  toggleSizeFilter,
-  type WallFinderFilter,
-} from '../../lib/wall-finder-filter';
-import { gymEditHref, gymPageHref, type GymPageStack } from '../gym-page/gym-page-route';
-import { useGymRouteStack } from '../gym-page/use-gym-route-stack';
-import type { GymMapHandle } from './GymMap';
-import { zoomedInToSearch } from './map-search-zoom';
-import { boardTypesFromSummaries, filterBoardsByChips, gymMapMarkers, type FinderGym } from './gym-list-rows';
+import { useGymFinderData } from './use-gym-finder-data';
 import { useGymFinderRows } from './use-gym-finder-rows';
-import { useGymNameSuggestions } from './use-gym-name-suggestions';
-
-// How long the camera must be still after a pan before we re-query the new
-// viewport, and how far it must have moved to bother. The radius queried is
-// 50km, so a sub-~4km nudge isn't worth a refetch — and the threshold also
-// absorbs the programmatic camera settle after a place search so it doesn't
-// read as a user pan.
-const MIN_MOVE_DEG = 0.04;
-/**
- * Every gym finder event from here says where it came from. Both shells are the
- * gym map: the board picker's opening events already tell a map opened from the
- * picker (`gym_finder_from_picker`) from one opened from Home.
- */
-const FINDER_SURFACE = 'gyms_map';
-const NO_GYMS: readonly GymFinderGym[] = [];
-
-function movedEnough(first: Coords, second: Coords): boolean {
-  const latitudeDelta = first.latitude - second.latitude;
-  const longitudeDelta = first.longitude - second.longitude;
-  return latitudeDelta * latitudeDelta + longitudeDelta * longitudeDelta >= MIN_MOVE_DEG * MIN_MOVE_DEG;
-}
+import { useGymFinderSearch } from './use-gym-finder-search';
+import { useGymFinderSelection } from './use-gym-finder-selection';
 
 export type UseGymFinderOptions = {
   /**
@@ -96,14 +40,11 @@ export type UseGymFinderOptions = {
 };
 
 export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFinderOptions) {
-  const router = useRouter();
-  const stack: GymPageStack = useGymRouteStack();
   // A climber who says no to the prompt may ask again from the card: Android's
   // second ask, or Settings once only Settings can turn it on. Coming back
   // from Settings (the card's, or the quiet Use my location's) reads the
   // permission again, so a grant there centres the map with no second tap.
   const location = useDeviceLocation({ retryAfterDenial: true, rereadWhenActive: true });
-  const { geocode, isGeocoding } = useGeocodePlace();
   const { returnTo, source, from, boardType } = useLocalSearchParams<{
     returnTo?: string;
     source?: string;
@@ -111,127 +52,9 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     /** The picker's "Search gyms" for a board it heard: open filtered to its type. */
     boardType?: string;
   }>();
-  const boardReturnTo = resolveBoardReturnTo(returnTo);
-  // Pushed from the onboarding picker, which forwards its `source`: a gym pick
-  // there is the activation bind, same as a pick on `/boards` itself.
-  const fromOnboarding = source === 'onboarding';
-  const { data: activeBoard, isError: boardRestoreFailed } = useActiveBoard();
-  // `from=picker` means the picker pushed this screen and already counted the
-  // opening. Home and My gyms push it bare, so those entries count their own
-  // opening under `source: 'gym_finder'`.
-  const trackBoardSelection = useBoardPickerAnalytics({
-    activeBoard,
-    restoreFailed: boardRestoreFailed,
-    returnTo: boardReturnTo,
-    fromOnboarding,
-    surface: from === 'picker' ? 'gym_finder_from_picker' : 'gym_finder',
-    // Climbs' "Pick your board" picker forwards `source=no_board`; its gym picks
-    // count under that source, as the picker's own picks do.
-    fromNoBoard: isNoBoardEntry({ source }),
-  });
-  // The same bind as every other picker: write first, then the pick event, then
-  // leave, then follow the board so it lands in Your boards (and offer it
-  // offline). Its own copy used to skip the event and the first-run close-out.
-  const activateBoard = useActivateBoard({
-    source: fromOnboarding ? 'onboarding' : undefined,
-    returnTo: boardReturnTo,
-    onBound: trackBoardSelection,
-  });
-  const [expandedGymUuid, setExpandedGymUuid] = useState<string | null>(null);
-  const expandedGymUuidRef = useRef(expandedGymUuid);
-  expandedGymUuidRef.current = expandedGymUuid;
-  // The selected gym/board mirrors the map pin and drives the row accent. Set by a
-  // row tap (→ recenter the map) or a pin tap (→ scroll the row into view).
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  // When the native map can't render at all, lay out as a list-only surface.
-  const [mapAvailable, setMapAvailable] = useState(mapAvailableOnOpen);
-  const [mapAttempt, setMapAttempt] = useState(0);
-  const mapRef = useRef<GymMapHandle>(null);
-  // The gym an ownership claim is being started for. Set from an expanded row's
-  // "Claim this gym" action; the ClaimGymSheet is mounted per-target so its form
-  // starts clean each open, and cleared when the sheet fully dismisses.
-  const [claimTargetGym, setClaimTargetGym] = useState<Gym | null>(null);
-  const claimSheetRef = useRef<ManagedSheetHandle>(null);
 
-  // `inputText` is the raw field; `appliedFilter` is the applied filter sent to the
-  // backend (name + the board-type chips' selected `boardTypes`).
-  // `viewCenter` is the authoritative map/query center (a searched place or a panned
-  // location); `searchLabel` drives the "Showing X" caption. Filters apply on submit
-  // so typing doesn't fire a request per keystroke.
-  const [inputText, setInputText] = useState('');
-  const isBoardTypeVisible = useIsBoardTypeVisible();
-  const [storedFilter, setAppliedFilter] = useState<WallFinderFilter>(() => initialWallFinderFilter(boardType));
-  const appliedFilter = useMemo(() => {
-    if (!storedFilter.boardTypes?.some((type) => !isBoardTypeVisible(type))) {
-      return storedFilter;
-    }
-    const boardTypes = storedFilter.boardTypes.filter(isBoardTypeVisible);
-    return { ...clearWallFinderChipFilters(storedFilter), boardTypes };
-  }, [storedFilter, isBoardTypeVisible]);
-  if (storedFilter !== appliedFilter) {
-    setAppliedFilter(appliedFilter);
-  }
-  const appliedFilterRef = useRef(appliedFilter);
-  appliedFilterRef.current = appliedFilter;
-  const [viewCenter, setViewCenter] = useState<Coords | null>(null);
-  const [searchLabel, setSearchLabel] = useState<string | null>(null);
-  // The town or postcode behind `searchLabel` (null when it names a picked gym): rows measure from it.
-  const [searchedPlace, setSearchedPlace] = useState<Coords | null>(null);
-
-  // A chosen view (searched or panned) wins; fall back to the device fix.
-  const center = viewCenter ?? location.coords ?? null;
-
-  // Refs mirror state so the stable, debounced region handler reads fresh values
-  // without being torn down and rebuilt on every pan.
-  const viewCenterRef = useRef(viewCenter);
-  viewCenterRef.current = viewCenter;
-  const locationCoordsRef = useRef(location.coords);
-  locationCoordsRef.current = location.coords;
-  // The target of the last programmatic camera move (place search / reset). The
-  // resulting onCameraMove settle near this point must NOT be read as a user pan.
-  const programmaticTargetRef = useRef<Coords | null>(null);
-  const searchGenerationRef = useRef(0);
-  // Gym Finder Search Used: once per kind per visit.
-  const searchUsedRef = useRef(new Set<GymFinderSearchKind>());
-  const reportSearchUsed = useCallback((kind: GymFinderSearchKind) => {
-    if (searchUsedRef.current.has(kind)) {
-      return;
-    }
-    searchUsedRef.current.add(kind);
-    const event = gymFinderSearchUsed({ surface: FINDER_SURFACE, kind });
-    track(event.name, event.properties);
-  }, []);
-
-  // The zoom of the last camera move: zoomed out past a region (the world view
-  // with location off, or back out to it), a pan is no place to search around.
-  const cameraZoomRef = useRef<number | undefined>(undefined);
-  const resolveCameraCenter = useCallback((next: Coords, current: Coords | null) => {
-    const target = programmaticTargetRef.current;
-    if (target && !movedEnough(next, target)) {
-      programmaticTargetRef.current = null;
-      return current;
-    }
-    if (!zoomedInToSearch(cameraZoomRef.current, current !== null)) {
-      return current;
-    }
-    if (current && !movedEnough(next, current)) {
-      return current;
-    }
-    programmaticTargetRef.current = null;
-    setViewCenter(next);
-    setSearchLabel(null);
-    return next;
-  }, []);
-  const { search, isDebouncing, cameraMoved, resetSearch } = useDiscoverySearch(center, appliedFilter, {
-    resolveCameraCenter,
-  });
-  const handleRegionChange = useCallback(
-    (coords: Coords, zoom?: number) => {
-      cameraZoomRef.current = zoom;
-      cameraMoved(coords);
-    },
-    [cameraMoved],
-  );
+  const distanceLabel = useDistanceLabel();
+  const data = useGymFinderData({ deviceCoords: location.coords, initialBoardType: boardType });
 
   // On open, use location only if the climber already allowed it: the map and
   // nearby queries default to it. Never the system prompt here; that comes
@@ -243,446 +66,89 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     void requestLocationIfAllowedRef.current();
   }, []);
 
-  useEffect(
-    () => () => {
-      searchGenerationRef.current += 1;
-    },
-    [],
-  );
+  const selection = useGymFinderSelection({
+    revealRow,
+    mapAvailableOnOpen,
+    route: { returnTo, source, from },
+    location,
+    data,
+  });
+  const search = useGymFinderSearch({ deviceCoords: location.coords, distanceLabel, data, selection });
 
-  // Gyms only: standalone boards left the finder (the picker's Near you shelf
-  // lists them), so a pan no longer spends the 20-a-minute board search.
-  const gymQuery = useGymFinderGyms(search.center, search.filter);
-  const gymConnection = useRetainedQueryData(gymQuery);
-  const gymsLoading = gymQuery.isLoading;
-  const isUpdating = isDebouncing || gymQuery.isFetching;
-  const lookupFailed = !isUpdating && gymQuery.isError;
-  const { refetch: refetchGyms } = gymQuery;
-  const retrySearch = useCallback(() => {
-    if (search.center !== null || search.filter.name?.trim()) {
-      void refetchGyms();
-    }
-  }, [refetchGyms, search.center, search.filter.name]);
-
-  const gyms = useMemo<FinderGym[]>(
-    () =>
-      (gymConnection?.gyms ?? [])
-        .map((gym) => ({ ...gym, boardTypes: boardTypesFromSummaries(gym).filter(isBoardTypeVisible) }))
-        .filter((gym) => !search.filter.multiBoardTypeOnly || gym.boardTypes.length > 1),
-    [gymConnection?.gyms, isBoardTypeVisible, search.filter.multiBoardTypeOnly],
-  );
-  // The page holds the 50 closest; say so when more matched (a name search
-  // without a centre is not "closest", so it says nothing).
-  const truncatedTotal =
-    search.center !== null && gymConnection && gymConnection.totalCount > gymConnection.gyms.length
-      ? gymConnection.totalCount
-      : null;
-
-  const markers = useMemo(() => gymMapMarkers(gyms), [gyms]);
-
-  // The expanded gym's own linked boards, and its full record (who may claim or
-  // edit it, its website): read for that one gym, never for the whole page.
-  // A failed roster counts as settled, so the row never spins forever.
-  const { data: gymRoster, isPending: gymRosterPending } = useGymBoards(expandedGymUuid);
-  const { data: expandedGymDetail } = useGym(expandedGymUuid);
-  const expandedGymRosterPending = expandedGymUuid != null && gymRosterPending;
-  const expandedGymRoster = useMemo(
-    () => (gymRoster ? filterBoardsByChips(gymRoster, search.filter) : undefined),
-    [gymRoster, search.filter],
-  );
-
-  // Distance from the searched town while it is shown (the list is sorted around
-  // it), else from the climber, else from a picked gym; never from a pan.
-  const distanceLabel = useDistanceLabel();
   const rows = useGymFinderRows({
-    gyms,
-    expandedGymUuid,
-    expandedGymBoards: expandedGymRoster,
-    expandedGymBoardsPending: expandedGymRosterPending,
-    expandedGymDetail: expandedGymDetail ?? null,
-    selectedId,
-    gymsLoading,
-    loadFailed: lookupFailed,
-    onRetry: retrySearch,
-    truncatedTotal,
-    distanceOrigin: searchLabel === null ? location.coords : (searchedPlace ?? location.coords ?? viewCenter),
+    gyms: data.gyms,
+    expandedGymUuid: selection.expandedGymUuid,
+    expandedGymBoards: selection.expandedGymRoster,
+    expandedGymBoardsPending: selection.expandedGymRosterPending,
+    expandedGymDetail: selection.expandedGymDetail,
+    selectedId: selection.selectedId,
+    gymsLoading: data.gymsLoading,
+    loadFailed: data.lookupFailed,
+    onRetry: data.retrySearch,
+    truncatedTotal: data.truncatedTotal,
+    distanceOrigin: search.distanceOrigin,
     distanceLabel,
   });
 
-  const gymSuggestions = useGymNameSuggestions({
-    text: inputText,
-    enabled: searchLabel === null,
-    loadedGyms: gymConnection?.gyms ?? NO_GYMS,
-    origin: location.coords ?? center,
-    distanceLabel,
-  });
+  const hasNameFilter = Boolean(data.appliedFilter.name?.trim());
 
-  // Nested filter chips, derived from board-constants so they're deterministic
-  // and don't vanish as the user narrows. Layouts appear once a single board type
-  // is chosen; sizes once a single layout is chosen (both gated inside the
-  // builders, which return [] otherwise).
-  const layoutOptions = useMemo(() => buildLayoutOptions(appliedFilter), [appliedFilter]);
-  const sizeOptions = useMemo(() => buildSizeOptions(appliedFilter), [appliedFilter]);
-
-  // Move the camera to a point we chose (search result / reset) and remember the
-  // target so its settle is ignored by the pan handler.
-  const moveCameraTo = useCallback((coords: Coords) => {
-    programmaticTargetRef.current = coords;
-    mapRef.current?.setCenter(coords);
-  }, []);
-
-  // Drop a chosen city: back to the climber's fix, or out to the world when
-  // there is none. The list and the map move together.
-  const leaveSelectedPlace = useCallback(
-    (filter: WallFinderFilter) => {
-      setSearchLabel(null);
-      setViewCenter(null);
-      setExpandedGymUuid(null);
-      setSelectedId(null);
-      const deviceCoords = locationCoordsRef.current;
-      resetSearch({ center: deviceCoords ?? null, filter });
-      if (deviceCoords) {
-        moveCameraTo(deviceCoords);
-      } else {
-        programmaticTargetRef.current = null;
-        mapRef.current?.showWorld();
-      }
-    },
-    [moveCameraTo, resetSearch],
-  );
-
-  const onSelectPlace = useCallback(
-    (place: PlaceSuggestion) => {
-      searchGenerationRef.current += 1;
-      const coords = { latitude: place.latitude, longitude: place.longitude };
-      const label = placeSuggestionLabel(place);
-      const filter = { ...appliedFilterRef.current, name: undefined };
-      setInputText(label);
-      setExpandedGymUuid(null);
-      setSelectedId(null);
-      setViewCenter(coords);
-      setSearchLabel(label);
-      setSearchedPlace(coords);
-      setAppliedFilter(filter);
-      resetSearch({ center: coords, filter });
-      moveCameraTo(coords);
-      reportSearchUsed('town');
-    },
-    [moveCameraTo, resetSearch, reportSearchUsed],
-  );
-
-  const onChangeSearchText = useCallback(
-    (text: string) => {
-      searchGenerationRef.current += 1;
-      setInputText(text);
-      // Editing a selected city must not leave its invisible geographic filter
-      // attached to a later gym-name search (native gets town suggestions too).
-      if (searchLabel !== null) {
-        leaveSelectedPlace(appliedFilterRef.current);
-      }
-    },
-    [searchLabel, leaveSelectedPlace],
-  );
-
-  // A gym picked from the suggestions (or Enter on the first one): look around it,
-  // open, minus any chip that hides it. One without a pin opens its own page.
-  const onSelectGym = useCallback(
-    (gym: GymFinderGym) => {
-      searchGenerationRef.current += 1;
-      reportSearchUsed('name');
-      if (!Number.isFinite(gym.latitude) || !Number.isFinite(gym.longitude)) {
-        hapticSelection();
-        router.push(gymPageHref(gym.uuid, stack, returnTo));
-        return;
-      }
-      const coords = { latitude: gym.latitude as number, longitude: gym.longitude as number };
-      const filter = boardFilterShowingGym({ ...appliedFilterRef.current, name: undefined }, gym.boardSummaries);
-      setInputText(gym.name);
-      setViewCenter(coords);
-      setSearchLabel(gym.name);
-      setSearchedPlace(null);
-      setAppliedFilter(filter);
-      setExpandedGymUuid(gym.uuid);
-      setSelectedId(gym.uuid);
-      resetSearch({ center: coords, filter });
-      moveCameraTo(coords);
-    },
-    [moveCameraTo, resetSearch, reportSearchUsed, router, stack, returnTo],
-  );
-
-  const activate = useCallback(
-    (board: UserBoard) => {
-      // The map's section; a wall on it has no place in a list to report.
-      void activateBoard(board, { pickSource: 'gym_finder', section: 'map' });
-    },
-    [activateBoard],
-  );
-
-  // Edit a board / gym the viewer can edit (the row only renders the pencil when
-  // `canEdit`). The board editor already loads any board by uuid and unlocks its
-  // config for moderators. `/boards/edit` is the picker's own screen: from the
-  // root map it opens the picker on it, from the picker's copy it pushes there.
-  const onEditBoard = useCallback(
-    (board: UserBoard) => {
-      hapticSelection();
-      router.push({ pathname: '/boards/edit', params: { boardUuid: board.uuid } });
-    },
-    [router],
-  );
-
-  // The gym editor in this screen's own stack, never a sheet on the picker.
-  const onEditGym = useCallback(
-    (gym: FinderGym) => {
-      hapticSelection();
-      router.push(gymEditHref(gym.uuid, stack));
-    },
-    [router, stack],
-  );
-
-  // Start an ownership claim from an expanded gym row (reaches the non-editor
-  // owner the edit-screen entry can't). Stash the target; the effect below
-  // presents once the per-target sheet has mounted.
-  const onClaimGym = useCallback((gym: Gym) => {
-    hapticSelection();
-    // The row only offers it on `canClaim`, which needs an account.
-    const event = gymClaimCtaClicked({ placement: 'app-gym-list', viewerState: 'signed-in', gymUuid: gym.uuid });
-    track(event.name, event.properties);
-    setClaimTargetGym(gym);
-  }, []);
-
-  useEffect(() => {
-    if (claimTargetGym) {
-      claimSheetRef.current?.present();
-    }
-  }, [claimTargetGym]);
-
-  // "See gym" on an expanded row: the gym's own page, in this screen's stack. It
-  // carries the return tab, so a board picked there lands where a pick on the
-  // map would.
-  const onOpenGym = useCallback(
-    (gym: FinderGym) => {
-      hapticSelection();
-      router.push(gymPageHref(gym.uuid, stack, returnTo));
-    },
-    [router, stack, returnTo],
-  );
-
-  const onClaimSheetClosed = useCallback(() => setClaimTargetGym(null), []);
-
-  // Tap/expand a gym row: toggle its boards, select it, and recenter the map on it
-  // (no-op when the map is blank — the row just expands).
-  const onPressGym = useCallback(
-    (gym: FinderGym) => {
-      // Opening a gym is choosing it; folding it away again is not.
-      if (expandedGymUuidRef.current !== gym.uuid) {
-        const event = gymFinderGymPicked({ surface: FINDER_SURFACE, section: 'list' });
-        track(event.name, event.properties);
-      }
-      setExpandedGymUuid((previous) => (previous === gym.uuid ? null : gym.uuid));
-      setSelectedId(gym.uuid);
-      if (gym.latitude != null && gym.longitude != null) {
-        moveCameraTo({ latitude: gym.latitude, longitude: gym.longitude });
-      }
-    },
-    [moveCameraTo],
-  );
-
-  // Latest gyms for the marker-tap handler without rebuilding it (and re-rendering
-  // the map) on every refetch.
-  const gymsRef = useRef(gyms);
-  gymsRef.current = gyms;
-  const revealRowRef = useRef(revealRow);
-  revealRowRef.current = revealRow;
-
-  // Tap a map pin: select it, bring its row into view and expand it if it's a
-  // gym. Pure map→list polish — every selection is also reachable by scrolling
-  // the list.
-  const onMarkerPress = useCallback((id: string) => {
-    setSelectedId(id);
-    const isGym = gymsRef.current.some((gym) => gym.uuid === id);
-    if (isGym && expandedGymUuidRef.current !== id) {
-      const event = gymFinderGymPicked({ surface: FINDER_SURFACE, section: 'map_pin' });
-      track(event.name, event.properties);
-    }
-    if (isGym) {
-      setExpandedGymUuid(id);
-      revealRowRef.current(`gym:${id}`);
-    }
-  }, []);
-
-  const handleMapUnavailable = useCallback(() => setMapAvailable(false), []);
-  const handleMapReady = useCallback(() => setMapAvailable(true), []);
-  const retryMap = useCallback(() => {
-    setMapAvailable(true);
-    setMapAttempt((attempt) => attempt + 1);
-  }, []);
-
-  // Enter with no suggestion to take (the field takes row 1 when it shows one):
-  // a postcode goes to the OS geocoder, since our gazetteer holds towns only;
-  // anything else filters gyms by name around the current spot. Typed text
-  // never goes to the geocoder first: that sent "Euston" to Australia.
-  const onSubmitSearch = useCallback(async () => {
-    const generation = ++searchGenerationRef.current;
-    const text = inputText.trim();
-    setExpandedGymUuid(null);
-    setSelectedId(null);
-    if (!text) {
-      setSearchLabel(null);
-      setAppliedFilter(DEFAULT_WALL_FINDER_FILTER);
-      resetSearch({
-        center: viewCenterRef.current ?? locationCoordsRef.current ?? null,
-        filter: DEFAULT_WALL_FINDER_FILTER,
-      });
-      return;
-    }
-    if (searchLabel !== null) {
-      // The chosen city is already applied. Submitting its display label must
-      // not reinterpret it as a gym name.
-      return;
-    }
-    // Expo's geocoder is native-only.
-    const coords = Platform.OS !== 'web' && looksLikePostcode(text) ? await geocode(text) : null;
-    if (generation !== searchGenerationRef.current) {
-      return;
-    }
-    if (coords) {
-      setViewCenter(coords);
-      setSearchLabel(text);
-      setSearchedPlace(coords);
-      const filter = { ...appliedFilterRef.current, name: undefined };
-      setAppliedFilter(filter);
-      resetSearch({ center: coords, filter });
-      moveCameraTo(coords);
-      reportSearchUsed('town');
-    } else {
-      const filter = { ...appliedFilterRef.current, name: text };
-      setAppliedFilter(filter);
-      resetSearch({ center: viewCenterRef.current ?? locationCoordsRef.current ?? null, filter });
-      reportSearchUsed('name');
-    }
-  }, [inputText, geocode, moveCameraTo, resetSearch, searchLabel, reportSearchUsed]);
-
-  // Clear everything and snap back to the device location.
-  const clearSearch = useCallback(() => {
-    searchGenerationRef.current += 1;
-    setInputText('');
-    setAppliedFilter(DEFAULT_WALL_FINDER_FILTER);
-    leaveSelectedPlace(DEFAULT_WALL_FINDER_FILTER);
-  }, [leaveSelectedPlace]);
-
-  // Chip toggles update immediately; the complete search input is debounced and
-  // are orthogonal to a place search (a place relocates, it isn't a filter term).
-  // The nested-tier clearing (layouts are board-type-scoped, sizes are
-  // layout-scoped) lives in the pure helpers so it stays unit-testable.
-  const onToggleBoardType = useCallback((boardName: BoardName) => {
-    setAppliedFilter((previous) => toggleBoardTypeFilter(previous, boardName));
-  }, []);
-
-  const onToggleLayout = useCallback((layoutId: number) => {
-    setAppliedFilter((previous) => toggleLayoutFilter(previous, layoutId));
-  }, []);
-
-  const onToggleSize = useCallback((sizeIds: number[]) => {
-    setAppliedFilter((previous) => toggleSizeFilter(previous, sizeIds));
-  }, []);
-
-  const onToggleMultiBoardType = useCallback(() => {
-    setAppliedFilter((previous) => toggleMultiBoardTypeFilter(previous));
-  }, []);
-
-  // The chip-row "Clear" wipes every chip filter but leaves the name/place search
-  // and viewport alone (the search field has its own clear).
-  const onClearFilters = useCallback(() => {
-    setAppliedFilter((previous) => clearWallFinderChipFilters(previous));
-  }, []);
-
-  const closeScreen = useCallback(() => {
-    if (router.canGoBack()) {
-      router.back();
-    } else {
-      router.dismissTo(boardReturnTo);
-    }
-  }, [router, boardReturnTo]);
-
-  // The map mounts once there is somewhere to look: a fix, a city, or location
-  // settled as off (then it opens on the whole world). Once up it stays up, so
-  // dropping a city flies the camera instead of tearing the map down.
-  const locationOff = location.status === 'denied' || location.status === 'unavailable';
-  const [mapMounted, setMapMounted] = useState(false);
-  const showMap = mapMounted || center !== null || locationOff;
-  // A map that opened without a fix flies to the climber once one arrives.
-  const mapOpenedWithoutFixRef = useRef(false);
-  useEffect(() => {
-    if (!showMap || mapMounted) {
-      return;
-    }
-    mapOpenedWithoutFixRef.current = center === null;
-    setMapMounted(true);
-  }, [showMap, mapMounted, center]);
-  useEffect(() => {
-    if (!location.coords || !mapOpenedWithoutFixRef.current || viewCenterRef.current !== null) {
-      return;
-    }
-    mapOpenedWithoutFixRef.current = false;
-    moveCameraTo(location.coords);
-  }, [location.coords, moveCameraTo]);
-
-  const hasNameFilter = Boolean(appliedFilter.name?.trim());
-
+  // A plain object, as before: `location` is a fresh object every render, and
+  // both shells read fields, never the object's identity. The three hooks'
+  // own results are memoized.
   return {
     location,
-    center,
+    center: data.center,
     // map
-    mapRef,
-    showMap,
-    mapAvailable,
-    mapAttempt,
-    markers,
-    selectedId,
-    handleRegionChange,
-    onMarkerPress,
-    handleMapUnavailable,
-    handleMapReady,
-    retryMap,
+    mapRef: selection.mapRef,
+    showMap: selection.showMap,
+    mapAvailable: selection.mapAvailable,
+    mapAttempt: selection.mapAttempt,
+    markers: data.markers,
+    selectedId: selection.selectedId,
+    handleRegionChange: data.handleRegionChange,
+    onMarkerPress: selection.onMarkerPress,
+    handleMapUnavailable: selection.handleMapUnavailable,
+    handleMapReady: selection.handleMapReady,
+    retryMap: selection.retryMap,
     // list
     rows,
-    onPressGym,
-    activate,
-    onEditBoard,
-    onEditGym,
-    onClaimGym,
-    onOpenGym,
+    onPressGym: selection.onPressGym,
+    activate: selection.activate,
+    onEditBoard: selection.onEditBoard,
+    onEditGym: selection.onEditGym,
+    onClaimGym: selection.onClaimGym,
+    onOpenGym: selection.onOpenGym,
     // search
-    inputText,
-    searchLabel,
-    isGeocoding,
-    onChangeSearchText,
-    onSubmitSearch,
-    onSelectPlace,
-    clearSearch,
-    onSelectGym,
-    gymSuggestions,
-    isUpdating,
+    inputText: search.inputText,
+    searchLabel: search.searchLabel,
+    isGeocoding: search.isGeocoding,
+    onChangeSearchText: search.onChangeSearchText,
+    onSubmitSearch: search.onSubmitSearch,
+    onSelectPlace: search.onSelectPlace,
+    clearSearch: search.clearSearch,
+    onSelectGym: search.onSelectGym,
+    gymSuggestions: search.gymSuggestions,
+    isUpdating: data.isUpdating,
     // With gyms on screen a failed refresh is the status pill; with none, the error row.
-    refreshFailed: lookupFailed && gyms.length > 0,
-    retrySearch,
+    refreshFailed: data.lookupFailed && data.gyms.length > 0,
+    retrySearch: data.retrySearch,
     // filters: only meaningful once there is a place to query
-    filtersShown: center !== null || hasNameFilter,
-    appliedFilter,
-    layoutOptions,
-    sizeOptions,
-    onToggleBoardType,
-    onToggleLayout,
-    onToggleSize,
-    onToggleMultiBoardType,
-    onClearFilters,
+    filtersShown: data.center !== null || hasNameFilter,
+    appliedFilter: data.appliedFilter,
+    layoutOptions: data.layoutOptions,
+    sizeOptions: data.sizeOptions,
+    onToggleBoardType: data.onToggleBoardType,
+    onToggleLayout: data.onToggleLayout,
+    onToggleSize: data.onToggleSize,
+    onToggleMultiBoardType: data.onToggleMultiBoardType,
+    onClearFilters: data.onClearFilters,
     // nowhere to look yet: the location prompt stands in for the list
-    locationPromptShown: center === null && !hasNameFilter,
+    locationPromptShown: data.center === null && !hasNameFilter,
     // claim
-    claimTargetGym,
-    claimSheetRef,
-    onClaimSheetClosed,
-    closeScreen,
+    claimTargetGym: selection.claimTargetGym,
+    claimSheetRef: selection.claimSheetRef,
+    onClaimSheetClosed: selection.onClaimSheetClosed,
+    closeScreen: selection.closeScreen,
   };
 }
 
