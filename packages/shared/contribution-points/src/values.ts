@@ -10,7 +10,7 @@
  * tier and points both come from the version in force at its signup-month
  * cohort's start (`referralPriceFor`).
  */
-import type { LiveContributionKind, ReferralKind } from './kinds';
+import { COMMUNITY_BUILDER, type LiveContributionKind, type ReferralKind } from './kinds';
 import { utcMonthStart } from './time';
 
 /** One taper step: invitees at `fromPosition` and later (until the next step) earn these. */
@@ -47,8 +47,10 @@ export type RewardConfig = Readonly<{
   referralTiers: readonly ReferralTier[];
   /**
    * Points one inviter may earn from one signup-month cohort, or null for no
-   * ceiling (owner decision 6, option a). Rows count in position order,
-   * activation before retention; the crossing row is trimmed to the remainder.
+   * ceiling (owner decision 6, option a). Rows count in `earned_at` order
+   * (position, then activation first, on a tie); the crossing row is trimmed
+   * to the remainder. At least what positions 1 to `COMMUNITY_BUILDER.threshold`
+   * earn, so a single cohort can always unlock Community builder.
    */
   referralCohortCeiling: number | null;
 }>;
@@ -194,7 +196,9 @@ const COHORT_MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 /**
  * Tiers start at position 1 and ascend strictly. Every tier pays more than 0
  * for both kinds, except that the last tier may pay 0 for both: a terminal
- * tier that stops paying (owner decision 6, option b). Points are whole.
+ * tier that stops paying (owner decision 6, option b). It must start after
+ * position `COMMUNITY_BUILDER.threshold`, or no cohort could reach Community
+ * builder, which counts live activation rows. Points are whole.
  */
 export function assertValidReferralTiers(tiers: readonly ReferralTier[]): void {
   if (tiers.length === 0 || tiers[0].fromPosition !== 1) {
@@ -212,15 +216,39 @@ export function assertValidReferralTiers(tiers: readonly ReferralTier[]): void {
     if (!terminal && !points.every((value) => value > 0)) {
       throw new Error(`contribution-points: only the last referral tier may pay 0, and then for both kinds`);
     }
+    if (terminal && tier.fromPosition <= COMMUNITY_BUILDER.threshold) {
+      throw new Error(
+        `contribution-points: a 0-point referral tier from position ${tier.fromPosition} makes Community builder unreachable`,
+      );
+    }
   });
 }
 
-/** `assertValidReferralTiers`, plus a cohort ceiling that is null or a whole number above 0. */
+/**
+ * `assertValidReferralTiers`, plus a cohort ceiling that is null or a whole
+ * number no lower than what positions 1 to `COMMUNITY_BUILDER.threshold` earn
+ * for activation and retention. A lower ceiling lets early retention rows use
+ * the budget before a third activation row, so Community builder could not
+ * unlock from one cohort.
+ */
 export function assertValidReferralConfig(config: RewardConfig): void {
   assertValidReferralTiers(config.referralTiers);
   const ceiling = config.referralCohortCeiling;
-  if (ceiling !== null && !(Number.isInteger(ceiling) && ceiling > 0)) {
+  if (ceiling === null) {
+    return;
+  }
+  if (!(Number.isInteger(ceiling) && ceiling > 0)) {
     throw new Error(`contribution-points: referral cohort ceiling must be null or above 0, not ${ceiling}`);
+  }
+  let floor = 0;
+  for (let position = 1; position <= COMMUNITY_BUILDER.threshold; position += 1) {
+    const tier = referralTier(position, config);
+    floor += tier.activationPoints + tier.retentionPoints;
+  }
+  if (ceiling < floor) {
+    throw new Error(
+      `contribution-points: a referral cohort ceiling of ${ceiling} is below ${floor}, so Community builder is unreachable`,
+    );
   }
 }
 

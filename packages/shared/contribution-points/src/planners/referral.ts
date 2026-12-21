@@ -11,7 +11,10 @@
  *    days and, once retained, `community_referral_retention` at signup + 28
  *    days, both priced by its position's tier (`referralPriceFor`);
  * 5. an optional per-cohort ceiling (`referralCohortCeiling`) trims the row
- *    that crosses it and drops later ones, in position order.
+ *    that crosses it and drops later ones, in `earned_at` order (position,
+ *    then activation first, on a tie). Spec 3.1(a) said "interleaved by
+ *    position"; that let an earlier invitee's retention, set the normal way
+ *    before day 28, take budget from a later activation row already written.
  * Positions and the ceiling are computed from facts only. The stored referral
  * cutoff decides only whether a row is written yet, never its value: a row is
  * written once its `earned_at` is at or before the cutoff, never against the
@@ -50,7 +53,10 @@ type ReferralMilestone = {
   reached: (referral: ReferralFact) => boolean;
 };
 
-/** In position order: a ranked invitee's activation comes before its retention. */
+/** A reached, unvetoed milestone of a ranked invitee, before pricing. */
+type ReferralCandidate = RankedInvitee & { kind: ReferralKind; order: number; earnedAt: Date };
+
+/** A ranked invitee's activation comes before its retention. */
 const MILESTONES: readonly ReferralMilestone[] = [
   { kind: 'community_referral_activation', reached: (referral) => referral.activated },
   { kind: 'community_referral_retention', reached: (referral) => referral.activated && referral.retained },
@@ -95,13 +101,42 @@ export function rankReferralCohort(cohort: readonly ReferralFact[], vetoes: Read
     .map((referral, index) => ({ referral, position: index + 1 }));
 }
 
+/** Ceiling spend order: `earned_at`, then position, then activation before retention. */
+function compareSpendOrder(left: ReferralCandidate, right: ReferralCandidate): number {
+  return (
+    left.earnedAt.getTime() - right.earnedAt.getTime() || left.position - right.position || left.order - right.order
+  );
+}
+
+/** Every reached milestone of every ranked invitee whose kind is not vetoed, in spend order. */
+function cohortCandidates(cohort: readonly ReferralFact[], vetoes: ReadonlySet<string>): ReferralCandidate[] {
+  return rankReferralCohort(cohort, vetoes)
+    .flatMap((ranked) =>
+      MILESTONES.flatMap((milestone, order) =>
+        milestone.reached(ranked.referral) &&
+        !isOverridden(vetoes, ranked.referral.referrerId, milestone.kind, ranked.referral.referredUserId)
+          ? [
+              {
+                ...ranked,
+                kind: milestone.kind,
+                order,
+                earnedAt: referralEarnedAt(milestone.kind, ranked.referral.signedUpAt),
+              },
+            ]
+          : [],
+      ),
+    )
+    .sort(compareSpendOrder);
+}
+
 /**
- * One cohort's rows, cutoff aside: every reached, unvetoed milestone of every
- * ranked invitee in position order, priced by its tier. A row priced 0 (a
- * terminal tier) is skipped and its invitee keeps the position. The ceiling,
- * when set, trims the crossing row to the remainder and drops later rows. It
- * runs over the whole cohort, not only the rows already past the cutoff, so
- * advancing the cutoff never reprices a written row.
+ * One cohort's rows, cutoff aside, each priced by its position's tier. A row
+ * priced 0 (a terminal tier) is skipped and its invitee keeps the position.
+ * The ceiling, when set, trims the crossing row to the remainder and drops
+ * later rows, in `earned_at` order. The rows already past any cutoff are then
+ * a prefix of that order, so a row reached but not yet earned can never take
+ * budget from a written one: advancing the cutoff or a retention set before
+ * day 28 never reprices a written row. Only a late sync can, as with the taper.
  */
 function planCohortRows(
   cohort: readonly ReferralFact[],
@@ -112,30 +147,22 @@ function planCohortRows(
   const ceiling = referralVersionFor(month, priceVersions).config.referralCohortCeiling;
   let remaining = ceiling ?? Number.POSITIVE_INFINITY;
   const rows: DesiredRow[] = [];
-  for (const { referral, position } of rankReferralCohort(cohort, vetoes)) {
-    for (const milestone of MILESTONES) {
-      if (
-        !milestone.reached(referral) ||
-        isOverridden(vetoes, referral.referrerId, milestone.kind, referral.referredUserId)
-      ) {
-        continue;
-      }
-      const price = referralPriceFor(milestone.kind, position, month, priceVersions);
-      const points = Math.min(price.points, remaining);
-      if (points <= 0) {
-        continue;
-      }
-      remaining -= points;
-      const input = {
-        userId: referral.referrerId,
-        actorId: referral.referredUserId,
-        sourceId: referral.referredUserId,
-        earnedAt: referralEarnedAt(milestone.kind, referral.signedUpAt),
-        bucket: month,
-        ...NO_PLACE,
-      };
-      rows.push(buildRow(milestone.kind, input, { points, configVersion: price.configVersion }));
+  for (const { referral, position, kind, earnedAt } of cohortCandidates(cohort, vetoes)) {
+    const price = referralPriceFor(kind, position, month, priceVersions);
+    const points = Math.min(price.points, remaining);
+    if (points <= 0) {
+      continue;
     }
+    remaining -= points;
+    const input = {
+      userId: referral.referrerId,
+      actorId: referral.referredUserId,
+      sourceId: referral.referredUserId,
+      earnedAt,
+      bucket: month,
+      ...NO_PLACE,
+    };
+    rows.push(buildRow(kind, input, { points, configVersion: price.configVersion }));
   }
   return rows;
 }

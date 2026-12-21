@@ -51,6 +51,12 @@ A veto, an exclusion or a deleted invitee frees its position, so later
 invitees move up and their rows are superseded at the new price. The tail is
 open: there is no ceiling (owner decision 6). `referralCohortCeiling` and a
 last tier that pays 0 are both built, so bounding it is a new price version.
+A ceiling is spent in `earned_at` order (position, then activation first, on
+a tie), not position by position as spec 3.1(a) first said: a retention set
+before day 28 must never take budget from a later invitee's activation row
+that is already written. A ceiling below what positions 1 to 3 earn (90
+today), or a 0-point tier from position 3 or earlier, fails validation,
+because it would stop a cohort from ever unlocking Community builder.
 The dry-run metric for D12 is the tier distribution.
 
 "Help" is the karma category: rating and beta rows count toward both the Rung

@@ -107,6 +107,22 @@ describe('ranking', () => {
     ];
     expect(plan(invitees).map((row) => row.sourceId)).toEqual(['invitee-00', 'invitee-01', 'invitee-02']);
   });
+
+  it('an excluded or self-referred invitee earns no retention row either, even when retained', () => {
+    expect(plan([referral({ excluded: true, retained: true })])).toEqual([]);
+    expect(plan([referral({ referredUserId: 'inviter', referrerId: 'inviter', retained: true })])).toEqual([]);
+  });
+
+  it("a veto filed under another inviter for the same invitee id leaves this inviter's plan unchanged", () => {
+    const invitees = cohort(Array(4).fill(RETAINED));
+    const elsewhere = (kind: ContributionOverride['kind']) => ({ ...veto(kind, 'invitee-00'), userId: 'other' });
+    expect(
+      plan(invitees, LATE_CUTOFF, [
+        elsewhere('community_referral_activation'),
+        elsewhere('community_referral_retention'),
+      ]),
+    ).toEqual(plan(invitees));
+  });
 });
 
 describe('removals free a position', () => {
