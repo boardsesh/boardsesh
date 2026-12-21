@@ -1838,7 +1838,7 @@ describe('spray first-ascent grades before pagination', () => {
     expect(await countClimbsLocal(db, search({ minGrade: 20, maxGrade: 20 }))).toBe(0);
   });
 
-  it('uses the same fallback on the indexed ascent-ranking path', async () => {
+  it('uses the same fallback when sorted by ascents', async () => {
     for (const uuid of ['popular-a', 'popular-b', 'popular-c']) {
       await addClimb(uuid);
       await addSend(uuid, 20);

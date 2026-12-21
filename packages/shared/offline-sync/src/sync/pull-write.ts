@@ -22,6 +22,7 @@ import {
   OFFLINE_LOCAL_WRITE_BUDGET_MS,
   type LocalWriteRetryOptions,
 } from '../db/write-retry';
+import { SPRAY_GRADE_REQUIRED } from '../mutation-queue/graphql-errors';
 import { TABLE_CONFIGS } from './table-config';
 
 // SQLite's default compile-time limit on bound parameters per statement
@@ -49,6 +50,39 @@ export function buildMultiRowInsertSql(
   const columnList = columns.join(', ');
   const rowPlaceholder = `(${columns.map(() => '?').join(', ')})`;
   const valuesClause = Array.from({ length: rowCount }, () => rowPlaceholder).join(', ');
+  if (tableName === 'board_climb_ratings') {
+    // A pull page and a targeted read can overtake each other. Only the
+    // server row revision orders detach/reattach, which may leave both
+    // field decision times unchanged. Compare the full UTC microseconds.
+    return `INSERT INTO board_climb_ratings (${columnList}) VALUES ${valuesClause}
+      ON CONFLICT (board_type, climb_uuid, angle) DO UPDATE SET
+        quality = excluded.quality, difficulty = excluded.difficulty,
+        rating_updated_at = excluded.rating_updated_at, difficulty_updated_at = excluded.difficulty_updated_at,
+        updated_at = excluded.updated_at
+      WHERE user_id = excluded.user_id AND (updated_at IS NULL
+        OR ${syncTimestampKey('excluded.updated_at')} >= ${syncTimestampKey('board_climb_ratings.updated_at')})`;
+  }
+  if (tableName === 'boardsesh_ticks') {
+    // Refresh even a pending edit's canonical climb identity on upgrade.
+    // Keep its edited snapshot (including twins) until delivery.
+    const editable = columns.filter((column) => column !== 'uuid' && column !== 'climb_uuid');
+    const canonical = columns.includes('climb_uuid') ? ['climb_uuid = excluded.climb_uuid'] : [];
+    const assignments = editable.length
+      ? [
+          `(${editable.join(', ')}) = (
+      SELECT ${editable.join(', ')} WHERE EXISTS (
+        SELECT 1 FROM pending_mutations WHERE table_name = 'boardsesh_ticks'
+          AND operation = 'update'
+          AND (status = 'pending' OR (status = 'dead_letter' AND last_error = '${SPRAY_GRADE_REQUIRED}'))
+          AND (entity_key = excluded.uuid OR excluded.uuid IN (
+            SELECT value FROM json_each(CASE WHEN json_valid(payload) THEN payload END, '$.twinUuids'))))
+      UNION ALL SELECT ${editable.map((column) => `excluded.${column}`).join(', ')} LIMIT 1)`,
+        ]
+      : [];
+    const updates = [...canonical, ...assignments];
+    return `INSERT OR REPLACE INTO boardsesh_ticks (${columnList}) VALUES ${valuesClause}
+      ON CONFLICT (uuid) DO ${updates.length ? `UPDATE SET ${updates.join(', ')}` : 'NOTHING'}`;
+  }
   if (!preserveNewerRows) {
     return `INSERT OR REPLACE INTO ${tableName} (${columnList}) VALUES ${valuesClause}`;
   }

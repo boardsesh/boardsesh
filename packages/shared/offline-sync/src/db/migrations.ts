@@ -37,9 +37,10 @@ import {
 } from './schema';
 import { applyBusyTimeout } from './pragmas';
 import { requeueTransportDeadLetters, setDeadLetterRecoveryNotice } from '../mutation-queue/dead-letter-recovery';
-import { ensureMutationQueueDependencies } from '../mutation-queue/schema';
+import { ensureMutationQueueDependencies, TICK_FAILURE_TRIGGERS } from '../mutation-queue/schema';
 import type { OfflineDatabase, SqlExecutor } from '../database';
 import { ensureOfflineWriteDeliveryJournal } from '../mutation-queue/delivery-journal';
+import { LOCAL_OPINION_VIEWS } from './local-opinion-views';
 
 export type Migration = {
   version: number;
@@ -452,5 +453,39 @@ export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatib
     });
   }
 
+  // Additive user cache only. Raising schema_version would lock the previous
+  // stable bundle out of its v16 logbook and outbox after an OTA rollback.
+  // A rolled-back bundle doesn't know this table, so its normal stamp removal
+  // also needs to wipe the cache when accounts change.
+  const hasGroup = "SELECT 1 FROM pragma_table_info('boardsesh_ticks') WHERE name = 'mutation_group_uuid'";
+  if (!(await db.getFirstAsync(hasGroup))) {
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      await applyBusyTimeout(txn);
+      if (!(await txn.getFirstAsync(hasGroup))) {
+        await txn.execAsync('ALTER TABLE boardsesh_ticks ADD COLUMN mutation_group_uuid TEXT');
+        await txn.runAsync("DELETE FROM sync_meta WHERE key = 'checkpoint:boardsesh_ticks'");
+      }
+    });
+  }
+  await db.execAsync(`CREATE TABLE IF NOT EXISTS board_climb_ratings (
+    user_id TEXT NOT NULL,
+    board_type TEXT NOT NULL,
+    climb_uuid TEXT NOT NULL,
+    angle INTEGER NOT NULL,
+    quality INTEGER,
+    difficulty INTEGER,
+    rating_updated_at TEXT,
+    difficulty_updated_at TEXT,
+    updated_at TEXT,
+    PRIMARY KEY (board_type, climb_uuid, angle)
+  );
+  CREATE TRIGGER IF NOT EXISTS clear_climb_opinions_on_logout
+    AFTER DELETE ON sync_meta WHEN OLD.key = 'local_user_id'
+    BEGIN
+      DELETE FROM board_climb_ratings;
+      DELETE FROM sync_meta WHERE key IN ('checkpoint:board_climb_ratings', 'checkpoint:climb-opinions-mode');
+    END;
+  ${TICK_FAILURE_TRIGGERS}
+  ${LOCAL_OPINION_VIEWS}`);
   return classifySchemaVersion(LATEST_SCHEMA_VERSION);
 }

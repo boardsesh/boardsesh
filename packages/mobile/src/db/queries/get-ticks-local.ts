@@ -1,7 +1,7 @@
 import type { GetTicksQueryResponse } from '@boardsesh/graphql/operations';
 import type { GetTicksInput } from '@boardsesh/shared-schema';
 import type { SqlExecutor } from '@boardsesh/offline-sync';
-import { readTickRowsLocal } from './get-climb-ticks-local';
+import { currentOpinionForTick, readTickRowsLocal } from './get-climb-ticks-local';
 
 /** Local-only knowledge; the pinned GraphQL document does not select this. */
 export type LocalTicksQueryResponse = {
@@ -40,6 +40,7 @@ export async function getTicksLocal(
       status: row.status,
       attemptCount: row.attempt_count ?? 1,
       quality: row.quality,
+      currentOpinion: currentOpinionForTick(row, input.boardType),
       effectiveQuality: row.quality,
       difficulty: row.difficulty,
       boardseshDifficulty: null,

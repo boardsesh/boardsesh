@@ -1,316 +1,20 @@
 // @vitest-environment jsdom
-vi.mock('../../AccessibleBottomSheetTextInput', async () => {
-  const { BottomSheetTextInput } = await import('@expo/ui/community/bottom-sheet');
-  return { AccessibleBottomSheetTextInput: BottomSheetTextInput };
-});
-import { fireEvent, render, screen } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AscentFeedItem, UpdateTickInput } from '@boardsesh/graphql/operations';
 import { formatTickAbsoluteTime } from '@boardsesh/profile-stats';
-
-vi.mock('../TickBoardPicker', () => ({
-  TickBoardPicker: ({
-    onSelect,
-    onBack,
-  }: {
-    onSelect: (board: { uuid: string; name: string } | null) => void;
-    onBack: () => void;
-  }) =>
-    createElement(
-      'div',
-      null,
-      createElement('button', { onClick: () => onSelect(null) }, 'Choose None'),
-      createElement(
-        'button',
-        { onClick: () => onSelect({ uuid: 'homewall-uuid', name: 'Homewall' }) },
-        'Choose Homewall',
-      ),
-      createElement('button', { onClick: onBack }, 'Back to edit'),
-    ),
-}));
-
-const mutations = vi.hoisted(() => ({
-  updateMutate: vi.fn(),
-  deleteMutate: vi.fn(),
-}));
-
-const pickerSelections = vi.hoisted(() => ({
-  date: new Date(2026, 0, 9, 0, 0, 0, 0),
-  time: new Date(2026, 0, 9, 20, 15, 0, 0),
-}));
-
-const nativePlatform = vi.hoisted(() => ({
-  OS: 'ios' as 'ios' | 'android',
-}));
-
-// What the edit sheet hands its `Sheet` chrome — asserted so the Android
-// content-fitting opt-in (#4720) can't be dropped silently.
-const sheetProps = vi.hoisted(() => ({
-  androidContentSized: undefined as boolean | undefined,
-}));
-
-const toast = vi.hoisted(() => ({
-  showToast: vi.fn(),
-}));
-
-const dateTimePickerAndroid = vi.hoisted(() => ({
-  open: vi.fn(
-    ({ mode, onChange }: { mode: 'date' | 'time'; onChange: (event: { type: 'set' }, selectedDate?: Date) => void }) =>
-      onChange({ type: 'set' }, mode === 'date' ? pickerSelections.date : pickerSelections.time),
-  ),
-}));
-
-vi.mock('react-native', () => ({
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
-  ScrollView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-  Pressable: ({
-    children,
-    onPress,
-    accessibilityLabel,
-    disabled,
-  }: {
-    children?: ReactNode;
-    onPress?: () => void;
-    accessibilityLabel?: string;
-    disabled?: boolean;
-  }) => createElement('button', { 'aria-label': accessibilityLabel, disabled, onClick: () => onPress?.() }, children),
-  Alert: { alert: vi.fn() },
-  Platform: nativePlatform,
-  StyleSheet: {
-    create: (styles: Record<string, unknown>) => styles,
-    flatten: (style: unknown) => style,
-    hairlineWidth: 1,
-  },
-  // The tick rows read the OS text scale to decide whether to stack. Held at 1
-  // so the two-seam layout is what these tests exercise.
-  useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),
-}));
-
-vi.mock('@expo/ui/community/bottom-sheet', () => ({
-  BottomSheetTextInput: ({
-    value,
-    onChangeText,
-    placeholder,
-    accessibilityLabel,
-  }: {
-    value: string;
-    onChangeText: (value: string) => void;
-    placeholder?: string;
-    accessibilityLabel?: string;
-  }) =>
-    createElement('textarea', {
-      placeholder,
-      'aria-label': accessibilityLabel,
-      value,
-      onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
-    }),
-}));
-
-vi.mock('@react-native-community/datetimepicker', () => ({
-  default: ({ mode, onChange }: { mode: 'date' | 'time'; onChange: (event: unknown, selectedDate?: Date) => void }) =>
-    createElement(
-      'button',
-      {
-        'data-testid': `picker-${mode}`,
-        onClick: () => onChange({ type: 'set' }, mode === 'date' ? pickerSelections.date : pickerSelections.time),
-      },
-      mode,
-    ),
-  DateTimePickerAndroid: dateTimePickerAndroid,
-}));
-
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('@boardsesh/board-react', () => ({
-  useUpdateTick: () => ({ mutate: mutations.updateMutate, isPending: false }),
-  useDeleteTick: () => ({ mutate: mutations.deleteMutate, isPending: false }),
-}));
-vi.mock('../../../providers/dialog-provider', () => ({
-  useConfirm: () => () => Promise.resolve(true),
-}));
-vi.mock('../../Sheet', () => ({
-  Sheet: ({
-    children,
-    header,
-    footer,
-    androidContentSized,
-  }: {
-    children?: ReactNode;
-    header?: ReactNode;
-    footer?: ReactNode;
-    androidContentSized?: boolean;
-  }) => {
-    sheetProps.androidContentSized = androidContentSized;
-    return createElement('div', null, header, children, footer);
-  },
-}));
-vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
-vi.mock('../../Button', () => ({
-  Button: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) =>
-    createElement('button', { disabled, onClick: onPress }, title),
-}));
-vi.mock('../../Text', () => ({
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
-}));
-vi.mock('../../Icon', () => ({ Icon: () => createElement('span') }));
-vi.mock('../../PressableSurface', () => ({
-  PressableSurface: ({
-    children,
-    onPress,
-    accessibilityLabel,
-    disabled,
-  }: {
-    children?: ReactNode;
-    onPress?: () => void;
-    accessibilityLabel?: string;
-    disabled?: boolean;
-  }) => createElement('button', { 'aria-label': accessibilityLabel, disabled, onClick: () => onPress?.() }, children),
-}));
-vi.mock('../../StarRating', () => ({ StarRating: () => null }));
-vi.mock('../../SegmentedControl', () => ({
-  SegmentedControl: ({
-    options,
-    onSelect,
-  }: {
-    options: Array<{ key: string; label: string }>;
-    onSelect: (key: string) => void;
-  }) =>
-    createElement(
-      'div',
-      null,
-      ...options.map((option) =>
-        createElement(
-          'button',
-          { key: option.key, 'data-testid': `status-${option.key}`, onClick: () => onSelect(option.key) },
-          option.label,
-        ),
-      ),
-    ),
-}));
-// The tries rail's chip. Kept as a stand-in so the rail's own geometry (layout
-// measurement, snap offsets) stays out of a jsdom tree while its selection
-// behaviour still runs for real.
-vi.mock('../../grade/GradeChip', () => ({
-  GradeChip: ({ label, onPress }: { label: string; onPress: () => void }) =>
-    createElement('button', { 'data-testid': `tries-${label}`, onClick: onPress }, label),
-}));
-vi.mock('../../grade', () => ({ GradeSingleSelectRail: () => null }));
-vi.mock('@boardsesh/board-config', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@boardsesh/board-config')>();
-  return {
-    ...actual,
-    ANGLES: { kilter: [25, 30, 40, 45], tension: [25, 30, 40, 45] },
-  };
-});
-vi.mock('../../play-drawer/AngleSlider', () => ({
-  AngleSlider: ({ angles, onChange }: { angles: number[]; value: number; onChange: (angle: number) => void }) =>
-    createElement(
-      'div',
-      null,
-      ...angles.map((angle) =>
-        createElement(
-          'button',
-          { key: angle, 'data-testid': `angle-option-${angle}`, onClick: () => onChange(angle) },
-          `${angle}°`,
-        ),
-      ),
-    ),
-}));
-// The angle row's wall glyph is an animated SVG (react-native-svg + reanimated),
-// neither of which runs in jsdom. Decoration only: it carries no state to assert.
-vi.mock('../../tick/AngleGlyph', () => ({ AngleGlyph: () => null }));
-vi.mock('../../../lib/graphql/hooks', () => ({ useGrades: () => ({ data: [] }) }));
-vi.mock('../../../lib/haptics', () => ({
-  hapticSuccess: vi.fn(),
-  hapticError: vi.fn(),
-  hapticSelection: vi.fn(),
-}));
-vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({
-    colorScheme: 'light',
-    variant: 'liquidGlass',
-    m3: { outline: '#ddd' },
-    systemColors: {
-      fill: '#eee',
-      label: '#111',
-      secondaryLabel: '#666',
-      tertiaryLabel: '#999',
-      separator: '#ddd',
-      secondaryBackground: '#fff',
-    },
-    brandColors: {
-      primary: '#6D28D9',
-      primaryFill: '#6D28D9',
-      onPrimary: '#FFFFFF',
-      warning: '#B45309',
-      error: '#C81E1E',
-    },
-    spacing: new Proxy({}, { get: () => 0 }),
-    borderRadius: new Proxy({}, { get: () => 0 }),
-    opacity: { disabled: 0.4 },
-    textStyles: { subheadline: {} },
-  }),
-}));
-vi.mock('../../../providers/toast-provider', () => ({ useToast: () => toast }));
-vi.mock('../../../theme/tokens', () => ({
-  spacing: new Proxy({}, { get: () => 0 }),
-  borderRadius: new Proxy({}, { get: () => 0 }),
-}));
-
-import { LogbookEditSheet } from '../LogbookEditSheet';
-
-function makeAscent(overrides: Partial<AscentFeedItem> = {}): AscentFeedItem {
-  return {
-    uuid: 'tick-1',
-    climbUuid: 'climb-1',
-    climbName: 'Moon Patrol',
-    setterUsername: null,
-    boardType: 'kilter',
-    boardId: null,
-    boardDisplayName: null,
-    layoutId: 1,
-    angle: 40,
-    isMirror: false,
-    status: 'send',
-    attemptCount: 3,
-    quality: 4,
-    difficulty: 20,
-    difficultyName: 'V5',
-    consensusDifficulty: 20,
-    consensusDifficultyName: 'V5',
-    boardseshDifficulty: null,
-    boardseshConfidence: null,
-    qualityAverage: null,
-    isBenchmark: false,
-    isNoMatch: false,
-    comment: '',
-    climbedAt: new Date(2026, 0, 8, 10, 5, 0, 0).toISOString(),
-    frames: null,
-    hasBetaVideo: null,
-    ...overrides,
-  };
-}
-
-function renderSheet(ascent = makeAscent()) {
-  const sheetRef = { current: null };
-  return render(
-    createElement(LogbookEditSheet, {
-      sheetRef,
-      ascent,
-      onClose: vi.fn(),
-    }),
-  );
-}
-
-function save() {
-  fireEvent.click(screen.getByText('mobile.tick.save'));
-}
-
-function firstUpdateVariables(): { uuid: string; input: UpdateTickInput } {
-  const [variables] = mutations.updateMutate.mock.calls[0] as [{ uuid: string; input: UpdateTickInput }, unknown];
-  return variables;
-}
+import {
+  dateTimePickerAndroid,
+  firstUpdateVariables,
+  makeAscent,
+  mutations,
+  nativePlatform,
+  pickerSelections,
+  renderSheet,
+  save,
+  sheetProps,
+  spray,
+  toast,
+} from './logbook-edit-sheet.fixture';
 
 function expectSavedClimbedAt(isoTimestamp: string | undefined) {
   expect(isoTimestamp).toBeDefined();
@@ -329,6 +33,8 @@ function expectClimbedAtIso(isoTimestamp: string | undefined, expectedDate: Date
 }
 
 beforeEach(() => {
+  spray.detail = null;
+  spray.movable = false;
   nativePlatform.OS = 'ios';
   sheetProps.androidContentSized = undefined;
   pickerSelections.date = new Date(2026, 0, 9, 0, 0, 0, 0);
@@ -344,6 +50,125 @@ afterEach(() => {
 });
 
 describe('LogbookEditSheet', () => {
+  it.each(['V4', 'V5'])('clears the selected %s chip without editing stars', (grade) => {
+    renderSheet();
+    if (grade === 'V4') {
+      fireEvent.click(screen.getByText(grade));
+    }
+    fireEvent.click(screen.getByText(grade));
+    save();
+    expect(firstUpdateVariables().input).toMatchObject({
+      difficulty: null,
+      difficultyEdited: true,
+      qualityEdited: false,
+    });
+  });
+
+  const project = {
+    boardType: 'spray',
+    status: 'attempt',
+    difficulty: null,
+    difficultyName: null,
+    consensusDifficulty: null,
+    consensusDifficultyName: null,
+  } as const;
+
+  it.each(['flash', 'send'])('requires a deliberate grade to convert an ungraded attempt to a %s', (status) => {
+    renderSheet(makeAscent(project));
+    fireEvent.click(screen.getByTestId(`status-${status}`));
+    expect(screen.getByText('mobile.tick.firstAscent')).toBeTruthy();
+    save();
+    expect(mutations.updateMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('V4'));
+    expect(screen.queryByText('mobile.tick.firstAscent')).toBeNull();
+    save();
+    expect(firstUpdateVariables().input).toMatchObject({ status, difficulty: 18, difficultyEdited: true });
+  });
+
+  it('does not treat a withdrawn historical grade as a vote on conversion', () => {
+    renderSheet(makeAscent({ ...project, difficulty: 20, difficultyName: 'V5' }));
+    fireEvent.click(screen.getByTestId('status-send'));
+    save();
+    expect(mutations.updateMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('V5'));
+    save();
+    expect(firstUpdateVariables().input).toMatchObject({ difficulty: 20, difficultyEdited: true });
+  });
+
+  it('requires an explicit grade to retry an offline send and hides server-only actions', () => {
+    renderSheet(makeAscent({ boardType: 'spray', status: 'send' }), true);
+    expect(screen.getByText('mobile.tick.firstAscent')).toBeTruthy();
+    expect(screen.queryByLabelText('mobile.tick.deleteRow')).toBeNull();
+    expect(screen.queryByLabelText('mobile.logbook.boardPickerLabel')).toBeNull();
+    save();
+    expect(mutations.updateMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('V5'));
+    save();
+    expect(firstUpdateVariables().input).toMatchObject({ difficulty: 20, difficultyEdited: true });
+  });
+
+  it('asks again when a queued send was rejected after opening the regular editor', () => {
+    mutations.updateMutate.mockImplementationOnce(
+      (_variables: unknown, handlers: { onError: (error: unknown) => void }) =>
+        handlers.onError({ extensions: { code: 'BAD_USER_INPUT', reason: 'SPRAY_CLIMB_GRADE_REQUIRED' } }),
+    );
+    renderSheet(makeAscent({ ...project, status: 'send' }));
+    save();
+    expect(screen.getByText('mobile.tick.firstAscent')).toBeTruthy();
+    fireEvent.click(screen.getByText('V4'));
+    save();
+    expect(mutations.updateMutate.mock.calls[1][0].input).toMatchObject({ difficulty: 18, difficultyEdited: true });
+  });
+
+  it('asks for a grade if the server has withdrawn the displayed consensus since the last sync', () => {
+    mutations.updateMutate.mockImplementationOnce(
+      (_variables: unknown, handlers: { onError: (error: unknown) => void }) =>
+        handlers.onError({
+          response: { errors: [{ extensions: { code: 'BAD_USER_INPUT', reason: 'SPRAY_CLIMB_GRADE_REQUIRED' } }] },
+        }),
+    );
+    renderSheet(makeAscent({ boardType: 'spray', status: 'attempt' }));
+    fireEvent.click(screen.getByTestId('status-send'));
+    save();
+    expect(screen.getByText('mobile.tick.firstAscent')).toBeTruthy();
+    fireEvent.click(screen.getByText('V5'));
+    save();
+    expect(mutations.updateMutate.mock.calls[1][0].input).toMatchObject({ difficulty: 20, difficultyEdited: true });
+  });
+
+  it('does not carry the original angle’s grade to an ungraded destination', () => {
+    spray.movable = true;
+    renderSheet(makeAscent({ boardType: 'spray' }));
+    fireEvent.click(screen.getByTestId('angle-option-25'));
+    save();
+    expect(mutations.updateMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('V5'));
+    save();
+    expect(firstUpdateVariables().input).toMatchObject({
+      angle: 25,
+      opinionAngle: 25,
+      difficulty: 20,
+      difficultyEdited: true,
+    });
+  });
+
+  it.each(['attempt', 'send'] as const)('allows a note-only edit on an ungraded %s', (status) => {
+    renderSheet(makeAscent({ ...project, status }));
+    fireEvent.change(screen.getByLabelText('mobile.tick.noteAria'), { target: { value: 'Left foot' } });
+    save();
+    expect(firstUpdateVariables().input).toMatchObject({ comment: 'Left foot', difficultyEdited: false });
+  });
+
+  it.each([
+    { difficulty: '6c/V5', ascensionist_count: 0 },
+    { difficulty: '', ascensionist_count: 1 },
+  ])('allows conversion without a new vote if the angle is already graded or sent', (stats) => {
+    spray.detail = { ...stats, uuid: 'climb-1', angle: 40 };
+    renderSheet(makeAscent(project));
+    fireEvent.click(screen.getByTestId('status-send'));
+    save();
+    expect(firstUpdateVariables().input).toMatchObject({ status: 'send', difficultyEdited: false });
+  });
   it('keeps an untouched board out of the mutation', () => {
     renderSheet(makeAscent({ boardId: 942, boardDisplayName: 'Original' }));
     expect(screen.getByText('Original')).toBeTruthy();
@@ -351,6 +176,7 @@ describe('LogbookEditSheet', () => {
     expect(screen.queryByText('Choose None')).toBeNull();
     save();
     expect(firstUpdateVariables().input).not.toHaveProperty('boardUuid');
+    expect(firstUpdateVariables().input).toMatchObject({ qualityEdited: false, difficultyEdited: false });
   });
 
   it('stages None locally and clears attribution only on Save', () => {
@@ -359,8 +185,14 @@ describe('LogbookEditSheet', () => {
     fireEvent.click(screen.getByText('Choose None'));
     expect(mutations.updateMutate).not.toHaveBeenCalled();
     expect(screen.getByText('mobile.logbook.boardNone')).toBeTruthy();
+    fireEvent.click(screen.getByText('Clear stars'));
     save();
-    expect(firstUpdateVariables().input.boardUuid).toBeNull();
+    expect(firstUpdateVariables().input).toMatchObject({
+      boardUuid: null,
+      quality: null,
+      qualityEdited: true,
+      difficultyEdited: false,
+    });
   });
 
   it('saves a selected compatible board without changing the angle', () => {
@@ -368,7 +200,7 @@ describe('LogbookEditSheet', () => {
     fireEvent.click(screen.getByLabelText('mobile.logbook.boardPickerLabel'));
     fireEvent.click(screen.getByText('Choose Homewall'));
     save();
-    expect(firstUpdateVariables().input).toMatchObject({ boardUuid: 'homewall-uuid', angle: 35 });
+    expect(firstUpdateVariables().input).toMatchObject({ boardUuid: 'homewall-uuid' });
   });
 
   it('returning without choosing preserves the existing attribution', () => {
@@ -492,13 +324,7 @@ describe('LogbookEditSheet', () => {
     expect(screen.getByText('2026-01-08')).toBeTruthy();
     expect(screen.getByText('10:05')).toBeTruthy();
 
-    rerender(
-      createElement(LogbookEditSheet, {
-        sheetRef: { current: null },
-        ascent: secondAscent,
-        onClose: vi.fn(),
-      }),
-    );
+    rerender(secondAscent);
 
     expect(screen.getByText('2026-02-03')).toBeTruthy();
     expect(screen.getByText('07:45')).toBeTruthy();
@@ -524,7 +350,7 @@ describe('LogbookEditSheet', () => {
     // The row stays put — ~92pt no longer disappears from under the climber's
     // finger — and the flash-is-one-try clamp is shown rather than implied.
     expect(screen.getByText('mobile.tick.triesLabel')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('tries-7'));
+    fireEvent.click(screen.getByText('7'));
 
     save();
 
@@ -543,7 +369,7 @@ describe('LogbookEditSheet', () => {
   it('sets any visible try count in a single tap', () => {
     renderSheet(makeAscent({ status: 'send', attemptCount: 3 }));
 
-    fireEvent.click(screen.getByTestId('tries-9'));
+    fireEvent.click(screen.getByText('9'));
     save();
 
     expect(firstUpdateVariables().input.attemptCount).toBe(9);
@@ -556,25 +382,20 @@ describe('LogbookEditSheet', () => {
     fireEvent.click(screen.getByTestId('status-send'));
     save();
 
-    expect(mutations.updateMutate).toHaveBeenCalledWith(
-      {
-        uuid: 'tick-1',
-        input: expect.objectContaining({
-          status: 'send',
-          attemptCount: 5,
-        }),
-      },
-      expect.any(Object),
-    );
+    expect(firstUpdateVariables().input).not.toHaveProperty('attemptCount');
+    expect(firstUpdateVariables().input).not.toHaveProperty('status');
   });
 
-  it('includes the ascent angle unchanged in the save payload', () => {
+  it('omits the old angle and tick snapshot on a note-only edit', () => {
     renderSheet(makeAscent({ angle: 40 }));
-
+    fireEvent.change(screen.getByLabelText('mobile.tick.noteAria'), { target: { value: 'Left foot' } });
     save();
-
-    const variables = firstUpdateVariables();
-    expect(variables.input.angle).toBe(40);
+    expect(firstUpdateVariables().input).toEqual({
+      comment: 'Left foot',
+      opinionAt: expect.any(String),
+      qualityEdited: false,
+      difficultyEdited: false,
+    });
   });
 
   it('saves a new angle after the slider is moved', () => {
@@ -592,20 +413,14 @@ describe('LogbookEditSheet', () => {
     const secondAscent = makeAscent({ uuid: 'tick-2', angle: 25 });
     const { rerender } = renderSheet(firstAscent);
 
-    save();
-    expect(firstUpdateVariables().input.angle).toBe(40);
-    mutations.updateMutate.mockClear();
-
-    rerender(
-      createElement(LogbookEditSheet, {
-        sheetRef: { current: null },
-        ascent: secondAscent,
-        onClose: vi.fn(),
-      }),
-    );
-
+    fireEvent.click(screen.getByTestId('angle-option-25'));
     save();
     expect(firstUpdateVariables().input.angle).toBe(25);
+    mutations.updateMutate.mockClear();
+
+    rerender(secondAscent);
+    save();
+    expect(firstUpdateVariables().input).not.toHaveProperty('angle');
   });
 
   it('shows the angle row on a board with angles to pick', () => {
@@ -621,7 +436,7 @@ describe('LogbookEditSheet', () => {
     expect(screen.queryByText('mobile.tick.angleLabel')).toBeNull();
     // The saved angle is left alone.
     save();
-    expect(firstUpdateVariables().input.angle).toBe(40);
+    expect(firstUpdateVariables().input).not.toHaveProperty('angle');
   });
 
   it('prints a failed save in the top bar instead of a toast the sheet covers', () => {
@@ -647,5 +462,3 @@ describe('LogbookEditSheet', () => {
     expect(toast.showToast).not.toHaveBeenCalled();
   });
 });
-
-vi.mock('../../privacy/ContentAudienceControl', () => ({ ContentAudienceControl: () => null }));

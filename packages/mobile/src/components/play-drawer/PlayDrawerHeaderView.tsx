@@ -18,7 +18,7 @@ import { ProjectChip } from '../ProjectChip';
 import { useTheme } from '../../providers/theme-provider';
 import { PLAY_HEADER_TRAILING_MIN_WIDTH, WALL_STATE_PILL_TOUCH_HEIGHT } from '../../theme/layout';
 import { resolveClimbRuleLabels } from './climb-rule-labels';
-import { climbStatsKnown, isProjectClimb } from '@boardsesh/play-view';
+import { climbStatsKnown, formatProjectGrade, isProjectClimb } from '@boardsesh/play-view';
 
 /** Holds the stats line's height when there is nothing to print on it. */
 const ZERO_WIDTH_SPACE = '\u200B';
@@ -42,6 +42,7 @@ export type PlayDrawerHeaderProps = {
   gradeColor?: string;
   qualityAverage: string | null;
   ascensionistCount: number;
+  ascensionistCountKnown?: boolean;
   setterUsername: string;
   /** Intrinsic attributes shown as grey glyphs after the name. */
   benchmarkDifficulty?: string | null;
@@ -97,6 +98,7 @@ export type PlayDrawerHeaderProps = {
 type HeaderFactsInput = Pick<
   PlayDrawerHeaderProps,
   | 'ascensionistCount'
+  | 'ascensionistCountKnown'
   | 'qualityAverage'
   | 'boardName'
   | 'benchmarkDifficulty'
@@ -116,6 +118,7 @@ type HeaderFactsInput = Pick<
 function deriveHeaderFacts(
   {
     ascensionistCount,
+    ascensionistCountKnown,
     qualityAverage,
     boardName,
     benchmarkDifficulty,
@@ -166,8 +169,9 @@ function deriveHeaderFacts(
     isNoMatch: ruleLabels ? undefined : isNoMatch,
   };
 
-  // Nobody has graded it yet (#5971).
   const showsProject = isProjectClimb({
+    boardName,
+    ascensionistCount: ascensionistCountKnown === false ? undefined : ascensionistCount,
     gradeLabel: difficulty,
     isDraft,
     statsKnown: climbStatsKnown(boardName, statsAngle),
@@ -187,7 +191,9 @@ function deriveHeaderFacts(
  * the climb by name and grade.
  */
 export function describePlayDrawerGrade(headerProps: PreparedHeaderProps, t: TFunction<'climbs'>): string {
-  return deriveHeaderFacts(headerProps, t).showsProject ? t('mobile.project.chip') : headerProps.difficulty;
+  return deriveHeaderFacts(headerProps, t).showsProject
+    ? formatProjectGrade(t('mobile.project.chip'), headerProps.difficulty)
+    : headerProps.difficulty;
 }
 
 /**
@@ -222,6 +228,7 @@ export const PlayDrawerHeader = memo(function PlayDrawerHeader({
   gradeColor,
   qualityAverage,
   ascensionistCount,
+  ascensionistCountKnown,
   setterUsername,
   benchmarkDifficulty,
   characteristics,
@@ -254,6 +261,7 @@ export const PlayDrawerHeader = memo(function PlayDrawerHeader({
   const { statsParts, ruleLabels, attributes, showsProject, showsSetAngleMarker } = deriveHeaderFacts(
     {
       ascensionistCount,
+      ascensionistCountKnown,
       qualityAverage,
       boardName,
       benchmarkDifficulty,
@@ -370,10 +378,8 @@ export const PlayDrawerHeader = memo(function PlayDrawerHeader({
             {markedAsMine ? (
               <Icon maxFontSizeMultiplier={1} name="person" size={13} color={systemColors.secondaryLabel} />
             ) : null}
-            {/* Nobody has graded it yet (#5971): say so rather than leave the
-                slot blank. */}
             {showsProject ? (
-              <ProjectChip testID="play-drawer-climb-project" />
+              <ProjectChip testID="play-drawer-climb-project" grade={difficulty} />
             ) : (
               <Text variant="headline" style={[styles.gradeText, { color: resolvedGradeColor }]} numberOfLines={1}>
                 {difficulty}

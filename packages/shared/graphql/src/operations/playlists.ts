@@ -188,8 +188,10 @@ export const GET_PLAYLIST_CLIMBS = gql`
         framesPace
         controllerRouteUuid
         angle
+        statsAngle
         ascensionist_count
         difficulty
+        myDifficulty
         quality_average
         stars
         difficulty_error
@@ -492,18 +494,14 @@ export type GetPlaylistClimbsInput = {
   sizeId?: number;
   setIds?: string;
   angle?: number;
-  // All-boards mode only: render on-active-board climbs' grades at the user's
-  // selected angle instead of the added-at / most-ascents fallback.
+  // In all-boards mode, prefer the selected angle for this board.
   activeBoardName?: string;
   activeAngle?: number;
-  // All-boards mode only: the rest of the active board, read by the view's
-  // active-board filters. Each needs activeBoardName.
+  // Active-board filters in all-boards mode also need activeBoardName.
   activeLayoutId?: number;
   activeSizeId?: number;
   activeSetIds?: string;
-  // Sort and filters. Omit for the playlist's own order; `toPlaylistClimbViewInput`
-  // (@boardsesh/climb-filters) returns undefined for a fresh playlist so the
-  // default request stays as it was.
+  // toPlaylistClimbViewInput omits this for the playlist's own order.
   view?: PlaylistClimbViewInput;
   page?: number;
   pageSize?: number;
@@ -526,8 +524,10 @@ export type PlaylistClimbsResult = {
     framesPace?: number | null;
     controllerRouteUuid?: string | null;
     angle: number;
+    statsAngle?: number | null;
     ascensionist_count: number;
     difficulty: string;
+    myDifficulty?: number | null;
     quality_average: string;
     stars: number;
     difficulty_error: string;
@@ -539,9 +539,7 @@ export type PlaylistClimbsResult = {
     is_no_match?: boolean | null;
   }>;
   totalCount: number;
-  // The playlist's count with no view filter applied (null unless the view
-  // filters): the "12 of 117 climbs" line. GET_PLAYLIST_CLIMBS selects it, so a
-  // client sending it needs a backend that has the field (#6651, PR 1).
+  // Total before filtering for "12 of 117 climbs". Null when unfiltered.
   unfilteredCount?: number | null;
   hasMore: boolean;
 };
@@ -1033,8 +1031,10 @@ export const GET_SMART_PLAYLIST = gql`
         framesPace
         controllerRouteUuid
         angle
+        statsAngle
         ascensionist_count
         difficulty
+        myDifficulty
         quality_average
         stars
         difficulty_error
