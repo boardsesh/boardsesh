@@ -37,5 +37,5 @@ export const recentMigrationsSQL = `
   ${migration('0377_user_deleted_upstream_ticks')};
   ${migration('0383_opinion_tick_sources')};
   DROP TABLE IF EXISTS gym_featured_playlists;
-  ${migration('0378_gym_featured_playlists')};
+  ${migration('0384_gym_featured_playlists')};
 `;
