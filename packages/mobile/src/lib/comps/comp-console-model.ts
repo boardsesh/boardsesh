@@ -164,18 +164,43 @@ export async function runCompControl(
 
 type SetupRung = Pick<CompSetupRung, 'uuid' | 'spareOfRungUuid' | 'state'>;
 
+// Spare chains longer than this are broken data, as in `@boardsesh/comp-scoring`.
+const MAX_SPARE_DEPTH = 64;
+
 /**
  * The live climb has a spare left to swap in. A spare stands in for a main
- * climb (`spareOfRungUuid`); after one swap the live climb is that spare, and
- * the next unused spare of the same main climb is the one left.
+ * climb (`spareOfRungUuid`), and a spare can have spares of its own. A swap
+ * takes the next unused rung anywhere under the main climb (the fold's
+ * takeover order), so any pending rung in that family means Swap can run.
  */
 export function hasSpareLeft(rungs: readonly SetupRung[], liveRungUuid: string): boolean {
-  const live = rungs.find((rung) => rung.uuid === liveRungUuid);
-  if (!live) {
+  const byUuid = new Map(rungs.map((rung) => [rung.uuid, rung]));
+  const sparesOf = new Map<string, SetupRung[]>();
+  for (const rung of rungs) {
+    if (rung.spareOfRungUuid) {
+      sparesOf.set(rung.spareOfRungUuid, [...(sparesOf.get(rung.spareOfRungUuid) ?? []), rung]);
+    }
+  }
+  let main = byUuid.get(liveRungUuid);
+  for (let depth = 0; main?.spareOfRungUuid && depth < MAX_SPARE_DEPTH; depth += 1) {
+    main = byUuid.get(main.spareOfRungUuid);
+  }
+  if (!main) {
     return false;
   }
-  const mainUuid = live.spareOfRungUuid ?? live.uuid;
-  return rungs.some((rung) => rung.spareOfRungUuid === mainUuid && rung.state === 'pending');
+  const visited = new Set<string>([main.uuid]);
+  const toVisit = [...(sparesOf.get(main.uuid) ?? [])];
+  for (let rung = toVisit.pop(); rung; rung = toVisit.pop()) {
+    if (visited.has(rung.uuid)) {
+      continue;
+    }
+    visited.add(rung.uuid);
+    if (rung.state === 'pending') {
+      return true;
+    }
+    toVisit.push(...(sparesOf.get(rung.uuid) ?? []));
+  }
+  return false;
 }
 
 /** One category on the console, as pure data. */

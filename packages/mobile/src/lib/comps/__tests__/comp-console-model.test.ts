@@ -127,6 +127,14 @@ describe('hasSpareLeft', () => {
     expect(hasSpareLeft([swapped, spare('s1', 'live'), spare('s2', 'pending')], 's1')).toBe(true);
   });
 
+  it('follows a spare of a spare, from the main climb or from a used spare', () => {
+    const chained = { uuid: 's2', spareOfRungUuid: 's1', state: 'pending' as const };
+    expect(hasSpareLeft([main, spare('s1', 'pending'), chained], 'r2')).toBe(true);
+    expect(hasSpareLeft([{ ...main, state: 'done' as const }, spare('s1', 'live'), chained], 's1')).toBe(true);
+    const used = { ...chained, state: 'live' as const };
+    expect(hasSpareLeft([{ ...main, state: 'done' as const }, spare('s1', 'done'), used], 's2')).toBe(false);
+  });
+
   it('says no for a climb it does not know', () => {
     expect(hasSpareLeft([main, spare('s1', 'pending')], 'nope')).toBe(false);
   });
