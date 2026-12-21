@@ -18,6 +18,7 @@ import { hapticSelection } from '../../lib/haptics';
 import { useAuth } from '../../providers/auth-provider';
 import { isGymViewerResolved } from '../../components/gym-page/gym-page-view-model';
 import { useToast } from '../../providers/toast-provider';
+import { useIsOffline } from '../use-is-offline';
 import { useViewerUserId } from '../use-viewer-user-id';
 
 export type ClimbsGymPicks = {
@@ -44,6 +45,7 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
   // and a signed-in climber is not read once as a stranger and again as them.
   const viewerId = isAuthenticated ? (viewerUserId ?? undefined) : undefined;
   const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
+  const isOffline = useIsOffline();
   const { dismissed, dismiss } = useGymPicksDismissed(gymUuid);
   // A hidden shelf draws nothing here, so Climbs does not read for it.
   const {
@@ -62,7 +64,10 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
     gymUuid,
     loaded,
     dismissed,
-    reading: !identityResolved || isFirstReadInFlight,
+    // An unknown viewer only holds the slot while the app is online. Offline, the
+    // read would pause anyway, and an id that nothing stored may never arrive:
+    // that releases the hold like a failed read, so the card and tips can show.
+    reading: (!identityResolved && !isOffline) || isFirstReadInFlight,
   });
 
   const openPick = useOpenGymPick({ surface: 'climbs', stack: 'root' });

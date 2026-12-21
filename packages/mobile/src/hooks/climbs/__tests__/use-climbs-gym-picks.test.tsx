@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   authLoading: false,
   loaded: true,
   firstReadInFlight: false,
+  offline: false,
   viewerUserId: 'user-1' as string | null,
   enabled: true,
   dismissed: false,
@@ -24,6 +25,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('../../../providers/auth-provider', () => ({
   useAuth: () => ({ isAuthenticated: state.isAuthenticated, isLoading: state.authLoading }),
 }));
+vi.mock('../../use-is-offline', () => ({ useIsOffline: () => state.offline }));
 vi.mock('../../use-viewer-user-id', () => ({ useViewerUserId: () => state.viewerUserId }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: state.showToast }) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
@@ -75,6 +77,7 @@ describe('useClimbsGymPicks', () => {
       authLoading: false,
       loaded: true,
       firstReadInFlight: false,
+      offline: false,
       viewerUserId: 'user-1',
       enabled: true,
       dismissed: false,
@@ -142,6 +145,15 @@ describe('useClimbsGymPicks', () => {
     state.loaded = true;
     state.picks = [pick('tb2', 't1')];
     expect(renderHook(() => useClimbsGymPicks(tb2)).result.current).toMatchObject({ visible: true, pending: false });
+  });
+
+  it('lets go when a signed-in viewer stays unknown with no connection, like a failed read', () => {
+    state.loaded = false;
+    state.viewerUserId = null;
+    state.offline = true;
+    const { result } = renderHook(() => useClimbsGymPicks(tb2));
+    expect(result.current).toMatchObject({ visible: false, pending: false });
+    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: null });
   });
 
   it('does not read for a shelf this climber hid', () => {

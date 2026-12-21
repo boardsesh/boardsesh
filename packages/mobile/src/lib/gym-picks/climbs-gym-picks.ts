@@ -40,7 +40,7 @@ export type ClimbsGymPicksPendingInput = Pick<
   ClimbsGymPicksShelfInput,
   'enabled' | 'gymUuid' | 'loaded' | 'dismissed'
 > & {
-  /** Who is looking is still being worked out, or the first read is on the wire. */
+  /** Who is looking is still being worked out while online, or the first read is on the wire. */
   reading: boolean;
 };
 
