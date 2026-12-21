@@ -94,7 +94,10 @@ function methodsOf(answer: AccountSecurityAnswer): Methods | undefined {
  * change keeps this browser signed in (same session, new generation): the
  * page fetches a new access token and every other device signs in again.
  */
-export default function SignInMethodsSection() {
+export default function SignInMethodsSection({
+  supportOnly = false,
+  hidePassword = false,
+}: { supportOnly?: boolean; hidePassword?: boolean } = {}) {
   const { t, i18n } = useTranslation('settings');
   const locale = isSupportedLocale(i18n?.language) ? i18n.language : DEFAULT_LOCALE;
   const { showMessage } = useSnackbar();
@@ -288,7 +291,8 @@ export default function SignInMethodsSection() {
 
   const linked = (provider: Provider) => methods.providers.find((method) => method.provider === provider);
   // With neither a password nor a usable Google there is no way to confirm a change yet.
-  const canConfirm = methods.reauthentication.password || methods.reauthentication.google;
+  const canUsePassword = !hidePassword && methods.reauthentication.password;
+  const canConfirm = canUsePassword || methods.reauthentication.google;
   const shownProviders = (['google', 'apple'] as const).filter(
     (provider) => linked(provider) || methods.linking[provider]?.reason !== 'not_configured',
   );
@@ -301,12 +305,14 @@ export default function SignInMethodsSection() {
           {t('signInMethods.description')}
         </Typography>
         <Stack spacing={2}>
-          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
-            <Typography>{t('signInMethods.password')}</Typography>
-            <Typography color="text.secondary">
-              {methods.passwordUsable ? t('signInMethods.passwordSet') : t('signInMethods.passwordNotSet')}
-            </Typography>
-          </Box>
+          {!hidePassword && (
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2 }}>
+              <Typography>{t('signInMethods.password')}</Typography>
+              <Typography color="text.secondary">
+                {methods.passwordUsable ? t('signInMethods.passwordSet') : t('signInMethods.passwordNotSet')}
+              </Typography>
+            </Box>
+          )}
           {shownProviders.map((provider) => {
             const method = linked(provider);
             const name = PROVIDER_NAMES[provider];
@@ -381,7 +387,7 @@ export default function SignInMethodsSection() {
               {t('signInMethods.results.too_many_pending')}
             </Alert>
           )}
-          {!methods.passwordUsable && (
+          {!hidePassword && !methods.passwordUsable && !supportOnly && (
             <Alert
               severity="info"
               action={
@@ -406,7 +412,7 @@ export default function SignInMethodsSection() {
                 </Alert>
               )}
               <Stack spacing={2}>
-                {methods.reauthentication.password && (
+                {canUsePassword && (
                   <Box
                     component="form"
                     onSubmit={(event: React.FormEvent) => {

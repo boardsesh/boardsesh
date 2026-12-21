@@ -10,7 +10,12 @@ import * as schema from '@/app/lib/db/schema';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
 import { getPasswordResetIdentifier, hashResetToken, consistentDelay } from '@/app/lib/auth/password-reset';
 import { isVersionedPasswordRecoveryToken, passwordRecoveryTokenSchema } from '@boardsesh/auth-protocol';
-import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailProofsEnabled,
+  recordAccountEmailProof,
+  lockAccountEmailSnapshot,
+  findAccountsByEmail,
+} from '@boardsesh/db/queries/account-email';
 import { PASSWORD_HASH_COST } from '@boardsesh/auth-protocol/password-hash';
 import { AuthBackendUnavailableError, webPasswordMode } from '@/app/lib/auth/password-command-client.server';
 import {
@@ -137,7 +142,28 @@ async function handleResetPassword(request: NextRequest) {
 
     const passwordHash = await bcrypt.hash(password, PASSWORD_HASH_COST);
 
-    await db.transaction(async (tx) => {
+    const applied = await db.transaction(async (tx) => {
+      // The password comparison or token lookup can race a completed address change.
+      if (!(await lockAccountEmailSnapshot(tx, account))) {
+        return false;
+      }
+      const [consumed] = await tx
+        .delete(schema.verificationTokens)
+        .where(
+          and(
+            eq(schema.verificationTokens.identifier, identifier),
+            eq(schema.verificationTokens.token, tokenHash),
+            gt(schema.verificationTokens.expires, new Date()),
+          ),
+        )
+        .returning({ expires: schema.verificationTokens.expires });
+      if (!consumed) {
+        return false;
+      }
+      if (accountEmailProofsEnabled()) {
+        await recordAccountEmailProof(tx, account.id, account.email, 'reset');
+      }
+
       const existingCredentials = await tx
         .select({ userId: schema.userCredentials.userId })
         .from(schema.userCredentials)
@@ -168,7 +194,11 @@ async function handleResetPassword(request: NextRequest) {
         .where(and(eq(schema.users.id, account.id), isNull(schema.users.emailVerified)));
 
       await tx.delete(schema.verificationTokens).where(eq(schema.verificationTokens.identifier, identifier));
+      return true;
     });
+    if (applied === false) {
+      return NextResponse.json({ error: 'Invalid or expired reset link' }, { status: 400 });
+    }
 
     await createWebGuessLimitClient()?.clear(account.email);
     await consistentDelay(startTime, MIN_RESPONSE_TIME_MS);

@@ -8,7 +8,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### App update
 
-A new version shipped to the App Store.
+A new version shipped to the App Store and Play Store.
 
 ### New
 
@@ -16,6 +16,8 @@ A new version shipped to the App Store.
 
 ### Fixed
 
+- Returning to your board on Android is more reliable after closing a climb. ([#8888](https://github.com/boardsesh/boardsesh/pull/8888))
+- Keep your Spraywall’s edited holes, lights and wiring lined up when you adjust the grid after a reset. ([#8933](https://github.com/boardsesh/boardsesh/pull/8933))
 - Reset your Spraywall without rebuilding your LED setup and wiring. ([#8746](https://github.com/boardsesh/boardsesh/pull/8746))
 - Older beta thumbnails keep showing up in feeds and sessions. ([#8518](https://github.com/boardsesh/boardsesh/pull/8518))
 - Up next now marks climbs a swipe skips. You can still tap, move or remove those climbs, and the count matches what you can play. ([#8904](https://github.com/boardsesh/boardsesh/pull/8904))

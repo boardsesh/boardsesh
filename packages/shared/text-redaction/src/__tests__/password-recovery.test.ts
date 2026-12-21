@@ -5,6 +5,25 @@ const token = 'a363934b-b7ba-41ba-a279-52185daa100e';
 const email = 'Climber+tag@example.test';
 const url = `https://www.boardsesh.test/auth/reset-password?token=${token}&email=${encodeURIComponent(email)}&src=mail`;
 
+describe('account email privacy', () => {
+  it('removes confirmation fragments, including nested redirects', () => {
+    const link = '/auth/confirm-email#token=' + token;
+    for (const href of [link, encodeURIComponent(link), encodeURIComponent(encodeURIComponent(link))]) {
+      expect(redactPasswordRecoveryUrls(href)).not.toContain(token);
+    }
+  });
+  it('removes current and pending addresses and credentials', () => {
+    const event = {
+      url: '/auth/account-email',
+      data: { currentEmail: email, newEmail: email, pendingEmail: email, password: 'private-fixture', token },
+    };
+    const serialized = JSON.stringify(scrubPasswordRecoveryEvent(event));
+    for (const secret of [email, token, 'private-fixture']) {
+      expect(serialized).not.toContain(secret);
+    }
+  });
+});
+
 describe('first-password telemetry boundary', () => {
   it.each([
     '/auth/confirm-first-password',

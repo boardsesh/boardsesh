@@ -254,8 +254,8 @@ vi.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   Gesture: { Simultaneous: (...gestures: unknown[]) => ({ gestures }) },
 }));
-vi.mock('react-native-reanimated', () => ({
-  default: { View: ({ children }: { children?: ReactNode }) => createElement('div', null, children) },
+vi.mock('react-native-reanimated', async () => ({
+  default: { View: (await import('react-native')).View, createAnimatedComponent: (component: unknown) => component },
   useAnimatedStyle: () => ({}),
   useAnimatedReaction: () => undefined,
   useSharedValue: (initial: unknown) => ({ value: initial }),

@@ -1,4 +1,4 @@
-import { users } from '@boardsesh/db/schema/auth';
+import { registrationEmailHolders } from '@boardsesh/db/queries/account-email';
 import { normalizeAccountEmail } from '../normalize-email';
 import {
   CurrentStoreFoundationError,
@@ -44,15 +44,4 @@ export async function insertPreEnforcementPasswordIdentity(
   return { outcome: 'created' as const, identity };
 }
 
-/**
- * Cleanup has not made stored addresses normal yet. Use the same JS rule as
- * preparation, including its complete whitespace and Unicode case semantics.
- * This temporary scan is deliberately not an indexed lower(email) lookup or a
- * prepared snapshot. Registration/resend are infrequent and never log results.
- */
-export async function registrationEmailHolders(transaction: CurrentStoreTransaction, normalizedEmail: string) {
-  const candidates = await transaction
-    .select({ id: users.id, email: users.email, emailVerified: users.emailVerified, createdAt: users.createdAt })
-    .from(users);
-  return candidates.filter((candidate) => normalizeAccountEmail(candidate.email) === normalizedEmail);
-}
+export { registrationEmailHolders };

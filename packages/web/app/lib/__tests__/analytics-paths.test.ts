@@ -89,6 +89,8 @@ describe('isProductAnalyticsFreeUrl', () => {
     // The first-password email's landing page (#7596 B5e2): its fragment carries a token.
     expect(isProductAnalyticsFreeUrl(`/fr/auth/confirm-first-password#token=${'E'.repeat(43)}`)).toBe(true);
     expect(isProductAnalyticsFreeUrl('/auth/confirm-first-password-elsewhere')).toBe(false);
+    expect(isProductAnalyticsFreeUrl('/es/auth/confirm-email#token=private')).toBe(true);
+    expect(isProductAnalyticsFreeUrl('/auth/confirm-email-elsewhere')).toBe(false);
     expect(isProductAnalyticsFreeUrl('/gyms')).toBe(false);
     expect(isProductAnalyticsFreeUrl('/admin')).toBe(false);
   });
