@@ -250,7 +250,8 @@
         "picked": "Picked",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "No public lists fit this board yet. Make yours public from its page.",
-        "noBoards": "Add a board to your gym first."
+        "noBoards": "Add a board to your gym first.",
+        "showOlder": "Show older lists"
       },
       "errors": {
         "limit": "You can pick up to 50 lists. Remove one to add another.",

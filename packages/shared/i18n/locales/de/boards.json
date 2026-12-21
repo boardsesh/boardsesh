@@ -250,7 +250,8 @@
         "picked": "Ausgewählt",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "Noch passt keine öffentliche Playlist zu diesem Board. Mach deine über ihre Seite öffentlich.",
-        "noBoards": "Füg deiner Halle zuerst ein Board hinzu."
+        "noBoards": "Füg deiner Halle zuerst ein Board hinzu.",
+        "showOlder": "Ältere Playlists zeigen"
       },
       "errors": {
         "limit": "Du kannst bis zu 50 Playlists auswählen. Entferne eine, um eine andere hinzuzufügen.",

@@ -23,6 +23,8 @@ type GymPickListStepProps = {
 };
 
 const optionKey = (option: GymPickOptionForEditor) => option.playlist.uuid;
+/** Pages read on their own while none of their lists light on the board. */
+export const AUTO_EMPTY_PAGES = 3;
 const OptionList = BottomSheetFlatList as ComponentType<FlatListProps<GymPickOptionForEditor>>;
 
 /**
@@ -43,17 +45,20 @@ export const GymPickListStep = memo(function GymPickListStep({
   const errorCopy = useGymPicksErrorCopy();
   const bottomInset = useWindowBottomInset();
   const { query, options } = useGymPickOptions(gymUuid, boardUuid, search);
-  const { isLoading, isError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
+  const { data, isLoading, isError, error, refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = query;
   const fittingOptions = useMemo(() => options.filter((option) => option.fitCount > 0), [options]);
+  const pageCount = data?.pages.length ?? 0;
 
   // A page whose lists all miss the board leaves nothing to scroll, so no end is
-  // ever reached: ask for the next page while the list is still empty.
-  const stillEmpty = !isLoading && fittingOptions.length === 0;
+  // ever reached: read up to AUTO_EMPTY_PAGES while the list is still empty, then
+  // stop and offer one more page per tap. Never after an error, which would retry forever.
+  const keepLooking =
+    !isLoading && !isError && fittingOptions.length === 0 && hasNextPage && pageCount < AUTO_EMPTY_PAGES;
   useEffect(() => {
-    if (stillEmpty && hasNextPage && !isFetchingNextPage) {
+    if (keepLooking && !isFetchingNextPage) {
       void fetchNextPage();
     }
-  }, [stillEmpty, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  }, [keepLooking, isFetchingNextPage, fetchNextPage]);
 
   const handleEndReached = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) {
@@ -127,11 +132,22 @@ export const GymPickListStep = memo(function GymPickListStep({
         </View>
       );
     }
-    // More pages to read: the effect above is already asking for the next one.
+    // More pages to read: the effect above is asking for the next one, or, past
+    // its budget, a tap reads one more page.
     if (hasNextPage) {
       return (
         <View style={styles.state}>
-          <ActivityIndicator />
+          {keepLooking || isFetchingNextPage ? (
+            <ActivityIndicator />
+          ) : (
+            <Button
+              title={t('mobile.gymPicksEditor.sheet.showOlder')}
+              variant="outlined"
+              size="small"
+              onPress={handleEndReached}
+              testID="gym-pick-options-show-older"
+            />
+          )}
         </View>
       );
     }

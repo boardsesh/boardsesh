@@ -401,7 +401,8 @@
         "picked": "已选",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "还没有适合这块训练板的公开线路清单。可在你的线路清单页面将其设为公开。",
-        "noBoards": "请先为你的岩馆添加训练板。"
+        "noBoards": "请先为你的岩馆添加训练板。",
+        "showOlder": "显示更早的线路清单"
       },
       "errors": {
         "limit": "最多可选 50 个线路清单。移除一个后才能再添加。",

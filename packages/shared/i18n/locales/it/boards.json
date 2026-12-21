@@ -250,7 +250,8 @@
         "picked": "Scelta",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "Ancora nessuna playlist pubblica adatta a questo pannello. Rendi pubblica la tua dalla sua pagina.",
-        "noBoards": "Aggiungi prima un pannello alla tua palestra."
+        "noBoards": "Aggiungi prima un pannello alla tua palestra.",
+        "showOlder": "Mostra playlist più vecchie"
       },
       "errors": {
         "limit": "Puoi scegliere fino a 50 playlist. Rimuovine una per aggiungerne un'altra.",
