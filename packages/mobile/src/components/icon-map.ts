@@ -94,6 +94,8 @@ export const iconMap = {
   mail: { ios: 'envelope', android: 'email-outline' },
   paw: { ios: 'pawprint.fill', android: 'paw' },
   flag: { ios: 'flag', android: 'flag-outline' },
+  // A comp holds the board (the wall button's comp state, gym comps #8916).
+  trophy: { ios: 'trophy', android: 'trophy-outline' },
   link: { ios: 'link', android: 'link-variant' },
   scissors: { ios: 'scissors', android: 'content-cut' },
   github: { ios: 'chevron.left.forwardslash.chevron.right', android: 'github' },

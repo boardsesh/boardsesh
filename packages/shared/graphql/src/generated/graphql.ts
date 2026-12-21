@@ -18714,6 +18714,82 @@ export type VoteMutation = {
   };
 };
 
+export type GetBoardUpcomingCompQueryVariables = Exact<{
+  boardUuid: Scalars['ID']['input'];
+}>;
+
+export type GetBoardUpcomingCompQuery = {
+  __typename?: 'Query';
+  boardUpcomingComp?: {
+    __typename?: 'BoardUpcomingComp';
+    uuid: string;
+    gymUuid: string;
+    boardUuid: string;
+    name: string;
+    startsAt?: string | null;
+    status: CompStatus;
+    registrationUrl?: string | null;
+    categoryCount: number;
+  } | null;
+};
+
+export type GetPublicCompQueryVariables = Exact<{
+  compUuid: Scalars['ID']['input'];
+}>;
+
+export type GetPublicCompQuery = {
+  __typename?: 'Query';
+  comp?: {
+    __typename?: 'Comp';
+    uuid: string;
+    gymUuid: string;
+    boardUuid: string;
+    boardName: string;
+    name: string;
+    description?: string | null;
+    registrationUrl?: string | null;
+    startsAt?: string | null;
+    status: CompStatus;
+    categories: Array<{
+      __typename?: 'CompCategory';
+      uuid: string;
+      name: string;
+      angle: number;
+      lives: number;
+      format: CompCategoryFormat;
+      status: CompCategoryStatus;
+      position: number;
+      plannedStartAt?: string | null;
+      divisions: Array<{
+        __typename?: 'CompDivision';
+        uuid: string;
+        name: string;
+        startRungPosition: number;
+        position: number;
+      }>;
+      revealedRungs: Array<{
+        __typename?: 'CompRevealedRung';
+        uuid: string;
+        position: number;
+        climbUuid: string;
+        mirrored: boolean;
+        gradeLabel?: string | null;
+        state: CompRungState;
+        climbName?: string | null;
+        frames?: string | null;
+      }>;
+      entrants: Array<{
+        __typename?: 'CompEntrant';
+        uuid: string;
+        divisionUuid: string;
+        screenName?: string | null;
+        runningOrder: number;
+        status: CompEntrantStatus;
+      }>;
+    }>;
+  } | null;
+};
+
 export type GetMyConnectedAppsQueryVariables = Exact<{ [key: string]: never }>;
 
 export type GetMyConnectedAppsQuery = {
@@ -26235,6 +26311,160 @@ export const VoteDocument = {
     },
   ],
 } as unknown as DocumentNode<VoteMutation, VoteMutationVariables>;
+export const GetBoardUpcomingCompDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetBoardUpcomingComp' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'boardUpcomingComp' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'startsAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'registrationUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'categoryCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetBoardUpcomingCompQuery, GetBoardUpcomingCompQueryVariables>;
+export const GetPublicCompDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetPublicComp' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'compUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'comp' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'compUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'compUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'gymUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardUuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'description' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'registrationUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'startsAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'categories' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'lives' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'format' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'position' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'plannedStartAt' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'divisions' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'startRungPosition' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'position' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'revealedRungs' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'position' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'mirrored' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'gradeLabel' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'frames' } },
+                          ],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'entrants' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'divisionUuid' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'screenName' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'runningOrder' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetPublicCompQuery, GetPublicCompQueryVariables>;
 export const GetMyConnectedAppsDocument = {
   kind: 'Document',
   definitions: [

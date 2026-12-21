@@ -52,6 +52,8 @@ type Documents = {
   '\n  mutation UpdateComment($input: UpdateCommentInput!) {\n    updateComment(input: $input) {\n      uuid\n      userId\n      userDisplayName\n      userAvatarUrl\n      entityType\n      entityId\n      parentCommentUuid\n      body\n      isDeleted\n      replyCount\n      upvotes\n      downvotes\n      voteScore\n      userVote\n      createdAt\n      updatedAt\n    }\n  }\n': typeof types.UpdateCommentDocument;
   '\n  mutation DeleteComment($commentUuid: ID!) {\n    deleteComment(commentUuid: $commentUuid)\n  }\n': typeof types.DeleteCommentDocument;
   '\n  mutation Vote($input: VoteInput!) {\n    vote(input: $input) {\n      entityType\n      entityId\n      upvotes\n      downvotes\n      voteScore\n      userVote\n    }\n  }\n': typeof types.VoteDocument;
+  '\n  query GetBoardUpcomingComp($boardUuid: ID!) {\n    boardUpcomingComp(boardUuid: $boardUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      name\n      startsAt\n      status\n      registrationUrl\n      categoryCount\n    }\n  }\n': typeof types.GetBoardUpcomingCompDocument;
+  '\n  query GetPublicComp($compUuid: ID!) {\n    comp(compUuid: $compUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      boardName\n      name\n      description\n      registrationUrl\n      startsAt\n      status\n      categories {\n        uuid\n        name\n        angle\n        lives\n        format\n        status\n        position\n        plannedStartAt\n        divisions {\n          uuid\n          name\n          startRungPosition\n          position\n        }\n        revealedRungs {\n          uuid\n          position\n          climbUuid\n          mirrored\n          gradeLabel\n          state\n          climbName\n          frames\n        }\n        entrants {\n          uuid\n          divisionUuid\n          screenName\n          runningOrder\n          status\n        }\n      }\n    }\n  }\n': typeof types.GetPublicCompDocument;
   '\n  query GetMyConnectedApps {\n    myConnectedApps {\n      apps {\n        connectionId\n        name\n        publisherName\n        scopes\n        connectedAt\n        lastUsedAt\n        suspended\n      }\n      partnerAppsEnabled\n    }\n  }\n': typeof types.GetMyConnectedAppsDocument;
   '\n  query GetPartnerAppsEnabled {\n    partnerAppsEnabled\n  }\n': typeof types.GetPartnerAppsEnabledDocument;
   '\n  mutation DisconnectApp($connectionId: ID!) {\n    disconnectApp(connectionId: $connectionId)\n  }\n': typeof types.DisconnectAppDocument;
@@ -319,6 +321,10 @@ const documents: Documents = {
     types.DeleteCommentDocument,
   '\n  mutation Vote($input: VoteInput!) {\n    vote(input: $input) {\n      entityType\n      entityId\n      upvotes\n      downvotes\n      voteScore\n      userVote\n    }\n  }\n':
     types.VoteDocument,
+  '\n  query GetBoardUpcomingComp($boardUuid: ID!) {\n    boardUpcomingComp(boardUuid: $boardUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      name\n      startsAt\n      status\n      registrationUrl\n      categoryCount\n    }\n  }\n':
+    types.GetBoardUpcomingCompDocument,
+  '\n  query GetPublicComp($compUuid: ID!) {\n    comp(compUuid: $compUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      boardName\n      name\n      description\n      registrationUrl\n      startsAt\n      status\n      categories {\n        uuid\n        name\n        angle\n        lives\n        format\n        status\n        position\n        plannedStartAt\n        divisions {\n          uuid\n          name\n          startRungPosition\n          position\n        }\n        revealedRungs {\n          uuid\n          position\n          climbUuid\n          mirrored\n          gradeLabel\n          state\n          climbName\n          frames\n        }\n        entrants {\n          uuid\n          divisionUuid\n          screenName\n          runningOrder\n          status\n        }\n      }\n    }\n  }\n':
+    types.GetPublicCompDocument,
   '\n  query GetMyConnectedApps {\n    myConnectedApps {\n      apps {\n        connectionId\n        name\n        publisherName\n        scopes\n        connectedAt\n        lastUsedAt\n        suspended\n      }\n      partnerAppsEnabled\n    }\n  }\n':
     types.GetMyConnectedAppsDocument,
   '\n  query GetPartnerAppsEnabled {\n    partnerAppsEnabled\n  }\n': types.GetPartnerAppsEnabledDocument,
@@ -936,6 +942,18 @@ export function graphql(
 export function graphql(
   source: '\n  mutation Vote($input: VoteInput!) {\n    vote(input: $input) {\n      entityType\n      entityId\n      upvotes\n      downvotes\n      voteScore\n      userVote\n    }\n  }\n',
 ): (typeof documents)['\n  mutation Vote($input: VoteInput!) {\n    vote(input: $input) {\n      entityType\n      entityId\n      upvotes\n      downvotes\n      voteScore\n      userVote\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetBoardUpcomingComp($boardUuid: ID!) {\n    boardUpcomingComp(boardUuid: $boardUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      name\n      startsAt\n      status\n      registrationUrl\n      categoryCount\n    }\n  }\n',
+): (typeof documents)['\n  query GetBoardUpcomingComp($boardUuid: ID!) {\n    boardUpcomingComp(boardUuid: $boardUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      name\n      startsAt\n      status\n      registrationUrl\n      categoryCount\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetPublicComp($compUuid: ID!) {\n    comp(compUuid: $compUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      boardName\n      name\n      description\n      registrationUrl\n      startsAt\n      status\n      categories {\n        uuid\n        name\n        angle\n        lives\n        format\n        status\n        position\n        plannedStartAt\n        divisions {\n          uuid\n          name\n          startRungPosition\n          position\n        }\n        revealedRungs {\n          uuid\n          position\n          climbUuid\n          mirrored\n          gradeLabel\n          state\n          climbName\n          frames\n        }\n        entrants {\n          uuid\n          divisionUuid\n          screenName\n          runningOrder\n          status\n        }\n      }\n    }\n  }\n',
+): (typeof documents)['\n  query GetPublicComp($compUuid: ID!) {\n    comp(compUuid: $compUuid) {\n      uuid\n      gymUuid\n      boardUuid\n      boardName\n      name\n      description\n      registrationUrl\n      startsAt\n      status\n      categories {\n        uuid\n        name\n        angle\n        lives\n        format\n        status\n        position\n        plannedStartAt\n        divisions {\n          uuid\n          name\n          startRungPosition\n          position\n        }\n        revealedRungs {\n          uuid\n          position\n          climbUuid\n          mirrored\n          gradeLabel\n          state\n          climbName\n          frames\n        }\n        entrants {\n          uuid\n          divisionUuid\n          screenName\n          runningOrder\n          status\n        }\n      }\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -54,3 +54,4 @@ export * from './profile-benchmarks';
 export * from './instagram-artwork';
 export * from './comps';
 export * from './comp-live';
+export * from './comp-climber';
