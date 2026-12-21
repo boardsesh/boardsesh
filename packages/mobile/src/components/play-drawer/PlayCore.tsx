@@ -140,6 +140,7 @@ import { sharedClimbAction, sharedBoardConfig } from '../../lib/boards/shared-cl
 import { SharedClimbNotice } from './SharedClimbNotice';
 import { usePreviewRegrade } from './use-preview-regrade';
 import { sharedPreviewAtAngle } from './preview-angle-anchor';
+import { NudgeViewport, useNudgeViewport } from '../../lib/offline-nudges/nudge-viewport';
 import { DeferredSections } from './DeferredSections';
 import { EmptyState } from '../EmptyState';
 import { useRoutePlayerHandoff } from './use-route-player-handoff';
@@ -397,11 +398,8 @@ export function PlayCore({
   // Android 48dp overflow button sits inside the cluster it is tapped through.
   const chromeButtonSize = useChromeIconButtonSize();
   const { width: windowWidth, height: windowHeight, fontScale } = useWindowDimensions();
-  // The route is mounted only while the player is open, so the player is "open"
-  // for this component's whole lifetime — this gates the board render, favorite
-  // fetch, wake lock, and below-fold sections. Intentionally a constant, NOT
-  // useIsFocused: a presented sub-drawer / queue sheet must not drop the wake
-  // lock or blank the board mid-tick.
+  // The route stays open under sub-drawers. Losing focus must not drop
+  // the wake lock or blank the board mid-tick.
   const isSheetOpen = true;
   const enhancementsReady = useDeferredUntilFrame(isSheetOpen);
   // Measured viewport of the scroll container; drives first-screen sizing so the
@@ -513,20 +511,20 @@ export function PlayCore({
   const scrollYSV = useSharedValue(0);
   const actionsVisibility = usePlayDrawerActionsVisibility();
   const updateActionsScroll = actionsVisibility.onScroll;
+  const offlineViewport = useNudgeViewport(actionsVisibility.viewportRef);
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
       const offsetY = event.nativeEvent.contentOffset.y;
       scrollYSV.value = offsetY;
       updateActionsScroll(offsetY);
-      // RN Web does not synthesize onScrollBeginDrag for a mouse wheel,
-      // trackpad, scrollbar, or keyboard scroll. Open the same deferred-content
-      // gate from real movement so the lower drawer sections cannot stay absent.
+      offlineViewport.onScroll();
+      // RN Web wheel and keyboard scrolling can skip onScrollBeginDrag.
       requestBelowFoldContentFromScrollOffset(offsetY);
       if (offsetY > 0) {
         pendingFirstSectionScrollRef.current = false;
       }
     },
-    [requestBelowFoldContentFromScrollOffset, scrollYSV, updateActionsScroll],
+    [offlineViewport, requestBelowFoldContentFromScrollOffset, scrollYSV, updateActionsScroll],
   );
   const handleDismiss = useCallback(() => {
     // The pane is persistent — nothing to dismiss (and no modal to pop).
@@ -3934,28 +3932,30 @@ export function PlayCore({
                           }
                         >
                           <CollapsibleSummaryStyleContext.Provider value={staleSummaryStyle}>
-                            <DeferredSections
-                              climb={displayedClimb}
-                              boardName={boardName as BoardName}
-                              layoutId={layoutId}
-                              sizeId={sizeId}
-                              setIds={setIds}
-                              angle={angle}
-                              isMirrored={isMirrored}
-                              enabled={isSheetOpen}
-                              contentEnabled={belowFoldContentRequested}
-                              sections={sections}
-                              order={sectionOrder}
-                              onSimilarClimbPress={handleSimilarClimbPress}
-                              onFirstSectionHeaderLayout={onSectionHeaderMeasured}
-                              onFirstSectionLayout={handleFirstSectionLayout}
-                              onFirstSectionToggle={handleFirstSectionToggle}
-                              onAddBetaVideo={isAuthenticated ? betaComposer.openDisplayed : undefined}
-                              onOpenFullLogbook={handleOpenFullLogbook}
-                              onOpenClimberLogs={handleOpenClimberLogs}
-                              onOpenClimberProfile={handleOpenClimberProfile}
-                              onFindClimbers={handleFindClimbers}
-                            />
+                            <NudgeViewport.Provider value={offlineViewport}>
+                              <DeferredSections
+                                climb={displayedClimb}
+                                boardName={boardName as BoardName}
+                                layoutId={layoutId}
+                                sizeId={sizeId}
+                                setIds={setIds}
+                                angle={angle}
+                                isMirrored={isMirrored}
+                                enabled={isSheetOpen}
+                                contentEnabled={belowFoldContentRequested}
+                                sections={sections}
+                                order={sectionOrder}
+                                onSimilarClimbPress={handleSimilarClimbPress}
+                                onFirstSectionHeaderLayout={onSectionHeaderMeasured}
+                                onFirstSectionLayout={handleFirstSectionLayout}
+                                onFirstSectionToggle={handleFirstSectionToggle}
+                                onAddBetaVideo={isAuthenticated ? betaComposer.openDisplayed : undefined}
+                                onOpenFullLogbook={handleOpenFullLogbook}
+                                onOpenClimberLogs={handleOpenClimberLogs}
+                                onOpenClimberProfile={handleOpenClimberProfile}
+                                onFindClimbers={handleFindClimbers}
+                              />
+                            </NudgeViewport.Provider>
                           </CollapsibleSummaryStyleContext.Provider>
                         </PlaybackFrameContext.Provider>
                       </View>

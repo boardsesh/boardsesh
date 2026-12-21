@@ -4,6 +4,27 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-21
+
+### App update
+
+A new version shipped to the App Store.
+
+### New
+
+- Share a shorter link to a climb and bring your crew straight to the same board and angle. ([#8913](https://github.com/boardsesh/boardsesh/pull/8913))
+
+### Fixed
+
+- Reset your Spraywall without rebuilding your LED setup and wiring. ([#8746](https://github.com/boardsesh/boardsesh/pull/8746))
+- Older beta thumbnails keep showing up in feeds and sessions. ([#8518](https://github.com/boardsesh/boardsesh/pull/8518))
+- Up next now marks climbs a swipe skips. You can still tap, move or remove those climbs, and the count matches what you can play. ([#8904](https://github.com/boardsesh/boardsesh/pull/8904))
+- Leave a crew session and your connected training app gets your finished workout while your friends keep climbing. ([#8903](https://github.com/boardsesh/boardsesh/pull/8903))
+- Fold or resize your Android screen without losing your place in a tab. ([#8901](https://github.com/boardsesh/boardsesh/pull/8901))
+- Android retries interrupted board downloads when the server refuses to resume them. If retries run out, the app downloads the board in smaller batches. ([#8883](https://github.com/boardsesh/boardsesh/pull/8883))
+- Choose your Reel video first, then copy your climbing caption. ([#8917](https://github.com/boardsesh/boardsesh/pull/8917))
+  On iPhone, see how to switch back to Boardsesh for the caption.
+
 ## 2026-12-20
 
 ### New

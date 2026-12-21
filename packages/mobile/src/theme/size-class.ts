@@ -4,7 +4,7 @@
  * `bottom-chrome-metrics.ts` pattern). The React wrapper that feeds it window
  * dimensions lives in `hooks/use-device-layout.ts`.
  *
- * - `compact` — every iPhone, plus an iPad whose window is too narrow for a
+ * - `compact` — every iPhone, a narrow Android window, plus an iPad whose window is too narrow for a
  *   sidebar + content (Slide Over, a ⅓/½/⅔ Split View). Compact renders the
  *   existing phone UI verbatim, so no phase can regress the phone.
  * - `regular` — an iPad window wide enough for the left sidebar + at least one
@@ -42,15 +42,19 @@ export type DeviceLayout = {
   expanded: boolean;
 };
 
-/**
- * Resolve the size class from the app window width and whether the device is a
- * tablet-sized surface (an iPad, Android tablet, or qualifying browser screen —
- * see {@link resolveIsTablet}). Only those surfaces opt into the adaptive shell;
- * a narrow live window remains `compact`, so the rail appears only when there is
- * genuinely room for multiple columns.
- */
-export function resolveDeviceLayout({ width, isTablet }: { width: number; isTablet: boolean }): DeviceLayout {
-  if (!isTablet || width < REGULAR_WIDTH_BREAKPOINT) {
+/** Android navigation follows the window even on a newly unfolded display. */
+export function resolveDeviceLayout({
+  width,
+  isTablet,
+  platformOS,
+}: {
+  width: number;
+  isTablet: boolean;
+  platformOS?: PlatformOS;
+}): DeviceLayout {
+  const regular =
+    platformOS === 'android' ? width >= TABLET_MIN_SHORT_SIDE_DP : isTablet && width >= REGULAR_WIDTH_BREAKPOINT;
+  if (!regular) {
     return { widthClass: 'compact', expanded: false };
   }
   return { widthClass: 'regular', expanded: width >= EXPANDED_WIDTH_BREAKPOINT };
@@ -78,11 +82,8 @@ export type PlatformOS = 'ios' | 'android' | 'windows' | 'macos' | 'web';
  * without react-native, mirroring the width resolvers; the React wrapper reads
  * `Platform.OS` / `Dimensions.get('screen')` in `use-device-layout.ts`.
  *
- * Launch-fixed like `Platform.isPad` — the short side comes from the PHYSICAL
- * screen, not the app window (which shrinks under Split View / multi-window / DeX
- * or when a desktop browser is resized), so an eligible device stays a tablet
- * surface while the live width can still resolve `compact`. The mount decision
- * must not flip the navigator type mid-session; the live axis is `widthClass`.
+ * A narrow multi-window split keeps the physical tablet orientation policy.
+ * Android can change displays when folding, independently of this window size.
  */
 export function resolveIsTablet({
   platformOS,

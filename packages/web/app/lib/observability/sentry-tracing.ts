@@ -57,7 +57,7 @@ export const WEB_SERVER_TRACES_SAMPLE_RATE = 0.25;
  *
  * ...and nothing in @sentry/node fills in a default (`injectTracePropagationHeaders`
  * reads the option straight off the client). So an unset value ships our trace
- * ids to kilterboardapp.com, tensionboardapp2.com, Tigris/S3 and the Google /
+ * ids to kilterboardapp.com, tensionboardapp2.com, R2/S3 and the Google /
  * Apple OAuth endpoints. `app/lib/api-wrappers/aurora/util.ts` already fights
  * the Aurora API over request headers; don't hand it two more.
  *

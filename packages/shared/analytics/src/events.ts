@@ -1772,12 +1772,9 @@ export const SHARED_EVENTS = {
   OfflineBoardDownloadCancelled: 'Offline Board Download Cancelled',
   // The root download pill opened My Boards. Props: { scopeKey, phase }.
   OfflineDownloadIndicatorTapped: 'Offline Download Indicator Tapped',
-  // One artifact transfer that actually moved bytes — the per-download
-  // throughput measurement the funnel could not give us (issue #4394). Completed
-  // fires at SCOPE completion, omits `downloadMs` whenever the delta pull lands
-  // in a later cycle, and carries no transport dimension, so a slow transfer was
-  // invisible unless the whole scope finished in one cycle. A REUSED artifact
-  // fires nothing, so the denominator is always real network work.
+  // One artifact transfer attempt (#4394). Failed or cancelled attempts may
+  // have moved no bytes. Reusing a retained file emits nothing. Scope completion
+  // can land in a later cycle without the original transfer's downloadMs.
   //
   // Named for the transfer, not for the strategy experiment: event names are
   // permanent and the experiment is not. The props carry the dimensions.
@@ -1796,16 +1793,16 @@ export const SHARED_EVENTS = {
   //     pre-#4311 layout entries and on grades artifacts published in artifact
   //     shape 1 (a shape-2 grades block carries it).
   //   bytesOnDisk — the finished file's size; absent when there is no file.
-  //   wallMs — start of transfer to settle. INCLUDES suspension time when
-  //     `backgroundedDuringTransfer` is true.
-  //   firstByteMs — start to the first progress callback carrying bytes; absent
-  //     when none fired. Separates slow-to-start (DNS/TLS/CDN) from
-  //     slow-throughput.
-  //   wireKbps — wireBytes * 8 / wallMs, completed transfers only. WIRE scale
-  //     deliberately: it is the number directly comparable to the 15 Mbit/s
-  //     Safari and 1.3 Mbit/s in-app figures in #4394. Only meaningful when
-  //     `backgroundedDuringTransfer` is false — a suspended transfer's wallMs
-  //     includes wall-clock time nobody was downloading.
+  //   wallMs — whole operation including disk preparation and verification.
+  //   firstByteMs — operation start to the first positive progress callback,
+  //     absent when none fired.
+  //   wireKbps — wireBytes * 8 / wallMs, completed transfers only. Includes
+  //     suspension time when backgroundedDuringTransfer is true.
+  //   taskMs — downloadAsync invocation to settlement as observed by JS.
+  //   taskFirstProgressMs — invocation to first positive progress callback,
+  //     absent when none fired. JS scheduling can delay both measurements.
+  //   taskKbps — wireBytes * 8 / taskMs for completed transfers with positive
+  //     duration and no observed backgrounding (#4394).
   //   backgroundedDuringTransfer: boolean.
   //   resumed: boolean — always false today; reserved so the resume follow-up
   //     needs no new prop.
@@ -2078,9 +2075,9 @@ export const SHARED_EVENTS = {
   // download started / OfflineBoardDownloadCompleted above). Props on all three:
   // { surface: 'post_session' | 'no_catalog' | 'whats_new' | 'board_card' | 'onboarding'
   //   | 'similar_climbs' | 'hold_heatmap',
-  //   boardType, layoutId, scopeKey, downloadedBoardCount }.
+  //   boardType, layoutId, scopeKey, downloadedBoardCount, nudgeExposureId, primaryAction, offersAllBoards }.
   OfflineNudgeShown: 'Offline Nudge Shown',
-  // Plus { armedOnly }: true when the accept could only ARM the scope, so the pull
+  // Plus action (single_board, all_boards, armed, handoff) and armedOnly. When armed, the pull
   // waits for the scheduler's reconnect trigger. Reported by the surface from what
   // it actually did, never from a connectivity probe — `useIsOffline()` reads
   // ONLINE on captive-portal wifi, where the arm-only CTA still downloads nothing.

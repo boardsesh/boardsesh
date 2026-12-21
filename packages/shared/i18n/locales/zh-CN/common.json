@@ -6,6 +6,10 @@
     "mustBeSignedIn": "请先登录"
   },
   "mobile": {
+    "shortLink": {
+      "title": "分享链接",
+      "unavailable": "此链接已失效。"
+    },
     "highlightShare": {
       "board": "训练板",
       "text": "文字",

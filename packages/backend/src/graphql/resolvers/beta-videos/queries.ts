@@ -21,6 +21,7 @@ import {
   getDevProxyThumbnailUrl,
   isOurS3Url,
   isS3Configured,
+  normalizeBetaThumbnailUrl,
   STATIC_THUMBNAIL_PREFIX,
 } from '../../../lib/beta-link-thumbnails';
 import { redisClientManager } from '../../../redis/client';
@@ -141,12 +142,16 @@ const TIKTOK_ENRICH: EnrichConfig = {
 const ENRICH_CONCURRENCY = 5;
 
 function passthroughResult(row: Row): BetaLinkResult {
+  return storedBetaLinkResult(row, isOurS3Url(row.thumbnail));
+}
+
+function storedBetaLinkResult(row: Row, haveCachedThumbnail: boolean): BetaLinkResult {
   return {
     climbUuid: row.climbUuid,
     link: normalizeBetaVideoUrl(row.link),
     foreignUsername: row.foreignUsername,
     angle: row.angle,
-    thumbnail: isOurS3Url(row.thumbnail) ? row.thumbnail : null,
+    thumbnail: haveCachedThumbnail ? normalizeBetaThumbnailUrl(row.thumbnail) : null,
     isListed: row.isListed,
     createdAt: row.createdAt,
     tickUuid: row.tickUuid,
@@ -202,17 +207,7 @@ async function enrichRow(row: Row, cfg: EnrichConfig): Promise<BetaLinkResult | 
   // never returns a username, since `gone` and `transient_error` carry no
   // username and `persistEnriched` would have nothing to write either.
   if (haveCachedThumbnail) {
-    return {
-      climbUuid: row.climbUuid,
-      link: normalizeBetaVideoUrl(row.link),
-      foreignUsername: row.foreignUsername,
-      angle: row.angle,
-      thumbnail: row.thumbnail,
-      isListed: row.isListed,
-      createdAt: row.createdAt,
-      tickUuid: row.tickUuid,
-      boardId: row.boardId,
-    };
+    return storedBetaLinkResult(row, haveCachedThumbnail);
   }
 
   const meta = await cfg.fetchMeta(row.link);

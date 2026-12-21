@@ -14,7 +14,7 @@ import { UUIDSchema } from '../../../validation/schemas/primitives';
 import { sprayBoardRowIsReadable } from '../climbs/spray-read-access';
 import { canEditBoard } from '../social/boards';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { SPRAY_WALL_CODES, loadWall, sprayWallArchivedError } from './spray-walls';
+import { assertSprayWallNotArchivedUnderLock, SPRAY_WALL_CODES, loadWall } from './spray-walls';
 
 /**
  * A spray wall's LED setup: on the server so every climber at the wall can light
@@ -114,16 +114,15 @@ export const sprayWallLedSetupMutations = {
         extensions: { code: SPRAY_WALL_LED_EDIT_DENIED_CODE },
       });
     }
-    if (wall.archivedAt != null) {
-      throw sprayWallArchivedError();
-    }
-
     const sentLayout = (input as { layout?: unknown } | null)?.layout;
     const sentPairs = typeof sentLayout === 'object' && sentLayout !== null && 'ledGroups' in sentLayout;
     const sentTnutLinks = typeof sentLayout === 'object' && sentLayout !== null && 'tnutLeds' in sentLayout;
     const sentUpperLinks = typeof sentLayout === 'object' && sentLayout !== null && 'holdAboveLeds' in sentLayout;
     const sentStripes = typeof sentLayout === 'object' && sentLayout !== null && 'ledStripes' in sentLayout;
     return db.transaction(async (transaction) => {
+      // Reset publication may have archived this wall since loadWall. Take the
+      // same wall lock first so a save either precedes the copy or is refused.
+      await assertSprayWallNotArchivedUnderLock(transaction, wall.id);
       // Lock the stable parent even before the first setup exists. All writers
       // share the lock, so an older client cannot read stale modern links and
       // overwrite a newer save between this merge and the upsert.

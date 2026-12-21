@@ -166,7 +166,7 @@ succeed:
 | --------- | ------------- | ------------------------------------------------------------ |
 | `created` | `opened`      | The app, first successful `appWorkout(id)` fetch             |
 | `opened`  | `started`     | `createSession` with `appWorkoutId`                          |
-| `started` | `completed`   | `endSession`                                                 |
+| `started` | `completed`   | `endSession` or a guest confirming Leave for their own workout |
 | `started` | `auto_closed` | The inactivity job                                           |
 | `created`, `opened` | `cancelled` | App `DELETE`; from `started` it is a 409               |
 | `created`, `opened` | `expired` | A minute-scheduled job, `expires_at` passed. `opened` expires too, or a workout looked at and never started would count against the cap forever |
@@ -523,11 +523,23 @@ no test depends on a timer.
 
 `endSession` in `packages/backend/src/graphql/resolvers/sessions/mutations.ts`
 ends a session and then fire-and-forgets `autoSyncSessionToIntegrations`.
-Workout completion belongs to `room-manager/session-discovery.ts`, where the
+Session-wide completion belongs to `room-manager/session-discovery.ts`, where the
 session is actually ended. A session advisory fence serializes attachment and
 End; all participating users are locked before their connection rows. The same
 transaction completes attached workouts and writes the webhook outbox. Results
 are built on read, so subsequent tick edits and deletions remain visible.
+
+When a signed-in climber confirms Leave in Record, the app sends
+`leaveSession(finishGuestWorkoutIn: $sessionId)`. The resolver checks the
+socket's room and completes only that account's started guest workout under
+the same fence and webhook transaction. A detached retry can only read that
+account's workout in the same session. It acknowledges a completed guest
+workout or the creator's own workout, which stays open across Leave.
+A plain leave on a session switch and a dropped socket leave workouts running.
+Older servers can only release presence. Guest results use the workout's own
+start and completion times, even while the crew is climbing. A later rejoin's
+ticks stay out, including ticks pinned to a block. Offline ticks climbed by
+the cutoff can still sync into the results.
 
 Abandoned sessions need no new machinery. `endStaleInactiveSessions` in
 `packages/backend/src/services/room-manager/room-manager.ts` already ends a

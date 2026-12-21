@@ -16,8 +16,6 @@ import { resolveDetailPaneSurface, type WidthClass } from '../theme/size-class';
 export type CurrentClimbHome = 'detailPane' | 'nativeAccessory' | 'floatingBar';
 
 export type CurrentClimbSurfaceInputs = {
-  /** Launch-fixed tablet flag from `useDeviceLayout`. */
-  isTablet: boolean;
   /** Live size class from `useDeviceLayout`. */
   widthClass: WidthClass;
   /** Window width, the budget the JS shell lays its columns out in. */
@@ -48,14 +46,13 @@ export type CurrentClimbSurface = {
  * unit-tested without a device.
  */
 export function resolveCurrentClimbSurface({
-  isTablet,
   widthClass,
   windowWidth,
   nativeTabBar,
   nativeAccessory,
   phoneSplit,
 }: CurrentClimbSurfaceInputs): CurrentClimbSurface {
-  const sidebarShell = isTablet && !nativeTabBar && widthClass === 'regular';
+  const sidebarShell = !nativeTabBar && widthClass === 'regular';
   if (
     sidebarShell &&
     resolveDetailPaneSurface({ width: windowWidth, widthClass, sidebarWidth: SIDEBAR_WIDTH }) === 'pane'

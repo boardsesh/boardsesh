@@ -101,7 +101,7 @@ Indexes cover the reads the API makes: a gym's comps by start time, a comp's cat
 
 | Who | Role |
 | --- | --- |
-| Owner, admin or editor of the comp's gym (after a gym merge, the gym it merged into) | Host, with no `comp_staff` row |
+| Owner, admin or editor of the comp's gym (see "The comp's gym" below) | Host, with no `comp_staff` row |
 | A `comp_staff` row with role `host` | Host |
 | A `comp_staff` row with role `judge` | Judge |
 | Anyone else | Nothing; staff reads and writes answer as if the comp did not exist (`NOT_FOUND`, or null) |
@@ -109,6 +109,15 @@ Indexes cover the reads the API makes: a gym's comps by start time, a comp's cat
 Hosts change setup and run each category. Judges read the staff view, check climbers in and mark no-shows on the day, and record scores. A judge who tries any other setup write gets `FORBIDDEN` ("Judges score the comp; only hosts change its setup.").
 
 A host adds or removes a judge by user id (`addCompJudge`, `removeCompJudge`), up to 20 per comp. No API adds a `host` row yet; gym editors already cover it.
+
+### The comp's gym
+
+A comp belongs to exactly one gym, and the same rule (`resolveCompGym` in `comps/comp-gym.ts`) decides whose editors host it, which gym lists it and which gym the shapes name:
+
+1. The gym that created it, followed to the surviving gym after a merge. A merge moves the boards and leaves `comps.gym_id`, so after a merge the survivor's editors host the merged gym's comps and the survivor lists them.
+2. Only when that gym is gone (deleted without a merge): the gym the comp's board stands at now.
+
+Moving a board to another gym without a merge leaves its comps with the gym that created them: the new gym's editors neither see nor run them.
 
 `requireCompStaff(compUuid, userId)` returns the comp and the caller's role, or throws `NOT_FOUND`. Scoring uses it; control moves use `requireCompHost`.
 
@@ -120,7 +129,7 @@ Two GraphQL shapes, kept apart so the staff one can never leak:
 - `comp(compUuid)` → `Comp`, for everyone who can see the gym and read the board without a link. Null while the comp is a draft.
   - `revealedRungs` holds only rungs in state `live` or `done`. The filter is in the SQL query, so a pending climb never leaves the database for a non-staff reader. Before a category starts the list is empty.
   - `entrants` carries `screenName` only when `nameConsent` is true; otherwise null. `user_id` is never sent.
-- `gymComps(gymUuid)` → `[CompSummary]`. A host sees every comp at the gym. Anyone else sees comps that are scheduled, live or finished on a board they can read without a link, plus any comp they judge. Earliest start first; comps with no start time last. After a gym merge, the surviving gym lists the merged gym's comps too: the merge moves their boards, and a comp is listed where either it or its board points.
+- `gymComps(gymUuid)` → `[CompSummary]`. A host sees every comp at the gym. Anyone else sees comps that are scheduled, live or finished on a board they can read without a link, plus any comp they judge. Earliest start first; comps with no start time last. A gym lists the comps that belong to it by "The comp's gym" above, including those of gyms merged into it.
 
 ### Draft climbs on a ladder
 
@@ -162,7 +171,7 @@ A ladder holds up to 60 rungs, spares not counted.
 | `live` | every category is `finished` or `published` | `finished` |
 | `finished` | a category is reopened | `live` |
 
-The last three follow the categories: every control move works the comp's status out again from its categories' statuses. A category still `draft` or `ready` keeps the comp `live` after the others end, so the board stays the comp's until the host runs or deletes it.
+The last three follow the categories: every control move, and deleting a category, works the comp's status out again from its categories' statuses. A category still `draft` or `ready` keeps the comp `live` after the others end, and while the comp is `live` no other comp can start on its board. The host clears it by running that category, or by deleting it (a `ready` category goes back to `draft` with `setCompCategoryReady(ready: false)` first); once every remaining category is `finished` or `published`, the comp is `finished` and the board is free.
 
 A cancelled comp refuses every write with `CONFLICT`. A started comp cannot be cancelled. A gym can have 20 comps that are draft, scheduled or live at once.
 
@@ -221,7 +230,9 @@ The fold reads where the ladder stands from the rung rows, so the moves keep the
 Two rules keep one comp per board:
 
 - Only one category of a comp is `live` or `paused` at a time. Starting or reopening another answers "End {name} before starting another category."
-- Only one comp per board is `live`. Start and reopen take a transaction lock on the board first, so two hosts starting two comps on one board at once cannot both win.
+- Only one comp per board is `live`. Start and reopen take a transaction lock on the board first, so two hosts starting two comps on one board at once cannot both win. A comp between categories still counts as `live` here: it keeps another comp from starting.
+
+That rule is about which comp may start. Climbers' use of the wall is a different rule: clients treat a board as held by a comp only while one of its categories is `live` (snapshot phase `live`). A comp between categories, upcoming or finished does not hold the board.
 
 Every applied move moves the category's revision and the comp's revision on by one, and works out the comp's status again (see "Comp" above). Control moves share a rate limit of 60 a minute per caller (`compControl`).
 
@@ -287,7 +298,7 @@ Fields, with the readings this API takes where contracts.md leaves room:
 - `revision`: the comp's revision, which moves on with every control move and setup write.
 - `lastSeq`: the highest seq of the category screens follow (the live or paused one, else the one that started last), or null. Optimistic judge events use seqs above it.
 - `serverTime`: stamped as each copy leaves the server, for the screen's clock offset.
-- `categories[]`: every category's fold. Besides the contract's fields, each carries `status`, `revision`, `lastSeq`, `hostPrompt` (`next_rung`, `end_category`) and `lastUndoableEventId` for the console, and standings rows carry `status`, `highestToppedPosition` and `goesOnToppedRungs`. `estimatedStartAt` is the actual start once a category has started.
+- `categories[]`: every category's fold. Besides the contract's fields, each carries `status`, `revision`, `lastSeq`, `hostPrompt` (`next_rung`, `end_category`) and `lastUndoableEventId`, and standings rows carry `status`, `highestToppedPosition` and `goesOnToppedRungs`. `hostPrompt` and `lastUndoableEventId` drive the host's console, so only the staff stream (`compLive` and the mutations' answers) fills them; `boardComp` always sends both as null, and no score event id appears on a public stream. `estimatedStartAt` is the actual start once a category has started.
 - `lastCall`: the newest go that counts in the category screens follow. `out` for a fall that used the last life, `life_lost` for another fall, `winner` for a top that leaves the climber alone and first in a division of more than one, `through_all` for a top on the last climb, else `sent`. `at` is when the server recorded it.
 
 Publishing: after every control move, score batch and setup write commits (check-ins, no-shows and late entries included), the backend reads the comp once and publishes the staff snapshot on `boardsesh:comp-staff:{compUuid}` and the public snapshot of whatever comp the board now shows (which may be another comp, or null) on `boardsesh:board-comp:{boardUuid}`. A failed publish is logged and never fails the write. See `docs/backend/websocket-implementation.md`.
@@ -319,5 +330,5 @@ A pg-boss job (`comp-stale-sweep`, every 5 minutes) ends any category left `live
 
 ## Not built yet
 
-- The climber's comp screen in the app (slice 7), the kiosk, and the wall-button rule that keeps a board for the comp while it is live.
+- The climber's comp screen in the app (slice 7), the kiosk, and the wall button that keeps a board for the comp while a category is live.
 - Climbers joining with their account (`user_id`) and the logbook ticks written at the end of a category (slice 8).

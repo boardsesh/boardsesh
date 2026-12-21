@@ -9,7 +9,7 @@ import { BOARD_TYPES } from '../../utils/profile-constants';
 import { useProfileData } from '../use-profile-data';
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }));
+vi.mock('@/app/components/providers/session-provider', () => ({ useBrowserSession: () => ({ data: null }) }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: undefined }) }));
 vi.mock('@/app/hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
 vi.mock('@/app/components/providers/snackbar-provider', () => ({ useSnackbar: () => ({ showMessage: vi.fn() }) }));
