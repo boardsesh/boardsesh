@@ -342,6 +342,20 @@ describe('flags and privacy', () => {
     expect(row?.lng).toBe(Math.round(point.longitude * 100) / 100);
   });
 
+  it('keeps a home wall at 2 dp when its only board goes private', async () => {
+    const person = await makePerson();
+    const point = randomPoint();
+    const home = await makeGym({ ownerId: person, address: null, ...point });
+    await addBoard(home.id, { ownerId: person, isPublic: false });
+    const row = (await snapshotRows()).get(home.slug ?? '');
+    expect(row?.boards).toEqual([]);
+    expect(hasGymFlag(row?.flags ?? 0, GymSnapshotFlag.HOME_WALL)).toBe(false);
+    expect([row?.lat, row?.lng]).toEqual([
+      Math.round(point.latitude * 100) / 100,
+      Math.round(point.longitude * 100) / 100,
+    ]);
+  });
+
   it('flags run-by-gym, website and shared pins', async () => {
     const staff = await makePerson();
     // A 4 dp cell centre, so the twin 2 m away is always in the same cell.
@@ -379,7 +393,7 @@ describe('GET /gyms/map/v1.json', () => {
     expect(publicDataRouteFor('/gyms/map/v2.json')).toBeUndefined();
   });
 
-  it('serves gzip with the public cache policy, a strong ETag and open CORS', async () => {
+  it('serves gzip with the public cache policy, a weak content ETag and open CORS', async () => {
     await makeGym();
     const response = await callSnapshot({ 'accept-encoding': 'br, gzip' });
     expect(response.headers).toMatchObject({
@@ -390,18 +404,22 @@ describe('GET /gyms/map/v1.json', () => {
       Vary: 'Accept-Encoding',
     });
     expect(response.headers['Access-Control-Allow-Credentials']).toBeUndefined();
-    expect(response.headers.ETag).toMatch(/^"[\w-]{32}-gz"$/);
+    expect(response.headers.ETag).toMatch(/^W\/"[\w-]{32}-gz"$/);
     expect(decode(response).v).toBe(1);
   });
 
-  it('answers 304 to a matching If-None-Match, weak or strong, across codings and rebuilds', async () => {
+  it('answers 304 to a matching If-None-Match, either form, across codings, rebuilds and restarts', async () => {
     await makeGym();
     const plain = await callSnapshot();
     expect(plain.headers['Content-Encoding']).toBeUndefined();
     const gzipped = await callSnapshot({ 'accept-encoding': 'gzip' });
-    // Let the process memo expire so the next request rebuilds from the database.
+    // Another replica or a restart: no memo, a later clock, so a new generatedAt.
+    resetGymMapSnapshotCacheForTests();
     vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + GYM_MAP_SNAPSHOT_TTL_MS + 1 });
-    for (const tag of [plain.headers.ETag, `W/${gzipped.headers.ETag}`]) {
+    const restarted = await callSnapshot();
+    expect(decode(restarted).generatedAt).not.toBe(decode(plain).generatedAt);
+    expect(restarted.headers.ETag).toBe(plain.headers.ETag);
+    for (const tag of [plain.headers.ETag, gzipped.headers.ETag.replace(/^W\//, '')]) {
       const revalidated = await callSnapshot({ 'if-none-match': tag, 'accept-encoding': 'gzip' });
       expect(revalidated.status).toBe(304);
       expect(revalidated.body.length).toBe(0);

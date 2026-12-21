@@ -17,13 +17,17 @@ export const GYM_MAP_SNAPSHOT_FALLBACK_TTL_MS = 60 * 1000;
 export type EncodedGymMapSnapshot = {
   json: Buffer;
   gzip: Buffer;
-  /** Strong validators, one per content coding. */
+  /**
+   * Weak validators, one per content coding, hashed from the content without
+   * `generatedAt`: every replica and every restart names unchanged content the
+   * same way, while the bytes differ in that one field, hence weak.
+   */
   etag: string;
   gzipEtag: string;
   /** Every board launch flag was decided, so shared caches may keep it. */
   shareable: boolean;
   expiresAt: number;
-  /** Hash of the content without `generatedAt`, so an unchanged rebuild keeps its bytes and ETags. */
+  /** Hash of the content without `generatedAt`. The ETags come from it, and an unchanged rebuild keeps its bytes. */
   contentHash: string;
   generatedAt: string;
 };
@@ -38,11 +42,10 @@ async function buildGymMapSnapshot(): Promise<EncodedGymMapSnapshot> {
   const startedAt = Date.now();
   const [rows, visibility] = await Promise.all([loadGymMapRows(), resolveAnonymousBoardVisibility()]);
   const snapshot = encodeGymMapSnapshot({ ...rows, visibilityFlags: visibility.flags, generatedAt: '' });
-  const contentHash = sha256(JSON.stringify(snapshot));
+  const contentHash = sha256(JSON.stringify(snapshot)).slice(0, 32);
   const ttl = visibility.shareable ? GYM_MAP_SNAPSHOT_TTL_MS : GYM_MAP_SNAPSHOT_FALLBACK_TTL_MS;
 
-  // Same content as last time: keep its bytes, generatedAt and ETags, so a
-  // client revalidating across our rebuilds still gets a 304.
+  // Same content as last time: keep its bytes and generatedAt, and skip the gzip.
   const previous = current;
   if (previous && previous.contentHash === contentHash) {
     return { ...previous, shareable: visibility.shareable, expiresAt: Date.now() + ttl };
@@ -51,7 +54,6 @@ async function buildGymMapSnapshot(): Promise<EncodedGymMapSnapshot> {
   const generatedAt = new Date().toISOString();
   const json = Buffer.from(JSON.stringify({ ...snapshot, generatedAt }));
   const compressed = await gzipAsync(json, { level: zlibConstants.Z_BEST_COMPRESSION });
-  const hash = sha256(json).slice(0, 32);
   logger.info('[GymMapSnapshot] built', {
     gyms: snapshot.gyms.length,
     bytes: json.length,
@@ -62,8 +64,8 @@ async function buildGymMapSnapshot(): Promise<EncodedGymMapSnapshot> {
   return {
     json,
     gzip: compressed,
-    etag: `"${hash}"`,
-    gzipEtag: `"${hash}-gz"`,
+    etag: `W/"${contentHash}"`,
+    gzipEtag: `W/"${contentHash}-gz"`,
     shareable: visibility.shareable,
     expiresAt: Date.now() + ttl,
     contentHash,
