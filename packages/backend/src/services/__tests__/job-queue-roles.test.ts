@@ -11,6 +11,7 @@ import { runRefreshClimbGrades, runRefreshClimbNeighbors, type JobDatabase } fro
 import {
   CLIMB_POPULARITY_REFRESH_QUEUE,
   MOONBOARD_OPINION_REPAIR_QUEUE,
+  CONTRIBUTION_POINTS_QUEUE,
   PARTNER_OAUTH_SWEEP_QUEUE,
   PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE,
   CRON_JOB_DELETE_AFTER_SECONDS,
@@ -129,34 +130,44 @@ describe('owner-only queue initialization', () => {
       // Production's ACL reconciler removes the default PUBLIC type grant.
       await owner`REVOKE ALL ON TYPE public.spray_detection_status FROM PUBLIC`;
       await initializeJobQueueSchema(drizzle(owner), undefined, role);
-      const cronQueues = ['__pgboss__send-it', SPRAY_DETECTION_RECONCILE_QUEUE, BACKGROUND_JOB_RECONCILE_QUEUE];
-      const retention = await owner<{ name: string; deletion_seconds: number }[]>`
-        SELECT name, deletion_seconds FROM pgboss.queue WHERE name = ANY(${cronQueues}) ORDER BY name`;
+      const cronQueues = [
+        '__pgboss__send-it',
+        SPRAY_DETECTION_RECONCILE_QUEUE,
+        BACKGROUND_JOB_RECONCILE_QUEUE,
+        CONTRIBUTION_POINTS_QUEUE,
+      ];
+      const retention = await owner<{ name: string; deletion_seconds: number; expire_seconds: number }[]>`
+        SELECT name, deletion_seconds, expire_seconds FROM pgboss.queue WHERE name = ANY(${cronQueues}) ORDER BY name`;
       expect(retention).toHaveLength(cronQueues.length);
       for (const queue of retention) {
         expect(queue.deletion_seconds).toBe(CRON_JOB_DELETE_AFTER_SECONDS);
       }
+      // The contribution points worker stops starting work after 25 minutes; a
+      // shorter expiry would let pg-boss start a second writer beside it.
+      expect(retention.find(({ name }) => name === CONTRIBUTION_POINTS_QUEUE)?.expire_seconds).toBeGreaterThan(25 * 60);
       const [typeGrant] =
         await restricted`SELECT has_type_privilege(current_user, 'public.spray_detection_status', 'USAGE') AS permitted`;
       expect(typeGrant.permitted).toBe(true);
       await expect(restricted`CREATE TABLE public.detector_forbidden (id int)`).rejects.toThrow('permission denied');
       await expect(restricted`CREATE TABLE pgboss.detector_forbidden (id int)`).rejects.toThrow('permission denied');
       await runtime.start();
-      // Jobs a previous run of this file left queued (it failed half-way, or a
-      // retry reuses the worker database) would make the `exclusive` sends
-      // below come back null.
-      await runtime.deleteAllJobs(SPRAY_DETECTION_QUEUE);
-      await runtime.schedule(SPRAY_DETECTION_RECONCILE_QUEUE, '* * * * *');
-      // The owner creates each exclusive queue. The runtime schedules it but
-      // cannot enqueue a second job while the first one is still queued.
-      for (const [queue, cron] of [
+      // Exclusive crons: created by the owner, scheduled and requested by the
+      // runtime role. A second request while one is queued is dropped.
+      const exclusiveCrons = [
         [POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, '17 4 * * *'],
         [CLIMB_POPULARITY_REFRESH_QUEUE, '23 * * * *'],
         [MOONBOARD_OPINION_REPAIR_QUEUE, '*/5 * * * *'],
         [PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, '41 7 * * *'],
         [PARTNER_OAUTH_SWEEP_QUEUE, '34 * * * *'],
-      ] as const) {
+        [CONTRIBUTION_POINTS_QUEUE, '11 * * * *'],
+      ] as const;
+      // Jobs a previous run of this file left queued (it failed half-way, or a
+      // retry reuses the worker database) would make those sends come back null.
+      for (const queue of [...exclusiveCrons.map(([queue]) => queue), SPRAY_DETECTION_QUEUE]) {
         await runtime.deleteAllJobs(queue);
+      }
+      await runtime.schedule(SPRAY_DETECTION_RECONCILE_QUEUE, '* * * * *');
+      for (const [queue, cron] of exclusiveCrons) {
         await runtime.schedule(queue, cron, null, { tz: 'UTC' });
         expect(await runtime.send(queue, {})).toBeTruthy();
         expect(await runtime.send(queue, {})).toBeNull();

@@ -40,8 +40,10 @@ import { tickStatusEnum } from './ascents';
  *   per-board and per-gym standings. The two ids are copied from the causing
  *   tick's `reporting_board_id` / `reporting_gym_id`, with no foreign key, like
  *   the tick's own columns. Community rows have no place and never rank.
- * - `earned_at` is server time (`boardsesh_ticks.created_at`), never the
- *   client's `climbed_at`.
+ * - `earned_at` is server time, copied from the fact's `created_at` (already
+ *   timestamptz), never the client's `climbed_at`.
+ * - `revoke_reason` is set exactly when `revoked_at` is, so a restore clears
+ *   both in the same UPDATE.
  * - `config_version` is the price version that valued the row.
  */
 export const contributionPoints = pgTable(
@@ -83,6 +85,10 @@ export const contributionPoints = pgTable(
     index('contribution_points_tick_idx').on(table.tickUuid),
     check('contribution_points_points_check', sql`${table.points} > 0`),
     check('contribution_points_category_check', sql`${table.category} IN ('setting', 'help', 'community')`),
+    check(
+      'contribution_points_revoke_reason_check',
+      sql`(${table.revokedAt} IS NULL) = (${table.revokeReason} IS NULL)`,
+    ),
   ],
 );
 
@@ -112,10 +118,14 @@ export const contributionTotals = pgTable('contribution_totals', {
  * ticks, and the worker still needs each deleted tick's climb to replan it.
  * The worker deletes a fact once it has processed that tick's delete change.
  *
- * `created_at` and `climbed_at` keep the tick's own type (timestamp without
- * time zone). `layout_id` comes from the climb; `board_id` and `gym_id` from
- * the tick's `reporting_board_id` / `reporting_gym_id`; `time_precision` from
- * its `reporting_time_precision`.
+ * Times are timestamptz. The tick's `created_at` and `climbed_at` are
+ * timestamp without time zone holding UTC wall-clock, so the upsert converts
+ * them once with `AT TIME ZONE 'UTC'`, never by implicit cast, which would
+ * read them in the session TimeZone. Readers then compare instants directly.
+ * The same rule holds for `users.created_at` (naive) in the 14-day age gate.
+ * `layout_id` comes from the climb; `board_id` and `gym_id` from the tick's
+ * `reporting_board_id` / `reporting_gym_id`; `time_precision` from its
+ * `reporting_time_precision`.
  */
 export const contributionTickFacts = pgTable(
   'contribution_tick_facts',
@@ -130,8 +140,8 @@ export const contributionTickFacts = pgTable(
     angle: integer('angle').notNull(),
     status: tickStatusEnum('status').notNull(),
     quality: integer('quality'),
-    createdAt: timestamp('created_at', { mode: 'string' }).notNull(),
-    climbedAt: timestamp('climbed_at', { mode: 'string' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
+    climbedAt: timestamp('climbed_at', { withTimezone: true }).notNull(),
     timePrecision: text('time_precision').$type<'instant' | 'day'>(),
   },
   (table) => [
@@ -174,20 +184,23 @@ export const contributionState = pgTable(
 );
 
 /**
- * Admin vetoes. The planner treats a matching row as "never earns", so a
- * rebuild keeps the veto. `admin_id` has no foreign key so a veto outlives the
- * admin's account.
+ * Admin vetoes. The planner treats a row matching a ledger row's identity
+ * `(user_id, kind, source_id)` as "never earns", so a rebuild keeps the veto.
+ * The earner is part of the key because a source can have many earners: every
+ * rater at a climb and angle shares one `help_rating` source. `user_id` and
+ * `admin_id` have no foreign key so a veto outlives either account.
  */
 export const contributionOverrides = pgTable(
   'contribution_overrides',
   {
+    userId: text('user_id').notNull(),
     kind: text('kind').notNull(),
     sourceId: text('source_id').notNull(),
     reason: text('reason').notNull(),
     adminId: text('admin_id').notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [primaryKey({ columns: [table.kind, table.sourceId] })],
+  (table) => [primaryKey({ columns: [table.userId, table.kind, table.sourceId] })],
 );
 
 export type ContributionPoint = typeof contributionPoints.$inferSelect;
