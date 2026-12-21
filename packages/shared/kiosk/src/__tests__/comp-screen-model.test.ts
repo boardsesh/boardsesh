@@ -61,9 +61,32 @@ describe('buildCompScreenModel over the Sandbox fixtures', () => {
     ]);
   });
 
+  it.each([
+    [15, 15, 0],
+    [18, 18, 0],
+    [19, 17, 2],
+    [30, 17, 13],
+  ])('fits a roster of %i into 18 running-order cells: %i names, %i more', (rosterSize, shown, hidden) => {
+    const fixture = buildCompScreenFixture('category-starting');
+    const [first, ...others] = fixture.snapshot.comp.categories;
+    const roster = Array.from({ length: rosterSize }, (_, index) => ({
+      ...first.entrants[0],
+      uuid: `roster-${index + 1}`,
+      screenName: `Climber ${index + 1}`,
+      runningOrder: index + 1,
+      status: 'checked_in' as const,
+    }));
+    const snapshot: CompLiveSnapshot = {
+      ...fixture.snapshot,
+      comp: { ...fixture.snapshot.comp, categories: [{ ...first, entrants: roster }, ...others] },
+    };
+    const model = narrow(buildCompScreenModel(snapshot, fixture.now) as CompScreenModel, 'category_starting');
+    expect([model.runningOrder.length, model.hiddenRunningOrderCount]).toEqual([shown, hidden]);
+  });
+
   it('shows the live climb, the field and who is up', () => {
     const model = narrow(modelFor('climb-live'), 'climb_live');
-    expect(model.climb).toMatchObject({ position: 5, gradeLabel: 'V5', climbName: 'Crimp Theory', mirrored: false });
+    expect(model.climb).toMatchObject({ position: 5, gradeLabel: '6c/V5', climbName: 'Crimp Theory', mirrored: false });
     expect(model.climb.frames.length).toBeGreaterThan(0);
     expect(model.climbIsLive).toBe(true);
     expect(model.upNow).toMatchObject({ attempt: 2, lives: { left: 2, total: 3 } });
@@ -79,8 +102,8 @@ describe('buildCompScreenModel over the Sandbox fixtures', () => {
       ['Bea N.', 1, false, false],
     ]);
     expect(women.out.map((row) => [displayName(row.entrant), row.place, row.gradeReached])).toEqual([
-      ['Tia M.', 5, 'V3'],
-      ['Una Castellanos', 6, 'V2'],
+      ['Tia M.', 5, '6a/V3'],
+      ['Una Castellanos', 6, '5c/V2'],
     ]);
     expect(open.stillInCount).toBe(6);
     expect(open.out.map((row) => [displayName(row.entrant), row.place, row.sharedPlace])).toEqual([
@@ -92,7 +115,7 @@ describe('buildCompScreenModel over the Sandbox fixtures', () => {
 
   it('puts the OUT call in the band and marks that climber for the entrance once', () => {
     const model = narrow(modelFor('climb-live-call'), 'climb_live');
-    expect(model.call).toMatchObject({ kind: 'out', place: 5, sharedPlace: true, gradeReached: 'V4' });
+    expect(model.call).toMatchObject({ kind: 'out', place: 5, sharedPlace: true, gradeReached: '6b/V4' });
     expect(model.call?.entrant.screenName).toBe('Ola F.');
     const justOut = model.field.columns.flatMap((column) => column.out).filter((row) => row.justOut);
     expect(justOut.map((row) => row.entrant.screenName)).toEqual(['Ola F.']);
@@ -115,7 +138,7 @@ describe('buildCompScreenModel over the Sandbox fixtures', () => {
       ['Mia R.'],
       ['Sam K.', 'Ned O.'],
     ]);
-    expect(model.call).toMatchObject({ kind: 'sent', nextClimbNumber: 9 });
+    expect(model.call).toMatchObject({ kind: 'through_all', gradeLabel: '7b/V8' });
   });
 
   it('keeps the field but marks nobody on the mat during a break', () => {
@@ -129,9 +152,9 @@ describe('buildCompScreenModel over the Sandbox fixtures', () => {
     expect(model.category.name).toBe('Open C');
     const [women, open] = model.podiums;
     expect(women.top.map((place) => [displayName(place.entrant), place.place, place.gradeReached])).toEqual([
-      ['Mia R.', 1, 'V8'],
-      ['Jo W.', 2, 'V7'],
-      ['Ana P.', 3, 'V5'],
+      ['Mia R.', 1, '7b/V8'],
+      ['Jo W.', 2, '7a+/V7'],
+      ['Ana P.', 3, '6c/V5'],
     ]);
     expect(open.rest.map((place) => [displayName(place.entrant), place.place, place.sharedPlace])).toEqual([
       ['#7', 4, false],
@@ -144,7 +167,25 @@ describe('buildCompScreenModel over the Sandbox fixtures', () => {
   it('lists every category last first when the comp is over', () => {
     const model = narrow(modelFor('comp-finished'), 'comp_finished');
     expect(model.results.map((result) => result.category.name)).toEqual(['Open A', 'Open B', 'Open C']);
-    expect(model.results[0].podiums[1].top[0]).toMatchObject({ place: 1, gradeReached: 'V10' });
+    expect(model.results[0].podiums[1].top[0]).toMatchObject({ place: 1, gradeReached: '7c+/V10' });
+  });
+
+  it('keeps the three latest categories on the results screen', () => {
+    const fixture = buildCompScreenFixture('comp-finished');
+    const [firstCategory] = [...fixture.snapshot.comp.categories].sort((left, right) => left.position - right.position);
+    const firstLive = fixture.snapshot.categories.find((live) => live.categoryUuid === firstCategory.uuid);
+    if (!firstLive) {
+      throw new Error('Fixture lost its first category');
+    }
+    // A fourth finished category, run after the others.
+    const encore = { ...firstCategory, uuid: 'encore', name: 'Encore', position: 99 };
+    const snapshot: CompLiveSnapshot = {
+      ...fixture.snapshot,
+      comp: { ...fixture.snapshot.comp, categories: [...fixture.snapshot.comp.categories, encore] },
+      categories: [...fixture.snapshot.categories, { ...firstLive, categoryUuid: 'encore' }],
+    };
+    const model = narrow(buildCompScreenModel(snapshot, fixture.now) as CompScreenModel, 'comp_finished');
+    expect(model.results.map((result) => result.category.name)).toEqual(['Encore', 'Open A', 'Open B']);
   });
 });
 

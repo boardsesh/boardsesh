@@ -53,25 +53,46 @@ const CLIMB_NAMES = [
   'Dyno Kid',
 ];
 
+/** Grade labels as Aurora stores them (`boulder_name`), by V-grade. */
+const AURORA_GRADE_LABELS: Record<number, string> = {
+  1: '5a/V1',
+  2: '5c/V2',
+  3: '6a/V3',
+  4: '6b/V4',
+  5: '6c/V5',
+  6: '7a/V6',
+  7: '7a+/V7',
+  8: '7b/V8',
+  9: '7c/V9',
+  10: '7c+/V10',
+};
+
+function auroraGradeLabel(vGrade: number): string {
+  return AURORA_GRADE_LABELS[vGrade] ?? `V${vGrade}`;
+}
+
 /** A free climb lit on the open board, for the doors and break screens. */
 export const SANDBOX_OPEN_BOARD_CLIMB = {
   name: 'Warm Up Jug',
-  grade: 'V3',
+  grade: auroraGradeLabel(3),
   angle: 35,
   frames: TB2_CLIMB_FRAMES[10],
   mirrored: false,
 };
 
-/** Two climbs for the normal kiosk content beside the lead-up card. */
-export const SANDBOX_NORMAL_CONTENT_CLIMBS = [
-  { boardName: 'Kilter', name: 'Crusher', grade: 'V5', angle: 40, frames: TB2_CLIMB_FRAMES[8] },
-  { boardName: 'Tension 2', name: 'Pinch Me', grade: 'V4', angle: 40, frames: TB2_CLIMB_FRAMES[11] },
-] as const;
+/** The normal kiosk content beside the lead-up card: the comp board's own slot. */
+export const SANDBOX_NORMAL_CONTENT_CLIMB = {
+  boardName: 'Tension Board 2',
+  name: 'Pinch Me',
+  grade: auroraGradeLabel(4),
+  angle: 40,
+  frames: TB2_CLIMB_FRAMES[11],
+};
 
 function ladder(categoryIndex: number, firstGrade: number, count: number): FixtureRung[] {
   return Array.from({ length: count }, (_, index) => ({
     uuid: fixtureUuid(3, categoryIndex * 100 + index + 1),
-    gradeLabel: `V${firstGrade + index}`,
+    gradeLabel: auroraGradeLabel(firstGrade + index),
     climbName: CLIMB_NAMES[(index + categoryIndex * 3) % CLIMB_NAMES.length],
     frames: TB2_CLIMB_FRAMES[(index + categoryIndex * 4) % TB2_CLIMB_FRAMES.length],
     mirrored: index === 6,

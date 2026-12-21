@@ -24,7 +24,7 @@ import type { CompLiveEntrant, CompPublicDivision, CompPublicEntrant } from './s
 export const COMP_FIELD_GEOMETRY = {
   columnWidthVh: 54,
   finalWidthVh: 111,
-  columnRowsHeightVh: 46,
+  columnRowsHeightVh: 44,
   finalRowsHeightVh: 42,
   columnLineHeight: 1.2,
   finalLineHeight: 1.05,

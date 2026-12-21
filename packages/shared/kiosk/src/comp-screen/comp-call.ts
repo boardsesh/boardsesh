@@ -59,7 +59,11 @@ export function resolveCompCall(
   switch (lastCall.kind) {
     case 'sent': {
       const position = rungPosition(index, lastCall.rungUuid);
-      return { ...base, kind: 'sent', lives, nextClimbNumber: position === null ? null : position + 1 };
+      const liveRung = index.live?.liveRung ?? null;
+      // Topping the last climb on the ladder leads nowhere: no "through to climb 9".
+      const lastOnLadder = liveRung !== null && liveRung.rungUuid === lastCall.rungUuid && !liveRung.hasNextRung;
+      const nextClimbNumber = position === null || lastOnLadder ? null : position + 1;
+      return { ...base, kind: 'sent', lives, nextClimbNumber };
     }
     case 'through_all':
       return {

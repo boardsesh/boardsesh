@@ -49,11 +49,27 @@ describe('resolving lastCall', () => {
   it.each<[CompCallKind, string, Partial<CompCall>]>([
     ['sent', 'Ana P.', { kind: 'sent', nextClimbNumber: 6, lives: { left: 1, total: 3 } }],
     ['life_lost', 'Mia R.', { kind: 'life_lost', lives: { left: 2, total: 3 } }],
-    ['out', 'Ola F.', { kind: 'out', place: 5, sharedPlace: true, gradeReached: 'V4' }],
-    ['through_all', 'Sam K.', { kind: 'through_all', gradeLabel: 'V5' }],
-    ['winner', 'Ned O.', { kind: 'winner', divisionName: 'Open', gradeReached: 'V5' }],
+    ['out', 'Ola F.', { kind: 'out', place: 5, sharedPlace: true, gradeReached: '6b/V4' }],
+    ['through_all', 'Sam K.', { kind: 'through_all', gradeLabel: '6c/V5' }],
+    ['winner', 'Ned O.', { kind: 'winner', divisionName: 'Open', gradeReached: '6c/V5' }],
   ])('%s for %s', (kind, name, expected) => {
     expect(callFor(kind, name)).toMatchObject(expected);
+  });
+
+  it('leads nowhere after a send on the last climb of the ladder', () => {
+    const fixture = buildCompScreenFixture('climb-live-final-four');
+    const lastRung = OPEN_C.rungs[OPEN_C.rungs.length - 1];
+    const snapshot: CompLiveSnapshot = {
+      ...fixture.snapshot,
+      lastCall: {
+        kind: 'sent',
+        entrantUuid: entrantUuid(OPEN_C, 'Ned O.'),
+        rungUuid: lastRung.uuid,
+        at: new Date(fixture.now - 1_000).toISOString(),
+      },
+    };
+    const model = buildCompScreenModel(snapshot, fixture.now);
+    expect(model && 'call' in model ? model.call : null).toMatchObject({ kind: 'sent', nextClimbNumber: null });
   });
 
   it('names a climber who kept their name off screens by running order', () => {

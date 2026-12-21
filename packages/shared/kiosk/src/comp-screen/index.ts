@@ -1,7 +1,13 @@
 export type * from './snapshot-types';
 export * from './screen-model-types';
-export { buildCompScreenModel, buildCompLeadUpModel, COMP_RUNNING_ORDER_SHOWN } from './build-comp-screen-model';
+export {
+  buildCompScreenModel,
+  buildCompLeadUpModel,
+  COMP_RESULTS_SHOWN,
+  COMP_RUNNING_ORDER_SHOWN,
+} from './build-comp-screen-model';
 export { compServerClockOffset, isCompCallVisible } from './comp-call';
+export { splitCompGrade, type CompGradeDisplay } from './comp-grade';
 export {
   COMP_FIELD_GEOMETRY,
   COMP_FINAL_FIELD_SIZE,

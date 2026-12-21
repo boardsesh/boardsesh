@@ -18,8 +18,17 @@ import { buildCompPodiums, buildCompSchedule, isCategoryDone, isOnRoster, nextCo
 import type { CompCall, CompClimbView, CompHeading, CompScreenModel, CompUpNow } from './screen-model-types';
 import type { CompLiveSnapshot, CompPublic, CompPublicRung } from './snapshot-types';
 
-/** Running-order names shown on the "about to start" screen before "+ N more". */
-export const COMP_RUNNING_ORDER_SHOWN = 24;
+/**
+ * Running-order cells on the "about to start" screen: three columns of six.
+ * A longer roster shows one name fewer and the last cell reads "+ N more".
+ */
+export const COMP_RUNNING_ORDER_SHOWN = 18;
+
+/**
+ * Category rows on the results screen. Three fit the main area at crowd
+ * size; an older category drops off and the band's QR carries the rest.
+ */
+export const COMP_RESULTS_SHOWN = 3;
 
 function heading(comp: CompPublic): CompHeading {
   return { compName: comp.name, boardName: comp.boardName };
@@ -77,6 +86,7 @@ function startingScreen(comp: CompPublic, index: CategoryIndex, call: CompCall |
     (left, right) => left.startRungPosition - right.startRungPosition || left.position - right.position,
   )[0];
   const upNow = index.live?.upNow ? index.entrantsByUuid.get(index.live.upNow) : undefined;
+  const shownCount = climbers.length > COMP_RUNNING_ORDER_SHOWN ? COMP_RUNNING_ORDER_SHOWN - 1 : climbers.length;
   const firstUp = upNow ?? climbers.find((entrant) => entrant.divisionUuid === firstDivision?.uuid) ?? climbers[0];
   return {
     kind: 'category_starting',
@@ -87,8 +97,8 @@ function startingScreen(comp: CompPublic, index: CategoryIndex, call: CompCall |
       name: division.name,
       startClimb: division.startRungPosition,
     })),
-    runningOrder: climbers.slice(0, COMP_RUNNING_ORDER_SHOWN).map(entrantLabel),
-    hiddenRunningOrderCount: Math.max(0, climbers.length - COMP_RUNNING_ORDER_SHOWN),
+    runningOrder: climbers.slice(0, shownCount).map(entrantLabel),
+    hiddenRunningOrderCount: climbers.length - shownCount,
     firstUp: firstUp ? entrantLabel(firstUp) : null,
     call,
   };
@@ -202,6 +212,7 @@ export function buildCompScreenModel(snapshot: CompLiveSnapshot | null, now: num
         results: indices
           .filter(isCategoryDone)
           .reverse()
+          .slice(0, COMP_RESULTS_SHOWN)
           .map((index) => ({ category: categoryHeading(index.category), podiums: buildCompPodiums(index) })),
         call,
       };

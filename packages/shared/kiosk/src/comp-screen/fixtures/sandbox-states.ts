@@ -306,7 +306,8 @@ const BUILDERS: Record<CompScreenFixtureName, () => Omit<CompScreenFixture, 'nam
       [OPEN_B, notStarted(B_START)],
       [OPEN_A, notStarted(A_START)],
     ] satisfies [FixtureCategory, FixtureRun][];
-    const lastCall = { kind: 'sent' as const, entrant: 'Ned O.', category: OPEN_C, position: 8, ageMs: 1_500 };
+    // Climb 8 is the top of the ladder: topping it is a through-all call.
+    const lastCall = { kind: 'through_all' as const, entrant: 'Ned O.', category: OPEN_C, position: 8, ageMs: 1_500 };
     return {
       at,
       snapshot: snapshot({
