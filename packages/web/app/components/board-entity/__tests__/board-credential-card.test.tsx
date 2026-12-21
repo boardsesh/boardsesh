@@ -131,11 +131,14 @@ describe('BoardCredentialCard', () => {
     expect(screen.getByText('legacy free text failure')).toBeTruthy();
   });
 
-  it('uses the canonical So iLL name in the card and unlink confirmation', () => {
+  it('names So iLL and explains which deletions reconnecting can restore', () => {
     renderCard(credentialWith({ boardType: 'soill' }), 'soill');
 
     expect(screen.getByText('So iLL Board')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: tFromCatalog('settings', 'aurora.card.unlink') }));
-    expect(screen.getByText('Are you sure you want to unlink your So iLL account?')).toBeTruthy();
+    const warning = screen.getByText(/Unlink your So iLL account\?/);
+    expect(warning.textContent).toContain(
+      'If you reconnect, logbook entries and playlists you deleted in Boardsesh may come back.',
+    );
   });
 });

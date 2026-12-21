@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { describeBucketConfig, isBucketConfigured, readBucketConfig, type StorageBucket } from '../bucket-config';
 
-/** The pre-named-buckets environment. Every handle must still resolve from it. */
+/** Retained deployment variables must never reactivate the retired bucket. */
 const LEGACY: Record<string, string> = {
   AWS_S3_BUCKET_NAME: 'structured-parcel-ei3jl8g',
   AWS_ENDPOINT_URL: 'https://t3.storageapi.dev',
@@ -20,64 +20,40 @@ const R2_MEDIA: Record<string, string> = {
   MEDIA_PUBLIC_BASE_URL: 'https://media.boardsesh.com',
 };
 
-describe('readBucketConfig — legacy AWS_* fallback', () => {
-  // This block is the deploy-safety contract: shipping the named-bucket
-  // refactor without setting a single new variable must not change behaviour.
-
-  it.each<StorageBucket>(['media', 'snapshots'])('resolves %s from the bare AWS_* names', (bucket) => {
-    const config = readBucketConfig(bucket, LEGACY);
-
-    expect(config).toEqual({
-      bucketName: 'structured-parcel-ei3jl8g',
-      endpointUrl: 'https://t3.storageapi.dev',
-      region: 'sjc',
-      accessKeyId: 'legacy-key',
-      secretAccessKey: 'legacy-secret',
-      // Railway's object storage needs path-style; keeping this true is what
-      // makes the fallback byte-identical to the old single-client module.
-      forcePathStyle: true,
-      publicBaseUrl: null,
-      defaultAcl: 'public-read',
-      source: 'legacy',
-    });
+describe('readBucketConfig — named buckets only', () => {
+  it.each<StorageBucket>(['media', 'private', 'snapshots'])('ignores bare AWS_* names for %s', (bucket) => {
+    expect(readBucketConfig(bucket, LEGACY)).toBeNull();
+    expect(isBucketConfigured(bucket, LEGACY)).toBe(false);
   });
 
-  it('resolves private from the bare AWS_* names, but never defaults it public', () => {
-    // The one deliberate deviation from bit-for-bit legacy fidelity: the old
-    // module sent public-read on any upload that did not override it, which is
-    // wrong for a bucket whose whole purpose is that nobody else can read it.
-    expect(readBucketConfig('private', LEGACY)).toEqual({
-      bucketName: 'structured-parcel-ei3jl8g',
-      endpointUrl: 'https://t3.storageapi.dev',
-      region: 'sjc',
-      accessKeyId: 'legacy-key',
-      secretAccessKey: 'legacy-secret',
-      forcePathStyle: true,
-      publicBaseUrl: null,
-      defaultAcl: null,
-      source: 'legacy',
-    });
-  });
-
-  it('keeps the old us-east-1 region default and AWS_REGION alias', () => {
-    const { AWS_DEFAULT_REGION: _dropped, ...noRegion } = LEGACY;
-    expect(readBucketConfig('media', noRegion)?.region).toBe('us-east-1');
-    expect(readBucketConfig('media', { ...noRegion, AWS_REGION: 'auto' })?.region).toBe('auto');
-  });
-
-  it('returns null when nothing is configured, so handlers fall back to local disk', () => {
+  it('returns null when nothing is configured, so local development can use disk', () => {
     expect(readBucketConfig('media', {})).toBeNull();
     expect(isBucketConfigured('media', {})).toBe(false);
   });
 
-  it('returns null when the legacy set is incomplete', () => {
-    const { AWS_SECRET_ACCESS_KEY: _dropped, ...partial } = LEGACY;
-    expect(readBucketConfig('media', partial)).toBeNull();
+  it.each([
+    'AWS_ENDPOINT_URL',
+    'AWS_ENDPOINT_URL_S3',
+    'AWS_REGION',
+    'AWS_DEFAULT_REGION',
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
+    'PUBLIC_BASE_URL',
+    'DISABLE_ACL',
+    'S3_FORCE_PATH_STYLE',
+  ])('rejects a missing bucket name when MEDIA_%s is set', (suffix) => {
+    const env = { ...LEGACY, [`MEDIA_${suffix}`]: 'configured' };
+    expect(() => readBucketConfig('media', env)).toThrow(/MEDIA_S3_BUCKET_NAME is not set/);
+    expect(isBucketConfigured('media', env)).toBe(true);
+  });
+
+  it('ignores unrelated fields sharing a prefix', () => {
+    expect(readBucketConfig('media', { ...LEGACY, MEDIA_UNRELATED: 'configured' })).toBeNull();
   });
 });
 
 describe('readBucketConfig — prefixed mode', () => {
-  it('selects prefixed mode on <PREFIX>_S3_BUCKET_NAME alone', () => {
+  it('selects the named bucket despite retained bare AWS_* variables', () => {
     const config = readBucketConfig('media', { ...LEGACY, ...R2_MEDIA });
 
     expect(config).toEqual({
@@ -104,10 +80,7 @@ describe('readBucketConfig — prefixed mode', () => {
 
     expect(readBucketConfig('media', env)?.bucketName).toBe('boardsesh-user-media');
     expect(readBucketConfig('private', env)?.bucketName).toBe('boardsesh-user-private');
-    // No SNAPSHOTS_* prefix, so this one keeps using the legacy names — which
-    // is exactly how the board-snapshots GitHub job keeps working untouched.
-    expect(readBucketConfig('snapshots', env)?.bucketName).toBe('structured-parcel-ei3jl8g');
-    expect(readBucketConfig('snapshots', env)?.source).toBe('legacy');
+    expect(readBucketConfig('snapshots', env)).toBeNull();
   });
 
   it('NEVER falls back to legacy credentials for a prefixed bucket', () => {
@@ -125,8 +98,7 @@ describe('readBucketConfig — prefixed mode', () => {
   });
 
   it('defaults the private bucket to NO acl even without PRIVATE_DISABLE_ACL', () => {
-    // Same rule as legacy mode: a bucket that exists so nobody else can read it
-    // must not depend on remembering a flag to stay that way.
+    // Private storage must not depend on remembering an ACL flag.
     const env = {
       ...LEGACY,
       PRIVATE_S3_BUCKET_NAME: 'boardsesh-user-private',
@@ -169,7 +141,7 @@ describe('readBucketConfig — prefixed mode', () => {
   });
 
   it('treats a whitespace-only value as unset', () => {
-    expect(readBucketConfig('media', { ...LEGACY, MEDIA_S3_BUCKET_NAME: '   ' })?.source).toBe('legacy');
+    expect(readBucketConfig('media', { ...LEGACY, MEDIA_S3_BUCKET_NAME: '   ' })).toBeNull();
   });
 
   it('rejects an unparseable boolean rather than guessing', () => {
@@ -195,7 +167,7 @@ describe('readBucketConfig — R2 endpoint detection', () => {
 
   it('still sends ACLs for a non-R2 prefixed endpoint', () => {
     const { MEDIA_DISABLE_ACL: _omitted, ...withoutFlag } = R2_MEDIA;
-    const env = { ...LEGACY, ...withoutFlag, MEDIA_AWS_ENDPOINT_URL: 'https://t3.storage.dev' };
+    const env = { ...LEGACY, ...withoutFlag, MEDIA_AWS_ENDPOINT_URL: 'http://localhost:9000' };
     expect(readBucketConfig('media', env)?.defaultAcl).toBe('public-read');
   });
 

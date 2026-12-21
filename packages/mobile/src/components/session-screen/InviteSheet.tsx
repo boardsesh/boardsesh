@@ -46,6 +46,7 @@ export function InviteSheet({ visible, onDismiss, sessionId }: InviteSheetProps)
 
   const handleShare = useShareLinkAction({
     url: shareUrl,
+    shorten: false,
     message: shareUrl,
     copiedMessage: t('mobile.session.inviteCopied'),
     errorMessage: t('detail.shareError'),

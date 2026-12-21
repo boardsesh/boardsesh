@@ -14,7 +14,10 @@
       "types": "./src/readable-url-utils.ts",
       "import": "./src/readable-url-utils.ts",
       "default": "./src/readable-url-utils.ts"
-    }
+    },
+    "./short-link-url": "./src/short-link-url.ts",
+    "./short-link-client": "./src/short-link-client.ts",
+    "./short-links": "./src/short-links.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

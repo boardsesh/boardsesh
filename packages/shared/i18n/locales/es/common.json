@@ -281,6 +281,10 @@
     "resetZoom": "Restablecer zoom"
   },
   "mobile": {
+    "shortLink": {
+      "title": "Enlace compartido",
+      "unavailable": "Este enlace ya no está disponible."
+    },
     "highlightShare": {
       "board": "Plafón",
       "text": "Texto",
@@ -1374,6 +1378,7 @@
   "ascents": {
     "deleteTitle": "Eliminar encadene",
     "deleteDescription": "¿Seguro? No se puede deshacer.",
+    "deleteConfirmBoardApp": "Esto elimina el registro de Boardsesh. Si también lo tienes en {{boardName}}, seguirá allí.",
     "statusFlash": "flash",
     "statusSend": "encadene",
     "statusAttempt": "intento",

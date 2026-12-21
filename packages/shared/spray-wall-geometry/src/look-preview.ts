@@ -20,22 +20,7 @@
  * the tile, which is how the art is scaled to its own size.
  */
 import type { Homography, ReferenceSize } from './homography';
-import { invert, mapPoint } from './homography';
-
-/** Row-major 3x3 product `left * right`. */
-function multiply(left: Homography, right: Homography): Homography {
-  const product: number[] = [];
-  for (let row = 0; row < 3; row++) {
-    for (let column = 0; column < 3; column++) {
-      let sum = 0;
-      for (let index = 0; index < 3; index++) {
-        sum += left[row * 3 + index] * right[index * 3 + column];
-      }
-      product.push(sum);
-    }
-  }
-  return product;
-}
+import { invert, mapPoint, multiply } from './homography';
 
 /**
  * The photo -> tile map: the version's photo -> canonical homography, then the

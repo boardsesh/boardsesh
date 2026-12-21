@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSession } from 'next-auth/react';
+import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import {
@@ -64,7 +64,7 @@ const STATS_QUERY_KEYS = ['userTicks', 'userProfileStats', 'userClimbPercentile'
 const ACTIVITY_QUERY_KEYS = new Set([...STATS_QUERY_KEYS, 'userBetaLinks']);
 
 export function useProfileData(userId: string, initialData?: InitialData) {
-  const { data: session, status: sessionStatus } = useSession();
+  const { data: session, status: sessionStatus } = useBrowserSession();
   const { token } = useWsAuthToken();
   const { showMessage } = useSnackbar();
   const { gradeFormat } = useGradeFormat();

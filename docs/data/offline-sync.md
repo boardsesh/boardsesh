@@ -1537,11 +1537,13 @@ hardware identifier is introduced.
 
 The snapshot-only transfer classifier recognizes the observed localized iOS
 decode and Android connection signatures, without changing mutation replay
-classification. Retryability and expected severity are separate: HTTP 416 gets
-`reason: http-range`, bounded transport retries, and `expected: false`; observed
-decode/connection interruptions retain expected treatment. Missing artifact files
-are distinguished without inferring the cause of cache loss. Watermark refusal,
-the separate lock budget, and fallback paging remain in force.
+classification. HTTP 416 gets `reason: http-range` and `expected: false` on
+both platforms. Expo Android can wrap `HTTP 416` twice as a download error.
+The existing transport budget allows three attempts with cooldowns, then
+falls back to paging. Known decode and connection interruptions remain
+expected. Missing artifact files are distinguished without inferring the
+cause of cache loss. Watermark refusal and the separate lock budget remain
+in force.
 
 Offline mode's whole value proposition is "you can still climb when the signal
 can't". Until issue #4317 nothing in the telemetry could tell an offline-served
@@ -1761,7 +1763,7 @@ of those stopped at one. The engine was not the problem — nothing in the app e
 _suggested_ a download. Before this, offline was reachable from exactly two
 places: the per-row toggle on My Boards and a switch buried in More.
 
-### Four surfaces, two kinds
+### Offline offers and prompt caps
 
 The split matters more than the count.
 
@@ -1784,6 +1786,9 @@ bounded by eligibility and dismiss-forever only.
 | `no_catalog` | boards-picker `isLocalOnly` empty state + a new climbs branch |
 | `board_card` | Download for offline in a Your Boards card menu (⋯ or hold)   |
 | `whats_new`  | curated card pinned above the generated changelog timeline    |
+| `onboarding` | size dialog after choosing the first board                  |
+| `similar_climbs` | expanded Similar Climbs section in Play                 |
+| `hold_heatmap` | heatmap download line                                     |
 
 ### Arming is not downloading
 
@@ -1819,15 +1824,9 @@ captures never sprout nudge cards.
 
 ### Events
 
-`Offline Nudge Shown / Accepted / Dismissed`, split by `surface`, with
-`{ boardType, layoutId, scopeKey, downloadedBoardCount }` plus `armedOnly` on
-accept and `dismissKind` on dismiss. State lives in one AsyncStorage key,
-`offlineNudgeStateV1`.
-
-`board_card` is the exception: the glyph emits `Accepted` only. A card scrolling
-past in a carousel is not a suggestion the way a prompt is, so there is no
-impression event to divide by — read that surface as accepts joined to
-`Offline Board Download Completed`, not as a conversion rate.
+The [offline offer funnel](offline-offer-funnel.md) describes the impression rule,
+the unique-person query and the link to requested, deferred and resolved boards.
+The existing cooldown and dismissal settings stay in `offlineNudgeStateV1`.
 
 ### Flag ramp
 

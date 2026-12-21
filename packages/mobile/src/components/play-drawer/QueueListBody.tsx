@@ -3,7 +3,8 @@ import { QueueListBodyView } from './QueueListBodyView';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { upNextStart, type Climb, type ClimbQueueItem, type PlaylistSuggestionSource } from '@boardsesh/queue';
+import { projectUpNext } from '@boardsesh/play-view';
+import type { Climb, ClimbQueueItem, PlaylistSuggestionSource } from '@boardsesh/queue';
 import { QueueSheetHeader } from './QueueSheetHeader';
 import { QueueList } from './QueueList';
 
@@ -58,6 +59,8 @@ type QueueListBodyProps = {
   historyCount: number | null | undefined;
   /** True while the list is on screen. Gates the suggestion feed (see QueueList). */
   active: boolean;
+  /** Include the opening animation so the header and rows agree before the first native snap. */
+  queueVisible?: boolean;
   /** `sheet`: inside QueueSheet. `panel`: the landscape iPad player's side panel. */
   presentation: 'sheet' | 'panel';
   /** The header's fold-away chevron. The side panel has nothing to close. */
@@ -89,6 +92,7 @@ export const QueueListBody = forwardRef<QueueListBodyHandle, QueueListBodyProps>
     currentClimbQueueItem,
     historyCount,
     active,
+    queueVisible = active,
     presentation,
     onClose,
     onClimbPress,
@@ -261,13 +265,13 @@ export const QueueListBody = forwardRef<QueueListBodyHandle, QueueListBodyProps>
   );
 
   const viewOnlyMode = queue.length === 0;
-  // The header is titled "Up next", so it counts what is still ahead: everything
-  // after the current climb, not History or the current climb itself. With
-  // nothing current it starts at the line (F3 now-slot mode), or counts the
-  // whole queue in legacy mode, where `historyCount` is null.
-  const upNextCount = useMemo(
-    () => queue.length - upNextStart(queue, currentClimbQueueItem, historyCount),
-    [queue, currentClimbQueueItem, historyCount],
+  // Compute the count and row markers together, only while the sheet is visible.
+  const upNext = useMemo(
+    () =>
+      queueVisible
+        ? projectUpNext(queue, currentClimbQueueItem, playlistSuggestionSource, { ...walkBoard, historyCount })
+        : null,
+    [queueVisible, queue, currentClimbQueueItem, playlistSuggestionSource, walkBoard, historyCount],
   );
 
   return (
@@ -277,7 +281,7 @@ export const QueueListBody = forwardRef<QueueListBodyHandle, QueueListBodyProps>
           isEditMode={isEditMode}
           showHistory={showHistory}
           selectedCount={selectedItems.size}
-          queueCount={upNextCount}
+          queueCount={upNext?.count ?? 0}
           viewOnlyMode={viewOnlyMode}
           showTitle={presentation === 'sheet'}
           onToggleEditMode={handleToggleEditMode}
@@ -298,6 +302,7 @@ export const QueueListBody = forwardRef<QueueListBodyHandle, QueueListBodyProps>
           selectedItems={selectedItems}
           playlistSuggestionSource={playlistSuggestionSource}
           walkBoard={walkBoard}
+          swipeSkips={upNext?.skipped}
           active={active}
           autoScrollOnMount={active}
           onToggleSelect={handleToggleSelect}

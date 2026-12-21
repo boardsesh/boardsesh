@@ -33,6 +33,7 @@ function sheet(subject: HighlightTarget = target) {
 beforeEach(() => {
   vi.resetAllMocks();
   calls.current = true;
+  calls.platform.OS = 'ios';
   calls.available.mockResolvedValue(true);
   calls.request.mockResolvedValue(preview);
   calls.pick.mockResolvedValue({ canceled: false, assets: [clip] });
@@ -51,6 +52,7 @@ describe('Share your beta', () => {
       <BetaReelLauncher
         target={climb}
         caption={caption}
+        captionCard={<button>copyCaption</button>}
         cameraButton={<button>camera</button>}
         actionVariant={actionVariant}
       />
@@ -59,6 +61,21 @@ describe('Share your beta', () => {
   function beta() {
     return render(launcher('filled'));
   }
+
+  function actionOrder() {
+    return screen
+      .getAllByRole('button')
+      .slice(-2)
+      .map((button) => button.textContent);
+  }
+
+  it('keeps the Android copy hint with the video action first', async () => {
+    calls.platform.OS = 'android';
+    beta();
+    await screen.findByText('stickerHint');
+    expect(screen.queryByText('stickerHintIos')).toBeNull();
+    expect(actionOrder()).toEqual(['chooseClip', 'copyCaption']);
+  });
 
   it('keeps the selected sticker when the link becomes the primary action', async () => {
     const sheet = beta();
@@ -73,7 +90,7 @@ describe('Share your beta', () => {
     expect(calls.request.mock.calls.at(-1)?.[0].variables.input.style).toBe('text');
   });
 
-  it.each(['beta', 'text'])('opens a Reel with the %s sticker and a pasteable caption', async (style) => {
+  it.each(['beta', 'text'])('shows Copy after the %s sticker action on iOS', async (style) => {
     beta();
     await screen.findByText('preview-png');
     expect(calls.request.mock.calls[0][0].variables.input).toMatchObject({ ...climb, style: 'beta' });
@@ -81,6 +98,9 @@ describe('Share your beta', () => {
       click('textSticker');
       await screen.findByText('preview-png');
     }
+    expect(screen.getByText('stickerHintIos')).toBeTruthy();
+    expect(screen.queryByText('stickerHint')).toBeNull();
+    expect(actionOrder()).toEqual(['chooseClip', 'copyCaption']);
     click('chooseClip');
     await waitFor(() =>
       expect(calls.share).toHaveBeenCalledWith({
@@ -106,6 +126,8 @@ describe('Share your beta', () => {
     calls.available.mockResolvedValue(false);
     beta();
     await screen.findByText('camera');
+    expect(actionOrder()).toEqual(['copyCaption', 'camera']);
+    expect(screen.queryByText('stickerHintIos')).toBeNull();
     expect(screen.queryByText('chooseClip')).toBeNull();
     expect(calls.request).not.toHaveBeenCalled();
   });
@@ -117,7 +139,8 @@ describe('Share your beta', () => {
     click('retry');
     await screen.findByText('preview-png');
     click('noSticker');
-    expect(screen.getByText('camera')).toBeTruthy();
+    expect(actionOrder()).toEqual(['copyCaption', 'camera']);
+    expect(screen.queryByText('stickerHintIos')).toBeNull();
     expect(screen.queryByText('preview-png')).toBeNull();
     expect(calls.request).toHaveBeenCalledTimes(2);
     expect(calls.pick).not.toHaveBeenCalled();

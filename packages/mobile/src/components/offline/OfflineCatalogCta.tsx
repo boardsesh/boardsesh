@@ -35,15 +35,16 @@ export function OfflineCatalogCta({ board, style }: OfflineCatalogCtaProps) {
   const nudge = useOfflineNudge({ surface: 'no_catalog', board });
 
   const handleArm = useCallback(() => {
-    if (!board) {
+    if (!board || !nudge.current()) {
       return;
     }
     // 'armed', unconditionally, because that is all this button ever does.
     // Deriving it from connectivity would file an arm as a started download on
     // captive-portal wifi, where `useIsOffline()` reads online and nothing
     // downloads — the exact case this surface was written for.
-    nudge.accept('armed');
-    armWithoutConfirm(board);
+    const nudgeExposureId = nudge.expose();
+    armWithoutConfirm(board, { nudgeExposureId });
+    nudge.accept('armed', nudgeExposureId);
     // Say what actually happens. Nothing downloads yet, and a toast that implied
     // otherwise is the most likely source of "it said it downloaded and it
     // didn't" feedback.
@@ -59,6 +60,8 @@ export function OfflineCatalogCta({ board, style }: OfflineCatalogCtaProps) {
 
   return (
     <OfflineNudgeCard
+      viewRef={nudge.viewRef}
+      onLayout={nudge.onLayout}
       testID="offline-catalog-cta"
       title={isSprayWall ? t('mobile.offline.nudge.noCatalog.sprayTitle') : t('mobile.offline.nudge.noCatalog.title')}
       body={

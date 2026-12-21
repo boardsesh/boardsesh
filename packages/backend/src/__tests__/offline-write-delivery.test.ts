@@ -19,10 +19,15 @@ const context: ConnectionContext = {
   offlineWriteDeliveryId: deliveryId,
 };
 
-async function runMutation(query: string, result: () => unknown, requestContext = context) {
-  const schema = buildSchema('type Query { noop: Boolean } type Mutation { saveTick(uuid: ID!): ID }');
+async function runMutation(
+  query: string,
+  result: () => unknown,
+  requestContext = context,
+  operation: 'saveTick' | 'updateTick' = 'saveTick',
+) {
+  const schema = buildSchema(`type Query { noop: Boolean } type Mutation { ${operation}(uuid: ID!): ID }`);
   const record = vi.fn().mockResolvedValue(undefined);
-  schema.getMutationType()!.getFields().saveTick!.resolve = observeOfflineWriteResolver('saveTick', result, record);
+  schema.getMutationType()!.getFields()[operation]!.resolve = observeOfflineWriteResolver(operation, result, record);
   const response = await execute({ schema, document: parse(query), contextValue: requestContext });
   return { response, record };
 }
@@ -61,6 +66,27 @@ describe('backend offline write evidence boundary', () => {
     expect(response.errors).toHaveLength(1);
     expect(record).toHaveBeenCalledWith(expect.objectContaining({ accepted: false, rejectionCode: 'CLIMB_NOT_FOUND' }));
   });
+
+  it.each(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE'])(
+    'records %s only for the pre-write update check',
+    async (code) => {
+      const reject = () => {
+        throw new GraphQLError('cannot use board', { extensions: { code } });
+      };
+      const { response, record } = await runMutation(
+        'mutation { updateTick(uuid: "tick") }',
+        reject,
+        context,
+        'updateTick',
+      );
+      expect(response.errors?.[0]?.extensions.code).toBe(code);
+      expect(record).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ operation: 'updateTick', accepted: false, rejectionCode: code }),
+      );
+      const save = await runMutation('mutation { saveTick(uuid: "tick") }', reject);
+      expect(save.record).not.toHaveBeenCalled();
+    },
+  );
 
   it('ignores multi-root operations, including aliases and fragments', async () => {
     for (const query of [

@@ -26,6 +26,13 @@ Replay dispatch carries `x-boardsesh-offline-write-id` per request, never as mut
 
 Local proof reads SQLite or persisted workout preferences, not the optimistic query cache. A normal tick requires its owned local logbook row. An outbox-only fallback cannot reconcile until a later pull creates that row. Authored climbs require the canonical mirrored row; favorites and follows check the requested local presence or absence; workouts check persisted session and revision state. A dormant or legacy handler without a proof stays unreconciled. An empty outbox alone is never proof.
 
+For [#7986](https://github.com/boardsesh/boardsesh/issues/7986), apply these limits when investigating a backlog.
+
+- A favorite belongs to the owner and climb UUID across old board and angle variants. An add needs an owned row. A removal needs all variants gone. Another queued intent for the climb defers either check.
+- After a session ends, the final write can have a higher revision than the persisted recap. New ended writes keep a device-only digest of the owner, session, source and submitted revisions, plan and tick map. Only one matching persisted recap can prove that write. A missing digest on an older write cannot establish that a lower revision was its source. The protocol leaves those cases open.
+- Playlist saves and pins have no local SQLite mirror. Their outbox entry and screen state cannot prove reconciliation. Report those accepted writes separately from writes with a local proof.
+- A board rejected before an `updateTick` write records `TICK_BOARD_UNAVAILABLE` or `TICK_BOARD_INCOMPATIBLE`. An ambiguous response, missing receipt or older dead letter alone does not justify replay or a backfilled verdict.
+
 The journal retains the first client response, first and last dead-letter times and recovery history. Transient retries and dead-letter revival do not enlarge the denominator. The report's `recovery_history` counts retry or revival history; `recovered` additionally requires server acceptance and local reconciliation. Server rejection can precede recovery, so rejection history is retained alongside eventual acceptance. A deleted-target cleanup, explicit discard or superseded operation must not be silently interpreted as a delivered save.
 
 ## Publication, accounts and privacy
