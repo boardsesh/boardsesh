@@ -14,5 +14,4 @@ ALTER TABLE "gym_featured_playlists" ADD CONSTRAINT "gym_featured_playlists_play
 ALTER TABLE "gym_featured_playlists" ADD CONSTRAINT "gym_featured_playlists_added_by_user_id_users_id_fk" FOREIGN KEY ("added_by_user_id") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "gym_featured_playlists_gym_position_idx" ON "gym_featured_playlists" USING btree ("gym_id","position");--> statement-breakpoint
 CREATE INDEX "gym_featured_playlists_playlist_idx" ON "gym_featured_playlists" USING btree ("playlist_id");--> statement-breakpoint
-CREATE INDEX "gym_featured_playlists_board_idx" ON "gym_featured_playlists" USING btree ("board_id");--> statement-breakpoint
-ALTER TABLE "boardsesh_ticks" DROP COLUMN "opinion_managed";
+CREATE INDEX "gym_featured_playlists_board_idx" ON "gym_featured_playlists" USING btree ("board_id");

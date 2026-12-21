@@ -1,5 +1,5 @@
 {
-  "id": "5f4b85b1-aae0-4431-877b-77fb12a800ae",
+  "id": "d0ba2d7d-8bcb-4d57-b60f-1ad21685d894",
   "prevId": "f6a3de16-35cc-4a83-b0da-497100bb859d",
   "version": "7",
   "dialect": "postgresql",
@@ -14588,6 +14588,13 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": false,
+          "default": false
+        },
+        "opinion_managed": {
+          "name": "opinion_managed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
           "default": false
         },
         "origin": {
