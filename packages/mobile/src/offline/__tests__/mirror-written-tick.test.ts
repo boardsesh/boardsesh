@@ -138,6 +138,41 @@ describe('online tick reconciliation', () => {
     },
   );
 
+  it.each(['create', 'update'] as const)('waits for a pending %s before a direct mutation', async (operation) => {
+    const fetch = mockFetch(() => withdrawal);
+    const prepare = () => prepareTickMirror(db, 'tick', auth.generation, readOwner, fetch as GraphQLFetch);
+    await enqueue(
+      db,
+      'boardsesh_ticks',
+      operation,
+      { ...source, uuid: 'tick' },
+      operation === 'create' ? 'tick' : 'edit',
+      {
+        entityKey: 'tick',
+      },
+    );
+    await expect(prepare()).rejects.toThrow(/pending tick/i);
+    expect(fetch).not.toHaveBeenCalled();
+    const [pending] = await peekPending(db);
+    await db.runAsync('DELETE FROM pending_mutations WHERE id = ?', [pending.id]);
+    const apply = await prepare();
+    await apply?.(null);
+    expect(await db.getFirstAsync('SELECT uuid FROM boardsesh_ticks')).toBeNull();
+  });
+
+  it.each(['update', 'delete'] as const)(
+    'reconciles a confirmed %s if an edit arrived in flight',
+    async (operation) => {
+      const fetch = mockFetch(() => (operation === 'delete' ? withdrawal : original));
+      const apply = await prepareTickMirror(db, 'tick', auth.generation, readOwner, fetch as GraphQLFetch);
+      await enqueue(db, 'boardsesh_ticks', 'update', { ...source, uuid: 'tick' }, 'edit', { entityKey: 'tick' });
+      await apply?.(operation === 'delete' ? null : edit);
+      const row = await db.getFirstAsync('SELECT angle FROM boardsesh_ticks');
+      expect(row).toEqual(operation === 'delete' ? null : { angle: 40 });
+      expect(await peekPending(db)).toHaveLength(1);
+    },
+  );
+
   it('bounds a stalled read and preserves only the explicitly cleared field', async () => {
     const apply = await prepareTickMirror(
       db,

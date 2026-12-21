@@ -219,6 +219,11 @@ export async function prepareTickMirror(
   fetch: GraphQLFetch,
   queryClient?: QueryClient,
 ) {
+  // Check before the request. An unacknowledged create may already exist
+  // on the server and could otherwise recreate a tick after its deletion.
+  if (await readPendingTickWrite(db, uuid)) {
+    throw new Error('Pending tick write must finish before a direct mutation');
+  }
   try {
     const context = await mirrorContext(db, generation, readOwner, fetch);
     if (!context) {
@@ -246,8 +251,9 @@ export async function prepareTickMirror(
             }
           : null;
         return await refreshOpinions(context, destination, edit, source.angle, async (txn) => {
-          // An edit queued during this round trip still owns the snapshot.
-          if (await readPendingTickWrite(txn, uuid)) {
+          // Preserve a newer edit over an update response. A confirmed delete
+          // wins over edits queued in flight, which settle on TICK_NOT_FOUND.
+          if (tick && (await readPendingTickWrite(txn, uuid))) {
             return;
           }
           const group = [uuid, ...(await readTickTwinUuids(txn, owner, uuid))];
