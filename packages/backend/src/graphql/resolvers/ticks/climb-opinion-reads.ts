@@ -9,9 +9,9 @@ import { boardClimbRatingsJoinCondition, effectiveQualityExpr } from '../shared/
 
 // Kilter can detach its own vote while the other field is a local opinion.
 // Project each field independently and retain the withdrawal clocks on pulls.
-const quality = sql<
-  number | null
->`CASE WHEN ${ratings.kilterDetachedAt} IS NULL OR ${ratings.ratingOrigin} <> 'kilter_pull'
+// A legacy Kilter row without a verified decision time is not a current vote.
+const quality = sql<number | null>`CASE WHEN ${ratings.ratingUpdatedAt} IS NOT NULL
+  AND (${ratings.kilterDetachedAt} IS NULL OR ${ratings.ratingOrigin} <> 'kilter_pull')
   THEN ${ratings.rating} END`;
 const difficulty = sql<
   number | null

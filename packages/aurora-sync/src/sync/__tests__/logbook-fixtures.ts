@@ -20,6 +20,10 @@ type CallKind =
 type CallRecord = { kind: CallKind; args: unknown[]; where?: unknown };
 export type Row = Record<string, unknown>;
 
+export function renderWhere(call: CallRecord) {
+  return new PgDialect().sqlToQuery(call.where as SQL);
+}
+
 /** Everything a write carries, flattened, so a test can match a poison row in it. */
 function writeFingerprint(value: unknown): string {
   try {

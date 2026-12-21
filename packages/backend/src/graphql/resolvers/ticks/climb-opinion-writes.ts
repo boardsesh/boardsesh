@@ -1,5 +1,12 @@
 import type { BoardseshTick } from '@boardsesh/db/schema';
-import { climbOpinionWritesEnabled, upsertClimbOpinion, withdrawClimbOpinionIfNoTicks } from '@boardsesh/db/queries';
+import {
+  climbOpinionWritesEnabled,
+  climbOpinionReadsEnabled,
+  markClimbStatsRecomputePending,
+  resolveCanonicalClimbUuid,
+  upsertClimbOpinion,
+  withdrawClimbOpinionIfNoTicks,
+} from '@boardsesh/db/queries';
 import type { TickOpinionIntent } from '@boardsesh/shared-schema';
 import type { db } from '../../../db/client';
 import { parseClimbedAt } from '@boardsesh/db/queries/sessions/inferred';
@@ -51,7 +58,7 @@ export async function saveTickOpinion(
   const decision =
     submittedAt == null ? undefined : new Date(Math.min(Date.now(), parseClimbedAt(submittedAt).getTime()));
 
-  await upsertClimbOpinion(tx, {
+  const changed = await upsertClimbOpinion(tx, {
     userId: tick.userId,
     boardType: tick.boardType,
     climbUuid: tick.climbUuid,
@@ -62,23 +69,52 @@ export async function saveTickOpinion(
     boardId: tick.boardId,
     decidedAt: decision,
   });
+  if (changed && climbOpinionReadsEnabled()) {
+    await markClimbStatsRecomputePending(tx, [tick]);
+  }
 }
 
-/** Called under the same user lock after all physical rows of a logical tick have moved or been removed. */
-export async function clearVacatedOpinions(tx: Transaction, previous: TickKey[], next?: TickKey): Promise<void> {
-  if (!climbOpinionWritesEnabled()) {
-    return;
+/**
+ * Under the user lock, reconcile the entire logical tick after an edit or
+ * delete and return the distinct keys for stats refresh. Older ticks can
+ * still carry a retired UUID. Keep it on the log, but resolve both the
+ * withdrawal and the destination vote to the same canonical climb as a save.
+ */
+export async function reconcileTickOpinions(
+  tx: Transaction,
+  previous: TickKey[],
+  edit?: { tick: BoardseshTick; input: OpinionInput; original: BoardseshTick },
+): Promise<TickKey[]> {
+  const enabled = climbOpinionWritesEnabled();
+  const aliases = new Map<string, string>();
+  const canonical = async ({ userId, boardType, climbUuid, angle }: TickKey): Promise<TickKey> => ({
+    userId,
+    boardType,
+    angle,
+    climbUuid: enabled ? await resolveCanonicalClimbUuid(tx, boardType, climbUuid, aliases) : climbUuid,
+  });
+  const identity = (key: TickKey) => JSON.stringify([key.userId, key.boardType, key.climbUuid, key.angle]);
+  const affected = new Map<string, TickKey>();
+  for (const tick of previous) {
+    const key = await canonical(tick);
+    affected.set(identity(key), key);
   }
-  const processed = new Set<string>();
-  for (const { userId, boardType, climbUuid, angle } of previous) {
-    if (next && next.boardType === boardType && next.climbUuid === climbUuid && next.angle === angle) {
-      continue;
+  const destination = edit && (await canonical(edit.tick));
+  if (enabled) {
+    const keep = destination && identity(destination);
+    for (const [id, key] of affected) {
+      if (id !== keep) {
+        if ((await withdrawClimbOpinionIfNoTicks(tx, key)) && climbOpinionReadsEnabled()) {
+          await markClimbStatsRecomputePending(tx, [key]);
+        }
+      }
     }
-    const key = JSON.stringify([userId, boardType, climbUuid, angle]);
-    if (processed.has(key)) {
-      continue;
+    if (edit && destination) {
+      await saveTickOpinion(tx, { ...edit.tick, ...destination }, edit.input, edit.original);
     }
-    processed.add(key);
-    await withdrawClimbOpinionIfNoTicks(tx, { userId, boardType, climbUuid, angle });
   }
+  if (destination) {
+    affected.set(identity(destination), destination);
+  }
+  return [...affected.values()];
 }

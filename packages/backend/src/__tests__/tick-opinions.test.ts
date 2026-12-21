@@ -5,6 +5,7 @@ import type { ConnectionContext, SaveTickInput, Tick } from '@boardsesh/shared-s
 import { setupWorkerDatabase } from './worker-db';
 import { db } from '../db/client';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
+import { recomputeClimbStatsNow } from '../graphql/resolvers/ticks/debounced-climb-stats-publisher';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
 import * as inferredSessions from '@boardsesh/db/queries/sessions/inferred';
 import { syncQueries } from '../graphql/resolvers/sync/queries';
@@ -25,6 +26,7 @@ vi.mock('../services/analytics/posthog', () => ({ captureBackendEvent: vi.fn(() 
 const userId = 'tick-opinion-user';
 const owner: ConnectionContext = { connectionId: 'tick-opinion-conn', isAuthenticated: true, userId };
 const route = { boardType: 'moonboard', climbUuid: 'OPINION-CLIMB', angle: 40 };
+const retired = 'OPINION-RETIRED';
 const first = '2025-02-14T12:00:00.000Z';
 const second = '2025-02-15T12:00:00.000Z';
 const third = '2025-02-16T12:00:00.000Z';
@@ -75,6 +77,9 @@ describe('one current opinion per climber, climb and angle', () => {
   });
 
   afterAll(async () => {
+    await db.execute(
+      sql`DELETE FROM board_climb_aliases WHERE board_type = ${route.boardType} AND alias_uuid = ${retired}`,
+    );
     await db.execute(sql`DELETE FROM board_climbs WHERE uuid = ${route.climbUuid}`);
     await db.execute(sql`DELETE FROM users WHERE id = ${userId}`);
   });
@@ -181,6 +186,41 @@ describe('one current opinion per climber, climb and angle', () => {
     expect(await read()).toMatchObject({ quality: null, difficulty: null });
     await save({ quality: 5, difficulty: 20, climbedAt: third });
     expect(await read()).toMatchObject({ quality: null, difficulty: null });
+  });
+
+  it('keeps a shared vote until the last of the canonical and retired ticks is gone', async () => {
+    const old = await save({ quality: 2, difficulty: 17 });
+    await db.execute(sql`
+      INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
+      VALUES (${route.boardType}, ${retired}, ${route.climbUuid}, 'moonboard-angle-dedup')
+      ON CONFLICT (board_type, alias_uuid) DO NOTHING
+    `);
+    await db.execute(sql`UPDATE boardsesh_ticks SET climb_uuid = ${retired} WHERE uuid = ${old.uuid}`);
+    const canonical = await save({ climbedAt: second });
+    await edit(old.uuid, { quality: 5, qualityEdited: true, opinionAt: third });
+    expect(recomputeClimbStatsNow).toHaveBeenLastCalledWith(route.boardType, route.climbUuid, route.angle);
+    expect(await read()).toMatchObject({ quality: 5, difficulty: 17 });
+    await remove(canonical.uuid);
+    expect(await read()).toMatchObject({ quality: 5, difficulty: 17 });
+    await edit(old.uuid, { angle: 25, difficulty: 20, difficultyEdited: true });
+    expect(await read()).toMatchObject({ quality: null, difficulty: null });
+    expect(await read(25)).toMatchObject({ quality: null, difficulty: 20 });
+    await remove(old.uuid);
+    expect(await read(25)).toMatchObject({ quality: null, difficulty: null });
+    expect(recomputeClimbStatsNow).toHaveBeenLastCalledWith(route.boardType, route.climbUuid, 25);
+    const page = await syncQueries.syncClimbOpinions(undefined, { limit: 10 }, owner);
+    expect(page.documents).toHaveLength(2);
+    expect(page.documents).toMatchObject([{ climb_uuid: route.climbUuid }, { climb_uuid: route.climbUuid }]);
+  });
+
+  it('never publishes legacy stars without a verified decision time', async () => {
+    await db.execute(sql`
+      INSERT INTO board_climb_ratings (board_type, climb_uuid, angle, user_id, rating)
+      VALUES (${route.boardType}, ${route.climbUuid}, ${route.angle}, ${userId}, 5)
+    `);
+    expect(await read()).toMatchObject({ quality: null, ratingUpdatedAt: null });
+    const page = await syncQueries.syncClimbOpinions(undefined, { limit: 10 }, owner);
+    expect(page.documents).toMatchObject([{ quality: null, rating_updated_at: null }]);
   });
 
   it('removes a grouped Aurora attempt before counting the remaining ticks', async () => {
