@@ -160,6 +160,28 @@ const US_BOXES: readonly Box[] = [
 const CANADA_BOX: Box = { south: 41.6, north: 83.2, west: -141.1, east: -52.6 };
 const AUSTRALIA_BOX: Box = { south: -43.7, north: -10.6, west: 113.1, east: 153.7 };
 
+/** A US ZIP, five digits with an optional +4. */
+const US_ZIP = /(?:^|\s)\d{5}(?:-\d{4})?(?:\s|$)/;
+/** A Canadian postal code, `A1A 1A1`. */
+const CANADIAN_POSTAL_CODE = /\b[A-Z]\d[A-Z] ?\d[A-Z]\d\b/i;
+const US_COUNTRY_PARTS = new Set(['US', 'USA', 'UNITED STATES', 'UNITED STATES OF AMERICA']);
+
+/**
+ * "CA" closes Canadian addresses (Kilter keeps the provider's country code) as
+ * often as Californian ones, and the US box covers Toronto, Montreal and
+ * Vancouver, so the box cannot decide. It is California only next to a ZIP in
+ * the same part or with a United States part; otherwise, and whenever a
+ * Canadian postal code appears, it is Canada.
+ */
+function readCaCode(parts: readonly string[]): 'US' | 'CA' {
+  if (parts.some((part) => CANADIAN_POSTAL_CODE.test(part))) {
+    return 'CA';
+  }
+  const lastPart = parts.at(-1) ?? '';
+  const namesUnitedStates = parts.some((part) => US_COUNTRY_PARTS.has(part.toUpperCase().replace(/\./g, '')));
+  return US_ZIP.test(lastPart) || namesUnitedStates ? 'US' : 'CA';
+}
+
 function inBox({ latitude, longitude }: Point, box: Box): boolean {
   return latitude >= box.south && latitude <= box.north && longitude >= box.west && longitude <= box.east;
 }
@@ -168,10 +190,12 @@ function inBox({ latitude, longitude }: Point, box: Box): boolean {
  * ISO 3166-1 alpha-2 code for the address's last part, or null when it is not
  * a country we can name. The last part is read without its digit words, then as
  * a state code when the pin agrees (so "Boulder, CO" is the United States, not
- * Colombia), then as a country name, alias or code.
+ * Colombia; "CA" follows {@link readCaCode} instead), then as a country name,
+ * alias or code.
  */
 export function countryCodeFromAddress(address: string | null, point: Point): string | null {
-  const lastPart = splitAddress(address).at(-1);
+  const parts = splitAddress(address);
+  const lastPart = parts.at(-1);
   if (!lastPart) {
     return null;
   }
@@ -180,6 +204,9 @@ export function countryCodeFromAddress(address: string | null, point: Point): st
     .filter((word) => !/\d/.test(word))
     .join(' ');
   const upper = token.toUpperCase();
+  if (upper === 'CA') {
+    return readCaCode(parts);
+  }
   if (US_STATE_CODES.has(upper) && US_BOXES.some((box) => inBox(point, box))) {
     return 'US';
   }
