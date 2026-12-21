@@ -6,6 +6,16 @@
 // Spec: the gym page in the gym governance design (docs/product/gym-board-governance.md).
 
 import type { Gym, GymListingState, MyGymClaim } from '@boardsesh/shared-schema';
+import type { GymPicksSection } from './gym-picks-section';
+
+/**
+ * Whether we know who is looking: signed out, or signed in with an id. Reads
+ * that differ per viewer (the page-view event, the gym's picks) wait for it, so
+ * a signed-in climber is not first read as nobody and then read again.
+ */
+export function isGymViewerResolved(authLoading: boolean, isAuthenticated: boolean, viewerId: string | undefined) {
+  return !authLoading && (!isAuthenticated || viewerId !== undefined);
+}
 
 /**
  * Who is looking, as the gym page and its analytics see them.
@@ -285,6 +295,7 @@ export type GymBoardsState = 'loading' | 'ready' | 'error';
  */
 export type GymPageItem<Board> =
   | { kind: 'top'; key: 'top' }
+  | ({ kind: 'gym-picks'; key: 'gym-picks' } & GymPicksSection)
   | { kind: 'start'; key: 'start'; rows: readonly GymStartRow[] }
   | { kind: 'boardsHeader'; key: 'boardsHeader'; count: number | null }
   | { kind: 'board'; key: string; board: Board; position: GroupedCellPosition }
@@ -302,6 +313,8 @@ export type GymPageItemsInput<Board extends { key: string }> = {
   boardsState: GymBoardsState;
   /** Whether Report a problem is wired (the hook seam returns an action). */
   canReport: boolean;
+  /** "New here?" (`gymPicksSectionFor`); null leaves it out. */
+  picks?: GymPicksSection | null;
 };
 
 /** A denial the climber just tapped through to reads first, not under every board. */
@@ -310,7 +323,7 @@ function claimCardLeads(card: GymClaimCard): boolean {
 }
 
 /**
- * The page's cells in order: the top block, Start here, Boards, staff tools,
+ * The page's cells in order: the top block, New here?, Start here, Boards, staff tools,
  * info, the claim card, and Report a problem last, in its own group. A claim
  * denial moves the card up under the top block: the climber came for it.
  *
@@ -322,12 +335,16 @@ export function buildGymPageItems<Board extends { key: string }>({
   boards,
   boardsState,
   canReport,
+  picks = null,
 }: GymPageItemsInput<Board>): GymPageItem<Board>[] {
   const items: GymPageItem<Board>[] = [{ kind: 'top', key: 'top' }];
   const claimItem: GymPageItem<Board> | null =
     model.claimCard === 'hidden' ? null : { kind: 'claim', key: 'claim', card: model.claimCard };
   if (claimItem && claimCardLeads(model.claimCard)) {
     items.push(claimItem);
+  }
+  if (picks) {
+    items.push({ kind: 'gym-picks', key: 'gym-picks', ...picks });
   }
   if (model.startHere.length > 0) {
     items.push({ kind: 'start', key: 'start', rows: model.startHere });

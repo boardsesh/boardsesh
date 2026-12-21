@@ -57,7 +57,8 @@ export function accountEmailMessage(notice: AccountEmailNotice, baseUrl: string)
   const change = notice.purpose === 'alert';
   const subject = change ? alert : confirmation;
   const body = change ? contact : explanation;
-  const url = new URL('/auth/confirm-email', baseUrl);
+  // Installed iPhones may still claim /auth/* until their association file refreshes.
+  const url = new URL('/api/links/auth/confirm-email', baseUrl);
   if (
     !['https:', 'http:'].includes(url.protocol) ||
     (url.protocol === 'http:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))

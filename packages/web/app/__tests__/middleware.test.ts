@@ -449,25 +449,20 @@ describe('middleware matcher config', () => {
       '/api/v1/:path*',
       '/api/auth/:path*',
       '/api/internal/ws-auth',
+      '/api/links/auth/confirm-email',
+      '/api/links/auth/confirm-first-password',
       '/((?!api/|_next/static|_next/image|favicon.ico|monitoring|\\.well-known/|.*\\..*).*)',
     ]);
   });
 
   // Coverage helper mirroring how Next compiles each matcher shape: entries
-  // 1-2 are `:path*` prefixes, entry 3 is an exact path, entry 4 is the full
-  // page-routes regex tested anchored end-to-end.
+  // Handle path prefixes, exact paths and the anchored page-routes regex.
   function isMatchedByConfig(pathname: string): boolean {
-    const [v1Prefix, authPrefix, wsAuthExact, pageRoutesRegex] = config.matcher;
-    if (pathname.startsWith(v1Prefix.replace(':path*', ''))) {
-      return true;
-    }
-    if (pathname.startsWith(authPrefix.replace(':path*', ''))) {
-      return true;
-    }
-    if (pathname === wsAuthExact) {
-      return true;
-    }
-    return new RegExp(`^${pageRoutesRegex}$`).test(pathname);
+    return config.matcher.some((pattern) =>
+      pattern.endsWith(':path*')
+        ? pathname.startsWith(pattern.replace(':path*', ''))
+        : new RegExp(`^${pattern}$`).test(pathname),
+    );
   }
 
   it.each([

@@ -27,6 +27,7 @@ describe('buildLogPushItem', () => {
       angle: 40,
       isMirror: false,
       origin: 'native',
+      opinionManaged: false,
       status: 'send',
       attemptCount: 2,
       quality: 4,

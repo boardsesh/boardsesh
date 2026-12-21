@@ -1781,7 +1781,7 @@ is `backend-staging`; no reply writes a session cookie:
 | `confirm` `{ operation, token, password, confirmPassword }` | Backend `prepare` then `finalize`; on a lost reply one `recover`. `committed` carries `refreshAccessToken: true` |
 | `recover` `{ operation }` | Asks `recover` with the sealed preparation token |
 
-The emailed link is `/auth/confirm-first-password#token=…&operation=…`. The
+The emailed link is `/api/links/auth/confirm-first-password#token=…&operation=…`. The
 fragment never reaches a server, so the GET changes nothing; the page takes
 it out of the address, asks `status`, and shows the password form. A link
 opened in another browser (no flow cookie, or another operation key) answers
