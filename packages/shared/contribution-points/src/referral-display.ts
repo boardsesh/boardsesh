@@ -55,11 +55,24 @@ export function isLoudReferralProgress(
   insertedOrRestored: readonly { kind: ContributionKind; earnedAt: Date }[],
   referralCutoff: Date | null,
 ): boolean {
+  return freshReferralActivations(insertedOrRestored, referralCutoff) > 0;
+}
+
+/**
+ * How many of the inserted or restored rows are fresh activation rows: earned
+ * within the alert window before the cutoff. A loud page alerts only for the
+ * Community builder goals these rows cross, not for goals the inviter's older
+ * rows reached first (referral-progress.ts).
+ */
+export function freshReferralActivations(
+  insertedOrRestored: readonly { kind: ContributionKind; earnedAt: Date }[],
+  referralCutoff: Date | null,
+): number {
   if (referralCutoff === null) {
-    return false;
+    return 0;
   }
   const windowStart = referralCutoff.getTime() - REFERRAL_ALERT_WINDOW_HOURS * HOUR_MS;
-  return insertedOrRestored.some(
+  return insertedOrRestored.filter(
     (row) => row.kind === 'community_referral_activation' && row.earnedAt.getTime() > windowStart,
-  );
+  ).length;
 }

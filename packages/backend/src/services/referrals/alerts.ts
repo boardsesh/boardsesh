@@ -44,9 +44,17 @@ function goals(deal?: Deal): Goal[] {
   );
 }
 
-export function nextAlerts(stages: Record<string, number>, counts: ReferralCounts, deal?: Deal) {
+export function nextAlerts(
+  stages: Record<string, number>,
+  counts: ReferralCounts,
+  deal?: Deal,
+  targets?: readonly ReferralCountTarget[],
+) {
   const items: ReferralAlertItem[] = [];
   for (const goal of goals(deal)) {
+    if (targets && !targets.includes(goal.target)) {
+      continue;
+    }
     const current = counts[goal.target];
     if (current === null) {
       continue;
@@ -65,17 +73,18 @@ export function nextAlerts(stages: Record<string, number>, counts: ReferralCount
 // Advancing the mark even when muted prevents old wins being sent on a later opt-in.
 // `silent` advances the marks and queues no alert: the contributor ledger's historic
 // credit (a rebuild, or invites credited long after they were earned) must not burst.
+// `targets` limits the personal goals evaluated (the worker's silent Community builder pass).
 export async function recordProgress(
   tx: Tx,
   userId: string,
   totals: ReferralCounts,
   paid: { deal: Deal; counts: ReferralCounts } | null,
-  options: { silent?: boolean } = {},
+  options: { silent?: boolean; targets?: readonly ReferralCountTarget[] } = {},
 ) {
   const [profile] = await tx.select().from(referralAccounts).where(eq(referralAccounts.userId, userId));
   const [previous] = await tx.select().from(referralProgress).where(eq(referralProgress.userId, userId));
   const stages = previous?.stages ?? {};
-  const changed = nextAlerts(stages, visibleCounts(totals));
+  const changed = nextAlerts(stages, visibleCounts(totals), undefined, options.targets);
   if (paid) {
     changed.push(...nextAlerts(stages, paid.counts, paid.deal));
   }

@@ -11,7 +11,11 @@
  *    and their `referrals` and ledger rows cascaded with it;
  * 3. after `applyLedgerPlan`, records each changed inviter's referral
  *    progress (`recordInviterProgress`), loud or silent per 6.3, and always
- *    silent while the `contribution-points` flag is off.
+ *    silent while the `contribution-points` flag is off. A loud record first
+ *    advances, silently, the goals the inviter's older rows already reached,
+ *    so only goals this page's fresh rows cross alert. An inviter known not
+ *    to be shown points (a non-tester during QA) is not recorded on a loud
+ *    page: the alert would be dropped at delivery and its stage spent.
  *
  * The `users` lock comes first so an account deletion of an inviter waits at
  * its first statement until the page commits; otherwise the deletion's
@@ -22,7 +26,7 @@
 import { inArray } from 'drizzle-orm';
 import { referralAccounts, users } from '@boardsesh/db/schema';
 import {
-  isLoudReferralProgress,
+  freshReferralActivations,
   isReferralKind,
   type ExistingRow,
   type RowDiffPlan,
@@ -31,6 +35,7 @@ import { recordProgress } from '../referrals/alerts';
 import { getCounts } from '../referrals/dashboard';
 import type { FeedTransaction } from '../logbook-feed';
 import { applyLedgerPlan, type AppliedCounts } from './apply';
+import { isContributionPointsHiddenNow } from './read-flag';
 import { unique } from './fact-reader';
 import { closeReferralScopes, invitersOf, keepInviters } from './referral-facts';
 import type { ReplanScopes, ScopedPlan } from './replan';
@@ -70,7 +75,8 @@ export async function lockInviters(transaction: FeedTransaction, inviterIds: rea
   return new Set(locked.map((row) => row.userId));
 }
 
-export type InviterProgress = { userId: string; silent: boolean };
+/** `fresh`: the page's inserted or restored activation rows inside the alert window. */
+export type InviterProgress = { userId: string; silent: boolean; fresh: number };
 
 /**
  * `getCounts` and `recordProgress(tx, inviter, counts, null, { silent })` per
@@ -91,9 +97,21 @@ export async function recordInviterProgress(
   contributorsEnabled: boolean,
 ): Promise<void> {
   const sorted = [...inviters].sort((left, right) => (left.userId < right.userId ? -1 : 1));
-  for (const { userId, silent } of sorted) {
+  for (const { userId, silent, fresh } of sorted) {
+    const loud = !silent && contributorsEnabled;
+    // Left unadvanced: once this inviter is shown points, the next loud record celebrates it.
+    if (loud && isContributionPointsHiddenNow(userId)) {
+      continue;
+    }
     const counts = await getCounts(transaction, userId, undefined, { contributors: true });
-    await recordProgress(transaction, userId, counts, null, { silent: silent || !contributorsEnabled });
+    if (loud && counts.contributors !== null) {
+      // Community builder goals the older rows reached advance silently first, so only a
+      // goal this page's fresh rows cross alerts. Other goals are left to the loud call.
+      const contributors = Math.max(0, counts.contributors - fresh);
+      const options = { silent: true, targets: ['contributors'] as const };
+      await recordProgress(transaction, userId, { ...counts, contributors }, null, options);
+    }
+    await recordProgress(transaction, userId, counts, null, { silent: !loud });
   }
 }
 
@@ -127,10 +145,10 @@ export function changedInviters(
   plan.restore.forEach((id) => touch(byId.get(id), true));
   plan.supersede.forEach((id) => touch(byId.get(id), false));
   plan.revoke.forEach(({ id }) => touch(byId.get(id), false));
-  return [...touched].map(([userId, credited]) => ({
-    userId,
-    silent: alwaysSilent || !isLoudReferralProgress(credited, referralCutoff),
-  }));
+  return [...touched].map(([userId, credited]) => {
+    const fresh = freshReferralActivations(credited, referralCutoff);
+    return { userId, silent: alwaysSilent || fresh === 0, fresh };
+  });
 }
 
 /**

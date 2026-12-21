@@ -3,7 +3,12 @@ import { diffRows } from '../diff';
 import { COMMUNITY_BUILDER, COMMUNITY_BUILDER_KIND } from '../kinds';
 import { earnerBucketKey, sortRows } from '../planners/facts';
 import { planReferralRows } from '../planners/referral';
-import { isLoudReferralProgress, REFERRAL_ALERT_WINDOW_HOURS, referralTaperCopy } from '../referral-display';
+import {
+  freshReferralActivations,
+  isLoudReferralProgress,
+  REFERRAL_ALERT_WINDOW_HOURS,
+  referralTaperCopy,
+} from '../referral-display';
 import type { ReferralFact } from '../types';
 import {
   assertValidReferralConfig,
@@ -285,5 +290,9 @@ describe('display helpers', () => {
     expect(isLoudReferralProgress([{ kind: 'community_referral_retention', earnedAt: cutoff }], cutoff)).toBe(false);
     expect(isLoudReferralProgress([activation(cutoff)], null)).toBe(false);
     expect(isLoudReferralProgress([], cutoff)).toBe(false);
+    // The fresh count: only activation rows inside the window, so older rows' goals advance silently.
+    const mixed = [activation(cutoff), activation(windowStart), activation(minutesAfter(windowStart, 1))];
+    expect(freshReferralActivations(mixed, cutoff)).toBe(2);
+    expect(freshReferralActivations(mixed, null)).toBe(0);
   });
 });
