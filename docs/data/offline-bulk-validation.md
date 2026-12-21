@@ -2,6 +2,8 @@
 
 ## 1. Freeze the candidate before enrollment
 
+**20 December 2026 — keep downloads opt-in.** The [release review](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-2026-12-20/README.md) found no preregistered candidate with the required multi-board, device and save evidence. The [single-board pilot](https://github.com/boardsesh/boardsesh-science/blob/f87774b9daf6140fcf0f88cdfc0ad5a51805702a/evidence/offline-2026-12-20/pilot.md) is deferred. No one has been enrolled.
+
 **21 November 2026 decision: HOLD.** This change supplies measurement and a repeatable decision tool. It does not enable automatic downloads. Receiving runtime/bundle identities, device measurements, mature candidate outcomes and blocking-issue dispositions have not been collected. The [example input](https://github.com/boardsesh/boardsesh-science/blob/81e7d9818d4b05438f77ca6278b903980e0ae487/evidence/offline-bulk-validation-7989.example.json) is synthetic and can never authorize GO.
 
 Freeze a study input before the first enrolled request: `preregisteredAt`, fixed UTC `enrollmentStart` (inclusive) and `enrollmentEnd` (exclusive), and exact eligible release entries. Each entry names `platform` (`ios`, including iPadOS, or `android`), native version/build, runtime fingerprint, and either the OTA update ID or an immutable embedded-bundle identity. A version number alone does not establish eligibility. Store this manifest in a reviewed commit before adding outcomes. Stop enrollment at the declared cutoff; do not repeatedly peek and stop when confidence first passes. Observe through at least seven complete days after enrollment closes. Every declared receiving release needs fresh automatic production requests and fresh automatic device evidence; an untested runtime or bundle cannot inherit another release's GO.
@@ -83,6 +85,47 @@ contains only aggregate measurements for each batch. Recording timestamps
 and individual readings stay private. The example above must stay on HOLD
 because the two-minute gap could hide the peak.
 
+### Investigate Android storage spikes (#8875)
+
+Use `Offline Download Storage Sampled` to locate changes between the request,
+transfer and resolution. Match by batch ID, using the first requested scope's
+sample as the batch baseline. A missing baseline leaves growth unknown. The
+samples cover the whole app's offline files, so concurrent board imports can
+affect a single request's reading.
+
+| Lifecycle event | Device capture | Logical file lengths |
+| --- | --- | --- |
+| `mainDatabaseBytes` | `databaseBytes` | Main SQLite file |
+| `walBytes`, `shmBytes` | Same names | Write-ahead log and shared memory |
+| `artifactBytes`, `photoBytes` | Same names | Snapshot files and durable photos |
+| `databaseBytes` | Already counted | Main file plus WAL and shared memory |
+| `totalBytes` | Already counted | SQLite subtotal plus artifacts and photos |
+
+A reported missing or empty entry contributes zero. When `info()` throws or
+returns an invalid size for an existing entry, the app omits that field and
+dependent totals and sets `measurementAvailable` to false. Native directory
+totals can silently skip unreadable children, so check artifacts and photos
+independently even when the sample looks complete. Earlier releases report
+only the combined SQLite size. Never infer the split from those samples.
+
+1. On a debuggable Android build with a test account, confirm one committed tick
+   and one queued save. Start an independent recorder before requesting a board.
+   Sample the app's `files/SQLite/boardsesh.db`, `-wal` and `-shm` siblings,
+   `cache/board-snapshots` and `files/spray-wall-photos` with `run-as`. Record
+   only aggregate sizes and UTC times. For each file compare `stat -c '%s %b %B'`
+   logical bytes with allocated bytes (block count times block size).
+2. Keep recording through import, after storage settles and across relaunch.
+   Repeat the download with a second SQLite connection holding a read transaction
+   on the test database. Release that reader, wait for writes to settle again
+   and recheck the sizes. Avoid forcing checkpoints or clearing storage.
+3. Compare logical lengths with nearby app samples. Separate a retained main
+   file from WAL growth, and investigate logical lengths far above allocation
+   for sparse files. Repeat discrepancies with no writes in flight before
+   attributing them to measurement errors.
+4. Confirm the committed tick remains and the queued save reaches the server
+   exactly once after reconnect. Keep the gate on HOLD for missing baseline,
+   incomplete capture, unexplained growth or an unverified save.
+
 ## 3. Reproduce production observations
 
 Run the following event extract against PostHog project **412845**, substituting the fixed preregistered boundaries. The first query deliberately reaches through the observation cutoff, so a request near enrollment end can receive its full seven days. Export exact query text, the filters object and returned aggregate rows as evidence. Queries and properties must be verified on the instrumented candidate before enrollment. Request-event arrival is not evidence for every unconsented or permanently silent client.
@@ -113,6 +156,7 @@ SELECT
   properties.state AS lifecycle_state,
   properties.batchId AS batch_id,
   properties.scopeKey AS scope_key,
+  properties.boardType AS board_type,
   properties.trigger AS trigger,
   properties.requestedAt AS requested_at,
   properties.requestedScopeCount AS requested_scope_count,
@@ -150,6 +194,8 @@ Normalize the returned stream **inside the controlled analysis environment** int
 For observed restarts, first map operational request IDs to bulk IDs using funnel rows carrying both `requestId` and `bulkRequestId`. Join `Offline Board Download Lifecycle` rows through that mapping, then count distinct `attemptId` values in `started` or `resumed` states after the first attempt. Repeated delivery of one attempt is not another restart. Retain the exact mapping/query receipt; unmapped or undelivered lifecycle observations cannot establish zero restarts and require independent device receipts before the evidence is complete.
 
 Replace person IDs with random study-scoped `personKey` pseudonyms before saving normalized inputs. Use a stable pseudonym for one person across all devices/releases in this study. Replace private spray-wall scope identifiers with study-scoped scope pseudonyms, preserving equal-scope matching, and supply only bounded `boardType` separately. Do not save raw person/account IDs, tick payloads or mutation IDs in aggregate artifacts. The report contains aggregate cohorts rather than request/person rows.
+
+New spray-wall Requested events carry `boardType: spray` and omit `scopeKey`. Keep each redacted request in the denominator. Use a study-scoped pseudonym only when independent, authorized evidence establishes which requests concern the same scope. A request ID identifies one request and cannot establish scope equality. If scope identity cannot be verified, record HOLD before generating the normalized report. Never drop these requests or invent distinct scopes to pass input validation.
 
 Normalized `requests` require `requestId`, `batchId`, `personKey`, receiving `releaseId`, the original positive `requestedScopeCount`, scope identity, board type, trigger, `requestedAt`, and `restartCount`. Every surviving request in a batch must preserve its declared scope count. The unique observed batch members must match it; missing members stay in the requested denominator and cause HOLD. Never replace the expected count with the number of delivered events.
 

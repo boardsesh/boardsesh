@@ -1,10 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 
-// `Platform.isPad` is launch-fixed, and the screen dimensions are read once via
-// `Dimensions.get('screen')`, so both are driven directly rather than through a
-// real react-native runtime.
+const displayChanges = vi.hoisted(() => new Set<() => void>());
 const platform = vi.hoisted(() => ({ OS: 'ios' as string, isPad: true as boolean }));
 const screen = vi.hoisted(() => ({ width: 1024, height: 1366 }));
 const windowWidth = vi.hoisted(() => ({ value: 1024 }));
@@ -13,7 +11,13 @@ const windowHeight = vi.hoisted(() => ({ value: null as number | null }));
 
 vi.mock('react-native', () => ({
   Platform: platform,
-  Dimensions: { get: () => screen },
+  Dimensions: {
+    get: () => screen,
+    addEventListener: (_event: string, listener: () => void) => {
+      displayChanges.add(listener);
+      return { remove: () => displayChanges.delete(listener) };
+    },
+  },
   useWindowDimensions: () => ({ width: windowWidth.value, height: windowHeight.value ?? screen.height }),
 }));
 
@@ -54,6 +58,54 @@ describe('useDeviceLayout', () => {
     // An Android tablet is still a tablet — only the iPad-specific flag flips.
     expect(result.current.isPad).toBe(false);
     expect(result.current.isTablet).toBe(true);
+  });
+
+  it('follows Android fold, resize and refold without relaunching', () => {
+    platform.OS = 'android';
+    platform.isPad = false;
+    screen.width = windowWidth.value = 390;
+    screen.height = 840;
+    const { result, rerender } = renderHook(() => useDeviceLayout());
+    expect(result.current).toMatchObject({ widthClass: 'compact', isTablet: false });
+
+    screen.width = windowWidth.value = 884;
+    rerender();
+    expect(result.current).toMatchObject({ widthClass: 'regular', isTablet: true, wallDeviceClass: 'panel-capable' });
+
+    windowWidth.value = 599;
+    rerender();
+    expect(result.current).toMatchObject({ widthClass: 'compact', isTablet: true });
+    windowWidth.value = 600;
+    rerender();
+    expect(result.current.widthClass).toBe('regular');
+
+    screen.width = windowWidth.value = 390;
+    rerender();
+    expect(result.current).toMatchObject({ widthClass: 'compact', isTablet: false, wallDeviceClass: 'sheet-only' });
+  });
+
+  it('updates rotation eligibility when only the physical display changes', () => {
+    platform.OS = 'android';
+    platform.isPad = false;
+    windowWidth.value = 400;
+    const { result, unmount } = renderHook(() => useDeviceLayout());
+    expect(result.current.isTablet).toBe(true);
+    screen.width = 400;
+    act(() => displayChanges.forEach((notify) => notify()));
+    expect(result.current.isTablet).toBe(false);
+    unmount();
+    expect(displayChanges.size).toBe(0);
+  });
+
+  it('uses Android window width for navigation independently of the rotation lock', () => {
+    platform.OS = 'android';
+    platform.isPad = false;
+    screen.width = windowWidth.value = 680;
+    screen.height = 480;
+    expect(renderHook(() => useDeviceLayout()).result.current).toMatchObject({
+      widthClass: 'regular',
+      isTablet: false,
+    });
   });
 
   it('treats a desktop-sized web screen as a panel-capable tablet surface', () => {

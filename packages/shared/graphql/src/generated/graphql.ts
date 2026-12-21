@@ -5272,7 +5272,7 @@ export type GymOwnershipUserSummary = {
   userId: Scalars['ID']['output'];
 };
 
-/** One list a gym's staff picked for climbers new to its boards, tied to the gym board a tap binds. */
+/** One list a gym's staff picked for climbers new to the gym, tied to the gym board a tap binds. */
 export type GymPick = {
   __typename?: 'GymPick';
   /**
@@ -5298,10 +5298,11 @@ export type GymPick = {
   /** 0-based place in the gym's order, counted over the picks this viewer receives. */
   position: Scalars['Int']['output'];
   /**
-   * Whether this viewer is new enough to the pick's board type to get it: true
-   * signed out, and for a climber with ticks on that board type on fewer than 3
-   * days. Climbers only ever receive picks where this is true; staff get every
-   * pick with their own value, to mark "Only climbers new to this board see this".
+   * Whether this viewer is new enough to the gym to get its picks, the same for
+   * every pick of the gym: true signed out, and for a climber with ticks on the
+   * gym's boards on fewer than 3 days. Climbers only ever receive picks where this
+   * is true; staff get every pick with their own value, to mark "Only climbers new
+   * to this gym see this".
    */
   shownToViewer: Scalars['Boolean']['output'];
 };
@@ -6536,7 +6537,7 @@ export type Mutation = {
    * kiosk/gym pair doesn't resolve to a live kiosk. Rate-limited per client.
    */
   kioskHeartbeat: Scalars['Boolean']['output'];
-  /** Leave the current session. */
+  /** Leave the current session. Pass its ID on confirmed Leave to finish your own guest workout. */
   leaveSession: Scalars['Boolean']['output'];
   /**
    * Link or unlink a board you own to/from a gym. Unlinking is always yours to
@@ -7588,6 +7589,11 @@ export type MutationJoinSessionArgs = {
 /** Root mutation type for all write operations. */
 export type MutationKioskHeartbeatArgs = {
   input: KioskHeartbeatInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationLeaveSessionArgs = {
+  finishGuestWorkoutIn?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -17463,6 +17469,12 @@ export type RecordAppWorkoutPlanMutationVariables = Exact<{
 
 export type RecordAppWorkoutPlanMutation = { __typename?: 'Mutation'; recordAppWorkoutPlan: boolean };
 
+export type LeaveSessionAndFinishGuestWorkoutMutationVariables = Exact<{
+  sessionId: Scalars['ID']['input'];
+}>;
+
+export type LeaveSessionAndFinishGuestWorkoutMutation = { __typename?: 'Mutation'; leaveSession: boolean };
+
 export type ExchangeAppleAdsAttributionMutationVariables = Exact<{
   token: Scalars['String']['input'];
   consent: AppleAdsConsentInput;
@@ -24210,6 +24222,42 @@ export const RecordAppWorkoutPlanDocument = {
     },
   ],
 } as unknown as DocumentNode<RecordAppWorkoutPlanMutation, RecordAppWorkoutPlanMutationVariables>;
+export const LeaveSessionAndFinishGuestWorkoutDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'LeaveSessionAndFinishGuestWorkout' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'leaveSession' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'finishGuestWorkoutIn' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  LeaveSessionAndFinishGuestWorkoutMutation,
+  LeaveSessionAndFinishGuestWorkoutMutationVariables
+>;
 export const ExchangeAppleAdsAttributionDocument = {
   kind: 'Document',
   definitions: [

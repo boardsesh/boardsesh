@@ -177,6 +177,23 @@ export function AddBetaVideoSheet({
 
   // Once a link is being entered, Attach is the primary action.
   const instagramVariant = hasInput ? 'outlined' : 'filled';
+  const captionCard = (
+    <View style={[styles.captionBox, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
+      <Text variant="subheadline" style={styles.caption}>
+        {caption}
+      </Text>
+      <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
+      <Button
+        title={t('mobile.betaVideos.copyCaption')}
+        variant="text"
+        icon="copy"
+        ignoreContainerSafeArea
+        disabled={!caption}
+        onPress={handleCopyCaption}
+        style={styles.actionButton}
+      />
+    </View>
+  );
   const cameraButton = (
     <Button
       title={t('mobile.betaVideos.openInstagram')}
@@ -239,35 +256,28 @@ export function AddBetaVideoSheet({
           <Text variant="headline" accessibilityRole="header">
             {t('mobile.betaVideos.reelTitle')}
           </Text>
-          <View style={[styles.captionBox, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
-            <Text variant="subheadline" style={styles.caption}>
-              {caption}
-            </Text>
-            <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
-            <Button
-              title={t('mobile.betaVideos.copyCaption')}
-              variant="text"
-              icon="copy"
-              ignoreContainerSafeArea
-              disabled={!caption}
-              onPress={handleCopyCaption}
-              style={styles.actionButton}
-            />
-          </View>
-        </View>
-
-        <View style={styles.section}>
           {target ? (
-            <Suspense fallback={<ActivityIndicator />}>
+            <Suspense
+              fallback={
+                <>
+                  {captionCard}
+                  <ActivityIndicator />
+                </>
+              }
+            >
               <BetaReelLauncher
                 target={target}
                 caption={caption}
+                captionCard={captionCard}
                 cameraButton={cameraButton}
                 actionVariant={instagramVariant}
               />
             </Suspense>
           ) : (
-            cameraButton
+            <>
+              {captionCard}
+              {cameraButton}
+            </>
           )}
           <Text variant="footnote">{t('mobile.betaVideos.shareBackInstructions')}</Text>
         </View>

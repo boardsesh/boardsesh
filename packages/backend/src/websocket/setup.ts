@@ -34,7 +34,7 @@ import { decideCredential, type PresentedCredential, type SubjectCutoffState } f
 import { selectSweepBatches } from './admission-sweep-batches';
 import { isBrowserSessionStillLive, readLiveBrowserSessions, type LiveBrowserSessions } from './browser-session-sweep';
 import { isOriginAllowed, isSameOriginUpgrade } from '../handlers/cors';
-import { isApiHost } from '../handlers/api-host';
+import { isApiHost, isShareHost } from '../handlers/api-host';
 import { resolveWebSocketClientIp, resolveWebSocketSocketPeerIp } from './client-ip';
 import { getTrustedClientIp } from '../utils/client-ip';
 import { tryAcquireAnonConnectionSlot, releaseAnonConnectionSlot } from './connection-cap';
@@ -147,9 +147,8 @@ export function setupWebSocketServer(httpServer: HttpServer): {
       info: { origin: string; req: IncomingMessage },
       callback: (res: boolean, code?: number, message?: string) => void,
     ) => {
-      // An upgrade skips the HTTP dispatcher, so the API host's route list has
-      // to be enforced here as well. GraphQL subscriptions stay on ws.boardsesh.com.
-      if (isApiHost(info.req.headers.host)) {
+      // Upgrades skip the HTTP dispatcher. Keep subscriptions off restricted hosts.
+      if (isApiHost(info.req.headers.host) || isShareHost(info.req.headers.host)) {
         callback(false, 404, 'Not Found');
         return;
       }

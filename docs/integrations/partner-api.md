@@ -1106,7 +1106,7 @@ created ──▶ opened ──▶ started ──▶ completed
 | `created`     | You made it. Nobody has opened it in the app                             |
 | `opened`      | The climber opened it on their phone and is looking at the pre-session   |
 | `started`     | They pressed Start. A Boardsesh session is running against this workout  |
-| `completed`   | They pressed End. Results are attached                                   |
+| `completed`   | They ended or left their session. Results are attached                   |
 | `auto_closed` | They stopped climbing and never pressed End; Boardsesh closed the session after an hour of inactivity. Results are attached and complete up to the last tick |
 | `cancelled`   | You deleted it                                                           |
 | `expired`     | Not started before `expiresAt`                                           |
@@ -1185,10 +1185,12 @@ includes:
 }
 ```
 
-- `completion` is `ended` (they pressed End) or `auto_closed`.
+- `completion` is `ended` (End or a guest confirming Leave) or `auto_closed`.
 - `session.startedAt` is when the workout started. That is the session's
   start, or later when the climber added your workout to a session that was
   already running. `durationSeconds` runs from `startedAt` to `endedAt`.
+  When a guest leaves a shared session, their workout ends at Leave. The
+  crew may continue. Ticks climbed after Leave stay out of those results.
 - `ticks` are the climber's own ticks from this workout, in time order, in
   the tick shape from section 3, plus `blockIndex` and, when recorded unambiguously, `position`. A tick belongs to the
   workout when the climber logged it (`climbedAt`) after the workout started,
@@ -1214,7 +1216,7 @@ includes:
   different visit. Sends count flash/send ticks; falls count attempt ticks,
   rather than multiplying visits by a tick's `attempts` field. Historical or
   ambiguous round attribution returns `progress: null`.
-- Workout `status: completed` means the Boardsesh session ended, even when an
+- Workout `status: completed` means the climber finished their session, even when an
   exercise is partial. Ending after three rounds returns `3/4` and `partial`.
   Results are recalculated on read after late sync, edits, and deletions.
 - Results hold at most 2,000 of the climber's ticks from the workout's
@@ -1249,7 +1251,7 @@ exercise note; `results.session.notes` remains the climber's recap. If actual
 angles or boards differ across the ticks, describe those differences instead
 of labeling every tick with the session's starting configuration.
 
-After the climber ends the Boardsesh session and returns to your app, refresh
+After the climber ends or leaves the Boardsesh session and returns to your app, refresh
 with `GET`, or respond to `workout.completed`. Re-read results after logbook
 sync to pick up late offline ticks; the completion event is not an immutable
 results snapshot. No automatic return URL is required.

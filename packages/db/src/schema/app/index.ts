@@ -16,6 +16,7 @@ export * from './playlists';
 export * from './playlist-grade-summaries';
 export * from './playlist-layout-summaries';
 export * from './deleted-upstream-playlists';
+export * from './deleted-upstream-ticks';
 export * from './hold-classifications';
 export * from './controllers';
 export * from './follows';
@@ -58,6 +59,7 @@ export * from './notification-devices';
 
 export * from './privacy';
 export * from './board-share-links';
+export * from './public-share-links';
 export * from './analytics-consent';
 export * from './posthog-signups';
 

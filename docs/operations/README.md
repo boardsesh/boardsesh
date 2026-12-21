@@ -6,6 +6,7 @@ Deployment, releases, hosting configuration, database operations, storage, disas
 
 ## Start here
 
+- [Deploy Boardsesh Links for Reddit](kilter-links.md)
 - [Production deploys: the concurrency group, and what to do when main stops shipping](production-deploy.md)
 - [Database portability and recovery requirements](database-portability.md)
 - [PostgreSQL disaster recovery architecture](postgres-dr-architecture.md)
@@ -45,6 +46,7 @@ a production rollout or a physical-device result.
 | [Postgres query costs under the 4 GB cap](postgres-query-costs.md) | `postgres-query-costs.md` |
 | [Production deploys: the concurrency group, and what to do when main stops shipping](production-deploy.md) | `production-deploy.md` |
 | [R2 migration acceptance record — October 2026](r2-migration-2026-10.md) | `r2-migration-2026-10.md` |
+| [R2 retirement audit — December 2026](r2-retirement-2026-12.md) | `r2-retirement-2026-12.md` |
 | [Railway cost reduction — September 2026](railway-cost-reduction.md) | `railway-cost-reduction.md` |
 | [Railway (OTA project config-as-code)](railway.md) | `railway.md` |
 | [Readable conditionals enforced by Vite+](readable-conditionals.md) | `readable-conditionals.md` |

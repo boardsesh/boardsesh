@@ -6,15 +6,13 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { parseBoardPath } from '@boardsesh/board-config';
 import { buildSessionBoardPath } from '../../lib/boards/session-board-path';
-import { execute } from '@boardsesh/graphql-client';
+import { notifySessionLeave, type ClearSessionOptions } from './notify-session-leave';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { LEAVE_SESSION } from '@boardsesh/graphql/operations/queue-session';
 import type { ClimbQueueItem, PlaylistSuggestionSource, QueueAction, QueueState } from '@boardsesh/queue';
 import type { SessionSummary, UserBoard } from '@boardsesh/shared-schema';
 import { getHttpClient } from '../../lib/graphql/client';
 import { getStoredActiveBoard } from '../../lib/active-board-store';
 import { getActiveBoardWriteGeneration } from '../../lib/graphql/use-active-board';
-import { getWsClient } from '../../lib/graphql/ws-client';
 import { clampSyncedQueue } from './now-slot-server';
 import {
   CREATE_SESSION,
@@ -96,7 +94,7 @@ type SessionCommands = {
   createSessionWithConfig: (config?: StartSessionConfig) => Promise<string | null>;
   joinSession: (sessionId: string, opts: JoinSessionOptions) => Promise<boolean>;
   endSession: (options?: EndSessionOptions) => Promise<SessionSummary | null>;
-  clearSession: (options?: { notifyServer?: boolean; isOperationCurrent?: () => boolean }) => Promise<void>;
+  clearSession: (options?: ClearSessionOptions) => Promise<void>;
 };
 
 /**
@@ -414,8 +412,14 @@ export function useSessionCommands({
   );
 
   const clearSession = useCallback(
-    async (options?: { notifyServer?: boolean; isOperationCurrent?: () => boolean }) => {
+    async (options?: ClearSessionOptions) => {
       const sessionToClear = sessionIdRef.current;
+      const credentialGeneration = getCredentialGeneration();
+      const current = () =>
+        sessionIdRef.current === sessionToClear && getCredentialGeneration() === credentialGeneration;
+      if (options?.finishGuestWorkoutIn != null && options.finishGuestWorkoutIn !== sessionToClear) {
+        throw new Error('Cannot leave a different session.');
+      }
       const activeBoardGeneration = getActiveBoardWriteGeneration();
       if (options?.isOperationCurrent?.() === false) {
         return;
@@ -423,22 +427,12 @@ export function useSessionCommands({
       // This callback only resets the mutation lane. Solo queues also have
       // pending content writes, so invalidate them before LEAVE can await I/O.
       onSessionContextChanging();
-      // When the user intentionally leaves a session (switching into another via
-      // the join-confirm dialog), tell the backend so peers see them leave NOW —
-      // the driver/presence release shouldn't wait on the 60s disconnect grace
-      // timer. Best-effort and BEFORE we reset local state, so the WS registration
-      // for the old session is still alive: a failed/timed-out leave degrades to
-      // the prior disconnect-grace behavior. Default false keeps every other
-      // caller (remote SessionEnded, endSession) unchanged. Mirrors web's
-      // sendLeaveOnCleanup in use-session-lifecycle.ts.
-      if (options?.notifyServer && sessionIdRef.current) {
+      // Notify before resetting state, while the old room still owns the socket.
+      if (options?.notifyServer && sessionToClear) {
         const settleLeave = beginSessionLeave?.();
         try {
-          await execute(getWsClient, { query: LEAVE_SESSION }, 5000);
-        } catch (error) {
-          if (__DEV__) {
-            console.warn('[queue] leaveSession on switch failed', error);
-          }
+          const finishWorkout = !!options.finishGuestWorkoutIn && !!authenticatedUserIdRef?.current;
+          await notifySessionLeave(sessionToClear, finishWorkout, current);
         } finally {
           settleLeave?.();
         }
@@ -447,7 +441,7 @@ export function useSessionCommands({
       // now; an old removal must not clear that newer selection.
       if (
         options?.isOperationCurrent?.() === false ||
-        sessionIdRef.current !== sessionToClear ||
+        !current() ||
         getActiveBoardWriteGeneration() !== activeBoardGeneration
       ) {
         return;
@@ -485,7 +479,7 @@ export function useSessionCommands({
         markSavedSessionCleared?.();
       }
     },
-    [beginClearingSavedSession, beginSessionLeave, onSessionContextChanging],
+    [authenticatedUserIdRef, beginClearingSavedSession, beginSessionLeave, onSessionContextChanging],
   );
 
   const endSession = useCallback(

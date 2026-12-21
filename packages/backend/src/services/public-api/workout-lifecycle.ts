@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, isNull, lte, or } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { CreateWorkoutSchema, FINISHED_WORKOUT_RETENTION_DAYS } from '@boardsesh/public-api';
-import { appWorkouts, appWorkoutRequests } from '@boardsesh/db/schema';
+import { appWorkouts, appWorkoutRequests, boardSessions } from '@boardsesh/db/schema';
 import { users } from '@boardsesh/db/schema/auth';
 import type { PartnerDatabase } from '../../auth/partner/tables';
 import { lockPartnerConnection } from '../../auth/partner/locks';
+import type { Database } from '../../db/client';
 import { enqueuePartnerWebhookEvent } from '../partner-webhooks/events';
 import { lockAppWorkoutSession, type AppWorkoutRow } from './workouts';
 
@@ -28,17 +29,75 @@ export async function lockSessionAppWorkoutUsers(transaction: PartnerDatabase, s
     .for('share');
 }
 
+function guestWorkout(database: PartnerDatabase, sessionId: string, userId: string) {
+  return and(
+    eq(appWorkouts.userId, userId),
+    exists(
+      database
+        .select({ id: boardSessions.id })
+        .from(boardSessions)
+        .where(
+          and(
+            eq(boardSessions.id, sessionId),
+            or(isNull(boardSessions.createdByUserId), ne(boardSessions.createdByUserId, userId)),
+          ),
+        ),
+    ),
+  );
+}
+
+/**
+ * A detached socket can acknowledge a lost reply without repeating a write.
+ * A guest's workout must have finished. A creator's stays open across Leave.
+ */
+export async function canConfirmWorkoutLeave(database: Database, sessionId: string, userId: string): Promise<boolean> {
+  const [workout] = await database
+    .select({ id: appWorkouts.id })
+    .from(appWorkouts)
+    .innerJoin(boardSessions, eq(boardSessions.id, appWorkouts.sessionId))
+    .where(
+      and(
+        eq(appWorkouts.sessionId, sessionId),
+        eq(appWorkouts.userId, userId),
+        or(eq(boardSessions.createdByUserId, userId), eq(appWorkouts.status, 'completed')),
+      ),
+    );
+  return !!workout;
+}
+
+/** Use the same session transaction and lock order as a host ending the room. */
+export async function finishGuestWorkouts(database: Database, sessionId: string, userId: string) {
+  return database.transaction(async (sessionTransaction) => {
+    // Bound contention with End so the guest can retry a blocked Leave.
+    await sessionTransaction.execute(
+      sql`select set_config('lock_timeout', '2s', true),
+                 set_config('statement_timeout', '5s', true),
+                 set_config('idle_in_transaction_session_timeout', '10s', true)`,
+    );
+    const transaction = sessionTransaction as unknown as PartnerDatabase;
+    const workouts = await lockSessionAppWorkouts(transaction, sessionId, userId);
+    await completeSessionAppWorkouts(transaction, workouts, 'completed', new Date());
+    return workouts;
+  });
+}
+
 /** Run before locking/updating the session, using the caller's existing pool/transaction. */
 export async function lockSessionAppWorkouts(
   transaction: PartnerDatabase,
   sessionId: string,
+  guestUserId?: string,
 ): Promise<AppWorkoutRow[]> {
   await lockAppWorkoutSession(transaction, sessionId);
-  await lockSessionAppWorkoutUsers(transaction, [sessionId]);
+  // A confirmed Leave only takes the guest's own locks (in lockPartnerConnection).
+  // End and the inactivity sweep must establish the whole party's lock order.
+  if (guestUserId === undefined) {
+    await lockSessionAppWorkoutUsers(transaction, [sessionId]);
+  }
+  const guestOnly = guestUserId === undefined ? undefined : guestWorkout(transaction, sessionId, guestUserId);
   const candidates = await transaction
     .select()
     .from(appWorkouts)
-    .where(and(eq(appWorkouts.sessionId, sessionId), eq(appWorkouts.status, 'started')))
+    .where(and(eq(appWorkouts.sessionId, sessionId), eq(appWorkouts.status, 'started'), guestOnly))
     .orderBy(asc(appWorkouts.userId), asc(appWorkouts.clientId));
   const locked: AppWorkoutRow[] = [];
   for (const candidate of candidates) {

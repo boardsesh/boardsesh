@@ -286,7 +286,12 @@ vi.mock('../../../src/components/offline/OfflineCatalogCta', () => ({
 }));
 const confirmAndDownloadMock = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('../../../src/offline/use-confirm-board-download', () => ({
-  useConfirmBoardDownload: () => ({ confirmAndDownload: confirmAndDownloadMock, armWithoutConfirm: vi.fn() }),
+  useConfirmBoardDownload: () => ({
+    confirmAndDownload: (_board: UserBoard, options: { onDialog: () => void }) => {
+      options.onDialog();
+      return confirmAndDownloadMock();
+    },
+  }),
 }));
 vi.mock('../../../src/providers/feature-flags-provider', () => ({
   useDirectoryReportsEnabled: () => false,
@@ -654,10 +659,8 @@ describe('board picker with no usable network list', () => {
     );
   });
 
-  // The board-card glyph is the widest-reach discovery surface in #4318, and it
-  // is the one that joins to the download funnel through this event alone (it
-  // has no impression event by design).
-  it('reports a board-card download once the size dialog is confirmed', async () => {
+  it.each([true, false])('only counts a board-card offer at the dialog, confirmed=%s', async (confirmed) => {
+    confirmAndDownloadMock.mockResolvedValueOnce(confirmed);
     state.myBoards = {
       data: { boards: [board({ uuid: 'net-1', name: 'Network board' })] },
       isLoading: false,
@@ -666,31 +669,25 @@ describe('board picker with no usable network list', () => {
     };
 
     render(createElement(BoardSelection));
+    expect(trackMock).not.toHaveBeenCalledWith('Offline Nudge Shown', expect.anything());
     fireEvent.click(screen.getByRole('button', { name: 'download Network board' }));
 
     await waitFor(() => expect(confirmAndDownloadMock).toHaveBeenCalledTimes(1));
-    await waitFor(() =>
+    const shown = trackMock.mock.calls.find(([name]) => name === 'Offline Nudge Shown')?.[1];
+    expect(shown).toMatchObject({
+      surface: 'board_card',
+      scopeKey: 'kilter:8:17',
+      nudgeExposureId: expect.any(String),
+    });
+    if (confirmed) {
       expect(trackMock).toHaveBeenCalledWith(
         'Offline Nudge Accepted',
-        expect.objectContaining({ surface: 'board_card', scopeKey: 'kilter:8:17', armedOnly: false }),
-      ),
-    );
-  });
-
-  it('reports nothing when the board-card size dialog is cancelled', async () => {
-    confirmAndDownloadMock.mockResolvedValueOnce(false);
-    state.myBoards = {
-      data: { boards: [board({ uuid: 'net-1', name: 'Network board' })] },
-      isLoading: false,
-      isError: false,
-      isRefetching: false,
-    };
-
-    render(createElement(BoardSelection));
-    fireEvent.click(screen.getByRole('button', { name: 'download Network board' }));
-
-    await waitFor(() => expect(confirmAndDownloadMock).toHaveBeenCalledTimes(1));
-    expect(trackMock).not.toHaveBeenCalledWith('Offline Nudge Accepted', expect.anything());
+        expect.objectContaining({ ...shown, action: 'single_board', armedOnly: false }),
+      );
+    } else {
+      expect(trackMock).toHaveBeenCalledWith('Offline Nudge Dismissed', expect.objectContaining(shown));
+      expect(trackMock).not.toHaveBeenCalledWith('Offline Nudge Accepted', expect.anything());
+    }
   });
 
   it('leaves the online screen untouched', () => {

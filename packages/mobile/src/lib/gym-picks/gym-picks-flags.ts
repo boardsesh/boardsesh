@@ -1,4 +1,4 @@
-import { useFeatureFlag } from '../../providers/feature-flags-context';
+import { useFeatureFlag } from '../../providers/feature-flag-context';
 
 /**
  * The "New here?" lists (epic #8915) behind the `gym-picks-kill` kill switch.
