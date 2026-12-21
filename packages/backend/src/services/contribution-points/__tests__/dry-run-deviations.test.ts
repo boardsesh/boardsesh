@@ -49,6 +49,7 @@ function tick(tickUuid: string, userId: string, overrides: Partial<TickFact> = {
     origin: 'native',
     quality: null,
     difficulty: null,
+    opinionManaged: false,
     createdAt: MONDAY,
     climbedAt: MONDAY,
     audience: 'public',
@@ -171,5 +172,30 @@ describe('dry-run deviation counts', () => {
     // Only the climber is a page climber with a fact on the climb: one (climber, week) pair.
     expect(report.climbStateFanOut).toEqual({ worstClimb: 1, climbsOverOnePage: 0 });
     expect(Object.keys(report.notMeasured)).toContain('referralSlots');
+    expect(report.managedOpinionWithheld).toEqual({ ticks: 0, quality: 0, grade: 0 });
+  });
+
+  it('counts each page climber’s managed counted send once (D13)', () => {
+    const managed = { opinionManaged: true, climbUuid: OTHER_CLIMB, canonicalClimbUuid: OTHER_CLIMB };
+    const ticks = [
+      tick('m1', CLIMBER, { ...managed, quality: 4, difficulty: 18 }),
+      tick('m2', CLIMBER, { ...managed, difficulty: 19, angle: 30 }),
+      // Not counted: an only_me send, an attempt, and another page's climber.
+      tick('m3', CLIMBER, { ...managed, quality: 2, audience: 'only_me', angle: 20 }),
+      tick('m4', CLIMBER, { ...managed, quality: 2, status: 'attempt', angle: 25 }),
+      tick('m5', 'dev-elsewhere', { ...managed, quality: 5 }),
+    ];
+    const accumulator = createDeviationAccumulator();
+    const page = {
+      pageUserIds: [CLIMBER],
+      desired: [],
+      ticks: new Map(ticks.map((fact) => [fact.tickUuid, fact])),
+      climbs: new Map([[climbSourceId(BOARD, OTHER_CLIMB), climb(OTHER_CLIMB, null)]]),
+      betas: [],
+      privateProfiles: new Set<string>(),
+    };
+    accumulator.addPage(page);
+    accumulator.addPage(page);
+    expect(accumulator.finish().managedOpinionWithheld).toEqual({ ticks: 2, quality: 1, grade: 2 });
   });
 });

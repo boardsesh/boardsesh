@@ -66,6 +66,11 @@ A fact that fails a guard writes no row:
   holds "first", so the next video is an alternative.
 - **Native ticks:** only ticks logged in Boardsesh earn. A Kilter-detached
   tick is ignored everywhere.
+- **Managed opinions:** a tick with `opinion_managed` (saved while climb
+  opinions live in `board_climb_ratings`) may carry untouched prefilled stars
+  and grade. Until the planners read the real opinion from
+  `board_climb_ratings`, such a tick carries no opinion: it earns no rating
+  field and counts as no earlier rater. It still counts as a send.
 - **Imported history:** a send the Aurora or Kilter sync imported never
   earns, but it makes a later native send of the same climb "not first".
   Which send is first follows pick order: `climbed_at`, then the tick id. A
@@ -289,8 +294,8 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
      model's current-state count; videos held back for `only_me`, for being
      unverified, or because an earlier copy that cannot earn won their video;
      beta pairs whose stored-text and parsed order disagree; first videos
-     whose "wanted" flag flips when senders are counted by `climbed_at`; and
-     the worst `climb_state` expansion, the most (climber, week) pairs on one
+     whose "wanted" flag flips when senders are counted by `climbed_at`;
+     managed sends whose prefilled stars or grade earn nothing; and the worst `climb_state` expansion, the most (climber, week) pairs on one
      climb. `notMeasured` names what one snapshot cannot give: referral slots
      (no referral planner yet), grade churn between two days (compare two
      dry runs) and NaN catalogue fallbacks;

@@ -101,6 +101,7 @@ export function liveTickReader(transaction: FeedTransaction): FactReader {
         gymId: ticks.reportingGymId,
         quality: ticks.quality,
         difficulty: ticks.difficulty,
+        opinionManaged: ticks.opinionManaged,
         privacyOwnerId: liveTickPrivacy.ownerId,
         audience: liveTickPrivacy.audience,
       })
@@ -128,6 +129,7 @@ export function liveTickReader(transaction: FeedTransaction): FactReader {
       gymId: null,
       quality: null,
       difficulty: null,
+      opinionManaged: false,
       audience: 'public',
     }));
   }

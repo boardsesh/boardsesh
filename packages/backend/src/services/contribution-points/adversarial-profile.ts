@@ -113,6 +113,7 @@ function addSend(
     origin: 'native',
     quality: opinion?.quality ?? null,
     difficulty: opinion?.difficulty ?? null,
+    opinionManaged: false,
     createdAt: at,
     climbedAt: at,
     audience: 'public',

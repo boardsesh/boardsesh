@@ -23,6 +23,8 @@
  * - D12: earning videos withheld because an earlier copy that cannot earn won
  *   their identity, by that copy's reason; and videos withheld only for being
  *   unverified;
+ * - D13: managed counted sends carrying quality or a grade, whose fields earn
+ *   nothing here until the opinion is read from `board_climb_ratings`;
  * - the worst `climb_state` expansion: the most distinct (climber, ISO week)
  *   pairs with a fact on one canonical climb (6.3).
  *
@@ -83,6 +85,8 @@ export type DeviationReport = {
   dedupWithheld: Record<BetaWithheldReason, number>;
   /** Earning videos withheld only because they are unverified. */
   unverifiedWithheld: number;
+  /** D13: page climbers' managed counted sends, and how many carry each field. */
+  managedOpinionWithheld: { ticks: number; quality: number; grade: number };
   climbStateFanOut: { worstClimb: number; climbsOverOnePage: number };
   notMeasured: Record<string, string>;
 };
@@ -145,11 +149,12 @@ function emptyCategoryPoints(): CategoryPoints {
 const RATING_DIMENSIONS = {
   help_rating_quality: {
     scarceKind: 'help_rating_quality_scarce',
-    hasOpinion: (tick: TickFact) => tick.quality !== null && tick.quality >= 1 && tick.quality <= 5,
+    hasOpinion: (tick: TickFact) =>
+      !tick.opinionManaged && tick.quality !== null && tick.quality >= 1 && tick.quality <= 5,
   },
   help_rating_grade: {
     scarceKind: 'help_rating_grade_scarce',
-    hasOpinion: (tick: TickFact) => tick.difficulty !== null,
+    hasOpinion: (tick: TickFact) => !tick.opinionManaged && tick.difficulty !== null,
   },
 } as const;
 
@@ -214,6 +219,7 @@ export function createDeviationAccumulator() {
   let betaOrderDisagreements = 0;
   const betaClimbsSeen = new Set<string>();
   const fanOutByClimb = new Map<string, number>();
+  const managedTicks = new Map<string, TickFact>();
 
   /** Each climb's betas once, however many pages read them: dedup, D5, D6 and the verification count. */
   function addBetaClimbs(betas: readonly BetaFact[], climbs: ReadonlyMap<string, ClimbFact>): void {
@@ -336,7 +342,13 @@ export function createDeviationAccumulator() {
     }
 
     addBetaClimbs(page.betas, page.climbs);
-    addFanOut(ticks, new Set(page.pageUserIds));
+    const pageUsers = new Set(page.pageUserIds);
+    addFanOut(ticks, pageUsers);
+    for (const tick of ticks) {
+      if (pageUsers.has(tick.userId) && tick.opinionManaged && isCountedSend(tick)) {
+        managedTicks.set(tick.tickUuid, tick);
+      }
+    }
   }
 
   /** Distinct (climber, ISO week) pairs per canonical climb, from the page's own climbers' facts only. */
@@ -368,6 +380,11 @@ export function createDeviationAccumulator() {
       wantedFlips,
       dedupWithheld,
       unverifiedWithheld,
+      managedOpinionWithheld: {
+        ticks: managedTicks.size,
+        quality: [...managedTicks.values()].filter((tick) => tick.quality !== null).length,
+        grade: [...managedTicks.values()].filter((tick) => tick.difficulty !== null).length,
+      },
       climbStateFanOut: {
         worstClimb: fanOuts.reduce((worst, pairs) => Math.max(worst, pairs), 0),
         climbsOverOnePage: fanOuts.filter((pairs) => pairs > CLIMB_STATE_PAGE_KEYS).length,
