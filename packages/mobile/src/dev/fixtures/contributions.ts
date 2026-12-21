@@ -46,7 +46,11 @@ const CRIMPY = storyClimb(0, 'Crimpy Boi');
 const SLAB = storyClimb(1, 'Slab Daddy');
 const UNDERCLING = storyClimb(4, 'Undercling Ave');
 
-/** Rung 4 (250) on the provisional ladder; the parts add up to the total. */
+/**
+ * Rung 4 (250) on the provisional ladder; the parts add up to the total.
+ * `pointsThisMonth` is December's live groups, as the server counts it: invite
+ * points are never in a month (standing.ts), whenever an invite landed.
+ */
 export const STORY_STANDING: ContributionStanding = {
   lifetimePoints: 260,
   climbingPoints: 150,

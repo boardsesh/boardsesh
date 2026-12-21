@@ -124,7 +124,7 @@ const angleExpression = sql<number | null>`CASE
 const timestamp = (instant: Date) => sql`${instant.toISOString()}::timestamptz`;
 
 /** Every kind a month shows: all but the referral family, whose groups are lifetime ones. */
-const MONTH_KINDS = LIVE_CONTRIBUTION_KINDS.filter((kind) => !REFERRAL_KINDS.includes(kind));
+export const MONTH_KINDS = LIVE_CONTRIBUTION_KINDS.filter((kind) => !REFERRAL_KINDS.includes(kind));
 
 /** The viewer's month rows, optionally only those whose period starts in `[from, before)`. */
 function visibleRowsCondition(viewerId: string, range: { from?: Date; before?: Date | null }): SQL | undefined {

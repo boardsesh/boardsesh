@@ -12,9 +12,9 @@ import { createSystemServerFlag, type FlagEnvironment } from '../system-server-f
  * One switch for the whole service, evaluated for the fixed id
  * `system:contribution-points`. PostHog holds one flag for this key: during
  * QA its condition lists that id plus the testers' user ids; at launch it
- * becomes a plain 100% condition. The app's drawer row (#8409 PR 7, not
- * shipped yet) will read the same flag per person, so a 100% condition
- * before launch would open it to every climber. `FEATURE_FLAG_OVERRIDES`
+ * becomes a plain 100% condition. The points reads, and so the app's
+ * drawer row, ask it per person too (`isContributionPointsShownTo`), so a
+ * 100% condition before launch would open them to every climber. `FEATURE_FLAG_OVERRIDES`
  * decides it on or off in every environment. It fails closed, and only a
  * boolean `true` opens it.
  */
@@ -37,9 +37,9 @@ export function isContributionPointsReadEnabled(environment: FlagEnvironment = p
 const contributionPointsPersonFlag = createPersonServerFlag(CONTRIBUTION_POINTS_FLAG);
 
 /**
- * Whether this climber is shown what the ledger says about them outside the
- * points screens: the Community builder bar on the referral dashboard and its
- * pushes. The service-wide answer AND the climber's own answer. During QA the
+ * Whether this climber is shown what the ledger says about them: the points
+ * reads behind Your points, the Community builder bar on the referral
+ * dashboard and its pushes. The service-wide answer AND the climber's own answer. During QA the
  * condition lists `system:contribution-points` plus the testers' ids, so the
  * service-wide answer is on for everyone; only the per-person answer keeps
  * Community builder to testers. Awaits PostHog (at most 1.5 s each, in

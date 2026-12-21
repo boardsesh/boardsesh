@@ -4028,8 +4028,8 @@ export type ContributionStanding = {
    * Live points of this UTC month (server time), counted the same way as
    * lifetimePoints and filed by history period: an active week counts in the
    * month of its Monday. Equals the live points of this month's history
-   * groups, plus invite points earned this month: invite groups are lifetime
-   * groups and sit under All time.
+   * groups. Invite points are left out: invite groups are lifetime groups and
+   * sit under All time, never in a month.
    */
   pointsThisMonth: Scalars['Int']['output'];
   /** Your rung. Null below the first rung: there is no rung 0. */

@@ -247,8 +247,10 @@ The switch stops writes only. Reads are gated separately by the
 
 Two GraphQL queries serve the signed-in climber, and only them: neither takes a
 user argument (`packages/backend/src/graphql/resolvers/contributions/`). Both
-answer null when signed out or while the `contribution-points` server flag is
-off ([feature-flags.md](../operations/feature-flags.md)).
+answer null when signed out or while the `contribution-points` flag is off for
+the service or for this climber (`isContributionPointsShownTo`,
+[feature-flags.md](../operations/feature-flags.md)), so during QA a climber
+outside the tester list gets no "Your points" row.
 
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
@@ -256,8 +258,10 @@ off ([feature-flags.md](../operations/feature-flags.md)).
   row by its history period, so an active week counts in the month of its ISO
   Monday: a week that began on Monday 30 November counts in November even when
   its row was earned on 1 December. `pointsThisMonth` therefore equals the
-  live points of the month's history groups, plus invite points earned this
-  month (invite groups are lifetime groups, below). There is no age gate, so
+  live points of the month's history groups. It counts the same kinds as the
+  month sections, so invite points are never in it: invite groups are lifetime
+  groups (below), and a month total that moved when an invitee activated would
+  date them. There is no age gate, so
   there is no "points start on" date.
 - `myContributionHistory(first, after)` groups the climber's rows in SQL by the
   same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
@@ -321,7 +325,8 @@ Two answers of that flag are read:
 - What the climber sees asks for their own `users.id` as well
   (`isContributionPointsShownTo`: service-wide AND per person, both awaited).
   During QA the service-wide answer is on for every climber, so only the
-  per-person answer keeps Community builder to testers. `dashboard()` asks it
+  per-person answer keeps Community builder and Your points to testers.
+  `myContributionStanding` and `myContributionHistory` ask it. `dashboard()` asks it
   before its transaction and returns it as `contributorPoints`; the app shows
   the Community builder bar only then. `enqueueReferralPush` asks it before
   queueing, and the delivery driver asks it before its validation

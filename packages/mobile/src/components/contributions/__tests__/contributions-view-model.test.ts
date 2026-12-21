@@ -20,6 +20,7 @@ import {
   type ContributionListRow,
   type ContributionsBodyInput,
   type MonthTotalsInput,
+  utcMonthKey,
 } from '../contributions-view-model';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -114,6 +115,16 @@ describe('buildContributionHeader', () => {
 });
 
 describe('buildContributionListRows', () => {
+  it('titles this month with the standing, which matches its rows and leaves the invites out', () => {
+    // The server's `pointsThisMonth` counts the month sections' kinds only, so
+    // this month's heading adds up to its rows; the invites sit under All time.
+    const thisMonthRows = STORY_POPULATED_GROUPS.filter(
+      (group) => !group.revoked && group.period.startsWith(utcMonthKey(STORY_CONTRIBUTIONS_NOW)),
+    );
+    expect(STORY_STANDING.pointsThisMonth).toBe(thisMonthRows.reduce((sum, group) => sum + group.points, 0));
+    expect(STORY_STANDING.communityPoints).toBeGreaterThan(0);
+  });
+
   it('sections invites as "All time" ahead of the months, with live totals and card positions', () => {
     const rows = buildContributionListRows(STORY_REVOKED_GROUPS, t, 'en-US', (month) => month, WHOLE);
     const months = rows.flatMap((row) => (row.type === 'month' ? [row] : []));
