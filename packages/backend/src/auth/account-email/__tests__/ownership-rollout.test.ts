@@ -14,7 +14,7 @@ import {
   userCredentials,
 } from '@boardsesh/db/schema/auth';
 import { createEnvironment } from '../../authority/__tests__/environment';
-import { prepareProjectionUnderUsersTableLock } from '../../current-store/email-reservations';
+import { prepareProjectionUnderUsersTableLock, retiredEmailKey } from '../../current-store/email-reservations';
 import { confirmAccountEmail, issueAccountEmail } from '../requests';
 import { importAccountEmailProofs, pruneAccountEmailRequests } from '../history';
 
@@ -44,16 +44,28 @@ describe('email verification rollout', () => {
             updatedAt: new Date(),
           });
         }
+        const projectionId = randomUUID();
         await database.transaction(async (transaction) => {
-          await prepareProjectionUnderUsersTableLock(transaction, { projectionId: randomUUID() });
+          await prepareProjectionUnderUsersTableLock(transaction, { projectionId });
           await transaction.update(authEmailProjection).set({ phase: 'enforced', writerAuthority });
         });
-        const { notice } = await issueAccountEmail(database, {
-          purpose: 'change',
+        const change = {
+          purpose: 'change' as const,
           email,
           newEmail,
           locale: 'en',
           password: { userId, generation: 0, passwordHash, createdAt: user.createdAt },
+        };
+        const { notice } = await issueAccountEmail(database, change);
+        const retired = 'retired@example.test';
+        await database.insert(authEmailReservations).values({
+          normalizedEmail: retiredEmailKey(retired),
+          basisProjectionId: projectionId,
+          state: 'blocked_deleted',
+          ownerUserId: null,
+        });
+        expect(await issueAccountEmail(database, { ...change, newEmail: retired })).toEqual({
+          reply: { status: 'conflict' },
         });
         if (notice?.purpose !== 'change') {
           throw new Error('Missing confirmation');
@@ -62,9 +74,9 @@ describe('email verification rollout', () => {
         expect(await database.select().from(users)).toMatchObject([
           { id: userId, email: newEmail, emailVerified: expect.any(Date) },
         ]);
-        expect(await database.select().from(authEmailReservations)).toMatchObject([
-          { normalizedEmail: newEmail, ownerUserId: userId },
-        ]);
+        expect(
+          await database.select().from(authEmailReservations).where(eq(authEmailReservations.ownerUserId, userId)),
+        ).toMatchObject([{ normalizedEmail: newEmail, ownerUserId: userId }]);
         expect(await database.select().from(authEmailReservationMembers)).toMatchObject([
           { normalizedEmail: newEmail, userId },
         ]);

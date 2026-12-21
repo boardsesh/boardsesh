@@ -1,7 +1,7 @@
 import { pgTable, text, timestamp, primaryKey, index } from 'drizzle-orm/pg-core';
 import { users } from './users';
 
-export type EmailProofSource = 'apple' | 'google' | 'reset' | 'confirmation' | 'change';
+export type EmailProofSource = 'apple' | 'google' | 'reset' | 'first-password' | 'confirmation' | 'change';
 
 // Historical users.emailVerified includes automatic registration timestamps.
 // Only these address-bound records can satisfy the required policy.

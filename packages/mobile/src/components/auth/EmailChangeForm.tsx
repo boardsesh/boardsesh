@@ -38,10 +38,10 @@ export function AccountEmailError({ status }: { status: EmailStatus }) {
   );
 }
 
-export function PasswordSetup({ onReturn }: { onReturn?: () => void }) {
+export function PasswordSetup({ onReturn, reset }: { onReturn?: () => void; reset?: boolean }) {
   const { t } = useTranslation('auth');
   const [failed, setFailed] = useState(false);
-  const passwordUrl = `${WEB_BASE_URL}/settings#password`;
+  const passwordUrl = reset ? `${WEB_BASE_URL}/auth/forgot-password` : `${WEB_BASE_URL}/settings#password`;
 
   async function open(destination: 'password' | 'support') {
     setFailed(false);
@@ -64,8 +64,11 @@ export function PasswordSetup({ onReturn }: { onReturn?: () => void }) {
 
   return (
     <>
-      <Text>{t('accountEmail.passwordRequired')}</Text>
-      <Button title={t('accountEmail.setPassword')} onPress={() => void open('password')} />
+      <Text>{reset ? t('accountEmail.resetRequired') : t('accountEmail.passwordRequired')}</Text>
+      <Button
+        title={reset ? t('forgotPassword.heading') : t('accountEmail.setPassword')}
+        onPress={() => void open('password')}
+      />
       <Button variant="text" title={t('accountEmail.support')} onPress={() => void open('support')} />
       {failed ? <AccountEmailError status="unavailable" /> : null}
     </>

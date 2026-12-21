@@ -142,11 +142,25 @@ describe('AuthPageContent — login server errors', () => {
     render(<AuthPageContent />);
     submitRegister();
     expect((await screen.findByRole('alert')).textContent).toContain('Failed to send verification email');
+    expect(screen.queryByRole('button', { name: 'Use a different email' })).toBeNull();
     expect(transport).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Resend email' }));
     expect((await screen.findByRole('status')).textContent).toContain('climber@example.com');
     expect(transport).toHaveBeenCalledTimes(2);
     expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
+  it('does not enable address correction after an unsuccessful legacy resend', async () => {
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ requiresVerification: true, canCorrectEmail: false, emailSent: true }))
+      .mockResolvedValueOnce(Response.json({}, { status: 429 }));
+    vi.stubGlobal('fetch', transport);
+    render(<AuthPageContent />);
+    submitRegister();
+    fireEvent.click(await screen.findByRole('button', { name: 'Resend email' }));
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Use a different email' })).toBeNull();
   });
 
   it('keeps legacy verification working only when the new issuer explicitly reports disabled', async () => {

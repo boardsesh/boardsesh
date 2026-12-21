@@ -51,7 +51,7 @@ export async function registerWithPasswordCommand(request: NextRequest): Promise
         return passwordCommandUnavailableResponse();
       }
       const emailSent = await requestVerificationDelivery(request, reply.mailPlan.recipient);
-      return NextResponse.json({ requiresVerification: true, emailSent }, { status: 201 });
+      return NextResponse.json({ requiresVerification: true, canCorrectEmail: true, emailSent }, { status: 201 });
     }
     if (!reply.requiresVerification) {
       return NextResponse.json(
@@ -77,6 +77,7 @@ export async function registerWithPasswordCommand(request: NextRequest): Promise
           ? 'Account created. Please check your email to verify your account.'
           : 'Account created. Please request a new verification email.',
         requiresVerification: true,
+        canCorrectEmail: false,
         emailSent,
       },
       { status: 201 },

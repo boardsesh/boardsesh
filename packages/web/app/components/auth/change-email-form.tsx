@@ -17,9 +17,10 @@ type ChangeEmailProps = {
   pendingEmail?: string;
   onSent: (newEmail: string) => void;
   onCancel: () => void;
+  onUnavailable: (status: 'disabled' | 'unavailable') => void;
 };
 
-export function ChangeEmailForm({ email, bearer, pendingEmail, onSent, onCancel }: ChangeEmailProps) {
+export function ChangeEmailForm({ email, bearer, pendingEmail, onSent, onCancel, onUnavailable }: ChangeEmailProps) {
   const { t, i18n } = useTranslation('auth');
   const formId = useId();
   const [newEmail, setNewEmail] = useState(pendingEmail ?? '');
@@ -58,6 +59,10 @@ export function ChangeEmailForm({ email, bearer, pendingEmail, onSent, onCancel 
       case 'sent':
         onSent(result.pendingEmail ?? target);
         return;
+      case 'disabled':
+      case 'unavailable':
+        setFailure(t('accountEmail.unavailable'));
+        return onUnavailable(result.status);
       case 'rate_limited':
         return setFailure(t('accountEmail.rateLimited'));
       case 'conflict':

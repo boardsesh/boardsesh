@@ -23,6 +23,7 @@ export function AccountSettingsScreen() {
   const { status } = useAccountEmail(isAuthenticated ? (profile ?? undefined) : undefined);
   const email = status.data?.email ?? profile?.email ?? null;
   const pendingEmail = status.data?.pendingEmail;
+  const resetRequired = status.data?.requiresPasswordReset;
   const canChangeEmail = isAuthenticated && (status.data?.status === 'idle' || status.data?.status === 'pending');
 
   const model = useMemo(
@@ -33,6 +34,7 @@ export function AccountSettingsScreen() {
           syncIssues,
           email,
           pendingEmail,
+          resetRequired,
           onChangeEmail: canChangeEmail
             ? () => {
                 hapticLight();
@@ -57,7 +59,7 @@ export function AccountSettingsScreen() {
         }),
         'account',
       ),
-    [t, syncIssues, email, pendingEmail, canChangeEmail, confirmSignOut],
+    [t, syncIssues, email, pendingEmail, resetRequired, canChangeEmail, confirmSignOut],
   );
 
   return <MoreForm model={model} />;

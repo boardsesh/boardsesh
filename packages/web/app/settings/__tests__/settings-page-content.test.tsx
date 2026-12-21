@@ -60,7 +60,15 @@ vi.mock('@/app/components/account/controllers-section', () => ({
 }));
 
 vi.mock('@/app/components/account/account-email-section', () => ({
-  default: () => <div data-testid="account-email-section" />,
+  default: ({ onResetRequired }: { onResetRequired: (required?: boolean) => void }) => (
+    <>
+      <button data-testid="account-email-section" onClick={() => onResetRequired(true)}>
+        Require reset
+      </button>
+      <button onClick={() => onResetRequired(false)}>Password confirmed</button>
+      <button onClick={() => onResetRequired()}>Status unavailable</button>
+    </>
+  ),
 }));
 
 vi.mock('@/app/components/account/set-password-section', () => ({
@@ -98,6 +106,21 @@ async function renderSettings() {
 }
 
 describe('SettingsPageContent', () => {
+  it('never advertises a blocked password as enabled', async () => {
+    vi.mocked(global.fetch).mockResolvedValueOnce(
+      Response.json({ email: 'old@example.com', hasPassword: true, linkedProviders: ['apple'] }),
+    );
+    render(<SettingsPageContent passwordSetup="recovery" />);
+    await screen.findByTestId('account-email-section');
+    expect(screen.queryByTestId('set-password-section')).toBeNull();
+    fireEvent.click(screen.getByText('Password confirmed'));
+    expect(screen.getByTestId('set-password-section')).toBeTruthy();
+    fireEvent.click(screen.getByText('Status unavailable'));
+    expect(screen.queryByTestId('set-password-section')).toBeNull();
+    fireEvent.click(screen.getByTestId('account-email-section'));
+    expect(screen.queryByTestId('set-password-section')).toBeNull();
+  });
+
   it('refreshes the password card address on return from a confirmation link', async () => {
     const profile = { hasPassword: true, linkedProviders: ['apple'] };
     vi.mocked(global.fetch)

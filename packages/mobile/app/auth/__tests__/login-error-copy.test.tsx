@@ -168,6 +168,30 @@ describe('LoginScreen verification', () => {
     expect(screen.queryByText('accountEmail.checkInbox')).toBeNull();
   });
 
+  it('retires correction and resend when the service stops issuing links', async () => {
+    challenge.platform = 'ios';
+    challenge.request.mockResolvedValue({ status: 'disabled' });
+    auth.signInWithCredentials.mockResolvedValue({
+      success: false,
+      status: 403,
+      error: 'email_not_verified',
+      emailSent: true,
+    });
+    await submitLogin();
+    fireEvent.click(await screen.findByRole('button', { name: 'accountEmail.useDifferent' }));
+    await act(async () => {
+      form.setters.newEmail('corrected@example.com');
+      form.setters.password('entered-again');
+    });
+    await act(async () => {
+      form.submit?.();
+    });
+    expect(await screen.findByText('accountEmail.changesUnavailable')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'accountEmail.resend' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'accountEmail.useDifferent' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'accountEmail.signIn' })).toBeTruthy();
+  });
+
   it('shows a retry instead of claiming delivery when the native sender failed', async () => {
     auth.signInWithCredentials.mockResolvedValue({
       success: false,

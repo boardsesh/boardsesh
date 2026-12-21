@@ -1,5 +1,8 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
+import { AUTH_PROTOCOL_VERSION } from '@boardsesh/auth-protocol';
+import { authenticateWebPassword, registerWebPassword } from '../web-password';
+import { requestPasswordRecovery, consumePasswordRecovery } from '../password-recovery';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { accountEmailProof } from '@boardsesh/db/queries/account-email';
 import {
@@ -102,6 +105,61 @@ describe.each(['legacy', 'current-store', 'better-auth'] as const)('required pro
   afterEach(() => {
     vi.unstubAllEnvs();
   });
+
+  if (writer !== 'legacy') {
+    it.each(['required', 'drain'])(
+      'requires inbox recovery before a pre-link password can sign in (%s)',
+      async (mode) => {
+        const { database } = environment;
+        await enforce(writer);
+        const policy = { ...authority, emailVerificationEnabled: true };
+        const command = () =>
+          ({ protocolVersion: AUTH_PROTOCOL_VERSION, requestId: randomUUID(), issuedAt: Date.now() }) as const;
+        const login = (password: string) =>
+          authenticateWebPassword(database, policy, {
+            ...command(),
+            operation: 'password',
+            credentialProofVersion: 1,
+            payload: { email, password },
+          });
+        const original = 'original-unverified-password';
+        const registration = await registerWebPassword(database, policy, {
+          ...command(),
+          operation: 'register',
+          payload: { email, password: original },
+        });
+        expect(registration.outcome).toBe('created');
+        const linkedId = await native(false, email, true);
+        expect(linkedId).toBeTruthy();
+        vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', mode);
+        expect((await login(original)).outcome).toBe('invalid_credentials');
+        const recovery = await requestPasswordRecovery(database, policy, {
+          ...command(),
+          operation: 'forgot-password',
+          payload: { email },
+        });
+        if (recovery.outcome !== 'accepted' || !recovery.mailPlan) {
+          throw new Error('Missing recovery plan');
+        }
+        expect((await login(original)).outcome).toBe('invalid_credentials');
+        const password = 'password-after-inbox-reset';
+        expect(
+          await consumePasswordRecovery(database, policy, {
+            ...command(),
+            operation: 'reset-password',
+            payload: { email, password, confirmPassword: password, token: recovery.mailPlan.token },
+          }),
+        ).toMatchObject({ outcome: 'reset' });
+        expect((await login(original)).outcome).toBe('invalid_credentials');
+        expect(await login(password)).toMatchObject({
+          outcome: 'authenticated',
+          user: { id: linkedId },
+          verification: { verified: true },
+        });
+      },
+      30000,
+    );
+  }
 
   it('links only a verified address, records proof, and leaves the existing profile intact', async () => {
     const database = environment.database;

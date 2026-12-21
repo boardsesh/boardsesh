@@ -60,12 +60,17 @@ export function useEmailVerification() {
   const { i18n } = useTranslation('auth');
   const [challenge, setChallenge] = useState<Challenge | null>(null);
 
-  function resend(email: string) {
-    const pending = { email, delivery: 'sending' } as const;
+  function resend(email: string, legacy?: boolean) {
+    const pending = { email, delivery: 'sending', legacy } as const;
     setChallenge(pending);
     // Start once per sign-in intent, never from a mount effect.
     void requestLink(email, i18n.language).then((result) =>
-      setChallenge((current) => (current === pending ? result : current)),
+      setChallenge((current) => {
+        if (current !== pending) {
+          return current;
+        }
+        return legacy && result.delivery !== 'sent' ? { ...result, legacy: true } : result;
+      }),
     );
   }
 
@@ -76,8 +81,12 @@ export function useEmailVerification() {
     resend(email);
     return true;
   }
-  function registered(email: string, emailSent?: boolean) {
-    setChallenge({ email, delivery: emailSent === false ? 'unavailable' : 'sent' });
+  function registered(email: string, registration: { emailSent?: boolean; canCorrectEmail?: boolean }) {
+    setChallenge({
+      email,
+      delivery: registration.emailSent === false ? 'unavailable' : 'sent',
+      legacy: registration.canCorrectEmail !== true,
+    });
   }
   function clear() {
     setChallenge(null);
@@ -87,7 +96,7 @@ export function useEmailVerification() {
     challenge && (
       <EmailVerificationPrompt
         challenge={challenge}
-        onResend={() => resend(challenge.email)}
+        onResend={() => resend(challenge.email, challenge.legacy)}
         onBack={(address) => {
           clear();
           back?.(address);
@@ -109,12 +118,19 @@ function EmailVerificationPrompt({
   const { t } = useTranslation('auth');
   const [editing, setEditing] = useState(false);
   const [replacement, setReplacement] = useState<string>();
+  const [paused, setPaused] = useState(false);
   const sending = delivery === 'sending';
   if (editing) {
     return (
       <ChangeEmailForm
         email={email}
         pendingEmail={replacement}
+        onUnavailable={(status) => {
+          if (status === 'disabled') {
+            setPaused(true);
+            setEditing(false);
+          }
+        }}
         onCancel={() => setEditing(false)}
         onSent={(target) => {
           setReplacement(target);
@@ -146,10 +162,13 @@ function EmailVerificationPrompt({
       <Button variant="contained" onClick={() => onBack(replacement ?? email)}>
         {t('accountEmail.signIn')}
       </Button>
-      <Button variant="outlined" disabled={sending} onClick={replacement ? () => setEditing(true) : onResend}>
-        {t('accountEmail.resend')}
-      </Button>
-      {!legacy && (
+      {paused && <Typography>{t('accountEmail.changesUnavailable')}</Typography>}
+      {(!paused || !replacement) && (
+        <Button variant="outlined" disabled={sending} onClick={replacement ? () => setEditing(true) : onResend}>
+          {t('accountEmail.resend')}
+        </Button>
+      )}
+      {!legacy && !paused && (
         <Button disabled={sending} onClick={() => setEditing(true)}>
           {t('accountEmail.useDifferent')}
         </Button>

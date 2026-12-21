@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { hash } from 'bcryptjs';
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { accountEmailProof, recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import {
@@ -23,6 +23,7 @@ import { accountEmailEndpoints } from '../../../handlers/account-email';
 import * as limits from '../../../utils/redis-rate-limiter';
 import { RateLimitError } from '../../../utils/rate-limiter';
 import { accountEmailSettings, issueAccountEmail, confirmAccountEmail } from '../requests';
+import { claimLegacyLink } from '../../current-store/command-context';
 
 const mail = vi.hoisted(() => vi.fn<(notice: AccountEmailNotice) => Promise<void>>());
 vi.mock('@boardsesh/email', async (importActual) => ({
@@ -91,7 +92,7 @@ async function fixture(verified = false) {
   const [user] = await db.insert(users).values({ id, email, emailVerified: new Date() }).returning();
   await db.insert(userCredentials).values({ userId: id, passwordHash });
   if (verified) {
-    await db.transaction((tx) => recordAccountEmailProof(tx, id, email, 'google'));
+    await db.transaction((tx) => recordAccountEmailProof(tx, id, email, 'confirmation'));
   }
   const change = (newEmail = address(), actorId?: string) =>
     issueAccountEmail(db, {
@@ -106,6 +107,26 @@ async function fixture(verified = false) {
 }
 
 describe('account email ownership', () => {
+  it.each(['climber@site.1', 'climber@example.invalid', 'x'.repeat(310) + '@example.com'])(
+    'rejects an address that cannot receive a verification link before native registration',
+    async (email) => {
+      expect(await post({ email, password }, '/auth/native/register')).toMatchObject({ code: 400 });
+      expect(await db.select().from(users).where(eq(users.email, email))).toHaveLength(0);
+      expect(mail).not.toHaveBeenCalled();
+    },
+  );
+
+  it('requires a live bearer for settings and never treats a rejected bearer as an anonymous correction', async () => {
+    const { email, id } = await fixture();
+    const change = { action: 'change', email, newEmail: address(), password };
+    for (const payload of [{ action: 'status' }, { action: 'cancel' }, change]) {
+      expect(await post(payload, '/auth/account-email', 'expired')).toEqual({ code: 401, body: { status: 'invalid' } });
+    }
+    expect((await post({ action: 'status' })).code).toBe(401);
+    expect(await accountEmailSettings(db, id, false)).toMatchObject({ status: 'idle' });
+    expect(mail).not.toHaveBeenCalled();
+  });
+
   it('applies visitor and inbox limits across the private web transport and rejects public visitor overrides', async () => {
     const secret = randomUUID();
     vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', secret);
@@ -186,8 +207,11 @@ describe('account email ownership', () => {
     expect((await change(newEmail)).reply.status).toBe('invalid');
     expect((await change(newEmail, randomUUID())).reply.status).toBe('invalid');
     const result = await change(newEmail, id);
+    const identifiers = [email, email.toUpperCase(), newEmail.toUpperCase(), ' ' + newEmail + ' '].flatMap(
+      (address) => [address, 'password-reset:' + address],
+    );
     await db.insert(verificationTokens).values(
-      [email, 'password-reset:' + email].map((identifier) => ({
+      identifiers.map((identifier) => ({
         identifier,
         token: randomUUID(),
         expires: new Date(Date.now() + 10000),
@@ -201,11 +225,32 @@ describe('account email ownership', () => {
     ]);
     expect(await accountEmailSettings(db, id, false)).toMatchObject({ email: newEmail, status: 'idle' });
     expect(
-      await db
-        .select()
-        .from(verificationTokens)
-        .where(eq(verificationTokens.identifier, 'password-reset:' + email)),
+      await db.select().from(verificationTokens).where(inArray(verificationTokens.identifier, identifiers)),
     ).toHaveLength(0);
+  });
+
+  it('refuses a legacy link retired between initial lookup and the locked claim', async () => {
+    const { email, id, change } = await fixture(true);
+    const target = address();
+    const request = await change(target, id);
+    const links = await db
+      .insert(verificationTokens)
+      .values(
+        [email, 'password-reset:' + target.toUpperCase()].map((identifier) => ({
+          identifier,
+          token: randomUUID(),
+          expires: new Date(Date.now() + 60000),
+        })),
+      )
+      .returning();
+    expect((await confirmAccountEmail(db, tokenFrom(request.notice))).reply.status).toBe('confirmed');
+    for (const { identifier, token, expires } of links) {
+      const purpose = identifier.startsWith('password-reset:') ? 'password-reset' : 'email-verification';
+      const claimed = await db.transaction((tx) =>
+        claimLegacyLink(tx, { purpose, identifier, storedToken: token, expires }),
+      );
+      expect(claimed).toBe(false);
+    }
   });
 
   it('uses a live token and fresh password to manage pending changes and keeps existing sessions usable', async () => {
@@ -220,7 +265,10 @@ describe('account email ownership', () => {
     const newEmail = address();
     const start = { action: 'change', email, newEmail, password };
     expect(await settings({ action: 'status' })).toMatchObject({ status: 'idle', email, hasPassword: true });
-    expect(await settings({ ...start, password: 'wrong' })).toEqual({ status: 'invalid' });
+    expect(await post({ ...start, password: 'wrong' }, '/auth/account-email', body.jwt)).toEqual({
+      code: 200,
+      body: { status: 'invalid' },
+    });
     expect(await settings(start)).toEqual({ status: 'sent' });
     expect(await settings({ action: 'status' })).toMatchObject({ status: 'pending', email, pendingEmail: newEmail });
     expect((await login(newEmail)).code).toBe(401);
@@ -281,6 +329,37 @@ describe('account email ownership', () => {
       .where(eq(userCredentials.userId, id));
     expect((await confirmAccountEmail(db, after)).reply.status).toBe('invalid');
     expect((await accountEmailSettings(db, id, false)).email).toBe(email);
+  });
+
+  it.each(['google', 'apple'] as const)(
+    'blocks an unproven password after %s verifies the address until reset',
+    async (provider) => {
+      const { email, id, change } = await fixture();
+      const previous = tokenFrom((await change(address())).notice);
+      await db.transaction((tx) => recordAccountEmailProof(tx, id, email, provider));
+      await db.transaction((tx) => recordAccountEmailProof(tx, id, email, 'confirmation'));
+      expect(await accountEmailSettings(db, id, false)).toMatchObject({ requiresPasswordReset: true });
+      expect((await post({ email, password }, '/auth/native/credentials')).code).toBe(401);
+      expect((await change(address(), id)).reply.status).toBe('invalid');
+      expect((await confirmAccountEmail(db, previous)).reply.status).toBe('invalid');
+      expect(mail).not.toHaveBeenCalled();
+
+      const replacement = 'fresh-inbox-password';
+      const passwordHash = await hash(replacement, 4);
+      await db.transaction(async (tx) => {
+        await tx.update(userCredentials).set({ passwordHash }).where(eq(userCredentials.userId, id));
+        await recordAccountEmailProof(tx, id, email, 'reset');
+      });
+      await db.transaction((tx) => recordAccountEmailProof(tx, id, email, provider));
+      expect((await post({ email, password }, '/auth/native/credentials')).code).toBe(401);
+      expect((await post({ email, password: replacement }, '/auth/native/credentials')).code).toBe(200);
+    },
+  );
+
+  it('keeps an already confirmed password usable when linking a verified provider', async () => {
+    const { id, email } = await fixture(true);
+    await db.transaction((tx) => recordAccountEmailProof(tx, id, email, 'apple'));
+    expect((await post({ email, password }, '/auth/native/credentials')).code).toBe(200);
   });
 
   it('accepts no session or private account data on mail errors', async () => {

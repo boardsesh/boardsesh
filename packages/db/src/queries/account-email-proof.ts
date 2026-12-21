@@ -27,7 +27,12 @@ export async function lockAccountEmailKey(transaction: Pick<Database, 'execute'>
 
 export async function accountEmailProof(database: Reader, userId: string, email: string) {
   const [proof] = await database.select().from(accountEmailProofs).where(eq(accountEmailProofs.userId, userId));
-  return proof?.email === normalizeAccountEmail(email) ? proof : null;
+  if (!proof || proof.email !== normalizeAccountEmail(email)) {
+    return null;
+  }
+  // The first proof establishes who controls this address. A provider cannot
+  // vouch for whoever chose an existing password before the inbox was proven.
+  return { ...proof, requiresPasswordReset: proof.source === 'apple' || proof.source === 'google' };
 }
 
 /** Call inside the identity transaction. Never stamp a replacement address with an older provider claim. */
@@ -50,7 +55,10 @@ export async function recordAccountEmailProof(
   if (!owner.verified) {
     await transaction.update(users).set({ emailVerified: verifiedAt }).where(eq(users.id, userId));
   }
-  if (!(await accountEmailProof(transaction, userId, email))) {
+  const existing = await accountEmailProof(transaction, userId, email);
+  // A verification link alone must never reactivate a pre-existing password.
+  // First-password confirmation and recovery install a new one atomically.
+  if (!existing || (existing.requiresPasswordReset && (source === 'reset' || source === 'first-password'))) {
     const proof = { email: key, source, verifiedAt };
     await transaction
       .insert(accountEmailProofs)

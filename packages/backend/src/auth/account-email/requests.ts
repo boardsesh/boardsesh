@@ -20,7 +20,7 @@ import { bindIdentityAuthority } from '../authority/identity-authority';
 import { verificationClock } from '../current-store/verification-receipts';
 import type { CurrentStoreTransaction } from '../current-store/foundation-context';
 import { registrationEmailHolders } from '../current-store/registration-context';
-import { emailAuthority, lockEmailOwner, passwordVersion, replaceAddress } from './identity';
+import { canReplaceAddress, emailAuthority, lockEmailOwner, passwordVersion, replaceAddress } from './identity';
 
 type Request = typeof accountEmailRequests.$inferSelect;
 export type EmailResult = { reply: AccountEmailReply; notice?: AccountEmailNotice };
@@ -56,6 +56,9 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
       }
       userId = found.rows[0].id;
     }
+    if (input.purpose === 'change') {
+      await lockAccountEmailKey(transaction, recipient);
+    }
     const owner = await lockEmailOwner(transaction, userId, authority);
     if (!owner || normalizeAccountEmail(owner.email) !== address) {
       return reply(input.purpose === 'verify' ? 'sent' : 'invalid');
@@ -69,13 +72,13 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
         return reply('sent');
       }
     } else {
-      if (input.actorId ? input.actorId !== userId : owner.proofAt !== null) {
+      if (owner.requiresPasswordReset || (input.actorId ? input.actorId !== userId : owner.proofAt !== null)) {
         return reply('invalid');
       }
       if (!owner.version || owner.version !== passwordVersion(input.password.passwordHash, input.password.generation)) {
         return reply('invalid');
       }
-      if (recipient === address || (await registrationEmailHolders(transaction, recipient)).length) {
+      if (recipient === address || !(await canReplaceAddress(transaction, owner, recipient, authority))) {
         return reply('conflict');
       }
     }
@@ -120,6 +123,9 @@ export async function accountEmailSettings(
     }
     const [request] = await transaction.select().from(accountEmailRequests).where(pending(userId, 'change'));
     const current = { email: owner.email, hasPassword: !!owner.version };
+    if (owner.requiresPasswordReset) {
+      return { ...current, status: 'idle', requiresPasswordReset: true };
+    }
     if (
       request &&
       request.currentEmail === owner.email &&
@@ -137,13 +143,14 @@ async function retireOldLinks(transaction: CurrentStoreTransaction, request: Req
   const { userId, currentEmail, recipient } = request;
   // Old readers use the address as the identifier. Neither mailbox may carry
   // an outstanding link into its new ownership, even if the address is reused.
-  const addresses = [currentEmail, recipient];
-  await transaction.delete(verificationTokens).where(
-    inArray(
-      verificationTokens.identifier,
-      addresses.flatMap((email) => [email, `password-reset:${email}`]),
-    ),
-  );
+  // Legacy identifiers preserve the spelling supplied at issuance. The staged
+  // reader strips the reset prefix before normalizing the address.
+  const whitespace =
+    ' \t\n\r\f\v\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff';
+  const mailbox = sql`lower(btrim(regexp_replace(${verificationTokens.identifier}, '^password-reset:', ''), ${whitespace}))`;
+  await transaction
+    .delete(verificationTokens)
+    .where(inArray(mailbox, [currentEmail, recipient].map(normalizeAccountEmail)));
   const outstanding = (tokens: typeof authEmailVerificationTokens | typeof authPasswordRecoveryTokens) =>
     and(eq(tokens.userId, userId), isNull(tokens.consumedAt), isNull(tokens.supersededAt));
   const retired = { supersededAt: sql`clock_timestamp()` };
@@ -176,7 +183,11 @@ export async function confirmAccountEmail(database: DbInstance, token: string): 
     }
     const { purpose, recipient, locale } = request;
     if (purpose === 'change') {
-      if (!owner.version || !(await replaceAddress(transaction, owner, recipient, authority))) {
+      if (
+        !owner.version ||
+        owner.requiresPasswordReset ||
+        !(await replaceAddress(transaction, owner, recipient, authority))
+      ) {
         return reply('conflict');
       }
       await retireOldLinks(transaction, request);

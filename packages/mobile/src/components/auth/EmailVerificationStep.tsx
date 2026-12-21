@@ -39,7 +39,8 @@ export function EmailVerificationStep({ email, initialDelivery, registration, on
     busy.current = true;
     setResending(true);
     try {
-      setDelivery(await requestSignInVerification(email, i18n.language));
+      const next = await requestSignInVerification(email, i18n.language);
+      setDelivery(legacy && next.status !== 'sent' ? { ...next, legacy: true } : next);
       setResent(true);
     } finally {
       setResending(false);
@@ -56,7 +57,14 @@ export function EmailVerificationStep({ email, initialDelivery, registration, on
         <EmailChangeForm
           email={email}
           initialAddress={pendingEmail}
-          requestChange={(request) => requestAccountEmail(BACKEND_URL, request)}
+          requestChange={async (request) => {
+            const result = await requestAccountEmail(BACKEND_URL, request);
+            if (result.status === 'disabled') {
+              setEditing(false);
+              setDelivery(result);
+            }
+            return result;
+          }}
           onCancel={() => setEditing(false)}
           onSent={(address) => {
             setPendingEmail(address);
@@ -78,15 +86,21 @@ export function EmailVerificationStep({ email, initialDelivery, registration, on
               {registration && !resent ? t('login.signUp.verificationEmailNotSent') : t('verifyRequest.toasts.failed')}
             </Text>
           ) : null}
-          {delivery !== 'sent' && delivery !== 'unavailable' ? <AccountEmailError status={delivery} /> : null}
-          <Button
-            title={t('accountEmail.resend')}
-            variant="tonal"
-            loading={resending}
-            disabled={resending}
-            onPress={() => void resend()}
-          />
-          {!pendingEmail && !legacy ? (
+          {delivery === 'disabled' ? (
+            <Text tone="secondary">{t('accountEmail.changesUnavailable')}</Text>
+          ) : (
+            <>
+              {delivery !== 'sent' && delivery !== 'unavailable' ? <AccountEmailError status={delivery} /> : null}
+              <Button
+                title={t('accountEmail.resend')}
+                variant="tonal"
+                loading={resending}
+                disabled={resending}
+                onPress={() => void resend()}
+              />
+            </>
+          )}
+          {delivery !== 'disabled' && !pendingEmail && !legacy ? (
             <Button
               title={t('accountEmail.useDifferent')}
               variant="text"

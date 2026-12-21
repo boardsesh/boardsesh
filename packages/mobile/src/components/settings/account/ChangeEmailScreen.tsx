@@ -55,8 +55,8 @@ export function ChangeEmailScreen() {
     if (!status.data?.email) {
       return <ActivityIndicator />;
     }
-    if (status.data.hasPassword === false) {
-      return <PasswordSetup onReturn={() => void status.refetch()} />;
+    if (status.data.hasPassword === false || status.data.requiresPasswordReset) {
+      return <PasswordSetup reset={status.data.requiresPasswordReset} onReturn={() => void status.refetch()} />;
     }
     return (
       <ChangeEmailFields
@@ -154,7 +154,14 @@ function ChangeEmailFields({
           <EmailChangeForm
             email={email}
             initialAddress={pendingEmail}
-            requestChange={update}
+            requestChange={async (request) => {
+              const result = await update(request);
+              if (result.status === 'unavailable' && result.pendingEmail) {
+                setResending(false);
+                setFeedback('unavailable');
+              }
+              return result;
+            }}
             onCancel={pendingEmail ? () => setResending(false) : undefined}
             onSent={() => {
               setFeedback('sent');

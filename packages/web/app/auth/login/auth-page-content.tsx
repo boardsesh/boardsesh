@@ -233,7 +233,7 @@ export default function AuthPageContent() {
 
       // Check if email verification is required
       if (data.requiresVerification) {
-        verification.registered(registerValues.email, data.emailSent);
+        verification.registered(registerValues.email, data);
         setLoginValues(initialLoginValues);
         setRegisterValues(initialRegisterValues);
         return;

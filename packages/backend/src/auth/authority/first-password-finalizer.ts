@@ -157,7 +157,7 @@ export async function finalizeFirstPasswordChallenge(
       context.challenge.preparedAt,
     );
     if (accountEmailProofsEnabled()) {
-      await recordAccountEmailProof(transaction, context.user.id, context.user.email, 'confirmation');
+      await recordAccountEmailProof(transaction, context.user.id, context.user.email, 'first-password');
     }
     await context.identity.insertPassword(
       context.session.userId,

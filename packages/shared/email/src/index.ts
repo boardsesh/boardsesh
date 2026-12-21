@@ -1,4 +1,4 @@
-export { emailSchema, emailTheme, escapeHtml, getTransporter, sendEmail } from './transport';
+export { canVerifyAccountEmail, emailSchema, emailTheme, escapeHtml, getTransporter, sendEmail } from './transport';
 export type { EmailMessage } from './transport';
 export { sendVerificationEmail, sendPasswordResetEmail } from './auth-emails';
 export { sendFirstPasswordConfirmationEmail } from './first-password-email';

@@ -5,6 +5,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { digestStringAsync, CryptoDigestAlgorithm, CryptoEncoding } from 'expo-crypto';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { createTimeoutSignal } from './abort-timeout';
+import { pendingVerification, type AnonymousRegistration } from './registration-result';
 import {
   captureAuthCredentialGeneration,
   clearTokensForGeneration,
@@ -253,8 +254,7 @@ export type CredentialsSignInResult =
   | (NativeAuthFailure & { retryAfterSeconds?: number; emailSent?: boolean });
 export type RegistrationResult =
   | ({ success: true; authenticated?: true } & Partial<VerifiedAuthResult>)
-  | { success: true; authenticated: false; requiresVerification: true; emailSent: boolean }
-  | { success: true; authenticated: false; requiresVerification: false; autoLoginUnavailable: true }
+  | AnonymousRegistration
   | NativeAuthFailure;
 
 async function signInWithCredentialsInternal(
@@ -335,7 +335,7 @@ async function registerWithCredentialsInternal(
   if (!response.ok) {
     const refusal = await readPasswordRefusal(response);
     if (refusal.emailSent !== undefined) {
-      return { success: true, authenticated: false, requiresVerification: true, emailSent: refusal.emailSent };
+      return pendingVerification(refusal.emailSent, true);
     }
     return { success: false, status: response.status, error: refusal.error };
   }

@@ -9,6 +9,7 @@ import { providerCredentialHash, presentedProviderCredential } from './provider-
 import type { ProviderReauthenticationBinding } from './provider-reauthentication-evidence';
 import { revalidateIdentityAuthority, type IdentityAuthorityReceipt } from './router';
 import { lockSubjectRow } from '../current-store/foundation-context';
+import { accountEmailProof, accountEmailProofsEnabled } from '@boardsesh/db/queries/account-email';
 import { readLockedWebSubjectState } from '../current-store/web-credential-state';
 
 export type ProviderSecurityIntent = typeof authProviderSecurityIntents.$inferSelect;
@@ -142,7 +143,7 @@ export async function admitProviderActorInTransaction(
   transaction: AuthorityTransaction,
   authority: IdentityAuthorityReceipt,
   actor: CapturedProviderActor,
-): Promise<{ readonly session: FirstPartySession }> {
+): Promise<{ readonly session: FirstPartySession; readonly passwordBlocked: boolean }> {
   await revalidateIdentityAuthority(transaction, authority);
   // A fresh database clock for each read: the second may have waited on the lock.
   const readSession = async () =>
@@ -165,13 +166,17 @@ export async function admitProviderActorInTransaction(
     return outcome.session;
   };
   const observed = requireExpected(await readSession());
-  await lockSubjectRow(transaction, observed.userId);
+  const user = await lockSubjectRow(transaction, observed.userId);
   const session = requireExpected(await readSession());
-  if (session.generation !== observed.generation) {
+  if (!user || session.generation !== observed.generation) {
     throw new ProviderSecurityRefusal('identity_changed', 'invalid_proof');
   }
   await revalidateIdentityAuthority(transaction, authority);
-  return { session };
+  // Re-evaluate under the actor lock on every admission, including after
+  // password comparison and before a provider can be removed.
+  const passwordBlocked =
+    accountEmailProofsEnabled() && !!(await accountEmailProof(transaction, user.id, user.email))?.requiresPasswordReset;
+  return { session, passwordBlocked };
 }
 
 /**
@@ -203,10 +208,11 @@ export async function loadProviderIntentInTransaction(
 ): Promise<{
   readonly intent: ProviderSecurityIntent;
   readonly session: FirstPartySession;
+  readonly passwordBlocked: boolean;
   readonly now: Date;
 }> {
   await revalidateIdentityAuthority(transaction, authority);
-  const { session } = await admitProviderActorInTransaction(transaction, authority, command.actor);
+  const { session, passwordBlocked } = await admitProviderActorInTransaction(transaction, authority, command.actor);
   const [intent] = await transaction
     .select()
     .from(authProviderSecurityIntents)
@@ -240,7 +246,7 @@ export async function loadProviderIntentInTransaction(
   if (!phases.includes(intent.phase)) {
     throw new ProviderSecurityRefusal('denied', 'replayed');
   }
-  return { intent, session, now };
+  return { intent, session, passwordBlocked, now };
 }
 
 export function providerReauthenticationBinding(intent: ProviderSecurityIntent): ProviderReauthenticationBinding {

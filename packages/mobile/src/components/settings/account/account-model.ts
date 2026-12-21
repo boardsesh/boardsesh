@@ -13,6 +13,7 @@ export type AccountModelInput = {
   email: string | null;
   pendingEmail?: string;
   onChangeEmail?: () => void;
+  resetRequired?: boolean;
   onEditProfile: () => void;
   onExportData: () => void;
   onSignOut: () => void;
@@ -54,7 +55,7 @@ export function buildAccountModel(input: AccountModelInput): MoreFormModel {
               {
                 kind: 'nav' as const,
                 key: 'changeEmail',
-                label: t('auth:accountEmail.title'),
+                label: input.resetRequired ? t('auth:forgotPassword.heading') : t('auth:accountEmail.title'),
                 subtitle: input.pendingEmail
                   ? t('auth:accountEmail.pending', { email: input.pendingEmail })
                   : undefined,

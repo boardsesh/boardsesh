@@ -68,6 +68,18 @@ export function useAccountEmail(profile: Profile | undefined) {
     const reply = await request(body);
     // Rollback can start while the screen is open. A refused resend can still
     // be cancelled, and a successful cancellation needn't allow a new change.
+    if (reply.status === 'unavailable' && isAuthCredentialGenerationCurrent(generation)) {
+      // A timeout or SMTP error may follow a committed mutation. Keep the
+      // form's error if we also cannot read status, never claim delivery.
+      const latest = await request({ action: 'status' });
+      if (latest.email || latest.status === 'disabled') {
+        await client.cancelQueries({ queryKey });
+        if (isAuthCredentialGenerationCurrent(generation)) {
+          client.setQueryData(queryKey, latest);
+          return { ...reply, pendingEmail: latest.pendingEmail };
+        }
+      }
+    }
     if (reply.status === 'disabled' || reply.status === 'cancelled') {
       if (isAuthCredentialGenerationCurrent(generation)) {
         await status.refetch();

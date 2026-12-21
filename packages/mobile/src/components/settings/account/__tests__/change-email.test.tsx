@@ -159,6 +159,36 @@ describe('Change email settings', () => {
     expect(request(2)).toEqual({ action: 'status' });
   });
 
+  it.each([false, true])(
+    'shows an actual pending recipient even after an ambiguous delivery (resend %s)',
+    async (resend) => {
+      account.fetch
+        .mockResolvedValueOnce(Response.json(resend ? pending : current))
+        .mockRejectedValueOnce(new Error('timeout'))
+        .mockResolvedValueOnce(Response.json({ ...pending, pendingEmail: 'corrected@example.com' }));
+      show();
+      if (resend) {
+        fireEvent.click(await screen.findByRole('button', { name: 'accountEmail.resend' }));
+      }
+      fireEvent.change(await screen.findByLabelText('accountEmail.newEmail'), {
+        target: { value: 'corrected@example.com' },
+      });
+      fireEvent.change(screen.getByLabelText('accountEmail.password'), { target: { value: 'pw' } });
+      fireEvent.click(screen.getByRole('button', { name: 'accountEmail.submit' }));
+      expect(await screen.findByText('accountEmail.pending corrected@example.com')).toBeTruthy();
+      expect(screen.getByText('accountEmail.unavailable')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'accountEmail.cancelChange' })).toBeTruthy();
+      expect(request(2)).toEqual({ action: 'status' });
+    },
+  );
+
+  it('offers inbox recovery when a provider verified an existing password account', async () => {
+    account.fetch.mockResolvedValueOnce(Response.json({ ...current, requiresPasswordReset: true }));
+    show();
+    expect(await screen.findByRole('button', { name: 'forgotPassword.heading' })).toBeTruthy();
+    expect(screen.queryByLabelText('accountEmail.password')).toBeNull();
+  });
+
   it('can retry a rate-limited status read', async () => {
     account.fetch
       .mockResolvedValueOnce(new Response(null, { status: 429 }))

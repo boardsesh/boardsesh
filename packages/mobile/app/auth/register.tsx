@@ -18,6 +18,7 @@ import { track, setPersonProperties } from '../../src/lib/analytics';
 import { createConsentBoundAnalyticsRunner } from '../../src/lib/consent-bound-analytics';
 import { useTrackLoginSucceeded } from '../../src/lib/login-analytics';
 import { EmailVerificationStep } from '../../src/components/auth/EmailVerificationStep';
+import type { VerificationDelivery } from '../../src/lib/sign-in-verification';
 import { reportError } from '../../src/lib/error-reporting';
 import { hapticLight } from '../../src/lib/haptics';
 import { OAuthProviderButtons, useOAuthProviders } from '../../src/components/auth/OAuthProviderButtons';
@@ -47,9 +48,7 @@ export default function RegisterScreen() {
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [registrationNextStep, setRegistrationNextStep] = useState<
-    'verify_email_sent' | 'verify_email_resend' | 'sign_in' | null
-  >(null);
+  const [registrationNextStep, setRegistrationNextStep] = useState<VerificationDelivery | 'sign_in' | null>(null);
   // Apple and Google sit above the form, so their errors get their own region
   // under the buttons, as on login. The form's region sits below three fields
   // and Sign up, off screen on a small phone.
@@ -154,7 +153,10 @@ export default function RegisterScreen() {
           }
           setValues({ name: '', email: trimmedEmail, password: '' });
           if (result.requiresVerification) {
-            setRegistrationNextStep(result.emailSent ? 'verify_email_sent' : 'verify_email_resend');
+            setRegistrationNextStep({
+              status: result.emailSent ? 'sent' : 'unavailable',
+              legacy: result.canCorrectEmail !== true,
+            });
           } else {
             setRegistrationNextStep('sign_in');
           }
@@ -242,11 +244,11 @@ export default function RegisterScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         >
-          {registrationNextStep === 'verify_email_resend' || registrationNextStep === 'verify_email_sent' ? (
+          {registrationNextStep && registrationNextStep !== 'sign_in' ? (
             <EmailVerificationStep
               registration
               email={trimmedEmail}
-              initialDelivery={{ status: registrationNextStep === 'verify_email_sent' ? 'sent' : 'unavailable' }}
+              initialDelivery={registrationNextStep}
               onSignIn={() => router.replace(signInHref)}
             />
           ) : null}

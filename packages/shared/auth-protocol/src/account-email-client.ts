@@ -45,6 +45,7 @@ const replySchema = z.object({
   pendingEmail: z.string().optional(),
   canResend: z.boolean().optional(),
   hasPassword: z.boolean().optional(),
+  requiresPasswordReset: z.boolean().optional(),
 });
 
 export type AccountEmailReply = z.infer<typeof replySchema>;

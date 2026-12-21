@@ -70,6 +70,9 @@ export default function SettingsPageContent({
   const activeLocale: Locale = isSupportedLocale(i18n.language) ? i18n.language : DEFAULT_LOCALE;
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const viewer = JSON.stringify([session?.user?.id, session?.authSessionId]);
+  const [passwordCheck, setPasswordCheck] = useState<{ viewer: string; required?: boolean }>();
+  const onResetRequired = useCallback((required?: boolean) => setPasswordCheck({ viewer, required }), [viewer]);
   const profileRevision = useRef(0);
   const [reloadRequired, setReloadRequired] = useState(false);
   const { showMessage } = useSnackbar();
@@ -155,6 +158,10 @@ export default function SettingsPageContent({
     return null;
   }
 
+  // A stored credential may predate the first verified provider sign-in.
+  // Wait for this session's policy before advertising it as a sign-in method.
+  const resetRequired = passwordCheck?.viewer === viewer ? passwordCheck.required : undefined;
+  const hidePassword = resetRequired ?? (passwordSetup !== 'legacy' && profile?.hasPassword !== false);
   const setup =
     passwordSetup === 'recovery' &&
     !profile?.linkedProviders.some((provider) => provider === 'apple' || provider === 'google')
@@ -208,16 +215,17 @@ export default function SettingsPageContent({
         <ConsentSettingsCard />
         <MuiDivider sx={{ my: 2 }} />
         <AccountEmailSection
-          key={JSON.stringify([session?.user?.id, session?.authSessionId])}
+          key={viewer}
           hasPassword={profile?.hasPassword ?? false}
           supportOnly={setup === 'support'}
+          onResetRequired={onResetRequired}
         />
         <Box id="password">
-          {signInMethods && <SignInMethodsSection supportOnly={setup === 'support'} />}
-          {(!signInMethods || setup === 'support') && !profile?.hasPassword && setup !== 'legacy' && (
+          {signInMethods && <SignInMethodsSection supportOnly={setup === 'support'} hidePassword={hidePassword} />}
+          {!hidePassword && (!signInMethods || setup === 'support') && !profile?.hasPassword && setup !== 'legacy' && (
             <InboxPasswordSection key={profile?.email} mode={setup} email={profile?.email || ''} />
           )}
-          {!signInMethods && (profile?.hasPassword || setup === 'legacy') && (
+          {!hidePassword && !signInMethods && (profile?.hasPassword || setup === 'legacy') && (
             <SetPasswordSection
               hasPassword={profile?.hasPassword ?? false}
               userEmail={profile?.email || session?.user?.email || ''}

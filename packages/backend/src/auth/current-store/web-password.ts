@@ -18,10 +18,16 @@ import {
   normalizeAccountEmail,
   resolveAccountEmail,
 } from '@boardsesh/auth-protocol/account-email';
-import { accountEmailCandidates, accountEmailProof, accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailCandidates,
+  accountEmailProof,
+  accountEmailProofsEnabled,
+  accountEmailRequired,
+} from '@boardsesh/db/queries/account-email';
 import { authSubjectCutoffs, users } from '@boardsesh/db/schema/auth';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { canVerifyAccountEmail } from '@boardsesh/email';
 import { CurrentStoreFoundationError } from './foundation-context';
 import {
   compareStoredPassword,
@@ -32,7 +38,10 @@ import {
 // Preserve the legacy WEB schema. Native retains its separate parser; password
 // login deliberately does not inherit these registration bounds or trimming.
 export const webRegistrationSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z
+    .string()
+    .email('Invalid email address')
+    .refine((address) => !accountEmailRequired() || canVerifyAccountEmail(address), 'Invalid email address'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -416,9 +425,18 @@ export async function authenticateWebPassword(
     // The web refuses a sign-in that still needs email verification, so no
     // session is issued for it and the presented one stays.
     const required = accountEmailRequired() || authority.emailVerificationEnabled;
-    const verified = accountEmailRequired()
-      ? !!(await accountEmailProof(transaction, selected.userId, selected.email))
-      : selected.emailVerified !== null;
+    const proof = accountEmailProofsEnabled()
+      ? await accountEmailProof(transaction, selected.userId, selected.email)
+      : null;
+    if (proof?.requiresPasswordReset) {
+      return {
+        protocolVersion: AUTH_PROTOCOL_VERSION,
+        operation: 'password',
+        requestId,
+        outcome: 'invalid_credentials',
+      };
+    }
+    const verified = accountEmailRequired() ? !!proof : selected.emailVerified !== null;
     const webSession =
       input.webSession && (!required || verified)
         ? await issueWebSession(transaction, {

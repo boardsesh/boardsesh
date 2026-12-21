@@ -32,6 +32,10 @@ describe('legacy password ownership', () => {
     expect(await checkPasswordOwner(snapshot)).toBeNull();
     expect(mocks.credential).not.toHaveBeenCalled();
   });
+  it('refuses a password that predates the first provider proof', async () => {
+    mocks.proof.mockResolvedValue({ source: 'apple', requiresPasswordReset: true });
+    expect(await checkPasswordOwner(snapshot)).toBeNull();
+  });
   it('uses the locked proof for the matched credential', async () => {
     expect(await checkPasswordOwner(snapshot)).toBe(true);
     mocks.proof.mockResolvedValue(null);

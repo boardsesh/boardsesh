@@ -25,7 +25,8 @@ export function checkPasswordOwner(snapshot: Pick<AccountEmailRow, 'id' | 'email
     if (!credential || credential.hash !== snapshot.passwordHash) {
       return null;
     }
-    return !!(await accountEmailProof(transaction, snapshot.id, snapshot.email));
+    const proof = await accountEmailProof(transaction, snapshot.id, snapshot.email);
+    return proof?.requiresPasswordReset ? null : !!proof;
   });
 }
 

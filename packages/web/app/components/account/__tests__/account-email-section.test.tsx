@@ -32,6 +32,48 @@ beforeEach(() => {
 });
 
 describe('Changing account email', () => {
+  it.each(['disabled', 'unavailable'] as const)('rechecks pending changes after a %s reply', async (status) => {
+    const paused = status === 'disabled';
+    const pending = { ...account, status: 'pending', pendingEmail: newEmail };
+    respond(paused ? pending : account);
+    respond({ status });
+    respond({ ...pending, canResend: !paused });
+    render(<AccountEmailSection hasPassword />);
+    await screen.findByText(email);
+    click(paused ? 'Resend email' : 'Change email');
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: newEmail } });
+    password();
+    click('Send verification link');
+    await waitFor(() => expect(guardedFetch).toHaveBeenCalledTimes(3));
+    expect(await screen.findByRole('button', { name: 'Cancel change' })).toBeTruthy();
+    expect(screen.getByText(/Waiting for confirmation/).textContent).toContain(newEmail);
+    expect(!!screen.queryByRole('button', { name: 'Resend email' })).toBe(!paused);
+    expect(!!screen.queryByRole('alert')).toBe(!paused);
+  });
+
+  it('hides a disabled form after rollback when there is no pending change', async () => {
+    respond(account);
+    respond({ status: 'disabled' });
+    respond({ status: 'disabled' });
+    render(<AccountEmailSection hasPassword />);
+    await screen.findByText(email);
+    click('Change email');
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: newEmail } });
+    password();
+    click('Send verification link');
+    await waitFor(() => expect(screen.queryByText(email)).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('directs an account with an untrusted password to inbox recovery', async () => {
+    respond({ ...account, requiresPasswordReset: true });
+    render(<AccountEmailSection hasPassword />);
+    expect((await screen.findByRole('link', { name: 'Reset Password' })).getAttribute('href')).toBe(
+      '/auth/forgot-password',
+    );
+    expect(screen.queryByRole('button', { name: 'Change email' })).toBeNull();
+  });
+
   it('sends confirmation only to a distinct address, then keeps the original until the change completes', async () => {
     respond(account);
     respond({ status: 'sent' });

@@ -14,7 +14,7 @@ import {
   findAccountsByEmail,
 } from '@boardsesh/db/queries/account-email';
 import { z } from 'zod';
-import { sendVerificationEmail } from '@boardsesh/email';
+import { canVerifyAccountEmail, sendVerificationEmail } from '@boardsesh/email';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
 import { AuthBackendUnavailableError, webPasswordMode } from '@/app/lib/auth/password-command-client.server';
 import {
@@ -29,7 +29,10 @@ const emailVerificationEnabled = process.env.EMAIL_VERIFICATION_ENABLED === 'tru
 class RegistrationConflict extends Error {}
 
 const registerSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z
+    .string()
+    .email('Invalid email address')
+    .refine((address) => !accountEmailRequired() || canVerifyAccountEmail(address), 'Invalid email address'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -148,7 +151,7 @@ export async function POST(request: NextRequest) {
 
     if (required) {
       const emailSent = await requestVerificationDelivery(request, email);
-      return NextResponse.json({ requiresVerification: true, emailSent }, { status: 201 });
+      return NextResponse.json({ requiresVerification: true, canCorrectEmail: true, emailSent }, { status: 201 });
     }
 
     // Send verification email if enabled
@@ -176,6 +179,7 @@ export async function POST(request: NextRequest) {
             ? 'Account created. Please check your email to verify your account.'
             : 'Account created. Please request a new verification email.',
           requiresVerification: true,
+          canCorrectEmail: false,
           emailSent,
         },
         { status: 201 },

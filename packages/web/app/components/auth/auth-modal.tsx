@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useId } from 'react';
+import { useEffect, useRef, useState, useId } from 'react';
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import Tabs from '@mui/material/Tabs';
@@ -63,6 +63,22 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
   const loginFormId = useId();
   const registerFormId = useId();
   const verification = useEmailVerification();
+  const activeAttempt = useRef(0);
+
+  // The provider retains this dialog after dismissal. A late response must
+  // never send another email, reveal the prior address or close a new dialog.
+  useEffect(
+    () => () => {
+      ++activeAttempt.current;
+    },
+    [open],
+  );
+
+  function abandonAttempt() {
+    ++activeAttempt.current;
+    setLoginLoading(false);
+    setRegisterLoading(false);
+  }
 
   const handleLogin = async () => {
     setLoginServerError(null);
@@ -73,6 +89,7 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
       return;
     }
 
+    const attempt = ++activeAttempt.current;
     try {
       setLoginLoading(true);
 
@@ -82,6 +99,9 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
         redirect: false,
       });
 
+      if (activeAttempt.current !== attempt) {
+        return;
+      }
       if (verification.intercept(result, loginValues.email)) {
         setLoginValues(initialLoginValues);
         return;
@@ -100,10 +120,15 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
     } catch (error) {
       // A thrown signIn (network down, server unreachable) must not leave the
       // form frozen with no feedback — surface it like the auth-error path.
+      if (activeAttempt.current !== attempt) {
+        return;
+      }
       console.error('Login error:', error);
       setLoginServerError(t('login.toasts.authFailed'));
     } finally {
-      setLoginLoading(false);
+      if (activeAttempt.current === attempt) {
+        setLoginLoading(false);
+      }
     }
   };
 
@@ -116,6 +141,7 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
       return;
     }
 
+    const attempt = ++activeAttempt.current;
     try {
       setRegisterLoading(true);
 
@@ -135,6 +161,9 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
       });
 
       const data = await response.json();
+      if (activeAttempt.current !== attempt) {
+        return;
+      }
 
       if (!response.ok) {
         setRegisterServerError(
@@ -147,7 +176,7 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
 
       // Check if email verification is required
       if (data.requiresVerification) {
-        verification.registered(registerValues.email, data.emailSent);
+        verification.registered(registerValues.email, data);
         setLoginValues(initialLoginValues);
         setRegisterValues(initialRegisterValues);
         setRegisterErrors({});
@@ -163,6 +192,9 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
         redirect: false,
       });
 
+      if (activeAttempt.current !== attempt) {
+        return;
+      }
       if (verification.intercept(loginResult, registerValues.email)) {
         setRegisterValues(initialRegisterValues);
         return;
@@ -182,14 +214,22 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
         }
       }
     } catch (error) {
+      if (activeAttempt.current !== attempt) {
+        return;
+      }
       console.error('Registration error:', error);
       setRegisterServerError(t('login.toasts.registrationFailedRetry'));
     } finally {
-      setRegisterLoading(false);
+      if (activeAttempt.current === attempt) {
+        setRegisterLoading(false);
+      }
     }
   };
 
   const handleCancel = () => {
+    abandonAttempt();
+    setActiveTab('login');
+    setShowLoginPassword(false);
     verification.clear();
     setLoginValues(initialLoginValues);
     setLoginErrors({});
@@ -229,6 +269,7 @@ export default function AuthModal({ open, onClose, onSuccess, title, description
           <Tabs
             value={activeTab}
             onChange={(_, selectedTab) => {
+              abandonAttempt();
               setActiveTab(selectedTab);
               // Errors belong to the submit that produced them — don't
               // resurface stale ones after a tab round-trip.

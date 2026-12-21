@@ -99,7 +99,7 @@ async function changeEmail(
   }
 }
 
-async function execute(req: IncomingMessage, command: Command): Promise<AccountEmailReply> {
+async function execute(req: IncomingMessage, command: Command): Promise<AccountEmailReply | 'unauthorized'> {
   if (command.action === 'confirm') {
     if (!accountEmailProofsEnabled()) {
       return { status: 'disabled' };
@@ -134,12 +134,12 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
     }
     return { status: 'sent' };
   }
-  if (!req.headers.authorization && command.action === 'change') {
+  if (req.headers.authorization === undefined && command.action === 'change') {
     return changeEmail(command);
   }
   const actor = await authenticateSessionRequest(req);
   if (!actor.ok) {
-    return { status: actor.status === 503 ? 'unavailable' : 'invalid' };
+    return actor.status === 503 ? { status: 'unavailable' } : 'unauthorized';
   }
   if (command.action === 'change') {
     return changeEmail(command, actor.userId);
@@ -148,7 +148,7 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
   if (draining && settings.status === 'pending') {
     return { ...settings, canResend: false };
   }
-  return draining && settings.status === 'idle' ? { status: 'disabled' } : settings;
+  return draining && settings.status === 'idle' && !settings.requiresPasswordReset ? { status: 'disabled' } : settings;
 }
 
 function limitVisitor(clientKey: string) {
@@ -198,7 +198,13 @@ async function handleAccountEmail(req: IncomingMessage, res: ServerResponse) {
     }
     await limitVisitor(getTrustedClientIp(req));
     const command = await parseBody(req);
-    result = command ? await execute(req, command) : { status: 'invalid' };
+    const reply = command && (await execute(req, command));
+    if (reply === 'unauthorized') {
+      // Session guards refresh on 401. A wrong password with a live bearer
+      // remains an application error and must not trigger a session refresh.
+      return sendJson(res, 401, { status: 'invalid' });
+    }
+    result = reply ?? { status: 'invalid' };
   } catch (error) {
     result = { status: error instanceof RateLimitError ? 'rate_limited' : 'unavailable' };
   }

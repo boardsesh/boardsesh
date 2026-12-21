@@ -31,7 +31,11 @@ export async function checkPasswordEmail(
   if (!email || !user || normalizeAccountEmail(email) !== normalizeAccountEmail(user.email)) {
     throw new PasswordProofStaleError();
   }
-  if (accountEmailRequired() && !(await accountEmailProof(transaction, userId, user.email))) {
+  const proof = await accountEmailProof(transaction, userId, user.email);
+  if (proof?.requiresPasswordReset) {
+    throw new PasswordProofStaleError();
+  }
+  if (accountEmailRequired() && !proof) {
     throw new UnverifiedAccountEmail(userId);
   }
 }

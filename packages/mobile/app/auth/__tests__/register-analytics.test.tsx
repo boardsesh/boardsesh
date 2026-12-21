@@ -241,6 +241,7 @@ describe('RegisterScreen analytics', () => {
       success: true,
       authenticated: false,
       requiresVerification: true,
+      canCorrectEmail: true,
       emailSent: true,
     });
 
@@ -265,6 +266,7 @@ describe('RegisterScreen analytics', () => {
       signup_auth_method: 'credentials',
     });
     expect(screen.getByText('accountEmail.afterConfirm')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'accountEmail.useDifferent' })).toBeTruthy();
   });
 
   it('offers a cross-origin resend (via the account email endpoint) before claiming a failed verification email was delivered', async () => {
@@ -309,6 +311,8 @@ describe('RegisterScreen analytics', () => {
     });
     fetchMock.mockResolvedValueOnce(Response.json({ status: 'disabled' })).mockResolvedValueOnce(Response.json({}));
     await fillAndSubmit();
+    await screen.findByRole('button', { name: 'accountEmail.resend' });
+    expect(screen.queryByRole('button', { name: 'accountEmail.useDifferent' })).toBeNull();
     fireEvent.click(await screen.findByRole('button', { name: 'accountEmail.resend' }));
     expect(await screen.findByText('accountEmail.afterConfirm')).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -333,6 +337,7 @@ describe('RegisterScreen analytics', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'accountEmail.resend' }));
 
     await waitFor(() => expect(screen.getByText('verifyRequest.toasts.failed')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'accountEmail.useDifferent' })).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'accountEmail.resend' })).toBeTruthy();
     expect(screen.queryByText('accountEmail.afterConfirm')).toBeNull();

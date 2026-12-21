@@ -80,14 +80,16 @@ export async function lockEmailOwner(
     email: user.email,
     generation,
     proofAt: proof?.verifiedAt ?? null,
+    requiresPasswordReset: !!credential && !!proof?.requiresPasswordReset,
     version: credential ? passwordVersion(credential.passwordHash, generation) : null,
   };
 }
 
 type EmailOwner = NonNullable<Awaited<ReturnType<typeof lockEmailOwner>>>;
 
-/** The target creation key and user row are both locked by the caller. */
-export async function replaceAddress(
+/** Check both reservations before sending and again when spending a link.
+ * The caller locks the target creation key before locking the user. */
+export async function canReplaceAddress(
   transaction: CurrentStoreTransaction,
   owner: EmailOwner,
   target: string,
@@ -108,6 +110,21 @@ export async function replaceAddress(
     ) {
       return false;
     }
+  }
+  return true;
+}
+
+export async function replaceAddress(
+  transaction: CurrentStoreTransaction,
+  owner: EmailOwner,
+  target: string,
+  authority?: IdentityAuthorityReceipt,
+) {
+  if (!(await canReplaceAddress(transaction, owner, target, authority))) {
+    return false;
+  }
+  if (authority) {
+    const previous = normalizeAccountEmail(owner.email);
     await reserveEnforcedEmail(transaction, {
       rawEmail: target,
       requestedUserId: owner.id,

@@ -20,9 +20,12 @@ insufficient. Older signups could set it without the climber opening a message.
 
 The inbox owner can recover a password account even if someone entered the address
 by mistake. A person controlling a matching verified provider address can also
-link again after unlinking. Existing passwords remain valid after a provider
-match. If someone else set the password, reset it using the current inbox and
-review linked sign-ins. These are consequences of retaining self-service recovery.
+link again after unlinking. If Apple or Google supplies the first proof for the
+current address, provider sign-in works immediately. An existing password can
+no longer sign in or authorize an address change. Use Forgot password to set
+a new one through the current inbox. An ordinary verification link cannot
+release the old password. A previously confirmed password still works.
+A provider-only account can set its first password through inbox confirmation.
 
 ## Change an address
 
@@ -83,18 +86,22 @@ pending change can still be cancelled in drain mode.
    [visitor identity configuration](better-auth-web-password-delegation.md)
    distinguishes two unrelated clients. Test new, resent and expired messages
    in each supported sign-in mode.
-3. Set `ACCOUNT_EMAIL_VERIFICATION=drain` on both services to record incoming
-   evidence without enforcing the new password gate. Keep old policy settings.
-   With a dedicated identity writer, select `private-registration-email-v1` before
-   enforcement of the identity manifest or `private-account-email-v1` after it.
-   Keep these grants throughout required and drain modes. Check the
-   [capability contract](better-auth-credential-writer-capability.md) first.
-4. Use the reviewed backend database target to import retained evidence. From
+3. Import retained evidence before turning on provider proof recording. A
+   later import will skip any account that already has a proof, even if a
+   prior confirmation would have avoided a password reset. On the reviewed
+   backend database target, from
    `packages/backend` run `vp exec tsx src/scripts/account-email-proof.ts plan --confirm-host HOST`.
    Review the counts and use `apply` in place of `plan` to import. The import is
    idempotent. It checks consumed, UID-bound receipts for the same address
    issued during this account's lifetime. Purged or ambiguous history needs a
    fresh confirmation. Never infer proof from automatic timestamps.
+4. With a dedicated identity writer, select `private-registration-email-v1` before
+   enforcement of the identity manifest or `private-account-email-v1` after it.
+   Check the [capability contract](better-auth-credential-writer-capability.md).
+   Set `ACCOUNT_EMAIL_VERIFICATION=drain` on both services to record incoming
+   evidence. This keeps the old sign-in policy except for passwords that
+   predate a first Apple or Google proof. Those need an inbox reset immediately.
+   Retain the grants in both required and drain modes.
 5. Enable `ACCOUNT_EMAIL_VERIFICATION=required` on the backend then www in a
    coordinated cutover. Retire old workers before declaring enforcement.
    This overrides `EMAIL_VERIFICATION_ENABLED`. Staged www refuses old password
@@ -115,7 +122,11 @@ log a climb so you can check the logbook after changing the address.
 4. Request a change → your new address appears as pending.
 5. Confirm the new address → your previous inbox gets an alert.
 
-Sign in with the new address and confirm the same logbook opens.
+Sign in with the new address and confirm the same logbook opens. In a separate
+test account, sign up with a password and leave the message unopened. Sign in
+with a matching Apple or Google identity. Verify that the original password
+fails until you reset it through the inbox. Check that the new password works
+and that another provider sign-in leaves the new password usable.
 Publish the following in What's New only when the feature is active.
 
 > Verify your email to protect your logbook. Signing in with Apple or Google verifies a matching address automatically.
@@ -125,8 +136,10 @@ Publish the following in What's New only when the feature is active.
 ## Rollback
 
 For rollback switch www then the backend to `drain`. This stops new changes
-and restores the prior password policy while outstanding confirmations still work.
-Keep the new code, grants and schema through at least one hour after the last
-new link was issued. Allow any longer-lived legacy and first-password flows to
-finish before retiring their readers. Rehearse in staging first. No production
-setting is changed by this migration.
+while outstanding confirmations still work. Keep both services on `drain` with
+the new code, grants and schema while any password still requires a reset.
+Unsetting the flag or returning to `legacy` skips the proof check and can
+restore a blocked password. Allow at least one hour after the last new link
+was issued and let longer-lived legacy and first-password flows finish before
+retiring their readers. Rehearse in staging first. No production setting is
+changed by this migration.
