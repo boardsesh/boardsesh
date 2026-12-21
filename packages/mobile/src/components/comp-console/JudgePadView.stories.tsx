@@ -1,4 +1,9 @@
-import { STORY_PAD_CLIMBER_UP, STORY_PAD_LAST_LIFE, STORY_PAD_OUTBOX_WAITING } from '../../dev/fixtures/comp-console';
+import {
+  STORY_PAD_CLIMBER_UP,
+  STORY_PAD_LAST_LIFE,
+  STORY_PAD_OUTBOX_WAITING,
+  STORY_PAD_REFUSED,
+} from '../../dev/fixtures/comp-console';
 import type { StoryModule } from '../../dev/stories/types';
 import type { JudgePadModel } from '../../lib/comps/comp-judge-pad-model';
 import { JudgePadView, type PadUndoNotice } from './JudgePadView';
@@ -27,6 +32,7 @@ function Pad({
       onUndoTap={noop}
       onUndoNotice={noop}
       onDismissUndo={noop}
+      onDismissRefusal={noop}
       onRetry={noop}
       onDiscard={noop}
     />
@@ -57,6 +63,11 @@ const stories: StoryModule = {
       name: 'Three taps waiting to send',
       layout: 'fullscreen',
       render: () => <Pad model={STORY_PAD_OUTBOX_WAITING} waitingCount={3} />,
+    },
+    refused: {
+      name: 'Two taps the server turned down',
+      layout: 'fullscreen',
+      render: () => <Pad model={STORY_PAD_REFUSED} />,
     },
   },
 };

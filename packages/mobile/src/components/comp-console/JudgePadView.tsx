@@ -13,6 +13,7 @@ import { InsetGroupedCell } from '../gym-page/InsetGroupedCell';
 import { Text } from '../Text';
 import { UndoSnackbar } from '../UndoSnackbar';
 import { TapRow, UpNextList, UpNowCard, WaitingBanner, climbLabel, padName } from './JudgePadParts';
+import { RefusalNotices } from './JudgePadRefusals';
 
 /** How long Undo stays up after a tap. */
 export const PAD_UNDO_MS = 5_000;
@@ -36,6 +37,8 @@ export type JudgePadViewProps = {
   /** Undo from the snackbar after a tap. */
   onUndoNotice: () => void;
   onDismissUndo: () => void;
+  /** The judge read the line saying a tap didn't count. */
+  onDismissRefusal: (tapId: string) => void;
   onRetry: () => void;
   onDiscard: () => void;
 };
@@ -80,6 +83,7 @@ export function JudgePadView({
   onUndoTap,
   onUndoNotice,
   onDismissUndo,
+  onDismissRefusal,
   onRetry,
   onDiscard,
 }: JudgePadViewProps) {
@@ -107,6 +111,7 @@ export function JudgePadView({
   const header = useMemo(
     () => (
       <View style={styles.header}>
+        <RefusalNotices refusals={model.refusals} onDismiss={onDismissRefusal} />
         <WaitingBanner count={waitingCount} blocked={blocked} onRetry={onRetry} onDiscard={onDiscard} />
         {controlNotice ? (
           <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite" testID="judge-pad-control-notice">
@@ -130,7 +135,19 @@ export function JudgePadView({
         </Text>
       </View>
     ),
-    [waitingCount, blocked, onRetry, onDiscard, controlNotice, climbLine, model, closed, onWithdraw, t],
+    [
+      onDismissRefusal,
+      waitingCount,
+      blocked,
+      onRetry,
+      onDiscard,
+      controlNotice,
+      climbLine,
+      model,
+      closed,
+      onWithdraw,
+      t,
+    ],
   );
   const empty = useMemo(
     () => (

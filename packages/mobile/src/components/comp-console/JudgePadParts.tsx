@@ -1,31 +1,20 @@
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import type { PadEntrant, PadTapRow } from '../../lib/comps/comp-judge-pad-model';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
+import { Icon } from '../Icon';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
 import { useCompRowMenu } from '../comp-setup/CompRowMenu';
+import { padName, reasonText } from './judge-pad-copy';
 
 // The pieces of the judge pad: lives as discs, the climber up now, the queue
 // behind them, the waiting banner and one row of the tap history.
 
-type CompsT = TFunction<'comps'>;
-
-/** A climber's name, or "Climber 7" when the snapshot has none. */
-export function padName(t: CompsT, entrant: { name: string | null; runningOrder: number | null }): string {
-  return entrant.name ?? t('pad.climber', { number: entrant.runningOrder ?? '?' });
-}
-
-/** "Climb 3 · Name", or "Climb 3" when the catalogue has no name for it. */
-export function climbLabel(t: CompsT, climb: { position: number; name: string | null }): string {
-  return climb.name
-    ? t('console.climbNamed', { position: climb.position, name: climb.name })
-    : t('console.climb', { position: climb.position });
-}
+export { climbLabel, padName } from './judge-pad-copy';
 
 const DISC_SIZE = 18;
 
@@ -170,25 +159,6 @@ export const WaitingBanner = memo(function WaitingBanner({ count, blocked, onRet
   );
 });
 
-const REASON_KEYS = new Set([
-  'already_topped',
-  'entrant_out',
-  'rung_not_active',
-  'rung_not_reached',
-  'category_closed',
-  'below_start_rung',
-]);
-
-function reasonText(t: CompsT, reason: string | null): string {
-  // i18n-keep comps.pad.reason.already_topped
-  // i18n-keep comps.pad.reason.entrant_out
-  // i18n-keep comps.pad.reason.rung_not_active
-  // i18n-keep comps.pad.reason.rung_not_reached
-  // i18n-keep comps.pad.reason.category_closed
-  // i18n-keep comps.pad.reason.below_start_rung
-  return reason && REASON_KEYS.has(reason) ? t(`pad.reason.${reason}`) : t('pad.reason.other');
-}
-
 type TapRowProps = {
   row: PadTapRow;
   onUndo: (row: PadTapRow) => void;
@@ -211,12 +181,17 @@ export const TapRow = memo(function TapRow({ row, onUndo }: TapRowProps) {
   const detail = [
     row.climbPosition !== null ? t('pad.tapLine', { position: row.climbPosition }) : null,
     row.state === 'refused' ? `${state}: ${reasonText(t, row.reason)}` : state,
+    row.undoRefusal ? t('pad.undoRefused', { why: reasonText(t, row.undoRefusal.reason) }) : null,
   ]
     .filter((part) => part !== null)
     .join(' · ');
+  // Marked: what the judge tapped and what the server holds disagree.
+  const marked = row.state === 'refused' || row.undoRefusal !== null;
+  const { brandColors } = useTheme();
   const undo = useCallback(() => onUndo(row), [onUndo, row]);
   return (
     <View style={styles.tapRow} testID={`judge-pad-tap-${row.id}`}>
+      {marked ? <Icon name="warning" size={18} color={brandColors.warning} /> : null}
       <View style={styles.tapText} accessible>
         <Text variant="body" style={row.state === 'undone' ? styles.struck : undefined}>
           {what}

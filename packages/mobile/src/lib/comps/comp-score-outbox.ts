@@ -41,6 +41,8 @@ export type CompTapRecord = CompTap & {
   seq: number | null;
   /** The server's reason when refused (`already_topped`, `entrant_out`, ...). */
   reason: string | null;
+  /** Refused only: the judge dismissed the line on the pad that said it didn't count. */
+  dismissed?: boolean;
 };
 
 /**
@@ -308,6 +310,19 @@ export function discardWaiting<Base>(state: CompOutboxState<Base>, categoryUuid:
       : without(state.blocked, categoryUuid),
     pinned: releasePins(state.pinned, waiting),
   };
+}
+
+/** The judge read the line saying a refused tap didn't count and dismissed it. Kept across relaunches. */
+export function dismissRefusal<Base>(state: CompOutboxState<Base>, tapId: string): CompOutboxState<Base> {
+  const index = state.history.findIndex(
+    (record) => record.id === tapId && record.outcome === 'refused' && record.dismissed !== true,
+  );
+  if (index === -1) {
+    return state;
+  }
+  const history = state.history.slice();
+  history[index] = { ...history[index], dismissed: true };
+  return { ...state, history };
 }
 
 export function waitingFor<Base>(state: CompOutboxState<Base>, categoryUuid: string): CompTap[] {

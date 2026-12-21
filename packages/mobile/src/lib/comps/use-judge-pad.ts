@@ -16,6 +16,8 @@ export type JudgePadActions = {
   retry: () => void;
   /** Throw away this category's waiting taps. */
   discardWaiting: () => void;
+  /** The judge read the line saying a refused tap didn't count. */
+  dismissRefusal: (tapId: string) => void;
 };
 
 /**
@@ -98,6 +100,7 @@ export function useJudgePad(compUuid: string | null, categoryUuid: string | null
           compScoreOutbox.discard(activeCategoryUuid);
         }
       },
+      dismissRefusal: (tapId) => compScoreOutbox.dismissRefusal(tapId),
     }),
     [canScore, upNowUuid, climbRungUuid, enqueue, activeCategoryUuid],
   );

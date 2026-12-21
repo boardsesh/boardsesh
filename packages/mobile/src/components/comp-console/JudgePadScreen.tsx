@@ -187,6 +187,7 @@ function JudgePad({
         onUndoTap={onUndoTap}
         onUndoNotice={onUndoNotice}
         onDismissUndo={onDismissUndo}
+        onDismissRefusal={actions.dismissRefusal}
         onRetry={actions.retry}
         onDiscard={onDiscard}
       />

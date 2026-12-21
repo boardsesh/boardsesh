@@ -5,6 +5,7 @@ import {
   clearCategoryWait,
   clearWaits,
   discardWaiting,
+  dismissRefusal,
   emptyOutbox,
   markSending,
   nextRetryAt,
@@ -14,7 +15,6 @@ import {
   takeBatch,
   type CompOutboxState,
   type CompTap,
-  type CompTapRecord,
   type CompTapResult,
 } from './comp-score-outbox';
 
@@ -39,8 +39,6 @@ export type CompOutboxIO<Base> = {
   captureBase: (compUuid: string) => Base | null;
   /** The snapshot a batch's answer carried. */
   onSnapshot: (compUuid: string, snapshot: Base, receivedAtMs: number) => void;
-  /** Taps the server refused, so the pad can say which goes didn't count. */
-  onRefused?: (refused: readonly CompTapRecord[]) => void;
   now: () => number;
   setTimer: (run: () => void, ms: number) => unknown;
   clearTimer: (handle: unknown) => void;
@@ -57,6 +55,8 @@ export type CompScoreOutbox<Base> = {
   /** Send now if only a wait holds it back (the phone came online, the app came back). A block stays. */
   wake: () => void;
   discard: (categoryUuid: string) => void;
+  /** The judge dismissed the line saying a refused tap didn't count. */
+  dismissRefusal: (tapId: string) => void;
   getState: () => CompOutboxState<Base>;
   subscribe: (listener: () => void) => () => void;
 };
@@ -131,11 +131,9 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
             // The stream sends the same state again; the answers still count.
           }
         }
-        const answered = applyResults(state, batch.categoryUuid, results);
-        commit(answered.state);
-        if (answered.refused.length > 0) {
-          io.onRefused?.(answered.refused);
-        }
+        // A refused tap goes into the history as refused; the pad reads its
+        // line from there, so it is still shown after a relaunch.
+        commit(applyResults(state, batch.categoryUuid, results).state);
         pump();
       },
       (error: unknown) => {
@@ -195,6 +193,9 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
     discard(categoryUuid) {
       commit(discardWaiting(state, categoryUuid));
       pump();
+    },
+    dismissRefusal(tapId) {
+      commit(dismissRefusal(state, tapId));
     },
     getState: () => state,
     subscribe(listener) {

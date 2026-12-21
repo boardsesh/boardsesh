@@ -29,7 +29,12 @@ function tap(id: string, kind: PadTapRow['kind'], who: PadEntrant, state: PadTap
     state,
     reason: state === 'refused' ? 'rung_not_active' : null,
     canUndo: state === 'counted' || state === 'waiting',
+    undoRefusal: null,
   };
+}
+
+function who({ entrantUuid, name, runningOrder }: PadEntrant) {
+  return { entrantUuid, name, runningOrder };
 }
 
 const CLIMB = {
@@ -55,6 +60,7 @@ export const STORY_PAD_CLIMBER_UP: JudgePadModel = {
     tap('story-tap-2', 'top', ANA, 'counted'),
     tap('story-tap-1', 'fall', MIA, 'undone'),
   ],
+  refusals: [],
 };
 
 /** Ana on her last life. */
@@ -64,6 +70,24 @@ export const STORY_PAD_LAST_LIFE: JudgePadModel = {
   upNext: [SAM, MIA],
   lastUndoableEventId: 'story-tap-4',
   taps: [tap('story-tap-4', 'fall', ANA, 'counted'), ...STORY_PAD_CLIMBER_UP.taps],
+};
+
+/**
+ * The server turned two taps down: Mia's Sent (she had already sent the
+ * climb) and an Undo of Sam's Fell (the server never got that go).
+ */
+export const STORY_PAD_REFUSED: JudgePadModel = {
+  ...STORY_PAD_CLIMBER_UP,
+  lastUndoableEventId: 'story-tap-3',
+  taps: [
+    { ...tap('story-tap-8', 'top', MIA, 'refused'), reason: 'already_topped' },
+    { ...tap('story-tap-3', 'fall', SAM, 'counted'), undoRefusal: { reason: 'unknown_target' } },
+    ...STORY_PAD_CLIMBER_UP.taps.slice(1),
+  ],
+  refusals: [
+    { id: 'story-tap-8', kind: 'top', ...who(MIA), reason: 'already_topped' },
+    { id: 'story-tap-7', kind: 'void', ...who(SAM), reason: 'unknown_target' },
+  ],
 };
 
 /** Three taps made offline, still on the phone. */

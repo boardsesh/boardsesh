@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createCompScoreOutbox, type CompOutboxIO } from '../comp-score-outbox-runner';
-import type { CompTap, CompTapResult } from '../comp-score-outbox';
+import { parseOutbox, type CompTap, type CompTapResult } from '../comp-score-outbox';
 
 type Base = { revision: number };
 
@@ -158,6 +158,28 @@ describe('createCompScoreOutbox', () => {
     outbox.enqueue(second);
     expect(sends).toHaveLength(3);
     expect(sends[2].taps.map((sent) => sent.id)).toEqual([first.id, second.id]);
+  });
+
+  it('saves a refused tap in the history, and a dismissal with it, so a relaunch shows the same', async () => {
+    const { outbox, sends, storage } = harness();
+    outbox.setOwner('judge-1');
+    const counted = tap();
+    const refused = tap('top');
+    outbox.enqueue(counted);
+    outbox.enqueue(refused);
+    sends[0].resolve({ results: accept(sends[0].taps), snapshot: null });
+    await flush();
+    sends[1].resolve({
+      results: [{ id: refused.id, accepted: false, seq: null, reason: 'already_topped' }],
+      snapshot: null,
+    });
+    await flush();
+    expect(parseOutbox<Base>(storage.get('judge-1'))?.history.map((record) => record.outcome)).toEqual([
+      'counted',
+      'refused',
+    ]);
+    outbox.dismissRefusal(refused.id);
+    expect(parseOutbox<Base>(storage.get('judge-1'))?.history[1]).toMatchObject({ id: refused.id, dismissed: true });
   });
 
   it('stops on a refused batch until flushed', async () => {

@@ -13,6 +13,7 @@ const harness = vi.hoisted(() => ({
   lastUndoableEventId: 'story-tap-3' as string | null,
   score: vi.fn((_kind: 'top' | 'fall') => 'tap-new' as string | null),
   undo: vi.fn(),
+  dismissRefusal: vi.fn((_tapId: string) => {}),
   run: vi.fn(async () => {}),
   viewProps: null as JudgePadViewProps | null,
 }));
@@ -51,6 +52,7 @@ vi.mock('../../../lib/comps/use-judge-pad', () => ({
       undo: harness.undo,
       retry: vi.fn(),
       discardWaiting: vi.fn(),
+      dismissRefusal: harness.dismissRefusal,
     },
     isWaiting: false,
     waitingCount: harness.waitingCount,
@@ -126,6 +128,12 @@ describe('JudgePadScreen', () => {
     act(() => harness.viewProps?.onUndoNotice());
     expect(harness.undo).toHaveBeenCalledWith('tap-new');
     expect(harness.viewProps?.undoNotice).toBeNull();
+  });
+
+  it('dismisses a refusal line through the outbox, naming the tap', () => {
+    render(createElement(JudgePadScreen));
+    act(() => harness.viewProps?.onDismissRefusal('tap-refused'));
+    expect(harness.dismissRefusal).toHaveBeenCalledWith('tap-refused');
   });
 
   it('hides Undo once a later tap moved past it', () => {

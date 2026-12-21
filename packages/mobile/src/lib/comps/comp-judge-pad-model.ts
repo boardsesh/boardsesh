@@ -1,4 +1,5 @@
 import type { CompCategory, CompLiveCategory, CompLiveSnapshot } from '@boardsesh/graphql/operations/comp-live';
+import { padRefusals, refusedUndos, type PadRefusal } from './comp-pad-refusals';
 import type { CompTap, CompTapRecord } from './comp-score-outbox';
 
 // What the judge pad shows, as pure data (epic #8916, slice 6): who is up now
@@ -44,6 +45,8 @@ export type PadTapRow = {
    * finished and not yet published).
    */
   canUndo: boolean;
+  /** The server refused this phone's latest Undo of the go, which still stands. */
+  undoRefusal: { reason: string | null } | null;
 };
 
 export type PadClimb = {
@@ -66,6 +69,8 @@ export type JudgePadModel = {
   /** What the Undo after a tap voids. */
   lastUndoableEventId: string | null;
   taps: PadTapRow[];
+  /** Taps the server turned down that the judge hasn't dismissed, newest first. */
+  refusals: PadRefusal[];
 };
 
 function entrantOf(
@@ -116,6 +121,7 @@ function tapRows(
       undone.add(tap.targetEventId);
     }
   }
+  const undoRefused = refusedUndos(history);
   const rows: PadTapRow[] = [];
   const add = (tap: CompTap, base: PadTapState, reason: string | null, expectedToCount = true) => {
     if (tap.kind === 'void') {
@@ -133,6 +139,7 @@ function tapRows(
       state,
       reason,
       canUndo: undoOpen && expectedToCount && (state === 'counted' || state === 'waiting'),
+      undoRefusal: state === 'counted' || state === 'waiting' ? (undoRefused.get(tap.id) ?? null) : null,
     });
   };
   for (const record of history) {
@@ -231,5 +238,6 @@ export function judgePadModel({
     hostPrompt: category.hostPrompt ?? null,
     lastUndoableEventId: category.lastUndoableEventId ?? null,
     taps: tapRows(setup, category.status, waiting, history, new Set(refusedTapIds)),
+    refusals: padRefusals(setup, waiting, history),
   };
 }
