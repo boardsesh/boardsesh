@@ -10,6 +10,7 @@ import {
   SEARCH_REFERRAL_CREATORS,
   SET_REFERRAL_ALERTS,
   type ReferralDashboard,
+  type ReferralDeal,
 } from '@boardsesh/shared-schema/referrals';
 
 const calls = vi.hoisted(() => ({
@@ -70,7 +71,7 @@ vi.mock('../../AuthTextInput', () => ({
 
 import { dashboardKey, useReferralDashboard } from '../../../lib/referrals/hooks';
 import { ReferralClaim } from '../ReferralClaim';
-import { PersonalProgress, CreatorDeal } from '../ReferralProgress';
+import { PersonalProgress, CreatorProgressRow, creatorRows } from '../ReferralProgress';
 import { ReferralAlerts, ReferralLink } from '../ReferralSettings';
 
 const dashboard: ReferralDashboard = {
@@ -80,6 +81,33 @@ const dashboard: ReferralDashboard = {
   reminders: false,
   celebrations: false,
   deals: [],
+};
+
+const deal: ReferralDeal = {
+  id: 'deal',
+  userId: 'creator',
+  instagram: 'mayaclimbs',
+  name: 'maya',
+  currency: 'USD',
+  budgetCents: 2000,
+  needsReview: 0,
+  status: 'active',
+  startsAt: '2026-01-01',
+  endsAt: '2027-01-01',
+  counts: { signup: 15, activation: 2, retention: 1 },
+  rules: [{ id: 'signup', target: 'signup', threshold: 10, repeats: 2, amountCents: 1000 }],
+  bonuses: [
+    {
+      ruleId: 'signup',
+      id: 'b',
+      occurrence: 1,
+      amountCents: 1000,
+      reason: null,
+      status: 'pending',
+      reference: null,
+      paidAt: null,
+    },
+  ],
 };
 
 let client: QueryClient;
@@ -157,37 +185,12 @@ describe('Referrals', () => {
   });
 
   it('separates masked lifetime progress from a paid creator’s counts and pending cash bonus', () => {
+    const rows = creatorRows([deal], 'en-US');
     render(
       <>
         <PersonalProgress dashboard={dashboard} />
-        <CreatorDeal
-          deal={{
-            id: 'deal',
-            userId: 'creator',
-            instagram: 'mayaclimbs',
-            name: 'maya',
-            currency: 'USD',
-            budgetCents: 2000,
-            needsReview: 0,
-            status: 'active',
-            startsAt: '2026-01-01',
-            endsAt: '2027-01-01',
-            counts: { signup: 15, activation: 2, retention: 1 },
-            rules: [{ id: 'signup', target: 'signup', threshold: 10, repeats: 2, amountCents: 1000 }],
-            bonuses: [
-              {
-                ruleId: 'signup',
-                id: 'b',
-                occurrence: 1,
-                amountCents: 1000,
-                reason: null,
-                status: 'pending',
-                reference: null,
-                paidAt: null,
-              },
-            ],
-          }}
-        />
+        <CreatorProgressRow item={rows[0]} />
+        <CreatorProgressRow item={rows[1]} />
       </>,
       { wrapper },
     );
@@ -196,6 +199,35 @@ describe('Referrals', () => {
     expect(screen.getByText('5 / 10')).toBeDefined();
     expect(screen.getByText('status.pending')).toBeDefined();
     expect(screen.getByText('budget $0.00 $20.00')).toBeDefined();
+  });
+
+  it('keeps 1,000 recurring bonuses independently renderable alongside previous deals', () => {
+    const bonuses = Array.from({ length: 1000 }, (_, index) => ({
+      ...deal.bonuses[0],
+      id: String(index),
+      occurrence: index + 1,
+    }));
+    const current = {
+      ...deal,
+      bonuses,
+      rules: [{ ...deal.rules[0], repeats: 1000 }],
+      counts: { ...deal.counts, signup: 10_000 },
+      budgetCents: 1_000_000,
+    };
+    const previous = { ...deal, id: 'previous', bonuses: [] };
+    const rows = creatorRows([current, previous], 'en-US');
+    expect(creatorRows([], 'en-US')).toEqual([]);
+    expect(rows).toHaveLength(1002);
+    expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
+    expect(rows[0]).toMatchObject({ type: 'deal', deal: { id: 'deal' } });
+    expect(rows[1]).toMatchObject({ type: 'bonus', last: false });
+    expect(rows[1000]).toMatchObject({ type: 'bonus', last: true });
+    expect(rows[1001]).toMatchObject({ type: 'deal', deal: { id: 'previous' } });
+    const view = render(<CreatorProgressRow item={rows[0]} />, { wrapper });
+    expect(screen.queryByText('status.pending')).toBeNull();
+    view.rerender(<CreatorProgressRow item={rows[1000]} />);
+    expect(screen.getByText('$10.00 · target.signup × 10000')).toBeDefined();
+    expect(screen.getAllByText('status.pending')).toHaveLength(1);
   });
 
   it('refetches progress when reopening a recently cached dashboard', async () => {
@@ -207,9 +239,9 @@ describe('Referrals', () => {
   });
 
   it('preserves paid cents and UTC dates even in currencies with no default decimals', () => {
-    render(
-      <CreatorDeal
-        deal={{
+    const rows = creatorRows(
+      [
+        {
           id: 'deal',
           userId: 'creator',
           instagram: 'mayaclimbs',
@@ -234,8 +266,15 @@ describe('Referrals', () => {
               paidAt: '2026-03-02T00:00:00Z',
             },
           ],
-        }}
-      />,
+        },
+      ],
+      'en-US',
+    );
+    render(
+      <>
+        <CreatorProgressRow item={rows[0]} />
+        <CreatorProgressRow item={rows[1]} />
+      </>,
       { wrapper },
     );
     expect(screen.getByText('budget ¥10.50 ¥10.50')).toBeDefined();
