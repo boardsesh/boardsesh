@@ -28,7 +28,7 @@ import { useTranslation } from 'react-i18next';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import BackButton from '@/app/components/back-button';
 import StartClimbingButton from '@/app/components/start-climbing-button';
-import { shareWithFallback } from '@/app/lib/share-utils';
+import { usePublicShare } from '@/app/hooks/use-public-share-url';
 import { isChromeLessPath } from '@/app/lib/chrome-less-routes';
 import { usePathnameWithoutLocale } from '@/app/lib/i18n/use-locale-router';
 import { useStatsFilterBridge } from '@/app/components/stats-filter-bridge/stats-filter-bridge-context';
@@ -219,16 +219,18 @@ export default function MarketingHeader() {
   const pathname = usePathnameWithoutLocale();
   const profileHeaderConfig = getProfileHeaderConfig(pathname, t);
 
+  const sharePublicLink = usePublicShare(
+    `/profile/${profileHeaderConfig?.userId}`,
+    !!profileHeaderConfig?.isRoot && profileHeaderShare.isActive,
+  );
   const handleShareViewedProfile = useCallback(async () => {
     if (!profileHeaderConfig?.isRoot || !profileHeaderShare.isActive) {
       return;
     }
 
     const displayName = profileHeaderShare.displayName || t('share.viewedFallbackName');
-    const shareUrl = `${window.location.origin}/profile/${profileHeaderConfig.userId}`;
 
-    await shareWithFallback({
-      url: shareUrl,
+    await sharePublicLink({
       title: t('share.profileTitle', { name: displayName }),
       text: t('share.profileText', { name: displayName }),
       trackingEvent: 'Profile Shared',
@@ -239,7 +241,14 @@ export default function MarketingHeader() {
       onClipboardSuccess: () => showMessage(t('share.linkCopied'), 'success'),
       onError: () => showMessage(t('share.shareFailed'), 'error'),
     });
-  }, [profileHeaderConfig, profileHeaderShare.displayName, profileHeaderShare.isActive, showMessage, t]);
+  }, [
+    profileHeaderConfig,
+    profileHeaderShare.displayName,
+    profileHeaderShare.isActive,
+    showMessage,
+    t,
+    sharePublicLink,
+  ]);
 
   const phoneInstallAction = <HeaderPhoneInstall headerRef={headerRef} />;
 

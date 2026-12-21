@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 import { parseRequestTarget } from '../lib/request-url';
+import { SHORT_LINK_HOST } from '@boardsesh/play-view/short-link-url';
 
 /**
  * The partner API host (#6981). Must equal API_HOSTNAME in
@@ -31,12 +32,23 @@ function hostnameFromHostHeader(hostHeader: string): string {
  * `new URL` covers what the pattern cannot decode: percent escapes, tabs and IDNA
  * mappings. Matching too much only refuses a request no real client sends.
  */
-export function isApiHost(hostHeader: string | undefined): boolean {
+function matchesHost(hostHeader: string | undefined, names: readonly string[]): boolean {
   if (hostHeader === undefined) {
     return false;
   }
   const parsedHostname = parseRequestTarget('/', hostHeader)?.hostname.replace(/\.+$/, '');
-  return parsedHostname === API_HOSTNAME || hostnameFromHostHeader(hostHeader) === API_HOSTNAME;
+  return (
+    (parsedHostname !== undefined && names.includes(parsedHostname)) ||
+    names.includes(hostnameFromHostHeader(hostHeader))
+  );
+}
+
+export function isApiHost(hostHeader: string | undefined): boolean {
+  return matchesHost(hostHeader, [API_HOSTNAME]);
+}
+
+export function isShareHost(hostHeader: string | undefined): boolean {
+  return matchesHost(hostHeader, [SHORT_LINK_HOST, `www.${SHORT_LINK_HOST}`]);
 }
 
 function isApiHostRoute(method: string | undefined, pathname: string): boolean {

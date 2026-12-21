@@ -11,7 +11,9 @@ const mockRequest = vi.fn();
 const boardseshBetaListSpy = vi.fn();
 
 const viewer = vi.hoisted(() => ({ status: 'authenticated', token: 'viewer-token' as string | null }));
-vi.mock('next-auth/react', () => ({ useSession: () => ({ status: viewer.status }) }));
+vi.mock('@/app/components/providers/session-provider', () => ({
+  useBrowserSession: () => ({ status: viewer.status }),
+}));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: viewer.token }) }));
 
 vi.mock('react-i18next', () => ({

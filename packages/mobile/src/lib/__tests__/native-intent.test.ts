@@ -36,6 +36,15 @@ describe('redirectSystemPath', () => {
     expect(redirectSystemPath({ path: JOIN_LINK, initial: true })).toBe(JOIN_LINK);
   });
 
+  it.each([true, false])('routes short links before Expo treats a board code as a slug (initial=%s)', (initial) => {
+    const path = 'https://bse.sh/b/7Kp3mQ2x';
+    expect(redirectSystemPath({ path, initial })).toBe('/shared/b/7Kp3mQ2x');
+    expect(redirectSystemPath({ path: `${path}?invite=secret#fragment`, initial })).toBe('/shared/b/7Kp3mQ2x');
+    expect(redirectSystemPath({ path: `${path}/x`, initial })).toBe('/shared/invalid/link');
+    const ordinary = 'https://www.boardsesh.com/b/7Kp3mQ2x';
+    expect(redirectSystemPath({ path: ordinary, initial })).toBe(ordinary);
+  });
+
   it.each([
     'https://www.boardsesh.com/playlists/5d3b1c7e-2a4f-4f0e-9d53-6f1a2b3c4d5e',
     'https://www.boardsesh.com/es/playlists/5d3b1c7e-2a4f-4f0e-9d53-6f1a2b3c4d5e',
@@ -200,6 +209,11 @@ describe('isolated story deep links before consent', () => {
       expect(redirectSystemPath({ path, initial: false })).toBe('');
       expect(consumeConsentDestination()).toBe(path);
     }
+  });
+
+  it('keeps the short-link destination through consent', () => {
+    expect(redirectSystemPath({ path: 'https://bse.sh/c/7Kp3mQ2x', initial: true })).toBe('/');
+    expect(consumeConsentDestination()).toBe('/shared/c/7Kp3mQ2x');
   });
 
   it('does not bypass consent in production', () => {

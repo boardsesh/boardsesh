@@ -9,6 +9,7 @@ const track = vi.fn();
 const shareLink = vi.fn(() => Promise.resolve('shared'));
 
 vi.mock('expo-router', () => ({ useRouter: () => router }));
+vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../../lib/analytics', () => ({ track: (...args: unknown[]) => track(...args) }));
 vi.mock('../../../../lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
