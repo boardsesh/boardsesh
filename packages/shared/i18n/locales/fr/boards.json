@@ -224,6 +224,43 @@
       "hours": "Horaires",
       "hoursPlaceholder": "Lun-Ven 10h-22h, Sam-Dim 9h-20h"
     },
+    "gymPicksEditor": {
+      "screenTitle": "Première fois ici ?",
+      "footer_one": "{{count, number}} sélection. Les grimpeurs qui découvrent sa board la voient.",
+      "footer_other": "{{count, number}} sélections. Les grimpeurs qui découvrent ces boards les voient dans cet ordre.",
+      "emptyBody": "Choisissez des playlists publiques pour les grimpeurs qui découvrent vos boards. Ils les voient dans l'ordre fixé ici.",
+      "addList": "Ajouter une playlist",
+      "privateNow": "Privée désormais",
+      "privateLine": "Masquée pour les grimpeurs jusqu'à ce qu'elle redevienne publique.",
+      "climbCount_one": "{{count, number}} bloc",
+      "climbCount_other": "{{count, number}} blocs",
+      "angle": "{{angle}}°",
+      "partialFit": "{{fit, number}} sur {{total, number}} s'allument sur cette board",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "remove": "Retirer",
+      "rowActions": "Actions pour {{name}}",
+      "loadError": "Impossible de charger vos sélections.",
+      "retry": "Réessayer",
+      "sheet": {
+        "boardStepTitle": "Quelle board ?",
+        "listStepTitle": "Playlists pour {{board}}",
+        "searchPlaceholder": "Rechercher des playlists publiques",
+        "clearSearch": "Effacer la recherche",
+        "picked": "Choisie",
+        "optionMeta": "{{creator}} · {{climbs}}",
+        "noOptions": "Aucune playlist publique ne convient encore à cette board. Rendez la vôtre publique depuis sa page.",
+        "noBoards": "Ajoutez d'abord une board à votre salle."
+      },
+      "errors": {
+        "limit": "Vous pouvez choisir jusqu'à 50 playlists. Retirez-en une pour en ajouter une autre.",
+        "closed": "Les sélections de salle ne sont pas encore ouvertes à votre salle.",
+        "rateLimited": "Beaucoup de changements d'un coup. Attendez une minute, puis réessayez.",
+        "notPublic": "Cette playlist n'est plus publique, les grimpeurs ne peuvent donc pas l'ouvrir.",
+        "doesNotFit": "Aucun bloc de cette playlist ne s'allume sur cette board.",
+        "generic": "Impossible d'enregistrer vos sélections. Réessayez."
+      }
+    },
     "manage": {
       "ownedHeader": "Ajoutées par toi",
       "followingHeader": "Abonnements",

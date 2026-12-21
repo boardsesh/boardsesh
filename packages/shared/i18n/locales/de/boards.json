@@ -224,6 +224,43 @@
       "hours": "Öffnungszeiten",
       "hoursPlaceholder": "Mo-Fr 10-22, Sa-So 9-20"
     },
+    "gymPicksEditor": {
+      "screenTitle": "Neu hier?",
+      "footer_one": "{{count, number}} Auswahl. Kletterer*innen, die neu an seinem Board sind, sehen sie.",
+      "footer_other": "{{count, number}} Auswahlen. Kletterer*innen, die neu an diesen Boards sind, sehen sie in dieser Reihenfolge.",
+      "emptyBody": "Wähl öffentliche Playlists für Kletterer*innen, die neu an deinen Boards sind. Sie sehen sie in der Reihenfolge, die du hier festlegst.",
+      "addList": "Playlist hinzufügen",
+      "privateNow": "Jetzt privat",
+      "privateLine": "Für Kletterer*innen verborgen, bis sie wieder öffentlich ist.",
+      "climbCount_one": "{{count, number}} Boulder",
+      "climbCount_other": "{{count, number}} Boulder",
+      "angle": "{{angle}}°",
+      "partialFit": "{{fit, number}} von {{total, number}} leuchten auf diesem Board",
+      "moveUp": "Nach oben",
+      "moveDown": "Nach unten",
+      "remove": "Entfernen",
+      "rowActions": "Aktionen für {{name}}",
+      "loadError": "Deine Auswahl ließ sich nicht laden.",
+      "retry": "Nochmal versuchen",
+      "sheet": {
+        "boardStepTitle": "Welches Board?",
+        "listStepTitle": "Playlists für {{board}}",
+        "searchPlaceholder": "Öffentliche Playlists suchen",
+        "clearSearch": "Suche löschen",
+        "picked": "Ausgewählt",
+        "optionMeta": "{{creator}} · {{climbs}}",
+        "noOptions": "Noch passt keine öffentliche Playlist zu diesem Board. Mach deine über ihre Seite öffentlich.",
+        "noBoards": "Füg deiner Halle zuerst ein Board hinzu."
+      },
+      "errors": {
+        "limit": "Du kannst bis zu 50 Playlists auswählen. Entferne eine, um eine andere hinzuzufügen.",
+        "closed": "Die Hallenauswahl ist für deine Halle noch nicht freigeschaltet.",
+        "rateLimited": "Viele Änderungen auf einmal. Warte eine Minute und versuch es dann nochmal.",
+        "notPublic": "Diese Playlist ist nicht mehr öffentlich, Kletterer*innen können sie also nicht öffnen.",
+        "doesNotFit": "Keiner der Boulder dieser Playlist leuchtet auf diesem Board.",
+        "generic": "Deine Auswahl ließ sich nicht speichern. Versuch es nochmal."
+      }
+    },
     "manage": {
       "ownedHeader": "Von dir hinzugefügt",
       "followingHeader": "Du folgst",
