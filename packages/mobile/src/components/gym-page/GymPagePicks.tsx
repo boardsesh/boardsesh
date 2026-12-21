@@ -7,6 +7,7 @@ import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { GymPickRow } from '@boardsesh/graphql/operations';
 import { useGymPicks } from '../../lib/graphql/hooks/use-gym-picks';
+import { climbsGymPicks } from '../../lib/gym-picks/climbs-gym-picks';
 import { useGymPicksDismissed } from '../../lib/gym-picks/gym-picks-dismissed';
 import { useGymPicksEditingEnabled, useGymPicksEnabled } from '../../lib/gym-picks/gym-picks-flags';
 import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
@@ -15,7 +16,7 @@ import { useToast } from '../../providers/toast-provider';
 import { GymPicksDismissButton } from '../gym-picks/GymPicksDismissButton';
 import { GymPicksShelf } from '../gym-picks/GymPicksShelf';
 import { TextAction } from '../TextAction';
-import { gymPicksSectionFor, type GymPicksSection } from './gym-picks-section';
+import { canRestoreGymPicks, gymPicksSectionFor, type GymPicksSection } from './gym-picks-section';
 import { gymPicksHref, type GymPageStack } from './gym-page-route';
 
 export type GymPagePicksProps = {
@@ -77,7 +78,7 @@ export type GymPagePicks = {
   section: GymPicksSection | null;
   /** What the section draws with; one object, so its cell re-renders only when a pick changes. */
   props: GymPagePicksProps;
-  /** The ⋯ menu's "Show New here? lists": only while this climber has hidden a shelf with picks in it. */
+  /** The ⋯ menu's "Show New here? lists": only while this viewer has hidden a shelf with picks in it. */
   restore: (() => void) | undefined;
   refetch: () => void;
 };
@@ -138,7 +139,13 @@ export function useGymPagePicks({
     () => ({ picks, gymName, onOpenPick, onEdit, onAdd, onDismiss }),
     [picks, gymName, onOpenPick, onEdit, onAdd, onDismiss],
   );
-  const canRestore = enabled && !isStaff && dismissed && picks.length > 0;
+  const canRestore = canRestoreGymPicks({
+    enabled,
+    dismissed,
+    isStaff,
+    pickCount: picks.length,
+    climberPickCount: isStaff ? climbsGymPicks(picks, null).length : picks.length,
+  });
   const refetchPicks = useCallback(() => void refetch(), [refetch]);
   return { section, props, restore: canRestore ? restore : undefined, refetch: refetchPicks };
 }

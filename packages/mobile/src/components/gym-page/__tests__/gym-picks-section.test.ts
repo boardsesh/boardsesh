@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildGymPageItems, deriveGymPageViewModel, type GymPageGym } from '../gym-page-view-model';
-import { gymPicksSectionFor, type GymPicksSectionInput } from '../gym-picks-section';
+import { canRestoreGymPicks, gymPicksSectionFor, type GymPicksSectionInput } from '../gym-picks-section';
 
 function gym(overrides: Partial<GymPageGym> = {}): GymPageGym {
   return {
@@ -124,5 +124,23 @@ describe('buildGymPageItems: New here?', () => {
     const model = deriveGymPageViewModel(gym(), CLIMBER);
     const items = buildGymPageItems({ model, boards, boardsState: 'ready', canReport: false });
     expect(items.map((item) => item.kind)).toEqual(['top', 'boardsHeader', 'board']);
+  });
+});
+
+describe('canRestoreGymPicks', () => {
+  const hidden = { enabled: true, dismissed: true, isStaff: false, pickCount: 2, climberPickCount: 2 };
+
+  it('offers the row to a climber who hid a shelf with picks in it', () => {
+    expect(canRestoreGymPicks(hidden)).toBe(true);
+    expect(canRestoreGymPicks({ ...hidden, dismissed: false })).toBe(false);
+    expect(canRestoreGymPicks({ ...hidden, pickCount: 0, climberPickCount: 0 })).toBe(false);
+    expect(canRestoreGymPicks({ ...hidden, enabled: false })).toBe(false);
+  });
+
+  // Staff hide the shelf from Climbs, whose toast points at this menu.
+  it('offers it to staff who hid the Climbs shelf, by the picks they get there as a climber', () => {
+    expect(canRestoreGymPicks({ ...hidden, isStaff: true })).toBe(true);
+    expect(canRestoreGymPicks({ ...hidden, isStaff: true, climberPickCount: 0 })).toBe(false);
+    expect(canRestoreGymPicks({ ...hidden, isStaff: true, dismissed: false })).toBe(false);
   });
 });
