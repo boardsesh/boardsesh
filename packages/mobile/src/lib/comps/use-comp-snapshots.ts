@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BOARD_COMP_SUBSCRIPTION,
@@ -44,7 +44,10 @@ function useSnapshotResult(entry: CompSnapshotEntry | undefined) {
  * `boardComp` query (cached, so a revisit paints at once), then the public
  * `boardComp` stream keeps it current. `snapshot` is null when the board has no
  * comp the caller may read. `serverNow()` reads the server's clock, for
- * countdowns. Pass `enabled: false` while the `gym-comps` flag is off.
+ * countdowns. `fresh` is true once this hook's own stream has answered since it
+ * last (re)subscribed: a cached copy (another screen's, or this stream's from
+ * before a dropped socket) is not. Pass `enabled: false` while the `gym-comps`
+ * flag is off.
  */
 export function useBoardComp(boardUuid: string | null | undefined, options: { enabled: boolean }) {
   const queryClient = useQueryClient();
@@ -57,28 +60,45 @@ export function useBoardComp(boardUuid: string | null | undefined, options: { en
       ),
     enabled,
   });
+  // The stream run that has heard from the server since it (re)subscribed.
+  // Each run has its own token, cleared when the run ends, so a token can only
+  // ever be the current run's.
+  const [freshRun, setFreshRun] = useState<object | null>(null);
 
   useEffect(() => {
     if (!enabled || !boardUuid) {
       return;
     }
     const key = boardCompQueryKey(boardUuid);
-    return openCompSnapshotStream({
+    const run = {};
+    const clearRun = () => setFreshRun((current) => (current === run ? null : current));
+    const closeStream = openCompSnapshotStream({
       query: BOARD_COMP_SUBSCRIPTION,
       variables: { boardUuid },
       field: 'boardComp',
-      onSnapshot: (snapshot, receivedAtMs) =>
+      onSnapshot: (snapshot, receivedAtMs) => {
         queryClient.setQueryData<CompSnapshotEntry>(key, (current) =>
           mergeSnapshotEntry(current, snapshot, receivedAtMs),
-        ),
-      onGone: () => queryClient.setQueryData<CompSnapshotEntry>(key, EMPTY_COMP_SNAPSHOT_ENTRY),
+        );
+        setFreshRun(run);
+      },
+      onGone: () => {
+        queryClient.setQueryData<CompSnapshotEntry>(key, EMPTY_COMP_SNAPSHOT_ENTRY);
+        setFreshRun(run);
+      },
+      onStale: clearRun,
     });
+    return () => {
+      closeStream();
+      clearRun();
+    };
   }, [boardUuid, enabled, queryClient]);
 
   const result = useSnapshotResult(query.data);
+  const fresh = enabled && freshRun !== null;
   return useMemo(
-    () => ({ ...result, isLoading: query.isLoading, error: query.error }),
-    [result, query.isLoading, query.error],
+    () => ({ ...result, isLoading: query.isLoading, error: query.error, fresh }),
+    [result, query.isLoading, query.error, fresh],
   );
 }
 

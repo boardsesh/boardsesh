@@ -8,42 +8,15 @@ import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
+import { CompLives } from '../comp-setup/CompLives';
 import { useCompRowMenu } from '../comp-setup/CompRowMenu';
 import { padName, reasonText } from './judge-pad-copy';
 
-// The pieces of the judge pad: lives as discs, the climber up now, the queue
+// The pieces of the judge pad: the climber up now with their lives, the queue
 // behind them, the waiting banner and one row of the tap history.
 
+/** The judge reads lives at arm's length: bigger discs than the Comp screen's. */
 const DISC_SIZE = 18;
-
-/** Filled discs for lives left, hollow for lives lost. Read as one sentence. */
-export const LivesDiscs = memo(function LivesDiscs({ livesLeft, lives }: { livesLeft: number; lives: number }) {
-  const { t } = useTranslation('comps');
-  const { brandColors, systemColors } = useTheme();
-  const discs = Array.from({ length: Math.max(lives, livesLeft) }, (_, index) => index < livesLeft);
-  return (
-    <View
-      style={styles.discs}
-      accessible
-      accessibilityLabel={t('pad.livesLeft', { count: livesLeft, total: lives })}
-      testID="judge-pad-lives"
-    >
-      {discs.map((filled, index) => (
-        <View
-          // Discs never reorder: the index is the identity.
-          // oxlint-disable-next-line react/no-array-index-key
-          key={index}
-          style={[
-            styles.disc,
-            filled
-              ? { backgroundColor: brandColors.primary, borderColor: brandColors.primary }
-              : { borderColor: systemColors.tertiaryLabel },
-          ]}
-        />
-      ))}
-    </View>
-  );
-});
 
 type UpNowCardProps = {
   entrant: PadEntrant | null;
@@ -85,7 +58,11 @@ export const UpNowCard = memo(function UpNowCard({ entrant, emptyLine, onWithdra
             {name}
           </Text>
           <View style={styles.livesRow}>
-            <LivesDiscs livesLeft={entrant.livesLeft} lives={entrant.lives} />
+            <CompLives
+              lives={{ left: entrant.livesLeft, total: entrant.lives }}
+              size={DISC_SIZE}
+              testID="judge-pad-lives"
+            />
             {entrant.livesLeft === 1 ? <StatusPill label={t('pad.lastLife')} tone="warning" /> : null}
           </View>
           <Text variant="subheadline" tone="secondary">
@@ -213,8 +190,6 @@ export const TapRow = memo(function TapRow({ row, onUndo }: TapRowProps) {
 });
 
 const styles = StyleSheet.create({
-  discs: { flexDirection: 'row', gap: spacing[2], alignItems: 'center' },
-  disc: { width: DISC_SIZE, height: DISC_SIZE, borderRadius: DISC_SIZE / 2, borderWidth: 2 },
   card: { borderRadius: borderRadius.lg, padding: spacing[4], gap: spacing[2] },
   cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 28 },
   cardBody: { gap: spacing[2] },

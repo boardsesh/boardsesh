@@ -1123,7 +1123,10 @@
       "switchBoard": "Switch board",
       "youAreOn": "You're on {{board}}",
       "switchBoardHint": "Switches to {{board}}. This climb stays open.",
-      "switchBoardPickerHint": "Opens your boards"
+      "switchBoardPickerHint": "Opens your boards",
+      "compOnBoard": "Comp on this board",
+      "compBoardBusy": "Boardsesh won't light it until the comp takes a break",
+      "compHint": "Shows the comp and when the board is free"
     },
     "setActive": "Set active",
     "paneEmpty": {

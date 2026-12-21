@@ -51,6 +51,7 @@ vi.mock('react-native', () => ({
   View: passthrough,
   ScrollView: passthrough,
   KeyboardAvoidingView: passthrough,
+  Pressable: passthrough,
   Text: passthrough,
   useWindowDimensions: () => ({ width: 430, height: 932, scale: 3, fontScale: 1 }),
   PlatformColor: (name: string) => name,
@@ -64,7 +65,10 @@ vi.mock('expo-router', () => ({ useSegments: () => ['dev', 'stories', '[id]'] })
 vi.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
+  I18nextProvider: passthrough,
 }));
+// A story that draws another locale clones the app's instance (slice 7).
+vi.mock('../../../lib/i18n', () => ({ i18n: { cloneInstance: () => ({}) } }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({
     data,
@@ -108,11 +112,43 @@ vi.mock('../../../components/ClimbListThumbnail', () => ({ ClimbListThumbnail: (
 vi.mock('../../../components/StatusPill', () => ({ StatusPill: () => null }));
 vi.mock('../../../components/EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('../../../components/TextAction', () => ({ TextAction: () => null }));
-vi.mock('../../../components/ShelfHeader', () => ({ ShelfSection: passthrough }));
+vi.mock('../../../components/ShelfHeader', () => ({ SHELF_SECTION_GAP: 28, ShelfSection: passthrough }));
 // The console's rows and the lighting card's switch (slice 6).
 vi.mock('../../../components/ArtRow', () => ({ ArtRow: () => null }));
 vi.mock('../../../components/InsetGroupedActionRow', () => ({ InsetGroupedActionRow: () => null }));
 vi.mock('../../../components/SwitchRow', () => ({ SwitchRow: () => null }));
+// The climber's sheets and the Climbs capsule's swipe (slice 7).
+vi.mock('../../../components/ModalSheet', () => ({
+  ModalSheet: ({ header, children }: Children & { header?: ReactNode }) => createElement('div', null, header, children),
+}));
+vi.mock('../../../components/AccessibleBottomSheetTextInput', () => ({
+  AccessibleBottomSheetTextInput: () => null,
+}));
+vi.mock('react-native-reanimated', () => ({
+  default: { View: passthrough },
+  FadeIn: { duration: () => ({}) },
+  useReducedMotion: () => false,
+}));
+// The capsule's native glass shell; its width rule is the real one.
+vi.mock('../../../components/queue-control/HeaderStatusCapsule', async () => {
+  const { useContext } = await vi.importActual<typeof import('react')>('react');
+  const { NativeTitleMaxWidthContext } = await vi.importActual<
+    typeof import('../../../components/chrome/native-header-action-context')
+  >('../../../components/chrome/native-header-action-context');
+  const headerCapsuleCompact = (width: number | undefined) => width != null && width < 100;
+  return {
+    HeaderStatusCapsule: passthrough,
+    headerCapsuleCompact,
+    useHeaderCapsuleCompact: () => headerCapsuleCompact(useContext(NativeTitleMaxWidthContext)),
+  };
+});
+vi.mock('../../../components/queue-control/WallCapsuleSwipe', () => ({ WallCapsuleSwipe: passthrough }));
+vi.mock('../../../components/queue-control/use-wall-capsule-dismiss', () => ({
+  useWallCapsuleDismiss: () => ({ consumePanned: () => false, dismiss: () => {}, gesture: null, animatedStyle: null }),
+}));
+// The wall button draws its glow on the GPU: a stand-in, so the comp wall
+// button stories test their own models (slice 7).
+vi.mock('../../../components/play-drawer/WallControlButton', () => ({ WallControlButton: () => null }));
 // The notice card's Dismiss (the console's conflict story).
 vi.mock('../../../components/Button', () => ({ Button: () => null }));
 vi.mock('../../../components/InsetGroupedList', () => ({
@@ -147,6 +183,32 @@ describe('comp stories', () => {
         'comp-follower-card--board-taken',
       ]),
     );
+  });
+
+  it("finds the climber's stories (slice 7), the Comp screen's among them", () => {
+    expect(registry.map((entry) => entry.id)).toEqual(
+      expect.arrayContaining([
+        'comp-watch-view--live',
+        'comp-watch-view--upcoming',
+        'comp-watch-view--finished',
+        'comp-watch-view--last-life',
+        'comp-lead-up-capsule--week',
+        'comp-lead-up-capsule--longest',
+        'comp-sheet--live',
+        'comp-join-sheet--consent',
+        'comp-wall-button--comp-state',
+      ]),
+    );
+  });
+
+  it('draws the Comp screen only because the story root supplies bottom-chrome metrics', () => {
+    const watch = registry.find((entry) => entry.id === 'comp-watch-view--live');
+    // Without the provider the hook's dev-build throw fires, as it did before the fix.
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => render(<>{watch?.story.render({ onReady: () => {}, onError: () => {} })}</>)).toThrow(
+      /BottomChromeMetricsProvider/,
+    );
+    vi.mocked(console.error).mockRestore();
   });
 
   it.each(registry.map((entry) => [entry.id, entry] as const))('%s renders under the story root', (_id, entry) => {

@@ -1123,7 +1123,10 @@
       "switchBoard": "Cambia pannello",
       "youAreOn": "Ora in uso: {{board}}",
       "switchBoardHint": "Passa a {{board}}. Questo blocco resta aperto.",
-      "switchBoardPickerHint": "Apre i tuoi pannelli"
+      "switchBoardPickerHint": "Apre i tuoi pannelli",
+      "compOnBoard": "Gara su questo pannello",
+      "compBoardBusy": "Boardsesh non lo illuminerà finché la gara non fa una pausa",
+      "compHint": "Mostra la gara e quando il pannello è libero"
     },
     "setActive": "Imposta attivo",
     "paneEmpty": {

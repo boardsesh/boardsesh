@@ -38,6 +38,7 @@ vi.mock('react-native-reanimated', () => ({
   withTiming: (value: number) => value,
 }));
 vi.mock('expo-router', () => ({ useIsFocused: () => cfg.isFocused }));
+vi.mock('../../comp-climber/CompSheetHost', () => ({ CompSheetHost: () => null }));
 vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 4: 16 } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-native-safe-area-context', () => ({

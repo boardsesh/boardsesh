@@ -1123,7 +1123,10 @@
       "switchBoard": "Changer de board",
       "youAreOn": "Tu es sur {{board}}",
       "switchBoardHint": "Passe à {{board}}. Ce bloc reste ouvert.",
-      "switchBoardPickerHint": "Ouvre tes boards"
+      "switchBoardPickerHint": "Ouvre tes boards",
+      "compOnBoard": "Compétition sur cette board",
+      "compBoardBusy": "Boardsesh ne l'allumera pas avant la prochaine pause de la compétition",
+      "compHint": "Affiche la compétition et quand la board est libre"
     },
     "setActive": "Activer",
     "paneEmpty": {

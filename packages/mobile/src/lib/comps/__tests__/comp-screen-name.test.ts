@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SCREEN_NAME_MAX_LENGTH, screenNameCounter, screenNameLength, screenNameProblem } from '../comp-screen-name';
+import {
+  SCREEN_NAME_MAX_LENGTH,
+  screenNameCounter,
+  screenNameLength,
+  screenNameProblem,
+  suggestedScreenName,
+} from '../comp-screen-name';
 
 describe('screen name limit', () => {
   it('is the 16 characters the database allows', () => {
@@ -18,6 +24,17 @@ describe('screen name limit', () => {
   ] as const)('%j is %d characters (%s)', (name, length, problem) => {
     expect(screenNameLength(name)).toBe(length);
     expect(screenNameProblem(name)).toBe(problem);
+  });
+
+  it.each([
+    [undefined, ''],
+    [null, ''],
+    ['  Mia Jansen  ', 'Mia Jansen'],
+    ['Alexandria Okafor', 'Alexandria Okafo'],
+    ['Fifteen chars a 🧗‍♀️', 'Fifteen chars a'],
+  ] as const)('suggests %j as %j so the join sheet opens ready to join', (displayName, suggested) => {
+    expect(suggestedScreenName(displayName)).toBe(suggested);
+    expect(screenNameProblem(suggested)).toBe(suggested === '' ? 'empty' : null);
   });
 
   it('counts up to the limit for the field', () => {

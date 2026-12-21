@@ -26,3 +26,14 @@ export function screenNameCounter(screenName: string): { used: number; max: numb
   const used = screenNameLength(screenName);
   return { used, max: SCREEN_NAME_MAX_LENGTH, over: used > SCREEN_NAME_MAX_LENGTH };
 }
+
+/**
+ * The join sheet's starting name: the climber's display name, cut to the limit
+ * when it is longer, so the sheet opens ready to join.
+ */
+export function suggestedScreenName(displayName: string | null | undefined): string {
+  return Array.from((displayName ?? '').trim())
+    .slice(0, SCREEN_NAME_MAX_LENGTH)
+    .join('')
+    .trim();
+}

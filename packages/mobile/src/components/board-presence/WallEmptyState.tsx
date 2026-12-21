@@ -10,6 +10,7 @@ import { useSprayWallLedsEnabled } from '../../lib/spray/use-spray-wall-leds-ena
 import { hapticSelection } from '../../lib/haptics';
 import { trackBoardConnectTapped } from '../../lib/analytics-board-connect';
 import { spacing } from '../../theme/tokens';
+import { holdBoardForComp } from '../../lib/comps/comp-board-hold';
 
 /**
  * The Wall display's empty state — a FALLBACK only. Board presence binds for
@@ -51,7 +52,8 @@ function WallEmptyStateComponent() {
 
   const handleConnect = useCallback(() => {
     hapticSelection();
-    if (!bluetooth) {
+    // A comp holds the board (slice 7 of #8916): the Comp sheet, and no connect.
+    if (!bluetooth || holdBoardForComp()) {
       return;
     }
     trackBoardConnectTapped({ surface: 'wall_empty_state', boardName: bluetooth.boardName, reconnect: false });
@@ -62,7 +64,9 @@ function WallEmptyStateComponent() {
   // `takeVirtualWall` fires its own hapticLight with the "You've got the wall"
   // toast. A second buzz on the same tap reads as a stutter.
   const handleTakeWall = useCallback(() => {
-    takeVirtualWall?.();
+    if (!holdBoardForComp()) {
+      takeVirtualWall?.();
+    }
   }, [takeVirtualWall]);
 
   // `ledless` comes from the stored board rather than the Bluetooth context, so

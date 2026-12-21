@@ -15,6 +15,9 @@ export const STORY_COMP_GYM_UUID = 'story-gym-klimmuur';
 
 const STORY_CATEGORY_UUID = 'story-comp-category-open';
 
+/** Winter ladder's start, Sat 16 Jan 2027 at 18:00 UTC: the comp, its first category and every story agree. */
+export const STORY_COMP_STARTS_AT = '2027-01-16T18:00:00.000Z';
+
 const GRADE_LABELS = ['V3', 'V4', 'V5', 'V6', 'V7'];
 
 export const STORY_COMP_RUNGS: CompSetupRung[] = [
@@ -70,7 +73,8 @@ export const STORY_COMP_CATEGORY: CompSetupCategory = {
   format: 'ladder_knockout',
   status: 'draft',
   position: 1,
-  plannedStartAt: '2027-01-16T18:30:00.000Z',
+  // The first category opens the comp.
+  plannedStartAt: STORY_COMP_STARTS_AT,
   revision: 4,
   divisions: [
     { uuid: 'story-division-open', name: 'Open', startRungPosition: 1, position: 1 },
@@ -89,7 +93,7 @@ export const STORY_COMP_SETUP: CompSetup = {
   name: 'Winter ladder',
   description: null,
   registrationUrl: 'https://example.com/winter-ladder',
-  startsAt: '2027-01-16T18:00:00.000Z',
+  startsAt: STORY_COMP_STARTS_AT,
   status: 'draft',
   revision: 7,
   viewerRole: 'host',
@@ -129,7 +133,7 @@ export const STORY_GYM_COMPS: CompSummary[] = [
     boardUuid: STORY_BOARD.uuid,
     boardName: STORY_BOARD.name,
     name: 'Winter ladder',
-    startsAt: '2027-01-16T18:00:00.000Z',
+    startsAt: STORY_COMP_STARTS_AT,
     status: 'scheduled',
     categoryCount: 2,
     viewerRole: 'host',

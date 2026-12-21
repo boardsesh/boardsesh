@@ -32,8 +32,6 @@ import { MaterialTopAppBar } from '../chrome/MaterialTopAppBar';
 import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { GradeRangeRail, type GradeRailChange } from '../grade';
 import { UserAvatarToolbarAction } from '../user-drawer/UserAvatarToolbarAction';
-import { WallStatusCapsule } from '../queue-control/WallStatusCapsule';
-import { BoardHeldCapsule } from '../queue-control/BoardHeldCapsule';
 import { useOwedDropAnnouncement } from '../queue-control/bar-bulb-tap';
 import { useBoardConnectionState } from '../ble/use-board-connection-state';
 import { useTabChrome } from '../../hooks/use-bottom-accessory';
@@ -48,6 +46,7 @@ import {
 } from '../../lib/wall-capsule-dismissal-store';
 import { useWallCapsuleHistoryAge } from '../queue-control/use-wall-capsule-history-age';
 import { resolveClimbsHeaderCapsule, type TrustedWallClimb } from './climbs-header-capsule';
+import { useClimbsCapsuleNode } from './use-climbs-capsule-node';
 import { useActiveClimbUuid } from '../../providers/queue-provider';
 import { addErrorBreadcrumb } from '../../lib/error-reporting';
 import { FilterButton } from './FilterButton';
@@ -245,33 +244,13 @@ function ClimbTopChromeComponent({
     [settledWall],
   );
   const ledless = useSettledHeaderValue(liveLedless);
-  const wallCapsule = useMemo(() => {
-    if (headerCapsule === null) {
-      return undefined;
-    }
-    if (headerCapsule.kind === 'held') {
-      return (
-        <BoardHeldCapsule
-          ledless={ledless}
-          dismiss={
-            headerCapsule.wall
-              ? { occurrenceKey: headerCapsule.wall.occurrenceKey, onDismiss: handleDismissWallCapsule }
-              : undefined
-          }
-        />
-      );
-    }
-    return (
-      <WallStatusCapsule
-        boardId={headerCapsule.wall.boardId}
-        climb={headerCapsule.wall.climb}
-        boardName={boardName}
-        presentation={headerCapsule.presentation}
-        occurrenceKey={headerCapsule.wall.occurrenceKey}
-        onDismiss={handleDismissWallCapsule}
-      />
-    );
-  }, [headerCapsule, boardName, handleDismissWallCapsule, ledless]);
+  // The held or wall capsule, else the board's comp lead-up (slice 7 of #8916).
+  const wallCapsule = useClimbsCapsuleNode({
+    headerCapsule,
+    boardName,
+    ledless,
+    onDismissWall: handleDismissWallCapsule,
+  });
   // The climb on the wall is in the header, in either skin.
   const hasWallCapsule = settledWall !== null;
   const loggedWallCapsuleRef = useRef(false);

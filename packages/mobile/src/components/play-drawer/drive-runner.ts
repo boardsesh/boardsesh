@@ -1,4 +1,5 @@
 import type { DriveModeStartedBy } from '@boardsesh/analytics';
+import { holdBoardForComp } from '../../lib/comps/comp-board-hold';
 import type { KeepLightingPlan } from '../../lib/keep-lighting';
 import { enterDriveMode, exitDriveMode, getDriveMode, makeDriveOpenEnded } from './drive-mode-store';
 import type { DriveStartOutcome } from './use-wall-control';
@@ -35,7 +36,10 @@ export type StartDriveInput = {
  * Start driving the wall (#7113), in this order:
  *
  * 1. Refuse where the control offers no swipe or a drive is already on
- *    (`unavailable`). During Put on board's keep-lighting window the drive
+ *    (`unavailable`), or where a comp holds the board this phone holds
+ *    (`unavailable`, and the Comp sheet; slice 7 of #8916). A board the
+ *    control only points at is checked by the connect, which refuses the same
+ *    way. During Put on board's keep-lighting window the drive
  *    goes on with no end instead (`started`): the climb goes up first if it
  *    isn't lit, as below. Refuse where a
  *    crewmate holds the board (`held_by_crew`): their phone holds it, so there
@@ -54,6 +58,9 @@ export type StartDriveInput = {
  */
 export function startDrive(input: StartDriveInput): DriveStartOutcome {
   if (input.model.swipeAction !== 'drive') {
+    return 'unavailable';
+  }
+  if (input.model.holder === 'self' && holdBoardForComp()) {
     return 'unavailable';
   }
   // Read synchronously: two starts in one frame (a swipe and the screen-reader

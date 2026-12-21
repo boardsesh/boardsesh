@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { getBoardCapabilities, toBoardName, boardSupportsMirroring } from '@boardsesh/board-config';
 import { bluetoothTransport } from '../ble/transport-runtime';
 import { nativeBleSupportsBoard } from '../ble/adapter-factory';
-import { trackBoardConnectTapped } from '../analytics-board-connect';
 import { captureToSentry } from '../sentry';
 import { requestedBoardRenderMode, useBoardRenderSettings } from '../board-render-settings';
 import { resolveClimbRenderBoard } from '../boards/climb-render-board';
@@ -17,6 +16,7 @@ import { buildAndroidCardPayload } from './android-card-payload';
 import { useLiveActivity } from './use-live-activity';
 import { LiveActivityRestTimerSync } from './live-activity-rest-timer';
 import { LiveActivityLightingSync } from './live-activity-lighting';
+import { reconnectFromNotification } from './notification-reconnect';
 import { getDriveMode, isDriveWindowDue, stopDrivingForLink } from '../../components/play-drawer/drive-mode-store';
 import {
   addWidgetMirrorListener,
@@ -270,20 +270,7 @@ export function LiveActivityBridge({ boardName, layoutId, sizeId, setIds }: Live
         return;
       }
       if (event.action === 'reconnect') {
-        // Bluetooth Connection Success / Failed record the outcome a few hundred
-        // ms later. The tap is tracked too, like every other connect control
-        // (#5654): one that dies at a blocked permission or a radio that's off
-        // never reaches either outcome event.
-        const reconnectSerial = bluetoothCtx.reconnectSerialForCurrentBoard ?? undefined;
-        const reconnectDeviceId = bluetoothCtx.reconnectDeviceIdForCurrentBoard ?? undefined;
-        trackBoardConnectTapped({
-          surface: 'notification',
-          boardName: bluetoothCtx.boardName,
-          reconnect: reconnectSerial !== undefined || reconnectDeviceId !== undefined,
-        });
-        bluetoothCtx.armUndoWallChangeToast();
-        // By serial (Aurora) or device id (MoonBoard); neither → adapter picker.
-        void bluetoothCtx.connect(undefined, undefined, reconnectSerial, reconnectDeviceId);
+        reconnectFromNotification(bluetoothCtx);
       } else if (event.action === 'stopDriving' && isDriveStillOn()) {
         stopDrivingForLink();
       } else if (event.action === 'reassert' || event.action === 'stopDriving') {

@@ -1123,7 +1123,10 @@
       "switchBoard": "Cambiar de plafón",
       "youAreOn": "Estás en {{board}}",
       "switchBoardHint": "Cambia a {{board}}. Este bloque sigue abierto.",
-      "switchBoardPickerHint": "Abre tus plafones"
+      "switchBoardPickerHint": "Abre tus plafones",
+      "compOnBoard": "Competición en este plafón",
+      "compBoardBusy": "Boardsesh no lo encenderá hasta que la competición haga una pausa",
+      "compHint": "Muestra la competición y cuándo queda libre el plafón"
     },
     "setActive": "Activar",
     "paneEmpty": {

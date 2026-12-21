@@ -12,6 +12,7 @@ import { useAssistiveTechnologyEnabled } from '../../hooks/use-assistive-technol
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { spacing } from '../../theme/tokens';
 import { NativeSprayEditorKeyScope, type NativeShortcutCommand } from '../../../modules/spray-editor-input/src/index';
+import { CompSheetHost } from '../comp-climber/CompSheetHost';
 
 /** How long Exit and Settings stay up after the last touch. */
 export const WALL_DISPLAY_CONTROLS_VISIBLE_MS = 4000;
@@ -147,6 +148,8 @@ function WallDisplayScreenComponent() {
         onTouchStart={handleTouchStart}
       >
         <WallScreen />
+        {/* Connecting from the display while a comp holds the board (slice 7 of #8916). */}
+        <CompSheetHost watchable={false} />
         <Animated.View
           pointerEvents="box-none"
           style={[

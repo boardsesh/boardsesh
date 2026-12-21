@@ -42,7 +42,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { configKey, getQueueBoardKey, isClimbOnReachableBoard } from '@boardsesh/queue';
 import type { ClimbQueueItem, PlaylistSuggestionSource } from '@boardsesh/queue';
-import { boardSupportsMirroring } from '@boardsesh/play-view';
+import { boardSupportsMirroring, type ActiveSubDrawer, type TrackLabelModel } from '@boardsesh/play-view';
 import { BoardPresenceClientContext } from '@boardsesh/board-presence-react';
 import {
   formatBoardKindLabel,
@@ -57,7 +57,6 @@ import {
 } from '../../lib/boards/gym-board-for-climb';
 import { useSessionBoardPath } from '../../providers/queue/queue-contexts';
 import { useCrewGymBoardHeld } from '../../lib/boards/use-crew-gym-board-held';
-import type { ActiveSubDrawer, TrackLabelModel } from '@boardsesh/play-view';
 import {
   SHARED_EVENTS,
   wallControlPreviewReason,
@@ -243,11 +242,12 @@ import {
   isWallControlDrawn,
   resolveBoardSheetStatus,
   resolveWallControl,
-  type WallControlState,
   type WallSwitchBoard,
   withLayeredWallControl,
 } from './wall-control';
 import { useWallControl, type DriveStartOutcome } from './use-wall-control';
+import { useCompWallControl } from './use-comp-wall-control';
+import { holdBoardForComp } from '../../lib/comps/comp-board-hold';
 import { useDriveLightingMode, useDriveModePhase, useDrivingStoppedForLink } from './drive-mode-store';
 import { startDrive, startKeepLighting } from './drive-runner';
 import { formatCrewPutUp, useCrewPutUp } from './crew-put-up-store';
@@ -1007,13 +1007,13 @@ export function PlayCore({
     canRelay: canRelayToHolder,
   });
   // A spray wall's connect is taking the wall: no radio and no picker, and the
-  // auto-sender's first send on the hold lights the climb.
+  // auto-sender's first send on the hold lights the climb. A comp's hold stops it.
   const connectLightbulb = useCallback<LightbulbControl['connect']>(
     (surface, climb) => {
       if (!sprayLedWall) {
         return connectRadio(surface, climb);
       }
-      if (lightbulbPressAction !== 'connect') {
+      if (lightbulbPressAction !== 'connect' || holdBoardForComp()) {
         return Promise.resolve(false);
       }
       bluetooth?.takeVirtualWall();
@@ -1705,7 +1705,7 @@ export function PlayCore({
     : null;
   const regrading = usePreviewRegrade(pinnedPreview, renderBoardConfig, setDrawerPreviewItem);
   const wallPending = lightbulbPending || (sharedAction === 'put' && regrading);
-  const wallControl = useMemo(
+  const playerWallControl = useMemo(
     () =>
       withLayeredWallControl(
         resolveWallControl({
@@ -1797,7 +1797,7 @@ export function PlayCore({
       lightWindow,
     ],
   );
-  const wallControlState: WallControlState = wallControl.state;
+  const wallControl = useCompWallControl(playerWallControl, wallControlTarget?.uuid ?? null);
   const displayedClimbIsDraft = displayedClimb?.is_draft === true;
   const supportsMirroring = boardSupportsMirroring(boardName, layoutId);
   const displayedHoldsRevision = displayedClimb?.holdsRevisionNumber ?? null;
@@ -1837,14 +1837,14 @@ export function PlayCore({
         previousNext: playerButtons.previousNext,
         boardControl: playerButtons.boardControl,
         // Switch to {board} keeps the wall button's place, wall or no wall here.
-        boardSwitch: wallControlState === 'switch_board',
+        boardSwitch: wallControl.state === 'switch_board',
         miniPlayerMirrors,
       }),
     [
       supportsMirroring,
       isAnonymous,
       commitButton,
-      wallControlState,
+      wallControl.state,
       workoutOutcome,
       hasBluetooth,
       playerHasWall,
@@ -1863,7 +1863,7 @@ export function PlayCore({
         layout: actionBarLayout,
         boardControl: playerButtons.boardControl,
         hasShare: !displayedClimbIsDraft,
-        wallControlVisible: isPlayDrawerWallControlRendered(actionBarLayout, wallControlState),
+        wallControlVisible: isPlayDrawerWallControlRendered(actionBarLayout, wallControl.state),
         primaryVisible: actionsVisibility.visible.primary,
         secondaryVisible: actionsVisibility.visible.secondary,
       }),
@@ -1871,7 +1871,7 @@ export function PlayCore({
       actionBarLayout,
       playerButtons.boardControl,
       displayedClimbIsDraft,
-      wallControlState,
+      wallControl.state,
       actionsVisibility.visible.primary,
       actionsVisibility.visible.secondary,
     ],
@@ -2609,7 +2609,7 @@ export function PlayCore({
     selfHoldsBoard,
     onKeep: handleBusyWallKeep,
     // Confirmation makes tapAction a noop; the state still names the board move.
-    onPut: wallControlState === 'move_to_board' ? handleMoveToGymBoard : handleBusyWallPut,
+    onPut: wallControl.state === 'move_to_board' ? handleMoveToGymBoard : handleBusyWallPut,
   });
   // A crewmate put a climb up while this phone drives the wall (#7113): "Your
   // crew put up Crimp Ladder" for 4 s where "Only you see this" sits, on that climb.
@@ -3056,7 +3056,7 @@ export function PlayCore({
   // Wall Control Shown: only while the control that asks is drawn: the wall
   // button, or for a connect the bulb (the player's, or the MiniPlayer's
   // standing in for it). Switch to {board} counts (#8510).
-  const wallControlDrawn = !isAnonymous && isWallControlDrawn(actionBarLayout, wallControlState);
+  const wallControlDrawn = !isAnonymous && isWallControlDrawn(actionBarLayout, wallControl.state);
   // The one handler behind every view of the board control: the tap, the
   // hold, and the three events, once each whichever view was used.
   const wallControlHandlers = useWallControl({

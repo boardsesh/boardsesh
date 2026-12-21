@@ -103,6 +103,8 @@ function labelText(
       return t('playView.wallControl.putOnGymBoard', { board });
     case 'switchToBoard':
       return switchBoardLabel(t, switchBoard);
+    case 'compOnBoard':
+      return t('playView.wallControl.compOnBoard');
   }
 }
 
@@ -129,6 +131,8 @@ function valueText(
       return t('playView.wallControl.onWall');
     case 'youAreOn':
       return t('playView.wallControl.youAreOn', { board: switchBoard?.activeName ?? '' });
+    case 'compBoardBusy':
+      return t('playView.wallControl.compBoardBusy');
   }
 }
 
@@ -166,6 +170,8 @@ function hintText(
       return t('playView.wallControl.switchBoardHint', { board: switchBoard?.name ?? '' });
     case 'switchBoardPickerHint':
       return t('playView.wallControl.switchBoardPickerHint');
+    case 'compHint':
+      return t('playView.wallControl.compHint');
   }
 }
 
@@ -192,6 +198,8 @@ function bulbValueText(
       return t('playView.wallControl.valueOff');
     case 'youAreOn':
       return t('playView.wallControl.youAreOn', { board: switchBoard?.activeName ?? '' });
+    case 'compBoardBusy':
+      return t('playView.wallControl.compBoardBusy');
   }
 }
 
