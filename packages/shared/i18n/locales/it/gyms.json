@@ -96,7 +96,16 @@
     "claimCta": "Rivendica questa palestra",
     "claimCtaAria": "Rivendica {{gym}}",
     "boardChip": "{{board}} {{angle}}°",
-    "distance": "a {{distance}} km"
+    "distance": "{{distance}} da qui"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "Meno di {{value}} m",
+    "underMi": "Meno di {{value}} mi",
+    "aboutKm": "Circa {{value}} km",
+    "aboutMi": "Circa {{value}} mi"
   },
   "claim": {
     "body": "Gestisci una di queste palestre? Rivendicala per sistemare pannelli, orari e link.",
@@ -118,11 +127,10 @@
     "loading": "Cerchiamo palestre vicino a te…",
     "error": "Impossibile eseguire la ricerca. Aspetta un attimo e riprova.",
     "empty": "Nessuna palestra con un segnaposto sulla mappa in quel raggio. Allargalo, o cerca per città.",
-    "resultsHeading_one": "{{formattedCount}} palestra entro {{radius}} km",
-    "resultsHeading_other": "{{formattedCount}} palestre entro {{radius}} km",
-    "resultsHeadingCapped_one": "La più vicina tra {{formattedCount}} palestra entro {{radius}} km",
-    "resultsHeadingCapped_other": "Le {{shown}} più vicine tra {{formattedCount}} palestre entro {{radius}} km",
-    "pinlessNotice": "Vicino a me mostra solo le palestre con un segnaposto sulla mappa, e circa un terzo non ce l'ha. Mostra tutte le palestre per riavere l'elenco completo.",
+    "resultsHeading_one": "{{formattedCount}} palestra entro {{radius}}",
+    "resultsHeading_other": "{{formattedCount}} palestre entro {{radius}}",
+    "resultsHeadingCapped_one": "La più vicina tra {{formattedCount}} palestra entro {{radius}}",
+    "resultsHeadingCapped_other": "Le {{shown}} più vicine tra {{formattedCount}} palestre entro {{radius}}",
     "deniedBody": "Il tuo browser tiene la tua posizione per sé. Scrivi una città nella casella di ricerca: funziona ovunque.",
     "unsupportedBody": "Questo browser non gestisce la posizione. Scrivi una città nella casella di ricerca: funziona ovunque.",
     "unavailableBody": "Impossibile capire dove sei. Riprova, o scrivi una città nella casella di ricerca."
@@ -131,8 +139,6 @@
     "showMap": "Mostra mappa",
     "hideMap": "Nascondi mappa",
     "regionLabel": "Mappa delle palestre in questo elenco",
-    "pinnedPill_one": "{{pinned}} palestra su {{total}} ha un segnaposto sulla mappa",
-    "pinnedPill_other": "{{pinned}} palestre su {{total}} hanno un segnaposto sulla mappa",
     "clusterLabel_one": "{{count}} palestra",
     "clusterLabel_other": "{{count}} palestre"
   },
@@ -159,9 +165,8 @@
     "empty": "Nessuna città trovata. Puoi comunque cercare una palestra per nome.",
     "error": "I suggerimenti di città non sono disponibili. Puoi comunque cercare una palestra per nome.",
     "attribution": "Nomi dei luoghi da GeoNames",
-    "area": "Palestre entro {{radius}} km da {{place}}",
-    "selectedArea": "il luogo selezionato",
-    "pinlessNotice": "I risultati vicini includono solo le palestre con un segnaposto sulla mappa."
+    "area": "Palestre entro {{radius}} da {{place}}",
+    "selectedArea": "il luogo selezionato"
   },
   "install": {
     "heading": "Scarica l'app",

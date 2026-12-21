@@ -25,9 +25,6 @@ export type DirectoryMapLabels = {
 type GymDirectoryMapProps = {
   /** The gyms with a pin in the result set on screen. Memoized by the caller. */
   pins: MapPin[];
-  /** Pill numerator/denominator: pinned gyms out of gyms shown. */
-  pinnedCount: number;
-  shownCount: number;
   locale: Locale;
   labels?: DirectoryMapLabels;
 };
@@ -60,7 +57,7 @@ function escapeHtml(value: string): string {
  *  - **`attributionControl: true`.** The private board-location picker turns it
  *    off; a public page may not.
  */
-export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale, labels }: GymDirectoryMapProps) {
+export default function GymDirectoryMap({ pins, locale, labels }: GymDirectoryMapProps) {
   const { t } = useTranslation('gyms');
   const clusterLabel = labels?.cluster;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -220,24 +217,25 @@ export default function GymDirectoryMap({ pins, pinnedCount, shownCount, locale,
           '& .leaflet-popup-close-button': { color: 'var(--neutral-500)' },
         }}
       />
-      {/* The honest pill: partial pin coverage stated on the surface that has
-          the gap, not buried in a footnote.
-
-          Below the map: provider credits can wrap across its entire bottom
-          edge, especially in translated layouts. A separate row never covers
-          attribution, zoom controls, or pins. */}
-      <Chip
-        size="small"
-        label={labels?.coverage ?? t('map.pinnedPill', { pinned: pinnedCount, total: shownCount, count: shownCount })}
-        sx={{
-          mt: 1,
-          maxWidth: '100%',
-          backgroundColor: 'var(--semantic-surface-elevated)',
-          border: '1px solid var(--separator)',
-          color: 'var(--neutral-900)',
-          borderRadius: `${themeTokens.borderRadius.full}px`,
-        }}
-      />
+      {/* A coverage pill only where a caller states one (spray walls, whose
+          public pins are a subset). The gym directory lists only gyms with a
+          pin, so there is nothing to caveat. Below the map: provider credits
+          can wrap across its entire bottom edge, so a separate row never
+          covers attribution, zoom controls, or pins. */}
+      {labels?.coverage && (
+        <Chip
+          size="small"
+          label={labels.coverage}
+          sx={{
+            mt: 1,
+            maxWidth: '100%',
+            backgroundColor: 'var(--semantic-surface-elevated)',
+            border: '1px solid var(--separator)',
+            color: 'var(--neutral-900)',
+            borderRadius: `${themeTokens.borderRadius.full}px`,
+          }}
+        />
+      )}
     </Box>
   );
 }

@@ -96,7 +96,16 @@
     "claimCta": "认领这家岩馆",
     "claimCtaAria": "认领 {{gym}}",
     "boardChip": "{{board}} {{angle}}°",
-    "distance": "距离 {{distance}} 公里"
+    "distance": "距离 {{distance}}"
+  },
+  "distance": {
+    "m": "{{value}} 米",
+    "km": "{{value}} 公里",
+    "mi": "{{value}} 英里",
+    "underM": "不足 {{value}} 米",
+    "underMi": "不足 {{value}} 英里",
+    "aboutKm": "约 {{value}} 公里",
+    "aboutMi": "约 {{value}} 英里"
   },
   "claim": {
     "body": "你运营其中一家岩馆？认领后即可修正它的训练板、营业时间和链接。",
@@ -118,11 +127,10 @@
     "loading": "正在查找附近的岩馆…",
     "error": "未能完成搜索。请稍后重试。",
     "empty": "此范围内没有标注地图位置的岩馆。请扩大范围，或按城镇搜索。",
-    "resultsHeading_one": "{{radius}} 公里内有 {{formattedCount}} 家岩馆",
-    "resultsHeading_other": "{{radius}} 公里内有 {{formattedCount}} 家岩馆",
-    "resultsHeadingCapped_one": "显示 {{radius}} 公里内 {{formattedCount}} 家岩馆中最近的一家",
-    "resultsHeadingCapped_other": "显示 {{radius}} 公里内 {{formattedCount}} 家岩馆中最近的 {{shown}} 家",
-    "pinlessNotice": "附近搜索仅显示标注了地图位置的岩馆，约三分之一的岩馆尚未标注。显示全部岩馆可恢复完整列表。",
+    "resultsHeading_one": "{{radius}}内有 {{formattedCount}} 家岩馆",
+    "resultsHeading_other": "{{radius}}内有 {{formattedCount}} 家岩馆",
+    "resultsHeadingCapped_one": "显示 {{radius}}内 {{formattedCount}} 家岩馆中最近的一家",
+    "resultsHeadingCapped_other": "显示 {{radius}}内 {{formattedCount}} 家岩馆中最近的 {{shown}} 家",
     "deniedBody": "浏览器未允许访问你的位置。请在搜索框输入城镇名称，此方法在任何浏览器都可使用。",
     "unsupportedBody": "此浏览器不支持定位。请在搜索框输入城镇名称，此方法在任何浏览器都可使用。",
     "unavailableBody": "无法确定你的位置。请重试，或在搜索框输入城镇名称。"
@@ -131,8 +139,6 @@
     "showMap": "显示地图",
     "hideMap": "隐藏地图",
     "regionLabel": "列表中岩馆的地图",
-    "pinnedPill_one": "共 {{total}} 家岩馆，{{pinned}} 家标注了地图位置",
-    "pinnedPill_other": "共 {{total}} 家岩馆，{{pinned}} 家标注了地图位置",
     "clusterLabel_one": "{{count}} 家岩馆",
     "clusterLabel_other": "{{count}} 家岩馆"
   },
@@ -159,9 +165,8 @@
     "empty": "没有找到城镇。你仍可按名称搜索岩馆。",
     "error": "地点建议暂不可用。你仍可按名称搜索岩馆。",
     "attribution": "地名来自 GeoNames",
-    "area": "{{place}} 附近 {{radius}} 公里内的岩馆",
-    "selectedArea": "所选地点",
-    "pinlessNotice": "附近搜索结果仅包含标注了地图位置的岩馆。"
+    "area": "{{place}} 附近 {{radius}}内的岩馆",
+    "selectedArea": "所选地点"
   },
   "install": {
     "heading": "下载应用",

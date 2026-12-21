@@ -8,7 +8,6 @@ import {
   NEAR_ME_RESULT_LIMIT,
   clusterPins,
   nearMeFallbackReason,
-  pinCoverage,
   roundCoordinate,
   toMapPins,
   type MapPin,
@@ -72,12 +71,6 @@ describe('toMapPins', () => {
   it('treats a missing boardSummaries as an empty list rather than throwing', () => {
     const [only] = toMapPins([gym({ latitude: 1, longitude: 1, boardSummaries: [] })]);
     expect(only.boardSummaries).toEqual([]);
-  });
-
-  it('counts pin coverage against the gyms actually on screen', () => {
-    expect(
-      pinCoverage([gym({ uuid: 'a', latitude: 1, longitude: 1 }), gym({ uuid: 'b' }), gym({ uuid: 'c' })]),
-    ).toEqual({ pinned: 1, total: 3 });
   });
 });
 

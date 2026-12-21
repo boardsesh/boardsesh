@@ -52,6 +52,7 @@
     "@boardsesh/graphql-client": "workspace:*",
     "@boardsesh/gym-claim": "workspace:*",
     "@boardsesh/gym-filters": "workspace:*",
+    "@boardsesh/gym-finder": "workspace:*",
     "@boardsesh/i18n": "workspace:*",
     "@boardsesh/kiosk": "workspace:*",
     "@boardsesh/logbook": "workspace:*",

@@ -119,7 +119,16 @@
     "claimCta": "Revendiquer cette salle",
     "claimCtaAria": "Revendiquer {{gym}}",
     "boardChip": "{{board}} {{angle}}°",
-    "distance": "à {{distance}} km"
+    "distance": "{{distance}} d'ici"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "Moins de {{value}} m",
+    "underMi": "Moins de {{value}} mi",
+    "aboutKm": "Environ {{value}} km",
+    "aboutMi": "Environ {{value}} mi"
   },
   "claim": {
     "body": "Tu gères une de ces salles ? Revendique-la pour corriger ses boards, ses horaires et ses liens.",
@@ -141,11 +150,10 @@
     "loading": "Recherche des salles près de toi…",
     "error": "On n'a pas pu lancer cette recherche. Attends un instant et réessaie.",
     "empty": "Aucune salle avec un repère sur la carte dans ce rayon. Élargis-le, ou cherche par ville.",
-    "resultsHeading_one": "{{formattedCount}} salle à moins de {{radius}} km",
-    "resultsHeading_other": "{{formattedCount}} salles à moins de {{radius}} km",
-    "resultsHeadingCapped_one": "La plus proche des {{formattedCount}} salle à moins de {{radius}} km",
-    "resultsHeadingCapped_other": "Les {{shown}} plus proches des {{formattedCount}} salles à moins de {{radius}} km",
-    "pinlessNotice": "« Près de moi » n'affiche que les salles qui ont posé un repère sur la carte, et un tiers ne l'a pas fait. Reviens à toutes les salles pour retrouver la liste complète.",
+    "resultsHeading_one": "{{formattedCount}} salle à moins de {{radius}}",
+    "resultsHeading_other": "{{formattedCount}} salles à moins de {{radius}}",
+    "resultsHeadingCapped_one": "La plus proche des {{formattedCount}} salle à moins de {{radius}}",
+    "resultsHeadingCapped_other": "Les {{shown}} plus proches des {{formattedCount}} salles à moins de {{radius}}",
     "deniedBody": "Ton navigateur garde ta position pour lui. Tape une ville dans la recherche : ça marche partout.",
     "unsupportedBody": "Ce navigateur ne gère pas la géolocalisation. Tape une ville dans la recherche : ça marche partout.",
     "unavailableBody": "On n'a pas réussi à te localiser. Réessaie, ou tape une ville dans la recherche."
@@ -154,8 +162,6 @@
     "showMap": "Voir la carte",
     "hideMap": "Masquer la carte",
     "regionLabel": "Carte des salles de cette liste",
-    "pinnedPill_one": "{{pinned}} salle sur {{total}} a un repère sur la carte",
-    "pinnedPill_other": "{{pinned}} salles sur {{total}} ont un repère sur la carte",
     "clusterLabel_one": "{{count}} salle",
     "clusterLabel_other": "{{count}} salles"
   },
@@ -182,9 +188,8 @@
     "empty": "Aucune ville trouvée. Tu peux toujours chercher une salle par son nom.",
     "error": "Les suggestions de villes sont indisponibles. Tu peux toujours chercher une salle par son nom.",
     "attribution": "Noms de lieux fournis par GeoNames",
-    "area": "Salles à moins de {{radius}} km de {{place}}",
-    "selectedArea": "la position sélectionnée",
-    "pinlessNotice": "Les résultats à proximité incluent uniquement les salles situées sur la carte."
+    "area": "Salles à moins de {{radius}} de {{place}}",
+    "selectedArea": "la position sélectionnée"
   },
   "install": {
     "heading": "Prends l'app",

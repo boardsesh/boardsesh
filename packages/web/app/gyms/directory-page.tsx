@@ -46,7 +46,7 @@ import GymDirectoryFilters from './gym-directory-filters';
 import GymDirectoryNearMe from './gym-directory-near-me';
 import GymDirectoryPagination from './gym-directory-pagination';
 import GymDirectorySearchTracker from './gym-directory-search-tracker';
-import { pinCoverage, toMapPins } from './near-me-model';
+import { toMapPins } from './near-me-model';
 
 export type DirectoryRouteProps = {
   searchParams: Promise<DirectorySearchParams>;
@@ -202,10 +202,6 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
   // `getPosthogDistinctId` is the session read: it returns `users.id` or null,
   // which is both "is anyone signed in" and the person the funnel events land on.
   const viewerState: GymClaimViewerState = distinctId !== null ? 'signed-in' : 'signed-out';
-  // The map's pill numbers, computed from the page the server actually
-  // rendered — not from the catalog total, which would claim coverage for gyms
-  // nobody on this page can see.
-  const browseCoverage = pinCoverage(visibleGyms);
   const crossLinks: DirectoryFacet[] = DIRECTORY_FACETS.filter((candidate) => candidate !== facet);
 
   return (
@@ -265,8 +261,6 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
           searchQuery={query.query}
           locale={locale}
           browsePins={toMapPins(visibleGyms)}
-          browsePinnedCount={browseCoverage.pinned}
-          browseShownCount={browseCoverage.total}
           claim={claimMode ? { viewerState } : undefined}
         >
           <Typography
