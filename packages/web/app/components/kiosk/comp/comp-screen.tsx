@@ -52,7 +52,7 @@ function useHeader(model: CompTakeoverModel): { heading: string; status: string;
     case 'comp_finished':
       return {
         heading: `${compName} · ${t('comp.heading.results')}`,
-        status: t('comp.status.thanksForComing'),
+        status: t('comp.status.finished'),
         live: false,
       };
     default: {
@@ -160,7 +160,7 @@ function CompMain({ model, board, theme, wallClimb }: CompScreenProps) {
   }
 }
 
-function CompBandContent({ model }: { model: CompTakeoverModel }) {
+function CompBandContent({ model, hasFollowLink }: { model: CompTakeoverModel; hasFollowLink: boolean }) {
   const { t } = useTranslation('kiosk');
   const format = useCompFormat();
   switch (model.kind) {
@@ -203,7 +203,12 @@ function CompBandContent({ model }: { model: CompTakeoverModel }) {
       return <CompBandMessage title={t('comp.status.boardOpen')} detail={detail} />;
     }
     case 'comp_finished':
-      return <CompBandMessage title={t('comp.results.title')} detail={t('comp.results.scan')} />;
+      // "Scan to see the whole comp" only beside a QR that leads there.
+      return hasFollowLink ? (
+        <CompBandMessage title={t('comp.results.title')} detail={t('comp.results.scan')} />
+      ) : (
+        <CompBandMessage title={t('comp.status.thanksForComing')} detail={null} />
+      );
   }
 }
 
@@ -223,7 +228,7 @@ export default function CompScreen(props: CompScreenProps) {
             followUrl={followUrl}
             qrCaption={showsResults ? t('comp.qr.fullResults') : t('comp.qr.followLive')}
           >
-            <CompBandContent model={model} />
+            <CompBandContent model={model} hasFollowLink={followUrl !== null} />
           </CompBand>
         </div>
       </div>

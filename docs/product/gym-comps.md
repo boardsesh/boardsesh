@@ -252,6 +252,26 @@ Publishing: after every control move, score batch and setup write commits (check
 
 Subscriptions subscribe first, then send a seed snapshot, so nothing published in between is lost. Before every event they check access again: a board that goes private, or a host removed from the comp, gets null and the stream ends. `boardComp`, `boardUpcomingComp` and `compLive` have a rate limit of 30 a minute per connection each.
 
+## On the kiosk
+
+The kiosk page (`/kiosk/{gym}/{kiosk}`) follows `boardComp` for every distinct board in its slots, on the same anonymous socket as `boardNowPlaying`. Code: `packages/web/app/components/kiosk/comp/`, and `decideKioskCompDisplay` and `buildCompScreenModel` in `@boardsesh/kiosk`.
+
+| Phase on any slot's board | The TV shows |
+| --- | --- |
+| `live`, `break`, `between_categories`, `finished` | The comp, full screen |
+| `upcoming` | Its normal boards, with the comp's card (title, start time, categories) on top of the rail |
+| null, or no stream | Its normal boards |
+
+- Two boards with comps: the one furthest along wins (live, break, between categories, finished), and slot order breaks a tie. With only upcoming comps, the soonest start shows its card.
+- Full screen runs from the first category's start to the podium, which stays up for the 12 hours the server keeps showing a finished comp. The normal boards stay mounted underneath, so the TV goes back to them without a reload. Before the first start the card is all there is: the full-screen doors-open screen exists only on the dev preview.
+- The break screen's board shows the climb lit on the wall now, from board presence, and nothing when none is lit.
+- Times come from the server's clock: the offset is `serverTime` minus the TV's clock when the snapshot arrived. A call shows for 6 seconds after `lastCall.at`, and the screen redraws when it ends. Times show in the TV's own time zone, because the kiosk's data has no gym time zone. The gym logo is the kiosk gym's.
+- No QR and no "Full results": www has no comp page, and the gym page does not show the comp. The finished screen says "Thanks for coming" instead. Add the QR once a public comp page exists.
+- `hideComps`: the kiosk editor's "Show comps on this screen" switch, on by default. Off, the TV keeps its normal boards and shows no card, but still follows the comp for the session rail.
+- The session rail leaves out every climb lit on a comp's board inside the comp's window, so the host's lighting phone never tops it. The public stream names no device, so the window is time: from the first category's actual start, open while the comp runs (breaks and gaps between categories included), closing at the last go that counted once the comp finishes. Anyone else who lights that board in the window is left out too.
+- A stream error shows the normal boards at once and subscribes again after 30 seconds; a stream the server ends (flag off, board gone private) after 10 minutes. graphql-ws subscribes again by itself after a reconnect. The server only publishes when a comp is written, so while no comp runs (null, upcoming or finished) the kiosk reads the board again every 15 minutes: a scheduled comp's card appears within 15 minutes of its 24-hour window opening, and a podium leaves within 15 minutes of its 12 hours ending.
+- `/kiosk/dev-comp-preview/{state}` renders each screen over fixtures in development builds and answers 404 everywhere else.
+
 ## When nobody ends a category
 
 A pg-boss job (`comp-stale-sweep`, every 5 minutes) ends any category left `live` or `paused` for an hour with no score event and no control move, exactly as a host's End would, then publishes the snapshot so the kiosk stops showing a comp nobody is running. A host can reopen it.
@@ -275,5 +295,6 @@ A pg-boss job (`comp-stale-sweep`, every 5 minutes) ends any category left `live
 
 ## Not built yet
 
-- Comp screens in the app and on the kiosk, and the wall button that keeps a board for the comp while a category is live.
+- Comp screens in the app, and the wall button that keeps a board for the comp while a category is live. The kiosk screens are built (see "On the kiosk").
+- A public comp page on www, for the kiosk's QR and "Full results".
 - Climbers joining with their account (`user_id`) and the logbook ticks written at the end of a category (slice 8).

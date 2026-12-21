@@ -36,6 +36,11 @@ describe('buildKioskViewModel', () => {
     expect(buildKioskViewModel({ layout: { ...layoutFor([]), theme: 'invalid' }, boards: [] }).theme).toBe('dark');
   });
 
+  it('passes hideComps through, off for layouts saved before it existed', () => {
+    expect(buildKioskViewModel({ layout: layoutFor([]), boards: [] }).hideComps).toBe(false);
+    expect(buildKioskViewModel({ layout: { ...layoutFor([]), hideComps: true }, boards: [] }).hideComps).toBe(true);
+  });
+
   it('derives the preset from the RESOLVED board count', () => {
     const boards = [makeBoard(UUID_A, 1), makeBoard(UUID_B, 2)];
     const viewModel = buildKioskViewModel({ layout: layoutFor([UUID_A, UUID_B]), boards });

@@ -34,6 +34,7 @@ import {
   moveBoardSlot,
   removeBoardSlot,
   serializeKioskLayout,
+  setCompsShown,
   setInstallQrEnabled,
   setKioskTheme,
   setLeaderboardEnabled,
@@ -48,6 +49,7 @@ import KioskBoardSlots, { type KioskEditorSlot } from './kiosk-board-slots';
 import KioskLayoutBadge from './kiosk-layout-badge';
 import KioskLeaderboardSettings from './kiosk-leaderboard-settings';
 import KioskInstallQrSettings from './kiosk-install-qr-settings';
+import KioskCompSettings from './kiosk-comp-settings';
 import KioskAppearanceSettings from './kiosk-appearance-settings';
 import KioskPreview from './kiosk-preview';
 import EmbedCodeDialog, { type EmbedCodeDialogState } from './embed-code-dialog';
@@ -349,6 +351,18 @@ export default function KioskEditor({
             <KioskInstallQrSettings
               showInstallQr={editorState.showInstallQr}
               onToggle={(enabled) => applyStateChange(setInstallQrEnabled(editorState, enabled))}
+            />
+          </Box>
+
+          <Divider />
+
+          <Box>
+            <Typography variant="subtitle1" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1 }}>
+              {t('manage.editor.compsHeading')}
+            </Typography>
+            <KioskCompSettings
+              showComps={!editorState.hideComps}
+              onToggle={(shown) => applyStateChange(setCompsShown(editorState, shown))}
             />
           </Box>
         </Box>

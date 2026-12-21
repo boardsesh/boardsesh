@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { GymKioskBoard } from '@boardsesh/shared-schema';
 import type { KioskLeaderboardConfig } from '../kiosk-view-model';
 import { useSessionLeaderboard } from './use-session-leaderboard';
+import { useKioskCompBoardWindows } from '../comp/kiosk-comp-feeds';
 import { usePeriodLeaderboard, type KioskPeriodLeaderboardPeriod } from './use-period-leaderboard';
 import LeaderboardRow from './leaderboard-row';
 import styles from './leaderboard-rail.module.css';
@@ -41,7 +42,8 @@ export default function LeaderboardRail({
   const scopedBoardUuids = useMemo(() => scopedBoards.map((board) => board.boardUuid), [scopedBoards]);
 
   // Both hooks always run (rules of hooks); each is inert for the other mode.
-  const sessionRows = useSessionLeaderboard(isSession ? scopedBoardIds : EMPTY_BOARD_IDS);
+  const compWindows = useKioskCompBoardWindows(scopedBoards);
+  const sessionRows = useSessionLeaderboard(isSession ? scopedBoardIds : EMPTY_BOARD_IDS, compWindows);
   const periodResult = usePeriodLeaderboard(
     scopedBoardUuids,
     (isSession ? 'week' : leaderboard.period) as KioskPeriodLeaderboardPeriod,

@@ -1,6 +1,7 @@
 // /kiosk/dev-comp-preview/{state}: the comp TV screens over hand-written
 // fixtures in the shape of Sandbox's TB2 Comp. Development only: every other
-// build answers 404. `?theme=light` previews the light kiosk theme.
+// build answers 404. `?theme=light` previews the light kiosk theme. No QR,
+// as on the real kiosk: www has no comp page to point it at yet.
 
 import React from 'react';
 import type { Metadata } from 'next';
@@ -10,7 +11,6 @@ import {
   SANDBOX_BOARD,
   SANDBOX_NORMAL_CONTENT_CLIMB,
   SANDBOX_OPEN_BOARD_CLIMB,
-  SANDBOX_COMP_UUID,
   buildCompScreenFixture,
   isCompScreenFixtureName,
 } from '@boardsesh/kiosk/comp-fixtures';
@@ -30,7 +30,6 @@ type DevCompPreviewProps = {
 };
 
 const PREVIEW_GYM = { name: 'Sandbox', logoUrl: null };
-const PREVIEW_FOLLOW_URL = `https://www.boardsesh.com/gym/sandbox/comp/${SANDBOX_COMP_UUID}`;
 
 export default async function DevCompPreviewPage(props: DevCompPreviewProps) {
   if (process.env.NODE_ENV !== 'development') {
@@ -61,7 +60,7 @@ export default async function DevCompPreviewPage(props: DevCompPreviewProps) {
             model={model}
             board={board}
             theme={kioskTheme}
-            followUrl={PREVIEW_FOLLOW_URL}
+            followUrl={null}
             normalClimb={SANDBOX_NORMAL_CONTENT_CLIMB}
           />
         ) : (
@@ -70,7 +69,7 @@ export default async function DevCompPreviewPage(props: DevCompPreviewProps) {
             gym={PREVIEW_GYM}
             board={board}
             theme={kioskTheme}
-            followUrl={PREVIEW_FOLLOW_URL}
+            followUrl={null}
             wallClimb={
               model.kind === 'doors_open'
                 ? {

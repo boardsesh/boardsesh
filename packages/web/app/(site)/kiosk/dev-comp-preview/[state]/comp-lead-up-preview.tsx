@@ -2,7 +2,7 @@
 
 // Dev preview only: the lead-up card in the rail column beside a stand-in for
 // the kiosk's normal board slot, laid out like the single-board preset. The
-// real kiosk page places the card in phase B.
+// real kiosk page puts the card on top of its rail (kiosk-comp-layout.tsx).
 
 import React from 'react';
 import { splitCompGrade, type CompScreenModel, type KioskTheme } from '@boardsesh/kiosk';
@@ -23,7 +23,7 @@ export default function CompLeadUpPreview({
   model: Extract<CompScreenModel, { kind: 'lead_up' }>;
   board: BoardRouteIdentity;
   theme: KioskTheme;
-  followUrl: string;
+  followUrl: string | null;
   normalClimb: NormalClimb;
 }) {
   return (

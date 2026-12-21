@@ -7,6 +7,7 @@ import {
   moveBoardSlot,
   removeBoardSlot,
   serializeKioskLayout,
+  setCompsShown,
   setInstallQrEnabled,
   setKioskTheme,
   setLeaderboardEnabled,
@@ -291,5 +292,21 @@ describe('editorStatesEqual', () => {
     const off = stateWith([boardA], { boardUuid: null, period: 'session' }, false);
     const on = stateWith([boardA], { boardUuid: null, period: 'session' }, true);
     expect(editorStatesEqual(off, on)).toBe(false);
+  });
+});
+
+describe('setCompsShown', () => {
+  it('stores the switch inverted as hideComps and leaves the rest alone', () => {
+    const shown = stateWith([boardA], { boardUuid: boardA, period: 'week' }, true);
+    const hidden = setCompsShown(shown, false);
+    expect(hidden.hideComps).toBe(true);
+    expect(hidden.boardUuids).toBe(shown.boardUuids);
+    expect(serializeKioskLayout(hidden).hideComps).toBe(true);
+    expect(setCompsShown(hidden, true)).toEqual(shown);
+  });
+
+  it('returns the same state when nothing changes', () => {
+    const shown = stateWith([]);
+    expect(setCompsShown(shown, true)).toBe(shown);
   });
 });

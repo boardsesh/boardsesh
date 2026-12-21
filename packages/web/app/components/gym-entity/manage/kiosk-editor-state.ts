@@ -177,6 +177,14 @@ export function setInstallQrEnabled(state: KioskEditorState, enabled: boolean): 
   return { ...state, showInstallQr: enabled };
 }
 
+/** Let a comp on one of the kiosk's boards take over the screen, or keep it off this kiosk. */
+export function setCompsShown(state: KioskEditorState, shown: boolean): KioskEditorState {
+  if (state.hideComps === !shown) {
+    return state;
+  }
+  return { ...state, hideComps: !shown };
+}
+
 /** Change this kiosk's appearance without touching its boards or leaderboard. */
 export function setKioskTheme(state: KioskEditorState, theme: KioskTheme): KioskEditorState {
   if (state.theme === theme) {
