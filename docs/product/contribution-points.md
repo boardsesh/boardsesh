@@ -48,7 +48,9 @@ Referral rows follow a taper over each signup-month cohort (deviation D12,
 owner override of 21 Dec 2026) instead of the model's cap of 3 invitees
 (`model.py:315-344`). The cohort is an inviter's referrals signed up in one
 UTC month. Invitees that activated, are not excluded or self-referrals, and
-whose activation is not vetoed are ranked by signup time, then referred id.
+whose activation is not vetoed (on its own, by a month block or by an
+inviter block, see "Invite vetoes") are ranked by signup time, then referred
+id.
 Positions 1 to 3 earn 10 and 20, positions 4 to 10 earn 5 and 10, and every
 later position earns 2 and 5. A retention row keeps its invitee's position.
 A veto, an exclusion or a deleted invitee frees its position, so later
@@ -208,8 +210,11 @@ stored value, never the clock, so a rebuild equals the incremental ledger
   tests the interval, so a worker idle through the whole 04:00 hour still runs
   it on its next advance. One key per cohort: past 100,000 referrals, revisit
   the schedule.
-- **During a rebuild** the step still runs. Its keys wait in the outbox, and
-  the tail replans them once the rebuild is done.
+- **During a rebuild** the step still runs. Invite keys never wait for the
+  facts backfill: the referral planner reads only `referrals`, the overrides
+  and the cutoff, never a tick fact, so a held page still replans
+  `referral:` and `referral_cohort:` keys. An admin exclusion or veto then
+  lands within minutes, not after hours of backfill.
 
 A page that plans invite cohorts closes over shared invitees: it adds the
 cohort of every invitee's current `referrals` row and of any live invite row
@@ -224,12 +229,17 @@ skipped: their cohorts plan to nothing and the keys clear.
 
 A page then records the inviter's referral progress (`recordProgress`).
 With the `contribution-points` flag on, a tail page that writes an activation
-row earned within 48 hours of the cutoff may alert; historic credit and every
-rebuild page are silent, so a backfill moves the stages without a burst of
-pushes. With the flag off (shadow writes) every page records silently: the
+row earned within 48 hours of the cutoff may alert; historic credit is
+silent, and so is every page while a rebuild is requested or running (its
+plan pages and the tail alike), so a backfill moves the stages without a
+burst of pushes. A loud page alerts only for the Community builder goals its
+fresh rows cross: it first records, silently, the count without them, so an
+inviter whose older rows reached a goal months ago is not congratulated for
+it again. With the flag off (shadow writes) every page records silently: the
 launch backfill runs then, and its stages must already be at their marks when
 the flag turns on, or the first invite event after it would alert for goals
-reached long ago.
+reached long ago. A fresh activation credited while a rebuild runs moves its
+stage silently, so that one celebration is lost; gap rebuilds are rare.
 
 ## Turning writes off and on
 
@@ -319,9 +329,12 @@ Two answers of that flag are read:
 - The service-wide answer (`system:contribution-points`) moves the alert
   stages. The worker awaits it once per run. Codex's `reconcile` in
   `claimReferral`, `refreshClaim` and `setExclusion` reads the cached answer
-  without waiting (`isContributionPointsReadEnabledNow`), because it holds row
+  without waiting (`contributorsRecordableNow`), because it holds row
   locks. Boot warms that cache; a cold cache reads as off and the next worker
-  run catches up.
+  run catches up. Both also read the inviter's own last answer from the
+  person flag's cache (`isContributionPointsHiddenNow`, never waits): an
+  inviter PostHog last answered off for is not recorded on a loud page, and
+  `reconcile` leaves their Community builder stage alone.
 - What the climber sees asks for their own `users.id` as well
   (`isContributionPointsShownTo`: service-wide AND per person, both awaited).
   During QA the service-wide answer is on for every climber, so only the
@@ -333,9 +346,18 @@ Two answers of that flag are read:
   transaction (`referralContributorsShown`), so a Community builder push
   reaches only a climber who sees points.
 
-A climber who is not a tester can still cross the 100 % stage during QA. Their
-unlock alert is dropped, and because stages are high-water marks it does not
-fire again at launch; the bar shows the live count once they can see it.
+**QA period.** A non-tester can cross a Community builder stage during QA.
+When the backend already holds their per-person answer (they opened the
+referral dashboard or Your points, or an earlier record asked in the
+background), their stage stays unadvanced instead of raising an alert that
+delivery would drop. Once they can see points, the next loud record for
+them (a claim, an exclusion, or a fresh activation page) celebrates it, at
+most once; a fresh activation page that first records the older count
+silently can still spend it. With no cached answer the record behaves as
+before the per-person check: the stage moves, the alert is queued, and
+delivery drops it, so that celebration is lost. Keep the QA period short:
+every week of it is a week of possibly lost Community builder pushes. No
+points or cash depend on it, and the bar always shows the live count.
 
 The bar shows the live count, like the other four achievements; the
 100 % alert fires once (stages are high-water marks).
@@ -527,8 +549,10 @@ nothing is credited.
    deal-attributed share, excluded deal invitees, D8 and D9.
 2. Deploy. The hourly step leaves a NULL cutoff alone.
 3. Review the top inviters and every large or expensive cohort, and veto
-   farmed invites. A veto can exist before its row does, so the first credit
-   pass never writes it.
+   farmed invites, whole months of an inviter, or every invite of an
+   inviter (see "Invite vetoes"). A veto can exist before its row does, so
+   the first credit pass never writes it, and a month or inviter block also
+   covers invites that arrive after it.
 4. Set the first cutoff, one way only:
    - the launch rebuild has not run: `start` covers invites (Route A);
    - the ledger is already live: run
@@ -545,6 +569,10 @@ nothing is credited.
      cohorts planned, not rows written, and the daily backstop logs it for
      every cohort, so it never says when the pass is done.
      It refuses to run twice, and before the worker's first run.
+     Celebrations go only to invites whose activation window ended in the 48
+     hours before `init`. An invite that crossed earlier, between deploy and
+     `init`, is credited silently and its inviter never gets that 50 % or
+     100 % Community builder push. Keep the gap between steps 2 and 4 short.
 5. Verify on the replica, read-only:
    ```sql
    SELECT count(*) FROM contribution_points WHERE kind IN ('community_referral_activation','community_referral_retention') AND revoked_at IS NULL;
@@ -688,16 +716,26 @@ reason, and each invite shows its audit (`adminReferralInviteEvents`).
 
 - A veto covers both invite kinds and frees the invite's position, so later
   invites in that month move up a tier.
-- A month veto covers only the invites that exist when it runs. Until the
-  month ends, plus the one day a new account has to claim an invite, a later
-  invite still joins that month and takes a freed top position. The panel says
-  so when an admin vetoes an open month; check the month again after it
-  closes. "Restore this month" shows whenever any invite of the month is
-  vetoed, and restores every vetoed invite in it.
+- A month veto vetoes every invite of the month and writes a lasting block
+  on the month: a `contribution_overrides` row of kind
+  `community_referral_activation` with `source_id` `cohort:YYYY-MM`. The
+  planner treats it as a veto of every invite of that inviter and month, so
+  an invite that joins the month later earns nothing and never takes a freed
+  top position. The month shows "Month vetoed". "Restore this month" shows
+  while the block or any invite veto is in force, and lifts both.
+- "Stop all invite points" (`setReferralInviterPoints`) writes the same kind
+  of block with `source_id` `inviter:*`: every invite of the account, in
+  every month, now and later, earns nothing, and Community builder drops with
+  it. It writes one audit row and a replan key for each of the inviter's
+  cohorts. "Resume invite points" lifts it; invite and month vetoes stay.
+  `adminReferralInviteBlocks` lists the blocks in force. No account id starts
+  with `cohort:` or `inviter:`, and the account-deletion rewrite touches only
+  account ids, so a block never collides with an invite veto.
 - It moves points only. `referrals.excluded`, bonuses and reviews stay as they
   are, so an admin can take points off a deal invite and leave the creator's
   bonus alone. Excluding a deal invite from its deal (`setExclusion`) still
-  removes both.
+  removes both. Deal invitees earn points like personal ones (owner decision
+  1); cash bonuses never read the ledger.
 - A veto can be placed before the invite has a ledger row (step 3 of "First
   invite credit"), and the first credit pass never writes it.
 - Both run under the inviter's `referral_accounts` lock (`lockAccount`) and
