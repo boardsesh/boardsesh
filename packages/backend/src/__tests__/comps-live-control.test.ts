@@ -258,4 +258,21 @@ describe('end, reopen and publish', () => {
     const snapshot = (await control('reopenCompCategory', world.categoryUuid)).snapshot;
     expect(snapshot.phase).toBe('live');
   });
+
+  it('finishes the comp and frees the board when the host deletes the category left to run', async () => {
+    const world = await liveWorld(seed, { start: true });
+    const youth = await readyCategory(world.compUuid, 'Youth');
+    await control('endCompCategory', world.categoryUuid);
+    expect(await compStatus(world.compUuid)).toBe('live');
+    const second = await liveWorld(seed);
+    await expect(control('startCompCategory', second.categoryUuid)).rejects.toMatchObject({
+      extensions: { code: 'CONFLICT' },
+    });
+
+    // A ready category goes back to draft before it can be deleted.
+    await compMutations.setCompCategoryReady(null, { categoryUuid: youth.uuid, ready: false }, owner());
+    await compMutations.deleteCompCategory(null, { categoryUuid: youth.uuid }, owner());
+    expect(await compStatus(world.compUuid)).toBe('finished');
+    expect((await control('startCompCategory', second.categoryUuid)).status).toBe('applied');
+  });
 });

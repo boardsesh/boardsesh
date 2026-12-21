@@ -116,7 +116,7 @@ A ladder holds up to 60 rungs, spares not counted.
 | `live` | every category is `finished` or `published` | `finished` |
 | `finished` | a category is reopened | `live` |
 
-The last three follow the categories: every control move works the comp's status out again from its categories' statuses. A category still `draft` or `ready` keeps the comp `live` after the others end, so the board stays the comp's until the host runs or deletes it.
+The last three follow the categories: every control move, and deleting a category, works the comp's status out again from its categories' statuses. A category still `draft` or `ready` keeps the comp `live` after the others end, and while the comp is `live` no other comp can start on its board. The host clears it by running that category, or by deleting it (a `ready` category goes back to `draft` with `setCompCategoryReady(ready: false)` first); once every remaining category is `finished` or `published`, the comp is `finished` and the board is free.
 
 A cancelled comp refuses every write with `CONFLICT`. A started comp cannot be cancelled. A gym can have 20 comps that are draft, scheduled or live at once.
 
@@ -175,7 +175,9 @@ The fold reads where the ladder stands from the rung rows, so the moves keep the
 Two rules keep one comp per board:
 
 - Only one category of a comp is `live` or `paused` at a time. Starting or reopening another answers "End {name} before starting another category."
-- Only one comp per board is `live`. Start and reopen take a transaction lock on the board first, so two hosts starting two comps on one board at once cannot both win.
+- Only one comp per board is `live`. Start and reopen take a transaction lock on the board first, so two hosts starting two comps on one board at once cannot both win. A comp between categories still counts as `live` here: it keeps another comp from starting.
+
+That rule is about which comp may start. Climbers' use of the wall is a different rule: clients treat a board as held by a comp only while one of its categories is `live` (snapshot phase `live`). A comp between categories, upcoming or finished does not hold the board.
 
 Every applied move moves the category's revision and the comp's revision on by one, and works out the comp's status again (see "Comp" above). Control moves share a rate limit of 60 a minute per caller (`compControl`).
 
@@ -241,7 +243,7 @@ Fields, with the readings this API takes where contracts.md leaves room:
 - `revision`: the comp's revision, which moves on with every control move and setup write.
 - `lastSeq`: the highest seq of the category screens follow (the live or paused one, else the one that started last), or null. Optimistic judge events use seqs above it.
 - `serverTime`: stamped as each copy leaves the server, for the screen's clock offset.
-- `categories[]`: every category's fold. Besides the contract's fields, each carries `status`, `revision`, `lastSeq`, `hostPrompt` (`next_rung`, `end_category`) and `lastUndoableEventId` for the console, and standings rows carry `status`, `highestToppedPosition` and `goesOnToppedRungs`. `estimatedStartAt` is the actual start once a category has started.
+- `categories[]`: every category's fold. Besides the contract's fields, each carries `status`, `revision`, `lastSeq`, `hostPrompt` (`next_rung`, `end_category`) and `lastUndoableEventId`, and standings rows carry `status`, `highestToppedPosition` and `goesOnToppedRungs`. `hostPrompt` and `lastUndoableEventId` drive the host's console, so only the staff stream (`compLive` and the mutations' answers) fills them; `boardComp` always sends both as null, and no score event id appears on a public stream. `estimatedStartAt` is the actual start once a category has started.
 - `lastCall`: the newest go that counts in the category screens follow. `out` for a fall that used the last life, `life_lost` for another fall, `winner` for a top that leaves the climber alone and first in a division of more than one, `through_all` for a top on the last climb, else `sent`. `at` is when the server recorded it.
 
 Publishing: after every control move, score batch and setup write commits (check-ins, no-shows and late entries included), the backend reads the comp once and publishes the staff snapshot on `boardsesh:comp-staff:{compUuid}` and the public snapshot of whatever comp the board now shows (which may be another comp, or null) on `boardsesh:board-comp:{boardUuid}`. A failed publish is logged and never fails the write. See `docs/backend/websocket-implementation.md`.
@@ -273,5 +275,5 @@ A pg-boss job (`comp-stale-sweep`, every 5 minutes) ends any category left `live
 
 ## Not built yet
 
-- Comp screens in the app and on the kiosk, and the wall-button rule that keeps a board for the comp while it is live.
+- Comp screens in the app and on the kiosk, and the wall button that keeps a board for the comp while a category is live.
 - Climbers joining with their account (`user_id`) and the logbook ticks written at the end of a category (slice 8).

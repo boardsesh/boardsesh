@@ -82,7 +82,8 @@ describe('what never appears', () => {
     const world = await liveWorld(seed, { consenting: ['Ana'], private: ['Zed Secret'], sparesAt: [1] });
     await control('startCompCategory', world.categoryUuid);
     const zed = world.entrants['Zed Secret'];
-    await score(world.categoryUuid, [fall(zed, world.rungs[0]), top(zed, world.rungs[0])]);
+    const goes = [fall(zed, world.rungs[0]), top(zed, world.rungs[0]), top(world.entrants.Ana, world.rungs[0])];
+    await score(world.categoryUuid, goes);
     const unrevealed = [world.rungs[1], world.rungs[2], world.spares[1][0]];
     const stream = boardStream();
     try {
@@ -97,12 +98,25 @@ describe('what never appears', () => {
         for (const rungUuid of unrevealed) {
           expect(json).not.toContain(rungUuid);
         }
+        // The host's controls stay off the public stream: no prompt, no event id.
+        expect(json).toContain('"hostPrompt":null');
+        expect(json).toContain('"lastUndoableEventId":null');
+        for (const go of goes) {
+          expect(json).not.toContain(go.id);
+        }
       }
 
       // The staff stream names everyone, so the check above could see a leak.
       const staff = staffStream(world.compUuid, judge());
       try {
-        expect(JSON.stringify((await staff.next()).value)).toContain('Zed Secret');
+        const staffSnapshot = (await staff.next()).value as {
+          compLive: { categories: Array<{ hostPrompt: string | null; lastUndoableEventId: string | null }> };
+        };
+        expect(JSON.stringify(staffSnapshot)).toContain('Zed Secret');
+        expect(staffSnapshot.compLive.categories[0]).toMatchObject({
+          hostPrompt: 'next_rung',
+          lastUndoableEventId: goes[2].id,
+        });
       } finally {
         await staff.return?.();
       }

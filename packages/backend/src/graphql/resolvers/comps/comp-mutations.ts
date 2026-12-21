@@ -23,6 +23,7 @@ import {
   compNotFound,
   compUuidOfCategory,
 } from './access';
+import { deriveCompStatus } from './control-moves';
 import { COMP_LIMITS, beginSetupWrite, runCompWrite } from './setup-writes';
 import { loadCompSetup } from './staff-view';
 import { loadCompBoard } from './view-common';
@@ -257,16 +258,25 @@ async function deleteCompCategory(_: unknown, args: { categoryUuid: string }, ct
       }
       assertCategoryDraft(category);
       await tx.delete(dbSchema.compCategories).where(eq(dbSchema.compCategories.id, category.id));
-      await renumberCategories(tx, comp.id);
-      await bumpCompRevision(tx, comp.id);
+      const remaining = await renumberCategories(tx, comp.id);
+      // Deleting the last category still to run ends a live comp, freeing its board.
+      const status = deriveCompStatus(
+        comp.status,
+        remaining.map((left) => left.status),
+      );
+      await bumpCompRevision(tx, comp.id, status === comp.status ? {} : { status });
     },
   );
 }
 
-/** Close the gap a deleted category left, keeping the order. */
+/** Close the gap a deleted category left, keeping the order. Returns the categories left. */
 async function renumberCategories(tx: DbTransaction, compId: number) {
   const remaining = await tx
-    .select({ id: dbSchema.compCategories.id, position: dbSchema.compCategories.position })
+    .select({
+      id: dbSchema.compCategories.id,
+      position: dbSchema.compCategories.position,
+      status: dbSchema.compCategories.status,
+    })
     .from(dbSchema.compCategories)
     .where(eq(dbSchema.compCategories.compId, compId))
     .orderBy(dbSchema.compCategories.position, dbSchema.compCategories.id);
@@ -278,6 +288,7 @@ async function renumberCategories(tx: DbTransaction, compId: number) {
         .where(eq(dbSchema.compCategories.id, category.id));
     }
   }
+  return remaining;
 }
 
 export const compMutationsForComps = {
