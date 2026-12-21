@@ -1,13 +1,15 @@
 import { useCallback } from 'react';
 import { hapticSelection } from '../lib/haptics';
-import { shareLink } from '../lib/share-link';
 import { prewarmShareCaches } from '../lib/share-prewarm';
 import { useHighlightShare, type HighlightTarget } from './use-highlight-share';
+import { useShortShareLink } from './use-short-share-link';
 import { useToast } from '../providers/toast-provider';
 
 export type ShareLinkActionOptions = {
   /** A loading or unavailable link cannot be shared. */
   url: string | null;
+  /** Invites keep full links. The board sheet supplies its own visibility-checked link. */
+  shorten?: boolean;
   highlight?: HighlightTarget;
   message: string;
   copiedMessage: string;
@@ -26,6 +28,7 @@ export type ShareLinkActionOptions = {
 /** The same share action for native bar items, icon buttons and sheet buttons. */
 export function useShareLinkAction({
   url,
+  shorten = true,
   highlight,
   message,
   copiedMessage,
@@ -35,6 +38,7 @@ export function useShareLinkAction({
   prepare,
 }: ShareLinkActionOptions): () => void {
   const openHighlight = useHighlightShare();
+  const shareLink = useShortShareLink(shorten && !prepare ? url : null);
   const { showToast } = useToast();
   return useCallback(() => {
     if (!url) {
@@ -50,7 +54,7 @@ export function useShareLinkAction({
       if (prewarmOgImageUrl) {
         void prewarmShareCaches(url, prewarmOgImageUrl);
       }
-      void shareLink({ url, message }).then(
+      void shareLink({ url, message }, shorten).then(
         (result) => {
           if (result === 'copied') {
             showToast(copiedMessage, 'success');
@@ -71,6 +75,8 @@ export function useShareLinkAction({
     });
   }, [
     url,
+    shorten,
+    shareLink,
     message,
     copiedMessage,
     errorMessage,

@@ -1,3 +1,4 @@
+import type { ClearSessionOptions } from './notify-session-leave';
 import type { QueueContentSnapshot } from '../../lib/queue-undo';
 import type { WidgetMirrorEvent } from '../../../modules/live-activity/src/index';
 import { createContext, useContext } from 'react';
@@ -10,6 +11,7 @@ import type {
   QueueAddPlacement,
   SetCurrentClimbOptions,
 } from '@boardsesh/queue';
+import type { QueueWalkBoard } from '@boardsesh/play-view';
 import type { PublishPlaybackStateInput, SessionRestCadenceSendOptions } from '@boardsesh/queue-react';
 import type { SessionRestCadenceInput, SetSessionRestCadencePayload } from '@boardsesh/shared-schema/generated';
 import type { PlaybackStateChangedEvent, SessionSummary, SessionUser, UserBoard } from '@boardsesh/shared-schema';
@@ -139,14 +141,11 @@ type QueueContextValue = {
    * items — can read the latest queue at tap time without re-rendering on every
    * queue change.
    */
-  getQueueSnapshot: () => {
+  getQueueSnapshot: () => QueueContentSnapshot & {
     /** Live session identity, for actions that must reject a stale session callback. */
     sessionId?: string | null;
-    queue: ClimbQueueItem[];
-    currentClimbQueueItem: ClimbQueueItem | null;
-    /** F3 now-slot mode: the History / Up next line. Null or absent in legacy mode. */
-    historyCount?: number | null;
     playlistSuggestionSource: PlaylistSuggestionSource | null;
+    walkBoard?: QueueWalkBoard;
   };
   /**
    * Add a batch to Up next, in batch order, leaving the current climb where it is.
@@ -203,11 +202,10 @@ type QueueContextValue = {
   /** True when the source replaced the active one; false when it was stale and ignored. */
   refreshPlaylistSuggestionSource: (source: PlaylistSuggestionSource) => boolean;
   /**
-   * Reset the active session locally. Pass `{ notifyServer: true }` on an
-   * intentional leave (e.g. switching sessions) to emit LEAVE_SESSION so peers
-   * see the departure immediately instead of after the disconnect grace timer.
+   * Reset the session locally. On a switch, notifyServer releases presence
+   * immediately instead of waiting for disconnect grace.
    */
-  clearSession: (options?: { notifyServer?: boolean; isOperationCurrent?: () => boolean }) => Promise<void>;
+  clearSession: (options?: ClearSessionOptions) => Promise<void>;
   /**
    * End the active session. An optional recap (`notes`) is trimmed and sent only
    * when non-empty; the returned SessionSummary echoes it back for the summary

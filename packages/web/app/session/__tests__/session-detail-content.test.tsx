@@ -137,7 +137,7 @@ vi.mock('@/app/lib/session-utils', () => ({
 }));
 
 vi.mock('@/app/components/ui/confirm-popover', () => ({
-  ConfirmPopover: () => null,
+  ConfirmPopover: ({ description }: { description: string }) => <span>{description}</span>,
 }));
 
 vi.mock('@/app/components/charts/css-bar-chart', () => ({
@@ -773,14 +773,13 @@ describe('SessionDetailContent', () => {
     expect(screen.getByText('Great beta!')).toBeTruthy();
   });
 
-  it('shows no edit affordance to the session owner', () => {
-    // Renaming a sesh and writing its recap moved to the app
-    // (SessionEditSheet). This case guards the removal against a
-    // well-meaning revert that re-adds a write button to the share page.
+  it('explains local deletion to the session owner without offering session edits', () => {
+    // Session edits live in the app. Owners can still delete individual entries.
     mockSession = { data: { user: { id: 'user-1' } }, status: 'authenticated' };
     render(<SessionDetailContent session={makeSession({ ownerUserId: 'user-1' })} />);
     expect(screen.queryByTestId('edit-session-button')).toBeNull();
     expect(screen.queryByTestId('edit-session-dialog')).toBeNull();
+    expect(screen.getByText(/Any copy in Kilter stays there/)).toBeTruthy();
   });
 
   it('updates the header title when the session name changes without remount', () => {

@@ -91,6 +91,7 @@ export function offlineWriteReconciliationTarget(
   operation: string,
   payload: Record<string, unknown>,
   idempotencyKey: string,
+  endedWorkoutDigest?: string | null,
 ): Record<string, unknown> {
   const target: Record<string, unknown> = {};
   for (const field of [
@@ -112,6 +113,9 @@ export function offlineWriteReconciliationTarget(
   }
   if (operation === 'create' && (tableName === 'boardsesh_ticks' || tableName === 'playlists')) {
     target.uuid = idempotencyKey;
+  }
+  if (tableName === 'session_workouts' && operation === 'create' && endedWorkoutDigest !== undefined) {
+    target.endedWorkoutDigest = endedWorkoutDigest;
   }
   return target;
 }

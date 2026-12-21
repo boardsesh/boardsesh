@@ -18,6 +18,7 @@ import {
   lockCooperativeFixedSystemOwnerTransaction,
 } from '../../../services/fixed-system-owner-order';
 import { SPRAY_WALL_ARCHIVED_CODE, SPRAY_WALL_ARCHIVED_MESSAGE } from '../../../services/spray-wall-archive';
+import { carryResetLedSetup } from '../../../services/spray-wall-reset-led';
 import { markDeletedSprayWallPhotoRetry } from '../../../services/spray-photo-erasure-retry';
 import {
   MAX_ARCHIVED_SPRAY_WALLS_PER_USER,
@@ -249,7 +250,7 @@ export function sprayWallArchivedError(): GraphQLError {
  * transaction, so a caller that already holds it pays nothing.
  *
  * Only for writes that would change what the wall IS: setting or editing a
- * climb, and every hold and version writer. Ticks, deleting a draft climb,
+ * climb, saving the LED setup, and every hold and version writer. Ticks, deleting a draft climb,
  * discarding a draft version, renaming, the look and deleting the wall stay
  * allowed on an archived wall (docs/product/spray-walls.md, "Archive and reset").
  */
@@ -1587,6 +1588,7 @@ async function archiveResetSourceUnderLock(
     return;
   }
 
+  await carryResetLedSetup(tx, archived.boardUuid, successorBoardUuid);
   const followers = await tx
     .select({ userId: dbSchema.boardFollows.userId, createdAt: dbSchema.boardFollows.createdAt })
     .from(dbSchema.boardFollows)
@@ -2812,10 +2814,8 @@ export const sprayWallMutations = {
   /**
    * Start a reset by cloning the wall (docs/product/spray-walls.md, "Archive and reset").
    *
-   * The clone copies settings only. The owner photographs the wall and marks its
-   * holds from scratch in the add-wall wizard, and the clone's first publish
-   * archives this wall (`archiveResetSourceUnderLock`). Until then this wall is
-   * untouched and live, so an abandoned or deleted clone costs nothing.
+   * The clone copies settings, not holds. First publish archives the source and
+   * carries its physical LED setup. Until then the source stays live and untouched.
    */
   resetSprayWall: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);

@@ -472,6 +472,7 @@
       "noSticker": "Ninguno",
       "chooseClip": "Elegir vídeo para Instagram",
       "stickerHint": "Copiaremos tu descripción. Pégala en Instagram antes de publicar.",
+      "stickerHintIos": "Antes de publicar, vuelve a Boardsesh, toca «Copiar descripción» y pégala en Instagram. En un iPhone con Face ID, desliza el dedo por el borde inferior para cambiar de app.",
       "stickerFailed": "No se pudo añadir el sticker. Vuelve a intentarlo o elige «Ninguno» para abrir Instagram.",
       "instagramNotInstalled": "Instagram no está instalado — abrimos la web en su lugar",
       "instagramOpenFailed": "No se pudo abrir Instagram",
@@ -489,6 +490,8 @@
     "queue": {
       "unknownClimb": "Bloque desconocido",
       "removeClimb": "Eliminar bloque",
+      "skipList": "Lista · salta al deslizar",
+      "skipBoard": "Otro plafón · se omite",
       "positionLabel": "posición {{position}}",
       "addedByAria": "Añadido por {{name}}",
       "syncError": "Error de sincronización de cola",

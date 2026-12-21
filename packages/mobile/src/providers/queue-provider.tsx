@@ -2695,18 +2695,18 @@ export function QueueProvider({ children }: { children: ReactNode }) {
     [applyQueueSnapshot, captureQueueMutationOrigin, credentialGeneration],
   );
 
-  // Stable live read of the queue + current climb and masked playlist source.
-  // Action-only consumers get the latest without subscribing to state renders.
-  const getQueueSnapshot = useCallback(
-    () => ({
+  // Action-only consumers read the live queue, masked source and swipe board without subscribing.
+  const getQueueSnapshot = useCallback(() => {
+    const activeConfig = toActiveBoardCompatibilityConfig(activeBoardRef.current);
+    return {
       sessionId: sessionIdRef.current,
       queue: stateRef.current.queue,
       currentClimbQueueItem: stateRef.current.currentClimbQueueItem,
       historyCount: stateRef.current.historyCount ?? null,
       playlistSuggestionSource: playlistSuggestionSourceRef.current,
-    }),
-    [],
-  );
+      walkBoard: { activeConfig, isReachable: isReachableClimbRef.current },
+    };
+  }, []);
 
   // Add a batch next to whatever the climber already has going, instead of
   // replacing it. Leaving the current pointer alone is what keeps the BLE

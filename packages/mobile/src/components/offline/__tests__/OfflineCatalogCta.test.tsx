@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import React, { createElement, type ReactNode } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { OfflineNudgeState as OfflineNudgeStateShape } from '../../../lib/offline-nudges/nudge-policy';
 
 const state = vi.hoisted(() => ({
+  generation: 1,
   enabledBoards: [] as string[],
   downloadedScopeKeys: [] as string[],
   autoOfflineBoards: false,
@@ -22,9 +23,21 @@ const spies = vi.hoisted(() => ({
   saveNudgeState: vi.fn(async (_next: unknown) => undefined),
 }));
 
+vi.mock('../../../lib/auth-store', () => ({
+  subscribeAuthCredentialGenerationChanges: () => () => {},
+  captureAuthCredentialGeneration: () => state.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => state.generation === generation,
+}));
+vi.mock('expo-router', () => ({ useIsFocused: () => true, useNavigation: () => React.useMemo(() => ({}), []) }));
 vi.mock('react-native', () => ({
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
+  Dimensions: { get: () => ({ width: 320, height: 600 }) },
+  View: ({ children, testID, ref }: { children?: ReactNode; testID?: string; ref?: React.Ref<unknown> }) => {
+    React.useImperativeHandle(ref, () => ({
+      measureInWindow: (report: (...bounds: number[]) => void) => report(0, 20, 320, 100),
+    }));
+    return createElement('div', { 'data-testid': testID }, children);
+  },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('../../Text', () => ({
@@ -120,11 +133,20 @@ describe('OfflineCatalogCta', () => {
 
   // The whole point of the arm-only design: a cycle kicked from here would burn
   // a bootstrap attempt per tap on captive-portal wifi (#4313).
+  it('ignores a queued tap from the previous account', async () => {
+    await renderCta();
+    const button = screen.getByText('mobile.offline.nudge.noCatalog.cta');
+    state.generation += 1;
+    fireEvent.click(button);
+    expect(spies.armWithoutConfirm).not.toHaveBeenCalled();
+    expect(spies.showToast).not.toHaveBeenCalled();
+  });
+
   it('arms the board without starting a download, and says so', async () => {
     await renderCta();
     fireEvent.click(screen.getByText('mobile.offline.nudge.noCatalog.cta'));
 
-    expect(spies.armWithoutConfirm).toHaveBeenCalledWith(board);
+    expect(spies.armWithoutConfirm).toHaveBeenCalledWith(board, { nudgeExposureId: expect.any(String) });
     expect(spies.confirmAndDownload).not.toHaveBeenCalled();
     expect(spies.showToast).toHaveBeenCalledWith('mobile.offline.nudge.noCatalog.armedToast', 'success');
   });
@@ -135,7 +157,7 @@ describe('OfflineCatalogCta', () => {
 
     expect(spies.track).toHaveBeenCalledWith(
       SHARED_EVENTS.OfflineNudgeAccepted,
-      expect.objectContaining({ surface: 'no_catalog', scopeKey: 'tension:8:25', armedOnly: true }),
+      expect.objectContaining({ surface: 'no_catalog', action: 'armed', scopeKey: 'tension:8:25', armedOnly: true }),
     );
   });
 
@@ -148,7 +170,7 @@ describe('OfflineCatalogCta', () => {
     await renderCta();
     fireEvent.click(screen.getByText('mobile.offline.nudge.noCatalog.cta'));
 
-    expect(spies.armWithoutConfirm).toHaveBeenCalledWith(board);
+    expect(spies.armWithoutConfirm).toHaveBeenCalledWith(board, { nudgeExposureId: expect.any(String) });
     expect(spies.track).toHaveBeenCalledWith(
       SHARED_EVENTS.OfflineNudgeAccepted,
       expect.objectContaining({ surface: 'no_catalog', armedOnly: true }),

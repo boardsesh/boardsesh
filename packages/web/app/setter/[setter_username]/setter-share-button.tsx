@@ -5,7 +5,7 @@ import IconButton from '@mui/material/IconButton';
 import { IosShare } from '@mui/icons-material';
 import { useTranslation } from 'react-i18next';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
-import { shareWithFallback } from '@/app/lib/share-utils';
+import { usePublicShare } from '@/app/hooks/use-public-share-url';
 
 type SetterShareButtonProps = {
   username: string;
@@ -17,9 +17,9 @@ export default function SetterShareButton({ username, displayName }: SetterShare
   const { t } = useTranslation('profile');
   const { showMessage } = useSnackbar();
 
+  const sharePublicLink = usePublicShare(`/setter/${encodeURIComponent(username)}`);
   const handleShare = useCallback(async () => {
-    await shareWithFallback({
-      url: `${window.location.origin}/setter/${encodeURIComponent(username)}`,
+    await sharePublicLink({
       title: t('setter.shareTitle', { name: displayName }),
       text: t('setter.shareText', { name: displayName }),
       trackingEvent: 'Setter Shared',
@@ -27,7 +27,7 @@ export default function SetterShareButton({ username, displayName }: SetterShare
       onClipboardSuccess: () => showMessage(t('setter.linkCopied'), 'success'),
       onError: () => showMessage(t('setter.shareFailed'), 'error'),
     });
-  }, [username, displayName, showMessage, t]);
+  }, [username, displayName, showMessage, t, sharePublicLink]);
 
   return (
     <IconButton onClick={handleShare} aria-label={t('setter.shareAriaLabel')} sx={{ minWidth: 44, minHeight: 44 }}>

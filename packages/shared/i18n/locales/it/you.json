@@ -113,7 +113,8 @@
       "deleteError": "Impossibile eliminare la salita. Riprova.",
       "deleteAll": "Elimina tutte",
       "deleteAllTitle": "Elimina {{count}} salite",
-      "deleteAllConfirm": "Verranno eliminate tutte le {{count}} salite registrate in questo giorno. Non si può annullare.",
+      "deleteAllConfirm": "Verranno eliminate queste {{count}} salite. Non si può annullare.",
+      "deleteAllConfirmBoardApp": "Eliminerai da Boardsesh queste {{count}} salite. Quelle registrate anche su {{boardName}} resteranno lì.",
       "tries_one": "{{count}} tentativo",
       "tries_other": "{{count}} tentativi",
       "status": {

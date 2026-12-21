@@ -16,7 +16,8 @@ import { roomManager } from './services/room-manager';
 import { redisClientManager } from './redis/client';
 import { eventBroker, NotificationWorker } from './events/index';
 import { initCors, applyCorsHeaders } from './handlers/cors';
-import { rejectApiHostRequest } from './handlers/api-host';
+import { isShareHost, rejectApiHostRequest } from './handlers/api-host';
+import { handleShareHost, handleShareLinksApi } from './handlers/public-share-links';
 import {
   createMalformedRequestRecorder,
   dropUnfinishedResponse,
@@ -434,25 +435,23 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
     const pathname = url.pathname;
 
     try {
-      // Partner OAuth's exact routes and the public /v1 API on
-      // api.boardsesh.com. With the mode off, the default, both answer false
-      // for everything.
-      if (await handlePartnerAuth(req, res)) {
-        return;
+      if (isShareHost(req.headers.host)) {
+        return handleShareHost(req, res, url);
       }
-      if (await handlePublicApi(req, res)) {
-        return;
-      }
-      if (await handleGymMcp(req, res)) {
+
+      // Only the enabled partner endpoints and the API host allowlist can serve api.boardsesh.com.
+      if (
+        (await handlePartnerAuth(req, res)) ||
+        (await handlePublicApi(req, res)) ||
+        (await handleGymMcp(req, res)) ||
+        rejectApiHostRequest(req, res, pathname)
+      ) {
         return;
       }
 
-      // api.boardsesh.com answers only its own route list, so this stays ahead
-      // of every route below.
-      if (rejectApiHostRequest(req, res, pathname)) {
-        return;
+      if (pathname === '/share-links' || pathname.startsWith('/share-links/')) {
+        return handleShareLinksApi(req, res, url);
       }
-
       // Health check endpoint
       if (pathname === '/health' && req.method === 'GET') {
         await handleHealthCheck(req, res);

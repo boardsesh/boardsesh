@@ -289,6 +289,8 @@ jobs:
               - 'scripts/lib/patch-expo-web-pwa-manifest.mjs'
               - 'Dockerfile.web'
               - 'Dockerfile.backend'
+              - 'Dockerfile.worker'
+              - 'scripts/__tests__/dockerfile-worker.test.ts'
               - 'packages/web/app/api/health/build-release.ts'
               - 'packages/backend/src/build-release.ts'
               - 'scripts/__tests__/docker-build-release-stamp.test.ts'
@@ -650,6 +652,10 @@ jobs:
           cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install dependencies
         run: vp install --frozen-lockfile
+      # The type-aware lint pass covers the isolated Devvit workspace too.
+      - name: Install Reddit lint dependencies
+        working-directory: integrations/kilter-links
+        run: vp install --frozen-lockfile --ignore-scripts
       - name: Install Expo web lint dependencies
         # Unconditional: the lint step below lints the WHOLE repo, so
         # packages/mobile/src/web-shims/bottom-sheet.tsx is always in scope and
@@ -1028,6 +1034,7 @@ jobs:
           vp test run --project deploy-app-subdomain --project deploy-docs-subdomain
           vp test run --project scripts \
             scripts/__tests__/dockerfile-web-no-expo-export.test.ts \
+            scripts/__tests__/dockerfile-worker.test.ts \
             scripts/__tests__/build-expo-web-export.test.ts \
             scripts/__tests__/docker-build-release-stamp.test.ts
           vp test run --project scripts \

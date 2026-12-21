@@ -46,6 +46,7 @@
       "import": "./src/client-identity.ts",
       "default": "./src/client-identity.ts"
     },
+    "./app-links": "./src/app-links.ts",
     "./app-origins": {
       "types": "./src/app-origins.ts",
       "import": "./src/app-origins.ts",

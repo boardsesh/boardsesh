@@ -2,6 +2,7 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import type { SQL } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
+import { row, type Row } from './helpers/beta-link-fixture';
 
 const {
   selectMock,
@@ -180,35 +181,6 @@ import { resetSingleFlightForTests } from '../utils/single-flight';
  */
 const ANON_CTX = { connectionId: 'test', isAuthenticated: false, userId: null } as unknown as ConnectionContext;
 
-type Row = {
-  boardType: string;
-  climbUuid: string;
-  link: string;
-  foreignUsername: string | null;
-  angle: number | null;
-  thumbnail: string | null;
-  isListed: boolean | null;
-  createdAt: string | null;
-  tickUuid: string | null;
-  boardId: number | null;
-};
-
-function row(overrides: Partial<Row>): Row {
-  return {
-    boardType: 'kilter',
-    climbUuid: 'climb-1',
-    link: 'https://www.instagram.com/p/ABC/',
-    foreignUsername: null,
-    angle: null,
-    thumbnail: null,
-    isListed: true,
-    createdAt: '2026-04-26T00:00:00Z',
-    tickUuid: null,
-    boardId: null,
-    ...overrides,
-  };
-}
-
 const OUR_S3_THUMB = 'https://bucket.example.com/beta-link-thumbnails/instagram/ABC.jpg';
 
 describe('betaLinks resolver', () => {
@@ -261,6 +233,26 @@ describe('betaLinks resolver', () => {
     expect(result).toHaveLength(1);
     expect(result[0]).toMatchObject({ thumbnail: OUR_S3_THUMB, foreignUsername: null });
     expect(fetchInstagramMetaMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['https://www.instagram.com/p/ABC/', 'instagram/ABC.jpg'],
+    ['https://www.tiktok.com/@climber/video/123456789', 'tiktok/123456789.jpg'],
+    ['https://www.youtube.com/watch?v=ABC', 'instagram/ABC.jpg'],
+  ])('serves a retired bucket thumbnail for %s from current media without enrichment', async (link, thumbnailKey) => {
+    const persistedThumbnail = `https://t3.storageapi.dev/structured-parcel-ei3jl8g/beta-link-thumbnails/${thumbnailKey}`;
+    const storedRow = row({ link, thumbnail: persistedThumbnail });
+    selectMock.mockReturnValueOnce([storedRow]);
+
+    const result = await betaLinkQueries.betaLinks(undefined, { boardType: 'kilter', climbUuid: 'climb-1' });
+
+    expect(result[0]?.thumbnail).toBe(`/static/beta-link-thumbnails/${thumbnailKey}`);
+    expect(storedRow.thumbnail).toBe(persistedThumbnail);
+    expect(fetchInstagramMetaMock).not.toHaveBeenCalled();
+    expect(fetchTikTokMetaMock).not.toHaveBeenCalled();
+    expect(cacheInstagramMock).not.toHaveBeenCalled();
+    expect(cacheTikTokMock).not.toHaveBeenCalled();
+    expect(updateMock).not.toHaveBeenCalled();
   });
 
   it('passes through transient_error rows with no cached thumbnail (keeps them in the slider with thumbnail: null)', async () => {

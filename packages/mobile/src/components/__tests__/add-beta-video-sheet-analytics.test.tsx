@@ -142,6 +142,17 @@ function typeAndSubmit(url: string) {
 }
 
 describe('AddBetaVideoSheet attach analytics', () => {
+  it('keeps manual caption copy before the camera when stickers are unavailable', async () => {
+    const sheet = renderSheet();
+    const copy = sheet.getByText('mobile.betaVideos.copyCaption');
+    const camera = sheet.getByText('mobile.betaVideos.openInstagram');
+    expect(copy.compareDocumentPosition(camera)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await act(async () => {
+      await captured.buttons['mobile.betaVideos.copyCaption']?.();
+    });
+    expect(clipboard.setStringAsync).toHaveBeenCalledWith(sheet.getByText(/Test Climb/).textContent);
+  });
+
   it('keeps Instagram secondary while a link is being entered', () => {
     const sheet = renderSheet();
     const camera = sheet.getByText('mobile.betaVideos.openInstagram');

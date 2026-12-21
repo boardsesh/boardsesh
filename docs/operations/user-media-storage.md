@@ -8,7 +8,7 @@ Where avatars, gym images, beta-video thumbnails, spray wall photos and user dat
 | --- | --- | --- | --- | --- |
 | `boardsesh-user-media` | `media` | Cloudflare R2 | Public through the `media.boardsesh.com` custom domain | `beta-link-thumbnails/{instagram,tiktok}/…`, `avatars/<userId>.<ext>`, `gym-logos/<uuid>.<ext>`, `gym-photos/<uuid>.<ext>`, `feedback-screenshots/<uuid>.<ext>`, `spray-walls/<wall uuid>/<32 hex>.jpg`, and every `@<size>.jpg` resize variant |
 | `boardsesh-user-private` | `private` | Cloudflare R2 | No custom domain, therefore unreachable from the internet | `user-data-exports/<userId>/<boardType>/<isoWeek>.json`, `spray-walls/<wallUuid>/<photoId>.jpg` (+ its `@<size>.jpg` variant and, for a photo over 2048 px, its `<photoId>-full.jpg` copy), `spray-training/exports/<exportId>/…` (the vetted spray wall training set: copies of approved, owner-consented wall photos with their labels; the newest two exports are kept, see `docs/product/spray-walls.md`), `moonboard-ocr-test-data/<ts>-<uuid>/…` |
-| `boardsesh-board-snapshots` | `snapshots` | Cloudflare R2 | Public through `snapshots.boardsesh.com` after the gated publisher/reader cutover | `board-snapshots/**` — see `docs/data/board-snapshots.md` |
+| `boardsesh-board-snapshots` | `snapshots` | Cloudflare R2 | Public through `snapshots.boardsesh.com` | `board-snapshots/**` — see `docs/data/board-snapshots.md` |
 | `boardsesh-static-assets` | — (published by CI, not the backend) | Cloudflare R2 | Public through `assets.boardsesh.com`; `assets-r2.boardsesh.com` remains available for staging | `static/v1/<sha256>.<ext>` — repo-owned board art, icons, brand marks; see `docs/operations/static-assets.md` |
 
 A public spray wall's photo is the one entry whose filename is random rather than
@@ -37,10 +37,15 @@ R2 custom domains *are* the Cloudflare CDN — proxied by design, free egress, a
 
 ## Configuration
 
-Every bucket is configured through its own env prefix, resolved by `packages/backend/src/storage/bucket-config.ts`:
+Every bucket is configured through its own env prefix, resolved by `packages/backend/src/storage/bucket-config.ts`. Bare `AWS_*` variables are ignored: they can no longer reconnect an unconfigured handle to the retired Railway bucket.
+
+The S3 client also disables the SDK's ambient endpoint lookup. Without a scoped
+endpoint, explicitly configured AWS S3 buckets use their regional AWS endpoint;
+bare `AWS_ENDPOINT_URL` / `AWS_ENDPOINT_URL_S3` settings and shared SDK endpoint
+configuration cannot redirect a named bucket to the retired provider.
 
 ```
-<PREFIX>_S3_BUCKET_NAME          selects prefixed mode for this bucket
+<PREFIX>_S3_BUCKET_NAME          required with matching scoped credentials
 <PREFIX>_AWS_ENDPOINT_URL        (or _AWS_ENDPOINT_URL_S3)
 <PREFIX>_AWS_REGION              (or _AWS_DEFAULT_REGION; defaults to `auto`)
 <PREFIX>_AWS_ACCESS_KEY_ID
@@ -61,17 +66,22 @@ R2 answers `x-amz-acl: public-read` with `501 NotImplemented`, and the default b
 
 `<PREFIX>_PUBLIC_BASE_URL` is checked at read time and must be `https` (plain HTTP is allowed only on `localhost`). Every value built from it is either persisted to a database column or served in an `<img src>`, so an `http://` typo would not fail loudly — it would quietly downgrade every avatar and thumbnail on the site.
 
-### Legacy fallback
+### Missing or partial configuration
 
-Any handle with no `<PREFIX>_S3_BUCKET_NAME` falls back to the bare `AWS_S3_BUCKET_NAME` / `AWS_ENDPOINT_URL` / `AWS_DEFAULT_REGION` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`, reproducing the pre-named-buckets behaviour — path-style, `us-east-1` default, `public-read` ACL. That is what lets the code deploy before the variables exist, and what lets a rollback be "delete the new variables and restart".
+A handle with no scoped variables is unconfigured; development media handlers may
+use their local filesystem fallback. Any nonempty recognized scoped setting means
+configuration was attempted, so a missing bucket name or credential throws instead
+of falling back to disk or borrowing another bucket's credentials.
 
-The one deliberate deviation is `private`, which defaults to **no** ACL in both modes. The old single-client module sent `public-read` on any upload that did not override it, which for this handle is the OCR test-data path; that was harmless only because the Railway bucket ignores ACLs, and would publish user-submitted screenshots against any store that honours them.
+The private bucket defaults to no ACL. R2 endpoints also suppress ACLs automatically.
+Other S3-compatible stores remain usable through explicit named configuration,
+including path-style local stores; no provider-specific credentials are required by
+the storage module itself.
 
 The permanent board-snapshot worker uses the named `SNAPSHOTS_*` R2 configuration.
-`.github/workflows/export-board-snapshots.yml` is a gated R2 rehearsal with scoped
-`SNAPSHOTS_R2_*` inputs; it has no scheduled or Tigris publishing path and remains
-disabled while the homelab worker owns publication. Legacy `AWS_*` fields remain
-available for rollback, rather than being borrowed by a named bucket.
+The completed migration's Actions rehearsal has been removed; the homelab worker
+is the sole snapshot producer. Old `AWS_*` settings no longer select a bucket. Archived rollback credentials
+must be translated into named configuration before any rollback.
 
 Each configured bucket logs one line at first use:
 
@@ -79,7 +89,7 @@ Each configured bucket logs one line at first use:
 storage[media] bucket=boardsesh-user-media source=prefixed endpoint=https://<acct>.r2.cloudflarestorage.com region=auto pathStyle=false acl=none public=https://media.boardsesh.com
 ```
 
-Check it after any storage env change. `source=legacy` on `media` in production means the new variables did not take.
+Check it after any storage env change. Every configured handle reports `source=prefixed`.
 
 ## Serving
 
@@ -124,6 +134,16 @@ These read guards do not run on configured CDN redirects and do not repair store
 URLs or existing bucket objects. Legacy avatar remediation stays in #4228/#4724;
 thumbnail repair and its cache/refetch policy stay in #4743. No production census,
 object deletion or data repair is part of these guards.
+
+### Historical beta thumbnail URLs
+
+Historical `board_beta_links.thumbnail` rows may still contain the retired Railway bucket's
+absolute URL. The beta resolver translates recognized Instagram/TikTok cache keys
+to backend-relative `/static/beta-link-thumbnails/...` responses. Those routes read
+the current media bucket and redirect to R2 when its public base is configured.
+The translation needs no database backfill, platform refetch or Tigris read, and
+leaves the stored row unchanged. Foreign URLs and malformed cache keys are not
+rewritten. The historical prefix allowlist remains so old rows stay recognizable.
 
 ### Repairing missing beta thumbnail variants
 
