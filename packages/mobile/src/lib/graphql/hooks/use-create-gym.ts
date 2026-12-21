@@ -19,7 +19,7 @@ import {
   type FindSimilarGymsQueryResponse,
 } from '@boardsesh/graphql/operations/gyms';
 import { getHttpClient } from '../client';
-import { invalidateGymFinderQueries } from './gym-finder';
+import { invalidateGymFinderQueries } from './directory-invalidation';
 
 export const SIMILAR_GYMS_QUERY_KEY = ['similarGyms'] as const;
 

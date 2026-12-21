@@ -50,6 +50,14 @@ export const gymPicksViewerQueryKey = (gymUuid: string, viewerId: string | null)
   [...gymPicksQueryKey(gymUuid), viewerId] as const;
 
 /**
+ * Roots of the gym finder's reads: its rows and pins, and its name matches.
+ * The hooks in `hooks/gym-finder.ts` append their input; every gym or board
+ * write invalidates the roots through `invalidateGymFinderQueries`.
+ */
+export const GYM_FINDER_GYMS_QUERY_KEY = 'gymFinderGyms';
+export const GYM_FINDER_NAME_MATCHES_QUERY_KEY = 'gymFinderNameMatches';
+
+/**
  * Root keys for the climb reads a moderation verdict changes.
  *
  * `useClimb`, `useSearchClimbs`, `useSearchClimbsCount` and
