@@ -439,6 +439,16 @@ export type AdminPartnerDeveloperModerationResult = {
   liftedBans: Array<AdminPartnerDeveloperBan>;
 };
 
+export type AdminReferralClaim = {
+  __typename?: 'AdminReferralClaim';
+  activatedAt?: Maybe<Scalars['String']['output']>;
+  excluded: Scalars['Boolean']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  retainedAt?: Maybe<Scalars['String']['output']>;
+  signedUpAt: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
 /** Result of fetching the authenticated user's playlists, paginated. */
 export type AllUserPlaylistsResult = {
   __typename?: 'AllUserPlaylistsResult';
@@ -7353,6 +7363,8 @@ export type Mutation = {
    * has an account or you already have an entry in that category.
    */
   claimCompEntry: MyCompEntry;
+  claimReferral: Scalars['Boolean']['output'];
+  claimReferralUsername: Scalars['String']['output'];
   /**
    * Take every climb saved at or before savedBefore (ISO-8601) off the Climb
    * later list, on every board. A climb saved after the climber looked at the
@@ -7457,6 +7469,7 @@ export type Mutation = {
   createProfileRecapShareLink: ProfileRecapShareLink;
   /** Create a proposal for a climb grade/classic/benchmark change. */
   createProposal: Proposal;
+  createReferralDeal: Scalars['ID']['output'];
   /** Create a new session with GPS coordinates for discovery. */
   createSession: Session;
   /**
@@ -7601,6 +7614,7 @@ export type Mutation = {
   dismissGymCluster: Scalars['Boolean']['output'];
   /** live or paused to finished. Hosts only. */
   endCompCategory: CompControlResult;
+  endReferralDeal: Scalars['Boolean']['output'];
   /**
    * End a session (active participant only). The optional `notes` is a
    * free-text end-of-session recap persisted on the session and echoed back on
@@ -8117,6 +8131,7 @@ export type Mutation = {
    * ownership to the claimant.
    */
   reviewGymClaim: Scalars['Boolean']['output'];
+  reviewReferralBonus: Scalars['Boolean']['output'];
   /**
    * Revoke a user's write (editor) access to a gym. Only removes editors —
    * never a gym admin or plain member. Same authorization as grantGymWriteAccess.
@@ -8218,6 +8233,8 @@ export type Mutation = {
    * server derive the line from the stored History.
    */
   setQueue: QueueState;
+  setReferralAlerts: Scalars['Boolean']['output'];
+  setReferralExclusion: Scalars['Boolean']['output'];
   /**
    * Update the session's stored boardPath so every participant follows the same
    * angle (and any future presentational route-segment changes). Today the
@@ -8627,6 +8644,16 @@ export type MutationClaimCompEntryArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationClaimReferralArgs = {
+  name?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationClaimReferralUsernameArgs = {
+  name: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationClearClimbLaterArgs = {
   savedBefore: Scalars['String']['input'];
 };
@@ -8722,6 +8749,11 @@ export type MutationCreateProfileRecapShareLinkArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateProposalArgs = {
   input: CreateProposalInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateReferralDealArgs = {
+  input: ReferralDealInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -8876,6 +8908,11 @@ export type MutationDismissGymClusterArgs = {
 /** Root mutation type for all write operations. */
 export type MutationEndCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationEndReferralDealArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9459,6 +9496,11 @@ export type MutationReviewGymClaimArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReviewReferralBonusArgs = {
+  input: ReferralReviewInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRevokeGymWriteAccessArgs = {
   input: RevokeGymWriteAccessInput;
 };
@@ -9627,6 +9669,20 @@ export type MutationSetQueueArgs = {
   currentClimbQueueItem?: InputMaybe<ClimbQueueItemInput>;
   historyCount?: InputMaybe<Scalars['Int']['input']>;
   queue: Array<ClimbQueueItemInput>;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralAlertsArgs = {
+  celebrations: Scalars['Boolean']['input'];
+  reminders: Scalars['Boolean']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralExclusionArgs = {
+  dealId: Scalars['ID']['input'];
+  excluded: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -10244,6 +10300,7 @@ export type NotificationType =
   | 'proposal_on_your_climb'
   | 'proposal_rejected'
   | 'proposal_vote'
+  | 'referral_milestone'
   | 'spray_wall_detection_completed'
   | 'vote_on_comment'
   | 'vote_on_tick'
@@ -11835,6 +11892,9 @@ export type Query = {
   /** Newest first, at most 50 records. */
   adminPartnerAppHistory: Array<AdminPartnerAppHistoryEntry>;
   adminPartnerApps: AdminPartnerAppConnection;
+  adminReferralAccounts: Array<ReferralAccount>;
+  adminReferralClaims: Array<AdminReferralClaim>;
+  adminReferralDeals: Array<ReferralDeal>;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
@@ -12621,6 +12681,8 @@ export type Query = {
    * thumbnails are already cached in our S3; no live IG/TikTok enrichment.
    */
   recentBetaLinks: Array<RecentBetaLink>;
+  referralDashboard: ReferralDashboard;
+  referralEligibility: ReferralEligibility;
   /**
    * A remix starting point: a climb on a spray wall with every hold it has since
    * lost stripped out of its frames.
@@ -12673,6 +12735,7 @@ export type Query = {
    * preferBoardType, then most saved. creators lists matching climbers.
    */
   searchPlaylists: SearchPlaylistsResult;
+  searchReferralCreators: Array<ReferralCreator>;
   /** Search for users by name or email. */
   searchUsers: UserSearchConnection;
   /**
@@ -13060,6 +13123,16 @@ export type QueryAdminPartnerAppHistoryArgs = {
 /** Root query type for all read operations. */
 export type QueryAdminPartnerAppsArgs = {
   input?: InputMaybe<AdminPartnerAppsInput>;
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralAccountsArgs = {
+  query: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralClaimsArgs = {
+  dealId: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -13915,6 +13988,11 @@ export type QuerySearchPlaylistsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QuerySearchReferralCreatorsArgs = {
+  query: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QuerySearchUsersArgs = {
   input: SearchUsersInput;
 };
@@ -14520,6 +14598,108 @@ export type RecordSessionWorkoutInput = {
   sessionId: Scalars['ID']['input'];
   stages: Array<SessionWorkoutStageInput>;
   ticks: Array<SessionWorkoutTickInput>;
+};
+
+export type ReferralAccount = {
+  __typename?: 'ReferralAccount';
+  displayName?: Maybe<Scalars['String']['output']>;
+  email: Scalars['String']['output'];
+  name?: Maybe<Scalars['String']['output']>;
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralBonus = {
+  __typename?: 'ReferralBonus';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  occurrence: Scalars['Int']['output'];
+  paidAt?: Maybe<Scalars['String']['output']>;
+  reason?: Maybe<Scalars['String']['output']>;
+  reference?: Maybe<Scalars['String']['output']>;
+  ruleId: Scalars['ID']['output'];
+  status: Scalars['String']['output'];
+};
+
+export type ReferralCounts = {
+  __typename?: 'ReferralCounts';
+  activation?: Maybe<Scalars['Int']['output']>;
+  retention?: Maybe<Scalars['Int']['output']>;
+  signup: Scalars['Int']['output'];
+};
+
+export type ReferralCreator = {
+  __typename?: 'ReferralCreator';
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type ReferralDashboard = {
+  __typename?: 'ReferralDashboard';
+  celebrations: Scalars['Boolean']['output'];
+  counts: ReferralCounts;
+  deals: Array<ReferralDeal>;
+  name: Scalars['String']['output'];
+  reminders: Scalars['Boolean']['output'];
+  username?: Maybe<Scalars['String']['output']>;
+};
+
+export type ReferralDeal = {
+  __typename?: 'ReferralDeal';
+  bonuses: Array<ReferralBonus>;
+  budgetCents: Scalars['Int']['output'];
+  counts: ReferralCounts;
+  currency: Scalars['String']['output'];
+  endsAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  instagram: Scalars['String']['output'];
+  name: Scalars['String']['output'];
+  needsReview: Scalars['Int']['output'];
+  rules: Array<ReferralRule>;
+  startsAt: Scalars['String']['output'];
+  status: Scalars['String']['output'];
+  userId: Scalars['ID']['output'];
+};
+
+export type ReferralDealInput = {
+  applePageId?: InputMaybe<Scalars['String']['input']>;
+  budgetCents: Scalars['Int']['input'];
+  currency: Scalars['String']['input'];
+  instagram: Scalars['String']['input'];
+  rules: Array<ReferralRuleInput>;
+  shortName?: InputMaybe<Scalars['String']['input']>;
+  startsAt: Scalars['String']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+export type ReferralEligibility = {
+  __typename?: 'ReferralEligibility';
+  canClaim: Scalars['Boolean']['output'];
+  deadline: Scalars['String']['output'];
+  dismissed: Scalars['Boolean']['output'];
+};
+
+export type ReferralReviewInput = {
+  bonusId: Scalars['ID']['input'];
+  paidAt?: InputMaybe<Scalars['String']['input']>;
+  reason?: InputMaybe<Scalars['String']['input']>;
+  reference?: InputMaybe<Scalars['String']['input']>;
+  status: Scalars['String']['input'];
+};
+
+export type ReferralRule = {
+  __typename?: 'ReferralRule';
+  amountCents: Scalars['Int']['output'];
+  id: Scalars['ID']['output'];
+  repeats: Scalars['Int']['output'];
+  target: Scalars['String']['output'];
+  threshold: Scalars['Int']['output'];
+};
+
+export type ReferralRuleInput = {
+  amountCents: Scalars['Int']['input'];
+  repeats: Scalars['Int']['input'];
+  target: Scalars['String']['input'];
+  threshold: Scalars['Int']['input'];
 };
 
 export type RegisterControllerInput = {

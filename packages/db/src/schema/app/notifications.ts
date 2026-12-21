@@ -66,6 +66,8 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'beta_link_taken_off',
   'beta_link_report_taken_off',
   'beta_link_report_left_on',
+  // Push only. The signed-in referrals dashboard owns progress and rewards.
+  'referral_milestone',
 ]);
 
 export const notifications = pgTable(
@@ -145,4 +147,5 @@ export type NotificationType =
   | 'climber_report_answered'
   | 'beta_link_taken_off'
   | 'beta_link_report_taken_off'
-  | 'beta_link_report_left_on';
+  | 'beta_link_report_left_on'
+  | 'referral_milestone';

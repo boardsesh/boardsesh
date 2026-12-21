@@ -1,0 +1,68 @@
+{
+  "title": "Invitaciones",
+  "username": "Nombre de usuario de Boardsesh",
+  "message": "¡Únete a mi grupo en Boardsesh! {{link}}",
+  "qr": "Tu código QR de invitación",
+  "thanks": "Invitación confirmada",
+  "privacy": "Quien te invitó ve los totales de registros y actividad. Aquí no verá tu nombre ni tus bloques. Si solo te has registrado tú, podría reconocer tu actividad.",
+  "who": "¿Quién te ha invitado?",
+  "search": "Busca a un creador o escribe el código exacto",
+  "unavailable": "No se pudo confirmar la invitación. Comprueba el nombre y vuelve a intentarlo.",
+  "creator": "Elegir a @{{handle}}",
+  "claimHint": "Puedes añadir una invitación en Ajustes durante las 24 horas tras registrarte. Una vez confirmada, no podrás cambiarla.",
+  "credit": "Confirmar {{name}}",
+  "confirm": "Confirmar invitación",
+  "skip": "Omitir",
+  "crew": "Tu grupo",
+  "target": {
+    "signup": "Registros",
+    "activation": "Han empezado",
+    "retention": "Han vuelto"
+  },
+  "unlock": "Verás la actividad a partir de 5 registros.",
+  "qualification": "Cuenta quien ilumina un bloque o registra un intento o encadene en 7 días. Para contar como vuelta, debe repetirlo al menos 24 horas después y en los 28 días tras el registro.",
+  "achievements": "Logros",
+  "achievement": {
+    "firstInvite": "Primera invitación · Registros",
+    "crewBuilder": "Forma tu grupo · Han empezado",
+    "regularCrew": "Grupo habitual · Han vuelto",
+    "ambassador": "Embajador · Han empezado"
+  },
+  "contribution": "Guardamos tus invitaciones. Los puntos de contribución aún no están disponibles.",
+  "deal": "Colaboración · @{{handle}}",
+  "dealStatus": {
+    "active": "Activa",
+    "scheduled": "Programada",
+    "ended": "Finalizada",
+    "expired": "Caducada"
+  },
+  "budget": "Has recibido {{paid}} de {{budget}}",
+  "milestone": "{{target}} · {{reward}}",
+  "recurring": "{{target}} · {{reward}} cada {{interval}}, hasta {{limit}}",
+  "bonuses": "Bonificaciones",
+  "status": {
+    "pending": "Pendiente de revisión",
+    "held": "En espera",
+    "approved": "Aprobada",
+    "rejected": "Rechazada",
+    "paid": "Pagada"
+  },
+  "saved": "Nombre de usuario guardado",
+  "invite": "Invita a tu grupo",
+  "share": "Compartir invitación",
+  "taken": "No se pudo reservar ese nombre. Prueba con otro o inténtalo más tarde.",
+  "nameHint": "Usa entre 7 y 32 letras (a–z) o números. Tus enlaces anteriores seguirán funcionando.",
+  "cancel": "Cancelar",
+  "save": "Guardar",
+  "change": "Cambiar nombre de usuario",
+  "choose": "Elige tu nombre de usuario",
+  "alerts": "Avisos de invitaciones",
+  "alertHint": "Recibe notificaciones sobre logros y bonificaciones. Cambia tus preferencias aquí cuando quieras.",
+  "alert": {
+    "reminders": "Avísame al 50 % y al 80 %",
+    "celebrations": "Avísame al alcanzar un objetivo"
+  },
+  "permission": "Comprueba los permisos de notificaciones y vuelve a intentarlo.",
+  "failed": "No se pudieron actualizar las invitaciones. Comprueba tu conexión.",
+  "retry": "Reintentar"
+}

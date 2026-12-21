@@ -17,7 +17,7 @@ export async function generateMetadata() {
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   return (
-    <I18nProvider locale={locale} namespaces={['common', 'admin']}>
+    <I18nProvider locale={locale} namespaces={['common', 'admin', 'referralAdmin']}>
       {children}
     </I18nProvider>
   );

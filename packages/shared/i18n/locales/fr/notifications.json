@@ -10,6 +10,7 @@
     "manyOne": "{{first}} et 1 autre"
   },
   "items": {
+    "referralMilestone": "Tu as atteint un objectif de parrainage.",
     "newFollower": "{{actor}} a commencé à te suivre",
     "followRequest": "{{actor}} veut te suivre",
     "commentReplyWithBody": "{{actor}} a répondu : « {{body}} »",
@@ -167,7 +168,17 @@
     "yearRecapSends_one": "{{count}} croix",
     "yearRecapSends_other": "{{count}} croix",
     "yearRecapDays_one": "{{count}} jour",
-    "yearRecapDays_other": "{{count}} jours"
+    "yearRecapDays_other": "{{count}} jours",
+    "referralTitle": "Tes parrainages",
+    "referralHalf": "Tu es à mi-chemin",
+    "referralNear": "Tu y es presque !",
+    "referralSignup_one": "Plus que {{count}} inscription pour atteindre ton prochain objectif.",
+    "referralSignup_other": "Plus que {{count}} inscriptions pour atteindre ton prochain objectif.",
+    "referralRemaining": "Encore {{count}} pour atteindre ton prochain objectif de parrainage.",
+    "referralReached": "Tu as débloqué un succès de parrainage. Découvre la suite.",
+    "referralPending": "Objectif atteint ! Ta prime est en attente de validation.",
+    "referralMultiplePending": "Tu as atteint plusieurs objectifs. Consulte les primes en attente de validation.",
+    "referralMultiple": "Tu as atteint plusieurs objectifs de parrainage. Consulte ta progression."
   },
   "setupChange": {
     "now": "Maintenant {{setup}}",

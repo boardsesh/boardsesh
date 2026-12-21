@@ -25,6 +25,7 @@ import { startClimbPopularityRefresh } from './services/climb-popularity-refresh
 import { startMoonBoardOpinionRepair } from './services/moonboard-opinion-repair';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
+import { startReferralSweep } from './services/referrals/sweep';
 import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
 import { startHostedBetaCleanup } from './services/hosted-beta/lifecycle';
 import { startCompStaleSweep } from './services/comp-stale-sweep';
@@ -120,6 +121,9 @@ async function main() {
   // push until a replica registers it. The imports themselves are unaffected.
   await startLogbookArrivalSweep(jobQueue).catch((error: unknown) => {
     logger.error('[LogbookArrival] Could not register the sweep job', { error });
+  });
+  await startReferralSweep(jobQueue).catch((error: unknown) => {
+    logger.error('Could not schedule referral progress checks', { error });
   });
   // Not fatal: without it no year recap push goes out until a replica registers it.
   await startYearRecapPushSweep(jobQueue).catch((error: unknown) => {

@@ -324,3 +324,5 @@ export function buildAppStoreUrl(input: StoreLinkInput): string {
 export function buildStoreUrl(store: StoreLinkStore, input: StoreLinkInput): string {
   return store === 'android' ? buildPlayStoreUrl(input) : buildAppStoreUrl(input);
 }
+
+export { classifyMarketingBrowser, type MarketingBrowser, type MarketingPlatform } from './marketing-platform';

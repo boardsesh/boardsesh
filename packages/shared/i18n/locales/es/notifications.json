@@ -10,6 +10,7 @@
     "manyOne": "{{first}} y 1 más"
   },
   "items": {
+    "referralMilestone": "Has alcanzado una meta con tus invitaciones.",
     "newFollower": "{{actor}} empezó a seguirte",
     "followRequest": "{{actor}} quiere seguirte",
     "commentReplyWithBody": "{{actor}} respondió: \"{{body}}\"",
@@ -167,7 +168,17 @@
     "yearRecapSends_one": "{{count}} encadene",
     "yearRecapSends_other": "{{count}} encadenes",
     "yearRecapDays_one": "{{count}} día",
-    "yearRecapDays_other": "{{count}} días"
+    "yearRecapDays_other": "{{count}} días",
+    "referralTitle": "Tus invitaciones",
+    "referralHalf": "Ya vas por la mitad",
+    "referralNear": "¡Ya casi estás!",
+    "referralSignup_one": "Solo te falta {{count}} registro para alcanzar tu próxima meta.",
+    "referralSignup_other": "Solo te faltan {{count}} registros para alcanzar tu próxima meta.",
+    "referralRemaining": "Te falta muy poco para alcanzar tu próxima meta de invitaciones. Quedan {{count}}.",
+    "referralReached": "Has desbloqueado un logro por tus invitaciones. Descubre el siguiente.",
+    "referralPending": "Has alcanzado una meta. Tu bonificación está pendiente de revisión.",
+    "referralMultiplePending": "Has alcanzado varias metas. Mira qué bonificaciones están pendientes de revisión.",
+    "referralMultiple": "Has alcanzado varias metas con tus invitaciones. Consulta tu progreso."
   },
   "setupChange": {
     "now": "Ahora {{setup}}",

@@ -1,3 +1,4 @@
+import { referralQueries, referralMutations } from './referrals';
 import { createInstagramArtwork, sessionArtworkScope } from './instagram-artwork';
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
 import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
@@ -196,6 +197,7 @@ export const resolvers = {
     ...socialVoteQueries,
     ...socialBoardQueries,
     ...friendsBoardsQueries,
+    ...referralQueries,
     ...adminBoardQueries,
     ...boardDiscoveryQueries,
     ...communityStatsQueries,
@@ -284,6 +286,7 @@ export const resolvers = {
     ...socialCommentMutations,
     ...socialVoteMutations,
     ...socialBoardMutations,
+    ...referralMutations,
     ...adminBoardMutations,
     ...socialGymMutations,
     ...gymReportingSettingsMutations,

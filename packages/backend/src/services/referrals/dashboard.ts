@@ -1,0 +1,110 @@
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { referralAccounts, referralBonuses, referralDeals, referrals } from '@boardsesh/db/schema';
+import type { ReferralCounts, ReferralDashboard, ReferralDeal } from '@boardsesh/shared-schema/referrals';
+import { db } from '../../db/client';
+import { ensureLink, lockAccount, type Reader } from './accounts';
+import { visibleCounts } from './logic';
+
+export const counters = {
+  signup: count(),
+  activation: count(referrals.activatedAt),
+  retention: count(referrals.retainedAt),
+};
+
+export async function getCounts(reader: Reader, userId: string, dealId?: string): Promise<ReferralCounts> {
+  const [totals] = await reader
+    .select(counters)
+    .from(referrals)
+    .where(
+      and(
+        eq(referrals.excluded, false),
+        eq(referrals.referrerId, userId),
+        dealId ? eq(referrals.dealId, dealId) : undefined,
+      ),
+    );
+  return totals;
+}
+
+export async function listDeals(reader: Reader, userId?: string): Promise<ReferralDeal[]> {
+  const deals = await reader
+    .select()
+    .from(referralDeals)
+    .where(userId ? eq(referralDeals.userId, userId) : undefined)
+    .orderBy(desc(referralDeals.startsAt));
+  if (!deals.length) {
+    return [];
+  }
+  const ids = deals.map((deal) => deal.id);
+  const stats = await reader
+    .select({
+      dealId: referrals.dealId,
+      ...counters,
+      needsReview: sql<number>`count(*) filter(where ${referrals.needsReview})`.mapWith(Number),
+    })
+    .from(referrals)
+    .where(and(eq(referrals.excluded, false), inArray(referrals.dealId, ids)))
+    .groupBy(referrals.dealId);
+  const bonuses = await reader
+    .select()
+    .from(referralBonuses)
+    .where(inArray(referralBonuses.dealId, ids))
+    .orderBy(referralBonuses.ruleId, referralBonuses.occurrence);
+  const byDeal = new Map(stats.map((row) => [row.dealId, row]));
+  const grouped = new Map<string, ReferralDeal['bonuses']>();
+  for (const bonus of bonuses) {
+    const items = grouped.get(bonus.dealId) ?? [];
+    items.push({ ...bonus, reference: userId ? null : bonus.reference, paidAt: bonus.paidAt?.toISOString() ?? null });
+    grouped.set(bonus.dealId, items);
+  }
+  const now = new Date();
+  return deals.map((deal) => {
+    const totals = byDeal.get(deal.id);
+    let status: ReferralDeal['status'] = 'active';
+    if (deal.endedAt) {
+      status = 'ended';
+    } else if (now >= deal.endsAt) {
+      status = 'expired';
+    } else if (now < deal.startsAt) {
+      status = 'scheduled';
+    }
+    return {
+      id: deal.id,
+      userId: deal.userId ?? '',
+      instagram: deal.instagram,
+      name: deal.name,
+      startsAt: deal.startsAt.toISOString(),
+      endsAt: (deal.endedAt ?? deal.endsAt).toISOString(),
+      status,
+      currency: deal.currency,
+      budgetCents: deal.budgetCents,
+      counts: totals ?? { signup: 0, activation: 0, retention: 0 },
+      rules: deal.rules,
+      bonuses: grouped.get(deal.id) ?? [],
+      needsReview: userId ? 0 : (totals?.needsReview ?? 0),
+    };
+  });
+}
+
+export async function dashboard(userId: string): Promise<ReferralDashboard> {
+  return db.transaction(async (tx) => {
+    const profile = await lockAccount(tx, userId);
+    const name = await ensureLink(tx, profile);
+    const totals = await getCounts(tx, userId);
+    return {
+      name,
+      username: profile.username,
+      counts: visibleCounts(totals),
+      celebrations: profile.celebrations,
+      reminders: profile.reminders,
+      deals: await listDeals(tx, userId),
+    };
+  });
+}
+
+export async function setPreferences(userId: string, reminders: boolean, celebrations: boolean) {
+  await db
+    .insert(referralAccounts)
+    .values({ userId, reminders, celebrations })
+    .onConflictDoUpdate({ target: referralAccounts.userId, set: { reminders, celebrations } });
+  return true;
+}

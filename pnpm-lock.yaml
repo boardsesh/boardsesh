@@ -339,6 +339,9 @@ importers:
       '@boardsesh/spray-wall-geometry':
         specifier: workspace:*
         version: link:../shared/spray-wall-geometry
+      '@boardsesh/store-links':
+        specifier: workspace:*
+        version: link:../shared/store-links
       '@boardsesh/text-redaction':
         specifier: workspace:*
         version: link:../shared/text-redaction

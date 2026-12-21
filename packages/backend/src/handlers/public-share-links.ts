@@ -102,6 +102,10 @@ export async function handleShareHost(req: IncomingMessage, res: ServerResponse,
   const cache = { 'Cache-Control': 'public, max-age=3600' };
   if (readable && url.pathname === '/.well-known/apple-app-site-association') {
     const paths = SHORT_LINK_PREFIXES.map((prefix) => `/${prefix}/*`);
+    // Enable association only after compatible iOS clients have shipped.
+    if (process.env.REFERRAL_IOS_UNIVERSAL_LINKS === 'true') {
+      paths.push('/r/*');
+    }
     return sendJson(res, 200, { applinks: { apps: [], details: [{ appID: APPLE_APP_ID, paths }] } }, cache);
   }
   if (readable && url.pathname === '/.well-known/assetlinks.json') {
@@ -120,6 +124,23 @@ export async function handleShareHost(req: IncomingMessage, res: ServerResponse,
       ],
       cache,
     );
+  }
+  const referral = /^\/r\/([A-Za-z0-9]{1,32})$/.exec(url.pathname);
+  if (readable && referral) {
+    return limited(req, res, async () => {
+      const { resolveInvitation } = await import('../services/referrals/redirect');
+      const destination = await resolveInvitation(referral[1].toLowerCase(), req.headers['user-agent'] ?? '');
+      if (!destination) {
+        return unavailable(res);
+      }
+      res.writeHead(302, {
+        Location: destination,
+        'Cache-Control': 'private, no-store',
+        'Referrer-Policy': 'no-referrer',
+        'X-Robots-Tag': 'noindex, follow',
+      });
+      res.end();
+    });
   }
   const observation = observePublicShare(res, 'redirect');
   const path = parseShortLink(SHARE_ORIGIN + url.pathname);

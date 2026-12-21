@@ -15,6 +15,7 @@ const captures = vi.hoisted(() => ({
   qrLabel: undefined as string | undefined,
   showToast: vi.fn(),
   track: vi.fn(),
+  share: vi.fn(async (_content: { message: string }) => ({ action: 'sharedAction' })),
 }));
 vi.mock('react-native', () => ({
   Platform: {
@@ -22,7 +23,7 @@ vi.mock('react-native', () => ({
       return captures.platform;
     },
   },
-  Share: { share: vi.fn(async () => ({ action: 'sharedAction' })) },
+  Share: { share: captures.share },
   View: ({
     children,
     accessibilityRole,
@@ -85,7 +86,6 @@ vi.mock('../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
 vi.mock('../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 4: 16, 6: 24 }, borderRadius: { lg: 12 } }));
 
 import { ShareAppSheet } from '../ShareAppSheet';
-import { Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { storeUrlForAppShare } from '../../lib/store-links';
 
@@ -99,6 +99,19 @@ describe('ShareAppSheet', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('shares one dedicated referral URL as QR, copied link and message, without store tracking', async () => {
+    const { getByText, queryByText } = render(<ShareAppSheet referralName="chalkfox42" onDismiss={vi.fn()} />);
+    const link = 'https://bse.sh/r/chalkfox42';
+    expect(captures.qrValue).toBe(link);
+    expect(captures.qrLabel).toBe('referralMobile:qr');
+    expect(queryByText('mobile.about.shareApp.appStore')).toBeNull();
+    await act(async () => getByText('mobile.about.shareApp.copyLink').click());
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(link);
+    await act(async () => getByText('mobile.about.shareApp.share').click());
+    expect(captures.share).toHaveBeenCalledWith({ message: expect.stringContaining(link) });
+    expect(captures.track).not.toHaveBeenCalled();
   });
 
   it('opens on the App Store on an iPhone', () => {
@@ -158,7 +171,7 @@ describe('ShareAppSheet', () => {
     vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Macintosh) Safari/605.1.15' });
     const { getByText } = render(<ShareAppSheet onDismiss={vi.fn()} />);
     await act(async () => getByText('mobile.about.shareApp.share').click());
-    expect(Share.share).not.toHaveBeenCalled();
+    expect(captures.share).not.toHaveBeenCalled();
     expect(vi.mocked(Clipboard.setStringAsync).mock.calls[0]?.[0]).toContain('mobile.about.shareApp.message');
     expect(captures.showToast).toHaveBeenCalledWith('mobile.about.shareApp.messageCopied', 'success');
   });
@@ -171,12 +184,12 @@ describe('ShareAppSheet', () => {
     });
     const { getByText } = render(<ShareAppSheet onDismiss={vi.fn()} />);
     await act(async () => getByText('mobile.about.shareApp.share').click());
-    expect(Share.share).toHaveBeenCalledOnce();
+    expect(captures.share).toHaveBeenCalledOnce();
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
   });
 
   it('copies the message when sharing fails', async () => {
-    vi.mocked(Share.share).mockRejectedValueOnce(new Error('share failed'));
+    captures.share.mockRejectedValueOnce(new Error('share failed'));
     const { getByText } = render(<ShareAppSheet onDismiss={vi.fn()} />);
     await act(async () => getByText('mobile.about.shareApp.share').click());
     expect(vi.mocked(Clipboard.setStringAsync).mock.calls[0]?.[0]).toContain('mobile.about.shareApp.message');
@@ -184,7 +197,7 @@ describe('ShareAppSheet', () => {
   });
 
   it('says the message, not the link, failed to copy', async () => {
-    vi.mocked(Share.share).mockRejectedValueOnce(new Error('share failed'));
+    captures.share.mockRejectedValueOnce(new Error('share failed'));
     vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
     const { getByText } = render(<ShareAppSheet onDismiss={vi.fn()} />);
     await act(async () => getByText('mobile.about.shareApp.share').click());
@@ -194,7 +207,7 @@ describe('ShareAppSheet', () => {
   it('does nothing more when the climber backs out of the share menu', async () => {
     const abort = new Error('Share canceled');
     abort.name = 'AbortError';
-    vi.mocked(Share.share).mockRejectedValueOnce(abort);
+    captures.share.mockRejectedValueOnce(abort);
     const { getByText } = render(<ShareAppSheet onDismiss={vi.fn()} />);
     await act(async () => getByText('mobile.about.shareApp.share').click());
     expect(Clipboard.setStringAsync).not.toHaveBeenCalled();
@@ -212,7 +225,7 @@ describe('ShareAppSheet', () => {
   it('shares both store links in one message', () => {
     const { getByText } = render(<ShareAppSheet onDismiss={vi.fn()} />);
     act(() => getByText('mobile.about.shareApp.share').click());
-    const message = vi.mocked(Share.share).mock.calls[0]?.[0]?.message ?? '';
+    const message = captures.share.mock.calls[0]?.[0]?.message ?? '';
     expect(message).toContain(JSON.stringify(storeUrlForAppShare('ios')).slice(1, -1));
     expect(message).toContain(JSON.stringify(storeUrlForAppShare('android')).slice(1, -1));
   });

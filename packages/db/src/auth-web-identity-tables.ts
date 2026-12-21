@@ -1,5 +1,13 @@
-/** Partner state is served through backend APIs, never directly by the web database role. */
+/** Partner and referral state is served through backend APIs, never directly by the web database role. */
 export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
+  'referral_accounts',
+  'referral_names',
+  'referral_deals',
+  'referrals',
+  'referral_bonuses',
+  'referral_reviews',
+  'referral_progress',
+  'referral_alerts',
   'partner_developer_emails',
   'partner_developer_email_sends',
   'partner_connection_notices',

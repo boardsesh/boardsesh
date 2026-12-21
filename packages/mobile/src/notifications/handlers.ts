@@ -52,6 +52,9 @@ export function resolveNotificationRoute(
   options: NotificationRouteOptions = {},
 ): NotificationRoute | null {
   const payload = notification.request.content.data;
+  if (payload?.notificationType === 'referral_milestone') {
+    return { path: '/referrals' };
+  }
   if (payload?.notificationType === 'year_recap_ready') {
     return yearRecapRoute(payload, options);
   }

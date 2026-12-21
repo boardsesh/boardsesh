@@ -32,10 +32,14 @@ export const MOONBOARD_OPINION_REPAIR_QUEUE = 'moonboard-opinion-repair';
 /** Remove private video files after account deletion and abandoned uploads. */
 export const HOSTED_BETA_CLEANUP_QUEUE = 'hosted-beta-cleanup';
 
+/** The referral progress sweep (backend services/referrals/sweep.ts). */
+export const REFERRAL_SWEEP_QUEUE = 'referral-progress';
+
 /** Every queue here, created with PUSH_SWEEP_QUEUE_OPTIONS. */
 export const PRODUCT_SWEEP_QUEUES = [
   LOGBOOK_ARRIVAL_SWEEP_QUEUE,
   MOONBOARD_OPINION_REPAIR_QUEUE,
+  REFERRAL_SWEEP_QUEUE,
   YEAR_RECAP_PUSH_QUEUE,
   COMP_STALE_SWEEP_QUEUE,
   HOSTED_BETA_CLEANUP_QUEUE,
