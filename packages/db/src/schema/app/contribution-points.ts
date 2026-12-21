@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   bigserial,
+  boolean,
   check,
   index,
   integer,
@@ -159,6 +160,9 @@ export const contributionTotals = pgTable('contribution_totals', {
  *   and group key uses it.
  * - `difficulty` is the climber's own grade. A tick with `quality` or
  *   `difficulty` is a rating.
+ * - `opinion_managed` copies `boardsesh_ticks.opinion_managed`. On a managed
+ *   tick `quality` and `difficulty` may be untouched prefills (the opinion
+ *   lives in `board_climb_ratings`), so the planners treat it as no opinion.
  * - No grade columns: strength is priced from the climb's current grade, read
  *   when the planner runs, as the science model does.
  *
@@ -186,6 +190,7 @@ export const contributionTickFacts = pgTable(
     status: tickStatusEnum('status').notNull(),
     quality: integer('quality'),
     difficulty: integer('difficulty'),
+    opinionManaged: boolean('opinion_managed').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull(),
     climbedAt: timestamp('climbed_at', { withTimezone: true }).notNull(),
     timePrecision: text('time_precision').$type<'instant' | 'day'>(),

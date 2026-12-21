@@ -2801,6 +2801,13 @@
       "when": 1798180464254,
       "tag": "0399_referral_milestones",
       "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798180627402,
+      "tag": "0400_contribution_points_ledger",
+      "breakpoints": true
     }
   ]
 }

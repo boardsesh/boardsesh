@@ -120,7 +120,7 @@ describeWithDatabase('contribution points table constraints', () => {
     expect(replacement).toHaveLength(1);
   });
 
-  it('stores a native attempt with its tick id and canonical climb', async () => {
+  it('stores a native attempt with its tick id, canonical climb and an unmanaged opinion by default', async () => {
     await db.insert(schema.contributionTickFacts).values({
       tickUuid: FACT_TICK,
       tickId: 42,
@@ -144,6 +144,7 @@ describeWithDatabase('contribution points table constraints', () => {
       canonicalClimbUuid: 'canonical-climb',
       quality: null,
       difficulty: 18,
+      opinionManaged: false,
     });
   });
 
