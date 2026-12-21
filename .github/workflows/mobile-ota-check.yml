@@ -5,9 +5,8 @@ name: Mobile OTA Compatibility (PR Signal)
 # the Expo runtimeVersion `fingerprint` for iOS + Android on a pinned base
 # commit and on the result of merging the PR into that commit, then compares per
 # platform — equal = JS-only (ships OTA), different = native change (needs a new
-# binary). Informational: the verdict lands as a sticky PR comment and an
-# "OTA compatibility" check-run. Version-stamped main commits automatically build
-# replacement binaries, so native changes need no waiver. See docs/operations/mobile-ota-updates.md.
+# binary). During a native freeze the check fails on changed or unknown
+# fingerprints targeting main. The read-only CI job also covers fork PRs.
 #
 # Push-on-branch (not pull_request) so it has the token to comment + post a check
 # and — unlike a workflow_dispatch-only file — runs on its own feature branch
@@ -207,6 +206,7 @@ jobs:
         if: steps.trees.outputs.ready == 'true'
         env:
           BASE_REF: ${{ steps.base.outputs.ref }}
+          MOBILE_NATIVE_FREEZE: ${{ vars.MOBILE_NATIVE_FREEZE == 'true' }}
           OTA_COMPAT_HEAD_BRANCH: ${{ github.head_ref || github.ref_name }}
           OTA_COMPAT_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
@@ -318,9 +318,8 @@ jobs:
           # Falls back to "unknown" if an earlier step failed before the script
           # produced an output (e.g. install died), so the check always posts.
           CHECK_TITLE: ${{ steps.ota.outputs.check_title || (steps.trees.outputs.conflict == 'true' && 'OTA compatibility unknown (merge conflict)') || 'OTA compatibility unknown (no baseline)' }}
-          # Neutral unless the script said otherwise, so a step that died before
-          # writing an output reports neutral rather than a phantom failure.
-          CHECK_CONCLUSION: ${{ steps.ota.outputs.check_conclusion || 'neutral' }}
+          # A conflict or failed install gives us no verdict. Fail closed on frozen main.
+          CHECK_CONCLUSION: ${{ steps.ota.outputs.check_conclusion || (vars.MOBILE_NATIVE_FREEZE == 'true' && steps.base.outputs.ref == 'main' && 'failure' || 'neutral') }}
           # The PR's head commit — on a pull_request event context.sha is the
           # merge ref, and a check-run posted there is invisible on the PR.
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -336,3 +335,4 @@ jobs:
               conclusion: process.env.CHECK_CONCLUSION,
               output: { title, summary: title },
             });
+            if (process.env.CHECK_CONCLUSION === 'failure') core.setFailed(title);

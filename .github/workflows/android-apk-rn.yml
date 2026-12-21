@@ -230,6 +230,11 @@ jobs:
           raw="$(cd packages/mobile && vp exec expo-updates runtimeversion:resolve --platform android)"
           export RESOLVED_FINGERPRINT="$(printf '%s' "$raw" | jq -r '.runtimeVersion // empty')"
           node --experimental-strip-types "$RUNNER_TEMP/native-release-tools/scripts/mobile-native-release.ts" gate
+      - name: Enforce native build freeze
+        if: vars.MOBILE_NATIVE_FREEZE == 'true' && steps.fp.outputs.should_build == 'true'
+        run: |
+          echo '::error::MOBILE_NATIVE_FREEZE blocks new native uploads, including manual builds. Compatible OTAs can still ship.'
+          exit 1
 
   # Play's package-wide review lock can defer a tester upload. The main native
   # coordinator retries the newest stamp after one hour, without another bump.

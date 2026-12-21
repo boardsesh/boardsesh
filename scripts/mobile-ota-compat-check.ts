@@ -15,7 +15,7 @@
  *   fingerprint(merged tree, platform) === fingerprint(base tree, platform)
  *     → ota-compatible            (no native delta vs the base)
  *   …differ                       → native-change-required
- *   …either side unresolved       → unknown (neutral, never blocks)
+ *   …either side unresolved       → unknown (blocking during a native freeze)
  *
  * Why diff-vs-main and not "does a shipped fingerprint-<platform>-<hash> tag
  * exist": the equality verdict is invariant to env imperfections. A missing
@@ -29,8 +29,7 @@
  * SECONDARY, informational signal ("already on a released build"), surfaced only
  * when confidently true.
  *
- * This check is informational. Native store builds run from version-stamped main commits, so a native change merged into
- * either branch reaches TestFlight and Play without a waiver.
+ * During a native freeze only verified, compatible changes can land on main.
  *
  * Usage:
  *   vp run check:mobile-ota-compat -- --write-env --base-dir <main-worktree> [--check-shipped-tags]
@@ -75,11 +74,13 @@ export interface EnforcementInput {
   baseBranch: string;
   /** Whether the PR carries the allow-native-on-main label. */
   allowNativeOnMain: boolean;
+  nativeFreeze?: boolean;
 }
 
-/** Native changes are informational: the release train builds their replacements. */
-export function deriveCheckConclusion(_input: EnforcementInput): CheckConclusion {
-  return 'neutral';
+export function deriveCheckConclusion(input: EnforcementInput): CheckConclusion {
+  return input.nativeFreeze && input.baseBranch === 'main' && input.overall !== 'ota-compatible'
+    ? 'failure'
+    : 'neutral';
 }
 
 export const PLATFORMS: readonly Platform[] = ['ios', 'android'];
@@ -127,13 +128,9 @@ export interface OtaCompatResult {
   overall: Verdict;
 }
 
-export interface CommentContext {
+export interface CommentContext extends Omit<EnforcementInput, 'overall'> {
   sha: string;
   branch: string;
-  /** The PR's base branch — every fingerprint here is compared against it. */
-  baseBranch: string;
-  /** Whether the PR carries the allow-native-on-main label. */
-  allowNativeOnMain: boolean;
 }
 
 /** PURE: a single platform verdict from the PR and baseline fingerprints. */
@@ -270,8 +267,12 @@ export const CHECK_TITLE: Record<Verdict, string> = {
   unknown: 'OTA compatibility unknown (no baseline)',
 };
 
-/** PURE: the informational check-run title. */
 export function checkTitle(input: EnforcementInput): string {
+  if (deriveCheckConclusion(input) === 'failure') {
+    return input.overall === 'unknown'
+      ? 'Native freeze — retry the unresolved comparison'
+      : 'Native freeze — fingerprint change blocked';
+  }
   return CHECK_TITLE[input.overall];
 }
 
@@ -307,30 +308,30 @@ function table(results: readonly PlatformResult[], baseBranch: string = 'main'):
 
 /** PURE: render the sticky PR comment markdown. */
 export function renderComment(result: OtaCompatResult, ctx: CommentContext): string {
-  const note = enforcementNote({
-    overall: result.overall,
-    baseBranch: ctx.baseBranch,
-    allowNativeOnMain: ctx.allowNativeOnMain,
-  });
+  const input = { ...ctx, overall: result.overall };
+  const blocked = deriveCheckConclusion(input) === 'failure';
+  const note = blocked
+    ? 'Both fingerprints must match `main` while `MOBILE_NATIVE_FREEZE` is on.'
+    : enforcementNote(input);
   return [
     STICKY_MARKER,
     '### 📱 OTA compatibility',
     '',
-    HEADLINE[result.overall],
+    blocked ? `⛔ **${checkTitle(input)}.**` : HEADLINE[result.overall],
     ...(note ? ['', note] : []),
     '',
     table(result.results, ctx.baseBranch),
     '',
     `Branch \`${ctx.branch}\` → \`${ctx.baseBranch}\` · commit \`${ctx.sha.slice(0, 7)}\`.`,
     '',
-    '<sub>Fingerprint is resolved per platform against this PR’s base branch. Native store builds run ' +
-      `from \`main\` after an automatic native patch bump. See \`docs/operations/mobile-ota-updates.md\`.</sub>`,
+    '<sub>Each platform is compared with the PR base. See `docs/operations/mobile-ota-updates.md`.</sub>',
   ].join('\n');
 }
 
 /** PURE: render the `$GITHUB_STEP_SUMMARY` markdown. */
-export function renderSummary(result: OtaCompatResult): string {
-  return ['## OTA compatibility', '', HEADLINE[result.overall], '', table(result.results), ''].join('\n');
+export function renderSummary(result: OtaCompatResult, input?: EnforcementInput): string {
+  const headline = input && deriveCheckConclusion(input) === 'failure' ? checkTitle(input) : HEADLINE[result.overall];
+  return ['## OTA compatibility', '', headline, '', table(result.results), ''].join('\n');
 }
 
 // ─── I/O (everything below shells out / touches the filesystem) ───────────────
@@ -375,6 +376,9 @@ function resolveFingerprint(mobileDir: string, platform: Platform): string | nul
   const childEnv = { ...process.env };
   if (platform === 'ios') {
     delete childEnv.GOOGLE_MAPS_API_KEY;
+  } else if (childEnv.MOBILE_NATIVE_FREEZE === 'true') {
+    // Exercise Android's conditional native Maps config on both trees without a production secret.
+    childEnv.GOOGLE_MAPS_API_KEY = 'comparison-only';
   }
   try {
     const stdout = execFileSync('vp', ['exec', 'expo-updates', 'runtimeversion:resolve', '--platform', platform], {
@@ -496,11 +500,7 @@ export function parseArgs(argv: readonly string[], repoRoot: string): Options {
 }
 
 function emitGithubOutputs(result: OtaCompatResult, ctx: CommentContext): void {
-  const enforcement: EnforcementInput = {
-    overall: result.overall,
-    baseBranch: ctx.baseBranch,
-    allowNativeOnMain: ctx.allowNativeOnMain,
-  };
+  const enforcement = { ...ctx, overall: result.overall };
   const outputPath = process.env.GITHUB_OUTPUT;
   if (outputPath) {
     const verdictFor = (platform: Platform): Verdict =>
@@ -534,7 +534,7 @@ function emitGithubOutputs(result: OtaCompatResult, ctx: CommentContext): void {
   }
   const summaryPath = process.env.GITHUB_STEP_SUMMARY;
   if (summaryPath) {
-    appendFileSync(summaryPath, `${renderSummary(result)}\n`);
+    appendFileSync(summaryPath, `${renderSummary(result, enforcement)}\n`);
   }
 }
 
@@ -595,13 +595,11 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
     branch: process.env.OTA_COMPAT_HEAD_BRANCH ?? process.env.GITHUB_REF_NAME ?? 'local',
     baseBranch: options.baseBranch,
     allowNativeOnMain: options.allowNativeOnMain,
+    nativeFreeze: process.env.MOBILE_NATIVE_FREEZE === 'true',
   };
   emitGithubOutputs(result, ctx);
 
-  // Still exits 0. The enforcement verdict travels as `check_conclusion`, which
-  // the workflow puts on the check-run: failing the JOB here would red the whole
-  // push (including the comment + label steps that explain the verdict), and a
-  // resolver flake would take the branch down with it.
+  // Publish the verdict and PR comment before the workflow enforces the freeze.
   return 0;
 }
 

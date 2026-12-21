@@ -2787,8 +2787,11 @@ takes the same JSON as `receipt_json`. Android needs a `google_apis` emulator im
 The native gate above answers "should `main` rebuild?". `mobile-ota-check.yml` answers the same
 question one step earlier, on the PR: **does this change ride over-the-air, or does it force a new
 TestFlight/Play build?** It runs on every non-`main` push touching mobile code and posts a sticky
-comment plus a neutral **"OTA compatibility"** check-run. It is informational only — a native change
-is legitimate, so it never blocks merge.
+comment and an **OTA compatibility** check. By default this check is informational.
+During a [native release freeze](mobile-store-release.md#freeze-native-changes), a changed or
+unresolved fingerprint fails the check on PRs targeting main. The required `ci-status` job
+independently checks the GitHub merge commit against its pinned base for both platforms,
+including fork and Dependabot PRs. Compatible JavaScript changes keep the normal OTA path.
 
 The verdict compares **the PR's target branch at a pinned commit with the result of merging the
 PR into that same commit**. Both trees get their own `vp install` and resolve fingerprints per platform
@@ -2798,9 +2801,9 @@ label untouched. The check-run is attached to the PR head commit.
 
 It diffs against `main` rather than looking up a shipped `fingerprint-<platform>-<hash>` tag on
 purpose: the equality verdict is invariant to env imperfections. `GOOGLE_MAPS_API_KEY` is a
-Production-environment secret unavailable on feature-branch pushes, but a missing key shifts _both_
-sides of the comparison by the same constant, so the delta is still detected — the check needs no
-Production secret. The shipped-tag lookup survives only as a secondary "already on a released build"
+Production-environment secret unavailable on feature-branch pushes. During a freeze the
+Android comparison uses the same placeholder on both trees so changes inside the conditional
+Maps block are visible. iOS omits the key. Neither comparison needs production credentials. The shipped-tag lookup survives only as a secondary "already on a released build"
 line, shown when confidently true (it matches the iOS tag in CI, and is suppressed for Android,
 whose tag was built with the maps key the branch push lacks).
 

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   CHECK_TITLE,
@@ -9,6 +10,7 @@ import {
   enforcementNote,
   deriveOverall,
   deriveVerdict,
+  main,
   parseArgs,
   parseRuntimeVersion,
   renderComment,
@@ -16,6 +18,8 @@ import {
   type PlatformResult,
   type Verdict,
 } from './mobile-ota-compat-check';
+
+vi.mock('node:child_process', () => ({ execFileSync: vi.fn() }));
 
 function platformResult(
   overrides: Partial<PlatformResult> & Pick<PlatformResult, 'platform' | 'verdict'>,
@@ -307,7 +311,50 @@ describe('parseRuntimeVersion', () => {
   });
 });
 
-// Both trusted release branches build replacements; compatibility stays informational.
+describe('native freeze on main', () => {
+  const ctx = { nativeFreeze: true, allowNativeOnMain: true, baseBranch: 'main', sha: 'test', branch: 'feature' };
+
+  it.each(['native-change-required', 'unknown'] as const)('blocks %s even with a legacy waiver', (overall) => {
+    const input = { ...ctx, overall };
+    expect(deriveCheckConclusion(input)).toBe('failure');
+    expect(checkTitle(input)).toContain('Native freeze');
+    const result = { overall, results: [platformResult({ platform: 'android', verdict: overall })] };
+    expect(renderSummary(result, input)).toContain(checkTitle(input));
+    const comment = renderComment(result, ctx);
+    expect(comment).toContain(checkTitle(input));
+    expect(comment).toContain('MOBILE_NATIVE_FREEZE');
+    expect(comment).not.toContain('starts new TestFlight');
+    expect(deriveCheckConclusion({ ...input, baseBranch: 'feature' })).toBe('neutral');
+    expect(deriveCheckConclusion({ ...input, nativeFreeze: false })).toBe('neutral');
+  });
+
+  it('exercises the native Android Maps config on both trees without passing a key to iOS', () => {
+    const resolve = vi.mocked(execFileSync);
+    resolve.mockReturnValue(JSON.stringify({ runtimeVersion: 'a'.repeat(40) }));
+    vi.stubEnv('MOBILE_NATIVE_FREEZE', 'true');
+    vi.stubEnv('GOOGLE_MAPS_API_KEY', 'unexpected');
+    vi.stubEnv('GITHUB_OUTPUT', undefined);
+    vi.stubEnv('GITHUB_STEP_SUMMARY', undefined);
+    try {
+      expect(main(['--base-dir', 'baseline'])).toBe(0);
+      expect(resolve).toHaveBeenCalledTimes(4);
+      for (const [, args, options] of resolve.mock.calls) {
+        const platform = Array.isArray(args) ? args.at(-1) : undefined;
+        const key = typeof options === 'object' ? options.env?.GOOGLE_MAPS_API_KEY : undefined;
+        expect(key).toBe(platform === 'android' ? 'comparison-only' : undefined);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+      resolve.mockReset();
+    }
+  });
+
+  it('allows compatible updates throughout the freeze', () => {
+    expect(deriveCheckConclusion({ ...ctx, overall: 'ota-compatible' })).toBe('neutral');
+    expect(checkTitle({ ...ctx, overall: 'ota-compatible' })).toBe(CHECK_TITLE['ota-compatible']);
+  });
+});
+
 describe('deriveCheckConclusion (informational compatibility)', () => {
   it('allows a native change merging into main without a waiver', () => {
     expect(

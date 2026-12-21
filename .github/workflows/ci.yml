@@ -2,6 +2,9 @@ name: CI
 
 on:
   pull_request:
+    # A retarget can put a previously exempt PR onto main without a new head.
+    # Run the whole rollup so metadata edits cannot replace a failed check with skips.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
   # Allow manual re-runs from the Actions tab. Every workflow this one
@@ -40,6 +43,7 @@ jobs:
       backend: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.backend }}
       authCompatibility: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.authCompatibility }}
       mobile: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobile }}
+      nativeFreezeTools: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.nativeFreezeTools }}
       mobileDeps: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.mobileDeps }}
       ocr: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.ocr }}
       locationSync: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.locationSync }}
@@ -178,6 +182,14 @@ jobs:
               - 'packages/web/tsconfig.json'
               - 'packages/web/next.config.ts'
               - 'packages/web/middleware.ts'
+            nativeFreezeTools:
+              - '.github/workflows/mobile-native-release.yml'
+              - '.github/workflows/ios-testflight-rn.yml'
+              - '.github/workflows/android-apk-rn.yml'
+              - '.github/workflows/mobile-ota-check.yml'
+              - 'scripts/__tests__/native-release-freeze.test.ts'
+              - 'scripts/mobile-ota-compat-check.ts'
+              - 'scripts/__tests__/ci-native-freeze.test.ts'
             mobile:
               - 'packages/mobile/**'
               - 'packages/board-renderer/wasm/pkg/**'
@@ -606,6 +618,69 @@ jobs:
               - 'scripts/lib/static-asset-upload.ts'
               - 'scripts/lib/static-asset-upload.test.ts'
 
+  # The OTA signal writes PR comments and skips forks. Keep this required
+  # comparison read-only so it also covers forks and Dependabot.
+  native-freeze:
+    needs: [changes]
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref == 'main' && vars.MOBILE_NATIVE_FREEZE == 'true' &&
+      (needs.changes.outputs.mobile == 'true' || needs.changes.outputs.mobileDeps == 'true' ||
+       needs.changes.outputs.rootCi == 'true' || needs.changes.outputs.nativeFreezeTools == 'true')
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Keep both trees on the public mobile-ota-check.yml environment.
+    env:
+      EXPO_PUBLIC_BACKEND_URL: https://ws.boardsesh.com
+      EXPO_PUBLIC_WS_URL: wss://ws.boardsesh.com/graphql
+      EXPO_PUBLIC_WEB_URL: https://www.boardsesh.com
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 401523882502-0f6d7te1vekvkpmg18t8di6l0ig560q7.apps.googleusercontent.com
+      EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: 401523882502-h92kdkck1qhmdbgq7ltek87g4rg8rg3h.apps.googleusercontent.com
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 401523882502-hvfhh79p4q1qq0md7lk646c6sgmsi9q0.apps.googleusercontent.com
+      EXPO_PUBLIC_SENTRY_DSN: https://f55e6626faf787ae5291ad75b010ea14@o4510644927660032.ingest.us.sentry.io/4510644930150400
+      EXPO_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
+      EXPO_PUBLIC_SNAPSHOT_BASE_URL: https://snapshots.boardsesh.com/board-snapshots/v1-gzip
+      EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL }}
+      EXPO_PUBLIC_USE_RN_FETCH: '1'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify the PR merge and check out its base alongside it
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD^1)" = "$BASE_SHA"
+          test "$(git rev-parse HEAD^2)" = "$HEAD_SHA"
+          git worktree add --detach ../native-freeze-base HEAD^1
+      - uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - name: Install merged dependencies
+        run: vp install --frozen-lockfile
+      - name: Install base dependencies
+        working-directory: ../native-freeze-base
+        run: vp install --frozen-lockfile
+      - name: Compare iOS and Android fingerprints
+        id: ota
+        env:
+          MOBILE_NATIVE_FREEZE: 'true'
+        run: vp run check:mobile-ota-compat -- --write-env --base-dir ../native-freeze-base --base-branch main
+      - name: Require compatible fingerprints during the freeze
+        env:
+          OVERALL: ${{ steps.ota.outputs.overall }}
+          IOS: ${{ steps.ota.outputs.verdict_ios }}
+          ANDROID: ${{ steps.ota.outputs.verdict_android }}
+        run: |
+          if [[ "$OVERALL" != ota-compatible || "$IOS" != ota-compatible || "$ANDROID" != ota-compatible ]]; then
+            echo "::error::MOBILE_NATIVE_FREEZE is active. Both native fingerprints must match main. See the comparison above."
+            exit 1
+          fi
+
   lint:
     needs: [changes]
     # Gate is the UNION of lint's own scope and the mobile-bundle scope, because
@@ -848,6 +923,15 @@ jobs:
         id: ci-reports
         if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.ciReports == 'true' || needs.changes.outputs.rootCi == 'true') }}
         run: vp test run --project scripts scripts/__tests__/ci-fork-workflow.test.ts --reporter=agent
+
+      - name: Check the native freeze workflow contract
+        id: native-freeze-contract
+        if: ${{ !cancelled() && steps.install.outcome == 'success' && (needs.changes.outputs.nativeFreezeTools == 'true' || needs.changes.outputs.rootCi == 'true') }}
+        run: >-
+          vp test run --project scripts
+          scripts/__tests__/ci-native-freeze.test.ts
+          scripts/__tests__/native-release-freeze.test.ts
+          scripts/mobile-ota-compat-check.test.ts --reporter=agent
 
       - name: file-length (500 lines or no growth)
         id: file-length
@@ -2539,6 +2623,7 @@ jobs:
       - aurora-circuit-arbitration
       - test-ocr
       - test-location-sync-integration
+      - native-freeze
       - mobile-bundle
       - docker-web
       - docs-build

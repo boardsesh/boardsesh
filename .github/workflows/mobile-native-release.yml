@@ -85,14 +85,16 @@ jobs:
         run: vp test run scripts/mobile-native-release.test.ts --reporter=agent
       - name: Mint repository App token for version stamps and protected baseline
         id: push_token
-        if: inputs.action != 'plan' && (inputs.action != 'restore-version' || inputs.apply)
+        if: vars.MOBILE_NATIVE_FREEZE != 'true' && inputs.action != 'plan' && (inputs.action != 'restore-version' || inputs.apply)
         uses: actions/create-github-app-token@v1
         with:
           app-id: ${{ vars.OTA_PUSH_APP_ID }}
           private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
           permission-contents: write
       - name: Plan, stamp, or recover native tester builds
+        id: native
         env:
+          NATIVE_FROZEN: ${{ vars.MOBILE_NATIVE_FREEZE == 'true' }}
           ACTION: ${{ inputs.action || 'coordinate' }}
           BASELINE_SHA: ${{ inputs.source_sha }}
           APPLY_BASELINE: ${{ inputs.apply || 'false' }}
@@ -103,6 +105,15 @@ jobs:
           NATIVE_ANDROID_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         run: |
           set -euo pipefail
+          # Keep resolving production fingerprints, without writing stamps or recovering uploads.
+          if [[ "$NATIVE_FROZEN" == true ]]; then
+            if [[ "$ACTION" == coordinate ]]; then
+              ACTION=plan
+            elif [[ "$APPLY_BASELINE" == true ]]; then
+              echo '::error::MOBILE_NATIVE_FREEZE blocks native stamp writes.'
+              exit 1
+            fi
+          fi
           case "$ACTION" in
             plan) args=(coordinate --dry-run) ;;
             coordinate) args=(coordinate) ;;
@@ -117,3 +128,8 @@ jobs:
             *) echo '::error::Unknown native release action.'; exit 1 ;;
           esac
           node --experimental-strip-types scripts/mobile-native-release.ts "${args[@]}"
+      - name: Report native drift on main during a freeze
+        if: vars.MOBILE_NATIVE_FREEZE == 'true' && steps.native.outputs.changed == 'true' && inputs.action != 'plan'
+        run: |
+          echo '::error::The main native fingerprint changed during MOBILE_NATIVE_FREEZE. Revert the native change to restore OTA compatibility.'
+          exit 1

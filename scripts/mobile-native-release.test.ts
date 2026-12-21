@@ -1069,7 +1069,7 @@ describe('native release workflow boundaries', () => {
     expect(inputs.expected_stamp_sha.type).toBe('string');
     const steps = coordinator.jobs.coordinate.steps as Array<{ id?: string; if?: string; run?: string }>;
     expect(steps.find((step) => step.id === 'push_token')?.if).toBe(
-      "inputs.action != 'plan' && (inputs.action != 'restore-version' || inputs.apply)",
+      "vars.MOBILE_NATIVE_FREEZE != 'true' && inputs.action != 'plan' && (inputs.action != 'restore-version' || inputs.apply)",
     );
     expect(steps.find((step) => step.run?.includes('restore-version)'))?.run).toContain(
       'args=(restore-version --target-version "$TARGET_VERSION" --expected-stamp-sha "$EXPECTED_STAMP_SHA")',

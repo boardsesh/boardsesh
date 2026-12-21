@@ -287,6 +287,28 @@ Supersession carries through later stamps, and explicitly superseded sources can
 start new native builds. Store-side expiry is a separate operator action. Public
 store submission remains manual.
 
+### Freeze native changes
+
+Set the GitHub Actions **repository variable** `MOBILE_NATIVE_FREEZE` to `true` to keep
+the current native runtimes. Set it to `false` or remove it to resume. Leave the workflows enabled.
+
+1. Before starting, compare the latest native stamp's full iOS and Android fingerprints
+   with the [live store runtimes](mobile-ota-updates.md#native-releases-and-build-gating).
+   Check each platform separately. A marketing version change alone does not affect OTA delivery.
+2. Check queued and running release jobs. Existing runs keep the workflow revision and
+   repository variable values they started with. Cancel stale automatic recoveries and
+   uploads before signing. Check for a store receipt if an upload already started.
+   Avoid rerunning old workflow revisions that predate the freeze guard.
+3. Require a fresh `ci-status` before merging into main. For mobile changes, both platforms
+   must match the PR base. Retry an unresolved comparison. Rebase existing PRs to use the
+   current workflow. Bypassing checks can still change main and interrupt OTA delivery.
+4. The coordinator keeps checking main in dry-run mode and reports unexpected drift.
+   It cannot stamp or retry builds during the freeze. TestFlight and Play gates reject
+   new uploads, including forced builds. Compatible OTAs continue normally. Existing
+   store drafts, beta access and installed builds are unaffected.
+5. Before resuming, review the latest stamp and its missing uploads. The next automatic
+   run can recover those builds. Re-run checks on held PRs after changing the variable.
+
 ## 2. Automatic tester builds
 
 - **iOS TestFlight Deploy** builds the stamped main commit when iOS needs a binary,
