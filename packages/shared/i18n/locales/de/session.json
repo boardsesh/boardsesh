@@ -490,6 +490,8 @@
     "queue": {
       "unknownClimb": "Unbekannter Boulder",
       "removeClimb": "Boulder entfernen",
+      "skipList": "Liste · Swipe überspringt",
+      "skipBoard": "Anderes Board · entfällt",
       "positionLabel": "Position {{position}}",
       "addedByAria": "Hinzugefügt von {{name}}",
       "syncError": "Sync-Fehler in der Warteschlange",

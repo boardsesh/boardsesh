@@ -255,7 +255,7 @@ export function resolveTrackListClimbUuid(
  * another list (a workout's climbs, an older list's leftovers) is not on this
  * track, so it is Up next like anything else queued (issue #6777).
  */
-function isListWalkEntry(item: ClimbQueueItem, source: PlaylistSuggestionSource): boolean {
+export function isListWalkEntry(item: ClimbQueueItem, source: PlaylistSuggestionSource): boolean {
   const climbUuid = item.climb?.uuid;
   return item.suggested === true && climbUuid !== undefined && trackIndexOf(source, climbUuid) >= 0;
 }
@@ -476,7 +476,7 @@ function findAdjacentQueueItemForClimb(
  * it is not on another wall in this room. The queue walk's own rule
  * ({@link scanForFirstCompatible}), asked one entry at a time.
  */
-function swipeWalksPast(
+export function swipeWalksPast(
   item: ClimbQueueItem,
   activeConfig: ActiveBoardForCompatibility | undefined,
   isReachable: ReachableClimbPredicate | undefined,
@@ -505,7 +505,7 @@ function swipeWalksPast(
  * before it (History, or the list climb Up next was played from), and
  * stepping back onto it would play everything after it a second time.
  */
-function findQueuedListNeighbour(
+export function findQueuedListNeighbour(
   queue: ClimbQueue,
   currentIndex: number,
   climbUuid: string,

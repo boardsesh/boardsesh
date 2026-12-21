@@ -6,6 +6,7 @@ import {
   countRemainingQueueItemsWithSuggestions,
   countUpNextBeforeList,
   prepareQueueNavigation,
+  projectUpNext,
   findUpcomingQueueItemsWithSuggestions,
   resolveNavigationSuggestionSource,
   resolvePreviewStepSource,
@@ -25,7 +26,7 @@ import { toBoardName } from '@boardsesh/board-config';
 import { resolveClimbRenderBoard, sameRenderBoard } from '../../lib/boards/climb-render-board';
 import { canLoadMoreOfTrack, trackForCounting } from '../../lib/playlists/track-pager';
 import type { BoardConfig } from './play-drawer-types';
-import { countUpNext, resolveListWalkUpNextBadge, resolveTrackEndCard } from './track-end';
+import { resolveListWalkUpNextBadge, resolveTrackEndCard } from './track-end';
 
 /**
  * The frames a swipe peek may draw, or null when the neighbouring climb belongs
@@ -80,7 +81,7 @@ type PlayNavigationInputs = {
  * next the climber's own climb plays before its list goes on.
  */
 export type PlayNavigationSignposts = {
-  /** Climbs Up next: after the queue's Now, or the whole queue without one. The room's, in a crew. */
+  /** Queue entries a swipe from Now plays as Up next, even when looking at a preview. */
   upNextCount: number;
   nextTrack: StepTrack;
   previousTrack: StepTrack;
@@ -284,11 +285,17 @@ export function usePlayNavigationModel({
     () => (currentClimbQueueItemUuid ? (preparedQueue.firstIndexByUuid.get(currentClimbQueueItemUuid) ?? -1) : -1),
     [preparedQueue, currentClimbQueueItemUuid],
   );
-  // The queue button's Up next count while a list is walked (#6238): the same
-  // count the end card offers, so Up next stays in sight before the list ends.
-  // Null when no list is walked.
-  // With nothing current, History stays in the array (F3) and is not Up next.
-  const upNextCount = countUpNext(queue, committedQueueIndex, historyCount);
+  // The badge, preview note and analytics describe the committed queue. A
+  // temporary look at a different list must not change what the sheet counts.
+  const upNextCount = useMemo(
+    () =>
+      projectUpNext(queue, currentClimbQueueItem, playlistSuggestionSource, {
+        activeConfig: navigationBoardConfig,
+        isReachable: isReachableClimb,
+        historyCount,
+      }).count,
+    [queue, currentClimbQueueItem, playlistSuggestionSource, navigationBoardConfig, isReachableClimb, historyCount],
+  );
   const listWalkUpNextCount = resolveListWalkUpNextBadge(currentTrackLabel, upNextCount);
 
   // The then-signposts' reading of the walk: each step's own `trackResume`

@@ -490,6 +490,8 @@
     "queue": {
       "unknownClimb": "未知线路",
       "removeClimb": "移除线路",
+      "skipList": "线路清单 · 滑动跳过",
+      "skipBoard": "其他训练板 · 滑动跳过",
       "positionLabel": "第 {{position}} 位",
       "addedByAria": "{{name}} 添加",
       "syncError": "队列同步错误",

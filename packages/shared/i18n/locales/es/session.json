@@ -490,6 +490,8 @@
     "queue": {
       "unknownClimb": "Bloque desconocido",
       "removeClimb": "Eliminar bloque",
+      "skipList": "Lista · salta al deslizar",
+      "skipBoard": "Otro plafón · se omite",
       "positionLabel": "posición {{position}}",
       "addedByAria": "Añadido por {{name}}",
       "syncError": "Error de sincronización de cola",

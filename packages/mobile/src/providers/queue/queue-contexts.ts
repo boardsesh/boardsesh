@@ -11,6 +11,7 @@ import type {
   QueueAddPlacement,
   SetCurrentClimbOptions,
 } from '@boardsesh/queue';
+import type { QueueWalkBoard } from '@boardsesh/play-view';
 import type { PublishPlaybackStateInput, SessionRestCadenceSendOptions } from '@boardsesh/queue-react';
 import type { SessionRestCadenceInput, SetSessionRestCadencePayload } from '@boardsesh/shared-schema/generated';
 import type { PlaybackStateChangedEvent, SessionSummary, SessionUser, UserBoard } from '@boardsesh/shared-schema';
@@ -140,14 +141,11 @@ type QueueContextValue = {
    * items — can read the latest queue at tap time without re-rendering on every
    * queue change.
    */
-  getQueueSnapshot: () => {
+  getQueueSnapshot: () => QueueContentSnapshot & {
     /** Live session identity, for actions that must reject a stale session callback. */
     sessionId?: string | null;
-    queue: ClimbQueueItem[];
-    currentClimbQueueItem: ClimbQueueItem | null;
-    /** F3 now-slot mode: the History / Up next line. Null or absent in legacy mode. */
-    historyCount?: number | null;
     playlistSuggestionSource: PlaylistSuggestionSource | null;
+    walkBoard?: QueueWalkBoard;
   };
   /**
    * Add a batch to Up next, in batch order, leaving the current climb where it is.
