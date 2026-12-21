@@ -1,0 +1,181 @@
+import {
+  addTap,
+  applyFailure,
+  applyResults,
+  clearWait,
+  discardWaiting,
+  emptyOutbox,
+  markSending,
+  parseOutbox,
+  serializeOutbox,
+  takeBatch,
+  type CompOutboxState,
+  type CompTap,
+  type CompTapRecord,
+  type CompTapResult,
+} from './comp-score-outbox';
+
+/** Everything the outbox does outside its own state, injected so it can be tested. */
+export type CompOutboxIO<Base> = {
+  /** The saved outbox of one account, or null. */
+  load: (ownerId: string) => string | null;
+  save: (ownerId: string, text: string) => void;
+  send: (
+    categoryUuid: string,
+    taps: readonly CompTap[],
+  ) => Promise<{ results: readonly CompTapResult[]; snapshot: Base | null }>;
+  /** `retry` for anything sending again could fix; `refused` for a verdict on the batch itself. */
+  classify: (error: unknown) => 'retry' | 'refused';
+  /** The comp's newest snapshot on this phone, read just before a send. */
+  captureBase: (compUuid: string) => Base | null;
+  /** The snapshot a batch's answer carried. */
+  onSnapshot: (compUuid: string, snapshot: Base, receivedAtMs: number) => void;
+  /** Taps the server refused, so the pad can say which goes didn't count. */
+  onRefused?: (refused: readonly CompTapRecord[]) => void;
+  now: () => number;
+  setTimer: (run: () => void, ms: number) => unknown;
+  clearTimer: (handle: unknown) => void;
+};
+
+export type CompScoreOutbox<Base> = {
+  /** Switch to another account's outbox (null when signed out). The old one stays saved. */
+  setOwner: (ownerId: string | null) => void;
+  getOwner: () => string | null;
+  /** False when no account is signed in: a tap needs an owner to be kept. */
+  enqueue: (tap: CompTap) => boolean;
+  /** Send now, ending a wait or a block. */
+  flush: () => void;
+  discard: (categoryUuid: string) => void;
+  getState: () => CompOutboxState<Base>;
+  subscribe: (listener: () => void) => () => void;
+};
+
+/**
+ * The outbox's engine: keeps one account's taps in storage, sends them in
+ * order one batch at a time, retries with a growing wait, and hands each
+ * answer's snapshot on. A tap is written to storage before it is sent, and
+ * only an answer from the server takes it off the waiting list.
+ *
+ * Sign-out keeps the taps: they stay saved under the account that made them
+ * and go out when it signs in again. An answer that lands after the account
+ * changed is dropped; the taps are still saved as waiting, and sending them
+ * again records nothing new.
+ */
+export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOutbox<Base> {
+  let ownerId: string | null = null;
+  let state: CompOutboxState<Base> = emptyOutbox();
+  /** Moves on with every owner change, so a late answer can tell it is stale. */
+  let generation = 0;
+  let timer: unknown = null;
+  const listeners = new Set<() => void>();
+
+  const commit = (next: CompOutboxState<Base>) => {
+    if (next === state) {
+      return;
+    }
+    state = next;
+    if (ownerId !== null) {
+      io.save(ownerId, serializeOutbox(state));
+    }
+    for (const listener of listeners) {
+      listener();
+    }
+  };
+
+  const cancelTimer = () => {
+    if (timer !== null) {
+      io.clearTimer(timer);
+      timer = null;
+    }
+  };
+
+  const pump = () => {
+    cancelTimer();
+    if (ownerId === null) {
+      return;
+    }
+    const now = io.now();
+    const batch = takeBatch(state, now);
+    if (!batch) {
+      if (!state.inFlight && !state.blocked && state.retryAt !== null && state.waiting.length > 0) {
+        timer = io.setTimer(pump, Math.max(0, state.retryAt - now));
+      }
+      return;
+    }
+    const sentGeneration = generation;
+    commit(markSending(state, batch, now, io.captureBase(batch.compUuid)));
+    io.send(batch.categoryUuid, batch.taps).then(
+      ({ results, snapshot }) => {
+        if (sentGeneration !== generation) {
+          return;
+        }
+        // The cache takes the answer's snapshot first, so the pad never folds
+        // these taps onto a snapshot without them once they leave the list.
+        if (snapshot !== null) {
+          io.onSnapshot(batch.compUuid, snapshot, io.now());
+        }
+        const answered = applyResults(state, results);
+        commit(answered.state);
+        if (answered.refused.length > 0) {
+          io.onRefused?.(answered.refused);
+        }
+        pump();
+      },
+      (error: unknown) => {
+        if (sentGeneration !== generation) {
+          return;
+        }
+        commit(applyFailure(state, io.now(), io.classify(error)));
+        pump();
+      },
+    );
+  };
+
+  return {
+    setOwner(nextOwnerId) {
+      if (nextOwnerId === ownerId) {
+        return;
+      }
+      cancelTimer();
+      generation += 1;
+      ownerId = nextOwnerId;
+      const loaded = nextOwnerId === null ? emptyOutbox<Base>() : parseOutbox<Base>(io.load(nextOwnerId));
+      // Unreadable text (only a newer app version could write it) stays as it
+      // is until this account taps again.
+      state = loaded ?? emptyOutbox<Base>();
+      for (const listener of listeners) {
+        listener();
+      }
+      pump();
+    },
+    getOwner: () => ownerId,
+    enqueue(tap) {
+      if (ownerId === null) {
+        return false;
+      }
+      const added = addTap(state, tap);
+      // A new tap tries at once instead of waiting out the backoff: the judge
+      // is at the wall, and the network may be back. A block stays a block.
+      commit(added.retryAt !== null && added !== state ? { ...added, retryAt: null } : added);
+      if (!state.inFlight) {
+        pump();
+      }
+      return true;
+    },
+    flush() {
+      commit(clearWait(state));
+      pump();
+    },
+    discard(categoryUuid) {
+      commit(discardWaiting(state, categoryUuid));
+      pump();
+    },
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
