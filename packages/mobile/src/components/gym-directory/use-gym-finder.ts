@@ -55,9 +55,9 @@ import {
 } from '../../lib/wall-finder-filter';
 import { gymEditHref, gymPageHref, type GymPageStack } from '../gym-page/gym-page-route';
 import { useGymRouteStack } from '../gym-page/use-gym-route-stack';
-import type { GymMapHandle, GymMapMarker } from './GymMap';
+import type { GymMapHandle } from './GymMap';
 import { zoomedInToSearch } from './map-search-zoom';
-import { boardTypesFromSummaries, filterBoardsByChips, type FinderGym } from './gym-list-rows';
+import { boardTypesFromSummaries, filterBoardsByChips, gymMapMarkers, type FinderGym } from './gym-list-rows';
 import { useGymFinderRows } from './use-gym-finder-rows';
 import { useGymNameSuggestions } from './use-gym-name-suggestions';
 
@@ -175,6 +175,8 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   appliedFilterRef.current = appliedFilter;
   const [viewCenter, setViewCenter] = useState<Coords | null>(null);
   const [searchLabel, setSearchLabel] = useState<string | null>(null);
+  // The town or postcode behind `searchLabel` (null when it names a picked gym): rows measure from it.
+  const [searchedPlace, setSearchedPlace] = useState<Coords | null>(null);
 
   // A chosen view (searched or panned) wins; fall back to the device fix.
   const center = viewCenter ?? location.coords ?? null;
@@ -276,18 +278,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
       ? gymConnection.totalCount
       : null;
 
-  const markers = useMemo<GymMapMarker[]>(
-    () =>
-      gyms
-        .filter((gym) => Number.isFinite(gym.latitude) && Number.isFinite(gym.longitude))
-        .map((gym) => ({
-          id: gym.uuid,
-          latitude: gym.latitude as number,
-          longitude: gym.longitude as number,
-          name: gym.name,
-        })),
-    [gyms],
-  );
+  const markers = useMemo(() => gymMapMarkers(gyms), [gyms]);
 
   // The expanded gym's own linked boards, and its full record (who may claim or
   // edit it, its website): read for that one gym, never for the whole page.
@@ -300,7 +291,8 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     [gymRoster, search.filter],
   );
 
-  // Distance from the climber, else from the searched place; nothing from a pan.
+  // Distance from the searched town while it is shown (the list is sorted around
+  // it), else from the climber, else from a picked gym; never from a pan.
   const distanceLabel = useDistanceLabel();
   const rows = useGymFinderRows({
     gyms,
@@ -313,7 +305,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     loadFailed: lookupFailed,
     onRetry: retrySearch,
     truncatedTotal,
-    distanceOrigin: location.coords ?? (searchLabel !== null ? viewCenter : null),
+    distanceOrigin: searchLabel === null ? location.coords : (searchedPlace ?? location.coords ?? viewCenter),
     distanceLabel,
   });
 
@@ -370,6 +362,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
       setSelectedId(null);
       setViewCenter(coords);
       setSearchLabel(label);
+      setSearchedPlace(coords);
       setAppliedFilter(filter);
       resetSearch({ center: coords, filter });
       moveCameraTo(coords);
@@ -407,6 +400,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
       setInputText(gym.name);
       setViewCenter(coords);
       setSearchLabel(gym.name);
+      setSearchedPlace(null);
       setAppliedFilter(filter);
       setExpandedGymUuid(gym.uuid);
       setSelectedId(gym.uuid);
@@ -554,6 +548,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     if (coords) {
       setViewCenter(coords);
       setSearchLabel(text);
+      setSearchedPlace(coords);
       const filter = { ...appliedFilterRef.current, name: undefined };
       setAppliedFilter(filter);
       resetSearch({ center: coords, filter });

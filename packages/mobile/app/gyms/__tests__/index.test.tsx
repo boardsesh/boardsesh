@@ -93,6 +93,7 @@ const captured = vi.hoisted(() => ({
     expandedGymBoardsPending?: boolean;
     loadFailed?: boolean;
     truncatedTotal?: number | null;
+    distanceFor?: (gym: Pick<GymFinderGym, 'latitude' | 'longitude'>) => string | null;
   } | null,
   rosterQuery: { data: undefined, isPending: false, isError: false } as {
     data: UserBoard[] | undefined;
@@ -357,6 +358,15 @@ const { default: BoardsGymMap } = await import('../../boards/gyms');
 const { GymRouteStackContext } = await import('../../../src/components/gym-page/use-gym-route-stack');
 
 const GYM_WALL = { uuid: 'wall-1', name: 'Crux Kilter', gymUuid: 'gym-1' } as unknown as UserBoard;
+const ATLANTA: PlaceSuggestion = {
+  id: 4180439,
+  name: 'Atlanta',
+  region: 'Georgia',
+  country: 'United States',
+  countryCode: 'US',
+  latitude: 33.749,
+  longitude: -84.388,
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -595,16 +605,7 @@ describe('discovery search integration', () => {
     captured.coords = undefined;
     captured.params = { source: 'onboarding', boardType: 'kilter' };
     const screen = render(createElement(GymDiscovery));
-    const place: PlaceSuggestion = {
-      id: 4180439,
-      name: 'Atlanta',
-      region: 'Georgia',
-      country: 'United States',
-      countryCode: 'US',
-      latitude: 33.749,
-      longitude: -84.388,
-    };
-    act(() => captured.onSelectPlace?.(place));
+    act(() => captured.onSelectPlace?.(ATLANTA));
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual({ latitude: 33.749, longitude: -84.388 });
     expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBeUndefined();
     expect(captured.chips?.selected).toEqual(['kilter']);
@@ -616,17 +617,7 @@ describe('discovery search integration', () => {
   it('clears a town picked from the native suggestions once its label is edited', () => {
     captured.coords = undefined;
     const screen = render(createElement(GymDiscovery));
-    act(() =>
-      captured.onSelectPlace?.({
-        id: 4180439,
-        name: 'Atlanta',
-        region: 'Georgia',
-        country: 'United States',
-        countryCode: 'US',
-        latitude: 33.749,
-        longitude: -84.388,
-      }),
-    );
+    act(() => captured.onSelectPlace?.(ATLANTA));
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual({ latitude: 33.749, longitude: -84.388 });
     // Submitting the picked label again is not a gym-name search.
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
@@ -646,17 +637,7 @@ describe('discovery search integration', () => {
 
   it('flies back to the climber when a picked city is edited', () => {
     const screen = render(createElement(GymDiscovery));
-    act(() =>
-      captured.onSelectPlace?.({
-        id: 4180439,
-        name: 'Atlanta',
-        region: 'Georgia',
-        country: 'United States',
-        countryCode: 'US',
-        latitude: 33.749,
-        longitude: -84.388,
-      }),
-    );
+    act(() => captured.onSelectPlace?.(ATLANTA));
     cameraMocks.setCenter.mockClear();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Atlant' } });
     act(() => {
@@ -734,7 +715,9 @@ describe('discovery search integration', () => {
     await act(async () => {
       finishGeocode({ latitude: 48.86, longitude: 2.35 });
     });
-    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
     expect(captured.chips?.selected).toEqual(['kilter']);
     expect(queryMocks.gyms.mock.lastCall?.[1]?.boardTypes).toEqual(['kilter']);
   });
@@ -765,7 +748,9 @@ describe('discovery search integration', () => {
     const screen = render(createElement(GymDiscovery));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Euston' } });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
     expect(geocodeMock).not.toHaveBeenCalled();
     expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBe('Euston');
   });
@@ -774,12 +759,24 @@ describe('discovery search integration', () => {
     render(createElement(GymDiscovery));
     const euston = { uuid: 'gym-euston', name: 'EustonWall', latitude: 51.5265, longitude: -0.1387 };
     act(() => captured.onSelectGym?.(euston as GymFinderGym));
-    act(() => vi.advanceTimersByTime(500));
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual({ latitude: 51.5265, longitude: -0.1387 });
     expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBeUndefined();
     expect(captured.rowArgs?.expandedGymUuid).toBe('gym-euston');
     act(() => captured.onSelectGym?.({ uuid: 'gym-nopin', name: 'Garage' } as GymFinderGym));
     expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/[gym]', params: { gym: 'gym-nopin' } });
+  });
+
+  it('measures rows from a picked town, and from the climber once a gym is picked', () => {
+    render(createElement(GymDiscovery));
+    const nearAtlanta = { latitude: 33.751, longitude: -84.39 };
+    act(() => captured.onSelectPlace?.(ATLANTA));
+    // 300 m from the town; the climber is in Madrid.
+    expect(captured.rowArgs?.distanceFor?.(nearAtlanta)).toBe('mobile.gyms.distance.m');
+    act(() => captured.onSelectGym?.({ uuid: 'gym-a', name: 'A', ...nearAtlanta } as GymFinderGym));
+    expect(captured.rowArgs?.distanceFor?.(nearAtlanta)).toBe('mobile.gyms.distance.km');
   });
 
   it('commits rapid chips and a pan together after the final 500 ms', () => {
@@ -886,15 +883,6 @@ describe('discovery search integration', () => {
 
 describe('gym finder analytics', () => {
   const madrid: Coords = { latitude: 40.47, longitude: -3.86 };
-  const atlanta: PlaceSuggestion = {
-    id: 4180439,
-    name: 'Atlanta',
-    region: 'Georgia',
-    country: 'United States',
-    countryCode: 'US',
-    latitude: 33.749,
-    longitude: -84.388,
-  };
 
   beforeEach(() => {
     captured.coords = madrid;
@@ -902,8 +890,8 @@ describe('gym finder analytics', () => {
 
   it('reports a town search once per visit, tagged with the map surface', () => {
     render(createElement(GymDiscovery));
-    act(() => captured.onSelectPlace?.(atlanta));
-    act(() => captured.onSelectPlace?.(atlanta));
+    act(() => captured.onSelectPlace?.(ATLANTA));
+    act(() => captured.onSelectPlace?.(ATLANTA));
     const searches = trackMock.mock.calls.filter(([name]) => name === 'Gym Finder Search Used');
     expect(searches).toEqual([['Gym Finder Search Used', { surface: 'gyms_map', kind: 'town' }]]);
   });
