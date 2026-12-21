@@ -2,6 +2,7 @@
 // GraphQL shape, so the stories run the same view model the screen does.
 // Climb holds are the story board's real Kilter frames; names are made up.
 
+import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 
@@ -28,6 +29,7 @@ function storyClimb(index: number, name: string): NonNullable<ContributionHistor
 
 function group(overrides: Partial<ContributionHistoryGroup> & Pick<ContributionHistoryGroup, 'period' | 'kind'>) {
   return {
+    periodKind: 'day',
     climb: null,
     unreadableClimb: false,
     boardType: null,
@@ -44,47 +46,58 @@ const CRIMPY = storyClimb(0, 'Crimpy Boi');
 const SLAB = storyClimb(1, 'Slab Daddy');
 const UNDERCLING = storyClimb(4, 'Undercling Ave');
 
+/** Rung 4 (250) on the provisional ladder; the parts add up to the total. */
 export const STORY_STANDING: ContributionStanding = {
   lifetimePoints: 260,
-  settingPoints: 176,
+  climbingPoints: 150,
+  settingPoints: 26,
   helpPoints: 64,
   communityPoints: 20,
-  pointsThisMonth: 48,
+  pointsThisMonth: 99,
   rung: 4,
   rungFloor: 250,
-  nextRungAt: 600,
-  pointsStartOn: null,
+  nextRungAt: 500,
 };
 
 const DECEMBER: ContributionHistoryGroup[] = [
-  group({ period: '2026-12-18', kind: 'sends', climb: CRIMPY, boardType: 'kilter', angle: 40, count: 3, points: 12 }),
-  group({ period: '2026-12-14', kind: 'firstBeta', climb: SLAB, boardType: 'kilter', angle: 35, points: 10 }),
-  group({ period: '2026-12-10', kind: 'ratings', count: 4, points: 6 }),
-  group({ period: '2026-12', kind: 'referral', count: 2, points: 20 }),
+  group({
+    period: '2026-12-18',
+    kind: 'firstSends',
+    climb: CRIMPY,
+    boardType: 'kilter',
+    angle: 40,
+    points: 5,
+  }),
+  group({ period: '2026-12-16', kind: 'firstSends', count: 4, boardType: 'kilter', angle: 40, points: 20 }),
+  group({ period: '2026-12-16', kind: 'strength', count: 3, boardType: 'kilter', angle: 40, points: 9 }),
+  group({ period: '2026-12-14', periodKind: 'week', kind: 'activeWeek', points: 5 }),
+  group({ period: '2026-12-14', kind: 'betaWanted', climb: SLAB, boardType: 'kilter', angle: 35, points: 30 }),
+  group({ period: '2026-12-10', kind: 'ratingQuality', count: 4, points: 10 }),
+  group({ period: '2026-12', periodKind: 'month', kind: 'referralActivation', count: 2, points: 20 }),
 ];
 
-/** Shot 1: two months, grouped rows, one rating group and one invite month row. */
+/** Shot 1: two months: climbing, a first send, beta, stars, setting and an invite month row. */
 export const STORY_POPULATED_GROUPS: ContributionHistoryGroup[] = [
   ...DECEMBER,
   group({
     period: '2026-11-22',
-    kind: 'sends',
+    kind: 'settingEarly',
     climb: UNDERCLING,
     boardType: 'kilter',
     angle: 40,
     count: 5,
-    points: 40,
+    points: 15,
   }),
   group({
     period: '2026-11-09',
-    kind: 'sends',
+    kind: 'settingLater',
     unreadableClimb: true,
     boardType: 'kilter',
     angle: 45,
-    count: 2,
+    count: 8,
     points: 8,
   }),
-  group({ period: '2026-11-03', kind: 'ratings', climb: CRIMPY, boardType: 'kilter', angle: 40, points: 2 }),
+  group({ period: '2026-11-03', kind: 'ratingGrade', climb: CRIMPY, boardType: 'kilter', angle: 40, points: 3 }),
 ];
 
 /** Shot 2: a live month, then a month of points taken back, including the collapsed and the "A climb" rows. */
@@ -92,56 +105,57 @@ export const STORY_REVOKED_GROUPS: ContributionHistoryGroup[] = [
   ...DECEMBER,
   group({
     period: '2026-11-22',
-    kind: 'sends',
+    kind: 'betaFirst',
     climb: UNDERCLING,
     boardType: 'kilter',
     angle: 40,
-    points: 12,
+    points: 20,
     revoked: true,
     revokeReason: 'climbHidden',
   }),
   group({
     period: '2026-11-20',
-    kind: 'sends',
+    kind: 'settingEarly',
     climb: SLAB,
     boardType: 'kilter',
     angle: 40,
-    count: 14,
-    points: 28,
+    count: 10,
+    points: 30,
     revoked: true,
     revokeReason: 'corrected',
   }),
   group({
     period: '2026-11-15',
-    kind: 'sends',
+    kind: 'settingLater',
     unreadableClimb: true,
     boardType: 'kilter',
     angle: 40,
     count: 2,
-    points: 6,
+    points: 2,
     revoked: true,
     revokeReason: 'climbDraft',
   }),
-  group({ period: '2026-11-12', kind: 'ratings', count: 2, points: 4, revoked: true, revokeReason: 'sendDeleted' }),
+  group({
+    period: '2026-11-12',
+    kind: 'ratingQuality',
+    count: 2,
+    points: 4,
+    revoked: true,
+    revokeReason: 'sendDeleted',
+  }),
 ];
 
-/** Shot 3: an account past its first two weeks with nothing earned yet. */
+/** Shot 3: nothing earned yet, below the first rung. */
 export const STORY_EMPTY_STANDING: ContributionStanding = {
   lifetimePoints: 0,
+  climbingPoints: 0,
   settingPoints: 0,
   helpPoints: 0,
   communityPoints: 0,
   pointsThisMonth: 0,
   rung: null,
   rungFloor: null,
-  nextRungAt: 10,
-  pointsStartOn: null,
-};
-
-/** Shot 3: an account in its first two weeks, with a real start date. */
-export const STORY_AGE_GATED_STANDING: ContributionStanding = {
-  ...STORY_EMPTY_STANDING,
-  pointsStartOn: '2027-01-04',
+  nextRungAt: FIRST_RUNG_AT,
 };
 
 /** "Now" for the month headings, so a capture always reads "December" and "November". */

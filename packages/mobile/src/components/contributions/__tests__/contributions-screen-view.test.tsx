@@ -142,7 +142,6 @@ vi.mock('../../SheetTopBar', () => ({
 }));
 
 import {
-  STORY_AGE_GATED_STANDING,
   STORY_CONTRIBUTIONS_NOW,
   STORY_EMPTY_STANDING,
   STORY_POPULATED_GROUPS,
@@ -235,14 +234,20 @@ describe('ContributionsScreenView', () => {
   it('shows the standing header and month cards, and opens a climb row', () => {
     const handlers = renderView({ body: body() });
     expect(screen.getByTestId('contributions-header').textContent).toContain('Rung 4');
-    expect(screen.getByTestId('contributions-header').textContent).toContain('260 points · 340 to Rung 5');
+    expect(screen.getByTestId('contributions-header').textContent).toContain('260 points · 240 to Rung 5');
+    expect(screen.getByTestId('contributions-header').textContent).toContain(
+      'Climbing 150 · Setting 26 · Help 64 · Invites 20',
+    );
     expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
-      'December | 48 points',
-      'November | 50 points',
+      'December | 99 points',
+      'November | 26 points',
     ]);
-    // Both rating groups keep the star tile, the one-climb one too.
-    expect(screen.getAllByTestId('glyph-star.fill')).toHaveLength(2);
+    // Rating groups keep their tile, the one-climb grade group too.
+    expect(screen.getAllByTestId('glyph-star.fill')).toHaveLength(1);
+    expect(screen.getAllByTestId('glyph-chart.bar')).toHaveLength(1);
+    // The one first send, the beta and the readable setting row draw their climb.
     expect(screen.getAllByTestId(/^thumb-/)).toHaveLength(3);
+    expect(screen.getByTestId('glyph-calendar')).toBeTruthy();
     expect(screen.getByTestId('glyph-people')).toBeTruthy();
     fireEvent.click(screen.getByText('Crimpy Boi'));
     expect(handlers.onOpenClimb).toHaveBeenCalledWith(expect.objectContaining({ title: 'Crimpy Boi' }));
@@ -262,27 +267,20 @@ describe('ContributionsScreenView', () => {
     const pills = screen.getAllByTestId('pill-neutral');
     expect(pills).toHaveLength(4);
     expect(pills.every((pill) => pill.textContent === 'Taken back')).toBe(true);
-    const row = screen.getByLabelText('Undercling Ave, 12 points, taken back. Climb hidden');
+    const row = screen.getByLabelText('Undercling Ave, 20 points, taken back. Climb hidden');
     expect(row.textContent).toContain('—');
-    expect(row.textContent).not.toContain('+12');
-    expect(screen.getByTestId('glyph-tick')).toBeTruthy();
+    expect(row.textContent).not.toContain('+20');
+    expect(screen.getByLabelText('Corrected · 10 sends, 30 points, taken back. Corrected')).toBeTruthy();
   });
 
-  it('shows the under-10 empty state, and its action opens the explainer', () => {
+  it('shows the empty state below the first rung, and its action opens the explainer', () => {
     const handlers = renderView({ body: body({ standing: STORY_EMPTY_STANDING, groups: [] }) });
     const empty = screen.getByTestId('contributions-empty');
-    expect(empty.textContent).toContain('First rung at 10 points');
+    expect(empty.textContent).toContain('First rung at 25 points');
     expect(empty.textContent).toContain('empty.title');
     expect(screen.queryByTestId('contributions-header')).toBeNull();
     fireEvent.click(screen.getByText('empty.action'));
     expect(handlers.onOpenExplainer).toHaveBeenCalledTimes(1);
-  });
-
-  it('shows the age-gated empty state with the start date', () => {
-    renderView({ body: body({ standing: STORY_AGE_GATED_STANDING, groups: [] }) });
-    expect(screen.getByTestId('contributions-empty').textContent).toContain(
-      'Points start on 4 January, 14 days after you joined.',
-    );
   });
 
   it('opens the explainer with Done trailing, no leading button and no buttons in its body', () => {
@@ -290,6 +288,13 @@ describe('ContributionsScreenView', () => {
     const sheet = screen.getByTestId('sheet');
     expect(sheet.querySelector('header')?.getAttribute('data-leading')).toBe('no');
     expect(screen.getByTestId('how-points-work').querySelectorAll('button')).toHaveLength(0);
+    // The science model: your own climbing earns, then help, setting, invites and the weekly limits.
+    const explainer = screen.getByTestId('how-points-work').textContent ?? '';
+    for (const term of ['climbing', 'setting', 'help', 'invites', 'limits']) {
+      expect(explainer).toContain(`explain.${term}.body`);
+    }
+    expect(explainer.indexOf('explain.climbing.title')).toBeLessThan(explainer.indexOf('explain.setting.title'));
+    expect(explainer).not.toContain('explain.ownClimbing');
     fireEvent.click(screen.getByTestId('how-points-work-done'));
     expect(handlers.onCloseExplainer).toHaveBeenCalledTimes(1);
   });

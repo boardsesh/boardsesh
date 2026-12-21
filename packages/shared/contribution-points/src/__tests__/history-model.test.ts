@@ -284,13 +284,14 @@ describe('served groups', () => {
   });
 
   it('titles a served group the way the model titles its own', () => {
-    const base = { kindGroup: 'sends', revoked: false, reason: null, unreadableClimb: false } as const;
-    expect(historyCopyKeyFor(base)).toBe('row.sends');
+    const base = { kindGroup: 'settingEarly', revoked: false, reason: null, unreadableClimb: false } as const;
+    expect(historyCopyKeyFor(base)).toBe('row.settingEarly');
     expect(historyCopyKeyFor({ ...base, unreadableClimb: true })).toBe('row.unreadableClimb');
     expect(historyCopyKeyFor({ ...base, revoked: true, reason: 'corrected' })).toBe('row.corrected');
-    expect(historyCopyKeyFor({ ...base, kindGroup: 'ratings', unreadableClimb: true })).toBe('row.ratings');
-    expect(historyCopyKeyFor({ ...base, kindGroup: 'referral', revoked: true, reason: 'inviteRemoved' })).toBe(
-      'row.referral',
-    );
+    // Groups over several climbs, and invites, never read "A climb".
+    expect(historyCopyKeyFor({ ...base, kindGroup: 'ratingQuality', unreadableClimb: true })).toBe('row.ratingQuality');
+    expect(
+      historyCopyKeyFor({ ...base, kindGroup: 'referralActivation', revoked: true, reason: 'inviteRemoved' }),
+    ).toBe('row.referralActivation');
   });
 });

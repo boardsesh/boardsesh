@@ -22,7 +22,8 @@ import { TextAction } from '../TextAction';
 import { ContributionGroupRow, type ContributionGroupRowProps } from './ContributionGroupRow';
 import { ContributionsEmptyState } from './ContributionsEmptyState';
 import { ContributionsHeader } from './ContributionsHeader';
-import type { ContributionListRow, ContributionRowModel, ContributionsBody } from './contributions-view-model';
+import type { ContributionRowModel } from './contribution-row-model';
+import type { ContributionListRow, ContributionsBody } from './contributions-view-model';
 import { HowPointsWorkSheet } from './HowPointsWorkSheet';
 
 export type ContributionsScreenViewProps = {

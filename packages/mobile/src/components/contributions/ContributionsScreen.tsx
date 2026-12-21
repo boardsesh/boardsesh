@@ -14,7 +14,8 @@ import { useScopedRouter as useRouter } from '../../lib/routing/scoped-navigatio
 import { useAuth } from '../../providers/auth-provider';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { spacing } from '../../theme/tokens';
-import { buildContributionsBody, type ContributionRowModel } from './contributions-view-model';
+import type { ContributionRowModel } from './contribution-row-model';
+import { buildContributionsBody } from './contributions-view-model';
 import { ContributionsScreenView } from './ContributionsScreenView';
 import { useContributionHistory, useContributionStanding } from './use-contribution-points';
 

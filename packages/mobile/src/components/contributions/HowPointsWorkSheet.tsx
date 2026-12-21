@@ -1,8 +1,9 @@
-// Screen B, "How points work" (plan 3.5): what earns points, what never does,
-// and when points are taken back. Read-only, so Done sits trailing in the top
-// bar and the body has no buttons. Guards are named by kind, never by a
-// threshold. Lines for kinds that are not live yet (beta wanted, video views,
-// awards) arrive with those kinds.
+// Screen B, "How points work" (plan 3.5; science-alignment.md section 8):
+// what earns points (your own climbing, help, setting, invites), the weekly
+// limits, what never counts and when points are taken back. Read-only, so
+// Done sits trailing in the top bar and the body has no buttons. Limits are
+// named by kind, never by a number. Lines for kinds that are not live yet
+// (notes, draft feedback, awards) arrive with those kinds.
 
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,8 +14,9 @@ import { SheetTopBar } from '../SheetTopBar';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { Text } from '../Text';
 
-const EARNING_KINDS = ['setting', 'beta', 'stars', 'invites'] as const;
-const NOT_COUNTED = ['own', 'newAccounts', 'bursts', 'ratings', 'private'] as const;
+/** What earns, in the order of the header's split line, then the weekly limits. */
+const TERMS = ['climbing', 'setting', 'help', 'invites', 'limits'] as const;
+const NOT_COUNTED = ['repeats', 'ownClimbs', 'imported', 'private'] as const;
 
 export type HowPointsWorkSheetProps = {
   visible: boolean;
@@ -60,19 +62,14 @@ export const HowPointsWorkBody = memo(function HowPointsWorkBody() {
   const { t } = useTranslation('contributions');
   return (
     <View style={styles.body} testID="how-points-work">
-      <View style={styles.block}>
-        <Text variant="body">{t('explain.intro')}</Text>
-        <Text variant="body" tone="secondary">
-          {t('explain.ownClimbing')}
-        </Text>
-      </View>
-      {EARNING_KINDS.map((kind) => (
-        <View key={kind} style={styles.term}>
+      <Text variant="body">{t('explain.intro')}</Text>
+      {TERMS.map((term) => (
+        <View key={term} style={styles.term}>
           <Text variant="headline" accessibilityRole="header">
-            {t(`explain.${kind}.title`)}
+            {t(`explain.${term}.title`)}
           </Text>
           <Text variant="subheadline" tone="secondary">
-            {t(`explain.${kind}.body`)}
+            {t(`explain.${term}.body`)}
           </Text>
         </View>
       ))}

@@ -12,8 +12,8 @@
     "firstRung": "Primo piolo a {{points}} punti",
     "progress_one": "{{points}} punto · ancora {{remaining}} al piolo {{next}}",
     "progress_other": "{{points}} punti · ancora {{remaining}} al piolo {{next}}",
-    "split": "Tracciatura {{setting}} · Aiuto {{help}} · Inviti {{community}}",
-    "splitNoInvites": "Tracciatura {{setting}} · Aiuto {{help}}",
+    "split": "Arrampicata {{climbing}} · Tracciatura {{setting}} · Aiuto {{help}} · Inviti {{community}}",
+    "splitNoInvites": "Arrampicata {{climbing}} · Tracciatura {{setting}} · Aiuto {{help}}",
     "pending": "I nuovi punti arrivano entro pochi minuti."
   },
   "month": {
@@ -21,15 +21,35 @@
     "total_other": "{{points}} punti"
   },
   "row": {
-    "sends_one": "{{sends}} ripetizione",
-    "sends_other": "{{sends}} ripetizioni",
     "boardAngle": "{{board}} {{angle}}°",
-    "firstBeta": "Prima beta su {{climb}}",
-    "ratings_other": "Le tue stelle su {{climbs}} blocchi",
-    "ratingsOne": "Le tue stelle su {{climb}}",
-    "ratingsHidden": "Le tue stelle su un blocco",
-    "referral_one": "Una persona che hai invitato ha iniziato ad aiutare",
-    "referral_other": "{{climbers}} persone che hai invitato hanno iniziato ad aiutare",
+    "activeWeek": "Una settimana sul pannello",
+    "weekOf": "Settimana del {{date}}",
+    "firstSend": "Chiuso per la prima volta",
+    "firstSends_one": "{{climbs}} blocco chiuso per la prima volta",
+    "firstSends_other": "{{climbs}} blocchi chiusi per la prima volta",
+    "strengthOne": "Bonus difficoltà su {{climb}}",
+    "strengthHidden": "Bonus difficoltà su un blocco",
+    "strength_one": "Bonus difficoltà su {{climbs}} blocco",
+    "strength_other": "Bonus difficoltà su {{climbs}} blocchi",
+    "ratingQualityOne": "Le tue stelle su {{climb}}",
+    "ratingQualityHidden": "Le tue stelle su un blocco",
+    "ratingQuality_one": "Le tue stelle su {{climbs}} blocco",
+    "ratingQuality_other": "Le tue stelle su {{climbs}} blocchi",
+    "ratingGradeOne": "Il tuo grado su {{climb}}",
+    "ratingGradeHidden": "Il tuo grado su un blocco",
+    "ratingGrade_one": "I tuoi gradi su {{climbs}} blocco",
+    "ratingGrade_other": "I tuoi gradi su {{climbs}} blocchi",
+    "betaFirst": "Prima beta",
+    "betaWanted": "Prima beta su un blocco molto ripetuto",
+    "betaAlternative": "Un altro video della beta",
+    "settingEarly_one": "{{sends}} ripetizione tra le prime",
+    "settingEarly_other": "{{sends}} ripetizioni tra le prime",
+    "settingLater_one": "{{sends}} ripetizione",
+    "settingLater_other": "{{sends}} ripetizioni",
+    "referralActivation_one": "Una persona che hai invitato ha iniziato ad arrampicare",
+    "referralActivation_other": "{{climbers}} persone che hai invitato hanno iniziato ad arrampicare",
+    "referralRetention_one": "Una persona che hai invitato è tornata",
+    "referralRetention_other": "{{climbers}} persone che hai invitato sono tornate",
     "unreadableClimb": "Un blocco",
     "corrected_one": "Corretto · {{sends}} ripetizione",
     "corrected_other": "Corretto · {{sends}} ripetizioni",
@@ -50,39 +70,40 @@
   },
   "empty": {
     "title": "Ancora nessun punto",
-    "body": "I punti arrivano da quello che altri climber fanno con il tuo lavoro: chiudere i tuoi blocchi, guardare la tua beta e le tue stelle sui blocchi che chiudi.",
+    "body": "I punti arrivano dalle tue salite e da quello che aggiungi per gli altri climber: blocchi chiusi per la prima volta, valutazioni, beta e i blocchi che tracci.",
     "action": "Come funzionano i punti"
   },
-  "ageGate": "I tuoi punti partono il {{date}}, 14 giorni dopo la tua iscrizione.",
   "explain": {
     "title": "Come funzionano i punti",
-    "intro": "Guadagni punti quando altri climber usano quello che aggiungi.",
-    "ownClimbing": "Le tue salite non ti danno punti.",
+    "intro": "I punti arrivano dalle tue salite e da quello che aggiungi per gli altri climber.",
+    "climbing": {
+      "title": "Arrampicata",
+      "body": "Una settimana in cui arrampichi, ogni blocco che chiudi per la prima volta e i tuoi nuovi blocchi più duri."
+    },
+    "help": {
+      "title": "Aiuto",
+      "body": "Valutare stelle e grado dei blocchi che chiudi e pubblicare video della beta. I blocchi con poche valutazioni valgono di più, e così il primo video su un blocco."
+    },
     "setting": {
       "title": "Tracciatura",
-      "body": "Quando qualcun altro chiude un blocco che hai tracciato. Le prime ripetizioni e quelle da 4★ in su valgono di più."
-    },
-    "beta": {
-      "title": "Beta",
-      "body": "Essere il primo a pubblicare un video della tua ripetizione su un blocco di qualcun altro."
-    },
-    "stars": {
-      "title": "Stelle",
-      "body": "Valutare un blocco che hai chiuso e non hai tracciato. I blocchi con poche valutazioni valgono di più."
+      "body": "Quando altri climber chiudono un blocco che hai tracciato. Le prime ripetizioni valgono di più."
     },
     "invites": {
       "title": "Inviti",
-      "body": "Quando una persona che hai invitato inizia ad aiutare altri climber."
+      "body": "Quando una persona che hai invitato inizia ad arrampicare, e di nuovo quando torna."
+    },
+    "limits": {
+      "title": "Limiti settimanali",
+      "body": "Blocchi chiusi per la prima volta, bonus difficoltà, blocchi valutati, video della beta e punti di tracciatura hanno ciascuno un limite settimanale. Oltre quel limite, altro dello stesso tipo non vale punti quella settimana."
     },
     "notCounted": {
       "title": "Cosa non conta",
-      "own": "Le tue ripetizioni e i tuoi blocchi, e quanto arrampichi",
-      "newAccounts": "Gli account nelle prime due settimane",
-      "bursts": "Una raffica di ripetizioni registrate tutte insieme",
-      "ratings": "Le valutazioni oltre un limite giornaliero, o valutazioni tutte uguali",
-      "private": "Salite private, bozze e blocchi nascosti"
+      "repeats": "Le ripetizioni di blocchi che hai già chiuso",
+      "ownClimbs": "Blocchi chiusi, valutazioni e beta sui blocchi che hai tracciato",
+      "imported": "Salite importate da altre app",
+      "private": "Salite visibili solo a te, bozze e blocchi nascosti"
     },
-    "takenBack": "I punti vengono ritirati se una ripetizione viene rimossa, un blocco nascosto o un video rimosso.",
+    "takenBack": "I punti vengono ritirati se una ripetizione viene eliminata o resa privata, un blocco nascosto o un video rimosso.",
     "rungs": {
       "title": "Pioli",
       "body": "Sali di piolo in piolo con il totale dei tuoi punti, su tutti i pannelli."

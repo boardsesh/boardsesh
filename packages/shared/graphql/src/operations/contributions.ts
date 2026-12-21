@@ -19,6 +19,7 @@ export const GET_MY_CONTRIBUTION_STANDING = gql`
   query GetMyContributionStanding {
     myContributionStanding {
       lifetimePoints
+      climbingPoints
       settingPoints
       helpPoints
       communityPoints
@@ -26,7 +27,6 @@ export const GET_MY_CONTRIBUTION_STANDING = gql`
       rung
       rungFloor
       nextRungAt
-      pointsStartOn
     }
   }
 `;
@@ -45,6 +45,7 @@ export const GET_MY_CONTRIBUTION_HISTORY = gql`
     myContributionHistory(first: $first, after: $after) {
       groups {
         period
+        periodKind
         kind
         climb {
           uuid

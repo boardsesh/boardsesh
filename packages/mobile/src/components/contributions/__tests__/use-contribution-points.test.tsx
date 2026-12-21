@@ -26,7 +26,8 @@ function graphqlError(code: string): Error {
 function group(period: string): ContributionHistoryGroup {
   return {
     period,
-    kind: 'sends',
+    periodKind: 'day',
+    kind: 'firstSends',
     climb: null,
     unreadableClimb: false,
     boardType: null,

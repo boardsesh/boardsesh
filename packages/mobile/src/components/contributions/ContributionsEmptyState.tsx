@@ -1,7 +1,6 @@
 // Screen A with no history yet (plan 3.4). Below the first rung there is no
-// "Rung 0": the line above says where the first rung starts. An account in its
-// first two weeks sees the day its points start instead, the one guard the app
-// names with a date, because it is about the climber's own account.
+// "Rung 0": the line above says where the first rung starts. No account-age
+// gate remains, so a new account earns from its first climb.
 
 import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,7 +11,7 @@ import { Text } from '../Text';
 import { TextAction } from '../TextAction';
 
 export type ContributionsEmptyStateProps = {
-  /** "First rung at 10 points", or "Points start on 4 January, 14 days after you joined." */
+  /** "First rung at 25 points". */
   leadLine: string;
   onExplain: () => void;
 };

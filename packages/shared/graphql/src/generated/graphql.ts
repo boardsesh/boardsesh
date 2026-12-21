@@ -20983,6 +20983,7 @@ export type GetMyContributionStandingQuery = {
   myContributionStanding?: {
     __typename?: 'ContributionStanding';
     lifetimePoints: number;
+    climbingPoints: number;
     settingPoints: number;
     helpPoints: number;
     communityPoints: number;
@@ -20990,7 +20991,6 @@ export type GetMyContributionStandingQuery = {
     rung?: number | null;
     rungFloor?: number | null;
     nextRungAt: number;
-    pointsStartOn?: string | null;
   } | null;
 };
 
@@ -21008,6 +21008,7 @@ export type GetMyContributionHistoryQuery = {
     groups: Array<{
       __typename?: 'ContributionHistoryGroup';
       period: string;
+      periodKind: ContributionHistoryPeriodKind;
       kind: ContributionKindGroup;
       unreadableClimb: boolean;
       boardType?: string | null;
@@ -30578,6 +30579,7 @@ export const GetMyContributionStandingDocument = {
               kind: 'SelectionSet',
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'lifetimePoints' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'climbingPoints' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'settingPoints' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'helpPoints' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'communityPoints' } },
@@ -30585,7 +30587,6 @@ export const GetMyContributionStandingDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'rungFloor' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'nextRungAt' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'pointsStartOn' } },
               ],
             },
           },
@@ -30641,6 +30642,7 @@ export const GetMyContributionHistoryDocument = {
                     kind: 'SelectionSet',
                     selections: [
                       { kind: 'Field', name: { kind: 'Name', value: 'period' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'periodKind' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'kind' } },
                       {
                         kind: 'Field',

@@ -12,8 +12,8 @@
     "firstRung": "Erste Sprosse ab {{points}} Punkten",
     "progress_one": "{{points}} Punkt · noch {{remaining}} bis Sprosse {{next}}",
     "progress_other": "{{points}} Punkte · noch {{remaining}} bis Sprosse {{next}}",
-    "split": "Routenbau {{setting}} · Hilfe {{help}} · Einladungen {{community}}",
-    "splitNoInvites": "Routenbau {{setting}} · Hilfe {{help}}",
+    "split": "Klettern {{climbing}} · Routenbau {{setting}} · Hilfe {{help}} · Einladungen {{community}}",
+    "splitNoInvites": "Klettern {{climbing}} · Routenbau {{setting}} · Hilfe {{help}}",
     "pending": "Neue Punkte erscheinen innerhalb weniger Minuten."
   },
   "month": {
@@ -21,15 +21,35 @@
     "total_other": "{{points}} Punkte"
   },
   "row": {
-    "sends_one": "{{sends}} Begehung",
-    "sends_other": "{{sends}} Begehungen",
     "boardAngle": "{{board}} {{angle}}°",
-    "firstBeta": "Erste Beta zu {{climb}}",
-    "ratings_other": "Deine Sterne für {{climbs}} Boulder",
-    "ratingsOne": "Deine Sterne für {{climb}}",
-    "ratingsHidden": "Deine Sterne für einen Boulder",
-    "referral_one": "Eine von dir eingeladene Person hilft jetzt mit",
-    "referral_other": "{{climbers}} von dir eingeladene Personen helfen jetzt mit",
+    "activeWeek": "Eine Woche am Board",
+    "weekOf": "Woche vom {{date}}",
+    "firstSend": "Erste Begehung",
+    "firstSends_one": "{{climbs}} erste Begehung",
+    "firstSends_other": "{{climbs}} erste Begehungen",
+    "strengthOne": "Stärkebonus für {{climb}}",
+    "strengthHidden": "Stärkebonus für einen Boulder",
+    "strength_one": "Stärkebonus für {{climbs}} Boulder",
+    "strength_other": "Stärkebonus für {{climbs}} Boulder",
+    "ratingQualityOne": "Deine Sterne für {{climb}}",
+    "ratingQualityHidden": "Deine Sterne für einen Boulder",
+    "ratingQuality_one": "Deine Sterne für {{climbs}} Boulder",
+    "ratingQuality_other": "Deine Sterne für {{climbs}} Boulder",
+    "ratingGradeOne": "Dein Grad für {{climb}}",
+    "ratingGradeHidden": "Dein Grad für einen Boulder",
+    "ratingGrade_one": "Deine Grade für {{climbs}} Boulder",
+    "ratingGrade_other": "Deine Grade für {{climbs}} Boulder",
+    "betaFirst": "Erste Beta",
+    "betaWanted": "Erste Beta zu einem gefragten Boulder",
+    "betaAlternative": "Ein weiteres Beta-Video",
+    "settingEarly_one": "{{sends}} frühe Begehung",
+    "settingEarly_other": "{{sends}} frühe Begehungen",
+    "settingLater_one": "{{sends}} Begehung",
+    "settingLater_other": "{{sends}} Begehungen",
+    "referralActivation_one": "Eine von dir eingeladene Person klettert jetzt",
+    "referralActivation_other": "{{climbers}} von dir eingeladene Personen klettern jetzt",
+    "referralRetention_one": "Eine von dir eingeladene Person ist zurückgekommen",
+    "referralRetention_other": "{{climbers}} von dir eingeladene Personen sind zurückgekommen",
     "unreadableClimb": "Ein Boulder",
     "corrected_one": "Korrigiert · {{sends}} Begehung",
     "corrected_other": "Korrigiert · {{sends}} Begehungen",
@@ -50,39 +70,40 @@
   },
   "empty": {
     "title": "Noch keine Punkte",
-    "body": "Punkte kommen von dem, was andere mit deiner Arbeit machen: deine Boulder toppen, deine Beta ansehen und deine Sterne für Boulder, die du toppst.",
+    "body": "Punkte kommen von deinem Klettern und von dem, was du für andere beiträgst: erste Begehungen, Bewertungen, Beta und deine geschraubten Boulder.",
     "action": "So funktionieren Punkte"
   },
-  "ageGate": "Deine Punkte starten am {{date}}, 14 Tage nach deiner Anmeldung.",
   "explain": {
     "title": "So funktionieren Punkte",
-    "intro": "Du bekommst Punkte, wenn andere nutzen, was du beiträgst.",
-    "ownClimbing": "Dein eigenes Klettern bringt keine Punkte.",
+    "intro": "Punkte sammelst du mit deinem eigenen Klettern und mit dem, was du für andere beiträgst.",
+    "climbing": {
+      "title": "Klettern",
+      "body": "Eine Woche, in der du kletterst, jeder Boulder, den du zum ersten Mal toppst, und deine schwersten neuen Begehungen."
+    },
+    "help": {
+      "title": "Hilfe",
+      "body": "Sterne und Grad der Boulder bewerten, die du toppst, und Beta-Videos posten. Boulder mit wenigen Bewertungen zählen mehr, ebenso das erste Video zu einem Boulder."
+    },
     "setting": {
       "title": "Routenbau",
-      "body": "Wenn jemand anderes einen Boulder toppt, den du geschraubt hast. Frühe Begehungen und Begehungen mit 4★ oder mehr zählen mehr."
-    },
-    "beta": {
-      "title": "Beta",
-      "body": "Als Erste*r ein Video deiner eigenen Begehung zu einem fremden Boulder posten."
-    },
-    "stars": {
-      "title": "Sterne",
-      "body": "Einen Boulder bewerten, den du getoppt und nicht selbst geschraubt hast. Boulder mit wenigen Bewertungen zählen mehr."
+      "body": "Wenn andere einen Boulder toppen, den du geschraubt hast. Die ersten Begehungen zählen mehr."
     },
     "invites": {
       "title": "Einladungen",
-      "body": "Wenn eine von dir eingeladene Person anderen Kletterer*innen hilft."
+      "body": "Wenn eine von dir eingeladene Person mit dem Klettern anfängt, und noch einmal, wenn sie zurückkommt."
+    },
+    "limits": {
+      "title": "Wochenlimits",
+      "body": "Erste Begehungen, Stärkeboni, bewertete Boulder, Beta-Videos und Routenbau-Punkte haben je ein Wochenlimit. Darüber hinaus bringt mehr davon in dieser Woche nichts."
     },
     "notCounted": {
       "title": "Was nicht zählt",
-      "own": "Deine eigenen Begehungen und Boulder und wie viel du kletterst",
-      "newAccounts": "Konten in ihren ersten zwei Wochen",
-      "bursts": "Viele Begehungen, die auf einmal eingetragen werden",
-      "ratings": "Bewertungen über einem Tageslimit oder Bewertungen, die alle gleich sind",
-      "private": "Private Begehungen, Entwürfe und ausgeblendete Boulder"
+      "repeats": "Wiederholungen von Bouldern, die du schon getoppt hast",
+      "ownClimbs": "Erste Begehungen, Bewertungen und Beta zu deinen eigenen Bouldern",
+      "imported": "Aus anderen Apps importierte Begehungen",
+      "private": "Begehungen, die nur du sehen kannst, Entwürfe und ausgeblendete Boulder"
     },
-    "takenBack": "Punkte werden zurückgenommen, wenn eine Begehung entfernt, ein Boulder ausgeblendet oder ein Video entfernt wird.",
+    "takenBack": "Punkte werden zurückgenommen, wenn eine Begehung gelöscht oder privat gestellt, ein Boulder ausgeblendet oder ein Video entfernt wird.",
     "rungs": {
       "title": "Sprossen",
       "body": "Du steigst mit deiner Gesamtpunktzahl Sprosse für Sprosse auf, über alle Boards hinweg."

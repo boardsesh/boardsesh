@@ -9,7 +9,6 @@ import { useCallback, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet } from 'react-native';
 import {
-  STORY_AGE_GATED_STANDING,
   STORY_CONTRIBUTIONS_NOW,
   STORY_EMPTY_STANDING,
   STORY_POPULATED_GROUPS,
@@ -23,11 +22,8 @@ import { readFlashListViewport, useVisibleArtReadiness } from '../../dev/stories
 import { useTheme } from '../../providers/theme-provider';
 import { Text } from '../Text';
 import { ContributionPoints } from './ContributionGroupRow';
-import {
-  buildContributionsBody,
-  type ContributionListRow,
-  type ContributionRowModel,
-} from './contributions-view-model';
+import type { ContributionRowModel } from './contribution-row-model';
+import { buildContributionsBody, type ContributionListRow } from './contributions-view-model';
 import { ContributionsScreenView } from './ContributionsScreenView';
 
 const noop = () => {};
@@ -129,7 +125,7 @@ function screenStory(name: string, props: Omit<StoryProps, keyof StoryRenderCont
 const stories: StoryModule = {
   title: 'Contributions / Your points',
   stories: {
-    populated: screenStory('Two months: grouped sends, first beta, stars and invites', {
+    populated: screenStory('Two months: climbing, beta, stars, setting and invites', {
       standing: STORY_STANDING,
       groups: STORY_POPULATED_GROUPS,
     }),
@@ -143,12 +139,9 @@ const stories: StoryModule = {
       groups: STORY_REVOKED_GROUPS,
       revokedStyle: 'strikethrough',
     }),
-    emptyUnderTen: screenStory('No points yet: first rung at 10 points', {
+    // The id predates the provisional ladder; the first rung is now 25 points.
+    emptyUnderTen: screenStory('No points yet: below the first rung', {
       standing: STORY_EMPTY_STANDING,
-      groups: [],
-    }),
-    emptyAgeGated: screenStory('New account: the day points start', {
-      standing: STORY_AGE_GATED_STANDING,
       groups: [],
     }),
     explainer: screenStory('How points work', {

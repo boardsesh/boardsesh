@@ -13,7 +13,8 @@ import { Icon } from '../Icon';
 import { InsetGroupedCell } from '../InsetGroupedCell';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
-import type { ContributionCardPosition, ContributionRowArt, ContributionRowModel } from './contributions-view-model';
+import type { ContributionRowArt, ContributionRowModel } from './contribution-row-model';
+import type { ContributionCardPosition } from './contributions-view-model';
 
 const THUMBNAIL_SIZE = ART_SLOTS.compact;
 const GLYPH_TILE = ART_SLOTS.compact.width;
