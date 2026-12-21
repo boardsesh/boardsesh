@@ -97,6 +97,33 @@ describe('clusterPins', () => {
     }
   });
 
+  // Two gyms on one 4 dp spot that a cell edge runs between at zoom 18 (the Codex example).
+  const straddling = [
+    { slug: 'left', lat: 51.4545, lng: -2.58797 },
+    { slug: 'right', lat: 51.4545, lng: -2.58796 },
+  ];
+  const bristolBox: MapBounds = { north: 51.5, south: 51.4, east: -2.5, west: -2.7 };
+
+  it.each([18, 20, 22])('keeps one spot in one cluster where a cell edge runs through it (zoom %s)', (zoom) => {
+    const markers = clusterPins({ pins: straddling, keyOf, zoom, bounds: bristolBox });
+    expect(summary(markers)).toEqual([expect.stringMatching(new RegExp(`^c:${zoom}:\\d+:\\d+=left,right$`))]);
+    const [cluster] = clusters(markers);
+    expect(cluster.sameSpot).toBe(true);
+    expect(clusterExpansion(cluster, { zoom, viewport: { width: 400, height: 800 } })).toEqual({
+      kind: 'list',
+      members: straddling,
+    });
+  });
+
+  it('draws a gym alone on its spot at its own position', () => {
+    const [left] = straddling;
+    for (const zoom of [12, 18, 22]) {
+      expect(clusterPins({ pins: [left], keyOf, zoom, bounds: bristolBox })).toEqual([
+        { kind: 'pin', id: 'p:left', lat: left.lat, lng: left.lng, pin: left },
+      ]);
+    }
+  });
+
   it('works across the antimeridian', () => {
     const pins = [
       { slug: 'west-of-line', lat: -17.8, lng: 179.9 },

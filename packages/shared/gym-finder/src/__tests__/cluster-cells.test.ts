@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CLUSTER_CELL_PX, clusterPins, type MapMarker } from '../cluster';
+import { spotCentre } from '../finder-gym';
 import { projectToWorld, unprojectFromWorld, type MapBounds } from '../viewport';
 
 type Pin = { slug: string; lat: number; lng: number };
@@ -36,8 +37,9 @@ function screenBounds(center: { lat: number; lng: number }, zoom: number): MapBo
   return { north: northWest.lat, south: southEast.lat, west: northWest.lng, east: southEast.lng };
 }
 
+/** The cell `clusterPins` puts a pin in: read from its 4 dp spot centre. */
 function cellOf(pin: Pin, gridZoom: number): string {
-  const world = projectToWorld(pin, gridZoom);
+  const world = projectToWorld(spotCentre(pin.lat, pin.lng), gridZoom);
   return `${Math.floor(world.x / CLUSTER_CELL_PX)}:${Math.floor(world.y / CLUSTER_CELL_PX)}`;
 }
 
