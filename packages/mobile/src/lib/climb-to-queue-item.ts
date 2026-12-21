@@ -132,6 +132,7 @@ export function climbToQueueItem(climb: Climb, options?: { suggested?: boolean; 
       // open, and the "on the wall" preview.
       mirrored: climb.mirrored,
       angle: climb.angle,
+      statsAngle: climb.statsAngle,
       ascensionist_count: climb.ascensionist_count,
       difficulty: climb.difficulty,
       quality_average: climb.quality_average,
@@ -176,7 +177,7 @@ export function climbToQueueItem(climb: Climb, options?: { suggested?: boolean; 
  * note in `climbToQueueItem`. Remove an entry in the change that adds the field
  * to `toClimbInput`, `SUBSCRIPTION_CLIMB_FIELDS` and `toClimbQueueItem`.
  */
-export const QUEUE_LOCAL_ONLY_CLIMB_FIELDS = ['holdsRevisionNumber'] as const;
+export const QUEUE_LOCAL_ONLY_CLIMB_FIELDS = ['holdsRevisionNumber', 'statsAngle'] as const;
 
 /** The outcome of {@link resolveCommittableQueueItem}. */
 export type CommittableQueueItem = {

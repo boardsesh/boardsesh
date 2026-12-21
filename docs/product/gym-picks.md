@@ -17,7 +17,7 @@ Code: `packages/backend/src/graphql/resolvers/social/gym-picks.ts` (resolvers), 
 | `added_by_user_id` | text, FK `users`, set null | Who first picked it. Kept when a later save keeps the pick. |
 | `created_at` | timestamptz | When it was first picked. Kept the same way. |
 
-Primary key `(gym_id, board_id, playlist_id)`; unique `(gym_id, position)`; indexes on `playlist_id` and `board_id`. Migration `0378_gym_featured_playlists`.
+Primary key `(gym_id, board_id, playlist_id)`; unique `(gym_id, position)`; indexes on `playlist_id` and `board_id`. Migration `0384_gym_featured_playlists`.
 
 The cascades rarely fire. Boards and gyms are soft-deleted, and a board that leaves a gym keeps its row with `gym_id` set to null. What keeps picks right is the read (see below): a pick shows only while its board is live and still on this gym, and the next save drops the rest.
 

@@ -1923,3 +1923,25 @@ showed the board available offline. Hiding persisted through relaunch while an
 unfinished checkpoint kept advancing. With Offline mode enabled, a cold launch
 still displayed the downloaded MoonBoard climbs:
 [cold-start simulator capture](images/issue-6653-offline-cold-start.png).
+
+## Personal climb opinions
+
+The account pull requests `syncClimbOpinions` alongside `climbOpinionReadsEnabled`. Each row describes one climb at one angle. A decision timestamp without a value means the climber withdrew that field. A completed, enabled pull makes an empty opinion authoritative too. A disabled or older server uses the legacy logbook view.
+
+Quick Tick reads the current account's cache and pending edits. Manual changes to stars and grade stay independent through angle changes, late responses and retries. Editing a locally stored tick while disconnected queues that edit behind any earlier write for the same tick. A tick absent from the local logbook needs a connection to edit.
+
+SQLite keeps the server result in `board_climb_ratings`. The `pending_climb_opinions` view reads each field's last queued edit, including withdrawals on a move. The `local_climb_opinions` view combines those edits with the server result for downloaded searches and logbook reads. When a write leaves the pending queue, the latest downloaded decision reappears without waiting for a second delivery. Historical stars and grade stay on each tick.
+
+Direct edits and deletes capture the original angle, then refresh the affected opinions after success. Outbox delivery refreshes edited votes and both sides of a move before acknowledgement. Each refresh checks the account and credential generation again under the SQLite write lock. If the follow-up request fails, the next pull repairs the mirror. A failed refresh cannot turn an accepted tick into a rejected one.
+
+Targeted reads and incremental pulls compare the same UTC row timestamp to microsecond precision. A late response cannot roll back a newer vote or provider unlink. A previous server without row revisions falls back to field timestamps.
+
+When an offline first send reaches an ungraded spray project, the server may require a grade. The outbox marks that rejection and restores a missing local tick from its queued create. The owner sees the oldest such entry in Logbook and can correct it without creating another tick. The retry keeps the original star decision time in `qualityOpinionAt` unless the climber deliberately edits those stars. If an older server rejects that field, the retry keeps the historical stars and leaves the current rating untouched.
+
+A rejected edit pauses its dependent edits on the same tick. A definitive validation failure restores the last local snapshot when available and rewinds only the tick cursor. The next pull recovers remote edits that arrived while the local write was pending. A grade-required first send stays visible for correction. Other ticks can still sync. When the server reports `TICK_BOARD_INCOMPATIBLE` or `TICK_BOARD_UNAVAILABLE`, choose a compatible board or clear that selection in Logbook. Saving replaces the invalid fields on the rejected edit, resumes dependent edits in order, then sends the correction. A change to just one opinion keeps the other field’s decision time. After a transport failure exhausts retries, use **Retry** before editing again. An update to a tick already deleted on the server is acknowledged so the remaining queue can drain.
+
+Downloaded spray climbs count a local send at the same angle after a restart. A rejected send stays available for correction and does not count as the first ascent. Losing local coverage resets the opinion mode so historical grades remain visible until an enabled pull completes.
+
+When correcting a rejected move, a queued note inherits the repaired angle. A later deliberate angle change keeps its destination and vote time. The last correction runs after the queued edits, so an intermediate move cannot clear a vote at the final destination. Rejected spray sends use the original status and angle to distinguish a failed conversion from an edit to a confirmed send. A parked edit has never reached the server and cannot cancel a confirmed send.
+
+The SQLite views and nullable `mutation_group_uuid` column keep schema version 16. Only a server-confirmed group can expand one local edit to other tick UUIDs. Installation rewinds only the tick and opinion cursors once so existing retired climb IDs pick up canonical keys. The outbox, tick UUIDs and downloaded rows stay in place. Deleting the owner stamp clears the cache and cursors even on a previous bundle. See the [migration and rollback guide](climb-opinions.md).

@@ -407,24 +407,17 @@ export function getSoftGradeColorByFormat(
   return getSoftVGradeColor(extractVGrade(difficulty), darkMode);
 }
 
-/**
- * Is this a project: a published climb nobody has graded yet (#5971)?
- *
- * On a spray wall a climb publishes with no grade and its first ascent grades
- * it, so "no grade" is a real state a climber sees, not a missing value. It
- * reads the same on every board: a user-set Kilter climb nobody has sent is a
- * project too.
- *
- * Takes the grade label the surface is ABOUT to show (after the Boardsesh grade
- * and your own grade have had their say), so a climb you graded yourself, or one
- * the Boardsesh model has a grade for, never reads as a project. A draft is never
- * one: it carries its own chip.
- */
+// A Spraywall project can have a grade from attempts before its first
+// send. Manufacturer grades alone still do not tell us whether it is sent.
 export function isProjectClimb({
+  boardName,
+  ascensionistCount,
   gradeLabel,
   isDraft,
   statsKnown = true,
 }: {
+  boardName?: string | null;
+  ascensionistCount?: number | null;
   gradeLabel: string | null | undefined;
   isDraft?: boolean | null;
   /**
@@ -437,7 +430,14 @@ export function isProjectClimb({
   if (isDraft === true || !statsKnown) {
     return false;
   }
+  if (boardName === 'spray' && ascensionistCount === 0) {
+    return true;
+  }
   return (gradeLabel ?? '').trim() === '';
+}
+
+export function formatProjectGrade(project: string, grade?: string | null): string {
+  return grade?.trim() ? `${project} · ${grade.trim()}` : project;
 }
 
 /**
