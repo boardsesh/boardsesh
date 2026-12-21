@@ -19,6 +19,7 @@ import {
   formatHistoryMonth,
   type ContributionListRow,
   type ContributionsBodyInput,
+  type MonthTotalsInput,
 } from '../contributions-view-model';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
@@ -36,6 +37,13 @@ beforeAll(async () => {
   t = (key, options) => instance.t(key, options);
 });
 
+/** December 2026 is this month; every page is loaded. */
+const WHOLE: MonthTotalsInput = { currentMonth: '2026-12', pointsThisMonth: 99, historyComplete: true };
+
+function monthCaptions(rows: ContributionListRow[]) {
+  return rows.flatMap((row) => (row.type === 'month' ? [[row.title, row.caption]] : []));
+}
+
 function bodyInput(overrides: Partial<ContributionsBodyInput> = {}): ContributionsBodyInput {
   return {
     signedOut: false,
@@ -43,6 +51,7 @@ function bodyInput(overrides: Partial<ContributionsBodyInput> = {}): Contributio
     loading: false,
     standing: STORY_STANDING,
     groups: STORY_POPULATED_GROUPS,
+    historyComplete: true,
     t,
     locale: 'en-US',
     now: STORY_CONTRIBUTIONS_NOW,
@@ -106,7 +115,7 @@ describe('buildContributionHeader', () => {
 
 describe('buildContributionListRows', () => {
   it('sections by month with live totals and card positions', () => {
-    const rows = buildContributionListRows(STORY_REVOKED_GROUPS, t, 'en-US', (month) => month);
+    const rows = buildContributionListRows(STORY_REVOKED_GROUPS, t, 'en-US', (month) => month, WHOLE);
     const months = rows.flatMap((row) => (row.type === 'month' ? [row] : []));
     expect(months.map((month) => [month.title, month.caption])).toEqual([
       ['2026-12', '99 points'],
@@ -125,19 +134,21 @@ describe('buildContributionListRows', () => {
   });
 
   it('gives a month of one row a whole card', () => {
-    const rows = buildContributionListRows([STORY_POPULATED_GROUPS[0]!], t, 'en-US', (month) => month);
+    const rows = buildContributionListRows([STORY_POPULATED_GROUPS[0]!], t, 'en-US', (month) => month, WHOLE);
     expect(groupRows(rows).map((row) => row.position)).toEqual(['only']);
   });
 
   it('hands a loaded group the same row model when the next page arrives', () => {
     const firstPage = STORY_POPULATED_GROUPS.slice(0, 3);
-    const before = groupRows(buildContributionListRows(firstPage, t, 'en-US', String));
-    const after = groupRows(buildContributionListRows([...firstPage, ...STORY_REVOKED_GROUPS], t, 'en-US', String));
+    const before = groupRows(buildContributionListRows(firstPage, t, 'en-US', String, WHOLE));
+    const after = groupRows(
+      buildContributionListRows([...firstPage, ...STORY_REVOKED_GROUPS], t, 'en-US', String, WHOLE),
+    );
     expect(after.slice(0, 3).map((row) => row.row)).toEqual(before.map((row) => row.row));
     before.forEach((row, index) => expect(after[index]!.row).toBe(row.row));
     // Another language rewords the rows.
     const otherLanguage: Translate = (key, options) => `fr:${t(key, options)}`;
-    expect(groupRows(buildContributionListRows(firstPage, otherLanguage, 'fr', String))[0]!.row).not.toBe(
+    expect(groupRows(buildContributionListRows(firstPage, otherLanguage, 'fr', String, WHOLE))[0]!.row).not.toBe(
       before[0]!.row,
     );
   });
@@ -148,8 +159,45 @@ describe('buildContributionListRows', () => {
       t,
       'en-US',
       String,
+      WHOLE,
     );
     expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length);
+  });
+
+  it('totals a month only once every page of it is loaded, and this month from the standing', () => {
+    // Page 1 stops two groups into November: December 2026 has 99 live points, November 26.
+    const firstPage = STORY_POPULATED_GROUPS.slice(0, 2);
+    const partial = { ...WHOLE, historyComplete: false };
+    expect(monthCaptions(buildContributionListRows(firstPage, t, 'en-US', String, partial))).toEqual([
+      // Only 25 of December's points are loaded; the standing knows the month's whole total.
+      ['2026-12', '99 points'],
+    ]);
+    const throughNovember = STORY_POPULATED_GROUPS.slice(0, 9);
+    expect(monthCaptions(buildContributionListRows(throughNovember, t, 'en-US', String, partial))).toEqual([
+      ['2026-12', '99 points'],
+      // November is cut by the page: no total until it is whole.
+      ['2026-11', null],
+    ]);
+    const lastPage = STORY_POPULATED_GROUPS.slice(9);
+    expect(
+      monthCaptions(buildContributionListRows([...throughNovember, ...lastPage], t, 'en-US', String, WHOLE)),
+    ).toEqual([
+      ['2026-12', '99 points'],
+      ['2026-11', '26 points'],
+    ]);
+  });
+
+  it('totals a past month that a later month follows, even with pages left', () => {
+    const olderMonth = { ...STORY_POPULATED_GROUPS[9]!, period: '2026-10-30' };
+    const rows = buildContributionListRows([...STORY_POPULATED_GROUPS.slice(0, 9), olderMonth], t, 'en-US', String, {
+      ...WHOLE,
+      historyComplete: false,
+    });
+    expect(monthCaptions(rows)).toEqual([
+      ['2026-12', '99 points'],
+      ['2026-11', '23 points'],
+      ['2026-10', null],
+    ]);
   });
 });
 
@@ -189,6 +237,24 @@ describe('buildContributionsBody', () => {
 
   it('leads the empty state with the first rung, and never with an account-age date', () => {
     expect(buildContributionsBody(bodyInput({ standing: STORY_EMPTY_STANDING, groups: [] }))).toEqual({
+      kind: 'empty',
+      leadLine: 'First rung at 25 points',
+    });
+  });
+
+  it('keeps a climber with points on their standing when the history reads empty', () => {
+    const body = buildContributionsBody(bodyInput({ standing: STORY_STANDING, groups: [] }));
+    expect(body.kind).toBe('history');
+    if (body.kind !== 'history') {
+      return;
+    }
+    expect(body.header.title).toBe('Rung 4');
+    expect(body.rows).toEqual([]);
+  });
+
+  it('never names a higher rung as the first one in the empty state', () => {
+    const noPoints: ContributionStanding = { ...STORY_EMPTY_STANDING, nextRungAt: 500 };
+    expect(buildContributionsBody(bodyInput({ standing: noPoints, groups: [] }))).toEqual({
       kind: 'empty',
       leadLine: 'First rung at 25 points',
     });

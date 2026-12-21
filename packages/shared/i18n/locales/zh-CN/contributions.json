@@ -42,6 +42,12 @@
     "betaFirst": "首个 Beta",
     "betaWanted": "热门线路的首个 Beta",
     "betaAlternative": "又一个 Beta 视频",
+    "betaFirstVideos_one": "{{videos}} 个首发 Beta 视频",
+    "betaFirstVideos_other": "{{videos}} 个首发 Beta 视频",
+    "betaWantedVideos_one": "热门线路的 {{videos}} 个首发 Beta 视频",
+    "betaWantedVideos_other": "热门线路的 {{videos}} 个首发 Beta 视频",
+    "betaAlternativeVideos_one": "又 {{videos}} 个 Beta 视频",
+    "betaAlternativeVideos_other": "又 {{videos}} 个 Beta 视频",
     "settingEarly_one": "{{sends}} 次早期完攀",
     "settingEarly_other": "{{sends}} 次早期完攀",
     "settingLater_one": "{{sends}} 次完攀",
@@ -101,7 +107,9 @@
       "repeats": "已完攀线路的复攀",
       "ownClimbs": "你自己定的线路上的首次完攀、评分和 Beta",
       "imported": "从其他应用导入的记录",
-      "private": "仅自己可见的记录、草稿和已隐藏的线路"
+      "private": "仅自己可见的记录、草稿和已隐藏的线路",
+      "sprayWalls": "Spraywall（喷点墙）上的线路",
+      "unverifiedBeta": "无法核实的 Beta 链接，例如 TikTok"
     },
     "takenBack": "如果完攀被删除或设为私密、线路被隐藏或视频被移除，积分会被收回。",
     "rungs": {

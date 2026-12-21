@@ -188,10 +188,10 @@ export function ContributionsScreenView({
 
 const EMPTY_ROWS: ContributionListRow[] = [];
 
-const MonthHeading = memo(function MonthHeading({ title, caption }: { title: string; caption: string }) {
+const MonthHeading = memo(function MonthHeading({ title, caption }: { title: string; caption: string | null }) {
   return (
     <View style={styles.month}>
-      <ShelfHeader title={title} caption={caption} />
+      <ShelfHeader title={title} caption={caption ?? undefined} />
     </View>
   );
 });

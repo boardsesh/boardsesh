@@ -16,7 +16,7 @@ import { Text } from '../Text';
 
 /** What earns, in the order of the header's split line, then the weekly limits. */
 const TERMS = ['climbing', 'setting', 'help', 'invites', 'limits'] as const;
-const NOT_COUNTED = ['repeats', 'ownClimbs', 'imported', 'private'] as const;
+const NOT_COUNTED = ['repeats', 'ownClimbs', 'imported', 'private', 'sprayWalls', 'unverifiedBeta'] as const;
 
 export type HowPointsWorkSheetProps = {
   visible: boolean;

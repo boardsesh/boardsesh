@@ -42,6 +42,12 @@
     "betaFirst": "Première beta",
     "betaWanted": "Première beta sur un bloc très grimpé",
     "betaAlternative": "Une autre vidéo de beta",
+    "betaFirstVideos_one": "{{videos}} première beta",
+    "betaFirstVideos_other": "{{videos}} premières betas",
+    "betaWantedVideos_one": "{{videos}} première beta sur un bloc très grimpé",
+    "betaWantedVideos_other": "{{videos}} premières betas sur un bloc très grimpé",
+    "betaAlternativeVideos_one": "{{videos}} autre vidéo de beta",
+    "betaAlternativeVideos_other": "{{videos}} autres vidéos de beta",
     "settingEarly_one": "{{sends}} croix parmi les premières",
     "settingEarly_other": "{{sends}} croix parmi les premières",
     "settingLater_one": "{{sends}} croix",
@@ -101,7 +107,9 @@
       "repeats": "Les répétitions de blocs que tu as déjà enchaînés",
       "ownClimbs": "Les premières croix, notes et beta sur tes propres blocs",
       "imported": "Les croix importées depuis d'autres applis",
-      "private": "Les croix visibles par toi seul, les brouillons et les blocs masqués"
+      "private": "Les croix visibles par toi seul, les brouillons et les blocs masqués",
+      "sprayWalls": "Les blocs sur un Spraywall",
+      "unverifiedBeta": "Les liens de beta qu'on ne peut pas vérifier, comme TikTok"
     },
     "takenBack": "Les points sont retirés si une croix est effacée ou passée en privé, un bloc masqué ou une vidéo supprimée.",
     "rungs": {

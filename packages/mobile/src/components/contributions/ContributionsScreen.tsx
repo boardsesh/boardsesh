@@ -42,9 +42,21 @@ export default function ContributionsScreen() {
   const blocked = standingOffline.isBlocked || historyOffline.isBlocked;
   const blockedReason = blocked ? (standingOffline.reason ?? historyOffline.reason) : null;
   const loading = !accountId || standingQuery.isPending || historyQuery.isPending;
+  const historyComplete = !historyQuery.hasNextPage;
   const body = useMemo(
-    () => buildContributionsBody({ signedOut, blockedReason, loading, standing, groups, t, locale, now: new Date() }),
-    [signedOut, blockedReason, loading, standing, groups, t, locale],
+    () =>
+      buildContributionsBody({
+        signedOut,
+        blockedReason,
+        loading,
+        standing,
+        groups,
+        historyComplete,
+        t,
+        locale,
+        now: new Date(),
+      }),
+    [signedOut, blockedReason, loading, standing, groups, historyComplete, t, locale],
   );
 
   const { refetch: refetchStanding } = standingQuery;

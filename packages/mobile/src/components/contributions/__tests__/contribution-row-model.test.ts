@@ -3,6 +3,7 @@
 // climber sees them. One case per kind group the server sends.
 import i18next from 'i18next';
 import { beforeAll, describe, expect, it } from 'vitest';
+import deContributions from '@boardsesh/i18n/locales/de/contributions.json';
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
 import zhContributions from '@boardsesh/i18n/locales/zh-CN/contributions.json';
 import type { ContributionHistoryGroup } from '@boardsesh/graphql/operations';
@@ -11,12 +12,17 @@ import { REVOKED_POINTS_DASH, buildContributionRow, type Translate } from '../co
 
 let t: Translate;
 let tZh: Translate;
+let tDe: Translate;
 
 beforeAll(async () => {
   const instance = i18next.createInstance();
   await instance.init({
     lng: 'en-US',
-    resources: { 'en-US': { contributions: enContributions }, 'zh-CN': { contributions: zhContributions } },
+    resources: {
+      'en-US': { contributions: enContributions },
+      'zh-CN': { contributions: zhContributions },
+      de: { contributions: deContributions },
+    },
     ns: ['contributions'],
     defaultNS: 'contributions',
     interpolation: { escapeValue: false },
@@ -24,6 +30,8 @@ beforeAll(async () => {
   t = (key, options) => instance.t(key, options);
   const zh = instance.getFixedT('zh-CN', 'contributions');
   tZh = (key, options) => zh(key, options);
+  const de = instance.getFixedT('de', 'contributions');
+  tDe = (key, options) => de(key, options);
 });
 
 function group(overrides: Partial<ContributionHistoryGroup> & Pick<ContributionHistoryGroup, 'period' | 'kind'>) {
@@ -72,6 +80,13 @@ describe('your own climbing', () => {
     expect(send.open).toMatchObject({ boardType: 'kilter', angle: 40 });
     expect(send.accessibilityLabel).toBe('Crimpy Boi, First send · Kilter 40°, 5 points');
     expect(send.takenBackLabel).toBeNull();
+  });
+
+  it('words a first send in German as topping it, never as the first ascent (Erstbegehung)', () => {
+    expect(buildContributionRow(populated('firstSends', 1), tDe, 'de').subtitle).toBe(
+      'Zum ersten Mal getoppt · Kilter 40°',
+    );
+    expect(buildContributionRow(populated('firstSends', 4), tDe, 'de').title).toBe('4 Boulder zum ersten Mal getoppt');
   });
 
   it('counts first sends over several climbs, with no link', () => {
@@ -125,6 +140,17 @@ describe('help', () => {
     expect(row(group({ ...base, kind: 'betaFirst' })).subtitle).toBe('First beta · Kilter');
     expect(row(group({ ...base, kind: 'betaAlternative' })).subtitle).toBe('Another beta video · Kilter');
   });
+
+  it('counts the videos when one climb earned beta points twice that day', () => {
+    const base = { period: '2026-12-01', climb: populated('betaWanted').climb, boardType: 'kilter' };
+    const two = row(group({ ...base, kind: 'betaAlternative', count: 2, points: 20 }));
+    expect(two.subtitle).toBe('2 more beta videos · Kilter');
+    expect(two.accessibilityLabel).toBe('Slab Daddy, 2 more beta videos · Kilter, 20 points');
+    expect(row(group({ ...base, kind: 'betaFirst', count: 2 })).subtitle).toBe('2 first beta videos · Kilter');
+    expect(row(group({ ...base, kind: 'betaWanted', count: 3 })).subtitle).toBe(
+      '3 first beta videos on a busy climb · Kilter',
+    );
+  });
 });
 
 describe('setting and invites', () => {
@@ -163,8 +189,42 @@ describe('taken back', () => {
     expect(revoked.pointsLabel).toBe(REVOKED_POINTS_DASH);
     expect(revoked.points).toBe(20);
     expect(revoked.takenBackLabel).toBe('Taken back');
-    expect(revoked.subtitle).toBe('Climb hidden');
-    expect(revoked.accessibilityLabel).toBe('Undercling Ave, 20 points, taken back. Climb hidden');
+    expect(revoked.subtitle).toBe('First beta · Climb hidden');
+    expect(revoked.accessibilityLabel).toBe('Undercling Ave, First beta, 20 points, taken back. Climb hidden');
+  });
+
+  it('keeps what each revoked row on one climb earned, so two of them read apart', () => {
+    const climb = populated('firstSends', 1).climb;
+    const taken = {
+      period: '2026-12-03',
+      climb,
+      boardType: 'kilter',
+      revoked: true,
+      revokeReason: 'climbHidden',
+    } as const;
+    const send = row(group({ ...taken, kind: 'firstSends', points: 5 }));
+    const beta = row(group({ ...taken, kind: 'betaFirst', points: 20 }));
+    expect(send.subtitle).toBe('First send · Climb hidden');
+    expect(beta.subtitle).toBe('First beta · Climb hidden');
+    expect(beta.accessibilityLabel).toBe('Crimpy Boi, First beta, 20 points, taken back. Climb hidden');
+  });
+
+  it('keeps the week on a revoked active week', () => {
+    const week = (period: string) =>
+      row(
+        group({
+          period,
+          periodKind: 'week',
+          kind: 'activeWeek',
+          points: 5,
+          revoked: true,
+          revokeReason: 'sendDeleted',
+        }),
+      );
+    expect(week('2026-12-07').subtitle).toBe('Week of December 7 · Send deleted');
+    expect(week('2026-12-14').accessibilityLabel).toBe(
+      'A week on the wall, Week of December 14, 5 points, taken back. Send deleted',
+    );
   });
 
   it('collapses a setting correction into one row whose title says why', () => {

@@ -24,9 +24,9 @@
     "boardAngle": "{{board}} {{angle}}°",
     "activeWeek": "Eine Woche am Board",
     "weekOf": "Woche vom {{date}}",
-    "firstSend": "Erste Begehung",
-    "firstSends_one": "{{climbs}} erste Begehung",
-    "firstSends_other": "{{climbs}} erste Begehungen",
+    "firstSend": "Zum ersten Mal getoppt",
+    "firstSends_one": "{{climbs}} Boulder zum ersten Mal getoppt",
+    "firstSends_other": "{{climbs}} Boulder zum ersten Mal getoppt",
     "strengthOne": "Stärkebonus für {{climb}}",
     "strengthHidden": "Stärkebonus für einen Boulder",
     "strength_one": "Stärkebonus für {{climbs}} Boulder",
@@ -42,6 +42,12 @@
     "betaFirst": "Erste Beta",
     "betaWanted": "Erste Beta zu einem gefragten Boulder",
     "betaAlternative": "Ein weiteres Beta-Video",
+    "betaFirstVideos_one": "{{videos}} erstes Beta-Video",
+    "betaFirstVideos_other": "{{videos}} erste Beta-Videos",
+    "betaWantedVideos_one": "{{videos}} erstes Beta-Video zu einem gefragten Boulder",
+    "betaWantedVideos_other": "{{videos}} erste Beta-Videos zu einem gefragten Boulder",
+    "betaAlternativeVideos_one": "{{videos}} weiteres Beta-Video",
+    "betaAlternativeVideos_other": "{{videos}} weitere Beta-Videos",
     "settingEarly_one": "{{sends}} frühe Begehung",
     "settingEarly_other": "{{sends}} frühe Begehungen",
     "settingLater_one": "{{sends}} Begehung",
@@ -70,7 +76,7 @@
   },
   "empty": {
     "title": "Noch keine Punkte",
-    "body": "Punkte kommen von deinem Klettern und von dem, was du für andere beiträgst: erste Begehungen, Bewertungen, Beta und deine geschraubten Boulder.",
+    "body": "Punkte kommen von deinem Klettern und von dem, was du für andere beiträgst: neu getoppte Boulder, Bewertungen, Beta und deine geschraubten Boulder.",
     "action": "So funktionieren Punkte"
   },
   "explain": {
@@ -94,14 +100,16 @@
     },
     "limits": {
       "title": "Wochenlimits",
-      "body": "Erste Begehungen, Stärkeboni, bewertete Boulder, Beta-Videos und Routenbau-Punkte haben je ein Wochenlimit. Darüber hinaus bringt mehr davon in dieser Woche nichts."
+      "body": "Neu getoppte Boulder, Stärkeboni, bewertete Boulder, Beta-Videos und Routenbau-Punkte haben je ein Wochenlimit. Darüber hinaus bringt mehr davon in dieser Woche nichts."
     },
     "notCounted": {
       "title": "Was nicht zählt",
       "repeats": "Wiederholungen von Bouldern, die du schon getoppt hast",
-      "ownClimbs": "Erste Begehungen, Bewertungen und Beta zu deinen eigenen Bouldern",
+      "ownClimbs": "Deine eigenen Boulder toppen, bewerten oder Beta dazu posten",
       "imported": "Aus anderen Apps importierte Begehungen",
-      "private": "Begehungen, die nur du sehen kannst, Entwürfe und ausgeblendete Boulder"
+      "private": "Begehungen, die nur du sehen kannst, Entwürfe und ausgeblendete Boulder",
+      "sprayWalls": "Boulder an einer Spraywall",
+      "unverifiedBeta": "Beta-Links, die wir nicht prüfen können, etwa von TikTok"
     },
     "takenBack": "Punkte werden zurückgenommen, wenn eine Begehung gelöscht oder privat gestellt, ein Boulder ausgeblendet oder ein Video entfernt wird.",
     "rungs": {

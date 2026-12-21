@@ -68,6 +68,7 @@ function ContributionsStory({ standing, groups, revokedStyle = 'dash', explainer
         signedOut: false,
         standing,
         groups,
+        historyComplete: true,
         t,
         locale,
         now: STORY_CONTRIBUTIONS_NOW,

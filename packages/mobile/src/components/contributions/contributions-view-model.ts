@@ -70,7 +70,8 @@ export type ContributionCardPosition = 'first' | 'middle' | 'last' | 'only';
 
 /** A FlashList row: a month heading, or one history row in its month's card. */
 export type ContributionListRow =
-  | { type: 'month'; key: string; title: string; caption: string }
+  /** `caption` is null while a past month is only partly loaded: a partial total would jump as pages arrive. */
+  | { type: 'month'; key: string; title: string; caption: string | null }
   | { type: 'group'; key: string; row: ContributionRowModel; position: ContributionCardPosition };
 
 function cardPosition(index: number, count: number): ContributionCardPosition {
@@ -118,26 +119,57 @@ function cachedContributionRow(group: ContributionHistoryGroup, t: Translate, lo
   return row;
 }
 
+/** What a month heading's total needs beyond the loaded groups. */
+export type MonthTotalsInput = {
+  /** This UTC month, `YYYY-MM`. */
+  currentMonth: string;
+  /** The standing's `pointsThisMonth`: this month's whole total, however much of it is loaded. */
+  pointsThisMonth: number;
+  /** No page left to load: the last loaded month is whole. */
+  historyComplete: boolean;
+};
+
+/** `YYYY-MM` of a date's UTC month, the key history periods file under. */
+export function utcMonthKey(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/**
+ * A month's live total. Pages stop mid-month, so the loaded groups add up
+ * to the whole month only once a later page has started an older month or
+ * no page is left. This month reads the standing's total instead.
+ */
+function monthTotal(month: string, livePoints: number, whole: boolean, totals: MonthTotalsInput): number | null {
+  if (month === totals.currentMonth) {
+    return totals.pointsThisMonth;
+  }
+  return whole ? livePoints : null;
+}
+
 /** Every loaded page's groups as list rows, month by month. */
 export function buildContributionListRows(
   groups: readonly ContributionHistoryGroup[],
   t: Translate,
   locale: string,
   formatMonth: (month: string) => string,
+  totals: MonthTotalsInput,
 ): ContributionListRow[] {
   const rows: ContributionListRow[] = [];
-  for (const section of groupHistorySections(groups)) {
+  const sections = groupHistorySections(groups);
+  sections.forEach((section, sectionIndex) => {
+    const whole = sectionIndex < sections.length - 1 || totals.historyComplete;
+    const points = monthTotal(section.month, section.livePoints, whole, totals);
     rows.push({
       type: 'month',
       key: `month:${section.month}`,
       title: formatMonth(section.month),
-      caption: pointsTotal(section.livePoints, t, locale),
+      caption: points == null ? null : pointsTotal(points, t, locale),
     });
     section.groups.forEach((group, index) => {
       const row = cachedContributionRow(group, t, locale);
       rows.push({ type: 'group', key: row.key, row, position: cardPosition(index, section.groups.length) });
     });
-  }
+  });
   return rows;
 }
 
@@ -163,6 +195,8 @@ export type ContributionsBodyInput = {
   /** Null when the server flag went off between opening the screen and reading it. */
   standing: ContributionStanding | null | undefined;
   groups: readonly ContributionHistoryGroup[];
+  /** The history has no next page: every loaded month is whole. */
+  historyComplete: boolean;
   t: Translate;
   locale: string;
   now: Date;
@@ -170,7 +204,7 @@ export type ContributionsBodyInput = {
 
 /** Screen A's body: a placard, an empty state (plan 3.4), or the standing and its history. */
 export function buildContributionsBody(input: ContributionsBodyInput): ContributionsBody {
-  const { signedOut, blockedReason, loading, standing, groups, t, locale, now } = input;
+  const { signedOut, blockedReason, loading, standing, groups, historyComplete, t, locale, now } = input;
   if (signedOut) {
     return { kind: 'signedOut' };
   }
@@ -185,12 +219,19 @@ export function buildContributionsBody(input: ContributionsBodyInput): Contribut
     return { kind: 'empty', leadLine: firstRungLine(FIRST_RUNG_AT, t, locale) };
   }
   // Rows always win: a climber below the first rung with history sees it (plan 3.4).
-  if (groups.length === 0) {
-    return { kind: 'empty', leadLine: firstRungLine(standing.nextRungAt, t, locale) };
+  // A climber with points keeps their standing even when the history reads
+  // empty (the flag went off between the two reads): "No points yet" would be false.
+  if (groups.length === 0 && standing.lifetimePoints === 0) {
+    return { kind: 'empty', leadLine: firstRungLine(FIRST_RUNG_AT, t, locale) };
   }
+  const totals: MonthTotalsInput = {
+    currentMonth: utcMonthKey(now),
+    pointsThisMonth: standing.pointsThisMonth,
+    historyComplete,
+  };
   return {
     kind: 'history',
     header: buildContributionHeader(standing, t, locale),
-    rows: buildContributionListRows(groups, t, locale, (month) => formatHistoryMonth(month, locale, now)),
+    rows: buildContributionListRows(groups, t, locale, (month) => formatHistoryMonth(month, locale, now), totals),
   };
 }

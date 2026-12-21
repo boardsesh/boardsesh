@@ -42,6 +42,12 @@
     "betaFirst": "First beta",
     "betaWanted": "First beta on a busy climb",
     "betaAlternative": "Another beta video",
+    "betaFirstVideos_one": "{{videos}} first beta video",
+    "betaFirstVideos_other": "{{videos}} first beta videos",
+    "betaWantedVideos_one": "{{videos}} first beta video on a busy climb",
+    "betaWantedVideos_other": "{{videos}} first beta videos on a busy climb",
+    "betaAlternativeVideos_one": "{{videos}} more beta video",
+    "betaAlternativeVideos_other": "{{videos}} more beta videos",
     "settingEarly_one": "{{sends}} early send",
     "settingEarly_other": "{{sends}} early sends",
     "settingLater_one": "{{sends}} send",
@@ -101,7 +107,9 @@
       "repeats": "Repeats of climbs you've already sent",
       "ownClimbs": "First sends, ratings and beta on climbs you set",
       "imported": "Ticks imported from other apps",
-      "private": "Ticks only you can see, drafts and hidden climbs"
+      "private": "Ticks only you can see, drafts and hidden climbs",
+      "sprayWalls": "Climbs on Spraywalls",
+      "unverifiedBeta": "Beta links we can't check, such as TikTok"
     },
     "takenBack": "Points are taken back if a send is deleted or made private, a climb is hidden or a video is removed.",
     "rungs": {

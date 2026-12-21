@@ -42,6 +42,12 @@
     "betaFirst": "Prima beta",
     "betaWanted": "Prima beta su un blocco molto ripetuto",
     "betaAlternative": "Un altro video della beta",
+    "betaFirstVideos_one": "{{videos}} prima beta",
+    "betaFirstVideos_other": "{{videos}} prime beta",
+    "betaWantedVideos_one": "{{videos}} prima beta su un blocco molto ripetuto",
+    "betaWantedVideos_other": "{{videos}} prime beta su un blocco molto ripetuto",
+    "betaAlternativeVideos_one": "{{videos}} altro video della beta",
+    "betaAlternativeVideos_other": "{{videos}} altri video della beta",
     "settingEarly_one": "{{sends}} ripetizione tra le prime",
     "settingEarly_other": "{{sends}} ripetizioni tra le prime",
     "settingLater_one": "{{sends}} ripetizione",
@@ -101,7 +107,9 @@
       "repeats": "Le ripetizioni di blocchi che hai già chiuso",
       "ownClimbs": "Blocchi chiusi, valutazioni e beta sui blocchi che hai tracciato",
       "imported": "Salite importate da altre app",
-      "private": "Salite visibili solo a te, bozze e blocchi nascosti"
+      "private": "Salite visibili solo a te, bozze e blocchi nascosti",
+      "sprayWalls": "Blocchi su una Spraywall",
+      "unverifiedBeta": "Link alla beta che non possiamo verificare, come quelli di TikTok"
     },
     "takenBack": "I punti vengono ritirati se una ripetizione viene eliminata o resa privata, un blocco nascosto o un video rimosso.",
     "rungs": {

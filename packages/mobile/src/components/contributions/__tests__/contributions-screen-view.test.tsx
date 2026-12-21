@@ -180,6 +180,7 @@ function body(overrides: Partial<ContributionsBodyInput> = {}): ContributionsBod
     loading: false,
     standing: STORY_STANDING,
     groups: STORY_POPULATED_GROUPS,
+    historyComplete: true,
     t,
     locale: 'en-GB',
     now: STORY_CONTRIBUTIONS_NOW,
@@ -267,7 +268,7 @@ describe('ContributionsScreenView', () => {
     const pills = screen.getAllByTestId('pill-neutral');
     expect(pills).toHaveLength(4);
     expect(pills.every((pill) => pill.textContent === 'Taken back')).toBe(true);
-    const row = screen.getByLabelText('Undercling Ave, 20 points, taken back. Climb hidden');
+    const row = screen.getByLabelText('Undercling Ave, First beta, 20 points, taken back. Climb hidden');
     expect(row.textContent).toContain('—');
     expect(row.textContent).not.toContain('+20');
     expect(screen.getByLabelText('Corrected · 10 sends, 30 points, taken back. Corrected')).toBeTruthy();

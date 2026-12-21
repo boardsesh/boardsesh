@@ -42,6 +42,12 @@
     "betaFirst": "Primera beta",
     "betaWanted": "Primera beta en un bloque muy escalado",
     "betaAlternative": "Otro vídeo de beta",
+    "betaFirstVideos_one": "{{videos}} primera beta",
+    "betaFirstVideos_other": "{{videos}} primeras betas",
+    "betaWantedVideos_one": "{{videos}} primera beta en un bloque muy escalado",
+    "betaWantedVideos_other": "{{videos}} primeras betas en un bloque muy escalado",
+    "betaAlternativeVideos_one": "{{videos}} vídeo de beta más",
+    "betaAlternativeVideos_other": "{{videos}} vídeos de beta más",
     "settingEarly_one": "{{sends}} encadene temprano",
     "settingEarly_other": "{{sends}} encadenes tempranos",
     "settingLater_one": "{{sends}} encadene",
@@ -101,7 +107,9 @@
       "repeats": "Repetir bloques que ya encadenaste",
       "ownClimbs": "Primeros encadenes, valoraciones y beta en tus propios bloques",
       "imported": "Registros importados de otras apps",
-      "private": "Registros que solo tú puedes ver, borradores y bloques ocultos"
+      "private": "Registros que solo tú puedes ver, borradores y bloques ocultos",
+      "sprayWalls": "Bloques en Spraywalls",
+      "unverifiedBeta": "Enlaces de beta que no podemos comprobar, como los de TikTok"
     },
     "takenBack": "Los puntos se retiran si se borra un encadene o se hace privado, se oculta un bloque o se elimina un vídeo.",
     "rungs": {

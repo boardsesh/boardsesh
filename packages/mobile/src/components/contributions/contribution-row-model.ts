@@ -157,7 +157,10 @@ function climbRowLabel(group: ContributionHistoryGroup, t: Translate, locale: st
     case 'betaFirst':
     case 'betaWanted':
     case 'betaAlternative':
-      return t(`row.${group.kind}`);
+      // One group can hold several videos on the climb that day; one video is its own key (zh has no "one" form).
+      return group.count > 1
+        ? t(`row.${group.kind}Videos`, { count: group.count, videos: sends })
+        : t(`row.${group.kind}`);
     case 'settingEarly':
     case 'settingLater':
       return t(`row.${group.kind}`, { count: group.count, sends });
@@ -166,7 +169,27 @@ function climbRowLabel(group: ContributionHistoryGroup, t: Translate, locale: st
   }
 }
 
-/** A live row's detail line, or the reason a revoked one was taken back. */
+/**
+ * What tells a revoked row apart from its neighbours: its week, or what the
+ * climb row earned ("First beta"). Null on a correction, whose title already
+ * says why, and on rows whose title names the kind.
+ */
+function revokedDetail(
+  group: ContributionHistoryGroup,
+  copyKey: HistoryCopyKey,
+  t: Translate,
+  locale: string,
+): string | null {
+  if (copyKey === 'row.corrected') {
+    return null;
+  }
+  if (group.kind === 'activeWeek') {
+    return t('row.weekOf', { date: formatHistoryDay(group.period, locale) });
+  }
+  return isClimbRow(group) ? climbRowLabel(group, t, locale) : null;
+}
+
+/** A live row's detail line, or a revoked one's detail and the reason it was taken back. */
 function subtitleFor(
   group: ContributionHistoryGroup,
   copyKey: HistoryCopyKey,
@@ -175,7 +198,8 @@ function subtitleFor(
 ): string | null {
   if (group.revoked) {
     // "Corrected · 14 sends" already says why in its title.
-    return copyKey === 'row.corrected' || !group.revokeReason ? null : t(`reason.${group.revokeReason}`);
+    const reason = copyKey === 'row.corrected' || !group.revokeReason ? null : t(`reason.${group.revokeReason}`);
+    return [revokedDetail(group, copyKey, t, locale), reason].filter(Boolean).join(' · ') || null;
   }
   if (group.kind === 'activeWeek') {
     return t('row.weekOf', { date: formatHistoryDay(group.period, locale) });
@@ -240,7 +264,9 @@ export function buildContributionRow(
   const reason = group.revokeReason ? t(`reason.${group.revokeReason}`) : '';
   const points = formatCount(group.points, locale);
   const accessibilityLabel = group.revoked
-    ? [title, t('row.takenBackA11y', { count: group.points, points, reason })].join(', ')
+    ? [title, revokedDetail(group, copyKey, t, locale), t('row.takenBackA11y', { count: group.points, points, reason })]
+        .filter(Boolean)
+        .join(', ')
     : [title, subtitle, pointsTotal(group.points, t, locale)].filter(Boolean).join(', ');
   return {
     key: groupRowKey(group),
