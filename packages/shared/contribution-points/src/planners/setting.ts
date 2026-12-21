@@ -150,11 +150,11 @@ function rowsForCandidate(
   facts: ContributionFacts,
 ): DesiredRow[] {
   const { setterId, senderId, sourceId, firstSend, latestSend } = candidate;
-  const base = { userId: setterId, actorId: senderId, sourceId };
+  const rowIdentity = { userId: setterId, actorId: senderId, sourceId };
   const rows = [
     buildRow(
       'setting_send',
-      { ...base, earnedAt: candidate.earnedAt, ...placeFromTick(firstSend) },
+      { ...rowIdentity, earnedAt: candidate.earnedAt, ...placeFromTick(firstSend) },
       facts.priceVersions,
     ),
   ];
@@ -162,7 +162,7 @@ function rowsForCandidate(
     rows.push(
       buildRow(
         'setting_early',
-        { ...base, earnedAt: candidate.earnedAt, ...placeFromTick(firstSend) },
+        { ...rowIdentity, earnedAt: candidate.earnedAt, ...placeFromTick(firstSend) },
         facts.priceVersions,
       ),
     );
@@ -170,7 +170,9 @@ function rowsForCandidate(
   const starred = (latestSend.quality ?? 0) >= SETTING_STAR_MIN_QUALITY;
   if (starred && !isOverridden(vetoes, 'setting_star', sourceId)) {
     const earnedAt = laterOf(candidate.earnedAt, latestSend.createdAt);
-    rows.push(buildRow('setting_star', { ...base, earnedAt, ...placeFromTick(latestSend) }, facts.priceVersions));
+    rows.push(
+      buildRow('setting_star', { ...rowIdentity, earnedAt, ...placeFromTick(latestSend) }, facts.priceVersions),
+    );
   }
   return rows;
 }

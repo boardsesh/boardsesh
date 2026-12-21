@@ -39,9 +39,12 @@ export type ReferralFacts = {
   priceVersions?: readonly ContributionPriceVersion[];
 };
 
+/**
+ * A replan always covers whole inviters: the monthly cap and the signup floor
+ * span every invitee, so one invitee's change can move a sibling's row.
+ */
 export type ReferralPlanScope = {
   inviterIds?: ReadonlySet<string>;
-  referredUserIds?: ReadonlySet<string>;
 };
 
 type ReferralCandidate = CapCandidate & { referral: ReferralFact };
@@ -111,6 +114,9 @@ export function planReferralRows(facts: ReferralFacts, scope: ReferralPlanScope 
 
   const rows: DesiredRow[] = [];
   for (const inviterId of [...countedByInviter.keys()].sort(compareKeys)) {
+    if (!inScope([[scope.inviterIds, inviterId]])) {
+      continue;
+    }
     const inviter = accountsById.get(inviterId);
     const countedReferrals = (countedByInviter.get(inviterId) ?? []).sort((left, right) =>
       compareTimeThenKey(left.signedUpAt, left.referredUserId, right.signedUpAt, right.referredUserId),
@@ -120,14 +126,6 @@ export function planReferralRows(facts: ReferralFacts, scope: ReferralPlanScope 
     }
     const candidates = candidatesForInviter(inviter, countedReferrals, rowsByInvitee, climbsByKey, vetoes);
     for (const { referral, earnedAt } of withinCaps(candidates, utcMonth, REFERRAL_MONTHLY_CAP)) {
-      if (
-        !inScope([
-          [scope.inviterIds, inviterId],
-          [scope.referredUserIds, referral.referredUserId],
-        ])
-      ) {
-        continue;
-      }
       const input = {
         userId: inviterId,
         actorId: referral.referredUserId,

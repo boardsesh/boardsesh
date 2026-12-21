@@ -1,6 +1,5 @@
 /** Server-time helpers. Every bucket is a UTC day or UTC month of a server timestamp. */
 
-export const MINUTE_MS = 60_000;
 export const DAY_MS = 86_400_000;
 
 /** `YYYY-MM-DD` of the UTC day. */

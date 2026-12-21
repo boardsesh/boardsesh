@@ -139,6 +139,23 @@ describe('referral caps and vetoes', () => {
     expect(rows.map((row) => row.sourceId)).not.toContain('invitee-10');
   });
 
+  it('a replan covers the whole inviter, so a sibling moving under the cap is planned too', () => {
+    const invitees = Array.from(
+      { length: REFERRAL_MONTHLY_CAP + 1 },
+      (_, index) => `invitee-${String(index).padStart(2, '0')}`,
+    );
+    const referrals = invitees.map((userId) => referral(userId));
+    const rowsWithout = (droppedUserId: string) =>
+      invitees
+        .filter((userId) => userId !== droppedUserId)
+        .flatMap((userId) => vestingRows().map((row) => ({ ...row, userId })));
+    const facts = referralFacts({ referrals, inviteeRows: rowsWithout('invitee-00') });
+    const scoped = planReferralRows(facts, { inviterIds: new Set([INVITER]) });
+    expect(scoped).toEqual(planReferralRows(facts));
+    expect(scoped.map((row) => row.sourceId)).toContain('invitee-10');
+    expect(planReferralRows(facts, { inviterIds: new Set(['someone-else']) })).toEqual([]);
+  });
+
   it('an admin veto keeps the row out', () => {
     const overrides = [{ kind: 'community_referral' as const, sourceId: 'invitee' }];
     expect(planReferralRows(referralFacts({ overrides }))).toEqual([]);

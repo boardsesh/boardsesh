@@ -13,7 +13,7 @@
  *   earner's own sends (ratings and first beta).
  * - A climb the viewer can't read (back in someone's drafts) is "A climb".
  */
-import type { ContributionKind } from './kinds';
+import { OWN_SEND_KINDS, SETTING_SEND_KINDS, type ContributionKind } from './kinds';
 import { compareKeys, utcDay, utcMonth } from './time';
 import type { ContributionRevokeReason } from './types';
 
@@ -87,9 +87,7 @@ export type HistoryModelOptions = {
 };
 
 const KIND_GROUPS: Partial<Record<ContributionKind, HistoryKindGroup>> = {
-  setting_send: 'sends',
-  setting_early: 'sends',
-  setting_star: 'sends',
+  ...Object.fromEntries(SETTING_SEND_KINDS.map((kind) => [kind, 'sends'])),
   help_first_beta: 'firstBeta',
   help_rating: 'ratings',
   help_rating_scarce: 'ratings',
@@ -113,7 +111,7 @@ export function historyReasonFor(kind: ContributionKind, stored: ContributionRev
   if (kindGroup === 'referral') {
     return 'inviteRemoved';
   }
-  const isOwnSend = kindGroup === 'firstBeta' || kindGroup === 'ratings';
+  const isOwnSend = OWN_SEND_KINDS.some((ownSendKind) => ownSendKind === kind);
   switch (stored) {
     case 'send_removed':
       return 'sendRemoved';

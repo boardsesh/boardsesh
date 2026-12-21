@@ -72,6 +72,22 @@ describe('daily rating cap', () => {
     expect(rows.map((row) => row.climbUuid)).not.toContain('rated-010');
     expect(rows.map((row) => row.climbUuid)).toContain('next-day');
   });
+
+  it('a capped earliest rated send blocks the climb-angle: a re-send next day earns nothing', () => {
+    const sameDay = ratedSends(RATING_DAILY_CAP + 1, (index) => (index % 5) + 1);
+    const resend = tick({ userId: 'rater', climbUuid: 'rated-010', quality: 3, createdAt: daysAfter(NOON, 1) });
+    const ticks = [...sameDay, resend];
+    const rows = rowsOf(planRatingRows(ratingFacts(ticks, climbsFor(ticks))), 'rater', 'help_rating');
+    expect(rows.map((row) => row.climbUuid)).not.toContain('rated-010');
+  });
+
+  it('a too-young earliest rated send blocks the climb-angle for good', () => {
+    const youngRater = { userId: 'rater', createdAt: daysAfter(NOON, -3) };
+    const early = tick({ userId: 'rater', quality: 3 });
+    const resend = tick({ userId: 'rater', quality: 3, createdAt: daysAfter(NOON, 30) });
+    const facts = { climbs: [climb()], ticks: [early, resend], accounts: [...accounts('setter'), youngRater] };
+    expect(planRatingRows(facts)).toEqual([]);
+  });
 });
 
 describe('same-value streak', () => {

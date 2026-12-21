@@ -72,6 +72,18 @@ describe('catch-up batches', () => {
     expect(catchUpBatchTickUuids(ticks).size).toBe(8);
   });
 
+  it('one send with an outlying climbed_at does not hide the batch around it', () => {
+    const ticks = burst(() => NOON);
+    const outlier = tick({
+      climbUuid: 'outlier',
+      createdAt: new Date(NOON.getTime() + 50_000),
+      climbedAt: daysAfter(NOON, -1),
+    });
+    const batch = catchUpBatchTickUuids([...ticks, outlier]);
+    expect(batch.size).toBe(8);
+    expect(batch.has(outlier.tickUuid)).toBe(false);
+  });
+
   it('7 sends are not a batch, and the 8th completes it', () => {
     const ticks = burst((index) => new Date(NOON.getTime() + index * 1000));
     expect(catchUpBatchTickUuids(ticks.slice(0, 7)).size).toBe(0);

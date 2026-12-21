@@ -89,12 +89,19 @@ export type ContributionFactChange =
       userId: string;
       boardType: string;
       climbUuid: string;
+      /** The angle after the change (before it, for a delete). */
       angle: number;
+      /** The angle before an edit that moved it; the old climb-angle's scarcity counted this send. */
+      previousAngle?: number;
       createdAt: Date;
       /** True when the tick carries stars before or after the change. */
       rated: boolean;
-      /** Days of the tick owner's verified beta rows on the climb (own-send leg of first beta). */
-      posterBetaDays: readonly string[];
+      /**
+       * Every poster with a verified beta row on the climb, before and after the
+       * change. The tick's audience feeds `isBetaVisible`, so hiding the owner's
+       * send can hand first beta to another poster and shift their daily cap.
+       */
+      betaPosterDays: readonly PosterDay[];
     }
   | {
       /** The climb hidden or unhidden, back to draft or republished. */
@@ -154,8 +161,13 @@ export const CONTRIBUTION_GROUP_DAG: { [Type in ContributionChangeType]: readonl
     },
     {
       group: 'climb_angle',
-      reads: "every rater's rating rows there (scarcity counts rated sends)",
-      keys: (change) => (change.rated ? [climbAngleGroupKey(change.boardType, change.climbUuid, change.angle)] : []),
+      reads: "every rater's rating rows there, at the old and new angle (scarcity counts rated sends)",
+      keys: (change) =>
+        change.rated
+          ? [change.angle, change.previousAngle ?? change.angle].map((angle) =>
+              climbAngleGroupKey(change.boardType, change.climbUuid, angle),
+            )
+          : [],
     },
     {
       group: 'rater_day',
@@ -164,8 +176,8 @@ export const CONTRIBUTION_GROUP_DAG: { [Type in ContributionChangeType]: readonl
     },
     {
       group: 'poster_day',
-      reads: "the owner's first-beta rows on those days (the daily cap)",
-      keys: (change) => change.posterBetaDays.map((day) => posterDayGroupKey(change.userId, day)),
+      reads: "each poster's other firsts that day (own send and audience pick the first; the daily cap)",
+      keys: (change) => change.betaPosterDays.map((posterDay) => posterDayGroupKey(posterDay.userId, posterDay.day)),
     },
   ],
   climb_state: [

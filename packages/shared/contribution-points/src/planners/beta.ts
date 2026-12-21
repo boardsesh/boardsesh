@@ -74,18 +74,18 @@ export function planFirstBetaRows(facts: FirstBetaFacts, scope: FirstBetaPlanSco
   const candidatesByPoster = new Map<string, FirstBetaCandidate[]>();
   for (const climbKey of [...betasByClimb.keys()].sort(compareKeys)) {
     const climb = index.climbsByKey.get(climbKey);
-    const first = passesClimbFilter(climb) ? firstVerifiedBeta(betasByClimb.get(climbKey) ?? []) : undefined;
+    const firstVerified = passesClimbFilter(climb) ? firstVerifiedBeta(betasByClimb.get(climbKey) ?? []) : undefined;
     // If the first video fails the earner guards, nobody earns for the climb until it goes.
     if (
       !climb ||
-      !first?.timestamp ||
-      !first.beta.createdByUserId ||
+      !firstVerified?.timestamp ||
+      !firstVerified.beta.createdByUserId ||
       isOverridden(vetoes, 'help_first_beta', climbKey)
     ) {
       continue;
     }
-    const posterId = first.beta.createdByUserId;
-    const ownSend = first.beta.tickUuid ? index.ticksByUuid.get(first.beta.tickUuid) : undefined;
+    const posterId = firstVerified.beta.createdByUserId;
+    const ownSend = firstVerified.beta.tickUuid ? index.ticksByUuid.get(firstVerified.beta.tickUuid) : undefined;
     const isOwnNativeSend =
       ownSend !== undefined &&
       ownSend.userId === posterId &&
@@ -98,9 +98,9 @@ export function planFirstBetaRows(facts: FirstBetaFacts, scope: FirstBetaPlanSco
         accountIds: [posterId],
         contributorId: posterId,
         ownerId: climb.setterId,
-        at: first.timestamp.at,
+        at: firstVerified.timestamp.at,
         climb,
-        audiences: [first.beta.audience, first.beta.tickAudience],
+        audiences: [firstVerified.beta.audience, firstVerified.beta.tickAudience],
       });
     if (!passes || !ownSend) {
       continue;
@@ -110,7 +110,7 @@ export function planFirstBetaRows(facts: FirstBetaFacts, scope: FirstBetaPlanSco
       climbKey,
       sourceId: climbKey,
       ownSend,
-      earnedAt: first.timestamp.at,
+      earnedAt: firstVerified.timestamp.at,
       tieKey: climbKey,
     };
     candidatesByPoster.set(posterId, [...(candidatesByPoster.get(posterId) ?? []), candidate]);

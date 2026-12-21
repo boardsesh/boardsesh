@@ -4,15 +4,7 @@
  */
 import { climbSourceId, type ContributionKind } from './kinds';
 import { compareTicks, compareTimeThenKey, DAY_MS, utcDay, utcMonth } from './time';
-import type {
-  AccountFact,
-  BetaFact,
-  ClimbFact,
-  ContentAudience,
-  ContributionOverride,
-  DesiredRow,
-  TickFact,
-} from './types';
+import type { AccountFact, BetaFact, ClimbFact, ContentAudience, ContributionOverride, TickFact } from './types';
 
 /** Shared age gate: a fact counts only from 14 days after each account's `created_at`. */
 export const ACCOUNT_AGE_GATE_DAYS = 14;
@@ -120,8 +112,9 @@ export function passesSharedGuards(input: SharedGuardInput): boolean {
 /**
  * Tick uuids in a catch-up batch: 8 or more native sends within 120 s of
  * server `created_at` whose `climbed_at` values span under 120 s or include a
- * day-precision value. Every window starting at a send is checked, so the
- * answer depends only on the sender's facts.
+ * day-precision value. Every window starting at a send is checked, and inside
+ * it any 8 sends whose `climbed_at` fall within 120 s form a batch, so one
+ * outlier can't hide one. The answer depends only on the sender's facts.
  */
 export function catchUpBatchTickUuids(senderTicks: readonly TickFact[]): Set<string> {
   const sends = senderTicks.filter(isNativeSend).sort(compareTicks);
@@ -137,16 +130,30 @@ export function catchUpBatchTickUuids(senderTicks: readonly TickFact[]): Set<str
     if (windowSends.length < CATCH_UP_MIN_SENDS) {
       continue;
     }
-    const climbedTimes = windowSends.map((send) => send.climbedAt.getTime());
-    const climbedSpan = Math.max(...climbedTimes) - Math.min(...climbedTimes);
-    const hasDayPrecision = windowSends.some((send) => send.precision === 'day');
-    if (climbedSpan < CATCH_UP_WINDOW_MS || hasDayPrecision) {
-      for (const send of windowSends) {
-        batchTickUuids.add(send.tickUuid);
-      }
+    const batchSends = windowSends.some((send) => send.precision === 'day')
+      ? windowSends
+      : sendsWithCloseClimbedAt(windowSends);
+    for (const send of batchSends) {
+      batchTickUuids.add(send.tickUuid);
     }
   }
   return batchTickUuids;
+}
+
+/** Sends in any run of 8 whose `climbed_at` values span under 120 s. */
+function sendsWithCloseClimbedAt(windowSends: readonly TickFact[]): TickFact[] {
+  const byClimbedAt = [...windowSends].sort(
+    (left, right) => left.climbedAt.getTime() - right.climbedAt.getTime() || compareTicks(left, right),
+  );
+  const closeSends = new Set<TickFact>();
+  for (let runStart = 0; runStart + CATCH_UP_MIN_SENDS <= byClimbedAt.length; runStart++) {
+    const runEnd = runStart + CATCH_UP_MIN_SENDS - 1;
+    const climbedSpan = byClimbedAt[runEnd].climbedAt.getTime() - byClimbedAt[runStart].climbedAt.getTime();
+    if (climbedSpan < CATCH_UP_WINDOW_MS) {
+      byClimbedAt.slice(runStart, runEnd + 1).forEach((send) => closeSends.add(send));
+    }
+  }
+  return [...closeSends];
 }
 
 /**
@@ -321,13 +328,4 @@ export function overrideSet(overrides: readonly ContributionOverride[] = []): Re
 
 export function isOverridden(vetoes: ReadonlySet<string>, kind: ContributionKind, sourceId: string): boolean {
   return vetoes.has(overrideKey(kind, sourceId));
-}
-
-/** Drop rows an admin vetoed. */
-export function dropOverriddenRows(
-  rows: readonly DesiredRow[],
-  overrides: readonly ContributionOverride[],
-): DesiredRow[] {
-  const vetoes = overrideSet(overrides);
-  return rows.filter((row) => !isOverridden(vetoes, row.kind, row.sourceId));
 }

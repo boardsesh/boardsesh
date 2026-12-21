@@ -971,10 +971,8 @@ export default defineConfig({
       },
 
       // --- Typecheck (depends on build for type declarations) ---
-      // Repo-root scripts/ had no typecheck at all, so type errors there only
-      // surfaced when a scheduled workflow failed at runtime. Scoped to the
-      // Discord feedback pipeline via scripts/tsconfig.json; widen its
-      // `include` as other scripts are made type-clean.
+      // Covers the repo-root scripts listed in scripts/tsconfig.json `include`;
+      // add a script there once it is type-clean.
       // typescript is a ROOT devDependency for this. Making scripts/ a workspace
       // package to scope it instead does not work: the service Docker contexts
       // copy workspace manifests from packages/ only, so a workspace outside it
@@ -1690,6 +1688,7 @@ export default defineConfig({
         command: 'tsx scripts/cloudflare-apply.ts',
         cache: false,
       },
+
       // Railway config-as-code for the OTA project (the server image, deploy
       // settings, domains, variables and the ClickHouse retention check). Dry-run
       // by default and exits non-zero on drift; forward `-- --apply` to converge,
