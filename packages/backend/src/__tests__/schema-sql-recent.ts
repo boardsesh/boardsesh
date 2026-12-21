@@ -38,6 +38,7 @@ export const recentMigrationsSQL = `
   ${migration('0383_opinion_tick_sources')};
   DROP TABLE IF EXISTS account_email_requests, account_email_proofs;
   ${migration('0384_account_email_ownership')};
+  ${migration('0385_managed_tick_opinions')};
   DROP TABLE IF EXISTS gym_featured_playlists;
   ${migration('0386_gym_featured_playlists')};
 `;
