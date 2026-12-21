@@ -12,6 +12,7 @@ import { useGymPicksEnabled } from '../../lib/gym-picks/gym-picks-flags';
 import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
 import { hapticSelection } from '../../lib/haptics';
 import { useAuth } from '../../providers/auth-provider';
+import { isGymViewerResolved } from '../../components/gym-page/gym-page-view-model';
 import { useToast } from '../../providers/toast-provider';
 import { useViewerUserId } from '../use-viewer-user-id';
 
@@ -28,20 +29,23 @@ export type ClimbsGymPicks = {
 export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGymPicks {
   const { t } = useTranslation('boards');
   const { showToast } = useToast();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const viewerUserId = useViewerUserId();
   const enabled = useGymPicksEnabled();
   const gymUuid = board?.gymUuid ?? null;
   const boardUuid = board?.uuid ?? null;
-  // The gym page's key: one read serves both. A signed-in climber waits for
-  // their id, so the list is not read once as a stranger and again as them.
-  const viewerId = isAuthenticated ? viewerUserId : null;
-  const identityKnown = !isAuthenticated || viewerId !== null;
-  const { picks: gymPicks } = useGymPicks(gymUuid, { enabled: enabled && identityKnown, viewerId });
+  // The gym page's key and rule (`isGymViewerResolved`): one read serves both,
+  // and a signed-in climber is not read once as a stranger and again as them.
+  const viewerId = isAuthenticated ? (viewerUserId ?? undefined) : undefined;
+  const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
+  const { picks: gymPicks, loaded } = useGymPicks(gymUuid, {
+    enabled: enabled && identityResolved,
+    viewerId: viewerId ?? null,
+  });
   const { dismissed, dismiss } = useGymPicksDismissed(gymUuid);
 
   const picks = useMemo(() => climbsGymPicks(gymPicks, boardUuid), [gymPicks, boardUuid]);
-  const visible = shouldShowClimbsGymPicks({ enabled, gymUuid, dismissed, pickCount: picks.length });
+  const visible = shouldShowClimbsGymPicks({ enabled, gymUuid, loaded, dismissed, pickCount: picks.length });
 
   const openPick = useOpenGymPick({ surface: 'climbs', stack: 'root' });
   const onOpenPick = useCallback(

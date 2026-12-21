@@ -28,6 +28,8 @@ export type ClimbsGymPicksShelfInput = {
   enabled: boolean;
   /** The bound board's gym, or null for a board that belongs to no gym. */
   gymUuid: string | null;
+  /** The read has answered, so the shelf never draws before it knows. */
+  loaded: boolean;
   /** This climber hid "New here?" for this gym, here or on the gym page. */
   dismissed: boolean;
   /** `climbsGymPicks` for this board. */
@@ -38,8 +40,9 @@ export type ClimbsGymPicksShelfInput = {
 export function shouldShowClimbsGymPicks({
   enabled,
   gymUuid,
+  loaded,
   dismissed,
   pickCount,
 }: ClimbsGymPicksShelfInput): boolean {
-  return enabled && gymUuid !== null && !dismissed && pickCount > 0;
+  return enabled && gymUuid !== null && loaded && !dismissed && pickCount > 0;
 }

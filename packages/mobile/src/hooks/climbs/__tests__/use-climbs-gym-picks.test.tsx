@@ -6,6 +6,8 @@ import type { GymPickRow } from '@boardsesh/graphql/operations';
 
 const state = vi.hoisted(() => ({
   isAuthenticated: true,
+  authLoading: false,
+  loaded: true,
   viewerUserId: 'user-1' as string | null,
   enabled: true,
   dismissed: false,
@@ -18,7 +20,9 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: state.isAuthenticated }) }));
+vi.mock('../../../providers/auth-provider', () => ({
+  useAuth: () => ({ isAuthenticated: state.isAuthenticated, isLoading: state.authLoading }),
+}));
 vi.mock('../../use-viewer-user-id', () => ({ useViewerUserId: () => state.viewerUserId }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: state.showToast }) }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: vi.fn() }));
@@ -29,7 +33,7 @@ vi.mock('../../../lib/gym-picks/gym-picks-dismissed', () => ({
 vi.mock('../../../lib/graphql/hooks/use-gym-picks', () => ({
   useGymPicks: (gymUuid: string | null, options: unknown) => {
     state.useGymPicks(gymUuid, options);
-    return { picks: state.picks, isLoading: false, refetch: vi.fn() };
+    return { picks: state.picks, loaded: state.loaded, isLoading: false, refetch: vi.fn() };
   },
 }));
 vi.mock('../../../lib/gym-picks/use-open-gym-pick', () => ({
@@ -59,7 +63,15 @@ describe('useClimbsGymPicks', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
-    Object.assign(state, { isAuthenticated: true, viewerUserId: 'user-1', enabled: true, dismissed: false, picks: [] });
+    Object.assign(state, {
+      isAuthenticated: true,
+      authLoading: false,
+      loaded: true,
+      viewerUserId: 'user-1',
+      enabled: true,
+      dismissed: false,
+      picks: [],
+    });
   });
 
   it("shows the gym's picks with this board's first, read under the gym page's key", () => {

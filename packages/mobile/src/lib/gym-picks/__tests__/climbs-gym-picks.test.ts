@@ -47,7 +47,7 @@ describe('climbsGymPicks', () => {
 });
 
 describe('shouldShowClimbsGymPicks', () => {
-  const showing = { enabled: true, gymUuid: 'gym-1', dismissed: false, pickCount: 2 };
+  const showing = { enabled: true, gymUuid: 'gym-1', loaded: true, dismissed: false, pickCount: 2 };
 
   it('shows on a gym board with picks for this viewer', () => {
     expect(shouldShowClimbsGymPicks(showing)).toBe(true);
@@ -58,5 +58,9 @@ describe('shouldShowClimbsGymPicks', () => {
     expect(shouldShowClimbsGymPicks({ ...showing, gymUuid: null })).toBe(false);
     expect(shouldShowClimbsGymPicks({ ...showing, pickCount: 0 })).toBe(false);
     expect(shouldShowClimbsGymPicks({ ...showing, enabled: false })).toBe(false);
+  });
+
+  it('stays off until the read answers', () => {
+    expect(shouldShowClimbsGymPicks({ ...showing, loaded: false })).toBe(false);
   });
 });
