@@ -77,3 +77,19 @@ export type GymAnalyticsHref = {
 export function gymAnalyticsHref(gymUuid: string, stack: GymPageStack): GymAnalyticsHref {
   return { pathname: stack === 'boards' ? '/boards/gyms/analytics' : '/gyms/analytics', params: { gymUuid } };
 }
+
+/** `?add=1` on the gym picks editor: open the add sheet on arrival. */
+export const GYM_PICKS_ADD_PARAM = '1';
+
+export type GymPicksHref = {
+  pathname: '/gyms/picks' | '/boards/gyms/picks';
+  params: { gymUuid: string; add?: typeof GYM_PICKS_ADD_PARAM };
+};
+
+/** The staff editor for the gym's picks, in the opener's stack. `add` opens its add sheet straight away. */
+export function gymPicksHref(gymUuid: string, stack: GymPageStack, options: { add?: boolean } = {}): GymPicksHref {
+  return {
+    pathname: stack === 'boards' ? '/boards/gyms/picks' : '/gyms/picks',
+    params: { gymUuid, ...(options.add ? { add: GYM_PICKS_ADD_PARAM } : {}) },
+  };
+}

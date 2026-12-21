@@ -10,7 +10,6 @@ import type { GymPickRow } from '@boardsesh/graphql/operations';
 import { useGymPicks } from '../../lib/graphql/hooks/use-gym-picks';
 import { useGymPicksDismissed } from '../../lib/gym-picks/gym-picks-dismissed';
 import { useGymPicksEditingEnabled, useGymPicksEnabled } from '../../lib/gym-picks/gym-picks-flags';
-import { gymPicksEditorHref } from '../../lib/gym-picks/gym-picks-href';
 import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
 import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
@@ -21,7 +20,7 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { TextAction } from '../TextAction';
 import { gymPicksSectionFor, type GymPicksSection } from './gym-picks-section';
-import type { GymPageStack } from './gym-page-route';
+import { gymPicksHref, type GymPageStack } from './gym-page-route';
 
 export type GymPagePicksProps = {
   picks: readonly GymPickRow[];
@@ -134,11 +133,11 @@ export function useGymPagePicks({
   );
   const onEdit = useCallback(() => {
     hapticSelection();
-    router.push(gymPicksEditorHref(gymUuid));
-  }, [router, gymUuid]);
+    router.push(gymPicksHref(gymUuid, stack));
+  }, [router, gymUuid, stack]);
   const onAdd = useCallback(() => {
-    router.push(gymPicksEditorHref(gymUuid, { add: true }));
-  }, [router, gymUuid]);
+    router.push(gymPicksHref(gymUuid, stack, { add: true }));
+  }, [router, gymUuid, stack]);
   const onDismiss = useCallback(() => {
     hapticSelection();
     dismiss();
