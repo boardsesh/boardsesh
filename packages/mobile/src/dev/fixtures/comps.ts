@@ -58,6 +58,7 @@ export const STORY_COMP_ENTRANTS: CompSetupEntrant[] = ENTRANT_NAMES.map(
     nameConsent,
     runningOrder: index + 1,
     status: status as CompSetupEntrant['status'],
+    hasAccount: index === 4,
   }),
 );
 
