@@ -11,6 +11,7 @@ import {
   communityRoles,
   referralAlerts,
   referralBonuses,
+  referralDeals,
   referralReviews,
   referrals,
   users,
@@ -19,8 +20,8 @@ import { db } from '../db/client';
 import { claimReferral, claimUsername, eligibility, searchCreators } from '../services/referrals/accounts';
 import { createDeal, endDeal, reviewBonus, setExclusion } from '../services/referrals/admin';
 import { dashboard, listDeals, setPreferences } from '../services/referrals/dashboard';
-import { anniversary, day, progressStage } from '../services/referrals/logic';
-import { getReferralAlert } from '../services/referrals/alerts';
+import { anniversary, day, progressStage, visibleCounts } from '../services/referrals/logic';
+import { getReferralAlert, reachableCounts } from '../services/referrals/alerts';
 import { pendingSummaries, refreshClaim } from '../services/referrals/sweep';
 import { resolveInvitation } from '../services/referrals/redirect';
 import { insertClimber, insertClimb } from './logbook-import-fixtures';
@@ -261,6 +262,31 @@ describe('threshold notifications', () => {
     expect([10, 15, 18, 20].map((n) => progressStage(n, 20, 10))).toEqual([0, 50, 80, 100]);
     expect(progressStage(1, 1, 1)).toBe(100);
   });
+  it('hides every activity count, contributors included, until 5 signups', () => {
+    expect(visibleCounts({ signup: 4, activation: 3, retention: 2, contributors: 1 })).toEqual({
+      signup: 4,
+      activation: null,
+      retention: null,
+      contributors: null,
+    });
+    const shown = { signup: 5, activation: 3, retention: 2, contributors: 1 };
+    expect(visibleCounts(shown)).toEqual(shown);
+    expect(visibleCounts({ ...shown, contributors: null }).contributors).toBeNull();
+  });
+  it('reports no contributors yet and never sends a Community builder alert without a count', async () => {
+    const { owner, name } = await fixture();
+    await setPreferences(owner, true, true);
+    for (let i = 0; i < 5; i++) {
+      await claimReferral(await person(), name);
+    }
+    expect((await dashboard(owner)).counts).toEqual({ signup: 5, activation: 0, retention: 0, contributors: null });
+    const goal = { key: 'communityBuilder', target: 'contributors', threshold: 3, groupSize: 3, dealId: null } as const;
+    const [event] = await db
+      .insert(referralAlerts)
+      .values({ userId: owner, items: [{ ...goal, stage: 50 }] })
+      .returning();
+    expect(await getReferralAlert(event.id, owner)).toBeNull();
+  });
   it.each([true, false])('groups individual signups into one summary with reminders %s', async (reminders) => {
     const { owner, name, terms, admin } = await fixture();
     await createDeal(admin, terms, instant(-1000));
@@ -304,8 +330,18 @@ describe('threshold notifications', () => {
     await refreshClaim(claim, new Date());
     const [event] = await db.select().from(referralAlerts).where(eq(referralAlerts.userId, owner));
     expect((await getReferralAlert(event.id, owner))?.kind).toBe('half');
+    const [open] = await db.select().from(referralDeals).where(eq(referralDeals.id, dealId));
+    expect(await reachableCounts(db, open, false)).toEqual({ signup: 0, activation: 0, retention: 0, contributors: 0 });
     await endDeal(admin, dealId);
     expect(await getReferralAlert(event.id, owner)).toBeNull();
+    const [closed] = await db.select().from(referralDeals).where(eq(referralDeals.id, dealId));
+    // One invitee started inside the 7 days; the other can't any more. Contributors never caps a deal.
+    expect(await reachableCounts(db, closed, true)).toEqual({
+      signup: 0,
+      activation: 1,
+      retention: 1,
+      contributors: 0,
+    });
   });
   it('checks preferences and current progress again before sending a reminder', async () => {
     const { owner, name, admin, terms } = await fixture();

@@ -90,5 +90,5 @@ export function progressStage(count: number, threshold: number, groupSize: numbe
 }
 
 export function visibleCounts(counts: ReferralCounts) {
-  return counts.signup < 5 ? { ...counts, activation: null, retention: null } : counts;
+  return counts.signup < 5 ? { ...counts, activation: null, retention: null, contributors: null } : counts;
 }

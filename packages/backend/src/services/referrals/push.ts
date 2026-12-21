@@ -71,8 +71,23 @@ export async function enqueueReferralPush(eventId: string, recipientId: string):
 // i18n-keep notifications.push.referralPending
 // i18n-keep notifications.push.referralMultiple
 // i18n-keep notifications.push.referralMultiplePending
+// i18n-keep notifications.push.referralContributorsHalf
+// i18n-keep notifications.push.referralContributorsNear
+// i18n-keep notifications.push.referralContributors_one
+// i18n-keep notifications.push.referralContributors_other
+// i18n-keep notifications.push.referralContributorsReached
 export function referralPushCopy(locale: string, alert: NonNullable<Awaited<ReturnType<typeof getReferralAlert>>>) {
   const push = pushStrings(locale);
+  if (alert.target === 'contributors' && (alert.kind === 'half' || alert.kind === 'near')) {
+    const remaining = alert.remaining === 1 ? push.referralContributors_one : push.referralContributors_other;
+    return {
+      title: alert.kind === 'half' ? push.referralContributorsHalf : push.referralContributorsNear,
+      body: remaining.replaceAll('{{count}}', String(alert.remaining)),
+    };
+  }
+  if (alert.target === 'contributors' && alert.kind === 'reached') {
+    return { title: push.referralTitle, body: push.referralContributorsReached };
+  }
   if (alert.kind === 'half' || alert.kind === 'near') {
     const signups = alert.remaining === 1 ? push.referralSignup_one : push.referralSignup_other;
     const remaining = alert.target === 'signup' ? signups : push.referralRemaining;

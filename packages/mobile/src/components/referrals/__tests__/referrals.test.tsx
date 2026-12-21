@@ -77,7 +77,7 @@ import { ReferralAlerts, ReferralLink } from '../ReferralSettings';
 const dashboard: ReferralDashboard = {
   name: 'chalkfox42',
   username: null,
-  counts: { signup: 3, activation: null, retention: null },
+  counts: { signup: 3, activation: null, retention: null, contributors: null },
   reminders: false,
   celebrations: false,
   deals: [],
@@ -94,7 +94,7 @@ const deal: ReferralDeal = {
   status: 'active',
   startsAt: '2026-01-01',
   endsAt: '2027-01-01',
-  counts: { signup: 15, activation: 2, retention: 1 },
+  counts: { signup: 15, activation: 2, retention: 1, contributors: null },
   rules: [{ id: 'signup', target: 'signup', threshold: 10, repeats: 2, amountCents: 1000 }],
   bonuses: [
     {
@@ -252,7 +252,7 @@ describe('Referrals', () => {
           status: 'active',
           startsAt: '2026-01-01T00:00:00Z',
           endsAt: '2027-01-01T00:00:00Z',
-          counts: { signup: 1, activation: 0, retention: 0 },
+          counts: { signup: 1, activation: 0, retention: 0, contributors: null },
           rules: [{ id: 'signup', target: 'signup', threshold: 1, repeats: 1, amountCents: 1050 }],
           bonuses: [
             {

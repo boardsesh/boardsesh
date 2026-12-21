@@ -14626,6 +14626,7 @@ export type ReferralBonus = {
 export type ReferralCounts = {
   __typename?: 'ReferralCounts';
   activation?: Maybe<Scalars['Int']['output']>;
+  contributors?: Maybe<Scalars['Int']['output']>;
   retention?: Maybe<Scalars['Int']['output']>;
   signup: Scalars['Int']['output'];
 };
@@ -29102,6 +29103,7 @@ export type ReferralCountsResolvers<
   ParentType extends ResolversParentTypes['ReferralCounts'] = ResolversParentTypes['ReferralCounts'],
 > = ResolversObject<{
   activation?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  contributors?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   retention?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   signup?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

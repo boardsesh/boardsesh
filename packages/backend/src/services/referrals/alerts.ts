@@ -8,7 +8,11 @@ import {
   referralBonuses,
   type ReferralAlertItem,
 } from '@boardsesh/db/schema';
-import { referralAchievements, type ReferralCounts } from '@boardsesh/shared-schema/referrals';
+import {
+  referralAchievements,
+  type ReferralCountTarget,
+  type ReferralCounts,
+} from '@boardsesh/shared-schema/referrals';
 import { db } from '../../db/client';
 import type { Reader, Tx } from './accounts';
 import { getCounts } from './dashboard';
@@ -17,7 +21,7 @@ import { day, progressStage, visibleCounts } from './logic';
 type Deal = typeof referralDeals.$inferSelect;
 type Goal = Omit<ReferralAlertItem, 'stage'>;
 type AlertKind = 'half' | 'near' | 'reached' | 'pending' | 'multiple' | 'multiplePending';
-type Message = { kind: AlertKind; remaining: number; target: Goal['target'] };
+type Message = { kind: AlertKind; remaining: number; target: ReferralCountTarget };
 
 function goals(deal?: Deal): Goal[] {
   if (!deal) {
@@ -85,6 +89,28 @@ export async function recordProgress(
   }
 }
 
+/**
+ * The most each target can still reach once a deal has closed, so a reminder never
+ * promises a bonus that is out of reach. Open deals and personal goals report 0 and
+ * are never capped here. `contributors` is never a deal target, so it stays 0.
+ */
+export async function reachableCounts(
+  executor: Reader,
+  deal: Deal | undefined,
+  closed: boolean,
+): Promise<Record<ReferralCountTarget, number>> {
+  const reachable = { signup: 0, activation: 0, retention: 0, contributors: 0 };
+  if (!deal || !closed) {
+    return reachable;
+  }
+  const canActivate = or(isNotNull(referrals.activatedAt), gt(referrals.signedUpAt, new Date(Date.now() - 7 * day)));
+  const canReturn = or(isNotNull(referrals.retainedAt), gt(referrals.signedUpAt, new Date(Date.now() - 28 * day)));
+  const eligible = and(eq(referrals.dealId, deal.id), eq(referrals.excluded, false), canActivate);
+  const [potential] = await executor.select({ total: count() }).from(referrals).where(eligible);
+  const [returning] = await executor.select({ total: count() }).from(referrals).where(and(eligible, canReturn));
+  return { ...reachable, activation: potential.total, retention: returning.total };
+}
+
 export async function getReferralAlert(
   eventId: string,
   recipientId: string,
@@ -118,17 +144,8 @@ export async function getReferralAlert(
         .from(referralBonuses)
         .where(and(eq(referralBonuses.dealId, deal.id), inArray(referralBonuses.status, ['pending'])))
     : [];
-  const closed = deal && (deal.endedAt ?? deal.endsAt).getTime() <= Date.now();
-  const maxReachable = { signup: 0, activation: 0, retention: 0 };
-  if (deal && closed) {
-    const canActivate = or(isNotNull(referrals.activatedAt), gt(referrals.signedUpAt, new Date(Date.now() - 7 * day)));
-    const canReturn = or(isNotNull(referrals.retainedAt), gt(referrals.signedUpAt, new Date(Date.now() - 28 * day)));
-    const eligible = and(eq(referrals.dealId, deal.id), eq(referrals.excluded, false), canActivate);
-    const [potential] = await executor.select({ total: count() }).from(referrals).where(eligible);
-    const [returning] = await executor.select({ total: count() }).from(referrals).where(and(eligible, canReturn));
-    maxReachable.activation = potential.total;
-    maxReachable.retention = returning.total;
-  }
+  const closed = Boolean(deal && (deal.endedAt ?? deal.endsAt).getTime() <= Date.now());
+  const maxReachable = await reachableCounts(executor, deal, closed);
   const active = event.items.filter((item) => {
     if (item.stage === 100 ? !event.celebrations : !event.reminders) {
       return false;

@@ -14623,6 +14623,7 @@ export type ReferralBonus = {
 export type ReferralCounts = {
   __typename?: 'ReferralCounts';
   activation?: Maybe<Scalars['Int']['output']>;
+  contributors?: Maybe<Scalars['Int']['output']>;
   retention?: Maybe<Scalars['Int']['output']>;
   signup: Scalars['Int']['output'];
 };

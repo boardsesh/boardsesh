@@ -11,6 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { ReferralCountTarget } from '@boardsesh/shared-schema/referrals';
 import { users } from '../auth/users';
 
 const time = (name: string) => timestamp(name, { withTimezone: true });
@@ -143,7 +144,8 @@ export const referralReviews = pgTable(
 
 export interface ReferralAlertItem {
   key: string;
-  target: StoredReferralRule['target'];
+  /** Deal goals only ever use a rule target; `contributors` is personal (Community builder). */
+  target: ReferralCountTarget;
   threshold: number;
   groupSize: number;
   stage: 50 | 80 | 100;

@@ -11,6 +11,10 @@ export const counters = {
   retention: count(referrals.retainedAt),
 };
 
+/**
+ * `contributors` stays null until the contributor ledger fills it behind its flag.
+ * Per-deal counts never carry it: cash rules can't target it.
+ */
 export async function getCounts(reader: Reader, userId: string, dealId?: string): Promise<ReferralCounts> {
   const [totals] = await reader
     .select(counters)
@@ -22,7 +26,7 @@ export async function getCounts(reader: Reader, userId: string, dealId?: string)
         dealId ? eq(referrals.dealId, dealId) : undefined,
       ),
     );
-  return totals;
+  return { ...totals, contributors: null };
 }
 
 export async function listDeals(reader: Reader, userId?: string): Promise<ReferralDeal[]> {
@@ -77,7 +81,12 @@ export async function listDeals(reader: Reader, userId?: string): Promise<Referr
       status,
       currency: deal.currency,
       budgetCents: deal.budgetCents,
-      counts: totals ?? { signup: 0, activation: 0, retention: 0 },
+      counts: {
+        signup: totals?.signup ?? 0,
+        activation: totals?.activation ?? 0,
+        retention: totals?.retention ?? 0,
+        contributors: null,
+      },
       rules: deal.rules,
       bonuses: grouped.get(deal.id) ?? [],
       needsReview: userId ? 0 : (totals?.needsReview ?? 0),

@@ -203,6 +203,17 @@ describe('referral push events', () => {
       for (const kind of ['pending', 'reached', 'multiple', 'multiplePending'] as const) {
         expect(referralPushCopy(locale, { kind, remaining: 0, target: 'signup' }).body).toBeTruthy();
       }
+      const generic = referralPushCopy(locale, { kind: 'half', remaining: 1, target: 'activation' });
+      for (const kind of ['half', 'near'] as const) {
+        for (const remaining of [1, 2]) {
+          const builder = referralPushCopy(locale, { kind, remaining, target: 'contributors' });
+          expect(builder.body).toContain(String(remaining));
+          expect(builder.body).not.toContain('{{');
+          expect(builder.title).not.toBe(generic.title);
+        }
+      }
+      const reached = referralPushCopy(locale, { kind: 'reached', remaining: 0, target: 'contributors' });
+      expect(reached.body).not.toBe(referralPushCopy(locale, { kind: 'reached', remaining: 0, target: 'signup' }).body);
     },
   );
 });

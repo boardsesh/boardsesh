@@ -1,5 +1,11 @@
 /** Shared contract for the account, invitation and global admin screens. */
 export type ReferralTarget = 'signup' | 'activation' | 'retention';
+/**
+ * Every count the referral screens and alerts read. Deal rules can only pay on
+ * `ReferralTarget`; `contributors` (invitees who start earning contributor
+ * points) drives the Community builder achievement and never a cash bonus.
+ */
+export type ReferralCountTarget = ReferralTarget | 'contributors';
 export type ReferralStatus = 'pending' | 'held' | 'approved' | 'rejected' | 'paid';
 export interface ReferralRuleInput {
   target: ReferralTarget;
@@ -15,6 +21,8 @@ export interface ReferralCounts {
   signup: number;
   activation: number | null;
   retention: number | null;
+  /** Null until the contributor ledger is on, and while signups are below 5. */
+  contributors: number | null;
 }
 export interface ReferralBonus {
   id: string;
@@ -109,14 +117,14 @@ export function parseReferralName(input: string): string | null {
 
 const dealFields = `
   id userId instagram name startsAt endsAt status currency budgetCents needsReview
-  counts { signup activation retention }
+  counts { signup activation retention contributors }
   rules { id target threshold amountCents repeats }
   bonuses { id ruleId occurrence amountCents status reason paidAt reference }
 `;
 export const REFERRAL_DASHBOARD = `query ReferralDashboard {
   referralDashboard {
     name username reminders celebrations
-    counts { signup activation retention }
+    counts { signup activation retention contributors }
     deals { ${dealFields} }
   }
 }`;

@@ -178,7 +178,12 @@
     "referralReached": "Hai sbloccato un traguardo con i tuoi inviti. Scopri il prossimo.",
     "referralPending": "Hai raggiunto un obiettivo. Il tuo bonus è in attesa di verifica.",
     "referralMultiplePending": "Hai raggiunto più obiettivi. Controlla quali bonus sono in attesa di verifica.",
-    "referralMultiple": "Hai raggiunto più obiettivi con i tuoi inviti. Scopri i tuoi progressi."
+    "referralMultiple": "Hai raggiunto più obiettivi con i tuoi inviti. Scopri i tuoi progressi.",
+    "referralContributorsHalf": "Sei a metà strada per Fai crescere la community",
+    "referralContributorsNear": "Ci sei quasi: Fai crescere la community",
+    "referralContributors_one": "Manca solo {{count}} persona invitata che inizi ad arrampicare per Fai crescere la community.",
+    "referralContributors_other": "Mancano solo {{count}} persone invitate che inizino ad arrampicare per Fai crescere la community.",
+    "referralContributorsReached": "Hai sbloccato Fai crescere la community. Le persone che hai invitato sono sul pannello."
   },
   "setupChange": {
     "now": "Ora {{setup}}",

@@ -3,6 +3,7 @@ export const referralTypeDefs = /* GraphQL */ `
     signup: Int!
     activation: Int
     retention: Int
+    contributors: Int
   }
   type ReferralRule {
     id: ID!

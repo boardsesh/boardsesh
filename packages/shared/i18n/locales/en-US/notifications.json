@@ -178,7 +178,12 @@
     "referralReached": "You unlocked a referral achievement. See what’s next.",
     "referralPending": "You reached a milestone. Your bonus is pending review.",
     "referralMultiplePending": "You reached several milestones. Check which bonuses are pending review.",
-    "referralMultiple": "You reached several referral milestones. See your progress."
+    "referralMultiple": "You reached several referral milestones. See your progress.",
+    "referralContributorsHalf": "Halfway to Community builder",
+    "referralContributorsNear": "Almost a Community builder",
+    "referralContributors_one": "Just {{count}} more climber you invited needs to start climbing for Community builder.",
+    "referralContributors_other": "Just {{count}} more climbers you invited need to start climbing for Community builder.",
+    "referralContributorsReached": "You unlocked Community builder. The climbers you invited are on the wall."
   },
   "setupChange": {
     "now": "Now {{setup}}",

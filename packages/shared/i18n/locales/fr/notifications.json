@@ -178,7 +178,12 @@
     "referralReached": "Tu as débloqué un succès de parrainage. Découvre la suite.",
     "referralPending": "Objectif atteint ! Ta prime est en attente de validation.",
     "referralMultiplePending": "Tu as atteint plusieurs objectifs. Consulte les primes en attente de validation.",
-    "referralMultiple": "Tu as atteint plusieurs objectifs de parrainage. Consulte ta progression."
+    "referralMultiple": "Tu as atteint plusieurs objectifs de parrainage. Consulte ta progression.",
+    "referralContributorsHalf": "Tu es à mi-chemin de « La communauté grandit »",
+    "referralContributorsNear": "Tu y es presque pour « La communauté grandit »",
+    "referralContributors_one": "Plus que {{count}} personne invitée qui doit commencer à grimper pour « La communauté grandit ».",
+    "referralContributors_other": "Plus que {{count}} personnes invitées qui doivent commencer à grimper pour « La communauté grandit ».",
+    "referralContributorsReached": "Tu as débloqué « La communauté grandit ». Les personnes que tu as invitées grimpent."
   },
   "setupChange": {
     "now": "Maintenant {{setup}}",

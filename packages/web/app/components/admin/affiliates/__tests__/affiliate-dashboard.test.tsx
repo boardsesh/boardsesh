@@ -38,7 +38,7 @@ const deal: ReferralDeal = {
   startsAt: '2026-01-01T00:00:00Z',
   endsAt: '2027-01-01T00:00:00Z',
   budgetCents: 3000,
-  counts: { signup: 10, activation: 7, retention: 2 },
+  counts: { signup: 10, activation: 7, retention: 2, contributors: null },
   needsReview: 1,
   rules: [{ id: 'rule', target: 'signup', threshold: 10, amountCents: 1000, repeats: 3 }],
   bonuses: [
