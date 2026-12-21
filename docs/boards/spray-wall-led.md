@@ -100,10 +100,9 @@ every signed-in climber who can open the wall lights it from their own phone. Se
    Confirming a full strip rebuild clears manual hold and T-nut assignments so
    the new strips use automatic mapping. Individual strip edits still prune
    only references that no longer exist.
-   Changing the calibrated grid also requires confirming a strip rebuild,
-   even when orientation and LED count stay the same. The new strips follow
-   the updated rows, columns and anchors. Cancelling keeps the saved setup;
-   an unchanged grid retains edited strips, cable and manual assignments.
+   Changing the row count, column count or grid pattern requires confirming
+   a strip rebuild. Cancelling keeps the saved setup. Moving only the grid
+   corners carries the edited strips, cable and manual assignments with them.
 8. Next opens **Holds and LEDs**. Switch between **Holds** and **T-nuts** to
    choose what to link, then tap LEDs to add or remove them from that selection.
    Several LEDs can belong to the same hold or T-nut. Dashed lines join the LEDs
@@ -443,10 +442,13 @@ source's controller settings, physical holes, LED positions, strips, pairs, cabl
 and durable nut links. If both photos have matching wall-corner calibration,
 these normalized positions carry over directly. Otherwise LED setup opens with
 the previous layout ready to align to the new photo. Route lighting waits for
-the owner to save that alignment. Reversing the corner order between photos
-also requires review. Moving only the grid corners realigns an existing LED
-setup even on an already calibrated photo. The same projection moves edited
-holes, LED positions, strip endpoints and manual nut links together.
+the owner to save that alignment. Automatic transfer requires both photos to
+have corners in top-left, top-right, bottom-right, bottom-left order. The wall's
+horizontal axis must point mostly right and its vertical axis mostly down.
+If the saved transform misses the marked corners, the owner also reviews the
+alignment. Moving only the grid corners carries edited holes with them, even
+before LED placement. The same projection moves LED positions, strip endpoints
+and manual nut links together.
 The cable, skips, pairs and physical LED indices stay
 intact. Changing the grid dimensions or LED pattern still uses the normal
 grid expansion or rebuild flow. Hold IDs are new, so safely convertible legacy

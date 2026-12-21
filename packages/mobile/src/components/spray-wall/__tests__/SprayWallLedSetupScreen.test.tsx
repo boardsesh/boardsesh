@@ -2118,8 +2118,8 @@ describe('SprayWallLedSetupScreen', () => {
       [400, 560],
       [100, 560],
     ];
-    it('retains a partial reset grid with edited holes before any LEDs are installed', async () => {
-      storage.load.mockResolvedValue({ ...savedLayout(), photoKey: SPRAY_LED_RESET_REVIEW_KEY });
+    it.each([SPRAY_LED_RESET_REVIEW_KEY, photoKey()])('keeps edited holes before LED placement (%s)', async (key) => {
+      storage.load.mockResolvedValue({ ...savedLayout(), photoKey: key });
       await open();
       next();
       act(() => controls.corner?.onChange(adjusted));

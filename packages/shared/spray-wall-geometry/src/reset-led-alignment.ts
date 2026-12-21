@@ -1,9 +1,9 @@
 import { originalPosition } from './hold-led-mapping';
-import { mapPoint } from './homography';
-import { wallFrame } from './led-layout';
-import { readTnutLayout, type TnutCorners, type TnutLayout, type TnutPoint } from './tnut-layout';
+import { mapPoint, multiply } from './homography';
+import { readTnutLayout, wallFrame, type TnutCorners, type TnutLayout, type TnutPoint } from './tnut-layout';
 
 type Project = (point: TnutPoint) => TnutPoint;
+const key = (point: TnutPoint) => `${point.x.toFixed(8)}:${point.y.toFixed(8)}`;
 
 function resetProjection(layout: TnutLayout, corners: TnutCorners): Project | null {
   const { rows, columns, corners: previous } = layout;
@@ -13,9 +13,11 @@ function resetProjection(layout: TnutLayout, corners: TnutCorners): Project | nu
     if (!from || !to) {
       return null;
     }
+    // A strip endpoint can project to infinity in the intermediate frame
+    // even when its final position is finite. Divide only after composing.
+    const transform = multiply(to.toWall, from.toUnit);
     return (point) => {
-      const [column, row] = mapPoint(from.toUnit, point.x, point.y);
-      const [x, y] = mapPoint(to.toWall, column, row);
+      const [x, y] = mapPoint(transform, point.x, point.y);
       return { x, y };
     };
   }
@@ -48,13 +50,14 @@ export function realignResetLedLayout(layout: TnutLayout, corners: TnutCorners):
   }
   // Strips reach the photo edge. A tighter crop can put their ends outside
   // it. Keep those indices on the boundary, never drop or renumber them.
-  const clamp = (coordinate: number) => Math.min(1, Math.max(0, coordinate));
+  // Match the precision of hole keys and LED IDs. Extra digits repeated
+  // across origins, pairs and nut links can exceed the layout upload limit.
+  const clamp = (coordinate: number) => Number(Math.min(1, Math.max(0, coordinate)).toFixed(8));
   const move = (point: TnutPoint): TnutPoint => {
     const { x, y } = project(point);
     return { x: clamp(x), y: clamp(y) };
   };
   const holes = layout.holes.map(move);
-  const key = (point: TnutPoint) => `${point.x.toFixed(8)}:${point.y.toFixed(8)}`;
   if (new Set(holes.map(key)).size < new Set(layout.holes.map(key)).size) {
     return null;
   }
