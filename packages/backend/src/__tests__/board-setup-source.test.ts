@@ -110,6 +110,21 @@ describe('UserBoard.setupSource', () => {
     });
     expected[wall] = 'AURORA_CRAWL';
 
+    // A frozen board still reads as crawled when a listed wall row names it.
+    const frozenWall = await addBoard('tension', SYSTEM_BOARD_OWNER_ID, { syncFrozenAt: new Date() });
+    await db.insert(auroraWallSources).values({
+      sourceKey: `tension:${randomUUID()}`,
+      sourceBoardUuid: frozenWall,
+      boardType: 'tension',
+      gymUserId: 8,
+      wallUuid: randomUUID(),
+      serialNumber: 'SERIAL-2',
+      layoutId: 1,
+      sizeId: 1,
+      setIds: '1',
+    });
+    expected[frozenWall] = 'AURORA_CRAWL';
+
     // The gym's Tension walls were crawled: a board still on the pin sync's
     // guess stays unconfirmed, one the crawl changed is crawl data.
     await db
@@ -118,6 +133,10 @@ describe('UserBoard.setupSource', () => {
     const guess = { layoutId: 10, sizeId: 6, setIds: '12,13', angle: 40, isAngleAdjustable: true };
     expected[await addBoard('tension', SYSTEM_BOARD_OWNER_ID, guess)] = 'DEFAULT';
     expected[await addBoard('tension', SYSTEM_BOARD_OWNER_ID, { ...guess, layoutId: 11 })] = 'AURORA_CRAWL';
+    // A person corrected it ("Set up wrong" or updateBoard), which freezes the
+    // row: the change is theirs, not the crawl's.
+    const corrected = { ...guess, angle: 45, syncFrozenAt: new Date() };
+    expected[await addBoard('tension', SYSTEM_BOARD_OWNER_ID, corrected)] = 'DEFAULT';
     expected[await addBoard('grasshopper')] = 'DEFAULT';
     expected[await addBoard('kilter', person)] = 'OWNER';
     expected[await addBoard('moonboard')] = 'MOONBOARD_SYNC';

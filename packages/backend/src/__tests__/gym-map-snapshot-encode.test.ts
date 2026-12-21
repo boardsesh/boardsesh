@@ -36,6 +36,7 @@ function board(gymId: number, overrides: Partial<GymMapBoardRow> = {}): GymMapBo
     hasKilterSource: true,
     hasAuroraWallSource: false,
     gymWallsCrawled: false,
+    syncFrozen: false,
     ...overrides,
   };
 }
@@ -54,6 +55,7 @@ describe('classifyBoardSetupSource', () => {
     hasKilterSource: false,
     hasAuroraWallSource: false,
     gymWallsCrawled: false,
+    syncFrozen: false,
     ...overrides,
   });
 
@@ -65,6 +67,10 @@ describe('classifyBoardSetupSource', () => {
     ['a', { gymWallsCrawled: true, angle: 45, isAngleAdjustable: false }],
     ['d', { gymWallsCrawled: true }],
     ['d', { gymWallsCrawled: true, setIds: '13, 12' }],
+    // A person's correction freezes the row; it is not an Aurora reading.
+    ['d', { gymWallsCrawled: true, angle: 45, syncFrozen: true }],
+    ['d', { gymWallsCrawled: true, layoutId: 11, isAngleAdjustable: false, syncFrozen: true }],
+    ['a', { hasAuroraWallSource: true, syncFrozen: true }],
     ['d', { layoutId: 11 }],
     ['d', {}],
     ['o', { ownerId: PERSON }],
@@ -189,7 +195,20 @@ describe('encodeGymMapSnapshot', () => {
   });
 
   it.each([
-    ['an address', { personListed: true, address: 'Bristol, United Kingdom' }],
+    ['Paris', 'Paris'],
+    [',', null],
+    ['\u200B', null],
+    ['Bristol, United Kingdom', 'United Kingdom'],
+  ])('rounds a person listing whose address %j places nothing', (address, locality) => {
+    const [row] = encode([gym(1, { personListed: true, address })], [board(1, { ownerId: PERSON })]).gyms;
+    expect(hasGymFlag(row.flags, GymSnapshotFlag.APPROXIMATE)).toBe(true);
+    expect([row.lat, row.lng]).toEqual([51.12, -0.99]);
+    expect(row.locality).toBe(locality);
+  });
+
+  it.each([
+    ['a numbered street address', { personListed: true, address: '12 High St' }],
+    ['an address with a postcode', { personListed: true, address: 'High St, Bristol BS1 4DJ, United Kingdom' }],
     ['a synced listing', { personListed: false, address: null }],
     ['a run-by-gym listing without an address', { personListed: true, runByGym: true, address: null }],
   ])('keeps 5 dp, no home-wall label and no approximate flag for %s', (_label, overrides) => {

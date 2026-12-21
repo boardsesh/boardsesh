@@ -21,15 +21,22 @@ describe('localityFromAddress', () => {
     expect(localityFromAddress(address)).toBe(locality);
   });
 
-  it.each([null, '', '   ', '42', '12 Main Street 3', ', ,'])('has no locality for %o', (address) => {
-    expect(localityFromAddress(address)).toBeNull();
-  });
+  it.each([null, '', '   ', '42', '12 Main Street 3', ', ,', '\u200B', ' \u200B\u2060 , \uFEFF'])(
+    'has no locality for %j',
+    (address) => {
+      expect(localityFromAddress(address)).toBeNull();
+    },
+  );
 
   it('never returns the street line or a part with a house number or postcode', () => {
     expect(localityFromAddress('221B Baker Street, London NW1 6XE')).toBeNull();
     expect(localityFromAddress('Baker Street, London NW1 6XE')).toBeNull();
     expect(localityFromAddress('Baker Street, London')).toBe('London');
     expect(localityFromAddress('Sheffield, United Kingdom')).toBe('United Kingdom');
+  });
+
+  it('drops invisible format characters from the parts it keeps', () => {
+    expect(localityFromAddress('1 Road, Sh\u200Beffield\u200E, United Kingdom')).toBe('Sheffield, United Kingdom');
   });
 
   it('keeps 40 characters or fewer, preferring the last part whole', () => {

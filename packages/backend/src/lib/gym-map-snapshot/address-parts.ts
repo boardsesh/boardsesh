@@ -18,7 +18,12 @@ type Box = { south: number; north: number; west: number; east: number };
 function splitAddress(address: string | null): string[] {
   return (address ?? '')
     .split(',')
-    .map((part) => part.trim().replace(/\s+/g, ' '))
+    .map((part) =>
+      part
+        .replace(/\p{Cf}/gu, '')
+        .trim()
+        .replace(/\s+/g, ' '),
+    )
     .filter((part) => part.length > 0);
 }
 
