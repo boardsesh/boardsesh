@@ -1,5 +1,5 @@
 import { getLayoutKey, sortLayoutKeys } from '../layouts';
-import { climbKeyOf, isSendStatus, type ProfileGradeRef } from './facts';
+import { climbKeyOf, isImportedTickOrigin, isSendStatus, type ProfileGradeRef } from './facts';
 import { compareGradesHardestFirst, gradeOf } from './grade-scale';
 import type { PreparedTick } from './prepared-tick';
 
@@ -68,7 +68,7 @@ export function buildTotals(ticks: readonly PreparedTick[]): ProfileTotals {
   for (const { fact, date, sessionKey } of ticks) {
     sessions.add(sessionKey);
     days.add(date);
-    hasImportedTicks ||= fact.origin !== 'native';
+    hasImportedTicks ||= isImportedTickOrigin(fact.origin);
     if (isSendStatus(fact.status)) {
       sentClimbs.add(climbKeyOf(fact));
     }

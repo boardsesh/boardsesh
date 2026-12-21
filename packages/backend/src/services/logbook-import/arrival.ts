@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, notInArray, sql, type SQL } from 'drizzle-orm';
 import type { ArrivalClimb, LogbookArrival } from '@boardsesh/shared-schema/generated';
 import { resolveRenderBoard } from '@boardsesh/board-config';
 import { notAuroraTwinDuplicateWithin } from '@boardsesh/db/queries';
 import {
+  BOARDSESH_TICK_ORIGINS,
   boardClimbAliases,
   boardClimbs,
   boardClimbStats,
@@ -27,14 +28,14 @@ const effectiveDifficulty = sql<
 const isSend = inArray(boardseshTicks.status, ['flash', 'send']);
 
 /**
- * The imported ticks of one brand: never native, Aurora's duplicate twins once.
+ * The imported ticks of one brand: never native or comp, Aurora's duplicate twins once.
  * Every arrival number reads through this.
  */
 function importedTicks(userId: string, boardType: string): SQL {
   const scope = (ticks: typeof boardseshTicks) => and(eq(ticks.userId, userId), eq(ticks.boardType, boardType))!;
   return and(
     scope(boardseshTicks),
-    ne(boardseshTicks.origin, 'native'),
+    notInArray(boardseshTicks.origin, [...BOARDSESH_TICK_ORIGINS]),
     notAuroraTwinDuplicateWithin(boardseshTicks, scope),
   )!;
 }

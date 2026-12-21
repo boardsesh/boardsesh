@@ -3,6 +3,7 @@ import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { CompCategoryRow, CompRow, CompRungRow } from '@boardsesh/db/schema';
 import type { DbTransaction } from '../../../db/after-commit';
+import { enqueueCompLogbookWrite } from '../../../services/comp-logbook/enqueue';
 import { compConflict } from './access';
 import { foldCategoryRows, foldIdOf, loadCategoryRows, dbIdOf, type LiveRung } from './live-data';
 
@@ -210,6 +211,8 @@ async function skipRung(context: ControlMoveContext): Promise<void> {
 async function endCategory(context: ControlMoveContext): Promise<void> {
   assertStatus(context.category, ['live', 'paused'], 'Only a live or paused category can end.');
   await setCategory(context, { status: 'finished', finishedAt: context.now });
+  // The results go to the climbers' logbooks once this commits, on a host's End and the stale sweep's alike.
+  await enqueueCompLogbookWrite(context.tx, context.category.uuid);
 }
 
 async function reopenCategory(context: ControlMoveContext): Promise<void> {
@@ -227,6 +230,7 @@ async function publishCategory(context: ControlMoveContext): Promise<void> {
     'done',
   );
   await setCategory(context, { status: 'published', publishedAt: context.now });
+  await enqueueCompLogbookWrite(context.tx, context.category.uuid);
 }
 
 export const CONTROL_MOVES = {

@@ -2,13 +2,22 @@ import { readFile } from 'node:fs/promises';
 import type postgres from 'postgres';
 import { is, SQL } from 'drizzle-orm';
 import { getTableConfig, PgDialect, type PgTable } from 'drizzle-orm/pg-core';
+import { tickOriginEnum } from '../../schema/app/ascents.js';
 
 // Synthetic schemas derived from the actual columns; exercise the real writer,
 // shared mutation lock, transaction and statistics recomputation without mocks.
 
-/** Loose copy of a wide table: every column, nullable, with the few defaults the writers rely on. */
+/**
+ * Loose copy of a wide table: every column, nullable, with the few defaults the writers rely on.
+ * An `origin` column brings the tick_origin type with exactly the schema's labels: the statistics
+ * recompute names origins as literals, so a type missing one fails there.
+ */
 export async function createLooseTable(sql: postgres.Sql, table: PgTable): Promise<void> {
   const config = getTableConfig(table);
+  if (config.columns.some((column) => column.name === 'origin')) {
+    const labels = tickOriginEnum.enumValues.map((label) => literal(label)).join(',');
+    await sql.unsafe(`CREATE TYPE tick_origin AS ENUM (${labels})`);
+  }
   const columns = config.columns.map((column) => {
     const resolveType = () => {
       if (column.name === 'id') {

@@ -2717,6 +2717,13 @@
       "when": 1797853921357,
       "tag": "0387_gym_comps",
       "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1797854503169,
+      "tag": "0388_comp_logbook_ticks",
+      "breakpoints": true
     }
   ]
 }

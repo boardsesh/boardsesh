@@ -80,6 +80,7 @@ async function loadStaffEntrants(
       nameConsent: dbSchema.compEntrants.nameConsent,
       runningOrder: dbSchema.compEntrants.runningOrder,
       status: dbSchema.compEntrants.status,
+      hasAccount: sql<boolean>`${dbSchema.compEntrants.userId} IS NOT NULL`,
     })
     .from(dbSchema.compEntrants)
     .innerJoin(dbSchema.compDivisions, eq(dbSchema.compDivisions.id, dbSchema.compEntrants.divisionId))

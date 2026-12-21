@@ -288,6 +288,49 @@ export const compScoreEvents = pgTable(
   ],
 );
 
+/**
+ * What the comp logbook writer wrote (docs/product/gym-comps.md, "Logbook
+ * ticks"): one row per `boardsesh_ticks` row it made, for one entrant and one
+ * rung. It is how the writer knows a tick is its own and untouched:
+ *
+ * - `content_stamp` is the tick's `COALESCE(edited_at, updated_at)` right after
+ *   the writer's last write. The 0374 trigger moves `edited_at` on every content
+ *   change and never on a session regroup or a sync stamp, so a different value
+ *   later means someone else (the climber) changed the tick: the writer leaves
+ *   it alone for good.
+ * - A row whose tick is gone means the climber deleted it: the writer never
+ *   writes it again. Only the writer's own removal drops the row.
+ *
+ * `recorded_by` is who recorded the go the tick was dated from. It stays here,
+ * off the tick, so no tick shape (GraphQL, partner API, offline pull, exports)
+ * can carry a judge's identity.
+ */
+export const compLogbookTicks = pgTable(
+  'comp_logbook_ticks',
+  {
+    tickUuid: text('tick_uuid').primaryKey(),
+    entrantId: bigint('entrant_id', { mode: 'number' })
+      .notNull()
+      .references(() => compEntrants.id, { onDelete: 'cascade' }),
+    rungId: bigint('rung_id', { mode: 'number' })
+      .notNull()
+      .references(() => compRungs.id, { onDelete: 'cascade' }),
+    // The climber the tick belongs to. Deleting the account deletes their ticks and these rows.
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    recordedBy: text('recorded_by').references(() => users.id, { onDelete: 'set null' }),
+    // Same type as boardsesh_ticks.edited_at / updated_at, so the two compare exactly.
+    contentStamp: timestamp('content_stamp', { mode: 'string' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex('comp_logbook_ticks_entrant_rung_idx').on(table.entrantId, table.rungId),
+    index('comp_logbook_ticks_user_idx').on(table.userId),
+  ],
+);
+
 export type CompRow = typeof comps.$inferSelect;
 export type CompCategoryRow = typeof compCategories.$inferSelect;
 export type CompDivisionRow = typeof compDivisions.$inferSelect;
@@ -295,3 +338,4 @@ export type CompRungRow = typeof compRungs.$inferSelect;
 export type CompEntrantRow = typeof compEntrants.$inferSelect;
 export type CompStaffRow = typeof compStaff.$inferSelect;
 export type CompScoreEventRow = typeof compScoreEvents.$inferSelect;
+export type CompLogbookTickRow = typeof compLogbookTicks.$inferSelect;
