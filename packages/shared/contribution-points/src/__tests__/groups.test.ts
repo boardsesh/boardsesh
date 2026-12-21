@@ -1,257 +1,321 @@
 import { describe, expect, it } from 'vitest';
 import {
+  climbAngleExpansion,
+  climberClimbExpansion,
+  climbStateExpansion,
+  gradeExpansion,
+  posterClimbExpansion,
+  raterClimbAngleExpansion,
+  referralExpansion,
+  scarcityRaterIds,
+  setterClimbExpansion,
+} from '../group-expansions';
+import {
+  bucketGroupScope,
+  canonGroupKey,
   climbAngleGroupKey,
-  climbGroupKey,
+  climberClimbGroupKey,
+  climberWeekGroupKey,
+  climbStateGroupKey,
   CONTRIBUTION_GROUP_DAG,
   expandChange,
+  gradeGroupKey,
   parseGroupKey,
-  posterDayGroupKey,
-  raterDayGroupKey,
+  posterClimbGroupKey,
+  posterWeekGroupKey,
+  raterClimbAngleGroupKey,
+  raterWeekGroupKey,
+  referralCohortGroupKey,
   referralGroupKey,
-  senderGroupKey,
-  type ContributionFactChange,
+  setterClimbGroupKey,
+  setterWeekGroupKey,
+  vetoReplanKeys,
+  type TickChangeSide,
 } from '../groups';
-import { planFirstBetaRows, type FirstBetaPlanScope } from '../planners/beta';
-import type { TickFact } from '../types';
-import { accounts, beta, climb, NOON, tick } from './fixtures';
+import { LIVE_CONTRIBUTION_KINDS } from '../kinds';
+import { beta, climb, daysAfter, minutesAfter, NOON, NOON_WEEK, referral, tick } from './fixtures';
 
-const tickChange = (
-  overrides: Partial<Extract<ContributionFactChange, { type: 'tick' }>> = {},
-): ContributionFactChange => ({
-  type: 'tick',
+const side = (overrides: Partial<TickChangeSide> = {}): TickChangeSide => ({
   userId: 'climber',
   boardType: 'kilter',
-  climbUuid: 'climb-a',
+  canonicalClimbUuid: 'climb-a',
   angle: 40,
   createdAt: NOON,
+  climbedAt: NOON,
+  tickId: 1,
   rated: false,
-  betaPosterDays: [],
   ...overrides,
 });
 
-const climbStateChange: ContributionFactChange = {
-  type: 'climb_state',
-  boardType: 'kilter',
-  climbUuid: 'climb-a',
-  senderIds: ['sender-1', 'sender-2'],
-  ratedAngles: [40, 45],
-  betaPosterDays: [{ userId: 'poster', day: '2026-06-09' }],
-};
-
-const betaChange: ContributionFactChange = {
-  type: 'beta',
-  boardType: 'kilter',
-  climbUuid: 'climb-a',
-  betaPosterDays: [
-    { userId: 'poster', day: '2026-06-09' },
-    { userId: 'rival', day: '2026-06-10' },
-  ],
-};
-
-describe('group DAG edges', () => {
-  it('tick → climb (early rank, first beta own send)', () => {
-    expect(expandChange(tickChange())).toContain(climbGroupKey('kilter', 'climb-a'));
-  });
-
-  it('tick → sender (catch-up, diversity, pair caps)', () => {
-    expect(expandChange(tickChange())).toContain(senderGroupKey('climber'));
-  });
-
-  it('rated tick → climb-angle (scarcity); an unrated tick does not', () => {
-    expect(expandChange(tickChange({ rated: true }))).toContain(climbAngleGroupKey('kilter', 'climb-a', 40));
-    expect(expandChange(tickChange())).not.toContain(climbAngleGroupKey('kilter', 'climb-a', 40));
-  });
-
-  it('rated tick moved to another angle → both climb-angles', () => {
-    expect(expandChange(tickChange({ rated: true, angle: 45, previousAngle: 40 }))).toEqual(
-      expect.arrayContaining([
-        climbAngleGroupKey('kilter', 'climb-a', 40),
-        climbAngleGroupKey('kilter', 'climb-a', 45),
-      ]),
-    );
-  });
-
-  it('rated tick → rater window of its server day', () => {
-    expect(expandChange(tickChange({ rated: true }))).toContain(raterDayGroupKey('climber', '2026-06-10'));
-    expect(expandChange(tickChange())).not.toContain(raterDayGroupKey('climber', '2026-06-10'));
-  });
-
-  it('tick → every beta poster’s day on the climb (own send and audience pick the first)', () => {
-    const betaPosterDays = [
-      { userId: 'climber', day: '2026-06-08' },
-      { userId: 'rival', day: '2026-06-09' },
-    ];
-    expect(expandChange(tickChange({ betaPosterDays }))).toEqual(
-      expect.arrayContaining([posterDayGroupKey('climber', '2026-06-08'), posterDayGroupKey('rival', '2026-06-09')]),
-    );
-  });
-
-  it('climb state → climb', () => {
-    expect(expandChange(climbStateChange)).toContain(climbGroupKey('kilter', 'climb-a'));
-  });
-
-  it('climb state → every sender on the climb (pair caps)', () => {
-    expect(expandChange(climbStateChange)).toEqual(
-      expect.arrayContaining([senderGroupKey('sender-1'), senderGroupKey('sender-2')]),
-    );
-  });
-
-  it('climb state → every rated angle on the climb', () => {
-    expect(expandChange(climbStateChange)).toEqual(
-      expect.arrayContaining([
-        climbAngleGroupKey('kilter', 'climb-a', 40),
-        climbAngleGroupKey('kilter', 'climb-a', 45),
-      ]),
-    );
-  });
-
-  it('climb state → each beta poster’s day (first-beta daily cap)', () => {
-    expect(expandChange(climbStateChange)).toContain(posterDayGroupKey('poster', '2026-06-09'));
-  });
-
-  it('beta → climb', () => {
-    expect(expandChange(betaChange)).toContain(climbGroupKey('kilter', 'climb-a'));
-  });
-
-  it('beta → every poster’s day on the climb', () => {
-    expect(expandChange(betaChange)).toEqual(
-      expect.arrayContaining([posterDayGroupKey('poster', '2026-06-09'), posterDayGroupKey('rival', '2026-06-10')]),
-    );
-  });
-
-  it('setter deleted → every sender of their climbs (diversity)', () => {
-    expect(expandChange({ type: 'setter_deleted', senderIds: ['sender-1', 'sender-2'] })).toEqual([
-      senderGroupKey('sender-1'),
-      senderGroupKey('sender-2'),
-    ]);
-  });
-
-  it('referrals row → referral', () => {
-    expect(expandChange({ type: 'referral', referredUserId: 'invitee' })).toEqual([referralGroupKey('invitee')]);
-  });
-
-  it('invitee rows → referral', () => {
-    expect(expandChange({ type: 'invitee_rows', userId: 'invitee' })).toEqual([referralGroupKey('invitee')]);
-  });
-
-  it('the DAG has exactly the edges tested above', () => {
-    const edges = Object.entries(CONTRIBUTION_GROUP_DAG).flatMap(([change, changeEdges]) =>
-      changeEdges.map((edge) => `${change}→${edge.group}`),
-    );
-    expect(edges).toEqual([
-      'tick→climb',
-      'tick→sender',
-      'tick→climb_angle',
-      'tick→rater_day',
-      'tick→poster_day',
-      'climb_state→climb',
-      'climb_state→sender',
-      'climb_state→climb_angle',
-      'climb_state→poster_day',
-      'beta→climb',
-      'beta→poster_day',
-      'setter_deleted→sender',
-      'referral→referral',
-      'invitee_rows→referral',
-    ]);
-  });
-});
-
 describe('group keys', () => {
-  it('expandChange returns sorted, unique keys', () => {
-    const posterDay = { userId: 'climber', day: '2026-06-10' };
-    const keys = expandChange(tickChange({ rated: true, betaPosterDays: [posterDay, posterDay] }));
-    expect(keys).toEqual([...new Set(keys)].sort());
+  it('round-trips every key through parseGroupKey', () => {
+    expect(parseGroupKey(climberWeekGroupKey('user-1', NOON_WEEK))).toEqual({
+      type: 'climber_week',
+      userId: 'user-1',
+      bucket: NOON_WEEK,
+    });
+    expect(parseGroupKey(referralCohortGroupKey('user-1', '2026-06'))).toEqual({
+      type: 'referral_cohort',
+      userId: 'user-1',
+      bucket: '2026-06',
+    });
+    expect(parseGroupKey(climberClimbGroupKey('user-1', 'kilter', 'c'))).toEqual({
+      type: 'climber_climb',
+      userId: 'user-1',
+      boardType: 'kilter',
+      climbUuid: 'c',
+    });
+    expect(parseGroupKey(raterClimbAngleGroupKey('user-1', 'kilter', 'c', 40))).toEqual({
+      type: 'rater_climb_angle',
+      userId: 'user-1',
+      boardType: 'kilter',
+      climbUuid: 'c',
+      angle: 40,
+    });
+    expect(parseGroupKey(climbAngleGroupKey('kilter', 'c', 40))).toEqual({
+      type: 'climb_angle',
+      boardType: 'kilter',
+      climbUuid: 'c',
+      angle: 40,
+    });
+    expect(parseGroupKey(gradeGroupKey('moonboard', 'c', 25))).toEqual({
+      type: 'grade',
+      boardType: 'moonboard',
+      climbUuid: 'c',
+      angle: 25,
+    });
+    expect(parseGroupKey(canonGroupKey('kilter', 'c'))).toEqual({ type: 'canon', boardType: 'kilter', climbUuid: 'c' });
+    expect(parseGroupKey(climbStateGroupKey('kilter', 'c'))).toEqual({
+      type: 'climb_state',
+      boardType: 'kilter',
+      climbUuid: 'c',
+    });
+    expect(parseGroupKey(setterClimbGroupKey('kilter', 'c'))).toEqual({
+      type: 'setter_climb',
+      boardType: 'kilter',
+      climbUuid: 'c',
+    });
+    expect(parseGroupKey(posterClimbGroupKey('kilter', 'c'))).toEqual({
+      type: 'poster_climb',
+      boardType: 'kilter',
+      climbUuid: 'c',
+      userId: null,
+    });
+    expect(parseGroupKey(posterClimbGroupKey('kilter', 'c', 'user-1'))).toEqual({
+      type: 'poster_climb',
+      boardType: 'kilter',
+      climbUuid: 'c',
+      userId: 'user-1',
+    });
+    expect(parseGroupKey(referralGroupKey('user-2'))).toEqual({ type: 'referral', userId: 'user-2' });
   });
 
-  it('parses every key it writes', () => {
-    expect(parseGroupKey(climbGroupKey('kilter', 'climb-a'))).toEqual({
-      type: 'climb',
-      boardType: 'kilter',
-      climbUuid: 'climb-a',
+  it('refuses malformed keys and the dropped group types', () => {
+    for (const key of [
+      'climber_week:user:2026-06-10',
+      'referral_cohort:user:2026-W24',
+      'climb_angle:kilter:c:forty',
+      'sender:user',
+      'climb:kilter:c',
+      'rater:user:2026-06-10',
+      'nope',
+      ':x',
+      'grade:kilter:c',
+    ]) {
+      expect(parseGroupKey(key)).toBeNull();
+    }
+  });
+
+  it('a bucket group scopes the earner’s family rows by bucket; an expansion key has no scope', () => {
+    expect(
+      bucketGroupScope(parseGroupKey(raterWeekGroupKey('u', NOON_WEEK)) ?? { type: 'referral', userId: '' }),
+    ).toEqual({
+      userId: 'u',
+      family: 'rating',
+      bucket: NOON_WEEK,
     });
-    expect(parseGroupKey(senderGroupKey('user-1'))).toEqual({ type: 'sender', userId: 'user-1' });
-    expect(parseGroupKey(climbAngleGroupKey('tension', 'climb-b', 35))).toEqual({
-      type: 'climb_angle',
-      boardType: 'tension',
-      climbUuid: 'climb-b',
-      angle: 35,
-    });
-    expect(parseGroupKey(raterDayGroupKey('user-1', '2026-06-10'))).toEqual({
-      type: 'rater_day',
-      userId: 'user-1',
-      day: '2026-06-10',
-    });
-    expect(parseGroupKey(posterDayGroupKey('user-1', '2026-06-10'))).toEqual({
-      type: 'poster_day',
-      userId: 'user-1',
-      day: '2026-06-10',
-    });
-    expect(parseGroupKey(referralGroupKey('user-1'))).toEqual({ type: 'referral', userId: 'user-1' });
-    expect(parseGroupKey('mystery:1')).toBeNull();
-    expect(parseGroupKey('climb-angle:kilter:climb-a:steep')).toBeNull();
+    expect(bucketGroupScope({ type: 'referral', userId: 'u' })).toBeNull();
   });
 });
 
-describe('tick audience hands first beta to another poster', () => {
-  const day = '2026-06-10';
-  const climbs = ['climb-c', 'climb-d1', 'climb-d2'].map((climbUuid) => climb({ climbUuid }));
-  const posterSendC = tick({ userId: 'poster', climbUuid: 'climb-c', tickUuid: 'poster-c' });
-  const rivalSends = ['climb-c', 'climb-d1', 'climb-d2'].map((climbUuid) =>
-    tick({ userId: 'rival', climbUuid, tickUuid: `rival-${climbUuid}` }),
-  );
-  const ownBeta = (posterId: string, climbUuid: string, hour: number, tickAudience: TickFact['audience']) =>
-    beta({
-      climbUuid,
-      createdByUserId: posterId,
-      tickUuid: posterId === 'poster' ? 'poster-c' : `rival-${climbUuid}`,
-      tickAudience,
-      link: `https://www.instagram.com/p/${posterId}-${climbUuid}/`,
-      videoIdentity: `instagram:${posterId}-${climbUuid}`,
-      createdAt: `${day}T${String(hour).padStart(2, '0')}:00:00Z`,
+describe('the DAG', () => {
+  it('a tick change dirties the climber, rater and poster climbs, before and after', () => {
+    const keys = expandChange({
+      type: 'tick',
+      before: side({ angle: 30 }),
+      after: side({ angle: 40 }),
+      setterId: null,
     });
-  const factsWith = (posterAudience: TickFact['audience']) => ({
-    climbs,
-    accounts: accounts('setter', 'poster', 'rival'),
-    ticks: [{ ...posterSendC, audience: posterAudience }, ...rivalSends],
-    betas: [
-      ownBeta('poster', 'climb-c', 10, posterAudience),
-      ownBeta('rival', 'climb-c', 11, 'public'),
-      ownBeta('rival', 'climb-d1', 12, 'public'),
-      ownBeta('rival', 'climb-d2', 13, 'public'),
-    ],
-  });
-  const firsts = (rows: ReturnType<typeof planFirstBetaRows>) => rows.map((row) => `${row.userId}@${row.sourceId}`);
-
-  it('dirties the new first poster’s day, so a scoped replan matches a rebuild', () => {
-    expect(firsts(planFirstBetaRows(factsWith('public')))).toEqual([
-      'poster@kilter:climb-c',
-      'rival@kilter:climb-d1',
-      'rival@kilter:climb-d2',
-    ]);
-    const groupKeys = expandChange(
-      tickChange({
-        userId: 'poster',
-        climbUuid: 'climb-c',
-        betaPosterDays: [
-          { userId: 'poster', day },
-          { userId: 'rival', day },
-        ],
-      }),
+    expect(keys).toEqual(
+      [
+        climberClimbGroupKey('climber', 'kilter', 'climb-a'),
+        posterClimbGroupKey('kilter', 'climb-a'),
+        raterClimbAngleGroupKey('climber', 'kilter', 'climb-a', 30),
+        raterClimbAngleGroupKey('climber', 'kilter', 'climb-a', 40),
+      ].sort(),
     );
-    expect(groupKeys).toContain(posterDayGroupKey('rival', day));
-    const climbKeys = new Set<string>();
-    const posterIds = new Set<string>();
-    for (const parsed of groupKeys.map(parseGroupKey)) {
-      if (parsed?.type === 'climb') {
-        climbKeys.add(`${parsed.boardType}:${parsed.climbUuid}`);
-      } else if (parsed?.type === 'poster_day') {
-        posterIds.add(parsed.userId);
+  });
+
+  it('a rated side adds scarcity at both angles; a Boardsesh author adds the setter climb', () => {
+    const keys = expandChange({
+      type: 'tick',
+      before: side({ angle: 30, rated: true }),
+      after: side({ angle: 40 }),
+      setterId: 'setter',
+    });
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        climbAngleGroupKey('kilter', 'climb-a', 30),
+        climbAngleGroupKey('kilter', 'climb-a', 40),
+        setterClimbGroupKey('kilter', 'climb-a'),
+      ]),
+    );
+  });
+
+  it('an insert or a delete has one side; an alias re-point dirties old and new canonical climbs', () => {
+    expect(expandChange({ type: 'tick', before: null, after: side(), setterId: null })).toHaveLength(3);
+    const moved = expandChange({
+      type: 'tick',
+      before: side({ canonicalClimbUuid: 'old' }),
+      after: side({ canonicalClimbUuid: 'new' }),
+      setterId: null,
+    });
+    expect(moved).toEqual(
+      expect.arrayContaining([
+        climberClimbGroupKey('climber', 'kilter', 'old'),
+        climberClimbGroupKey('climber', 'kilter', 'new'),
+      ]),
+    );
+  });
+
+  it('beta, climb state and referral changes map to their expansion keys', () => {
+    expect(expandChange({ type: 'beta', boardType: 'kilter', canonicalClimbUuid: 'c' })).toEqual([
+      posterClimbGroupKey('kilter', 'c'),
+    ]);
+    expect(expandChange({ type: 'climb_state', boardType: 'kilter', canonicalClimbUuid: 'c' })).toEqual([
+      climbStateGroupKey('kilter', 'c'),
+    ]);
+    expect(expandChange({ type: 'referral', referredUserId: 'r' })).toEqual([referralGroupKey('r')]);
+  });
+
+  it('every edge names the groups its keys can produce', () => {
+    for (const edges of Object.values(CONTRIBUTION_GROUP_DAG)) {
+      for (const edge of edges) {
+        expect(edge.groups.length).toBeGreaterThan(0);
+        expect(edge.reads.length).toBeGreaterThan(0);
       }
     }
-    const scope: FirstBetaPlanScope = { climbKeys, posterIds };
-    const rebuilt = planFirstBetaRows(factsWith('only_me'));
-    expect(firsts(rebuilt)).toEqual(['rival@kilter:climb-c', 'rival@kilter:climb-d1']);
-    expect(planFirstBetaRows(factsWith('only_me'), scope)).toEqual(rebuilt);
+  });
+});
+
+describe('vetoReplanKeys', () => {
+  it('maps every kind to the earner’s buckets that held the candidate', () => {
+    expect(vetoReplanKeys('u', 'climb_participation', `week:${NOON_WEEK}`)).toEqual([
+      climberWeekGroupKey('u', NOON_WEEK),
+    ]);
+    expect(vetoReplanKeys('u', 'climb_first_send', 'kilter:c')).toEqual([climberClimbGroupKey('u', 'kilter', 'c')]);
+    expect(vetoReplanKeys('u', 'climb_strength', 'kilter:c')).toEqual([climberClimbGroupKey('u', 'kilter', 'c')]);
+    expect(vetoReplanKeys('u', 'help_rating_grade_scarce', 'kilter:c:40')).toEqual([
+      raterClimbAngleGroupKey('u', 'kilter', 'c', 40),
+    ]);
+    expect(vetoReplanKeys('u', 'help_beta_wanted', 'kilter:c:instagram:X')).toEqual([
+      posterClimbGroupKey('kilter', 'c', 'u'),
+    ]);
+    expect(vetoReplanKeys('u', 'setting_later', 'kilter:c:sender')).toEqual([setterClimbGroupKey('kilter', 'c')]);
+    expect(vetoReplanKeys('u', 'community_referral_retention', 'invitee')).toEqual([referralGroupKey('invitee')]);
+    expect(vetoReplanKeys('u', 'help_note', 'kilter:c')).toEqual([]);
+    expect(expandChange({ type: 'veto', userId: 'u', kind: 'climb_first_send', sourceId: 'kilter:c' })).toEqual([
+      climberClimbGroupKey('u', 'kilter', 'c'),
+    ]);
+  });
+
+  it('gives every live kind at least one key', () => {
+    const sourceIds: Record<string, string> = { climb_participation: `week:${NOON_WEEK}` };
+    for (const kind of LIVE_CONTRIBUTION_KINDS) {
+      expect(vetoReplanKeys('u', kind, sourceIds[kind] ?? 'kilter:c:40').length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('expansions', () => {
+  it('climber_climb and rater_climb_angle cover every week holding the climber’s sends', () => {
+    const ticks = [
+      tick(),
+      tick({ createdAt: daysAfter(NOON, 7) }),
+      tick({ userId: 'other', createdAt: daysAfter(NOON, 14) }),
+    ];
+    expect(climberClimbExpansion('climber', ticks)).toEqual([
+      climberWeekGroupKey('climber', '2026-W24'),
+      climberWeekGroupKey('climber', '2026-W25'),
+    ]);
+    expect(
+      raterClimbAngleExpansion('climber', [...ticks, tick({ audience: 'only_me', createdAt: daysAfter(NOON, 21) })]),
+    ).toEqual([raterWeekGroupKey('climber', '2026-W24'), raterWeekGroupKey('climber', '2026-W25')]);
+  });
+
+  it('climb_angle reaches only raters at distinct positions 1-11 per dimension, setter left out', () => {
+    const ticks = [
+      tick({ userId: 'setter', quality: 3, createdAt: minutesAfter(NOON, -1) }),
+      ...Array.from({ length: 13 }, (_, index) =>
+        tick({ userId: `r${String(index).padStart(2, '0')}`, quality: 3, createdAt: minutesAfter(NOON, index) }),
+      ),
+      tick({ userId: 'grader', difficulty: 20, createdAt: minutesAfter(NOON, 60) }),
+    ];
+    const raters = scarcityRaterIds(ticks, 'setter');
+    expect(raters).toHaveLength(12);
+    expect(raters).toContain('r10');
+    expect(raters).not.toContain('r11');
+    expect(raters).toContain('grader');
+    expect(climbAngleExpansion('kilter', 'climb-a', 40, ticks, 'setter')).toContain(
+      raterClimbAngleGroupKey('r00', 'kilter', 'climb-a', 40),
+    );
+  });
+
+  it('setter_climb covers ranks 1-51 and nothing on a catalog climb', () => {
+    const ticks = Array.from({ length: 52 }, (_, index) =>
+      tick({ userId: `s${String(index).padStart(2, '0')}`, createdAt: daysAfter(NOON, index < 51 ? 0 : 7) }),
+    );
+    expect(setterClimbExpansion(climb(), ticks)).toEqual([setterWeekGroupKey('setter', NOON_WEEK)]);
+    expect(setterClimbExpansion(climb({ setterId: null }), ticks)).toEqual([]);
+  });
+
+  it('poster_climb covers every attributed, dated row, or one poster’s', () => {
+    const betas = [
+      beta(),
+      beta({ link: 'b', createdByUserId: 'other', createdAt: daysAfter(NOON, 7).toISOString() }),
+      beta({ link: 'c', createdByUserId: null }),
+    ];
+    expect(posterClimbExpansion(betas)).toEqual([
+      posterWeekGroupKey('other', '2026-W25'),
+      posterWeekGroupKey('poster', NOON_WEEK),
+    ]);
+    expect(posterClimbExpansion(betas, 'poster')).toEqual([posterWeekGroupKey('poster', NOON_WEEK)]);
+  });
+
+  it('grade reaches every first send made at that angle', () => {
+    const ticks = [
+      tick({ userId: 'a', angle: 40 }),
+      tick({ userId: 'b', angle: 30 }),
+      tick({ userId: 'b', angle: 40, createdAt: daysAfter(NOON, 7) }),
+    ];
+    expect(gradeExpansion(40, ticks)).toEqual([climberWeekGroupKey('a', NOON_WEEK)]);
+  });
+
+  it('climb_state reaches every climber week with a fact, raters, the setter and posters', () => {
+    const keys = climbStateExpansion(climb(), [tick({ status: 'attempt' }), tick({ userId: 'rater', quality: 4 })]);
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        climberWeekGroupKey('climber', NOON_WEEK),
+        climberWeekGroupKey('rater', NOON_WEEK),
+        raterWeekGroupKey('rater', NOON_WEEK),
+        setterClimbGroupKey('kilter', 'climb-a'),
+        posterClimbGroupKey('kilter', 'climb-a'),
+      ]),
+    );
+    expect(keys).not.toContain(raterWeekGroupKey('climber', NOON_WEEK));
+  });
+
+  it('referral reaches the inviter’s signup-month cohort', () => {
+    expect(referralExpansion(referral())).toEqual([referralCohortGroupKey('inviter', '2026-06')]);
   });
 });

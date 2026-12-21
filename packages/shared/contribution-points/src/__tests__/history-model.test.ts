@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { buildHistoryGroups, buildHistorySections, historyReasonFor, type HistoryLedgerRow } from '../history-model';
 
+/** Thursday 3 December 2026; its ISO week starts Monday 30 November. */
 const DEC_3 = new Date('2026-12-03T10:00:00Z');
 const DEC_9 = new Date('2026-12-09T10:00:00Z');
 const NOV_20 = new Date('2026-11-20T10:00:00Z');
 
 function ledgerRow(overrides: Partial<HistoryLedgerRow> = {}): HistoryLedgerRow {
   return {
-    kind: 'setting_send',
+    kind: 'setting_early',
     sourceId: 'kilter:crimpy:sender-1',
-    points: 2,
+    points: 3,
     earnedAt: DEC_3,
     revokedAt: null,
     revokeReason: null,
@@ -23,48 +24,110 @@ function ledgerRow(overrides: Partial<HistoryLedgerRow> = {}): HistoryLedgerRow 
 
 const showAll = { showReferrals: true };
 
-describe('history grouping', () => {
-  it('groups sends by (day, climb, kind): three senders on one climb are one "3 sends" row', () => {
+describe('setting and beta group per climb', () => {
+  it('three early senders on one climb are one "3 senders" row', () => {
     const rows = ['sender-1', 'sender-2', 'sender-3'].map((senderId) =>
       ledgerRow({ sourceId: `kilter:crimpy:${senderId}` }),
     );
-    rows.push(ledgerRow({ kind: 'setting_early', points: 3 }), ledgerRow({ kind: 'setting_star', points: 2 }));
     const [group] = buildHistoryGroups(rows, showAll);
     expect(group).toMatchObject({
       period: '2026-12-03',
       periodKind: 'day',
-      kindGroup: 'sends',
+      kindGroup: 'settingEarly',
       climb: { boardType: 'kilter', climbUuid: 'crimpy' },
       angle: 40,
       count: 3,
-      points: 11,
-      revoked: false,
-      reason: null,
-      copyKey: 'row.sends',
+      points: 9,
+      copyKey: 'row.settingEarly',
     });
   });
 
-  it('splits by day, climb, and live versus revoked', () => {
+  it('early and later senders, days, climbs and revocations split', () => {
     const groups = buildHistoryGroups(
       [
         ledgerRow(),
+        ledgerRow({ kind: 'setting_later', points: 1, sourceId: 'kilter:crimpy:sender-20' }),
         ledgerRow({ earnedAt: DEC_9 }),
         ledgerRow({ climbUuid: 'slab', sourceId: 'kilter:slab:sender-1' }),
         ledgerRow({ sourceId: 'kilter:crimpy:sender-2', revokedAt: DEC_9, revokeReason: 'climb_hidden' }),
       ],
       showAll,
     );
-    expect(groups).toHaveLength(4);
+    expect(groups).toHaveLength(5);
     expect(groups[0].period).toBe('2026-12-09');
   });
 
-  it('collapses one day of ratings across climbs: "Your stars on 4 climbs"', () => {
-    const ratings = ['a', 'b', 'c', 'd'].flatMap((climbUuid) => [
-      ledgerRow({ kind: 'help_rating', points: 1, climbUuid, sourceId: `kilter:${climbUuid}:40` }),
+  it('the beta trio are three kind groups, each per climb', () => {
+    const groups = buildHistoryGroups(
+      [
+        ledgerRow({ kind: 'help_beta_wanted', points: 30, sourceId: 'kilter:crimpy:instagram:A' }),
+        ledgerRow({
+          kind: 'help_beta_alternative',
+          points: 10,
+          climbUuid: 'slab',
+          sourceId: 'kilter:slab:instagram:B',
+        }),
+      ],
+      showAll,
+    );
+    expect(groups.map((group) => [group.kindGroup, group.copyKey, group.count])).toEqual([
+      ['betaWanted', 'row.betaWanted', 1],
+      ['betaAlternative', 'row.betaAlternative', 1],
     ]);
-    ratings.push(ledgerRow({ kind: 'help_rating_scarce', points: 1, climbUuid: 'a', sourceId: 'kilter:a:40' }));
-    const [group] = buildHistoryGroups(ratings, showAll);
-    expect(group).toMatchObject({ kindGroup: 'ratings', count: 4, points: 5, climb: null, copyKey: 'row.ratings' });
+  });
+
+  it('collapses setting revocations that land together: "Corrected · 14 senders"', () => {
+    const rows = Array.from({ length: 14 }, (_, index) =>
+      ledgerRow({ sourceId: `kilter:crimpy:sender-${index}`, revokedAt: DEC_9, revokeReason: 'corrected' }),
+    );
+    expect(buildHistoryGroups(rows, showAll)[0]).toMatchObject({
+      count: 14,
+      reason: 'corrected',
+      copyKey: 'row.corrected',
+    });
+  });
+});
+
+describe('own climbing and ratings group across climbs', () => {
+  it('a day of first sends is one row; strength is its own row', () => {
+    const groups = buildHistoryGroups(
+      ['a', 'b', 'c'].flatMap((climbUuid) => [
+        ledgerRow({ kind: 'climb_first_send', points: 5, climbUuid, sourceId: `kilter:${climbUuid}` }),
+        ledgerRow({ kind: 'climb_strength', points: 2, climbUuid, sourceId: `kilter:${climbUuid}` }),
+      ]),
+      showAll,
+    );
+    expect(groups.map((group) => [group.kindGroup, group.count, group.points, group.climb])).toEqual([
+      ['firstSends', 3, 15, null],
+      ['strength', 3, 6, null],
+    ]);
+  });
+
+  it('active weeks group by the ISO week’s Monday', () => {
+    const [group] = buildHistoryGroups(
+      [ledgerRow({ kind: 'climb_participation', points: 5, sourceId: 'week:2026-W49', angle: 40 })],
+      showAll,
+    );
+    expect(group).toMatchObject({
+      kindGroup: 'activeWeek',
+      period: '2026-11-30',
+      periodKind: 'week',
+      count: 1,
+      copyKey: 'row.activeWeek',
+    });
+  });
+
+  it('a day of ratings is one row per dimension, counted in climbs, scarce bonuses folded in', () => {
+    const ratings = ['a', 'b', 'c', 'd'].map((climbUuid) =>
+      ledgerRow({ kind: 'help_rating_quality', points: 2, climbUuid, sourceId: `kilter:${climbUuid}:40` }),
+    );
+    ratings.push(ledgerRow({ kind: 'help_rating_quality_scarce', points: 1, climbUuid: 'a', sourceId: 'kilter:a:40' }));
+    ratings.push(ledgerRow({ kind: 'help_rating_grade', points: 2, climbUuid: 'a', sourceId: 'kilter:a:40' }));
+    const groups = buildHistoryGroups(ratings, showAll);
+    expect(groups.map((group) => [group.kindGroup, group.count, group.points])).toEqual([
+      ['ratingQuality', 4, 9],
+      ['ratingGrade', 1, 2],
+    ]);
   });
 
   it('drops superseded rows; the live replacement shows', () => {
@@ -72,39 +135,22 @@ describe('history grouping', () => {
       [ledgerRow({ revokedAt: DEC_9, revokeReason: 'superseded' }), ledgerRow({ earnedAt: DEC_9 })],
       showAll,
     );
-    expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ period: '2026-12-09', revoked: false });
-  });
-
-  it('collapses revocations that land together: "Corrected · 14 sends"', () => {
-    const rows = Array.from({ length: 14 }, (_, index) =>
-      ledgerRow({ sourceId: `kilter:crimpy:sender-${index}`, revokedAt: DEC_9, revokeReason: 'corrected' }),
-    );
-    const [group] = buildHistoryGroups(rows, showAll);
-    expect(group).toMatchObject({ count: 14, revoked: true, reason: 'corrected', copyKey: 'row.corrected' });
+    expect(groups).toEqual([expect.objectContaining({ period: '2026-12-09', revoked: false })]);
   });
 });
 
 describe('unreadable climbs', () => {
   it('a climb back in someone’s drafts is "A climb", with no climb attached', () => {
-    const rows = [
+    const rows = ['draft-1', 'draft-2'].map((climbUuid) =>
       ledgerRow({
-        climbUuid: 'draft-1',
-        sourceId: 'kilter:draft-1:s',
+        climbUuid,
+        sourceId: `kilter:${climbUuid}:s`,
         climbReadable: false,
         revokedAt: DEC_9,
         revokeReason: 'climb_draft',
       }),
-      ledgerRow({
-        climbUuid: 'draft-2',
-        sourceId: 'kilter:draft-2:s',
-        climbReadable: false,
-        revokedAt: DEC_9,
-        revokeReason: 'climb_draft',
-      }),
-    ];
-    const [group] = buildHistoryGroups(rows, showAll);
-    expect(group).toMatchObject({
+    );
+    expect(buildHistoryGroups(rows, showAll)[0]).toMatchObject({
       climb: null,
       unreadableClimb: true,
       copyKey: 'row.unreadableClimb',
@@ -113,61 +159,63 @@ describe('unreadable climbs', () => {
     });
   });
 
-  it('a single unreadable rating climb is flagged so the view says "A climb"', () => {
+  it('a single unreadable rating climb is flagged; the row keeps its own copy', () => {
     const [group] = buildHistoryGroups(
-      [ledgerRow({ kind: 'help_rating', sourceId: 'kilter:x:40', climbReadable: false })],
+      [ledgerRow({ kind: 'help_rating_grade', sourceId: 'kilter:x:40', climbReadable: false })],
       showAll,
     );
-    expect(group).toMatchObject({ climb: null, unreadableClimb: true, copyKey: 'row.ratings' });
+    expect(group).toMatchObject({ climb: null, unreadableClimb: true, copyKey: 'row.ratingGrade' });
   });
 });
 
 describe('revoke reasons', () => {
   it('another climber’s send deleted or made private always reads "Send removed"', () => {
-    expect(historyReasonFor('setting_send', 'send_deleted')).toBe('sendRemoved');
-    expect(historyReasonFor('setting_star', 'send_private')).toBe('sendRemoved');
-    expect(historyReasonFor('setting_early', 'send_removed')).toBe('sendRemoved');
+    expect(historyReasonFor('setting_early', 'send_deleted')).toBe('sendRemoved');
+    expect(historyReasonFor('setting_later', 'send_private')).toBe('sendRemoved');
   });
 
-  it('your own send keeps its specific reason', () => {
-    expect(historyReasonFor('help_rating', 'send_deleted')).toBe('sendDeleted');
-    expect(historyReasonFor('help_rating_scarce', 'send_private')).toBe('sendPrivate');
-    expect(historyReasonFor('help_first_beta', 'video_removed')).toBe('videoRemoved');
+  it('your own climbing, ratings and beta keep the specific reason', () => {
+    expect(historyReasonFor('climb_first_send', 'send_deleted')).toBe('sendDeleted');
+    expect(historyReasonFor('help_rating_quality_scarce', 'send_private')).toBe('sendPrivate');
+    expect(historyReasonFor('help_beta_first', 'video_removed')).toBe('videoRemoved');
+    expect(historyReasonFor('setting_early', 'video_removed')).toBe('corrected');
   });
 
   it('the climb itself is named; invites always read "Invite no longer counts"', () => {
-    expect(historyReasonFor('setting_send', 'climb_hidden')).toBe('climbHidden');
-    expect(historyReasonFor('help_rating', 'climb_draft')).toBe('climbDraft');
-    expect(historyReasonFor('community_referral', 'send_removed')).toBe('inviteRemoved');
-    expect(historyReasonFor('setting_send', null)).toBe('corrected');
+    expect(historyReasonFor('setting_early', 'climb_hidden')).toBe('climbHidden');
+    expect(historyReasonFor('help_rating_grade', 'climb_draft')).toBe('climbDraft');
+    expect(historyReasonFor('community_referral_retention', 'send_removed')).toBe('inviteRemoved');
+    expect(historyReasonFor('setting_early', null)).toBe('corrected');
   });
 });
 
 describe('referral rows', () => {
-  const referralRow = (referredUserId: string, earnedAt: Date): HistoryLedgerRow =>
-    ledgerRow({
-      kind: 'community_referral',
-      sourceId: referredUserId,
-      points: 10,
-      earnedAt,
-      boardType: null,
-      climbUuid: null,
-      angle: null,
-    });
+  const referralRow = (
+    referredUserId: string,
+    earnedAt: Date,
+    kind: HistoryLedgerRow['kind'] = 'community_referral_activation',
+  ) =>
+    ledgerRow({ kind, sourceId: referredUserId, points: 10, earnedAt, boardType: null, climbUuid: null, angle: null });
 
-  it('group by month only and sit at the end of the month', () => {
+  it('group by month only, one row per milestone, at the end of the month', () => {
     const groups = buildHistoryGroups(
-      [referralRow('a', DEC_3), referralRow('b', DEC_9), ledgerRow({ earnedAt: DEC_3 })],
+      [
+        referralRow('a', DEC_3),
+        referralRow('b', DEC_9),
+        referralRow('a', DEC_9, 'community_referral_retention'),
+        ledgerRow(),
+      ],
       showAll,
     );
     expect(groups.map((group) => [group.period, group.kindGroup])).toEqual([
-      ['2026-12-03', 'sends'],
-      ['2026-12', 'referral'],
+      ['2026-12-03', 'settingEarly'],
+      ['2026-12', 'referralActivation'],
+      ['2026-12', 'referralRetention'],
     ]);
-    expect(groups[1]).toMatchObject({ periodKind: 'month', count: 2, points: 20, copyKey: 'row.referral' });
+    expect(groups[1]).toMatchObject({ periodKind: 'month', count: 2, points: 20, copyKey: 'row.referralActivation' });
   });
 
-  it('stay out entirely below the 5-signup floor', () => {
+  it('stay out entirely below the 5-signup display floor', () => {
     expect(buildHistoryGroups([referralRow('a', DEC_3)], { showReferrals: false })).toEqual([]);
   });
 });

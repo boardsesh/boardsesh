@@ -1,20 +1,23 @@
 /**
- * The pure view model behind Screen A, "Your points" (plan 3.1, 3.3, 3.7).
- * Thin mobile views render what this returns; the GraphQL reader groups the
- * same way in SQL.
+ * The pure view model behind Screen A, "Your points" (plan 3.1, 3.3, 3.7;
+ * `science-alignment.md` 4.4 and PR 1 row). Thin mobile views render what
+ * this returns; the GraphQL reader groups the same way in SQL.
  *
  * Rules:
  * - Rows group by (period, climb, kind group, revoked, reason). The period is
- *   the server UTC day of `earned_at`; referral rows group by month only.
- * - Rating rows of one day share a group across climbs ("Your stars on 4 climbs").
+ *   the server UTC day of `earned_at`; active-week rows group by the ISO
+ *   week's Monday, referral rows by month only.
+ * - Own first sends, strength and ratings of one period share a group across
+ *   climbs ("3 new sends"). Setting and beta rows group per climb.
  * - `superseded` rows never show; the live row replacing them does.
  * - A revocation caused by another climber always reads "Send removed" or
  *   "Invite no longer counts". Specific send reasons show only on the
- *   earner's own sends (ratings and first beta).
+ *   earner's own actions (climbing, ratings and beta).
  * - A climb the viewer can't read (back in someone's drafts) is "A climb".
+ * - Referral rows stay out below 5 counted signups (`showsReferrals`).
  */
-import { OWN_SEND_KINDS, SETTING_SEND_KINDS, type ContributionKind } from './kinds';
-import { compareKeys, utcDay, utcMonth } from './time';
+import { CONTRIBUTION_KIND_FAMILIES, kindFamilyOf, type ContributionKind } from './kinds';
+import { compareKeys, isoWeekMonday, utcDay, utcMonth } from './time';
 import type { ContributionRevokeReason } from './types';
 
 /** One ledger row as the history reader returns it for the signed-in earner. */
@@ -32,7 +35,20 @@ export type HistoryLedgerRow = {
   climbReadable: boolean;
 };
 
-export type HistoryKindGroup = 'sends' | 'firstBeta' | 'ratings' | 'referral';
+/** What a history group counts. Scarce bonuses fold into their field's group. */
+export type HistoryKindGroup =
+  | 'activeWeek'
+  | 'firstSends'
+  | 'strength'
+  | 'ratingQuality'
+  | 'ratingGrade'
+  | 'betaFirst'
+  | 'betaWanted'
+  | 'betaAlternative'
+  | 'settingEarly'
+  | 'settingLater'
+  | 'referralActivation'
+  | 'referralRetention';
 
 /** A `contributions:reason.*` key. */
 export type HistoryReason =
@@ -46,18 +62,14 @@ export type HistoryReason =
   | 'corrected';
 
 /** A `contributions:row.*` key for the row's title. */
-export type HistoryCopyKey =
-  | 'row.sends'
-  | 'row.firstBeta'
-  | 'row.ratings'
-  | 'row.referral'
-  | 'row.unreadableClimb'
-  | 'row.corrected';
+export type HistoryCopyKey = `row.${HistoryKindGroup}` | 'row.unreadableClimb' | 'row.corrected';
+
+export type HistoryPeriodKind = 'day' | 'week' | 'month';
 
 export type HistoryGroup = {
-  /** `YYYY-MM-DD`, or `YYYY-MM` for referral groups. */
+  /** `YYYY-MM-DD` (the ISO week's Monday for active weeks), or `YYYY-MM` for referral groups. */
   period: string;
-  periodKind: 'day' | 'month';
+  periodKind: HistoryPeriodKind;
   kindGroup: HistoryKindGroup;
   /** The climb, when the group has exactly one readable climb. */
   climb: { boardType: string; climbUuid: string } | null;
@@ -65,7 +77,7 @@ export type HistoryGroup = {
   unreadableClimb: boolean;
   /** The angle all rows share, else null. */
   angle: number | null;
-  /** Sends, climbs or invited climbers, by kind group. */
+  /** Weeks, climbs, senders, videos or invited climbers, by kind group. */
   count: number;
   points: number;
   revoked: boolean;
@@ -82,49 +94,81 @@ export type HistorySection = {
 };
 
 export type HistoryModelOptions = {
-  /** False below the inviter's 5 counted signups: referral rows stay out entirely. */
+  /** False below the inviter's 5 counted signups (`showsReferrals`): referral rows stay out entirely. */
   showReferrals: boolean;
 };
 
 const KIND_GROUPS: Partial<Record<ContributionKind, HistoryKindGroup>> = {
-  ...Object.fromEntries(SETTING_SEND_KINDS.map((kind) => [kind, 'sends'])),
-  help_first_beta: 'firstBeta',
-  help_rating: 'ratings',
-  help_rating_scarce: 'ratings',
-  community_referral: 'referral',
+  climb_participation: 'activeWeek',
+  climb_first_send: 'firstSends',
+  climb_strength: 'strength',
+  help_rating_quality: 'ratingQuality',
+  help_rating_quality_scarce: 'ratingQuality',
+  help_rating_grade: 'ratingGrade',
+  help_rating_grade_scarce: 'ratingGrade',
+  help_beta_first: 'betaFirst',
+  help_beta_wanted: 'betaWanted',
+  help_beta_alternative: 'betaAlternative',
+  setting_early: 'settingEarly',
+  setting_later: 'settingLater',
+  community_referral_activation: 'referralActivation',
+  community_referral_retention: 'referralRetention',
 };
 
-const KIND_GROUP_ORDER: readonly HistoryKindGroup[] = ['sends', 'firstBeta', 'ratings', 'referral'];
+const KIND_GROUP_ORDER: readonly HistoryKindGroup[] = [
+  'activeWeek',
+  'firstSends',
+  'strength',
+  'settingEarly',
+  'settingLater',
+  'ratingQuality',
+  'ratingGrade',
+  'betaWanted',
+  'betaFirst',
+  'betaAlternative',
+  'referralActivation',
+  'referralRetention',
+];
+
+/** Groups that span climbs: one row per period, counted in climbs. */
+const CROSS_CLIMB_GROUPS: ReadonlySet<HistoryKindGroup> = new Set([
+  'activeWeek',
+  'firstSends',
+  'strength',
+  'ratingQuality',
+  'ratingGrade',
+]);
+
+const REFERRAL_GROUPS: ReadonlySet<HistoryKindGroup> = new Set(['referralActivation', 'referralRetention']);
+const SETTING_GROUPS: ReadonlySet<HistoryKindGroup> = new Set(['settingEarly', 'settingLater']);
 
 const UNREADABLE_CLIMB_KEY = 'unreadable';
 
-const TITLE_KEYS: Record<HistoryKindGroup, HistoryCopyKey> = {
-  sends: 'row.sends',
-  firstBeta: 'row.firstBeta',
-  ratings: 'row.ratings',
-  referral: 'row.referral',
-};
+/** Kinds the earner caused themselves: their own climbing, ratings and beta. */
+function isOwnAction(kind: ContributionKind): boolean {
+  const family = kindFamilyOf(kind);
+  return family === 'climbing' || family === 'rating' || family === 'beta';
+}
 
 /** The reason the earner sees. Another climber's choice collapses to `sendRemoved`. */
 export function historyReasonFor(kind: ContributionKind, stored: ContributionRevokeReason | null): HistoryReason {
-  const kindGroup = KIND_GROUPS[kind];
-  if (kindGroup === 'referral') {
+  if ((CONTRIBUTION_KIND_FAMILIES.referral as readonly string[]).includes(kind)) {
     return 'inviteRemoved';
   }
-  const isOwnSend = OWN_SEND_KINDS.some((ownSendKind) => ownSendKind === kind);
+  const ownAction = isOwnAction(kind);
   switch (stored) {
     case 'send_removed':
       return 'sendRemoved';
     case 'send_deleted':
-      return isOwnSend ? 'sendDeleted' : 'sendRemoved';
+      return ownAction ? 'sendDeleted' : 'sendRemoved';
     case 'send_private':
-      return isOwnSend ? 'sendPrivate' : 'sendRemoved';
+      return ownAction ? 'sendPrivate' : 'sendRemoved';
     case 'climb_hidden':
       return 'climbHidden';
     case 'climb_draft':
       return 'climbDraft';
     case 'video_removed':
-      return isOwnSend ? 'videoRemoved' : 'corrected';
+      return ownAction ? 'videoRemoved' : 'corrected';
     default:
       return 'corrected';
   }
@@ -132,7 +176,7 @@ export function historyReasonFor(kind: ContributionKind, stored: ContributionRev
 
 type GroupAccumulator = {
   group: HistoryGroup;
-  /** A sends or first-beta group of climbs the viewer can't read. */
+  /** A per-climb group of climbs the viewer can't read. */
   groupedUnreadable: boolean;
   countKeys: Set<string>;
   climbKeys: Set<string>;
@@ -145,30 +189,38 @@ function climbKeyOf(row: HistoryLedgerRow): string | null {
 }
 
 function copyKeyFor(group: HistoryGroup): HistoryCopyKey {
-  if (group.kindGroup === 'referral') {
-    return 'row.referral';
-  }
-  if (group.kindGroup === 'sends' && group.revoked && group.reason === 'corrected') {
+  if (SETTING_GROUPS.has(group.kindGroup) && group.revoked && group.reason === 'corrected') {
     return 'row.corrected';
   }
-  if (group.kindGroup !== 'ratings' && group.unreadableClimb) {
+  if (!CROSS_CLIMB_GROUPS.has(group.kindGroup) && !REFERRAL_GROUPS.has(group.kindGroup) && group.unreadableClimb) {
     return 'row.unreadableClimb';
   }
-  return TITLE_KEYS[group.kindGroup];
+  return `row.${group.kindGroup}`;
 }
 
 function finishGroup(accumulator: GroupAccumulator): HistoryGroup {
   const { group, groupedUnreadable, countKeys, climbKeys, readableClimbs, angles } = accumulator;
   const singleClimbKey = climbKeys.size === 1 ? [...climbKeys][0] : null;
   const singleClimb = singleClimbKey && !groupedUnreadable ? (readableClimbs.get(singleClimbKey) ?? null) : null;
+  const countsClimbs = group.kindGroup === 'ratingQuality' || group.kindGroup === 'ratingGrade';
   const finished: HistoryGroup = {
     ...group,
-    count: group.kindGroup === 'ratings' ? climbKeys.size : countKeys.size,
+    count: countsClimbs ? climbKeys.size : countKeys.size,
     climb: singleClimb,
     unreadableClimb: groupedUnreadable || (singleClimbKey !== null && singleClimb === null),
     angle: angles.size === 1 ? [...angles][0] : null,
   };
   return { ...finished, copyKey: copyKeyFor(finished) };
+}
+
+function periodOf(kindGroup: HistoryKindGroup, earnedAt: Date): { period: string; periodKind: HistoryPeriodKind } {
+  if (REFERRAL_GROUPS.has(kindGroup)) {
+    return { period: utcMonth(earnedAt), periodKind: 'month' };
+  }
+  if (kindGroup === 'activeWeek') {
+    return { period: utcDay(isoWeekMonday(earnedAt)), periodKind: 'week' };
+  }
+  return { period: utcDay(earnedAt), periodKind: 'day' };
 }
 
 /** Group the earner's ledger rows for Screen A. */
@@ -177,15 +229,16 @@ export function buildHistoryGroups(rows: readonly HistoryLedgerRow[], options: H
   for (const row of rows) {
     const kindGroup = KIND_GROUPS[row.kind];
     const revoked = row.revokedAt !== null;
-    if (!kindGroup || row.revokeReason === 'superseded' || (kindGroup === 'referral' && !options.showReferrals)) {
+    const hiddenReferral = kindGroup !== undefined && REFERRAL_GROUPS.has(kindGroup) && !options.showReferrals;
+    if (!kindGroup || row.revokeReason === 'superseded' || hiddenReferral) {
       continue;
     }
     const reason = revoked ? historyReasonFor(row.kind, row.revokeReason) : null;
-    const periodKind = kindGroup === 'referral' ? 'month' : 'day';
-    const period = periodKind === 'month' ? utcMonth(row.earnedAt) : utcDay(row.earnedAt);
+    const { period, periodKind } = periodOf(kindGroup, row.earnedAt);
     const climbKey = climbKeyOf(row);
     const readableClimbKey = climbKey && row.climbReadable ? climbKey : UNREADABLE_CLIMB_KEY;
-    const groupClimbKey = kindGroup === 'sends' || kindGroup === 'firstBeta' ? readableClimbKey : '*';
+    const perClimb = !CROSS_CLIMB_GROUPS.has(kindGroup) && !REFERRAL_GROUPS.has(kindGroup);
+    const groupClimbKey = perClimb ? readableClimbKey : '*';
     const key = [period, groupClimbKey, kindGroup, revoked ? 'revoked' : 'live', reason ?? ''].join('\u0000');
     const accumulator = accumulators.get(key) ?? {
       group: {
@@ -199,7 +252,7 @@ export function buildHistoryGroups(rows: readonly HistoryLedgerRow[], options: H
         points: 0,
         revoked,
         reason,
-        copyKey: TITLE_KEYS[kindGroup],
+        copyKey: `row.${kindGroup}`,
       },
       groupedUnreadable: groupClimbKey === UNREADABLE_CLIMB_KEY,
       countKeys: new Set<string>(),
@@ -221,7 +274,7 @@ export function buildHistoryGroups(rows: readonly HistoryLedgerRow[], options: H
   return [...accumulators.values()].map(finishGroup).sort(compareGroups);
 }
 
-/** Newest period first; referral (month) groups after the month's days; then kind, climb, live before revoked. */
+/** Newest month first; referral (month) groups after the month's days and weeks; then kind, climb, live before revoked. */
 function compareGroups(left: HistoryGroup, right: HistoryGroup): number {
   const monthDelta = compareKeys(right.period.slice(0, 7), left.period.slice(0, 7));
   if (monthDelta !== 0) {

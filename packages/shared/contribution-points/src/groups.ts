@@ -1,239 +1,344 @@
 /**
- * The group DAG (plan 5.4) as data. A fact change dirties every group whose
- * candidate rows read that fact; the worker replans each dirtied group whole.
- * Keys are what `contribution_dirty.group_key` stores.
- *
- * One addition to the plan's table: `poster_day`. The first-beta daily cap
- * spans climbs, so a first beta appearing or going on one climb can move
- * the same poster's first on another climb that day.
+ * The group DAG (`science-alignment.md` section 6) as data. Every capped
+ * family is planned per (earner, bucket): those are the bucket groups. A fact
+ * change dirties expansion keys; the worker turns each into bucket keys by
+ * reading the facts as they stand before and after the change
+ * (`group-expansions.ts` holds the pure parts). Keys are what
+ * `contribution_dirty.group_key` stores.
  */
-import { compareKeys, utcDay } from './time';
+import {
+  climbOfSourceId,
+  kindFamilyOf,
+  parseWeekSourceId,
+  type ContributionKind,
+  type ContributionKindFamily,
+} from './kinds';
+import { compareKeys, isIsoWeek } from './time';
 
-export type ContributionGroupType = 'climb' | 'sender' | 'climb_angle' | 'rater_day' | 'poster_day' | 'referral';
+/** Bucket groups: one planner run each, over one earner's rows of one family in one bucket. */
+export type BucketGroupType = 'climber_week' | 'rater_week' | 'setter_week' | 'poster_week' | 'referral_cohort';
+
+/** Expansion keys: never planned themselves; the worker expands them into bucket keys. */
+export type ExpansionGroupType =
+  | 'climber_climb'
+  | 'rater_climb_angle'
+  | 'climb_angle'
+  | 'setter_climb'
+  | 'poster_climb'
+  | 'referral'
+  | 'grade'
+  | 'canon'
+  | 'climb_state';
+
+export type ContributionGroupType = BucketGroupType | ExpansionGroupType;
+
+/** The kind family each bucket group plans. */
+export const BUCKET_GROUP_FAMILIES: Record<BucketGroupType, ContributionKindFamily> = {
+  climber_week: 'climbing',
+  rater_week: 'rating',
+  setter_week: 'setting',
+  poster_week: 'beta',
+  referral_cohort: 'referral',
+};
 
 export type ParsedGroupKey =
-  | { type: 'climb'; boardType: string; climbUuid: string }
-  | { type: 'sender'; userId: string }
-  | { type: 'climb_angle'; boardType: string; climbUuid: string; angle: number }
-  | { type: 'rater_day'; userId: string; day: string }
-  | { type: 'poster_day'; userId: string; day: string }
+  | { type: BucketGroupType; userId: string; bucket: string }
+  | { type: 'climber_climb'; userId: string; boardType: string; climbUuid: string }
+  | { type: 'rater_climb_angle'; userId: string; boardType: string; climbUuid: string; angle: number }
+  | { type: 'climb_angle' | 'grade'; boardType: string; climbUuid: string; angle: number }
+  | { type: 'setter_climb' | 'canon' | 'climb_state'; boardType: string; climbUuid: string }
+  | { type: 'poster_climb'; boardType: string; climbUuid: string; userId: string | null }
   | { type: 'referral'; userId: string };
 
-export function climbGroupKey(boardType: string, climbUuid: string): string {
-  return `climb:${boardType}:${climbUuid}`;
+export function bucketGroupKey(type: BucketGroupType, userId: string, bucket: string): string {
+  return `${type}:${userId}:${bucket}`;
 }
 
-export function senderGroupKey(userId: string): string {
-  return `sender:${userId}`;
+export const climberWeekGroupKey = (userId: string, week: string) => bucketGroupKey('climber_week', userId, week);
+export const raterWeekGroupKey = (userId: string, week: string) => bucketGroupKey('rater_week', userId, week);
+export const setterWeekGroupKey = (userId: string, week: string) => bucketGroupKey('setter_week', userId, week);
+export const posterWeekGroupKey = (userId: string, week: string) => bucketGroupKey('poster_week', userId, week);
+export const referralCohortGroupKey = (userId: string, month: string) =>
+  bucketGroupKey('referral_cohort', userId, month);
+
+export function climberClimbGroupKey(userId: string, boardType: string, climbUuid: string): string {
+  return `climber_climb:${userId}:${boardType}:${climbUuid}`;
+}
+
+export function raterClimbAngleGroupKey(userId: string, boardType: string, climbUuid: string, angle: number): string {
+  return `rater_climb_angle:${userId}:${boardType}:${climbUuid}:${angle}`;
 }
 
 export function climbAngleGroupKey(boardType: string, climbUuid: string, angle: number): string {
-  return `climb-angle:${boardType}:${climbUuid}:${angle}`;
+  return `climb_angle:${boardType}:${climbUuid}:${angle}`;
 }
 
-export function raterDayGroupKey(userId: string, day: string): string {
-  return `rater:${userId}:${day}`;
+export function setterClimbGroupKey(boardType: string, climbUuid: string): string {
+  return `setter_climb:${boardType}:${climbUuid}`;
 }
 
-export function posterDayGroupKey(userId: string, day: string): string {
-  return `poster:${userId}:${day}`;
+/** Every poster's rows on the climb, or only `userId`'s (a veto frees a slot in that poster's weeks only). */
+export function posterClimbGroupKey(boardType: string, climbUuid: string, userId?: string): string {
+  return userId === undefined
+    ? `poster_climb:${boardType}:${climbUuid}`
+    : `poster_climb:${boardType}:${climbUuid}:${userId}`;
 }
 
-/** Keyed by the referred account, as `enqueueContributionReplan` writes it; the worker replans that inviter. */
-export function referralGroupKey(userId: string): string {
-  return `referral:${userId}`;
+/** Keyed by the referred account, as Codex's writers enqueue it; the worker finds the inviter and month. */
+export function referralGroupKey(referredUserId: string): string {
+  return `referral:${referredUserId}`;
 }
 
-const DAY_SUFFIX = /^(.+):(\d{4}-\d{2}-\d{2})$/;
+/** Written by the grade triggers when a climb-angle's `grade_bonus` or `grade_source` changes. */
+export function gradeGroupKey(boardType: string, climbUuid: string, angle: number): string {
+  return `grade:${boardType}:${climbUuid}:${angle}`;
+}
 
-/** Decode a `contribution_dirty.group_key`. Null for a key no version of this package wrote. */
+/** Written by the alias trigger for the old and new resolved canonical climb. */
+export function canonGroupKey(boardType: string, canonicalClimbUuid: string): string {
+  return `canon:${boardType}:${canonicalClimbUuid}`;
+}
+
+export function climbStateGroupKey(boardType: string, climbUuid: string): string {
+  return `climb_state:${boardType}:${climbUuid}`;
+}
+
+const MONTH = /^\d{4}-\d{2}$/;
+const BUCKET_SUFFIX = /^(.+):([^:]+)$/;
+
+function parseAngle(candidate: string | undefined): number | null {
+  const angle = Number(candidate);
+  return candidate !== undefined && candidate !== '' && Number.isInteger(angle) ? angle : null;
+}
+
+function parseBucketKey(type: BucketGroupType, rest: string): ParsedGroupKey | null {
+  const match = BUCKET_SUFFIX.exec(rest);
+  if (!match) {
+    return null;
+  }
+  const [, userId, bucket] = match;
+  const valid = type === 'referral_cohort' ? MONTH.test(bucket) : isIsoWeek(bucket);
+  return valid ? { type, userId, bucket } : null;
+}
+
+/** `rest` ends with `board:climb` (and `:angle` when `withAngle`); anything before is the user. */
+function splitClimbTail(rest: string, withAngle: boolean) {
+  const parts = rest.split(':');
+  const tail = withAngle ? 3 : 2;
+  if (parts.length < tail) {
+    return null;
+  }
+  const [boardType, climbUuid, angleText] = parts.slice(parts.length - tail);
+  const angle = withAngle ? parseAngle(angleText) : 0;
+  if (!boardType || !climbUuid || angle === null) {
+    return null;
+  }
+  return { userId: parts.slice(0, parts.length - tail).join(':'), boardType, climbUuid, angle };
+}
+
+/** Decode a `contribution_dirty.group_key`. Null for a key this version doesn't read. */
 export function parseGroupKey(groupKey: string): ParsedGroupKey | null {
   const separator = groupKey.indexOf(':');
-  const prefix = groupKey.slice(0, separator);
+  const type = groupKey.slice(0, separator);
   const rest = groupKey.slice(separator + 1);
   if (separator <= 0 || rest.length === 0) {
     return null;
   }
+  if (type in BUCKET_GROUP_FAMILIES) {
+    return parseBucketKey(type as BucketGroupType, rest);
+  }
   const parts = rest.split(':');
-  const dayMatch = DAY_SUFFIX.exec(rest);
-  switch (prefix) {
-    case 'climb':
-      return parts.length === 2 ? { type: 'climb', boardType: parts[0], climbUuid: parts[1] } : null;
-    case 'climb-angle': {
-      const angle = Number(parts[2]);
-      return parts.length === 3 && Number.isInteger(angle)
-        ? { type: 'climb_angle', boardType: parts[0], climbUuid: parts[1], angle }
-        : null;
+  switch (type) {
+    case 'climber_climb':
+    case 'rater_climb_angle': {
+      const climb = splitClimbTail(rest, type === 'rater_climb_angle');
+      if (!climb?.userId) {
+        return null;
+      }
+      return type === 'climber_climb'
+        ? { type, userId: climb.userId, boardType: climb.boardType, climbUuid: climb.climbUuid }
+        : { type, ...climb };
     }
-    case 'sender':
-      return { type: 'sender', userId: rest };
+    case 'climb_angle':
+    case 'grade': {
+      const angle = parseAngle(parts[2]);
+      return parts.length === 3 && angle !== null ? { type, boardType: parts[0], climbUuid: parts[1], angle } : null;
+    }
+    case 'setter_climb':
+    case 'canon':
+    case 'climb_state':
+      return parts.length === 2 && parts[0] && parts[1] ? { type, boardType: parts[0], climbUuid: parts[1] } : null;
+    case 'poster_climb':
+      return parts.length >= 2 && parts[0] && parts[1]
+        ? { type, boardType: parts[0], climbUuid: parts[1], userId: parts.length > 2 ? parts.slice(2).join(':') : null }
+        : null;
     case 'referral':
-      return { type: 'referral', userId: rest };
-    case 'rater':
-      return dayMatch ? { type: 'rater_day', userId: dayMatch[1], day: dayMatch[2] } : null;
-    case 'poster':
-      return dayMatch ? { type: 'poster_day', userId: dayMatch[1], day: dayMatch[2] } : null;
+      return { type, userId: rest };
     default:
       return null;
   }
 }
 
-/** A poster and the server UTC day of one of their verified beta rows on a climb. */
-export type PosterDay = { userId: string; day: string };
+/** The ledger scope of a bucket group: the earner's rows of the family with that bucket. */
+export function bucketGroupScope(parsed: ParsedGroupKey) {
+  if (!(parsed.type in BUCKET_GROUP_FAMILIES) || !('bucket' in parsed)) {
+    return null;
+  }
+  return {
+    userId: parsed.userId,
+    family: BUCKET_GROUP_FAMILIES[parsed.type as BucketGroupType],
+    bucket: parsed.bucket,
+  };
+}
 
-/** A change to a fact the planners read, with the context the worker looked up to expand it. */
+/** One side (before or after) of a tick fact change. */
+export type TickChangeSide = {
+  userId: string;
+  boardType: string;
+  canonicalClimbUuid: string;
+  angle: number;
+  createdAt: Date;
+  climbedAt: Date;
+  tickId: number;
+  /** `quality IS NOT NULL OR difficulty IS NOT NULL`. */
+  rated: boolean;
+};
+
+/** A change to a fact the planners read, as the worker describes it. */
 export type ContributionFactChange =
   | {
-      /** A native send saved, edited, deleted, or its audience changed. */
+      /** A fact inserted (no `before`), edited, deleted (no `after`), or its audience changed. */
       type: 'tick';
-      userId: string;
-      boardType: string;
-      climbUuid: string;
-      /** The angle after the change (before it, for a delete). */
-      angle: number;
-      /** The angle before an edit that moved it; the old climb-angle's scarcity counted this send. */
-      previousAngle?: number;
-      createdAt: Date;
-      /** True when the tick carries stars before or after the change. */
-      rated: boolean;
-      /**
-       * Every poster with a verified beta row on the climb, before and after the
-       * change. The tick's audience feeds `isBetaVisible`, so hiding the owner's
-       * send can hand first beta to another poster and shift their daily cap.
-       */
-      betaPosterDays: readonly PosterDay[];
+      before: TickChangeSide | null;
+      after: TickChangeSide | null;
+      /** The Boardsesh author of the climb, null for a catalog climb. */
+      setterId: string | null;
     }
   | {
-      /** The climb hidden or unhidden, back to draft or republished. */
-      type: 'climb_state';
-      boardType: string;
-      climbUuid: string;
-      senderIds: readonly string[];
-      ratedAngles: readonly number[];
-      betaPosterDays: readonly PosterDay[];
-    }
-  | {
-      /** A beta row inserted, removed, its audience changed, or an Aurora beta row synced. */
+      /** A beta row inserted, removed, listed or unlisted, its audience changed, or an Aurora row synced. */
       type: 'beta';
       boardType: string;
-      climbUuid: string;
-      /** Every poster with a beta row on the climb, before and after the change. */
-      betaPosterDays: readonly PosterDay[];
+      canonicalClimbUuid: string;
     }
   | {
-      /** A setter's account deleted: every sender of their climbs loses a diversity setter. */
-      type: 'setter_deleted';
-      senderIds: readonly string[];
+      /** The climb hidden, drafted or unlisted, or the reverse. */
+      type: 'climb_state';
+      boardType: string;
+      canonicalClimbUuid: string;
     }
-  | {
-      /** A `referrals` row changed. */
-      type: 'referral';
-      referredUserId: string;
-    }
-  | {
-      /** An invitee's live qualifying rows changed in this pass. */
-      type: 'invitee_rows';
-      userId: string;
-    };
+  | { type: 'referral'; referredUserId: string }
+  | { type: 'veto'; userId: string; kind: ContributionKind; sourceId: string };
 
 export type ContributionChangeType = ContributionFactChange['type'];
 
 type ChangeOf<Type extends ContributionChangeType> = Extract<ContributionFactChange, { type: Type }>;
 
 export type ContributionGroupEdge<Type extends ContributionChangeType> = {
-  group: ContributionGroupType;
-  /** Which candidate rows of the group read the changed fact. */
+  /** The groups the edge's keys can name. */
+  groups: readonly ContributionGroupType[];
+  /** Which candidate rows the change can move. */
   reads: string;
   keys: (change: ChangeOf<Type>) => string[];
 };
 
+function sidesOf(change: ChangeOf<'tick'>): TickChangeSide[] {
+  return [change.before, change.after].filter((side): side is TickChangeSide => side !== null);
+}
+
+/**
+ * The keys a veto dirties: only the earner's buckets that held the vetoed
+ * candidate, since a veto frees a cap slot and nothing else (1.4).
+ */
+export function vetoReplanKeys(userId: string, kind: ContributionKind, sourceId: string): string[] {
+  const family = kindFamilyOf(kind);
+  const climb = climbOfSourceId(sourceId);
+  switch (family) {
+    case 'climbing': {
+      if (kind === 'climb_participation') {
+        const week = parseWeekSourceId(sourceId);
+        return week ? [climberWeekGroupKey(userId, week)] : [];
+      }
+      return climb ? [climberClimbGroupKey(userId, climb.boardType, climb.climbUuid)] : [];
+    }
+    case 'rating': {
+      const angle = parseAngle(sourceId.split(':')[2]);
+      return climb && angle !== null ? [raterClimbAngleGroupKey(userId, climb.boardType, climb.climbUuid, angle)] : [];
+    }
+    case 'beta':
+      return climb ? [posterClimbGroupKey(climb.boardType, climb.climbUuid, userId)] : [];
+    case 'setting':
+      return climb ? [setterClimbGroupKey(climb.boardType, climb.climbUuid)] : [];
+    case 'referral':
+      return [referralGroupKey(sourceId)];
+    default:
+      return [];
+  }
+}
+
 export const CONTRIBUTION_GROUP_DAG: { [Type in ContributionChangeType]: readonly ContributionGroupEdge<Type>[] } = {
   tick: [
     {
-      group: 'climb',
-      reads: "every sender's setting rows on the climb (early rank) and its first beta (own send)",
-      keys: (change) => [climbGroupKey(change.boardType, change.climbUuid)],
-    },
-    {
-      group: 'sender',
-      reads: "the sender's setting rows everywhere (catch-up, diversity, pair caps)",
-      keys: (change) => [senderGroupKey(change.userId)],
-    },
-    {
-      group: 'climb_angle',
-      reads: "every rater's rating rows there, at the old and new angle (scarcity counts rated sends)",
+      groups: ['climber_climb'],
+      reads: "which of the climber's sends on the climb is first, and so its week",
       keys: (change) =>
-        change.rated
-          ? [change.angle, change.previousAngle ?? change.angle].map((angle) =>
-              climbAngleGroupKey(change.boardType, change.climbUuid, angle),
-            )
+        sidesOf(change).map((side) => climberClimbGroupKey(side.userId, side.boardType, side.canonicalClimbUuid)),
+    },
+    {
+      groups: ['rater_climb_angle'],
+      reads: "the rater's bundle at the old and new angle: its opportunity and fields",
+      keys: (change) =>
+        sidesOf(change).map((side) =>
+          raterClimbAngleGroupKey(side.userId, side.boardType, side.canonicalClimbUuid, side.angle),
+        ),
+    },
+    {
+      groups: ['climb_angle'],
+      reads: "other raters' scarcity at the old and new angle",
+      keys: (change) =>
+        sidesOf(change).some((side) => side.rated)
+          ? sidesOf(change).map((side) => climbAngleGroupKey(side.boardType, side.canonicalClimbUuid, side.angle))
           : [],
     },
     {
-      group: 'rater_day',
-      reads: "the rater's rating rows from that day through the 20th rated send after it",
-      keys: (change) => (change.rated ? [raterDayGroupKey(change.userId, utcDay(change.createdAt))] : []),
-    },
-    {
-      group: 'poster_day',
-      reads: "each poster's other firsts that day (own send and audience pick the first; the daily cap)",
-      keys: (change) => change.betaPosterDays.map((posterDay) => posterDayGroupKey(posterDay.userId, posterDay.day)),
-    },
-  ],
-  climb_state: [
-    {
-      group: 'climb',
-      reads: 'every setting row on the climb and its first beta (climb filter)',
-      keys: (change) => [climbGroupKey(change.boardType, change.climbUuid)],
-    },
-    {
-      group: 'sender',
-      reads: "each sender's other climbs by the same setter (pair caps)",
-      keys: (change) => change.senderIds.map(senderGroupKey),
-    },
-    {
-      group: 'climb_angle',
-      reads: 'every rating row on the climb (climb filter)',
+      groups: ['setter_climb'],
+      reads: "the climb's sender ranks",
       keys: (change) =>
-        change.ratedAngles.map((angle) => climbAngleGroupKey(change.boardType, change.climbUuid, angle)),
+        change.setterId === null
+          ? []
+          : sidesOf(change).map((side) => setterClimbGroupKey(side.boardType, side.canonicalClimbUuid)),
     },
     {
-      group: 'poster_day',
-      reads: "each poster's other firsts that day (the daily cap)",
-      keys: (change) => change.betaPosterDays.map((posterDay) => posterDayGroupKey(posterDay.userId, posterDay.day)),
+      groups: ['poster_climb'],
+      reads: 'the wanted sender count of every beta row on the climb',
+      keys: (change) => sidesOf(change).map((side) => posterClimbGroupKey(side.boardType, side.canonicalClimbUuid)),
     },
   ],
   beta: [
     {
-      group: 'climb',
-      reads: "the climb's first beta",
-      keys: (change) => [climbGroupKey(change.boardType, change.climbUuid)],
-    },
-    {
-      group: 'poster_day',
-      reads: "each poster's other firsts that day (the daily cap)",
-      keys: (change) => change.betaPosterDays.map((posterDay) => posterDayGroupKey(posterDay.userId, posterDay.day)),
+      groups: ['poster_climb'],
+      reads: 'which row is first and every poster weekly cap on the climb',
+      keys: (change) => [posterClimbGroupKey(change.boardType, change.canonicalClimbUuid)],
     },
   ],
-  setter_deleted: [
+  climb_state: [
     {
-      group: 'sender',
-      reads: "each sender's diversity count and setting rows",
-      keys: (change) => change.senderIds.map(senderGroupKey),
+      groups: ['climb_state'],
+      reads: 'every row on the climb, expanded in pages',
+      keys: (change) => [climbStateGroupKey(change.boardType, change.canonicalClimbUuid)],
     },
   ],
   referral: [
     {
-      group: 'referral',
-      reads: "the inviter's referral rows (floor, vesting, monthly cap)",
+      groups: ['referral'],
+      reads: "the inviter's cohort slots",
       keys: (change) => [referralGroupKey(change.referredUserId)],
     },
   ],
-  invitee_rows: [
+  veto: [
     {
-      group: 'referral',
-      reads: "the inviter's referral row for this invitee",
-      keys: (change) => [referralGroupKey(change.userId)],
+      groups: ['climber_week', 'climber_climb', 'rater_climb_angle', 'poster_climb', 'setter_climb', 'referral'],
+      reads: "the earner's buckets that held the vetoed candidate",
+      keys: (change) => vetoReplanKeys(change.userId, change.kind, change.sourceId),
     },
   ],
 };

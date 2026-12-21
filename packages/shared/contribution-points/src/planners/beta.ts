@@ -1,140 +1,210 @@
 /**
- * First-beta rows: `help_first_beta` for the poster of a climb's first
- * verified video, attached to their own native send. Plan 5.3, "Verified
- * video for `help_first_beta`".
+ * Beta rows (`science-alignment.md` 2.2.3), counted toward the rung and karma.
+ * Mirrors `beta_window` and `beta_classification` (`users.sql:36-50,149-160`):
+ * - an earning row is attributed, listed, on a listed climb, not posted by
+ *   the setter, verified, visible (D5) and has a parsed `created_at`. No own
+ *   send is needed: filming a friend earns;
+ * - `help_beta_first` (20) when no other listed row on any member of the
+ *   canonical climb, at a compatible angle, comes earlier in beta order or has
+ *   no usable time. Unverified, unattributed and Aurora rows all block;
+ * - `help_beta_wanted` (30) when first and at least 5 distinct non-setter
+ *   climbers had a counted send there before it (server time, D7);
+ * - `help_beta_alternative` (10) for every other earning row;
+ * - one video identity earns once per canonical climb: the earliest listed
+ *   row carrying it wins, and earns only if it is an earning row;
+ * - 3 rows a week per poster, in beta order.
  *
- * Facts a scoped run needs: every beta row on each candidate climb, and on
- * every climb where a candidate poster has a beta row (daily cap), the ticks
- * those rows attach to, the climbs and the posters' accounts.
+ * Facts a scoped run of `poster_week:<user>:<week>` needs: every beta row on
+ * each canonical climb the poster has a row on, the ticks there (wanted
+ * counts), and the climbs.
  */
 import {
-  FIRST_BETA_DAILY_CAP,
+  anglesCompatible,
+  BETA_WANTED_MIN_SENDERS,
   isBetaVisible,
+  isCompetingBeta,
   isCountedSend,
+  isNotSelf,
   isOverridden,
-  isVerifiedBeta,
   overrideSet,
   parseBetaTimestamp,
   passesClimbFilter,
-  passesSharedGuards,
-  withinCaps,
+  withinWeeklyCap,
   type BetaTimestamp,
-  type CapCandidate,
 } from '../guards';
-import { climbSourceId } from '../kinds';
-import { compareKeys, utcDay } from '../time';
-import type { BetaFact, DesiredRow, TickFact } from '../types';
-import { buildRow, indexFacts, inScope, placeFromTick, sortRows, tickClimbKey, type ContributionFacts } from './facts';
+import { betaSourceId, climbSourceId, type LiveContributionKind } from '../kinds';
+import { compareBetaOrder, isoWeek, isoWeekStart } from '../time';
+import { priceFor, versionAt } from '../values';
+import type { BetaFact, ClimbFact, DesiredRow, TickFact } from '../types';
+import {
+  buildRow,
+  earnerBucketKey,
+  groupBy,
+  indexFacts,
+  inScope,
+  NO_PLACE,
+  priceVersionsOf,
+  sortedKeys,
+  sortRows,
+  type ContributionFacts,
+  type ContributionPlanScope,
+} from './facts';
 
-export type FirstBetaFacts = ContributionFacts & { betas: readonly BetaFact[] };
+export type BetaPlanFacts = ContributionFacts & { betas: readonly BetaFact[] };
 
-export type FirstBetaPlanScope = {
-  /** Plan first beta on these climbs (`board:climb`). */
-  climbKeys?: ReadonlySet<string>;
-  /** Plan these posters' first-beta rows everywhere (the daily cap spans climbs). */
-  posterIds?: ReadonlySet<string>;
-};
-
-type FirstBetaCandidate = CapCandidate & {
-  posterId: string;
-  climbKey: string;
-  sourceId: string;
-  ownSend: TickFact;
-};
+type BetaKind = Extract<LiveContributionKind, 'help_beta_first' | 'help_beta_wanted' | 'help_beta_alternative'>;
 
 type TimedBeta = { beta: BetaFact; timestamp: BetaTimestamp | null };
 
-/** Parsed time first (unparseable last), then the primary key's `link`. */
+type BetaCandidate = TimedBeta & {
+  posterId: string;
+  kind: BetaKind;
+  sourceId: string;
+  at: Date;
+  week: string;
+};
+
 function compareTimedBetas(left: TimedBeta, right: TimedBeta): number {
-  const leftMicros = left.timestamp?.epochMicros ?? Number.POSITIVE_INFINITY;
-  const rightMicros = right.timestamp?.epochMicros ?? Number.POSITIVE_INFINITY;
-  if (leftMicros !== rightMicros) {
-    return leftMicros < rightMicros ? -1 : 1;
+  return compareBetaOrder(
+    { ...left.beta, epochMicros: left.timestamp?.epochMicros ?? null },
+    { ...right.beta, epochMicros: right.timestamp?.epochMicros ?? null },
+  );
+}
+
+function isSameRow(left: BetaFact, right: BetaFact): boolean {
+  return left.boardType === right.boardType && left.climbUuid === right.climbUuid && left.link === right.link;
+}
+
+/** No other competing row at a compatible angle comes earlier, or lacks a usable time. */
+export function isFirstBeta(candidate: TimedBeta, climbBetas: readonly TimedBeta[]): boolean {
+  return !climbBetas.some(
+    (other) =>
+      !isSameRow(other.beta, candidate.beta) &&
+      isCompetingBeta(other.beta) &&
+      anglesCompatible(other.beta.angle, candidate.beta.angle) &&
+      (other.timestamp === null || compareTimedBetas(other, candidate) < 0),
+  );
+}
+
+/** Distinct climbers other than the setter with a counted send at the video's angle before it. */
+export function sendersBefore(
+  at: Date,
+  angle: number | null,
+  climbTicks: readonly TickFact[],
+  setterId: string | null,
+) {
+  const senders = new Set<string>();
+  for (const tick of climbTicks) {
+    if (
+      isCountedSend(tick) &&
+      tick.createdAt.getTime() < at.getTime() &&
+      (angle === null || tick.angle === angle) &&
+      isNotSelf(tick.userId, setterId)
+    ) {
+      senders.add(tick.userId);
+    }
   }
-  return compareKeys(left.beta.link, right.beta.link);
+  return senders.size;
 }
 
-/** The climb's first visible, verified video, whoever posted it. */
-export function firstVerifiedBeta(climbBetas: readonly BetaFact[]): TimedBeta | undefined {
-  return climbBetas
-    .filter((beta) => isBetaVisible(beta) && isVerifiedBeta(beta))
-    .map((beta) => ({ beta, timestamp: parseBetaTimestamp(beta.createdAt) }))
-    .sort(compareTimedBetas)[0];
+function betaKindFor(first: boolean, wanted: boolean): BetaKind {
+  if (!first) {
+    return 'help_beta_alternative';
+  }
+  return wanted ? 'help_beta_wanted' : 'help_beta_first';
 }
 
-export function planFirstBetaRows(facts: FirstBetaFacts, scope: FirstBetaPlanScope = {}): DesiredRow[] {
+/** An attributed, listed, verified, visible row with a usable time, not by the setter. */
+function isEarningRow(timed: TimedBeta, climb: ClimbFact): timed is TimedBeta & { timestamp: BetaTimestamp } {
+  const { beta } = timed;
+  return (
+    beta.createdByUserId !== null &&
+    isCompetingBeta(beta) &&
+    isNotSelf(beta.createdByUserId, climb.setterId) &&
+    beta.verified &&
+    isBetaVisible(beta) &&
+    timed.timestamp !== null
+  );
+}
+
+/** The earning rows on one canonical climb, each classified, one per video identity. */
+function candidatesOnClimb(
+  climbBetas: readonly TimedBeta[],
+  climb: ClimbFact | undefined,
+  climbTicks: readonly TickFact[],
+): BetaCandidate[] {
+  const winnerByIdentity = new Map<string, TimedBeta>();
+  for (const timed of [...climbBetas].sort(compareTimedBetas)) {
+    const identity = timed.beta.videoIdentity;
+    if (identity !== null && isCompetingBeta(timed.beta) && !winnerByIdentity.has(identity)) {
+      winnerByIdentity.set(identity, timed);
+    }
+  }
+  const candidates: BetaCandidate[] = [];
+  if (!passesClimbFilter(climb)) {
+    return candidates;
+  }
+  for (const [identity, winner] of winnerByIdentity) {
+    const posterId = winner.beta.createdByUserId;
+    if (posterId === null || !isEarningRow(winner, climb)) {
+      continue;
+    }
+    const first = isFirstBeta(winner, climbBetas);
+    const wanted =
+      first &&
+      sendersBefore(winner.timestamp.at, winner.beta.angle, climbTicks, climb.setterId) >= BETA_WANTED_MIN_SENDERS;
+    candidates.push({
+      ...winner,
+      posterId,
+      kind: betaKindFor(first, wanted),
+      sourceId: betaSourceId(winner.beta.boardType, winner.beta.canonicalClimbUuid, identity),
+      at: winner.timestamp.at,
+      week: isoWeek(winner.timestamp.at),
+    });
+  }
+  return candidates;
+}
+
+export function planBetaRows(facts: BetaPlanFacts, scope: ContributionPlanScope = {}): DesiredRow[] {
   const index = indexFacts(facts);
   const vetoes = overrideSet(facts.overrides);
-  const betasByClimb = new Map<string, BetaFact[]>();
-  for (const beta of facts.betas) {
-    const key = climbSourceId(beta.boardType, beta.climbUuid);
-    betasByClimb.set(key, [...(betasByClimb.get(key) ?? []), beta]);
-  }
-
-  const candidatesByPoster = new Map<string, FirstBetaCandidate[]>();
-  for (const climbKey of [...betasByClimb.keys()].sort(compareKeys)) {
-    const climb = index.climbsByKey.get(climbKey);
-    const firstVerified = passesClimbFilter(climb) ? firstVerifiedBeta(betasByClimb.get(climbKey) ?? []) : undefined;
-    // If the first video fails the earner guards, nobody earns for the climb until it goes.
-    if (
-      !climb ||
-      !firstVerified?.timestamp ||
-      !firstVerified.beta.createdByUserId ||
-      isOverridden(vetoes, firstVerified.beta.createdByUserId, 'help_first_beta', climbKey)
-    ) {
-      continue;
-    }
-    const posterId = firstVerified.beta.createdByUserId;
-    const ownSend = firstVerified.beta.tickUuid ? index.ticksByUuid.get(firstVerified.beta.tickUuid) : undefined;
-    const isOwnNativeSend =
-      ownSend !== undefined &&
-      ownSend.userId === posterId &&
-      tickClimbKey(ownSend) === climbKey &&
-      isCountedSend(ownSend);
-    const passes =
-      isOwnNativeSend &&
-      passesSharedGuards({
-        accountsById: index.accountsById,
-        accountIds: [posterId],
-        contributorId: posterId,
-        ownerId: climb.setterId,
-        at: firstVerified.timestamp.at,
-        climb,
-        audiences: [firstVerified.beta.audience, firstVerified.beta.tickAudience],
-      });
-    if (!passes || !ownSend) {
-      continue;
-    }
-    const candidate = {
-      posterId,
-      climbKey,
-      sourceId: climbKey,
-      ownSend,
-      earnedAt: firstVerified.timestamp.at,
-      tieKey: climbKey,
-    };
-    candidatesByPoster.set(posterId, [...(candidatesByPoster.get(posterId) ?? []), candidate]);
-  }
-
+  const priceVersions = priceVersionsOf(facts);
+  const betasByClimb = groupBy(
+    facts.betas.map((beta): TimedBeta => ({ beta, timestamp: parseBetaTimestamp(beta.createdAt) })),
+    (timed) => climbSourceId(timed.beta.boardType, timed.beta.canonicalClimbUuid),
+  );
+  const candidates = sortedKeys(betasByClimb).flatMap((climbKey) =>
+    candidatesOnClimb(
+      betasByClimb.get(climbKey) ?? [],
+      index.climbsByKey.get(climbKey),
+      index.ticksByClimb.get(climbKey) ?? [],
+    ).filter((candidate) => !isOverridden(vetoes, candidate.posterId, candidate.kind, candidate.sourceId)),
+  );
   const rows: DesiredRow[] = [];
-  for (const posterCandidates of candidatesByPoster.values()) {
-    for (const candidate of withinCaps(posterCandidates, utcDay, FIRST_BETA_DAILY_CAP)) {
-      if (
-        !inScope([
-          [scope.climbKeys, candidate.climbKey],
-          [scope.posterIds, candidate.posterId],
-        ])
-      ) {
-        continue;
-      }
+  const candidatesByBucket = groupBy(candidates, (candidate) => earnerBucketKey(candidate.posterId, candidate.week));
+  for (const bucketCandidates of candidatesByBucket.values()) {
+    const { posterId, week } = bucketCandidates[0];
+    if (!inScope(scope, posterId, week)) {
+      continue;
+    }
+    const { config } = versionAt(isoWeekStart(week), priceVersions);
+    for (const candidate of withinWeeklyCap(bucketCandidates, compareTimedBetas, config.betaCap)) {
+      const attached = candidate.beta.attachedTick;
       const input = {
-        userId: candidate.posterId,
-        actorId: candidate.posterId,
+        userId: posterId,
+        actorId: posterId,
         sourceId: candidate.sourceId,
-        earnedAt: candidate.earnedAt,
-        ...placeFromTick(candidate.ownSend),
+        earnedAt: candidate.at,
+        bucket: week,
+        ...NO_PLACE,
+        boardType: candidate.beta.boardType,
+        climbUuid: candidate.beta.canonicalClimbUuid,
+        layoutId: attached?.layoutId ?? null,
+        boardId: attached?.boardId ?? null,
+        gymId: attached?.gymId ?? null,
+        tickUuid: attached?.tickUuid ?? null,
       };
-      rows.push(buildRow('help_first_beta', input, facts.priceVersions));
+      rows.push(buildRow(candidate.kind, input, priceFor(candidate.kind, candidate.at, priceVersions)));
     }
   }
   return sortRows(rows);

@@ -32,6 +32,7 @@ export const ROW_VALUE_COLUMNS = [
   'sourceType',
   'points',
   'earnedAt',
+  'bucket',
   'configVersion',
   'boardType',
   'layoutId',

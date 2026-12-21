@@ -1,64 +1,55 @@
 /**
- * Guards: pure predicates over facts. Every planner runs the shared guards
- * first, then its kind guards. Guarded activity writes no row. Plan 5.3.
+ * Guards: pure predicates over facts, and the deterministic caps. A guard may
+ * decide whether a fact is real or usable, as the science assumes upstream;
+ * it may never change what the science pays a real fact
+ * (`science-alignment.md` section 3). The #8409 age gate, catch-up batches,
+ * sender diversity, pair caps, daily rating cap, same-value streak, first-beta
+ * daily cap, beta own-send gate and referral vesting are gone.
  */
-import { climbSourceId, type ContributionKind } from './kinds';
-import { compareTicks, compareTimeThenKey, DAY_MS, utcDay, utcMonth } from './time';
-import type { AccountFact, BetaFact, ClimbFact, ContentAudience, ContributionOverride, TickFact } from './types';
+import type { ContributionKind } from './kinds';
+import { comparePickOrder } from './time';
+import type { BetaFact, ClimbFact, ContentAudience, ContributionOverride, GradeSource, TickFact } from './types';
 
-/** Shared age gate: a fact counts only from 14 days after each account's `created_at`. */
-export const ACCOUNT_AGE_GATE_DAYS = 14;
-/** Catch-up batch: this many native sends… */
-export const CATCH_UP_MIN_SENDS = 8;
-/** …within this span of server `created_at`, with `climbed_at` spanning under it too (or day precision). */
-export const CATCH_UP_WINDOW_MS = 120_000;
-/** A sender counts once they have sent Boardsesh climbs by this many setters. */
-export const SENDER_DIVERSITY_SETTERS = 3;
-/** Counted climbs per (sender, setter) pair per server UTC month… */
-export const SETTER_PAIR_MONTH_CAP = 5;
-/** …and for life. */
-export const SETTER_PAIR_LIFETIME_CAP = 20;
-/** Senders ranked by their first send who get `setting_early`. */
-export const SETTING_EARLY_RANKS = 10;
-/** `setting_star` needs this many stars on the sender's latest send. */
-export const SETTING_STAR_MIN_QUALITY = 4;
-/** Rated sends per rater per server UTC day that can earn. */
-export const RATING_DAILY_CAP = 10;
-/** A rated send earns nothing while this many rated sends before it all share one value. */
-export const RATING_SAME_VALUE_STREAK = 20;
-/** `help_rating_scarce` while the climb-angle had fewer than this many earlier rated sends. */
+/** A rating dimension is scarce while fewer than this many distinct other raters came first (`users.sql:127-128`). */
 export const RATING_SCARCE_BELOW = 10;
-/** First-beta rows per poster per server UTC day. */
-export const FIRST_BETA_DAILY_CAP = 2;
-/** Referral vesting: this many qualifying rows… */
-export const REFERRAL_MIN_QUALIFYING_ROWS = 3;
-/** …on this many server UTC days. */
-export const REFERRAL_MIN_DAYS = 2;
-/** Codex's privacy floor: referral rows vest only from this many counted signups. */
-export const REFERRAL_SIGNUP_FLOOR = 5;
-/** Vested referral rows per inviter per server UTC month. */
-export const REFERRAL_MONTHLY_CAP = 10;
+/** `help_beta_wanted` needs this many distinct senders before the video (`users.sql:158`). */
+export const BETA_WANTED_MIN_SENDERS = 5;
+/** Senders ranked 1 to this earn their setter `setting_early`. */
+export const SETTING_EARLY_RANKS = 10;
+/** Senders past this rank earn their setter nothing (`users.sql:182`). */
+export const SETTING_LAST_RANK = 50;
+/** Codex's privacy floor: community points show only from this many counted signups. Display only. */
+export const REFERRAL_DISPLAY_FLOOR = 5;
 
-// ── Shared guards ────────────────────────────────────────────────────────────
+// ── Facts ────────────────────────────────────────────────────────────────────
 
-export function ageGateEndsAt(account: AccountFact): Date {
-  return new Date(account.createdAt.getTime() + ACCOUNT_AGE_GATE_DAYS * DAY_MS);
+/**
+ * Which ticks become `contribution_tick_facts` rows: native ticks of any
+ * status, plus non-native sends (they only block first sends), never a
+ * Kilter-detached tick (`users.sql:30,68`).
+ */
+export function isContributionFactTick(tick: {
+  origin: string;
+  status: string;
+  kilterDetachedAt: Date | null;
+}): boolean {
+  if (tick.kilterDetachedAt !== null) {
+    return false;
+  }
+  return tick.origin === 'native' || tick.status === 'send' || tick.status === 'flash';
 }
 
-/** Strict: `at` must be at least 14 days after `created_at`. A missing (deleted) account fails. */
-export function isAccountOldEnough(account: AccountFact | undefined, at: Date): boolean {
-  return account !== undefined && at.getTime() >= ageGateEndsAt(account).getTime();
-}
+// ── Shared eligibility (1.2) ─────────────────────────────────────────────────
 
-/** Only one climber per side: the sender is not the setter, the rater not the setter, the referred not the referrer. */
+/** Only one climber per side: the sender is not the setter, the poster not the setter. */
 export function isNotSelf(contributorId: string, ownerId: string | null): boolean {
   return contributorId !== ownerId;
 }
 
 /**
- * The shared climb filter: not a draft, listed, not hidden, not a spray wall.
- * `publicClimbCondition` ignores `is_hidden`, and spray climbs are listed, so
- * this is its own rule.
+ * The climb filter: not a draft, listed, not hidden, not a spray wall
+ * (`users.sql:33-34`). `publicClimbCondition` ignores `is_hidden`, and spray
+ * climbs are listed, so this is its own rule.
  */
 export function passesClimbFilter(climb: ClimbFact | undefined): climb is ClimbFact {
   return (
@@ -70,182 +61,155 @@ export function passesClimbFilter(climb: ClimbFact | undefined): climb is ClimbF
   );
 }
 
+/** Only `only_me` never earns. Followers-only content earns (deviation D1). */
 export function isVisibleAudience(audience: ContentAudience | null): boolean {
   return audience !== 'only_me';
 }
 
-/** A native flash or send, whatever its audience. */
-export function isNativeSend(tick: TickFact): boolean {
-  return tick.origin === 'native' && (tick.status === 'flash' || tick.status === 'send');
+export function isSend(tick: Pick<TickFact, 'status'>): boolean {
+  return tick.status === 'flash' || tick.status === 'send';
+}
+
+/** A native tick of any status whose audience is not `only_me`: it may earn. */
+export function isEligibleTick(tick: TickFact): boolean {
+  return tick.origin === 'native' && isVisibleAudience(tick.audience);
 }
 
 /** A native flash or send whose audience is not `only_me`. */
 export function isCountedSend(tick: TickFact): boolean {
-  return isNativeSend(tick) && isVisibleAudience(tick.audience);
+  return isEligibleTick(tick) && isSend(tick);
 }
 
-export type SharedGuardInput = {
-  accountsById: ReadonlyMap<string, AccountFact>;
-  /** Earner and actor; each must pass the age gate at `at`. */
-  accountIds: readonly string[];
-  /** The climber doing the thing, and the climber they must not be. */
-  contributorId: string;
-  ownerId: string | null;
-  /** The fact's server time. */
-  at: Date;
-  climb: ClimbFact | undefined;
-  audiences: readonly (ContentAudience | null)[];
-};
-
-/** The shared guard set every planner calls first. */
-export function passesSharedGuards(input: SharedGuardInput): boolean {
-  return (
-    input.accountIds.every((accountId) => isAccountOldEnough(input.accountsById.get(accountId), input.at)) &&
-    isNotSelf(input.contributorId, input.ownerId) &&
-    passesClimbFilter(input.climb) &&
-    input.audiences.every(isVisibleAudience)
-  );
+/** A counted send carrying a quality opinion (1-5 stars). */
+export function hasQualityOpinion(tick: TickFact): boolean {
+  return isCountedSend(tick) && tick.quality !== null && tick.quality >= 1 && tick.quality <= 5;
 }
 
-// ── Setting guards ───────────────────────────────────────────────────────────
+/** A counted send carrying a grade opinion. */
+export function hasGradeOpinion(tick: TickFact): boolean {
+  return isCountedSend(tick) && tick.difficulty !== null;
+}
+
+/** `rated` everywhere in the DAG: the tick carries a quality or a grade opinion. */
+export function isRated(tick: Pick<TickFact, 'quality' | 'difficulty'>): boolean {
+  return tick.quality !== null || tick.difficulty !== null;
+}
+
+// ── First send (1.3) ─────────────────────────────────────────────────────────
 
 /**
- * Tick uuids in a catch-up batch: 8 or more native sends within 120 s of
- * server `created_at` whose `climbed_at` values span under 120 s or include a
- * day-precision value. Every window starting at a send is checked, and inside
- * it any 8 sends whose `climbed_at` fall within 120 s form a batch, so one
- * outlier can't hide one. The answer depends only on the sender's facts.
+ * A climber's first send of a canonical climb: the earliest of their sends
+ * there by pick order `(climbed_at, ticks.id)`, whatever its origin or
+ * audience. Exactly one, as in `first_sends` (`users.sql:70-73`).
  */
-export function catchUpBatchTickUuids(senderTicks: readonly TickFact[]): Set<string> {
-  const sends = senderTicks.filter(isNativeSend).sort(compareTicks);
-  const batchTickUuids = new Set<string>();
-  let windowEnd = -1;
-  for (let windowStart = 0; windowStart < sends.length; windowStart++) {
-    windowEnd = Math.max(windowEnd, windowStart);
-    const startMs = sends[windowStart].createdAt.getTime();
-    while (windowEnd + 1 < sends.length && sends[windowEnd + 1].createdAt.getTime() - startMs <= CATCH_UP_WINDOW_MS) {
-      windowEnd++;
-    }
-    const windowSends = sends.slice(windowStart, windowEnd + 1);
-    if (windowSends.length < CATCH_UP_MIN_SENDS) {
-      continue;
-    }
-    const batchSends = windowSends.some((send) => send.precision === 'day')
-      ? windowSends
-      : sendsWithCloseClimbedAt(windowSends);
-    for (const send of batchSends) {
-      batchTickUuids.add(send.tickUuid);
+export function firstSendOf(climberTicksOnClimb: readonly TickFact[]): TickFact | undefined {
+  let first: TickFact | undefined;
+  for (const tick of climberTicksOnClimb) {
+    if (isSend(tick) && (!first || comparePickOrder(tick, first) < 0)) {
+      first = tick;
     }
   }
-  return batchTickUuids;
+  return first;
 }
 
-/** Sends in any run of 8 whose `climbed_at` values span under 120 s. */
-function sendsWithCloseClimbedAt(windowSends: readonly TickFact[]): TickFact[] {
-  const byClimbedAt = [...windowSends].sort(
-    (left, right) => left.climbedAt.getTime() - right.climbedAt.getTime() || compareTicks(left, right),
-  );
-  const closeSends = new Set<TickFact>();
-  for (let runStart = 0; runStart + CATCH_UP_MIN_SENDS <= byClimbedAt.length; runStart++) {
-    const runEnd = runStart + CATCH_UP_MIN_SENDS - 1;
-    const climbedSpan = byClimbedAt[runEnd].climbedAt.getTime() - byClimbedAt[runStart].climbedAt.getTime();
-    if (climbedSpan < CATCH_UP_WINDOW_MS) {
-      byClimbedAt.slice(runStart, runEnd + 1).forEach((send) => closeSends.add(send));
-    }
-  }
-  return [...closeSends];
+/** True when `tick` is that first send. A private or imported earlier send blocks a later one. */
+export function isFirstSend(tick: TickFact, climberTicksOnClimb: readonly TickFact[]): boolean {
+  return firstSendOf(climberTicksOnClimb)?.tickId === tick.tickId;
 }
 
-/**
- * When a sender starts counting: the server time of their native send that
- * reaches Boardsesh climbs by 3 different setters (their own climbs excluded),
- * over all their sends whatever the climb's state. Null while below 3.
- */
-export function senderDiversityVestsAt(
-  senderTicks: readonly TickFact[],
-  climbsByKey: ReadonlyMap<string, ClimbFact>,
-): Date | null {
-  const setterIds = new Set<string>();
-  for (const send of senderTicks.filter(isNativeSend).sort(compareTicks)) {
-    const setterId = climbsByKey.get(climbSourceId(send.boardType, send.climbUuid))?.setterId;
-    if (!setterId || setterId === send.userId) {
-      continue;
-    }
-    setterIds.add(setterId);
-    if (setterIds.size >= SENDER_DIVERSITY_SETTERS) {
-      return send.createdAt;
-    }
-  }
-  return null;
-}
+// ── Deterministic caps (1.4) ─────────────────────────────────────────────────
 
-export type CapCandidate = { earnedAt: Date; tieKey: string };
-
-/**
- * Keep the candidates within a per-bucket cap and an optional lifetime cap,
- * walking them by `earnedAt` then `tieKey`. Only kept candidates use up a cap.
- */
-export function withinCaps<Candidate extends CapCandidate>(
+/** The first `cap` candidates in the given total order. Callers drop vetoed candidates first. */
+export function withinWeeklyCap<Candidate>(
   candidates: readonly Candidate[],
-  bucketOf: (earnedAt: Date) => string,
-  bucketCap: number,
-  lifetimeCap = Number.POSITIVE_INFINITY,
+  compare: (left: Candidate, right: Candidate) => number,
+  cap: number,
 ): Candidate[] {
-  const ordered = [...candidates].sort((left, right) =>
-    compareTimeThenKey(left.earnedAt, left.tieKey, right.earnedAt, right.tieKey),
-  );
-  const keptPerBucket = new Map<string, number>();
+  return [...candidates].sort(compare).slice(0, Math.max(0, cap));
+}
+
+/**
+ * A points cap (setting only): walk the ranked candidates, pay
+ * `min(points, cap − paid)` and drop any left at 0. Reproduces the science's
+ * `min(cap, total)` (`model.py:288-292`).
+ */
+export function withinPointsCap<Candidate extends { points: number }>(
+  candidates: readonly Candidate[],
+  compare: (left: Candidate, right: Candidate) => number,
+  cap: number,
+): Candidate[] {
+  let paid = 0;
   const kept: Candidate[] = [];
-  for (const candidate of ordered) {
-    const bucket = bucketOf(candidate.earnedAt);
-    const bucketCount = keptPerBucket.get(bucket) ?? 0;
-    if (bucketCount >= bucketCap || kept.length >= lifetimeCap) {
-      continue;
+  for (const candidate of [...candidates].sort(compare)) {
+    const points = Math.min(candidate.points, Math.max(0, cap - paid));
+    if (points > 0) {
+      kept.push({ ...candidate, points });
+      paid += points;
     }
-    keptPerBucket.set(bucket, bucketCount + 1);
-    kept.push(candidate);
   }
   return kept;
 }
 
-/** The setter caps: 5 counted climbs per (sender, setter) per server UTC month, 20 for life. */
-export function withinSetterPairCaps<Candidate extends CapCandidate>(
-  pairCandidates: readonly Candidate[],
-): Candidate[] {
-  return withinCaps(pairCandidates, utcMonth, SETTER_PAIR_MONTH_CAP, SETTER_PAIR_LIFETIME_CAP);
+// ── Strength grade (2.1.1) ───────────────────────────────────────────────────
+
+/** The grade inputs at one canonical climb and angle, as the fact reader finds them. */
+export type GradeInputs = {
+  boardType: string;
+  /** `board_climb_grades.local_grade`. */
+  localGrade: number | null;
+  /** `board_climb_grades.confidence`. */
+  confidence: string | null;
+  /** `board_climb_stats.benchmark_difficulty` (may be `NaN`). */
+  benchmarkDifficulty: number | null;
+};
+
+/**
+ * The trusted difficulty and where it came from: a confirmed or provisional
+ * crowd grade, else (MoonBoard only) a real catalogue benchmark. `NaN`,
+ * zero and negative benchmarks are not real (`realBenchmarkCondition`, D11).
+ */
+export function trustedDifficulty(inputs: GradeInputs): { difficulty: number; source: GradeSource } | null {
+  const crowdTrusted = inputs.confidence === 'confirmed' || inputs.confidence === 'provisional';
+  if (crowdTrusted && inputs.localGrade !== null && Number.isFinite(inputs.localGrade)) {
+    return { difficulty: inputs.localGrade, source: 'crowd' };
+  }
+  const benchmark = inputs.benchmarkDifficulty;
+  if (inputs.boardType === 'moonboard' && benchmark !== null && Number.isFinite(benchmark) && benchmark > 0) {
+    return { difficulty: benchmark, source: 'catalogue' };
+  }
+  return null;
 }
 
-// ── Rating guards ────────────────────────────────────────────────────────────
+const V_GRADE = /\/V(\d+)/;
 
-/** A rated send that counts toward the daily cap, the streak and scarcity. Climb state never matters here. */
-export function isRatedSend(tick: TickFact): boolean {
-  return isCountedSend(tick) && tick.quality !== null;
+/** The V number in a `board_difficulty_grades.boulder_name` such as `6a/V3`; null when unmapped. */
+export function vGradeOf(boulderName: string | null): number | null {
+  const match = boulderName ? V_GRADE.exec(boulderName) : null;
+  return match ? Number(match[1]) : null;
+}
+
+/** `least(5, greatest(0, floor(V / 2)))`; 0 when there is no V grade. */
+export function gradeBonusForV(vGrade: number | null): number {
+  return vGrade === null ? 0 : Math.min(5, Math.max(0, Math.floor(vGrade / 2)));
 }
 
 /**
- * Tick uuids of a rater's rated sends that can't earn: past the 10th rated
- * send of their server UTC day, or with the 20 rated sends before them all
- * sharing one value.
+ * The strength grade at one climb and angle. `boulderNameAt` looks up
+ * `board_difficulty_grades.boulder_name` at `round(difficulty)` for the board.
  */
-export function ratingWindowBlockedTickUuids(raterTicks: readonly TickFact[]): Set<string> {
-  const ratedSends = raterTicks.filter(isRatedSend).sort(compareTicks);
-  const blockedTickUuids = new Set<string>();
-  const ratedPerDay = new Map<string, number>();
-  ratedSends.forEach((ratedSend, index) => {
-    const day = utcDay(ratedSend.createdAt);
-    const indexInDay = ratedPerDay.get(day) ?? 0;
-    ratedPerDay.set(day, indexInDay + 1);
-    const pastDailyCap = indexInDay >= RATING_DAILY_CAP;
-    const previous = index >= RATING_SAME_VALUE_STREAK ? ratedSends.slice(index - RATING_SAME_VALUE_STREAK, index) : [];
-    const sameValueStreak = previous.length > 0 && previous.every((earlier) => earlier.quality === previous[0].quality);
-    if (pastDailyCap || sameValueStreak) {
-      blockedTickUuids.add(ratedSend.tickUuid);
-    }
-  });
-  return blockedTickUuids;
+export function strengthGradeFor(
+  inputs: GradeInputs,
+  boulderNameAt: (boardType: string, difficulty: number) => string | null,
+): { gradeBonus: number; gradeSource: GradeSource } {
+  const trusted = trustedDifficulty(inputs);
+  if (!trusted) {
+    return { gradeBonus: 0, gradeSource: 'none' };
+  }
+  const vGrade = vGradeOf(boulderNameAt(inputs.boardType, Math.round(trusted.difficulty)));
+  return { gradeBonus: gradeBonusForV(vGrade), gradeSource: vGrade === null ? 'none' : trusted.source };
 }
 
-// ── First-beta guards ────────────────────────────────────────────────────────
+// ── Beta (2.2.3) ─────────────────────────────────────────────────────────────
 
 /** A parsed `board_beta_links.created_at`: the instant, plus microseconds for ordering. */
 export type BetaTimestamp = { at: Date; epochMicros: number };
@@ -278,41 +242,36 @@ export function parseBetaTimestamp(stored: string | null): BetaTimestamp | null 
 }
 
 /**
- * Only verified identities compete for first beta: Aurora rows, and Instagram
- * rows that passed `validateInstagramBetaLink` (thumbnail or username set).
- * `raw:` and TikTok rows neither earn nor block.
+ * Verified video identity (kept guard 10): Aurora rows, and Instagram rows
+ * that passed `validateInstagramBetaLink` (thumbnail or username set).
+ * `raw:` and TikTok rows can't earn, but they still block "first".
  */
-export function isVerifiedBeta(beta: BetaFact): boolean {
-  if (beta.origin === 'aurora') {
+export function isVerifiedBetaLink(link: {
+  origin: 'aurora' | 'user';
+  videoIdentity: string | null;
+  thumbnail: string | null;
+  foreignUsername: string | null;
+}): boolean {
+  if (link.origin === 'aurora') {
     return true;
   }
-  const isInstagram = beta.videoIdentity?.startsWith('instagram:') ?? false;
-  return isInstagram && (Boolean(beta.thumbnail) || Boolean(beta.foreignUsername));
+  const isInstagram = link.videoIdentity?.startsWith('instagram:') ?? false;
+  return isInstagram && (Boolean(link.thumbnail) || Boolean(link.foreignUsername));
 }
 
-/** The audience legs of `betaPrivacyCondition`: the beta and its attached tick are not `only_me`. */
+/** The beta and its attached tick are not `only_me` (deviation D5). */
 export function isBetaVisible(beta: BetaFact): boolean {
-  return isVisibleAudience(beta.audience) && isVisibleAudience(beta.tickAudience);
+  return isVisibleAudience(beta.audience) && isVisibleAudience(beta.attachedTick?.audience ?? null);
 }
 
-// ── Referral guards ──────────────────────────────────────────────────────────
+/** A row competes for "first" unless it is unlisted (`is_listed IS DISTINCT FROM false`). */
+export function isCompetingBeta(beta: BetaFact): boolean {
+  return beta.isListed !== false;
+}
 
-/**
- * When an invitee's qualifying rows first reach 3 rows on 2 different server
- * UTC days: the `earned_at` of the row that completes both. Null before.
- */
-export function referralVestsAt(qualifyingRows: readonly CapCandidate[]): Date | null {
-  const ordered = [...qualifyingRows].sort((left, right) =>
-    compareTimeThenKey(left.earnedAt, left.tieKey, right.earnedAt, right.tieKey),
-  );
-  const days = new Set<string>();
-  for (const [index, row] of ordered.entries()) {
-    days.add(utcDay(row.earnedAt));
-    if (index + 1 >= REFERRAL_MIN_QUALIFYING_ROWS && days.size >= REFERRAL_MIN_DAYS) {
-      return row.earnedAt;
-    }
-  }
-  return null;
+/** Equal angles, or either angle null (`users.sql:153`). */
+export function anglesCompatible(left: number | null, right: number | null): boolean {
+  return left === null || right === null || left === right;
 }
 
 // ── Admin vetoes ─────────────────────────────────────────────────────────────
@@ -326,6 +285,7 @@ export function overrideSet(overrides: readonly ContributionOverride[] = []): Re
   return new Set(overrides.map((override) => overrideKey(override.userId, override.kind, override.sourceId)));
 }
 
+/** A veto drops a candidate before cap ranking and frees its cap slot, nothing else. */
 export function isOverridden(
   vetoes: ReadonlySet<string>,
   userId: string,

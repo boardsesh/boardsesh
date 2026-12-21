@@ -3,32 +3,24 @@
  *
  * The planners are pure functions of these facts. The backend worker reads
  * them from Postgres (`contribution_tick_facts`, `board_climbs`,
- * `board_beta_links`, `content_privacy`, `users`, `referrals`) and hands them
- * over; nothing in this package does I/O. Every time is the server's time.
+ * `board_climb_grades`, `board_beta_links`, `content_privacy`, `referrals`)
+ * and hands them over; nothing in this package does I/O. Every climb is the
+ * canonical climb, resolved through `board_climb_aliases`.
  */
 import type { ContributionCategory, ContributionKind, ContributionSourceType } from './kinds';
 
 /** `content_privacy.audience` for a tick or a beta row. A row with no privacy row reads as `public`. */
 export type ContentAudience = 'public' | 'followers' | 'only_me';
 
-/** `boardsesh_ticks.origin`. Only `native` ticks earn. */
+/** `boardsesh_ticks.origin`. Only `native` ticks earn; other sends only block first sends. */
 export type TickOrigin = 'native' | 'aurora_pull' | 'kilter_pull' | 'json_import' | 'moonboard_import';
 
 export type TickStatus = 'flash' | 'send' | 'attempt';
 
-/** `boardsesh_ticks.reporting_time_precision`. Null for ticks written before 0338. */
-export type TickTimePrecision = 'instant' | 'day' | null;
-
-/** One account. A missing account (deleted) fails every guard that needs it. */
-export type AccountFact = {
-  userId: string;
-  /** `users.created_at`, server time. */
-  createdAt: Date;
-};
-
-/** One `board_climbs` row. */
+/** One `board_climbs` row of a canonical climb. */
 export type ClimbFact = {
   boardType: string;
+  /** The canonical climb's uuid. */
   climbUuid: string;
   /** `board_climbs.user_id`: the Boardsesh author. Null for Aurora- and Kilter-set climbs. */
   setterId: string | null;
@@ -37,12 +29,21 @@ export type ClimbFact = {
   isHidden: boolean | null;
 };
 
-/** One `contribution_tick_facts` row: a tick plus its audience. */
+/**
+ * One `contribution_tick_facts` row: a native tick of any status, or a
+ * non-native send kept as a first-send blocker. Kilter-detached ticks are
+ * never facts (`isContributionFactTick`).
+ */
 export type TickFact = {
+  /** `boardsesh_ticks.id`: the last tie-break of both tick orders. */
+  tickId: number;
   tickUuid: string;
   userId: string;
   boardType: string;
+  /** The tick's own `climb_uuid`, possibly an alias. */
   climbUuid: string;
+  /** The alias-resolved climb every rule and key uses. */
+  canonicalClimbUuid: string;
   layoutId: number | null;
   /** `reporting_board_id` at acceptance. */
   boardId: number | null;
@@ -53,44 +54,74 @@ export type TickFact = {
   origin: TickOrigin;
   /** 1-5 stars, null when the climber gave none. */
   quality: number | null;
-  /** Server `created_at`: the only time caps, buckets, age gates and `earned_at` read. */
+  /** The climber's grade opinion, null when they gave none. */
+  difficulty: number | null;
+  /** Server `created_at`: `earned_at`, cap buckets and the rank inside a cap. */
   createdAt: Date;
-  /** Client `climbed_at`: a display label and one input to the catch-up rule, nothing else. */
+  /** Client `climbed_at` in UTC: only picks which tick counts (pick order). */
   climbedAt: Date;
-  precision: TickTimePrecision;
   audience: ContentAudience;
 };
 
-/** Where a beta row came from: an Aurora sync, or a Boardsesh user attaching it. */
-export type BetaOrigin = 'aurora' | 'user';
+/** Where a strength grade came from (`science-alignment.md` 2.1.1). */
+export type GradeSource = 'crowd' | 'catalogue' | 'none';
 
-/** One `board_beta_links` row with the audience of the row and of its attached tick. */
-export type BetaFact = {
+/**
+ * The current grade at a canonical climb and angle, read at plan time.
+ * Never stored on facts: a grade change replans through `grade:` keys.
+ */
+export type ClimbGrade = {
   boardType: string;
   climbUuid: string;
-  /** Part of the primary key; the last tie-break when two rows share a time. */
-  link: string;
-  origin: BetaOrigin;
-  /** `created_at` as stored: ISO for native rows, `YYYY-MM-DD HH:MM:SS.ffffff` (UTC) for Aurora rows. */
-  createdAt: string | null;
-  createdByUserId: string | null;
-  tickUuid: string | null;
-  /** `betaLinkIdentity(link)`: `instagram:…`, `tiktok:…` or `raw:…`. */
-  videoIdentity: string | null;
-  thumbnail: string | null;
-  foreignUsername: string | null;
-  audience: ContentAudience;
-  /** Audience of the attached tick, null when no tick is attached. */
-  tickAudience: ContentAudience | null;
+  angle: number;
+  /** `least(5, greatest(0, floor(V / 2)))`; 0 when there is no trusted, mapped grade. */
+  gradeBonus: number;
+  gradeSource: GradeSource;
 };
 
-/** One `referrals` row (Codex's table, #8934). */
+/** The tick a beta row is attached to: its place and its audience. */
+export type BetaAttachedTick = {
+  tickUuid: string;
+  layoutId: number | null;
+  boardId: number | null;
+  gymId: number | null;
+  audience: ContentAudience;
+};
+
+/** One `board_beta_links` row. Every row on a member of the canonical climb is a fact, earning or not. */
+export type BetaFact = {
+  boardType: string;
+  /** The row's own `climb_uuid`, possibly an alias. */
+  climbUuid: string;
+  canonicalClimbUuid: string;
+  /** Part of the primary key and the last tie-break of beta order. */
+  link: string;
+  /** Null when the video is for every angle. */
+  angle: number | null;
+  /** `is_listed`. Only `false` takes a row out of the competition. */
+  isListed: boolean | null;
+  /** `created_at` as stored: ISO for native rows, `YYYY-MM-DD HH:MM:SS.ffffff` (UTC) for Aurora rows. Parsed by the planner. */
+  createdAt: string | null;
+  createdByUserId: string | null;
+  /** `betaLinkIdentity(link)`: `instagram:…`, `tiktok:…` or `raw:…`. */
+  videoIdentity: string | null;
+  /** `isVerifiedBetaLink`: an Aurora row, or an Instagram row that passed validation. Only verified rows earn. */
+  verified: boolean;
+  audience: ContentAudience;
+  attachedTick: BetaAttachedTick | null;
+};
+
+/** One `referrals` row (Codex's table, #8934). The ledger never recomputes its signals. */
 export type ReferralFact = {
   referredUserId: string;
   referrerId: string;
-  /** Equal to the referred account's `users.created_at`. */
+  /** Server time: the referred account's `users.created_at`. */
   signedUpAt: Date;
   excluded: boolean;
+  /** `activated_at IS NOT NULL`. */
+  activated: boolean;
+  /** `retained_at IS NOT NULL`. */
+  retained: boolean;
 };
 
 /** One `contribution_overrides` row: an admin veto that survives a rebuild. */
@@ -129,12 +160,15 @@ export type DesiredRow = {
   sourceId: string;
   points: number;
   earnedAt: Date;
+  /** The cap bucket: `YYYY-Www`, `YYYY-MM`, or `none` for a kind with no cap. */
+  bucket: string;
   configVersion: number;
   /** Place copied from the causing tick. All null for community rows. */
   boardType: string | null;
   layoutId: number | null;
   boardId: number | null;
   gymId: number | null;
+  /** The canonical climb. */
   climbUuid: string | null;
   tickUuid: string | null;
 };

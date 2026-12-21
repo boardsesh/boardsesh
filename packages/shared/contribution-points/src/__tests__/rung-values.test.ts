@@ -1,92 +1,174 @@
 import { describe, expect, it } from 'vitest';
-import { LIVE_CONTRIBUTION_KINDS, CONTRIBUTION_KINDS, COMMUNITY_BUILDER, isContributionKind } from '../kinds';
+import {
+  CONTRIBUTION_KIND_FAMILIES,
+  CONTRIBUTION_KINDS,
+  COMMUNITY_BUILDER,
+  countsTowardKarma,
+  isContributionKind,
+  kindFamilyOf,
+  LIVE_CONTRIBUTION_KINDS,
+  parseWeekSourceId,
+  weekSourceId,
+} from '../kinds';
 import { planRatingRows } from '../planners/rating';
-import { rungFloor, rungFor } from '../rung';
-import { CONTRIBUTION_PRICE_VERSIONS, priceFor, valuesAt, type ContributionPriceVersion } from '../values';
-import { accounts, climb, NOON, tick } from './fixtures';
+import { displayedTotals, rungFloor, rungFor, showsReferrals } from '../rung';
+import {
+  CONTRIBUTION_PRICE_VERSIONS,
+  priceFor,
+  SCIENCE_REWARD_CONFIG,
+  strengthPoints,
+  strengthPriceFor,
+  versionAt,
+  type ContributionPriceVersion,
+  type FlatPricedKind,
+} from '../values';
+import { climb, NOON, tick } from './fixtures';
 
-describe('rung curve', () => {
-  it('follows the geometric ladder, then ×2.25', () => {
+describe('rung ladder (provisional, science-alignment.md section 5)', () => {
+  it('follows the table, then doubles', () => {
     expect(Array.from({ length: 12 }, (_, index) => rungFloor(index + 1))).toEqual([
-      10, 40, 100, 250, 600, 1500, 3500, 8000, 18_000, 40_500, 91_125, 205_031,
+      25, 60, 125, 250, 500, 1000, 2000, 4000, 8000, 16_000, 32_000, 64_000,
     ]);
+    expect(() => rungFloor(0)).toThrow();
   });
 
-  it('has no rung below 10 points', () => {
-    expect(rungFor(0)).toEqual({ rung: null, floor: null, next: 10 });
-    expect(rungFor(9)).toEqual({ rung: null, floor: null, next: 10 });
-    expect(rungFor(10)).toEqual({ rung: 1, floor: 10, next: 40 });
+  it('has no rung below 25 points; a floor is the first point of its rung', () => {
+    expect(rungFor(24)).toEqual({ rung: null, floor: null, next: 25 });
+    expect(rungFor(25)).toEqual({ rung: 1, floor: 25, next: 60 });
+    expect(rungFor(7999).rung).toBe(8);
+    expect(rungFor(8000).rung).toBe(9);
   });
 
-  it('260 points is Rung 4 with 340 to Rung 5', () => {
-    const standing = rungFor(260);
-    expect(standing).toEqual({ rung: 4, floor: 250, next: 600 });
-    expect(standing.next - 260).toBe(340);
-  });
-
-  it('a floor is the first point of its rung', () => {
-    expect(rungFor(17_999).rung).toBe(8);
-    expect(rungFor(18_000).rung).toBe(9);
-    expect(rungFor(40_500).rung).toBe(10);
+  it('the median week (29) is Rung 1; sustained p90 for six weeks (546) is Rung 5', () => {
+    expect(rungFor(29).rung).toBe(1);
+    expect(rungFor(91 * 6).rung).toBe(5);
   });
 });
 
-describe('price by date', () => {
-  const versions: ContributionPriceVersion[] = [
-    CONTRIBUTION_PRICE_VERSIONS[0],
-    {
-      version: 2,
-      from: new Date('2026-07-01T00:00:00Z'),
-      values: { ...CONTRIBUTION_PRICE_VERSIONS[0].values, help_rating: 3 },
-    },
-  ];
+describe('referral display floor (4.4, D9)', () => {
+  const totals = { lifetimePoints: 190, climbingPoints: 100, settingPoints: 20, helpPoints: 40, communityPoints: 30 };
 
-  it('prices a row by the version in force at its earned_at', () => {
-    expect(valuesAt(new Date('2026-06-30T23:59:59Z'), versions).version).toBe(1);
-    expect(valuesAt(new Date('2026-07-01T00:00:00Z'), versions).version).toBe(2);
-    expect(priceFor('help_rating', new Date('2026-07-02T00:00:00Z'), versions)).toEqual({
-      points: 3,
-      configVersion: 2,
+  it('leaves community points out of every displayed figure below 5 counted signups', () => {
+    expect(showsReferrals(4)).toBe(false);
+    expect(displayedTotals(totals, 4)).toEqual({ ...totals, lifetimePoints: 160, communityPoints: 0 });
+  });
+
+  it('shows them from 5, and hides them again below 5 without revoking', () => {
+    expect(displayedTotals(totals, 5)).toEqual(totals);
+    expect(displayedTotals(totals, 3)).toEqual(displayedTotals(totals, 4));
+  });
+});
+
+describe('config', () => {
+  it('ships selected-configuration.json key for key as version 1 from the epoch', () => {
+    expect(CONTRIBUTION_PRICE_VERSIONS).toEqual([{ version: 1, from: new Date(0), config: SCIENCE_REWARD_CONFIG }]);
+    expect(SCIENCE_REWARD_CONFIG).toEqual({
+      ratingFieldPoints: 2,
+      scarcityBonus: 1,
+      sendPoints: 5,
+      participationPoints: 5,
+      sendCap: 30,
+      strengthCap: 10,
+      strengthBonusCap: 5,
+      includeCatalogueFallback: true,
+      ratingBundleCap: 30,
+      notePoints: 4,
+      noteCap: 10,
+      feedbackPoints: 10,
+      helpfulFeedbackBonus: 2,
+      retestPoints: 5,
+      feedbackSlotCap: 5,
+      betaFirstPoints: 20,
+      betaWantedPoints: 30,
+      betaAlternativePoints: 10,
+      betaCap: 3,
+      setterEarlyPoints: 3,
+      setterLaterPoints: 1,
+      setterWeeklyCap: 50,
+      referralActivationPoints: 10,
+      referralRetentionPoints: 20,
+      referralMonthlyCap: 3,
     });
   });
 
-  it('a retune leaves earlier rows at their old price', () => {
-    const facts = (createdAt: Date) => ({
-      climbs: [climb()],
-      ticks: [tick({ userId: 'rater', quality: 4, createdAt })],
-      accounts: accounts('rater'),
-      priceVersions: versions,
-    });
-    const [juneRow] = planRatingRows(facts(NOON)).filter((row) => row.kind === 'help_rating');
-    const [julyRow] = planRatingRows(facts(new Date('2026-07-10T12:00:00Z'))).filter(
-      (row) => row.kind === 'help_rating',
-    );
-    expect(juneRow).toMatchObject({ points: 1, configVersion: 1 });
-    expect(julyRow).toMatchObject({ points: 3, configVersion: 2 });
-  });
-
-  it('ships the starting values from plan 5.3', () => {
-    expect(valuesAt(NOON).values).toEqual({
-      setting_send: 2,
+  it('prices every flat kind from its config key', () => {
+    const expected: Record<FlatPricedKind, number> = {
+      climb_participation: 5,
+      climb_first_send: 5,
+      help_rating_quality: 2,
+      help_rating_grade: 2,
+      help_rating_quality_scarce: 1,
+      help_rating_grade_scarce: 1,
+      help_beta_first: 20,
+      help_beta_wanted: 30,
+      help_beta_alternative: 10,
       setting_early: 3,
-      setting_star: 2,
-      help_first_beta: 10,
-      help_rating: 1,
-      help_rating_scarce: 1,
-      community_referral: 10,
-    });
+      setting_later: 1,
+      community_referral_activation: 10,
+      community_referral_retention: 20,
+    };
+    for (const [kind, points] of Object.entries(expected)) {
+      expect(priceFor(kind as FlatPricedKind, NOON)).toEqual({ points, configVersion: 1 });
+    }
+  });
+
+  it('prices strength as min(grade_bonus, 5)', () => {
+    expect([0, 1, 5, 7].map((gradeBonus) => strengthPoints(gradeBonus, SCIENCE_REWARD_CONFIG))).toEqual([0, 1, 5, 5]);
+    expect(strengthPriceFor(3, NOON)).toEqual({ points: 3, configVersion: 1 });
+  });
+
+  it('a retune prices rows by earned_at and leaves earlier rows at their old price', () => {
+    const versions: ContributionPriceVersion[] = [
+      CONTRIBUTION_PRICE_VERSIONS[0],
+      {
+        version: 2,
+        from: new Date('2026-07-01T00:00:00Z'),
+        config: { ...SCIENCE_REWARD_CONFIG, ratingFieldPoints: 3 },
+      },
+    ];
+    expect(versionAt(new Date('2026-06-30T23:59:59Z'), versions).version).toBe(1);
+    expect(versionAt(new Date('2026-07-01T00:00:00Z'), versions).version).toBe(2);
+    const fieldRow = (createdAt: Date) =>
+      planRatingRows({ climbs: [climb()], ticks: [tick({ quality: 4, createdAt })], priceVersions: versions }).find(
+        (row) => row.kind === 'help_rating_quality',
+      );
+    expect(fieldRow(NOON)).toMatchObject({ points: 2, configVersion: 1 });
+    expect(fieldRow(new Date('2026-07-10T12:00:00Z'))).toMatchObject({ points: 3, configVersion: 2 });
+    expect(() => versionAt(NOON, [])).toThrow();
   });
 });
 
 describe('kinds', () => {
-  it('every live kind has a price, and reserved kinds are named but unpriced', () => {
+  it('families hold exactly the live kinds; reserved kinds are named but unplanned', () => {
     const live = Object.entries(CONTRIBUTION_KINDS)
       .filter(([, config]) => config.status === 'live')
       .map(([kind]) => kind);
-    expect(live).toEqual([...LIVE_CONTRIBUTION_KINDS]);
-    expect(Object.keys(valuesAt(NOON).values).sort()).toEqual([...live].sort());
-    expect(isContributionKind('help_beta_views')).toBe(true);
+    expect([...LIVE_CONTRIBUTION_KINDS].sort()).toEqual(live.sort());
+    expect(kindFamilyOf('help_note')).toBeNull();
+    expect(kindFamilyOf('setting_later')).toBe('setting');
+    for (const dropped of [
+      'setting_send',
+      'setting_star',
+      'help_beta_views',
+      'help_first_beta',
+      'community_referral',
+    ]) {
+      expect(isContributionKind(dropped)).toBe(false);
+    }
     expect(isContributionKind('toString')).toBe(false);
+  });
+
+  it('karma is the help subset: ratings, notes, feedback and beta', () => {
+    const karmaKinds = Object.keys(CONTRIBUTION_KINDS).filter((kind) =>
+      countsTowardKarma(kind as keyof typeof CONTRIBUTION_KINDS),
+    );
+    expect(karmaKinds.every((kind) => kind.startsWith('help_'))).toBe(true);
+    expect(CONTRIBUTION_KIND_FAMILIES.climbing.some((kind) => countsTowardKarma(kind))).toBe(false);
+  });
+
+  it('week source ids round-trip', () => {
+    expect(parseWeekSourceId(weekSourceId('2026-W24'))).toBe('2026-W24');
+    expect(parseWeekSourceId('kilter:climb')).toBeNull();
   });
 
   it('Community builder completes at 3', () => {

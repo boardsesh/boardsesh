@@ -1,147 +1,122 @@
 /**
- * Referral rows: `community_referral` for an inviter whose invited climber
- * starts helping. Vesting is `referral-contract.md` section 3. This is the one
- * planner that reads ledger rows: the invitees' live rows, so it runs last.
+ * Referral rows (`science-alignment.md` section 4), counted toward the rung
+ * only. Mirrors `qualify_referral_cohort` (`model.py:315-344`) on Codex's
+ * activation and retention signals (#8934, deviation D8):
+ * 1. a cohort is an inviter's non-excluded referrals signed up in one UTC month;
+ * 2. invitees whose activation row is vetoed leave the cohort (a veto frees the slot);
+ * 3. walk the cohort by (`signed_up_at`, referred user id); an activated
+ *    invitee takes a slot while fewer than 3 are taken;
+ * 4. a slot holder earns `community_referral_activation` (10) at signup + 7
+ *    days and, once retained, `community_referral_retention` (20) at signup +
+ *    28 days. The slot holds for both milestones.
+ * A row is written only once its `earned_at` is at or before the stored
+ * referral cutoff, never against the wall clock, so a rebuild equals the
+ * incremental ledger. No signup floor: the 5-signup floor is display only
+ * (`displayedTotals`, D9).
  *
- * Facts a scoped run needs: every `referrals` row of each candidate inviter,
- * the inviters' accounts, every live row of their invitees, and the climbs
- * those rows sit on (to tell the inviter's own climbs apart).
+ * Facts a scoped run of `referral_cohort:<inviter>:<month>` needs: every
+ * `referrals` row of the inviter, the vetoes and the cutoff.
  */
-import {
-  ageGateEndsAt,
-  isNotSelf,
-  isOverridden,
-  overrideSet,
-  REFERRAL_MONTHLY_CAP,
-  REFERRAL_SIGNUP_FLOOR,
-  referralVestsAt,
-  withinCaps,
-  type CapCandidate,
-} from '../guards';
-import { climbSourceId } from '../kinds';
-import { compareKeys, compareTimeThenKey, laterOf, utcMonth } from '../time';
-import type { ContributionPriceVersion } from '../values';
-import type { AccountFact, ClimbFact, ContributionOverride, DesiredRow, ReferralFact } from '../types';
-import { buildRow, inScope, sortRows } from './facts';
+import { isNotSelf, isOverridden, overrideSet } from '../guards';
+import type { LiveContributionKind } from '../kinds';
+import { compareTimeThenKey, DAY_MS, utcMonth, utcMonthStart } from '../time';
+import { priceFor, versionAt, type ContributionPriceVersion } from '../values';
+import type { ContributionOverride, DesiredRow, ReferralFact } from '../types';
+import { buildRow, earnerBucketKey, groupBy, inScope, NO_PLACE, sortRows, type ContributionPlanScope } from './facts';
 
-/** The columns of an invitee's live ledger row the vesting rule reads. */
-export type ReferralInviteeRow = Pick<
-  DesiredRow,
-  'userId' | 'kind' | 'category' | 'actorId' | 'boardType' | 'climbUuid' | 'earnedAt' | 'sourceId'
->;
+/** Activation is earned at the end of Codex's activation window. */
+export const REFERRAL_ACTIVATION_EARNED_AFTER_DAYS = 7;
+/** Retention is earned at the end of Codex's retention window. */
+export const REFERRAL_RETENTION_EARNED_AFTER_DAYS = 28;
 
 export type ReferralFacts = {
-  accounts: readonly AccountFact[];
   referrals: readonly ReferralFact[];
-  inviteeRows: readonly ReferralInviteeRow[];
-  climbs: readonly ClimbFact[];
+  /** `contribution_state.referral_cutoff`. Null writes nothing. */
+  referralCutoff: Date | null;
   overrides?: readonly ContributionOverride[];
   priceVersions?: readonly ContributionPriceVersion[];
 };
 
-/**
- * A replan always covers whole inviters: the monthly cap and the signup floor
- * span every invitee, so one invitee's change can move a sibling's row.
- */
-export type ReferralPlanScope = {
-  inviterIds?: ReadonlySet<string>;
+type ReferralMilestone = {
+  kind: Extract<LiveContributionKind, 'community_referral_activation' | 'community_referral_retention'>;
+  afterDays: number;
+  reached: (referral: ReferralFact) => boolean;
 };
 
-type ReferralCandidate = CapCandidate & { referral: ReferralFact };
+const MILESTONES: readonly ReferralMilestone[] = [
+  {
+    kind: 'community_referral_activation',
+    afterDays: REFERRAL_ACTIVATION_EARNED_AFTER_DAYS,
+    reached: (referral) => referral.activated,
+  },
+  {
+    kind: 'community_referral_retention',
+    afterDays: REFERRAL_RETENTION_EARNED_AFTER_DAYS,
+    reached: (referral) => referral.activated && referral.retained,
+  },
+];
 
-/**
- * Work by the inviter never qualifies: a setting row whose sender is the
- * inviter, or a help row on a climb the inviter set.
- */
-export function isOnInviterWork(
-  row: ReferralInviteeRow,
-  inviterId: string,
-  climbsByKey: ReadonlyMap<string, ClimbFact>,
-): boolean {
-  if (row.category === 'setting') {
-    return row.actorId === inviterId;
-  }
-  if (!row.boardType || !row.climbUuid) {
-    return false;
-  }
-  return climbsByKey.get(climbSourceId(row.boardType, row.climbUuid))?.setterId === inviterId;
+function compareInviteOrder(left: ReferralFact, right: ReferralFact): number {
+  return compareTimeThenKey(left.signedUpAt, left.referredUserId, right.signedUpAt, right.referredUserId);
 }
 
-function candidatesForInviter(
-  inviter: AccountFact,
-  countedReferrals: readonly ReferralFact[],
-  rowsByInvitee: ReadonlyMap<string, readonly ReferralInviteeRow[]>,
-  climbsByKey: ReadonlyMap<string, ClimbFact>,
+/** The cohort's slot holders, in stable invite order. */
+export function referralSlotHolders(
+  cohort: readonly ReferralFact[],
+  monthlyCap: number,
   vetoes: ReadonlySet<string>,
-): ReferralCandidate[] {
-  // The floor and inviter age defer a row instead of losing it.
-  const floorReachedAt = countedReferrals[REFERRAL_SIGNUP_FLOOR - 1].signedUpAt;
-  const deferUntil = laterOf(ageGateEndsAt(inviter), floorReachedAt);
-  const candidates: ReferralCandidate[] = [];
-  for (const referral of countedReferrals) {
-    const referredUserId = referral.referredUserId;
-    if (
-      !isNotSelf(referredUserId, inviter.userId) ||
-      isOverridden(vetoes, inviter.userId, 'community_referral', referredUserId)
-    ) {
-      continue;
+): ReferralFact[] {
+  const holders: ReferralFact[] = [];
+  for (const referral of [...cohort].sort(compareInviteOrder)) {
+    if (holders.length >= monthlyCap) {
+      break;
     }
-    const qualifyingRows = (rowsByInvitee.get(referredUserId) ?? [])
-      .filter(
-        (row) =>
-          (row.category === 'help' || row.category === 'setting') && !isOnInviterWork(row, inviter.userId, climbsByKey),
-      )
-      .map((row) => ({ earnedAt: row.earnedAt, tieKey: `${row.kind}\u0000${row.sourceId}` }));
-    const vestsAt = referralVestsAt(qualifyingRows);
-    if (vestsAt) {
-      candidates.push({ referral, earnedAt: laterOf(vestsAt, deferUntil), tieKey: referredUserId });
+    const vetoed = isOverridden(vetoes, referral.referrerId, 'community_referral_activation', referral.referredUserId);
+    if (referral.activated && !vetoed) {
+      holders.push(referral);
     }
   }
-  return candidates;
+  return holders;
 }
 
-export function planReferralRows(facts: ReferralFacts, scope: ReferralPlanScope = {}): DesiredRow[] {
-  const accountsById = new Map(facts.accounts.map((account) => [account.userId, account]));
-  const climbsByKey = new Map(facts.climbs.map((climb) => [climbSourceId(climb.boardType, climb.climbUuid), climb]));
+export function planReferralRows(facts: ReferralFacts, scope: ContributionPlanScope = {}): DesiredRow[] {
   const vetoes = overrideSet(facts.overrides);
-  const rowsByInvitee = new Map<string, ReferralInviteeRow[]>();
-  for (const row of facts.inviteeRows) {
-    rowsByInvitee.set(row.userId, [...(rowsByInvitee.get(row.userId) ?? []), row]);
-  }
-  const countedByInviter = new Map<string, ReferralFact[]>();
-  for (const referral of facts.referrals) {
-    if (!referral.excluded) {
-      countedByInviter.set(referral.referrerId, [...(countedByInviter.get(referral.referrerId) ?? []), referral]);
-    }
-  }
-
+  const counted = facts.referrals.filter(
+    (referral) => !referral.excluded && isNotSelf(referral.referredUserId, referral.referrerId),
+  );
+  const cutoff = facts.referralCutoff;
   const rows: DesiredRow[] = [];
-  for (const inviterId of [...countedByInviter.keys()].sort(compareKeys)) {
-    if (!inScope([[scope.inviterIds, inviterId]])) {
+  if (cutoff === null) {
+    return rows;
+  }
+  const cohorts = groupBy(counted, (referral) => earnerBucketKey(referral.referrerId, utcMonth(referral.signedUpAt)));
+  for (const cohort of cohorts.values()) {
+    const inviterId = cohort[0].referrerId;
+    const month = utcMonth(cohort[0].signedUpAt);
+    if (!inScope(scope, inviterId, month)) {
       continue;
     }
-    const inviter = accountsById.get(inviterId);
-    const countedReferrals = (countedByInviter.get(inviterId) ?? []).sort((left, right) =>
-      compareTimeThenKey(left.signedUpAt, left.referredUserId, right.signedUpAt, right.referredUserId),
-    );
-    if (!inviter || countedReferrals.length < REFERRAL_SIGNUP_FLOOR) {
-      continue;
-    }
-    const candidates = candidatesForInviter(inviter, countedReferrals, rowsByInvitee, climbsByKey, vetoes);
-    for (const { referral, earnedAt } of withinCaps(candidates, utcMonth, REFERRAL_MONTHLY_CAP)) {
-      const input = {
-        userId: inviterId,
-        actorId: referral.referredUserId,
-        sourceId: referral.referredUserId,
-        earnedAt,
-        boardType: null,
-        layoutId: null,
-        boardId: null,
-        gymId: null,
-        climbUuid: null,
-        tickUuid: null,
-      };
-      rows.push(buildRow('community_referral', input, facts.priceVersions));
+    const { config } = versionAt(utcMonthStart(month), facts.priceVersions);
+    for (const referral of referralSlotHolders(cohort, config.referralMonthlyCap, vetoes)) {
+      for (const milestone of MILESTONES) {
+        const earnedAt = new Date(referral.signedUpAt.getTime() + milestone.afterDays * DAY_MS);
+        if (
+          !milestone.reached(referral) ||
+          earnedAt.getTime() > cutoff.getTime() ||
+          isOverridden(vetoes, inviterId, milestone.kind, referral.referredUserId)
+        ) {
+          continue;
+        }
+        const input = {
+          userId: inviterId,
+          actorId: referral.referredUserId,
+          sourceId: referral.referredUserId,
+          earnedAt,
+          bucket: month,
+          ...NO_PLACE,
+        };
+        rows.push(buildRow(milestone.kind, input, priceFor(milestone.kind, earnedAt, facts.priceVersions)));
+      }
     }
   }
   return sortRows(rows);
