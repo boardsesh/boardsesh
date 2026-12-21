@@ -35,7 +35,8 @@ const boards = dbSchema.userBoards;
  * GYM_PICKS_FAMILIAR_DAYS distinct days, or GYM_PICKS_TICK_PROBE ticks there.
  *
  * A tick is at the gym when its `board_id` is a board now on the gym and not
- * deleted (a board merged into another keeps its ticks, so it still counts).
+ * deleted. A board merge moves the merged-away board's ticks to the survivor,
+ * so they still count.
  * Ticks elsewhere and imports without a board do not count. One statement: it
  * walks `boardsesh_ticks_board_user_idx` (board_id, user_id) over at most
  * GYM_PICKS_BOARD_SCAN boards. Each step takes the first tick on a day not yet

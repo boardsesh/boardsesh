@@ -66,15 +66,51 @@ describe('gym picks for climbers new to the gym', () => {
     expect(await read(home.uuid, visitor)).toMatchObject([{ shownToViewer: true }]);
   });
 
+  it('files a tick under its UTC date, and a day-precision tick under its reported day', async () => {
+    const { home, wall } = await pickedGym();
+    const newcomer = await climber();
+    // Both ends of one UTC date are one day; 30 seconds past midnight is the 2nd.
+    await tick(newcomer, wall.id, '2026-12-01 00:00:00');
+    await tick(newcomer, wall.id, '2026-12-01 23:59:59');
+    await tick(newcomer, wall.id, '2026-12-02 00:00:30');
+    expect(await read(home.uuid, newcomer)).toMatchObject([{ shownToViewer: true }]);
+    // A day-precision tick reported for the 1st counts on the 1st, not on its instant's date.
+    await tick(newcomer, wall.id, '2026-12-03 09:00:00');
+    await db.execute(sql`
+      UPDATE boardsesh_ticks
+      SET reporting_time_precision = 'day', reporting_climbed_at = climbed_at, reporting_date = '2026-12-01'
+      WHERE user_id = ${newcomer} AND climbed_at = '2026-12-03 09:00:00'
+    `);
+    expect(await read(home.uuid, newcomer)).toMatchObject([{ shownToViewer: true }]);
+    await tick(newcomer, wall.id, '2026-12-03 10:00:00');
+    expect(await read(home.uuid, newcomer)).toEqual([]);
+  });
+
+  it('counts ticks a board merge moved onto the surviving board', async () => {
+    const { home, wall, otherWall } = await pickedGym();
+    const newcomer = await climber();
+    await ticksOnDays(newcomer, 3, otherWall.id);
+    // What mergeLockedBoards does: repoint the ticks, then tombstone the merged-away board.
+    await db.execute(sql`UPDATE boardsesh_ticks SET board_id = ${wall.id} WHERE board_id = ${otherWall.id}`);
+    await db.execute(sql`
+      UPDATE user_boards SET deleted_at = now(), merged_into_board_uuid = ${wall.uuid} WHERE id = ${otherWall.id}
+    `);
+    expect(await read(home.uuid, newcomer)).toEqual([]);
+  });
+
   it('treats a climber with a full probe of ticks as a regular, however few days', async () => {
     const { home, wall } = await pickedGym();
     const busy = await climber();
-    await db.execute(sql`
-      INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, board_id)
-      SELECT gen_random_uuid()::text, ${busy}, 'kilter', gen_random_uuid()::text, 40, 'attempt',
-        '2026-12-01 18:00:00', ${wall.id}
-      FROM generate_series(1, ${GYM_PICKS_TICK_PROBE})
-    `);
+    const sameDayTicks = (count: number) =>
+      db.execute(sql`
+        INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, board_id)
+        SELECT gen_random_uuid()::text, ${busy}, 'kilter', gen_random_uuid()::text, 40, 'attempt',
+          '2026-12-01 18:00:00', ${wall.id}
+        FROM generate_series(1, ${count})
+      `);
+    await sameDayTicks(GYM_PICKS_TICK_PROBE - 1);
+    expect(await read(home.uuid, busy)).toMatchObject([{ shownToViewer: true }]);
+    await sameDayTicks(1);
     expect(await read(home.uuid, busy)).toEqual([]);
   });
 
