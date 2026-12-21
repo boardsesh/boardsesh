@@ -157,7 +157,7 @@ describe('referral caps and vetoes', () => {
   });
 
   it('an admin veto keeps the row out', () => {
-    const overrides = [{ kind: 'community_referral' as const, sourceId: 'invitee' }];
+    const overrides = [{ userId: INVITER, kind: 'community_referral' as const, sourceId: 'invitee' }];
     expect(planReferralRows(referralFacts({ overrides }))).toEqual([]);
   });
 });

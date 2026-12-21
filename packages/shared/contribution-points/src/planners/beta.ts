@@ -80,7 +80,7 @@ export function planFirstBetaRows(facts: FirstBetaFacts, scope: FirstBetaPlanSco
       !climb ||
       !firstVerified?.timestamp ||
       !firstVerified.beta.createdByUserId ||
-      isOverridden(vetoes, 'help_first_beta', climbKey)
+      isOverridden(vetoes, firstVerified.beta.createdByUserId, 'help_first_beta', climbKey)
     ) {
       continue;
     }

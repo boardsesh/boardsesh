@@ -80,7 +80,10 @@ function candidatesForInviter(
   const candidates: ReferralCandidate[] = [];
   for (const referral of countedReferrals) {
     const referredUserId = referral.referredUserId;
-    if (!isNotSelf(referredUserId, inviter.userId) || isOverridden(vetoes, 'community_referral', referredUserId)) {
+    if (
+      !isNotSelf(referredUserId, inviter.userId) ||
+      isOverridden(vetoes, inviter.userId, 'community_referral', referredUserId)
+    ) {
       continue;
     }
     const qualifyingRows = (rowsByInvitee.get(referredUserId) ?? [])

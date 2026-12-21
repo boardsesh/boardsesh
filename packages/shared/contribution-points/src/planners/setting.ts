@@ -116,7 +116,7 @@ function candidatesForSender(
         }),
     );
     const sourceId = climbSenderSourceId(climb.boardType, climb.climbUuid, senderId);
-    if (eligibleSends.length === 0 || isOverridden(vetoes, 'setting_send', sourceId)) {
+    if (eligibleSends.length === 0 || isOverridden(vetoes, setterId, 'setting_send', sourceId)) {
       continue;
     }
     candidates.push({
@@ -158,7 +158,7 @@ function rowsForCandidate(
       facts.priceVersions,
     ),
   ];
-  if (isEarly && !isOverridden(vetoes, 'setting_early', sourceId)) {
+  if (isEarly && !isOverridden(vetoes, setterId, 'setting_early', sourceId)) {
     rows.push(
       buildRow(
         'setting_early',
@@ -168,7 +168,7 @@ function rowsForCandidate(
     );
   }
   const starred = (latestSend.quality ?? 0) >= SETTING_STAR_MIN_QUALITY;
-  if (starred && !isOverridden(vetoes, 'setting_star', sourceId)) {
+  if (starred && !isOverridden(vetoes, setterId, 'setting_star', sourceId)) {
     const earnedAt = laterOf(candidate.earnedAt, latestSend.createdAt);
     rows.push(
       buildRow('setting_star', { ...rowIdentity, earnedAt, ...placeFromTick(latestSend) }, facts.priceVersions),

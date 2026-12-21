@@ -317,15 +317,20 @@ export function referralVestsAt(qualifyingRows: readonly CapCandidate[]): Date |
 
 // ── Admin vetoes ─────────────────────────────────────────────────────────────
 
-function overrideKey(kind: ContributionKind, sourceId: string): string {
-  return `${kind}\u0000${sourceId}`;
+function overrideKey(userId: string, kind: ContributionKind, sourceId: string): string {
+  return `${userId}\u0000${kind}\u0000${sourceId}`;
 }
 
 /** A lookup of `contribution_overrides`. */
 export function overrideSet(overrides: readonly ContributionOverride[] = []): ReadonlySet<string> {
-  return new Set(overrides.map((override) => overrideKey(override.kind, override.sourceId)));
+  return new Set(overrides.map((override) => overrideKey(override.userId, override.kind, override.sourceId)));
 }
 
-export function isOverridden(vetoes: ReadonlySet<string>, kind: ContributionKind, sourceId: string): boolean {
-  return vetoes.has(overrideKey(kind, sourceId));
+export function isOverridden(
+  vetoes: ReadonlySet<string>,
+  userId: string,
+  kind: ContributionKind,
+  sourceId: string,
+): boolean {
+  return vetoes.has(overrideKey(userId, kind, sourceId));
 }

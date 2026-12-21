@@ -95,6 +95,8 @@ export type ReferralFact = {
 
 /** One `contribution_overrides` row: an admin veto that survives a rebuild. */
 export type ContributionOverride = {
+  /** The earner whose row is vetoed: the table key is (user_id, kind, source_id). */
+  userId: string;
   kind: ContributionKind;
   sourceId: string;
 };

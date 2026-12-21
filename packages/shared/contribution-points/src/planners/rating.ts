@@ -99,7 +99,7 @@ export function planRatingRows(facts: ContributionFacts, scope: RatingPlanScope 
       ) {
         continue;
       }
-      if (isOverridden(vetoes, 'help_rating', sourceId)) {
+      if (isOverridden(vetoes, raterId, 'help_rating', sourceId)) {
         continue;
       }
       const input = {
@@ -111,7 +111,7 @@ export function planRatingRows(facts: ContributionFacts, scope: RatingPlanScope 
       };
       rows.push(buildRow('help_rating', input, facts.priceVersions));
       const scarce = earlierRatedSendCount(ratedSend, index) < RATING_SCARCE_BELOW;
-      if (scarce && !isOverridden(vetoes, 'help_rating_scarce', sourceId)) {
+      if (scarce && !isOverridden(vetoes, raterId, 'help_rating_scarce', sourceId)) {
         rows.push(buildRow('help_rating_scarce', input, facts.priceVersions));
       }
     }

@@ -244,8 +244,17 @@ describe('admin vetoes', () => {
   it('a vetoed setting_send writes no setting rows for that sender', () => {
     const facts = {
       ...settingFacts({ senderIds: ['sender'], climbs: [climb()], ticks: [tick()] }),
-      overrides: [{ kind: 'setting_send' as const, sourceId: 'kilter:climb-a:sender' }],
+      overrides: [{ userId: 'setter', kind: 'setting_send' as const, sourceId: 'kilter:climb-a:sender' }],
     };
     expect(rowsOf(planSettingRows(facts), 'setter')).toEqual([]);
+  });
+
+  it('a veto for another earner with the same source id changes nothing', () => {
+    const base = settingFacts({ senderIds: ['sender'], climbs: [climb()], ticks: [tick()] });
+    const facts = {
+      ...base,
+      overrides: [{ userId: 'someone-else', kind: 'setting_send' as const, sourceId: 'kilter:climb-a:sender' }],
+    };
+    expect(planSettingRows(facts)).toEqual(planSettingRows(base));
   });
 });
