@@ -404,6 +404,19 @@ describe('FirstConnectCard', () => {
     expect(trackMock).toHaveBeenCalledWith('First Run Card Action', { action: 'dismiss' });
     expect(storeMocks.dismiss).toHaveBeenCalledTimes(1);
   });
+
+  // Epic #8915: on a gym board Put on board connects by itself, so the card
+  // only says how, with ✕ as its one button.
+  it('drops both buttons in the instruction presentation and says Put on board connects', () => {
+    render(<FirstConnectCard boardName="Tension Board 2" boardHasLights presentation="instruction" />);
+
+    expect(screen.getByRole('heading').textContent).toBe('Light climbs on Tension Board 2');
+    expect(screen.getByText(boardsCatalog.mobile.firstConnect.card.bodyGymBoard)).toBeTruthy();
+    expect(screen.queryByText('Connect')).toBeNull();
+    expect(screen.queryByText('This wall has no lights')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Not now'));
+    expect(storeMocks.dismiss).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('useFirstConnectCardExpected', () => {

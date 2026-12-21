@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo, useRef, type ReactNode } from 'react';
 import {
   Platform,
   View,
@@ -26,6 +26,11 @@ import { PlaylistShelfTextContext, type PlaylistShelfText } from './playlist-car
 
 export type PlaylistShelfProps<PlaylistItem> = {
   title: string;
+  /** One line under the title, in secondary label. */
+  caption?: string;
+  /** Anything else at the header's trailing edge (an Edit action, a ✕), after the action. */
+  trailing?: ReactNode;
+  testID?: string;
   items: readonly PlaylistItem[];
   renderItem: ListRenderItem<PlaylistItem>;
   keyExtractor: (item: PlaylistItem, index: number) => string;
@@ -58,6 +63,9 @@ function CardSeparator() {
 /** A bounded horizontal viewport. Data remains paginated in the shared hooks. */
 export function PlaylistShelf<PlaylistItem>({
   title,
+  caption,
+  trailing,
+  testID,
   items,
   renderItem,
   keyExtractor,
@@ -147,7 +155,7 @@ export function PlaylistShelf<PlaylistItem>({
     [requestPage],
   );
   return (
-    <ShelfSection title={title} action={action}>
+    <ShelfSection title={title} caption={caption} action={action} trailing={trailing} testID={testID}>
       {loading ? (
         <View style={[styles.loading, listStyle]}>
           <ActivityIndicator size="small" />

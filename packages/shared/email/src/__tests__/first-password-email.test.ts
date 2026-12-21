@@ -18,7 +18,7 @@ describe('account-bound first-password email', () => {
     const message = sendEmail.mock.calls[0]![0] as { to: string; html: string; text: string };
     expect(message.to).toBe('existing-owner@example.test');
     const link = new URL(message.text.match(/https:\/\/\S+/)![0]);
-    expect(link.pathname).toBe('/auth/confirm-first-password');
+    expect(link.pathname).toBe('/api/links/auth/confirm-first-password');
     expect(link.search).toBe('');
     expect(new URLSearchParams(link.hash.slice(1)).get('token')).toBe('A'.repeat(43));
     expect(new URLSearchParams(link.hash.slice(1)).get('operation')).toBe('b'.repeat(64));

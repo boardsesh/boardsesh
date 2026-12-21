@@ -195,7 +195,7 @@ void test('retries rolled-back batches once per failure and resumes only after c
       SELECT 'kilter','a'||lpad(n::text,3,'0'),40,1,1 FROM generate_series(1,500) n`);
     await tx.execute(sql`INSERT INTO board_climbs VALUES ('kilter','z','setter')`);
     await upsertClimbOpinion(tx, { ...key, climbUuid: 'z', rating: 5 });
-    const failures = ['40P01', '40001'];
+    const failures = ['40P01', '40001', '55P03'];
     const wrapped = new Proxy(tx, {
       get(target, property, receiver) {
         if (property !== 'transaction') {

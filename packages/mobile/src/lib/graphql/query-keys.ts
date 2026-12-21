@@ -40,6 +40,16 @@ export const GYM_BOARDS_QUERY_KEY = ['gymBoards'] as const;
 export const gymBoardsQueryKey = (gymUuid: string | null) => [...GYM_BOARDS_QUERY_KEY, gymUuid] as const;
 
 /**
+ * One gym's picks ("New here?"), per viewer: staff get every pick and climbers
+ * only those meant for them. The staff editor invalidates `gymPicksQueryKey(gymUuid)`
+ * after a save, which matches every viewer's copy of that gym.
+ */
+export const GYM_PICKS_QUERY_KEY = ['gymPicks'] as const;
+export const gymPicksQueryKey = (gymUuid: string) => [...GYM_PICKS_QUERY_KEY, gymUuid] as const;
+export const gymPicksViewerQueryKey = (gymUuid: string, viewerId: string | null) =>
+  [...gymPicksQueryKey(gymUuid), viewerId] as const;
+
+/**
  * Root keys for the climb reads a moderation verdict changes.
  *
  * `useClimb`, `useSearchClimbs`, `useSearchClimbsCount` and

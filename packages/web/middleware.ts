@@ -320,7 +320,10 @@ function routeRequest(request: NextRequest) {
   }
 
   const requestHeaders = new Headers(request.headers);
-  requestHeaders.set(LOCALE_HEADER, locale);
+  // Email landings are HTML pages. Keep /api/ first for older iOS app links,
+  // even for a visitor who would normally redirect to a locale prefix.
+  const mailLocale = pathname.startsWith('/api/links/auth/') ? request.cookies.get(LOCALE_COOKIE)?.value : undefined;
+  requestHeaders.set(LOCALE_HEADER, isSupportedLocale(mailLocale) ? mailLocale : locale);
   // Expose the routing pathname to server layouts, which don't otherwise see
   // their child route segment. The board `[angle]` layout reads it to leave a
   // legacy numeric `/view/` or `/play/` URL to the child page's own
@@ -431,7 +434,8 @@ function routeRequest(request: NextRequest) {
 // excluding /api/) ran this middleware on every /api/** request, including
 // ~50k+/day board-render image fetches that take nothing from it — the
 // function does no locale/session/CORS work for those paths and every
-// invocation was pure cost. Only three /api families actually need it:
+// invocation was pure cost. These /api paths need middleware:
+//   - The two email landing pages read the saved language without a redirect.
 //   - /api/v1/:path* — board-name validation (404s an unsupported board).
 //   - /api/auth/:path* — all 9 CORS_AUTH_PATHS auth endpoints live here
 //     (see cross-subdomain-cors.ts) and need the credentialed-CORS handling.
@@ -446,6 +450,8 @@ export const config = {
     '/api/v1/:path*',
     '/api/auth/:path*',
     '/api/internal/ws-auth',
+    '/api/links/auth/confirm-email',
+    '/api/links/auth/confirm-first-password',
     // Match all page routes but skip static files, Next.js internals, and
     // /.well-known/ (apple-app-site-association, assetlinks.json — files the
     // OS fetches, which must never take a locale redirect or a rewrite).

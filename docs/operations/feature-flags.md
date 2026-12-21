@@ -255,7 +255,9 @@ diagnostic) applies on native. The whole surface lives in three files:
 
 - **Catalog**: `FEATURE_FLAG_DEFINITIONS` in
   `packages/mobile/src/providers/feature-flags-provider.tsx` — `{ key, label,
-  description, variants? }`. Add a flag once here and it shows up in the live
+  description, variants? }`. `useFeatureFlag` itself lives in
+  `feature-flag-context.ts`, so a flag hook in its own module (`queue-flags.ts`, `wall-button-flags.ts`,
+  `lib/gym-picks/gym-picks-flags.ts`) reads the bag without an import cycle. Add a flag once here and it shows up in the live
   PostHog read AND the tester-only Feature Flags screen (Settings → Developer → Feature Flags).
   Two of them steer telemetry rather than UI: `observe-dispatch-enabled` is the
   kill switch for expo-observe, and `observe-sample-rate` is the live
@@ -327,6 +329,16 @@ diagnostic) applies on native. The whole surface lives in three files:
   `useProfileSummaryChoice`: until this launch's `/flags` answer arrives, a
   launch draws the Profile it drew last (kept per account, cleared at sign-out),
   so neither one flashes before the other; with nothing kept it draws the tabs.
+  `gym-picks-kill` is a kill switch (read through `useGymPicksEnabled` in
+  `packages/mobile/src/lib/gym-picks/gym-picks-flags.ts`, unresolved = shown)
+  for the "New here?" lists a gym's staff pick (#8915): on, the gym page shelf,
+  its + card and Edit, and the "Show New here? lists" row in the gym page's ⋯
+  menu all go, and `gymPicks` is not read. `gym-picks` is the app's copy of the
+  backend flag of the same name, POSITIVE and fail-closed
+  (`useGymPicksEditingEnabled`): on, staff get the + card and Edit; off or
+  unresolved, staff still see their gym's picks, with no way into the editor,
+  because the backend refuses the editor's options and save while it is off.
+  Target both by `distinct_id`. See `docs/product/gym-picks.md`, "The app".
   `gym-comps` is a POSITIVE flag (read through `useGymCompsEnabled`, `=== true`,
   unresolved or off = off, default off) for gym comps in the app
   (`docs/product/gym-comps.md`): on, the gym page shows its Comps shelf and staff

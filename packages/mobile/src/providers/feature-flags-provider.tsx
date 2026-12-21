@@ -33,8 +33,6 @@ import { useSetting } from '../settings';
 import type { FeatureFlagDefinition } from './feature-flag-definition';
 import { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
 export { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
-import { wallFrostMotionOffered, wallSwipeToDriveOffered } from './wall-button-flag-rules';
-export { wallFrostMotionOffered, wallSwipeToDriveOffered } from './wall-button-flag-rules';
 import {
   AURA_GPU_FLAG,
   DEFAULT_AURA_GPU_ROLLOUT,
@@ -51,6 +49,14 @@ export {
   useSnapshotBootstrapEnabled,
   useOfflineDownloadProgressEnabled,
 } from './offline-download-flags';
+export { useBackendOutageDetectionEnabled, useInteractiveRequestDeadlineEnabled } from './connectivity-flags';
+export { useQueueNowSlotEnabled, useStaleCurrentHoldEnabled } from './queue-flags';
+export {
+  useWallFrostMotionEnabled,
+  useWallSwipeToDriveEnabled,
+  wallFrostMotionOffered,
+  wallSwipeToDriveOffered,
+} from './wall-button-flags';
 
 // The catalog of flags the app knows about. It drives the live PostHog read and
 // the tester-only Feature Flags settings screen (which lists every entry here).
@@ -340,6 +346,19 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'One-scroll Profile',
     description:
       "Replaces the Profile tab's five sub-tabs with one scroll (#8682): a hero with this month's days and sends, top sends, grades, months, climbing days, and the latest logbook entries and sessions. One scope pop-up drives every number. Sections can be hidden and reordered. A Logbook button in the bar opens the full logbook, old sub-tab links open where that content lives now, and other climbers' profiles use the same page. Off or unresolved keeps the sub-tabs exactly as they are. A launch draws the Profile it drew last until this launch's flags answer.",
+    defaultEnabled: false,
+  },
+  {
+    key: 'gym-picks-kill',
+    label: 'Disable gym picks',
+    description:
+      'Kill switch for the "New here?" lists a gym\'s staff pick (#8915): on, the gym page shelf, its + card and Edit, and the restore row in the gym page menu all disappear, and the picks are not fetched. Off or unresolved shows them.',
+  },
+  {
+    key: 'gym-picks',
+    label: 'Gym picks editing',
+    description:
+      'Lets gym staff pick lists for "New here?" (#8915): the + card and Edit on the gym page. Mirrors the backend flag of the same name, which refuses the list options and the save while off. Off or unresolved: staff still see their gym\'s picks, with no + card and no Edit.',
     defaultEnabled: false,
   },
   {
@@ -743,34 +762,6 @@ export function useBoardseshGradeEnabled(): boolean {
 }
 
 /**
- * Kill switch for backend outage detection (issue #4862). A KILL switch, and the
- * direction is the whole point: PostHog flags resolve asynchronously, so a
- * positive flag reads as OFF for the first frames of a cold open — which here
- * would mean the app spends the start of every launch unable to tell an outage
- * from a working server. Missing/undefined therefore reads as ON, and setting
- * the flag to `false` in PostHog turns the probe and the fail-fast path off
- * fleet-wide without a store release.
- *
- * Turning it off does NOT strand queued work: the drainer is never gated on
- * this, and the store keeps its device-level offline signal either way. It only
- * stops the app CONCLUDING that our server is down.
- */
-export function useBackendOutageDetectionEnabled(): boolean {
-  return useFeatureFlag('backend-outage-detection') !== false;
-}
-
-/**
- * The 20 s interactive GraphQL deadline (#4862). Same kill-switch shape as the
- * outage detection above — shipped on, and only an explicit `false` turns it
- * off — but a separate flag, because a device on a marginal link (3G, a gym
- * basement) can legitimately see >20 s responses while the server is healthy,
- * and the escape hatch for that must not also disable outage detection.
- */
-export function useInteractiveRequestDeadlineEnabled(): boolean {
-  return useFeatureFlag('interactive-request-deadline') !== false;
-}
-
-/**
  * DEFAULT for the personal-grades setting (#4796, #4828) — not a gate.
  *
  * The behaviour itself is user config (`lib/personal-grades-preference.ts`);
@@ -809,28 +800,6 @@ export function useAppWorkoutsFlag(): boolean {
 }
 
 /**
- * Swipe the wall button left to drive the wall (#7113): the gesture, its
- * chevrons and peek, the "Light every climb" screen-reader action and the board
- * sheet's row. A POSITIVE rollout flag read strictly: unresolved or off is
- * today's button, so the first frames of a cold open never offer a swipe a
- * flag then takes back. Dev builds read it as on unless a tester turns it off
- * on the Feature Flags screen.
- */
-export function useWallSwipeToDriveEnabled(): boolean {
-  return wallSwipeToDriveOffered(useFeatureFlag('wall-swipe-to-drive'));
-}
-
-/**
- * The driving wall button's moving frost: the GPU-drawn lights that breathe
- * and change climbs with the board's swap. A POSITIVE rollout flag read strictly, like
- * `wall-swipe-to-drive`: unresolved or off is today's still frost. Dev builds
- * read it as on unless a tester turns it off.
- */
-export function useWallFrostMotionEnabled(): boolean {
-  return wallFrostMotionOffered(useFeatureFlag('wall-frost-motion'));
-}
-
-/**
  * Check the driver and the saved setting synchronously so even the first
  * render uses PNG when required. Rollout overrides cannot bypass either.
  */
@@ -845,28 +814,6 @@ export function useGpuClimbOverlayEnabled(boardName?: string, layoutId?: number)
 export function useGpuAccelerationSettingOffered(): boolean {
   const flag = useFeatureFlag(AURA_GPU_FLAG);
   return climbOverlayGpuApiVersion > 0 && !isBoardGpuDriverBlocked() && flag !== false;
-}
-
-/**
- * F3 now-slot mode (#6666, docs/product/current-climb-outside-queue.md section 8). A
- * POSITIVE flag read `=== true`: unresolved or off is legacy mode, with today's
- * GraphQL documents and today's reducer, so it is a kill switch for every
- * failure the Now slot can cause. In a session it is not enough on its own: the
- * per-connect server probe must also say the backend serves the fields.
- */
-export function useQueueNowSlotEnabled(): boolean {
-  return useFeatureFlag('queue-now-slot') === true;
-}
-
-/**
- * The #4979 hold (docs/product/current-climb-outside-queue.md, section 6): after 4 h
- * with the same climb on the wall, connecting a board does not light it. A KILL
- * switch read `!== true`, so unresolved means the hold is on: a positive flag
- * would read off for the first frames of a cold open, which is exactly when the
- * auto-sender lights the restored climb.
- */
-export function useStaleCurrentHoldEnabled(): boolean {
-  return useFeatureFlag('stale-current-hold-kill') !== true;
 }
 
 /** The "Get updates early" switch; the three-answer rule is in early-updates-flag-state.ts. */
