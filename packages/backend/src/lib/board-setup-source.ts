@@ -36,6 +36,11 @@ export type BoardSetupSourceFacts = {
   hasAuroraWallSource: boolean;
   /** The board's gym has a source alias for this board type whose walls the crawl has read. */
   gymWallsCrawled: boolean;
+  /**
+   * A person edited the setup (`sync_frozen_at`): an accepted "Set up wrong"
+   * suggestion or a staff or admin `updateBoard`. The syncs never write it again.
+   */
+  syncFrozen: boolean;
 };
 
 /**
@@ -53,6 +58,7 @@ export function boardSetupSourceColumns() {
     setIds: userBoards.setIds,
     angle: userBoards.angle,
     isAngleAdjustable: userBoards.isAngleAdjustable,
+    syncFrozen: sql<boolean>`(${userBoards.syncFrozenAt} IS NOT NULL)`,
     hasKilterSource: sql<boolean>`${exists(
       subquery
         .select({ one: sql`1` })
@@ -100,29 +106,57 @@ function setupKey(setup: BoardSetup): string {
   return [setup.layoutId, setup.sizeId, setIds, setup.angle, setup.isAngleAdjustable].join('|');
 }
 
-const pinSyncDefaultKeys = new Map<CrawledBoardType, string | null>();
+/**
+ * Every guess the hourly pin sync has published for each type, as written
+ * today by `resolveDefaultAuroraLocationConfig`. Only Tension's guess is a
+ * literal there; the other four come from the generated catalogue (first
+ * layout, its default size, all its sets). Boards keep the guess they were
+ * written with, so a regenerated catalogue must not make them look changed:
+ * when the live guess moves, add it here and keep the old one.
+ */
+export const KNOWN_PIN_SYNC_GUESSES: Readonly<Record<CrawledBoardType, readonly BoardSetup[]>> = {
+  tension: [{ layoutId: 10, sizeId: 6, setIds: '12,13', angle: 40, isAngleAdjustable: true }],
+  decoy: [
+    {
+      layoutId: 2,
+      sizeId: 1,
+      setIds: '2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20',
+      angle: 40,
+      isAngleAdjustable: true,
+    },
+  ],
+  grasshopper: [{ layoutId: 1, sizeId: 2, setIds: '1,2,3', angle: 40, isAngleAdjustable: true }],
+  soill: [{ layoutId: 1, sizeId: 1, setIds: '1', angle: 40, isAngleAdjustable: true }],
+  touchstone: [{ layoutId: 1, sizeId: 1, setIds: '1', angle: 40, isAngleAdjustable: true }],
+};
 
-/** The hourly pin sync's guessed setup for this board type as a {@link setupKey}; null when it has none. */
-function pinSyncDefaultKey(boardType: CrawledBoardType): string | null {
-  if (!pinSyncDefaultKeys.has(boardType)) {
-    const defaultSetup = resolveDefaultAuroraLocationConfig(boardType);
-    pinSyncDefaultKeys.set(boardType, defaultSetup ? setupKey(defaultSetup) : null);
+const pinSyncGuessKeys = new Map<CrawledBoardType, ReadonlySet<string>>();
+
+/** Every guess for this type as a {@link setupKey}: the known ones plus today's live one. */
+function pinSyncGuessKeysFor(boardType: CrawledBoardType): ReadonlySet<string> {
+  let guessKeys = pinSyncGuessKeys.get(boardType);
+  if (!guessKeys) {
+    const liveGuess = resolveDefaultAuroraLocationConfig(boardType);
+    guessKeys = new Set([
+      ...KNOWN_PIN_SYNC_GUESSES[boardType].map(setupKey),
+      ...(liveGuess ? [setupKey(liveGuess)] : []),
+    ]);
+    pinSyncGuessKeys.set(boardType, guessKeys);
   }
-  return pinSyncDefaultKeys.get(boardType) ?? null;
+  return guessKeys;
 }
 
 /**
- * A synced board at a crawled gym whose setup is no longer the pin sync's
- * guess, so the crawl changed it. A crawled setup that happens to equal the
- * guess cannot be told apart from it and stays unconfirmed: understated, never
- * overstated, until the crawl records per-board provenance.
+ * A synced board at a crawled gym whose setup is no longer a pin sync guess
+ * and that no person edited, so the crawl changed it. Two cases understate and
+ * read `d`: a crawled setup that equals a guess, and a crawled board a person
+ * later corrected. Neither is ever shown as an Aurora reading.
  */
 function crawlChangedSetup(facts: BoardSetupSourceFacts): boolean {
-  if (!facts.gymWallsCrawled || !isCrawledBoardType(facts.boardType)) {
+  if (!facts.gymWallsCrawled || facts.syncFrozen || !isCrawledBoardType(facts.boardType)) {
     return false;
   }
-  const defaultKey = pinSyncDefaultKey(facts.boardType);
-  return defaultKey !== null && defaultKey !== setupKey(facts);
+  return !pinSyncGuessKeysFor(facts.boardType).has(setupKey(facts));
 }
 
 /**
@@ -130,9 +164,9 @@ function crawlChangedSetup(facts: BoardSetupSourceFacts): boolean {
  * - `m` / `o` for MoonBoard: the daily sync's rows are synthetic, so only a board
  *   a person set up counts as theirs.
  * - `a`: a listed Aurora wall source names the board, or the gym's walls were
- *   crawled for this board type and the setup is no longer the pin sync's
- *   guess. A crawl stamp alone is not enough: a crawl that found no listed
- *   wall leaves the guessed board in place.
+ *   crawled for this board type, the setup is no longer a pin sync guess and
+ *   no person edited it. A crawl stamp alone is not enough: a crawl that found
+ *   no listed wall leaves the guessed board in place.
  * - `o`: a person set it up on Boardsesh and no wall source names it.
  * - `d`: any other synced board, on the pin sync's guess as far as we can tell.
  */

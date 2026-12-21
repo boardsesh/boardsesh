@@ -65,7 +65,7 @@ never kept by Cloudflare or a browser.
 | Field | Rule |
 |---|---|
 | `slug`, `name` | As stored. |
-| `lat`, `lng` | 5 dp. A listing a person made (owner not the system user) with no address, and not run by the gym, is rounded to 2 dp (about 1 km) on the server before encoding, whatever its boards. It may be someone's home, and making a board private or adding a second one must never sharpen the pin. A `RUN_BY_GYM` listing keeps its exact pin even without an address: a staff-run gym wants to be found. |
+| `lat`, `lng` | 5 dp. A listing a person made (owner not the system user), not run by the gym, and with no address that places it, is rounded to 2 dp (about 1 km) on the server before encoding, whatever its boards. An address places the gym only if, once whitespace and invisible format characters (`\p{Cf}`, such as zero-width spaces) are removed, it still holds a digit: a house number or a postcode. "Paris", "," or a lone zero-width space place nothing, so the pin would be the only locator. The listing may be someone's home, and making a board private or adding a second one must never sharpen the pin. A `RUN_BY_GYM` listing keeps its exact pin even without an address: a staff-run gym wants to be found. |
 | `cc` | ISO 3166-1 alpha-2 from the address, or null. See below. |
 | `locality` | At most 40 characters from the address, or null. See below. |
 | `flags` | Bit set, see below. |
@@ -76,7 +76,7 @@ never kept by Cloudflare or a browser.
 | Bit | Name | Set when |
 |---|---|---|
 | 1 | `RUN_BY_GYM` | The listing state is `RUN_BY_GYM`: the owner holds an approved claim or a staff hand-over. |
-| 2 | `HOME_WALL` | Climber-listed (person owner, not run by the gym), no address, and exactly one listed board. Every listed board counts, spray and gated types included, so the flag describes the place rather than this file's filters. A label only: the 2 dp rounding above does not depend on it. |
+| 2 | `HOME_WALL` | Climber-listed (person owner, not run by the gym), no address that places it, and exactly one listed board. Every listed board counts, spray and gated types included, so the flag describes the place rather than this file's filters. A label only: the 2 dp rounding above does not depend on it. |
 | 4 | `APPROXIMATE` | The pin is not exact, so clients hide directions and say the location is approximate. Set on every rounded (2 dp) listing, and on any other gym that shares its 4 dp cell (about 11 m) with another gym in the file: pins the sync dropped on a city centre or on each other. Rounded listings are left out of that cell count, so a flag on a precise neighbour cannot point at one. |
 | 8 | `HAS_WEBSITE` | The gym has a non-empty website. |
 
@@ -86,8 +86,8 @@ Synced gyms store `address1, city, country`; Kilter sends the country as a code
 ("AU"), the Aurora boards as a name ("Australia"). Climber addresses are free
 text.
 
-- **`locality`**: split the address on commas, drop the first part of a multi-part address (it is the street line in every format we write), drop every part containing a digit (house and unit numbers, postcodes), and keep the last two parts left. Too long: the last part alone, cut to 40 characters. Nothing left: null. A two-part `city, country` therefore reads as just the country.
-- **`cc`**: read from the last address part, with digits removed. A US state code (`CO 80301`) or US state name inside the US bounding box gives `US`; the same for Canadian provinces and Australian states. Otherwise a two-letter ISO code, an English country name (CLDR, through `Intl.DisplayNames`) or a common alias (`USA`, `UK`, `England`, `Deutschland`, …). Georgia inside the US box is the state. Deprecated and reserved codes (`UK`, `EU`, `YU`, `ZZ`, …) give null. No reverse geocoding: a gym without an address has `cc: null`. That is most synced MoonBoard listings, which store no address, and every rounded listing. A client that groups by country needs a fallback for them.
+- **`locality`**: remove invisible format characters, split the address on commas, drop the first part of a multi-part address (it is the street line in every format we write), drop every part containing a digit (house and unit numbers, postcodes), and keep the last two parts left. Too long: the last part alone, cut to 40 characters. Nothing left: null. A two-part `city, country` therefore reads as just the country.
+- **`cc`**: read from the last address part, with digits removed. A US state code (`CO 80301`) or US state name inside the US bounding box gives `US`; the same for Canadian provinces and Australian states. Otherwise a two-letter ISO code, an English country name (CLDR, through `Intl.DisplayNames`) or a common alias (`USA`, `UK`, `England`, `Deutschland`, …). Georgia inside the US box is the state. Deprecated and reserved codes (`UK`, `EU`, `YU`, `ZZ`, …) give null. No reverse geocoding: a gym without an address has `cc: null`. That is most synced MoonBoard listings, which store no address, and most rounded listings. A rounded listing whose address names a country ("Lyon, France") keeps that code. The bounding-box checks read the point the file ships, never the precise one. A client that groups by country needs a fallback for gyms without a code.
 
 ### Board entries and `src`
 
@@ -102,8 +102,8 @@ in GraphQL.
 | `o` | `OWNER` | A MoonBoard owned by a person. |
 | `a` | `AURORA_CRAWL` | A listed `aurora_wall_sources` row of the same board type points at the board: the crawl read this exact wall. |
 | `o` | `OWNER` | Owned by a person (not the system user). |
-| `a` | `AURORA_CRAWL` | A system board of a crawled type (the Aurora boards but Kilter) at a gym whose `location_sync_gym_sources` row for that type has `walls_crawled_at` set, and whose setup differs from the pin sync's guess (`resolveDefaultAuroraLocationConfig`). |
-| `d` | `DEFAULT` | Anything else: a synced board on the pin sync's guess as far as we can tell. |
+| `a` | `AURORA_CRAWL` | A system board of a crawled type (the Aurora boards but Kilter) at a gym whose `location_sync_gym_sources` row for that type has `walls_crawled_at` set, that no person has edited (`sync_frozen_at` is null), and whose setup matches none of the pin sync's guesses. |
+| `d` | `DEFAULT` | Anything else: a synced board on a pin sync guess, or one a person corrected. |
 
 - `layoutId` and `sizeId` are sent for `k`, `a` and `o` only; `d` and `m` send 0.
 - `angleState` and `angle` are sent for `a` only: `FIXED` (2) when the crawl read a fixed wall, with its angle as whole degrees when that is 1–90 (otherwise 0, which clients read as no angle), and `ADJUSTABLE` (1) with angle 0 when it can tilt. Every other source sends `UNKNOWN` (0) and 0.
@@ -116,22 +116,41 @@ not enough on its own, because a crawl that found no listed wall still stamps
 the gym and leaves the guessed board in place. A synced board whose setup is no
 longer the guess was changed by the crawl, so it reads `a`.
 
+Two other writers change a synced board's setup and keep the system user as
+owner: an accepted "Set up wrong" suggestion and a staff or admin `updateBoard`.
+Both set `sync_frozen_at`, and the syncs never write a frozen row again, so a
+frozen board reads `a` only through a listed wall row, and `d` otherwise.
+
+The guesses are today's `resolveDefaultAuroraLocationConfig` and every earlier
+guess kept in `KNOWN_PIN_SYNC_GUESSES` (`board-setup-source.ts`). Tension's
+guess is a literal; Decoy, Grasshopper, So iLL and Touchstone take theirs from
+the generated catalogue (first layout, its default size, all its sets). A board
+keeps the guess it was written with, so a regenerated catalogue must not turn
+it into `a`. A test fails when the live guess is missing from the table: add
+the new guess and keep the old one.
+
 "Setup" here is layout, size, set ids (order ignored), angle and whether the
-angle is adjustable. The rule never overstates, and it understates in one case:
-a crawled wall whose real setup equals the guess (for Tension: layout 10, size
-6, sets 12 and 13, adjustable, 40°) reads `d` until the crawl records per-board
-provenance.
+angle is adjustable. The exact rule: the fallback reads `a` for an unfrozen
+system board whose gym was crawled for its type and whose setup is none of the
+guesses. That is right as long as the crawl is the only writer that leaves an
+unfrozen system board on a setup other than a guess. It understates in two
+cases, both read `d`:
+
+- A crawled wall whose real setup equals a guess (for Tension: layout 10, size
+  6, sets 12 and 13, adjustable, 40°), until the crawl records per-board
+  provenance.
+- A crawled board a person corrected afterwards.
 
 Known gaps:
 
-- The understatement above.
+- The two understatements above.
 - Quantum synced boards have no provenance table yet and read as `d`.
 
 ## What it never holds
 
 No uuids, owner ids or names, member, follower or user counts, ticks or other
 activity, street addresses, board serials or set ids. This file never carries
-the pin of an addressless climber listing at more than 2 dp.
+the pin of a climber listing without a placeable address at more than 2 dp.
 
 ## Caching
 

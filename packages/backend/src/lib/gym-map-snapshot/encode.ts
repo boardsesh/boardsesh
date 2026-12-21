@@ -100,13 +100,24 @@ function encodeGymBoards(boards: readonly GymMapBoardRow[], typeIndexByName: Rea
 }
 
 /**
- * A person listed it, gave no address and does not run it as a gym, so it may
- * be their home. Its pin leaves at 2 dp (about a kilometre) whatever its
- * boards: making a board private, or adding a second one, must never sharpen
- * it. A staff-run gym wants to be found and keeps its exact pin.
+ * The address can place the gym on its own: once whitespace and invisible
+ * format characters (zero-width spaces, bidi marks) are gone, it still holds a
+ * digit, a house number or a postcode. "Paris", "," and a lone zero-width
+ * space place nothing, so they leave the pin as the only locator.
+ */
+function hasPlaceableAddress(address: string | null): boolean {
+  const visible = (address ?? '').replace(/[\s\p{Cf}]/gu, '');
+  return /\p{Nd}/u.test(visible);
+}
+
+/**
+ * A person listed it, gave no address that places it and does not run it as a
+ * gym, so it may be their home. Its pin leaves at 2 dp (about a kilometre)
+ * whatever its boards: making a board private, or adding a second one, must
+ * never sharpen it. A staff-run gym wants to be found and keeps its exact pin.
  */
 function hasRoundedPin(gym: GymMapGymRow): boolean {
-  return gym.personListed && !gym.runByGym && !gym.address?.trim();
+  return gym.personListed && !gym.runByGym && !hasPlaceableAddress(gym.address);
 }
 
 function gymFlags(gym: GymMapGymRow, listedBoardCount: number, approximate: boolean): number {
@@ -167,12 +178,16 @@ export function encodeGymMapSnapshot(input: {
     );
     // Rounded here, before it leaves the server, so this file never says which house it is.
     const decimals = hasRoundedPin(gym) ? 2 : 5;
-    const point = { latitude: gym.latitude, longitude: gym.longitude };
+    // The country check reads the point it ships, never the precise one.
+    const point = {
+      latitude: roundCoordinate(gym.latitude, decimals),
+      longitude: roundCoordinate(gym.longitude, decimals),
+    };
     return {
       slug: gym.slug,
       name: gym.name,
-      lat: roundCoordinate(gym.latitude, decimals),
-      lng: roundCoordinate(gym.longitude, decimals),
+      lat: point.latitude,
+      lng: point.longitude,
       cc: countryCodeFromAddress(gym.address, point),
       locality: localityFromAddress(gym.address),
       flags,
