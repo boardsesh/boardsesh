@@ -30,11 +30,14 @@ function board(gymUuid: string | null): UserBoard {
   return { uuid: 'tb2', name: 'Tension Board 2', boardType: 'tension', layoutId: 10, gymUuid } as unknown as UserBoard;
 }
 
-function onboarding(overrides: Partial<ClimbsOnboarding> & { shelf?: boolean } = {}): ClimbsOnboarding {
-  const { shelf = false, ...rest } = overrides;
+function onboarding(
+  overrides: Partial<ClimbsOnboarding> & { shelf?: boolean; pending?: boolean } = {},
+): ClimbsOnboarding {
+  const { shelf = false, pending = false, ...rest } = overrides;
   return {
     gymPicks: {
       visible: shelf,
+      pending,
       picks: shelf ? ([{}, {}] as never) : [],
       gymName: 'Toolbox',
       onOpenPick: vi.fn(),
@@ -69,6 +72,12 @@ describe('ClimbsListHeaderCards', () => {
     renderCards({ board: board('gym-1'), onboarding: onboarding({ shelf: false }) });
     expect(screen.queryByTestId('gym-picks-shelf')).toBeNull();
     expect(screen.getByTestId('first-connect-card').textContent).toBe('Tension Board 2');
+  });
+
+  it('draws neither the shelf nor the first-connect card while the picks have not answered', () => {
+    renderCards({ board: board('gym-1'), onboarding: onboarding({ pending: true }) });
+    expect(screen.queryByTestId('gym-picks-shelf')).toBeNull();
+    expect(screen.queryByTestId('first-connect-card')).toBeNull();
   });
 
   it('draws the reveal tip only when the onboarding hook lets it through', () => {

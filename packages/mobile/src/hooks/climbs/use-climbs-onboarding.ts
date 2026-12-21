@@ -17,7 +17,7 @@ import { useFirstConnectConfirmationShowing } from '../../lib/onboarding/first-c
 import { useClimbsGymPicks, type ClimbsGymPicks } from './use-climbs-gym-picks';
 
 export type ClimbsOnboarding = {
-  /** The gym's "New here?" shelf (epic #8915). While it heads the list, every cue below waits. */
+  /** The gym's "New here?" shelf (epic #8915). While it heads the list, or may still turn up, every cue below waits. */
   gymPicks: ClimbsGymPicks;
   showRevealTip: boolean;
   showQuickActionsTip: boolean;
@@ -35,7 +35,9 @@ export type ClimbsOnboarding = {
  */
 export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, climbCount: number): ClimbsOnboarding {
   const gymPicks = useClimbsGymPicks(activeBoard);
-  const gymPicksShowing = gymPicks.visible;
+  // Pending counts: a cue that showed for the moment before the shelf would be
+  // used up there (the card's launch count, the quick-actions tip's one showing).
+  const gymPicksShowing = gymPicks.visible || gymPicks.pending;
   const isFocused = useIsFocused();
   const [revealTipVisible, setRevealTipVisible] = useState(false);
   // One-time board-history reveal banner: armed when the user binds a board from

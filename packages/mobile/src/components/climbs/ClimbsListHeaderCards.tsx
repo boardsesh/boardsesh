@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
@@ -35,23 +35,31 @@ export const ClimbsListHeaderCards = memo(function ClimbsListHeaderCards({
   const { t: tCommon } = useTranslation('common');
   const { isAuthenticated } = useAuth();
   const connectCardBoardName = (board?.name ?? '').trim() || null;
+  // The shelf, or the first-connect card; neither while the picks have not
+  // answered, so the card is not mounted (and counted) only to make way.
+  let leadCard: ReactNode = null;
+  if (gymPicks.visible) {
+    leadCard = (
+      <ClimbsGymPicksShelf
+        picks={gymPicks.picks}
+        gymName={gymPicks.gymName}
+        onOpenPick={gymPicks.onOpenPick}
+        onDismiss={gymPicks.onDismiss}
+      />
+    );
+  } else if (!gymPicks.pending) {
+    leadCard = (
+      <FirstConnectCard
+        boardName={connectCardBoardName}
+        boardHasLights={connectCardBoardHasLights}
+        presentation={firstConnectCardPresentation({ isAuthenticated, gymUuid: board?.gymUuid })}
+        style={styles.card}
+      />
+    );
+  }
   return (
     <>
-      {gymPicks.visible ? (
-        <ClimbsGymPicksShelf
-          picks={gymPicks.picks}
-          gymName={gymPicks.gymName}
-          onOpenPick={gymPicks.onOpenPick}
-          onDismiss={gymPicks.onDismiss}
-        />
-      ) : (
-        <FirstConnectCard
-          boardName={connectCardBoardName}
-          boardHasLights={connectCardBoardHasLights}
-          presentation={firstConnectCardPresentation({ isAuthenticated, gymUuid: board?.gymUuid })}
-          style={styles.card}
-        />
-      )}
+      {leadCard}
       <SprayWallArchivedBanner
         boardName={board?.boardType ?? ''}
         layoutId={board ? board.layoutId : null}

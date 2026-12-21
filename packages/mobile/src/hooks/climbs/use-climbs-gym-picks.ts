@@ -6,7 +6,11 @@ import { useTranslation } from 'react-i18next';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { GymPickRow } from '@boardsesh/graphql/operations';
 import { useGymPicks } from '../../lib/graphql/hooks/use-gym-picks';
-import { climbsGymPicks, shouldShowClimbsGymPicks } from '../../lib/gym-picks/climbs-gym-picks';
+import {
+  climbsGymPicks,
+  isClimbsGymPicksPending,
+  shouldShowClimbsGymPicks,
+} from '../../lib/gym-picks/climbs-gym-picks';
 import { useGymPicksDismissed } from '../../lib/gym-picks/gym-picks-dismissed';
 import { useGymPicksEnabled } from '../../lib/gym-picks/gym-picks-flags';
 import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
@@ -19,6 +23,8 @@ import { useViewerUserId } from '../use-viewer-user-id';
 export type ClimbsGymPicks = {
   /** The shelf heads the list; the first-connect card and the tips wait. */
   visible: boolean;
+  /** The picks have not answered yet: nothing draws in the shelf's slot, and the card and tips wait. */
+  pending: boolean;
   /** This board's picks first, then the gym's other boards'. */
   picks: readonly GymPickRow[];
   gymName: string | null;
@@ -38,14 +44,26 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
   // and a signed-in climber is not read once as a stranger and again as them.
   const viewerId = isAuthenticated ? (viewerUserId ?? undefined) : undefined;
   const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
-  const { picks: gymPicks, loaded } = useGymPicks(gymUuid, {
-    enabled: enabled && identityResolved,
+  const { dismissed, dismiss } = useGymPicksDismissed(gymUuid);
+  // A hidden shelf draws nothing here, so Climbs does not read for it.
+  const {
+    picks: gymPicks,
+    loaded,
+    isFirstReadInFlight,
+  } = useGymPicks(gymUuid, {
+    enabled: enabled && identityResolved && !dismissed,
     viewerId: viewerId ?? null,
   });
-  const { dismissed, dismiss } = useGymPicksDismissed(gymUuid);
 
   const picks = useMemo(() => climbsGymPicks(gymPicks, boardUuid), [gymPicks, boardUuid]);
   const visible = shouldShowClimbsGymPicks({ enabled, gymUuid, loaded, dismissed, pickCount: picks.length });
+  const pending = isClimbsGymPicksPending({
+    enabled,
+    gymUuid,
+    loaded,
+    dismissed,
+    reading: !identityResolved || isFirstReadInFlight,
+  });
 
   const openPick = useOpenGymPick({ surface: 'climbs', stack: 'root' });
   const onOpenPick = useCallback(
@@ -60,7 +78,7 @@ export function useClimbsGymPicks(board: UserBoard | null | undefined): ClimbsGy
 
   const gymName = board?.gymName?.trim() || null;
   return useMemo(
-    () => ({ visible, picks, gymName, onOpenPick, onDismiss }),
-    [visible, picks, gymName, onOpenPick, onDismiss],
+    () => ({ visible, pending, picks, gymName, onOpenPick, onDismiss }),
+    [visible, pending, picks, gymName, onOpenPick, onDismiss],
   );
 }

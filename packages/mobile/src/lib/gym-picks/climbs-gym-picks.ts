@@ -36,6 +36,31 @@ export type ClimbsGymPicksShelfInput = {
   pickCount: number;
 };
 
+export type ClimbsGymPicksPendingInput = Pick<
+  ClimbsGymPicksShelfInput,
+  'enabled' | 'gymUuid' | 'loaded' | 'dismissed'
+> & {
+  /** Who is looking is still being worked out, or the first read is on the wire. */
+  reading: boolean;
+};
+
+/**
+ * Whether the shelf may still turn up: a gym board whose picks have not
+ * answered yet. The shelf's slot stays empty and the first-connect card and the
+ * tips wait, so the card does not spend one of its two launches, and the
+ * quick-actions tip its only showing, on the moment before the shelf draws.
+ * A read that failed or is paused with no connection is not pending.
+ */
+export function isClimbsGymPicksPending({
+  enabled,
+  gymUuid,
+  loaded,
+  dismissed,
+  reading,
+}: ClimbsGymPicksPendingInput): boolean {
+  return enabled && gymUuid !== null && !dismissed && !loaded && reading;
+}
+
 /** Whether Climbs shows the shelf. While it does, the first-connect card and the reveal tip wait. */
 export function shouldShowClimbsGymPicks({
   enabled,

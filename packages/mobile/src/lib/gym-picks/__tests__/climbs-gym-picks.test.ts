@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GymPickRow } from '@boardsesh/graphql/operations';
-import { climbsGymPicks, shouldShowClimbsGymPicks } from '../climbs-gym-picks';
+import { climbsGymPicks, isClimbsGymPicksPending, shouldShowClimbsGymPicks } from '../climbs-gym-picks';
 
 function pick(
   boardUuid: string,
@@ -62,5 +62,24 @@ describe('shouldShowClimbsGymPicks', () => {
 
   it('stays off until the read answers', () => {
     expect(shouldShowClimbsGymPicks({ ...showing, loaded: false })).toBe(false);
+  });
+});
+
+describe('isClimbsGymPicksPending', () => {
+  const pending = { enabled: true, gymUuid: 'gym-1', loaded: false, dismissed: false, reading: true };
+
+  it("holds the slot on a gym board while the picks' first read is out", () => {
+    expect(isClimbsGymPicksPending(pending)).toBe(true);
+  });
+
+  it('lets go once the read answers, fails or is paused with no connection', () => {
+    expect(isClimbsGymPicksPending({ ...pending, loaded: true })).toBe(false);
+    expect(isClimbsGymPicksPending({ ...pending, reading: false })).toBe(false);
+  });
+
+  it('never holds on a board with no gym, a hidden shelf, or with the kill switch on', () => {
+    expect(isClimbsGymPicksPending({ ...pending, gymUuid: null })).toBe(false);
+    expect(isClimbsGymPicksPending({ ...pending, dismissed: true })).toBe(false);
+    expect(isClimbsGymPicksPending({ ...pending, enabled: false })).toBe(false);
   });
 });

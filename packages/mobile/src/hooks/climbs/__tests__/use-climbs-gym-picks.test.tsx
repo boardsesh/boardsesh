@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   isAuthenticated: true,
   authLoading: false,
   loaded: true,
+  firstReadInFlight: false,
   viewerUserId: 'user-1' as string | null,
   enabled: true,
   dismissed: false,
@@ -33,7 +34,13 @@ vi.mock('../../../lib/gym-picks/gym-picks-dismissed', () => ({
 vi.mock('../../../lib/graphql/hooks/use-gym-picks', () => ({
   useGymPicks: (gymUuid: string | null, options: unknown) => {
     state.useGymPicks(gymUuid, options);
-    return { picks: state.picks, loaded: state.loaded, isLoading: false, refetch: vi.fn() };
+    return {
+      picks: state.picks,
+      loaded: state.loaded,
+      isLoading: false,
+      isFirstReadInFlight: state.firstReadInFlight,
+      refetch: vi.fn(),
+    };
   },
 }));
 vi.mock('../../../lib/gym-picks/use-open-gym-pick', () => ({
@@ -67,6 +74,7 @@ describe('useClimbsGymPicks', () => {
       isAuthenticated: true,
       authLoading: false,
       loaded: true,
+      firstReadInFlight: false,
       viewerUserId: 'user-1',
       enabled: true,
       dismissed: false,
@@ -116,5 +124,30 @@ describe('useClimbsGymPicks', () => {
     state.isAuthenticated = false;
     renderHook(() => useClimbsGymPicks(tb2));
     expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: true, viewerId: null });
+  });
+
+  it('is pending while the first read is out or the viewer is unknown, then not once it answers or fails', () => {
+    state.loaded = false;
+    state.firstReadInFlight = true;
+    const reading = renderHook(() => useClimbsGymPicks(tb2)).result.current;
+    expect(reading).toMatchObject({ visible: false, pending: true });
+
+    state.firstReadInFlight = false;
+    expect(renderHook(() => useClimbsGymPicks(tb2)).result.current.pending).toBe(false);
+
+    state.viewerUserId = null;
+    expect(renderHook(() => useClimbsGymPicks(tb2)).result.current.pending).toBe(true);
+
+    state.viewerUserId = 'user-1';
+    state.loaded = true;
+    state.picks = [pick('tb2', 't1')];
+    expect(renderHook(() => useClimbsGymPicks(tb2)).result.current).toMatchObject({ visible: true, pending: false });
+  });
+
+  it('does not read for a shelf this climber hid', () => {
+    state.dismissed = true;
+    const { result } = renderHook(() => useClimbsGymPicks(tb2));
+    expect(state.useGymPicks).toHaveBeenLastCalledWith('gym-1', { enabled: false, viewerId: 'user-1' });
+    expect(result.current.pending).toBe(false);
   });
 });

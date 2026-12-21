@@ -51,6 +51,8 @@ export function useGymPicks(gymUuid: string | null, { enabled, viewerId }: UseGy
     // An answer is in hand: a failed refetch keeps the last one, a failed first read has none.
     loaded: query.data !== undefined,
     isLoading: query.isPending && enabled,
+    // The first read is on the wire. False once it fails, and while it is paused with no connection.
+    isFirstReadInFlight: query.isLoading,
     refetch: query.refetch,
   };
 }
