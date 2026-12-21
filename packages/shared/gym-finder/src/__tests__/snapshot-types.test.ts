@@ -128,11 +128,11 @@ describe('v1 tolerance rules', () => {
     const decoded = gyms[0].boards.map((entry) => decodeSnapshotBoard(entry, boardTypes, isKnown));
     expect(decoded).toEqual([
       // 7th entry ignored.
-      { boardType: 'kilter', layoutId: 1, sizeId: 10, src: 'k', angleState: AngleState.UNKNOWN, angle: 0 },
+      { boardType: 'kilter', layoutId: 1, sizeId: 10, src: 'k', angleState: AngleState.UNKNOWN, angle: undefined },
       // Unknown src reads as d: no layout, size or angle.
-      { boardType: 'tension', layoutId: 0, sizeId: 0, src: 'd', angleState: AngleState.UNKNOWN, angle: 0 },
+      { boardType: 'tension', layoutId: 0, sizeId: 0, src: 'd', angleState: AngleState.UNKNOWN, angle: undefined },
       // Unknown angle state reads as UNKNOWN: no angle.
-      { boardType: 'tension', layoutId: 10, sizeId: 6, src: 'a', angleState: AngleState.UNKNOWN, angle: 0 },
+      { boardType: 'tension', layoutId: 10, sizeId: 6, src: 'a', angleState: AngleState.UNKNOWN, angle: undefined },
       // A board type this reader does not know, an index past the list, a short tuple.
       null,
       null,
@@ -145,18 +145,30 @@ describe('v1 tolerance rules', () => {
       layoutId: 0,
       sizeId: 0,
       angleState: AngleState.UNKNOWN,
-      angle: 0,
+      angle: undefined,
     });
     expect(decodeSnapshotBoard([0, 3, 4, 'o', 2, 40], ['kilter'], isKnown)).toMatchObject({
       layoutId: 3,
       angleState: AngleState.UNKNOWN,
-      angle: 0,
+      angle: undefined,
     });
     expect(decodeSnapshotBoard([0, 3, 4, 'a', 1, 40], ['kilter'], isKnown)).toMatchObject({
       angleState: AngleState.ADJUSTABLE,
-      angle: 0,
+      angle: undefined,
     });
     expect(decodeSnapshotBoard('kilter', ['kilter'], isKnown)).toBeNull();
+  });
+
+  it('rounds a fixed angle to whole degrees and drops one that cannot be real', () => {
+    const fixedAngle = (angle: unknown) => decodeSnapshotBoard([0, 1, 10, 'a', 2, angle], ['kilter'], isKnown);
+    expect(fixedAngle(45)).toMatchObject({ angleState: AngleState.FIXED, angle: 45 });
+    expect(fixedAngle(42.5)).toMatchObject({ angleState: AngleState.FIXED, angle: 43 });
+    expect(fixedAngle(39.4)).toMatchObject({ angle: 39 });
+    expect(fixedAngle(90)).toMatchObject({ angle: 90 });
+    // Still FIXED, but no number to show: the UI says "fixed", never "0°".
+    for (const unusable of [0, 0.4, -10, 91, 90.6, Number.NaN, Number.POSITIVE_INFINITY, '45', null]) {
+      expect(fixedAngle(unusable)).toMatchObject({ angleState: AngleState.FIXED, angle: undefined });
+    }
   });
 
   it('reads unknown codes as the safe default', () => {
