@@ -2,10 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { buildSchema, parse, validate } from 'graphql';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { referralQueries, referralMutations } from '../graphql/resolvers/referrals';
 import { typeDefs } from '@boardsesh/shared-schema/schema';
 import * as contract from '@boardsesh/shared-schema/referrals';
 import {
   boardseshTicks,
+  communityRoles,
   referralAlerts,
   referralBonuses,
   referralReviews,
@@ -56,6 +59,35 @@ describe('referral contract and invitation routing', () => {
         expect(validate(schema, parse(query))).toEqual([]);
       }
     }
+  });
+  it('scopes dashboards to their owner and reserves deal management for global admins', async () => {
+    const { owner, admin, terms } = await fixture();
+    const localAdmin = await person();
+    const ctx = (userId?: string) =>
+      ({ connectionId: randomUUID(), isAuthenticated: Boolean(userId), userId }) as ConnectionContext;
+    await db.insert(communityRoles).values([
+      { userId: admin, role: 'admin', boardType: null },
+      { userId: localAdmin, role: 'admin', boardType: 'kilter' },
+    ]);
+    await expect(referralQueries.referralDashboard(null, {}, ctx())).rejects.toThrow('Authentication');
+    await expect(referralQueries.adminReferralAccounts(null, { query: owner }, ctx(localAdmin))).rejects.toThrow(
+      'Admin role',
+    );
+    await expect(referralMutations.createReferralDeal(null, { input: terms }, ctx(owner))).rejects.toThrow(
+      'Admin role',
+    );
+    await expect(
+      referralQueries.adminReferralAccounts(null, { query: owner.toUpperCase() + '@test.com' }, ctx(admin)),
+    ).resolves.toMatchObject([{ userId: owner }]);
+    const id = await referralMutations.createReferralDeal(
+      null,
+      { input: { ...terms, startsAt: new Date().toISOString() } },
+      ctx(admin),
+    );
+    expect((await referralQueries.referralDashboard(null, {}, ctx(owner))).deals[0].id).toBe(id);
+    expect((await referralQueries.referralDashboard(null, {}, ctx(localAdmin))).deals).toEqual([]);
+    await expect(referralQueries.adminReferralClaims(null, { dealId: id }, ctx(owner))).rejects.toThrow('Admin role');
+    await expect(referralMutations.endReferralDeal(null, { id }, ctx(localAdmin))).rejects.toThrow('Admin role');
   });
   it('keeps old QR codes, prevents collisions and never exposes ordinary members through search', async () => {
     const creator = await person();
