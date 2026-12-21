@@ -311,6 +311,7 @@
         "titleNoName": "Ilumina bloques en tu plafón",
         "body": "Conecta este teléfono, toca un bloque y pulsa Poner en el plafón.",
         "bodyAlwaysDrive": "Conecta este teléfono al plafón y cada bloque que elijas se enciende.",
+        "bodyGymBoard": "Toca un bloque y pulsa Poner en el plafón. Tu teléfono se conecta al plafón en ese momento.",
         "connect": "Conecta el plafón",
         "tryAgain": "Reintentar",
         "noLights": "Este muro no tiene luces",
