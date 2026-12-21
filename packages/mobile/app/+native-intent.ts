@@ -2,6 +2,7 @@ import { deferConsentDestination } from '../src/lib/consent-navigation';
 import { getShareExtensionKey } from 'expo-share-intent';
 import { isLegacyPreviewLink } from '../src/lib/legacy-preview-link';
 import { isLegacyWallTabLink, WALL_DISPLAY_HREF } from '../src/lib/routing/wall-display-link';
+import { isShortLinkHost, shortLinkRoute } from '../src/lib/routing/short-link-route';
 
 // Expo Router's redirect hook for OS-level deep links. The iOS Share Extension
 // (expo-share-intent) opens the app via a synthetic `com.boardsesh.app://...
@@ -13,6 +14,14 @@ import { isLegacyWallTabLink, WALL_DISPLAY_HREF } from '../src/lib/routing/wall-
 // unchanged and the provider handles it the same way.
 
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
+  if (isShortLinkHost(path)) {
+    // Never pass an invalid short link through as an ordinary board slug.
+    const route = shortLinkRoute(path) ?? '/shared/invalid/link';
+    if (deferConsentDestination(route)) {
+      return initial ? '/' : '';
+    }
+    return route;
+  }
   // The isolated story navigator never mounts the application's consent flow.
   // Let its dev-only routes reach that navigator without deferring them forever.
   if (__DEV__ && /^(?:com\.boardsesh\.app:\/\/)?\/*dev\/(?:stories|story-tabs)(?:[/?#]|$)/.test(path)) {

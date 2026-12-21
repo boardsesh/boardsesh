@@ -24,7 +24,10 @@ vi.mock('react-native', () => ({
       return route.isPad;
     },
   },
-  Dimensions: { get: () => ({ width: route.width, height: route.height }) },
+  Dimensions: {
+    get: () => ({ width: route.width, height: route.height }),
+    addEventListener: () => ({ remove: vi.fn() }),
+  },
   useWindowDimensions: () => ({ width: route.width, height: route.height }),
 }));
 vi.mock('expo-router', () => ({

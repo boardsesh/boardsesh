@@ -1,5 +1,5 @@
 import type { OfflineDatabase, readOfflineWriteReconciliationCandidates } from '@boardsesh/offline-sync';
-import { getPreference } from '../lib/preference-store';
+import { hasPersistedWorkoutProof } from './workout-delivery-proof';
 
 type Candidate = Awaited<ReturnType<typeof readOfflineWriteReconciliationCandidates>>[number];
 
@@ -33,16 +33,23 @@ export async function hasOfflineWriteLocalProof(
     ]);
   }
   if (tableName === 'user_favorites') {
-    const boardName = stringField('boardName');
     const climbUuid = stringField('climbUuid');
-    if (!boardName || !climbUuid || typeof target.angle !== 'number') {
+    if (!climbUuid || (operation !== 'create' && operation !== 'delete')) {
       return false;
     }
-    const present = await exists(
-      'SELECT 1 AS found FROM user_favorites WHERE board_name = ? AND climb_uuid = ? AND angle = ? AND user_id = ?',
-      [boardName, climbUuid, target.angle, ownerUserId],
+    // One heart per owner and climb UUID. Legacy board/angle variants are
+    // equivalent, but an unowned row proves neither presence nor absence.
+    // Check pending intent and persisted state in the same SQLite snapshot.
+    const condition =
+      operation === 'create'
+        ? 'EXISTS (SELECT 1 FROM user_favorites WHERE climb_uuid = ? AND user_id = ?)'
+        : 'NOT EXISTS (SELECT 1 FROM user_favorites WHERE climb_uuid = ?)';
+    return exists(
+      `SELECT 1 AS found WHERE ${condition}
+       AND NOT EXISTS (SELECT 1 FROM pending_mutations
+         WHERE table_name = 'user_favorites' AND json_extract(payload, '$.climbUuid') = ?)`,
+      operation === 'create' ? [climbUuid, ownerUserId, climbUuid] : [climbUuid, climbUuid],
     );
-    return operation === 'delete' ? !present : present;
   }
   const follow = {
     user_follows: ['following_id', 'followingId'],
@@ -61,35 +68,8 @@ export async function hasOfflineWriteLocalProof(
     ]);
     return operation === 'delete' ? !present : present;
   }
-  if (tableName === 'session_workouts') {
-    const sessionId = stringField('sessionId');
-    if (!sessionId || typeof target.revision !== 'number') {
-      return false;
-    }
-    // Run storage is asynchronous. Reading persisted preferences, rather than
-    // its in-memory store, avoids claiming reconciliation before persistence.
-    for (const key of ['boardsesh_workout_run_v1', 'boardsesh_workout_run_v2', 'boardsesh_ended_workouts_v1']) {
-      const stored = await getPreference<unknown>(key);
-      if (!stored || typeof stored !== 'object') {
-        continue;
-      }
-      const object = stored as Record<string, unknown>;
-      const records = Array.isArray(object.records) ? object.records : [object];
-      for (const record of records) {
-        if (!record || typeof record !== 'object') {
-          continue;
-        }
-        const workout = record as Record<string, unknown>;
-        if (
-          workout.sessionId === sessionId &&
-          typeof workout.revision === 'number' &&
-          workout.revision >= target.revision &&
-          (!Array.isArray(object.records) || workout.userId === ownerUserId)
-        ) {
-          return true;
-        }
-      }
-    }
+  if (tableName === 'session_workouts' && operation === 'create') {
+    return hasPersistedWorkoutProof(target, ownerUserId);
   }
   // Dormant/legacy handlers without a local proof stay explicitly unknown.
   return false;

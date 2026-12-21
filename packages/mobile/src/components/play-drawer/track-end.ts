@@ -56,9 +56,8 @@ export function upNextStartAt(
 }
 
 /**
- * How many climbs are Up next: everything queued from {@link upNextStartAt}
- * on. The end card's number, the queue button's badge, the then-signposts and
- * the queue sheet's "Up next" header all count this way, so they always agree.
+ * The end card offers a manual return to the saved queue. It must include
+ * entries that forward swipes skipped, even when projectUpNext counts zero.
  */
 export function countUpNext(
   queue: readonly ClimbQueueItem[],

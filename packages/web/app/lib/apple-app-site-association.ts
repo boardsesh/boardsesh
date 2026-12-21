@@ -15,9 +15,10 @@
 // Lives outside the route file because a Next route module may only export its
 // HTTP handlers, and the path list needs a test of its own.
 
+import { APPLE_APP_ID } from '@boardsesh/shared-schema/app-links';
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@/app/lib/i18n/config';
 
-export const APPLE_APP_ID = '9L3HKPZBH3.com.boardsesh.app';
+export { APPLE_APP_ID };
 
 /**
  * Path prefixes that are web-only: the app has no screen for them, so iOS must

@@ -422,22 +422,21 @@ export function InSessionView({
   const handleConfirmLeave = useCallback(async () => {
     setIsLeaving(true);
     try {
-      await clearSession({ notifyServer: true });
+      if (!sessionId) {
+        return;
+      }
+      await clearSession({ notifyServer: true, finishGuestWorkoutIn: sessionId });
       track(SHARED_EVENTS.SessionLeft, { startedOnThisDevice, couldHaveEnded: canEnd });
       onEndDismiss?.();
       showToast(t('mobile.toast.leftSession'), 'success');
     } catch (error) {
-      // clearSession swallows its own LEAVE_SESSION failure, so reaching here
-      // means local teardown itself threw — surface it rather than leaving the
-      // climber staring at a sheet that did nothing. The sheet deliberately
-      // stays open so they can retry (same call as handleConfirmEnd's catch);
-      // "Keep climbing" and pan-down are still there to back out.
+      // A refused guest workout completion keeps the sheet open for retry.
       reportHandledError(error, { tags: { source: 'leaveSession' } });
       showToast(t('mobile.queue.actionFailed'), 'error');
     } finally {
       setIsLeaving(false);
     }
-  }, [clearSession, onEndDismiss, showToast, t, startedOnThisDevice, canEnd]);
+  }, [clearSession, onEndDismiss, showToast, t, startedOnThisDevice, canEnd, sessionId]);
 
   // Stable dismiss handler so the always-mounted EndSessionSheet doesn't get a fresh
   // onDismiss ref every render (onEndDismiss is optional, hence the wrapper).

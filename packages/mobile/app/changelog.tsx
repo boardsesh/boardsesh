@@ -1,3 +1,4 @@
+import { NudgeViewport, useNudgeViewport } from '../src/lib/offline-nudges/nudge-viewport';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { Stack } from 'expo-router';
 import { Alert, Platform, StyleSheet, View } from 'react-native';
@@ -243,6 +244,7 @@ export default function ChangelogScreen() {
     }
   }, []);
 
+  const offlineViewport = useNudgeViewport();
   const handleOpenPr = useCallback((entry: ChangelogEntry) => {
     if (entry.prUrl) {
       void openExternalUrl(entry.prUrl, 'changelog-pr');
@@ -270,6 +272,7 @@ export default function ChangelogScreen() {
       <View style={[styles.flex, { backgroundColor: systemColors.groupedBackground }]}>
         <FlashList
           data={timeline}
+          onScroll={offlineViewport.onScroll}
           renderItem={renderItem}
           keyExtractor={keyExtractor}
           contentInsetAdjustmentBehavior="automatic"
@@ -296,7 +299,9 @@ export default function ChangelogScreen() {
               {/* Pinned above the generated timeline — see OfflineSpotlightCard
                     for why it isn't a changelog entry. Renders itself away once
                     the user has a board offline. */}
-              <OfflineSpotlightCard style={styles.spotlight} />
+              <NudgeViewport.Provider value={offlineViewport}>
+                <OfflineSpotlightCard style={styles.spotlight} />
+              </NudgeViewport.Provider>
             </View>
           }
           ListEmptyComponent={

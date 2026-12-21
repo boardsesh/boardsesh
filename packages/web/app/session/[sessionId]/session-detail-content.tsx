@@ -3,7 +3,7 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import IosShare from '@mui/icons-material/IosShare';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
-import { shareWithFallback } from '@/app/lib/share-utils';
+import { usePublicShare } from '@/app/hooks/use-public-share-url';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import Avatar from '@mui/material/Avatar';
@@ -451,11 +451,10 @@ export default function SessionDetailContent({
   );
   const effectiveBoardDetails = defaultBoardDetails ?? fallbackBoardDetails;
 
+  const sharePublicLink = usePublicShare(`/session/${sessionId}`, !!sessionId && !isDailyGroup);
   const handleShare = useCallback(async () => {
-    const shareUrl = `${window.location.origin}/session/${sessionId}`;
     const name = sessionName || t('detail.shareTitle');
-    await shareWithFallback({
-      url: shareUrl,
+    await sharePublicLink({
       title: name,
       text: t('detail.shareText'),
       trackingEvent: 'Session Shared',
@@ -463,7 +462,7 @@ export default function SessionDetailContent({
       onClipboardSuccess: () => showMessage(t('detail.shareSuccess'), 'success'),
       onError: () => showMessage(t('detail.shareError'), 'error'),
     });
-  }, [sessionId, sessionName, showMessage, t]);
+  }, [sessionId, sessionName, showMessage, t, sharePublicLink]);
 
   const handleDeleteTick = useCallback(
     (uuid: string) => {

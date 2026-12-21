@@ -1,6 +1,6 @@
 // Queue Sheet Opened's `from` and Up next count (Then-signposts, 2026-11-02).
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ClimbQueueItem } from '@boardsesh/queue';
+import { createPlaylistSuggestionSource, type ClimbQueueItem } from '@boardsesh/queue';
 import { resetLastPickForTests, setLastPick } from '../last-pick-store';
 import { queueSheetOpenContext } from '../queue-sheet-open-context';
 
@@ -28,6 +28,29 @@ afterEach(() => resetLastPickForTests());
 describe('queueSheetOpenContext', () => {
   it('counts Up next as the sheet header does: after the current climb', () => {
     expect(queueSheetOpenContext({ queue, currentClimbQueueItem: current }).upNextCount).toBe(3);
+  });
+
+  it('reports only rows swipes play as Up next, even with a preview open', () => {
+    const legacy = { ...item('legacy'), suggested: true };
+    const away = item('away');
+    const snapshot = {
+      currentClimbQueueItem: current,
+      queue: [
+        current,
+        legacy,
+        { ...away, climb: { ...away.climb, boardType: 'tension', layoutId: 9 } },
+        item('manual'),
+      ],
+      playlistSuggestionSource: createPlaylistSuggestionSource({
+        playlistUuid: 'projects',
+        activatedClimb: current.climb,
+        climbs: [current.climb, legacy.climb],
+        boardKey: 'kilter:1:10:1',
+        label: 'Projects',
+      }),
+      walkBoard: { activeConfig: { boardName: 'kilter' as const, layoutId: 1 } },
+    };
+    expect(queueSheetOpenContext(snapshot, true)).toEqual({ from: 'preview', upNextCount: 1 });
   });
 
   it('counts from the History / Up next line with nothing current', () => {
