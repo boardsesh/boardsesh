@@ -459,11 +459,9 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       // target's DEVELOPMENT_TEAM build setting. Matches the existing main
       // target value baked into Boardsesh.xcodeproj/project.pbxproj.
       appleTeamId: '9L3HKPZBH3',
-      // Universal Links retain both long-link hosts for existing shares and
-      // /join/{sessionId}. Each host serves its own apple-app-site-association:
-      // packages/web for www, packages/backend for the short share routes.
+      // Existing shares and /join/{sessionId} can use either Boardsesh host.
       // Associated domains are entitlements and require a native rebuild.
-      associatedDomains: ['applinks:www.boardsesh.com', 'applinks:boardsesh.com', 'applinks:bse.sh'],
+      associatedDomains: ['applinks:www.boardsesh.com', 'applinks:boardsesh.com'],
       // Sign in with Apple. Expo injects the com.apple.developer.applesignin
       // entitlement; the capability must also be enabled on the com.boardsesh.app
       // App ID in the Apple Developer portal (manual, one-time). App Review
@@ -532,7 +530,7 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
       package: androidPackage,
       ...(googleServicesFile ? { googleServicesFile } : {}),
       playStoreUrl: ANDROID_PLAY_STORE_URL,
-      // Both hosts must serve /.well-known/assetlinks.json directly before release.
+      // Each host must serve /.well-known/assetlinks.json directly before release.
       // Android 11 and older fail verification for every host if one fails.
       // Leave boardsesh.com out because it redirects to www. iOS retains that
       // association since Apple's CDN follows the redirect.
@@ -564,17 +562,6 @@ export default ({ config, projectRoot }: ConfigContext): ExpoConfig & { newArchE
               ...ANDROID_LOCALISED_BOARD_LINK_PREFIXES,
             ].map((pathPrefix) => ({ scheme: 'https', host: 'www.boardsesh.com', pathPrefix })),
           ],
-          category: ['BROWSABLE', 'DEFAULT'],
-        },
-        {
-          // Separate filter: Android combines every host with every path in a filter.
-          action: 'VIEW',
-          autoVerify: true,
-          data: ['c', 'p', 'u', 't', 's', 'g', 'b'].map((prefix) => ({
-            scheme: 'https',
-            host: 'bse.sh',
-            pathPrefix: `/${prefix}/`,
-          })),
           category: ['BROWSABLE', 'DEFAULT'],
         },
         {
