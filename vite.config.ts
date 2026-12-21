@@ -223,6 +223,7 @@ export default defineConfig({
       './packages/shared/consent/vite.config.ts',
       './packages/shared/gym-claim/vite.config.ts',
       './packages/shared/directory-moderation/vite.config.ts',
+      './packages/shared/contribution-points/vite.config.ts',
       './packages/shared/public-api/vite.config.ts',
       './packages/shared/kiosk/vite.config.ts',
       './packages/shared/i18n/vite.config.ts',
@@ -1689,7 +1690,6 @@ export default defineConfig({
         command: 'tsx scripts/cloudflare-apply.ts',
         cache: false,
       },
-
       // Railway config-as-code for the OTA project (the server image, deploy
       // settings, domains, variables and the ClickHouse retention check). Dry-run
       // by default and exits non-zero on drift; forward `-- --apply` to converge,
