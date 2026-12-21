@@ -202,7 +202,7 @@ describe('setup sources', () => {
       sizeId: 17,
       setIds: '1,20',
     });
-    const tension = { boardType: 'tension', layoutId: 11, sizeId: 6, angle: 40 };
+    const tension = { boardType: 'tension', layoutId: 11, sizeId: 6, angle: 45 };
     const wall = await addBoard(gym.id, { ...tension, isAngleAdjustable: false });
     await db.insert(auroraWallSources).values({
       sourceKey: `tension:${randomUUID()}`,
@@ -226,7 +226,7 @@ describe('setup sources', () => {
       new Set(
         [
           [typeIndex('kilter'), 8, 17, 'k', AngleState.UNKNOWN, 0],
-          [typeIndex('tension'), 11, 6, 'a', AngleState.FIXED, 40],
+          [typeIndex('tension'), 11, 6, 'a', AngleState.FIXED, 45],
           [typeIndex('grasshopper'), 4, 3, 'o', AngleState.UNKNOWN, 0],
           [typeIndex('decoy'), 0, 0, 'd', AngleState.UNKNOWN, 0],
           [typeIndex('moonboard'), 0, 0, 'm', AngleState.UNKNOWN, 0],

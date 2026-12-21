@@ -17,7 +17,13 @@ import {
 import type { AuroraBoardName, BoardName } from '@boardsesh/shared-schema';
 import type { BoardInstallConfig } from './types';
 
-const DEFAULT_ANGLE = 40;
+/**
+ * The angle the location syncs write when they have no measurement: every
+ * pin-sync guess, and a crawled wall that reported 0 or nothing. The stored
+ * board row keeps no other trace of the fallback, so a reader that must tell
+ * a measured angle from this one compares against it.
+ */
+export const DEFAULT_ANGLE = 40;
 
 export function setIdsToString(setIds: readonly number[]): string {
   return [...setIds].sort((left, right) => left - right).join(',');
