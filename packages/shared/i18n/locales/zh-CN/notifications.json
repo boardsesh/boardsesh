@@ -181,9 +181,9 @@
     "referralMultiple": "你已达成多个邀请目标，去看看进度吧。",
     "referralContributorsHalf": "「社区建设者」已完成一半",
     "referralContributorsNear": "快要成为「社区建设者」了",
-    "referralContributors_one": "再有 {{count}} 位你邀请的岩友开始攀爬，就能获得「社区建设者」。",
-    "referralContributors_other": "再有 {{count}} 位你邀请的岩友开始攀爬，就能获得「社区建设者」。",
-    "referralContributorsReached": "你解锁了「社区建设者」，你邀请的岩友已经开始攀爬了。"
+    "referralContributors_one": "再有 {{count}} 个邀请为你赢得积分，就能获得「社区建设者」。",
+    "referralContributors_other": "再有 {{count}} 个邀请为你赢得积分，就能获得「社区建设者」。",
+    "referralContributorsReached": "你解锁了「社区建设者」，你的邀请正在为你赢得积分。"
   },
   "setupChange": {
     "now": "现在为 {{setup}}",

@@ -181,9 +181,9 @@
     "referralMultiple": "You reached several referral milestones. See your progress.",
     "referralContributorsHalf": "Halfway to Community builder",
     "referralContributorsNear": "Almost a Community builder",
-    "referralContributors_one": "Just {{count}} more climber you invited needs to start climbing for Community builder.",
-    "referralContributors_other": "Just {{count}} more climbers you invited need to start climbing for Community builder.",
-    "referralContributorsReached": "You unlocked Community builder. The climbers you invited are on the wall."
+    "referralContributors_one": "Just {{count}} more invite earning you points to unlock Community builder.",
+    "referralContributors_other": "Just {{count}} more invites earning you points to unlock Community builder.",
+    "referralContributorsReached": "You unlocked Community builder. Your invites are earning you points."
   },
   "setupChange": {
     "now": "Now {{setup}}",

@@ -181,9 +181,9 @@
     "referralMultiple": "Du hast mit deinen Einladungen mehrere Ziele erreicht. Schau dir deinen Fortschritt an.",
     "referralContributorsHalf": "Halbzeit bei Community-Aufbau",
     "referralContributorsNear": "Fast geschafft: Community-Aufbau",
-    "referralContributors_one": "Noch {{count}} eingeladene Person muss mit dem Klettern anfangen, dann hast du Community-Aufbau.",
-    "referralContributors_other": "Noch {{count}} eingeladene Personen müssen mit dem Klettern anfangen, dann hast du Community-Aufbau.",
-    "referralContributorsReached": "Du hast Community-Aufbau freigeschaltet. Deine eingeladenen Leute sind am Board."
+    "referralContributors_one": "Noch {{count}} Einladung, die dir Punkte bringt, dann hast du Community-Aufbau.",
+    "referralContributors_other": "Noch {{count}} Einladungen, die dir Punkte bringen, dann hast du Community-Aufbau.",
+    "referralContributorsReached": "Du hast Community-Aufbau freigeschaltet. Deine Einladungen bringen dir Punkte."
   },
   "setupChange": {
     "now": "Jetzt {{setup}}",

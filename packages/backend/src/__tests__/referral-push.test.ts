@@ -203,8 +203,8 @@ describe('referral push events', () => {
       for (const kind of ['pending', 'reached', 'multiple', 'multiplePending'] as const) {
         expect(referralPushCopy(locale, { kind, remaining: 0, target: 'signup' }).body).toBeTruthy();
       }
-      const generic = referralPushCopy(locale, { kind: 'half', remaining: 1, target: 'activation' });
       for (const kind of ['half', 'near'] as const) {
+        const generic = referralPushCopy(locale, { kind, remaining: 1, target: 'activation' });
         for (const remaining of [1, 2]) {
           const builder = referralPushCopy(locale, { kind, remaining, target: 'contributors' });
           expect(builder.body).toContain(String(remaining));
@@ -216,4 +216,19 @@ describe('referral push events', () => {
       expect(reached.body).not.toBe(referralPushCopy(locale, { kind: 'reached', remaining: 0, target: 'signup' }).body);
     },
   );
+
+  it('names points earned, picks the plural and keeps the generic title for a Community builder win', () => {
+    expect(referralPushCopy('en-US', { kind: 'half', remaining: 1, target: 'contributors' })).toEqual({
+      title: 'Halfway to Community builder',
+      body: 'Just 1 more invite earning you points to unlock Community builder.',
+    });
+    expect(referralPushCopy('en-US', { kind: 'near', remaining: 2, target: 'contributors' })).toEqual({
+      title: 'Almost a Community builder',
+      body: 'Just 2 more invites earning you points to unlock Community builder.',
+    });
+    expect(referralPushCopy('en-US', { kind: 'reached', remaining: 0, target: 'contributors' })).toEqual({
+      title: 'Your referrals',
+      body: 'You unlocked Community builder. Your invites are earning you points.',
+    });
+  });
 });

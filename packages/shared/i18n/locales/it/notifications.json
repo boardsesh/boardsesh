@@ -181,9 +181,9 @@
     "referralMultiple": "Hai raggiunto più obiettivi con i tuoi inviti. Scopri i tuoi progressi.",
     "referralContributorsHalf": "Sei a metà strada per Fai crescere la community",
     "referralContributorsNear": "Ci sei quasi: Fai crescere la community",
-    "referralContributors_one": "Manca solo {{count}} persona invitata che inizi ad arrampicare per Fai crescere la community.",
-    "referralContributors_other": "Mancano solo {{count}} persone invitate che inizino ad arrampicare per Fai crescere la community.",
-    "referralContributorsReached": "Hai sbloccato Fai crescere la community. Le persone che hai invitato sono sul pannello."
+    "referralContributors_one": "Ti manca solo {{count}} invito che ti fa guadagnare punti per Fai crescere la community.",
+    "referralContributors_other": "Ti mancano solo {{count}} inviti che ti fanno guadagnare punti per Fai crescere la community.",
+    "referralContributorsReached": "Hai sbloccato Fai crescere la community. I tuoi inviti ti fanno guadagnare punti."
   },
   "setupChange": {
     "now": "Ora {{setup}}",

@@ -181,9 +181,9 @@
     "referralMultiple": "Has alcanzado varias metas con tus invitaciones. Consulta tu progreso.",
     "referralContributorsHalf": "Ya vas por la mitad de Crea comunidad",
     "referralContributorsNear": "Ya casi tienes Crea comunidad",
-    "referralContributors_one": "Solo falta que {{count}} persona que invitaste empiece a escalar para conseguir Crea comunidad.",
-    "referralContributors_other": "Solo falta que {{count}} personas que invitaste empiecen a escalar para conseguir Crea comunidad.",
-    "referralContributorsReached": "Has desbloqueado Crea comunidad. La gente que invitaste ya está en el plafón."
+    "referralContributors_one": "Solo te falta {{count}} invitación más que te dé puntos para conseguir Crea comunidad.",
+    "referralContributors_other": "Solo te faltan {{count}} invitaciones más que te den puntos para conseguir Crea comunidad.",
+    "referralContributorsReached": "Has desbloqueado Crea comunidad. Tus invitaciones ya te dan puntos."
   },
   "setupChange": {
     "now": "Ahora {{setup}}",
