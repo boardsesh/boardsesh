@@ -90,7 +90,13 @@ describe('myContributionHistory month windows', () => {
   it('files an active week under the month of its Monday, and still finds that month', async () => {
     await insertLedgerRows([
       // Tuesday 1 December: the week of Monday 30 November. No row has a December period.
-      { kind: 'climb_participation', climbUuid: null, earnedAt: new Date('2026-12-01T09:00:00Z'), points: 5 },
+      {
+        kind: 'climb_participation',
+        climbUuid: READABLE_CLIMBS[0],
+        earnedAt: new Date('2026-12-01T09:00:00Z'),
+        points: 5,
+        factAngle: 40,
+      },
       // Sunday 1 November: the week of Monday 26 October, read with October.
       { kind: 'climb_participation', climbUuid: null, earnedAt: new Date('2026-11-01T09:00:00Z'), points: 5 },
       { kind: 'setting_early', climbUuid: READABLE_CLIMBS[0], earnedAt: new Date('2026-10-20T12:00:00Z') },

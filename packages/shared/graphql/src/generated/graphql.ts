@@ -3951,7 +3951,7 @@ export type ContributionKindGroup =
   | 'betaAlternative'
   /** The first beta video on a climb. */
   | 'betaFirst'
-  /** The first beta video on a climb that at least 5 climbers had already sent. */
+  /** The first beta video at an angle where at least 5 climbers other than the setter had already sent the climb. */
   | 'betaWanted'
   /** Climbs you sent for the first time. */
   | 'firstSends'
@@ -3959,7 +3959,7 @@ export type ContributionKindGroup =
   | 'ratingGrade'
   /** Climbs you rated for quality. */
   | 'ratingQuality'
-  /** A climber you invited started climbing. */
+  /** A climber you invited became active in their first week. */
   | 'referralActivation'
   /** A climber you invited came back. */
   | 'referralRetention'
@@ -3990,7 +3990,11 @@ export type ContributionStanding = {
   lifetimePoints: Scalars['Int']['output'];
   /** Points at which the next rung starts. */
   nextRungAt: Scalars['Int']['output'];
-  /** Live points earned this UTC month (server time), counted the same way as lifetimePoints. */
+  /**
+   * Live points of this UTC month (server time), counted the same way as
+   * lifetimePoints and filed by history period: an active week counts in the
+   * month of its Monday. Equals the live points of this month's history groups.
+   */
   pointsThisMonth: Scalars['Int']['output'];
   /** Your rung. Null below the first rung: there is no rung 0. */
   rung?: Maybe<Scalars['Int']['output']>;

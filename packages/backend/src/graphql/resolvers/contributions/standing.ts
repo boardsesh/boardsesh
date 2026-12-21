@@ -3,14 +3,21 @@ import { displayedTotals, rungFor, showsReferrals } from '@boardsesh/contributio
 import { contributionPoints, contributionTotals } from '@boardsesh/db/schema';
 import type { ContributionStanding } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
+import { historyPeriodStart } from './history-groups';
 import { countedReferralSignups } from './referral-floor';
+
+/** The current UTC month's first instant, in database server time. */
+const monthStart = sql`date_trunc('month', now(), 'UTC')`;
 
 const NO_TOTALS = { lifetimePoints: 0, climbingPoints: 0, settingPoints: 0, helpPoints: 0, communityPoints: 0 };
 
 /**
  * The signed-in climber's standing (#8409): the totals the worker keeps in
  * `contribution_totals`, "points this month" as a range read over their live
- * rows, and the rung from the shared ladder. Every figure goes through the
+ * rows, and the rung from the shared ladder. "This month" files rows by their
+ * history period, as the history's month sections do: an active week counts in
+ * the month of its ISO Monday, so a week that began last month counts there
+ * even when its row was earned this month. Every figure goes through the
  * referral display floor (`displayedTotals`, science-alignment 4.4): below 5
  * counted signups community points are left out of the total, the split, the
  * month and so the rung, because a visible +10 would reveal one invitee's
@@ -37,7 +44,10 @@ export async function readContributionStanding(userId: string): Promise<Contribu
       and(
         eq(contributionPoints.userId, userId),
         isNull(contributionPoints.revokedAt),
-        gte(contributionPoints.earnedAt, sql`date_trunc('month', now(), 'UTC')`),
+        // The first condition keeps the read on the `(user_id, earned_at)` index;
+        // a period never starts after its row's `earned_at`.
+        gte(contributionPoints.earnedAt, monthStart),
+        gte(historyPeriodStart, monthStart),
         showCommunity ? undefined : ne(contributionPoints.category, 'community'),
       ),
     );

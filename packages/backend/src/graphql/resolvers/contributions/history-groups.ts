@@ -1,6 +1,7 @@
 import { and, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import {
   CONTRIBUTION_KIND_FAMILIES,
+  HISTORY_KIND_GROUPS,
   LIVE_CONTRIBUTION_KINDS,
   type LiveContributionKind,
 } from '@boardsesh/contribution-points';
@@ -43,23 +44,11 @@ import { KIND_GROUP_ORDER, type HistoryCursor, type MonthWindow } from './histor
  * only counted and its angle suffix parsed for rating rows.
  */
 
-/** The history model's kind group of every live kind. */
-const KIND_GROUP_OF = {
-  climb_participation: 'activeWeek',
-  climb_first_send: 'firstSends',
-  climb_strength: 'strength',
-  help_rating_quality: 'ratingQuality',
-  help_rating_quality_scarce: 'ratingQuality',
-  help_rating_grade: 'ratingGrade',
-  help_rating_grade_scarce: 'ratingGrade',
-  help_beta_first: 'betaFirst',
-  help_beta_wanted: 'betaWanted',
-  help_beta_alternative: 'betaAlternative',
-  setting_early: 'settingEarly',
-  setting_later: 'settingLater',
-  community_referral_activation: 'referralActivation',
-  community_referral_retention: 'referralRetention',
-} as const satisfies Record<LiveContributionKind, ContributionKindGroup>;
+/**
+ * The history model's kind group of every live kind (`HISTORY_KIND_GROUPS`);
+ * `satisfies` checks every model group is a GraphQL one.
+ */
+const KIND_GROUP_OF = HISTORY_KIND_GROUPS satisfies Readonly<Record<LiveContributionKind, ContributionKindGroup>>;
 
 const REFERRAL_KINDS: readonly LiveContributionKind[] = CONTRIBUTION_KIND_FAMILIES.referral;
 const WEEK_KINDS = LIVE_CONTRIBUTION_KINDS.filter((kind) => KIND_GROUP_OF[kind] === 'activeWeek');
@@ -118,9 +107,9 @@ const reasonExpression = sql<ContributionHistoryReason | null>`CASE
   ELSE 'corrected' END`;
 
 /** When the row's period starts: the ISO week's Monday (UTC) for an active week, else the earned instant. */
-const periodStart = sql`(CASE WHEN ${isWeek} THEN date_trunc('week', ${contributionPoints.earnedAt}, 'UTC')
+export const historyPeriodStart = sql`(CASE WHEN ${isWeek} THEN date_trunc('week', ${contributionPoints.earnedAt}, 'UTC')
   ELSE ${contributionPoints.earnedAt} END)`;
-const periodStartUtc = sql`(${periodStart} AT TIME ZONE 'UTC')`;
+const periodStartUtc = sql`(${historyPeriodStart} AT TIME ZONE 'UTC')`;
 
 /**
  * The row's angle: a rating row's from its `board:climb:angle` source; any
@@ -148,9 +137,9 @@ function visibleRowsCondition(
     inArray(contributionPoints.kind, shownKinds),
     // A period starts at or before its row's `earned_at` and less than a week before it.
     range.from ? gte(contributionPoints.earnedAt, range.from) : undefined,
-    range.from ? sql`${periodStart} >= ${timestamp(range.from)}` : undefined,
+    range.from ? sql`${historyPeriodStart} >= ${timestamp(range.from)}` : undefined,
     range.before ? sql`${contributionPoints.earnedAt} < ${timestamp(range.before)} + ${PERIOD_LEAD}` : undefined,
-    range.before ? sql`${periodStart} < ${timestamp(range.before)}` : undefined,
+    range.before ? sql`${historyPeriodStart} < ${timestamp(range.before)}` : undefined,
   );
 }
 

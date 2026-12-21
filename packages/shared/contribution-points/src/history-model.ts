@@ -16,7 +16,7 @@
  * - A climb the viewer can't read (back in someone's drafts) is "A climb".
  * - Referral rows stay out below 5 counted signups (`showsReferrals`).
  */
-import { CONTRIBUTION_KIND_FAMILIES, kindFamilyOf, type ContributionKind } from './kinds';
+import { CONTRIBUTION_KIND_FAMILIES, kindFamilyOf, type ContributionKind, type LiveContributionKind } from './kinds';
 import { compareKeys, isoWeekMonday, utcDay, utcMonth } from './time';
 import type { ContributionRevokeReason } from './types';
 
@@ -98,7 +98,8 @@ export type HistoryModelOptions = {
   showReferrals: boolean;
 };
 
-const KIND_GROUPS: Partial<Record<ContributionKind, HistoryKindGroup>> = {
+/** The history kind group of every live kind. The GraphQL reader groups by the same map. */
+export const HISTORY_KIND_GROUPS: Readonly<Record<LiveContributionKind, HistoryKindGroup>> = {
   climb_participation: 'activeWeek',
   climb_first_send: 'firstSends',
   climb_strength: 'strength',
@@ -115,7 +116,8 @@ const KIND_GROUPS: Partial<Record<ContributionKind, HistoryKindGroup>> = {
   community_referral_retention: 'referralRetention',
 };
 
-const KIND_GROUP_ORDER: readonly HistoryKindGroup[] = [
+/** The order of kind groups inside one period. The GraphQL reader pages in the same order. */
+export const HISTORY_KIND_GROUP_ORDER: readonly HistoryKindGroup[] = [
   'activeWeek',
   'firstSends',
   'strength',
@@ -130,6 +132,9 @@ const KIND_GROUP_ORDER: readonly HistoryKindGroup[] = [
   'referralRetention',
 ];
 
+/** Looked up by any kind: a reserved kind has no history group, so its rows never show. */
+const KIND_GROUP_BY_ANY_KIND: Readonly<Partial<Record<ContributionKind, HistoryKindGroup>>> = HISTORY_KIND_GROUPS;
+
 /** Groups that span climbs: one row per period, counted in climbs. */
 const CROSS_CLIMB_GROUPS: ReadonlySet<HistoryKindGroup> = new Set([
   'activeWeek',
@@ -143,6 +148,8 @@ const REFERRAL_GROUPS: ReadonlySet<HistoryKindGroup> = new Set(['referralActivat
 const SETTING_GROUPS: ReadonlySet<HistoryKindGroup> = new Set(['settingEarly', 'settingLater']);
 
 const UNREADABLE_CLIMB_KEY = 'unreadable';
+/** The climb key of a group over many climbs, or of a referral group. */
+const ANY_CLIMB_KEY = '*';
 
 /** Kinds the earner caused themselves: their own climbing, ratings and beta. */
 function isOwnAction(kind: ContributionKind): boolean {
@@ -227,7 +234,7 @@ function periodOf(kindGroup: HistoryKindGroup, earnedAt: Date): { period: string
 export function buildHistoryGroups(rows: readonly HistoryLedgerRow[], options: HistoryModelOptions): HistoryGroup[] {
   const accumulators = new Map<string, GroupAccumulator>();
   for (const row of rows) {
-    const kindGroup = KIND_GROUPS[row.kind];
+    const kindGroup = KIND_GROUP_BY_ANY_KIND[row.kind];
     const revoked = row.revokedAt !== null;
     const hiddenReferral = kindGroup !== undefined && REFERRAL_GROUPS.has(kindGroup) && !options.showReferrals;
     if (!kindGroup || row.revokeReason === 'superseded' || hiddenReferral) {
@@ -237,8 +244,7 @@ export function buildHistoryGroups(rows: readonly HistoryLedgerRow[], options: H
     const { period, periodKind } = periodOf(kindGroup, row.earnedAt);
     const climbKey = climbKeyOf(row);
     const readableClimbKey = climbKey && row.climbReadable ? climbKey : UNREADABLE_CLIMB_KEY;
-    const perClimb = !CROSS_CLIMB_GROUPS.has(kindGroup) && !REFERRAL_GROUPS.has(kindGroup);
-    const groupClimbKey = perClimb ? readableClimbKey : '*';
+    const groupClimbKey = isPerClimbGroup(kindGroup) ? readableClimbKey : ANY_CLIMB_KEY;
     const key = [period, groupClimbKey, kindGroup, revoked ? 'revoked' : 'live', reason ?? ''].join('\u0000');
     const accumulator = accumulators.get(key) ?? {
       group: {
@@ -274,7 +280,27 @@ export function buildHistoryGroups(rows: readonly HistoryLedgerRow[], options: H
   return [...accumulators.values()].map(finishGroup).sort(compareGroups);
 }
 
-/** Newest month first; referral (month) groups after the month's days and weeks; then kind, climb, live before revoked. */
+function isPerClimbGroup(kindGroup: HistoryKindGroup): boolean {
+  return !CROSS_CLIMB_GROUPS.has(kindGroup) && !REFERRAL_GROUPS.has(kindGroup);
+}
+
+/**
+ * The group's climb key as the GraphQL reader sorts it (byte order):
+ * `board:climb` for a readable per-climb group, `unreadable` for the per-climb
+ * group of climbs the viewer can't read, `*` for every other group.
+ */
+function climbSortKey(group: HistoryGroup): string {
+  if (!isPerClimbGroup(group.kindGroup)) {
+    return ANY_CLIMB_KEY;
+  }
+  return group.climb ? `${group.climb.boardType}:${group.climb.climbUuid}` : UNREADABLE_CLIMB_KEY;
+}
+
+/**
+ * Newest month first; a month's referral (month) groups after its day and week
+ * groups; then newest period, kind group, climb, live before taken back, and
+ * the shown reason. The GraphQL reader's keyset cursor pages in this order.
+ */
 function compareGroups(left: HistoryGroup, right: HistoryGroup): number {
   const monthDelta = compareKeys(right.period.slice(0, 7), left.period.slice(0, 7));
   if (monthDelta !== 0) {
@@ -286,8 +312,8 @@ function compareGroups(left: HistoryGroup, right: HistoryGroup): number {
   }
   return (
     compareKeys(right.period, left.period) ||
-    KIND_GROUP_ORDER.indexOf(left.kindGroup) - KIND_GROUP_ORDER.indexOf(right.kindGroup) ||
-    compareKeys(left.climb?.climbUuid ?? '', right.climb?.climbUuid ?? '') ||
+    HISTORY_KIND_GROUP_ORDER.indexOf(left.kindGroup) - HISTORY_KIND_GROUP_ORDER.indexOf(right.kindGroup) ||
+    compareKeys(climbSortKey(left), climbSortKey(right)) ||
     Number(left.revoked) - Number(right.revoked) ||
     compareKeys(left.reason ?? '', right.reason ?? '')
   );

@@ -7,7 +7,14 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq, inArray } from 'drizzle-orm';
-import { REFERRAL_DISPLAY_FLOOR, RUNG_FLOORS, utcMonth } from '@boardsesh/contribution-points';
+import {
+  isoWeekMonday,
+  REFERRAL_DISPLAY_FLOOR,
+  RUNG_FLOORS,
+  rungFor,
+  utcMonth,
+  utcMonthStart,
+} from '@boardsesh/contribution-points';
 import { contributionTotals } from '@boardsesh/db/schema';
 
 const referrals = vi.hoisted(() => ({ countedSignups: 0 }));
@@ -32,13 +39,19 @@ import {
 const [CLIMB_A, CLIMB_B] = READABLE_CLIMBS;
 const OCT_30 = new Date('2026-10-30T12:00:00Z');
 
-/** 260 points in all: 240 without the 20 community points. */
+/** The community points straddle this rung floor, whatever the ladder is retuned to. */
+const CROSSED_FLOOR = RUNG_FLOORS[3];
+const COMMUNITY_POINTS = 20;
 const STORED_TOTALS = {
-  lifetimePoints: 260,
-  climbingPoints: 100,
-  settingPoints: 76,
-  helpPoints: 64,
-  communityPoints: 20,
+  lifetimePoints: CROSSED_FLOOR + COMMUNITY_POINTS / 2,
+  climbingPoints: CROSSED_FLOOR - COMMUNITY_POINTS / 2 - 10,
+  settingPoints: 6,
+  helpPoints: 4,
+  communityPoints: COMMUNITY_POINTS,
+};
+const rungFields = (lifetimePoints: number) => {
+  const standing = rungFor(lifetimePoints);
+  return { rung: standing.rung, rungFloor: standing.floor, nextRungAt: standing.next };
 };
 
 const standingOf = (userId: string) =>
@@ -83,27 +96,51 @@ describe('myContributionStanding', () => {
         .filter((seed) => includeCommunity || !seed.kind.startsWith('community_'))
         .reduce((sum, seed) => sum + (seed.points ?? 2), 0);
 
+    const withoutCommunity = STORED_TOTALS.lifetimePoints - COMMUNITY_POINTS;
+    // The fixture's point: hiding the invites moves the climber down a rung.
+    expect(rungFor(withoutCommunity).rung).not.toBe(rungFor(STORED_TOTALS.lifetimePoints).rung);
+
     referrals.countedSignups = REFERRAL_DISPLAY_FLOOR - 1;
     expect(await standingOf(EARNER)).toEqual({
-      lifetimePoints: 240,
-      climbingPoints: 100,
-      settingPoints: 76,
-      helpPoints: 64,
+      ...STORED_TOTALS,
+      lifetimePoints: withoutCommunity,
       communityPoints: 0,
       pointsThisMonth: livePointsThisMonth(false),
-      rung: 3,
-      rungFloor: RUNG_FLOORS[2],
-      nextRungAt: RUNG_FLOORS[3],
+      ...rungFields(withoutCommunity),
     });
 
     referrals.countedSignups = REFERRAL_DISPLAY_FLOOR;
     expect(await standingOf(EARNER)).toEqual({
       ...STORED_TOTALS,
       pointsThisMonth: livePointsThisMonth(true),
-      rung: 4,
-      rungFloor: RUNG_FLOORS[3],
-      nextRungAt: RUNG_FLOORS[4],
+      ...rungFields(STORED_TOTALS.lifetimePoints),
     });
+  });
+
+  it('counts an active week in the month of its Monday, as the history files it', async () => {
+    const now = new Date();
+    const monthStart = utcMonthStart(utcMonth(now));
+    // Earned on the 1st: its week began last month unless the 1st is a Monday.
+    const weekRow: SeedRow = {
+      kind: 'climb_participation',
+      climbUuid: CLIMB_A,
+      earnedAt: monthStart,
+      points: 5,
+      factAngle: 40,
+    };
+    const sendRow: SeedRow = { kind: 'climb_first_send', climbUuid: CLIMB_B, earnedAt: now, points: 7 };
+    await insertLedgerRows([weekRow, sendRow]);
+    const weekCountsThisMonth = utcMonth(isoWeekMonday(monthStart)) === utcMonth(now);
+
+    const standing = await standingOf(EARNER);
+    expect(standing?.pointsThisMonth).toBe(7 + (weekCountsThisMonth ? 5 : 0));
+
+    const history = await contributionQueries.myContributionHistory(undefined, { first: 50 }, contextFor(EARNER));
+    const historyMonthPoints = (history?.groups ?? [])
+      .filter((group) => !group.revoked && group.period.startsWith(utcMonth(now)))
+      .reduce((sum, group) => sum + group.points, 0);
+    expect(history?.hasMore).toBe(false);
+    expect(standing?.pointsThisMonth).toBe(historyMonthPoints);
   });
 
   it('has no rung below the first floor, and reads zeros for a climber with no totals row', async () => {

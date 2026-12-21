@@ -17,7 +17,7 @@ export const contributionsTypeDefs = /* GraphQL */ `
     ratingGrade
     "The first beta video on a climb."
     betaFirst
-    "The first beta video on a climb that at least 5 climbers had already sent."
+    "The first beta video at an angle where at least 5 climbers other than the setter had already sent the climb."
     betaWanted
     "Another video on a climb that already had beta."
     betaAlternative
@@ -25,7 +25,7 @@ export const contributionsTypeDefs = /* GraphQL */ `
     settingEarly
     "Your climb sent by one of its 11th to 50th climbers."
     settingLater
-    "A climber you invited started climbing."
+    "A climber you invited became active in their first week."
     referralActivation
     "A climber you invited came back."
     referralRetention
@@ -79,7 +79,11 @@ export const contributionsTypeDefs = /* GraphQL */ `
     helpPoints: Int!
     "Points from climbers you invited. Rung only. 0 until you have 5 counted signups."
     communityPoints: Int!
-    "Live points earned this UTC month (server time), counted the same way as lifetimePoints."
+    """
+    Live points of this UTC month (server time), counted the same way as
+    lifetimePoints and filed by history period: an active week counts in the
+    month of its Monday. Equals the live points of this month's history groups.
+    """
     pointsThisMonth: Int!
     "Your rung. Null below the first rung: there is no rung 0."
     rung: Int

@@ -178,8 +178,12 @@ off ([feature-flags.md](../operations/feature-flags.md)).
 
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
-  and places the total on the rung ladder (`rungFor`). There is no age gate,
-  so there is no "points start on" date.
+  and places the total on the rung ladder (`rungFor`). "This month" files a
+  row by its history period, so an active week counts in the month of its ISO
+  Monday: a week that began on Monday 30 November counts in November even when
+  its row was earned on 1 December. `pointsThisMonth` therefore always equals
+  the live points of the month's history groups. There is no age gate, so
+  there is no "points start on" date.
 - `myContributionHistory(first, after)` groups the climber's rows in SQL by the
   same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
   the ISO week's Monday for active weeks; the month for referrals), climb,
@@ -187,7 +191,10 @@ off ([feature-flags.md](../operations/feature-flags.md)).
   `periodKind` (`day`, `week`, `month`). First sends, strength and ratings of
   one period share a group across climbs; setting and beta group per climb.
   `superseded` rows are left out. A test feeds the same rows, one of every
-  live kind, to both and compares them. Pages are keyset: `cursor` is opaque
+  live kind, to both and compares them in page order. The reader imports
+  `HISTORY_KIND_GROUPS` and `HISTORY_KIND_GROUP_ORDER` from the package, and
+  both sort a kind's per-climb groups by the byte order of `board:climb`, the
+  unreadable group keyed `unreadable`. Pages are keyset: `cursor` is opaque
   and `first` is clamped to 1..50. A page reads one UTC month of periods at a
   time, newest first, and finds the next month with rows by two index probes,
   so it never groups the whole ledger. An active week whose Monday falls in

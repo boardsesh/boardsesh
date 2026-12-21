@@ -47,10 +47,12 @@ const DEC_1 = at('2026-12-01T09:00:00Z');
 
 /** One row in every shape the reader must group or hide. */
 const VARIED_ROWS: SeedRow[] = [
-  // Active weeks: by the ISO week's Monday, even across a month boundary.
+  // Active weeks: by the ISO week's Monday, even across a month boundary. The
+  // worker writes the week's first tick's place: a readable climb names it and
+  // takes the fact's angle, a climb back in drafts reads "A climb".
   { kind: 'climb_participation', climbUuid: null, earnedAt: NOV_1, points: 5 },
-  { kind: 'climb_participation', climbUuid: null, earnedAt: NOV_3, points: 5 },
-  { kind: 'climb_participation', climbUuid: null, earnedAt: DEC_1, points: 5 },
+  { kind: 'climb_participation', climbUuid: CLIMB_A, earnedAt: NOV_3, points: 5, factAngle: 40 },
+  { kind: 'climb_participation', climbUuid: DRAFT_CLIMB, earnedAt: DEC_1, points: 5, factAngle: 35 },
   // First sends of one day share a group across climbs; strength has its own.
   { kind: 'climb_first_send', climbUuid: CLIMB_A, earnedAt: NOV_3, points: 5, factAngle: 40 },
   { kind: 'climb_first_send', climbUuid: CLIMB_B, earnedAt: NOV_3_LATE, points: 5, factAngle: 45 },
@@ -84,7 +86,9 @@ const VARIED_ROWS: SeedRow[] = [
   { kind: 'help_rating_grade', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9 },
   { kind: 'help_beta_first', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9, points: 20, revokeReason: 'video_removed' },
   { kind: 'help_beta_alternative', climbUuid: SPRAY_CLIMB, earnedAt: NOV_9, points: 10 },
+  // One day and kind with a readable and an unreadable per-climb group: the page order puts `kilter:…` first.
   { kind: 'help_beta_wanted', climbUuid: CLIMB_A, earnedAt: NOV_9, points: 30 },
+  { kind: 'help_beta_wanted', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9, points: 30 },
   // Last month: the climb's own reason, your own rating's reason, and an anonymised row.
   { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: OCT_30, points: 1, revokeReason: 'climb_hidden' },
   {
@@ -140,8 +144,6 @@ async function readAllPages(userId: string, first: number): Promise<Contribution
   throw new Error('history did not end');
 }
 
-const byJson = (groups: readonly unknown[]) => groups.map((group) => JSON.stringify(group)).sort();
-
 beforeAll(async () => {
   await setupWorkerDatabase();
   await seedReadAccountsAndClimbs();
@@ -185,7 +187,8 @@ describe('myContributionHistory grouping', () => {
       reason: group.reason,
     }));
     const groups = await readAllPages(EARNER, 50);
-    expect(byJson(groups.map(asModelGroup))).toEqual(byJson(expected));
+    // In page order: the SQL keyset order is the model's order.
+    expect(groups.map(asModelGroup)).toEqual(expected);
     expect(groups.some((group) => group.kind.startsWith('referral'))).toBe(floorMet);
     const shownReasons = new Set(groups.map((group) => group.revokeReason).filter(Boolean));
     const everyStaticReason = ['climbDraft', 'climbHidden', 'corrected', 'sendDeleted', 'sendPrivate', 'sendRemoved'];
@@ -207,6 +210,17 @@ describe('myContributionHistory grouping', () => {
     ]);
     const firstSends = groups.find((group) => group.kind === 'firstSends' && !group.revoked);
     expect(firstSends).toMatchObject({ period: '2026-11-03', count: 2, points: 10, climb: null, angle: null });
+    const activeWeeks = groups.filter((group) => group.kind === 'activeWeek');
+    expect(activeWeeks.map((group) => [group.climb?.uuid ?? null, group.unreadableClimb, group.angle])).toEqual([
+      [null, true, 35],
+      [CLIMB_A, false, 40],
+      [null, false, null],
+    ]);
+    const betaWanted = groups.filter((group) => group.kind === 'betaWanted');
+    expect(betaWanted.map((group) => [group.climb?.uuid ?? null, group.unreadableClimb])).toEqual([
+      [CLIMB_A, false],
+      [null, true],
+    ]);
   });
 
   it('pages two at a time without a gap or a repeat, newest month first', async () => {
