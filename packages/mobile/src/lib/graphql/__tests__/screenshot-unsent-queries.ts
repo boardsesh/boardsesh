@@ -155,6 +155,9 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetUserLoggedSetters',
   // Scoped offline registration only; mobile library/picker use GetAllUserPlaylists.
   'GetUserPlaylists',
+  // The staff picks editor (/gyms/picks) and its add sheet; no capture flow signs in as gym staff.
+  'GymPickOptions',
+  'GymPicksForEditor',
   'HoldHeatmap',
   'HoldOutlines',
   'IncomingFollowRequests',
