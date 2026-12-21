@@ -194,6 +194,9 @@ describe('complete snapshot verification', () => {
 
   it.each([
     { column: 'user_id', contents: 'account-1' },
+    { column: 'is_boardsesh_authored', contents: 1 },
+    { column: 'is_boardsesh_authored', contents: null },
+    { column: 'is_boardsesh_authored', contents: 'false' },
     { column: 'is_draft', contents: 1 },
     { column: 'is_draft', contents: 'true' },
   ])('rejects private climbs despite consistent row counts: $column=$contents', async ({ column, contents }) => {
