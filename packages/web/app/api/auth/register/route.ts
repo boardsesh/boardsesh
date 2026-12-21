@@ -1,3 +1,4 @@
+import { requestVerificationDelivery } from '@/app/lib/auth/verification-delivery.server';
 import { type NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { getDb } from '@/app/lib/db/db';
@@ -5,9 +6,15 @@ import * as schema from '@/app/lib/db/schema';
 import { hash } from 'bcryptjs';
 import { PASSWORD_HASH_COST } from '@boardsesh/auth-protocol/password-hash';
 import { normalizeAccountEmail } from '@boardsesh/auth-protocol/account-email';
-import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
+import {
+  accountEmailRequired,
+  accountEmailProofsEnabled,
+  lockAccountEmailKey,
+  registrationEmailHolders,
+  findAccountsByEmail,
+} from '@boardsesh/db/queries/account-email';
 import { z } from 'zod';
-import { sendVerificationEmail } from '@boardsesh/email';
+import { canVerifyAccountEmail, sendVerificationEmail } from '@boardsesh/email';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
 import { AuthBackendUnavailableError, webPasswordMode } from '@/app/lib/auth/password-command-client.server';
 import {
@@ -19,8 +26,13 @@ import { LEGACY_EMAIL_VERIFICATION_LIFETIME_MS } from '@/app/lib/auth/legacy-lin
 
 const emailVerificationEnabled = process.env.EMAIL_VERIFICATION_ENABLED === 'true';
 
+class RegistrationConflict extends Error {}
+
 const registerSchema = z.object({
-  email: z.string().email('Invalid email address'),
+  email: z
+    .string()
+    .email('Invalid email address')
+    .refine((address) => !accountEmailRequired() || canVerifyAccountEmail(address), 'Invalid email address'),
   password: z
     .string()
     .min(8, 'Password must be at least 8 characters')
@@ -85,19 +97,25 @@ export async function POST(request: NextRequest) {
     // Create new user
     const userId = crypto.randomUUID();
     const passwordHash = await hash(password, PASSWORD_HASH_COST);
-    const verificationToken = emailVerificationEnabled ? crypto.randomUUID() : null;
+    const required = accountEmailRequired();
+    const verificationToken = !required && emailVerificationEnabled ? crypto.randomUUID() : null;
     const tokenExpires = emailVerificationEnabled ? new Date(Date.now() + LEGACY_EMAIL_VERIFICATION_LIFETIME_MS) : null;
 
     // Use transaction to ensure user, credentials, profile, and token are created atomically
     // If any insert fails, all changes are rolled back
     try {
       await db.transaction(async (tx) => {
-        // Insert user (emailVerified is null if verification enabled, otherwise auto-verified)
+        if (accountEmailProofsEnabled()) {
+          await lockAccountEmailKey(tx, email);
+          if ((await registrationEmailHolders(tx, email)).length) {
+            throw new RegistrationConflict();
+          }
+        }
         await tx.insert(schema.users).values({
           id: userId,
           email,
           name: name || typedEmail.split('@')[0],
-          emailVerified: emailVerificationEnabled ? null : new Date(),
+          emailVerified: required || emailVerificationEnabled ? null : new Date(),
         });
 
         // Insert credentials
@@ -122,10 +140,18 @@ export async function POST(request: NextRequest) {
     } catch (insertError) {
       // Handle race condition: another request created this user between our check and insert
       // PostgreSQL unique constraint violation code is '23505'
-      if (insertError && typeof insertError === 'object' && 'code' in insertError && insertError.code === '23505') {
+      if (
+        insertError instanceof RegistrationConflict ||
+        (insertError && typeof insertError === 'object' && 'code' in insertError && insertError.code === '23505')
+      ) {
         return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
       }
       throw insertError;
+    }
+
+    if (required) {
+      const emailSent = await requestVerificationDelivery(request, email);
+      return NextResponse.json({ requiresVerification: true, canCorrectEmail: true, emailSent }, { status: 201 });
     }
 
     // Send verification email if enabled
@@ -153,6 +179,7 @@ export async function POST(request: NextRequest) {
             ? 'Account created. Please check your email to verify your account.'
             : 'Account created. Please request a new verification email.',
           requiresVerification: true,
+          canCorrectEmail: false,
           emailSent,
         },
         { status: 201 },

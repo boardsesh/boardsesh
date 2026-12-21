@@ -5,6 +5,8 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import * as schema from '@boardsesh/db/schema';
 import { readHistoricalCredentialWriterMigrations } from './credential-writer-historical-fixture';
 import {
+  PRIVATE_REGISTRATION_EMAIL_CREDENTIAL_CAPABILITIES,
+  PRIVATE_ACCOUNT_EMAIL_CREDENTIAL_CAPABILITIES,
   PRIVATE_WEB_CREDENTIAL_CAPABILITIES,
   PRIVATE_BROWSER_CREDENTIAL_CAPABILITIES,
   PRIVATE_PROVIDER_CREDENTIAL_CAPABILITIES,
@@ -56,6 +58,8 @@ export async function grantOwnedCredentialWriterCapabilities(
   if (
     ![
       'private-registration-v1',
+      'private-registration-email-v1',
+      'private-account-email-v1',
       'private-web-v1',
       'private-browser-v1',
       'private-provider-v1',
@@ -67,6 +71,12 @@ export async function grantOwnedCredentialWriterCapabilities(
     throw new Error('OWNED_CREDENTIAL_PROOF_CONTRACT_REQUIRED');
   }
   const resolveCapabilities = () => {
+    if (contract === 'private-registration-email-v1') {
+      return PRIVATE_REGISTRATION_EMAIL_CREDENTIAL_CAPABILITIES;
+    }
+    if (contract === 'private-account-email-v1') {
+      return PRIVATE_ACCOUNT_EMAIL_CREDENTIAL_CAPABILITIES;
+    }
     if (contract === 'private-browser-renewal-v1') {
       return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_CAPABILITIES;
     }
@@ -86,7 +96,7 @@ export async function grantOwnedCredentialWriterCapabilities(
   };
   const capabilities = resolveCapabilities();
   const resolveColumnCapabilities = () => {
-    if (contract === 'private-browser-renewal-v1') {
+    if (contract === 'private-browser-renewal-v1' || contract === 'private-account-email-v1') {
       return PRIVATE_BROWSER_RENEWAL_CREDENTIAL_COLUMN_CAPABILITIES;
     }
     if (
@@ -147,7 +157,8 @@ export async function grantOwnedCredentialWriterCapabilities(
     contract === 'private-provider-v1' ||
     contract === 'private-first-password-v1' ||
     contract === 'private-native-handoff-v1' ||
-    contract === 'private-browser-renewal-v1'
+    contract === 'private-browser-renewal-v1' ||
+    contract === 'private-account-email-v1'
   ) {
     await owner`GRANT EXECUTE ON FUNCTION public.partner_revoke_user(text) TO boardsesh_identity_writer`;
   }
@@ -201,6 +212,8 @@ export async function createCredentialWriterEnvironment(
   if (
     ![
       'private-registration-v1',
+      'private-registration-email-v1',
+      'private-account-email-v1',
       'private-web-v1',
       'private-browser-v1',
       'private-provider-v1',
@@ -215,6 +228,8 @@ export async function createCredentialWriterEnvironment(
   const resolveCredentialDatabasePath = () => {
     if (
       contract === 'private-registration-v1' ||
+      contract === 'private-registration-email-v1' ||
+      contract === 'private-account-email-v1' ||
       contract === 'private-provider-v1' ||
       contract === 'private-first-password-v1' ||
       contract === 'private-native-handoff-v1' ||
@@ -257,6 +272,8 @@ export async function createCredentialWriterEnvironment(
     let expected: readonly { hash: string; created_at: string }[] = canonical;
     const usesCanonicalMigrations =
       contract === 'private-registration-v1' ||
+      contract === 'private-registration-email-v1' ||
+      contract === 'private-account-email-v1' ||
       contract === 'private-provider-v1' ||
       contract === 'private-first-password-v1' ||
       contract === 'private-native-handoff-v1' ||

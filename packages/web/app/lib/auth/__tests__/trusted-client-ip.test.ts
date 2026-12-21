@@ -7,8 +7,10 @@ import {
   CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV,
   cloudflareVisitorRateLimitKey,
   cloudflareVouchedVisitorAddress,
+  observeSessionVisitor,
   stagedPasswordClientKey,
   trustedClientRateLimitKey,
+  verificationDeliveryKey,
 } from '../trusted-client-ip.server';
 
 const CLOUDFLARE_EDGE = '172.70.1.2';
@@ -16,6 +18,80 @@ const OTHER_CLOUDFLARE_EDGE = '162.158.4.5';
 const VISITOR = '203.0.113.9';
 const FORGED = '198.51.100.7';
 const PROOF_SECRET = 'origin-proof-fixture-secret-at-least-32-bytes';
+
+describe('verification delivery', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each([undefined, 'fd12:3456::1', '172.70.1.2, 192.0.2.40', '172.70.1.2, '])(
+    'uses the proven visitor through a proxy with forwarded hops %s',
+    (forwarded) => {
+      configureProof();
+      for (const visitor of [VISITOR, FORGED]) {
+        const request = requestWith({
+          ...(forwarded && { 'X-Forwarded-For': forwarded }),
+          'CF-Connecting-IP': visitor,
+          ...proof(),
+        });
+        expect(trustedClientRateLimitKey(request)).toBe(visitor);
+        expect(cloudflareVisitorRateLimitKey(request)).toBe(visitor);
+        expect(cloudflareVouchedVisitorAddress(request)).toBe(visitor);
+        expect(verificationDeliveryKey(request)).toBe(visitor);
+      }
+    },
+  );
+
+  it('reports only two distinct proven buckets within one window, without identifiers', () => {
+    vi.useFakeTimers();
+    const log = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const observe = (address: string, secret = PROOF_SECRET) =>
+      observeSessionVisitor(requestWith({ 'CF-Connecting-IP': address, ...proof(secret) }));
+    try {
+      configureProof();
+      observe(VISITOR);
+      vi.advanceTimersByTime(600_000);
+      observe('2001:db8:1::1');
+      observe('2001:db8:1::2');
+      observe(FORGED, 'wrong');
+      observe('invalid');
+      expect(log).not.toHaveBeenCalled();
+      observe(VISITOR);
+      observe(FORGED);
+      expect(log.mock.calls).toEqual([[JSON.stringify({ event: 'auth_distinct_visitor_buckets', count: 2 })]]);
+    } finally {
+      vi.advanceTimersByTime(600_000);
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('keeps proven visitors behind one edge separate and groups IPv6 by /64', () => {
+    vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV, PROOF_SECRET);
+    const key = (visitor: string) =>
+      verificationDeliveryKey(
+        requestWith({
+          'X-Forwarded-For': CLOUDFLARE_EDGE,
+          'CF-Connecting-IP': visitor,
+          [CLOUDFLARE_ORIGIN_PROOF_HEADER]: PROOF_SECRET,
+        }),
+      );
+    expect(key(VISITOR)).toBe(VISITOR);
+    expect(key(FORGED)).toBe(FORGED);
+    expect(key('2001:db8:1::a')).toBe('2001:db8:1:0::/64');
+  });
+
+  it.each([undefined, 'wrong-proof'])('isolates unproven requests with proof %s', (proof) => {
+    vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV, PROOF_SECRET);
+    vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_NEXT_SECRET_ENV, '');
+    const headers = {
+      'X-Forwarded-For': FORGED + ', ' + CLOUDFLARE_EDGE,
+      'CF-Connecting-IP': VISITOR,
+      ...(proof && { [CLOUDFLARE_ORIGIN_PROOF_HEADER]: proof }),
+    };
+    expect(verificationDeliveryKey(requestWith(headers))).toBe('web:' + CLOUDFLARE_EDGE);
+    expect(verificationDeliveryKey(requestWith({ ...headers, 'X-Forwarded-For': FORGED }))).toBe('web:' + FORGED);
+  });
+});
 const proof = (value = PROOF_SECRET) => ({ [CLOUDFLARE_ORIGIN_PROOF_HEADER]: value });
 const configureProof = (value = PROOF_SECRET) => vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV, value);
 
@@ -145,10 +221,10 @@ describe('cloudflareVouchedVisitorAddress', () => {
     expect(cloudflareVouchedVisitorAddress(edgeVisitor(presented))).toBeNull();
   });
 
-  it('never trusts a direct-origin caller, whatever Cloudflare header, earlier edge hop or proof it sends', () => {
+  it('ignores earlier edge hops and a reported visitor without our proof', () => {
     configureProof();
     const address = cloudflareVouchedVisitorAddress(
-      requestWith({ 'X-Forwarded-For': `${CLOUDFLARE_EDGE}, ${VISITOR}`, 'CF-Connecting-IP': FORGED, ...proof() }),
+      requestWith({ 'X-Forwarded-For': `${CLOUDFLARE_EDGE}, ${VISITOR}`, 'CF-Connecting-IP': FORGED }),
     );
     expect(address).toBeNull();
   });
@@ -170,11 +246,10 @@ describe('cloudflareVouchedVisitorAddress', () => {
 
   const noVouchedVisitor: Record<string, string>[] = [
     {},
-    { 'CF-Connecting-IP': VISITOR },
+    { 'CF-Connecting-IP': 'fe80::1%eth0' },
     { 'X-Forwarded-For': CLOUDFLARE_EDGE },
     { 'X-Forwarded-For': CLOUDFLARE_EDGE, 'CF-Connecting-IP': 'not-an-ip' },
-    { 'X-Forwarded-For': `${CLOUDFLARE_EDGE}, `, 'CF-Connecting-IP': VISITOR },
-    { 'X-Forwarded-For': 'fd12:3456::1', 'CF-Connecting-IP': VISITOR },
+    { 'CF-Connecting-IP': '192.0.2.1, 192.0.2.2' },
   ];
   it.each(noVouchedVisitor)('returns null without a Cloudflare-vouched visitor, even with the proof: %j', (headers) => {
     configureProof();
@@ -273,10 +348,14 @@ describe('with the origin proof secret set (#7766)', () => {
     expect(cloudflareVisitorRateLimitKey(forgedViaWorker(proof()))).toBe(FORGED);
   });
 
-  it('keeps main for a proven request with no usable visitor or no Cloudflare hop', () => {
+  it('limits a proven request even if the visitor is missing', () => {
     configureProof();
-    expect(cloudflareVisitorRateLimitKey(requestWith({ 'X-Forwarded-For': CLOUDFLARE_EDGE, ...proof() }))).toBeNull();
-    expect(cloudflareVisitorRateLimitKey(requestWith({ 'X-Forwarded-For': VISITOR, ...proof() }))).toBeNull();
+    expect(cloudflareVisitorRateLimitKey(requestWith({ 'X-Forwarded-For': CLOUDFLARE_EDGE, ...proof() }))).toBe(
+      'edge-without-visitor',
+    );
+    expect(cloudflareVisitorRateLimitKey(requestWith({ 'X-Forwarded-For': VISITOR, ...proof() }))).toBe(
+      'edge-without-visitor',
+    );
   });
 
   it('leaves a direct-origin caller keyed on its own last hop', () => {
@@ -337,7 +416,6 @@ describe('with the origin proof secret set (#7766)', () => {
       expect(eventsIn(warn)).toEqual([
         {
           event: 'cloudflare_origin_proof_missing',
-          path: '/api/auth/forgot-password',
           unprovenSinceLastWarning: expect.any(Number),
         },
       ]);
@@ -372,6 +450,13 @@ describe('with the origin proof secret set (#7766)', () => {
 describe('stagedPasswordClientKey', () => {
   afterEach(() => vi.unstubAllEnvs());
   const edgeRequest = () => requestWith({ 'X-Forwarded-For': CLOUDFLARE_EDGE, 'CF-Connecting-IP': VISITOR });
+
+  it.each(['legacy', 'backend-staging'])('uses verified visitors in %s even without a forwarded hop', (mode) => {
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);
+    configureProof();
+    expect(stagedPasswordClientKey(requestWith({ 'CF-Connecting-IP': VISITOR, ...proof() }))).toBe(VISITOR);
+    expect(stagedPasswordClientKey(requestWith({ 'CF-Connecting-IP': FORGED }))).toBe('unknown');
+  });
 
   it('returns the trusted key in staged mode', () => {
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');

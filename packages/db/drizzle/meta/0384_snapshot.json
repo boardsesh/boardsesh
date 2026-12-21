@@ -1,5 +1,5 @@
 {
-  "id": "b68ed69c-ea83-4e62-acb4-072cea4706ff",
+  "id": "9b38fd44-086d-42bd-9de3-f8a601ded387",
   "prevId": "40311cb0-43be-44f0-821d-6fc065b28bbe",
   "version": "7",
   "dialect": "postgresql",
@@ -10674,6 +10674,177 @@
           "value": "\"auth_password_guess_windows\".\"failures\" >= 0"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.account_email_proofs": {
+      "name": "account_email_proofs",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "verified_at": {
+          "name": "verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "account_email_proofs_user_id_users_id_fk": {
+          "name": "account_email_proofs_user_id_users_id_fk",
+          "tableFrom": "account_email_proofs",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.account_email_requests": {
+      "name": "account_email_requests",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_email": {
+          "name": "current_email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "recipient": {
+          "name": "recipient",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "password_version": {
+          "name": "password_version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "proof_at": {
+          "name": "proof_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "locale": {
+          "name": "locale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "issued_at": {
+          "name": "issued_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "account_email_requests_expiry_idx": {
+          "name": "account_email_requests_expiry_idx",
+          "columns": [
+            {
+              "expression": "expires_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "account_email_requests_user_id_users_id_fk": {
+          "name": "account_email_requests_user_id_users_id_fk",
+          "tableFrom": "account_email_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "account_email_requests_user_id_purpose_pk": {
+          "name": "account_email_requests_user_id_purpose_pk",
+          "columns": [
+            "user_id",
+            "purpose"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "account_email_requests_token_hash_unique": {
+          "name": "account_email_requests_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.gym_claim_ownership_decisions": {
@@ -28239,170 +28410,6 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gym_featured_playlists": {
-      "name": "gym_featured_playlists",
-      "schema": "",
-      "columns": {
-        "gym_id": {
-          "name": "gym_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "board_id": {
-          "name": "board_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "playlist_id": {
-          "name": "playlist_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "added_by_user_id": {
-          "name": "added_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "gym_featured_playlists_gym_position_idx": {
-          "name": "gym_featured_playlists_gym_position_idx",
-          "columns": [
-            {
-              "expression": "gym_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "gym_featured_playlists_playlist_idx": {
-          "name": "gym_featured_playlists_playlist_idx",
-          "columns": [
-            {
-              "expression": "playlist_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "gym_featured_playlists_board_idx": {
-          "name": "gym_featured_playlists_board_idx",
-          "columns": [
-            {
-              "expression": "board_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gym_featured_playlists_gym_id_gyms_id_fk": {
-          "name": "gym_featured_playlists_gym_id_gyms_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "gyms",
-          "columnsFrom": [
-            "gym_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gym_featured_playlists_board_id_user_boards_id_fk": {
-          "name": "gym_featured_playlists_board_id_user_boards_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "user_boards",
-          "columnsFrom": [
-            "board_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gym_featured_playlists_playlist_id_playlists_id_fk": {
-          "name": "gym_featured_playlists_playlist_id_playlists_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "playlists",
-          "columnsFrom": [
-            "playlist_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gym_featured_playlists_added_by_user_id_users_id_fk": {
-          "name": "gym_featured_playlists_added_by_user_id_users_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "users",
-          "columnsFrom": [
-            "added_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "gym_featured_playlists_gym_id_board_id_playlist_id_pk": {
-          "name": "gym_featured_playlists_gym_id_board_id_playlist_id_pk",
-          "columns": [
-            "gym_id",
-            "board_id",
-            "playlist_id"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

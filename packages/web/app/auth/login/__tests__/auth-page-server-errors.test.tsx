@@ -46,6 +46,7 @@ vi.mock('@/app/lib/analytics', () => ({
   track: vi.fn(),
   setPersonProperties: vi.fn(),
 }));
+vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.com' }));
 
 const { default: AuthPageContent } = await import('../auth-page-content');
 
@@ -87,6 +88,97 @@ describe('AuthPageContent — login server errors', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/Invalid email or password/i);
+  });
+
+  it('requests a link once for an unverified login and accepts an address correction with a fresh password', async () => {
+    mockSignIn.mockResolvedValueOnce({ error: 'EmailNotVerified', ok: true, url: null });
+    const transport = vi.fn().mockImplementation(async () => Response.json({ status: 'sent' }));
+    vi.stubGlobal('fetch', transport);
+    render(
+      <React.StrictMode>
+        <AuthPageContent />
+      </React.StrictMode>,
+    );
+    submitLogin();
+    expect((await screen.findByRole('status')).textContent).toContain('climber@example.com');
+    expect(transport).toHaveBeenCalledExactlyOnceWith(
+      'https://api.example.com/auth/account-email',
+      expect.objectContaining({
+        body: JSON.stringify({ action: 'resend', email: 'climber@example.com', locale: 'en-US' }),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
+    expect((screen.getByLabelText('Current password') as HTMLInputElement).value).toBe('');
+    fireEvent.change(screen.getByLabelText('New email'), { target: { value: 'new@example.com' } });
+    fireEvent.change(screen.getByLabelText('Current password'), { target: { value: 'password' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send verification link' }));
+    expect((await screen.findByRole('status')).textContent).toContain('new@example.com');
+    expect(transport).toHaveBeenNthCalledWith(
+      2,
+      'https://api.example.com/auth/account-email',
+      expect.objectContaining({
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'change',
+          email: 'climber@example.com',
+          newEmail: 'new@example.com',
+          password: 'password',
+          locale: 'en-US',
+        }),
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    expect(screen.getByDisplayValue('new@example.com')).toBeTruthy();
+    expect((screen.getByLabelText('Password') as HTMLInputElement).value).toBe('');
+    expect(mockSignIn).toHaveBeenCalledOnce();
+  });
+
+  it('never signs in after registration when mail failed and lets the climber request a new link', async () => {
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ requiresVerification: true, emailSent: false }, { status: 201 }))
+      .mockResolvedValueOnce(Response.json({ status: 'sent' }));
+    vi.stubGlobal('fetch', transport);
+    render(<AuthPageContent />);
+    submitRegister();
+    expect((await screen.findByRole('alert')).textContent).toContain('Failed to send verification email');
+    expect(screen.queryByRole('button', { name: 'Use a different email' })).toBeNull();
+    expect(transport).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Resend email' }));
+    expect((await screen.findByRole('status')).textContent).toContain('climber@example.com');
+    expect(transport).toHaveBeenCalledTimes(2);
+    expect(mockSignIn).not.toHaveBeenCalled();
+  });
+
+  it('does not enable address correction after an unsuccessful legacy resend', async () => {
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ requiresVerification: true, canCorrectEmail: false, emailSent: true }))
+      .mockResolvedValueOnce(Response.json({}, { status: 429 }));
+    vi.stubGlobal('fetch', transport);
+    render(<AuthPageContent />);
+    submitRegister();
+    fireEvent.click(await screen.findByRole('button', { name: 'Resend email' }));
+    await screen.findByRole('alert');
+    expect(screen.queryByRole('button', { name: 'Use a different email' })).toBeNull();
+  });
+
+  it('keeps legacy verification working only when the new issuer explicitly reports disabled', async () => {
+    mockSignIn.mockResolvedValueOnce({ error: 'EmailNotVerified', ok: true });
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ status: 'disabled' }))
+      .mockResolvedValueOnce(Response.json({ message: 'sent' }));
+    vi.stubGlobal('fetch', transport);
+    render(<AuthPageContent />);
+    submitLogin();
+    expect((await screen.findByRole('status')).textContent).toContain('climber@example.com');
+    expect(transport).toHaveBeenNthCalledWith(
+      2,
+      '/api/auth/resend-verification',
+      expect.objectContaining({ body: JSON.stringify({ email: 'climber@example.com' }) }),
+    );
+    expect(screen.queryByRole('button', { name: 'Use a different email' })).toBeNull();
   });
 
   it('shows retryable authentication failure for backend unavailability, keeping the form open', async () => {

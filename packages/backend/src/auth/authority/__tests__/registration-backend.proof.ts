@@ -20,7 +20,12 @@ import {
   verificationTokens,
 } from '@boardsesh/db/schema/auth';
 import { qualifyCredentialWriter } from '@boardsesh/db/credential-writer-acl';
-import { createCredentialWriterEnvironment, ownedCredentialProofUrl } from './fixtures/credential-writer-environment';
+import { recordAccountEmailProof, accountEmailProof } from '@boardsesh/db/queries/account-email';
+import {
+  createCredentialWriterEnvironment,
+  grantOwnedCredentialWriterCapabilities,
+  ownedCredentialProofUrl,
+} from './fixtures/credential-writer-environment';
 import {
   createRegistrationCommandGuards,
   type RegistrationCommandGuards,
@@ -164,6 +169,38 @@ describe('backend-first registration commands without future web adapters', () =
       }),
     ).rejects.toThrow();
   });
+  it.each(['private-registration-email-v1', 'private-account-email-v1'] as const)(
+    'qualifies %s and only adds proof reads and upserts to its base',
+    async (contract) => {
+      await grantOwnedCredentialWriterCapabilities(environment.owner, contract);
+      try {
+        const expected = { expectedRole: 'boardsesh_identity_writer', expectedDatabase: copyName };
+        await expect(qualifyCredentialWriter(environment.writer, { ...expected, contract })).resolves.toMatchObject({
+          contract,
+        });
+        const previous =
+          contract === 'private-registration-email-v1' ? 'private-registration-v1' : 'private-browser-renewal-v1';
+        await expect(
+          qualifyCredentialWriter(environment.writer, { ...expected, contract: previous }),
+        ).rejects.toThrow();
+        const id = randomUUID();
+        const email = id + '@example.test';
+        await environment.database.transaction(async (transaction) => {
+          await transaction.insert(users).values({ id, email });
+          expect(await recordAccountEmailProof(transaction, id, email, 'apple')).toBe(true);
+          expect(await accountEmailProof(transaction, id, email)).toMatchObject({ source: 'apple' });
+        });
+        await expect(environment.writer`SELECT * FROM public.account_email_requests LIMIT 0`).rejects.toMatchObject({
+          code: '42501',
+        });
+        await expect(environment.writer`DELETE FROM public.account_email_proofs WHERE false`).rejects.toMatchObject({
+          code: '42501',
+        });
+      } finally {
+        await environment.resetGrants();
+      }
+    },
+  );
   it('creates and returns a pre-enforcement OAuth identity through the actual private LOGIN without wider grants', async () => {
     vi.stubEnv('CURRENT_STORE_PRE_ENFORCEMENT_WEB_OAUTH_MODE', 'backend-staging');
     vi.stubEnv('AUTH_CUTOFF_ENFORCEMENT', 'enforce');

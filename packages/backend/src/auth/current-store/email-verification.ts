@@ -1,3 +1,4 @@
+import { accountEmailProofsEnabled, recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import { mirrorIdentityIfEnabled } from '../authority/sync-identity';
 import { mirrorAuthorityToCurrentStore } from '../authority/reverse-identity';
 import { bindIdentityAuthority } from '../authority/identity-authority';
@@ -185,6 +186,9 @@ async function verifySelectedIdentityEmail(
   verifiedAt: Date,
 ): Promise<void> {
   await bindIdentityAuthority(transaction, receipt).verifyEmail(user.id, user.email, generation, verifiedAt);
+  if (accountEmailProofsEnabled()) {
+    await recordAccountEmailProof(transaction, user.id, user.email, 'confirmation');
+  }
   if (receipt.authority === 'better-auth') {
     await mirrorAuthorityToCurrentStore(transaction, user.id);
   } else {

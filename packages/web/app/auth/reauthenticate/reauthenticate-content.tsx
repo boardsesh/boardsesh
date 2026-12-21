@@ -1,5 +1,7 @@
 'use client';
 
+import { useEmailVerification } from '@/app/components/auth/email-verification-prompt';
+
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -99,6 +101,7 @@ export default function ReauthenticateContent({ email, callbackUrl, outcome }: R
   const { t } = useTranslation('auth');
   const { methods, reload } = useReauthenticationMethods();
   const passwordId = useId();
+  const verification = useEmailVerification();
   const [password, setPassword] = useState('');
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -118,6 +121,10 @@ export default function ReauthenticateContent({ email, callbackUrl, outcome }: R
       }
       // A real password sign-in of this account: the new session's sign-in time is now.
       const result = await signInWithSessionIntent('credentials', { email, password, redirect: false });
+      if (verification.intercept(result, email)) {
+        setPassword('');
+        return;
+      }
       if (result?.ok && !result.error) {
         window.location.assign(REAUTHENTICATION_RETURN_PATH);
         return;
@@ -187,74 +194,81 @@ export default function ReauthenticateContent({ email, callbackUrl, outcome }: R
       <Box component="main" sx={{ padding: '24px', display: 'flex', justifyContent: 'center', paddingTop: '48px' }}>
         <Card sx={{ width: '100%', maxWidth: 400 }}>
           <CardContent>
-            {outcome === 'other_account' ? (
-              <Stack spacing={3}>
-                <Typography variant="h3" component="h1">
-                  {t('reauthenticate.otherAccountTitle')}
-                </Typography>
-                <Alert severity="warning">{t('reauthenticate.otherAccount', { email })}</Alert>
-                <Button variant="contained" component={LocaleLink} href="/auth/signout">
-                  {t('reauthenticate.signOut')}
-                </Button>
-                <Button variant="text" component={LocaleLink} href="/">
-                  {t('reauthenticate.goHome')}
-                </Button>
-              </Stack>
-            ) : (
-              <Stack spacing={3}>
-                <Typography variant="h3" component="h1">
-                  {t('reauthenticate.title')}
-                </Typography>
-                <Typography>{t('reauthenticate.description', { email })}</Typography>
-                {outcome === 'expired' && <Alert severity="info">{t('reauthenticate.expired')}</Alert>}
-                {failure === 'wrongPassword' && <Alert severity="error">{t('reauthenticate.wrongPassword')}</Alert>}
-                {failure === 'rateLimited' && <Alert severity="error">{t('reauthenticate.rateLimited')}</Alert>}
-                {failure === 'unavailable' && <Alert severity="error">{t('reauthenticate.unavailable')}</Alert>}
-                {failure === 'failed' && <Alert severity="error">{t('reauthenticate.failed')}</Alert>}
-                {methods === undefined && <CircularProgress size={32} sx={{ alignSelf: 'center' }} />}
-                {methods === 'failed' && (
-                  <Alert
-                    severity="error"
-                    action={
-                      <Button color="inherit" size="small" onClick={() => void reload()}>
-                        {t('reauthenticate.retry')}
-                      </Button>
-                    }
-                  >
-                    {t('reauthenticate.methodsFailed')}
-                  </Alert>
-                )}
-                {ready?.password && (
-                  <Box component="form" onSubmit={confirmWithPassword}>
-                    <Stack spacing={2}>
-                      <TextField
-                        id={passwordId}
-                        type="password"
-                        label={t('reauthenticate.passwordLabel')}
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        fullWidth
-                      />
-                      <Button type="submit" variant="contained" size="large" fullWidth disabled={pending || !password}>
-                        {t('reauthenticate.submit')}
-                      </Button>
-                    </Stack>
-                  </Box>
-                )}
-                {ready?.google && (
-                  <Button variant="outlined" size="large" fullWidth disabled={pending} onClick={confirmWithGoogle}>
-                    {t('reauthenticate.google')}
+            {verification.prompt(() => window.location.reload()) ??
+              (outcome === 'other_account' ? (
+                <Stack spacing={3}>
+                  <Typography variant="h3" component="h1">
+                    {t('reauthenticate.otherAccountTitle')}
+                  </Typography>
+                  <Alert severity="warning">{t('reauthenticate.otherAccount', { email })}</Alert>
+                  <Button variant="contained" component={LocaleLink} href="/auth/signout">
+                    {t('reauthenticate.signOut')}
                   </Button>
-                )}
-                {ready && !ready.password && !ready.google && (
-                  <Alert severity="info">{t('reauthenticate.appleOnly')}</Alert>
-                )}
-                <Button variant="text" component={LocaleLink} href={callbackUrl}>
-                  {t('reauthenticate.cancel')}
-                </Button>
-              </Stack>
-            )}
+                  <Button variant="text" component={LocaleLink} href="/">
+                    {t('reauthenticate.goHome')}
+                  </Button>
+                </Stack>
+              ) : (
+                <Stack spacing={3}>
+                  <Typography variant="h3" component="h1">
+                    {t('reauthenticate.title')}
+                  </Typography>
+                  <Typography>{t('reauthenticate.description', { email })}</Typography>
+                  {outcome === 'expired' && <Alert severity="info">{t('reauthenticate.expired')}</Alert>}
+                  {failure === 'wrongPassword' && <Alert severity="error">{t('reauthenticate.wrongPassword')}</Alert>}
+                  {failure === 'rateLimited' && <Alert severity="error">{t('reauthenticate.rateLimited')}</Alert>}
+                  {failure === 'unavailable' && <Alert severity="error">{t('reauthenticate.unavailable')}</Alert>}
+                  {failure === 'failed' && <Alert severity="error">{t('reauthenticate.failed')}</Alert>}
+                  {methods === undefined && <CircularProgress size={32} sx={{ alignSelf: 'center' }} />}
+                  {methods === 'failed' && (
+                    <Alert
+                      severity="error"
+                      action={
+                        <Button color="inherit" size="small" onClick={() => void reload()}>
+                          {t('reauthenticate.retry')}
+                        </Button>
+                      }
+                    >
+                      {t('reauthenticate.methodsFailed')}
+                    </Alert>
+                  )}
+                  {ready?.password && (
+                    <Box component="form" onSubmit={confirmWithPassword}>
+                      <Stack spacing={2}>
+                        <TextField
+                          id={passwordId}
+                          type="password"
+                          label={t('reauthenticate.passwordLabel')}
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          fullWidth
+                        />
+                        <Button
+                          type="submit"
+                          variant="contained"
+                          size="large"
+                          fullWidth
+                          disabled={pending || !password}
+                        >
+                          {t('reauthenticate.submit')}
+                        </Button>
+                      </Stack>
+                    </Box>
+                  )}
+                  {ready?.google && (
+                    <Button variant="outlined" size="large" fullWidth disabled={pending} onClick={confirmWithGoogle}>
+                      {t('reauthenticate.google')}
+                    </Button>
+                  )}
+                  {ready && !ready.password && !ready.google && (
+                    <Alert severity="info">{t('reauthenticate.appleOnly')}</Alert>
+                  )}
+                  <Button variant="text" component={LocaleLink} href={callbackUrl}>
+                    {t('reauthenticate.cancel')}
+                  </Button>
+                </Stack>
+              ))}
           </CardContent>
         </Card>
       </Box>
