@@ -396,6 +396,7 @@ vi.mock('../../EmptyState', () => ({ EmptyState: () => null }));
 vi.mock('../BoardRenderUnavailable', () => ({ BoardRenderUnavailable: () => null }));
 vi.mock('../../playback/PlaybackControls', () => ({ PlaybackControls: () => null }));
 vi.mock('../PlayDrawerStatusBarScrim', () => ({ PlayDrawerStatusBarScrim: () => null }));
+vi.mock('../PlayDrawerHeaderView', () => ({ describePlayDrawerHeader: () => '' }));
 vi.mock('../PlayDrawerHeader', () => ({
   useLivePlayDrawerHeaderModel: (props: Props) =>
     props.climb
@@ -415,8 +416,7 @@ vi.mock('../PlayDrawerHeader', () => ({
     return null;
   },
 }));
-// The workout position (#5379) has its own suites; here only that the top bar
-// is handed the position of the climb on screen.
+// Check that the top bar receives the displayed climb’s workout position (#5379).
 vi.mock('../use-workout-stage-label', () => ({
   useWorkoutQueueUuids: () => [],
   useWorkoutStageParts: (_run: unknown, _queueUuids: unknown, queueItemUuid: string | null | undefined) =>
