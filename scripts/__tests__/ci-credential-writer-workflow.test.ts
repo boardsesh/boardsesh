@@ -3,37 +3,9 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { parse } from 'yaml';
+import { workflow } from './fixtures/credential-writer-workflow';
 import { selectTestDefaultProjects } from '../ci-test-default-projects';
 
-interface WorkflowStep {
-  id?: string;
-  if?: string;
-  run?: string;
-  env?: Record<string, string>;
-  with?: Record<string, unknown>;
-  'continue-on-error'?: boolean;
-}
-interface WorkflowJob {
-  needs?: string[];
-  if?: string;
-  env?: Record<string, string>;
-  'runs-on': string;
-  'timeout-minutes'?: number;
-  'continue-on-error'?: boolean;
-  strategy?: unknown;
-  services?: Record<
-    string,
-    {
-      image: string;
-      env: Record<string, string>;
-      ports: string[];
-      options?: string;
-    }
-  >;
-  steps: WorkflowStep[];
-}
-const workflow = parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as { jobs: Record<string, WorkflowJob> };
 const proof = workflow.jobs['test-credential-writer'];
 const rootSource = readFileSync('vite.config.ts', 'utf8');
 const proofConfigPath = 'packages/backend/vite.credential-writer-proof.config.ts';
@@ -312,6 +284,7 @@ describe('owned credential writer CI boundary', () => {
       'packages/backend/test-results/junit-browser-renewal-credential-writer.xml',
       'packages/backend/test-results/junit-registration-credential-writer.xml',
       'packages/backend/test-results/junit-password-login-backend.xml',
+      'packages/web/test-results/junit-registration-web-consumer.xml',
     ]);
   });
 
