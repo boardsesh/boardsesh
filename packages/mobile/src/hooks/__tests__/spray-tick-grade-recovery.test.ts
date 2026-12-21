@@ -26,6 +26,7 @@ const original = {
   opinionAt: '2026-11-02T09:03:00Z',
 } satisfies SaveTickInput;
 const correction = {
+  opinionAngle: 40,
   difficultyEdited: true,
   difficulty: 21,
   opinionAt: '2026-11-02T09:04:00Z',
@@ -114,7 +115,8 @@ it('repairs a rejected conversion via its other twin and preserves the original 
   await db.execAsync(`INSERT INTO boardsesh_ticks
     (uuid, user_id, board_type, climb_uuid, angle, status, attempt_count, climbed_at)
     VALUES ('tick','owner','spray','climb',40,'attempt',2,'2026-11-02T09:00:00Z'),
-           ('twin','owner','spray','climb',40,'attempt',2,'2026-11-02T09:00:00Z')`);
+           ('twin','owner','spray','climb',40,'attempt',2,'2026-11-02T09:00:00Z');
+     UPDATE boardsesh_ticks SET mutation_group_uuid='tick'`);
   await updateTickLocal(db, 'owner', {
     uuid: 'tick',
     input: {
@@ -142,7 +144,7 @@ it('repairs a rejected conversion via its other twin and preserves the original 
       uuid: 'tick',
       input: {
         ...correction,
-        angle: 40,
+        opinionAngle: 40,
         qualityEdited: true,
         status: 'send',
         comment: 'Got it',

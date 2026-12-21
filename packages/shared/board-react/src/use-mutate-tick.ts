@@ -14,6 +14,7 @@ import {
 import { getBoulderGradesForBoard } from '@boardsesh/board-constants/boulder-grade-mapping';
 import { invalidateTickPlaylists } from './invalidate-tick-playlists';
 import { useBoardAdapter, type BoardAdapter } from './adapter';
+import { directEditOpinion, reconcileOpinion } from './tick-opinions';
 import type { LogbookEntry } from './logbook-keys';
 
 // Canonical difficulty_id → "6a/V3" display name on the tick's board, the same
@@ -75,6 +76,7 @@ async function reconcileTickInLogbooks(
   queryClient: QueryClient,
   uuid: string,
   reconcile: (entry: LogbookEntry) => LogbookEntry | null,
+  receivedOpinion?: LogbookEntry['currentOpinion'],
 ): Promise<void> {
   const logbookRowsFilter = { queryKey: ['logbook'], predicate: isLogbookRowsQuery };
   // An older in-flight response must not reintroduce the deleted/edited row
@@ -82,16 +84,34 @@ async function reconcileTickInLogbooks(
   // revert a query to its previous answer.
   await queryClient.cancelQueries(logbookRowsFilter);
   for (const [queryKey, entries] of queryClient.getQueriesData<LogbookEntry[]>(logbookRowsFilter)) {
-    if (!entries?.some((entry) => entry.uuid === uuid)) {
+    const original = entries?.find((entry) => entry.uuid === uuid);
+    if (!entries || !original) {
       continue;
     }
+    const patched = reconcile(original);
+    const nextEntry =
+      patched && receivedOpinion !== undefined
+        ? reconcileOpinion(entries, { ...patched, currentOpinion: receivedOpinion })
+        : patched;
+    const opinion = nextEntry?.currentOpinion;
     const answerTime = queryClient.getQueryState(queryKey)?.dataUpdatedAt;
     const reconciled = entries.flatMap((entry) => {
-      if (entry.uuid !== uuid) {
-        return [entry];
+      if (entry.uuid === uuid) {
+        return nextEntry ? [nextEntry] : [];
       }
-      const nextEntry = reconcile(entry);
-      return nextEntry ? [nextEntry] : [];
+      // Every sibling carries the same live opinion. Leaving an older copy
+      // behind resurrects it as soon as the edited tick is deleted.
+      if (
+        opinion !== undefined &&
+        receivedOpinion !== undefined &&
+        entry.angle === nextEntry?.angle &&
+        entry.climb_uuid === original.climb_uuid &&
+        !entry.currentOpinion?.partial &&
+        !opinion?.partial
+      ) {
+        return [{ ...entry, currentOpinion: opinion }];
+      }
+      return [entry];
     });
     // Editing one row does not make every other climb in a mixed batch fresh.
     // useLogbook compares these answer times before filing batch rows under a
@@ -128,31 +148,35 @@ export function useUpdateTick() {
       assertTickOwner(adapter, generation);
       const response = await executeHttp<UpdateTickResponse, UpdateTickVariables>(UPDATE_TICK, variables);
       assertTickOwner(adapter, generation);
-      const currentOpinion = await mirror?.(response.updateTick);
+      const currentOpinion = mirror
+        ? await mirror(response.updateTick, variables.input)
+        : await directEditOpinion(queryClient, executeHttp, response.updateTick, variables.input);
       assertTickOwner(adapter, generation);
-      return currentOpinion ? { ...response.updateTick, currentOpinion } : response.updateTick;
+      return currentOpinion !== undefined ? { ...response.updateTick, currentOpinion } : response.updateTick;
     },
     onSuccess: async (updatedTick) => {
-      await reconcileTickInLogbooks(queryClient, updatedTick.uuid, (entry) => ({
-        ...entry,
-        angle: updatedTick.angle,
-        // A move does not carry the original angle's opinion into the new bucket.
-        ...(entry.angle !== updatedTick.angle ? { currentOpinion: undefined } : {}),
-        ...('currentOpinion' in updatedTick
-          ? { currentOpinion: updatedTick.currentOpinion as LogbookEntry['currentOpinion'] }
-          : {}),
-        tries: updatedTick.attemptCount,
-        quality: updatedTick.quality,
-        // A new personal rating wins immediately. Clearing an existing one
-        // must also clear its displayed stars; only a row whose raw quality
-        // was already null can carry a known synced-rating fallback here.
-        effectiveQuality: updatedTick.quality ?? (entry.quality === null ? (entry.effectiveQuality ?? null) : null),
-        difficulty: updatedTick.difficulty,
-        comment: updatedTick.comment,
-        climbed_at: updatedTick.climbedAt,
-        is_ascent: updatedTick.status === 'flash' || updatedTick.status === 'send',
-        status: updatedTick.status as LogbookEntry['status'],
-      }));
+      await reconcileTickInLogbooks(
+        queryClient,
+        updatedTick.uuid,
+        (entry) => ({
+          ...entry,
+          angle: updatedTick.angle,
+          // A move does not carry the original angle's opinion into the new bucket.
+          ...(entry.angle !== updatedTick.angle ? { currentOpinion: undefined } : {}),
+          tries: updatedTick.attemptCount,
+          quality: updatedTick.quality,
+          // A new personal rating wins immediately. Clearing an existing one
+          // must also clear its displayed stars; only a row whose raw quality
+          // was already null can carry a known synced-rating fallback here.
+          effectiveQuality: updatedTick.quality ?? (entry.quality === null ? (entry.effectiveQuality ?? null) : null),
+          difficulty: updatedTick.difficulty,
+          comment: updatedTick.comment,
+          climbed_at: updatedTick.climbedAt,
+          is_ascent: updatedTick.status === 'flash' || updatedTick.status === 'send',
+          status: updatedTick.status as LogbookEntry['status'],
+        }),
+        'currentOpinion' in updatedTick ? (updatedTick.currentOpinion as LogbookEntry['currentOpinion']) : undefined,
+      );
       // Write-through first so the row is right immediately, then invalidate so
       // the background refetch reconciles anything derived server-side.
       patchTickInAscentFeeds(

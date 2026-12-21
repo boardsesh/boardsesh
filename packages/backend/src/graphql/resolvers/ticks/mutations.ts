@@ -1901,10 +1901,10 @@ export const tickMutations = {
         if (validatedInput.attemptCount !== undefined) {
           updates.attemptCount = validatedInput.attemptCount;
         }
-        if (validatedInput.quality !== undefined) {
+        if (validatedInput.quality !== undefined && validatedInput.qualityEdited !== false) {
           updates.quality = validatedInput.quality;
         }
-        if (validatedInput.difficulty !== undefined) {
+        if (validatedInput.difficulty !== undefined && validatedInput.difficultyEdited !== false) {
           updates.difficulty = validatedInput.difficulty;
         }
         if (validatedInput.isBenchmark !== undefined) {

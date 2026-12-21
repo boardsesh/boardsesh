@@ -112,7 +112,12 @@ export async function repairRejectedSprayTick(
     });
   }
   const direct = chain.length === 1 && original.angle === edit.angle;
-  await requeue(txn, rejected, correctedPayload(original, edit, direct));
+  const corrected = correctedPayload(original, edit, direct);
+  if (rejected.operation === 'create') {
+    // A create already names its angle. Only updates accept a stale-angle guard.
+    delete corrected.opinionAngle;
+  }
+  await requeue(txn, rejected, corrected);
   return direct;
 }
 

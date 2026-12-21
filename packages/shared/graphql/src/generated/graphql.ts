@@ -16235,6 +16235,8 @@ export type UpdateTickInput = {
   difficultyEdited?: InputMaybe<Scalars['Boolean']['input']>;
   /** Whether this is a benchmark ascent */
   isBenchmark?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Angle where the opinion was made. Reject a stale vote if the tick has since moved. */
+  opinionAngle?: InputMaybe<Scalars['Int']['input']>;
   /** ISO instant the climber chose the opinions, independent of the climb date or offline delivery. */
   opinionAt?: InputMaybe<Scalars['String']['input']>;
   privacy?: InputMaybe<PrivacyPublicationInput>;
@@ -19599,8 +19601,10 @@ export type GetPlaylistClimbsQuery = {
       framesPace?: number | null;
       controllerRouteUuid?: string | null;
       angle: number;
+      statsAngle?: number | null;
       ascensionist_count: number;
       difficulty: string;
+      myDifficulty?: number | null;
       quality_average: string;
       stars: number;
       difficulty_error: string;
@@ -19793,8 +19797,10 @@ export type GetSmartPlaylistQuery = {
       framesPace?: number | null;
       controllerRouteUuid?: string | null;
       angle: number;
+      statsAngle?: number | null;
       ascensionist_count: number;
       difficulty: string;
+      myDifficulty?: number | null;
       quality_average: string;
       stars: number;
       difficulty_error: string;
@@ -21976,6 +21982,7 @@ export type GetTicksQuery = {
       difficulty?: number | null;
       ratingUpdatedAt?: string | null;
       difficultyUpdatedAt?: string | null;
+      updatedAt?: string | null;
     } | null;
   }>;
 };
@@ -29785,8 +29792,10 @@ export const GetPlaylistClimbsDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'statsAngle' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'myDifficulty' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
@@ -30298,8 +30307,10 @@ export const GetSmartPlaylistDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'framesPace' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'controllerRouteUuid' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'statsAngle' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'ascensionist_count' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'myDifficulty' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'quality_average' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'stars' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty_error' } },
@@ -35677,6 +35688,7 @@ export const GetTicksDocument = {
                       { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'ratingUpdatedAt' } },
                       { kind: 'Field', name: { kind: 'Name', value: 'difficultyUpdatedAt' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'updatedAt' } },
                     ],
                   },
                 },

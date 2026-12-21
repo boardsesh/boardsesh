@@ -3,6 +3,7 @@ import type {
   GetUserGroupedAscentsFeedQueryResponse,
   GetMyClimbOpinionQueryVariables,
   UpdateTickResponse,
+  UpdateTickInput,
 } from '@boardsesh/graphql/operations';
 import {
   getAccountWipeEpoch,
@@ -16,6 +17,7 @@ import {
   type PendingMutation,
   type SqlExecutor,
 } from '@boardsesh/offline-sync';
+import { awaitTickOpinionRead } from '@boardsesh/board-react/tick-opinions';
 import type { ClimbOpinion } from '@boardsesh/shared-schema';
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import { readClimbOpinionLocal } from '../db/queries/get-climb-opinion-local';
@@ -58,12 +60,54 @@ async function mirrorContext(
   return { db, owner, fetch, canWrite };
 }
 
+type ConfirmedEdit = Pick<
+  UpdateTickInput,
+  'quality' | 'difficulty' | 'qualityEdited' | 'difficultyEdited' | 'opinionAt' | 'qualityOpinionAt'
+>;
+
+// If the read after a successful mutation fails, preserve only known decisions.
+// Never invent a server revision. The next pull can still correct the estimate.
+async function applyConfirmedDecision(txn: SqlExecutor, owner: string, key: OpinionKey, edit: ConfirmedEdit | null) {
+  // This is provisional. A concurrent pull may have skipped a pending
+  // sibling or advanced past an unchanged server vote. Fetch that row again.
+  await txn.runAsync("DELETE FROM sync_meta WHERE key = 'checkpoint:board_climb_ratings'");
+  const binds = [owner, key.boardType, key.climbUuid, key.angle];
+  if (!edit) {
+    // After patching the group, keep the vote if any sibling still exists.
+    // A delete does not advance the server's field decision clocks.
+    await txn.runAsync(
+      `UPDATE board_climb_ratings SET quality=NULL, difficulty=NULL
+       WHERE user_id=? AND board_type=? AND climb_uuid=? AND angle=?
+         AND NOT EXISTS (SELECT 1 FROM boardsesh_ticks
+           WHERE (user_id=? OR user_id IS NULL) AND board_type=? AND climb_uuid=? AND angle=?)`,
+      [...binds, ...binds],
+    );
+    return;
+  }
+  for (const field of ['quality', 'difficulty'] as const) {
+    const decision = field === 'quality' ? (edit.qualityOpinionAt ?? edit.opinionAt) : edit.opinionAt;
+    if (!edit[`${field}Edited`] || edit[field] === undefined || !decision) {
+      continue;
+    }
+    const clock = field === 'quality' ? 'rating_updated_at' : 'difficulty_updated_at';
+    await txn.runAsync(
+      `INSERT INTO board_climb_ratings (user_id,board_type,climb_uuid,angle,${field},${clock})
+       VALUES (?,?,?,?,?,?)
+       ON CONFLICT (board_type,climb_uuid,angle) DO UPDATE SET
+         ${field}=excluded.${field}, ${clock}=excluded.${clock}
+       WHERE user_id=excluded.user_id AND (${clock} IS NULL OR julianday(${clock}) <= julianday(excluded.${clock}))`,
+      [...binds, edit[field], decision],
+    );
+  }
+}
+
 async function refreshOpinions(
   context: MirrorContext,
   key: OpinionKey,
+  edit: ConfirmedEdit | null,
   otherAngle?: number,
   patchTick?: (txn: SqlExecutor) => Promise<void>,
-): Promise<ClimbOpinion | undefined> {
+): Promise<ClimbOpinion | null | undefined> {
   const { db, owner, fetch, canWrite } = context;
   if (!canWrite()) {
     return;
@@ -74,7 +118,7 @@ async function refreshOpinions(
   const snapshots = await Promise.all(
     angles.map(async (angle) => {
       try {
-        const getMyClimbOpinion = await requestClimbOpinion(fetch, { ...key, angle });
+        const getMyClimbOpinion = await awaitTickOpinionRead(requestClimbOpinion(fetch, { ...key, angle }));
         if (
           getMyClimbOpinion &&
           (getMyClimbOpinion.boardType !== key.boardType ||
@@ -95,7 +139,7 @@ async function refreshOpinions(
   if (!canWrite()) {
     return;
   }
-  let current: ClimbOpinion | null = null;
+  let current: ClimbOpinion | null | undefined;
   const committed = await runGuardedPullWrite(
     db,
     { site: 'tick-opinions', canWrite, sizing: patchTick ? 'foreground' : 'background' },
@@ -105,12 +149,14 @@ async function refreshOpinions(
       }
       await patchTick?.(txn);
       if (snapshots.includes(null)) {
+        current = null;
         await txn.execAsync(
           "INSERT OR REPLACE INTO sync_meta (key,value) VALUES ('checkpoint:climb-opinions-mode','off')",
         );
       } else {
-        for (const opinion of snapshots) {
+        for (const [index, opinion] of snapshots.entries()) {
           if (!opinion) {
+            await applyConfirmedDecision(txn, owner, { ...key, angle: angles[index] }, index === 0 ? edit : null);
             continue;
           }
           await writeSyncedClimbOpinion(txn, owner, opinion);
@@ -122,8 +168,8 @@ async function refreshOpinions(
             );
           }
         }
-        if (patchTick && snapshots[0]) {
-          current = await readClimbOpinionLocal(txn, owner, snapshots[0]);
+        if (patchTick && edit) {
+          current = (await readClimbOpinionLocal(txn, owner, snapshots[0] ?? key)) ?? undefined;
         }
       }
       if (!canWrite()) {
@@ -131,7 +177,7 @@ async function refreshOpinions(
       }
     },
   );
-  return committed && canWrite() ? (current ?? undefined) : undefined;
+  return committed && canWrite() ? current : undefined;
 }
 
 // An online logbook page can arrive before this device has pulled its tick.
@@ -173,6 +219,11 @@ export async function prepareTickMirror(
   fetch: GraphQLFetch,
   queryClient?: QueryClient,
 ) {
+  // Check before the request. An unacknowledged create may already exist
+  // on the server and could otherwise recreate a tick after its deletion.
+  if (await readPendingTickWrite(db, uuid)) {
+    throw new Error('Pending tick write must finish before a direct mutation');
+  }
   try {
     const context = await mirrorContext(db, generation, readOwner, fetch);
     if (!context) {
@@ -188,12 +239,21 @@ export async function prepareTickMirror(
     if (!source || !canWrite()) {
       return;
     }
-    return async (tick: UpdatedTick | null) => {
+    return async (tick: UpdatedTick | null, input?: UpdateTickInput) => {
       const destination = { ...source, angle: tick?.angle ?? source.angle };
       try {
-        return await refreshOpinions(context, destination, source.angle, async (txn) => {
-          // An edit queued during this round trip still owns the snapshot.
-          if (await readPendingTickWrite(txn, uuid)) {
+        const edit = tick
+          ? {
+              ...input,
+              quality: tick.quality,
+              difficulty: tick.difficulty,
+              opinionAt: input?.opinionAt ?? tick.updatedAt,
+            }
+          : null;
+        return await refreshOpinions(context, destination, edit, source.angle, async (txn) => {
+          // Preserve a newer edit over an update response. A confirmed delete
+          // wins over edits queued in flight, which settle on TICK_NOT_FOUND.
+          if (tick && (await readPendingTickWrite(txn, uuid))) {
             return;
           }
           const group = [uuid, ...(await readTickTwinUuids(txn, owner, uuid))];
@@ -244,12 +304,11 @@ export async function acknowledgeTickWrite(
     return;
   }
   try {
-    const payload = JSON.parse(mutation.payload) as Partial<OpinionKey> & {
-      qualityEdited?: boolean;
-      difficultyEdited?: boolean;
-      previousAngle?: number;
-      vacatedAngle?: number;
-    };
+    const payload = JSON.parse(mutation.payload) as Partial<OpinionKey> &
+      ConfirmedEdit & {
+        previousAngle?: number;
+        vacatedAngle?: number;
+      };
     const { boardType, climbUuid, angle } = payload;
     const previousAngle = payload.previousAngle ?? payload.vacatedAngle;
     if (
@@ -262,7 +321,7 @@ export async function acknowledgeTickWrite(
     }
     const context = await mirrorContext(db, generation, readOwner, fetch);
     if (context) {
-      await refreshOpinions(context, { boardType, climbUuid, angle }, previousAngle);
+      await refreshOpinions(context, { boardType, climbUuid, angle }, payload, previousAngle);
     }
   } catch (error) {
     reportMirrorError(error);

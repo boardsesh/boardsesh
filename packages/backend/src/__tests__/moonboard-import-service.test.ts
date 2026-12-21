@@ -188,10 +188,7 @@ async function insertMoonBoardAlias(problemId: number, canonicalUuid: string): P
   `);
 }
 
-// The 2024-board fix: the catalog importer merges each problem onto its
-// pre-existing legacy (name-based) climb and records an alias keyed off the
-// stable problem-id UUID `moonboard:{id}:40` (the resolver's angle-suffixed
-// candidate), so the climb is addressable by problem id.
+// Legacy name-based climbs can be linked by their angle-suffixed ID.
 async function insertMoonBoardAngleAlias(problemId: number, canonicalUuid: string): Promise<void> {
   await db.execute(sql`
     INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
@@ -331,12 +328,9 @@ describeWithDatabase('importMoonBoardExportData', () => {
 
   it('resolves aliases to canonical climbs and rejects grade mismatches', async () => {
     const canonicalUuid = 'moonboard-import-canonical-103';
-    await insertMoonBoardClimb({
-      problemId: 103,
-      canonicalUuid,
-      difficultyId: SIX_A_PLUS_DIFFICULTY_ID,
-    });
-    await insertMoonBoardAlias(103, canonicalUuid);
+    await insertMoonBoardClimb({ problemId: 103, canonicalUuid });
+    await insertMoonBoardAlias(103, await insertMoonBoardClimb({ problemId: 102 }));
+    await insertMoonBoardAlias(102, canonicalUuid);
     await insertMoonBoardClimb({ problemId: 104, difficultyId: SIX_B_DIFFICULTY_ID });
 
     const result = await importMoonBoardExportData(
@@ -355,13 +349,17 @@ describeWithDatabase('importMoonBoardExportData', () => {
     expect(await importedTicks()).toEqual([
       { climb_uuid: canonicalUuid, status: 'flash', attempt_count: 1, climbed_on: '2026-02-13' },
     ]);
+    await db.execute(
+      sql`UPDATE boardsesh_ticks SET climb_uuid=${moonBoardCandidateUuid(103)} WHERE user_id=${TEST_USER_ID}`,
+    );
+    const replay = moonBoardImportData([
+      moonBoardLogRow({ lineNumber: 1, problemId: 103, tries: 'Project', attempts: 2 }),
+    ]);
+    expect((await importMoonBoardExportData(db, TEST_USER_ID, replay, () => {})).ticks.skipped).toBe(1);
   });
 
   it('resolves a legacy (name-based) 2024 climb via its moonboard:{id}:40 alias', async () => {
-    // A MoonBoard 2024 climb whose canonical UUID has no problem id in it (seeded
-    // under the name+setter+frames scheme). Before the importer wrote the
-    // angle-suffixed alias, neither `moonboard:{id}` nor `moonboard:{id}:40`
-    // reached it, so every 2024 tick dropped as "unknown problem".
+    // Only the per-angle alias links this problem to its original name-based climb.
     const canonicalUuid = 'moonboard-2024-legacy-name-based-uuid';
     await insertMoonBoardClimb({ problemId: 509834, canonicalUuid });
     await insertMoonBoardAngleAlias(509834, canonicalUuid);

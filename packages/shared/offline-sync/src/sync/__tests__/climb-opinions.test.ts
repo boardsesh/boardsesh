@@ -12,6 +12,13 @@ import {
 import { markOpinionCoverage, writeSyncedClimbOpinion } from '../climb-opinions';
 import { clearLocalUserId, stampLocalUserId } from '../local-user-owner';
 import { buildMultiRowInsertSql } from '../pull-write';
+import {
+  advancePageCheckpoint,
+  deleteCheckpoint,
+  getCheckpoint,
+  getCheckpointKey,
+  setCheckpoint,
+} from '../checkpoints';
 import { TABLE_CONFIGS } from '../table-config';
 
 const key = { boardType: 'kilter', climbUuid: 'problem', angle: 40 };
@@ -74,6 +81,22 @@ describe('offline climb opinions', () => {
           updated_at: newVersion,
         });
       }
+    },
+  );
+
+  it.each(['board_climb_ratings', 'boardsesh_ticks'])(
+    'does not undo a %s rewind while fetching a page',
+    async (table) => {
+      const checkpoint = getCheckpointKey(table);
+      const requested = { updatedAt: before, syncSeq: '3' };
+      const next = { updatedAt: after, syncSeq: '7' };
+      await setCheckpoint(db, checkpoint, requested);
+      await deleteCheckpoint(db, checkpoint);
+      await advancePageCheckpoint(db, checkpoint, next, requested);
+      expect(await getCheckpoint(db, checkpoint)).toBeNull();
+      await advancePageCheckpoint(db, checkpoint, requested);
+      await advancePageCheckpoint(db, checkpoint, next, requested);
+      expect(await getCheckpoint(db, checkpoint)).toEqual(next);
     },
   );
 

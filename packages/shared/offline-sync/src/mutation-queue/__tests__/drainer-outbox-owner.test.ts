@@ -144,6 +144,32 @@ describe('drainMutationQueue: whose outbox is this?', () => {
     expect(await outbox()).toEqual([untouched(A_TICK)]);
   });
 
+  it.each(['credentials', 'wipe'])('stops a schema fallback across a %s change', async (boundary) => {
+    await stampLocalUserId(db, 'user-a');
+    await enqueue(db, 'boardsesh_ticks', 'create', { ...tickInput("A's send"), qualityEdited: true }, A_TICK);
+    let current = true;
+    const send = vi
+      .fn()
+      .mockImplementationOnce(async () => {
+        if (boundary === 'wipe') {
+          beginGlobalPurge();
+        } else {
+          current = false;
+        }
+        throw { response: { status: 400, errors: [{ message: 'Field "qualityEdited" is not defined' }] } };
+      })
+      .mockResolvedValue({});
+
+    await drainMutationQueue(db, queryClient, send, {
+      isOnline: () => true,
+      getSignedInUserId: async () => 'user-a',
+      isAccountCurrent: () => current,
+    });
+
+    expect(send).toHaveBeenCalledOnce();
+    expect(await outbox()).toEqual([untouched(A_TICK)]);
+  });
+
   it('keeps refusing when the refusal reporter throws', async () => {
     await stampLocalUserId(db, 'user-a');
     await enqueue(db, 'boardsesh_ticks', 'create', tickInput("A's send"), A_TICK);

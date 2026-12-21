@@ -57,6 +57,37 @@ BEGIN
   UPDATE pending_mutations SET status = 'dead_letter', last_error = 'BLOCKED_TICK_EDIT'
    WHERE status = 'pending' AND idempotency_key IN (${tickDescendants});
 END;
+-- An unchanged server tick is behind the pull cursor. Restore its original
+-- snapshot in the same statement that parks its edits. Grade-required sends
+-- must remain visible to the correction sheet. An exhausted retry budget is
+-- ambiguous: the write might already have landed.
+CREATE TRIGGER IF NOT EXISTS restore_rejected_tick AFTER UPDATE OF status ON pending_mutations
+WHEN NEW.table_name = 'boardsesh_ticks' AND NEW.operation = 'update'
+  AND OLD.status = 'pending' AND NEW.status = 'dead_letter' AND NEW.retry_count < NEW.max_retries
+  AND NEW.last_error IS NOT '${SPRAY_GRADE_REQUIRED}' AND NEW.last_error IS NOT 'BLOCKED_TICK_EDIT'
+  AND json_valid(NEW.payload)
+BEGIN
+  UPDATE boardsesh_ticks SET
+    angle = json_extract(NEW.payload, '$.previousTick.angle'),
+    status = json_extract(NEW.payload, '$.previousTick.status'),
+    attempt_count = json_extract(NEW.payload, '$.previousTick.attemptCount'),
+    quality = json_extract(NEW.payload, '$.previousTick.quality'),
+    difficulty = json_extract(NEW.payload, '$.previousTick.difficulty'),
+    is_benchmark = json_extract(NEW.payload, '$.previousTick.isBenchmark'),
+    comment = json_extract(NEW.payload, '$.previousTick.comment'),
+    climbed_at = json_extract(NEW.payload, '$.previousTick.climbedAt'),
+    updated_at = json_extract(NEW.payload, '$.previousTick.updatedAt')
+  WHERE json_type(NEW.payload, '$.previousTick') = 'object'
+    AND (uuid = NEW.entity_key OR uuid IN (SELECT value FROM json_each(NEW.payload, '$.twinUuids')))
+    AND (user_id IS NULL OR user_id = (SELECT value FROM sync_meta WHERE key = 'local_user_id'));
+  -- A pull may have skipped another device's edit while this write was
+  -- pending. Restore the snapshot immediately, then refresh only ticks.
+  DELETE FROM sync_meta WHERE key = 'checkpoint:boardsesh_ticks';
+  -- A manual retry may follow a newer server pull. Do not roll it back to
+  -- the same pre-edit snapshot twice.
+  UPDATE pending_mutations SET payload = json_remove(payload, '$.previousTick')
+    WHERE id = NEW.id AND json_type(NEW.payload, '$.previousTick') = 'object';
+END;
 CREATE TRIGGER IF NOT EXISTS resume_tick_edits AFTER UPDATE OF status ON pending_mutations
 WHEN NEW.table_name = 'boardsesh_ticks' AND OLD.status = 'dead_letter' AND NEW.status = 'pending'
   AND OLD.last_error IS NOT 'BLOCKED_TICK_EDIT'

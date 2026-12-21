@@ -1463,52 +1463,22 @@ export async function importJsonExportData(
   // Step 7: Batch-insert ascents and attempts, plus self-heal any pre-#3301
   // mislabeled sends and pre-#3521 dropped mirror flags, all in one transaction.
   let opinionKeys: ClimbStatsKey[] = [];
+  let importedRows: JsonImportTickRow[] = [];
   let healedMislabeledSends = 0;
   let healedMirrorFlags = 0;
   await db.transaction(async (tx) => {
     // First, before any tick row: the climber's tick lock, which live saves, edits and
-    // the pull appliers take too, then the first-import stamp the upserts below could
+    // the pull appliers take too, then the first-import stamp the inserts below could
     // otherwise move (docs/data/inferred-sessions.md, "Locking").
     await lockUserTicksForImport(tx, userId, boardType);
-    result.ascents.imported = await batchInsertTicks(
-      tx,
-      ascentRows,
-      // Preserve native ownership on reimport.
-      {
-        climbUuid: sql`excluded.climb_uuid`,
-        angle: sql`excluded.angle`,
-        status: sql`excluded.status`,
-        attemptCount: sql`excluded.attempt_count`,
-        quality: sql`excluded.quality`,
-        difficulty: sql`excluded.difficulty`,
-        // #3521: a row reached by the upsert (rather than skipped by the dedup)
-        // takes the export's orientation too, instead of keeping a stale false.
-        isMirror: sql`excluded.is_mirror`,
-        climbedAt: sql`excluded.climbed_at`,
-        updatedAt: sql`excluded.updated_at`,
-        auroraSyncedAt: sql`excluded.aurora_synced_at`,
-      },
-      'ascents',
-      trueAscents.length,
-      onProgress,
-    );
-
-    result.attempts.imported = await batchInsertTicks(
-      tx,
-      attemptRows,
-      {
-        climbUuid: sql`excluded.climb_uuid`,
-        angle: sql`excluded.angle`,
-        attemptCount: sql`excluded.attempt_count`,
-        isMirror: sql`excluded.is_mirror`,
-        climbedAt: sql`excluded.climbed_at`,
-        updatedAt: sql`excluded.updated_at`,
-        auroraSyncedAt: sql`excluded.aurora_synced_at`,
-      },
-      'attempts',
-      allAttempts.length,
-      onProgress,
-    );
+    const ascents = await batchInsertTicks(tx, ascentRows, 'ascents', trueAscents.length, onProgress);
+    const attempts = await batchInsertTicks(tx, attemptRows, 'attempts', allAttempts.length, onProgress);
+    result.ascents.imported = ascents.length;
+    result.ascents.skipped += ascentRows.length - ascents.length;
+    result.attempts.imported = attempts.length;
+    result.attempts.skipped += attemptRows.length - attempts.length;
+    const accepted = new Set([...ascents, ...attempts]);
+    importedRows = [...ascentRows, ...attemptRows].filter((row) => row.auroraId && accepted.has(row.auroraId));
 
     // Repair prior misclassified attempts even when dedup skipped the row (#3301).
     healedMislabeledSends = await healMislabeledJsonImportAttempts(tx, boardType, userId, reclassifiedAttemptKeys, now);
@@ -1516,24 +1486,18 @@ export async function importJsonExportData(
     // Repair mirror flags even when dedup skipped the row (#3521).
     healedMirrorFlags = await healJsonImportMirrorFlags(tx, boardType, userId, mirroredTickKeys, now);
     if (climbOpinionWritesEnabled()) {
-      opinionKeys = await syncImportedTickOpinions(
-        tx,
-        userId,
-        boardType,
-        'json_import',
-        [...ascentRows, ...attemptRows].flatMap((row) => row.auroraId ?? []),
-      );
+      opinionKeys = await syncImportedTickOpinions(tx, userId, boardType, 'json_import', [...accepted]);
       if (climbOpinionReadsEnabled()) {
         await markClimbStatsRecomputePending(tx, opinionKeys);
       }
     }
 
     // Group the written ticks into sessions, once per window, in this transaction. An
-    // upsert keeps climbed_at: aurora_id is derived from it. Never throws.
+    // export replay that hits a moved tick has no new session to reconcile.
     await reconcileImportedTicks(
       tx,
       userId,
-      [...ascentRows, ...attemptRows].map((row) => row.climbedAt),
+      importedRows.map((row) => row.climbedAt),
     );
   });
 
@@ -1555,7 +1519,7 @@ export async function importJsonExportData(
   // recompute keeps the materialized row consistent and demotes any stale
   // Boardsesh crown. Distinct (climb, angle) keys of the ascents we wrote.
   const importedAscentKeys = new Map<string, ClimbStatsKey>();
-  for (const row of [...ascentRows, ...attemptRows]) {
+  for (const row of importedRows) {
     importedAscentKeys.set(`${row.climbUuid} ${row.angle}`, {
       boardType,
       climbUuid: row.climbUuid,

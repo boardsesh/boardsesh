@@ -182,6 +182,16 @@ export function mergeLogbookEntries(
     }
     incomingByUuid.delete(entry.uuid);
     const revision = mergeTickRevision(entry.climb_revision, later.climb_revision);
+    // A UUID can move on another device. Never attach the new angle's
+    // opinion to a historical row still bucketed under the previous angle.
+    if (
+      options?.refreshEffectiveQuality &&
+      later.currentOpinion !== undefined &&
+      (later.angle !== entry.angle || later.climb_uuid !== entry.climb_uuid)
+    ) {
+      upgraded = true;
+      return { ...later, climb_revision: revision };
+    }
     const effectiveQuality =
       options?.refreshEffectiveQuality && later.quality === entry.quality && later.effectiveQuality !== undefined
         ? later.effectiveQuality

@@ -40,6 +40,7 @@ export const GET_TICKS = gql`
         difficulty
         ratingUpdatedAt
         difficultyUpdatedAt
+        updatedAt
       }
       effectiveQuality
       difficulty

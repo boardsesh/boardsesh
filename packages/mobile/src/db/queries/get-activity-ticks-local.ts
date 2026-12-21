@@ -1,6 +1,6 @@
 import { canServeLocalUserData, getLocalUserId, type SqlExecutor } from '@boardsesh/offline-sync';
 import type { ProjectTickEntry, WeekActivityEntry } from '@boardsesh/profile-stats';
-import { TICK_GROUP_SQL } from './tick-twins-local';
+import { TICK_GROUP_SQL, VISIBLE_TICK_SQL } from './tick-twins-local';
 
 /**
  * One tick for Home's own-climbing cards: This week (#7690) and Back to your
@@ -37,7 +37,7 @@ type WeekActivityRow = {
  * `readTickRowsLocal` does: it serves only when `canServeLocalUserData` says the
  * rows are complete and belong to this climber, filters to the owner stamp (or a
  * legacy row with no owner), and declines with `null` rather than claiming an
- * empty logbook. Aurora twins collapse on the same natural key.
+ * empty logbook. Synced Aurora twins share a server-confirmed group.
  *
  * The grade is the climber's own, else the climb's consensus at that angle when
  * the board's catalogue is on the phone. A tick with neither still counts as a
@@ -54,18 +54,21 @@ export async function readActivityTicksLocal(db: SqlExecutor, viewerId: string):
     return null;
   }
   const rows = await db.getAllAsync<WeekActivityRow>(
-    `SELECT t.climb_uuid, t.board_type, t.angle, t.status, t.attempt_count, t.climbed_at,
-       COALESCE(t.difficulty, CAST(ROUND(s.display_difficulty) AS INTEGER)) AS difficulty,
-       c.name AS climb_name, c.layout_id
-     FROM boardsesh_ticks t
-     LEFT JOIN board_climb_stats s
-       ON s.board_type = t.board_type AND s.climb_uuid = t.climb_uuid AND s.angle = t.angle
-     LEFT JOIN board_climbs c ON c.uuid = t.climb_uuid AND c.board_type = t.board_type
+    `WITH visible AS (
+     SELECT ${VISIBLE_TICK_SQL} AS uuid FROM boardsesh_ticks t
      WHERE (t.user_id = ? OR t.user_id IS NULL)
        AND t.status IN ('flash', 'send', 'attempt')
        AND t.board_type IS NOT NULL AND t.climb_uuid IS NOT NULL
        AND t.angle IS NOT NULL AND t.climbed_at IS NOT NULL
-     GROUP BY ${TICK_GROUP_SQL}`,
+     GROUP BY ${TICK_GROUP_SQL}
+     )
+     SELECT t.climb_uuid, t.board_type, t.angle, t.status, t.attempt_count, t.climbed_at,
+       COALESCE(t.difficulty, CAST(ROUND(s.display_difficulty) AS INTEGER)) AS difficulty,
+       c.name AS climb_name, c.layout_id
+     FROM visible JOIN boardsesh_ticks t ON t.uuid = visible.uuid
+     LEFT JOIN board_climb_stats s
+       ON s.board_type = t.board_type AND s.climb_uuid = t.climb_uuid AND s.angle = t.angle
+     LEFT JOIN board_climbs c ON c.uuid = t.climb_uuid AND c.board_type = t.board_type`,
     [ownerUserId],
   );
   // Do not publish a batch read across a wipe or a re-stamp.

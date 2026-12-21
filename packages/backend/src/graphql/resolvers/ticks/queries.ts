@@ -68,7 +68,7 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
   aliases: 'board_climb_aliases',
 });
 import type { z } from 'zod';
-import { getMyClimbOpinion, matchesOwnerClimb, ownerTickOpinions } from './climb-opinion-reads';
+import { getMyClimbOpinion, matchesOwnerClimb, ownerClimbAliases, ownerTickOpinions } from './climb-opinion-reads';
 import { logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
 
 import {
@@ -339,7 +339,7 @@ export const tickQueries = {
     ];
 
     if (input.climbUuids && input.climbUuids.length > 0) {
-      conditions.push(matchesOwnerClimb(input.climbUuids));
+      conditions.push(matchesOwnerClimb(input.boardType, input.climbUuids));
     }
 
     const opinions = ownerTickOpinions();
@@ -354,7 +354,7 @@ export const tickQueries = {
       .from(dbSchema.boardseshTicks)
       // Resolve retired UUIDs for both climb metadata and current opinions.
       .leftJoin(
-        dbSchema.boardClimbAliases,
+        ownerClimbAliases(input.boardType),
         and(
           eq(dbSchema.boardseshTicks.climbUuid, dbSchema.boardClimbAliases.aliasUuid),
           eq(dbSchema.boardClimbAliases.boardType, input.boardType),

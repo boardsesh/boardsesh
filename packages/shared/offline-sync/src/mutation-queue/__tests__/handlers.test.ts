@@ -67,6 +67,8 @@ describe('boardsesh_ticks update dispatch', () => {
         status: 'send',
         attemptCount: 2,
         comment: 'crux beta',
+        previousAngle: 40,
+        angle: 40,
         // Local row baggage that must never reach UpdateTickInput — GraphQL
         // rejects unknown input fields and the mutation would dead-letter.
         createdAt: '2026-05-01T09:00:00Z',
@@ -112,6 +114,18 @@ describe('boardsesh_ticks update dispatch', () => {
 
     const [, variables] = graphqlFetch.mock.calls[0];
     expect(variables).toEqual({ uuid: 'tick-uuid-2', input: fullInput });
+  });
+
+  it('binds a queued vote to its original angle without requesting a move', async () => {
+    const graphqlFetch = vi.fn().mockResolvedValue({});
+    const mutation = pendingMutation({
+      payload: JSON.stringify({ uuid: 'same', angle: 0, previousAngle: 0, difficulty: 20, difficultyEdited: true }),
+    });
+    await processMutation(mutation, graphqlFetch);
+    expect(graphqlFetch.mock.calls[0][1]).toEqual({
+      uuid: 'same',
+      input: { opinionAngle: 0, difficulty: 20, difficultyEdited: true },
+    });
   });
 
   it('carries an angle edit through the whitelist', async () => {

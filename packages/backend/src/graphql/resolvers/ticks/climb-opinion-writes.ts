@@ -7,7 +7,7 @@ import {
   climbOpinionReadsEnabled,
   markClimbStatsRecomputePending,
   pinnedCommunityGradeSql,
-  resolveCanonicalClimbUuid,
+  findCanonicalClimbUuid,
   upsertClimbOpinion,
   withdrawClimbOpinionIfNoTicks,
 } from '@boardsesh/db/queries';
@@ -17,7 +17,10 @@ import { parseClimbedAt } from '@boardsesh/db/queries/sessions/inferred';
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type TickKey = Pick<BoardseshTick, 'userId' | 'boardType' | 'climbUuid' | 'angle'>;
-type OpinionInput = TickOpinionIntent & Pick<Partial<BoardseshTick>, 'quality' | 'difficulty'>;
+type OpinionInput = TickOpinionIntent & { opinionAngle?: number } & Pick<
+    Partial<BoardseshTick>,
+    'quality' | 'difficulty'
+  >;
 
 /**
  * Keep the tick's own historical values separate from the current vote. A
@@ -139,19 +142,29 @@ export async function reconcileTickOpinions(
   previous: (TickKey & Pick<BoardseshTick, 'uuid'>)[],
   edit?: { tick: BoardseshTick; input: OpinionInput; original: BoardseshTick },
 ): Promise<TickKey[]> {
+  if (
+    edit &&
+    edit.input.opinionAngle !== undefined &&
+    edit.input.opinionAngle !== edit.tick.angle &&
+    (edit.input.qualityEdited || edit.input.difficultyEdited)
+  ) {
+    throw new GraphQLError('The tick moved to another angle. Reopen it before voting.', {
+      extensions: { code: 'BAD_USER_INPUT', reason: 'TICK_ANGLE_CHANGED' },
+    });
+  }
   const enabled = climbOpinionWritesEnabled();
   const aliases = new Map<string, string>();
-  const canonical = async ({ userId, boardType, climbUuid, angle }: TickKey): Promise<TickKey> => ({
-    userId,
-    boardType,
-    angle,
-    climbUuid: enabled ? await resolveCanonicalClimbUuid(tx, boardType, climbUuid, aliases) : climbUuid,
-  });
+  const canonical = async ({ userId, boardType, climbUuid, angle }: TickKey): Promise<TickKey | null> => {
+    const target = enabled ? await findCanonicalClimbUuid(tx, boardType, climbUuid, aliases) : climbUuid;
+    return target === null ? null : { userId, boardType, angle, climbUuid: target };
+  };
   const identity = (key: TickKey) => JSON.stringify([key.userId, key.boardType, key.climbUuid, key.angle]);
   const affected = new Map<string, TickKey>();
   for (const tick of previous) {
     const key = await canonical(tick);
-    affected.set(identity(key), key);
+    if (key) {
+      affected.set(identity(key), key);
+    }
   }
   const destination = edit && (await canonical(edit.tick));
   if (enabled) {

@@ -12,6 +12,7 @@ import {
   getCheckpoint,
   compareCheckpoints,
   setCheckpoint,
+  advancePageCheckpoint,
   getCheckpointKey,
   markScopeDownloadComplete,
   isScopeDownloadComplete,
@@ -1184,8 +1185,7 @@ async function syncTable(
                 }
                 return result.cursor;
               };
-              const nextCheckpoint = resolveAfterUpsert();
-              await setCheckpoint(transaction, checkpointKey, nextCheckpoint);
+              await advancePageCheckpoint(transaction, checkpointKey, resolveAfterUpsert(), cursor);
             }
             if (clearDownloadCoverage && boardScope) {
               await transaction.runAsync('DELETE FROM sync_meta WHERE key = ?', [

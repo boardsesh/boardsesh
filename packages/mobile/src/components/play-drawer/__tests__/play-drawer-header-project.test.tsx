@@ -82,7 +82,7 @@ vi.mock('../../ProjectChip', () => ({
   ProjectChip: ({ grade }: { grade: string }) => createElement('i', { 'data-chip': 'project' }, grade),
 }));
 
-import { PlayDrawerHeader } from '../PlayDrawerHeader';
+import { PlayDrawerHeader } from '../PlayDrawerHeaderView';
 
 const baseProps = {
   name: 'Garage project',

@@ -1,18 +1,30 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import type { JobDatabase } from '../../../jobs/types';
 import { rowsOf } from '../../util/rows';
 import { protectGradeBaseline, recordGradeGuardSeen } from '../../climb-opinion-rollout';
 import { inOpinionFixture, key } from '../../climb-opinions/__tests__/opinion-fixture';
 import { upsertClimbOpinion } from '../../climb-opinions';
+import { backfillClimbOpinions } from '../../climb-opinions/backfill';
 import { buildPersonalGradeSubquery, createClimbFilters } from '../../climbs/create-climb-filters';
 import { rebuildOpinionStats } from '../opinion-rebuild';
-import type { ClimbStatsKey } from '../recompute';
+import { recomputeClimbStats, type ClimbStatsKey } from '../recompute';
 
 const local = { skip: !process.env.MIGRATION_REPLAY_DB_URL };
-async function withStats(check: (tx: JobDatabase) => Promise<void>) {
+const statsColumns = sql`(
+        board_type text, climb_uuid text, angle int, ascensionist_count bigint DEFAULT 0,
+        upstream_ascensionist_count bigint DEFAULT 0, boardsesh_ascensionist_count bigint DEFAULT 0,
+        upstream_synced_at timestamp, quality_normalized boolean, quality_average float8, upstream_quality_average float8,
+        boardsesh_quality_count bigint, boardsesh_quality_sum float8, difficulty_average float8, display_difficulty float8,
+        tick_graded_at timestamp, fa_username text, fa_at timestamp, PRIMARY KEY(board_type,climb_uuid,angle))`;
+
+async function withStats(check: (tx: JobDatabase) => Promise<void>, sharedSchema?: string) {
   const oldMode = process.env.BOARDSESH_CLIMB_OPINIONS;
   try {
     process.env.BOARDSESH_CLIMB_OPINIONS = 'read';
@@ -25,6 +37,8 @@ async function withStats(check: (tx: JobDatabase) => Promise<void>) {
         sql`CREATE TEMP TABLE board_climbs (board_type text,uuid text,user_id text,PRIMARY KEY(board_type,uuid))`,
       );
       await tx.execute(sql`CREATE TEMP TABLE users(id text,name text)`);
+      // An empty history pass still records the real completion marker.
+      await backfillClimbOpinions(tx, { apply: true });
       await tx.execute(sql`CREATE TEMP TABLE user_profiles(user_id text,display_name text)`);
       await tx.execute(
         sql`CREATE TEMP TABLE climb_community_status(board_type text,climb_uuid text,angle int,community_grade text)`,
@@ -32,12 +46,11 @@ async function withStats(check: (tx: JobDatabase) => Promise<void>) {
       await tx.execute(
         sql`CREATE TEMP TABLE board_difficulty_grades(board_type text,difficulty int,boulder_name text)`,
       );
-      await tx.execute(sql`CREATE TEMP TABLE board_climb_stats (
-        board_type text, climb_uuid text, angle int, ascensionist_count bigint DEFAULT 0,
-        upstream_ascensionist_count bigint DEFAULT 0, boardsesh_ascensionist_count bigint DEFAULT 0,
-        upstream_synced_at timestamp, quality_normalized boolean, quality_average float8, upstream_quality_average float8,
-        boardsesh_quality_count bigint, boardsesh_quality_sum float8, difficulty_average float8, display_difficulty float8,
-        tick_graded_at timestamp, fa_username text, fa_at timestamp, PRIMARY KEY(board_type,climb_uuid,angle))`);
+      if (sharedSchema) {
+        await tx.execute(sql`SET LOCAL search_path TO ${sql.identifier(sharedSchema)}`);
+      } else {
+        await tx.execute(sql`CREATE TEMP TABLE board_climb_stats ${statsColumns}`);
+      }
       await check(tx);
     });
   } finally {
@@ -48,6 +61,82 @@ async function withStats(check: (tx: JobDatabase) => Promise<void>) {
     }
   }
 }
+
+void test('an interrupted backfill blocks read-mode repairs but permits previews and rollback', local, async () => {
+  await withStats(async (tx) => {
+    await tx.execute(sql`UPDATE board_shared_syncs SET metadata='{"throughUser":"a"}'
+      WHERE table_name='__local_climb_opinion_baseline__'`);
+    await tx.execute(sql`INSERT INTO board_climbs VALUES ('kilter','problem',NULL)`);
+    await upsertClimbOpinion(tx, { ...key, rating: 5 });
+    const [preview] = await rebuildOpinionStats(tx);
+    assert.equal(preview.changedStars, 1);
+    let advanced = false;
+    await assert.rejects(
+      rebuildOpinionStats(tx, true, {
+        checkpoint() {
+          advanced = true;
+        },
+      }),
+      /finish the climb opinion backfill/i,
+    );
+    assert.equal(advanced, false);
+    assert.equal(rowsOf(await tx.execute(sql`SELECT 1 FROM board_climb_stats`)).length, 0);
+    process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+    const [rollback] = await rebuildOpinionStats(tx, true);
+    assert.equal(rollback.keys, 1);
+  });
+});
+
+void test('an attempt waiting for an upstream grade keeps the manufacturer’s grade and provenance', local, async () => {
+  // Only the stats row needs to be visible to the second connection.
+  const schema = `opinion_race_${randomUUID().replaceAll('-', '')}`;
+  const client = postgres(process.env.MIGRATION_REPLAY_DB_URL!, { max: 1, onnotice: () => {} });
+  const upstream = drizzle(client);
+  try {
+    await upstream.execute(sql`CREATE SCHEMA ${sql.identifier(schema)}`);
+    await upstream.execute(sql`SET search_path TO ${sql.identifier(schema)}`);
+    await upstream.execute(sql`CREATE TABLE board_climb_stats ${statsColumns}`);
+    await upstream.execute(
+      sql`INSERT INTO board_climb_stats (board_type,climb_uuid,angle) VALUES ('kilter','problem',40)`,
+    );
+    await withStats(async (tx) => {
+      await tx.execute(sql`INSERT INTO board_climbs VALUES ('kilter','problem',NULL)`);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks(status,difficulty) VALUES ('attempt',25)`);
+      await upsertClimbOpinion(tx, { ...key, difficulty: 25, status: 'attempt' });
+      const [{ pid }] = rowsOf<{ pid: number }>(await tx.execute(sql`SELECT pg_backend_pid() AS pid`));
+      let refresh: ReturnType<typeof recomputeClimbStats> | undefined;
+      try {
+        await upstream.transaction(async (catalog) => {
+          // Let the defensive INSERT see the existing key. Hold the row until the
+          // subsequent UPDATE has read the original, ungraded version.
+          await catalog.execute(sql`SELECT 1 FROM board_climb_stats FOR UPDATE`);
+          refresh = recomputeClimbStats(tx, key.boardType, key.climbUuid, key.angle);
+          // Commit only once the inline refresh is waiting for this writer.
+          for (let poll = 0; poll < 200; poll++) {
+            const [{ waiting }] = rowsOf<{ waiting: boolean }>(
+              await catalog.execute(sql`SELECT pg_backend_pid() = ANY(pg_blocking_pids(${pid}::int)) AS waiting`),
+            );
+            if (waiting) {
+              await catalog.execute(sql`UPDATE board_climb_stats SET display_difficulty=18, difficulty_average=18.25`);
+              return;
+            }
+            await Promise.race([delay(20), refresh.then(() => assert.fail('Refresh did not wait on the catalog'))]);
+          }
+          assert.fail('Refresh never waited for the catalog write');
+        });
+      } finally {
+        await refresh;
+      }
+      const [stats] = rowsOf(
+        await tx.execute(sql`SELECT display_difficulty, difficulty_average, tick_graded_at FROM board_climb_stats`),
+      );
+      assert.deepEqual(stats, { display_difficulty: 18, difficulty_average: 18.25, tick_graded_at: null });
+    }, schema);
+  } finally {
+    await upstream.execute(sql`DROP SCHEMA IF EXISTS ${sql.identifier(schema)} CASCADE`);
+    await client.end();
+  }
+});
 
 void test(
   'distinguishes stale Kilter absorption from a change to sends and compares fresh grades on rollback',

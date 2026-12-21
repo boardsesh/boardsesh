@@ -88,6 +88,7 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
       // The climb revision the tick was logged against (#6023). NULL on a tick
       // pulled before schema v11 and on every import; both mean unknown.
       'climb_revision',
+      'mutation_group_uuid',
       'angle',
       'is_mirror',
       'status',

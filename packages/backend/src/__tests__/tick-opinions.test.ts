@@ -30,6 +30,7 @@ const userId = 'tick-opinion-user';
 const owner: ConnectionContext = { connectionId: 'tick-opinion-conn', isAuthenticated: true, userId };
 const route = { boardType: 'moonboard', climbUuid: 'OPINION-CLIMB', angle: 40 };
 const retired = 'OPINION-RETIRED';
+const intermediate = 'OPINION-INTERMEDIATE';
 const first = '2025-02-14T12:00:00.000Z';
 const second = '2025-02-15T12:00:00.000Z';
 const third = '2025-02-16T12:00:00.000Z';
@@ -64,7 +65,9 @@ describe('one current opinion per climber, climb and angle', () => {
     `);
     await db.execute(sql`
       INSERT INTO board_climbs (uuid, board_type, layout_id, setter_username, name, description, frames, is_listed)
-      VALUES (${route.climbUuid}, ${route.boardType}, 1, 'setter', 'Opinion', '', 'p1r1', true)
+      VALUES (${route.climbUuid}, ${route.boardType}, 1, 'setter', 'Opinion', '', 'p1r1', true),
+        (${retired}, ${route.boardType}, 1, 'setter', 'Oldest', '', 'p1r1', true),
+        (${intermediate}, ${route.boardType}, 1, 'setter', 'Retired', '', 'p1r1', true)
       ON CONFLICT (uuid) DO NOTHING
     `);
   });
@@ -81,31 +84,26 @@ describe('one current opinion per climber, climb and angle', () => {
 
   afterAll(async () => {
     await db.execute(
-      sql`DELETE FROM board_climb_aliases WHERE board_type = ${route.boardType} AND alias_uuid = ${retired}`,
+      sql`DELETE FROM board_climb_aliases WHERE board_type = ${route.boardType} AND alias_uuid IN (${retired}, ${intermediate})`,
     );
-    await db.execute(sql`DELETE FROM board_climbs WHERE uuid = ${route.climbUuid}`);
+    await db.execute(sql`DELETE FROM board_climbs WHERE uuid IN (${route.climbUuid}, ${intermediate}, ${retired})`);
     await db.execute(sql`DELETE FROM users WHERE id = ${userId}`);
   });
 
   it('includes attempts immediately, separates angles and owners, and retains tick history', async () => {
-    await save({ quality: 3, difficulty: 17, qualityEdited: true, difficultyEdited: true, opinionAt: first });
+    const vote = { quality: 3, difficulty: 17 };
+    await save({ ...vote, qualityEdited: true, difficultyEdited: true, opinionAt: first });
     expect(await read()).toEqual({
       ...route,
-      quality: 3,
-      difficulty: 17,
+      ...vote,
       ratingUpdatedAt: first,
       difficultyUpdatedAt: first,
       updatedAt: expect.any(String),
     });
     expect(await read(25)).toMatchObject({ angle: 25, quality: null, difficulty: null });
     const other = { ...owner, userId: 'other' };
-    const emptyOpinion = {
-      quality: null,
-      difficulty: null,
-      ratingUpdatedAt: null,
-      difficultyUpdatedAt: null,
-      updatedAt: null,
-    };
+    const emptyClocks = { ratingUpdatedAt: null, difficultyUpdatedAt: null, updatedAt: null };
+    const emptyOpinion = { ...emptyClocks, quality: null, difficulty: null };
     expect(await read(40, other)).toEqual({ ...route, ...emptyOpinion });
     const unknown = { ...route, climbUuid: 'UNKNOWN-CLIMB' };
     expect(await tickQueries.getMyClimbOpinion(undefined, unknown, other)).toEqual({ ...unknown, ...emptyOpinion });
@@ -171,6 +169,22 @@ describe('one current opinion per climber, climb and angle', () => {
     expect(await read()).toMatchObject({ quality: null, difficulty: null });
   });
 
+  it('keeps a newer move and snapshot when another device replays an unrelated note', async () => {
+    const snapshot = { quality: 1, difficulty: 15 };
+    const old = await save(snapshot);
+    const later = { angle: 25, quality: 4, difficulty: 20, opinionAt: third };
+    await edit(old.uuid, { ...later, qualityEdited: true, difficultyEdited: true });
+    const stale = { ...snapshot, difficultyEdited: true, opinionAngle: 40 };
+    await expect(edit(old.uuid, stale)).rejects.toThrow('another angle');
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', '');
+    await expect(edit(old.uuid, stale)).rejects.toThrow('another angle');
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'read');
+    const note = { ...snapshot, comment: 'Note', opinionAt: second };
+    const tick = await edit(old.uuid, { ...note, qualityEdited: false, difficultyEdited: false });
+    expect(tick).toMatchObject({ angle: 25, quality: 4, difficulty: 20, comment: 'Note' });
+    expect(await read(25)).toMatchObject({ quality: 4, difficulty: 20 });
+  });
+
   it('ignores repeated saves and late offline choices independently for each field', async () => {
     const uuid = randomUUID();
     await save({ uuid, quality: 3, difficulty: 17, climbedAt: first });
@@ -209,14 +223,35 @@ describe('one current opinion per climber, climb and angle', () => {
     expect(await read()).toMatchObject({ quality: 5, difficulty: 20 });
   });
 
-  it('keeps a shared vote until the last of the canonical and retired ticks is gone', async () => {
+  async function saveRetiredTick() {
     const old = await save({ quality: 2, difficulty: 17 });
     await db.execute(sql`
       INSERT INTO board_climb_aliases (board_type, alias_uuid, canonical_uuid, source)
-      VALUES (${route.boardType}, ${retired}, ${route.climbUuid}, 'moonboard-angle-dedup')
-      ON CONFLICT (board_type, alias_uuid) DO NOTHING
+      VALUES (${route.boardType}, ${retired}, ${intermediate}, 'moonboard-angle-dedup'),
+        (${route.boardType}, ${intermediate}, ${route.climbUuid}, 'moonboard-angle-dedup')
+      ON CONFLICT (board_type, alias_uuid) DO UPDATE SET canonical_uuid = excluded.canonical_uuid
     `);
     await db.execute(sql`UPDATE boardsesh_ticks SET climb_uuid = ${retired} WHERE uuid = ${old.uuid}`);
+    return old;
+  }
+
+  it('allows deletion of an existing tick even when its aliases now form a loop', async () => {
+    const old = await saveRetiredTick();
+    await db.execute(sql`UPDATE board_climb_aliases SET canonical_uuid = ${retired}
+      WHERE board_type = 'moonboard' AND alias_uuid = ${intermediate}`);
+    await remove(old.uuid);
+    expect(await db.select().from(boardseshTicks).where(eq(boardseshTicks.uuid, old.uuid))).toEqual([]);
+    expect(recomputeClimbStatsNow).toHaveBeenCalledWith(route.boardType, retired, route.angle);
+  });
+
+  it('withdraws a vote when its only tick uses a twice-retired ID', async () => {
+    const old = await saveRetiredTick();
+    await remove(old.uuid);
+    expect(await read()).toMatchObject({ quality: null, difficulty: null });
+  });
+
+  it('keeps a shared vote until the last of the canonical and retired ticks is gone', async () => {
+    const old = await saveRetiredTick();
     const canonical = await save({ climbedAt: second });
     // The sync cutoff uses the database clock. A tick stamped by the app
     // can land just ahead of it, even with the stability window set to zero.
@@ -227,15 +262,17 @@ describe('one current opinion per climber, climb and angle', () => {
     expect(await tickQueries.getMyClimbOpinion(undefined, { ...route, climbUuid: retired }, owner)).toMatchObject(
       route,
     );
-    const log = await tickQueries.ticks(
-      undefined,
-      { input: { boardType: route.boardType, climbUuids: [route.climbUuid] } },
-      owner,
-    );
-    expect(log).toMatchObject([
-      { ...route, uuid: canonical.uuid },
-      { ...route, uuid: old.uuid },
-    ]);
+    for (const climbUuid of [route.climbUuid, intermediate, retired]) {
+      const log = await tickQueries.ticks(
+        undefined,
+        { input: { boardType: route.boardType, climbUuids: [climbUuid] } },
+        owner,
+      );
+      expect(log).toMatchObject([
+        { ...route, uuid: canonical.uuid },
+        { ...route, uuid: old.uuid, currentOpinion: { ...route, quality: 2, difficulty: 17 } },
+      ]);
+    }
     await edit(old.uuid, { quality: 5, qualityEdited: true, opinionAt: third });
     expect(recomputeClimbStatsNow).toHaveBeenCalledWith(route.boardType, retired, route.angle);
     expect(recomputeClimbStatsNow).toHaveBeenCalledWith(route.boardType, route.climbUuid, route.angle);

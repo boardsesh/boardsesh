@@ -12,6 +12,7 @@ import type { OfflineDatabase, QueryInvalidator } from '../../database';
 vi.mock('../checkpoints', () => ({
   getCheckpoint: vi.fn().mockResolvedValue(null),
   setCheckpoint: vi.fn().mockResolvedValue(undefined),
+  advancePageCheckpoint: vi.fn().mockResolvedValue(undefined),
   getCheckpointKey: vi.fn((tableName: string, boardType?: string) =>
     boardType ? `checkpoint:${tableName}:${boardType}` : `checkpoint:${tableName}`,
   ),

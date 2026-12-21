@@ -625,8 +625,7 @@ export const boardClimbIngestSkips = pgTable(
   }),
 );
 
-// One current pair of opinions per climber, climb and angle. Ticks retain
-// their historical values. The same row can carry both provider IDs.
+// One current pair per climber, climb and angle. Ticks keep their history.
 export const boardClimbRatings = pgTable(
   'board_climb_ratings',
   {
@@ -639,14 +638,15 @@ export const boardClimbRatings = pgTable(
       .references(() => users.id, { onDelete: 'cascade' }),
     rating: integer('rating'),
     difficulty: integer('difficulty'),
-    // A null opinion WITH a timestamp records an explicit withdrawal.
-    // Capture each source independently so editing stars cannot re-date a grade.
+    // A clocked null withdraws a vote. Each field keeps its own source for ties.
     ratingUpdatedAt: timestamp('rating_updated_at', { withTimezone: true }),
     ratingOrigin: text('rating_origin'),
     ratingKilterId: text('rating_kilter_id'),
+    ratingTickUuid: text('rating_tick_uuid'),
     difficultyUpdatedAt: timestamp('difficulty_updated_at', { withTimezone: true }),
     difficultyOrigin: text('difficulty_origin'),
     difficultyKilterId: text('difficulty_kilter_id'),
+    difficultyTickUuid: text('difficulty_tick_uuid'),
     difficultyStatus: text('difficulty_status'),
     difficultyBoardId: bigint('difficulty_board_id', { mode: 'number' }),
     // Raw provider ID, including placeholders and unmapped future grades.

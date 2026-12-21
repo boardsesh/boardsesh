@@ -5,12 +5,9 @@ import { offlineAwareRequest } from './offline-request';
 
 const opinionFields = ['qualityEdited', 'difficultyEdited', 'opinionAt'] as const;
 
-function rejectsOpinionSelection(error: unknown): boolean {
+function rejectsSelection(error: unknown, selection: string): boolean {
   const response = (error as { response?: { errors?: { message?: string }[] } } | null)?.response;
-  return (
-    response?.errors?.some(({ message }) => message?.includes('Cannot query field "currentOpinion" on type "Tick"')) ??
-    false
-  );
+  return response?.errors?.some(({ message }) => message?.includes(`Cannot query field ${selection}`)) ?? false;
 }
 
 /** The direct HTTP fallback can hit a rolled-back API just like a queued save.
@@ -28,7 +25,10 @@ export async function requestBoardOperation<TResponse>(document: string, variabl
     if (!isAuthCredentialGenerationCurrent(generation)) {
       throw error;
     }
-    if (document === GET_TICKS && rejectsOpinionSelection(error)) {
+    if (document === GET_TICKS && rejectsSelection(error, '"updatedAt" on type "ClimbOpinion"')) {
+      return offlineAwareRequest(document.replace(/\bupdatedAt\b/, ''), variables);
+    }
+    if (document === GET_TICKS && rejectsSelection(error, '"currentOpinion" on type "Tick"')) {
       // Keep the existing field selection in sync as other tick fields evolve.
       return offlineAwareRequest(document.replace(/currentOpinion\s*\{[^{}]*\}/, ''), variables);
     }
@@ -41,6 +41,14 @@ export async function requestBoardOperation<TResponse>(document: string, variabl
       throw error;
     }
     const input = { ...(variables.input as Record<string, unknown>) };
+    // Only a pre-opinion schema may omit the angle guard. An API that
+    // accepts votes must enforce their original angle.
+    if (
+      graphqlErrorRejectsUnknownInputField(error, 'qualityEdited') &&
+      graphqlErrorRejectsUnknownInputField(error, 'difficultyEdited')
+    ) {
+      delete input.opinionAngle;
+    }
     for (const field of opinionFields) {
       delete input[field];
     }

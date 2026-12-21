@@ -213,15 +213,18 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose, gradeRequired = fa
     setLastError(null);
     const finalAttemptCount = status === 'flash' ? 1 : attemptCount;
     const input: UpdateTickInput = {
-      status,
-      difficulty,
-      quality: quality ?? null,
+      ...(status !== ascent.status && { status }),
+      ...(pickedGrade !== undefined && { difficulty }),
+      ...(qualityEdited.current && { quality: quality ?? null }),
+      ...((qualityEdited.current || pickedGrade !== undefined) && { opinionAngle: angle }),
       qualityEdited: qualityEdited.current,
       difficultyEdited: pickedGrade !== undefined,
       opinionAt: new Date().toISOString(),
-      attemptCount: finalAttemptCount,
-      comment,
-      angle,
+      ...((finalAttemptCount !== ascent.attemptCount || status !== ascent.status) && {
+        attemptCount: finalAttemptCount,
+      }),
+      ...(comment !== (ascent.comment ?? '') && { comment }),
+      ...(angle !== ascent.angle && { angle }),
     };
     if (selectedBoard !== undefined) {
       input.boardUuid = selectedBoard?.uuid ?? null;

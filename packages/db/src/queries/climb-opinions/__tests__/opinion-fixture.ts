@@ -4,6 +4,8 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import type { JobDatabase } from '../../../jobs/types';
 
+import { recordGradeGuardSeen } from '../../climb-opinion-rollout';
+
 const migrations = new URL('../../../../drizzle/', import.meta.url);
 
 function migration(suffix: string): string {
@@ -39,7 +41,12 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
           VALUES ('kilter','problem',40,'climber',3,21,'upstream','memo','2026-01-02 00:00:00')
         `);
       }
-      for (const suffix of ['climb_opinions', 'kilter_opinion_sources', 'kilter_opinion_lookups']) {
+      for (const suffix of [
+        'climb_opinions',
+        'kilter_opinion_sources',
+        'kilter_opinion_lookups',
+        'opinion_tick_sources',
+      ]) {
         for (const statement of migration(suffix).split('--> statement-breakpoint')) {
           await tx.execute(sql.raw(statement));
         }
@@ -48,7 +55,7 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
         CREATE TEMP TABLE boardsesh_ticks (
           id bigserial, uuid text DEFAULT gen_random_uuid()::text,
           board_type text DEFAULT 'kilter', climb_uuid text DEFAULT 'problem', angle int DEFAULT 40,
-          user_id text DEFAULT 'climber', kilter_detached_at timestamp, kilter_id text, kilter_synced_at timestamp,
+          user_id text DEFAULT 'climber', aurora_id text, kilter_detached_at timestamp, kilter_id text, kilter_synced_at timestamp,
           status text DEFAULT 'attempt', board_id bigint, climbed_at timestamp DEFAULT now(),
           origin text DEFAULT 'native', difficulty int, quality int,
           created_at timestamp DEFAULT '2025-01-01', updated_at timestamp DEFAULT '2025-01-01'
@@ -68,5 +75,35 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
     }
   } finally {
     await client.end();
+  }
+}
+
+export async function withHistory(check: (tx: JobDatabase) => Promise<void>, seedLegacy = false) {
+  const previous = process.env.BOARDSESH_CLIMB_OPINIONS;
+  try {
+    process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+    await inOpinionFixture(async (tx) => {
+      await tx.execute(sql`CREATE TEMP TABLE users (id text PRIMARY KEY)`);
+      await tx.execute(sql`INSERT INTO users VALUES ('climber')`);
+      await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+      await tx.execute(
+        sql`CREATE TEMP TABLE moonboard_logbook_entries (
+          tick_uuid text, user_id text, account_id text, entry_id text, created_at timestamptz DEFAULT '2025-01-04T00:00Z'
+        )`,
+      );
+      await tx.execute(sql`CREATE TEMP TABLE logbook_changes (user_id text, tick_uuid text, created_at timestamp)`);
+      await tx.execute(sql`CREATE TEMP TABLE board_shared_syncs (
+        board_type text, table_name text, last_synchronized_at text, metadata jsonb,
+        PRIMARY KEY (board_type, table_name)
+      )`);
+      await recordGradeGuardSeen(tx);
+      await check(tx);
+    }, seedLegacy);
+  } finally {
+    if (previous === undefined) {
+      delete process.env.BOARDSESH_CLIMB_OPINIONS;
+    } else {
+      process.env.BOARDSESH_CLIMB_OPINIONS = previous;
+    }
   }
 }

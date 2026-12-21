@@ -7,7 +7,7 @@ import { canonical, notesWith, sourceRow, useLogbookDatabase } from './logbook-d
 // A rated attempt's stars become the climber's rating of that climb and angle
 // in board_climb_ratings; the attempt tick itself carries none.
 
-const { sql, dbTest, importRecording, tickRows, ratings } = useLogbookDatabase();
+const { sql, dbTest, importRecording, tickRows, ratings, native } = useLogbookDatabase();
 const project = (apiId: number, userRating: number, day = '02') =>
   sourceRow(apiId, { tries: 'Project', userRating, dateClimbed: `2026-01-${day}T00:00:00` });
 const ratingOf = (rating: number, day = '02') => ({
@@ -114,30 +114,115 @@ dbTest('a full snapshot of rated attempts on distinct climbs writes in bounded i
   assert.equal((await sql!`SELECT count(*)::int AS rows FROM board_climb_ratings`)[0].rows, 10_000);
 });
 
-dbTest('opinion writes date attempts by day and protect a later native choice on replay', async () => {
-  const previous = process.env.BOARDSESH_CLIMB_OPINIONS;
-  process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
-  try {
-    await importRecording([project(1, 4)]);
-    assert.equal((await tickRows())[0].quality, 4);
-    const read = async () =>
-      (
-        await sql!`SELECT rating,rating_origin,extract(epoch from rating_updated_at)::bigint::text AS decided FROM board_climb_ratings`
-      )[0];
-    assert.deepEqual(
-      { ...(await read()) },
-      { rating: 4, rating_origin: 'moonboard_import', decided: String(Date.parse('2026-01-02') / 1000) },
-    );
-    await sql!`UPDATE board_climb_ratings SET rating=2,rating_origin='native',rating_updated_at='2026-01-03T08:00:00Z'`;
-    await importRecording([project(2, 1, '03')]);
-    assert.equal((await read()).rating, 2);
-    await importRecording([project(3, 5, '04')]);
-    assert.equal((await read()).rating, 5);
-  } finally {
-    if (previous === undefined) {
-      delete process.env.BOARDSESH_CLIMB_OPINIONS;
-    } else {
-      process.env.BOARDSESH_CLIMB_OPINIONS = previous;
+function opinionTest(name: string, run: () => Promise<void>) {
+  dbTest(name, async () => {
+    const previous = process.env.BOARDSESH_CLIMB_OPINIONS;
+    process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
+    try {
+      await run();
+    } finally {
+      if (previous === undefined) {
+        delete process.env.BOARDSESH_CLIMB_OPINIONS;
+      } else {
+        process.env.BOARDSESH_CLIMB_OPINIONS = previous;
+      }
     }
-  }
+  });
+}
+
+opinionTest('opinion writes date attempts by day and protect a later native choice on replay', async () => {
+  await importRecording([project(1, 4)]);
+  assert.equal((await tickRows())[0].quality, 4);
+  const read = async () =>
+    (
+      await sql!`SELECT rating,rating_origin,extract(epoch from rating_updated_at)::bigint::text AS decided FROM board_climb_ratings`
+    )[0];
+  assert.deepEqual(
+    { ...(await read()) },
+    { rating: 4, rating_origin: 'moonboard_import', decided: String(Date.parse('2026-01-02') / 1000) },
+  );
+  await sql!`UPDATE board_climb_ratings SET rating=2,rating_origin='native',rating_updated_at='2026-01-03T08:00:00Z'`;
+  await importRecording([project(2, 1, '03')]);
+  assert.equal((await read()).rating, 2);
+  await importRecording([project(3, 5, '04')]);
+  assert.equal((await read()).rating, 5);
+});
+
+opinionTest('managed attempts and sends on the same day choose one star winner by tick UUID', async () => {
+  await importRecording([project(2, 1), sourceRow(1, { userRating: 5 }), project(3, 4)]);
+  const [winner] = await sql!`SELECT quality FROM boardsesh_ticks ORDER BY uuid DESC LIMIT 1`;
+  assert.equal((await ratings())[0].rating, winner.quality);
+  assert.equal((await tickRows()).length, 3);
+});
+
+for (const first of [1, 2]) {
+  opinionTest(`connected same-day votes across snapshots pick each field by UUID, starting with ${first}`, async () => {
+    const entries = [
+      sourceRow(1, { userRating: 5, userGrade: '7A', tries: 'Project' }),
+      sourceRow(2, { userRating: 2, userGrade: '6B' }),
+    ];
+    await importRecording([entries[first - 1]]);
+    await importRecording(entries);
+    const [winner] = await sql!`SELECT quality, difficulty FROM boardsesh_ticks ORDER BY uuid DESC LIMIT 1`;
+    const [vote] =
+      await sql!`SELECT rating, difficulty, updated_at::text, updated_at > created_at AS late_stamp FROM board_climb_ratings`;
+    assert.equal(vote.late_stamp, true);
+    assert.equal(vote.rating, winner.quality);
+    assert.equal(vote.difficulty, winner.difficulty);
+    await importRecording(entries);
+    const [replayed] = await sql!`SELECT updated_at::text FROM board_climb_ratings`;
+    assert.equal(replayed.updated_at, vote.updated_at);
+  });
+}
+
+opinionTest('a claimed native tick competes only on the fields its connected entry supplied', async () => {
+  const uuid = 'ffffffff-ffff-4fff-bfff-ffffffffffff';
+  await native(uuid);
+  const first = sourceRow(1, { userGrade: '7A', userRating: null });
+  await importRecording([first]);
+  const [before] = await sql!`SELECT rating, difficulty FROM board_climb_ratings`;
+  assert.equal(before.rating, null);
+  assert.ok(before.difficulty);
+  await importRecording([project(2, 2)]);
+  const [vote] = await sql!`SELECT rating, difficulty FROM board_climb_ratings`;
+  assert.equal(vote.rating, 2);
+  assert.equal(vote.difficulty, before.difficulty);
+  const [claimed] = await sql!`SELECT quality, difficulty FROM boardsesh_ticks WHERE uuid = ${uuid}`;
+  assert.equal(claimed.quality, 5);
+  assert.equal(claimed.difficulty, 22);
+});
+
+opinionTest('a claimed CSV catalogue grade cannot block a same-day personal grade on another tick', async () => {
+  const uuid = 'ffffffff-ffff-5fff-bfff-ffffffffffff';
+  await native(uuid);
+  await sql!`UPDATE boardsesh_ticks SET origin='moonboard_import', climbed_at='2026-01-02 12:00:00' WHERE uuid=${uuid}`;
+  const first = sourceRow(1, { userGrade: null, userRating: 5 });
+  await importRecording([first]);
+  const [before] = await sql!`SELECT rating, difficulty FROM board_climb_ratings`;
+  assert.equal(before.difficulty, null);
+  const { result } = await importRecording([first, project(2, 5)]);
+  assert.equal(result.notes.attempt_rating_already_rated, 1);
+  assert.equal(result.notes.attempt_rating_kept_separately, 0);
+  const [vote] = await sql!`SELECT rating, difficulty FROM board_climb_ratings`;
+  const [attempt] = await sql!`SELECT difficulty FROM boardsesh_ticks WHERE status='attempt'`;
+  assert.equal(vote.rating, 5);
+  assert.equal(vote.difficulty, attempt.difficulty);
+  assert.notEqual(vote.difficulty, 22);
+});
+
+opinionTest('a higher UUID claim keeps its personal grade when the next snapshot omits it', async () => {
+  const uuid = 'ffffffff-ffff-5fff-bfff-ffffffffffff';
+  await native(uuid);
+  await sql!`UPDATE boardsesh_ticks SET origin='moonboard_import', climbed_at='2026-01-02 12:00:00' WHERE uuid=${uuid}`;
+  const { result } = await importRecording([sourceRow(1, { userGrade: '7A', userRating: 4 })]);
+  assert.equal(result.claimed, 1);
+  const [before] = await sql!`SELECT rating, difficulty, updated_at::text FROM board_climb_ratings`;
+  assert.equal(before.rating, 4);
+  assert.ok(before.difficulty);
+  await importRecording([project(2, 2)]);
+  const [after] = await sql!`SELECT rating, difficulty, updated_at::text FROM board_climb_ratings`;
+  assert.deepEqual({ ...after }, { ...before });
+  const [claimed] = await sql!`SELECT quality, difficulty FROM boardsesh_ticks WHERE uuid = ${uuid}`;
+  assert.equal(claimed.quality, 5);
+  assert.equal(claimed.difficulty, 22);
 });

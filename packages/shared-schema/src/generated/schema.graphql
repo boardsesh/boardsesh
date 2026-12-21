@@ -1895,6 +1895,8 @@ Input for updating an existing tick.
 All fields are optional — only provided fields are updated.
 """
 input UpdateTickInput {
+  "Angle where the opinion was made. Reject a stale vote if the tick has since moved."
+  opinionAngle: Int
   "True to set or explicitly clear the star vote, false to keep it."
   qualityEdited: Boolean
   "True to set or explicitly clear the grade vote, false to keep it."

@@ -101,7 +101,11 @@ describe('tick mutations reconcile mounted logbooks', () => {
     });
     expect(prepareTickMirror).toHaveBeenCalledWith('tick-1', 7, queryClient);
     expect(prepareTickMirror).toHaveBeenCalledBefore(executeHttp);
-    expect(mirror).toHaveBeenCalledWith(kind === 'edit' ? serverAnswer : null);
+    if (kind === 'edit') {
+      expect(mirror).toHaveBeenCalledWith(serverAnswer, mutationInput.input);
+    } else {
+      expect(mirror).toHaveBeenCalledWith(null);
+    }
     expect(mirror).toHaveBeenCalledBefore(invalidate);
     view.unmount();
     queryClient.clear();

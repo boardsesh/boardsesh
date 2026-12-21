@@ -1868,7 +1868,7 @@ describe('screenshot backend', () => {
   it('composes recorded GetTicks subsets with the exact nullable opinion selection only', async () => {
     const legacy = 'query GetTicks { ticks { climbUuid quality effectiveQuality } }';
     const selection =
-      'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt }';
+      'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt updatedAt }';
     const current = legacy.replace(' effectiveQuality', ` ${selection} effectiveQuality`);
     const request = (query: string, climbUuids: string[]) =>
       postGraphql({ operationName: 'GetTicks', query, variables: { input: { climbUuids } } });

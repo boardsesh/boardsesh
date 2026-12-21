@@ -16,6 +16,8 @@ export type ClimbOpinionEdit = ClimbOpinionKey & {
   rating?: number | null;
   difficulty?: number | null;
   origin?: BoardseshTick['origin'];
+  /** The accepted tick supplying a provider vote, even when a later snapshot omits it. */
+  sourceTickUuid?: string;
   /** Time of the decision, never the time a sync payload happened to arrive. */
   decidedAt?: Date;
   /** Preserve a previous native star decision across a later first-send grade correction. */
@@ -44,11 +46,17 @@ export function buildClimbOpinionValues(edit: ClimbOpinionEdit): NewBoardClimbRa
         ? edit.ratingDecidedAt
         : decidedAt;
     row.ratingOrigin = origin;
+    if (edit.sourceTickUuid) {
+      row.ratingTickUuid = edit.sourceTickUuid;
+    }
   }
   if (difficulty === null || (difficulty !== undefined && difficultyIds.has(difficulty))) {
     row.difficulty = difficulty;
     row.difficultyUpdatedAt = decidedAt;
     row.difficultyOrigin = origin;
+    if (edit.sourceTickUuid) {
+      row.difficultyTickUuid = edit.sourceTickUuid;
+    }
     row.difficultyStatus = difficulty === null ? null : (edit.status ?? null);
     row.difficultyBoardId = difficulty === null ? null : (edit.boardId ?? null);
   }
@@ -82,6 +90,7 @@ function wins(
   origin: PgColumn,
   existing: SQL,
   supplier: PgColumn,
+  tickUuid: PgColumn,
   field: PgColumn,
   correction: boolean,
 ): SQL {
@@ -93,11 +102,18 @@ function wins(
   // the field itself so a redelivery is a no-op, including a repeated clear.
   // For two active records, use the same UUID ordering as the Kilter fold.
   const incomingSupplier = excluded(supplier);
-  // A live provider can correct an accepted tick without changing the climb
-  // date. A backfill or a native withdrawal cannot restate a provider vote.
+  // The largest accepted UUID wins across pages, even if its entry has
+  // disappeared from a later snapshot. A correction may change the same
+  // source's value. A native withdrawal is never an eligible provider tie.
+  const candidate = excluded(tickUuid);
   const corrected = correction
-    ? sql`OR (${origin} IN ('aurora_pull','json_import')
-    AND ${origin} = ${excluded(origin)} AND ${excluded(field)} IS DISTINCT FROM ${field})`
+    ? sql`OR (
+      ${origin} IN ('aurora_pull','json_import','moonboard_import')
+      AND ${candidate} IS NOT NULL AND (
+        ${tickUuid} IS NULL OR ${candidate} > ${tickUuid}
+        OR (${candidate} = ${tickUuid} AND ${excluded(field)} IS DISTINCT FROM ${field})
+      )
+    )`
     : sql``;
   return sql`(${incoming} IS NOT NULL AND (
     ${incoming} > ${existing}
@@ -126,6 +142,7 @@ export function climbOpinionConflict({ providerCorrection = false } = {}) {
     opinions.ratingOrigin,
     ratingClock,
     opinions.ratingKilterId,
+    opinions.ratingTickUuid,
     opinions.rating,
     providerCorrection,
   );
@@ -134,6 +151,7 @@ export function climbOpinionConflict({ providerCorrection = false } = {}) {
     opinions.difficultyOrigin,
     difficultyClock,
     opinions.difficultyKilterId,
+    opinions.difficultyTickUuid,
     opinions.difficulty,
     providerCorrection,
   );
@@ -143,10 +161,12 @@ export function climbOpinionConflict({ providerCorrection = false } = {}) {
       rating: merged(opinions.rating, stars),
       ratingUpdatedAt: merged(opinions.ratingUpdatedAt, stars),
       ratingOrigin: merged(opinions.ratingOrigin, stars),
+      ratingTickUuid: merged(opinions.ratingTickUuid, stars),
       ratingKilterId: merged(opinions.ratingKilterId, stars),
       difficulty: merged(opinions.difficulty, grade),
       difficultyUpdatedAt: merged(opinions.difficultyUpdatedAt, grade),
       difficultyOrigin: merged(opinions.difficultyOrigin, grade),
+      difficultyTickUuid: merged(opinions.difficultyTickUuid, grade),
       difficultyKilterId: merged(opinions.difficultyKilterId, grade),
       difficultyStatus: merged(opinions.difficultyStatus, grade),
       difficultyBoardId: merged(opinions.difficultyBoardId, grade),
@@ -176,6 +196,17 @@ export async function hasRemainingClimbTick(tx: Pick<OpinionTransaction, 'select
     .select({ uuid: boardClimbAliases.aliasUuid })
     .from(boardClimbAliases)
     .where(and(eq(boardClimbAliases.boardType, key.boardType), eq(boardClimbAliases.canonicalUuid, key.climbUuid)));
+  // Traverse backwards from the root once, using the canonical index.
+  // UNION also makes self-aliases and corrupt cycles finite.
+  const family =
+    key.boardType === 'moonboard'
+      ? sql`(WITH RECURSIVE family(uuid) AS (
+        SELECT ${key.climbUuid}::text
+        UNION
+        SELECT a.alias_uuid FROM family f JOIN board_climb_aliases a
+          ON a.board_type = 'moonboard' AND a.canonical_uuid = f.uuid
+      ) SELECT uuid FROM family)`
+      : aliases;
   const [remaining] = await tx
     .select({ id: boardseshTicks.id })
     .from(boardseshTicks)
@@ -183,7 +214,7 @@ export async function hasRemainingClimbTick(tx: Pick<OpinionTransaction, 'select
       and(
         eq(boardseshTicks.userId, key.userId),
         eq(boardseshTicks.boardType, key.boardType),
-        or(eq(boardseshTicks.climbUuid, key.climbUuid), inArray(boardseshTicks.climbUuid, aliases)),
+        or(eq(boardseshTicks.climbUuid, key.climbUuid), inArray(boardseshTicks.climbUuid, family)),
         eq(boardseshTicks.angle, key.angle),
         isNull(boardseshTicks.kilterDetachedAt),
       ),
@@ -224,10 +255,12 @@ export async function withdrawClimbOpinionIfNoTicks(
         rating: null,
         ratingOrigin: 'native',
         ratingKilterId: null,
+        ratingTickUuid: null,
         ratingUpdatedAt: keepClock(ratingClock, opinions.ratingUpdatedAt),
         difficulty: null,
         difficultyOrigin: 'native',
         difficultyKilterId: null,
+        difficultyTickUuid: null,
         difficultyUpdatedAt: keepClock(difficultyClock, opinions.difficultyUpdatedAt),
         difficultyStatus: null,
         difficultyBoardId: null,

@@ -71,6 +71,32 @@ it('keeps the old vote when another tick remains, without transferring a snapsho
   expect(await readClimbOpinionLocal(db, 'owner', { ...key, angle: 30 })).toBeNull();
 });
 
+it('keeps a matching but independent tick and the original angle vote', async () => {
+  await seed();
+  await markUserDataComplete(db);
+  await db.execAsync(`INSERT INTO boardsesh_ticks
+      (uuid, user_id, board_type, climb_uuid, angle, status, quality, difficulty, climbed_at)
+    SELECT 'independent', user_id, board_type, climb_uuid, angle, status, quality, difficulty, climbed_at
+    FROM boardsesh_ticks WHERE uuid = 'old';
+    UPDATE boardsesh_ticks SET mutation_group_uuid=uuid`);
+  expect(await readActivityTicksLocal(db, 'owner')).toHaveLength(2);
+  await updateTickLocal(db, 'owner', { uuid: 'old', input: { angle: 30 } });
+  expect(await db.getFirstAsync("SELECT angle FROM boardsesh_ticks WHERE uuid='independent'")).toEqual({ angle: 40 });
+  expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({ quality: 4, difficulty: 22 });
+});
+
+it('edits only the addressed copy when an old link targets a hidden tick', async () => {
+  await seed();
+  await db.execAsync(`INSERT INTO boardsesh_ticks
+      (uuid, user_id, board_type, climb_uuid, angle, status, quality, difficulty, climbed_at)
+    SELECT 'hidden', user_id, board_type, climb_uuid, angle, status, quality, difficulty, climbed_at
+    FROM boardsesh_ticks WHERE uuid = 'old';
+    UPDATE boardsesh_ticks SET mutation_group_uuid='old'`);
+  await updateTickLocal(db, 'owner', { uuid: 'hidden', input: { angle: 30 } });
+  expect(await db.getFirstAsync("SELECT angle FROM boardsesh_ticks WHERE uuid='old'")).toEqual({ angle: 40 });
+  expect(await db.getFirstAsync("SELECT angle FROM boardsesh_ticks WHERE uuid='hidden'")).toEqual({ angle: 30 });
+});
+
 it.each(['send', 'flash'])('moves both copies of a %s together and clears only the vacated angle', async (status) => {
   await seed();
   await markUserDataComplete(db);
@@ -81,7 +107,8 @@ it.each(['send', 'flash'])('moves both copies of a %s together and clears only t
     FROM boardsesh_ticks WHERE uuid = 'old'
     UNION ALL
     SELECT 'foreign', 'other', board_type, climb_uuid, angle, status, quality, difficulty, climbed_at, 5
-    FROM boardsesh_ticks WHERE uuid = 'old'`);
+    FROM boardsesh_ticks WHERE uuid = 'old';
+    UPDATE boardsesh_ticks SET mutation_group_uuid='old'`);
   const input = {
     status: 'attempt' as const,
     angle: 30,
@@ -182,6 +209,73 @@ it('requires retry before correction so the older edit chain cannot overwrite it
   expect(await db.getFirstAsync('SELECT comment FROM boardsesh_ticks')).toEqual({ comment: 'Correction' });
 });
 
+it('restores the last accepted tick after rejection without waiting for a new sync page', async () => {
+  await seed();
+  await db.execAsync(`INSERT INTO sync_meta (key,value) VALUES ('checkpoint:boardsesh_ticks','current');
+    UPDATE boardsesh_ticks SET status='attempt', updated_at='2025-01-02T00:00:00Z'`);
+  const original = await db.getFirstAsync('SELECT * FROM boardsesh_ticks');
+  await updateTickLocal(db, 'owner', {
+    uuid: 'old',
+    input: {
+      boardUuid: 'unavailable',
+      angle: 45,
+      status: 'send',
+      quality: null,
+      qualityEdited: true,
+      difficulty: 24,
+      difficultyEdited: true,
+      comment: 'Changed',
+      climbedAt: now,
+      isBenchmark: true,
+      attemptCount: 5,
+    },
+  });
+  await updateTickLocal(db, 'owner', { uuid: 'old', input: { comment: 'Later edit' } });
+  await runMigrations(db);
+  const [root] = await peekPending(db);
+  const token = `header.${btoa(JSON.stringify({ sub: 'owner' }))}.signature`;
+  const tokenRead = vi.spyOn(authStore, 'getAuthToken').mockResolvedValue(token);
+  onTestFinished(() => tokenRead.mockRestore());
+  const fetch = vi.fn().mockRejectedValue({
+    response: { status: 200, errors: [{ extensions: { code: 'TICK_BOARD_UNAVAILABLE' } }] },
+  });
+  await drainMutationQueue(db, { invalidateQueries: vi.fn() } as unknown as QueryClient, fetch);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(fetch.mock.calls[0][1].input).not.toHaveProperty('previousTick');
+  expect(await db.getFirstAsync('SELECT * FROM boardsesh_ticks')).toEqual(original);
+  expect(await readClimbOpinionLocal(db, 'owner', key)).toMatchObject({ quality: 4, difficulty: 22 });
+  expect(await db.getFirstAsync("SELECT value FROM sync_meta WHERE key='checkpoint:boardsesh_ticks'")).toBeNull();
+  expect(await getDeadLetters(db)).toMatchObject([{ id: root.id }, { last_error: 'BLOCKED_TICK_EDIT' }]);
+  await updateTickLocal(db, 'owner', { uuid: 'old', input: { boardUuid: null, angle: 45, comment: 'Correction' } });
+  expect(await getDeadLetters(db)).toHaveLength(0);
+  expect(await db.getFirstAsync('SELECT angle, comment FROM boardsesh_ticks')).toEqual({
+    angle: 45,
+    comment: 'Correction',
+  });
+});
+
+it('keeps a newer pull when a rejected edit gets retried and rewinds only the tick cursor', async () => {
+  await seed();
+  await updateTickLocal(db, 'owner', { uuid: 'old', input: { angle: 45, boardUuid: 'unavailable' } });
+  const [root] = await peekPending(db);
+  const reject = () =>
+    db.runAsync("UPDATE pending_mutations SET status='dead_letter', last_error='TICK_BOARD_UNAVAILABLE' WHERE id=?", [
+      root.id,
+    ]);
+  await reject();
+  expect(await db.getFirstAsync('SELECT angle FROM boardsesh_ticks')).toEqual({ angle: 40 });
+  await db.execAsync(`UPDATE boardsesh_ticks SET angle = 35;
+    INSERT INTO sync_meta (key, value) VALUES ('checkpoint:boardsesh_ticks', 'ticks'),
+      ('checkpoint:board_climb_ratings', 'ratings'), ('checkpoint:deletions', 'deletions')`);
+  await retryDeadLetter(db, root.id);
+  await reject();
+  expect(await db.getFirstAsync('SELECT angle FROM boardsesh_ticks')).toEqual({ angle: 35 });
+  expect(await db.getAllAsync("SELECT value FROM sync_meta WHERE key LIKE 'checkpoint:%' ORDER BY key")).toEqual([
+    { value: 'ratings' },
+    { value: 'deletions' },
+  ]);
+});
+
 it.each(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE'])(
   'corrects %s in place and preserves dependent votes',
   async (code) => {
@@ -263,7 +357,7 @@ it('rebases parked note snapshots when undoing a rejected move to another angle'
   await db.execAsync(`UPDATE pending_mutations SET status='dead_letter', last_error='BAD_USER_INPUT'
     WHERE id=(SELECT MIN(id) FROM pending_mutations)`);
   await runMigrations(db);
-  await edit({ angle: 40, boardUuid: null, comment: 'Fixed', qualityEdited: false, difficultyEdited: false });
+  await edit({ boardUuid: null, comment: 'Fixed', qualityEdited: false, difficultyEdited: false });
   const queued = await db.getAllAsync<{ payload: string }>('SELECT payload FROM pending_mutations ORDER BY id');
   const payloads = queued.map(({ payload }) => JSON.parse(payload));
   expect(payloads.map((update) => update.comment)).toEqual(['Fixed', 'Note', 'Second', 'Fixed']);

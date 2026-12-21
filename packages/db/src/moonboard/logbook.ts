@@ -3,8 +3,6 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { v5 as uuidv5 } from 'uuid';
 import { classifyMoonBoardLogRow } from '@boardsesh/shared-schema/moonboard-import';
 import { boardseshTicks } from '../schema/app/ascents.js';
-import { syncImportedTickOpinions } from '../queries/climb-opinions/import-ticks.js';
-import { upsertClimbOpinion } from '../queries/climb-opinions/index.js';
 import { climbOpinionWritesEnabled } from '../queries/climb-opinion-rollout.js';
 import { lockUserTicksForImport } from '../queries/ticks/first-imported-tick.js';
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
@@ -13,7 +11,7 @@ import { HOLDSETUP_TO_LAYOUT } from './identity.js';
 import { moonBoardGradeToDifficultyId } from './identity.js';
 import { MoonBoardLogbookCatalogueGap, MoonBoardLogbookNeedsAttention } from './errors.js';
 import { applyMoonBoardLists, normalizeMoonBoardLists } from './lists.js';
-import { keepAttemptRatings } from './logbook-attempt-ratings.js';
+import { keepAttemptRatings, mergeLogbookOpinions } from './logbook-attempt-ratings.js';
 import { resolveCatalogueClimbs } from './logbook-catalogue.js';
 import { matchExistingTicks, type ExistingTick } from './logbook-matching.js';
 import { canNoteVariantTicks, noteVariantOnTick, tickVariant, withVariantNote } from './logbook-variants.js';
@@ -313,19 +311,6 @@ export async function applyMoonBoardLogbook(
           if (claim.count !== 1) {
             throw new MoonBoardLogbookNeedsAttention('A matched tick is not this climber’s');
           }
-          if (climbOpinionWritesEnabled()) {
-            await upsertClimbOpinion(db, {
-              boardType: 'moonboard',
-              climbUuid: canonical,
-              userId,
-              angle: row.angle,
-              origin: 'moonboard_import',
-              status: row.status,
-              decidedAt: new Date(row.climbedAt.slice(0, 10)),
-              difficulty: row.difficulty ?? undefined,
-              rating: row.quality ?? undefined,
-            });
-          }
           claimed++;
           if (variant && (await (variantNoteAccess ??= canNoteVariantTicks(connection)))) {
             await noteVariantOnTick(connection, userId, tickUuid, variant.method);
@@ -377,23 +362,6 @@ export async function applyMoonBoardLogbook(
           work(drizzle(Object.assign(savepoint, { options: client.options }) as unknown as postgres.Sql)),
         ) as ReturnType<typeof work>;
       await reconcileImportedTicks(db, userId, insertedClimbedAts, { scope: savepointScope });
-      const kept = await keepAttemptRatings(
-        db,
-        userId,
-        resolved.flatMap(({ row, canonical }) => {
-          const rating = attemptRatings.get(row.entryId);
-          return rating === undefined ? [] : [{ ...row, canonical, rating }];
-        }),
-      );
-      notes.attempt_rating_kept_separately = kept.written;
-      notes.attempt_rating_already_rated = kept.alreadyRated;
-      await syncImportedTickOpinions(
-        db,
-        userId,
-        'moonboard',
-        'moonboard_import',
-        plan.filter(({ match }) => match.action === 'insert').map(({ tickUuid }) => tickUuid),
-      );
       // Acquire the statistics row locks before writing list timestamps. Reuse
       // the recompute's guarded seed for missing alias rows and the worker's
       // existing grants. This extra pass is needed only when importing lists.
@@ -403,6 +371,18 @@ export async function applyMoonBoardLogbook(
       if (lists) {
         listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
       }
+      const kept = climbOpinionWritesEnabled()
+        ? await mergeLogbookOpinions(db, userId, plan, attemptRatings)
+        : await keepAttemptRatings(
+            db,
+            userId,
+            resolved.flatMap(({ row, canonical }) => {
+              const rating = attemptRatings.get(row.entryId);
+              return rating === undefined ? [] : [{ ...row, canonical, rating }];
+            }),
+          );
+      notes.attempt_rating_kept_separately = kept.written;
+      notes.attempt_rating_already_rated = kept.alreadyRated;
       // List writes can wait too. Stamp ticks afterwards, then recompute from a
       // fresh snapshot: merely re-dating the earlier aggregate could hide a
       // concurrent send whose own recompute was lost from the hourly self-heal.
