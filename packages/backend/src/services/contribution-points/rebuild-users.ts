@@ -10,11 +10,14 @@
  * - every poster of a beta row;
  * - every earner of a live row of any kind;
  * - every actor any row still names, live or revoked, so the plan phase
- *   sees each closed account a row names and anonymises it (plan 5.5).
+ *   sees each closed account a row names and anonymises it (plan 5.5);
+ * - every inviter (`referrals.referrer_id`), and every earner of a referral
+ *   row, live or revoked, so a stale invite row gets revoked
+ *   (`referral-integration.md` 8.3).
  * Each arm reads its own index past the position and stops after one page, so
- * a page costs five short index scans whatever the table sizes.
+ * a page costs seven short index scans whatever the table sizes.
  */
-import { and, gt, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, gt, inArray, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { union, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   boardBetaLinks,
@@ -23,7 +26,9 @@ import {
   contributionPoints,
   contributionTickFacts,
   contributionTotals,
+  referrals,
 } from '@boardsesh/db/schema';
+import { CONTRIBUTION_KIND_FAMILIES } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
 import { contributionFactFilter } from './fact-selection';
 import type { TickSourceName } from './tick-sources';
@@ -66,6 +71,8 @@ export async function nextRebuildUserPage(
     idArm(transaction, boardBetaLinks.createdByUserId, after, limit, undefined),
     idArm(transaction, ledger.userId, after, limit, isNull(ledger.revokedAt)),
     idArm(transaction, ledger.actorId, after, limit, undefined),
+    idArm(transaction, referrals.referrerId, after, limit, undefined),
+    idArm(transaction, ledger.userId, after, limit, inArray(ledger.kind, [...CONTRIBUTION_KIND_FAMILIES.referral])),
   )
     .orderBy(sql`user_id`)
     .limit(limit);

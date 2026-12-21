@@ -18,6 +18,11 @@
  * adversarial profile. With a baseline (dry-run-baseline.ts) it also sets the
  * figures beside the karma reward model's, and the adversarial profile gets
  * its pace target from the model's 99th-percentile week.
+ *
+ * Invites are planned against the stored referral cutoff, or the current hour
+ * when none is stored yet (before the first `start` or `referral-cutoff init`
+ * the planner would write nothing); the report says which
+ * (dry-run-referrals.ts).
  */
 import { and, count, eq, inArray } from 'drizzle-orm';
 import { contributionPoints, userProfiles } from '@boardsesh/db/schema';
@@ -26,10 +31,13 @@ import type { FeedTransaction } from '../logbook-feed';
 import { simulateAdversarialProfile, type AdversarialProfileReport } from './adversarial-profile';
 import { compareWithBaseline, type BaselineLine, type ScienceBaseline } from './dry-run-baseline';
 import { createDeviationAccumulator, recordingReader, type DeviationReport } from './dry-run-deviations';
+import { createReferralDryRunAccumulator, type ReferralDryRunReport } from './dry-run-referrals';
 import { createDryRunAccumulator, type DryRunReport } from './dry-run-report';
 import { REBUILD_USER_PAGE_SIZE } from './rebuild';
 import { wholeClimberScopes } from './rebuild-scopes';
 import { nextRebuildUserPage } from './rebuild-users';
+import { readReferralCutoff, referralCutoffHour } from './referral-cutoff';
+import { invitersOf } from './referral-facts';
 import { planScopes } from './replan';
 import { planningReader, type TickSourceName } from './tick-sources';
 
@@ -42,6 +50,7 @@ export type LedgerHistory = {
 export type ContributionDryRun = DryRunReport & {
   ledger: LedgerHistory;
   deviations: DeviationReport;
+  referrals: ReferralDryRunReport;
   adversarialProfile: AdversarialProfileReport;
   /** Present when a baseline was passed. */
   baseline?: BaselineLine[];
@@ -104,6 +113,9 @@ export async function dryRunContributionRebuild(
   const ticksFrom = options.ticksFrom ?? 'ticks';
   const report = createDryRunAccumulator({ asOf: options.asOf });
   const deviations = createDeviationAccumulator();
+  const storedCutoff = await readReferralCutoff(transaction);
+  const referralCutoff = storedCutoff ?? referralCutoffHour(options.asOf ?? new Date());
+  const referralReport = createReferralDryRunAccumulator(referralCutoff, storedCutoff ? 'stored' : 'current hour');
   let after = '';
   let climbersSoFar = 0;
   for (;;) {
@@ -116,8 +128,10 @@ export async function dryRunContributionRebuild(
     const scopes = await wholeClimberScopes(transaction, recorded.reader, userIds);
     const { desired, plan, betas, alternate } = await planScopes(transaction, scopes, recorded.reader, {
       alternatePriceVersions: UNCAPPED_PRICE_VERSIONS,
+      referralCutoff,
     });
     report.addPage(userIds.length, desired, plan, { uncapped: alternate });
+    await referralReport.addPage(transaction, invitersOf(scopes.referral), desired, await recorded.reader.overrides());
     deviations.addPage({
       pageUserIds: userIds,
       desired,
@@ -138,6 +152,7 @@ export async function dryRunContributionRebuild(
     ...finished,
     ledger: await readLedgerHistory(transaction),
     deviations: deviations.finish(),
+    referrals: await referralReport.finish(transaction),
     adversarialProfile: simulateAdversarialProfile({ paceWeeklyPoints: options.baseline?.weeklyTotal.p99 }),
     ...(options.baseline ? { baseline: compareWithBaseline(finished, options.baseline) } : {}),
   };

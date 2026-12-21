@@ -146,7 +146,7 @@ All eight are backend-only; the web login can neither read nor write them.
 | `contribution_totals` | each earner's live lifetime, climbing, setting, help and community points, written with the ledger rows |
 | `contribution_tick_facts` | every native tick of any status that is not Kilter-detached, copied narrow with its canonical climb, with times as timestamptz. No foreign keys, so a deleted account's ticks can still be found |
 | `contribution_send_blockers` | imported sends on a climber and climb that also has a native send: the history that makes a native send "not first" |
-| `contribution_state` | one row: the feed cursor and `rebuild_cursor` |
+| `contribution_state` | one row: the feed cursor, `rebuild_cursor` and `referral_cutoff` (below) |
 | `contribution_dirty` | the outbox writers drop keys in (below) |
 | `contribution_overrides` | admin vetoes (below) |
 | `contribution_override_events` | the append-only audit of every admin veto and restore: who, when and why |
@@ -163,13 +163,15 @@ One backend job writes every `contribution_*` table. Nothing else writes them.
 | Page | one transaction: up to 1,000 `logbook_changes` rows below the feed horizon, up to 500 `contribution_dirty` keys, and apart from those the oldest two `canon:` and two `climb_state:` keys |
 | Code | `packages/backend/src/services/contribution-points/` (`worker.ts`, `tail.ts`) |
 
-Each page:
+Each run starts with the hourly referral cutoff step (next section). Then
+each page:
 
 1. reads the tick changes after the cursor and refreshes `contribution_tick_facts`
    and `contribution_send_blockers`;
 2. reads the oldest outbox keys in `contribution_dirty`;
 3. replans every group those changes and keys touch, and writes the difference
-   to `contribution_points` and `contribution_totals`;
+   to `contribution_points` and `contribution_totals`. Invite cohorts first
+   lock their inviters (next section);
 4. closes deleted accounts (below);
 5. moves the cursor in `contribution_state` and deletes the keys it handled.
 
@@ -182,6 +184,49 @@ and the walk starts again from the first fact.
 
 A failed page rolls back whole. The next run reads the same page again, and a
 replayed page writes nothing.
+
+### Invites and the referral cutoff
+
+An invite row is written once its `earned_at` (signup + 7 days for
+activation, + 28 days for retention) is at or before
+`contribution_state.referral_cutoff`. The planner and the rebuild read that
+stored value, never the clock, so a rebuild equals the incremental ledger
+(`referral-cutoff.ts`).
+
+- **First cutoff.** Only an operator sets it: `start` (Route A) or
+  `referral-cutoff init` (Route B), see the runbook. While it is NULL the
+  worker writes no invite row, which leaves time to veto farmed invites first.
+- **Hourly step.** Each run first moves the cutoff to the start of the
+  current UTC hour, in its own short transaction, and writes a
+  `referral_cohort:<inviter>:<month>` key for each cohort whose activation or
+  retention window ended in between. The window query adds whole hours (168
+  and 672), because Postgres adds `interval '7 days'` in the session
+  TimeZone and gets 167 or 169 hours across a DST change.
+- **Daily backstop.** When the advance passes 04:00 UTC it writes a key for
+  every cohort instead (every inviter and month in `referrals` and in the
+  ledger), so drift from a writer that skipped its key lasts a day at most. It
+  tests the interval, so a worker idle through the whole 04:00 hour still runs
+  it on its next advance. One key per cohort: past 100,000 referrals, revisit
+  the schedule.
+- **During a rebuild** the step still runs. Its keys wait in the outbox, and
+  the tail replans them once the rebuild is done.
+
+A page that plans invite cohorts closes over shared invitees: it adds the
+cohort of every invitee's current `referrals` row and of any live invite row
+naming that invitee, until no new cohort appears. A moved invite's old and new
+inviter are then in one diff, so the revoke always comes first. It then locks
+the inviters in id order: their `users` rows `FOR KEY SHARE`, then their
+`referral_accounts` rows `FOR UPDATE` (`lockInviters`), before any ledger row.
+Codex's referral writers take the `referral_accounts` row first too
+(`lockAccount`), so the two never deadlock, and an account deletion waits for
+the page instead of cascading under it. An inviter whose account is gone is
+skipped: their cohorts plan to nothing and the keys clear.
+
+With the `contribution-points` flag on, a page then records the inviter's
+referral progress (`recordProgress`). A tail page that writes an activation
+row earned within 48 hours of the cutoff may alert; historic credit and every
+rebuild page are silent, so a backfill moves the stages without a burst of
+pushes.
 
 ## Turning writes off and on
 
@@ -291,9 +336,11 @@ tail page, so the ledger keeps one writer (`rebuild.ts`):
    climbers, Boardsesh setters, beta posters, and every earner and actor the
    ledger names. Replan each whole, every week they have in each family
    (climbing, rating, setting, beta) plus every week the ledger holds for
-   them, with the same planners as the incremental path. Then anonymise any
-   row still naming a deleted account. Referral rows are not replanned until
-   their planner lands (#8934).
+   them, with the same planners as the incremental path. Inviters are walked
+   too, every signup month they have in `referrals` or the ledger, against the
+   stored referral cutoff, with the same closure and locks as a tail page and
+   progress always silent. Then anonymise any row still naming a deleted
+   account.
 3. **totals:** recompute `contribution_totals` from the live rows, 1,000
    earners a page, and count the rows that had drifted.
 
@@ -370,9 +417,15 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
      beta pairs whose stored-text and parsed order disagree; first videos
      whose "wanted" flag flips when senders are counted by `climbed_at`;
      managed sends whose prefilled stars or grade earn nothing; and the worst `climb_state` expansion, the most (climber, week) pairs on one
-     climb. `notMeasured` names what one snapshot cannot give: referral slots
-     (no referral planner yet), grade churn between two days (compare two
-     dry runs) and NaN catalogue fallbacks;
+     climb. `notMeasured` names what one snapshot cannot give: grade churn
+     between two days (compare two dry runs) and NaN catalogue fallbacks;
+   - `referrals`: the cutoff it planned against and where it came from (the
+     stored one, or the current hour when none is set yet); rows and points
+     per taper tier and per signup month; cohorts of 11 or more invitees and
+     cohorts paying more than 195; the deal-attributed share; deal invitees
+     now excluded who would otherwise earn; D8 (Codex's activation rule
+     against the science model's) and D9 (inviters under 5 signups, whose
+     points are hidden); and the cohort count the daily backstop would write;
    - an adversarial profile: one farming account and 5 sock accounts over 90
      days, scored by the real planners. It reports the farmer's lifetime
      points, Rung and best week, and checks that the setter's weekly cap held.
@@ -388,8 +441,9 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
    vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts start
    ```
 
-   This only sets `rebuild_cursor = 'facts:'`. The worker does the work from
-   its next minute. After a planner or price change, add `--plan-only` to skip
+   This only sets `rebuild_cursor = 'facts:'` and, when no referral cutoff is
+   set yet, the first one (the current UTC hour; it prints which). The worker
+   does the work from its next minute. After a planner or price change, add `--plan-only` to skip
    the facts walk and start at the plan phase. `--plan-only` is refused while
    a rebuild is `requested` or in its facts phase, because the facts are not
    complete then: it changes nothing and says to run `start` without it.
@@ -404,6 +458,39 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
    worker logs one line per run with the pages, the phase, the rows written
    and the totals it corrected. While a rebuild is `requested` and nobody has
    started it, the worker warns at most once an hour.
+
+### First invite credit
+
+Invites are credited once the first referral cutoff is set. Until then
+nothing is credited.
+
+1. Run the dry run on the standby (step 1). Read the `referrals` lines: rows
+   and points per tier, cohorts of 11 or more, cohorts over 195, the
+   deal-attributed share, excluded deal invitees, D8 and D9.
+2. Deploy. The hourly step leaves a NULL cutoff alone.
+3. Review the top inviters and every large or expensive cohort, and veto
+   farmed invites. A veto can exist before its row does, so the first credit
+   pass never writes it.
+4. Set the first cutoff, one way only:
+   - the launch rebuild has not run: `start` covers invites (Route A);
+   - the ledger is already live: run
+     ```sh
+     vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts referral-cutoff init
+     ```
+     (Route B). It sets the cutoff, writes a key for every cohort and prints
+     how many; normal worker pages credit them and log
+     `[ContributionPoints] Referral cohorts credited` until the outbox drains.
+     It refuses to run twice, and before the worker's first run.
+5. Verify on the replica, read-only:
+   ```sql
+   SELECT count(*) FROM contribution_points WHERE kind IN ('community_referral_activation','community_referral_retention') AND revoked_at IS NULL;
+   SELECT count(*) FROM referrals WHERE excluded = false AND activated_at IS NOT NULL AND signed_up_at + interval '168 hours' <= (SELECT referral_cutoff FROM contribution_state);
+   ```
+   Once the outbox is drained, the first count equals the second, minus
+   activation vetoes, plus retention rows.
+
+Running both routes, or `start --plan-only` again, writes nothing new
+(`__tests__/referral-retroactive.test.ts`).
 
 `start` on a rebuild already running starts it again from the beginning,
 which is safe but repeats the walk: check `status` first. Before the worker's
@@ -454,7 +541,18 @@ touch the ledger, and the web login is fenced off it.
   an older replica may run the job. A replica from before source keys leaves
   `tick:`, `climb-state:` and `beta:` keys in place with that warning; the
   newer one replans them.
-- `referral:<user>` keys wait unread for the referral planner (#8934).
+
+Invite keys are group keys:
+
+| Key | Written by | The worker replans |
+| --- | --- | --- |
+| `referral:<invitee>` | the referral sweep (`refreshClaim`) when an invitee's activation or retention appears or goes; `setExclusion` on a flip; an invite veto | the invitee's current cohort and every cohort the ledger holds an invite row for them in, so a moved invite revokes on one side and inserts on the other |
+| `referral_cohort:<inviter>:<month>` | the hourly cutoff step, the daily backstop and `referral-cutoff init` | the cohort, closed over shared invitees (above) |
+
+A new claim writes no key: a new invitee is not activated and takes no
+position. A change of timestamp without a change of presence writes none
+either, because the planner reads only presence, `excluded` and the signup
+time.
 
 ### Catalogue triggers
 
@@ -530,7 +628,14 @@ key whose account is gone, the worker:
    the history still counts them as one sender.
 
 The earner keeps a "Send removed" row that names nobody. The deleted
-account's own rows and totals cascade with `user_id`. A key naming an account
+account's own rows and totals cascade with `user_id`.
+
+A deleted invitee also replans every cohort an invite row names them in
+(`referralCohortsOfActors`), so later invitees move up and the invitee's rows
+are revoked as `invite_removed` before step 3. Invite vetoes and their audit
+rows naming the invitee are rewritten, never deleted, to
+`source_id = 'closed:' || <lowest audit id>` for that inviter and invitee
+(the same token in both tables), so neither names the account. A key naming an account
 that still exists is dropped without touching anything.
 
 Other deletion paths that leave the change rows in place reach the same three

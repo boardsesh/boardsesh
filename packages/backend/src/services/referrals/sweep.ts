@@ -2,8 +2,10 @@ import { and, eq, gt, isNull, lte, asc, inArray } from 'drizzle-orm';
 import type { PgBoss } from 'pg-boss';
 import { REFERRAL_SWEEP_QUEUE } from '@boardsesh/db/job-queue-schema';
 import { notifications, referralAlerts, referrals } from '@boardsesh/db/schema';
+import { referralGroupKey } from '@boardsesh/contribution-points';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
+import { enqueueContributionReplan } from '../contribution-points/enqueue';
 import { lockAccount } from './accounts';
 import { readReferralActivity } from './activity';
 import { enqueueReferralPush } from './push';
@@ -47,6 +49,8 @@ export async function refreshClaim(row: Claim, now: Date) {
       .where(eq(referrals.userId, row.userId));
     if (Boolean(activatedAt) !== Boolean(current.activatedAt) || Boolean(retainedAt) !== Boolean(current.retainedAt)) {
       await reconcile(tx, row.referrerId, row.dealId);
+      // The contributor ledger reads only presence, so only a flip replans the invite (#8409).
+      await enqueueContributionReplan(tx, referralGroupKey(row.userId), 'referral_signal');
     }
   });
 }

@@ -171,7 +171,8 @@ describe('dry-run deviation counts', () => {
     expect([report.unverifiedWithheld, report.onlyMeBetaWithheld, report.betaOrderDisagreements]).toEqual([1, 1, 1]);
     // Only the climber is a page climber with a fact on the climb: one (climber, week) pair.
     expect(report.climbStateFanOut).toEqual({ worstClimb: 1, climbsOverOnePage: 0 });
-    expect(Object.keys(report.notMeasured)).toContain('referralSlots');
+    // Invite figures, D8 and D9 moved to the referral report (dry-run-referrals.ts).
+    expect(Object.keys(report.notMeasured)).not.toContain('referralSlots');
     expect(report.managedOpinionWithheld).toEqual({ ticks: 0, quality: 0, grade: 0 });
   });
 

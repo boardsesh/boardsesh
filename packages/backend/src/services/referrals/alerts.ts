@@ -63,11 +63,14 @@ export function nextAlerts(stages: Record<string, number>, counts: ReferralCount
 
 // The claim/qualification holds the account row lock until this outbox entry commits.
 // Advancing the mark even when muted prevents old wins being sent on a later opt-in.
+// `silent` advances the marks and queues no alert: the contributor ledger's historic
+// credit (a rebuild, or invites credited long after they were earned) must not burst.
 export async function recordProgress(
   tx: Tx,
   userId: string,
   totals: ReferralCounts,
   paid: { deal: Deal; counts: ReferralCounts } | null,
+  options: { silent?: boolean } = {},
 ) {
   const [profile] = await tx.select().from(referralAccounts).where(eq(referralAccounts.userId, userId));
   const [previous] = await tx.select().from(referralProgress).where(eq(referralProgress.userId, userId));
@@ -83,6 +86,9 @@ export async function recordProgress(
     .insert(referralProgress)
     .values({ userId, stages })
     .onConflictDoUpdate({ target: referralProgress.userId, set: { stages } });
+  if (options.silent) {
+    return;
+  }
   const items = changed.filter((item) => (item.stage === 100 ? profile.celebrations : profile.reminders));
   if (items.length) {
     await tx.insert(referralAlerts).values({ userId, items });

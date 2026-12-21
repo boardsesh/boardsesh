@@ -25,8 +25,13 @@
  * exact revoked match is restored, and a changed one is superseded, as in
  * every worker page. A rebuild over a correct ledger writes nothing.
  *
- * Referral rows are not planned yet: their planner and the stored
- * `referral_cutoff` it reads arrive with the referral milestones (PR 8).
+ * Invite rows (`referral-integration.md` 4 and 8.3) are planned with the rest:
+ * each inviter's cohorts, closed over shared invitees, against the stored
+ * `referral_cutoff`, never the clock. The plan page locks the inviters first
+ * and records their Community builder progress silently: a rebuild credits
+ * history, and history raises no alert. `start` sets the first cutoff when
+ * none is set (Route A), so the plan phase credits every invite earned by
+ * then.
  */
 import { and, eq, gt, inArray, isNull, lte, notExists, sql, type SQL } from 'drizzle-orm';
 import type { AnyPgColumn } from 'drizzle-orm/pg-core';
@@ -40,13 +45,16 @@ import {
 } from '@boardsesh/db/schema';
 import { db, type Database } from '../../db/client';
 import type { FeedTransaction } from '../logbook-feed';
-import { applyLedgerPlan, type AppliedCounts } from './apply';
+import type { AppliedCounts } from './apply';
 import { anonymiseClosedAccounts, closedAccountIds } from './closed-accounts';
 import { contributionFactFilter, sendBlockerFilter } from './fact-selection';
 import { formatRebuildCursor, parseRebuildCursor, type RebuildCursor, type RebuildPhase } from './rebuild-cursor';
 import { wholeClimberScopes } from './rebuild-scopes';
 import { nextRebuildUserPage, nextTotalsUserPage } from './rebuild-users';
-import { planScopes } from './replan';
+import { referralCohortsOfActors } from './referral-facts';
+import { initialiseReferralCutoff } from './referral-cutoff';
+import { applyWithReferralProgress, prepareReferralScopes, type ProgressOptions } from './referral-progress';
+import { planScopes, scopesForGroups } from './replan';
 import { syncTickFacts } from './tick-facts';
 import { planningReader } from './tick-sources';
 
@@ -130,15 +138,22 @@ async function factsPage(transaction: FeedTransaction, after: string): Promise<P
   };
 }
 
-async function planPage(transaction: FeedTransaction, after: string): Promise<PhaseStep> {
+async function planPage(transaction: FeedTransaction, after: string, options: PageOptions): Promise<PhaseStep> {
   const userIds = await nextRebuildUserPage(transaction, after, REBUILD_USER_PAGE_SIZE);
   if (userIds.length === 0) {
     return { ...NOTHING, next: formatRebuildCursor('totals') };
   }
   const reader = planningReader(transaction, 'facts');
-  const { plan } = await planScopes(transaction, await wholeClimberScopes(transaction, reader, userIds), reader);
-  const counts = await applyLedgerPlan(transaction, plan);
-  const closed = await anonymiseClosedAccounts(transaction, await closedAccountIds(transaction, userIds));
+  const closedIds = await closedAccountIds(transaction, userIds);
+  const scopes = await wholeClimberScopes(transaction, reader, userIds);
+  // A closed invitee's cohorts move its inviter's later invitees up in this page (5.4).
+  for (const [key, cohort] of scopesForGroups(await referralCohortsOfActors(transaction, closedIds)).scopes.referral) {
+    scopes.referral.set(key, cohort);
+  }
+  const locked = await prepareReferralScopes(transaction, scopes);
+  const scoped = await planScopes(transaction, scopes, reader);
+  const counts = await applyWithReferralProgress(transaction, scoped, locked, { ...options, alwaysSilent: true });
+  const closed = await anonymiseClosedAccounts(transaction, closedIds);
   return {
     ...NOTHING,
     ...counts,
@@ -208,14 +223,22 @@ async function totalsPage(transaction: FeedTransaction, after: string): Promise<
   };
 }
 
-const PHASE_STEPS: Record<RebuildPhase, (transaction: FeedTransaction, after: string) => Promise<PhaseStep>> = {
+type PageOptions = Pick<ProgressOptions, 'contributorsEnabled'>;
+
+const PHASE_STEPS: Record<
+  RebuildPhase,
+  (transaction: FeedTransaction, after: string, options: PageOptions) => Promise<PhaseStep>
+> = {
   facts: factsPage,
   plan: planPage,
   totals: totalsPage,
 };
 
 /** Run one page of a rebuild that is running. A waiting or absent rebuild does nothing. */
-export async function runRebuildPage(database: Database = db): Promise<RebuildPageResult> {
+export async function runRebuildPage(
+  database: Database = db,
+  options: PageOptions = { contributorsEnabled: false },
+): Promise<RebuildPageResult> {
   return database.transaction(async (transaction) => {
     await transaction.execute(
       sql`select set_config('statement_timeout', '60s', true), set_config('lock_timeout', '5s', true), set_config('idle_in_transaction_session_timeout', '60s', true)`,
@@ -229,7 +252,7 @@ export async function runRebuildPage(database: Database = db): Promise<RebuildPa
     if (cursor.state !== 'running') {
       return { ...NOTHING, phase: cursor.state, hasMore: false };
     }
-    const { next, ...step } = await PHASE_STEPS[cursor.phase](transaction, cursor.after);
+    const { next, ...step } = await PHASE_STEPS[cursor.phase](transaction, cursor.after, options);
     await transaction
       .update(contributionState)
       .set({ rebuildCursor: next, updatedAt: sql`now()` })
@@ -241,9 +264,16 @@ export async function runRebuildPage(database: Database = db): Promise<RebuildPa
 /**
  * `cursor` is null before the worker's first run has created the cursor row.
  * `factsIncomplete` marks a plan-only start refused because the facts are not
- * whole yet; the cursor is left as it was.
+ * whole yet; the cursor is left as it was. `referralCutoff` is the cutoff in
+ * force once a start succeeds, and `referralCutoffSet` says this start set it.
  */
-export type RebuildStatus = { started: boolean; cursor: RebuildCursor | null; factsIncomplete?: true };
+export type RebuildStatus = {
+  started: boolean;
+  cursor: RebuildCursor | null;
+  factsIncomplete?: true;
+  referralCutoff?: Date;
+  referralCutoffSet?: boolean;
+};
 
 /** The facts are whole: no rebuild wants them, or one is already past its facts phase. */
 function factsAreComplete(cursor: RebuildCursor): boolean {
@@ -257,11 +287,12 @@ function factsAreComplete(cursor: RebuildCursor): boolean {
  * cursor yet; that run asks for the rebuild itself, and this call starts
  * nothing. A plan-only start over a `requested` rebuild or a facts walk is
  * refused: planning from partial facts would turn ledger writes back on with
- * nothing left to finish the facts.
+ * nothing left to finish the facts. A start that goes ahead sets the first
+ * referral cutoff when none is set (Route A, `referral-integration.md` 4).
  */
 export async function startContributionRebuild(
   database: Database,
-  options: { planOnly?: boolean } = {},
+  options: { planOnly?: boolean; now?: Date } = {},
 ): Promise<RebuildStatus> {
   return database.transaction(async (transaction) => {
     const [state] = await transaction
@@ -281,7 +312,13 @@ export async function startContributionRebuild(
       .update(contributionState)
       .set({ rebuildCursor, updatedAt: sql`now()` })
       .where(eq(contributionState.id, 1));
-    return { started: true, cursor: parseRebuildCursor(rebuildCursor) };
+    const referral = await initialiseReferralCutoff(transaction, options.now);
+    return {
+      started: true,
+      cursor: parseRebuildCursor(rebuildCursor),
+      referralCutoff: referral.cutoff,
+      referralCutoffSet: referral.initialised,
+    };
   });
 }
 

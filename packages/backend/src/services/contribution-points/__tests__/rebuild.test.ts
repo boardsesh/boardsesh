@@ -194,11 +194,24 @@ describe('contribution points rebuild', () => {
       await db.update(contributionState).set({ rebuildCursor: stored });
       const status = await startContributionRebuild(db, { planOnly: true });
       expect([status.started, status.factsIncomplete]).toEqual([false, true]);
-      expect((await db.select().from(contributionState))[0].rebuildCursor).toBe(stored);
+      // A refused start sets no referral cutoff either.
+      expect((await db.select().from(contributionState))[0]).toMatchObject({
+        rebuildCursor: stored,
+        referralCutoff: null,
+      });
     }
     await db.update(contributionState).set({ rebuildCursor: 'totals:' });
-    const restarted = await startContributionRebuild(db, { planOnly: true });
-    expect(restarted).toEqual({ started: true, cursor: { state: 'running', phase: 'plan', after: '' } });
+    const now = new Date('2026-11-20T10:42:00Z');
+    const restarted = await startContributionRebuild(db, { planOnly: true, now });
+    expect(restarted).toEqual({
+      started: true,
+      cursor: { state: 'running', phase: 'plan', after: '' },
+      referralCutoff: new Date('2026-11-20T10:00:00Z'),
+      referralCutoffSet: true,
+    });
+    // A second start keeps the first cutoff (Route A sets it only while NULL).
+    const again = await startContributionRebuild(db, { planOnly: true, now: new Date('2026-11-21T00:00:00Z') });
+    expect(again).toMatchObject({ referralCutoff: new Date('2026-11-20T10:00:00Z'), referralCutoffSet: false });
   });
 
   it('anonymises a closed account that only revoked rows still name', async () => {

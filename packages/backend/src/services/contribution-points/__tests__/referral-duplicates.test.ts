@@ -8,19 +8,40 @@
  *   so a new referral kind fails here until a migration widens the index;
  * - a restore or insert the index would refuse is skipped, never thrown, so a
  *   reassigned inviter cannot roll back a worker page (5.3);
- * - `contribution_override_events` accepts only the two audit actions.
+ * - `contribution_override_events` accepts only the two audit actions;
+ * - through the worker: a manual `referrer_id` move replans both inviters in
+ *   one page, a back-and-forth move with only one cohort key enqueued still
+ *   converges on one live row, and a replayed page or a double nudge writes
+ *   nothing (5.3).
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { eq, isNull, sql } from 'drizzle-orm';
-import { contributionOverrideEvents, contributionPoints, contributionTotals } from '@boardsesh/db/schema';
-import { CONTRIBUTION_KIND_FAMILIES, type DesiredRow, type ReferralKind } from '@boardsesh/contribution-points';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { and, eq, isNull, sql } from 'drizzle-orm';
+import { contributionOverrideEvents, contributionPoints, contributionTotals, referrals } from '@boardsesh/db/schema';
+import {
+  CONTRIBUTION_KIND_FAMILIES,
+  referralCohortGroupKey,
+  referralGroupKey,
+  type DesiredRow,
+  type ReferralKind,
+} from '@boardsesh/contribution-points';
 
 vi.mock('../../analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
 
 import { db } from '../../../db/client';
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { applyLedgerPlan } from '../apply';
+import { enqueueContributionReplan } from '../enqueue';
+import { runContributionPage } from '../tail';
 import { resetLedger, seedAccountsAndClimbs, SENDER, SETTERS } from './fixtures';
+import {
+  EQ_CROWD,
+  EQ_USERS,
+  expectLedgerMatchesPlanners,
+  resetEquivalenceWorld,
+  runWorker,
+  useScriptClock,
+} from './harness';
+import { performReferralStep } from './scripted/referral-actions';
 
 const [INVITER_A, INVITER_B] = SETTERS;
 const INVITEE = SENDER;
@@ -184,5 +205,87 @@ describe('the override audit', () => {
       db.insert(contributionOverrideEvents).values({ ...event, action: 'deleted' as 'vetoed' }),
     ).rejects.toMatchObject({ cause: { code: '23514', constraint_name: 'contribution_override_events_action_check' } });
     expect(await db.select().from(contributionOverrideEvents)).toHaveLength(2);
+  });
+});
+
+describe('a reassigned inviter through the worker', () => {
+  const [FROM, TO] = EQ_USERS;
+  const [MOVED] = EQ_CROWD;
+  const ACTIVATION: ReferralKind = 'community_referral_activation';
+  const MONTH = '2026-03';
+
+  async function liveHolders(): Promise<string[]> {
+    const rows = await db
+      .select({ userId: contributionPoints.userId })
+      .from(contributionPoints)
+      .where(and(eq(contributionPoints.sourceId, MOVED), isNull(contributionPoints.revokedAt)));
+    return rows.map((row) => row.userId);
+  }
+
+  /** The manual SQL an operator might run: no hook, so nothing is enqueued. */
+  async function moveTo(inviterId: string): Promise<void> {
+    await db.update(referrals).set({ referrerId: inviterId }).where(eq(referrals.userId, MOVED));
+  }
+
+  async function enqueue(keys: string[]): Promise<void> {
+    await db.transaction((tx) => enqueueContributionReplan(tx, keys, 'test'));
+  }
+
+  beforeEach(async () => {
+    useScriptClock();
+    await resetEquivalenceWorld();
+    await performReferralStep({ kind: 'initCutoff' });
+    await performReferralStep({ kind: 'invite', inviteeId: MOVED, inviterId: FROM });
+    await performReferralStep({ kind: 'activate', inviteeId: MOVED, activated: true });
+    vi.setSystemTime(new Date(Date.now() + 8 * 24 * 60 * 60 * 1000));
+    await runWorker();
+    expect(await liveHolders()).toEqual([FROM]);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('moves the rows in one page after a manual move and its referral key', async () => {
+    await moveTo(TO);
+    await enqueue([referralGroupKey(MOVED)]);
+    const page = await runContributionPage(db);
+    expect(page).toMatchObject({ inserted: 1, revoked: 1 });
+    expect(await liveHolders()).toEqual([TO]);
+    const [revoked] = await db
+      .select()
+      .from(contributionPoints)
+      .where(and(eq(contributionPoints.userId, FROM), eq(contributionPoints.kind, ACTIVATION)));
+    expect(revoked?.revokeReason).toBe('invite_removed');
+    await expectLedgerMatchesPlanners();
+  });
+
+  it('converges on one live row after A -> B -> A -> B with only the new cohort key enqueued', async () => {
+    await moveTo(TO);
+    await enqueue([referralGroupKey(MOVED)]);
+    await runWorker();
+    await moveTo(FROM);
+    await enqueue([referralGroupKey(MOVED)]);
+    await runWorker();
+    expect(await liveHolders()).toEqual([FROM]);
+    // B holds a revoked exact match; only B's cohort is enqueued, so the closure must bring in A's.
+    await moveTo(TO);
+    await enqueue([referralCohortGroupKey(TO, MONTH)]);
+    const page = await runContributionPage(db);
+    expect(page).toMatchObject({ restored: 1, revoked: 1 });
+    expect(await liveHolders()).toEqual([TO]);
+    await expectLedgerMatchesPlanners();
+  });
+
+  it('writes nothing on a replayed page or a double nudge', async () => {
+    const keys = [referralGroupKey(MOVED), referralCohortGroupKey(FROM, MONTH)];
+    for (let replay = 0; replay < 2; replay++) {
+      await enqueue(keys);
+      await enqueue(keys);
+      const page = await runContributionPage(db);
+      expect(page).toMatchObject({ inserted: 0, revoked: 0, superseded: 0, restored: 0 });
+    }
+    expect(await liveHolders()).toEqual([FROM]);
+    await expectLedgerMatchesPlanners();
   });
 });

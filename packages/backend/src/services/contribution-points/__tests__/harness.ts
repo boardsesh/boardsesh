@@ -18,6 +18,11 @@
  * 3. a rebuild into emptied facts, ledger and totals gives the same live rows
  *    and the same totals;
  * 4. no row names a deleted account or a deleted tick.
+ *
+ * Invites (`referral-integration.md` 11.2) are planned in the same checks:
+ * the oracle adds `planReferralRows` over every `referrals` row against the
+ * stored cutoff, and the reset clears Codex's referral tables (test database
+ * only). Their actions live in scripted/referral-actions.ts.
  */
 import { expect, vi } from 'vite-plus/test';
 import { asc, inArray, isNull, sql } from 'drizzle-orm';
@@ -36,6 +41,14 @@ import {
   contributionState,
   contributionTickFacts,
   contributionTotals,
+  referralAccounts,
+  referralAlerts,
+  referralBonuses,
+  referralDeals,
+  referralNames,
+  referralProgress,
+  referralReviews,
+  referrals,
   users,
 } from '@boardsesh/db/schema';
 import {
@@ -43,6 +56,7 @@ import {
   planBetaRows,
   planClimbingRows,
   planRatingRows,
+  planReferralRows,
   planSettingRows,
   type DesiredRow,
 } from '@boardsesh/contribution-points';
@@ -53,6 +67,8 @@ import { uniqueRefs, uniqueTicks } from '../closures';
 import { createFactReader } from '../fact-reader';
 import { createGradeReader } from '../grade-reader';
 import { readContributionRebuild, startContributionRebuild } from '../rebuild';
+import { readReferralCutoff } from '../referral-cutoff';
+import { readReferralFacts } from '../referral-facts';
 import { runContributionPoints, type ContributionRunSummary } from '../worker';
 import { INJECTED_FAILURE } from './failure-injection';
 import { nameTestGrades } from './fixtures';
@@ -72,7 +88,9 @@ export const EQ_CATALOG_CLIMB = 'eq-catalog-1';
 /** Catalogue climbs a script points at each other: `a` at `x`, and `x` at a canonical climb. */
 export const EQ_ALIAS_CLIMBS = ['eq-alias-a', 'eq-alias-x'] as const;
 const CATALOG_CLIMBS: readonly string[] = [EQ_CATALOG_CLIMB, ...EQ_ALIAS_CLIMBS];
-const ALL_USERS = [...EQ_USERS, ...EQ_CROWD];
+/** The admin a script's vetoes and deal exclusions name; it earns nothing. */
+export const EQ_ADMIN = 'eq-admin';
+const ALL_USERS = [...EQ_USERS, ...EQ_CROWD, EQ_ADMIN];
 const ALL_CLIMBS = [...EQ_CLIMBS, ...EQ_CAP_CLIMBS, ...CATALOG_CLIMBS];
 /** A Monday, so a script's first week starts with it. */
 export const SCRIPT_START = new Date('2026-03-02T09:00:00Z');
@@ -144,6 +162,15 @@ export async function resetEquivalenceWorld(): Promise<void> {
     contributionState,
     contributionOverrides,
     contributionOverrideEvents,
+    // Codex's referral tables, in foreign-key order (test database only).
+    referralReviews,
+    referralBonuses,
+    referrals,
+    referralDeals,
+    referralAlerts,
+    referralProgress,
+    referralNames,
+    referralAccounts,
   ]) {
     await db.delete(table);
   }
@@ -197,11 +224,14 @@ export function withSessionTimeZone(timeZone: string): Database {
 }
 
 /** Run the worker to the end, rerunning after an injected failure as the job queue's retry would. */
-export async function runWorker(database: Database = db): Promise<ContributionRunSummary> {
+export async function runWorker(
+  database: Database = db,
+  options: { contributorsEnabled?: boolean } = {},
+): Promise<ContributionRunSummary> {
   await waitForLogbookFeedHorizon();
   for (let attempt = 0; ; attempt++) {
     try {
-      return await runContributionPoints({ environment: {}, database });
+      return await runContributionPoints({ environment: {}, database, ...options });
     } catch (error) {
       if (!(error instanceof Error) || error.message !== INJECTED_FAILURE || attempt >= 20) {
         throw error;
@@ -256,11 +286,20 @@ async function plannedOverAllFacts(): Promise<ComparedRow[]> {
       overrides: await reader.overrides(),
     };
     const betas = await createBetaReader(transaction).betasOnClimbs(climbRefs);
+    const inviters = await transaction.selectDistinct({ userId: referrals.referrerId }).from(referrals);
     const rows = [
       ...planClimbingRows(facts),
       ...planRatingRows(facts),
       ...planSettingRows(facts),
       ...planBetaRows({ ...facts, betas }),
+      ...planReferralRows({
+        referrals: await readReferralFacts(
+          transaction,
+          inviters.map((row) => row.userId),
+        ),
+        referralCutoff: await readReferralCutoff(transaction),
+        overrides: facts.overrides,
+      }),
     ];
     return sortCompared(rows.map(compared));
   });

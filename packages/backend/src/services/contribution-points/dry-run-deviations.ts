@@ -396,10 +396,7 @@ export function createDeviationAccumulator() {
       },
       notMeasured: {
         D3: 'capped weeks whose kept set differs: needs a replan binned by climbed_at',
-        D8: 'referral slots under each activation definition: no referral planner until PR 8',
-        D9: 'inviters with hidden referral points: no referral planner until PR 8',
         D11: 'NaN catalogue fallbacks: the grade reader drops them before planning',
-        referralSlots: 'no referral planner until PR 8',
         gradeBucketChurn: 'needs two replica days: compare the first-send grade bonuses of two dry runs',
       },
     };

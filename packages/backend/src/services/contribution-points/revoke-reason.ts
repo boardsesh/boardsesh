@@ -6,7 +6,10 @@
  *
  * The first cause that applies wins: the climb's state, then the account,
  * then the causing send, then (for beta) the video. Anything else, such as a
- * cap, a rank or a first send that moved, is `corrected`.
+ * cap, a rank or a first send that moved, is `corrected`. An invite row is
+ * always `invite_removed`, whatever took it (an exclusion, a veto, a deleted
+ * invitee or a moved invite): the earner sees "Invite no longer counts", and
+ * the reason must not say which (`referral-integration.md` 8.3).
  */
 import {
   isBetaVisible,
@@ -37,6 +40,9 @@ function climbReason(climb: ClimbFact | undefined): ContributionRevokeReason | n
 }
 
 export function revokeReasonFor(row: ExistingRow, context: RevokeContext): ContributionRevokeReason {
+  if (kindFamilyOf(row.kind) === 'referral') {
+    return 'invite_removed';
+  }
   if (row.boardType !== null && row.climbUuid !== null) {
     const reason = climbReason(
       context.climbsByKey.get(climbKeyOf({ boardType: row.boardType, climbUuid: row.climbUuid })),
