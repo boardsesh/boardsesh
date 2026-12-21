@@ -99,9 +99,18 @@ function encodeGymBoards(boards: readonly GymMapBoardRow[], typeIndexByName: Rea
   return encoded;
 }
 
+/**
+ * A person listed it and gave no address, so it may be their home. Its pin
+ * leaves at 2 dp (about a kilometre) whatever its boards: making a board
+ * private, or adding a second one, must never sharpen it.
+ */
+function hasRoundedPin(gym: GymMapGymRow): boolean {
+  return gym.personListed && !gym.address?.trim();
+}
+
 function gymFlags(gym: GymMapGymRow, listedBoardCount: number, approximate: boolean): number {
-  const climberListed = gym.personListed && !gym.runByGym;
-  const homeWall = climberListed && !gym.address?.trim() && listedBoardCount === 1;
+  // The label keeps the narrower one-board rule; the rounding above does not depend on it.
+  const homeWall = hasRoundedPin(gym) && !gym.runByGym && listedBoardCount === 1;
   return (
     (gym.runByGym ? GymSnapshotFlag.RUN_BY_GYM : 0) |
     (homeWall ? GymSnapshotFlag.HOME_WALL : 0) |
@@ -114,9 +123,9 @@ function gymFlags(gym: GymMapGymRow, listedBoardCount: number, approximate: bool
  * Build snapshot v1 from the rows `loadGymMapRows` read. Pure: the caller
  * passes the anonymous board visibility and the build time.
  *
- * The home-wall rule counts every board an anonymous visitor may see listed at
+ * The home-wall label counts every board an anonymous visitor may see listed at
  * the gym, spray and gated types included, so it describes the place rather
- * than this file's filters.
+ * than this file's filters. The 2 dp rounding does not count boards at all.
  */
 export function encodeGymMapSnapshot(input: {
   gyms: readonly GymMapGymRow[];
@@ -126,10 +135,14 @@ export function encodeGymMapSnapshot(input: {
 }): GymSnapshotV1 {
   const boardsByGym = groupBoardsByGym(input.boards);
 
+  // Rounded pins stay out of the count, and never carry APPROXIMATE: a flag on
+  // a precise neighbour would otherwise place the listing within about 11 m.
   const gymsPerCell = new Map<string, number>();
   for (const gym of input.gyms) {
-    const cell = approximateCellKey(gym);
-    gymsPerCell.set(cell, (gymsPerCell.get(cell) ?? 0) + 1);
+    if (!hasRoundedPin(gym)) {
+      const cell = approximateCellKey(gym);
+      gymsPerCell.set(cell, (gymsPerCell.get(cell) ?? 0) + 1);
+    }
   }
 
   const finderBoardsByGym = new Map<number, GymMapBoardRow[]>();
@@ -148,11 +161,10 @@ export function encodeGymMapSnapshot(input: {
     const flags = gymFlags(
       gym,
       boardsByGym.get(gym.id)?.length ?? 0,
-      (gymsPerCell.get(approximateCellKey(gym)) ?? 0) > 1,
+      !hasRoundedPin(gym) && (gymsPerCell.get(approximateCellKey(gym)) ?? 0) > 1,
     );
-    // A home wall's pin is rounded here, before it leaves the server: 2 dp is
-    // about a kilometre, so the file never says which house it is.
-    const decimals = flags & GymSnapshotFlag.HOME_WALL ? 2 : 5;
+    // Rounded here, before it leaves the server, so this file never says which house it is.
+    const decimals = hasRoundedPin(gym) ? 2 : 5;
     const point = { latitude: gym.latitude, longitude: gym.longitude };
     return {
       slug: gym.slug,

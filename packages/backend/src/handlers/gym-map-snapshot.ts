@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { getGymMapSnapshot, type EncodedGymMapSnapshot } from '../lib/gym-map-snapshot/cache';
-import { getPublicClientIp } from '../utils/client-ip';
+import { getTrustedClientIp } from '../utils/client-ip';
 import { logger } from '../utils/logger';
 import { RateLimitError } from '../utils/rate-limiter';
 import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
@@ -12,7 +12,7 @@ import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
  *
  * Browsers keep it 5 minutes, Cloudflare 15 (then serves it stale for up to an
  * hour while it refetches), and this process rebuilds it at most every 5
- * minutes. Edits therefore show within about 15 minutes; there is no purge.
+ * minutes. Edits therefore show within about 25 minutes; there is no purge.
  */
 
 export const GYM_MAP_SNAPSHOT_CACHE_CONTROL = 'public, max-age=300, s-maxage=900, stale-while-revalidate=3600';
@@ -49,18 +49,21 @@ export function acceptsGzip(acceptEncoding: string | undefined): boolean {
   });
 }
 
+const opaqueTag = (tag: string): string => tag.trim().replace(/^W\//, '');
+
 /**
- * If-None-Match uses the weak comparison (RFC 9110 §13.1.2): Cloudflare turns
- * our strong ETag into `W/"…"` when it recompresses, and either coding's tag
- * names the same content.
+ * If-None-Match uses the weak comparison (RFC 9110 §13.1.2): our ETags are
+ * weak, a client may send either form back, and either coding's tag names the
+ * same content.
  */
 export function matchesIfNoneMatch(header: string | undefined, snapshot: EncodedGymMapSnapshot): boolean {
   if (!header) {
     return false;
   }
+  const known = new Set([opaqueTag(snapshot.etag), opaqueTag(snapshot.gzipEtag)]);
   return header.split(',').some((candidate) => {
-    const tag = candidate.trim().replace(/^W\//, '');
-    return tag === '*' || tag === snapshot.etag || tag === snapshot.gzipEtag;
+    const tag = opaqueTag(candidate);
+    return tag === '*' || known.has(tag);
   });
 }
 
@@ -79,7 +82,7 @@ export async function handleGymMapSnapshot(req: IncomingMessage, res: ServerResp
   }
 
   try {
-    await checkRateLimitRedis(getPublicClientIp(req), 'gym-map-snapshot', RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS);
+    await checkRateLimitRedis(getTrustedClientIp(req), 'gym-map-snapshot', RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS);
     await checkRateLimitRedis(
       req.socket.remoteAddress || 'unknown',
       'gym-map-snapshot-peer',

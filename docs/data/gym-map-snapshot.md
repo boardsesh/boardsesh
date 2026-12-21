@@ -65,7 +65,7 @@ never kept by Cloudflare or a browser.
 | Field | Rule |
 |---|---|
 | `slug`, `name` | As stored. |
-| `lat`, `lng` | 5 dp. A home wall is rounded to 2 dp (about 1 km) on the server before encoding. |
+| `lat`, `lng` | 5 dp. A listing a person made (owner not the system user) with no address is rounded to 2 dp (about 1 km) on the server before encoding, whatever its boards. It may be someone's home, and making a board private or adding a second one must never sharpen the pin. |
 | `cc` | ISO 3166-1 alpha-2 from the address, or null. See below. |
 | `locality` | At most 40 characters from the address, or null. See below. |
 | `flags` | Bit set, see below. |
@@ -76,8 +76,8 @@ never kept by Cloudflare or a browser.
 | Bit | Name | Set when |
 |---|---|---|
 | 1 | `RUN_BY_GYM` | The listing state is `RUN_BY_GYM`: the owner holds an approved claim or a staff hand-over. |
-| 2 | `HOME_WALL` | Climber-listed (person owner, not run by the gym), no address, and exactly one listed board. Every listed board counts, spray and gated types included, so the flag describes the place rather than this file's filters. |
-| 4 | `APPROXIMATE` | Another gym in the file has the same coordinates rounded to 4 dp (about 11 m): pins the sync dropped on a city centre or on each other. |
+| 2 | `HOME_WALL` | Climber-listed (person owner, not run by the gym), no address, and exactly one listed board. Every listed board counts, spray and gated types included, so the flag describes the place rather than this file's filters. A label only: the 2 dp rounding above does not depend on it. |
+| 4 | `APPROXIMATE` | Another gym in the file has the same coordinates rounded to 4 dp (about 11 m): pins the sync dropped on a city centre or on each other. Rounded (2 dp) listings never carry it and are left out of the count, so a flag on a precise neighbour cannot point at one. |
 | 8 | `HAS_WEBSITE` | The gym has a non-empty website. |
 
 ### Locality and country
@@ -87,7 +87,7 @@ Synced gyms store `address1, city, country`; Kilter sends the country as a code
 text.
 
 - **`locality`**: split the address on commas, drop the first part of a multi-part address (it is the street line in every format we write), drop every part containing a digit (house and unit numbers, postcodes), and keep the last two parts left. Too long: the last part alone, cut to 40 characters. Nothing left: null. A two-part `city, country` therefore reads as just the country.
-- **`cc`**: read from the last address part, with digits removed. A US state code (`CO 80301`) or US state name inside the US bounding box gives `US`; the same for Canadian provinces and Australian states. Otherwise a two-letter ISO code, an English country name (CLDR, through `Intl.DisplayNames`) or a common alias (`USA`, `UK`, `England`, `Deutschland`, …). Georgia inside the US box is the state. Deprecated and reserved codes (`UK`, `EU`, `YU`, `ZZ`, …) give null. No reverse geocoding: a gym without an address, every home wall included, has `cc: null`.
+- **`cc`**: read from the last address part, with digits removed. A US state code (`CO 80301`) or US state name inside the US bounding box gives `US`; the same for Canadian provinces and Australian states. Otherwise a two-letter ISO code, an English country name (CLDR, through `Intl.DisplayNames`) or a common alias (`USA`, `UK`, `England`, `Deutschland`, …). Georgia inside the US box is the state. Deprecated and reserved codes (`UK`, `EU`, `YU`, `ZZ`, …) give null. No reverse geocoding: a gym without an address has `cc: null`. That is most synced MoonBoard listings, which store no address, and every rounded listing. A client that groups by country needs a fallback for them.
 
 ### Board entries and `src`
 
@@ -130,22 +130,25 @@ Known gaps:
 ## What it never holds
 
 No uuids, owner ids or names, member, follower or user counts, ticks or other
-activity, street addresses, board serials or set ids. Home-wall pins never
-leave the server at more than 2 dp.
+activity, street addresses, board serials or set ids. This file never carries
+the pin of an addressless person listing at more than 2 dp.
 
 ## Caching
 
 - **Process**: one build per 5 minutes per backend instance, shared by concurrent requests (`singleFlight`). A failed build is not kept; the request gets 503 with `Retry-After: 30` and `no-store`.
-- **ETag**: strong, a SHA-256 of the JSON, with a `-gz` suffix for the gzipped body. A rebuild with unchanged content keeps the old bytes, `generatedAt` and ETags, so revalidation keeps answering 304. `If-None-Match` uses the weak comparison, because Cloudflare weakens the tag when it recompresses.
+- **ETag**: weak, a SHA-256 of the content without `generatedAt`, with a `-gz` suffix for the gzipped body. Every replica and every restart names unchanged content the same way, so revalidation answers 304 across deploys; the bytes differ only in `generatedAt`, which is why the tag is weak. A rebuild with unchanged content also keeps the process's old bytes and `generatedAt`. `If-None-Match` uses the weak comparison.
 - **Response**: `Cache-Control: public, max-age=300, s-maxage=900, stale-while-revalidate=3600`, `Vary: Accept-Encoding`, gzip when the client accepts it (the backend has no compression middleware, so the handler compresses once per build). `Access-Control-Allow-Origin: *` and never credentials.
 - **Edge**: the og cache rule's expression also matches `/gyms/map/` on the ws host and honours the origin's headers. It shares the og rule's slot because the Free plan's ten cache rules are taken. CI applies it with `vp run cf:apply -- --apply` when the merge to main touches `infra/cloudflare/`.
-- **Rate limit**: 120 requests a minute per client IP and 600 per socket peer, the same as the board-geometry route.
+- **Rate limit**: 120 requests a minute per client (`getTrustedClientIp`, which only believes `cf-connecting-ip` from a verified edge) and 600 per socket peer, the same as the board-geometry route.
 
 ## Invalidation
 
-TTL only. Nothing purges the file when a gym or board changes. An edit shows
-within about 15 minutes (5 in the process plus up to 15 at the edge, which may
-serve the old copy for another hour while it refetches in the background).
+TTL only. Nothing purges the file when a gym or board changes. Under steady
+traffic an edit reaches a viewer within about 25 minutes: up to 5 in the
+process memo, 15 at the edge (`s-maxage`) and 5 in the browser (`max-age`).
+`stale-while-revalidate` adds one more stale answer: the first request after a
+copy expires still gets the old file while Cloudflare or the browser refetches
+it, so a viewer who comes back after a quiet hour sees the old file once.
 
 ## Size
 
