@@ -525,5 +525,100 @@
       "cancel": "取消",
       "done": "品牌设置已重置。"
     }
+  },
+  "comp": {
+    "climberStandIn": "选手 {{number}}",
+    "place_ordinal_one": "第{{count}}名",
+    "place_ordinal_two": "第{{count}}名",
+    "place_ordinal_few": "第{{count}}名",
+    "place_ordinal_other": "第{{count}}名",
+    "livesLeft": "剩余 {{left}}/{{total}} 条命",
+    "status": {
+      "boardOpen": "训练板开放",
+      "startingSoon": "即将开始",
+      "climbLive": "线路 {{number}} · 进行中",
+      "climbDone": "线路 {{number}} 结束",
+      "break": "短暂休息",
+      "finished": "已结束",
+      "thanksForComing": "感谢到场"
+    },
+    "heading": {
+      "results": "成绩"
+    },
+    "leadUp": {
+      "title": "{{board}} 比赛",
+      "doors": "{{date}} · {{time}} 开门",
+      "scan": "扫码查看比赛页面"
+    },
+    "schedule": {
+      "title": "今天",
+      "here": "{{checkedIn}}/{{total}} 已到",
+      "onNow": "进行中",
+      "done": "已完成",
+      "timesMove": "时间会顺延：某个组别超时，下一组就晚点开始。本屏幕会自动更新。"
+    },
+    "doors": {
+      "untilCalled": "在叫到{{category}}前（约 {{time}}）随便爬",
+      "untilCalledNoTime": "在叫到{{category}}前随便爬",
+      "untilNext": "在叫到下一组前随便爬"
+    },
+    "starting": {
+      "label": "请到训练板前",
+      "firstUp": "第一位：{{name}}",
+      "rules_one": "{{angle}}° · {{count}} 条命 · 失败一条线路，扣一条命",
+      "rules_other": "{{angle}}° · {{count}} 条命 · 失败一条线路，扣一条命",
+      "startsAt": "{{division}}从线路 {{number}} 开始",
+      "joinsAt": "{{division}}从线路 {{number}} 加入",
+      "runningOrder": "出场顺序"
+    },
+    "climb": {
+      "meta": "{{angle}}° · 线路 {{number}}",
+      "mirrored": "镜像",
+      "unnamed": "未命名线路",
+      "nextSoon": "下一条线路即将开始"
+    },
+    "field": {
+      "stillIn": "{{division}} · 还剩 {{number}} 人",
+      "joinsAt": "从线路 {{number}} 加入",
+      "out": "淘汰",
+      "more": "另有 {{number}} 人",
+      "onMat": "在垫子上",
+      "through": "通过本线路"
+    },
+    "upNow": {
+      "label": "当前",
+      "attempt": "第 {{number}} 次尝试",
+      "next": "下一位",
+      "then": "再下一位"
+    },
+    "call": {
+      "sent": "完攀",
+      "throughTo": "晋级线路 {{number}}",
+      "toppedAll": "全部完攀",
+      "lifeLost": "失去一命",
+      "livesLeft_one": "剩 {{count}} 条命",
+      "livesLeft_other": "剩 {{count}} 条命",
+      "out": "淘汰",
+      "reached": "{{place}} · 爬到 {{grade}}",
+      "winner": "冠军",
+      "lastOneIn": "最后留下",
+      "lastOneInTopped": "最后留下 · 完攀 {{grade}}"
+    },
+    "break": {
+      "backAt": "线路 {{number}} 继续"
+    },
+    "finished": {
+      "next": "{{category}}（{{angle}}°）约 {{time}} 开始",
+      "nextNoTime": "下一组：{{category}}（{{angle}}°）",
+      "lastCategory": "这是最后一组"
+    },
+    "results": {
+      "title": "全部成绩，逐条线路",
+      "scan": "扫码查看完整比赛"
+    },
+    "qr": {
+      "followLive": "实时关注",
+      "fullResults": "完整成绩"
+    }
   }
 }

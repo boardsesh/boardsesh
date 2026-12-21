@@ -525,5 +525,100 @@
       "cancel": "Annulla",
       "done": "Brand ripristinato."
     }
+  },
+  "comp": {
+    "climberStandIn": "Climber {{number}}",
+    "place_ordinal_one": "{{count}}º",
+    "place_ordinal_two": "{{count}}º",
+    "place_ordinal_few": "{{count}}º",
+    "place_ordinal_other": "{{count}}º",
+    "livesLeft": "{{left}} su {{total}} vite rimaste",
+    "status": {
+      "boardOpen": "Pannello aperto",
+      "startingSoon": "Si parte a breve",
+      "climbLive": "Blocco {{number}} · in diretta",
+      "climbDone": "Blocco {{number}} finito",
+      "break": "Pausa breve",
+      "finished": "Finita",
+      "thanksForComing": "Grazie di essere venuti"
+    },
+    "heading": {
+      "results": "Risultati"
+    },
+    "leadUp": {
+      "title": "Gara sul {{board}}",
+      "doors": "{{date}} · porte {{time}}",
+      "scan": "Inquadra per la pagina della gara"
+    },
+    "schedule": {
+      "title": "Oggi",
+      "here": "{{checkedIn}} su {{total}} presenti",
+      "onNow": "In corso",
+      "done": "Fatto",
+      "timesMove": "Gli orari cambiano: se una categoria va lunga, la prossima parte più tardi. Questo schermo si aggiorna da solo."
+    },
+    "doors": {
+      "untilCalled": "Arrampica libero finché non chiamano {{category}} (~{{time}})",
+      "untilCalledNoTime": "Arrampica libero finché non chiamano {{category}}",
+      "untilNext": "Arrampica libero finché non chiamano la prossima categoria"
+    },
+    "starting": {
+      "label": "Climber al pannello",
+      "firstUp": "Per primo: {{name}}",
+      "rules_one": "{{angle}}° · {{count}} vita · blocco sbagliato, vita persa",
+      "rules_other": "{{angle}}° · {{count}} vite · blocco sbagliato, vita persa",
+      "startsAt": "{{division}} partono dal blocco {{number}}",
+      "joinsAt": "{{division}} entrano al blocco {{number}}",
+      "runningOrder": "Ordine di partenza"
+    },
+    "climb": {
+      "meta": "{{angle}}° · blocco {{number}}",
+      "mirrored": "specchiato",
+      "unnamed": "Blocco senza nome",
+      "nextSoon": "Prossimo blocco in arrivo"
+    },
+    "field": {
+      "stillIn": "{{division}} · {{number}} ancora in gara",
+      "joinsAt": "Entra al blocco {{number}}",
+      "out": "Fuori",
+      "more": "+ {{number}} altri",
+      "onMat": "Sul materasso",
+      "through": "Passano questo blocco"
+    },
+    "upNow": {
+      "label": "In scena",
+      "attempt": "Tentativo {{number}}",
+      "next": "Prossimo",
+      "then": "Poi"
+    },
+    "call": {
+      "sent": "Chiuso",
+      "throughTo": "Passa al blocco {{number}}",
+      "toppedAll": "Tutti i blocchi chiusi",
+      "lifeLost": "Vita persa",
+      "livesLeft_one": "Resta {{count}} vita",
+      "livesLeft_other": "Restano {{count}} vite",
+      "out": "Fuori",
+      "reached": "{{place}} · fino a {{grade}}",
+      "winner": "Vincitore",
+      "lastOneIn": "Ultimo in gara",
+      "lastOneInTopped": "Ultimo in gara · {{grade}} chiuso"
+    },
+    "break": {
+      "backAt": "Si riparte dal blocco {{number}}"
+    },
+    "finished": {
+      "next": "{{category}} ({{angle}}°) alle ~{{time}}",
+      "nextNoTime": "Prossima: {{category}} ({{angle}}°)",
+      "lastCategory": "Era l'ultima categoria"
+    },
+    "results": {
+      "title": "Tutti i risultati, blocco per blocco",
+      "scan": "Inquadra per vedere tutta la gara"
+    },
+    "qr": {
+      "followLive": "Segui in diretta",
+      "fullResults": "Risultati completi"
+    }
   }
 }

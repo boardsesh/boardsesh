@@ -1,0 +1,255 @@
+/* The field panel. Widths, row heights, line heights and the row chrome in em
+ * mirror COMP_FIELD_GEOMETRY in @boardsesh/kiosk (comp-field.ts), which picks
+ * the name size from them: change both together. 1 --comp-u = 1vh at 16:9. */
+
+.columns {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: calc(var(--comp-u) * 3);
+  min-height: 0;
+  min-width: 0;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 1);
+  min-height: 0;
+  min-width: 0;
+}
+
+.columnHeading {
+  flex-shrink: 0;
+  margin: 0;
+  padding-bottom: calc(var(--comp-u) * 0.6);
+  border-bottom: 1px solid var(--kiosk-border);
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 700;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--kiosk-accent-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* columnRowsHeightVh 44, columnLineHeight 1.2. Heading (5.4) + rows (44) +
+ * OUT line and two rows (15.2) + gaps fit the 67vh main area. */
+.rows {
+  height: calc(var(--comp-u) * 44);
+  line-height: 1.2;
+}
+
+.rows,
+.finalRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.size10 {
+  font-size: calc(var(--comp-u) * 10);
+}
+
+.size8 {
+  font-size: calc(var(--comp-u) * 8);
+}
+
+.size6 {
+  font-size: calc(var(--comp-u) * 6);
+}
+
+.size5 {
+  font-size: calc(var(--comp-u) * 5);
+}
+
+.size4 {
+  font-size: calc(var(--comp-u) * 4);
+}
+
+/* rowChromeEm 1.7: a 0.9em marker plus two 0.4em gaps. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.rowOnMat .name {
+  color: var(--kiosk-accent-text);
+}
+
+.marker {
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 0.9em;
+  height: 0.9em;
+}
+
+.marker svg {
+  width: 100%;
+  height: 100%;
+}
+
+.markerOnMat {
+  color: var(--kiosk-accent-text);
+}
+
+.markerThrough {
+  color: var(--color-success);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.more {
+  padding-left: 1.3em;
+  font-size: 0.7em;
+  font-weight: 600;
+  color: var(--kiosk-text-muted);
+}
+
+.outBlock {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.4);
+  min-width: 0;
+  font-size: calc(var(--comp-u) * 4);
+}
+
+.outHeadingLine {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: calc(var(--comp-u) * 2);
+  line-height: 1.2;
+}
+
+.outHeading {
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-error);
+}
+
+.outRows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.outRow {
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr) auto;
+  gap: 0.5em;
+  align-items: baseline;
+  line-height: 1.2;
+  color: var(--kiosk-text-muted);
+}
+
+.outPlace {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.outName {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.outGrade {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.outMore {
+  color: var(--kiosk-text-muted);
+  white-space: nowrap;
+}
+
+/* A climber who just went out slides in at the top of OUT, once. */
+.justOut {
+  animation: comp-out-enter 600ms var(--ease-emphasized) both;
+}
+
+@keyframes comp-out-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-0.6em);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .justOut {
+    animation: none;
+  }
+}
+
+/* Four or fewer left: one wide column at crowd size (finalLineHeight 1.05). */
+.final {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: calc(var(--comp-u) * 2);
+  min-height: 0;
+  min-width: 0;
+}
+
+.finalGroups {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 1.5);
+  min-height: 0;
+}
+
+.finalGroup {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.6);
+  min-width: 0;
+}
+
+.finalRows {
+  line-height: 1.05;
+}
+
+.finalOut {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.6);
+  font-size: calc(var(--comp-u) * 4);
+}
+
+.finalOutLine {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  gap: calc(var(--comp-u) * 2);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.finalOutEntry {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  color: var(--kiosk-text-muted);
+}

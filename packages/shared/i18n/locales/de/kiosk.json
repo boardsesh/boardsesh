@@ -525,5 +525,100 @@
       "cancel": "Abbrechen",
       "done": "Branding zurückgesetzt."
     }
+  },
+  "comp": {
+    "climberStandIn": "Kletterer*in {{number}}",
+    "place_ordinal_one": "{{count}}.",
+    "place_ordinal_two": "{{count}}.",
+    "place_ordinal_few": "{{count}}.",
+    "place_ordinal_other": "{{count}}.",
+    "livesLeft": "{{left}} von {{total}} Leben übrig",
+    "status": {
+      "boardOpen": "Board offen",
+      "startingSoon": "Gleich geht's los",
+      "climbLive": "Boulder {{number}} · live",
+      "climbDone": "Boulder {{number}} vorbei",
+      "break": "Kurze Pause",
+      "finished": "Beendet",
+      "thanksForComing": "Danke fürs Kommen"
+    },
+    "heading": {
+      "results": "Ergebnisse"
+    },
+    "leadUp": {
+      "title": "Wettkampf am {{board}}",
+      "doors": "{{date}} · Einlass {{time}}",
+      "scan": "Scannen für die Wettkampfseite"
+    },
+    "schedule": {
+      "title": "Heute",
+      "here": "{{checkedIn}} von {{total}} da",
+      "onNow": "Läuft",
+      "done": "Fertig",
+      "timesMove": "Die Zeiten verschieben sich: Wenn eine Kategorie länger dauert, startet die nächste später. Dieser Bildschirm bleibt aktuell."
+    },
+    "doors": {
+      "untilCalled": "Klettere frei, bis {{category}} aufgerufen wird (~{{time}})",
+      "untilCalledNoTime": "Klettere frei, bis {{category}} aufgerufen wird",
+      "untilNext": "Klettere frei, bis die nächste Kategorie aufgerufen wird"
+    },
+    "starting": {
+      "label": "Kletterer*innen ans Board",
+      "firstUp": "Zuerst dran: {{name}}",
+      "rules_one": "{{angle}}° · {{count}} Leben · Boulder verpasst, Leben weg",
+      "rules_other": "{{angle}}° · {{count}} Leben · Boulder verpasst, Leben weg",
+      "startsAt": "{{division}} starten bei Boulder {{number}}",
+      "joinsAt": "{{division}} steigen bei Boulder {{number}} ein",
+      "runningOrder": "Startreihenfolge"
+    },
+    "climb": {
+      "meta": "{{angle}}° · Boulder {{number}}",
+      "mirrored": "gespiegelt",
+      "unnamed": "Boulder ohne Namen",
+      "nextSoon": "Nächster Boulder gleich"
+    },
+    "field": {
+      "stillIn": "{{division}} · {{number}} noch dabei",
+      "joinsAt": "Steigt bei Boulder {{number}} ein",
+      "out": "Raus",
+      "more": "+ {{number}} weitere",
+      "onMat": "Auf der Matte",
+      "through": "Weiter nach diesem Boulder"
+    },
+    "upNow": {
+      "label": "Jetzt dran",
+      "attempt": "Versuch {{number}}",
+      "next": "Als Nächstes",
+      "then": "Danach"
+    },
+    "call": {
+      "sent": "Getoppt",
+      "throughTo": "Weiter zu Boulder {{number}}",
+      "toppedAll": "Alle Boulder getoppt",
+      "lifeLost": "Leben verloren",
+      "livesLeft_one": "Noch {{count}} Leben",
+      "livesLeft_other": "Noch {{count}} Leben",
+      "out": "Raus",
+      "reached": "{{place}} · bis {{grade}}",
+      "winner": "Sieger*in",
+      "lastOneIn": "Als Letzte*r dabei",
+      "lastOneInTopped": "Als Letzte*r dabei · {{grade}} getoppt"
+    },
+    "break": {
+      "backAt": "Weiter bei Boulder {{number}}"
+    },
+    "finished": {
+      "next": "{{category}} ({{angle}}°) um ~{{time}}",
+      "nextNoTime": "Als Nächstes: {{category}} ({{angle}}°)",
+      "lastCategory": "Das war die letzte Kategorie"
+    },
+    "results": {
+      "title": "Alle Ergebnisse, jeder Boulder",
+      "scan": "Scannen für den ganzen Wettkampf"
+    },
+    "qr": {
+      "followLive": "Live verfolgen",
+      "fullResults": "Alle Ergebnisse"
+    }
   }
 }

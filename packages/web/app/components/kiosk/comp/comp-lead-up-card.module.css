@@ -1,0 +1,43 @@
+/* Rail-column card. The shared comp pieces inside (schedule, QR) size in
+ * --comp-u, so the card sets a smaller unit: 5 units of schedule text land
+ * near the rail's own body size. */
+.card {
+  --comp-u: 0.42vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-height: 0;
+  min-width: 0;
+  padding: var(--spacing-4);
+  background: var(--kiosk-surface-raised);
+  border: 1px solid var(--kiosk-border);
+  border-radius: var(--border-radius-lg);
+  overflow: hidden;
+}
+
+.overline {
+  font-size: var(--kiosk-font-small);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--kiosk-accent-text);
+}
+
+.name {
+  margin: 0;
+  font-size: var(--kiosk-font-hero);
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.when {
+  margin: 0;
+  font-size: var(--kiosk-font-base);
+  font-weight: 600;
+}
+
+/* Two classes so this wins over the shared schedule's own size. */
+.card .schedule {
+  font-size: var(--kiosk-font-base);
+}

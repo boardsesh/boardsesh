@@ -1,0 +1,48 @@
+/* Pip size and gap mirror COMP_FIELD_GEOMETRY.lifeEm / lifeGapEm in
+ * @boardsesh/kiosk (comp-field.ts): the field picks name sizes from them. */
+.lives {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+  flex-shrink: 0;
+}
+
+.pip {
+  box-sizing: border-box;
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  /* At least 0.7vh keeps the ring's hole open from 10 m. */
+  border: max(calc(var(--comp-u, 1vh) * 0.7), 0.1em) solid currentColor;
+}
+
+.left {
+  background: currentColor;
+}
+
+/* Lost: hollow and grey. Inside a coloured call band the ring keeps the
+ * band's text colour (set --comp-lost-ring there). */
+.lost {
+  background: transparent;
+  color: var(--comp-lost-ring, var(--kiosk-text-muted));
+}
+
+/* The one life a LIFE LOST call took: starts full, drains to a ring. */
+.draining {
+  animation: comp-pip-drain 900ms var(--ease-standard) both;
+}
+
+@keyframes comp-pip-drain {
+  from {
+    background: currentColor;
+  }
+  to {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draining {
+    animation: none;
+  }
+}

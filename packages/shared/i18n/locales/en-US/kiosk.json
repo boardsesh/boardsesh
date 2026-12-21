@@ -525,5 +525,100 @@
       "cancel": "Cancel",
       "done": "Branding reset."
     }
+  },
+  "comp": {
+    "climberStandIn": "Climber {{number}}",
+    "place_ordinal_one": "{{count}}st",
+    "place_ordinal_two": "{{count}}nd",
+    "place_ordinal_few": "{{count}}rd",
+    "place_ordinal_other": "{{count}}th",
+    "livesLeft": "{{left}} of {{total}} lives left",
+    "status": {
+      "boardOpen": "Board open",
+      "startingSoon": "Starting soon",
+      "climbLive": "Climb {{number}} · live",
+      "climbDone": "Climb {{number}} done",
+      "break": "Short break",
+      "finished": "Finished",
+      "thanksForComing": "Thanks for coming"
+    },
+    "heading": {
+      "results": "Results"
+    },
+    "leadUp": {
+      "title": "Comp on the {{board}}",
+      "doors": "{{date}} · doors {{time}}",
+      "scan": "Scan for the comp page"
+    },
+    "schedule": {
+      "title": "Today",
+      "here": "{{checkedIn}} of {{total}} here",
+      "onNow": "On now",
+      "done": "Done",
+      "timesMove": "Times move: if one category runs long, the next starts later. This screen keeps up."
+    },
+    "doors": {
+      "untilCalled": "Climb anything until {{category}} is called (~{{time}})",
+      "untilCalledNoTime": "Climb anything until {{category}} is called",
+      "untilNext": "Climb anything until the next category is called"
+    },
+    "starting": {
+      "label": "Climbers to the board",
+      "firstUp": "First up: {{name}}",
+      "rules_one": "{{angle}}° · {{count}} life · fail a climb, lose a life",
+      "rules_other": "{{angle}}° · {{count}} lives · fail a climb, lose a life",
+      "startsAt": "{{division}} start at climb {{number}}",
+      "joinsAt": "{{division}} join at climb {{number}}",
+      "runningOrder": "Running order"
+    },
+    "climb": {
+      "meta": "{{angle}}° · climb {{number}}",
+      "mirrored": "mirrored",
+      "unnamed": "Unnamed climb",
+      "nextSoon": "Next climb coming up"
+    },
+    "field": {
+      "stillIn": "{{division}} · {{number}} still in",
+      "joinsAt": "Joins at climb {{number}}",
+      "out": "Out",
+      "more": "+ {{number}} more",
+      "onMat": "On the mat",
+      "through": "Through this climb"
+    },
+    "upNow": {
+      "label": "Up now",
+      "attempt": "Attempt {{number}}",
+      "next": "Next",
+      "then": "Then"
+    },
+    "call": {
+      "sent": "Sent",
+      "throughTo": "Through to climb {{number}}",
+      "toppedAll": "Topped every climb",
+      "lifeLost": "Life lost",
+      "livesLeft_one": "{{count}} life left",
+      "livesLeft_other": "{{count}} lives left",
+      "out": "Out",
+      "reached": "{{place}} · reached {{grade}}",
+      "winner": "Winner",
+      "lastOneIn": "Last one in",
+      "lastOneInTopped": "Last one in · topped {{grade}}"
+    },
+    "break": {
+      "backAt": "Back at climb {{number}}"
+    },
+    "finished": {
+      "next": "{{category}} ({{angle}}°) at ~{{time}}",
+      "nextNoTime": "{{category}} ({{angle}}°) is next",
+      "lastCategory": "That was the last category"
+    },
+    "results": {
+      "title": "Every result, every climb",
+      "scan": "Scan to see the whole comp"
+    },
+    "qr": {
+      "followLive": "Follow live",
+      "fullResults": "Full results"
+    }
   }
 }
