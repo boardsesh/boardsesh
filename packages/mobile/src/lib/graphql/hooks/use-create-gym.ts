@@ -19,6 +19,7 @@ import {
   type FindSimilarGymsQueryResponse,
 } from '@boardsesh/graphql/operations/gyms';
 import { getHttpClient } from '../client';
+import { invalidateGymFinderQueries } from './gym-finder';
 
 export const SIMILAR_GYMS_QUERY_KEY = ['similarGyms'] as const;
 
@@ -80,7 +81,7 @@ export function useCreateGym() {
       return gym;
     },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      invalidateGymFinderQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
       void queryClient.invalidateQueries({ queryKey: SIMILAR_GYMS_QUERY_KEY });
     },

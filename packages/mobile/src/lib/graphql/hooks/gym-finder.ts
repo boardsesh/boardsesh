@@ -4,7 +4,7 @@
 // and can't grow. The finder imports from here directly.
 
 import { useEffect, useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type QueryClient } from '@tanstack/react-query';
 import type { BoardName } from '@boardsesh/shared-schema';
 import {
   SEARCH_GYMS_FINDER,
@@ -22,6 +22,25 @@ export const GYM_FINDER_RADIUS_KM = 50;
 const NAME_MATCH_LIMIT = 10;
 /** A name lookup needs this many characters, so one letter doesn't fetch half the directory. */
 export const NAME_MATCH_MIN_LENGTH = 2;
+
+/**
+ * Every read that lists gyms by place or name: the finder's rows and pins, its
+ * name matches, and `nearbyGyms`, which the add-a-board gym step still reads.
+ */
+const FINDER_GYMS_KEY = 'gymFinderGyms';
+const FINDER_NAME_MATCHES_KEY = 'gymFinderNameMatches';
+const GYM_LIST_QUERY_PREFIXES = [FINDER_GYMS_KEY, FINDER_NAME_MATCHES_KEY, 'nearbyGyms'] as const;
+
+/**
+ * Refetch every gym list after a write that changes what one shows: a gym's
+ * name, address, pin or listing, or which boards it has. Without this the
+ * finder keeps the old rows, pins and suggestions for up to five minutes.
+ */
+export function invalidateGymFinderQueries(queryClient: QueryClient): void {
+  for (const prefix of GYM_LIST_QUERY_PREFIXES) {
+    void queryClient.invalidateQueries({ queryKey: [prefix] });
+  }
+}
 
 export type GymFinderGymsFilter = {
   name?: string;
@@ -57,7 +76,7 @@ export function useGymFinderGyms(coords: { latitude: number; longitude: number }
     multiBoardTypeOnly: filter.multiBoardTypeOnly ? true : undefined,
   };
   return useQuery({
-    queryKey: ['gymFinderGyms', input],
+    queryKey: [FINDER_GYMS_KEY, input],
     queryFn: ({ signal }) => requestFinderGyms({ input }, signal),
     select: (data) => data.searchGyms,
     // Without a centre a name still searches: `searchGyms` falls back to a
@@ -86,7 +105,7 @@ export function useGymFinderNameMatches(text: string, enabled: boolean) {
   const query = useSettledText(text.trim());
   const active = enabled && query.length >= NAME_MATCH_MIN_LENGTH;
   return useQuery({
-    queryKey: ['gymFinderNameMatches', query],
+    queryKey: [FINDER_NAME_MATCHES_KEY, query],
     queryFn: ({ signal }) => requestFinderGyms({ input: { query, limit: NAME_MATCH_LIMIT } }, signal),
     select: (data) => data.searchGyms.gyms,
     enabled: active,
