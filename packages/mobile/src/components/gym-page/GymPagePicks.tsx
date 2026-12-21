@@ -3,7 +3,6 @@
 // `GymPicksShelf`, shared with Climbs.
 
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { GymPickRow } from '@boardsesh/graphql/operations';
@@ -12,12 +11,9 @@ import { useGymPicksDismissed } from '../../lib/gym-picks/gym-picks-dismissed';
 import { useGymPicksEditingEnabled, useGymPicksEnabled } from '../../lib/gym-picks/gym-picks-flags';
 import { useOpenGymPick } from '../../lib/gym-picks/use-open-gym-pick';
 import { hapticSelection } from '../../lib/haptics';
-import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
-import { spacing } from '../../theme/tokens';
+import { GymPicksDismissButton } from '../gym-picks/GymPicksDismissButton';
 import { GymPicksShelf } from '../gym-picks/GymPicksShelf';
-import { Icon } from '../Icon';
-import { PressableSurface } from '../PressableSurface';
 import { TextAction } from '../TextAction';
 import { gymPicksSectionFor, type GymPicksSection } from './gym-picks-section';
 import { gymPicksHref, type GymPageStack } from './gym-page-route';
@@ -49,7 +45,6 @@ export const GymPagePicksSection = memo(function GymPagePicksSection({
   onDismiss,
 }: GymPagePicksProps & { section: GymPicksSection }) {
   const { t } = useTranslation('boards');
-  const { systemColors } = useTheme();
   const isStaff = section.mode === 'staff';
   const authoring = section.mode === 'staff' && section.authoring;
 
@@ -60,19 +55,8 @@ export const GymPagePicksSection = memo(function GymPagePicksSection({
         <TextAction label={t('mobile.gymPicks.edit')} onPress={onEdit} reach="up" testID="gym-picks-edit" />
       ) : null;
     }
-    return (
-      <PressableSurface
-        onPress={onDismiss}
-        accessibilityRole="button"
-        accessibilityLabel={t('mobile.gymPicks.dismissAria')}
-        hitSlop={14}
-        style={styles.close}
-        testID="gym-picks-dismiss"
-      >
-        <Icon name="close" size={16} color={systemColors.secondaryLabel} />
-      </PressableSurface>
-    );
-  }, [isStaff, authoring, picks.length, onEdit, onDismiss, systemColors.secondaryLabel, t]);
+    return <GymPicksDismissButton onPress={onDismiss} testID="gym-picks-dismiss" />;
+  }, [isStaff, authoring, picks.length, onEdit, onDismiss, t]);
 
   return (
     <GymPicksShelf
@@ -152,7 +136,3 @@ export function useGymPagePicks({
   const refetchPicks = useCallback(() => void refetch(), [refetch]);
   return { section, props, restore: canRestore ? restore : undefined, refetch: refetchPicks };
 }
-
-const styles = StyleSheet.create({
-  close: { padding: spacing[1] },
-});

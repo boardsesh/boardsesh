@@ -350,8 +350,8 @@ function ClimbListInner() {
       loadedCount: visibleClimbs.length,
       fetchNextPage,
     });
-  const { showRevealTip, showQuickActionsTip, connectCardBoardHasLights, dismissRevealTip, dismissQuickActionsTip } =
-    useClimbsOnboarding(activeBoard, visibleClimbs.length);
+  const climbsOnboarding = useClimbsOnboarding(activeBoard, visibleClimbs.length);
+  const { showRevealTip, dismissRevealTip } = climbsOnboarding;
   const handleOpenBoardDetail = useCallback(() => {
     openBoardSheet();
     dismissRevealTip();
@@ -437,29 +437,16 @@ function ClimbListInner() {
   // successful null result reaches the no-board state; failed restoration has
   // its own retry state below.
   const showInitialSkeletons = (isClimbsLoading || isPlaceholderData || isBoardResolving) && visibleClimbs.length === 0;
-  // Memoized so FlashList doesn't re-measure/re-render the header on every
-  // ClimbListInner render — only when the title, pills, or filters change.
+  // Memoized so FlashList re-renders the header only when one of its cards changes.
   const listHeader = useMemo(
     () => (
       <ClimbsListHeaderCards
         board={activeBoard}
-        connectCardBoardHasLights={connectCardBoardHasLights}
-        showRevealTip={showRevealTip}
+        onboarding={climbsOnboarding}
         onOpenBoardDetail={handleOpenBoardDetail}
-        onDismissRevealTip={dismissRevealTip}
-        showQuickActionsTip={showQuickActionsTip}
-        onDismissQuickActionsTip={dismissQuickActionsTip}
       />
     ),
-    [
-      activeBoard,
-      connectCardBoardHasLights,
-      showRevealTip,
-      handleOpenBoardDetail,
-      dismissRevealTip,
-      showQuickActionsTip,
-      dismissQuickActionsTip,
-    ],
+    [activeBoard, climbsOnboarding, handleOpenBoardDetail],
   );
 
   const listFooter = useMemo(

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { ONBOARDING_TIP_QUICKACTIONS_KEY } from '@boardsesh/key-value-storage';
 import { drivesWithoutBluetooth } from '../../lib/boards/board-lighting';
+import { resolveClimbsListCues } from '../../lib/onboarding/climbs-list-cues';
 import { shouldShowQuickActionsTip } from '../../lib/onboarding/quick-actions-tip';
 import { useFirstConnectCardExpected } from '../../components/onboarding/FirstConnectCard';
 import {
@@ -13,9 +14,28 @@ import {
 } from '../../lib/onboarding/onboarding-storage';
 import { setListCardShowing } from '../../lib/onboarding/list-card-presence';
 import { useFirstConnectConfirmationShowing } from '../../lib/onboarding/first-connect-confirmation-presence';
+import { useClimbsGymPicks, type ClimbsGymPicks } from './use-climbs-gym-picks';
 
-/** Own the list's one-at-a-time onboarding cues and their player visibility. */
-export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, climbCount: number) {
+export type ClimbsOnboarding = {
+  /** The gym's "New here?" shelf (epic #8915). While it heads the list, every cue below waits. */
+  gymPicks: ClimbsGymPicks;
+  showRevealTip: boolean;
+  showQuickActionsTip: boolean;
+  /** The board reaches its lights over Bluetooth, so the first-connect card may offer them. */
+  connectCardBoardHasLights: boolean;
+  dismissRevealTip: () => void;
+  dismissQuickActionsTip: () => void;
+};
+
+/**
+ * Own the list's one-at-a-time onboarding cues and their player visibility:
+ * the gym's "New here?" shelf first, then the first-connect card, then the
+ * one-shot tips. One memoized object, so the list header re-renders only when
+ * a cue changes.
+ */
+export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, climbCount: number): ClimbsOnboarding {
+  const gymPicks = useClimbsGymPicks(activeBoard);
+  const gymPicksShowing = gymPicks.visible;
   const isFocused = useIsFocused();
   const [revealTipVisible, setRevealTipVisible] = useState(false);
   // One-time board-history reveal banner: armed when the user binds a board from
@@ -43,12 +63,18 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
   // The card offers a Bluetooth connect: not on a wall with no light kit, and not
   // on one lit by a wall device, where climbers take the wall instead.
   const connectCardBoardHasLights = activeBoard != null && !drivesWithoutBluetooth(activeBoard);
-  const connectCardVisible = useFirstConnectCardExpected(connectCardBoardHasLights);
+  const connectCardDue = useFirstConnectCardExpected(connectCardBoardHasLights);
   // Connecting from that card hides it, and the "Connected to {{board}}" dialog
   // lands a moment later: the tips wait through that too, so neither shows
   // under the dialog (and the quick-actions tip is not used up there).
   const connectConfirmationShowing = useFirstConnectConfirmationShowing();
-  const showRevealTip = revealTipVisible && !!activeBoard && !connectCardVisible && !connectConfirmationShowing;
+  const { connectCardVisible, showRevealTip } = resolveClimbsListCues({
+    connectCardDue,
+    gymPicksShowing,
+    revealTipArmed: revealTipVisible,
+    hasBoard: !!activeBoard,
+    connectConfirmationShowing,
+  });
 
   // One-shot tip teaching the quick-actions menu (long-press or the ⋯ button).
   // Armed on focus if unseen; held back until the board-reveal banner is gone so
@@ -75,6 +101,7 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     revealTipShowing: showRevealTip,
     connectCardVisible,
     connectConfirmationShowing,
+    gymPicksShowing,
     climbCount: climbCount,
   });
   useEffect(() => {
@@ -99,11 +126,15 @@ export function useClimbsOnboarding(activeBoard: UserBoard | null | undefined, c
     [],
   );
 
-  return {
-    showRevealTip,
-    showQuickActionsTip,
-    connectCardBoardHasLights,
-    dismissRevealTip,
-    dismissQuickActionsTip,
-  };
+  return useMemo(
+    () => ({
+      gymPicks,
+      showRevealTip,
+      showQuickActionsTip,
+      connectCardBoardHasLights,
+      dismissRevealTip,
+      dismissQuickActionsTip,
+    }),
+    [gymPicks, showRevealTip, showQuickActionsTip, connectCardBoardHasLights, dismissRevealTip, dismissQuickActionsTip],
+  );
 }

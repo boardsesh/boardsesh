@@ -50,8 +50,8 @@ export type GymPicksShelfProps = {
   /** `large` (160) on the gym page, `small` (104) on Climbs. */
   size: PlaylistCardSize;
   title: string;
-  /** "Chosen by the {gym} team." for climbers; who sees the shelf, for staff. */
-  caption: string;
+  /** "Chosen by the {gym} team." for climbers; who sees the shelf, for staff. Left out when the gym has no name to show. */
+  caption?: string;
   /** The header's trailing item: Edit for staff, ✕ for climbers. */
   headerAction?: ReactNode;
   /** `position` is the card's 0-based place as drawn. */
