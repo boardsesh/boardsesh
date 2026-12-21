@@ -1,0 +1,139 @@
+/* The right-hand panel on the doors and category-starting screens. Near tier
+ * (5vh) for anything a climber reads from across the room. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 1.2);
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding-left: calc(var(--comp-u) * 2);
+}
+
+.panelLabel {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 800;
+  line-height: 1.2;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--kiosk-accent-text);
+}
+
+.muted {
+  margin: 0;
+  font-size: calc(var(--comp-u) * 4);
+  line-height: 1.25;
+  color: var(--kiosk-text-muted);
+}
+
+.schedule {
+  display: grid;
+  grid-template-columns: minmax(0, auto) auto auto 1fr;
+  align-items: baseline;
+  gap: calc(var(--comp-u) * 1.5) calc(var(--comp-u) * 4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(var(--comp-u) * 5);
+}
+
+/* Without the "here" count a row has three cells, not four. */
+.scheduleNoHere {
+  grid-template-columns: minmax(0, auto) auto 1fr;
+}
+
+/* Each row's cells join the parent grid, so columns line up across rows. */
+.scheduleRow {
+  display: contents;
+}
+
+.scheduleName {
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scheduleAngle,
+.scheduleWhen {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.scheduleHere {
+  color: var(--kiosk-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.categoryTitle {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: calc(var(--comp-u) * 10);
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rules {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.divisionStarts {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Three columns of six (COMP_RUNNING_ORDER_SHOWN); clips rather than pushing
+ * the headings above it off the screen. */
+.runningOrder {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-content: start;
+  gap: calc(var(--comp-u) * 0.6) calc(var(--comp-u) * 3);
+  line-height: 1.2;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(var(--comp-u) * 4);
+}
+
+.runningOrderEntry {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  min-width: 0;
+}
+
+.runningOrderNumber {
+  flex-shrink: 0;
+  min-width: 1.4em;
+  text-align: right;
+  color: var(--kiosk-text-muted);
+}
+
+.runningOrderName {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

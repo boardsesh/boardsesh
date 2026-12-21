@@ -13,6 +13,7 @@ export * from './gym-directory';
 export * from './places';
 export * from './gym-kiosks';
 export * from './gym-pick-editor';
+export * from './comp-board-live';
 export * from './notifications';
 export * from './activity-feed';
 export * from './new-climb-feed';

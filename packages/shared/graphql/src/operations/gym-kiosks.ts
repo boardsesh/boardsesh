@@ -75,6 +75,16 @@ export const GET_GYM_KIOSKS = gql`
   }
 `;
 
+// The kiosk editor shows its comps switch only for a gym with comps. The
+// server answers an empty list while the `gym-comps` flag is off.
+export const GET_GYM_KIOSK_COMPS = gql`
+  query GetGymKioskComps($gymUuid: ID!) {
+    gymComps(gymUuid: $gymUuid) {
+      uuid
+    }
+  }
+`;
+
 export const CREATE_GYM_KIOSK = gql`
   mutation CreateGymKiosk($input: CreateGymKioskInput!) {
     createGymKiosk(input: $input) {
@@ -155,6 +165,14 @@ export type GetGymKiosksQueryVariables = {
 
 export type GetGymKiosksQueryResponse = {
   gymKiosks: GymKioskManageResult[];
+};
+
+export type GetGymKioskCompsQueryVariables = {
+  gymUuid: string;
+};
+
+export type GetGymKioskCompsQueryResponse = {
+  gymComps: Array<{ uuid: string }>;
 };
 
 export type CreateGymKioskMutationVariables = {

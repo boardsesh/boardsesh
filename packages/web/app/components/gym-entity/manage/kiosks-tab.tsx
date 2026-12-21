@@ -24,11 +24,14 @@ import { kioskPresetForBoardCount, MAX_KIOSKS_PER_GYM } from '@boardsesh/kiosk';
 import {
   DELETE_GYM_KIOSK,
   GET_GYM_BOARDS,
+  GET_GYM_KIOSK_COMPS,
   GET_GYM_KIOSKS,
   type DeleteGymKioskMutationResponse,
   type DeleteGymKioskMutationVariables,
   type GetGymBoardsQueryResponse,
   type GetGymBoardsQueryVariables,
+  type GetGymKioskCompsQueryResponse,
+  type GetGymKioskCompsQueryVariables,
   type GetGymKiosksQueryResponse,
   type GetGymKiosksQueryVariables,
   type GymKioskManageResult,
@@ -115,6 +118,22 @@ export default function KiosksTab({ gym, onDirtyChange }: GymManageTabProps) {
     enabled: !!token && editingKioskUuid !== null,
   });
 
+  // The editor's comps switch shows only for a gym with comps. gymComps is
+  // empty while the gym-comps flag is off, so the switch stays out of sight
+  // until comps exist. Loading or failed reads as none.
+  const { data: gymHasComps } = useQuery({
+    queryKey: ['gymKioskComps', gym.uuid, viewerUserId],
+    queryFn: async () => {
+      const client = createGraphQLHttpClient(token);
+      const response = await client.request<GetGymKioskCompsQueryResponse, GetGymKioskCompsQueryVariables>(
+        GET_GYM_KIOSK_COMPS,
+        { gymUuid: gym.uuid },
+      );
+      return response.gymComps.length > 0;
+    },
+    enabled: !!token && editingKioskUuid !== null,
+  });
+
   const deleteMutation = useEntityMutation<DeleteGymKioskMutationResponse, DeleteGymKioskMutationVariables>(
     DELETE_GYM_KIOSK,
     { successMessage: t('manage.kiosks.deleted'), errorMessage: t('manage.kiosks.deleteFailed') },
@@ -182,6 +201,7 @@ export default function KiosksTab({ gym, onDirtyChange }: GymManageTabProps) {
         kiosk={editingKiosk}
         gymBoards={gymBoards ?? null}
         gymBoardsLoadFailed={gymBoardsLoadFailed}
+        gymHasComps={gymHasComps === true}
         onBack={() => setEditingKioskUuid(null)}
         onSaved={handleSaved}
         onDirtyChange={onDirtyChange}

@@ -31,6 +31,7 @@ import {
 } from '@/app/lib/realtime/board-presence-client';
 import { getBackendWsUrl } from '@/app/lib/backend-url';
 import { KioskBoardFeedBridge } from '../kiosk-reliability';
+import { KioskWsClientContext } from './kiosk-ws-client-context';
 import {
   createKioskPresenceStore,
   KioskConnectionStatusContext,
@@ -142,19 +143,21 @@ export function KioskPresenceHubInner({
 
   return (
     <KioskConnectionStatusContext.Provider value={connectionStatus}>
-      <KioskPresenceStoreContext.Provider value={store}>
-        {boardIds.map((boardId) => (
-          <BoardPresenceProvider
-            key={boardId}
-            boardId={presenceClient === null ? null : boardId}
-            boardUuid={boardUuids?.[boardId] ?? null}
-            client={presenceClient}
-          >
-            <KioskBoardFeedBridge boardId={boardId} onSnapshot={publishSnapshot} />
-          </BoardPresenceProvider>
-        ))}
-        {children}
-      </KioskPresenceStoreContext.Provider>
+      <KioskWsClientContext.Provider value={presenceClient === null ? null : activeWsClient}>
+        <KioskPresenceStoreContext.Provider value={store}>
+          {boardIds.map((boardId) => (
+            <BoardPresenceProvider
+              key={boardId}
+              boardId={presenceClient === null ? null : boardId}
+              boardUuid={boardUuids?.[boardId] ?? null}
+              client={presenceClient}
+            >
+              <KioskBoardFeedBridge boardId={boardId} onSnapshot={publishSnapshot} />
+            </BoardPresenceProvider>
+          ))}
+          {children}
+        </KioskPresenceStoreContext.Provider>
+      </KioskWsClientContext.Provider>
     </KioskConnectionStatusContext.Provider>
   );
 }

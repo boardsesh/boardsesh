@@ -1,0 +1,6 @@
+/* Above the kiosk and its attribution chip (z-index 10). */
+.takeover {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}

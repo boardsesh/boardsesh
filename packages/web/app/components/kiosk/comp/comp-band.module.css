@@ -1,0 +1,251 @@
+/* The band: 22vh tall on a 16:9 screen (set by the frame grid). */
+.band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 3);
+  padding: 0 calc(var(--comp-u) * 2.5);
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--kiosk-border);
+  background: var(--kiosk-surface-raised);
+}
+
+.message {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.8);
+  min-width: 0;
+}
+
+.title {
+  font-size: calc(var(--comp-u) * 8);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--kiosk-accent-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.detail {
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 600;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.label {
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--kiosk-text-muted);
+  white-space: nowrap;
+}
+
+/* UP NOW: crowd tier, 10vh. */
+.upNow {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 5);
+  min-width: 0;
+}
+
+.upNowMain {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.5);
+  min-width: 0;
+}
+
+.upNowLine {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 3);
+  min-width: 0;
+}
+
+.upNowName {
+  font-size: calc(var(--comp-u) * 10);
+  font-weight: 800;
+  line-height: 1.1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upNowLives {
+  font-size: calc(var(--comp-u) * 8);
+}
+
+.attempt {
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 600;
+  color: var(--kiosk-text-muted);
+  white-space: nowrap;
+}
+
+.nextList {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: calc(var(--comp-u) * 2);
+  row-gap: calc(var(--comp-u) * 0.6);
+  max-width: calc(var(--comp-u) * 48);
+  min-width: 0;
+}
+
+.nextName {
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qr {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 1.5);
+  flex-shrink: 0;
+}
+
+.qrTile {
+  display: flex;
+  padding: calc(var(--comp-u) * 0.8);
+  border-radius: var(--border-radius-md);
+}
+
+.qrCode {
+  display: block;
+  width: calc(var(--comp-u) * 16);
+  height: calc(var(--comp-u) * 16);
+}
+
+/* Floor tier: 4vh. */
+.qrCaption {
+  max-width: calc(var(--comp-u) * 20);
+  font-size: calc(var(--comp-u) * 4);
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+/* A call fills the whole band and slides in once (keyed on the call). */
+.call {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--comp-u) * 3);
+  padding: 0 calc(var(--comp-u) * 3);
+  min-width: 0;
+  animation: comp-call-enter 350ms var(--ease-emphasized) both;
+}
+
+@keyframes comp-call-enter {
+  from {
+    opacity: 0;
+    transform: translateY(40%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .call {
+    animation: none;
+  }
+}
+
+.callSent {
+  background: var(--color-success);
+  color: var(--color-on-accent);
+  --comp-lost-ring: currentColor;
+}
+
+.callOut {
+  background: var(--color-error);
+  color: var(--color-on-accent);
+}
+
+/* Neutral fill: the drained disc is the message. */
+.callLifeLost {
+  background: var(--kiosk-surface);
+  color: var(--kiosk-text);
+}
+
+.callWinner {
+  background: var(--kiosk-accent);
+  color: var(--kiosk-on-accent);
+  --comp-lost-ring: currentColor;
+}
+
+.callIcon {
+  flex-shrink: 0;
+  width: calc(var(--comp-u) * 12);
+  height: calc(var(--comp-u) * 12);
+}
+
+/* Hero tier for the call word: 20vh, smaller only when a translation is long. */
+.callWord {
+  flex-shrink: 0;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.callWordHero {
+  font-size: calc(var(--comp-u) * 20);
+}
+
+.callWordLarge {
+  font-size: calc(var(--comp-u) * 14);
+}
+
+.callWordMedium {
+  font-size: calc(var(--comp-u) * 10);
+}
+
+.callWho {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--comp-u) * 0.6);
+  min-width: 0;
+}
+
+.callName {
+  font-size: calc(var(--comp-u) * 10);
+  font-weight: 800;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.callDetail {
+  font-size: calc(var(--comp-u) * 5);
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.callLives {
+  font-size: calc(var(--comp-u) * 10);
+}
