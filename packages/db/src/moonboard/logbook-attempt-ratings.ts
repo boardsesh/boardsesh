@@ -116,7 +116,7 @@ export async function mergeLogbookOpinions(
   const decisions = new Map<string, NewBoardClimbRating>();
   const attemptWinners = new Set<string>();
   let attempts = 0;
-  for (const { row, canonical } of [...entries].sort((left, right) => {
+  for (const { row, canonical, tickUuid } of [...entries].sort((left, right) => {
     if (left.row.climbedAt !== right.row.climbedAt) {
       return left.row.climbedAt < right.row.climbedAt ? -1 : 1;
     }
@@ -132,6 +132,7 @@ export async function mergeLogbookOpinions(
       climbUuid: canonical,
       angle: row.angle,
       origin: 'moonboard_import',
+      sourceTickUuid: tickUuid,
       rating: attempt ?? row.quality ?? undefined,
       difficulty: row.difficulty ?? undefined,
       status: row.status,
@@ -155,22 +156,31 @@ export async function mergeLogbookOpinions(
   for (let start = 0; start < votes.length; start += RATINGS_PER_INSERT) {
     const changed = await db
       .insert(boardClimbRatings)
-      .values(votes.slice(start, start + RATINGS_PER_INSERT))
-      .onConflictDoUpdate(climbOpinionConflict())
+      // The transaction can predate a long wait on user, stats or list locks.
+      // Use the same late sync stamp for new rows as for conflict updates.
+      .values(
+        votes.slice(start, start + RATINGS_PER_INSERT).map((vote) => ({
+          ...vote,
+          updatedAt: sql`clock_timestamp() AT TIME ZONE 'UTC'`,
+        })),
+      )
+      .onConflictDoUpdate(climbOpinionConflict({ providerCorrection: true }))
       .returning({
         climb: boardClimbRatings.climbUuid,
         angle: boardClimbRatings.angle,
         origin: boardClimbRatings.ratingOrigin,
         date: boardClimbRatings.ratingUpdatedAt,
         rating: boardClimbRatings.rating,
+        supplier: boardClimbRatings.ratingTickUuid,
       });
-    for (const { climb, angle, origin, date, rating } of changed) {
+    for (const { climb, angle, origin, date, rating, supplier } of changed) {
       const key = JSON.stringify([climb, angle]);
       const winner = decisions.get(key);
       if (
         attemptWinners.has(key) &&
         origin === 'moonboard_import' &&
         date?.getTime() === winner?.ratingUpdatedAt?.getTime() &&
+        supplier === winner?.ratingTickUuid &&
         rating === winner?.rating
       ) {
         written++;

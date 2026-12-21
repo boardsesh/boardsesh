@@ -41,7 +41,12 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
           VALUES ('kilter','problem',40,'climber',3,21,'upstream','memo','2026-01-02 00:00:00')
         `);
       }
-      for (const suffix of ['climb_opinions', 'kilter_opinion_sources', 'kilter_opinion_lookups']) {
+      for (const suffix of [
+        'climb_opinions',
+        'kilter_opinion_sources',
+        'kilter_opinion_lookups',
+        'opinion_tick_sources',
+      ]) {
         for (const statement of migration(suffix).split('--> statement-breakpoint')) {
           await tx.execute(sql.raw(statement));
         }
@@ -50,7 +55,7 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
         CREATE TEMP TABLE boardsesh_ticks (
           id bigserial, uuid text DEFAULT gen_random_uuid()::text,
           board_type text DEFAULT 'kilter', climb_uuid text DEFAULT 'problem', angle int DEFAULT 40,
-          user_id text DEFAULT 'climber', kilter_detached_at timestamp, kilter_id text, kilter_synced_at timestamp,
+          user_id text DEFAULT 'climber', aurora_id text, kilter_detached_at timestamp, kilter_id text, kilter_synced_at timestamp,
           status text DEFAULT 'attempt', board_id bigint, climbed_at timestamp DEFAULT now(),
           origin text DEFAULT 'native', difficulty int, quality int,
           created_at timestamp DEFAULT '2025-01-01', updated_at timestamp DEFAULT '2025-01-01'

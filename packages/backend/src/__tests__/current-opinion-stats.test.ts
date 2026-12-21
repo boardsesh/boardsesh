@@ -54,6 +54,9 @@ describe('current opinions drive climb stats', () => {
       );
       const inside = rowsOf(await tx.execute(sql`SELECT 1 FROM board_climb_stats WHERE climb_uuid=${key.climbUuid}`));
       expect(inside).toHaveLength(0);
+      await expect(rebuildOpinionStats(tx, true)).rejects.toThrow(/finish the climb opinion backfill/i);
+      await tx.execute(sql`UPDATE board_shared_syncs SET metadata='{"historyLoaded":true}'
+        WHERE table_name='__local_climb_opinion_baseline__'`);
       expect(await rebuildOpinionStats(tx, true)).toEqual(preview);
       await upsertClimbOpinion(tx, { ...key, userId, rating: null });
       expect(await rebuildOpinionStats(tx, true)).toContainEqual(

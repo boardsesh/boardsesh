@@ -362,6 +362,15 @@ export async function applyMoonBoardLogbook(
           work(drizzle(Object.assign(savepoint, { options: client.options }) as unknown as postgres.Sql)),
         ) as ReturnType<typeof work>;
       await reconcileImportedTicks(db, userId, insertedClimbedAts, { scope: savepointScope });
+      // Acquire the statistics row locks before writing list timestamps. Reuse
+      // the recompute's guarded seed for missing alias rows and the worker's
+      // existing grants. This extra pass is needed only when importing lists.
+      if (lists && changes.length) {
+        await recomputeClimbStatsBulk(db, changes);
+      }
+      if (lists) {
+        listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
+      }
       const kept = climbOpinionWritesEnabled()
         ? await mergeLogbookOpinions(db, userId, plan, attemptRatings)
         : await keepAttemptRatings(
@@ -374,15 +383,6 @@ export async function applyMoonBoardLogbook(
           );
       notes.attempt_rating_kept_separately = kept.written;
       notes.attempt_rating_already_rated = kept.alreadyRated;
-      // Acquire the statistics row locks before writing list timestamps. Reuse
-      // the recompute's guarded seed for missing alias rows and the worker's
-      // existing grants. This extra pass is needed only when importing lists.
-      if (lists && changes.length) {
-        await recomputeClimbStatsBulk(db, changes);
-      }
-      if (lists) {
-        listResult = await applyMoonBoardLists(db, userId, accountId, lists, byAlias);
-      }
       // List writes can wait too. Stamp ticks afterwards, then recompute from a
       // fresh snapshot: merely re-dating the earlier aggregate could hide a
       // concurrent send whose own recompute was lost from the hourly self-heal.

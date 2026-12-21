@@ -1,6 +1,6 @@
 # Migrating climb opinions
 
-Each climber can have one star rating and one grade per board type, canonical climb and angle. The latest eligible climb date wins for each field independently. Blank history carries no decision. The order on equal timestamps is native first, then descending tick UUID. Attempts participate immediately. A withdrawal carries a timestamp and a null opinion. The backfill only fills missing tick stars on verified MoonBoard attempts. It preserves existing tick values, provider identifiers, comments, raw grade IDs and manufacturer grades.
+Each climber can have one star rating and one grade per board type, canonical climb and angle. The latest eligible climb date wins for each field independently. Blank history carries no decision. Native decisions win ties. Standalone Kilter ratings use the smallest provider ID on a tie. Tied ticks use the largest tick UUID, including across import batches. Attempts participate immediately. A withdrawal carries a timestamp and a null opinion. The backfill only fills missing tick stars on verified MoonBoard attempts. It preserves existing tick values, provider identifiers, comments, raw grade IDs and manufacturer grades.
 
 ## Before rollout
 

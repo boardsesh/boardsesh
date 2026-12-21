@@ -308,19 +308,6 @@ export async function recomputeClimbStats(
          WHERE bc.board_type = ${boardType}
            AND bc.uuid       = ${climbUuid}
       ),
-      -- Is this row's grade ours to write? (#4798) Read before the UPDATE
-      -- overwrites tick_graded_at; empty for a never-seeded key, which the
-      -- COALESCE below reads as FALSE. READ COMMITTED window: an upstream sync
-      -- committing between this snapshot and the UPDATE's re-check can be
-      -- overwritten for one pass; its next pass clears the marker again. The
-      -- bulk path evaluates the predicate inline and has no such window.
-      grade_source AS (
-        SELECT ${deriveGradeFromTicksSql('s')} AS derive_from_ticks
-          FROM board_climb_stats s
-         WHERE s.board_type = ${boardType}
-           AND s.climb_uuid = ${climbUuid}
-           AND s.angle      = ${angle}
-      ),
       updated AS (
         UPDATE board_climb_stats s
            SET boardsesh_ascensionist_count = COALESCE(agg.distinct_senders, 0),
@@ -356,19 +343,19 @@ export async function recomputeClimbStats(
                    THEN TRUE
                  ELSE s.quality_normalized
                END,
-               -- Grade columns (#4798): derive when the climb is ours or the row's
-               -- grade is ours to write; otherwise upstream's grade stands.
+               -- Read grade provenance on the UPDATE target so READ COMMITTED
+               -- rechecks it if we waited for an upstream writer (#4798).
                difficulty_average = CASE
                  ${singleKeyVote.grade}
                  WHEN COALESCE((SELECT boardsesh_graded FROM owner), FALSE)
-                   OR COALESCE((SELECT derive_from_ticks FROM grade_source), FALSE)
+                   OR ${deriveGradeFromTicksSql('s')}
                    THEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`agg.avg_difficulty`}
                  ELSE s.difficulty_average
                END,
                display_difficulty = CASE
                  ${singleKeyVote.grade}
                  WHEN COALESCE((SELECT boardsesh_graded FROM owner), FALSE)
-                   OR COALESCE((SELECT derive_from_ticks FROM grade_source), FALSE)
+                   OR ${deriveGradeFromTicksSql('s')}
                    THEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`agg.avg_difficulty`}
                  ELSE s.display_difficulty
                END,
@@ -377,7 +364,7 @@ export async function recomputeClimbStats(
                tick_graded_at = CASE
                  ${singleKeyVote.gradedAt}
                  WHEN COALESCE((SELECT boardsesh_graded FROM owner), FALSE)
-                   OR COALESCE((SELECT derive_from_ticks FROM grade_source), FALSE)
+                   OR ${deriveGradeFromTicksSql('s')}
                    THEN (CASE WHEN ${currentOpinions ? sql`bq.avg_difficulty` : sql`agg.avg_difficulty`} IS NULL THEN NULL ELSE (now() AT TIME ZONE 'UTC') END)
                  ELSE s.tick_graded_at
                END

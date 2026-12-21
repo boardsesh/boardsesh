@@ -1,9 +1,10 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import { sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
+import { boardSharedSyncs } from '../../schema/boards/unified';
 import type { JobDatabase } from '../../jobs/types';
 import { rowsOf } from '../util/rows';
 import { setSerialPlan } from '../util/serial-plan';
-import { climbOpinionReadsEnabled, climbOpinionWritesEnabled, gradeBaselineProtected } from '../climb-opinion-rollout';
+import { CLIMB_OPINION_BASELINE, climbOpinionReadsEnabled, climbOpinionWritesEnabled } from '../climb-opinion-rollout';
 import { recomputeClimbStatsBulk, type ClimbStatsKey } from './recompute';
 
 type Snapshot = ClimbStatsKey & { grade: number | null; stars: number | null; sends: number; manufacturer: boolean };
@@ -172,10 +173,24 @@ async function runBatch(db: JobDatabase, keys: ClimbStatsKey[], read: boolean, a
 }
 
 export async function rebuildOpinionStats(db: JobDatabase, apply = false, progress: Progress = {}) {
-  if (!climbOpinionWritesEnabled() || !(await gradeBaselineProtected(db))) {
+  const read = climbOpinionReadsEnabled();
+  const [baseline] = await db
+    .select({ metadata: boardSharedSyncs.metadata })
+    .from(boardSharedSyncs)
+    .where(
+      and(
+        eq(boardSharedSyncs.boardType, CLIMB_OPINION_BASELINE.boardType),
+        eq(boardSharedSyncs.tableName, CLIMB_OPINION_BASELINE.tableName),
+      ),
+    );
+  if (!climbOpinionWritesEnabled() || !baseline) {
     throw new Error('Prepare the opinion rollout and select read or write mode first.');
   }
-  const read = climbOpinionReadsEnabled();
+  // The repair cursor follows climbs, whereas backfill progresses by account.
+  // A batch committed early would skip votes filled in later, even on resume.
+  if (apply && read && baseline.metadata?.historyLoaded !== true) {
+    throw new Error('Finish the climb opinion backfill before applying read-mode stats.');
+  }
   const totals = new Map<string, Change>();
   let after = progress.after;
   for (;;) {
