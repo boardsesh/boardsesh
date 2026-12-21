@@ -226,9 +226,9 @@
     },
     "gymPicksEditor": {
       "screenTitle": "¿Primera vez aquí?",
-      "footer_one": "{{count, number}} selección. La ven quienes empiezan en su plafón.",
-      "footer_other": "{{count, number}} selecciones. Quienes empiezan en estos plafones las ven en este orden.",
-      "emptyBody": "Elige playlists públicas para quienes empiezan en tus plafones. Las verán en el orden que pongas aquí.",
+      "footer_one": "{{count, number}} selección. La ve quien aún no conoce este rocódromo.",
+      "footer_other": "{{count, number}} selecciones. Quien aún no conoce este rocódromo las ve en este orden.",
+      "emptyBody": "Elige playlists públicas para quienes aún no conocen tu rocódromo. Las verán en el orden que pongas aquí.",
       "addList": "Añadir una playlist",
       "privateNow": "Ahora privada",
       "privateLine": "Oculta para los escaladores hasta que vuelva a ser pública.",

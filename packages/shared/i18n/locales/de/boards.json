@@ -226,9 +226,9 @@
     },
     "gymPicksEditor": {
       "screenTitle": "Neu hier?",
-      "footer_one": "{{count, number}} Auswahl. Kletterer*innen, die neu an seinem Board sind, sehen sie.",
-      "footer_other": "{{count, number}} Auswahlen. Kletterer*innen, die neu an diesen Boards sind, sehen sie in dieser Reihenfolge.",
-      "emptyBody": "Wähl öffentliche Playlists für Kletterer*innen, die neu an deinen Boards sind. Sie sehen sie in der Reihenfolge, die du hier festlegst.",
+      "footer_one": "{{count, number}} Auswahl. Kletterer*innen, die neu in dieser Halle sind, sehen sie.",
+      "footer_other": "{{count, number}} Auswahlen. Kletterer*innen, die neu in dieser Halle sind, sehen sie in dieser Reihenfolge.",
+      "emptyBody": "Wähl öffentliche Playlists für Kletterer*innen, die neu in deiner Halle sind. Sie sehen sie in der Reihenfolge, die du hier festlegst.",
       "addList": "Playlist hinzufügen",
       "privateNow": "Jetzt privat",
       "privateLine": "Für Kletterer*innen verborgen, bis sie wieder öffentlich ist.",

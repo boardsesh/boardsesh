@@ -226,9 +226,9 @@
     },
     "gymPicksEditor": {
       "screenTitle": "New here?",
-      "footer_one": "{{count, number}} pick. Climbers new to its board see it.",
-      "footer_other": "{{count, number}} picks. Climbers new to these boards see them in this order.",
-      "emptyBody": "Pick public lists for climbers new to your boards. They see them in the order you set here.",
+      "footer_one": "{{count, number}} pick. Climbers new to this gym see it.",
+      "footer_other": "{{count, number}} picks. Climbers new to this gym see them in this order.",
+      "emptyBody": "Pick public lists for climbers new to your gym. They see them in the order you set here.",
       "addList": "Add a list",
       "privateNow": "Private now",
       "privateLine": "Hidden from climbers until it's public again.",
