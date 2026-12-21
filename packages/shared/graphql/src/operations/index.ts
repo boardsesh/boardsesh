@@ -52,3 +52,5 @@ export * from './logbook-import';
 export * from './profile-summary';
 export * from './profile-benchmarks';
 export * from './instagram-artwork';
+export * from './comps';
+export * from './comp-live';

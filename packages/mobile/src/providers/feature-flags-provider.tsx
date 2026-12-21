@@ -33,6 +33,8 @@ import { useSetting } from '../settings';
 import type { FeatureFlagDefinition } from './feature-flag-definition';
 import { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
 export { earlyUpdatesFlagState, type EarlyUpdatesFlagState } from './early-updates-flag-state';
+import { wallFrostMotionOffered, wallSwipeToDriveOffered } from './wall-button-flag-rules';
+export { wallFrostMotionOffered, wallSwipeToDriveOffered } from './wall-button-flag-rules';
 import {
   AURA_GPU_FLAG,
   DEFAULT_AURA_GPU_ROLLOUT,
@@ -340,6 +342,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     label: 'Moving frost on the driving wall button',
     description:
       "While you drive the wall, the wall button's frost is drawn by a native GPU shader: its lights breathe slowly and slide to the next climb's holds on Next. iOS and Android 13+ builds with the native module; older Android versions, the web and older binaries keep the still frost. Reduce Motion keeps it still too. A POSITIVE rollout flag: unresolved or off is today's still frost. Dev builds read it as on unless it is set to off here.",
+  },
+  {
+    key: 'gym-comps',
+    label: 'Gym comps',
+    description:
+      'Comps on the gym page (#8916): the Comps section, and for gym staff the setup screens (comp, categories, climbs from a playlist, roster, judges). The backend has its own gym-comps flag; with that off the section stays empty and setup writes are refused. A POSITIVE rollout flag: unresolved or off hides everything comp-related.',
+    defaultEnabled: false,
   },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
@@ -840,16 +849,6 @@ export function useGpuClimbOverlayEnabled(boardName?: string, layoutId?: number)
 export function useGpuAccelerationSettingOffered(): boolean {
   const flag = useFeatureFlag(AURA_GPU_FLAG);
   return climbOverlayGpuApiVersion > 0 && !isBoardGpuDriverBlocked() && flag !== false;
-}
-
-/** The rule behind `useWallFrostMotionEnabled`, for tests. */
-export function wallFrostMotionOffered(flag: boolean | string | undefined): boolean {
-  return __DEV__ ? flag !== false : flag === true;
-}
-
-/** The rule behind `useWallSwipeToDriveEnabled`, for tests. */
-export function wallSwipeToDriveOffered(flag: boolean | string | undefined): boolean {
-  return __DEV__ ? flag !== false : flag === true;
 }
 
 /**

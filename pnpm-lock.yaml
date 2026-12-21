@@ -872,6 +872,9 @@ importers:
       '@boardsesh/community-roles':
         specifier: workspace:*
         version: link:../shared/community-roles
+      '@boardsesh/comp-scoring':
+        specifier: workspace:*
+        version: link:../shared/comp-scoring
       '@boardsesh/connected-apps':
         specifier: workspace:*
         version: link:../shared/connected-apps
