@@ -45,6 +45,7 @@ import { spacing } from '../../theme/tokens';
 import { useTheme } from '../../providers/theme-provider';
 import { useToast } from '../../providers/toast-provider';
 import { useConfirm } from '../../providers/dialog-provider';
+import { logbookDeleteConfirmation } from './logbook-delete-confirmation';
 
 type TickStatus = 'flash' | 'send' | 'attempt';
 
@@ -230,13 +231,7 @@ export function LogbookEditSheet({ sheetRef, ascent, onClose }: LogbookEditSheet
     if (!ascent || isMutating) {
       return;
     }
-    const confirmed = await confirm({
-      title: t('mobile.logbook.deleteTitle'),
-      message: t('mobile.logbook.deleteConfirm'),
-      confirmLabel: t('mobile.logbook.delete'),
-      cancelLabel: t('mobile.cancel'),
-      destructive: true,
-    });
+    const confirmed = await confirm(logbookDeleteConfirmation(t, [ascent]));
     if (!confirmed) {
       return;
     }

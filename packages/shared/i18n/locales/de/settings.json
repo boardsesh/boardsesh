@@ -210,7 +210,7 @@
       "unlink": "Trennen",
       "unlinkConfirm": {
         "title": "Konto-Verknüpfung entfernen",
-        "description": "Willst du dein {{boardName}}-Konto wirklich trennen?",
+        "description": "Dein {{boardName}}-Konto trennen? Wenn du es wieder verbindest, können Routenbucheinträge und Playlists wieder erscheinen, die du in Boardsesh gelöscht hast.",
         "ok": "Ja, trennen"
       },
       "syncNow": "Jetzt synchronisieren"
