@@ -1,182 +1,162 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { Gym, UserBoard } from '@boardsesh/shared-schema';
 import {
+  boardTypesFromSummaries,
   buildGymListRows,
   filterBoardsByChips,
   findRowIndex,
+  type FinderGym,
   type GymListLabels,
   type GymListRow,
 } from '../gym-list-rows';
 
 // ── Factory helpers (only the fields the builder reads) ──────────────────
 
-function makeGym(uuid: string, overrides: Partial<Gym> = {}): Gym {
+function makeGym(uuid: string, overrides: Partial<FinderGym> = {}): FinderGym {
   return {
     uuid,
+    slug: uuid,
     name: `Gym ${uuid}`,
     address: null,
-    boardCount: 0,
     latitude: 1,
     longitude: 2,
+    boardSummaries: [],
+    boardTypes: [],
     ...overrides,
-  } as unknown as Gym;
+  } as FinderGym;
 }
 
 function makeBoard(uuid: string, overrides: Partial<UserBoard> = {}): UserBoard {
-  return {
-    uuid,
-    name: `Board ${uuid}`,
-    boardType: 'kilter',
-    gymUuid: null,
-    locationName: null,
-    latitude: 1,
-    longitude: 2,
-    ...overrides,
-  } as unknown as UserBoard;
+  return { uuid, name: `Board ${uuid}`, boardType: 'kilter', gymUuid: 'g1', ...overrides } as unknown as UserBoard;
 }
 
 const labels: GymListLabels = {
   gymsSection: 'GYMS',
-  otherBoards: 'OTHER BOARDS',
-  empty: 'No gyms here',
-  boardCount: (count) => `${count} boards`,
+  empty: 'No gyms nearby yet',
+  loadFailed: 'Couldn’t load gyms',
+  loadFailedDetail: 'Check your connection and try again.',
+  retry: 'Try again',
+  truncated: (shown, total) => `Showing the ${shown} closest of ${total}`,
 };
 
 function build(overrides: Partial<Parameters<typeof buildGymListRows>[0]> = {}): GymListRow[] {
   return buildGymListRows({
     gyms: [],
-    boardsByGym: new Map(),
-    standaloneBoards: [],
     expandedGymUuid: null,
     selectedId: null,
     gymsLoading: false,
+    distanceFor: () => null,
     labels,
     ...overrides,
   });
 }
 
+const kinds = (rows: GymListRow[]) => rows.map((row) => row.kind);
+const gymRows = (rows: GymListRow[]) => rows.flatMap((row) => (row.kind === 'gym' ? [row] : []));
+
 describe('buildGymListRows', () => {
   it('always leads with the gyms section header', () => {
-    const rows = build();
-    expect(rows[0]).toEqual({ kind: 'sectionHeader', key: 'sh:gyms', label: 'GYMS' });
+    expect(build()[0]).toEqual({ kind: 'sectionHeader', key: 'sh:gyms', label: 'GYMS' });
   });
 
   it('shows a loading row only while loading with no gyms yet', () => {
-    expect(build({ gymsLoading: true }).some((row) => row.kind === 'loading')).toBe(true);
+    expect(kinds(build({ gymsLoading: true }))).toEqual(['sectionHeader', 'loading']);
     // Once gyms have loaded, no spinner even if a refetch is in flight.
-    expect(build({ gymsLoading: true, gyms: [makeGym('a')] }).some((row) => row.kind === 'loading')).toBe(false);
+    expect(kinds(build({ gymsLoading: true, gyms: [makeGym('a')] }))).toEqual(['sectionHeader', 'gym']);
   });
 
-  it('shows the empty row when not loading and there are no gyms', () => {
-    const rows = build();
-    expect(rows.some((row) => row.kind === 'empty' && row.label === 'No gyms here')).toBe(true);
+  it('says "no gyms" only when the lookup worked and found none', () => {
+    expect(build()[1]).toEqual({ kind: 'empty', key: 'empty', label: 'No gyms nearby yet' });
   });
 
-  it('renders an address subtitle when present, else falls back to the board count', () => {
-    const rows = build({
-      gyms: [makeGym('withAddr', { address: '12 Crag St' }), makeGym('noAddr', { boardCount: 3 })],
-    });
-    const withAddr = rows.find((row) => row.kind === 'gym' && row.gym.uuid === 'withAddr');
-    const noAddr = rows.find((row) => row.kind === 'gym' && row.gym.uuid === 'noAddr');
-    expect(withAddr?.kind === 'gym' && withAddr.subtitle).toBe('12 Crag St');
-    expect(noAddr?.kind === 'gym' && noAddr.subtitle).toBe('3 boards');
-  });
-
-  it('falls back to the indexed board count when boardCount is absent', () => {
-    const gym = makeGym('g', { boardCount: undefined as unknown as number });
-    const boardsByGym = new Map([['g', [makeBoard('b1', { gymUuid: 'g' }), makeBoard('b2', { gymUuid: 'g' })]]]);
-    const rows = build({ gyms: [gym], boardsByGym });
-    const gymRow = rows.find((row) => row.kind === 'gym');
-    expect(gymRow?.kind === 'gym' && gymRow.subtitle).toBe('2 boards');
-  });
-
-  it('carries a gym’s boards and reflects the expanded/selected flags', () => {
-    const boards = [makeBoard('b1', { gymUuid: 'g' })];
-    const rows = build({
-      gyms: [makeGym('g')],
-      boardsByGym: new Map([['g', boards]]),
-      expandedGymUuid: 'g',
-      selectedId: 'g',
-    });
-    const gymRow = rows.find((row) => row.kind === 'gym');
-    expect(gymRow?.kind).toBe('gym');
-    if (gymRow?.kind !== 'gym') {
-      throw new Error('expected gym row');
+  it('shows a failed lookup as an error with Try again, never as "no gyms"', () => {
+    const onRetry = vi.fn();
+    const rows = build({ loadFailed: true, onRetry });
+    expect(kinds(rows)).toEqual(['sectionHeader', 'error']);
+    const error = rows[1];
+    expect(error).toMatchObject({ title: 'Couldn’t load gyms', retryLabel: 'Try again' });
+    if (error.kind === 'error') {
+      error.onRetry();
     }
-    expect(gymRow.expanded).toBe(true);
-    expect(gymRow.selected).toBe(true);
-    expect(gymRow.boards).toEqual(boards);
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('appends the standalone section with its own header and selection flags', () => {
-    const rows = build({
-      standaloneBoards: [makeBoard('s1', { locationName: 'The Shed' }), makeBoard('s2')],
-      selectedId: 's2',
+  it('keeps the gyms on screen when a refresh fails (the status pill says so)', () => {
+    expect(kinds(build({ loadFailed: true, gyms: [makeGym('a')] }))).toEqual(['sectionHeader', 'gym']);
+  });
+
+  it('uses the address as the subtitle, or leaves the line out', () => {
+    const [withAddress, without] = gymRows(
+      build({ gyms: [makeGym('withAddr', { address: ' 12 Crag St ' }), makeGym('noAddr')] }),
+    );
+    expect(withAddress.subtitle).toBe('12 Crag St');
+    expect(without.subtitle).toBeNull();
+  });
+
+  it('puts each gym’s distance on its row', () => {
+    const distanceFor = (gym: FinderGym) => (gym.uuid === 'near' ? '800 m' : null);
+    const [near, noOrigin] = gymRows(build({ gyms: [makeGym('near'), makeGym('far')], distanceFor }));
+    expect(near.distance).toBe('800 m');
+    expect(noOrigin.distance).toBeNull();
+  });
+
+  it('gives the expanded gym its roster and record, and a folded gym neither', () => {
+    const roster = [makeBoard('b1')];
+    const detail = { uuid: 'g1', canClaim: true } as unknown as Gym;
+    const [expanded, folded] = gymRows(
+      build({
+        gyms: [makeGym('g1'), makeGym('g2')],
+        expandedGymUuid: 'g1',
+        expandedGymBoards: roster,
+        expandedGymDetail: detail,
+        selectedId: 'g1',
+      }),
+    );
+    expect(expanded).toMatchObject({ expanded: true, selected: true, boards: roster, detail });
+    expect(folded).toMatchObject({ expanded: false, selected: false, boards: [], detail: null });
+  });
+
+  it('flags only the expanded gym as pending while its roster has not settled', () => {
+    const rows = build({ gyms: [makeGym('g1'), makeGym('g2')], expandedGymUuid: 'g1', expandedGymBoardsPending: true });
+    expect(gymRows(rows).map((row) => row.boardsPending)).toEqual([true, false]);
+  });
+
+  it('says when the page holds only the closest of more gyms', () => {
+    const gyms = [makeGym('a'), makeGym('b')];
+    expect(build({ gyms, truncatedTotal: 112 }).at(-1)).toEqual({
+      kind: 'notice',
+      key: 'truncated',
+      label: 'Showing the 2 closest of 112',
     });
-    const headerIndex = rows.findIndex((row) => row.kind === 'sectionHeader' && row.key === 'sh:other');
-    expect(headerIndex).toBeGreaterThan(0);
-    const s1 = rows.find((row) => row.kind === 'standalone' && row.board.uuid === 's1');
-    const s2 = rows.find((row) => row.kind === 'standalone' && row.board.uuid === 's2');
-    // Subtitle prefers locationName, else the board type.
-    expect(s1?.kind === 'standalone' && s1.subtitle).toBe('The Shed');
-    expect(s2?.kind === 'standalone' && s2.subtitle).toBe('kilter');
-    expect(s2?.kind === 'standalone' && s2.selected).toBe(true);
-    expect(s1?.kind === 'standalone' && s1.selected).toBe(false);
-  });
-
-  it('omits the standalone section entirely when there are no standalone boards', () => {
-    const rows = build({ gyms: [makeGym('g')] });
-    expect(rows.some((row) => row.kind === 'sectionHeader' && row.key === 'sh:other')).toBe(false);
+    expect(kinds(build({ gyms, truncatedTotal: null }))).not.toContain('notice');
+    expect(kinds(build({ gyms, truncatedTotal: 2 }))).not.toContain('notice');
+    expect(kinds(build({ truncatedTotal: 112 }))).not.toContain('notice');
   });
 
   it('keys every row uniquely so FlashList can track them', () => {
-    const rows = build({
-      gyms: [makeGym('g1'), makeGym('g2')],
-      standaloneBoards: [makeBoard('s1')],
-    });
-    const keys = rows.map((row) => row.key);
+    const keys = build({ gyms: [makeGym('g1'), makeGym('g2')], truncatedTotal: 80 }).map((row) => row.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
 });
 
 describe('findRowIndex', () => {
   it('locates a row by key and returns -1 when absent', () => {
-    const rows = build({ gyms: [makeGym('g1')], standaloneBoards: [makeBoard('s1')] });
-    expect(findRowIndex(rows, 'gym:g1')).toBeGreaterThanOrEqual(0);
+    const rows = build({ gyms: [makeGym('g1')] });
     expect(rows[findRowIndex(rows, 'gym:g1')].key).toBe('gym:g1');
     expect(findRowIndex(rows, 'gym:missing')).toBe(-1);
   });
 });
 
-describe('expanded gym roster', () => {
-  const gym = makeGym('g1');
-  const gymRow = (rows: GymListRow[]) => rows.find((row) => row.kind === 'gym');
-
-  it('lists boards the nearby search never returned', () => {
-    const noPin = makeBoard('a', { gymUuid: 'g1', latitude: undefined, longitude: undefined });
-    const row = gymRow(build({ gyms: [gym], expandedGymUuid: 'g1', expandedGymRoster: [noPin] }));
-    expect(row && row.kind === 'gym' && row.boards).toEqual([noPin]);
-  });
-
-  it('puts roster boards first and dedupes nearby ones by uuid', () => {
-    const a = makeBoard('a');
-    const b = makeBoard('b');
-    const nearbyB = makeBoard('b', { name: 'nearby copy' });
-    const c = makeBoard('c');
-    const row = gymRow(
-      build({
-        gyms: [gym],
-        expandedGymUuid: 'g1',
-        expandedGymRoster: [a, b],
-        boardsByGym: new Map([['g1', [nearbyB, c]]]),
-      }),
-    );
-    expect(row && row.kind === 'gym' && row.boards).toEqual([a, b, c]);
-  });
-
-  it('never gives the roster to a collapsed gym', () => {
-    const row = gymRow(build({ gyms: [gym], expandedGymUuid: null, expandedGymRoster: [makeBoard('a')] }));
-    expect(row && row.kind === 'gym' && row.boards).toEqual([]);
+describe('boardTypesFromSummaries', () => {
+  it('lists each type once, in summary order', () => {
+    const gym = makeGym('g', {
+      boardSummaries: [
+        { boardType: 'kilter', angle: 40 },
+        { boardType: 'kilter', angle: 45 },
+        { boardType: 'moonboard', angle: 40 },
+      ],
+    });
+    expect(boardTypesFromSummaries(gym)).toEqual(['kilter', 'moonboard']);
   });
 });
 
@@ -192,12 +172,5 @@ describe('filterBoardsByChips', () => {
     expect(filterBoardsByChips([kilter, tension], { boardTypes: ['kilter'] })).toEqual([kilter]);
     expect(filterBoardsByChips([kilter, tension], { layoutIds: [2] })).toEqual([tension]);
     expect(filterBoardsByChips([kilter, tension], { sizeIds: [10, 20], boardTypes: ['tension'] })).toEqual([tension]);
-  });
-
-  it('flags only the expanded gym as pending while its roster has not settled', () => {
-    const other = makeGym('g2');
-    const rows = build({ gyms: [makeGym('g1'), other], expandedGymUuid: 'g1', expandedGymRosterPending: true });
-    const pending = rows.flatMap((row) => (row.kind === 'gym' ? [row.boardsPending] : []));
-    expect(pending).toEqual([true, false]);
   });
 });

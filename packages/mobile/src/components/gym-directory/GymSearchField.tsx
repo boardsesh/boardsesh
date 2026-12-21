@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
+import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import { placeSuggestionLabel } from '@boardsesh/gym-filters';
 import { AccessibleTextInput } from '../AccessibleTextInput';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -13,9 +14,11 @@ import { useTheme } from '../../providers/theme-provider';
 import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
 import { borderRadius, shadows, spacing } from '../../theme/tokens';
 import type { GymSearchFieldProps } from './GymSearchField.types';
+import type { GymSuggestion } from './use-gym-name-suggestions';
 
 /** No towns to hand over: one array, so `onSuggestionsChange` only fires on a change. */
 const NO_PLACES: readonly PlaceSuggestion[] = [];
+const NO_GYMS: readonly GymSuggestion[] = [];
 
 /**
  * The native gym search: a text field whose text the screen applies (a gym
@@ -32,6 +35,9 @@ const NO_PLACES: readonly PlaceSuggestion[] = [];
  * `suggestionsPlacement="inline"` floats nothing: the towns go to
  * `onSuggestionsChange` for the screen to list as rows, and stay through a
  * blur (a drag of that list closes the keyboard; the towns stay listed).
+ *
+ * The gym map also passes `gymSuggestions`: gyms whose name matches, floated
+ * above the towns. Then Enter takes the first row shown.
  */
 export function GymSearchField({
   text,
@@ -41,6 +47,8 @@ export function GymSearchField({
   onChangeText,
   onSubmit,
   onSelectPlace,
+  gymSuggestions = NO_GYMS,
+  onSelectGym,
   onClear,
   onFocusChange,
   suggestionsPlacement = 'overlay',
@@ -57,6 +65,10 @@ export function GymSearchField({
   const inline = suggestionsPlacement === 'inline';
   const showSuggestions = (inline || focused) && !closed && suggestions.length > 0;
   const inlineSuggestions = inline && showSuggestions ? suggestions : NO_PLACES;
+  // Gyms float only on the gym map (it passes `onSelectGym`), while the field is open.
+  const floatsGyms = !inline && focused && !closed && onSelectGym !== undefined;
+  const shownGyms = floatsGyms ? gymSuggestions : NO_GYMS;
+  const shownPlaces = showSuggestions && !inline ? suggestions : NO_PLACES;
   useEffect(() => {
     if (inline) {
       onSuggestionsChange?.(inlineSuggestions);
@@ -79,10 +91,26 @@ export function GymSearchField({
     },
     [onChangeText],
   );
+  // The Enter rule (gym map only): the first row shown, gym before town.
   const handleSubmit = useCallback(() => {
     setClosed(true);
-    onSubmit();
-  }, [onSubmit]);
+    const [firstGym] = shownGyms;
+    const [firstPlace] = shownPlaces;
+    if (onSelectGym && firstGym) {
+      onSelectGym(firstGym.gym);
+    } else if (onSelectGym && firstPlace) {
+      onSelectPlace(firstPlace);
+    } else {
+      onSubmit();
+    }
+  }, [onSubmit, onSelectGym, onSelectPlace, shownGyms, shownPlaces]);
+  const handleSelectGym = useCallback(
+    (gym: GymFinderGym) => {
+      setClosed(true);
+      onSelectGym?.(gym);
+    },
+    [onSelectGym],
+  );
   const handleSelectPlace = useCallback(
     (place: PlaceSuggestion) => {
       setClosed(true);
@@ -117,7 +145,7 @@ export function GymSearchField({
           </PressableSurface>
         ) : null}
       </View>
-      {showSuggestions && !inline ? (
+      {shownGyms.length > 0 || shownPlaces.length > 0 ? (
         <View
           style={[
             styles.suggestions,
@@ -126,17 +154,57 @@ export function GymSearchField({
           accessibilityLabel={t('mobile.gyms.placesLabel')}
           testID="gym-search-places"
         >
-          {suggestions.map((place) => (
+          {shownGyms.map((suggestion) => (
+            <GymSuggestionRow key={suggestion.gym.uuid} suggestion={suggestion} onSelectGym={handleSelectGym} />
+          ))}
+          {shownPlaces.map((place) => (
             <PlaceRow key={place.id} place={place} onSelectPlace={handleSelectPlace} />
           ))}
-          <Text variant="caption2" tone="secondary" style={styles.attribution}>
-            {t('mobile.gyms.placesAttribution')}
-          </Text>
+          {shownPlaces.length > 0 ? (
+            <Text variant="caption2" tone="secondary" style={styles.attribution}>
+              {t('mobile.gyms.placesAttribution')}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
   );
 }
+
+/** One gym under the field, above the towns: its name, then where it is and how far. */
+const GymSuggestionRow = memo(function GymSuggestionRow({
+  suggestion,
+  onSelectGym,
+}: {
+  suggestion: GymSuggestion;
+  onSelectGym: (gym: GymFinderGym) => void;
+}) {
+  const { systemColors } = useTheme();
+  const { gym, detail } = suggestion;
+  const handlePress = useCallback(() => onSelectGym(gym), [onSelectGym, gym]);
+  return (
+    <PressableSurface
+      onPress={handlePress}
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={detail ? `${gym.name}, ${detail}` : gym.name}
+      style={placeRowStyles.row}
+      testID={`gym-search-gym-${gym.uuid}`}
+    >
+      <Icon name="gym" size={16} color={systemColors.secondaryLabel} />
+      <View style={placeRowStyles.label}>
+        <Text variant="body" numberOfLines={1}>
+          {gym.name}
+        </Text>
+        {detail ? (
+          <Text variant="caption1" tone="secondary" numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+    </PressableSurface>
+  );
+});
 
 /** One town under the field. At most five, so a plain map, not a list. */
 const PlaceRow = memo(function PlaceRow({
@@ -174,7 +242,7 @@ const placeRowStyles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing[3],
   },
-  label: { flex: 1 },
+  label: { flex: 1, paddingVertical: spacing[1] },
 });
 
 const createStyles = (textStyles: TypographyScale) =>

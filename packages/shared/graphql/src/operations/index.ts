@@ -10,6 +10,7 @@ export * from './board-presence';
 export * from './gyms';
 export * from './gym-picks';
 export * from './gym-directory';
+export * from './gym-finder';
 export * from './gym-board-setups';
 export * from './places';
 export * from './gym-kiosks';
