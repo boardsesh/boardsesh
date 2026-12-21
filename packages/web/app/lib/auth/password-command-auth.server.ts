@@ -232,7 +232,7 @@ export function unavailablePasswordAuthResponse(requestUrl: string, retryAfterSe
 
 let lastUnkeyedWarningAt = Number.NEGATIVE_INFINITY;
 
-/** Staged keeps its existing key. Legacy keys only on a visitor Cloudflare vouches for. */
+/** Both modes use the verified visitor or a fallback once proof is configured. */
 function passwordLoginClientKey(request: Request): string | null {
   try {
     if (webPasswordMode() === 'backend-staging') {
@@ -263,9 +263,8 @@ export interface PasswordLoginAdmission {
  * costs neither an RPC nor a bcrypt comparison, and its answer is the same for
  * every address.
  *
- * Legacy mode skips the limit when no trusted client address is on the request,
- * rather than put every visitor in one bucket and cap the whole site at 10 a
- * minute. It says so in the log at most once a minute.
+ * Before proof configuration, legacy mode skips the limit when no trusted
+ * client address is available. It logs this at most once a minute.
  */
 export function admitPasswordLogin(request: Request): PasswordLoginAdmission {
   const clientKey = passwordLoginClientKey(request);
