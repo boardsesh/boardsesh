@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-21T13:40:03.878Z",
+  "generatedAt": "2026-12-21T19:10:46.308Z",
   "entries": [
+    {
+      "prNumber": 8945,
+      "category": "new",
+      "title": "See your gym's next comp a week out and join it with one tap",
+      "mergedAt": "2026-12-21T19:07:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8945",
+      "body": "Follow a comp live: who's up, lives left, standings and podiums\nScan a judge's code to link your entry; your comp climbs land in your logbook"
+    },
     {
       "prNumber": 8929,
       "category": "new",

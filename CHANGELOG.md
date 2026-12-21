@@ -12,6 +12,9 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- See your gym's next comp a week out and join it with one tap ([#8945](https://github.com/boardsesh/boardsesh/pull/8945))
+  Follow a comp live: who's up, lives left, standings and podiums
+  Scan a judge's code to link your entry; your comp climbs land in your logbook
 - New at a gym? The gym's starter lists now sit at the top of Climbs. Tap one to start, or tap ✕ to hide them. ([#8929](https://github.com/boardsesh/boardsesh/pull/8929))
   On a gym board, the first tip now just says how to light a climb: tap it, then Put on board.
 - Gyms can now pick lists for climbers new to their boards, shown at the top of the gym page ([#8928](https://github.com/boardsesh/boardsesh/pull/8928))
