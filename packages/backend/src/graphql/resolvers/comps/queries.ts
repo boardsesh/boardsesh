@@ -4,12 +4,12 @@ import type { Comp, CompSetup, CompSummary } from '@boardsesh/shared-schema/gene
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { isGymCompsEnabled } from '../../../services/gym-comps-flag';
-import { canAccessResourceWithoutLink, resourceAccessCondition } from '../../../services/privacy';
+import { resourceAccessCondition } from '../../../services/privacy';
 import { UUIDSchema } from '../../../validation/schemas';
 import { applyRateLimit } from '../shared/helpers';
-import { resolveCanonicalGym, resolveCanonicalGymByUuid, userCanEditGym, viewerCanSeeGym } from '../social/gyms';
+import { resolveCanonicalGymByUuid, userCanEditGym, viewerCanSeeGym } from '../social/gyms';
 import { resolveCompRole } from './access';
-import { isPubliclyVisibleComp, loadPublicComp } from './public-view';
+import { loadPublicComp, viewerCanSeePublicComp } from './public-view';
 import { loadCompSetup } from './staff-view';
 
 /**
@@ -130,21 +130,7 @@ async function comp(_: unknown, args: { compUuid: string }, ctx: ConnectionConte
     return null;
   }
   const [compRow] = await db.select().from(dbSchema.comps).where(eq(dbSchema.comps.uuid, compUuid)).limit(1);
-  if (!compRow || !isPubliclyVisibleComp(compRow)) {
-    return null;
-  }
-  const viewerId = viewerIdOf(ctx);
-  const [gym] = await db.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, compRow.gymId)).limit(1);
-  const canonicalGym = gym ? await resolveCanonicalGym(gym) : null;
-  if (!canonicalGym || !(await viewerCanSeeGym(canonicalGym, viewerId))) {
-    return null;
-  }
-  const [board] = await db
-    .select({ uuid: dbSchema.userBoards.uuid })
-    .from(dbSchema.userBoards)
-    .where(eq(dbSchema.userBoards.id, compRow.boardId))
-    .limit(1);
-  if (!board || !(await canAccessResourceWithoutLink('board', board.uuid, viewerId))) {
+  if (!compRow || !(await viewerCanSeePublicComp(compRow, viewerIdOf(ctx)))) {
     return null;
   }
   return loadPublicComp(compRow);

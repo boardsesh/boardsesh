@@ -560,7 +560,7 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     { name: 'kilter_table_type', labels: ['logs', 'attempts'], safe: true },
     {
       name: 'tick_origin',
-      labels: ['native', 'aurora_pull', 'kilter_pull', 'json_import', 'moonboard_import'],
+      labels: ['native', 'aurora_pull', 'kilter_pull', 'json_import', 'moonboard_import', 'comp'],
       safe: true,
     },
     { name: 'tick_status', labels: ['flash', 'send', 'attempt'], safe: true },

@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lt, ne, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gte, lt, notInArray, sql, type SQL } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { withSerialPlan } from '@boardsesh/db/queries';
 import type { ProfileTickFact } from '@boardsesh/profile-stats';
@@ -118,7 +118,7 @@ export async function selectProfileTickFacts(
  * not go through the 20,000-tick cap the facts read has.
  *
  * Not `recordFirstImportedTick` (@boardsesh/db, #8711), although both call a
- * non-native tick imported. That one is per brand and writes: it stamps
+ * tick from outside Boardsesh (not native, not comp) imported. That one is per brand and writes: it stamps
  * `user_logbook_imports.first_imported_at` once, from inside a writer's tick
  * transaction or the arrival sweep, for the arrival card. A logbook that came
  * over before the stamp existed has no row until a writer touches it again, so
@@ -128,7 +128,7 @@ export async function hasImportedTicks(userId: string): Promise<boolean> {
   const [match] = await db
     .select({ uuid: ticks.uuid })
     .from(ticks)
-    .where(and(eq(ticks.userId, userId), ne(ticks.origin, 'native')))
+    .where(and(eq(ticks.userId, userId), notInArray(ticks.origin, [...dbSchema.BOARDSESH_TICK_ORIGINS])))
     .limit(1);
   return match !== undefined;
 }

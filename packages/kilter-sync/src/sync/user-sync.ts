@@ -692,12 +692,12 @@ type ExistingKilterTick = {
  * Kilter from the Boardsesh count once kilter_synced_at < upstream_synced_at -
  * 48h (recompute.ts). Time passing alone never re-runs it, so a skipped re-sync
  * of such a tick still recomputes its key: PowerSync redelivers the logbook
- * every cycle, which is what eventually absorbs the push. Only native sends past
- * the 48 h window qualify, a small slice of any logbook.
+ * every cycle, which is what eventually absorbs the push. Only native or comp
+ * sends past the 48 h window qualify, a small slice of any logbook.
  */
 const ABSORPTION_WINDOW_MS = 48 * 60 * 60 * 1000;
 function mayNeedAbsorptionRecompute(stored: ExistingKilterTick, nowMs: number): boolean {
-  if (stored.origin !== 'native') {
+  if (stored.origin !== 'native' && stored.origin !== 'comp') {
     return false;
   }
   if (stored.status !== 'flash' && stored.status !== 'send') {

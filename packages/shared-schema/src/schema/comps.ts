@@ -44,7 +44,7 @@ export const compsTypeDefs = /* GraphQL */ `
     registered
     checked_in
     no_show
-    "Set by scoring (a withdraw event), never by setStatus."
+    "Set by scoring (a withdraw event) or by the climber leaving a running category, never by setStatus."
     withdrawn
   }
 
