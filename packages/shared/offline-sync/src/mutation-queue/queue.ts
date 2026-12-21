@@ -457,7 +457,8 @@ export async function getDeadLetters(db: SqlExecutor, limit?: number): Promise<P
 
 export async function retryDeadLetter(db: SqlExecutor, id: number): Promise<void> {
   await db.runAsync(
-    `UPDATE pending_mutations SET status = 'pending', retry_count = 0, last_error = NULL WHERE id = ?`,
+    `UPDATE pending_mutations SET status = 'pending', retry_count = 0, last_error = NULL WHERE id = ?
+       AND (table_name <> 'boardsesh_ticks' OR last_error IS NOT 'BLOCKED_TICK_EDIT')`,
     [id],
   );
 }

@@ -625,18 +625,7 @@ export const boardClimbIngestSkips = pgTable(
   }),
 );
 
-// Per-user-per-climb rating, separate from the per-tick quality/difficulty
-// pair on boardsesh_ticks. Kilter exposes ratings as their own first-class
-// resource (POST /api/climb-rating/) and we need a stable home for both
-// the pulled-down rows and the rows we push back, so this is its own
-// table rather than columns on boardsesh_ticks. The aurora-equivalent
-// path could adopt it later; for v1 only kilter-sync writes here.
-//
-// kilter_id and aurora_id are nullable surrogate keys with partial
-// unique indexes (WHERE … IS NOT NULL) — a single row can carry both
-// (e.g. a rating that originated in Aurora and then Kilter mirrored it
-// back), and Boardsesh-originated rows carry neither until a sync
-// adopts them.
+// One current pair per climber, climb and angle. Ticks keep their history.
 export const boardClimbRatings = pgTable(
   'board_climb_ratings',
   {
@@ -648,34 +637,33 @@ export const boardClimbRatings = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     rating: integer('rating'),
-    // Opaque Kilter `difficulty_grade_id` — no FK to a local grades
-    // table because that mapping is owned upstream and may add new
-    // grade IDs we haven't synced yet. Treat as a pass-through integer
-    // and resolve to a display string at read time via the existing
-    // grade-lookup tables.
+    difficulty: integer('difficulty'),
+    // A clocked null withdraws a vote. Each field keeps its own source for ties.
+    ratingUpdatedAt: timestamp('rating_updated_at', { withTimezone: true }),
+    ratingOrigin: text('rating_origin'),
+    ratingKilterId: text('rating_kilter_id'),
+    ratingTickUuid: text('rating_tick_uuid'),
+    difficultyUpdatedAt: timestamp('difficulty_updated_at', { withTimezone: true }),
+    difficultyOrigin: text('difficulty_origin'),
+    difficultyKilterId: text('difficulty_kilter_id'),
+    difficultyTickUuid: text('difficulty_tick_uuid'),
+    difficultyStatus: text('difficulty_status'),
+    difficultyBoardId: bigint('difficulty_board_id', { mode: 'number' }),
+    // Raw provider ID, including placeholders and unmapped future grades.
     difficultyGradeId: integer('difficulty_grade_id'),
     comment: text('comment').default(''),
     weight: doublePrecision('weight'),
     kilterId: text('kilter_id'),
+    // The link can change suppliers without changing the row's original creation date.
+    kilterCreatedAt: timestamp('kilter_created_at', { withTimezone: true }),
+    // Even undated provider metadata has already gone through the live writer.
+    kilterSourceChecked: boolean('kilter_source_checked').notNull().default(false),
     auroraId: text('aurora_id'),
-    // Stamped when Kilter sends a REMOVE (soft-detach): the upstream rating was
-    // deleted. Mirrors boardsesh_ticks.kilter_detached_at (schema/app/ascents.ts)
-    // — the detach clears kilter_id, which alone makes the row indistinguishable
-    // from a rating Boardsesh authored and never pushed, so push-back would
-    // re-create it upstream once the POST is wired. It also stops the row from
-    // feeding the `effectiveQuality` fallback in the ascents feeds, because
-    // Kilter never sends another PUT for a rating it has already deleted.
-    // Cleared when a later PUT re-links the same climb_rating_uuid
-    // (REMOVE-then-PUT snapshot redelivery).
-    // NOTE: this table stores timestamps in Date mode (see createdAt/updatedAt);
-    // boardsesh_ticks uses string mode. Writers must hand drizzle a Date here.
+    // A REMOVE preserves each supplier and clock for replay. Only losing
+    // the final link excludes the row from push-back and historical reads.
     kilterDetachedAt: timestamp('kilter_detached_at'),
     createdAt: timestamp('created_at').defaultNow().notNull(),
-    // No `ON UPDATE` trigger — matches the project-wide convention (see
-    // boardsesh_ticks, playlists, etc.). Every writer is responsible for
-    // explicitly setting `updatedAt: new Date()` in its UPDATE/upsert
-    // SET clause. Drift here is a real risk; centralising it via a
-    // trigger is a follow-up that affects every table at once.
+    // Writers must stamp updated_at themselves for incremental offline pulls.
     updatedAt: timestamp('updated_at').defaultNow().notNull(),
   },
   (table) => ({
@@ -685,32 +673,33 @@ export const boardClimbRatings = pgTable(
       table.angle,
       table.userId,
     ),
-    // Note: a standalone user_id index would be redundant — the unique
-    // index on (board_type, climb_uuid, angle, user_id) already covers
-    // user lookups for our queries, which always constrain board_type.
-    // Surrogate-key unique indexes scoped to rows that actually carry
-    // the surrogate (WHERE … IS NOT NULL). Without the partial
-    // predicate the unique constraint only kicks in by accident of
-    // Postgres' "NULLs are distinct" behaviour — relying on that
-    // misleads readers and breaks if we ever tighten the schema.
+    // Account-scoped offline pulls page by (updated_at, id), including withdrawals.
+    syncCursorIdx: index('board_climb_ratings_sync_cursor_idx').on(table.userId, table.updatedAt, table.id),
+    personalIdx: index('board_climb_ratings_personal_idx').on(
+      table.userId,
+      table.boardType,
+      table.angle,
+      table.climbUuid,
+    ),
+    // Split records can move independently of the main provider link.
+    ratingSourceIdx: index('board_climb_ratings_star_source_idx')
+      .on(table.ratingKilterId)
+      .where(sql`${table.ratingKilterId} IS NOT NULL`),
+    gradeSourceIdx: index('board_climb_ratings_grade_source_idx')
+      .on(table.difficultyKilterId)
+      .where(sql`${table.difficultyKilterId} IS NOT NULL`),
     kilterIdUnique: uniqueIndex('board_climb_ratings_kilter_id_unique')
       .on(table.kilterId)
       .where(sql`${table.kilterId} IS NOT NULL`),
     auroraIdUnique: uniqueIndex('board_climb_ratings_aurora_id_unique')
       .on(table.auroraId)
       .where(sql`${table.auroraId} IS NOT NULL`),
-    // Compound index on the kilter-sync REMOVE soft-detach path:
-    // `WHERE user_id = $1 AND kilter_id IN (…)`. The partial unique
-    // on kilter_id alone forces Postgres to filter on the surrogate
-    // then re-check user_id row by row — fine at the current scale,
-    // a near-table-scan once we have millions of ratings.
+    // REMOVE detaches by user and provider ID. The partial unique index on
+    // kilter_id alone must filter by user after probing each surrogate.
     userKilterIdx: index('board_climb_ratings_user_kilter_idx')
       .on(table.userId, table.kilterId)
       .where(sql`${table.kilterId} IS NOT NULL`),
-    // Kilter's published range is 1–5 (and NULL for "no opinion yet").
-    // Constrain at the DB so a bad PowerSync payload can't poison the
-    // table — the sync writer has no opportunity to validate before the
-    // bulk upsert, so the DB is the right enforcement point.
+    // Enforce Kilter's 1–5 range on bulk writes. NULL denotes no rating.
     ratingRangeCheck: check(
       'board_climb_ratings_rating_range',
       sql`${table.rating} IS NULL OR (${table.rating} >= 1 AND ${table.rating} <= 5)`,

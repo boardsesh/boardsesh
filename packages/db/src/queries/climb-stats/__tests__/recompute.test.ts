@@ -30,7 +30,11 @@ void describe('recomputeClimbStatsBulk', () => {
 
   void it('emits one seed INSERT + one aggregate UPDATE for a single chunk', async () => {
     const db = makeDb();
-    await recomputeClimbStatsBulk(db.handle, [{ boardType: 'kilter', climbUuid: 'A', angle: 40 }]);
+    // The assertions below cover both catalogue and spray-specific SQL.
+    await recomputeClimbStatsBulk(db.handle, [
+      { boardType: 'kilter', climbUuid: 'A', angle: 40 },
+      { boardType: 'spray', climbUuid: 'B', angle: 40 },
+    ]);
 
     assert.equal(db.queries.length, 2);
     const seedSql = sqlText(db.queries[0]);

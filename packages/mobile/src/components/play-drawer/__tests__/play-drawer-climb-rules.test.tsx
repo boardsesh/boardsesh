@@ -113,7 +113,7 @@ vi.mock('../../ClimbAttributeIcons', () => ({
 vi.mock('../../DraftChip', () => ({ DraftChip: () => createElement('i', { 'data-chip': 'draft' }) }));
 vi.mock('../../ProjectChip', () => ({ ProjectChip: () => createElement('i', { 'data-chip': 'project' }) }));
 
-import { PlayDrawerHeader } from '../PlayDrawerHeader';
+import { PlayDrawerHeader } from '../PlayDrawerHeaderView';
 
 const { NO_MATCH, CAMPUS, ANY_FEET } = CLIMB_CHARACTERISTICS;
 

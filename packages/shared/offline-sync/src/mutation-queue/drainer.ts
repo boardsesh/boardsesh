@@ -1,4 +1,5 @@
 import type { OfflineDatabase, QueryInvalidator } from '../database';
+import { recordRejection } from './spray-tick-recovery';
 import type { GraphQLFetch } from './handlers';
 import { processMutation } from './handlers';
 import {
@@ -6,7 +7,7 @@ import {
   observeOfflineWriteLocalRecovery,
   observeOfflineWriteServerResponse,
 } from './delivery-journal';
-import { peekPending, markCompleted, recordFailure, markDeadLetter, type PendingMutation } from './queue';
+import { peekPending, markCompleted, recordFailure, type PendingMutation } from './queue';
 import {
   isGraphQLEmptyResponseError,
   isRetryable,
@@ -389,6 +390,8 @@ export type DrainOptions = {
    * outlive it.
    */
   getSignedInUserId: () => Promise<string | null | undefined>;
+  /** Mobile credentials can change before the account wipe begins. */
+  isAccountCurrent?: () => boolean;
   /**
    * Observational: the drain declined because of the owner check above. Must
    * not throw (a throw is swallowed). The mobile adapter reports
@@ -567,6 +570,15 @@ export async function drainMutationQueue(
   // the CURRENT token per request — a drain tail that outlives the account
   // switch would post the old user's writes into the new user's account.
   const startEpoch = getWipeEpoch();
+  const canContinue = () =>
+    !_isSigningOut && !_isBackgrounded && getWipeEpoch() === startEpoch && options.isAccountCurrent?.() !== false;
+  // Guard each request, including a schema fallback inside processMutation.
+  const send: GraphQLFetch = (...args) => {
+    if (!canContinue()) {
+      throw new Error('Outbox drain interrupted');
+    }
+    return graphqlFetch(...args);
+  };
   // Hold one batch for the whole invocation, including retry passes. Delivery
   // callbacks still fire per row; query reads wait until bookkeeping settles.
   const invalidations = createInvalidationBatch({
@@ -574,11 +586,7 @@ export async function drainMutationQueue(
       // Earlier rows still need to be marked stale when a later send is
       // interrupted, but teardown must not start new network or SQLite reads.
       // Check each call: an invalidation callback can itself begin teardown.
-      return queryClient.invalidateQueries(
-        _isBackgrounded || _isSigningOut || getWipeEpoch() !== startEpoch
-          ? { ...filters, refetchType: 'none' }
-          : filters,
-      );
+      return queryClient.invalidateQueries(!canContinue() ? { ...filters, refetchType: 'none' } : filters);
     },
   });
 
@@ -594,7 +602,7 @@ export async function drainMutationQueue(
     }
 
     while (true) {
-      if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+      if (!canContinue()) {
         break;
       }
       const batch = await peekPending(db, 10);
@@ -606,18 +614,18 @@ export async function drainMutationQueue(
       let networkStop = false;
 
       for (const mutation of batch) {
-        if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+        if (!canContinue()) {
           networkStop = true; // reuse the "end cycle now" path
           break;
         }
         try {
-          await processMutation(mutation, graphqlFetch);
+          await processMutation(mutation, send);
           // Re-check after the network await: backgrounding (or a sign-out wipe)
           // may have started while the send was in flight. The send already
           // reached the server, but the local bookkeeping write must not — leave
           // the row pending (idempotency_key makes a resend on the next drain
           // safe) rather than dispatch a SQLite call right as iOS suspends.
-          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+          if (!canContinue()) {
             networkStop = true; // reuse the "end cycle now" path
             break;
           }
@@ -628,12 +636,12 @@ export async function drainMutationQueue(
               // Evidence gaps remain unknown; they never become server rejections.
             }
           }
-          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+          if (!canContinue()) {
             networkStop = true;
             break;
           }
-          await options.beforeMutationAcknowledged?.(mutation, graphqlFetch);
-          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+          await options.beforeMutationAcknowledged?.(mutation, send);
+          if (!canContinue()) {
             networkStop = true;
             break;
           }
@@ -656,13 +664,7 @@ export async function drainMutationQueue(
               localFinalizationRecovered = outcome.recovered;
             },
           });
-          if (
-            mutation.delivery_id &&
-            localFinalizationRecovered &&
-            !_isSigningOut &&
-            getWipeEpoch() === startEpoch &&
-            !_isBackgrounded
-          ) {
+          if (mutation.delivery_id && localFinalizationRecovered && canContinue()) {
             try {
               await observeOfflineWriteLocalRecovery(db, mutation.id);
             } catch {
@@ -679,13 +681,7 @@ export async function drainMutationQueue(
           });
         } catch (error: unknown) {
           const errorMessage = formatError(error);
-          if (
-            mutation.delivery_id &&
-            !_isSigningOut &&
-            getWipeEpoch() === startEpoch &&
-            !_isBackgrounded &&
-            !isDatabaseLockedError(error)
-          ) {
+          if (mutation.delivery_id && canContinue() && !isDatabaseLockedError(error)) {
             try {
               await observeOfflineWriteAttemptFailure(db, mutation.id);
             } catch {
@@ -780,14 +776,14 @@ export async function drainMutationQueue(
           // await just above: sign-out, a wipe, or backgrounding may have started
           // while that probe was in flight, and its bookkeeping writes must not
           // land either.
-          if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded) {
+          if (!canContinue()) {
             networkStop = true;
             break;
           }
 
           if (isClimbReferenceToDeletedClimb(mutation.table_name, mutation.operation, error)) {
-            // A favourite or playlist add whose climb its setter has deleted
-            // (#5960). Nothing is left to write and no retry can change that, so
+            // A favourite, playlist add or tick edit whose target was deleted.
+            // Nothing is left to write and no retry can change that, so
             // clear the row as delivered: a dead letter would sit in the "needs
             // retry" list with a Retry that can never work. The next pull drops
             // the local copy through the climb's tombstone.
@@ -835,14 +831,9 @@ export async function drainMutationQueue(
             retryableHit = true;
             break;
           } else {
-            // Non-retryable (validation / 4xx): retrying can't help, so
-            // dead-letter immediately regardless of retry_count. Reaching here
-            // means a SERVER verdict (or a genuinely broken local write — a
-            // full disk, a corrupt file); lock contention was classified as
-            // retryable above and never lands in this branch, because for a
-            // deterministic key (favorites, follows) a dead letter owns that key
-            // until something revives it (#4331).
-            await markDeadLetter(db, mutation.id, errorMessage);
+            if (!(await recordRejection(db, mutation, error, errorMessage, canContinue))) {
+              continue;
+            }
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
               tableName: mutation.table_name,
@@ -880,14 +871,14 @@ export async function drainMutationQueue(
         }
         // Lifecycle/connectivity may change after the failed request but before
         // backoff starts. Avoid sleeping when this cycle can no longer retry.
-        if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded || !options.isOnline()) {
+        if (!canContinue() || !options.isOnline()) {
           break;
         }
         await sleep(backoffDelay(retryAttempts, baseDelayMs, maxDelayMs));
         retryAttempts += 1;
         // The app may sign out, background, or lose connectivity during the
         // sleep. Re-check before touching SQLite or sending the mutation again.
-        if (_isSigningOut || getWipeEpoch() !== startEpoch || _isBackgrounded || !options.isOnline()) {
+        if (!canContinue() || !options.isOnline()) {
           break;
         }
         continue;

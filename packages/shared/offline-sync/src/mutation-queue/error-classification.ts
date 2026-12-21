@@ -1,27 +1,7 @@
 import { isDatabaseLockedError } from '../db/lock-errors';
+import { hasGraphqlErrorCode, MAX_CAUSE_DEPTH, type GraphqlErrorEntry } from './graphql-errors';
 
-type GraphqlErrorEntry = {
-  extensions?: { code?: unknown; status?: unknown };
-};
-
-/**
- * Does any entry in a GraphQL `errors` array carry this STRING `extensions.code`?
- * Deliberately string-only: a NUMERIC `extensions.code` is an HTTP status in
- * disguise and belongs to `statusFromGraphqlErrors` below, so the two readers
- * never claim the same field.
- */
-function graphqlErrorsCarryCode(errors: unknown, code: string): boolean {
-  if (!Array.isArray(errors)) {
-    return false;
-  }
-  for (const entry of errors as GraphqlErrorEntry[]) {
-    const entryCode = entry?.extensions?.code;
-    if (typeof entryCode === 'string' && entryCode === code) {
-      return true;
-    }
-  }
-  return false;
-}
+export { hasGraphqlErrorCode, isSprayFirstSendGradeRequired, SPRAY_GRADE_REQUIRED } from './graphql-errors';
 
 function statusFromGraphqlErrors(errors: unknown): number | null {
   if (!Array.isArray(errors)) {
@@ -73,56 +53,6 @@ export function getErrorStatus(error: unknown): number | null {
   }
 
   return null;
-}
-
-/**
- * Does this error carry the spec-shaped STRING GraphQL error code `code`?
- * Reads exactly the shapes `getErrorStatus` walks — a top-level `errors` array
- * and graphql-request's `error.response.errors` — plus an `extensions` object on
- * the error itself, which is how a single GraphQLError arrives when it is
- * re-thrown rather than collected into a response envelope.
- *
- * Numeric `extensions.code` values are ignored on purpose (see
- * `graphqlErrorsCarryCode`): those are statuses, and asking for them here would
- * make `hasGraphqlErrorCode(error, '500')` accidentally meaningful.
- */
-export function hasGraphqlErrorCode(error: unknown, code: string, depth = 0): boolean {
-  if (error === null || typeof error !== 'object') {
-    return false;
-  }
-
-  const errorRecord = error as Record<string, unknown>;
-
-  // Same bounded `.cause` walk the stable-name checks use: a future fetch
-  // wrapper that re-throws the graphql-request ClientError as a cause must not
-  // silently reopen the instant dead-letter this predicate exists to prevent.
-  if (depth < MAX_CAUSE_DEPTH) {
-    const cause = errorRecord.cause;
-    if (cause !== undefined && cause !== error && hasGraphqlErrorCode(cause, code, depth + 1)) {
-      return true;
-    }
-  }
-
-  if (graphqlErrorsCarryCode(errorRecord.errors, code)) {
-    return true;
-  }
-
-  const response = errorRecord.response;
-  if (response !== null && typeof response === 'object') {
-    if (graphqlErrorsCarryCode((response as Record<string, unknown>).errors, code)) {
-      return true;
-    }
-  }
-
-  const extensions = errorRecord.extensions;
-  if (extensions !== null && typeof extensions === 'object') {
-    const extensionCode = (extensions as { code?: unknown }).code;
-    if (typeof extensionCode === 'string' && extensionCode === code) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 // The clause graphql-js writes for an unknown input field, per field name. Built
@@ -248,8 +178,6 @@ const TRANSPORT_NETWORK_CODES = new Set([
 // never misclassified as offline.
 const IOS_NSURL_ENGLISH_DESCRIPTIONS =
   /the request timed out|network connection was lost|connection appears to be offline|could not connect to the server|secure connection to the server cannot be made|secure connection failed|the connection has timed out|not connected to the internet/i;
-
-const MAX_CAUSE_DEPTH = 3;
 
 /** Stable cross-client identifier for a truncated successful GraphQL response. */
 export const GRAPHQL_EMPTY_RESPONSE_ERROR_NAME = 'GraphQLEmptyResponseError';
@@ -535,12 +463,12 @@ export const PERMANENT_GRAPHQL_ERROR_CODES: ReadonlySet<string> = new Set([
   'GRAPHQL_VALIDATION_FAILED',
   'BAD_REQUEST',
   'FORBIDDEN',
-  // `saveTick` answers this for a spray tick naming a climb that does not exist
-  // or sits on a wall the climber cannot see (#6032). Spray climbs are created
-  // server-side and never queued by the outbox, so a replay that used to find
-  // the climb (hard-deleted since — `deleteDraftClimb`, account deletion) can
-  // never succeed on any retry. Without this entry the row would burn all ten
-  // FIFO-blocking attempts before landing in the same dead letter.
+  // updateTick needs the climber to change or clear this board assignment.
+  'TICK_BOARD_INCOMPATIBLE',
+  'TICK_BOARD_UNAVAILABLE',
+  // `saveTick` rejects a missing or inaccessible spray climb (#6032).
+  // Spray climbs are created server-side, so retrying a hard-deleted
+  // climb would only block later writes for all ten attempts.
   // `addFavorite` and `addClimbToPlaylist` answer it too for a spray climb its
   // setter has deleted since the write was queued (`deleteClimb`, #5960); the
   // drainer settles those as acknowledged first (`isClimbReferenceToDeletedClimb`).
@@ -555,25 +483,23 @@ export const PERMANENT_GRAPHQL_ERROR_CODES: ReadonlySet<string> = new Set([
 const CLIMB_REFERENCE_CREATE_TABLES: ReadonlySet<string> = new Set(['user_favorites', 'playlist_climbs']);
 
 /**
- * Is this the server saying "that climb is gone" to a queued favourite or
- * playlist add? A setter can hard-delete their spray climb (`deleteClimb`,
- * #5960), and the backend then refuses these writes with `CLIMB_NOT_FOUND`.
- * The write's intent is moot rather than failed: there is nothing left to star,
- * and no Retry can ever succeed. The drainer settles it as acknowledged instead
- * of parking it in the "needs retry" list.
- *
- * Same transport rule as `isPermanentRejection`: only a body that is a
- * resolver's answer (no status, or a 2xx) counts.
+ * Settle references to a deleted spray climb (#5960) or edits to a deleted tick.
+ * Only trust resolver answers (2xx or no transport status), never a proxy error.
  */
 export function isClimbReferenceToDeletedClimb(tableName: string, operation: string, error: unknown): boolean {
-  if (operation !== 'create' || !CLIMB_REFERENCE_CREATE_TABLES.has(tableName)) {
-    return false;
-  }
   const status = getErrorStatus(error);
   if (status !== null && (status < 200 || status >= 300)) {
     return false;
   }
-  return hasGraphqlErrorCode(error, 'CLIMB_NOT_FOUND');
+  // An edit of a deleted tick is moot. Never apply this to a refused create.
+  if (operation === 'update') {
+    return tableName === 'boardsesh_ticks' && hasGraphqlErrorCode(error, 'TICK_NOT_FOUND');
+  }
+  return (
+    operation === 'create' &&
+    CLIMB_REFERENCE_CREATE_TABLES.has(tableName) &&
+    hasGraphqlErrorCode(error, 'CLIMB_NOT_FOUND')
+  );
 }
 
 /**

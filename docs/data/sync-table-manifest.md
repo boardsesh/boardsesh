@@ -140,18 +140,46 @@ composite-keyed sync table must keep this true (or version the encoding).
 
 ### `boardsesh_ticks` — `syncTicks` (user data)
 
+`climb_uuid` resolves to the same canonical climb as the current opinion, even when the original
+tick references a retired alias. The tick keeps its original `uuid` for edits, replay and deletion.
+On the first upgrade, the device rewinds the tick and opinion checkpoints once to refresh existing
+rows. A pending edit keeps its snapshot while the pull updates its canonical climb identity.
+
 - Scope: `user_id = $userId`. Seq: `id`. updated_at: **exists**. Hook: **yes** (`saveTick`).
 - Local PK: **`uuid`** (client-generated = idempotency key). table-config: `['uuid']` ✓ (already correct).
 - Del: trigger emits `record_id = OLD.uuid` (1 segment).
-- Columns (snake*case): `uuid` (PK), `user_id`, `board_type`, `climb_uuid`, `climb_revision` (schema v11), `angle`,
+- Columns (snake*case): `uuid` (PK), `user_id`, `board_type`, `climb_uuid`, `climb_revision` (schema v11), `mutation_group_uuid`, `angle`,
   `is_mirror`, `status`, `attempt_count`, `quality`, `difficulty`, `is_benchmark`, `comment`, `climbed_at`,
   `session_id`, `created_at`, `updated_at`.
+- `mutation_group_uuid` identifies the visible tick allowed to edit or delete a group of Aurora copies.
+  Each independent tick carries its own UUID. Older pulls lack this field, so local edits affect only the selected tick.
   (Skip aurora*\_/kilter\_\_ bookkeeping, `board_id`, `inferred_session_id`.) Index `(climb_uuid, board_type, angle)` for logbook reads.
 - `climb_revision` is a nullable INTEGER: the climb revision the tick was logged against
   (#6023, [spray-walls.md](../product/spray-walls.md#climb-revisions-retired)). The server no longer stamps it, so it is
   NULL on every tick saved since. NULL means unknown. That is also
   every import, every tick older than the column, and locally also every tick this phone pulled before schema v11,
   whatever the server holds for it: a tick is only re-delivered when it changes, so those rows stay NULL.
+
+### `board_climb_ratings` — `syncClimbOpinions` (user data)
+
+Pull only the signed-in climber’s current votes, ordered by `(updated_at, id)`. The local key is
+`(board_type, climb_uuid, angle)` within that account. The document contains `user_id`, `board_type`,
+`climb_uuid`, `angle`, `quality`, `difficulty`, `rating_updated_at`, `difficulty_updated_at` and `updated_at`.
+
+Each decision time applies to one field. An explicit withdrawal sends a null vote and its decision
+time, even after the last tick disappears. SQLite stores the server row unchanged. The
+`local_climb_opinions` view overlays the latest pending decision for each field in outbox order.
+Acknowledgement or discard exposes the latest server values even after the cursor has passed them.
+
+Both `syncClimbOpinions.updated_at` and `getMyClimbOpinion.updatedAt` carry the same server row
+revision in UTC. Compare the full microseconds before replacing a cached row in either direction.
+Provider detach and reattachment can change the visible votes without changing their decision times.
+If an older server rejects the revision selection, retry that read without it and use the decision times.
+
+Request the root `climbOpinionReadsEnabled` field alongside every page. When it is true, an empty page
+means there are no new decisions. When false, ignore cached opinions. The server returns an empty
+page with the incoming cursor unchanged. Older servers may reject either field. In that case use
+the legacy tick fields and leave other sync tables running.
 
 ### `playlists` — `syncPlaylists` (user data)
 
