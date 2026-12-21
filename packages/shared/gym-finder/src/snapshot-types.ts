@@ -207,12 +207,28 @@ export interface DecodedSnapshotBoard {
   src: BoardSetupSourceCode;
   /** UNKNOWN unless an Aurora crawl (`src` a) read it. */
   angleState: AngleStateCode;
-  /** The fixed angle; 0 unless `angleState` is FIXED. */
-  angle: number;
+  /**
+   * The fixed angle in whole degrees, 1–90. Undefined unless `angleState` is
+   * FIXED with a usable angle: a FIXED board without one reads "fixed" with no
+   * number, never "0°".
+   */
+  angle: number | undefined;
 }
 
 const wholeNumberOrZero = (value: unknown): number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0;
+
+/** Steepest angle a board can be set to; anything past it is bad data. */
+const MAX_BOARD_ANGLE = 90;
+
+/** A wire angle rounded to whole degrees, or undefined when it is not a usable angle (0, negative, over 90, not a number). */
+function readFixedAngle(value: unknown): number | undefined {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return undefined;
+  }
+  const degrees = Math.round(value);
+  return degrees > 0 && degrees <= MAX_BOARD_ANGLE ? degrees : undefined;
+}
 
 /**
  * Reads one board entry under the v1 tolerance rules (file header). Returns
@@ -220,7 +236,7 @@ const wholeNumberOrZero = (value: unknown): number =>
  * a `typeIndex` outside `boardTypes`, or a board type `isKnownBoardType`
  * rejects. The gym itself stays. Never shows more than the source can know:
  * layout and size only for a confirmed setup, an angle only for a crawled,
- * fixed board.
+ * fixed board, rounded to whole degrees and only between 1 and 90.
  */
 export function decodeSnapshotBoard(
   entry: unknown,
@@ -244,6 +260,6 @@ export function decodeSnapshotBoard(
     sizeId: confirmed ? wholeNumberOrZero(sizeId) : 0,
     src,
     angleState,
-    angle: angleState === AngleState.FIXED ? wholeNumberOrZero(angle) : 0,
+    angle: angleState === AngleState.FIXED ? readFixedAngle(angle) : undefined,
   };
 }
