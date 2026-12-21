@@ -79,12 +79,9 @@ const DivisionColumn = memo(function DivisionColumn({ division, width, live }: D
  * over it, who is on the mat with their lives, the next two, a column per
  * division, and podiums once a category is over.
  *
- * SEAM(slice 4, #8926): the web kiosk builds its comp screens with
- * `buildCompScreenModel` from `@boardsesh/kiosk`, which is not in this
- * branch's base. This view reads the climber model (`buildCompViewerModel`)
- * instead; its fields map one to one (climb → climb, upNow + upNext →
- * upNow, divisions → field.columns, results → podium). Once #8926 is in the
- * base, build the model with `buildCompScreenModel` and keep this layout.
+ * It reads the climber model (`buildCompViewerModel`). The web kiosk's TV
+ * builds its screens with `buildCompScreenModel` from `@boardsesh/kiosk`;
+ * moving this view onto that model is #8971.
  */
 export const WallDisplayCompView = memo(function WallDisplayCompView({ model, board }: WallDisplayCompViewProps) {
   const { t, i18n } = useTranslation('comps');

@@ -174,7 +174,7 @@ Sizes come from the window (`wallDisplayLayout`): the climb takes 58% of the hei
 
 The comp stories show times in UTC (`CompTimeZoneContext`, `STORY_COMP_TIME_ZONE`), so a shot reads "Sat 6 PM" on any machine; the app itself always uses the phone's zone.
 
-The web kiosk builds the same screens with `buildCompScreenModel` (slice 4, #8926). Until that is in this branch's base, the iPad view reads the climber model instead; a `SEAM(slice 4, #8926)` comment in `WallDisplayCompView.tsx` marks where to switch.
+The web kiosk's TV builds its screens with `buildCompScreenModel` from `@boardsesh/kiosk` (slice 4, #8926). The iPad view still reads the climber model; moving it onto the kiosk model is #8971.
 
 ## Tables
 
