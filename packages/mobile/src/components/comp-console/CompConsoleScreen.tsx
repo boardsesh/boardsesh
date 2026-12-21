@@ -16,6 +16,7 @@ import { useActiveBoard } from '../../lib/graphql/use-active-board';
 import { CompSetupScreenState } from '../comp-setup/CompSetupScreenState';
 import { useCompSetupScreen } from '../comp-setup/use-comp-setup-screen';
 import { CompConsoleView } from './CompConsoleView';
+import { controlNotice } from './judge-pad-copy';
 import { CompFollowerCard } from './CompFollowerCard';
 import { confirmControlMove } from './comp-control-confirm';
 
@@ -46,10 +47,7 @@ export default function CompConsoleScreen() {
   const onMoveSync = useCallback((row: ConsoleCategoryRow, move: CompControlMove) => void onMove(row, move), [onMove]);
   const onOpenPad = useCallback(() => open('judge'), [open]);
 
-  let notice: string | null = null;
-  if (control.notice) {
-    notice = control.notice.kind === 'conflict' ? t('console.conflict') : control.notice.message;
-  }
+  const notice = useMemo(() => controlNotice(t, control.notice), [control.notice, t]);
   const title = setup?.name ?? live.snapshot?.comp.name ?? t('console.title');
   return (
     <>
@@ -60,6 +58,7 @@ export default function CompConsoleScreen() {
           isHost={isHost}
           pendingMove={control.pending}
           notice={notice}
+          onDismissNotice={control.clearNotice}
           onMove={onMoveSync}
           onOpenPad={onOpenPad}
           follower={

@@ -9,8 +9,11 @@ import type { StoryModule } from '../../dev/stories/types';
 import type { ConsoleCategoryRow } from '../../lib/comps/comp-console-model';
 import { CompConsoleView } from './CompConsoleView';
 import { CompFollowerCard } from './CompFollowerCard';
+import type { CompNotice } from './CompNotices';
 
 const noop = () => {};
+
+const CONFLICT: CompNotice = { id: 'story-conflict', line: 'Someone else moved the comp. Showing the latest.' };
 
 function Console({
   rows,
@@ -19,7 +22,7 @@ function Console({
 }: {
   rows: ConsoleCategoryRow[];
   isHost?: boolean;
-  notice?: string | null;
+  notice?: CompNotice | null;
 }) {
   return (
     <CompConsoleView
@@ -27,6 +30,7 @@ function Console({
       isHost={isHost}
       pendingMove={null}
       notice={notice}
+      onDismissNotice={noop}
       onMove={noop}
       onOpenPad={noop}
       follower={
@@ -74,7 +78,7 @@ const stories: StoryModule = {
     conflict: {
       name: 'Host, someone else moved first',
       layout: 'fullscreen',
-      render: () => <Console rows={STORY_CONSOLE_LIVE} notice="Someone else moved the comp. Showing the latest." />,
+      render: () => <Console rows={STORY_CONSOLE_LIVE} notice={CONFLICT} />,
     },
     judge: {
       name: 'Judge, read-only',

@@ -52,7 +52,7 @@ Slice 6 adds the console, the judge pad and the lighting follower (`packages/mob
 
 - One group per category, in order: its status, the live climb, how many are still climbing it and how many are through, and who is up.
 - A host gets the moves the status allows (`consoleControls`, the same checks the server makes), with the fold's suggestion first (`hostPrompt`: Next climb when everyone is done, End category when nobody is left). Swap climb shows only when the setup view has an unused spare for the live climb (`hasSpareLeft`).
-- Every move sends the category revision from the last snapshot. On `conflict` the console shows the snapshot that came back and one line: "Someone else moved the comp. Showing the latest." It never sends the move again by itself. A move the status refuses shows the server's message.
+- Every move sends the category revision from the last snapshot. On `conflict` the console shows the snapshot that came back and one line: "Someone else moved the comp. Showing the latest." It never sends the move again by itself. A move the status refuses shows the server's message. The line uses the same card as a refused tap on the pad (`CompNotices`): a warning mark, the line and Dismiss. The screen reader reads it out once, a repeat conflict again. It stays until Dismiss or the next move that goes through. The pad's Next climb shows its line the same way.
 - Swap, Skip, End and Publish ask first. Next climb asks first while anyone is still climbing the climb it closes, because they go out there and nothing undoes that.
 - Judges see the same groups without the moves, and open the pad from it.
 

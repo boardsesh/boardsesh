@@ -16,6 +16,9 @@ import { UndoSnackbar } from '../UndoSnackbar';
 import { TapRow, UpNextList, UpNowCard, WaitingBanner } from './JudgePadParts';
 import { climbLabel, padName } from './judge-pad-copy';
 import { RefusalNotices } from './JudgePadRefusals';
+import { CompNotices, type CompNotice } from './CompNotices';
+
+const noop = () => {};
 
 /** How long Undo stays up after a tap. */
 export const PAD_UNDO_MS = 5_000;
@@ -29,8 +32,9 @@ export type JudgePadViewProps = {
   signedIn: boolean;
   /** The Undo after the last tap, or null once it timed out or was used. */
   undoNotice: PadUndoNotice | null;
-  /** The line after a host's Next climb: the conflict sentence or why it failed. */
-  controlNotice?: string | null;
+  /** The card after a host's Next climb didn't go through: the conflict sentence or why it failed. */
+  controlNotice?: CompNotice | null;
+  onDismissControlNotice?: () => void;
   onFell: () => void;
   onSent: () => void;
   onWithdraw: (entrant: PadEntrant) => void;
@@ -79,6 +83,7 @@ export function JudgePadView({
   signedIn,
   undoNotice,
   controlNotice = null,
+  onDismissControlNotice = noop,
   onFell,
   onSent,
   onWithdraw,
@@ -110,22 +115,14 @@ export function JudgePadView({
 
   const closed = closedLine(t, model, signedIn);
   const climbLine = model.climb ? climbLabel(t, model.climb) : t('console.noClimb');
+  const controlNotices = useMemo(() => (controlNotice ? [controlNotice] : []), [controlNotice]);
   const header = useMemo(
     () => (
       <View>
         <View style={styles.header}>
           <RefusalNotices refusals={model.refusals} onDismiss={onDismissRefusal} />
           <WaitingBanner count={waitingCount} blocked={blocked} onRetry={onRetry} onDiscard={onDiscard} />
-          {controlNotice ? (
-            <Text
-              variant="footnote"
-              tone="secondary"
-              accessibilityLiveRegion="polite"
-              testID="judge-pad-control-notice"
-            >
-              {controlNotice}
-            </Text>
-          ) : null}
+          <CompNotices notices={controlNotices} onDismiss={onDismissControlNotice} testID="judge-pad-control-notice" />
           <View style={styles.climbLine}>
             <Text variant="headline" numberOfLines={2} testID="judge-pad-climb">
               {climbLine}
@@ -151,7 +148,8 @@ export function JudgePadView({
       blocked,
       onRetry,
       onDiscard,
-      controlNotice,
+      controlNotices,
+      onDismissControlNotice,
       climbLine,
       model,
       closed,

@@ -424,8 +424,6 @@
       "void": "撤销{{name}}的记录没有生效：{{why}}。",
       "voidUnknown": "有一次撤销没有生效：{{why}}。"
     },
-    "refusalDismiss": "收起",
-    "refusalDismissLabel": "收起：{{what}}",
     "undoRefused": "撤销没有生效：{{why}}",
     "waiting_one": "{{count}} 次点按等待发送",
     "waiting_other": "{{count}} 次点按等待发送",
@@ -451,5 +449,9 @@
     "lightIt": "点亮",
     "taken": "另一部手机正在使用训练板。这部手机仍负责点亮它，夺回来就能继续。",
     "takeBack": "夺回来"
+  },
+  "notice": {
+    "dismiss": "收起",
+    "dismissLabel": "收起：{{what}}"
   }
 }

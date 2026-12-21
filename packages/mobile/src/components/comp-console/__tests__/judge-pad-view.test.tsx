@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement, type ReactElement, type ReactNode } from 'react';
 import { STORY_PAD_CLIMBER_UP, STORY_PAD_REFUSED } from '../../../dev/fixtures/comp-console';
 import type { JudgePadModel } from '../../../lib/comps/comp-judge-pad-model';
@@ -69,11 +69,36 @@ vi.mock('../JudgePadRefusals', () => ({
     createElement('output', { 'data-testid': 'refusals' }, refusals.map((refusal) => refusal.id).join(',')),
 }));
 
-import { JudgePadView } from '../JudgePadView';
+vi.mock('../CompNotices', () => ({
+  CompNotices: ({
+    notices,
+    onDismiss,
+    testID,
+  }: {
+    notices: { id: string; line: string }[];
+    onDismiss: (id: string) => void;
+    testID?: string;
+  }) =>
+    notices.length === 0
+      ? null
+      : createElement(
+          'output',
+          { 'data-testid': testID },
+          notices.map((notice) =>
+            createElement(
+              'button',
+              { key: notice.id, type: 'button', onClick: () => onDismiss(notice.id) },
+              notice.line,
+            ),
+          ),
+        ),
+}));
+
+import { JudgePadView, type JudgePadViewProps } from '../JudgePadView';
 
 afterEach(cleanup);
 
-function renderPad(model: JudgePadModel) {
+function renderPad(model: JudgePadModel, overrides: Partial<JudgePadViewProps> = {}) {
   const noop = vi.fn();
   return render(
     createElement(JudgePadView, {
@@ -91,6 +116,7 @@ function renderPad(model: JudgePadModel) {
       onDismissRefusal: noop,
       onRetry: noop,
       onDiscard: noop,
+      ...overrides,
     }),
   );
 }
@@ -112,5 +138,16 @@ describe('JudgePadView', () => {
   it('puts the refused taps at the top of the pad', () => {
     renderPad(STORY_PAD_REFUSED);
     expect(screen.getByTestId('refusals').textContent).toBe('story-tap-8,story-tap-7');
+  });
+
+  it('shows a Next climb someone else beat on the same notice card, with Dismiss', () => {
+    const onDismissControlNotice = vi.fn();
+    renderPad(STORY_PAD_CLIMBER_UP, {
+      controlNotice: { id: 'control-1', line: 'console.conflict' },
+      onDismissControlNotice,
+    });
+    fireEvent.click(screen.getByText('console.conflict'));
+    expect(screen.getByTestId('judge-pad-control-notice')).toBeTruthy();
+    expect(onDismissControlNotice).toHaveBeenCalledTimes(1);
   });
 });

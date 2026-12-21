@@ -55,6 +55,7 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ width: 430, height: 932, scale: 3, fontScale: 1 }),
   PlatformColor: (name: string) => name,
   DynamicColorIOS: ({ dark }: { dark: string }) => dark,
+  AccessibilityInfo: { announceForAccessibility: () => {} },
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
@@ -112,6 +113,8 @@ vi.mock('../../../components/ShelfHeader', () => ({ ShelfSection: passthrough })
 vi.mock('../../../components/ArtRow', () => ({ ArtRow: () => null }));
 vi.mock('../../../components/InsetGroupedActionRow', () => ({ InsetGroupedActionRow: () => null }));
 vi.mock('../../../components/SwitchRow', () => ({ SwitchRow: () => null }));
+// The notice card's Dismiss (the console's conflict story).
+vi.mock('../../../components/Button', () => ({ Button: () => null }));
 vi.mock('../../../components/InsetGroupedList', () => ({
   InsetGroupedList: passthrough,
   insetGroupedRowStyles: anyStyle,

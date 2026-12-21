@@ -66,7 +66,7 @@ describe('RefusalNotices', () => {
 
     expect(screen.getByText('pad.refusal.void(Sam|pad.reason.unknown_target)')).toBeTruthy();
     expect(screen.getByText('pad.refusal.top(Mia|pad.reason.already_topped)')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('pad.refusalDismissLabel(pad.refusal.top(Mia|pad.reason.already_topped))'));
+    fireEvent.click(screen.getByLabelText('notice.dismissLabel(pad.refusal.top(Mia|pad.reason.already_topped))'));
     expect(onDismiss).toHaveBeenCalledWith('tap-8');
   });
 

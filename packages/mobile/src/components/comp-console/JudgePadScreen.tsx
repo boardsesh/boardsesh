@@ -12,7 +12,7 @@ import { CompHeaderAction } from '../comp-setup/CompHeaderAction';
 import { CompSetupScreenState } from '../comp-setup/CompSetupScreenState';
 import { confirmCompAction } from '../comp-setup/comp-confirm';
 import { useCompSetupScreen } from '../comp-setup/use-comp-setup-screen';
-import { padName } from './judge-pad-copy';
+import { controlNotice, padName } from './judge-pad-copy';
 import { JudgePadView, type PadUndoNotice } from './JudgePadView';
 import { confirmControlMove } from './comp-control-confirm';
 
@@ -157,10 +157,7 @@ function JudgePad({
     await control.run('advanceCompRung', liveCategory);
   }, [liveCategory, t, model.categoryName, control]);
 
-  let controlNotice: string | null = null;
-  if (control.notice) {
-    controlNotice = control.notice.kind === 'conflict' ? t('console.conflict') : control.notice.message;
-  }
+  const notice = useMemo(() => controlNotice(t, control.notice), [control.notice, t]);
   return (
     <>
       {canAdvance ? (
@@ -180,7 +177,8 @@ function JudgePad({
         blocked={pad.blocked}
         signedIn={pad.signedIn}
         undoNotice={visibleNotice}
-        controlNotice={controlNotice}
+        controlNotice={notice}
+        onDismissControlNotice={control.clearNotice}
         onFell={onFell}
         onSent={onSent}
         onWithdraw={onWithdraw}

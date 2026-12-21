@@ -424,8 +424,6 @@
       "void": "Rückgängig für {{name}} wurde nicht angewendet: {{why}}.",
       "voidUnknown": "Ein Rückgängig wurde nicht angewendet: {{why}}."
     },
-    "refusalDismiss": "Ausblenden",
-    "refusalDismissLabel": "Ausblenden: {{what}}",
     "undoRefused": "Rückgängig wurde nicht angewendet: {{why}}",
     "waiting_one": "{{count}} Tap wartet aufs Senden",
     "waiting_other": "{{count}} Taps warten aufs Senden",
@@ -451,5 +449,9 @@
     "lightIt": "Beleuchten",
     "taken": "Ein anderes Handy hat das Board. Dieses Handy bleibt fürs Beleuchten eingestellt, hol es zurück, um weiterzumachen.",
     "takeBack": "Zurückholen"
+  },
+  "notice": {
+    "dismiss": "Ausblenden",
+    "dismissLabel": "Ausblenden: {{what}}"
   }
 }

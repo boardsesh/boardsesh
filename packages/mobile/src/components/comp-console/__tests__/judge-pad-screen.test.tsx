@@ -73,6 +73,7 @@ vi.mock('../../comp-setup/comp-confirm', () => ({ confirmCompAction: vi.fn(async
 vi.mock('../comp-control-confirm', () => ({ confirmControlMove: vi.fn(async () => true) }));
 vi.mock('../judge-pad-copy', () => ({
   padName: (_t: unknown, entrant: { name: string | null }) => entrant.name ?? 'climber',
+  controlNotice: () => null,
 }));
 vi.mock('../JudgePadView', () => ({
   JudgePadView: (props: JudgePadViewProps) => {

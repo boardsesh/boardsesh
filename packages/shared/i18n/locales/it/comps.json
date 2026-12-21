@@ -424,8 +424,6 @@
       "void": "«Annulla» per {{name}} non è stato applicato: {{why}}.",
       "voidUnknown": "Un «Annulla» non è stato applicato: {{why}}."
     },
-    "refusalDismiss": "Nascondi",
-    "refusalDismissLabel": "Nascondi: {{what}}",
     "undoRefused": "«Annulla» non è stato applicato: {{why}}",
     "waiting_one": "{{count}} tocco in attesa di invio",
     "waiting_other": "{{count}} tocchi in attesa di invio",
@@ -451,5 +449,9 @@
     "lightIt": "Illumina",
     "taken": "Un altro telefono ha il pannello. Questo telefono resta quello che lo illumina: riprendilo per continuare.",
     "takeBack": "Riprendilo"
+  },
+  "notice": {
+    "dismiss": "Nascondi",
+    "dismissLabel": "Nascondi: {{what}}"
   }
 }

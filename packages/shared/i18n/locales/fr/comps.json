@@ -424,8 +424,6 @@
       "void": "L'annulation pour {{name}} n'a pas été appliquée : {{why}}.",
       "voidUnknown": "Une annulation n'a pas été appliquée : {{why}}."
     },
-    "refusalDismiss": "Masquer",
-    "refusalDismissLabel": "Masquer : {{what}}",
     "undoRefused": "L'annulation n'a pas été appliquée : {{why}}",
     "waiting_one": "{{count}} touche en attente d'envoi",
     "waiting_other": "{{count}} touches en attente d'envoi",
@@ -451,5 +449,9 @@
     "lightIt": "L'allumer",
     "taken": "Un autre téléphone a la board. Ce téléphone reste celui qui l'allume : reprends-la pour continuer.",
     "takeBack": "La reprendre"
+  },
+  "notice": {
+    "dismiss": "Masquer",
+    "dismissLabel": "Masquer : {{what}}"
   }
 }

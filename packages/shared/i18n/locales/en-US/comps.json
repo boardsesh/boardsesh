@@ -424,8 +424,6 @@
       "void": "Undo for {{name}} didn't apply: {{why}}.",
       "voidUnknown": "An Undo didn't apply: {{why}}."
     },
-    "refusalDismiss": "Dismiss",
-    "refusalDismissLabel": "Dismiss: {{what}}",
     "undoRefused": "Undo didn't apply: {{why}}",
     "waiting_one": "{{count}} tap waiting to send",
     "waiting_other": "{{count}} taps waiting to send",
@@ -451,5 +449,9 @@
     "lightIt": "Light it",
     "taken": "Another phone has the board. This phone is still set to light it, so take it back to carry on.",
     "takeBack": "Take it back"
+  },
+  "notice": {
+    "dismiss": "Dismiss",
+    "dismissLabel": "Dismiss: {{what}}"
   }
 }
