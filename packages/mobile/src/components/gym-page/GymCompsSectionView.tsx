@@ -12,6 +12,8 @@ import { ShelfSection } from '../ShelfHeader';
 import { TextAction } from '../TextAction';
 import { CompStatusPill } from '../comp-setup/CompStatusPill';
 import { formatCompStart } from '../comp-setup/comp-setup-format';
+import { GymCompLeadUpCard } from '../comp-climber/GymCompLeadUpCard';
+import type { CompLeadUp } from '../../lib/comps/comp-lead-up';
 
 export type GymCompsSectionState = 'loading' | 'ready' | 'error';
 
@@ -23,6 +25,8 @@ export type GymCompsSectionViewProps = {
   onOpenComp: (comp: CompSummary) => void;
   onNewComp: () => void;
   onRetry: () => void;
+  /** A climber's next comp within 7 days, drawn as a card with "I'm in" above the list. */
+  leadUp?: { comp: CompSummary; leadUp: CompLeadUp; onJoin: (comp: CompSummary) => void } | null;
 };
 
 /**
@@ -30,6 +34,7 @@ export type GymCompsSectionViewProps = {
  * the last few finished (`orderGymComps`). Draws nothing for a climber while it
  * loads, when it fails, or when the gym has no comp, so the page doesn't grow a
  * shelf that says nothing. Staff always see it, with New comp in the header.
+ * Every row opens: staff get the setup, climbers the Comp screen.
  */
 export const GymCompsSectionView = memo(function GymCompsSectionView({
   comps,
@@ -38,6 +43,7 @@ export const GymCompsSectionView = memo(function GymCompsSectionView({
   onOpenComp,
   onNewComp,
   onRetry,
+  leadUp,
 }: GymCompsSectionViewProps) {
   const { t } = useTranslation('comps');
   if (!canCreate && (state !== 'ready' || comps.length === 0)) {
@@ -47,6 +53,7 @@ export const GymCompsSectionView = memo(function GymCompsSectionView({
     return null;
   }
   const action = canCreate ? { label: t('section.newComp'), onPress: onNewComp } : undefined;
+  const listed = leadUp ? comps.filter((comp) => comp.uuid !== leadUp.comp.uuid) : comps;
   return (
     <ShelfSection title={t('section.title')} action={action} testID="gym-page-comps">
       <View style={styles.gutter}>
@@ -58,14 +65,13 @@ export const GymCompsSectionView = memo(function GymCompsSectionView({
           />
         ) : null}
         {state === 'ready' && comps.length === 0 ? <EmptyState size="quiet" title={t('section.staffEmpty')} /> : null}
-        {comps.length > 0 ? (
+        {leadUp ? (
+          <GymCompLeadUpCard comp={leadUp.comp} leadUp={leadUp.leadUp} onOpen={onOpenComp} onJoin={leadUp.onJoin} />
+        ) : null}
+        {listed.length > 0 ? (
           <InsetGroupedList separatorInset="regular">
-            {comps.map((comp) => (
-              <GymCompRow
-                key={comp.uuid}
-                comp={comp}
-                onOpen={canCreate || comp.viewerRole !== null ? onOpenComp : undefined}
-              />
+            {listed.map((comp) => (
+              <GymCompRow key={comp.uuid} comp={comp} onOpen={onOpenComp} />
             ))}
           </InsetGroupedList>
         ) : null}
@@ -79,12 +85,12 @@ const GymCompRow = memo(function GymCompRow({
   onOpen,
 }: {
   comp: CompSummary;
-  /** Staff open the setup; for anyone else the row is information only until the comp screen exists. */
-  onOpen?: (comp: CompSummary) => void;
+  /** Staff open the setup; everyone else the Comp screen. */
+  onOpen: (comp: CompSummary) => void;
 }) {
   const { t, i18n } = useTranslation('comps');
   const { systemColors } = useTheme();
-  const handlePress = useCallback(() => onOpen?.(comp), [onOpen, comp]);
+  const handlePress = useCallback(() => onOpen(comp), [onOpen, comp]);
   const art = useMemo(() => <Icon name="flag" size={22} color={systemColors.secondaryLabel} />, [systemColors]);
   const when = formatCompStart(comp.startsAt, i18n.language) ?? t('summary.noDate');
   const status = useMemo(() => <CompStatusPill status={comp.status} />, [comp.status]);
@@ -96,8 +102,8 @@ const GymCompRow = memo(function GymCompRow({
       titleVariant="body"
       subtitle={t('summary.line', { board: comp.boardName, when })}
       status={status}
-      accessory={onOpen ? 'chevron' : undefined}
-      onPress={onOpen ? handlePress : undefined}
+      accessory="chevron"
+      onPress={handlePress}
       testID={`gym-page-comp-${comp.uuid}`}
     />
   );

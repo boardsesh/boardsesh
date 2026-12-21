@@ -1,7 +1,10 @@
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import type { CompSummary } from '@boardsesh/graphql/operations/comps';
+import { gymCompLeadUp } from '../../lib/comps/comp-lead-up';
 import { useGymComps } from '../../lib/comps/use-gym-comps';
+import { nowMs } from '../../lib/clock';
+import { compWatchHref } from '../comp-climber/comp-watch-route';
 import { hapticSelection } from '../../lib/haptics';
 import { compSetupHref } from '../comp-setup/comp-setup-route';
 import { GymCompsSectionView, type GymCompsSectionState } from './GymCompsSectionView';
@@ -15,11 +18,11 @@ function compsSectionState(failed: boolean, loading: boolean): GymCompsSectionSt
 }
 
 /**
- * The gym page's Comps shelf, wired: reads the gym's comps and opens a comp's
- * setup in the stack the page stands in. Only mounted while the `gym-comps`
- * flag is on (`buildGymPageItems`' `showComps`). A comp the viewer hosts or
- * judges opens its setup; the climbers' comp screen comes later, so until then
- * other rows open nothing (the view drops their chevron).
+ * The gym page's Comps shelf, wired: reads the gym's comps and opens them in
+ * the stack the page stands in. Only mounted while the `gym-comps` flag is on
+ * (`buildGymPageItems`' `showComps`). A comp the viewer hosts or judges opens
+ * its setup; any other opens the Comp screen, and the next one within 7 days
+ * gets a card with "I'm in".
  */
 export const GymCompsSection = memo(function GymCompsSection({
   gymUuid,
@@ -36,10 +39,25 @@ export const GymCompsSection = memo(function GymCompsSection({
   const onOpenComp = useCallback(
     (comp: CompSummary) => {
       hapticSelection();
-      router.push(compSetupHref('overview', { compUuid: comp.uuid }, stack));
+      if (canCreate || comp.viewerRole) {
+        router.push(compSetupHref('overview', { compUuid: comp.uuid }, stack));
+      } else {
+        router.push(compWatchHref(comp.uuid, stack, { boardUuid: comp.boardUuid }));
+      }
+    },
+    [router, stack, canCreate],
+  );
+  const onJoinComp = useCallback(
+    (comp: CompSummary) => {
+      hapticSelection();
+      router.push(compWatchHref(comp.uuid, stack, { boardUuid: comp.boardUuid, join: true }));
     },
     [router, stack],
   );
+  const leadUp = useMemo(() => {
+    const found = gymCompLeadUp(comps, { gymUuid, canCreate, nowMs: nowMs() });
+    return found ? { ...found, onJoin: onJoinComp } : null;
+  }, [comps, gymUuid, canCreate, onJoinComp]);
   const onNewComp = useCallback(() => {
     hapticSelection();
     router.push(compSetupHref('details', { gymUuid }, stack));
@@ -54,6 +72,7 @@ export const GymCompsSection = memo(function GymCompsSection({
       onOpenComp={onOpenComp}
       onNewComp={onNewComp}
       onRetry={onRetry}
+      leadUp={leadUp}
     />
   );
 });

@@ -17,3 +17,11 @@ export const compSetupQueryKey = (compUuid: string | null | undefined) =>
 export const boardCompQueryKey = (boardUuid: string | null | undefined) => ['boardComp', boardUuid ?? null] as const;
 
 export const compLiveQueryKey = (compUuid: string | null | undefined) => ['compLive', compUuid ?? null] as const;
+
+/** Root of the signed-in climber's own entries, per comp. Cleared on sign-out with the rest of the cache. */
+export const MY_COMP_ENTRIES_QUERY_ROOT = 'myCompEntries';
+
+export const myCompEntriesQueryKey = (compUuid: string | null | undefined) =>
+  [MY_COMP_ENTRIES_QUERY_ROOT, compUuid ?? null] as const;
+
+export const publicCompQueryKey = (compUuid: string | null | undefined) => ['publicComp', compUuid ?? null] as const;

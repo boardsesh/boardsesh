@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import type { BoardUpcomingComp } from '@boardsesh/graphql/operations/comp-climber';
+import { nowMs } from '../clock';
 import { COMP_SLIPPED_START_MS } from './comp-lead-up';
 import { useBoardUpcomingComp } from './use-board-upcoming-comp';
 import { useBoardComp } from './use-comp-snapshots';
@@ -40,7 +41,7 @@ export function compNeedsLiveStream(upcoming: BoardUpcomingComp | null, nowMs: n
 export function useBoardCompWatch(boardUuid: string | null | undefined, options: { enabled: boolean }) {
   const upcoming = useBoardUpcomingComp(boardUuid, options);
   // Day-level precision: a render's clock is plenty to decide whether to stream.
-  const streaming = options.enabled && compNeedsLiveStream(upcoming, Date.now());
+  const streaming = options.enabled && compNeedsLiveStream(upcoming, nowMs());
   const { snapshot, serverNow } = useBoardComp(boardUuid, { enabled: streaming });
   // A disabled query still hands back its cached copy; once the stream is shut
   // that copy can be hours old, so it is never read as the board's state.

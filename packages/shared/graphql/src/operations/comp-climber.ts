@@ -1,7 +1,7 @@
 import { gql } from 'graphql-request';
 import type { BoardUpcomingComp, Comp } from '../generated/graphql';
 
-export type { BoardUpcomingComp, Comp } from '../generated/graphql';
+export type { BoardUpcomingComp, Comp, CompCallKind } from '../generated/graphql';
 
 // ============================================
 // Gym comps: what climbers and spectators read (epic #8916, slice 7)

@@ -1123,7 +1123,10 @@
       "switchBoard": "Board wechseln",
       "youAreOn": "Jetzt aktiv: {{board}}",
       "switchBoardHint": "Wechselt zu {{board}}. Dieser Boulder bleibt offen.",
-      "switchBoardPickerHint": "Öffnet deine Boards"
+      "switchBoardPickerHint": "Öffnet deine Boards",
+      "compOnBoard": "Wettkampf an diesem Board",
+      "compBoardBusy": "Boardsesh beleuchtet es erst nach der Wettkampfpause",
+      "compHint": "Zeigt den Wettkampf und wann das Board frei ist"
     },
     "setActive": "Aktiv setzen",
     "paneEmpty": {

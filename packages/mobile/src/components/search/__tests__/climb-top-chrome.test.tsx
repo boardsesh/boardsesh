@@ -87,7 +87,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, act } from '@testing-library/react';
 import { createElement, type MouseEvent, type ReactNode } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
-
+vi.mock('../../comp-climber/use-active-board-comp-capsule', () => ({ useActiveBoardCompCapsule: () => undefined }));
 type BoardLabelFields = Pick<
   UserBoard,
   'name' | 'angle' | 'boardType' | 'sizeName' | 'layoutName' | 'layoutId' | 'isAngleAdjustable'

@@ -47,7 +47,7 @@ vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
 const toggleFavorite = vi.hoisted(() => vi.fn());
 const announceMock = vi.hoisted(() => vi.fn());
-
+vi.mock('../use-comp-wall-control', () => ({ useCompWallControl: (model: unknown) => model }));
 const recorded = vi.hoisted(() => ({
   actionBar: [] as Props[],
   wallPill: [] as Props[],

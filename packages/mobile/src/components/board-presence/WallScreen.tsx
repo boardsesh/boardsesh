@@ -2,6 +2,7 @@ import { memo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WallEmptyState } from './WallEmptyState';
 import { WallKioskScreen } from './wall-kiosk/WallKioskScreen';
+import { WallDisplayCompGate } from '../comp-climber/WallDisplayCompGate';
 import { useDrawerHost } from '../../providers/drawer-host-provider';
 import { useBoardPresenceControls } from '../../providers/board-presence-provider';
 import { useTheme } from '../../providers/theme-provider';
@@ -24,7 +25,7 @@ import { useTheme } from '../../providers/theme-provider';
 function WallScreenComponent() {
   const { systemColors } = useTheme();
   const { boardPanelProps } = useDrawerHost();
-  const { enabled, boardId } = useBoardPresenceControls();
+  const { enabled, boardId, boardUuid } = useBoardPresenceControls();
 
   const isWallLive = enabled && boardId !== null;
 
@@ -36,7 +37,12 @@ function WallScreenComponent() {
     // neutral themed blank, never the "Connect a board" CTA.
     content = null;
   } else {
-    content = <WallKioskScreen boardConfig={boardPanelProps.boardConfig} />;
+    // A comp on this board takes the whole screen while it runs (slice 7 of #8916).
+    content = (
+      <WallDisplayCompGate boardUuid={boardUuid} boardConfig={boardPanelProps.boardConfig}>
+        <WallKioskScreen boardConfig={boardPanelProps.boardConfig} />
+      </WallDisplayCompGate>
+    );
   }
 
   return <View style={[styles.root, { backgroundColor: systemColors.background }]}>{content}</View>;

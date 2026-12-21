@@ -1,6 +1,6 @@
 # Gym comps
 
-A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3); the setup screens in the app (slice 5); and climbers' own entries, claim codes and the logbook ticks a finished category writes (slice 8). The judge pad and the climber's comp screen come in later slices and will be added here.
+A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3); the setup screens in the app (slice 5); climbers' own entries, claim codes and the logbook ticks a finished category writes (slice 8); and the climber's side of the app: the wall button during a comp, the lead-up, the Comp screen, joining and claiming, and the iPad wall display (slice 7). The judge pad and the host's console come in slice 6 and will be added here.
 
 Code: `packages/db/src/schema/app/comps.ts` (tables), `packages/shared-schema/src/schema/comps.ts` and `comp-live.ts` (GraphQL), `packages/backend/src/graphql/resolvers/comps/` (resolvers), `packages/backend/src/validation/schemas/comps.ts` and `comp-live.ts` (input rules), `packages/backend/src/pubsub/comp-live-channel.ts` (live streams), `packages/backend/src/services/comp-stale-sweep.ts` (sweep), `packages/backend/src/services/gym-comps-flag.ts` (flag). Climbers' entries: `packages/shared-schema/src/schema/comp-entries.ts`, `resolvers/comps/entry-mutations.ts` and `entry-queries.ts`. Logbook ticks and claim codes: `packages/backend/src/services/comp-logbook/`.
 
@@ -45,6 +45,76 @@ Slice 5 gives gym staff the setup screens in the mobile app (`packages/mobile/sr
 - Judges are invited through the app's climber search.
 
 Reordering uses each row's ⋯ menu (and the same actions for screen readers), not drag handles. Times show in the phone's time zone, said under the pickers: the API has no gym time zone yet.
+
+## The climber's side in the app
+
+Slice 7 (`packages/mobile/src/components/comp-climber/`, rules in `packages/mobile/src/lib/comps/`). Everything here sits behind the mobile `gym-comps` flag: off, nothing reads the comp API and every screen is as it was.
+
+**Reads.** `boardUpcomingComp` is the cheap read for the climber's active board, cached a minute on the phone. It opens the `boardComp` stream only on comp day: from 12 hours before the start until the board stops showing the comp (`useBoardCompWatch`). The wall button, the Comp sheet, the Climbs capsule and the iPad wall display share that one stream.
+
+### The wall button
+
+While a category on the climber's board is `live`, the wall button reads "Comp on this board" and a tap opens the Comp sheet (`resolveCompWallGate`, then `withCompWallControl`, in `components/play-drawer/wall-control-comp.ts`). The rule is the shared lock rule (`isBoardLockedForViewer`), so a break (`paused`), the time between categories and the time before and after the comp leave the button alone.
+
+It replaces only the states that would reach for the board from this phone: Connect, Put on board, re-light with no link, relay to a crewmate and take a wall with no lights. Two people are never held back:
+
+- the comp's staff, read from the viewer's role on the gym's comp list. While that role is loading, or the read failed, the viewer counts as staff;
+- the device lighting the board: this phone holds the Bluetooth link, or holds a wall with no lights. A board this phone already lights keeps every control it had.
+
+The sheet says what Boardsesh does ("won't light this board until the comp takes a break") and asks, rather than claims, that other apps stay off it. The copy never says "locked".
+
+What the rule does not cover, on purpose or for now:
+
+- Other apps and older Boardsesh builds can still connect and light the board. Nothing on the board enforces the rule.
+- The bulb buttons in the toolbar and the Climbs header, creating a climb, and another board's climb (`move_to_board`, `switch_board`) are not changed.
+
+### The lead-up
+
+There is no push. A climber whose active board has a comp coming sees a capsule in the Climbs header's title slot, only when the wall has no climb to show:
+
+| Stage | When | Capsule |
+| --- | --- | --- |
+| `week` | Starts on a later day, at most 7 days out | "Comp Sat 16 Jan, 6 pm" |
+| `today` | Starts today, or its start passed less than 12 hours ago and nobody started it | "Comp today, 6 pm" |
+| `live` | A category has started | "Comp on now" |
+
+"Today" is the calendar day in the phone's time zone (the API has no gym time zone yet), measured on the server's clock when the phone knows it. The stage is checked again every minute while the list shows. A left swipe, or the screen-reader action, hides one stage of one comp on this phone (`compLeadUpHidden.v1`, the newest 20 kept), so a climber sees each comp at most three times.
+
+The gym page shows the same comp as a card above its Comps list, with "I'm in" at the trailing edge: the first comp the climber does not staff that is live or within its 7 days. Staff get their setup rows instead. Every row of the list now opens: staff get the setup, everyone else the Comp screen.
+
+### The Comp screen
+
+A pushed route, `/gyms/comps/watch?compUuid=…&boardUuid=…` (also in the board picker's stack). It reads the public `comp`, the board's `boardComp` snapshot when that board is running this comp, and the climber's own `myCompEntries`.
+
+- The category and its angle, the climb on the wall as board art with its words beside it (nothing drawn over it), who is on the mat with their lives and attempt, and the next two.
+- Standings per division, lives as discs (filled for left, hollow for lost, one spoken value), and "joins at climb N" for a division that starts higher up.
+- Podiums for every division once a category is over, then the schedule.
+- The climber's own card: their place in the rotation ("2 climbers go before you"), their lives, out with the climb and grade they reached, or their place. After their category ends it says "Your comp climbs are in your logbook" with a link to their logbook.
+- Names exactly as the server sends them. A climber who did not agree to show their name reads as "Climber 3", their running order.
+
+Results come from the board's snapshot, which the server sends for 12 hours after a comp ends. After that the screen shows the comp without places, and says so.
+
+### Joining and leaving
+
+"I'm in" opens a sheet: the category (only `draft` or `ready` ones in a `scheduled` or `live` comp the climber has no entry in), the division, a screen name of at most 16 characters counted as Postgres counts them, "Show my name on the gym's screens" (on by default) and the consent line: "Judges log your climbs for this comp. They land in your logbook." The server also takes late entries while a division's first climb is unlit; the app leaves those to staff.
+
+Leave sits on the climber's card until their category starts, behind a confirm. Errors are read from the GraphQL code, never the message (`comp-entry-errors.ts`): `CONFLICT` on a join is "already entered" when the climber's entries show it and "not taking entries" otherwise.
+
+### Claim links
+
+The judge's QR code (slice 6) opens:
+
+```
+com.boardsesh.app://comps/claim?token=<claim code>&comp=<comp uuid>
+```
+
+`buildCompClaimLink` builds it; the route is `/comps/claim`. `comp` is optional. The server answers `CONFLICT` both for an entry linked to another account and for a climber who already has an entry in that category; with `comp`, the app tells them apart from the public roster and the climber's own entries, and without it shows one message that covers both. The screen's states: linking, done (with "See the comp"), expired, already claimed, already entered, not available, comps off, signed out (with Sign in) and no connection (with Try again).
+
+### The iPad wall display
+
+While its board's snapshot is `live`, `break`, `between_categories` or `finished`, the wall display swaps its usual screen for a full-screen comp view (`WallDisplayCompGate`): the climb with nothing over it, who is up with their lives, the next two, a column per division (8 rows each, read from 3 to 5 m), and podiums once a category is over. It stays clear of the display's Exit and Settings in the top corner.
+
+The web kiosk builds the same screens with `buildCompScreenModel` (slice 4, #8926). Until that is in this branch's base, the iPad view reads the climber model instead; a `SEAM(slice 4, #8926)` comment in `WallDisplayCompView.tsx` marks where to switch.
 
 ## Tables
 
@@ -427,4 +497,4 @@ The ticks belong to the climber like any other:
 
 ## Not built yet
 
-- The judge pad, the host's console and the climber's comp screen in the app (slices 6 and 7), the kiosk, and the wall button that keeps a board for the comp while a category is live.
+- The judge pad and the host's console in the app (slice 6), and the web kiosk (slice 4).

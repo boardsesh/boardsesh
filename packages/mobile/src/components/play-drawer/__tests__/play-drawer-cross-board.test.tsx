@@ -19,7 +19,7 @@ import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
-
+vi.mock('../use-comp-wall-control', () => ({ useCompWallControl: (model: unknown) => model }));
 const recorded = vi.hoisted(() => ({
   board: [] as Props[],
   boardMounts: 0,

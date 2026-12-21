@@ -7,6 +7,7 @@ import { ScreenBackground } from '../src/components/ScreenBackground';
 import { PlayDrawer } from '../src/components/play-drawer';
 import { QueueSheet, type QueueSheetHandle } from '../src/components/play-drawer/QueueSheet';
 import { DevicePickerSheetHost } from '../src/components/ble/DevicePickerSheetHost';
+import { CompSheetHost } from '../src/components/comp-climber/CompSheetHost';
 import { useQueueSheetHandlers } from '../src/components/play-drawer/use-queue-sheet-handlers';
 import { useLogAscentSheetHost } from '../src/components/tick/use-log-ascent-sheet-host';
 import type { QueueItemRowBoard } from '../src/components/QueueItemRow';
@@ -280,6 +281,7 @@ function PlayScreen() {
         the picker, suppressing the app-root instance while mounted. */}
       <DevicePickerSheetHost registerExternal />
       <HighlightShareHost />
+      <CompSheetHost dismissPlayerAndWait={dismissPlayerAndWait} />
       <RouteSheetsBusyReporter queueSheetUp={queueSheetUp} />
     </Animated.View>
   );

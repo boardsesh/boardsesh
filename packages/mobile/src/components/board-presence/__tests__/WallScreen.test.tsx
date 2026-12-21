@@ -21,6 +21,11 @@ vi.mock('../wall-kiosk/WallKioskScreen', () => ({
   WallKioskScreen: (props: { boardConfig?: { boardName?: string } }) =>
     createElement('div', { 'data-kiosk': 'true', 'data-board': props.boardConfig?.boardName ?? '' }),
 }));
+// The comp gate swaps in the comp view while a comp runs; here it passes the kiosk through.
+vi.mock('../../comp-climber/WallDisplayCompGate', () => ({
+  WallDisplayCompGate: ({ children, boardUuid }: { children: ReactNode; boardUuid: string | null }) =>
+    createElement('div', { 'data-comp-gate': boardUuid ?? '' }, children),
+}));
 vi.mock('../WallEmptyState', () => ({
   WallEmptyState: () => createElement('div', { 'data-empty': 'true' }),
 }));
@@ -29,7 +34,7 @@ vi.mock('../../../providers/drawer-host-provider', () => ({
   useDrawerHost: () => ({ boardPanelProps: cfg.boardPanelProps }),
 }));
 vi.mock('../../../providers/board-presence-provider', () => ({
-  useBoardPresenceControls: () => ({ enabled: cfg.enabled, boardId: cfg.boardId }),
+  useBoardPresenceControls: () => ({ enabled: cfg.enabled, boardId: cfg.boardId, boardUuid: 'board-1' }),
 }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { background: '#000', separator: '#333' } }),
@@ -76,5 +81,6 @@ describe('WallScreen', () => {
     const kiosk = container.querySelector('[data-kiosk="true"]');
     expect(kiosk).not.toBeNull();
     expect(kiosk?.getAttribute('data-board')).toBe('kilter');
+    expect(container.querySelector('[data-comp-gate="board-1"]')?.contains(kiosk ?? null)).toBe(true);
   });
 });

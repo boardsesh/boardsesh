@@ -1,4 +1,5 @@
 import type { BoardUpcomingComp } from '@boardsesh/graphql/operations/comp-climber';
+import type { CompSummary } from '@boardsesh/graphql/operations/comps';
 
 // The lead-up to a comp on the climber's board (epic #8916, slice 7): the Climbs
 // header capsule from 7 days before, then on comp day, then while it is on. No
@@ -62,15 +63,8 @@ export function resolveCompLeadUp(
   if (upcoming === null) {
     return null;
   }
-  const base = {
-    compUuid: upcoming.uuid,
-    gymUuid: upcoming.gymUuid,
-    boardUuid: upcoming.boardUuid,
-    name: upcoming.name,
-    startsAt: upcoming.startsAt ?? null,
-  };
   if (upcoming.status === 'live') {
-    return { ...base, stage: 'live' };
+    return compLeadUpOf(upcoming, 'live');
   }
   if (upcoming.status !== 'scheduled' || !upcoming.startsAt) {
     return null;
@@ -84,12 +78,61 @@ export function resolveCompLeadUp(
     return null;
   }
   if (untilStartMs <= 0 || calendarDayKey(startMs, timeZone) === calendarDayKey(nowMs, timeZone)) {
-    return { ...base, stage: 'today' };
+    return compLeadUpOf(upcoming, 'today');
   }
-  return { ...base, stage: 'week' };
+  return compLeadUpOf(upcoming, 'week');
+}
+
+/** The lead-up for a stage already worked out, so a caller can memoise on the stage alone. */
+export function compLeadUpOf(upcoming: BoardUpcomingComp, stage: CompLeadUpStage): CompLeadUp {
+  return {
+    compUuid: upcoming.uuid,
+    gymUuid: upcoming.gymUuid,
+    boardUuid: upcoming.boardUuid,
+    name: upcoming.name,
+    startsAt: upcoming.startsAt ?? null,
+    stage,
+  };
 }
 
 /** The Hide's scope: one comp, one stage. */
 export function compLeadUpDismissKey(leadUp: Pick<CompLeadUp, 'compUuid' | 'stage'>): string {
   return `${leadUp.compUuid}:${leadUp.stage}`;
+}
+
+/**
+ * The gym page's lead-up card: the first comp in the page's order that the
+ * climber doesn't staff and that is live or within its 7-day lead-up. Staff
+ * (`canCreate`, or a role on the comp) get their setup rows instead.
+ */
+export function gymCompLeadUp(
+  summaries: readonly CompSummary[],
+  context: { gymUuid: string; canCreate: boolean; nowMs: number; timeZone?: string },
+): { comp: CompSummary; leadUp: CompLeadUp } | null {
+  if (context.canCreate) {
+    return null;
+  }
+  for (const comp of summaries) {
+    if (comp.viewerRole !== null && comp.viewerRole !== undefined) {
+      continue;
+    }
+    const leadUp = resolveCompLeadUp(
+      {
+        uuid: comp.uuid,
+        gymUuid: context.gymUuid,
+        boardUuid: comp.boardUuid,
+        name: comp.name,
+        startsAt: comp.startsAt,
+        status: comp.status,
+        registrationUrl: null,
+        categoryCount: comp.categoryCount,
+      },
+      context.nowMs,
+      context.timeZone,
+    );
+    if (leadUp) {
+      return { comp, leadUp };
+    }
+  }
+  return null;
 }

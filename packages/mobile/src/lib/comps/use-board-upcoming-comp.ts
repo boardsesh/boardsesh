@@ -4,7 +4,7 @@ import {
   type BoardUpcomingComp,
   type GetBoardUpcomingCompQueryResponse,
   type GetBoardUpcomingCompQueryVariables,
-} from '@boardsesh/graphql/operations/comp-climber';
+} from '@boardsesh/graphql/operations';
 import { getHttpClient } from '../graphql/client';
 
 /** The server caches the answer for 5 minutes per board and drops it on every comp write; a minute here is enough. */
