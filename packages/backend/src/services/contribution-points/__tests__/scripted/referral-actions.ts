@@ -11,22 +11,21 @@
  *   inviter's account lock, with its `referral:` key. `refreshClaim` itself
  *   reads activity from ticks, which a script cannot pin.
  * - `dealExclusion`: the admin `setExclusion` on a deal invite.
- * - `vetoInvite`: an admin veto of both invite kinds (`revokeContribution`).
- *   `restoreInvite` deletes the vetoes and enqueues the same key, the stand-in
- *   for `restoreContribution` until the admin service lands (section 10).
+ * - `vetoInvite` / `restoreInvite`: the admin points veto of both invite
+ *   kinds and its restore, through `setReferralInvitePoints` (section 10).
  * - `initCutoff`: `referral-cutoff init`; `advanceCutoff`: the hourly step.
  *   Every worker run also starts with the hourly step.
  */
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray } from 'drizzle-orm';
-import { contributionOverrides, referralDeals, referrals } from '@boardsesh/db/schema';
-import { CONTRIBUTION_KIND_FAMILIES, referralGroupKey } from '@boardsesh/contribution-points';
+import { eq } from 'drizzle-orm';
+import { referralDeals, referrals } from '@boardsesh/db/schema';
+import { referralGroupKey } from '@boardsesh/contribution-points';
 import { db } from '../../../../db/client';
 import { lockAccount } from '../../../referrals/accounts';
 import { setExclusion } from '../../../referrals/admin';
 import { enqueueContributionReplan } from '../../enqueue';
 import { advanceReferralCutoff, initReferralCutoff } from '../../referral-cutoff';
-import { revokeContribution } from '../../revoke';
+import { setReferralInvitePoints } from '../../referral-veto';
 import { EQ_ADMIN } from '../harness';
 
 export type ReferralStep =
@@ -38,8 +37,6 @@ export type ReferralStep =
   | { kind: 'restoreInvite'; inviteeId: string }
   | { kind: 'initCutoff' }
   | { kind: 'advanceCutoff' };
-
-const REFERRAL_KINDS = [...CONTRIBUTION_KIND_FAMILIES.referral];
 
 async function referralOf(inviteeId: string) {
   const [row] = await db.select().from(referrals).where(eq(referrals.userId, inviteeId));
@@ -113,30 +110,10 @@ export async function performReferralStep(step: ReferralStep): Promise<void> {
       await setExclusion(EQ_ADMIN, input);
       return;
     }
-    case 'vetoInvite': {
-      const referral = await referralOf(step.inviteeId);
-      await db.transaction(async (tx) => {
-        for (const kind of REFERRAL_KINDS) {
-          const revocation = { userId: referral.referrerId, kind, sourceId: step.inviteeId };
-          await revokeContribution(tx, { ...revocation, reason: 'equivalence script', adminId: EQ_ADMIN });
-        }
-      });
-      return;
-    }
+    case 'vetoInvite':
     case 'restoreInvite': {
-      const referral = await referralOf(step.inviteeId);
-      await db.transaction(async (tx) => {
-        await tx
-          .delete(contributionOverrides)
-          .where(
-            and(
-              eq(contributionOverrides.userId, referral.referrerId),
-              eq(contributionOverrides.sourceId, step.inviteeId),
-              inArray(contributionOverrides.kind, REFERRAL_KINDS),
-            ),
-          );
-        await enqueueContributionReplan(tx, referralGroupKey(step.inviteeId), 'admin_restore');
-      });
+      const earnsPoints = step.kind === 'restoreInvite';
+      await setReferralInvitePoints(EQ_ADMIN, { referredUserId: step.inviteeId, earnsPoints, reason: 'eq' });
       return;
     }
     case 'initCutoff':

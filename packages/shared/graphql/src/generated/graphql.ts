@@ -449,6 +449,35 @@ export type AdminReferralClaim = {
   userId: Scalars['ID']['output'];
 };
 
+/** One invite for the admin points veto. Points only: cash is untouched. */
+export type AdminReferralInvite = {
+  __typename?: 'AdminReferralInvite';
+  activated: Scalars['Boolean']['output'];
+  /** UTC signup month, YYYY-MM: the invite's points cohort. */
+  cohortMonth: Scalars['String']['output'];
+  dealAttributed: Scalars['Boolean']['output'];
+  excluded: Scalars['Boolean']['output'];
+  /** Points the inviter holds for this invite now. */
+  livePoints: Scalars['Int']['output'];
+  needsReview: Scalars['Boolean']['output'];
+  referredUserId: Scalars['ID']['output'];
+  retained: Scalars['Boolean']['output'];
+  signedUpAt: Scalars['String']['output'];
+  /** An admin veto is in force on either invite kind. */
+  vetoed: Scalars['Boolean']['output'];
+};
+
+/** One veto or restore of one invite kind, from the append-only audit. */
+export type AdminReferralInviteEvent = {
+  __typename?: 'AdminReferralInviteEvent';
+  /** vetoed or restored */
+  action: Scalars['String']['output'];
+  adminId: Scalars['ID']['output'];
+  createdAt: Scalars['String']['output'];
+  kind: Scalars['String']['output'];
+  reason: Scalars['String']['output'];
+};
+
 /** Result of fetching the authenticated user's playlists, paginated. */
 export type AllUserPlaylistsResult = {
   __typename?: 'AllUserPlaylistsResult';
@@ -8392,7 +8421,11 @@ export type Mutation = {
    */
   setQueue: QueueState;
   setReferralAlerts: Scalars['Boolean']['output'];
+  /** The same for every invite of one inviter's UTC signup month. Returns the invites changed. */
+  setReferralCohortPoints: Scalars['Int']['output'];
   setReferralExclusion: Scalars['Boolean']['output'];
+  /** Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched. */
+  setReferralInvitePoints: Scalars['Boolean']['output'];
   /**
    * Update the session's stored boardPath so every participant follows the same
    * angle (and any future presentational route-segment changes). Today the
@@ -9836,11 +9869,26 @@ export type MutationSetReferralAlertsArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationSetReferralCohortPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  month: Scalars['String']['input'];
+  reason: Scalars['String']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSetReferralExclusionArgs = {
   dealId: Scalars['ID']['input'];
   excluded: Scalars['Boolean']['input'];
   reason: Scalars['String']['input'];
   userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInvitePointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  reason: Scalars['String']['input'];
+  referredUserId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -12053,6 +12101,8 @@ export type Query = {
   adminReferralAccounts: Array<ReferralAccount>;
   adminReferralClaims: Array<AdminReferralClaim>;
   adminReferralDeals: Array<ReferralDeal>;
+  adminReferralInviteEvents: Array<AdminReferralInviteEvent>;
+  adminReferralInvites: Array<AdminReferralInvite>;
   /**
    * Get all current user's playlists across boards/layouts, paginated.
    * Optional boardType/layoutId filter. Requires authentication.
@@ -13299,6 +13349,16 @@ export type QueryAdminReferralAccountsArgs = {
 /** Root query type for all read operations. */
 export type QueryAdminReferralClaimsArgs = {
   dealId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteEventsArgs = {
+  referredUserId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInvitesArgs = {
+  inviterId: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */

@@ -668,7 +668,30 @@ replan the vetoed row in the same transaction. The planners treat an override
 as "never earns", so the worker revokes the row as `corrected` and a rebuild
 keeps it revoked. The keys are the package's `vetoReplanKeys`: only the
 earner's buckets that held the vetoed candidate, since a veto frees a cap slot
-and nothing else.
+and nothing else. `restoreContribution` deletes the override in force and
+drops the same keys, so the worker restores the row. Each veto and restore
+adds one row to the append-only `contribution_override_events` audit, in the
+same transaction; a repeated veto or restore changes nothing and adds none.
+
+### Invite vetoes in `/admin/affiliates`
+
+Global admins only. The "Invite points" panel looks up an inviter, lists every
+invite (personal and creator deal) by signup month with its live points, and
+vetoes or restores one invite (`setReferralInvitePoints`) or every invite of
+one month (`setReferralCohortPoints`, for invite farms). Every change needs a
+reason, and each invite shows its audit (`adminReferralInviteEvents`).
+
+- A veto covers both invite kinds and frees the invite's position, so later
+  invites in that month move up a tier.
+- It moves points only. `referrals.excluded`, bonuses and reviews stay as they
+  are, so an admin can take points off a deal invite and leave the creator's
+  bonus alone. Excluding a deal invite from its deal (`setExclusion`) still
+  removes both.
+- A veto can be placed before the invite has a ledger row (step 3 of "First
+  invite credit"), and the first credit pass never writes it.
+- Both run under the inviter's `referral_accounts` lock (`lockAccount`) and
+  hold the invite's `referrals` row until commit, so a deleted invitee's
+  closure always sees the veto and anonymises it.
 
 ## Account deletion
 

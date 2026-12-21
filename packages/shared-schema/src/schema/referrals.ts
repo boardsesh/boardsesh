@@ -93,8 +93,35 @@ export const referralTypeDefs = /* GraphQL */ `
     needsReview: Boolean!
     excluded: Boolean!
   }
+  "One invite for the admin points veto. Points only: cash is untouched."
+  type AdminReferralInvite {
+    referredUserId: ID!
+    signedUpAt: String!
+    "UTC signup month, YYYY-MM: the invite's points cohort."
+    cohortMonth: String!
+    dealAttributed: Boolean!
+    activated: Boolean!
+    retained: Boolean!
+    needsReview: Boolean!
+    excluded: Boolean!
+    "An admin veto is in force on either invite kind."
+    vetoed: Boolean!
+    "Points the inviter holds for this invite now."
+    livePoints: Int!
+  }
+  "One veto or restore of one invite kind, from the append-only audit."
+  type AdminReferralInviteEvent {
+    kind: String!
+    "vetoed or restored"
+    action: String!
+    reason: String!
+    adminId: ID!
+    createdAt: String!
+  }
   extend type Query {
     adminReferralClaims(dealId: ID!): [AdminReferralClaim!]!
+    adminReferralInvites(inviterId: ID!): [AdminReferralInvite!]!
+    adminReferralInviteEvents(referredUserId: ID!): [AdminReferralInviteEvent!]!
     referralDashboard: ReferralDashboard!
     referralEligibility: ReferralEligibility!
     searchReferralCreators(query: String!): [ReferralCreator!]!
@@ -103,6 +130,10 @@ export const referralTypeDefs = /* GraphQL */ `
   }
   extend type Mutation {
     setReferralExclusion(dealId: ID!, userId: ID!, excluded: Boolean!, reason: String!): Boolean!
+    "Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched."
+    setReferralInvitePoints(referredUserId: ID!, earnsPoints: Boolean!, reason: String!): Boolean!
+    "The same for every invite of one inviter's UTC signup month. Returns the invites changed."
+    setReferralCohortPoints(inviterId: ID!, month: String!, earnsPoints: Boolean!, reason: String!): Int!
     claimReferral(name: String): Boolean!
     claimReferralUsername(name: String!): String!
     setReferralAlerts(reminders: Boolean!, celebrations: Boolean!): Boolean!

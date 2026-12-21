@@ -21,6 +21,7 @@ import { themeTokens } from '@/app/theme/theme-config';
 import { pendingReview } from './deal-form';
 import DealEditor from './deal-editor';
 import DealCard from './deal-card';
+import InvitePoints from './invite-points';
 import ReviewDialog, { type ReviewSelection } from './review-dialog';
 
 export default function AffiliateDashboard({ adminId }: { adminId: string }) {
@@ -159,6 +160,7 @@ function DealList({ token, adminId }: { token: string; adminId: string }) {
           ))}
         </>
       )}
+      <InvitePoints token={token} />
       {creating && <DealEditor token={token} close={() => setCreating(false)} saved={afterSave} />}
       {review && <ReviewDialog token={token} selection={review} close={() => setReview(null)} saved={afterSave} />}
     </Stack>

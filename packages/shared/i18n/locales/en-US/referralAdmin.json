@@ -112,5 +112,33 @@
     "dates": "Joined {{signup}} · Activated {{activation}} · Returned {{retention}}",
     "reason": "Internal reason for this change",
     "more": "Show more referrals"
+  },
+  "points": {
+    "title": "Invite points",
+    "intro": "Take an invite’s contributor points away, or give them back. Cash bonuses stay as they are. Excluding a creator deal invite from its deal removes both.",
+    "open": "Review invite points",
+    "close": "Hide invite points",
+    "inviter": "Inviter · {{name}}",
+    "empty": "This account hasn’t invited anyone yet.",
+    "month": "{{month}} · Invites {{count}} · Points {{points}}",
+    "vetoMonth": "Veto this month",
+    "restoreMonth": "Restore this month",
+    "monthHint": "Applies to every invite this account made in {{month}} (UTC).",
+    "monthChanged": "Invites changed: {{count}}",
+    "veto": "Veto points",
+    "restore": "Restore points",
+    "deal": "Creator deal",
+    "vetoed": "Points vetoed",
+    "state": "Joined {{signup}} · Started climbing: {{activated}} · Came back: {{retained}} · Points now: {{points}}",
+    "yes": "yes",
+    "no": "no",
+    "history": "Show history",
+    "hideHistory": "Hide history",
+    "noHistory": "No vetoes or restores yet.",
+    "event": "{{action}} · {{kind}} · {{date}} · Admin {{admin}}",
+    "vetoedAction": "Vetoed",
+    "restoredAction": "Restored",
+    "activationKind": "Started climbing",
+    "retentionKind": "Came back"
   }
 }

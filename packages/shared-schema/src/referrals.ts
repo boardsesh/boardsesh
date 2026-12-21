@@ -166,3 +166,36 @@ export const ADMIN_REFERRAL_CLAIMS =
   'query AdminReferralClaims($dealId: ID!) { adminReferralClaims(dealId: $dealId) { userId signedUpAt activatedAt retainedAt needsReview excluded } }';
 export const SET_REFERRAL_EXCLUSION =
   'mutation SetReferralExclusion($dealId: ID!, $userId: ID!, $excluded: Boolean!, $reason: String!) { setReferralExclusion(dealId: $dealId, userId: $userId, excluded: $excluded, reason: $reason) }';
+
+/** One invite as the admin points veto sees it (`referral-integration.md` 10). Global admins only. */
+export interface AdminReferralInvite {
+  referredUserId: string;
+  signedUpAt: string;
+  /** The UTC signup month, `YYYY-MM`: the invite's points cohort. */
+  cohortMonth: string;
+  /** Claimed under a paid creator deal. Points and cash stay separate either way. */
+  dealAttributed: boolean;
+  activated: boolean;
+  retained: boolean;
+  needsReview: boolean;
+  excluded: boolean;
+  /** An admin veto is in force on either invite kind. */
+  vetoed: boolean;
+  /** Points the inviter holds for this invite now (live ledger rows). */
+  livePoints: number;
+}
+export interface AdminReferralInviteEvent {
+  kind: string;
+  action: 'vetoed' | 'restored';
+  reason: string;
+  adminId: string;
+  createdAt: string;
+}
+export const ADMIN_REFERRAL_INVITES =
+  'query AdminReferralInvites($inviterId: ID!) { adminReferralInvites(inviterId: $inviterId) { referredUserId signedUpAt cohortMonth dealAttributed activated retained needsReview excluded vetoed livePoints } }';
+export const ADMIN_REFERRAL_INVITE_EVENTS =
+  'query AdminReferralInviteEvents($referredUserId: ID!) { adminReferralInviteEvents(referredUserId: $referredUserId) { kind action reason adminId createdAt } }';
+export const SET_REFERRAL_INVITE_POINTS =
+  'mutation SetReferralInvitePoints($referredUserId: ID!, $earnsPoints: Boolean!, $reason: String!) { setReferralInvitePoints(referredUserId: $referredUserId, earnsPoints: $earnsPoints, reason: $reason) }';
+export const SET_REFERRAL_COHORT_POINTS =
+  'mutation SetReferralCohortPoints($inviterId: ID!, $month: String!, $earnsPoints: Boolean!, $reason: String!) { setReferralCohortPoints(inviterId: $inviterId, month: $month, earnsPoints: $earnsPoints, reason: $reason) }';

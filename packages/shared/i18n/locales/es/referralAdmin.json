@@ -112,5 +112,33 @@
     "dates": "Registro {{signup}} · Activación {{activation}} · Retorno {{retention}}",
     "reason": "Motivo interno del cambio",
     "more": "Mostrar más invitaciones"
+  },
+  "points": {
+    "title": "Puntos por invitaciones",
+    "intro": "Quita los puntos de contribución de una invitación o devuélvelos. Las bonificaciones en efectivo no cambian. Excluir una invitación de su acuerdo con creador quita ambos.",
+    "open": "Revisar puntos por invitaciones",
+    "close": "Ocultar puntos por invitaciones",
+    "inviter": "Quien invita · {{name}}",
+    "empty": "Esta cuenta aún no ha invitado a nadie.",
+    "month": "{{month}} · Invitaciones {{count}} · Puntos {{points}}",
+    "vetoMonth": "Vetar este mes",
+    "restoreMonth": "Restaurar este mes",
+    "monthHint": "Se aplica a todas las invitaciones de esta cuenta en {{month}} (UTC).",
+    "monthChanged": "Invitaciones cambiadas: {{count}}",
+    "veto": "Vetar puntos",
+    "restore": "Restaurar puntos",
+    "deal": "Acuerdo con creador",
+    "vetoed": "Puntos vetados",
+    "state": "Registro {{signup}} · Empezó a escalar: {{activated}} · Volvió: {{retained}} · Puntos actuales: {{points}}",
+    "yes": "sí",
+    "no": "no",
+    "history": "Mostrar historial",
+    "hideHistory": "Ocultar historial",
+    "noHistory": "Aún no hay vetos ni restauraciones.",
+    "event": "{{action}} · {{kind}} · {{date}} · Admin {{admin}}",
+    "vetoedAction": "Vetado",
+    "restoredAction": "Restaurado",
+    "activationKind": "Empezó a escalar",
+    "retentionKind": "Volvió"
   }
 }
