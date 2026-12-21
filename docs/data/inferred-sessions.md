@@ -206,7 +206,7 @@ over a row that arrived after its removal check), so its lock statement fixes th
 snapshot before the wait ends. A window that waited is retried on a fresh snapshot when
 it fails with 40001 or an anchor race.
 
-The importers reconcile too, once per batch they write rather than once per tick:
+The importers and the comp logbook writer reconcile too, once per batch they write rather than once per tick:
 
 | writer | source | batch | runs in |
 | --- | --- | --- | --- |
@@ -215,12 +215,15 @@ The importers reconcile too, once per batch they write rather than once per tick
 | Aurora JSON export (`importJsonExportData`) | `json_import` | the whole file | its write transaction |
 | MoonBoard account import (`applyMoonBoardLogbook`) | `moonboard_import` | the whole snapshot | the import transaction |
 | MoonBoard CSV (`importMoonBoardExportData`) | `moonboard_import` | the whole file | its own transaction, after the inserts |
+| Comp logbook writer (`applyCompTicksForUser`) | `comp` | one climber's ticks for one comp category | that climber's write transaction |
 
 Each passes the `climbed_at` of every tick it inserted, moved or deleted to
 `reconcileImportedTicks` (`packages/db/src/queries/sessions/inferred/imported-ticks.ts`).
 A tick it only relabelled (a claim of an existing tick) keeps its time and its session,
-so it is left out. Nothing else in the repo writes non-native ticks with a new time: the
-board merges, push-back and offline stamps keep `climbed_at` as it is.
+so it is left out. The comp writer passes both the old and the new time of a tick it updates, whether or not
+the time moved (see `docs/product/gym-comps.md`, "Logbook ticks"). Nothing else in
+the repo writes non-native ticks with a new time: the board merges, push-back and offline
+stamps keep `climbed_at` as it is.
 
 **Windows.** The batch's times are sorted and cut wherever two neighbours are a
 reconciliation boundary (over eight hours apart and on different UTC days). Each piece

@@ -75,8 +75,7 @@ async function withScratchDatabase(run: (url: string, sql: postgres.Sql) => Prom
         CREATE TABLE users(id text PRIMARY KEY, name text);
         CREATE TABLE user_profiles(user_id text, display_name text);
         CREATE TABLE moonboard_logbook_entries(user_id text, account_id text, entry_id text, tick_uuid text,
-          PRIMARY KEY(user_id, account_id, entry_id));
-        CREATE TYPE tick_origin AS ENUM ('native','aurora_pull','kilter_pull','json_import','moonboard_import');`);
+          PRIMARY KEY(user_id, account_id, entry_id));`);
       for (const table of [boardClimbs, boardClimbStats, boardClimbHolds, boardClimbAliases, boardClimbRatings]) {
         await createStrictTable(sql, table);
       }

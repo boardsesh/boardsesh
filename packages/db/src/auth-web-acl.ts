@@ -1,5 +1,6 @@
 import type postgres from 'postgres';
 import { createHash } from 'node:crypto';
+import { verifySourceTypes } from './auth-source-types-acl';
 import {
   GYM_INVENTORY_PRIVATE_TABLES,
   SPRAY_EXPOSURE_EVENT_SEQUENCE,
@@ -496,25 +497,7 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     client,
     triggerFunctions.some((trigger) => trigger.routine === 'revoke_gym_reporting_aliases_on_board_move'),
   );
-  const enumTypes = await client<{ name: string; labels: string[]; safe: boolean }[]>`
-    SELECT type.typname AS name, to_json(ARRAY(SELECT enumlabel FROM pg_enum WHERE enumtypid=type.oid ORDER BY enumsortorder)) AS labels,
-      type.typtype='e' AND type.typinput='pg_catalog.enum_in'::regproc AND type.typoutput='pg_catalog.enum_out'::regproc
-      AND type.typreceive='pg_catalog.enum_recv'::regproc AND type.typsend='pg_catalog.enum_send'::regproc AS safe
-    FROM pg_type type JOIN pg_namespace namespace ON namespace.oid=type.typnamespace
-    WHERE namespace.nspname='public' AND type.typname IN ('tick_status','aurora_table_type','kilter_table_type','tick_origin') ORDER BY type.typname`;
-  const expectedEnums = [
-    { name: 'aurora_table_type', labels: ['ascents', 'bids'], safe: true },
-    { name: 'kilter_table_type', labels: ['logs', 'attempts'], safe: true },
-    {
-      name: 'tick_origin',
-      labels: ['native', 'aurora_pull', 'kilter_pull', 'json_import', 'moonboard_import'],
-      safe: true,
-    },
-    { name: 'tick_status', labels: ['flash', 'send', 'attempt'], safe: true },
-  ];
-  if (JSON.stringify([...enumTypes]) !== JSON.stringify(expectedEnums)) {
-    throw new Error('UNREVIEWED_SOURCE_TYPES');
-  }
+  await verifySourceTypes(client);
   const [closure] = await client<
     { safe: boolean; sink: { columns: unknown; indexes: unknown; constraints: unknown } }[]
   >`

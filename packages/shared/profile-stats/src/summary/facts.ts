@@ -9,8 +9,17 @@
 
 export type ProfileTickStatus = 'flash' | 'send' | 'attempt';
 
-/** `boardsesh_ticks.origin`: where the tick came from. Everything but `native` is imported. */
-export type ProfileTickOrigin = 'native' | 'aurora_pull' | 'kilter_pull' | 'json_import' | 'moonboard_import';
+/**
+ * `boardsesh_ticks.origin`: where the tick came from. `native` and `comp` (a
+ * comp judge logged it for the climber) were made in Boardsesh; every other
+ * origin is imported.
+ */
+export type ProfileTickOrigin = 'native' | 'aurora_pull' | 'kilter_pull' | 'json_import' | 'moonboard_import' | 'comp';
+
+/** Whether a tick came from outside Boardsesh: an upstream pull, an export or a MoonBoard import. */
+export function isImportedTickOrigin(origin: ProfileTickOrigin): boolean {
+  return origin !== 'native' && origin !== 'comp';
+}
 
 /**
  * One tick, as the summary needs it.

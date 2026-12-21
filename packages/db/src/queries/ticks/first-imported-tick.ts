@@ -85,7 +85,7 @@ export async function recordFirstImportedTick(
     INSERT INTO user_logbook_imports (user_id, board_type, first_imported_at)
     SELECT ${userId}, ${boardType}, min(COALESCE(t.aurora_synced_at, t.created_at)) AT TIME ZONE 'UTC'
     FROM boardsesh_ticks t
-    WHERE t.user_id = ${userId} AND t.board_type = ${boardType} AND t.origin <> 'native'
+    WHERE t.user_id = ${userId} AND t.board_type = ${boardType} AND t.origin NOT IN ('native', 'comp')
     HAVING count(*) > 0
     ON CONFLICT (user_id, board_type) DO UPDATE
       SET first_imported_at = excluded.first_imported_at, updated_at = now()
