@@ -6,8 +6,8 @@ const email = 'Climber+tag@example.test';
 const url = `https://www.boardsesh.test/auth/reset-password?token=${token}&email=${encodeURIComponent(email)}&src=mail`;
 
 describe('account email privacy', () => {
-  it('removes confirmation fragments, including nested redirects', () => {
-    const link = '/auth/confirm-email#token=' + token;
+  it.each(['/auth/confirm-email', '/api/links/auth/confirm-email'])('removes nested fragments for %s', (path) => {
+    const link = path + '#token=' + token;
     for (const href of [link, encodeURIComponent(link), encodeURIComponent(encodeURIComponent(link))]) {
       expect(redactPasswordRecoveryUrls(href)).not.toContain(token);
     }
@@ -27,6 +27,7 @@ describe('account email privacy', () => {
 describe('first-password telemetry boundary', () => {
   it.each([
     '/auth/confirm-first-password',
+    '/api/links/auth/confirm-first-password',
     '/fr/auth/confirm-first-password/',
     '/api/internal/auth/first-password/submit',
     // The rebuilt www routes (#7596 B5e2).

@@ -224,6 +224,44 @@
       "hours": "Horaires",
       "hoursPlaceholder": "Lun-Ven 10h-22h, Sam-Dim 9h-20h"
     },
+    "gymPicksEditor": {
+      "screenTitle": "Première fois ici ?",
+      "footer_one": "{{count, number}} sélection. Les grimpeurs qui découvrent cette salle la voient.",
+      "footer_other": "{{count, number}} sélections. Les grimpeurs qui découvrent cette salle les voient dans cet ordre.",
+      "emptyBody": "Choisis des playlists publiques pour les grimpeurs qui découvrent ta salle. Ils les voient dans l'ordre fixé ici.",
+      "addList": "Ajouter une playlist",
+      "privateNow": "Privée désormais",
+      "privateLine": "Masquée pour les grimpeurs jusqu'à ce qu'elle redevienne publique.",
+      "climbCount_one": "{{count, number}} bloc",
+      "climbCount_other": "{{count, number}} blocs",
+      "angle": "{{angle}}°",
+      "partialFit": "{{fit, number}} sur {{total, number}} s'allument sur cette board",
+      "moveUp": "Monter",
+      "moveDown": "Descendre",
+      "remove": "Retirer",
+      "rowActions": "Actions pour {{name}}",
+      "loadError": "Impossible de charger tes sélections.",
+      "retry": "Réessayer",
+      "sheet": {
+        "boardStepTitle": "Quelle board ?",
+        "listStepTitle": "Playlists pour {{board}}",
+        "searchPlaceholder": "Rechercher des playlists publiques",
+        "clearSearch": "Effacer la recherche",
+        "picked": "Choisie",
+        "optionMeta": "{{creator}} · {{climbs}}",
+        "noOptions": "Aucune playlist publique ne convient encore à cette board. Rends la tienne publique depuis sa page.",
+        "noBoards": "Ajoute d'abord une board à ta salle.",
+        "showOlder": "Voir des playlists plus anciennes"
+      },
+      "errors": {
+        "limit": "Tu peux choisir jusqu'à 50 playlists. Retires-en une pour en ajouter une autre.",
+        "closed": "Les sélections de salle ne sont pas encore ouvertes à ta salle.",
+        "rateLimited": "Beaucoup de changements d'un coup. Attends une minute, puis réessaie.",
+        "notPublic": "Cette playlist n'est plus publique, les grimpeurs ne peuvent donc pas l'ouvrir.",
+        "doesNotFit": "Aucun bloc de cette playlist ne s'allume sur cette board.",
+        "generic": "Impossible d'enregistrer tes sélections. Réessaie."
+      }
+    },
     "manage": {
       "ownedHeader": "Ajoutées par toi",
       "followingHeader": "Abonnements",
@@ -274,6 +312,7 @@
         "titleNoName": "Allume les blocs sur ta board",
         "body": "Connecte ce téléphone, touche un bloc, puis Allumer sur la board.",
         "bodyAlwaysDrive": "Connecte ce téléphone à la board et chaque bloc que tu choisis s'allume.",
+        "bodyGymBoard": "Touche un bloc, puis Allumer sur la board. Ton téléphone se connecte à la board à ce moment-là.",
         "connect": "Connecte la board",
         "tryAgain": "Réessayer",
         "noLights": "Ce mur n'a pas de LED",
@@ -690,6 +729,17 @@
       "claimRetry": "Réessayer",
       "notFound": "Salle introuvable",
       "report": "Signaler un problème"
+    },
+    "gymPicks": {
+      "title": "Première fois ici ?",
+      "captionClimber": "Choisies par l'équipe de {{gym}}.",
+      "captionStaff": "Seules les personnes qui découvrent cette salle voient ça.",
+      "edit": "Modifier",
+      "addCard": "Choisis une playlist",
+      "dismissAria": "Masquer Première fois ici ?",
+      "hiddenToast": "Masqué. Tu peux le remettre depuis le menu ⋯.",
+      "restore": "Afficher les playlists Première fois ici ?",
+      "switchedTo": "Tu es maintenant sur {{board}}"
     },
     "myGyms": {
       "moreRowTitle": "Salles que tu gères",

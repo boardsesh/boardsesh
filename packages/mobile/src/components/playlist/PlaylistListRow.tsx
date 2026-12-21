@@ -10,6 +10,7 @@ import { hapticLight } from '../../lib/haptics';
 import { PlaylistPreviewSquare } from './PlaylistPreviewSquare';
 
 const THUMB_SIZE = 44;
+const DONE_STATE = { disabled: true } as const;
 
 export type PlaylistListRowProps = {
   /** Identifies the row to its parent so a single stable handler can serve every row. */
@@ -36,6 +37,18 @@ export type PlaylistListRowProps = {
    * when it differs from the board the list is scoped to. Omitted, no line.
    */
   boardLabel?: string | null;
+  /**
+   * One more line under the name in the brand colour, after `boardLabel`:
+   * how much of the list lights on a board ("9 of 12 light on this board").
+   */
+  accentLabel?: string | null;
+  /** Lines the name may wrap to before it is cut. Defaults to 1, a dense list's single line. */
+  nameNumberOfLines?: number;
+  /**
+   * The row is already chosen ("Picked"): a ✓ and this label stand in for the
+   * grade pill and the chevron, and the row can't be pressed.
+   */
+  doneLabel?: string | null;
   /**
    * Called with this row's `uuid`. Passing the uuid back (rather than a
    * per-row closure) lets the parent supply one stable callback for the whole
@@ -64,6 +77,9 @@ export const PlaylistListRow = memo(function PlaylistListRow({
   meta,
   gradeLabel,
   boardLabel,
+  accentLabel,
+  nameNumberOfLines = 1,
+  doneLabel,
   onPressUuid,
 }: PlaylistListRowProps) {
   const { t } = useTranslation('playlists');
@@ -76,45 +92,79 @@ export const PlaylistListRow = memo(function PlaylistListRow({
     onPressUuid(uuid);
   }, [onPressUuid, uuid]);
 
+  const accessibilityLabel = [
+    name,
+    boardLabel,
+    accentLabel,
+    metaLabel,
+    gradeLabel && !doneLabel ? t('library.gradeBand', { band: gradeLabel }) : null,
+    doneLabel,
+  ]
+    .filter(Boolean)
+    .join(', ');
+
+  const trailing = doneLabel ? (
+    <View style={styles.done}>
+      <Icon name="check.small" size={14} color={systemColors.secondaryLabel} />
+      <Text variant="subheadline" tone="secondary" numberOfLines={1}>
+        {doneLabel}
+      </Text>
+    </View>
+  ) : (
+    <>
+      {gradeLabel ? (
+        <View style={[styles.gradePill, { backgroundColor: systemColors.tertiaryFill }]}>
+          <Text emphasized variant="caption1" numberOfLines={1}>
+            {gradeLabel}
+          </Text>
+        </View>
+      ) : null}
+      <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
+    </>
+  );
+
+  const body = (
+    <View style={styles.row}>
+      <PlaylistPreviewSquare color={color} icon={icon} index={index} size={THUMB_SIZE} />
+      <View style={styles.info}>
+        <Text emphasized variant="body" numberOfLines={nameNumberOfLines}>
+          {name}
+        </Text>
+        {boardLabel ? (
+          <Text variant="footnote" numberOfLines={1} color={brandColors.primary}>
+            {boardLabel}
+          </Text>
+        ) : null}
+        {accentLabel ? (
+          <Text variant="footnote" numberOfLines={1} color={brandColors.primary}>
+            {accentLabel}
+          </Text>
+        ) : null}
+        <Text tone="secondary" variant="subheadline" numberOfLines={1}>
+          {metaLabel}
+        </Text>
+      </View>
+      {trailing}
+    </View>
+  );
+
+  if (doneLabel) {
+    return (
+      <View accessible accessibilityLabel={accessibilityLabel} accessibilityState={DONE_STATE}>
+        {body}
+      </View>
+    );
+  }
+
   return (
     <PressableSurface
       onPress={handlePress}
       feedback="opacity"
       opacityTo={0.7}
       accessibilityRole="button"
-      accessibilityLabel={[
-        name,
-        boardLabel,
-        metaLabel,
-        gradeLabel ? t('library.gradeBand', { band: gradeLabel }) : null,
-      ]
-        .filter(Boolean)
-        .join(', ')}
+      accessibilityLabel={accessibilityLabel}
     >
-      <View style={styles.row}>
-        <PlaylistPreviewSquare color={color} icon={icon} index={index} size={THUMB_SIZE} />
-        <View style={styles.info}>
-          <Text emphasized variant="body" numberOfLines={1}>
-            {name}
-          </Text>
-          {boardLabel ? (
-            <Text variant="footnote" numberOfLines={1} color={brandColors.primary}>
-              {boardLabel}
-            </Text>
-          ) : null}
-          <Text tone="secondary" variant="subheadline" numberOfLines={1}>
-            {metaLabel}
-          </Text>
-        </View>
-        {gradeLabel ? (
-          <View style={[styles.gradePill, { backgroundColor: systemColors.tertiaryFill }]}>
-            <Text emphasized variant="caption1" numberOfLines={1}>
-              {gradeLabel}
-            </Text>
-          </View>
-        ) : null}
-        <Icon name="chevron.right" size={14} color={systemColors.tertiaryLabel} />
-      </View>
+      {body}
     </PressableSurface>
   );
 });
@@ -132,6 +182,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
     gap: 2,
+  },
+  done: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[1],
   },
   gradePill: {
     paddingHorizontal: spacing[2],

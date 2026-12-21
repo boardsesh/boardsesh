@@ -44,6 +44,7 @@ import {
   buildGymPageItems,
   deriveGymPageViewModel,
   gymMapsUrl,
+  isGymViewerResolved,
   shouldLoadPendingClaim,
   gymBoardsState,
   type GymPageViewer,
@@ -54,6 +55,7 @@ import { useGymPageRenderItem, type GymPageListItem } from './gym-page-render-it
 import { useGymPageActions } from './use-gym-page-actions';
 import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './use-gym-page-data';
 import { useGymBoardMenu } from './use-gym-board-menu';
+import { useGymPagePicks } from './GymPagePicks';
 import { useGymReportAction } from './use-gym-report-action';
 
 const keyExtractor = (item: GymPageListItem) => item.key;
@@ -233,6 +235,15 @@ function GymPageContent({
     returnTo: boardReturnTo,
   });
   const { refetch: refetchBoards } = boardsQuery;
+  const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
+  const picks = useGymPagePicks({
+    gymUuid: gym.uuid,
+    gymName: gym.name,
+    isStaff: gym.canEdit,
+    viewerId,
+    identityResolved,
+    stack,
+  });
 
   const items = useMemo(
     () =>
@@ -241,14 +252,14 @@ function GymPageContent({
         boards: boardItems,
         boardsState,
         canReport: reportAction !== null,
+        picks: picks.section,
         showComps: compsEnabled,
       }),
-    [model, boardItems, boardsState, reportAction, compsEnabled],
+    [model, boardItems, boardsState, reportAction, picks.section, compsEnabled],
   );
 
   // --- analytics: once per gym per visit, after the viewer's role is known ---
   const viewedGymRef = useRef<string | null>(null);
-  const identityResolved = !authLoading && (!isAuthenticated || viewerId !== undefined);
   useEffect(() => {
     if (!identityResolved || viewedGymRef.current === gym.uuid) {
       return;
@@ -363,20 +374,23 @@ function GymPageContent({
         onEdit={editGym}
         onSignIn={signIn}
         onReport={reportAction && !gym.canEdit ? reportAction.open : undefined}
+        onRestorePicks={picks.restore}
       />
     ),
-    [gym, model.canFollow, editGym, signIn, reportAction],
+    [gym, model.canFollow, editGym, signIn, reportAction, picks.restore],
   );
   useHeaderActions({ trailingAccessory: headerActions });
 
   // --- pull to refresh ---
   const [refreshing, setRefreshing] = useState(false);
   const { refetch: refetchPendingClaim } = pendingClaimQuery;
+  const { refetch: refetchPicks } = picks;
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     onRefreshGym();
+    refetchPicks();
     void Promise.allSettled([refetchBoards(), refetchPendingClaim()]).finally(() => setRefreshing(false));
-  }, [onRefreshGym, refetchBoards, refetchPendingClaim]);
+  }, [onRefreshGym, refetchBoards, refetchPendingClaim, refetchPicks]);
 
   const canOpenAddress = mapsUrl !== null;
   const renderItem = useGymPageRenderItem({
@@ -386,6 +400,7 @@ function GymPageContent({
     actions,
     boardMenu: boardMenu.menu,
     onPressBoard: boardMenu.onPressBoard,
+    picks: picks.props,
   });
 
   const contentStyle = useMemo(
