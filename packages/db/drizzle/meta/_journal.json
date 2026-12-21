@@ -2693,15 +2693,36 @@
     {
       "idx": 384,
       "version": "7",
-      "when": 1797837882136,
-      "tag": "0384_gym_comps",
+      "when": 1797833346894,
+      "tag": "0384_account_email_ownership",
       "breakpoints": true
     },
     {
       "idx": 385,
       "version": "7",
-      "when": 1797840554754,
-      "tag": "0385_comp_logbook_ticks",
+      "when": 1797849347720,
+      "tag": "0385_managed_tick_opinions",
+      "breakpoints": true
+    },
+    {
+      "idx": 386,
+      "version": "7",
+      "when": 1797853661275,
+      "tag": "0386_gym_featured_playlists",
+      "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1797853921357,
+      "tag": "0387_gym_comps",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1797854503169,
+      "tag": "0388_comp_logbook_ticks",
       "breakpoints": true
     }
   ]

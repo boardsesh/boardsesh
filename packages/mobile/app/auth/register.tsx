@@ -17,7 +17,8 @@ import { Text } from '../../src/components/Text';
 import { track, setPersonProperties } from '../../src/lib/analytics';
 import { createConsentBoundAnalyticsRunner } from '../../src/lib/consent-bound-analytics';
 import { useTrackLoginSucceeded } from '../../src/lib/login-analytics';
-import { webApiUrl } from '../../src/lib/env';
+import { EmailVerificationStep } from '../../src/components/auth/EmailVerificationStep';
+import type { VerificationDelivery } from '../../src/lib/sign-in-verification';
 import { reportError } from '../../src/lib/error-reporting';
 import { hapticLight } from '../../src/lib/haptics';
 import { OAuthProviderButtons, useOAuthProviders } from '../../src/components/auth/OAuthProviderButtons';
@@ -47,11 +48,7 @@ export default function RegisterScreen() {
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [registrationNextStep, setRegistrationNextStep] = useState<
-    'verify_email_sent' | 'verify_email_resend' | 'sign_in' | null
-  >(null);
-  const [resendingVerification, setResendingVerification] = useState(false);
-  const [resendError, setResendError] = useState<string | null>(null);
+  const [registrationNextStep, setRegistrationNextStep] = useState<VerificationDelivery | 'sign_in' | null>(null);
   // Apple and Google sit above the form, so their errors get their own region
   // under the buttons, as on login. The form's region sits below three fields
   // and Sign up, off screen on a small phone.
@@ -154,18 +151,15 @@ export default function RegisterScreen() {
               ),
             );
           }
-          const verificationEmailNeedsResend =
-            Platform.OS === 'web' && result.requiresVerification && 'emailSent' in result && result.emailSent === false;
-          const resolveRegistrationNextStep = () => {
-            if (result.requiresVerification) {
-              if (verificationEmailNeedsResend) {
-                return 'verify_email_resend' as const;
-              }
-              return 'verify_email_sent' as const;
-            }
-            return 'sign_in' as const;
-          };
-          setRegistrationNextStep(resolveRegistrationNextStep());
+          setValues({ name: '', email: trimmedEmail, password: '' });
+          if (result.requiresVerification) {
+            setRegistrationNextStep({
+              status: result.emailSent ? 'sent' : 'unavailable',
+              legacy: result.canCorrectEmail !== true,
+            });
+          } else {
+            setRegistrationNextStep('sign_in');
+          }
           return;
         }
 
@@ -230,50 +224,10 @@ export default function RegisterScreen() {
     }
   }
 
-  async function onResendVerification() {
-    if (Platform.OS !== 'web' || registrationNextStep !== 'verify_email_resend' || resendingVerification) {
-      return;
-    }
-
-    setResendError(null);
-    setResendingVerification(true);
-    try {
-      // Cross-origin on the standalone app.boardsesh.com export: a relative
-      // URL would hit the static origin (404), so target www via webApiUrl()
-      // with included credentials — same pattern as the other auth fetches.
-      const response = await fetch(webApiUrl('/api/auth/resend-verification'), {
-        method: 'POST',
-        credentials: 'include',
-        cache: 'no-store',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedEmail }),
-      });
-      if (!response.ok) {
-        setResendError(t('verifyRequest.toasts.failed'));
-        return;
-      }
-
-      setRegistrationNextStep('verify_email_sent');
-    } catch {
-      setResendError(t('verifyRequest.toasts.failed'));
-    } finally {
-      setResendingVerification(false);
-    }
-  }
-
   const oauthProviders = useOAuthProviders();
   const showSocialSignIn =
     oauthProviders.loading || oauthProviders.error || oauthProviders.apple || oauthProviders.google;
 
-  const resolveRegistrationSuccessMessage = () => {
-    if (registrationNextStep === 'verify_email_sent') {
-      return t('login.toasts.checkEmail');
-    }
-    if (registrationNextStep === 'verify_email_resend') {
-      return t('login.signUp.verificationEmailNotSent');
-    }
-    return t('login.toasts.loginAfterCreate');
-  };
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: t('login.tabs.signUp') }} />
@@ -290,33 +244,23 @@ export default function RegisterScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
         >
-          {registrationNextStep ? (
+          {registrationNextStep && registrationNextStep !== 'sign_in' ? (
+            <EmailVerificationStep
+              registration
+              email={trimmedEmail}
+              initialDelivery={registrationNextStep}
+              onSignIn={() => router.replace(signInHref)}
+            />
+          ) : null}
+          {registrationNextStep === 'sign_in' ? (
             <View style={styles.successContainer} accessibilityLiveRegion="polite">
               <Text style={[styles.successText, { color: theme.systemColors.label }]}>
-                {resolveRegistrationSuccessMessage()}
+                {t('login.toasts.loginAfterCreate')}
               </Text>
-              {registrationNextStep === 'verify_email_resend' ? (
-                <>
-                  <Button
-                    title={t('verifyRequest.resend')}
-                    onPress={() => {
-                      void onResendVerification();
-                    }}
-                    variant="filled"
-                    size="large"
-                    loading={resendingVerification}
-                    disabled={resendingVerification}
-                  />
-                  {resendError ? (
-                    <Text variant="footnote" style={styles.errorText} accessibilityLiveRegion="polite">
-                      {resendError}
-                    </Text>
-                  ) : null}
-                </>
-              ) : null}
               <Button title={t('login.submit.signIn')} onPress={() => router.replace(signInHref)} variant="text" />
             </View>
-          ) : (
+          ) : null}
+          {registrationNextStep === null ? (
             <>
               <Text variant="subheadline" color={theme.systemColors.secondaryLabel} style={styles.intro}>
                 {t('login.signUp.subtitle')}
@@ -444,7 +388,7 @@ export default function RegisterScreen() {
                 </PressableSurface>
               </View>
             </>
-          )}
+          ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </>

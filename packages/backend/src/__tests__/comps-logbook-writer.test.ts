@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vite-plus/test';
 import { v4 as uuidv4 } from 'uuid';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { parseClimbedAt } from '@boardsesh/db/queries/sessions/inferred';
 import type { MyCompEntry } from '@boardsesh/shared-schema/generated';
@@ -179,6 +179,16 @@ describe('writeCompCategoryLogbook', () => {
     expect(logbook.map((tick) => tick.uuid).sort()).toEqual(ana.map((tick) => tick.uuid).sort());
     expect(vi.mocked(recomputeClimbStatsNow)).toHaveBeenCalledWith('kilter', rung1, 40);
     expect(vi.mocked(recomputeClimbStatsNow)).toHaveBeenCalledWith('kilter', rung2, 40);
+  });
+
+  it('satisfies the managed tick column: comp ticks carry no opinion, so they stay unmanaged', async () => {
+    const { world } = await runScript();
+    await writeCompCategoryLogbook(world.categoryUuid);
+    // opinion_managed is NOT NULL DEFAULT false in the database ahead of the model (#8956).
+    const rows = await db.execute<{ managed: boolean; quality: number | null; difficulty: number | null }>(sql`
+      SELECT opinion_managed AS managed, quality, difficulty FROM boardsesh_ticks WHERE origin = 'comp'`);
+    expect(rows).toHaveLength(5);
+    expect(rows.every((row) => row.managed === false && row.quality === null && row.difficulty === null)).toBe(true);
   });
 
   it('counts comp sends as Boardsesh ascents', async () => {

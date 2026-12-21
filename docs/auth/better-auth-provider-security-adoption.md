@@ -83,8 +83,10 @@ connections. Old web/browser profiles retain their original catalog contracts.
 
 The lock order is selected-authority gate, sorted provider subjects, actor user and
 cutoff, intent, then locked primary owner rechecks. Selected ownership and
-generation are reread after waits. Email matching never links identities, moves a
-subject or rewrites the local profile/verification. Unlink must retain one usable,
+generation are reread after waits. Provider management never moves a subject by email.
+During [email verification rollout](account-email-verification.md), a signed-out
+sign-in with a verified provider address can link an unbound subject to a
+single matching account, even after an unlink. Unlink must retain one usable,
 unambiguous configured password or Google/Apple method.
 
 Preparation writes only the bound pending proposal and mints nothing. In one

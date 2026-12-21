@@ -267,6 +267,11 @@ Cloudflare's ranges and set its own `CF-Connecting-IP`. The web's auth limiters
 therefore trust `CF-Connecting-IP` only with `X-Boardsesh-Origin-Proof`, which a
 request-header transform on this zone sets on `www` requests whose path contains
 `/api/auth/`, locale-prefixed ones included (#7766).
+Railway can append a proxy after Cloudflare. The www auth handlers verify the
+dedicated proof independently of the forwarding chain before accepting a
+visitor. Never use an earlier hop to identify the visitor. See
+[Cloudflare request headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/#cf-connecting-ip)
+for how Workers affect the reported address.
 The value is a secret, so the rule is not in `infra/cloudflare/config.ts`; it is
 created by hand, and `vp run cf:apply` leaves rules it does not declare alone.
 The rule, the matching Railway variable `CLOUDFLARE_ORIGIN_PROOF_SECRET` and the

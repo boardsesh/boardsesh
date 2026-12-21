@@ -65,6 +65,13 @@ export const dayPrecision = sql<boolean>`COALESCE(
   false
 )`;
 
+/**
+ * The day a tick counts on, as the app's builders read it in UTC
+ * (`tickLocalDate`): the reported day for a day-precision tick, else the
+ * instant's UTC date.
+ */
+export const tickDay = sql<string>`CASE WHEN ${dayPrecision} THEN COALESCE(${ticks.reportingDate}, ${ticks.climbedAt}::date) ELSE ${ticks.climbedAt}::date END`;
+
 /** A Postgres float that is not a number (some consensus grades are NaN) is no grade. */
 function finiteOrNull(value: number | string | null): number | null {
   if (value == null) {
