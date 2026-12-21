@@ -1781,6 +1781,22 @@ importers:
         version: 7.0.2
 
   packages/shared/gym-finder:
+    dependencies:
+      '@boardsesh/board-config':
+        specifier: workspace:*
+        version: link:../board-config
+      '@boardsesh/board-constants':
+        specifier: workspace:*
+        version: link:../../board-constants
+      '@boardsesh/gym-filters':
+        specifier: workspace:*
+        version: link:../gym-filters
+      '@boardsesh/shared-schema':
+        specifier: workspace:*
+        version: link:../../shared-schema
+      '@boardsesh/velvet-tokens':
+        specifier: workspace:*
+        version: link:../velvet-tokens
     devDependencies:
       typescript:
         specifier: ~7.0.2
