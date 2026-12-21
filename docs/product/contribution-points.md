@@ -176,27 +176,39 @@ user argument (`packages/backend/src/graphql/resolvers/contributions/`). Both
 answer null when signed out or while the `contribution-points` server flag is
 off ([feature-flags.md](../operations/feature-flags.md)).
 
-- `myContributionStanding` reads `contribution_totals`, sums this UTC month's
-  live rows, and places the total on the rung ladder (`rungFor`).
-  `pointsStartOn` is the day the 14-day age gate opens, null once it has.
+- `myContributionStanding` reads `contribution_totals` (climbing, setting,
+  help and community points; help is karma), sums this UTC month's live rows,
+  and places the total on the rung ladder (`rungFor`). There is no age gate,
+  so there is no "points start on" date.
 - `myContributionHistory(first, after)` groups the climber's rows in SQL by the
-  same rules as `buildHistoryGroups` (`history-model.ts`): UTC day (month for
-  referrals), climb, kind group, live or taken back, and the shown reason.
-  `superseded` rows are left out. A test feeds the same rows to both and
-  compares them. Pages are keyset: `cursor` is opaque and `first` is clamped
-  to 1..50. A page reads one UTC month at a time, newest first, and finds the
-  next month with rows by one index probe, so it never groups the whole
-  ledger. A cursor the server did not write is refused as `BAD_USER_INPUT`.
+  same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
+  the ISO week's Monday for active weeks; the month for referrals), climb,
+  kind group, live or taken back, and the shown reason. Each group says its
+  `periodKind` (`day`, `week`, `month`). First sends, strength and ratings of
+  one period share a group across climbs; setting and beta group per climb.
+  `superseded` rows are left out. A test feeds the same rows, one of every
+  live kind, to both and compares them. Pages are keyset: `cursor` is opaque
+  and `first` is clamped to 1..50. A page reads one UTC month of periods at a
+  time, newest first, and finds the next month with rows by two index probes,
+  so it never groups the whole ledger. An active week whose Monday falls in
+  the previous month is filed under that month, so a month's read reaches a
+  week past its end on `earned_at`. A cursor the server did not write is
+  refused as `BAD_USER_INPUT`.
 
 What the history never shows: `actor_id`, `tick_uuid` or `source_id`; the
-stored revoke reason (another climber's choice always reads `sendRemoved`);
-a climb the climber can no longer read (`climbReferenceReadableCondition`,
-spray never), which comes back as `climb: null, unreadableClimb: true`.
+stored revoke reason (another climber's choice always reads `sendRemoved`;
+your own climbing, ratings and beta show their own reasons); a climb the
+climber can no longer read (`climbReferenceReadableCondition`, spray never),
+which comes back as `climb: null, unreadableClimb: true`.
 
-Community points and referral groups stay at zero and absent until the
-inviter has 5 counted signups. Until the referrals table ships (#8934) nobody
-does, so `referral-floor.ts` answers no; the referral ledger step replaces
-it with the referral dashboard's signup count.
+The referral display floor (`displayedTotals`, science-alignment 4.4) applies
+to both reads: below 5 counted signups the standing leaves community points
+out of the total, the split, the month and the rung, and the history leaves
+referral groups out. From 5 they show, by month only. Nothing is revoked, so
+the points appear the day the inviter reaches 5. Until the referrals table
+ships (#8934) nobody has a counted signup, so `referral-floor.ts` answers 0;
+the referral ledger step replaces it with the referral dashboard's
+`getCounts`.
 
 ## The cursor and `rebuild_cursor`
 
@@ -481,8 +493,8 @@ key whose account is gone, the worker:
 3. anonymises every row the account caused, live or revoked:
    `actor_id = NULL`, `tick_uuid = NULL`, `source_id = 'closed:' || id`,
    where `id` is the lowest row id of that actor on that climb for that
-   earner. One send's send, early and star rows keep one shared source, so
-   the history still counts them as one send.
+   earner. A sender's setting rows on one climb keep one shared source, so
+   the history still counts them as one sender.
 
 The earner keeps a "Send removed" row that names nobody. The deleted
 account's own rows and totals cascade with `user_id`. A key naming an account

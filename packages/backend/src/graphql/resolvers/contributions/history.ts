@@ -3,18 +3,20 @@ import { GraphQLError } from 'graphql';
 import { boardClimbs } from '@boardsesh/db/schema';
 import type { ContributionClimbSummary, ContributionHistoryPage } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
+import { showsReferrals, utcMonthStart } from '@boardsesh/contribution-points';
 import { cursorMonthWindow, decodeHistoryCursor, encodeHistoryCursor, monthWindowOf } from './history-cursor';
-import { newestVisibleEarnedAt, readMonthGroups, type GroupRow } from './history-groups';
-import { meetsReferralSignupFloor } from './referral-floor';
+import { newestVisibleMonth, readMonthGroups, type GroupRow } from './history-groups';
+import { countedReferralSignups } from './referral-floor';
 
 /**
  * The signed-in climber's points history (#8409; docs/product/contribution-points.md),
  * grouped in SQL by the history model's rules (history-groups.ts).
  *
- * A page reads one UTC month at a time, newest first: the cursor's month (or
- * the month of the newest row on the first page), then each older month that
- * has rows, found by one index probe, until it holds one group more than the
- * page. So a page costs what its months hold, not the climber's whole history.
+ * A page reads one UTC month of periods at a time, newest first: the cursor's
+ * month (or the month of the newest period on the first page), then each older
+ * month that has rows, found by an index probe, until it holds one group more
+ * than the page. So a page costs what its months hold, not the climber's whole
+ * history. Referral groups are left out below the 5-signup display floor.
  */
 
 const MAX_PAGE_SIZE = 50;
@@ -24,13 +26,12 @@ async function readGroups(viewerId: string, first: number, after: string | null 
   if (after && !cursor) {
     throw new GraphQLError('Invalid contribution history cursor', { extensions: { code: 'BAD_USER_INPUT' } });
   }
-  const showReferrals = await meetsReferralSignupFloor(viewerId);
+  const showReferrals = showsReferrals(await countedReferralSignups(viewerId));
   const wanted = first + 1;
-  let window = cursor ? cursorMonthWindow(cursor) : null;
-  if (!window) {
-    const newest = await newestVisibleEarnedAt(viewerId, showReferrals, null);
-    window = newest ? monthWindowOf(newest) : null;
-  }
+  const windowOfMonth = (month: string | null) => (month ? monthWindowOf(utcMonthStart(month)) : null);
+  let window = cursor
+    ? cursorMonthWindow(cursor)
+    : windowOfMonth(await newestVisibleMonth(viewerId, showReferrals, null));
   const groups: GroupRow[] = [];
   while (window) {
     groups.push(
@@ -39,8 +40,7 @@ async function readGroups(viewerId: string, first: number, after: string | null 
     if (groups.length >= wanted) {
       break;
     }
-    const older = await newestVisibleEarnedAt(viewerId, showReferrals, window.start);
-    window = older ? monthWindowOf(older) : null;
+    window = windowOfMonth(await newestVisibleMonth(viewerId, showReferrals, window.start));
   }
   return groups;
 }

@@ -17606,22 +17606,53 @@ extend type UserBoard {
 
 """
 What a history group counts, the same names as the app's history model
-(@boardsesh/contribution-points): other climbers' sends of your climbs, your
-first beta, your stars on climbs you sent, and climbers you invited.
+(HistoryKindGroup in @boardsesh/contribution-points). Scarce rating bonuses
+fold into their field's group.
 """
 enum ContributionKindGroup {
-  sends
-  firstBeta
-  ratings
-  referral
+  "A week you climbed. One per ISO week."
+  activeWeek
+  "Climbs you sent for the first time."
+  firstSends
+  "The strength bonus on your hardest new sends."
+  strength
+  "Climbs you rated for quality."
+  ratingQuality
+  "Climbs you rated for grade."
+  ratingGrade
+  "The first beta video on a climb."
+  betaFirst
+  "The first beta video on a climb that at least 5 climbers had already sent."
+  betaWanted
+  "Another video on a climb that already had beta."
+  betaAlternative
+  "Your climb sent by one of its first 10 climbers."
+  settingEarly
+  "Your climb sent by one of its 11th to 50th climbers."
+  settingLater
+  "A climber you invited started climbing."
+  referralActivation
+  "A climber you invited came back."
+  referralRetention
+}
+
+"How long a history group's period is."
+enum ContributionHistoryPeriodKind {
+  "A UTC day: period is YYYY-MM-DD."
+  day
+  "An ISO week: period is its Monday, YYYY-MM-DD."
+  week
+  "A UTC month: period is YYYY-MM."
+  month
 }
 
 """
 Why points were taken back, as the earner may see it: the history model's
 HistoryReason. The stored revoke reason never leaves the server. A cause
-that is another climber's choice (their send deleted, made private, or their account closed)
-always reads sendRemoved; the specific send reasons appear only on your own
-sends. An invite that stops counting always reads inviteRemoved.
+that is another climber's choice (their send deleted, made private, or their
+account closed) always reads sendRemoved; the specific send reasons appear
+only on your own climbing, ratings and beta. An invite that stops counting
+always reads inviteRemoved.
 """
 enum ContributionHistoryReason {
   sendRemoved
@@ -17635,32 +17666,32 @@ enum ContributionHistoryReason {
 }
 
 """
-The signed-in climber's contribution points (#8409): points earned when other
-climbers use their work. Private to the climber. See
-docs/product/contribution-points.md.
+The signed-in climber's contribution points (#8409): points for climbing,
+setting, helping and inviting, which together place you on a rung. Private
+to the climber. See docs/product/contribution-points.md.
 """
 type ContributionStanding {
-  "Live setting + help points, plus community points once you have 5 counted signups."
+  """
+  Climbing + setting + help points, plus community points once you have 5
+  counted signups. The rung is placed on this total.
+  """
   lifetimePoints: Int!
-  "Points from other climbers' sends of your climbs."
+  "Points from your own climbing: active weeks, first sends and the strength bonus. Rung only."
+  climbingPoints: Int!
+  "Points from other climbers sending your climbs. Rung only."
   settingPoints: Int!
-  "Points from your beta and your ratings (karma)."
+  "Karma (#8422): points from your ratings and beta. Counts toward the rung too."
   helpPoints: Int!
-  "Points from climbers you invited. 0 until you have 5 counted signups."
+  "Points from climbers you invited. Rung only. 0 until you have 5 counted signups."
   communityPoints: Int!
-  "Live points earned this UTC month (server time)."
+  "Live points earned this UTC month (server time), counted the same way as lifetimePoints."
   pointsThisMonth: Int!
-  "Your rung. Null below the first rung (10 points): there is no rung 0."
+  "Your rung. Null below the first rung: there is no rung 0."
   rung: Int
   "Points at which your current rung starts. Null below the first rung."
   rungFloor: Int
   "Points at which the next rung starts."
   nextRungAt: Int!
-  """
-  YYYY-MM-DD (UTC): the day points start, 14 days after the account was made.
-  Null once the account is 14 days old.
-  """
-  pointsStartOn: String
 }
 
 "The climb a history group is about: enough to name it, draw it and open it."
@@ -17680,13 +17711,18 @@ that were all live, or all taken back for the same reason. Never names or
 points to the climber whose action caused it.
 """
 type ContributionHistoryGroup {
-  "YYYY-MM-DD (UTC day of the server time the points were earned), or YYYY-MM for referral groups."
+  """
+  YYYY-MM-DD: the UTC day of the server time the points were earned, or the
+  ISO week's Monday for activeWeek. YYYY-MM for referral groups.
+  """
   period: String!
+  periodKind: ContributionHistoryPeriodKind!
   kind: ContributionKindGroup!
   """
   The group's one climb, when you may read it. Null for a group over several
-  climbs (ratings, referrals) and for a climb you may no longer read, such as
-  one its setter pulled back to drafts.
+  climbs (first sends, strength or ratings of one day), for referrals, and
+  for a climb you may no longer read, such as one its setter pulled back to
+  drafts.
   """
   climb: ContributionClimbSummary
   "True when the group's one climb exists but you may not read it: show it as 'A climb'."
@@ -17695,7 +17731,10 @@ type ContributionHistoryGroup {
   boardType: String
   "The angle every row shares, else null."
   angle: Int
-  "Sends, climbs (ratings) or invited climbers, by kind."
+  """
+  By kind: weeks (activeWeek), climbs (first sends, strength, ratings),
+  climbers (setting), videos (beta) or invited climbers (referrals).
+  """
   count: Int!
   points: Int!
   revoked: Boolean!

@@ -7,10 +7,14 @@
 import { inArray, sql } from 'drizzle-orm';
 import {
   climbAngleSourceId,
+  climbSourceId,
+  isoWeek,
   kindConfig,
-  type ContributionKind,
+  utcMonth,
+  weekSourceId,
   type ContributionRevokeReason,
   type HistoryLedgerRow,
+  type LiveContributionKind,
 } from '@boardsesh/contribution-points';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { ContributionHistoryGroup } from '@boardsesh/shared-schema/generated';
@@ -20,8 +24,8 @@ import { db } from '../../../../db/client';
 export const BOARD = 'kilter';
 export const EARNER = 'cp-read-earner';
 export const OTHER_SETTER = 'cp-read-setter';
-export const YOUNG_ACCOUNT = 'cp-read-young';
-export const READ_USERS = [EARNER, OTHER_SETTER, YOUNG_ACCOUNT];
+export const NEW_CLIMBER = 'cp-read-new';
+export const READ_USERS = [EARNER, OTHER_SETTER, NEW_CLIMBER];
 export const READABLE_CLIMBS = ['cp-read-climb-a', 'cp-read-climb-b'] as const;
 export const DRAFT_CLIMB = 'cp-read-climb-draft';
 export const SPRAY_CLIMB = 'cp-read-climb-spray';
@@ -43,7 +47,7 @@ export async function seedReadAccountsAndClimbs(): Promise<void> {
         id: userId,
         email: `${userId}@test.com`,
         name: `Name of ${userId}`,
-        createdAt: userId === YOUNG_ACCOUNT ? sql`now() - interval '3 days'` : sql`now() - interval '30 days'`,
+        createdAt: sql`now() - interval '30 days'`,
         updatedAt: sql`now()`,
       })),
     )
@@ -78,11 +82,14 @@ export async function removeReadFixtures(): Promise<void> {
 }
 
 export type SeedRow = {
-  kind: ContributionKind;
+  kind: LiveContributionKind;
   climbUuid: string | null;
   earnedAt: Date;
   points?: number;
-  /** Defaults to a source per kind and climb; give one to count separate sends. */
+  /**
+   * Defaults to the kind's natural source: the week, the climb, the climb at
+   * 40 degrees, or a fresh sender, video or invitee. Give one to share it.
+   */
   sourceId?: string;
   revokeReason?: ContributionRevokeReason;
   /** A live send's fact angle, written to `contribution_tick_facts`. */
@@ -92,6 +99,25 @@ export type SeedRow = {
 
 const RATING_ANGLE = 40;
 let nextSeed = 0;
+
+function defaultSourceId(seed: SeedRow, boardType: string | null): string {
+  const sourceType = kindConfig(seed.kind).sourceType;
+  if (sourceType === 'week') {
+    return weekSourceId(isoWeek(seed.earnedAt));
+  }
+  if (boardType && seed.climbUuid && sourceType === 'climb') {
+    return climbSourceId(boardType, seed.climbUuid);
+  }
+  if (boardType && seed.climbUuid && sourceType === 'climb_angle') {
+    return climbAngleSourceId(boardType, seed.climbUuid, RATING_ANGLE);
+  }
+  return `${boardType}:${seed.climbUuid}:seed-${nextSeed}`;
+}
+
+/** The cap bucket the worker would store: the signup month for invites, else the ISO week. */
+function bucketOf(seed: SeedRow): string {
+  return kindConfig(seed.kind).category === 'community' ? utcMonth(seed.earnedAt) : isoWeek(seed.earnedAt);
+}
 
 function boardTypeOf(climbUuid: string | null): string | null {
   if (climbUuid === null) {
@@ -107,18 +133,16 @@ export async function insertLedgerRows(seeds: readonly SeedRow[]): Promise<Histo
     nextSeed += 1;
     const config = kindConfig(seed.kind);
     const boardType = boardTypeOf(seed.climbUuid);
-    const sourceId =
-      seed.sourceId ??
-      (config.sourceType === 'climb_angle' && boardType && seed.climbUuid
-        ? climbAngleSourceId(boardType, seed.climbUuid, RATING_ANGLE)
-        : `${boardType}:${seed.climbUuid}:seed-${nextSeed}`);
+    const sourceId = seed.sourceId ?? defaultSourceId(seed, boardType);
     const tickUuid = seed.factAngle === undefined ? null : `cp-read-tick-${process.pid}-${nextSeed}`;
     if (tickUuid && seed.climbUuid && boardType && seed.factAngle !== undefined) {
       await db.insert(contributionTickFacts).values({
         tickUuid,
+        tickId: 9_000_000 + nextSeed,
         userId: OTHER_SETTER,
         boardType,
         climbUuid: seed.climbUuid,
+        canonicalClimbUuid: seed.climbUuid,
         angle: seed.factAngle,
         status: 'send',
         createdAt: seed.earnedAt,
@@ -138,6 +162,7 @@ export async function insertLedgerRows(seeds: readonly SeedRow[]): Promise<Histo
       category: config.category,
       sourceType: config.sourceType,
       sourceId,
+      bucket: bucketOf(seed),
       points,
       configVersion: 1,
       earnedAt: seed.earnedAt,
@@ -166,6 +191,7 @@ export async function insertLedgerRows(seeds: readonly SeedRow[]): Promise<Histo
 export function asModelGroup(group: ContributionHistoryGroup) {
   return {
     period: group.period,
+    periodKind: group.periodKind,
     kindGroup: group.kind,
     climb: group.climb ? { boardType: group.climb.boardType, climbUuid: group.climb.uuid } : null,
     unreadableClimb: group.unreadableClimb,

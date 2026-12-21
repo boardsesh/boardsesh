@@ -1,19 +1,19 @@
 /**
- * `myContributionHistory` and `myContributionStanding` against the real test
- * Postgres (#8409): the SQL grouping gives exactly what the
- * shared history model gives for the same rows, pages without gaps or
- * repeats, names a climb only when the viewer may read it, hides referral
- * groups below the 5-signup floor (month-only above it), never reads another
- * climber's rows, and answers null with the flag off or signed out.
+ * `myContributionHistory` against the real test Postgres (#8409): the SQL
+ * grouping gives exactly what the shared history model gives for the same
+ * rows, for every live kind, pages without gaps or repeats, names a climb only
+ * when the viewer may read it, hides referral groups below the 5-signup
+ * display floor (month-only from it), never reads another climber's rows, and
+ * answers null with the flag off or signed out.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
-import { buildHistoryGroups, SETTING_SEND_KINDS, utcMonth } from '@boardsesh/contribution-points';
-import { boardClimbs, contributionTotals } from '@boardsesh/db/schema';
+import { buildHistoryGroups, LIVE_CONTRIBUTION_KINDS, REFERRAL_DISPLAY_FLOOR } from '@boardsesh/contribution-points';
+import { boardClimbs } from '@boardsesh/db/schema';
 import type { ContributionHistoryGroup, ContributionHistoryPage } from '@boardsesh/shared-schema/generated';
 
-const referralFloor = vi.hoisted(() => ({ met: false }));
-vi.mock('../referral-floor', () => ({ meetsReferralSignupFloor: async () => referralFloor.met }));
+const referrals = vi.hoisted(() => ({ countedSignups: 0 }));
+vi.mock('../referral-floor', () => ({ countedReferralSignups: async () => referrals.countedSignups }));
 
 import { db } from '../../../../db/client';
 import { setupWorkerDatabase } from '../../../../__tests__/worker-db';
@@ -31,68 +31,87 @@ import {
   removeReadFixtures,
   seedReadAccountsAndClimbs,
   SPRAY_CLIMB,
-  YOUNG_ACCOUNT,
   type SeedRow,
 } from './ledger-seed';
 
 const [CLIMB_A, CLIMB_B] = READABLE_CLIMBS;
 const at = (iso: string) => new Date(iso);
+/** A Sunday: the week of Monday 26 October. */
+const NOV_1 = at('2026-11-01T10:00:00Z');
 const NOV_3 = at('2026-11-03T10:00:00Z');
 const NOV_3_LATE = at('2026-11-03T23:30:00Z');
 const NOV_9 = at('2026-11-09T08:00:00Z');
 const OCT_30 = at('2026-10-30T12:00:00Z');
+/** A Tuesday: the week of Monday 30 November. */
+const DEC_1 = at('2026-12-01T09:00:00Z');
 
 /** One row in every shape the reader must group or hide. */
 const VARIED_ROWS: SeedRow[] = [
-  // Two senders' rows on climb A, one day: one live group of 2 sends, angle from the facts.
-  { kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: NOV_3, sourceId: 'kilter:a:s1', factAngle: 40 },
+  // Active weeks: by the ISO week's Monday, even across a month boundary.
+  { kind: 'climb_participation', climbUuid: null, earnedAt: NOV_1, points: 5 },
+  { kind: 'climb_participation', climbUuid: null, earnedAt: NOV_3, points: 5 },
+  { kind: 'climb_participation', climbUuid: null, earnedAt: DEC_1, points: 5 },
+  // First sends of one day share a group across climbs; strength has its own.
+  { kind: 'climb_first_send', climbUuid: CLIMB_A, earnedAt: NOV_3, points: 5, factAngle: 40 },
+  { kind: 'climb_first_send', climbUuid: CLIMB_B, earnedAt: NOV_3_LATE, points: 5, factAngle: 45 },
+  { kind: 'climb_strength', climbUuid: CLIMB_A, earnedAt: NOV_3, points: 4, factAngle: 40 },
+  // Your own first sends taken back: your own reasons show.
+  { kind: 'climb_first_send', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9, points: 5, revokeReason: 'send_deleted' },
+  { kind: 'climb_first_send', climbUuid: CLIMB_B, earnedAt: OCT_30, points: 5, revokeReason: 'send_private' },
+  // Two senders early on climb A, one later: a group per kind, counted in senders, angle from the facts.
   { kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_3, sourceId: 'kilter:a:s1', factAngle: 40, points: 3 },
-  { kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: NOV_3_LATE, sourceId: 'kilter:a:s2', factAngle: 40 },
-  // Another climber's send deleted and made private: both read "Send removed", one group.
-  { kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: NOV_3, revokeReason: 'send_deleted', factAngle: 40 },
-  { kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: NOV_3, revokeReason: 'send_private' },
-  // Superseded rows never show.
-  { kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: NOV_3, revokeReason: 'superseded', points: 9 },
-  // Ratings of one day share a group across climbs.
-  { kind: 'help_rating', climbUuid: CLIMB_A, earnedAt: NOV_3, points: 1 },
-  { kind: 'help_rating_scarce', climbUuid: CLIMB_A, earnedAt: NOV_3, points: 1 },
-  { kind: 'help_rating', climbUuid: CLIMB_B, earnedAt: NOV_3_LATE, points: 1 },
-  // A climb back in someone else's drafts, and a spray climb: never named.
-  { kind: 'help_rating', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9, points: 1 },
-  { kind: 'help_first_beta', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9, points: 10, revokeReason: 'video_removed' },
-  { kind: 'help_first_beta', climbUuid: SPRAY_CLIMB, earnedAt: NOV_9, points: 10 },
-  // Last month: the climb's own reason, your own send's reason, and an anonymised row.
-  { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: OCT_30, revokeReason: 'climb_hidden' },
   {
-    kind: 'help_rating',
+    kind: 'setting_early',
+    climbUuid: CLIMB_A,
+    earnedAt: NOV_3_LATE,
+    sourceId: 'kilter:a:s2',
+    factAngle: 40,
+    points: 3,
+  },
+  { kind: 'setting_later', climbUuid: CLIMB_A, earnedAt: NOV_3, sourceId: 'kilter:a:s11', factAngle: 40, points: 1 },
+  // Another climber's send deleted and made private: both read "Send removed", one group.
+  { kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_3, revokeReason: 'send_deleted', factAngle: 40 },
+  { kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_3, revokeReason: 'send_private' },
+  // Superseded rows never show.
+  { kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_3, revokeReason: 'superseded', points: 9 },
+  // Ratings of one day share a group per field across climbs; the scarce bonus folds in.
+  { kind: 'help_rating_quality', climbUuid: CLIMB_A, earnedAt: NOV_3 },
+  { kind: 'help_rating_quality_scarce', climbUuid: CLIMB_A, earnedAt: NOV_3, points: 1 },
+  { kind: 'help_rating_quality', climbUuid: CLIMB_B, earnedAt: NOV_3_LATE },
+  { kind: 'help_rating_grade', climbUuid: CLIMB_B, earnedAt: NOV_3 },
+  { kind: 'help_rating_grade_scarce', climbUuid: CLIMB_B, earnedAt: NOV_3, points: 1 },
+  // A climb back in someone else's drafts, and a spray climb: never named.
+  { kind: 'help_rating_grade', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9 },
+  { kind: 'help_beta_first', climbUuid: DRAFT_CLIMB, earnedAt: NOV_9, points: 20, revokeReason: 'video_removed' },
+  { kind: 'help_beta_alternative', climbUuid: SPRAY_CLIMB, earnedAt: NOV_9, points: 10 },
+  { kind: 'help_beta_wanted', climbUuid: CLIMB_A, earnedAt: NOV_9, points: 30 },
+  // Last month: the climb's own reason, your own rating's reason, and an anonymised row.
+  { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: OCT_30, points: 1, revokeReason: 'climb_hidden' },
+  {
+    kind: 'help_rating_quality',
     climbUuid: CLIMB_B,
     earnedAt: OCT_30,
-    points: 1,
     revokeReason: 'send_private',
     sourceId: 'kilter:cp-read-climb-b:45',
   },
-  { kind: 'setting_send', climbUuid: null, earnedAt: OCT_30, sourceId: 'closed:1', revokeReason: 'send_removed' },
-  // A closed account's send, early and star rows share one anonymised source: one send.
-  ...SETTING_SEND_KINDS.map((kind): SeedRow => ({
-    kind,
-    climbUuid: CLIMB_A,
-    earnedAt: NOV_9,
-    sourceId: 'closed:900',
-    revokeReason: 'send_removed',
-  })),
-  // Every other shown reason: your own deleted send, the climb back in drafts, and corrections.
-  { kind: 'help_rating', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'send_deleted' },
-  { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: NOV_9, revokeReason: 'climb_draft' },
-  { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: NOV_9, revokeReason: 'corrected' },
-  { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: NOV_9, revokeReason: 'video_removed' },
-  // Invites: month groups, only above the signup floor.
-  { kind: 'community_referral', climbUuid: null, earnedAt: NOV_3, sourceId: 'invitee-1', points: 10 },
-  { kind: 'community_referral', climbUuid: null, earnedAt: NOV_9, sourceId: 'invitee-2', points: 10 },
+  { kind: 'setting_early', climbUuid: null, earnedAt: OCT_30, sourceId: 'closed:1', revokeReason: 'send_removed' },
+  // A closed account's taken-back rows on one climb share one anonymised source: one sender.
+  { kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_9, sourceId: 'closed:900', revokeReason: 'send_private' },
+  { kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_9, sourceId: 'closed:900', revokeReason: 'send_removed' },
+  // Every other shown reason: the climb back in drafts, and corrections.
+  { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'climb_draft' },
+  { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'corrected' },
+  { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'video_removed' },
+  // Invites: month groups per milestone, only from 5 counted signups.
+  { kind: 'community_referral_activation', climbUuid: null, earnedAt: NOV_3, sourceId: 'invitee-1', points: 10 },
+  { kind: 'community_referral_activation', climbUuid: null, earnedAt: NOV_9, sourceId: 'invitee-2', points: 10 },
+  { kind: 'community_referral_retention', climbUuid: null, earnedAt: NOV_9, sourceId: 'invitee-1', points: 20 },
   {
-    kind: 'community_referral',
+    kind: 'community_referral_activation',
     climbUuid: null,
     earnedAt: OCT_30,
     sourceId: 'invitee-3',
+    points: 10,
     revokeReason: 'invite_removed',
   },
 ];
@@ -131,27 +150,31 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'contribution-points');
   __resetContributionPointsFlagForTests();
-  referralFloor.met = false;
+  referrals.countedSignups = 0;
   await seedReadAccountsAndClimbs();
   await clearReadFixtures();
-  await db.delete(contributionTotals).where(eq(contributionTotals.userId, EARNER));
 });
 
 afterAll(async () => {
   vi.unstubAllEnvs();
-  await db.delete(contributionTotals).where(eq(contributionTotals.userId, EARNER));
   await removeReadFixtures();
 });
 
 describe('myContributionHistory grouping', () => {
+  it('seeds every live kind', () => {
+    expect(new Set(VARIED_ROWS.map((row) => row.kind))).toEqual(new Set(LIVE_CONTRIBUTION_KINDS));
+  });
+
   it.each([
-    ['below the signup floor', false],
-    ['above the signup floor', true],
-  ])('groups exactly as the shared history model, %s', async (_label, floorMet) => {
-    referralFloor.met = floorMet;
+    ['below the signup floor', REFERRAL_DISPLAY_FLOOR - 1],
+    ['at the signup floor', REFERRAL_DISPLAY_FLOOR],
+  ])('groups exactly as the shared history model, %s', async (_label, countedSignups) => {
+    referrals.countedSignups = countedSignups;
+    const floorMet = countedSignups >= REFERRAL_DISPLAY_FLOOR;
     const modelRows = await insertLedgerRows(VARIED_ROWS);
     const expected = buildHistoryGroups(modelRows, { showReferrals: floorMet }).map((group) => ({
       period: group.period,
+      periodKind: group.periodKind,
       kindGroup: group.kindGroup,
       climb: group.climb,
       unreadableClimb: group.unreadableClimb,
@@ -163,7 +186,7 @@ describe('myContributionHistory grouping', () => {
     }));
     const groups = await readAllPages(EARNER, 50);
     expect(byJson(groups.map(asModelGroup))).toEqual(byJson(expected));
-    expect(groups.some((group) => group.kind === 'referral')).toBe(floorMet);
+    expect(groups.some((group) => group.kind.startsWith('referral'))).toBe(floorMet);
     const shownReasons = new Set(groups.map((group) => group.revokeReason).filter(Boolean));
     const everyStaticReason = ['climbDraft', 'climbHidden', 'corrected', 'sendDeleted', 'sendPrivate', 'sendRemoved'];
     expect(shownReasons).toEqual(
@@ -172,11 +195,22 @@ describe('myContributionHistory grouping', () => {
     const closedSend = groups.find(
       (group) => group.period === '2026-11-09' && group.climb?.uuid === CLIMB_A && group.revokeReason === 'sendRemoved',
     );
-    expect(closedSend).toMatchObject({ kind: 'sends', count: 1, points: 6 });
+    expect(closedSend).toMatchObject({ kind: 'settingEarly', count: 1, points: 4 });
+    const weeks = groups
+      .filter((group) => group.kind === 'activeWeek')
+      .map((group) => [group.period, group.periodKind]);
+    // Page order is newest period first.
+    expect(weeks).toEqual([
+      ['2026-11-30', 'week'],
+      ['2026-11-02', 'week'],
+      ['2026-10-26', 'week'],
+    ]);
+    const firstSends = groups.find((group) => group.kind === 'firstSends' && !group.revoked);
+    expect(firstSends).toMatchObject({ period: '2026-11-03', count: 2, points: 10, climb: null, angle: null });
   });
 
   it('pages two at a time without a gap or a repeat, newest month first', async () => {
-    referralFloor.met = true;
+    referrals.countedSignups = REFERRAL_DISPLAY_FLOOR;
     await insertLedgerRows(VARIED_ROWS);
     const allAtOnce = await readAllPages(EARNER, 50);
     const paged = await readAllPages(EARNER, 2);
@@ -184,13 +218,18 @@ describe('myContributionHistory grouping', () => {
     expect(paged.length).toBeGreaterThan(6);
     const months = paged.map((group) => group.period.slice(0, 7));
     expect(months).toEqual([...months].sort().reverse());
-    // A month's referral group sits after its day groups.
+    // A month's referral groups sit after its day and week groups, one per milestone.
     const november = paged.filter((group) => group.period.startsWith('2026-11'));
-    expect(november[november.length - 1]).toMatchObject({ kind: 'referral', period: '2026-11', count: 2 });
+    expect(november.slice(-2)).toMatchObject([
+      { kind: 'referralActivation', period: '2026-11', periodKind: 'month', count: 2, points: 20 },
+      { kind: 'referralRetention', period: '2026-11', periodKind: 'month', count: 1, points: 20 },
+    ]);
+    // The week of Monday 30 November is November's, though its row was earned in December.
+    expect(paged[0]).toMatchObject({ kind: 'activeWeek', period: '2026-11-30' });
   });
 
   it('names a readable climb, and returns null once its setter pulls it back to drafts', async () => {
-    await insertLedgerRows([{ kind: 'help_rating', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1 }]);
+    await insertLedgerRows([{ kind: 'help_rating_grade', climbUuid: CLIMB_B, earnedAt: NOV_9 }]);
     const [readable] = asPage(
       await contributionQueries.myContributionHistory(undefined, {}, contextFor(EARNER)),
     ).groups;
@@ -216,7 +255,7 @@ describe('myContributionHistory grouping', () => {
   });
 
   it('reads only the signed-in climber’s rows', async () => {
-    await insertLedgerRows([{ kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: NOV_3, userId: OTHER_SETTER }]);
+    await insertLedgerRows([{ kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_3, userId: OTHER_SETTER }]);
     const own = asPage(await contributionQueries.myContributionHistory(undefined, {}, contextFor(EARNER)));
     expect(own.groups).toEqual([]);
     const theirs = asPage(await contributionQueries.myContributionHistory(undefined, {}, contextFor(OTHER_SETTER)));
@@ -230,72 +269,9 @@ describe('myContributionHistory grouping', () => {
   });
 });
 
-describe('myContributionStanding', () => {
-  it('places the totals on the rung ladder and leaves unvested invites out', async () => {
-    await db.insert(contributionTotals).values({
-      userId: EARNER,
-      lifetimePoints: 260,
-      settingPoints: 176,
-      helpPoints: 64,
-      communityPoints: 20,
-    });
-    const now = new Date();
-    const seeds: SeedRow[] = [
-      { kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: new Date(now.getTime() - 60_000), points: 4 },
-      {
-        kind: 'setting_send',
-        climbUuid: CLIMB_A,
-        earnedAt: new Date(now.getTime() - 60_000),
-        revokeReason: 'corrected',
-      },
-      { kind: 'community_referral', climbUuid: null, earnedAt: new Date(now.getTime() - 60_000), points: 10 },
-      { kind: 'setting_send', climbUuid: CLIMB_B, earnedAt: OCT_30, points: 2 },
-    ];
-    await insertLedgerRows(seeds);
-    const sameMonth = (seed: SeedRow) => utcMonth(seed.earnedAt) === utcMonth(new Date());
-    const livePoints = (includeCommunity: boolean) =>
-      seeds
-        .filter((seed) => !seed.revokeReason && sameMonth(seed))
-        .filter((seed) => includeCommunity || seed.kind !== 'community_referral')
-        .reduce((sum, seed) => sum + (seed.points ?? 2), 0);
-
-    expect(await contributionQueries.myContributionStanding(undefined, undefined, contextFor(EARNER))).toEqual({
-      lifetimePoints: 240,
-      settingPoints: 176,
-      helpPoints: 64,
-      communityPoints: 0,
-      pointsThisMonth: livePoints(false),
-      rung: 3,
-      rungFloor: 100,
-      nextRungAt: 250,
-      pointsStartOn: null,
-    });
-
-    referralFloor.met = true;
-    expect(await contributionQueries.myContributionStanding(undefined, undefined, contextFor(EARNER))).toMatchObject({
-      lifetimePoints: 260,
-      communityPoints: 20,
-      pointsThisMonth: livePoints(true),
-      rung: 4,
-      rungFloor: 250,
-      nextRungAt: 600,
-    });
-  });
-
-  it('says when points start for an account younger than 14 days, with no rung below 10 points', async () => {
-    const standing = await contributionQueries.myContributionStanding(undefined, undefined, contextFor(YOUNG_ACCOUNT));
-    const startsOn = new Date(Date.now() + 11 * 86_400_000).toISOString().slice(0, 10);
-    expect(standing).toMatchObject({ lifetimePoints: 0, rung: null, rungFloor: null, nextRungAt: 10 });
-    // Within a minute of UTC midnight the day can tick over between the two clocks.
-    expect([startsOn, new Date(Date.now() + 11 * 86_400_000 - 120_000).toISOString().slice(0, 10)]).toContain(
-      standing?.pointsStartOn,
-    );
-  });
-});
-
 describe('gates', () => {
   it('answers null with the flag off, and when signed out', async () => {
-    await insertLedgerRows([{ kind: 'setting_send', climbUuid: CLIMB_A, earnedAt: NOV_3 }]);
+    await insertLedgerRows([{ kind: 'setting_early', climbUuid: CLIMB_A, earnedAt: NOV_3 }]);
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'contribution-points=false');
     __resetContributionPointsFlagForTests();
     expect(await contributionQueries.myContributionStanding(undefined, undefined, contextFor(EARNER))).toBeNull();

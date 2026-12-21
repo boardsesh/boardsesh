@@ -3,8 +3,8 @@
  * to end: sends saved through the real resolvers, the real worker writing the
  * ledger, and the two queries reading it back.
  *
- * - An `only_me` send never earns its setter anything, and a video attached
- *   to an `only_me` send never earns first beta.
+ * - An `only_me` send never earns its setter anything, never counts as the
+ *   sender's own first send, and a video attached to it never earns first beta.
  * - When another climber's send stops counting, the setter reads "Send
  *   removed", never why.
  * - No answer carries another climber's id or name, and the schema has no
@@ -16,6 +16,7 @@ import { makeExecutableSchema } from '@graphql-tools/schema';
 import { isObjectType } from 'graphql';
 import { typeDefs } from '@boardsesh/shared-schema';
 import { users } from '@boardsesh/db/schema';
+import type { ContributionHistoryGroup, ContributionKindGroup } from '@boardsesh/shared-schema/generated';
 
 vi.mock('../../../../services/analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
 vi.mock('../../../../events', () => ({ publishSocialEvent: vi.fn(async () => undefined) }));
@@ -66,6 +67,10 @@ async function historyOf(userId: string) {
   return page.groups;
 }
 
+/** Live items of one kind across the history's groups. */
+const countOf = (groups: readonly ContributionHistoryGroup[], kind: ContributionKindGroup) =>
+  groups.filter((group) => group.kind === kind && !group.revoked).reduce((sum, group) => sum + group.count, 0);
+
 const shareThirdSend = (tickUuid: string, audience: 'public' | 'only_me') =>
   db.transaction((tx) => setContentPrivacy(tx, SENDER, 'tick', tickUuid, audience, 0));
 
@@ -113,16 +118,24 @@ describe('only_me never earns', () => {
 
     expect(await standingOf(THIRD_SETTER)).toMatchObject({ lifetimePoints: 0, settingPoints: 0 });
     expect(await historyOf(THIRD_SETTER)).toEqual([]);
-    expect(await standingOf(SENDER)).toMatchObject({ lifetimePoints: 0, helpPoints: 0 });
-    expect(await historyOf(SENDER)).toEqual([]);
+    // The sender's two shared sends still earn their own climbing (active weeks and first sends), and
+    // nothing else. Their days are relative to now, so the weeks and days they fall in vary.
+    const before = await historyOf(SENDER);
+    expect(await standingOf(SENDER)).toMatchObject({ helpPoints: 0, settingPoints: 0 });
+    expect(new Set(before.map((group) => group.kind))).toEqual(new Set(['activeWeek', 'firstSends']));
+    expect(countOf(before, 'firstSends')).toBe(2);
 
-    // The same send shared: the setter earns and the video is first beta, so the zeros above were the audience.
+    // The same send shared: the setter earns, it is the sender's third first send, its grade is a
+    // rating, and the video is first beta, so the zeros above were the audience.
     await shareThirdSend(tickUuid, 'public');
     await settleAndRun();
     expect((await standingOf(THIRD_SETTER)).settingPoints).toBeGreaterThan(0);
-    expect(await standingOf(SENDER)).toMatchObject({ helpPoints: 10 });
-    expect((await historyOf(SENDER)).map((group) => [group.kind, group.points, group.revoked])).toEqual([
-      ['firstBeta', 10, false],
+    // Help is 20 for first beta plus the send's grade rating: 2 for the field and 1 while it is scarce.
+    expect(await standingOf(SENDER)).toMatchObject({ helpPoints: 23 });
+    const after = await historyOf(SENDER);
+    expect(countOf(after, 'firstSends')).toBe(3);
+    expect(after.filter((group) => group.kind === 'betaFirst').map((group) => [group.count, group.points])).toEqual([
+      [1, 20],
     ]);
   });
 });
@@ -132,7 +145,7 @@ describe('another climber’s choice', () => {
     const tickUuid = await sendAllThree();
     await settleAndRun();
     const live = await historyOf(THIRD_SETTER);
-    expect(live.map((group) => [group.kind, group.count, group.revoked])).toEqual([['sends', 1, false]]);
+    expect(live.map((group) => [group.kind, group.count, group.revoked])).toEqual([['settingEarly', 1, false]]);
     expect(live[0].climb).toMatchObject({ uuid: CLIMBS[2], boardType: BOARD });
 
     await shareThirdSend(tickUuid, 'only_me');
@@ -142,7 +155,7 @@ describe('another climber’s choice', () => {
 
     const revoked = await historyOf(THIRD_SETTER);
     expect(revoked.map((group) => [group.kind, group.revoked, group.revokeReason])).toEqual([
-      ['sends', true, 'sendRemoved'],
+      ['settingEarly', true, 'sendRemoved'],
     ]);
     expect(await standingOf(THIRD_SETTER)).toMatchObject({ lifetimePoints: 0, pointsThisMonth: 0 });
   });

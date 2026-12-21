@@ -3881,15 +3881,23 @@ export type ContributionHistoryGroup = {
   boardType?: Maybe<Scalars['String']['output']>;
   /**
    * The group's one climb, when you may read it. Null for a group over several
-   * climbs (ratings, referrals) and for a climb you may no longer read, such as
-   * one its setter pulled back to drafts.
+   * climbs (first sends, strength or ratings of one day), for referrals, and
+   * for a climb you may no longer read, such as one its setter pulled back to
+   * drafts.
    */
   climb?: Maybe<ContributionClimbSummary>;
-  /** Sends, climbs (ratings) or invited climbers, by kind. */
+  /**
+   * By kind: weeks (activeWeek), climbs (first sends, strength, ratings),
+   * climbers (setting), videos (beta) or invited climbers (referrals).
+   */
   count: Scalars['Int']['output'];
   kind: ContributionKindGroup;
-  /** YYYY-MM-DD (UTC day of the server time the points were earned), or YYYY-MM for referral groups. */
+  /**
+   * YYYY-MM-DD: the UTC day of the server time the points were earned, or the
+   * ISO week's Monday for activeWeek. YYYY-MM for referral groups.
+   */
   period: Scalars['String']['output'];
+  periodKind: ContributionHistoryPeriodKind;
   points: Scalars['Int']['output'];
   /** Set exactly when revoked is true. */
   revokeReason?: Maybe<ContributionHistoryReason>;
@@ -3907,12 +3915,22 @@ export type ContributionHistoryPage = {
   hasMore: Scalars['Boolean']['output'];
 };
 
+/** How long a history group's period is. */
+export type ContributionHistoryPeriodKind =
+  /** A UTC day: period is YYYY-MM-DD. */
+  | 'day'
+  /** A UTC month: period is YYYY-MM. */
+  | 'month'
+  /** An ISO week: period is its Monday, YYYY-MM-DD. */
+  | 'week';
+
 /**
  * Why points were taken back, as the earner may see it: the history model's
  * HistoryReason. The stored revoke reason never leaves the server. A cause
- * that is another climber's choice (their send deleted, made private, or their account closed)
- * always reads sendRemoved; the specific send reasons appear only on your own
- * sends. An invite that stops counting always reads inviteRemoved.
+ * that is another climber's choice (their send deleted, made private, or their
+ * account closed) always reads sendRemoved; the specific send reasons appear
+ * only on your own climbing, ratings and beta. An invite that stops counting
+ * always reads inviteRemoved.
  */
 export type ContributionHistoryReason =
   | 'climbDraft'
@@ -3926,38 +3944,62 @@ export type ContributionHistoryReason =
 
 /**
  * What a history group counts, the same names as the app's history model
- * (@boardsesh/contribution-points): other climbers' sends of your climbs, your
- * first beta, your stars on climbs you sent, and climbers you invited.
+ * (HistoryKindGroup in @boardsesh/contribution-points). Scarce rating bonuses
+ * fold into their field's group.
  */
-export type ContributionKindGroup = 'firstBeta' | 'ratings' | 'referral' | 'sends';
+export type ContributionKindGroup =
+  /** A week you climbed. One per ISO week. */
+  | 'activeWeek'
+  /** Another video on a climb that already had beta. */
+  | 'betaAlternative'
+  /** The first beta video on a climb. */
+  | 'betaFirst'
+  /** The first beta video on a climb that at least 5 climbers had already sent. */
+  | 'betaWanted'
+  /** Climbs you sent for the first time. */
+  | 'firstSends'
+  /** Climbs you rated for grade. */
+  | 'ratingGrade'
+  /** Climbs you rated for quality. */
+  | 'ratingQuality'
+  /** A climber you invited started climbing. */
+  | 'referralActivation'
+  /** A climber you invited came back. */
+  | 'referralRetention'
+  /** Your climb sent by one of its first 10 climbers. */
+  | 'settingEarly'
+  /** Your climb sent by one of its 11th to 50th climbers. */
+  | 'settingLater'
+  /** The strength bonus on your hardest new sends. */
+  | 'strength';
 
 /**
- * The signed-in climber's contribution points (#8409): points earned when other
- * climbers use their work. Private to the climber. See
- * docs/product/contribution-points.md.
+ * The signed-in climber's contribution points (#8409): points for climbing,
+ * setting, helping and inviting, which together place you on a rung. Private
+ * to the climber. See docs/product/contribution-points.md.
  */
 export type ContributionStanding = {
   __typename?: 'ContributionStanding';
-  /** Points from climbers you invited. 0 until you have 5 counted signups. */
+  /** Points from your own climbing: active weeks, first sends and the strength bonus. Rung only. */
+  climbingPoints: Scalars['Int']['output'];
+  /** Points from climbers you invited. Rung only. 0 until you have 5 counted signups. */
   communityPoints: Scalars['Int']['output'];
-  /** Points from your beta and your ratings (karma). */
+  /** Karma (#8422): points from your ratings and beta. Counts toward the rung too. */
   helpPoints: Scalars['Int']['output'];
-  /** Live setting + help points, plus community points once you have 5 counted signups. */
+  /**
+   * Climbing + setting + help points, plus community points once you have 5
+   * counted signups. The rung is placed on this total.
+   */
   lifetimePoints: Scalars['Int']['output'];
   /** Points at which the next rung starts. */
   nextRungAt: Scalars['Int']['output'];
-  /**
-   * YYYY-MM-DD (UTC): the day points start, 14 days after the account was made.
-   * Null once the account is 14 days old.
-   */
-  pointsStartOn?: Maybe<Scalars['String']['output']>;
-  /** Live points earned this UTC month (server time). */
+  /** Live points earned this UTC month (server time), counted the same way as lifetimePoints. */
   pointsThisMonth: Scalars['Int']['output'];
-  /** Your rung. Null below the first rung (10 points): there is no rung 0. */
+  /** Your rung. Null below the first rung: there is no rung 0. */
   rung?: Maybe<Scalars['Int']['output']>;
   /** Points at which your current rung starts. Null below the first rung. */
   rungFloor?: Maybe<Scalars['Int']['output']>;
-  /** Points from other climbers' sends of your climbs. */
+  /** Points from other climbers sending your climbs. Rung only. */
   settingPoints: Scalars['Int']['output'];
 };
 
@@ -19415,6 +19457,7 @@ export type ResolversTypes = ResolversObject<{
   ContributionClimbSummary: ResolverTypeWrapper<ContributionClimbSummary>;
   ContributionHistoryGroup: ResolverTypeWrapper<ContributionHistoryGroup>;
   ContributionHistoryPage: ResolverTypeWrapper<ContributionHistoryPage>;
+  ContributionHistoryPeriodKind: ContributionHistoryPeriodKind;
   ContributionHistoryReason: ContributionHistoryReason;
   ContributionKindGroup: ContributionKindGroup;
   ContributionStanding: ResolverTypeWrapper<ContributionStanding>;
@@ -23106,6 +23149,7 @@ export type ContributionHistoryGroupResolvers<
   count?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   kind?: Resolver<ResolversTypes['ContributionKindGroup'], ParentType, ContextType>;
   period?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  periodKind?: Resolver<ResolversTypes['ContributionHistoryPeriodKind'], ParentType, ContextType>;
   points?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   revokeReason?: Resolver<Maybe<ResolversTypes['ContributionHistoryReason']>, ParentType, ContextType>;
   revoked?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
@@ -23127,11 +23171,11 @@ export type ContributionStandingResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ContributionStanding'] = ResolversParentTypes['ContributionStanding'],
 > = ResolversObject<{
+  climbingPoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   communityPoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   helpPoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   lifetimePoints?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   nextRungAt?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
-  pointsStartOn?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   pointsThisMonth?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   rung?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   rungFloor?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;

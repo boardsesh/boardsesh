@@ -1,14 +1,15 @@
 import { z } from 'zod';
+import type { ContributionKindGroup } from '@boardsesh/shared-schema/generated';
 
 /**
  * The keyset cursor of `myContributionHistory`. A history group's place in
  * the order is seven values, each sorted ascending, so a page continues with
  * one row comparison `(keys) > (cursor)`:
  *
- * 1. `monthKey`: minus (year * 12 + month) of the UTC month, so newer months first.
- * 2. `monthGroup`: 0 for day groups, 1 for referral (month) groups, which sit at the end of their month.
- * 3. `dayKey`: minus the UTC day number of a day group, 0 for a month group.
- * 4. `kindOrder`: sends, first beta, ratings, referral.
+ * 1. `monthKey`: minus (year * 12 + month) of the period's UTC month, so newer months first.
+ * 2. `monthGroup`: 0 for day and week groups, 1 for referral (month) groups, which sit at the end of their month.
+ * 3. `dayKey`: minus the UTC day number of the period's first day, 0 for a month group.
+ * 4. `kindOrder`: the kind group's place in `KIND_GROUP_ORDER` below.
  * 5. `climbKey`: `board:climb`, `unreadable`, or `*` for groups over many climbs (byte order).
  * 6. `revokedKey`: live (0) before taken back (1).
  * 7. `reasonKey`: the shown reason, empty for live groups (byte order).
@@ -26,11 +27,31 @@ export type HistoryCursor = {
   reasonKey: string;
 };
 
+/** The history model's order of kind groups inside one period. */
+export const KIND_GROUP_ORDER: readonly ContributionKindGroup[] = [
+  'activeWeek',
+  'firstSends',
+  'strength',
+  'settingEarly',
+  'settingLater',
+  'ratingQuality',
+  'ratingGrade',
+  'betaWanted',
+  'betaFirst',
+  'betaAlternative',
+  'referralActivation',
+  'referralRetention',
+];
+
 const CursorTupleSchema = z.tuple([
   z.number().int().min(-1_000_000).max(0),
   z.number().int().min(0).max(1),
   z.number().int().min(-1_000_000).max(0),
-  z.number().int().min(0).max(3),
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(KIND_GROUP_ORDER.length - 1),
   z.string().max(300),
   z.number().int().min(0).max(1),
   z.string().max(40),

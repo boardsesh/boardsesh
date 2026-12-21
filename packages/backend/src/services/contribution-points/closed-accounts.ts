@@ -15,8 +15,9 @@
  * 2. revokes any row they still cause as actor;
  * 3. anonymises every row they caused, live or revoked: no actor, no tick and
  *    a `source_id` of `closed:` and an id. All of one closed actor's rows on
- *    one climb for one earner share the lowest of their ids, so a send that
- *    earned send, early and star points still counts as one send in the
+ *    one climb for one earner share the lowest of their ids, so a sender
+ *    whose setting rows there were taken back more than once (an early row
+ *    made private, then a later one) still counts as one sender in the
  *    history, as it did while the account was live. The earner keeps a
  *    "Send removed" row.
  */
