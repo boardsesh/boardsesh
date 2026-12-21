@@ -46,6 +46,15 @@ response with a minimum delay. Status and cancellation require an authenticated
 bearer. Requests store a hash of the secret, and cleanup removes expired rows
 in batches of 1,000 on the refresh-token maintenance interval.
 
+For website registration and resend, www calls the private
+`/api/internal/auth/current-store/account-email/v1/deliver` command. It supplies
+the visitor key from the trusted ingress and a timestamp. Only authenticated
+service requests may supply that key. Public requests always use the backend's
+own client detection. Both paths limit requests to 60 per minute per visitor
+and verification messages to five per 15 minutes per address. A website request
+without our zone's proof uses a separate limit per ingress hop or a shared
+fallback when the hop is unknown. It cannot consume a proven visitor's budget.
+
 ## Rollout
 
 1. Apply the generated migration and deploy compatible backend, web and app
@@ -58,7 +67,14 @@ in batches of 1,000 on the refresh-token maintenance interval.
    (default `https://www.boardsesh.com`). Use a separate test origin and mail
    sink outside production. Check `SMTP_HOST`, `SMTP_PORT` (implicit TLS),
    `SMTP_USER`, `SMTP_PASSWORD`, `EMAIL_FROM`, Redis and disabled SQL logging.
-   Test new, resent and expired messages in each supported sign-in mode.
+   Set `CURRENT_STORE_AUTH_BACKEND_ORIGIN` on www to the trusted HTTPS backend
+   origin and configure the same dedicated `CURRENT_STORE_AUTH_RPC_SECRET`
+   on both services, including for legacy website registration. Enable the
+   Cloudflare origin proof transform and set `CLOUDFLARE_ORIGIN_PROOF_SECRET`
+   on www before switching to required mode. Confirm the
+   [visitor identity configuration](better-auth-web-password-delegation.md)
+   distinguishes two unrelated clients. Test new, resent and expired messages
+   in each supported sign-in mode.
 3. Set `ACCOUNT_EMAIL_VERIFICATION=drain` on both services to record incoming
    evidence without enforcing the new password gate. Keep old policy settings.
    With a dedicated identity writer, select `private-registration-email-v1` before

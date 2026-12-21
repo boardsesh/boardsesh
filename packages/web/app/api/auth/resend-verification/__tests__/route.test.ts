@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.org' }));
+const deliveryUrl = 'http://127.0.0.1:54321/api/internal/auth/current-store/account-email/v1/deliver';
 
 const mockCheckRateLimit = vi.fn();
 const mockGetClientIp = vi.fn();
@@ -79,6 +79,8 @@ describe('POST /api/auth/resend-verification', () => {
     // setTimeout is scheduled.
     vi.spyOn(Date, 'now').mockReturnValueOnce(0).mockReturnValue(2000);
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+    vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', 'http://127.0.0.1:54321');
+    vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', 'dedicated-delivery-secret-at-least-32');
   });
 
   afterEach(() => {
@@ -90,22 +92,41 @@ describe('POST /api/auth/resend-verification', () => {
   it.each(['legacy', 'backend-staging'])('uses required verification delivery even in %s mode', async (mode) => {
     vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', mode);
+    const proof = 'verification-test-origin-proof-secret-at-least-32';
+    vi.stubEnv('CLOUDFLARE_ORIGIN_PROOF_SECRET', proof);
     const deliver = vi.fn().mockResolvedValue(Response.json({ status: 'sent' }));
     vi.stubGlobal('fetch', deliver);
     const response = await POST(
-      createRequest({ email: 'test@example.com' }, undefined, { ...edgeHeaders, 'Accept-Language': 'fr,en;q=0.8' }),
+      createRequest({ email: 'test@example.com' }, undefined, {
+        ...edgeHeaders,
+        'X-Boardsesh-Origin-Proof': proof,
+        'Accept-Language': 'fr,en;q=0.8',
+      }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       message: 'If an account exists and needs verification, a verification email will be sent',
     });
     expect(deliver).toHaveBeenCalledExactlyOnceWith(
-      'https://api.example.org/auth/account-email',
-      expect.objectContaining({ body: JSON.stringify({ action: 'resend', email: 'test@example.com', locale: 'fr' }) }),
+      deliveryUrl,
+      expect.objectContaining({
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer dedicated-delivery-secret-at-least-32' },
+        redirect: 'error',
+        body: JSON.stringify({ email: 'test@example.com', locale: 'fr', clientKey: '203.0.113.9', issuedAt: 2000 }),
+      }),
     );
     expect(findAccountsByEmail).not.toHaveBeenCalled();
     expect(mockTransaction).not.toHaveBeenCalled();
     expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('never uses the public endpoint when private delivery is unconfigured', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', '');
+    const deliver = vi.fn();
+    vi.stubGlobal('fetch', deliver);
+    expect((await POST(createRequest({ email: 'test@example.com' }))).status).toBe(503);
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   it('does not fall back to a legacy token or expose delivery failures when verification is required', async () => {

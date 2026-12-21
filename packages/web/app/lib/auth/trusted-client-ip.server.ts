@@ -160,6 +160,17 @@ export function cloudflareVouchedVisitorAddress(request: Request): string | null
   return reportedVisitor(request) ?? null;
 }
 
+/** Only an address vouched for by our zone may consume the public backend
+ * visitor's budget. Direct and unproven callers get separate per-hop limits. */
+export function verificationDeliveryKey(request: Request): string {
+  const visitor = cloudflareVouchedVisitorAddress(request);
+  if (visitor) {
+    return clientBucket(visitor);
+  }
+  const hop = lastForwardedHop(request);
+  return hop ? `web:${clientBucket(hop)}` : 'web:unknown';
+}
+
 /**
  * The bucket of a visitor a Cloudflare edge reports, or null.
  *

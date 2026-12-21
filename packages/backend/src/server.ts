@@ -1,4 +1,4 @@
-import { handleAccountEmail } from './handlers/account-email';
+import { accountEmailEndpoints } from './handlers/account-email';
 import { assertNativeRevocationActivationConfiguration } from './auth/authority/native-revocation-configuration';
 import { assertWebSessionWriterActivationConfiguration } from './auth/current-store/web-session-configuration';
 import { assertBrowserSessionModeConfiguration } from './auth/authority/browser-session-mode';
@@ -133,7 +133,7 @@ import { isProductionSentryEnvironment, resolveSentryEnvironment } from '@boards
 import type { QueueEvent } from '@boardsesh/shared-schema';
 
 const authEndpoints = new Map([
-  ['/auth/account-email', handleAccountEmail],
+  ...accountEmailEndpoints,
   ['/auth/native/exchange', handleNativeAuthExchange],
   ['/auth/native/credentials', handleNativeAuthCredentials],
   ['/auth/native/register', handleNativeAuthRegister],

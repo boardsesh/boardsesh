@@ -1,7 +1,11 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { z } from 'zod';
 import { accountEmailProofsEnabled, accountEmailRequired } from '@boardsesh/db/queries/account-email';
-import type { AccountEmailReply } from '@boardsesh/auth-protocol/account-email-client';
+import {
+  WEB_VERIFICATION_DELIVERY_PATH,
+  webVerificationDeliverySchema,
+  type AccountEmailReply,
+} from '@boardsesh/auth-protocol/account-email-client';
 import { emailSchema } from '@boardsesh/email';
 import { db } from '../db/client';
 import { applyCorsHeaders } from './cors';
@@ -13,6 +17,15 @@ import { alertPreviousInbox, deliverNotice, limitAccountEmail } from '../auth/ac
 import { getTrustedClientIp } from '../utils/client-ip';
 import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
 import { RateLimitError } from '../utils/rate-limiter';
+import { currentStoreRpcSecret } from '../auth/current-store/authority-configuration';
+import { isWebPasswordCommandFresh } from '../auth/current-store/command-context';
+import { authenticatesPrivateAuth, readPrivateAuthCommand } from './current-store-private-transport';
+import { sendJson } from './http-utils';
+
+export const accountEmailEndpoints = [
+  ['/auth/account-email', handleAccountEmail],
+  [WEB_VERIFICATION_DELIVERY_PATH, handleWebVerificationDelivery],
+] as const;
 
 const locale = z.string().max(64).optional();
 const email = z.string().trim().max(320).email();
@@ -138,7 +151,41 @@ async function execute(req: IncomingMessage, command: Command): Promise<AccountE
   return draining && settings.status === 'idle' ? { status: 'disabled' } : settings;
 }
 
-export async function handleAccountEmail(req: IncomingMessage, res: ServerResponse) {
+function limitVisitor(clientKey: string) {
+  return checkRateLimitRedis(clientKey, 'account-email', 60, 60_000);
+}
+
+/** Website registrations and resends share the visitor's public budget, never the www server's IP. */
+async function handleWebVerificationDelivery(req: IncomingMessage, res: ServerResponse) {
+  try {
+    if (process.env.DEBUG_SQL === 'true' || !accountEmailRequired()) {
+      return sendJson(res, 503, { error: 'disabled' });
+    }
+    if (
+      req.headers.origin !== undefined ||
+      !authenticatesPrivateAuth(req.headers.authorization, currentStoreRpcSecret(process.env))
+    ) {
+      return sendJson(res, 401, { error: 'unauthorized' });
+    }
+    if (req.method !== 'POST' || req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
+      return sendJson(res, 400, { error: 'invalid_request' });
+    }
+    const parsed = webVerificationDeliverySchema.safeParse(await readPrivateAuthCommand(req, 8192).catch(() => null));
+    if (!parsed.success || !isWebPasswordCommandFresh(parsed.data.issuedAt)) {
+      return sendJson(res, 400, { error: 'invalid_request' });
+    }
+    const { clientKey, email, locale } = parsed.data;
+    await limitVisitor(clientKey);
+    const reply = await execute(req, { action: 'resend', email, locale });
+    sendJson(res, 200, reply);
+  } catch (error) {
+    if (!res.destroyed) {
+      sendJson(res, error instanceof RateLimitError ? 429 : 503, { status: 'unavailable' });
+    }
+  }
+}
+
+async function handleAccountEmail(req: IncomingMessage, res: ServerResponse) {
   if (!applyCorsHeaders(req, res)) {
     return;
   }
@@ -149,7 +196,7 @@ export async function handleAccountEmail(req: IncomingMessage, res: ServerRespon
     if (process.env.DEBUG_SQL === 'true') {
       throw new Error('Unsafe account email logging');
     }
-    await checkRateLimitRedis(getTrustedClientIp(req), 'account-email', 60, 60_000);
+    await limitVisitor(getTrustedClientIp(req));
     const command = await parseBody(req);
     result = command ? await execute(req, command) : { status: 'invalid' };
   } catch (error) {

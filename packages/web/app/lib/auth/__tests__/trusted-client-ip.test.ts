@@ -9,6 +9,7 @@ import {
   cloudflareVouchedVisitorAddress,
   stagedPasswordClientKey,
   trustedClientRateLimitKey,
+  verificationDeliveryKey,
 } from '../trusted-client-ip.server';
 
 const CLOUDFLARE_EDGE = '172.70.1.2';
@@ -16,6 +17,37 @@ const OTHER_CLOUDFLARE_EDGE = '162.158.4.5';
 const VISITOR = '203.0.113.9';
 const FORGED = '198.51.100.7';
 const PROOF_SECRET = 'origin-proof-fixture-secret-at-least-32-bytes';
+
+describe('verification delivery', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('keeps proven visitors behind one edge separate and groups IPv6 by /64', () => {
+    vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV, PROOF_SECRET);
+    const key = (visitor: string) =>
+      verificationDeliveryKey(
+        requestWith({
+          'X-Forwarded-For': CLOUDFLARE_EDGE,
+          'CF-Connecting-IP': visitor,
+          [CLOUDFLARE_ORIGIN_PROOF_HEADER]: PROOF_SECRET,
+        }),
+      );
+    expect(key(VISITOR)).toBe(VISITOR);
+    expect(key(FORGED)).toBe(FORGED);
+    expect(key('2001:db8:1::a')).toBe('2001:db8:1:0::/64');
+  });
+
+  it.each([undefined, 'wrong-proof'])('isolates unproven requests with proof %s', (proof) => {
+    vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV, PROOF_SECRET);
+    vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_NEXT_SECRET_ENV, '');
+    const headers = {
+      'X-Forwarded-For': FORGED + ', ' + CLOUDFLARE_EDGE,
+      'CF-Connecting-IP': VISITOR,
+      ...(proof && { [CLOUDFLARE_ORIGIN_PROOF_HEADER]: proof }),
+    };
+    expect(verificationDeliveryKey(requestWith(headers))).toBe('web:' + CLOUDFLARE_EDGE);
+    expect(verificationDeliveryKey(requestWith({ ...headers, 'X-Forwarded-For': FORGED }))).toBe('web:' + FORGED);
+  });
+});
 const proof = (value = PROOF_SECRET) => ({ [CLOUDFLARE_ORIGIN_PROOF_HEADER]: value });
 const configureProof = (value = PROOF_SECRET) => vi.stubEnv(CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV, value);
 

@@ -18,7 +18,10 @@ import {
   handleNativeAuthCredentials,
   __resetNativeAuthStateForTests,
 } from '../../../handlers/native-auth';
-import { handleAccountEmail } from '../../../handlers/account-email';
+import { WEB_VERIFICATION_DELIVERY_PATH } from '@boardsesh/auth-protocol/account-email-client';
+import { accountEmailEndpoints } from '../../../handlers/account-email';
+import * as limits from '../../../utils/redis-rate-limiter';
+import { RateLimitError } from '../../../utils/rate-limiter';
 import { accountEmailSettings, issueAccountEmail, confirmAccountEmail } from '../requests';
 
 const mail = vi.hoisted(() => vi.fn<(notice: AccountEmailNotice) => Promise<void>>());
@@ -37,7 +40,12 @@ beforeAll(async () => {
     } else if (request.url === '/auth/native/credentials') {
       void handleNativeAuthCredentials(request, response);
     } else {
-      void handleAccountEmail(request, response);
+      const endpoint = accountEmailEndpoints.find(([path]) => path === request.url);
+      if (endpoint) {
+        void endpoint[1](request, response);
+      } else {
+        response.writeHead(404).end();
+      }
     }
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -98,6 +106,40 @@ async function fixture(verified = false) {
 }
 
 describe('account email ownership', () => {
+  it('applies visitor and inbox limits across the private web transport and rejects public visitor overrides', async () => {
+    const secret = randomUUID();
+    vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', secret);
+    const { email } = await fixture();
+    const command = { email, clientKey: '203.0.113.8', issuedAt: Date.now(), locale: 'de' };
+    const limit = vi.spyOn(limits, 'checkRateLimitRedis').mockImplementation(async (key) => {
+      if (key === command.clientKey) {
+        throw new RateLimitError(60);
+      }
+    });
+    try {
+      const path = WEB_VERIFICATION_DELIVERY_PATH;
+      expect((await post(command, path)).code).toBe(401);
+      expect((await post({ ...command, issuedAt: 1 }, path, secret)).code).toBe(400);
+      expect((await post({ ...command, action: 'change' }, path, secret)).code).toBe(400);
+      expect(limit).not.toHaveBeenCalled();
+      expect((await post(command, path, secret)).code).toBe(429);
+      expect(mail).not.toHaveBeenCalled();
+      const other = { ...command, clientKey: '203.0.113.9' };
+      expect(await post(other, path, secret)).toEqual({ code: 200, body: { status: 'sent' } });
+      expect(limit).toHaveBeenCalledWith(other.clientKey, 'account-email', 60, 60_000);
+      expect(limit).toHaveBeenCalledWith(expect.any(String), 'account-email-verify', 5, 900_000);
+      expect(mail).toHaveBeenCalledWith(
+        expect.objectContaining({ recipient: email, locale: 'de' }),
+        expect.any(String),
+      );
+      limit.mockClear();
+      await post({ action: 'confirm', token: 'invalid', clientKey: other.clientKey });
+      expect(limit).toHaveBeenCalledWith('127.0.0.1', 'account-email', 60, 60_000);
+    } finally {
+      limit.mockRestore();
+    }
+  });
+
   it('withholds both credential types on registration and sign-in until explicit confirmation', async () => {
     const email = address();
     const credentials = { email, password };

@@ -1,5 +1,14 @@
 import { z } from 'zod';
 
+/** Only the authenticated web service can attest to the originating visitor. */
+export const WEB_VERIFICATION_DELIVERY_PATH = '/api/internal/auth/current-store/account-email/v1/deliver';
+export const webVerificationDeliverySchema = z.strictObject({
+  email: z.string().trim().max(320).email(),
+  locale: z.string().max(64).optional(),
+  clientKey: z.string().min(1).max(64),
+  issuedAt: z.number().int(),
+});
+
 /** A staged www server must be able to reject a legacy automatic date, even when
  * the old backend's EMAIL_VERIFICATION_ENABLED switch was already on. */
 export const passwordEmailDecision = z

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('server-only', () => ({}));
-vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.org' }));
+const deliveryUrl = 'http://127.0.0.1:54321/api/internal/auth/current-store/account-email/v1/deliver';
 
 // EMAIL_VERIFICATION_ENABLED is a module-level constant — must be set before
 // the route module is imported and evaluated.
@@ -117,6 +117,8 @@ describe('POST /api/auth/register', () => {
     lookup.stored = []; // no existing user
     mockSendVerificationEmail.mockResolvedValue(undefined);
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+    vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', 'http://127.0.0.1:54321');
+    vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', 'dedicated-delivery-secret-at-least-32');
   });
 
   afterEach(() => {
@@ -150,6 +152,7 @@ describe('POST /api/auth/register', () => {
     vi.stubGlobal('fetch', deliver);
     const response = await POST(
       createRequest({ email: 'New@Example.com', password: 'password123' }, 'https://other.test', {
+        ...edgeHeaders,
         'Accept-Language': 'de,fr;q=0.6',
       }),
     );
@@ -159,10 +162,13 @@ describe('POST /api/auth/register', () => {
     expect(mockUserValues).toHaveBeenCalledWith(expect.objectContaining({ emailVerified: null }));
     expect(mockTokenValues).not.toHaveBeenCalled();
     expect(mockSendVerificationEmail).not.toHaveBeenCalled();
-    expect(deliver).toHaveBeenCalledExactlyOnceWith(
-      'https://api.example.org/auth/account-email',
-      expect.objectContaining({ body: JSON.stringify({ action: 'resend', email: 'new@example.com', locale: 'de' }) }),
-    );
+    expect(deliver).toHaveBeenCalledExactlyOnceWith(deliveryUrl, expect.anything());
+    expect(JSON.parse(deliver.mock.calls[0][1].body)).toEqual({
+      email: 'new@example.com',
+      locale: 'de',
+      clientKey: 'web:172.70.1.2',
+      issuedAt: expect.any(Number),
+    });
   });
 
   it('rechecks address ownership after locking before issuing verification', async () => {
@@ -333,7 +339,7 @@ describe('backend-staging registration public adapter', () => {
   });
   function backend(outcome: Record<string, unknown>, status: number) {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
-      if (_url === 'https://api.example.org/auth/account-email') {
+      if (_url === deliveryUrl) {
         return Response.json({ status: 'sent' });
       }
       if (typeof init.body !== 'string') {
@@ -353,10 +359,13 @@ describe('backend-staging registration public adapter', () => {
     const fetchMock = backend(created(true), 201);
     const response = await POST(createRequest({ email: 'input@example.org', password: 'password123' }));
     expect(await response.json()).toEqual({ requiresVerification: true, emailSent: true });
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      'https://api.example.org/auth/account-email',
-      expect.objectContaining({ body: JSON.stringify({ action: 'resend', email: committedEmail }) }),
-    );
+    expect(fetchMock).toHaveBeenLastCalledWith(deliveryUrl, expect.anything());
+    const delivered = fetchMock.mock.calls[1][1].body;
+    expect(typeof delivered === 'string' && JSON.parse(delivered)).toEqual({
+      email: committedEmail,
+      clientKey: 'web:unknown',
+      issuedAt: expect.any(Number),
+    });
     expect(mockSendVerificationEmail).not.toHaveBeenCalled();
   });
 
