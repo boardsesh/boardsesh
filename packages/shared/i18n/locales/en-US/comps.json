@@ -461,7 +461,27 @@
       "invalid_name": "Check your screen name and try again.",
       "unknown": "That didn't go through. Check your connection and try again."
     },
-    "podiumTitle": "{{category}} · {{division}}"
+    "podiumTitle": "{{category}} · {{division}}",
+    "wall": {
+      "toTheBoard": "Climbers to the board",
+      "firstUp": "First up: {{name}}",
+      "rules_one": "{{count}} life · fail a climb, lose a life",
+      "rules_other": "{{count}} lives · fail a climb, lose a life",
+      "startsAt": "{{division}} start at climb {{position}}",
+      "joinsAt": "{{division}} join at climb {{position}}",
+      "runningOrder": "Running order",
+      "more": "+ {{number}} more",
+      "nextSoon": "Next climb coming up",
+      "attempt": "Attempt {{number}}",
+      "onMat": "On the mat",
+      "through": "Through this climb",
+      "out": "Out",
+      "backAt": "Back at climb {{position}}",
+      "nextNoTime": "Next: {{category}}",
+      "lastCategory": "That was the last category.",
+      "throughTo": "Through to climb {{position}}",
+      "placeReached": "{{place}} · reached {{grade}}"
+    }
   },
   "run": {
     "host": "Run the comp",

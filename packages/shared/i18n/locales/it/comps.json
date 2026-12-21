@@ -461,7 +461,27 @@
       "invalid_name": "Controlla il tuo nome e riprova.",
       "unknown": "Non è andata a buon fine. Controlla la connessione e riprova."
     },
-    "podiumTitle": "{{category}} · {{division}}"
+    "podiumTitle": "{{category}} · {{division}}",
+    "wall": {
+      "toTheBoard": "Climber al pannello",
+      "firstUp": "Per primo: {{name}}",
+      "rules_one": "{{count}} vita · blocco sbagliato, vita persa",
+      "rules_other": "{{count}} vite · blocco sbagliato, vita persa",
+      "startsAt": "{{division}} partono dal blocco {{position}}",
+      "joinsAt": "{{division}} entrano al blocco {{position}}",
+      "runningOrder": "Ordine di partenza",
+      "more": "+ {{number}} altri",
+      "nextSoon": "Prossimo blocco in arrivo",
+      "attempt": "Tentativo {{number}}",
+      "onMat": "Sul materasso",
+      "through": "Passa questo blocco",
+      "out": "Fuori",
+      "backAt": "Si riparte dal blocco {{position}}",
+      "nextNoTime": "Prossima: {{category}}",
+      "lastCategory": "Era l'ultima categoria.",
+      "throughTo": "Passa al blocco {{position}}",
+      "placeReached": "{{place}} · fino a {{grade}}"
+    }
   },
   "run": {
     "host": "Gestisci la gara",

@@ -168,13 +168,23 @@ com.boardsesh.app://comps/claim?token=<claim code>&comp=<comp uuid>
 
 ### The iPad wall display
 
-While its board's snapshot is `live`, `break`, `between_categories` or `finished`, the wall display swaps its usual screen for a full-screen comp view (`WallDisplayCompGate`): the climb with nothing over it, who is up with their lives, the next two, a column per division (8 rows each, read from 3 to 5 m), and podiums once a category is over. It stays clear of the display's Exit and Settings in the top corner. In a break the rail says so instead of who is up, and nobody in the columns is marked as on the mat.
+The wall display draws the same screen model as the web kiosk's TV (#8971): `buildCompScreenModel` from `@boardsesh/kiosk` (slice 4, #8926), so the iPad and the TV agree on who is up, which rows show and when a call ends. `useCompScreenModel` builds it on the server's clock and drops a call after its six seconds without waiting for the next snapshot. The app's snapshot goes into the kiosk builder through one cast, `asCompScreenSnapshot`: both read the same `boardComp` selection, and only codegen's optional fields differ from the kiosk's wire type.
+
+Once a category starts, the wall display swaps its usual screen for a full-screen comp view (`WallDisplayCompGate`). Before that (the kiosk's `lead_up` and `doors_open`) it stays itself, because the board is open. Each state:
+
+| State | Art | Beside it | Under it |
+| --- | --- | --- | --- |
+| Category starting | The bare board | "Climbers to the board", who is first up, the lives rule, where each division starts | The running order, "+ N more" past 18 |
+| Climb live | The climb, nothing over it | The climb and its grade; who is up with lives and attempt, then the next two; "Next climb coming up" between climbs | A column per division: who is still in, the climber on the mat marked with a shape as well as colour, then the OUT stack with places and short grades |
+| Break | The bare board | The break line and the climb it resumes at | The field, with nobody marked on the mat |
+| Category finished | None | "{category} is over." and what is next, or that it was the last | A podium per division, with the next three places under it |
+| Comp finished | None | "The comp is over." | Every category, last first, with each division's top three |
+
+The latest call (SENT, LIFE LOST, OUT, WINNER) sits under the rail in any state, with where it leaves the climber ("Through to climb 6", "=5th · reached V4"). A final (four or fewer climbers left on the climb) draws the names a size up. Grades beside names are the short V-grade (`splitCompGrade`), never cut. The display stays clear of its own Exit and Settings in the top corner.
 
 Sizes come from the window (`wallDisplayLayout`): the climb takes 58% of the height but never more than half the width, so the rail stays on screen; columns and podiums are at least 264 points wide and wrap under each other when they don't fit side by side. At the narrowest iPad split (320 points) the two podiums stack and each place keeps 58 points, room for "V5+" on its own line up to the 22-point Dynamic Type size.
 
-The comp stories show times in UTC (`CompTimeZoneContext`, `STORY_COMP_TIME_ZONE`), so a shot reads "Sat 6 PM" on any machine; the app itself always uses the phone's zone.
-
-The web kiosk's TV builds its screens with `buildCompScreenModel` from `@boardsesh/kiosk` (slice 4, #8926). The iPad view still reads the climber model; moving it onto the kiosk model is #8971.
+The other comp stories show times in UTC (`CompTimeZoneContext`, `STORY_COMP_TIME_ZONE`), so a shot reads "Sat 6 PM" on any machine; the app itself always uses the phone's zone. The wall display stories draw the kiosk's own fixtures (`@boardsesh/kiosk/comp-fixtures`), which build their times in the machine's zone, so they read them in the phone's zone.
 
 ## Tables
 

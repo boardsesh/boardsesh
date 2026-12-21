@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import type { CompViewerCategory, CompViewerDivision, CompViewerRow } from '../../lib/comps/comp-viewer-types';
+import type { CompViewerCategory, CompViewerRow } from '../../lib/comps/comp-viewer-types';
 import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -108,10 +108,23 @@ export const CompStandingRow = memo(function CompStandingRow({
 
 type PodiumRank = keyof typeof PODIUM_RISE;
 
+/** What a podium place reads: a standings row on the Comp screen, a kiosk place on the wall display. */
+export type CompPodiumPlace = Pick<
+  CompViewerRow,
+  'entrant' | 'place' | 'sharedPlace' | 'climbReached' | 'gradeReached' | 'isViewer'
+>;
+
+export type CompPodiumDivision = {
+  divisionUuid: string;
+  name: string;
+  /** Places 1 to 3, best first; shared places can make it longer. */
+  podium: readonly CompPodiumPlace[];
+};
+
 function podiumRank(
-  row: CompViewerRow,
-  first: CompViewerRow | undefined,
-  second: CompViewerRow | undefined,
+  row: CompPodiumPlace,
+  first: CompPodiumPlace | undefined,
+  second: CompPodiumPlace | undefined,
 ): PodiumRank {
   if (row === first) {
     return 'first';
@@ -120,7 +133,7 @@ function podiumRank(
 }
 
 /** "Reached V6" on a podium place: the words shrink or wrap, the grade never cuts. */
-const PodiumReached = memo(function PodiumReached({ row }: { row: CompViewerRow }) {
+const PodiumReached = memo(function PodiumReached({ row }: { row: CompPodiumPlace }) {
   const { t } = useTranslation('comps');
   const { systemColors } = useTheme();
   const parts = reachedParts(row, t);
@@ -159,13 +172,13 @@ export const CompPodium = memo(function CompPodium({
   division,
 }: {
   categoryName: string;
-  division: CompViewerDivision;
+  division: CompPodiumDivision;
 }) {
   const { t } = useTranslation('comps');
   const { systemColors } = useTheme();
   // Second, first, third: the podium's shape. Shared places keep the server's order.
   const [first, second, third] = division.podium;
-  const columns = [second, first, third].filter((row): row is CompViewerRow => row !== undefined);
+  const columns = [second, first, third].filter((row): row is CompPodiumPlace => row !== undefined);
   return (
     <View style={styles.podiumBlock} testID={`comp-podium-${division.divisionUuid}`}>
       <Text variant="headline" accessibilityRole="header">

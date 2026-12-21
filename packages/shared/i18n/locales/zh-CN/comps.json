@@ -461,7 +461,27 @@
       "invalid_name": "请检查你的显示名，然后再试一次。",
       "unknown": "没有成功。检查网络后再试一次。"
     },
-    "podiumTitle": "{{category}} · {{division}}"
+    "podiumTitle": "{{category}} · {{division}}",
+    "wall": {
+      "toTheBoard": "请到训练板前",
+      "firstUp": "第一位：{{name}}",
+      "rules_one": "{{count}} 条命 · 失败一条线路，扣一条命",
+      "rules_other": "{{count}} 条命 · 失败一条线路，扣一条命",
+      "startsAt": "{{division}}从第 {{position}} 条线路开始",
+      "joinsAt": "{{division}}从第 {{position}} 条线路加入",
+      "runningOrder": "出场顺序",
+      "more": "另有 {{number}} 人",
+      "nextSoon": "下一条线路即将开始",
+      "attempt": "第 {{number}} 次尝试",
+      "onMat": "在垫子上",
+      "through": "通过本线路",
+      "out": "淘汰",
+      "backAt": "从第 {{position}} 条线路继续",
+      "nextNoTime": "下一场：{{category}}",
+      "lastCategory": "这是最后一组。",
+      "throughTo": "晋级第 {{position}} 条线路",
+      "placeReached": "{{place}} · 攀到 {{grade}}"
+    }
   },
   "run": {
     "host": "主持比赛",

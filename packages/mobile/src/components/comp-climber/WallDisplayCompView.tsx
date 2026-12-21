@@ -2,180 +2,165 @@ import { memo } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
-import type { CompViewerDivision, CompViewerModel } from '../../lib/comps/comp-viewer-types';
-import { useCompTimeZone } from '../../lib/comps/comp-time-zone';
+import type { CompEntrantLabel } from '@boardsesh/kiosk';
+import type { WallDisplayCompModel } from '../../lib/comps/comp-screen-model';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, spacing } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Text } from '../Text';
 import type { CompBoard } from '../comp-setup/use-comp-board';
-import { CompLives } from '../comp-setup/CompLives';
-import { CompPodium } from './CompWatchRows';
-import { entrantLabel, formatCompTime, placeLabel } from './comp-climber-text';
+import { entrantLabel } from './comp-climber-text';
+import { WallDisplayField, shownFieldColumns } from './WallDisplayField';
+import { WallDisplayPodium, WallDisplayResult } from './WallDisplayPodiums';
+import { WallDisplayRail } from './WallDisplayRail';
 import { WALL_COLUMN_GAP, WALL_PADDING, wallDisplayLayout } from './wall-display-layout';
 
-/** Rows per division column: the iPad is read from 3–5 m and never scrolls. */
-const ROWS_SHOWN = 8;
 /** The wall display's Exit and Settings sit in the top leading corner: the band above the content keeps them off the climb. */
 const CONTROLS_BAND = 64;
+/** A running-order cell: the number and a name of about 16 characters at title3. */
+const RUNNING_ORDER_CELL_WIDTH = 220;
 
 export type WallDisplayCompViewProps = {
-  model: CompViewerModel;
+  model: WallDisplayCompModel;
   board: CompBoard | null;
 };
 
-type DivisionColumnProps = {
-  division: CompViewerDivision;
-  width: number;
-  /** A climb is live: the climber on the mat is marked. Through a break nobody is. */
-  live: boolean;
-};
+/**
+ * The board art for a state: the live (or last) climb, the bare board while
+ * the board is closed or free, nothing once results take the screen.
+ */
+function artFor(model: WallDisplayCompModel): { frames: string; mirrored: boolean; climbKey?: string } | null {
+  switch (model.kind) {
+    case 'climb_live':
+      return { frames: model.climb.frames, mirrored: model.climb.mirrored, climbKey: model.climb.rungUuid };
+    case 'category_starting':
+    case 'break':
+      return { frames: '', mirrored: false };
+    default:
+      return null;
+  }
+}
 
-const DivisionColumn = memo(function DivisionColumn({ division, width, live }: DivisionColumnProps) {
+/** How many columns (division, podium or category) share the width under the rail. */
+function bodyColumnCount(model: WallDisplayCompModel): number {
+  switch (model.kind) {
+    case 'climb_live':
+    case 'break':
+      return shownFieldColumns(model.field).length;
+    case 'category_finished':
+      return model.podiums.length;
+    case 'comp_finished':
+      return model.results.length;
+    default:
+      return 1;
+  }
+}
+
+const RunningOrder = memo(function RunningOrder({
+  entrants,
+  hiddenCount,
+}: {
+  entrants: CompEntrantLabel[];
+  hiddenCount: number;
+}) {
   const { t } = useTranslation('comps');
-  const { systemColors, brandColors } = useTheme();
-  const rows = division.rows.slice(0, ROWS_SHOWN);
-  // No rank column until someone has a place, so names start at the edge.
-  const showPlace = rows.some((row) => row.place != null);
+  const { systemColors } = useTheme();
   return (
-    <View
-      style={[styles.column, { width, backgroundColor: systemColors.secondaryBackground }]}
-      testID={`wall-display-division-${division.divisionUuid}`}
-    >
+    <View style={styles.runningOrder} testID="wall-display-running-order">
       <Text variant="title3" accessibilityRole="header">
-        {division.name}
+        {t('climber.wall.runningOrder')}
       </Text>
-      <Text variant="subheadline" color={systemColors.secondaryLabel}>
-        {division.joinsAtClimb !== null
-          ? t('climber.screen.joinsAt', { position: division.joinsAtClimb })
-          : t('climber.screen.stillIn', { count: division.stillInCount })}
-      </Text>
-      {rows.map((row) => (
-        <View key={row.entrant.entrantUuid} style={styles.columnRow}>
-          {showPlace ? (
-            <Text variant="headline" color={systemColors.secondaryLabel} style={styles.place}>
-              {placeLabel(row, t) ?? ''}
+      <View style={styles.runningOrderCells}>
+        {entrants.map((entrant) => (
+          <View key={entrant.entrantUuid} style={styles.runningOrderCell}>
+            <Text variant="headline" color={systemColors.secondaryLabel} style={styles.order}>
+              {entrant.runningOrder}
             </Text>
-          ) : null}
-          <Text
-            variant="title3"
-            numberOfLines={1}
-            style={styles.flex}
-            color={live && row.onMat ? brandColors.primary : systemColors.label}
-            testID={live && row.onMat ? 'wall-display-on-mat' : undefined}
-          >
-            {entrantLabel(row.entrant, t)}
+            <Text variant="title3" numberOfLines={1} style={styles.flex}>
+              {entrantLabel(entrant, t)}
+            </Text>
+          </View>
+        ))}
+        {hiddenCount > 0 ? (
+          <Text variant="title3" color={systemColors.secondaryLabel} style={styles.runningOrderCell}>
+            {t('climber.wall.more', { number: hiddenCount })}
           </Text>
-          {row.status === 'in' || row.status === 'through' ? <CompLives lives={row.lives} size={14} /> : null}
-        </View>
-      ))}
+        ) : null}
+      </View>
     </View>
   );
 });
 
+/** Under the art and rail: the running order, the field, the podiums or the night's results. */
+function Body({ model, columnWidth }: { model: WallDisplayCompModel; columnWidth: number }) {
+  switch (model.kind) {
+    case 'category_starting':
+      return <RunningOrder entrants={model.runningOrder} hiddenCount={model.hiddenRunningOrderCount} />;
+    case 'climb_live':
+    case 'break':
+      return <WallDisplayField field={model.field} columnWidth={columnWidth} />;
+    case 'category_finished':
+      return (
+        <>
+          {model.podiums.map((podium) => (
+            <WallDisplayPodium
+              key={podium.divisionUuid}
+              categoryName={model.category.name}
+              podium={podium}
+              width={columnWidth}
+            />
+          ))}
+        </>
+      );
+    case 'comp_finished':
+      return (
+        <>
+          {model.results.map(({ category, podiums }) => (
+            <WallDisplayResult key={category.categoryUuid} category={category} podiums={podiums} width={columnWidth} />
+          ))}
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
 /**
- * The iPad wall display while its board runs a comp (epic #8916, slice 7):
- * full screen, read from across the gym. The climb on the wall with nothing
- * over it, who is on the mat with their lives, the next two, a column per
- * division, and podiums once a category is over.
- *
- * It reads the climber model (`buildCompViewerModel`). The web kiosk's TV
- * builds its screens with `buildCompScreenModel` from `@boardsesh/kiosk`;
- * moving this view onto that model is #8971.
+ * The iPad wall display while its board runs a comp (epic #8916), read from
+ * across the gym. It draws the screen model the web kiosk's TV draws
+ * (`buildCompScreenModel` from `@boardsesh/kiosk`, #8971), in the iPad's own
+ * layout: the climb with nothing over it, the words beside it, and the
+ * field, podiums or results under both.
  */
 export const WallDisplayCompView = memo(function WallDisplayCompView({ model, board }: WallDisplayCompViewProps) {
-  const { t, i18n } = useTranslation('comps');
   const { systemColors } = useTheme();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { climb, upNow, upNext, focus, call } = model;
-  const over = model.stage === 'finished' || model.stage === 'between';
-  // The latest category's podiums once it is over; until then a column per division.
-  const results = over ? model.results[0] : undefined;
-  const podiums = results ? results.divisions.filter((division) => division.podium.length > 0) : [];
-  const { art, columnWidth } = wallDisplayLayout({ width, height }, over ? podiums.length : model.divisions.length);
-  const timeZone = useCompTimeZone();
-  const nextTime = model.nextCategory ? formatCompTime(model.nextCategory.startAt, i18n.language, timeZone) : null;
+  const art = artFor(model);
+  const layout = wallDisplayLayout({ width, height }, bodyColumnCount(model));
   return (
     <View
       style={[styles.root, { backgroundColor: systemColors.background, paddingTop: insets.top + CONTROLS_BAND }]}
       testID="wall-display-comp"
     >
       <View style={styles.top}>
-        {climb && board && climb.frames ? (
+        {art && board ? (
           <ClimbListThumbnail
-            climbUuid={climb.climbUuid}
-            frames={climb.frames}
+            climbUuid={art.climbKey}
+            frames={art.frames}
             boardName={board.boardName}
             layoutId={board.layoutId}
             sizeId={board.sizeId}
             setIds={board.setIds}
-            mirrored={climb.mirrored}
-            size={art}
-            renderWidth={Math.min(width, art.width * 2)}
+            mirrored={art.mirrored}
+            size={layout.art}
+            renderWidth={Math.min(width, layout.art.width * 2)}
           />
         ) : null}
-        <View style={styles.rail}>
-          <Text variant="title2" color={systemColors.secondaryLabel}>
-            {model.compName}
-          </Text>
-          {focus ? (
-            <Text variant="largeTitle">{t('climber.categoryLine', { name: focus.name, angle: focus.angle })}</Text>
-          ) : null}
-          {climb ? (
-            <Text variant="title1">
-              {climb.gradeLabel
-                ? t('climber.climbWithGrade', { position: climb.position, grade: climb.gradeLabel })
-                : t('climber.climb', { position: climb.position })}
-            </Text>
-          ) : null}
-          {model.stage === 'break' ? <Text variant="title2">{t('climber.screen.break')}</Text> : null}
-          {model.stage === 'finished' ? <Text variant="title1">{t('climber.screen.finished')}</Text> : null}
-          {upNow && model.stage === 'live' ? (
-            <View style={styles.upNow}>
-              <Text variant="title3" color={systemColors.secondaryLabel}>
-                {t('climber.screen.upNow')}
-              </Text>
-              <Text variant="largeTitle" numberOfLines={1} adjustsFontSizeToFit>
-                {entrantLabel(upNow.entrant, t)}
-              </Text>
-              <CompLives lives={upNow.lives} size={28} />
-            </View>
-          ) : null}
-          {model.stage === 'live'
-            ? upNext.map((name, index) => (
-                <Text key={name.entrantUuid} variant="title2" numberOfLines={1}>
-                  {`${index === 0 ? t('climber.screen.next') : t('climber.screen.then')}: ${entrantLabel(name, t)}`}
-                </Text>
-              ))
-            : null}
-          {model.nextCategory && nextTime && model.stage !== 'live' ? (
-            <Text variant="title3" color={systemColors.secondaryLabel}>
-              {t('climber.screen.nextUp', { category: model.nextCategory.name, time: nextTime })}
-            </Text>
-          ) : null}
-          {call ? (
-            <View style={[styles.call, { borderColor: systemColors.separator }]} accessibilityLiveRegion="polite">
-              <Text variant="title1">{t(`climber.call.${call.kind}`, { name: entrantLabel(call.entrant, t) })}</Text>
-            </View>
-          ) : null}
-        </View>
+        <WallDisplayRail model={model} />
       </View>
       <View style={styles.columns}>
-        {over
-          ? podiums.map((division) => (
-              <View key={division.divisionUuid} style={{ width: columnWidth }}>
-                <CompPodium categoryName={results?.category.name ?? ''} division={division} />
-              </View>
-            ))
-          : model.divisions.map((division) => (
-              <DivisionColumn
-                key={division.divisionUuid}
-                division={division}
-                width={columnWidth}
-                live={model.stage === 'live'}
-              />
-            ))}
+        <Body model={model} columnWidth={layout.columnWidth} />
       </View>
     </View>
   );
@@ -184,13 +169,11 @@ export const WallDisplayCompView = memo(function WallDisplayCompView({ model, bo
 const styles = StyleSheet.create({
   root: { flex: 1, padding: WALL_PADDING, gap: spacing[5] },
   top: { flexDirection: 'row', gap: spacing[6], alignItems: 'flex-start' },
-  rail: { flex: 1, minWidth: 0, gap: spacing[3] },
-  upNow: { gap: spacing[2], marginTop: spacing[3] },
-  call: { borderWidth: 2, borderRadius: borderRadius.lg, padding: spacing[4], marginTop: spacing[3] },
   // As many columns or podiums to a row as fit; the rest wrap under them.
   columns: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start', gap: WALL_COLUMN_GAP },
-  column: { borderRadius: borderRadius.lg, padding: spacing[4], gap: spacing[2] },
-  columnRow: { flexDirection: 'row', alignItems: 'center', gap: spacing[3] },
-  place: { width: 40 },
+  runningOrder: { flex: 1, gap: spacing[3] },
+  runningOrderCells: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[6], rowGap: spacing[2] },
+  runningOrderCell: { width: RUNNING_ORDER_CELL_WIDTH, flexDirection: 'row', alignItems: 'baseline', gap: spacing[3] },
+  order: { width: 32 },
   flex: { flex: 1, minWidth: 0 },
 });
