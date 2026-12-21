@@ -2,12 +2,9 @@
  * The board-catalogue snapshot contract: which tables the nightly catalogue
  * artifact carries, in the order a consumer must load them.
  *
- * Two packages read this. `packages/backend/src/scripts/export-board-catalog.ts`
- * builds the artifact from it; `packages/db/scripts/load-board-snapshots.ts`
- * loads the artifact into the seeded developer database from it. Keeping one
- * list means a table added to the export can never be silently skipped by the
- * loader — the drift would otherwise only surface as an empty table in an image
- * nobody rebuilds for weeks.
+ * The exporter and both verifiers share this contract. The dev image
+ * deliberately omits beta links because their ownership fields are absent
+ * from the public artifact.
  *
  * See docs/data/board-snapshots.md → "Catalogue artifact".
  */
@@ -39,6 +36,79 @@ export const CATALOG_SNAPSHOT_TABLES = [
 ] as const;
 
 export type CatalogSnapshotTableName = (typeof CATALOG_SNAPSHOT_TABLES)[number]['name'];
+
+/**
+ * Public columns in artifact order. Review additions here before publication.
+ * A new database column or a wider worker grant must never expand the export.
+ * Every table carries board_type so the same spray-wall filter applies to all.
+ */
+export const CATALOG_SNAPSHOT_COLUMNS: Record<CatalogSnapshotTableName, readonly ['board_type', ...string[]]> = {
+  board_products: ['board_type', 'id', 'name', 'is_listed', 'password', 'min_count_in_frame', 'max_count_in_frame'],
+  board_layouts: [
+    'board_type',
+    'id',
+    'product_id',
+    'name',
+    'instagram_caption',
+    'is_mirrored',
+    'is_listed',
+    'password',
+    'created_at',
+  ],
+  board_product_sizes: [
+    'board_type',
+    'id',
+    'product_id',
+    'edge_left',
+    'edge_right',
+    'edge_bottom',
+    'edge_top',
+    'name',
+    'description',
+    'image_filename',
+    'position',
+    'is_listed',
+  ],
+  board_sets: ['board_type', 'id', 'name', 'hsm'],
+  board_placement_roles: [
+    'board_type',
+    'id',
+    'product_id',
+    'position',
+    'name',
+    'full_name',
+    'led_color',
+    'screen_color',
+  ],
+  board_holes: ['board_type', 'id', 'product_id', 'name', 'x', 'y', 'mirrored_hole_id', 'mirror_group'],
+  board_placements: ['board_type', 'id', 'layout_id', 'hole_id', 'set_id', 'default_placement_role_id'],
+  board_leds: ['board_type', 'id', 'product_size_id', 'hole_id', 'position'],
+  board_product_sizes_layouts_sets: [
+    'board_type',
+    'id',
+    'product_size_id',
+    'layout_id',
+    'set_id',
+    'image_filename',
+    'is_listed',
+  ],
+  board_kits: ['board_type', 'serial_number', 'name', 'is_autoconnect', 'is_listed', 'created_at', 'updated_at'],
+  board_difficulty_grades: ['board_type', 'difficulty', 'boulder_name', 'route_name', 'is_listed'],
+  board_attempts: ['board_type', 'id', 'position', 'name'],
+  board_climb_aliases: ['board_type', 'alias_uuid', 'canonical_uuid', 'source', 'first_seen_at', 'last_seen_at'],
+  board_beta_links: [
+    'board_type',
+    'climb_uuid',
+    'link',
+    'foreign_username',
+    'angle',
+    'thumbnail',
+    'is_listed',
+    'created_at',
+    'shortcode',
+    'video_identity',
+  ],
+};
 
 /**
  * Columns dropped at export. `board_beta_links` links a video back to the
@@ -130,8 +200,7 @@ WHERE used.max_id > 0`;
  * export's stability window is absent from its layout artifact, and an alias
  * pointing at it would violate `board_climb_aliases_canonical_fk`.
  *
- * `board_beta_links.climb_uuid` has no such constraint, so it is not listed —
- * a beta link whose climb has not landed yet is stored, not dropped.
+ * Public beta links have no such constraint. The seed image omits them.
  */
 export const CATALOG_SNAPSHOT_CLIMB_REFERENCE_COLUMNS: Partial<Record<CatalogSnapshotTableName, string>> = {
   board_climb_aliases: 'canonical_uuid',
@@ -141,6 +210,6 @@ export const CATALOG_SNAPSHOT_CLIMB_REFERENCE_COLUMNS: Partial<Record<CatalogSna
 export const catalogSnapshotBaseTables = (): CatalogSnapshotTableName[] =>
   CATALOG_SNAPSHOT_TABLES.filter((table) => !table.deferred).map((table) => table.name);
 
-/** Tables loaded after every per-layout climb artifact, in order. */
+/** Catalogue tables that depend on per-layout climbs, in order. */
 export const catalogSnapshotDeferredTables = (): CatalogSnapshotTableName[] =>
   CATALOG_SNAPSHOT_TABLES.filter((table) => table.deferred).map((table) => table.name);

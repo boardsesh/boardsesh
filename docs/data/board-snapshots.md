@@ -278,7 +278,7 @@ each); both are released before the vacuum starts.
 
 **Grants.** `batch=<login>` in `MIGRATION_WORKER_ROLES` adds SELECT on `board_climbs`,
 `board_climb_stats`, `board_climb_grades` and the catalogue tables, with `board_beta_links` limited to
-the columns the catalogue publishes. The replay observer also needs `pg_read_all_stats`, which the
+the approved public columns and the three fields used to exclude personal links. The replay observer also needs `pg_read_all_stats`, which the
 migrator cannot grant (it is not a superuser, and predefined roles never go in a migration). The admin
 grants it once when provisioning the login:
 
@@ -406,7 +406,7 @@ one narrower size scope uses them to validate the file, then computes its checkp
 exact scoped rows it imports. This avoids stamping a size-scoped cursor past rows that were present in the
 layout artifact but intentionally outside the enabled size.
 
-- **`format_version`** — the shape of the manifest/artifact contract itself (currently `1`,
+- **`format_version`** — the shape of the manifest/artifact contract itself (currently `2`,
   `SNAPSHOT_MANIFEST_FORMAT_VERSION` in `snapshot-manifest.ts`). Bump this only on a breaking shape change
   (new required manifest field, changed meaning of an existing one) — see the runbook procedure below. It
   is a separate axis from the S3 key prefix's `v1` — see "Format-version bump" below for how the two relate
@@ -423,8 +423,8 @@ layout artifact but intentionally outside the enabled size.
   the next live threshold scan rebuilds the stale-schema artifact.
 - **`ARTIFACT_SCHEMA_VERSION`** is derived from the migrations. It is the highest version with a statement
   naming `board_climbs`, `board_climb_stats` or `board_climb_grades` (the same whole-word match the export
-  uses to pick artifact DDL, minus `DEVICE_ONLY_STATEMENTS`). It is 12 today (`board_climbs.retired_by_reset`,
-  #6024). It was 11 for the climb revision columns on `board_climbs` (#6023), and 7 (`missing_hold_count`) through v10: a migration that touches only
+  uses to pick artifact DDL, minus `DEVICE_ONLY_STATEMENTS`). Schema 16 added controller IDs and authorship.
+  It was 12 for `board_climbs.retired_by_reset` (#6024), 11 for the climb revision columns on `board_climbs` (#6023), and 7 (`missing_hold_count`) through v10: a migration that touches only
   device-side tables (v8 spray walls, v9 followed authors, v10 holds index), or that adds only a
   device-only statement to an artifact table (v13's ranking index on `board_climb_stats`), raises
   `LATEST_SCHEMA_VERSION` but not this, so older artifacts stay importable and downloads keep coming
@@ -1586,11 +1586,16 @@ curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
   -o "$snapshot_manifest"
 
 jq -e --argjson current_schema "$latest_schema_version" '
-  .formatVersion == 1
+  .formatVersion == 2
   and (.entries | length) > 0
   and all(.entries[];
     (.schemaVersion | type) == "number"
     and .schemaVersion >= $current_schema
+    and .privacyVersion == 1
+    and (has("grades") == false or (
+      .grades.privacyVersion == 1
+      and (.grades.schemaVersion | type) == "number"
+      and .grades.schemaVersion >= $current_schema))
     and (.builtAt | type) == "string"
     and (.url | type) == "string")
 ' "$snapshot_manifest" >/dev/null
@@ -1614,9 +1619,9 @@ while IFS="$(printf '\t')" read -r board_type layout_id manifest_built_at manife
      WHERE deletions.table_name = 'sync_deletions'
        AND deletions.row_count = 0
        AND deletions.watermark_sync_seq = '0'
-       AND deletions.format_version = 1
-       AND climbs.format_version = 1
-       AND stats.format_version = 1
+       AND deletions.format_version = 2
+       AND climbs.format_version = 2
+       AND stats.format_version = 2
        AND deletions.schema_version = $manifest_schema_version
        AND climbs.schema_version = $manifest_schema_version
        AND stats.schema_version = $manifest_schema_version
@@ -1752,7 +1757,7 @@ fourteen tables in one REPEATABLE READ transaction and writes a single ~12 MB ob
 
 ### Format-version bump procedure
 
-Bump `SNAPSHOT_MANIFEST_FORMAT_VERSION` in `snapshot-manifest.ts` (and its `formatVersion: 1` literal type)
+Bump `SNAPSHOT_MANIFEST_FORMAT_VERSION` in `snapshot-manifest.ts` (and its literal type)
 only for a breaking shape change to the manifest or `snapshot_meta` contract. Because clients reject a
 `format_version` mismatch outright (`verifySnapshotMeta` throws if it doesn't match exactly), a bump is a
 coordinated change, not just a constant flip:
@@ -1839,8 +1844,14 @@ Tables, in the order a consumer must load them (foreign keys point backwards):
 `board_difficulty_grades`, `board_attempts`, then — after every layout artifact has loaded, because
 their rows reference `board_climbs` — `board_climb_aliases` and `board_beta_links`.
 
-`board_beta_links` drops `created_by_user_id`, `tick_uuid` and `board_id` at export: they are
-per-user links to production rows that mean nothing in another database.
+The exporter selects only the reviewed columns in `CATALOG_SNAPSHOT_COLUMNS` in
+`packages/db/src/catalog-snapshot.ts`. PostgreSQL supplies their types. A missing column or
+grant stops publication. Review the projection and the batch role together when changing it.
+
+The public catalogue includes eligible imported beta. The exporter excludes personal links
+and omits `created_by_user_id`, `tick_uuid` and `board_id`. The dev image skips
+`board_beta_links` entirely because it cannot independently verify ownership without those
+fields. Use `vp run seed:beta-links` for local beta fixtures.
 
 No table carries a spray-wall row (`board_type = 'spray'`). A wall is a private, runtime-created
 catalogue layout whose rows hold its name and marked holds; `CATALOG_SNAPSHOT_EXCLUDED_BOARD_TYPES`
@@ -1942,6 +1953,16 @@ operator authorization; code deployment alone does not complete this rollout gat
 Policy reads use the primary database. Replicas must not make privacy decisions
 unless a verified replication watermark proves the latest revocation is visible.
 
+The dev image loader validates both manifests before downloading data. It requires format 2,
+privacy version 1 and schema 16 or newer for every layout and grades file. Schema 16 added
+`is_boardsesh_authored`, which identifies app climbs even after their owner is removed.
+The loader and release verifier share SQLite checks for table coverage, format, build time,
+row counts and board and layout scope. A failed check stops the build before rows from
+that file enter PostgreSQL or supply hold geometry. A recent edit can put a climb inside
+the stability window while older stats and grades remain outside it. The loader skips
+those unmatched rows before staging. The release verifier rejects unmatched rows. The catalogue retains
+its separate format 1 and schema 1. Both consumers check its exact column projection.
+
 The read-only release verifier (`scripts/verify-board-snapshots.ts`) requires
 `privacyVersion: 1` on every current layout and grades entry, independently of
 the trusted pre-export manifest used only for coverage. Its separate coverage
@@ -1954,10 +1975,16 @@ layout's climb set. The separate format-1 catalogue is checked for excluded spra
 rows and forbidden beta association columns using the shared export contract.
 Where password columns are present, they must contain NULL or the shared
 redaction marker, never a credential.
-These artifact checks cannot reconstruct source-only provenance such as
-`is_boardsesh_authored` or a beta row's removed ownership columns. They do not
-verify historical-object withdrawal, installed readers, or production audience
-policies; those remain separate release gates.
+These checks cannot recover removed beta ownership fields. Historical withdrawal,
+installed readers and production audience policies remain separate release gates.
+
+For a retirement, keep a restricted inventory of each origin's complete prefix listings,
+including superseded keys, both layout encodings, grades, catalogues and CDN delivery URLs.
+Record seeded image digests, including untagged versions and platform manifests. Keep counts
+only for any quarantined data checks. With operator approval, withdraw affected objects and
+image versions and purge cached copies. Recheck the original immutable URLs and digests for
+denial or absence, then verify that the approved catalogue and aggregate data remain available.
+A new manifest or a moved image tag cannot demonstrate withdrawal.
 
 
 ### One-time snapshot supplementation (#6653)

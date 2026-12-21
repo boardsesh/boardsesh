@@ -4,7 +4,11 @@ import { DatabaseSync } from 'node:sqlite';
 import { Readable } from 'node:stream';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { vi } from 'vitest';
-import { CATALOG_SNAPSHOT_TABLES } from '../../../packages/db/src/catalog-snapshot';
+import {
+  CATALOG_SNAPSHOT_COLUMNS,
+  CATALOG_SNAPSHOT_TABLES,
+  type CatalogSnapshotTableName,
+} from '../../../packages/db/src/catalog-snapshot';
 import { ARTIFACT_SCHEMA_VERSION } from '../../../packages/shared/offline-sync/src/db/migrations';
 import type {
   SnapshotManifest,
@@ -51,12 +55,16 @@ async function sqliteFixture(
   const tables = resolveTables();
   for (const tableName of tables) {
     if (kind === 'catalog') {
+      const columns = CATALOG_SNAPSHOT_COLUMNS[tableName as CatalogSnapshotTableName];
       database.exec(
-        `CREATE TABLE ${tableName} (id INTEGER, board_type TEXT); INSERT INTO ${tableName} VALUES (1, 'kilter')`,
+        `CREATE TABLE ${tableName} (${columns.join(', ')}); INSERT INTO ${tableName} (board_type) VALUES ('kilter')`,
       );
     } else {
       const cursorColumn = kind === 'grades' ? 'computed_at' : 'updated_at';
-      const privacyColumns = tableName === 'board_climbs' ? ', user_id TEXT, is_draft INTEGER, is_listed INTEGER' : '';
+      const privacyColumns =
+        tableName === 'board_climbs'
+          ? ', user_id TEXT, is_boardsesh_authored INTEGER DEFAULT 0, is_draft INTEGER, is_listed INTEGER'
+          : '';
       const storage = artifactShape === 2 ? ', PRIMARY KEY (board_type, climb_uuid)) WITHOUT ROWID' : ')';
       database.exec(
         `CREATE TABLE ${tableName} (uuid TEXT, climb_uuid TEXT, board_type TEXT, layout_id INTEGER, ${cursorColumn} TEXT, sync_seq INTEGER${privacyColumns}${storage}`,

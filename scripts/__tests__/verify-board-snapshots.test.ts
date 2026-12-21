@@ -194,6 +194,8 @@ describe('complete snapshot verification', () => {
 
   it.each([
     { column: 'user_id', contents: 'account-1' },
+    { column: 'is_boardsesh_authored', contents: 1 },
+    { column: 'is_boardsesh_authored', contents: null },
     { column: 'is_draft', contents: 1 },
     { column: 'is_draft', contents: 'true' },
   ])('rejects private climbs despite consistent row counts: $column=$contents', async ({ column, contents }) => {
@@ -241,11 +243,19 @@ describe('complete snapshot verification', () => {
     },
   );
 
+  it('rejects unreviewed catalogue columns even when empty', async () => {
+    const setup = await fixture();
+    const filePath = join(fixtureDirectory, 'catalog.db');
+    const database = new DatabaseSync(filePath);
+    database.exec('ALTER TABLE board_products ADD COLUMN internal_notes TEXT');
+    database.close();
+    expect(() => verifySqlite(filePath, setup.catalogArtifact, true)).toThrow('unapproved or missing columns');
+  });
+
   it.each(['board_products', 'board_layouts'])('rejects an unredacted credential in catalog %s', async (tableName) => {
     const setup = await fixture();
     const filePath = join(fixtureDirectory, 'catalog.db');
     const database = new DatabaseSync(filePath);
-    database.exec(`ALTER TABLE ${tableName} ADD COLUMN password TEXT`);
     database.prepare(`UPDATE ${tableName} SET password = ?`).run('fixture-credential');
     database.close();
     expect(() => verifySqlite(filePath, setup.catalogArtifact, true)).toThrow('unredacted credential');
@@ -256,7 +266,6 @@ describe('complete snapshot verification', () => {
     const filePath = join(fixtureDirectory, 'catalog.db');
     const database = new DatabaseSync(filePath);
     for (const tableName of ['board_products', 'board_layouts']) {
-      database.exec(`ALTER TABLE ${tableName} ADD COLUMN password TEXT`);
       database.prepare(`UPDATE ${tableName} SET password = ?`).run(password);
     }
     database.close();
@@ -329,6 +338,15 @@ describe('complete snapshot verification', () => {
     database.close();
     expect(() => verifySqlite(filePath, setup.identity, false)).toThrow('watermark does not match actual');
     expect(timestampMicros('2026-10-01T00:00:00.5Z') > timestampMicros('2026-10-01T00:00:00.25Z')).toBe(true);
+  });
+
+  it('rejects unmatched stats at release even though the dev image can omit them', async () => {
+    const setup = await fixture();
+    const filePath = join(fixtureDirectory, 'main.db');
+    const database = new DatabaseSync(filePath);
+    database.exec("UPDATE board_climb_stats SET climb_uuid = 'missing'");
+    database.close();
+    expect(() => verifySqlite(filePath, setup.identity, false)).toThrow('stats reference climbs outside');
   });
 
   it('rejects rows from another layout and grades outside the main climb set', async () => {

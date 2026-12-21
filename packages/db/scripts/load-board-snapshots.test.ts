@@ -24,7 +24,6 @@ import {
   readerFor,
   sqliteColumns,
   STATS_ACCOUNTING_PLANS,
-  verifyArtifact,
   type PgColumn,
 } from './load-board-snapshots.js';
 
@@ -487,7 +486,7 @@ describe('reading an artifact in either shape', () => {
     { climbUuid: 'climb-a', angle: 40, ascents: 3, quality: 1.5 },
   ];
 
-  function buildArtifact(filePath: string, shape: ArtifactShape, recordedClimbCount = climbs.length): void {
+  function buildArtifact(filePath: string, shape: ArtifactShape): void {
     const tableSuffix = shape === 2 ? ' WITHOUT ROWID' : '';
     const artifact = new DatabaseSync(filePath);
     try {
@@ -514,9 +513,6 @@ describe('reading an artifact in either shape', () => {
         artifact.exec('CREATE INDEX idx_climbs_search ON board_climbs (board_type, layout_id, is_listed);');
         artifact.exec('CREATE INDEX idx_stats_lookup ON board_climb_stats (board_type, climb_uuid, angle);');
       }
-      artifact.exec(
-        'CREATE TABLE snapshot_meta (table_name TEXT PRIMARY KEY, row_count INTEGER, watermark_updated_at TEXT);',
-      );
       const insertClimb = artifact.prepare(
         `INSERT INTO board_climbs (uuid, board_type, layout_id, name, frames, is_listed, compatible_size_ids, is_hidden)
          VALUES (?, 'kilter', 1, ?, ?, ?, ?, 0)`,
@@ -531,11 +527,6 @@ describe('reading an artifact in either shape', () => {
       for (const stat of stats) {
         insertStat.run(stat.climbUuid, stat.angle, stat.ascents, stat.quality);
       }
-      const insertMeta = artifact.prepare('INSERT INTO snapshot_meta (table_name, row_count) VALUES (?, ?)');
-      insertMeta.run('board_climbs', recordedClimbCount);
-      insertMeta.run('board_climb_stats', stats.length);
-      // Metadata only: names no table, and the loader must not go looking for one.
-      insertMeta.run('sync_deletions', 0);
       if (shape === 2) {
         artifact.exec('VACUUM');
       }
@@ -544,11 +535,11 @@ describe('reading an artifact in either shape', () => {
     }
   }
 
-  function withArtifact<T>(shape: ArtifactShape, read: (artifact: DatabaseSync) => T, recordedClimbCount?: number): T {
+  function withArtifact<T>(shape: ArtifactShape, read: (artifact: DatabaseSync) => T): T {
     const dir = mkdtempSync(join(tmpdir(), 'loader-artifact-shape-'));
     const filePath = join(dir, 'artifact.db');
     try {
-      buildArtifact(filePath, shape, recordedClimbCount);
+      buildArtifact(filePath, shape);
       // Read-only, exactly as the loader opens a downloaded artifact.
       const artifact = new DatabaseSync(filePath, { readOnly: true });
       try {
@@ -587,21 +578,6 @@ describe('reading an artifact in either shape', () => {
       encodeCopyRow(fields),
     );
   }
-
-  it('passes the integrity gate for both shapes', () => {
-    for (const shape of [1, 2] as const) {
-      withArtifact(shape, (artifact) => assert.doesNotThrow(() => verifyArtifact(artifact, `shape ${shape}`)));
-    }
-  });
-
-  it('still catches a short table in a shape-2 artifact', () => {
-    withArtifact(
-      2,
-      (artifact) =>
-        assert.throws(() => verifyArtifact(artifact, 'short'), /board_climbs has 3 rows, snapshot_meta says 4/),
-      climbs.length + 1,
-    );
-  });
 
   it('finds the same columns in both shapes, ALTER-added ones included', () => {
     const shape1Columns = withArtifact(1, (artifact) => sqliteColumns(artifact, 'board_climbs'));
