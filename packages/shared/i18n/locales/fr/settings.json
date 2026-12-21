@@ -210,7 +210,7 @@
       "unlink": "Délier",
       "unlinkConfirm": {
         "title": "Retirer le lien du compte",
-        "description": "Vraiment délier votre compte {{boardName}} ?",
+        "description": "Délier votre compte {{boardName}} ? Si vous le liez à nouveau, des entrées du carnet et des playlists supprimées dans Boardsesh pourraient réapparaître.",
         "ok": "Oui, délier"
       },
       "syncNow": "Synchroniser"

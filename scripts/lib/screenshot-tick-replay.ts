@@ -25,3 +25,61 @@ export function replayUserTicksWithoutGrades(request: string, recorded: string, 
   }
   return { response: { ...response, data: { ...response.data, userTicks } } };
 }
+
+export function replayTicksWithoutOpinions(requested: string, recorded: string, response: unknown) {
+  // These logbooks predate current opinions. Preserve each tick's own snapshot.
+  const selection =
+    'currentOpinion { boardType climbUuid angle quality difficulty ratingUpdatedAt difficultyUpdatedAt updatedAt }';
+  const location = ' quality effectiveQuality ';
+  if (
+    recorded.split(location).length !== 2 ||
+    requested !== recorded.replace(location, ` quality ${selection} effectiveQuality `)
+  ) {
+    return null;
+  }
+  if (!isObjectRow(response) || !isObjectRow(response.data)) {
+    return null;
+  }
+  const { ticks } = response.data;
+  if (!Array.isArray(ticks) || !ticks.every(isObjectRow) || ticks.some((tick) => 'currentOpinion' in tick)) {
+    return null;
+  }
+  const rows = ticks.map((tick) => ({ ...tick, currentOpinion: null }));
+  return { response: { ...response, data: { ...response.data, ticks: rows } } };
+}
+
+// Search already selected statsAngle. Legacy playlists have no source angle
+// on record, so leave it null. Never infer a private grade from a public one.
+export function replayClimbListGrades(
+  operation: 'SearchClimbs' | 'GetSmartPlaylist' | 'GetPlaylistClimbs',
+  requested: string,
+  replay: (legacy: string) => { response: unknown } | null,
+) {
+  const root = { SearchClimbs: 'searchClimbs', GetSmartPlaylist: 'smartPlaylist', GetPlaylistClimbs: 'playlistClimbs' }[
+    operation
+  ];
+  const selection = ' angle statsAngle ascensionist_count difficulty myDifficulty quality_average ';
+  if (requested.split(selection).length !== 2 || requested.split('myDifficulty').length !== 2) {
+    return null;
+  }
+  const legacy = selection
+    .replace(' myDifficulty', '')
+    .replace(' statsAngle', operation === 'SearchClimbs' ? ' statsAngle' : '');
+  const response = replay(requested.replace(selection, legacy))?.response;
+  if (!isObjectRow(response) || !isObjectRow(response.data)) {
+    return null;
+  }
+  const list = response.data[root];
+  if (!isObjectRow(list) || !Array.isArray(list.climbs)) {
+    return null;
+  }
+  const additions = operation === 'SearchClimbs' ? { myDifficulty: null } : { myDifficulty: null, statsAngle: null };
+  const climbs = [];
+  for (const climb of list.climbs) {
+    if (!isObjectRow(climb) || Object.keys(additions).some((field) => field in climb)) {
+      return null;
+    }
+    climbs.push({ ...climb, ...additions });
+  }
+  return { response: { ...response, data: { ...response.data, [root]: { ...list, climbs } } } };
+}

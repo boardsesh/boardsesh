@@ -144,6 +144,13 @@ export function resolvePublicAuthOrigin(env: AuthEnv = process.env): string | un
   return parseAbsoluteHttpUrl(resolveCanonicalAuthUrl(env) ?? env.NEXTAUTH_URL)?.origin;
 }
 
+// next-auth/react parses even a rejected credentials callback with new URL(url)
+// and no base. A relative redirect throws before the form can show the prompt.
+export function verificationRequestUrl(): string {
+  return new URL('/auth/verify-request?error=EmailNotVerified', resolvePublicAuthOrigin() ?? 'http://localhost:3000')
+    .href;
+}
+
 // The env vars an operator can set to name this deployment's canonical origin,
 // in the order resolveCanonicalAuthUrl consults them. Exported so the boot
 // guard's message, its tests and the deployment docs cannot drift from what the

@@ -1,182 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { PgDialect } from 'drizzle-orm/pg-core';
-import type { SQL } from 'drizzle-orm';
 
-// Stub only the stats recompute; keep the offset-inference helpers real so the
-// cross-source claim exercises the actual matching logic.
+// Keep the matching and offset inference real. Stub writes outside the simulated transaction.
 vi.mock('@boardsesh/db/queries', async (importActual) => {
   const actual = await importActual<typeof import('@boardsesh/db/queries')>();
-  return { ...actual, lockUserTicksForImport: vi.fn(), recomputeClimbStatsBulk: vi.fn() };
+  return {
+    ...actual,
+    lockUserTicksForImport: vi.fn(),
+    recomputeClimbStatsBulk: vi.fn(),
+    syncImportedTickOpinions: vi.fn().mockResolvedValue([]),
+  };
 });
 
-import { recomputeClimbStatsBulk } from '@boardsesh/db/queries';
-import { logbookSyncSkips } from '@boardsesh/db/schema';
+import { recomputeClimbStatsBulk, syncImportedTickOpinions } from '@boardsesh/db/queries';
+import { createTx, ascent, bid, renderWhere, type Row } from './__tests__/logbook-fixtures';
 import { applyAuroraAscents, applyAuroraBids } from './apply-user-logbook';
 
 const recomputeMock = vi.mocked(recomputeClimbStatsBulk);
 
-type CallKind =
-  | 'select'
-  | 'delete'
-  | 'update'
-  | 'insert'
-  | 'execute'
-  // Writes to logbook_sync_skips are tracked under their own kinds so the
-  // quarantine (#3871) never inflates the tick-write counts the rest of this
-  // suite asserts on.
-  | 'skip-insert'
-  | 'skip-delete'
-  // A savepoint that rolled back — what keeps the caller's cross-table
-  // transaction alive when a batched chunk write is refused.
-  | 'rollback';
-type CallRecord = { kind: CallKind; args: unknown[]; where?: unknown };
-type Row = Record<string, unknown>;
-
-/** Everything a write carries, flattened, so a test can match a poison row in it. */
-function writeFingerprint(value: unknown): string {
-  try {
-    return JSON.stringify(value) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-/**
- * Hand-rolled Drizzle-tx shim, same philosophy as the kilter-sync suite: no
- * real DB, records every call, returns seeded SELECT results in order.
- *
- * `rejectTickWritesContaining` simulates Postgres refusing a statement: ANY
- * boardsesh_ticks write whose bound content mentions the marker throws, exactly
- * as a real constraint violation would — so a batched write covering the poison
- * row fails, and the row-by-row replay then fails only on that one row.
- */
-function createTx(opts: { selectResults?: Row[][]; rejectTickWritesContaining?: string } = {}) {
-  const calls: CallRecord[] = [];
-  const selectResults = opts.selectResults ?? [];
-  let selectIdx = 0;
-  const insertValues: Row[][] = [];
-  const skipRows: Row[] = [];
-  const marker = opts.rejectTickWritesContaining;
-
-  const refuseIfPoisoned = (fingerprint: string) => {
-    if (marker !== undefined && fingerprint.includes(marker)) {
-      const error = new Error(`null value in column "angle" violates not-null constraint (marker ${marker})`);
-      Object.assign(error, { code: '23502' });
-      throw error;
-    }
-  };
-
-  const tx = {
-    select(cols: unknown) {
-      const call: CallRecord = { kind: 'select', args: [cols] };
-      calls.push(call);
-      const next = selectResults[selectIdx++] ?? [];
-      return {
-        from: (_t: unknown) => ({
-          where: (cond: unknown) => {
-            call.where = cond;
-            return Promise.resolve(next);
-          },
-        }),
-      };
-    },
-    delete(table: unknown) {
-      const isSkips = table === logbookSyncSkips;
-      return {
-        where: (cond: unknown) => {
-          calls.push({ kind: isSkips ? 'skip-delete' : 'delete', args: [cond] });
-          return Promise.resolve();
-        },
-      };
-    },
-    update(_t: unknown) {
-      return {
-        set: (setValues: Row) => ({
-          where: (cond: unknown) => {
-            calls.push({ kind: 'update', args: [setValues, cond] });
-            return Promise.resolve();
-          },
-        }),
-      };
-    },
-    insert(table: unknown) {
-      const isSkips = table === logbookSyncSkips;
-      return {
-        values: (rows: Row[]) => {
-          calls.push({ kind: isSkips ? 'skip-insert' : 'insert', args: [rows] });
-          if (isSkips) {
-            skipRows.push(...rows);
-          } else {
-            refuseIfPoisoned(writeFingerprint(rows));
-            insertValues.push(rows);
-          }
-          // Thenable so both `await …values(rows)` and
-          // `await …values(rows).onConflictDoUpdate(…)` work.
-          const result = Promise.resolve();
-          return Object.assign(result, { onConflictDoUpdate: (_cfg: unknown) => result });
-        },
-      };
-    },
-    execute(query: unknown) {
-      calls.push({ kind: 'execute', args: [query] });
-      refuseIfPoisoned(writeFingerprint(new PgDialect().sqlToQuery(query as SQL).params));
-      return Promise.resolve([]);
-    },
-    /**
-     * drizzle's nested transaction — a SAVEPOINT on postgres-js. On throw the
-     * real driver issues ROLLBACK TO SAVEPOINT and rethrows, leaving the OUTER
-     * transaction usable; that is precisely the property under test, so the
-     * shim reproduces it rather than swallowing.
-     */
-    // `inner` is deliberately `unknown`: annotating it as `typeof tx` would make
-    // tx self-referential (TS7022). Production casts the handle anyway.
-    async transaction<T>(fn: (inner: unknown) => Promise<T>): Promise<T> {
-      try {
-        return await fn(tx);
-      } catch (error) {
-        calls.push({ kind: 'rollback', args: [error] });
-        throw error;
-      }
-    },
-  };
-
-  return { tx, calls, insertValues, skipRows };
-}
-
 type Db = Parameters<typeof applyAuroraAscents>[0];
-
-function ascent(overrides: Row = {}): Row {
-  return {
-    uuid: 'aur-1',
-    climb_uuid: 'climb-1',
-    angle: 40,
-    is_mirror: false,
-    attempt_id: 2,
-    bid_count: 3,
-    quality: 3,
-    difficulty: 20,
-    is_benchmark: false,
-    is_listed: true,
-    comment: '',
-    climbed_at: '2026-05-01 22:00:00',
-    created_at: '2026-05-01 22:05:00',
-    ...overrides,
-  };
-}
-
-function bid(overrides: Row = {}): Row {
-  return {
-    uuid: 'bid-1',
-    climb_uuid: 'climb-2',
-    angle: 25,
-    is_mirror: false,
-    bid_count: 2,
-    comment: '',
-    climbed_at: '2026-05-01 09:00:00',
-    created_at: '2026-05-01 09:05:00',
-    ...overrides,
-  };
-}
 
 beforeEach(() => recomputeMock.mockClear());
 
@@ -312,7 +153,7 @@ describe('applyAuroraAscents — cross-source claim', () => {
 
     const claimSelect = calls.filter((c) => c.kind === 'select')[1];
     expect(claimSelect).toBeDefined();
-    const rendered = new PgDialect().sqlToQuery(claimSelect.where as SQL);
+    const rendered = renderWhere(claimSelect);
 
     // Row-value tuple membership, not two independent column IN-lists.
     expect(rendered.sql).toContain('("boardsesh_ticks"."climb_uuid", "boardsesh_ticks"."angle") IN (');
@@ -330,7 +171,7 @@ describe('applyAuroraAscents — cross-source claim', () => {
     await applyAuroraAscents(tx as unknown as Db, 'kilter', 'user-1', [ascent()]);
 
     const claimSelect = calls.filter((c) => c.kind === 'select')[1];
-    const rendered = new PgDialect().sqlToQuery(claimSelect.where as SQL);
+    const rendered = renderWhere(claimSelect);
     const lower = rendered.sql.toLowerCase();
     // A row already carrying a real aurora_id must not be a claim candidate —
     // overwriting it would orphan the original upstream link.
@@ -590,12 +431,7 @@ describe('applyAuroraAscents — malformed-row isolation (#3520)', () => {
 
 describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
   it("does not abort the caller's transaction when Postgres refuses a row: rolls back to the savepoint and resolves", async () => {
-    // THE bug. applyAuroraAscents runs inside syncUserData's ONE transaction
-    // spanning every synced table plus the sync checkpoint, and ascents are
-    // applied BEFORE bids, tags and circuits. A throw here rolls all of them
-    // back and stops the watermark advancing, so the next cycle re-fetches the
-    // same row and re-crashes — forever. Resolving is what lets the rest of
-    // that loop run at all.
+    // The page checkpoint and later tables must survive one rejected row.
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const { tx, calls } = createTx({
@@ -620,6 +456,7 @@ describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
 
   it('replays the chunk row by row so only the refused row is lost', async () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'write');
     try {
       const { tx, insertValues, calls } = createTx({
         selectResults: [[], []],
@@ -635,8 +472,10 @@ describe('applyLogbookChunk — DB-level write isolation (#3871)', () => {
       // Batched INSERT refused → three single-row INSERTs, two of which land.
       const landed = insertValues.flat().map((row) => row.auroraId);
       expect(landed).toEqual(['aur-ok-1', 'aur-ok-2']);
+      expect(syncImportedTickOpinions).toHaveBeenCalledWith(tx, 'user-1', 'kilter', 'aurora_pull', landed, []);
       expect(calls.filter((c) => c.kind === 'rollback')).toHaveLength(2); // batch + the one bad row
     } finally {
+      vi.unstubAllEnvs();
       warnSpy.mockRestore();
     }
   });

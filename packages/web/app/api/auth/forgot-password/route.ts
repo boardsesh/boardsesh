@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
-import { eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/app/lib/db/db';
 import * as schema from '@/app/lib/db/schema';
@@ -9,7 +9,13 @@ import { findAccountsByEmail, lockAccountEmailSnapshot } from '@boardsesh/db/que
 import { sendPasswordResetEmail } from '@boardsesh/email';
 import { checkRateLimit, getClientIp } from '@/app/lib/auth/rate-limiter';
 import { getPasswordResetIdentifier, hashResetToken, consistentDelay } from '@/app/lib/auth/password-reset';
-import { AuthBackendUnavailableError, webPasswordMode } from '@/app/lib/auth/password-command-client.server';
+import {
+  AuthBackendUnavailableError,
+  registrationMailOrigin,
+  webPasswordMode,
+} from '@/app/lib/auth/password-command-client.server';
+import { passwordSetupMode } from '@/app/lib/auth/password-setup.server';
+import { requireExpectedViewer } from '@/app/lib/auth/expected-viewer.server';
 import {
   forgotPasswordWithCommand,
   passwordRecoveryUnavailableResponse,
@@ -20,6 +26,7 @@ import { LEGACY_PASSWORD_RESET_LIFETIME_MS } from '@/app/lib/auth/legacy-link-ac
 
 const forgotPasswordSchema = z.object({
   email: z.string().email('Invalid email address'),
+  firstPassword: z.boolean().optional(),
 });
 
 const MIN_RESPONSE_TIME_MS = 1500;
@@ -31,6 +38,12 @@ export async function POST(request: NextRequest) {
 async function handleForgotPassword(request: NextRequest) {
   const startTime = Date.now();
   const genericMessage = 'If an account exists for this email, a reset link will be sent.';
+  async function noLink(firstPassword: boolean) {
+    await consistentDelay(startTime, MIN_RESPONSE_TIME_MS);
+    return firstPassword
+      ? NextResponse.json({ error: 'not_eligible' }, { status: 409 })
+      : NextResponse.json({ message: genericMessage });
+  }
   let staged = false;
 
   try {
@@ -56,13 +69,34 @@ async function handleForgotPassword(request: NextRequest) {
 
     staged = webPasswordMode() === 'backend-staging';
     const body: unknown = await request.json();
+    const validationResult = forgotPasswordSchema.safeParse(body);
+    const firstPassword = validationResult.data?.firstPassword === true;
+    let ownerId: string | undefined;
+    let setupOrigin: string | undefined;
+    if (firstPassword) {
+      if (passwordSetupMode() !== 'recovery') {
+        return passwordRecoveryUnavailableResponse();
+      }
+      const { getAdmittedServerSession } = await import('@/app/lib/auth/admitted-session.server');
+      const session = await getAdmittedServerSession({ method: request.method });
+      const changed = requireExpectedViewer(request, session, {
+        route: '/api/auth/forgot-password',
+        missing: 'reject',
+      });
+      if (changed) {
+        return changed;
+      }
+      if (!session?.user?.id) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+      ownerId = session.user.id;
+      setupOrigin = registrationMailOrigin(request.nextUrl.origin);
+    }
     if (staged) {
       const response = await forgotPasswordWithCommand(request, body);
       await consistentDelay(startTime, MIN_RESPONSE_TIME_MS);
       return response;
     }
-    const validationResult = forgotPasswordSchema.safeParse(body);
-
     if (!validationResult.success) {
       await consistentDelay(startTime, MIN_RESPONSE_TIME_MS);
       return NextResponse.json({ error: validationResult.error.issues[0].message }, { status: 400 });
@@ -74,10 +108,10 @@ async function handleForgotPassword(request: NextRequest) {
     // several accounts share is answered like an unknown one.
     const account = soleAccount(await findAccountsByEmail(db, validationResult.data.email));
 
-    // OAuth-only accounts have no password to reset.
-    if (!account || account.passwordHash === null) {
-      await consistentDelay(startTime, MIN_RESPONSE_TIME_MS);
-      return NextResponse.json({ message: genericMessage }, { status: 200 });
+    // Only the signed-in owner can request a first password. Public reset
+    // requests still skip passwordless accounts, including ambiguous matches.
+    if (!account || (firstPassword && account.id !== ownerId) || firstPassword !== (account.passwordHash === null)) {
+      return noLink(firstPassword);
     }
 
     // The link and its token carry the address as stored, so reset-password
@@ -92,6 +126,16 @@ async function handleForgotPassword(request: NextRequest) {
       if (!(await lockAccountEmailSnapshot(tx, account))) {
         return false;
       }
+      if (firstPassword) {
+        const [identity] = await tx
+          .select({ provider: schema.accounts.provider })
+          .from(schema.accounts)
+          .where(and(eq(schema.accounts.userId, account.id), inArray(schema.accounts.provider, ['google', 'apple'])))
+          .limit(1);
+        if (!identity) {
+          return false;
+        }
+      }
       await tx.delete(schema.verificationTokens).where(eq(schema.verificationTokens.identifier, identifier));
 
       // Store the hash, not the raw token — raw token is only in the email link.
@@ -103,15 +147,14 @@ async function handleForgotPassword(request: NextRequest) {
       return true;
     });
     if (!issued) {
-      await consistentDelay(startTime, MIN_RESPONSE_TIME_MS);
-      return NextResponse.json({ message: genericMessage }, { status: 200 });
+      return noLink(firstPassword);
     }
 
     // `?.trim() ||`, not `??`: Dockerfile.web's runner stage declares
     // `ENV BASE_URL=$BASE_URL`, which is the EMPTY STRING in an image built
     // without the build arg. `??` keeps an empty string and every link in this
     // email would lose its origin; falling back to the request origin is right.
-    const baseUrl = process.env.BASE_URL?.trim() || request.nextUrl.origin;
+    const baseUrl = setupOrigin || process.env.BASE_URL?.trim() || request.nextUrl.origin;
     // Email is sent outside the transaction intentionally (nodemailer is not transactional).
     // If this throws, the token remains in the DB but unreachable to the user — the
     // delete-before-insert at the start of the next attempt cleans it up automatically.
@@ -127,6 +170,9 @@ async function handleForgotPassword(request: NextRequest) {
       Sentry.captureException(new Error('Password recovery email delivery failed'), {
         tags: { area: 'auth', flow: 'forgot-password', phase: 'send-email' },
       });
+      if (firstPassword) {
+        return passwordRecoveryUnavailableResponse();
+      }
     }
 
     await consistentDelay(startTime, MIN_RESPONSE_TIME_MS);

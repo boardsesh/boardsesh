@@ -71,6 +71,8 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('expo-router', () => ({ Stack: { Screen: () => null }, useRouter: () => router }));
 vi.mock('expo-image', () => ({ Image: () => null }));
 vi.mock('react-native', () => ({
+  PlatformColor: (name: string) => name,
+  DynamicColorIOS: ({ light }: { light: string }) => light,
   KeyboardAvoidingView: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   Platform: {
     get OS() {

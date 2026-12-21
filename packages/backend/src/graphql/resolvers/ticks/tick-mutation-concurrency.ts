@@ -1,6 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { sql } from 'drizzle-orm';
-import { acquireUserTickMutationLock } from '@boardsesh/db/queries';
+import { acquireUserTickMutationLock, climbOpinionWritesEnabled } from '@boardsesh/db/queries';
 import { inferredSessionsEnabled } from '@boardsesh/db/queries/sessions/inferred';
 import { getPostgresErrorCode } from '../../../utils/postgres-errors';
 import { logger } from '../../../utils/logger';
@@ -70,16 +70,17 @@ export async function lockTicksForLiveMutation(tx: LockTransaction, userId: stri
 }
 
 /**
- * The lock for a live saveTick, taken only while inferred sessions are on.
+ * A live save must serialize with imports while grouping sessions or writing opinions.
  *
  * Without it, a save during that climber's import groups its window under read
  * committed while the import's ticks are still uncommitted, so the new tick can commit
  * with no session, or the two groupings lock the same rows in opposite orders and one
- * is aborted as a deadlock. With the flag off nothing groups, and a fresh-uuid insert
- * needs no serialising, so no query is issued and a save never waits behind an import.
+ * is aborted as a deadlock. Current opinions share the same per-user lock so a
+ * repeat cannot race an import, history backfill or last-tick withdrawal. A fresh
+ * insert can skip the lock only when both features are off.
  */
 export async function lockTicksForLiveSave(tx: LockTransaction, userId: string): Promise<void> {
-  if (!inferredSessionsEnabled()) {
+  if (!inferredSessionsEnabled() && !climbOpinionWritesEnabled()) {
     return;
   }
   await lockTicksForLiveMutation(tx, userId);

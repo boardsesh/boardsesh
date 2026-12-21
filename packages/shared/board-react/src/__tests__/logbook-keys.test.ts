@@ -124,6 +124,26 @@ describe('mergeLogbookEntries', () => {
     expect(mergeLogbookEntries(existing, [make('a')])).toBe(existing);
   });
 
+  it('moves the entire tick with a fresh opinion from a new angle', () => {
+    const original = make('a');
+    const moved = {
+      ...original,
+      angle: 45,
+      difficulty: 20,
+      currentOpinion: {
+        boardType: 'kilter',
+        climbUuid: original.climb_uuid,
+        angle: 45,
+        quality: null,
+        ratingUpdatedAt: null,
+        difficulty: 21,
+        difficultyUpdatedAt: '2026-05-30T00:00:00.000Z',
+      },
+    };
+    expect(mergeLogbookEntries([original], [moved], { refreshEffectiveQuality: true })).toEqual([moved]);
+    expect(mergeLogbookEntries([original], [moved], { refreshEffectiveQuality: false })).toEqual([original]);
+  });
+
   it('refreshes a cleared rating from an authoritative matching raw-quality answer', () => {
     const existing = [{ ...make('a'), effectiveQuality: null }];
     const incoming = [{ ...make('a'), effectiveQuality: 3 }];

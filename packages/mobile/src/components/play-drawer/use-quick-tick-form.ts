@@ -14,14 +14,20 @@ import { useTranslation } from 'react-i18next';
 import { createInitialTickState, deriveAscentType, type QuickTickState, type TickStatus } from '@boardsesh/play-view';
 import type { TickClimbIdentity } from '@boardsesh/board-config';
 import { clampToNow, MAXIMUM_CLIMBED_AT_REFRESH_MS, selectedTickReportingTime } from '../logbook/climbed-at';
+import { useClimbOpinion } from '../../hooks/use-climb-opinion';
 import { useGrades } from '../../lib/graphql/hooks';
 import { useToast } from '../../providers/toast-provider';
 import { getDifficultyIdForGradeName } from '../../lib/grade-label';
-import { isFirstAscentTick, useHasPriorTickHistory, useTickSaver, type TickSaver } from './use-tick-saver';
+import { useSprayTickStats } from './use-spray-tick-stats';
+import { useHasPriorTickHistory, useTickSaver, type TickSaver } from './use-tick-saver';
 
 // Read once at module load rather than allocating a fresh createInitialTickState()
 // on every field-snapshot sync (see below) just to read this one default.
 const DEFAULT_ATTEMPT_COUNT = createInitialTickState().attemptCount;
+
+function initialDraft() {
+  return { ...createInitialTickState(), qualityEdited: false, difficultyEdited: false };
+}
 
 // Field-completeness snapshot for the "abandoned the form" analytics event.
 // Owned here (only place with the tick-state fields) but read by LogAscentSheet,
@@ -161,7 +167,18 @@ export function useQuickTickForm({
 
   const hasPriorHistory = useHasPriorTickHistory(climbUuid, tickBoardName, selectedAngle);
 
-  const [tickState, setTickState] = useState(createInitialTickState);
+  const opinion = useClimbOpinion({ boardType: tickBoardName, climbUuid, angle: selectedAngle }, visible);
+  const [draft, setTickState] = useState(initialDraft);
+  // Prefill is derived, never copied into the draft. An angle change or a
+  // delayed response can only affect untouched fields, even after a clear.
+  const tickState = useMemo(
+    () => ({
+      attemptCount: draft.attemptCount,
+      quality: draft.qualityEdited ? draft.quality : (opinion?.quality ?? null),
+      difficulty: draft.difficultyEdited ? draft.difficulty : (opinion?.difficulty ?? undefined),
+    }),
+    [draft, opinion?.quality, opinion?.difficulty],
+  );
   const [comment, setComment] = useState('');
   // The climb date/time to log. Defaults to now; the Date/Time fields let the
   // user backdate a send they forgot to log (issue #3303).
@@ -188,27 +205,24 @@ export function useQuickTickForm({
   // failed. Cleared on the next attempt or on success.
   const [lastError, setLastError] = useState<string | null>(null);
 
-  // The first ascent of a spray climb (#5971). `baseAscensionistCount` is the
-  // count the sheet opened with, so it says nothing about any other angle.
-  const firstAscent = isFirstAscentTick(boardName, baseAscensionistCount) && atOpeningAngle;
-  // Resolve the consensus grade *name* (e.g. "V5") to a numeric difficulty
-  // id by matching against the loaded grades list. The id is what
-  // GradeSingleSelectRail compares against each chip's `difficultyId`.
+  const { requiresGrade: firstAscent, difficulty: referenceGrade } = useSprayTickStats({
+    boardName: tickBoardName,
+    layoutId,
+    climbUuid,
+    angle: selectedAngle,
+    statsAngle: angle,
+    ascensionistCount: baseAscensionistCount,
+    difficulty: consensusGradeName,
+    visible,
+  });
+  // An attempt can establish the reference grade before anyone sends.
   const consensusDifficultyId = useMemo(() => {
-    // No outline on a first ascent: whatever grade the climb carries is not a
-    // consensus yet, and the climber's grade should be their own. None at another
-    // angle either: the consensus is per angle, and outlining 40°'s grade on a
-    // 45° tick would steer the climber to the wrong one.
-    if (firstAscent || !atOpeningAngle || !consensusGradeName || !grades) {
+    if (!referenceGrade || !grades) {
       return undefined;
     }
-    // Fall back to the id behind the name: a label from another source can
-    // spell the same grade differently (MoonBoard's 16 was "6a/V3" before it
-    // became "6a/V2").
-    const consensusId = getDifficultyIdForGradeName(consensusGradeName);
-    return grades.find((grade) => grade.name === consensusGradeName || grade.difficultyId === consensusId)
-      ?.difficultyId;
-  }, [firstAscent, atOpeningAngle, consensusGradeName, grades]);
+    const consensusId = getDifficultyIdForGradeName(referenceGrade);
+    return grades.find((grade) => grade.name === referenceGrade || grade.difficultyId === consensusId)?.difficultyId;
+  }, [referenceGrade, grades]);
 
   // Inverse of consensusDifficultyId: resolve the picked numeric difficulty
   // id back to its human-readable grade name (e.g. "V5") for analytics.
@@ -241,14 +255,14 @@ export function useQuickTickForm({
   // Reset form state when the climb context changes underneath an open
   // sheet (e.g. user swiped to next while the sheet was already open).
   useEffect(() => {
-    setTickState(createInitialTickState());
+    setTickState(initialDraft());
     setPickedAngle(null);
     setComment('');
     setLastError(null);
     setClimbedAt(new Date());
     setMaximumClimbedAtDate(new Date());
     markClimbedAtEdited(false);
-  }, [climbUuid, markClimbedAtEdited]);
+  }, [tickBoardName, climbUuid, markClimbedAtEdited]);
 
   // Keep "now" fresh while the sheet lives on. The picker's upper bound tracks
   // now so a long-open sheet can't select a future minute; and, until the user
@@ -265,7 +279,7 @@ export function useQuickTickForm({
   }, []);
 
   const handleQualitySelect = useCallback((value: number | null) => {
-    setTickState((prev) => ({ ...prev, quality: value }));
+    setTickState((prev) => ({ ...prev, quality: value, qualityEdited: true }));
   }, []);
 
   const handleAngleSelect = useCallback(
@@ -289,7 +303,7 @@ export function useQuickTickForm({
   }, [showToast, tClimbs]);
 
   const handleGradeSelect = useCallback((difficultyId: number | undefined) => {
-    setTickState((prev) => ({ ...prev, difficulty: difficultyId }));
+    setTickState((prev) => ({ ...prev, difficulty: difficultyId, difficultyEdited: true }));
   }, []);
 
   const handleTriesSelect = useCallback((value: number) => {
@@ -300,8 +314,7 @@ export function useQuickTickForm({
 
   const handleSaveWithStatus = useCallback(
     (status: TickStatus) => {
-      // A first-ascent flash or send sets the climb's grade, so it needs one. An
-      // attempt sets nothing and goes through.
+      // Attempts may supply the first grade, but never require one.
       if (status !== 'attempt' && saveBlockedByGrade) {
         return;
       }
@@ -328,6 +341,9 @@ export function useQuickTickForm({
           isBenchmark,
           quality: tickState.quality,
           difficulty: tickState.difficulty ?? null,
+          priorOpinion: opinion,
+          qualityEdited: draft.qualityEdited,
+          difficultyEdited: draft.difficultyEdited,
           comment,
           climbedAtIso,
           reportingTime,
@@ -345,7 +361,7 @@ export function useQuickTickForm({
           onSaved: () => {
             // Reset on commit so reopening the sheet on the same climb
             // doesn't show stale state from the just-saved tick.
-            setTickState(createInitialTickState());
+            setTickState(initialDraft());
             setPickedAngle(null);
             setComment('');
             setLastError(null);
@@ -373,6 +389,9 @@ export function useQuickTickForm({
       baseAscensionistCount,
       atOpeningAngle,
       tickState,
+      opinion,
+      draft.qualityEdited,
+      draft.difficultyEdited,
       comment,
       climbedAt,
       onDismiss,

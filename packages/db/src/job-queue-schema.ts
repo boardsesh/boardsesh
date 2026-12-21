@@ -1,4 +1,5 @@
 import { PgBoss } from 'pg-boss';
+import { CLIMB_STATS_SELF_HEAL_GRANTS } from './climb-stats-worker-grants';
 import {
   SPRAY_DETECTION_QUEUE,
   SPRAY_DETECTION_COMPLETION_QUEUE,
@@ -16,11 +17,7 @@ import {
   jobQueueTransactionAdapter,
   type BackgroundWorkerRole,
 } from './background-jobs';
-import {
-  PROVIDER_SYNC_GRANTS,
-  RECOMPUTE_VOTE_GRADE_GRANTS,
-  ROUTINE_PROVIDER_EXTRA_GRANTS,
-} from './provider-sync-grants';
+import { PROVIDER_SYNC_GRANTS, ROUTINE_PROVIDER_EXTRA_GRANTS } from './provider-sync-grants';
 import { PRODUCT_SWEEP_QUEUES, PUSH_SWEEP_QUEUE_OPTIONS } from './push-sweep-queues';
 
 /**
@@ -187,53 +184,6 @@ export type WorkerTableGrant = {
   privileges: readonly TablePrivilege[];
   columns?: readonly string[];
 };
-
-/**
- * What `climb-stats-self-heal` reads and writes: the stale-key scan and the
- * bulk recompute (`climb-stats/self-heal.ts`, `recompute.ts`). Column grants
- * keep the tick notes, comments and the rest of a climber's row out of reach.
- */
-const CLIMB_STATS_SELF_HEAL_GRANTS: readonly WorkerTableGrant[] = [
-  {
-    table: 'boardsesh_ticks',
-    privileges: ['SELECT'],
-    columns: [
-      'id',
-      'user_id',
-      'board_type',
-      'climb_uuid',
-      'angle',
-      'status',
-      'origin',
-      'quality',
-      'difficulty',
-      'climbed_at',
-      'updated_at',
-      'kilter_id',
-      'kilter_synced_at',
-      'kilter_detached_at',
-      // Unused since the holds-epoch rule was removed (#6023); a worker image
-      // from before that still reads it. Goes when the column is dropped.
-      'climb_revision',
-    ],
-  },
-  {
-    table: 'board_climbs',
-    privileges: ['SELECT'],
-    // `holds_revision_number`: unused since the holds-epoch rule was removed
-    // (#6023), kept for a worker image from before that. Goes with the column.
-    columns: ['uuid', 'board_type', 'user_id', 'holds_revision_number'],
-  },
-  { table: 'board_climb_stats', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
-  // Pending keys a stopped worker left behind: read `FOR UPDATE SKIP LOCKED`
-  // (which needs UPDATE), recomputed, deleted. The tick scan's recompute also
-  // upserts a marker for each of its keys first (INSERT) to hold its lock.
-  { table: 'climb_stats_recompute_pending', privileges: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'] },
-  // The first ascensionist's crown: COALESCE(display_name, name).
-  { table: 'users', privileges: ['SELECT'], columns: ['id', 'name'] },
-  { table: 'user_profiles', privileges: ['SELECT'], columns: ['user_id', 'display_name'] },
-  ...RECOMPUTE_VOTE_GRADE_GRANTS,
-];
 
 /** Personal archives: selected climbing and delivery fields, with no credentials or catalogue writes. */
 const USER_DATA_EXPORT_GRANTS: readonly WorkerTableGrant[] = [

@@ -1,3 +1,4 @@
+import { climbOpinionReadsEnabled } from '../climb-opinion-rollout';
 import { type SQL, desc, eq, gt, isNotNull, sql, like, notLike, inArray, isNull, or, and } from 'drizzle-orm';
 import { QueryBuilder, alias } from 'drizzle-orm/pg-core';
 import { supportsLayerOverlapFiltering, woodsHoldIdsInZone } from '@boardsesh/board-config';
@@ -6,6 +7,7 @@ import { BOULDER_GRADES } from '@boardsesh/board-constants/boulder-grade-mapping
 import { climbNameLikePattern } from '@boardsesh/climb-filters';
 import {
   boardClimbs,
+  boardClimbRatings as opinions,
   boardClimbStats,
   boardClimbGrades,
   boardseshTicks,
@@ -30,35 +32,9 @@ import {
 } from './effective-stats';
 
 // ---------------------------------------------------------------------------
-// Personal grades (#4796 / #4828) — the ONE definition of the rule.
-//
-//   personal grade  := difficulty of the LATEST tick for
-//                      (user, board_type, climb_uuid, angle) whose difficulty is
-//                      NOT NULL, ordered by (climbed_at DESC, uuid DESC)
-//   effective grade := COALESCE(clamped personal grade, ROUND(display_difficulty))
-//
-// Every read that filters, sorts, or projects a personal grade builds it from
-// the helpers below rather than re-deriving it, because the failure mode is a
-// row that READS V10 while a V9-V11 filter hides it — the exact defect the
-// Boardsesh-grade toggle shipped once already (rows displayed one grade while
-// filter and sort still keyed display_difficulty).
-//
-// One join serves all three. `buildPersonalGradeJoinTarget` returns a
-// `DISTINCT ON (climb_uuid)` subquery of the climber's latest graded tick per
-// climb, joined once under the alias `my_grade`; filter, ORDER BY and the
-// projected `myDifficulty` then all read `COALESCE("my_grade"."difficulty",
-// ROUND(display_difficulty))`. Three separate expressions would be three places
-// to drift.
-//
-// Three rules the helpers encode, none of them negotiable:
-//  - LATEST, never MAX. A stiff grade from one bad day must not stick.
-//  - `difficulty IS NOT NULL`, never a falsy check — 0 is a real difficulty id.
-//  - the tie-break is `uuid`, never the `id` bigserial. boardsesh_ticks has
-//    both, but only `uuid` ever reaches the client, and the client half
-//    (pickLatestGradedTick in @boardsesh/logbook) orders by (climbed_at, uuid).
-//    Ordering on `id` here would let server and client disagree about which
-//    grade is current whenever two ticks share a climbed_at.
-// ---------------------------------------------------------------------------
+// Filtering, ordering and projection share one join. During rollback the
+// latest graded tick wins by climb date then UUID, matching the old client.
+// In read mode a missing or withdrawn opinion falls back to the public grade.
 
 /**
  * The difficulty-id bounds of the boulder scale, derived from the table rather
@@ -137,6 +113,25 @@ export type PersonalGradeScope = {
  * returns both halves so a caller cannot join it on the wrong key.
  */
 export function buildPersonalGradeSubquery(scope: PersonalGradeScope) {
+  if (climbOpinionReadsEnabled()) {
+    return new QueryBuilder()
+      .select({
+        climbUuid: opinions.climbUuid,
+        difficulty: clampToBoulderScaleSql(sql`${opinions.difficulty}`).as(PERSONAL_GRADE_COLUMN),
+      })
+      .from(opinions)
+      .where(
+        and(
+          eq(opinions.userId, scope.userId),
+          eq(opinions.boardType, scope.boardType),
+          eq(opinions.angle, scope.angle),
+          isNotNull(opinions.difficulty),
+          isNotNull(opinions.difficultyUpdatedAt),
+          or(isNull(opinions.kilterDetachedAt), sql`${opinions.difficultyOrigin} <> 'kilter_pull'`),
+        ),
+      )
+      .as(PERSONAL_GRADE_ALIAS);
+  }
   return (
     new QueryBuilder()
       .selectDistinctOn([boardseshTicks.climbUuid], {
@@ -1155,20 +1150,20 @@ export const createClimbFilters = (
       );
     }
 
-    // Personal rating filters, read straight off the user's ticks at the
-    // browsed angle (same scope as the four flags above, and the same scope the
-    // community quality_average is stored at).
-    //
-    // Both cases are written as EXISTS / NOT EXISTS on purpose. A scalar
-    // `(SELECT quality … ORDER BY climbed_at DESC LIMIT 1)` correlated
-    // subquery cannot be unnested, so Postgres runs it once per candidate
-    // climb — measured at 2-3x the unfiltered baseline on the dev DB
-    // (220k candidates). These forms unnest into semi/anti joins that the
-    // planner can drive from boardsesh_ticks instead, landing at or below
-    // baseline.
+    // The minimum excludes lower votes but keeps unrated climbs. Use
+    // semi/anti joins so the planner can start with the viewer's ratings.
+    const activeStars = climbOpinionReadsEnabled()
+      ? sql`SELECT 1 FROM ${opinions}
+      WHERE ${opinions.climbUuid}=${boardClimbs.uuid} AND ${opinions.userId}=${userId}
+        AND ${opinions.boardType}=${params.board_name} AND ${opinions.angle}=${params.angle}
+        AND ${opinions.ratingUpdatedAt} IS NOT NULL AND ${opinions.rating} IS NOT NULL
+        AND (${opinions.kilterDetachedAt} IS NULL OR ${opinions.ratingOrigin} <> 'kilter_pull')`
+      : undefined;
     if (searchParams.onlyRatedByMe) {
       personalProgressConditions.push(
-        sql`EXISTS (
+        activeStars
+          ? sql`EXISTS (${activeStars})`
+          : sql`EXISTS (
           SELECT 1 FROM ${boardseshTicks}
           WHERE ${boardseshTicks.climbUuid} = ${boardClimbs.uuid}
           AND ${boardseshTicks.userId} = ${userId}
@@ -1187,7 +1182,9 @@ export const createClimbFilters = (
       // visible (pair with onlyRatedByMe to drop those too). The (climbed_at,
       // id) row comparison breaks same-timestamp ties by insertion order.
       personalProgressConditions.push(
-        sql`NOT EXISTS (
+        activeStars
+          ? sql`NOT EXISTS (${activeStars} AND ${opinions.rating}<${searchParams.minUserRating})`
+          : sql`NOT EXISTS (
           SELECT 1 FROM ${boardseshTicks} AS rating_below
           WHERE rating_below.climb_uuid = ${boardClimbs.uuid}
           AND rating_below.user_id = ${userId}

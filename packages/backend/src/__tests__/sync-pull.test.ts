@@ -200,6 +200,23 @@ describe('cross-user isolation — every user-scoped sync resolver', () => {
     expect(result.documents.map((doc) => (doc as Record<string, unknown>).uuid)).toEqual(['tick-own']);
   });
 
+  it('groups only verified direct Aurora twins without exporting provider IDs', async () => {
+    await db.execute(sql`INSERT INTO boardsesh_ticks
+      (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, origin, aurora_id)
+      VALUES ('leader', ${USER_ID}, 'tension', 'c1', 40, 'send', now(), 'aurora_pull', 'a'),
+             ('copy', ${USER_ID}, 'tension', 'c1', 40, 'send', now(), 'aurora_pull', 'b'),
+             ('native', ${USER_ID}, 'tension', 'c1', 40, 'send', now(), 'native', null)`);
+    const { documents } = await pullAs('syncTicks', USER_ID);
+    const groups = Object.fromEntries(
+      documents.map((document) => {
+        const row = document as Record<string, unknown>;
+        expect(row).not.toHaveProperty('aurora_id');
+        return [row.uuid, row.mutation_group_uuid];
+      }),
+    );
+    expect(groups).toEqual({ leader: 'leader', copy: 'leader', native: 'native' });
+  });
+
   it('syncPlaylists returns only playlists the user OWNS (ownership join)', async () => {
     await db.execute(sql`
       INSERT INTO playlists (uuid, board_type, name) VALUES ('pl-own', 'kilter', 'Mine'), ('pl-other', 'kilter', 'Theirs')

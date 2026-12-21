@@ -1,5 +1,9 @@
 # OAuth and Email Verification Setup
 
+See [Email verification and address changes](account-email-verification.md)
+for the required password gate, HTTP 403 prompt, Apple and Google handling,
+Settings changes and rollout. Existing sessions continue to sync.
+
 This guide describes the current authentication system. The accepted replacement
 and its compatibility requirements are in [Better Auth migration](better-auth-migration.md);
 that migration is planned, not yet deployed.

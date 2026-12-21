@@ -1,0 +1,68 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { GET_TICKS, SAVE_TICK, UPDATE_TICK } from '@boardsesh/graphql/operations';
+import { requestBoardOperation } from '../request-board-operation';
+
+const { request, sameUser } = vi.hoisted(() => ({ request: vi.fn(), sameUser: vi.fn() }));
+vi.mock('../offline-request', () => ({ offlineAwareRequest: request }));
+vi.mock('../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => 1,
+  isAuthCredentialGenerationCurrent: sameUser,
+}));
+
+const rejection = (message: string) => ({ response: { errors: [{ message }] } });
+const raw = { uuid: 'tick', quality: 4, difficulty: null };
+const variables = {
+  input: { ...raw, qualityEdited: false, difficultyEdited: true, opinionAt: '2026-12-12T08:00:00Z' },
+};
+
+describe('earlier tick schema', () => {
+  beforeEach(() => {
+    request.mockReset().mockResolvedValue({});
+    sameUser.mockReturnValue(true);
+  });
+
+  it.each([SAVE_TICK, UPDATE_TICK])('retries a rejected tick with its raw values intact', async (document) => {
+    request.mockRejectedValueOnce(rejection('Field "opinionAt" is not defined by type "SaveTickInput".'));
+    await requestBoardOperation(document, variables);
+    expect(request).toHaveBeenLastCalledWith(document, { input: raw });
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('omits the vote angle only for an API without voting support', async () => {
+    const input = { ...variables.input, opinionAngle: 40 };
+    const unsupported = (field: string) => ({ message: `Field "${field}" is not defined by type "UpdateTickInput".` });
+    const guardOnly = { response: { errors: [unsupported('opinionAngle')] } };
+    request.mockRejectedValueOnce(guardOnly);
+    await expect(requestBoardOperation(UPDATE_TICK, { input })).rejects.toBe(guardOnly);
+    request.mockRejectedValueOnce({
+      response: { errors: ['qualityEdited', 'difficultyEdited', 'opinionAngle'].map(unsupported) },
+    });
+    await requestBoardOperation(UPDATE_TICK, { input });
+    expect(request).toHaveBeenLastCalledWith(UPDATE_TICK, { input: raw });
+  });
+
+  it('keeps current opinions when an older API lacks only the row revision', async () => {
+    expect(GET_TICKS).toContain('updatedAt');
+    request.mockRejectedValueOnce(rejection('Cannot query field "updatedAt" on type "ClimbOpinion".'));
+    await requestBoardOperation(GET_TICKS, variables);
+    expect(request.mock.calls[1][0]).not.toContain('updatedAt');
+    expect(request.mock.calls[1][0]).toContain('currentOpinion');
+  });
+
+  it('retains historical fields in a legacy logbook query', async () => {
+    request.mockRejectedValueOnce(rejection('Cannot query field "currentOpinion" on type "Tick".'));
+    await requestBoardOperation(GET_TICKS, variables);
+    expect(request.mock.calls[1][0]).not.toContain('currentOpinion');
+    expect(request.mock.calls[1][0]).toContain('effectiveQuality');
+  });
+
+  it('does not resend on transport failure or a credential change', async () => {
+    request.mockRejectedValueOnce(new Error('offline'));
+    await expect(requestBoardOperation(SAVE_TICK, variables)).rejects.toThrow('offline');
+    sameUser.mockReturnValue(false);
+    const error = rejection('Field "opinionAt" is not defined by type "UpdateTickInput".');
+    request.mockRejectedValueOnce(error);
+    await expect(requestBoardOperation(UPDATE_TICK, variables)).rejects.toBe(error);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+});

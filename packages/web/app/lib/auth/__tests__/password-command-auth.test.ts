@@ -117,6 +117,17 @@ describe('request-local backend password verdict', () => {
       1,
     );
   });
+  it('does not accept historical verification flags during a staged policy mismatch', async () => {
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const scoped = createPasswordCommandAuthRequest(base(), () => ({
+      password: async () => ({ ...reply, verification: { ...reply.verification, verified: true } }),
+      register: vi.fn(),
+    }));
+    await expect(
+      provider(scoped.options).authorize({ email: reply.user.email, password: 'x' }, { headers: {} }),
+    ).rejects.toThrow('AuthBackendUnavailable');
+  });
   it('uses selected UID verification and never calls the legacy signIn lookup', async () => {
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'backend-staging');
     const original = base();
@@ -127,8 +138,8 @@ describe('request-local backend password verdict', () => {
     await expect(
       provider(scoped.options).authorize({ email: 'duplicate@example.com', password: 'x' }, { headers: {} }),
     ).resolves.toEqual(reply.user);
-    await expect(scoped.options.callbacks?.signIn?.(parameters('selected'))).resolves.toBe(
-      '/auth/verify-request?error=EmailNotVerified',
+    await expect(scoped.options.callbacks?.signIn?.(parameters('selected'))).resolves.toMatch(
+      /^https?:\/\/[^/]+\/auth\/verify-request\?error=EmailNotVerified$/,
     );
     expect(original.callbacks.signIn).not.toHaveBeenCalled();
   });
@@ -142,8 +153,8 @@ describe('request-local backend password verdict', () => {
     await provider(first.options).authorize({ email: reply.user.email, password: 'x' }, { headers: {} });
     await provider(second.options).authorize({ email: reply.user.email, password: 'x' }, { headers: {} });
     await expect(first.options.callbacks?.signIn?.(parameters('selected'))).resolves.toBe(true);
-    await expect(second.options.callbacks?.signIn?.(parameters('selected'))).resolves.toBe(
-      '/auth/verify-request?error=EmailNotVerified',
+    await expect(second.options.callbacks?.signIn?.(parameters('selected'))).resolves.toMatch(
+      /^https?:\/\/[^/]+\/auth\/verify-request\?error=EmailNotVerified$/,
     );
   });
   it('rejects a signIn callback for another UID without a legacy fallback', async () => {
@@ -243,8 +254,8 @@ describe('a login that asks for a first-party web session (#7596)', () => {
 
   it('issues nothing and keeps the verification redirect for an account awaiting verification', async () => {
     const { scoped } = await loginWith(reply);
-    await expect(scoped.options.callbacks?.signIn?.(parameters('selected'))).resolves.toBe(
-      '/auth/verify-request?error=EmailNotVerified',
+    await expect(scoped.options.callbacks?.signIn?.(parameters('selected'))).resolves.toMatch(
+      /^https?:\/\/[^/]+\/auth\/verify-request\?error=EmailNotVerified$/,
     );
     expect(scoped.unavailable()).toBe(false);
     expect(scoped.issuedWebSession()).toBeUndefined();

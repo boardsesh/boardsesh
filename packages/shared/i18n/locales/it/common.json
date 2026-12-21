@@ -1375,6 +1375,7 @@
   "ascents": {
     "deleteTitle": "Elimina la salita",
     "deleteDescription": "Vuoi davvero eliminarla? Non si può annullare.",
+    "deleteConfirmBoardApp": "Eliminerai questa salita da Boardsesh. Se l’hai registrata anche su {{boardName}}, resterà lì.",
     "statusFlash": "flash",
     "statusSend": "chiuso",
     "statusAttempt": "tentativo",

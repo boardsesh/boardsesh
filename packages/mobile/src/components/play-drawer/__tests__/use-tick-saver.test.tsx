@@ -5,12 +5,7 @@ import { createElement, type ReactNode } from 'react';
 import { logbookClimbAngleKey, type LogbookEntry, type SaveTickOptions } from '@boardsesh/board-react';
 import { MIN_ATTEMPT_COUNT } from '@boardsesh/play-view';
 
-// The one save path every mobile tick takes. The Log ascent sheet's behaviour on
-// top of it (labels, tries control, reset after save) is covered by
-// use-quick-tick-form.test.tsx; this file pins the contract the later callers
-// (the workout player's one-tap buttons) build on: what reaches the mutation,
-// the order of the side effects after a save, and the error copy.
-
+// The save contract shared by Quick Tick and one-tap workout logging.
 const CLIMB_UUID = 'climb-1';
 const ANGLE = 40;
 const NOW_MS = 1_760_000_000_000;
@@ -173,13 +168,7 @@ vi.mock('../../privacy/use-publication-audience', () => ({
   }),
 }));
 
-import {
-  useTickSaver,
-  useHasPriorTickHistory,
-  isFirstAscentTick,
-  type TickSaveFields,
-  type UseTickSaverInput,
-} from '../use-tick-saver';
+import { useTickSaver, useHasPriorTickHistory, type TickSaveFields, type UseTickSaverInput } from '../use-tick-saver';
 import { track } from '../../../lib/analytics';
 import { hapticError } from '../../../lib/haptics';
 import {
@@ -309,9 +298,8 @@ describe('useTickSaver save input', () => {
   it('sends the climb, the fields, the session and the board in one tick', () => {
     const { result } = renderSaver();
 
-    expect(result.current.save(fields({ quality: 3, difficulty: 18, comment: 'heel hook', isMirror: true }))).toBe(
-      true,
-    );
+    const tick = fields({ quality: 3, difficulty: 18, comment: 'heel hook', isMirror: true, qualityEdited: true });
+    expect(result.current.save(tick)).toBe(true);
 
     expect(saveMock.mutateAsync).toHaveBeenCalledTimes(1);
     expect(sentInput()).toEqual({
@@ -322,6 +310,9 @@ describe('useTickSaver save input', () => {
       attemptCount: 2,
       quality: 3,
       difficulty: 18,
+      qualityEdited: true,
+      difficultyEdited: false,
+      opinionAt: expect.any(String),
       isBenchmark: false,
       baseAscensionistCount: undefined,
       comment: 'heel hook',
@@ -1101,6 +1092,13 @@ describe('useTickSaver when a save fails', () => {
     expect(onFailed).toHaveBeenCalledWith('mobile.logAscent.climbDeletedMessage');
   });
 
+  it('uses the first send hint when the grade shown before saving was stale', () => {
+    const { onFailed } = failWith({
+      extensions: { code: 'BAD_USER_INPUT', reason: 'SPRAY_CLIMB_GRADE_REQUIRED' },
+    });
+    expect(onFailed).toHaveBeenCalledWith('mobile.tick.firstAscent');
+  });
+
   it('falls back to the catalog message when the failure carries none', () => {
     const { onFailed } = failWith(new Error(''));
 
@@ -1167,15 +1165,6 @@ describe('useHasPriorTickHistory', () => {
     rerender({ climbUuid: 'climb-2' });
 
     expect(board.getLogbook.mock.calls).toEqual([[[CLIMB_UUID]], [['climb-2']]]);
-  });
-});
-
-describe('isFirstAscentTick', () => {
-  it('is a spray climb nobody has sent', () => {
-    expect(isFirstAscentTick('spray', 0)).toBe(true);
-    expect(isFirstAscentTick('spray', 1)).toBe(false);
-    expect(isFirstAscentTick('kilter', 0)).toBe(false);
-    expect(isFirstAscentTick(undefined, 0)).toBe(false);
   });
 });
 

@@ -137,6 +137,24 @@ describe('SignInMethodsSection', () => {
     ).toBeTruthy();
   });
 
+  it('keeps the provider visible without offering first-password setup during inbox recovery', async () => {
+    routes({
+      methods: [
+        [
+          200,
+          methods({
+            passwordUsable: false,
+            providers: [{ methodId: 'c'.repeat(64), provider: 'apple', usable: true, canUnlink: false }],
+            reauthentication: { password: false, google: false, apple: false },
+          }),
+        ],
+      ],
+    });
+    render(<SignInMethodsSection hidePassword />);
+    expect(await screen.findByLabelText('Disconnect Apple')).toBeTruthy();
+    expect(screen.queryByText('Set a password')).toBeNull();
+  });
+
   it('sends an Apple-only account to set a password first', async () => {
     routes({
       methods: [

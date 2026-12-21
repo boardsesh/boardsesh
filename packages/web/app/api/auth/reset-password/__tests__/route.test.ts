@@ -31,17 +31,17 @@ vi.mock('drizzle-orm', () => ({
   isNull: (column: unknown) => ({ isNull: column }),
 }));
 
-const lookup = vi.hoisted(() => ({ stored: [] as StoredAccount[] }));
+const lookup = vi.hoisted(() => ({ stored: [] as StoredAccount[], proof: vi.fn() }));
 vi.mock('@boardsesh/db/queries/account-email', async () => {
   const { fakeAccountEmailLookup } = await import('@/app/test-utils/account-email-lookup');
-  return fakeAccountEmailLookup(() => lookup.stored);
+  return { ...fakeAccountEmailLookup(() => lookup.stored), recordAccountEmailProof: lookup.proof };
 });
 
 const mockTokenLimit = vi.fn();
 const mockTxCredentialsLimit = vi.fn();
 const mockTxUpdateWhere = vi.fn().mockResolvedValue(undefined);
 const mockTxUserUpdateWhere = vi.fn().mockResolvedValue(undefined);
-const mockTxTokenDeleteWhere = vi.fn().mockResolvedValue(undefined);
+const mockTxTokenDeleteWhere = vi.fn().mockReturnValue({ returning: async () => [{ expires: new Date() }] });
 const mockTxInsertValues = vi.fn().mockResolvedValue(undefined);
 const mockDeleteWhere = vi.fn().mockResolvedValue(undefined);
 const mockDelete = vi.fn((_table?: unknown) => ({ where: mockDeleteWhere }));
@@ -56,7 +56,7 @@ const mockTransaction = vi.fn(async (fn: (tx: unknown) => Promise<void>) => {
     insert: () => ({ values: mockTxInsertValues }),
     delete: () => ({ where: mockTxTokenDeleteWhere }),
   };
-  await fn(tx);
+  return fn(tx);
 });
 
 const mockSelect = vi.fn((_selection?: Record<string, unknown>) => ({
@@ -197,6 +197,40 @@ describe('POST /api/auth/reset-password', () => {
     expect(mockHash).not.toHaveBeenCalled();
     expect(mockTransaction).not.toHaveBeenCalled();
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    'records reset proof only if the token still exists under the user lock (%s)',
+    async (live) => {
+      vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+      try {
+        const rows = [{ expires: new Date(Date.now() + 60_000) }];
+        mockTokenLimit.mockResolvedValueOnce(rows);
+        mockTxTokenDeleteWhere.mockReturnValueOnce({ returning: async () => (live ? rows : []) });
+        const response = await POST(createRequest(limitedSubmission));
+        expect(response.status).toBe(live ? 200 : 400);
+        expect(lookup.proof).toHaveBeenCalledTimes(live ? 1 : 0);
+        expect(mockTxUpdateWhere).toHaveBeenCalledTimes(live ? 1 : 0);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
+  it('rejects a reset if the account changes address during password hashing', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    try {
+      mockTokenLimit.mockResolvedValueOnce([{ expires: new Date(Date.now() + 60_000) }]);
+      mockHash.mockImplementationOnce(async () => {
+        lookup.stored = [{ id: 'user-1', email: 'replacement@example.com' }];
+        return 'hashed-password';
+      });
+      expect((await POST(createRequest(limitedSubmission))).status).toBe(400);
+      expect(lookup.proof).not.toHaveBeenCalled();
+      expect(mockTxUpdateWhere).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('resets password successfully', async () => {

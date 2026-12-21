@@ -182,7 +182,7 @@ describe('getTicksLocal', () => {
     expect(response?.ticks.map((tick) => tick.uuid)).toEqual(['newest', 'oldest']);
     expect(response?.ticks[0].climbedAt).toBe('2026-10-02T16:00:00+02:00');
     expect(reads).toHaveBeenCalledTimes(3);
-    expect(reads.mock.calls.map(([, params]) => (Array.isArray(params) ? params.length : 0))).toEqual([402, 402, 7]);
+    expect(reads.mock.calls.map(([, params]) => (Array.isArray(params) ? params.length : 0))).toEqual([403, 403, 8]);
   });
 
   it('returns an empty GraphQL answer only when the owner and completeness gates pass', async () => {

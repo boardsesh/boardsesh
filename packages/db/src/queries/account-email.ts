@@ -106,3 +106,16 @@ export async function lockAccountEmailSnapshot(
     .for('update');
   return current?.email === snapshot.email;
 }
+export * from './account-email-proof';
+
+/**
+ * Before normalization finishes, a new identity must account for stored
+ * whitespace and JS/SQL case differences as well as indexed exact matches.
+ * Call under the normalized email key lock and do not log the candidates.
+ */
+export async function registrationEmailHolders(transaction: AccountEmailReader, normalizedEmail: string) {
+  const candidates = await transaction
+    .select({ id: users.id, email: users.email, emailVerified: users.emailVerified, createdAt: users.createdAt })
+    .from(users);
+  return candidates.filter((candidate) => normalizeAccountEmail(candidate.email) === normalizedEmail);
+}

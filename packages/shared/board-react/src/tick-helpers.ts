@@ -1,10 +1,11 @@
-import type { TickReportingTimeInput } from '@boardsesh/shared-schema';
+import type { TickOpinionIntent, TickReportingTimeInput } from '@boardsesh/shared-schema';
 import type { LogbookEntry, TickStatus } from './logbook-keys';
 
-// Options for saving a tick. `quality` / `difficulty` accept `null` so call
-// sites can pass an explicit "no rating" without juggling undefined — both
-// the optimistic cache entry and the GraphQL input treat null as absent.
-export type SaveTickOptions = {
+// Keep raw tick values separate from field intent. An explicitly edited null
+// withdraws an opinion. An untouched null leaves it alone.
+export type SaveTickOptions = TickOpinionIntent & {
+  /** Local-only. Preserve untouched decisions in the optimistic logbook. */
+  priorOpinion?: LogbookEntry['currentOpinion'];
   privacy?: { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number };
   climbUuid: string;
   angle: number;

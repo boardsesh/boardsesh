@@ -95,6 +95,7 @@ import {
 import { createSprayWallDeletedSink, sprayWallPhotoSink } from './spray-photo-sink';
 import { holdIndexSyncOptions } from './hold-index-parser';
 import { acknowledgeClimbWrite } from './acknowledge-climb-write';
+import { acknowledgeTickWrite } from './mirror-written-tick';
 import { resolveSprayWallCapability } from './opened-spray-wall-pins';
 import { getDownloadRequest, getDownloadRequests, requestDownload, transitionDownload } from './download-lifecycle';
 import { isDownloadRemovalPending } from './download-removal';
@@ -826,9 +827,8 @@ export function drainMutationQueue(
   db: OfflineDatabase,
   queryClient: QueryClient,
   graphqlFetch: GraphQLFetch,
-  // The owner check is not a caller's choice: every mobile drain sends with the
-  // token in SecureStore, so every one compares the stamp against that token.
-  options?: Partial<Omit<DrainOptions, 'getSignedInUserId'>>,
+  // All mobile drains check the stamp against the token in SecureStore.
+  options?: Partial<Omit<DrainOptions, 'getSignedInUserId' | 'isAccountCurrent'>>,
 ): Promise<void> {
   const sourceGeneration = captureAuthCredentialGeneration();
   return runDiagnosticOperation('data', 'sync.outbox', async () =>
@@ -836,12 +836,11 @@ export function drainMutationQueue(
       ...options,
       beforeMutationAcknowledged: async (mutation, fetch) => {
         await acknowledgeClimbWrite(db, mutation, fetch);
+        await acknowledgeTickWrite(db, mutation, fetch, sourceGeneration, readSignedInUserIdOrNull);
         await options?.beforeMutationAcknowledged?.(mutation, fetch);
       },
       isOnline: options?.isOnline ?? isOnline,
-      // Whose account the server will file these sends under (#6824). The token
-      // the HTTP client attaches, read the same way, so the check and the send
-      // cannot disagree about who is signed in.
+      isAccountCurrent: () => isAuthCredentialGenerationCurrent(sourceGeneration),
       getSignedInUserId: readSignedInUserId,
       onOutboxOwnerRefused: (reason) => {
         try {

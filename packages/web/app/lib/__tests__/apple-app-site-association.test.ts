@@ -102,6 +102,8 @@ describe('apple-app-site-association paths', () => {
   });
 
   it('keeps the NextAuth error page in the browser, with or without locale', () => {
+    expect(opensInApp(paths, '/auth/confirm-email')).toBe(false);
+    expect(opensInApp(paths, '/auth/confirm-first-password')).toBe(false);
     expect(opensInApp(paths, '/auth/error?error=Configuration')).toBe(false);
     for (const locale of nonDefaultLocales) {
       expect(opensInApp(paths, `/${locale}/auth/error`)).toBe(false);
@@ -236,6 +238,18 @@ describe('apple-app-site-association paths', () => {
       'NOT /de/auth/error',
       'NOT /it/auth/error',
       'NOT /zh-CN/auth/error',
+      'NOT /auth/confirm-email',
+      'NOT /es/auth/confirm-email',
+      'NOT /fr/auth/confirm-email',
+      'NOT /de/auth/confirm-email',
+      'NOT /it/auth/confirm-email',
+      'NOT /zh-CN/auth/confirm-email',
+      'NOT /auth/confirm-first-password',
+      'NOT /es/auth/confirm-first-password',
+      'NOT /fr/auth/confirm-first-password',
+      'NOT /de/auth/confirm-first-password',
+      'NOT /it/auth/confirm-first-password',
+      'NOT /zh-CN/auth/confirm-first-password',
       'NOT /apps',
       'NOT /es/apps',
       'NOT /fr/apps',

@@ -56,7 +56,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
   const surfaces = useLogbookFilterSurfaces({ userId, filters, isPinned, changeFilters: logbookFilters.changeFilters });
   const logbookFeed = useLogbookFeed({ userId, filters, sort, name, today, hydrated, sessionHeaders: true });
   const isFiltered = countLogbookFilters(filters, name) > 0;
-  const { renderItem, overlays, entryHandlers, fontScale } = useLogbookList({
+  const { renderItem, overlays, entryHandlers, fontScale, gradeRecovery } = useLogbookList({
     userId,
     viewerIsOwner: own,
     logbookFilters,
@@ -88,6 +88,7 @@ export function LogbookScreenBody({ userId, own, preset }: LogbookScreenBodyProp
 
   const controls = (
     <LogbookControls
+      gradeRecovery={gradeRecovery}
       heading={false}
       topInset={0}
       searchInBar

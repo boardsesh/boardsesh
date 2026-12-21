@@ -1,5 +1,7 @@
 'use client';
 
+import { useEmailVerification } from '@/app/components/auth/email-verification-prompt';
+
 import React, { useEffect, useId, useState } from 'react';
 import MuiDivider from '@mui/material/Divider';
 import MuiLink from '@mui/material/Link';
@@ -80,6 +82,7 @@ function PartnerSignInForm({ view }: { view: SignInFormView }) {
   const { t } = useTranslation('oauth');
   const { t: tAuth } = useTranslation('auth');
   const formId = useId();
+  const verification = useEmailVerification();
   // Signing in again is usually as the same climber, so start from their email.
   const [values, setValues] = useState<LoginValues>(() => ({
     ...initialLoginValues,
@@ -115,6 +118,11 @@ function PartnerSignInForm({ view }: { view: SignInFormView }) {
     setSubmitting(true);
     try {
       const result = await signIn('credentials', { email: values.email, password: values.password, redirect: false });
+      if (verification.intercept(result, values.email)) {
+        setValues(initialLoginValues);
+        setSubmitting(false);
+        return;
+      }
       if (result?.ok && !result.error) {
         // A full load, so the page's server half sees the new cookie and sends
         // the browser back to authorize. Keep the button busy until it leaves.
@@ -131,6 +139,11 @@ function PartnerSignInForm({ view }: { view: SignInFormView }) {
     }
     setSubmitting(false);
   };
+
+  const prompt = verification.prompt((email) => setValues({ ...initialLoginValues, email }));
+  if (prompt) {
+    return prompt;
+  }
 
   return (
     <Stack spacing={3}>

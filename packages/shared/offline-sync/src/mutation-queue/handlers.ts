@@ -50,6 +50,11 @@ export const UPDATE_TICK_INPUT_FIELDS = [
   'attemptCount',
   'quality',
   'difficulty',
+  'qualityEdited',
+  'difficultyEdited',
+  'opinionAt',
+  'qualityOpinionAt',
+  'opinionAngle',
   'isBenchmark',
   'comment',
   'climbedAt',
@@ -75,8 +80,9 @@ export const UPDATE_TICK_INPUT_FIELDS = [
  * precision; the original climbedAt still saves correctly on an older server.
  */
 const DROPPABLE_INPUT_FIELDS: Record<string, readonly string[]> = {
-  SaveTick: ['climbRevision', 'reportingTime'],
-  UpdateTick: ['reportingTime'],
+  // Older servers store the raw tick fields even if they cannot update a vote.
+  SaveTick: ['climbRevision', 'reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt', 'qualityOpinionAt'],
+  UpdateTick: ['reportingTime', 'qualityEdited', 'difficultyEdited', 'opinionAt', 'qualityOpinionAt'],
 };
 
 /**
@@ -101,6 +107,14 @@ function withoutRejectedInputFields(
   const trimmedInput: Record<string, unknown> = { ...(input as Record<string, unknown>) };
   for (const field of rejected) {
     delete trimmedInput[field];
+  }
+  if (rejected.includes('qualityEdited') && rejected.includes('difficultyEdited')) {
+    delete trimmedInput.opinionAngle;
+  }
+  if (rejected.includes('qualityOpinionAt') && !rejected.includes('qualityEdited')) {
+    // An older server understands only one decision time. Keep the tick's
+    // historical stars without casting them as a new vote at grade-edit time.
+    trimmedInput.qualityEdited = false;
   }
   return { ...variables, input: trimmedInput };
 }
@@ -150,6 +164,14 @@ function buildDispatch(mutation: PendingMutation): MutationDispatch {
           for (const field of UPDATE_TICK_INPUT_FIELDS) {
             if (payload[field] !== undefined) {
               updateInput[field] = payload[field];
+            }
+          }
+          // The outbox needs an angle to route local votes. Only a move
+          // changes the server angle, which another device may have edited.
+          if (payload.previousAngle === payload.angle) {
+            delete updateInput.angle;
+            if (payload.qualityEdited || payload.difficultyEdited) {
+              updateInput.opinionAngle ??= payload.angle;
             }
           }
           return {

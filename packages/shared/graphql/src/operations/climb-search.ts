@@ -30,6 +30,7 @@ const CLIMB_SEARCH_FIELDS = `
   statsAngle
   ascensionist_count
   difficulty
+  myDifficulty
   quality_average
   stars
   difficulty_error
