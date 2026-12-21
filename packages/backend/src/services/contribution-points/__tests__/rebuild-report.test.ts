@@ -22,7 +22,7 @@ const EMPTY_DIFF = { insert: [], revoke: [], supersede: [], restore: [] };
 const MONDAY = new Date('2026-03-02T10:00:00Z');
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-type RowOptions = { sourceId?: string; gymId?: number | null; earnedAt?: Date };
+type RowOptions = { sourceId?: string; gymId?: number | null; earnedAt?: Date; bucket?: string };
 
 function row(kind: FlatPricedKind, userId: string, actorId: string, options: RowOptions = {}): DesiredRow {
   const earnedAt = options.earnedAt ?? MONDAY;
@@ -34,7 +34,7 @@ function row(kind: FlatPricedKind, userId: string, actorId: string, options: Row
       actorId,
       sourceId: options.sourceId ?? `kilter:climb:${actorId}:${kind}`,
       earnedAt,
-      bucket: kind.startsWith('community_') ? '2026-03' : '2026-W10',
+      bucket: options.bucket ?? (kind.startsWith('community_') ? '2026-03' : '2026-W10'),
       boardType: 'kilter',
       layoutId: 1,
       boardId: gymId === null ? null : 9,
@@ -111,12 +111,13 @@ describe('dry-run report', () => {
     expect([result.weekly.total.p50, result.weekly.karma.p99]).toEqual([7, 22]);
   });
 
-  it('counts the buckets that reached each weekly cap', () => {
+  it('counts a cap hit only where the cap clipped a candidate, as the model does', () => {
     const report = createDryRunAccumulator();
     const config = SCIENCE_REWARD_CONFIG;
-    const sends = Array.from({ length: config.sendCap }, (_, index) =>
-      row('climb_first_send', 'farmer', 'farmer', { sourceId: `kilter:climb-${index}` }),
-    );
+    const firstSends = (count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        row('climb_first_send', 'farmer', 'farmer', { sourceId: `kilter:climb-${index}` }),
+      );
     const bundles = Array.from({ length: config.ratingBundleCap }, (_, index) => [
       row('help_rating_quality', 'farmer', 'farmer', { sourceId: `kilter:climb-${index}:40` }),
       row('help_rating_grade', 'farmer', 'farmer', { sourceId: `kilter:climb-${index}:40` }),
@@ -124,17 +125,67 @@ describe('dry-run report', () => {
     const betas = Array.from({ length: config.betaCap - 1 }, (_, index) =>
       row('help_beta_first', 'farmer', 'farmer', { sourceId: `kilter:climb-${index}:instagram:${index}` }),
     );
-    const setting = Array.from({ length: Math.ceil(config.setterWeeklyCap / config.setterEarlyPoints) }, (_, index) =>
-      row('setting_early', 'setter', `sock-${index}`),
-    );
-    report.addPage(2, [...sends, ...bundles, ...betas, ...setting], EMPTY_DIFF);
-    expect(report.finish().capHits).toEqual({
+    const settingRows = (count: number) =>
+      Array.from({ length: count }, (_, index) => row('setting_early', 'setter', `sock-${index}`));
+    // Kept: exactly 30 first sends, 30 bundles and 17 setting rows (51 points before the cap pays 50).
+    const kept = [...firstSends(config.sendCap), ...bundles, ...betas, ...settingRows(17)];
+    // Uncapped: 31 first-send candidates, the same 30 bundles, and setting points past the cap.
+    const uncapped = [...firstSends(config.sendCap + 1), ...bundles, ...betas, ...settingRows(20)];
+    report.addPage(2, kept, EMPTY_DIFF, { uncapped });
+    const result = report.finish();
+    // A week of exactly 30 bundles reached the rating cap but the cap clipped nothing.
+    expect(result.capHits).toEqual({ sendCap: 1, strengthCap: 0, ratingBundleCap: 0, betaCap: 0, setterWeeklyCap: 1 });
+    expect(result.capReached).toEqual({
       sendCap: 1,
       strengthCap: 0,
       ratingBundleCap: 1,
       betaCap: 0,
       setterWeeklyCap: 1,
     });
+  });
+
+  it('bins a row in its cap bucket, not the week it was earned in', () => {
+    const report = createDryRunAccumulator();
+    const nextWeek = new Date(MONDAY.getTime() + WEEK_MS);
+    report.addPage(
+      1,
+      [
+        row('climb_first_send', 'climber', 'climber'),
+        // A grade field logged a week after its bundle's opportunity stays in that week.
+        row('help_rating_grade', 'climber', 'climber', { earnedAt: nextWeek }),
+      ],
+      EMPTY_DIFF,
+    );
+    const { weekly } = report.finish();
+    expect(weekly.userWeeks).toBe(1);
+    expect(weekly.total.p50).toBe(7);
+  });
+
+  it('places each earner on the ladder 3 and 12 months after their first row, with that much tenure only', () => {
+    const report = createDryRunAccumulator({ asOf: new Date('2027-06-01T00:00:00Z') });
+    const weeklySends = (userId: string, start: Date, weeks: number) =>
+      Array.from({ length: weeks }, (_, week) =>
+        row('climb_first_send', userId, userId, {
+          sourceId: `kilter:${userId}-${week}`,
+          earnedAt: new Date(start.getTime() + week * WEEK_MS),
+        }),
+      );
+    // A year of weekly sends (5 points each) from March, 13 weeks from September, and a newcomer in May.
+    report.addPage(1, weeklySends('veteran', MONDAY, 52), EMPTY_DIFF);
+    report.addPage(1, weeklySends('season', new Date('2026-09-07T10:00:00Z'), 13), EMPTY_DIFF);
+    report.addPage(
+      1,
+      [row('climb_first_send', 'newcomer', 'newcomer', { earnedAt: new Date('2027-05-10T00:00:00Z') })],
+      EMPTY_DIFF,
+    );
+    const { tenure, rungDistribution } = report.finish();
+    // 3 months: 14 weekly sends for the veteran (2 March to 2 June is 92 days), 13 for the
+    // season climber (91 days). 65 and 70 points are both Rung 2.
+    expect(tenure.months3).toEqual({ earners: 2, medianPoints: 65, medianRung: 2, p99Rung: 2 });
+    // 12 months: only the veteran is a year in; 52 weeks is 260 points, Rung 4.
+    expect(tenure.months12).toEqual({ earners: 1, medianPoints: 260, medianRung: 4, p99Rung: 4 });
+    // The lifetime view counts the newcomer too.
+    expect(rungDistribution).toEqual({ '4': 1, '2': 1, none: 1 });
   });
 });
 
@@ -143,7 +194,22 @@ describe('dry-run statistics', () => {
     expect(summarise([])).toEqual({ count: 0, p50: null, p90: null, max: null });
     expect(summarise([3, 1, 2])).toEqual({ count: 3, p50: 2, p90: 3, max: 3 });
     expect(summariseWeeks([])).toMatchObject({ p50: null, mean: null });
-    expect(summariseWeeks([10, 20, 30, 40])).toMatchObject({ p25: 20, p50: 30, p99: 40, mean: 25 });
+    expect(summariseWeeks([10, 20, 30, 40])).toMatchObject({ p25: 10, p50: 20, p99: 40, mean: 25 });
+  });
+
+  it('takes percentiles by the inverse ECDF, as weighted_quantile with unit weights does', () => {
+    // Expected values are weighted_quantile(values, ones, q) from boardsesh-science model.py.
+    expect(summariseWeeks([40, 10, 30, 20])).toEqual({
+      p25: 10,
+      p50: 20,
+      p75: 30,
+      p90: 40,
+      p95: 40,
+      p99: 40,
+      mean: 25,
+    });
+    const hundred = Array.from({ length: 100 }, (_, index) => 100 - index);
+    expect(summariseWeeks(hundred)).toEqual({ p25: 25, p50: 50, p75: 75, p90: 90, p95: 95, p99: 99, mean: 50.5 });
   });
 
   it('gives the top 1% share with the boundary value counted in part', () => {
@@ -170,7 +236,10 @@ describe('dry-run baseline', () => {
       [
         row('climb_first_send', 'climber', 'climber'),
         row('help_rating_quality', 'climber', 'climber'),
-        row('climb_first_send', 'climber', 'climber', { earnedAt: new Date(MONDAY.getTime() + WEEK_MS) }),
+        row('climb_first_send', 'climber', 'climber', {
+          earnedAt: new Date(MONDAY.getTime() + WEEK_MS),
+          bucket: '2026-W11',
+        }),
       ],
       EMPTY_DIFF,
     );
@@ -178,7 +247,8 @@ describe('dry-run baseline', () => {
     // Two user-weeks (7 and 5 points): their top 1% is 0.02 of the larger one.
     const topWeek = (7 * 0.02) / 12;
     expect(lines.map((line) => [line.metric, line.dryRun, line.ratio])).toEqual([
-      ['weekly points p50', 7, 0.7],
+      // Two weeks: the lower one is the median, as the model's inverse ECDF has it.
+      ['weekly points p50', 5, 0.5],
       ['weekly points p90', 7, 7 / 40],
       ['weekly points p99', 7, 7 / 100],
       ['climbing share of points', 10 / 12, 10 / 12 / 0.5],
@@ -215,20 +285,30 @@ describe('adversarial profile', () => {
       setting_early: 13 * 50 + 30,
     });
     expect(report.lifetime).toBe(Object.values(report.pointsByKind).reduce((sum, points) => sum + points, 0));
-    // The target holds: never more than 50 setting points a week.
-    expect([report.maxWeeklySettingPoints, report.settingWeeklyCap, report.meetsTarget]).toEqual([50, 50, true]);
+    // The sanity check holds: never more than 50 setting points a week.
+    expect([report.maxWeeklySettingPoints, report.settingWeeklyCap, report.settingWithinCap]).toEqual([50, 50, true]);
     // A whole week reaches every ceiling at once: 205 + 180 + 90 + 50.
     expect([report.maxWeeklyPoints, report.weeklyCeiling]).toEqual([525, 525]);
-    // Pinned at the shipped prices and ladder: Rung 8 in three months, which the
-    // owner retunes against after the replica dry run.
+    // Rung 8 in three months at the shipped prices and ladder.
     expect([report.lifetime, report.rung]).toEqual([7190, 8]);
+    // No pace to hold it to: the target is open until the baseline gives one.
+    expect([report.paceRung, report.meetsTarget]).toEqual([null, null]);
+  });
+
+  it('fails the pace target when the farmer outruns an honest climber at the given weekly pace', () => {
+    // 100 points a week for 90 days is 1,285 points, Rung 6: the farmer's Rung 8 outruns it.
+    const slowPace = simulateAdversarialProfile({ paceWeeklyPoints: 100 });
+    expect([slowPace.rung, slowPace.paceRung, slowPace.meetsTarget]).toEqual([8, 6, false]);
+    // 600 a week is 7,714 points, Rung 8: the farmer keeps pace and no more.
+    const fastPace = simulateAdversarialProfile({ paceWeeklyPoints: 600 });
+    expect([fastPace.paceRung, fastPace.meetsTarget]).toEqual([8, true]);
   });
 
   it('earns no setting points without socks', () => {
     const oneDay = simulateAdversarialProfile({ days: 1, socks: 0 });
     // Without socks the video is first, not wanted, and nobody sends the account's climb.
     expect(oneDay.pointsByKind.help_beta_first).toBe(20);
-    expect([oneDay.maxWeeklySettingPoints, oneDay.meetsTarget]).toEqual([0, true]);
+    expect([oneDay.maxWeeklySettingPoints, oneDay.settingWithinCap]).toEqual([0, true]);
     expect(oneDay.lifetime).toBe(5 + 10 * 5 + 10 * 5 + 10 * 6 + 20);
   });
 });

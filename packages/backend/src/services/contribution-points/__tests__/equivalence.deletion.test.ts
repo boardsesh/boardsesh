@@ -118,7 +118,8 @@ describe('contribution points rebuild equals incremental: account deletion', () 
     async () => {
       const script = seededScript(SCRIPT_SEED);
       expect(script.length).toBeGreaterThanOrEqual(195);
-      expect(new Set(script.map((action) => action.kind)).size).toBe(15);
+      // Every action kind but the fixed `veto`: the script vetoes whatever is live instead (`vetoLive`).
+      expect(new Set(script.map((action) => action.kind)).size).toBe(18);
       const plainRunner = createScriptRunner();
       for (const [index, action] of script.entries()) {
         await plainRunner.run(action);

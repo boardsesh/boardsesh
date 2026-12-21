@@ -11,10 +11,16 @@
  */
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { climbProposals } from '@boardsesh/db/schema';
-import { boardClimbGrades, boardClimbs, boardseshTicks } from '@boardsesh/db/schema';
+import {
+  boardClimbAliases,
+  boardClimbGrades,
+  boardClimbs,
+  boardseshTicks,
+  contributionPoints,
+} from '@boardsesh/db/schema';
 import { upsertBetaLinks } from '@boardsesh/aurora-sync/sync';
 import type { ContributionKind } from '@boardsesh/contribution-points';
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { db, type Database } from '../../../../db/client';
 import { climbMutations } from '../../../../graphql/resolvers/climbs/mutations';
 import { applyProposalEffect, revertProposalEffect } from '../../../../graphql/resolvers/social/proposals/effects';
@@ -60,10 +66,21 @@ export type ScriptAction =
   | { kind: 'auroraBeta'; climbUuid: string; link: string; createdAt: string }
   /** A send the Aurora sync imported, climbed this long before it arrived. It only blocks first sends. */
   | { kind: 'importedSend'; label: string; userId: string; climbUuid: string; climbedAgoMs: number }
+  /** The Aurora sync deleting an imported send. */
+  | { kind: 'deleteImport'; label: string }
+  /** The Aurora sync moving an imported send to another climb, as a re-matched upstream climb does. */
+  | { kind: 'repointImport'; label: string; climbUuid: string }
+  /** An alias row written or re-pointed (`board_climb_aliases`), as the catalogue sync does. */
+  | { kind: 'alias'; aliasUuid: string; canonicalUuid: string }
   /** The nightly crowd grade at a climb-angle, or its removal (`null`). */
   | { kind: 'grade'; climbUuid: string; angle?: number; localGrade: number | null }
   /** An admin veto of one ledger row identity. */
   | { kind: 'veto'; earnerId: string; contributionKind: ContributionKind; sourceId: string }
+  /**
+   * An admin veto of a row live when the step runs: the `pick`-th (modulo) of
+   * that kind's live rows in (earner, source) order. Nothing when none is live.
+   */
+  | { kind: 'vetoLive'; contributionKind: ContributionKind; pick: number }
   | { kind: 'deleteAccount'; userId: string }
   | { kind: 'wait'; ms: number };
 
@@ -252,6 +269,36 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
         });
         return;
       }
+      case 'deleteImport': {
+        const tick = tickOf(action.label);
+        await db.delete(boardseshTicks).where(eq(boardseshTicks.uuid, tick.uuid));
+        deletedTickUuids.add(tick.uuid);
+        return;
+      }
+      case 'repointImport': {
+        const tick = tickOf(action.label);
+        await db
+          .update(boardseshTicks)
+          .set({ climbUuid: action.climbUuid, updatedAt: new Date().toISOString() })
+          .where(eq(boardseshTicks.uuid, tick.uuid));
+        ticks.set(action.label, { ...tick, climbUuid: action.climbUuid });
+        return;
+      }
+      case 'alias': {
+        await db
+          .insert(boardClimbAliases)
+          .values({
+            boardType: EQ_BOARD,
+            aliasUuid: action.aliasUuid,
+            canonicalUuid: action.canonicalUuid,
+            source: 'eq',
+          })
+          .onConflictDoUpdate({
+            target: [boardClimbAliases.boardType, boardClimbAliases.aliasUuid],
+            set: { canonicalUuid: action.canonicalUuid, lastSeenAt: new Date() },
+          });
+        return;
+      }
       case 'grade': {
         const angle = action.angle ?? EQ_ANGLE;
         if (action.localGrade === null) {
@@ -292,6 +339,25 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
           adminId: 'eq-admin',
         };
         await db.transaction((tx) => revokeContribution(tx, revocation));
+        return;
+      }
+      case 'vetoLive': {
+        const live = await db
+          .select({ userId: contributionPoints.userId, sourceId: contributionPoints.sourceId })
+          .from(contributionPoints)
+          .where(and(eq(contributionPoints.kind, action.contributionKind), isNull(contributionPoints.revokedAt)))
+          .orderBy(asc(contributionPoints.userId), asc(contributionPoints.sourceId));
+        const target = live[action.pick % Math.max(1, live.length)];
+        if (target) {
+          const revocation = {
+            userId: target.userId,
+            kind: action.contributionKind,
+            sourceId: target.sourceId,
+            reason: 'equivalence script',
+            adminId: 'eq-admin',
+          };
+          await db.transaction((tx) => revokeContribution(tx, revocation));
+        }
         return;
       }
       case 'deleteAccount': {

@@ -3,8 +3,8 @@
  * script of every action kind, drawn by weight from a seed, so a failing run
  * can be replayed from its seed.
  */
-import { climbSourceId } from '@boardsesh/contribution-points';
-import { EQ_BOARD, EQ_CLIMBS, EQ_SETTER_OF, EQ_USERS } from '../harness';
+import type { ContributionKind } from '@boardsesh/contribution-points';
+import { EQ_ALIAS_CLIMBS, EQ_CATALOG_CLIMB, EQ_CLIMBS, EQ_SETTER_OF, EQ_USERS } from '../harness';
 import type { ScriptAction, TickStatus } from './actions';
 
 const MINUTE_MS = 60_000;
@@ -23,20 +23,44 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-type ScriptTickState = { label: string; userId: string; climbUuid: string; betas: string[] };
+type ScriptTickState = { label: string; userId: string; climbUuid: string; betas: string[]; imported: boolean };
+
+/** Sends and imports land on the Boardsesh climbs, the catalogue climb and the two alias climbs. */
+const SEND_CLIMBS = [...EQ_CLIMBS, EQ_CATALOG_CLIMB, ...EQ_ALIAS_CLIMBS];
+/** A moderator can hide any listed climb, Boardsesh-set or not. */
+const HIDE_CLIMBS = [...EQ_CLIMBS, EQ_CATALOG_CLIMB];
+const [ALIAS_A, ALIAS_X] = EQ_ALIAS_CLIMBS;
+/** Where `eq-alias-x` can point: two hops up from `eq-alias-a`. Never back at `a`, so no cycle. */
+const ALIAS_X_TARGETS = [EQ_CLIMBS[0], EQ_CLIMBS[1], EQ_CATALOG_CLIMB];
+/** A veto per live kind family, including the kinds a later fact can move (beta and setting). */
+const VETO_KINDS: readonly ContributionKind[] = [
+  'climb_participation',
+  'climb_first_send',
+  'climb_strength',
+  'help_rating_quality',
+  'help_rating_grade_scarce',
+  'help_beta_first',
+  'help_beta_alternative',
+  'setting_early',
+  'setting_later',
+];
 
 /**
- * About `length` valid actions over the six climbers and four climbs, ending
- * with two account deletions: a sender and a setter. Every kind of action is
- * drawn by weight; bursts (8 sends in 80 s) and offline drains (back-dated
- * sends saved together, some with a day only) come as runs. Imported sends,
- * grade changes and vetoes move first sends, strength and setter ranks.
+ * About `length` valid actions over the six climbers and seven climbs (four
+ * Boardsesh-set, one catalogue, two that become aliases), ending with two
+ * account deletions: a sender and a setter. Every kind of action is drawn by
+ * weight; bursts (8 sends in 80 s) and offline drains (back-dated sends saved
+ * together, some with a day only) come as runs. Imported sends and their
+ * deletes and re-points, alias re-points two hops up, grade changes and
+ * vetoes of every live kind move first sends, strength and setter ranks.
  */
 export function seededScript(seed: number, length = 200): ScriptAction[] {
   const random = seededRandom(seed);
   const pick = <Item>(items: readonly Item[]): Item => items[Math.floor(random() * items.length)];
   const actions: ScriptAction[] = [];
   const liveTicks: ScriptTickState[] = [];
+  const nativeTicks = () => liveTicks.filter((tick) => !tick.imported);
+  const importedTicks = () => liveTicks.filter((tick) => tick.imported);
   const hidden = new Set<string>();
   const drafts = new Set<string>();
   const deletedUsers = new Set<string>();
@@ -46,12 +70,34 @@ export function seededScript(seed: number, length = 200): ScriptAction[] {
   const climbers = () => EQ_USERS.filter((userId) => !deletedUsers.has(userId));
   const send = (userId: string, extra: Partial<Extract<ScriptAction, { kind: 'send' }>> = {}) => {
     const label = `t${++labels}`;
-    const climbUuid = extra.climbUuid ?? pick(EQ_CLIMBS);
+    const climbUuid = extra.climbUuid ?? pick(SEND_CLIMBS);
     const status = extra.status ?? pick<TickStatus>(['send', 'send', 'flash', 'attempt']);
     const quality = pick([null, 2, 3, 4, 5]);
     actions.push({ kind: 'send', label, userId, quality, ...extra, climbUuid, status });
-    liveTicks.push({ label, userId, climbUuid, betas: [] });
+    liveTicks.push({ label, userId, climbUuid, betas: [], imported: false });
   };
+  const importSend = (userId: string) => {
+    const label = `t${++labels}`;
+    const climbUuid = pick(SEND_CLIMBS);
+    actions.push({ kind: 'importedSend', label, userId, climbUuid, climbedAgoMs: pick([DAY_MS, 30 * DAY_MS]) });
+    liveTicks.push({ label, userId, climbUuid, betas: [], imported: true });
+  };
+  const deleteTick = (tick: ScriptTickState) => {
+    liveTicks.splice(liveTicks.indexOf(tick), 1);
+    actions.push(tick.imported ? { kind: 'deleteImport', label: tick.label } : { kind: 'delete', label: tick.label });
+  };
+  const repointImport = (tick: ScriptTickState) => {
+    tick.climbUuid = pick(SEND_CLIMBS.filter((climbUuid) => climbUuid !== tick.climbUuid));
+    actions.push({ kind: 'repointImport', label: tick.label, climbUuid: tick.climbUuid });
+  };
+  const alias = () =>
+    actions.push(
+      random() < 0.4
+        ? { kind: 'alias', aliasUuid: ALIAS_A, canonicalUuid: ALIAS_X }
+        : { kind: 'alias', aliasUuid: ALIAS_X, canonicalUuid: pick(ALIAS_X_TARGETS) },
+    );
+  const vetoLive = () =>
+    actions.push({ kind: 'vetoLive', contributionKind: pick(VETO_KINDS), pick: Math.floor(random() * 1000) });
   const deleteAccount = (userId: string) => {
     actions.push({ kind: 'deleteAccount', userId });
     deletedUsers.add(userId);
@@ -60,37 +106,30 @@ export function seededScript(seed: number, length = 200): ScriptAction[] {
 
   const draws: Array<[number, () => void]> = [
     [30, () => send(pick(climbers()))],
-    [6, () => liveTicks.length > 0 && actions.push({ kind: 'replay', label: pick(liveTicks).label })],
+    [6, () => nativeTicks().length > 0 && actions.push({ kind: 'replay', label: pick(nativeTicks()).label })],
     [
       10,
       () => {
-        if (liveTicks.length === 0) {
+        if (nativeTicks().length === 0) {
           return;
         }
         const status = pick<TickStatus | undefined>([undefined, 'send', 'flash', 'attempt']);
-        actions.push({ kind: 'update', label: pick(liveTicks).label, status, quality: pick([null, 1, 3, 4, 5]) });
+        actions.push({ kind: 'update', label: pick(nativeTicks()).label, status, quality: pick([null, 1, 3, 4, 5]) });
       },
     ],
-    [
-      7,
-      () => {
-        if (liveTicks.length === 0) {
-          return;
-        }
-        const tick = liveTicks.splice(Math.floor(random() * liveTicks.length), 1)[0];
-        actions.push({ kind: 'delete', label: tick.label });
-      },
-    ],
+    [7, () => liveTicks.length > 0 && deleteTick(pick(liveTicks))],
+    [2, () => importedTicks().length > 0 && repointImport(pick(importedTicks()))],
+    [2, alias],
     [
       6,
       () =>
-        liveTicks.length > 0 &&
-        actions.push({ kind: 'tickAudience', label: pick(liveTicks).label, audience: pick(['only_me', 'public']) }),
+        nativeTicks().length > 0 &&
+        actions.push({ kind: 'tickAudience', label: pick(nativeTicks()).label, audience: pick(['only_me', 'public']) }),
     ],
     [
       3,
       () => {
-        const climbUuid = pick(EQ_CLIMBS);
+        const climbUuid = pick(HIDE_CLIMBS);
         actions.push({ kind: 'hide', climbUuid, hidden: !hidden.has(climbUuid) });
         if (hidden.has(climbUuid)) {
           hidden.delete(climbUuid);
@@ -117,7 +156,7 @@ export function seededScript(seed: number, length = 200): ScriptAction[] {
     [
       7,
       () => {
-        const withoutBeta = liveTicks.filter((tick) => tick.betas.length === 0);
+        const withoutBeta = nativeTicks().filter((tick) => tick.betas.length === 0);
         if (withoutBeta.length === 0) {
           return;
         }
@@ -130,7 +169,7 @@ export function seededScript(seed: number, length = 200): ScriptAction[] {
     [
       3,
       () => {
-        const withBeta = liveTicks.filter((tick) => tick.betas.length > 0);
+        const withBeta = nativeTicks().filter((tick) => tick.betas.length > 0);
         if (withBeta.length === 0) {
           return;
         }
@@ -153,32 +192,13 @@ export function seededScript(seed: number, length = 200): ScriptAction[] {
           createdAt: pick(['2020-01-01 00:00:00.000000', '2026-12-01 00:00:00.000000']),
         }),
     ],
-    [
-      3,
-      () =>
-        actions.push({
-          kind: 'importedSend',
-          label: `t${++labels}`,
-          userId: pick(climbers()),
-          climbUuid: pick(EQ_CLIMBS),
-          climbedAgoMs: pick([DAY_MS, 30 * DAY_MS]),
-        }),
-    ],
+    [4, () => importSend(pick(climbers()))],
     [
       3,
       () =>
         actions.push({ kind: 'grade', climbUuid: pick(EQ_CLIMBS), localGrade: pick<number | null>([null, 90, 96]) }),
     ],
-    [
-      2,
-      () =>
-        actions.push({
-          kind: 'veto',
-          earnerId: pick(climbers()),
-          contributionKind: 'climb_first_send',
-          sourceId: climbSourceId(EQ_BOARD, pick(EQ_CLIMBS)),
-        }),
-    ],
+    [4, vetoLive],
     [10, () => actions.push({ kind: 'wait', ms: pick(WAITS_MS) })],
     [
       2,
@@ -219,6 +239,23 @@ export function seededScript(seed: number, length = 200): ScriptAction[] {
       link: `https://www.instagram.com/p/EqAurora${seed}V${++videos}/`,
       createdAt: '2020-01-01 00:00:00.000000',
     });
+  }
+  // Imports are deleted and re-pointed, aliases chained and rows vetoed in every script.
+  if (!actions.some((action) => action.kind === 'alias')) {
+    actions.push({ kind: 'alias', aliasUuid: ALIAS_A, canonicalUuid: ALIAS_X });
+    actions.push({ kind: 'alias', aliasUuid: ALIAS_X, canonicalUuid: EQ_CLIMBS[0] });
+  }
+  if (
+    !actions.some((action) => action.kind === 'repointImport') ||
+    !actions.some((action) => action.kind === 'deleteImport')
+  ) {
+    importSend(climbers()[0]);
+    const tick = importedTicks()[importedTicks().length - 1];
+    repointImport(tick);
+    deleteTick(tick);
+  }
+  if (!actions.some((action) => action.kind === 'vetoLive')) {
+    vetoLive();
   }
   // Climbs come back before the end, so the final ledger has rows on all four.
   for (const climbUuid of hidden) {

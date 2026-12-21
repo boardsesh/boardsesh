@@ -26,7 +26,7 @@ The bucket is the ISO week (UTC) the row is capped in, read from server time.
 | `help_rating_grade` | help | climb and angle | 2 | your earliest counted send there with a grade opinion |
 | `help_rating_quality_scarce`, `help_rating_grade_scarce` | help | climb and angle | 1 | fewer than 10 other raters, setter left out, gave that opinion there before you |
 | `help_beta_first` | help | climb and video | 20 | the climb's first listed video, at a compatible angle |
-| `help_beta_wanted` | help | climb and video | 30 | a first video after at least 5 climbers sent the climb |
+| `help_beta_wanted` | help | climb and video | 30 | the climb's first video, posted after at least 5 climbers other than the setter logged a send at its angle (any angle for a video with none) |
 | `help_beta_alternative` | help | climb and video | 10 | every other earning video |
 | `setting_early` | setting | climb and sender | 3 | a sender ranked 1 to 10 on your climb |
 | `setting_later` | setting | climb and sender | 1 | a sender ranked 11 to 50 |
@@ -75,12 +75,36 @@ A fact that fails a guard writes no row:
   and Aurora videos earn nothing but still block "first". Filming a friend
   earns: no send of your own is needed. One video earns once per climb.
 
-There is no account-age gate, no catch-up batch rule and no sender diversity
-rule: the weekly caps do that work in the science model.
-
 Each (earner, bucket) is planned whole from its facts, so the answer never
 depends on the order writes arrived in. That is what lets a rebuild reproduce
 the ledger exactly.
+
+### #8409 guards: kept and dropped
+
+The rule for keeping a guard from #8409: it may decide whether a fact is real
+or usable, as the science model assumes upstream. It may not change what the
+model pays for a real fact. Numbers are the #8409 alignment spec's (section 3);
+the referral floor is its section 4.4.
+
+| # | #8409 guard | Now | Why |
+| --- | --- | --- | --- |
+| 1 | 14-day account age | Dropped everywhere, setters' senders included | The model has no age term and pays a newcomer's first weeks, where first sends cluster. The setter's weekly cap and the 50-rank limit bound sock accounts. An invitee activates in their first week, so an age gate would forfeit every referral |
+| 2 | Not yourself | Kept where the model applies it | Own climb: no first send, strength, rating, setting or beta row. Participation counts your own climbs, as the model does. Self-referrals are Codex's `no_self_referrals` |
+| 3 | Catch-up batch (8 sends in 120 s) | Dropped | The model pays batch-logged first sends and only measured batches. A gym backlog would otherwise lose its climbing points |
+| 4 | Sender diversity (3 setters) | Dropped | The model pays every ranked native first send on a Boardsesh climb. Home walls and small boards would earn nothing |
+| 5 | Setter pair caps (5 a month, 20 for life) | Dropped | A gym with one prolific setter is normal; the setter's weekly points cap bounds it |
+| 6 | `setting_star` 4★ bonus | Dropped | Not in the model, and it pays for a high star value |
+| 7 | 10 rated sends a day | Replaced by 30 rating bundles a week | The model's bundle cap |
+| 8 | Same-value rating streak of 20 | Dropped | The model treats identical ratings as a reason to audit, not as abuse |
+| 9 | 2 first videos a day | Replaced by 3 beta rows a week | The model's beta cap |
+| 10 | Verified video identity | Kept, for earning only | The model assumes usable, deduplicated video upstream. Unverified rows still block "first" |
+| 11 | Own native send needed for beta | Dropped | The model pays any attributed, listed video not by the setter. Filming a friend earns |
+| 12 | Referral: 3 help rows on 2 days | Dropped | Replaced by Codex's activation and retention signals (#8934) |
+| 13 | Referral: 5-signup vesting floor | Kept as a display floor only | Payout follows the model's cohort slots, which have no floor. Below 5 counted signups the points are hidden from everyone, the inviter included, and nothing is revoked (section 4.4) |
+| 14 | Referral: 10 a month | Replaced by 3 invitees per signup-month cohort | The model's referral cohort cap |
+| 15 | Native only; `only_me` never earns; no drafts, hidden, unlisted or spray climbs | Kept, plus Kilter-detached ticks | The model's eligibility filter, and owner decision 6 |
+| 16 | Admin vetoes on (earner, kind, source) | Kept | Applied before the caps rank, so a veto frees one slot |
+| 17 | Server time for caps and `earned_at` | Kept | `climbed_at` only picks which tick counts |
 
 ## Tables
 
@@ -203,7 +227,15 @@ step, then rebuild into emptied tables and compare every row (bucket
 included) and total, also with injected worker failures and under a non-UTC
 session TimeZone. The climbing cases cover a first send moved by a delete,
 the weekly send, rating and strength caps at their boundaries, the setter's
-points cap and imported sends arriving before and after the native one.
+points cap and imported sends arriving before and after the native one. The
+catalogue cases cover an imported blocker deleted and re-pointed, an alias
+re-pointed two hops up that moves an import and a native send to another
+climb, and a moderator hiding a catalogue climb. The veto cases veto one row
+of each kind family: participation, a strength row alone, a first send (which
+takes its strength row), both fields of a rating bundle, a setter's row under
+the points cap, a beta row that moves from wanted to alternative and a setting
+row that moves from early to later. The long seeded script draws all of these
+too, and vetoes whichever row of a random kind is live.
 
 ## Rebuild runbook
 
@@ -233,22 +265,44 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
    - rows and points by kind, and points and share per category;
    - the per-earner-week distribution (25th to 99th percentile, mean) of all
      points and of karma, and the share of points the top 1% of
-     earner-weeks hold, for all points and for karma;
-   - how many weekly buckets reached each cap (sends, strength, rating
-     bundles, beta, setter points);
-   - the Rung distribution of the climbers who would earn;
+     earner-weeks hold, for all points and for karma. A row counts in its cap
+     week, so a late rating field sits in its bundle's week, as in the
+     model, and percentiles use the model's inverse ECDF;
+   - how many weekly buckets each cap clipped, that is held more candidates
+     than the cap (for the setter, more points), counted the way the science
+     model counts its cap hits, from a second plan of each page with every
+     cap lifted; and how many buckets merely reached a cap;
+   - the Rung distribution over lifetime points, which is the launch
+     backfill's view, and each earner's Rung 3 and 12 months after their
+     first row, among earners with that much tenure (median and 99th
+     percentile), which is the view the ladder's targets are set in;
    - for setters with outside sends, how much of each setter's points come
      from their top 3 senders, how many have 3 or fewer senders and how many
      get 80% or more from those 3;
    - the share of rows placed at a gym and on a board, and the insert,
      revoke, supersede and restore counts against the current ledger;
    - with `--baseline`, each figure beside the science's, with their ratio;
+   - the deviation counts: for each place the ledger departs from the model
+     on purpose, how much it moves. Points from followers-only ticks and from
+     private profiles by category; rows whose cap week is not the week they
+     were climbed in; rating fields whose scarce bonus differs from the
+     model's current-state count; videos held back for `only_me`, for being
+     unverified, or because an earlier copy that cannot earn won their video;
+     beta pairs whose stored-text and parsed order disagree; first videos
+     whose "wanted" flag flips when senders are counted by `climbed_at`; and
+     the worst `climb_state` expansion, the most (climber, week) pairs on one
+     climb. `notMeasured` names what one snapshot cannot give: referral slots
+     (no referral planner yet), grade churn between two days (compare two
+     dry runs) and NaN catalogue fallbacks;
    - an adversarial profile: one farming account and 5 sock accounts over 90
      days, scored by the real planners. It reports the farmer's lifetime
-     points, Rung and best week, and whether the setter's weekly cap held
-     (the target). The caps bound every week, so a farmer still climbs the
-     ladder at the weekly ceiling: retune the floors or caps before launch if
-     that is too fast.
+     points, Rung and best week, and checks that the setter's weekly cap held.
+     Its target is pace: with `--baseline`, the farmer's Rung must be no
+     higher than an honest climber reaches scoring the model's 99th-percentile
+     week every week for 90 days. Without a baseline the target reads `null`
+     (open). The caps bound every week, so a farmer still climbs the ladder
+     at the weekly ceiling: retune the floors or caps before launch if the
+     target fails.
 3. **Start the rebuild on the primary.**
 
    ```sh

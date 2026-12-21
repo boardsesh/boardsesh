@@ -10,6 +10,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
+  boardClimbAliases,
   boardseshTicks,
   contributionPoints,
   contributionSendBlockers,
@@ -35,6 +36,7 @@ import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { dryRunContributionRebuild } from '../dry-run';
 import { readContributionRebuild, startContributionRebuild } from '../rebuild';
 import {
+  ALIAS_CLIMB,
   ALL_USERS,
   ANGLE,
   BOARD,
@@ -248,7 +250,12 @@ describe('contribution points rebuild', () => {
     // Every row is placed; those the first send caused carry its gym and board.
     expect(kept.place.rowsWithPlace).toBe(10 + weeks.length);
     expect(kept.place.gymShare).toBeGreaterThan(0);
-    expect(kept.adversarialProfile.meetsTarget).toBe(true);
+    // No baseline: the setter cap holds, and the pace target stays open.
+    expect([kept.adversarialProfile.settingWithinCap, kept.adversarialProfile.meetsTarget]).toEqual([true, null]);
+    // No cap clipped a candidate. Each setter's climb has one climber-week behind it.
+    expect(Object.values(kept.capHits).every((hits) => hits === 0)).toBe(true);
+    expect(kept.deviations.climbStateFanOut).toEqual({ worstClimb: 1, climbsOverOnePage: 0 });
+    expect(kept.deviations.privateProfilePoints).toEqual({ climbing: 0, setting: 0, help: 0, community: 0 });
 
     // With the worker's facts and ledger gone, the ticks still give the same rows, all new.
     await db.delete(contributionTickFacts);
@@ -259,5 +266,42 @@ describe('contribution points rebuild', () => {
     expect(fromTicks.ledger).toEqual({ rows: 0, supersededRows: 0, supersededShare: null });
     expect(await senderFacts()).toEqual([]);
     expect((await readOnlyDryRun('facts')).earners).toBe(0);
+  });
+
+  it('reads imports and aliases from the ticks as the facts hold them', async () => {
+    // An import a month ago blocks the first climb's native send; a send on an alias counts on the second climb.
+    await db
+      .insert(boardClimbAliases)
+      .values({ boardType: BOARD, aliasUuid: ALIAS_CLIMB, canonicalUuid: CLIMBS[1], source: 'backfill' });
+    await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 30, origin: 'aurora_pull' });
+    await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 1 });
+    await insertPastSend({ climbUuid: ALIAS_CLIMB, daysAgo: 1 });
+    await settleAndRun();
+    const weeks = await senderWeeks();
+    const expectedRows = {
+      climb_first_send: { rows: 1, points: 5 },
+      climb_participation: { rows: weeks.length, points: 5 * weeks.length },
+      setting_early: { rows: 1, points: 3 },
+    };
+    expect([...(await livePoints()).keys()].sort()).toEqual(
+      [`${SENDER}:climb_first_send`, `${SENDER}:climb_participation`, `${SETTERS[1]}:setting_early`].sort(),
+    );
+
+    // Both sources agree with each other and with the ledger the worker built: nothing to write.
+    const fromTicks = await readOnlyDryRun('ticks');
+    const fromFacts = await readOnlyDryRun('facts');
+    expect(fromTicks.rowsByKind).toEqual(expectedRows);
+    expect(fromFacts.rowsByKind).toEqual(expectedRows);
+    expect([fromTicks.diff, fromFacts.diff]).toEqual([
+      { insert: 0, revoke: 0, supersede: 0, restore: 0, supersededRate: null },
+      { insert: 0, revoke: 0, supersede: 0, restore: 0, supersededRate: null },
+    ]);
+
+    // From an empty ledger the ticks still read the import as a blocker and the alias as the climb.
+    await db.delete(contributionPoints);
+    const fromTicksAgain = await readOnlyDryRun('ticks');
+    expect(fromTicksAgain.rowsByKind).toEqual(expectedRows);
+    expect(fromTicksAgain.diff.insert).toBe(2 + weeks.length);
+    expect((await readOnlyDryRun('facts')).diff.insert).toBe(2 + weeks.length);
   });
 });

@@ -4,8 +4,10 @@
  * built is the one a rebuild from source data builds.
  *
  * The world: six climbers, the first four each the setter of one Boardsesh
- * climb, ten more climbers (the crowd) for the rank-10 boundaries, and 31
- * more climbs by the fourth setter for the weekly caps. Every account opens
+ * climb, ten more climbers (the crowd) for the rank-10 boundaries, 31 more
+ * climbs by the fourth setter for the weekly caps, a catalogue climb with no
+ * Boardsesh author, and two more catalogue climbs a script can chain as
+ * aliases (`eq-alias-a` → `eq-alias-x` → a canonical climb). Every account opens
  * on 1 January 2026. Server time is the test clock (`saveTick` stamps
  * `created_at` from `Date`), so a script can cross days and weeks without
  * waiting.
@@ -21,6 +23,7 @@ import { expect, vi } from 'vite-plus/test';
 import { asc, inArray, isNull, sql } from 'drizzle-orm';
 import {
   boardBetaLinks,
+  boardClimbAliases,
   boardClimbGrades,
   boardClimbs,
   boardseshTicks,
@@ -63,8 +66,13 @@ export const EQ_SETTER_OF: Readonly<Record<string, string>> = Object.fromEntries
 export const EQ_CROWD = Array.from({ length: 10 }, (_, index) => `eq-crowd-${index + 1}`);
 /** 31 more climbs, all the fourth setter's, so one climber can pass the 30-a-week caps. */
 export const EQ_CAP_CLIMBS = Array.from({ length: 31 }, (_, index) => `eq-cap-${String(index + 1).padStart(2, '0')}`);
+/** A climb the Aurora catalogue set: no Boardsesh author, so it pays no setter. */
+export const EQ_CATALOG_CLIMB = 'eq-catalog-1';
+/** Catalogue climbs a script points at each other: `a` at `x`, and `x` at a canonical climb. */
+export const EQ_ALIAS_CLIMBS = ['eq-alias-a', 'eq-alias-x'] as const;
+const CATALOG_CLIMBS: readonly string[] = [EQ_CATALOG_CLIMB, ...EQ_ALIAS_CLIMBS];
 const ALL_USERS = [...EQ_USERS, ...EQ_CROWD];
-const ALL_CLIMBS = [...EQ_CLIMBS, ...EQ_CAP_CLIMBS];
+const ALL_CLIMBS = [...EQ_CLIMBS, ...EQ_CAP_CLIMBS, ...CATALOG_CLIMBS];
 /** A Monday, so a script's first week starts with it. */
 export const SCRIPT_START = new Date('2026-03-02T09:00:00Z');
 
@@ -124,6 +132,7 @@ export async function resetEquivalenceWorld(): Promise<void> {
   await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, ALL_USERS));
   await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, ALL_CLIMBS));
   await db.delete(boardClimbGrades).where(inArray(boardClimbGrades.climbUuid, ALL_CLIMBS));
+  await db.delete(boardClimbAliases).where(inArray(boardClimbAliases.aliasUuid, ALL_CLIMBS));
   await db.delete(contentPrivacy).where(inArray(contentPrivacy.ownerId, ALL_USERS));
   for (const table of [
     contributionPoints,
@@ -152,8 +161,8 @@ export async function resetEquivalenceWorld(): Promise<void> {
       uuid: climbUuid,
       boardType: EQ_BOARD,
       layoutId: 1,
-      userId: EQ_SETTER_OF[climbUuid] ?? EQ_USERS[3],
-      setterUsername: EQ_SETTER_OF[climbUuid] ?? EQ_USERS[3],
+      userId: CATALOG_CLIMBS.includes(climbUuid) ? null : (EQ_SETTER_OF[climbUuid] ?? EQ_USERS[3]),
+      setterUsername: CATALOG_CLIMBS.includes(climbUuid) ? 'upstream' : (EQ_SETTER_OF[climbUuid] ?? EQ_USERS[3]),
       name: climbUuid,
       frames: 'p1r12',
       angle: 40,

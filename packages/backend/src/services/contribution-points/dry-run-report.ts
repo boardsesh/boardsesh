@@ -7,11 +7,18 @@
  *
  * - points and rows per kind and per category, and each category's share;
  *   karma is the `help` category (#8422);
- * - points per user-week (an earner and the ISO week of `earned_at`): the
- *   model's percentiles, and the share the top 1% of user-weeks hold, for all
- *   points and for karma separately, since karma concentrates far more;
- * - how many buckets reached each cap;
- * - the rung distribution under the provisional ladder;
+ * - points per user-week (an earner and the ISO week a row is capped in, its
+ *   `bucket`, as the model bins a late rating field in its opportunity's
+ *   week): the model's percentiles, and the share the top 1% of user-weeks
+ *   hold, for all points and for karma separately, since karma concentrates
+ *   far more;
+ * - how many buckets each cap clipped (more candidates than the cap, as the
+ *   model counts them, from a second plan with every cap lifted), and how many
+ *   merely reached it;
+ * - the rung distribution under the provisional ladder over lifetime points,
+ *   which is the launch backfill's view, and the rung each earner held 3 and
+ *   12 months after their first row, among earners with that much tenure,
+ *   which is the view the ladder's targets are set in;
  * - each setter's share of setting points from their top three senders, the
  *   ring detector now that no sender-diversity guard remains;
  * - the share of rows that name a gym or a board, and what a real rebuild
@@ -70,10 +77,17 @@ export type DryRunReport = {
     karma: WeeklySummary;
     top1PercentShare: { total: number | null; karma: number | null };
   };
-  /** Buckets (earner and ISO week) that reached each cap. */
+  /**
+   * Buckets (earner and ISO week) each cap clipped: more candidates than the
+   * cap, or for the setter more points. The model's cap-hit counts.
+   */
   capHits: Record<CapName, number>;
-  /** Earners per rung; `none` is under the first floor. */
+  /** Buckets whose kept rows reached each cap, clipped or exactly full. */
+  capReached: Record<CapName, number>;
+  /** Earners per rung over lifetime points (the backfill's view); `none` is under the first floor. */
   rungDistribution: Record<string, number>;
+  /** The rung each earner held a fixed time after their first row, among earners with that much tenure. */
+  tenure: { months3: TenureRungs; months12: TenureRungs };
   /** Setters with at least one setting row (another climber sent their climb). */
   settersWithOutsideSends: { count: number; medianRung: number | null; topPercentRung: number | null };
   /** Each setter's share of setting points from their top three senders. */
@@ -88,11 +102,62 @@ export type DryRunReport = {
   diff: { insert: number; revoke: number; supersede: number; restore: number; supersededRate: number | null };
 };
 
+/** Earners with at least `months` of tenure at the snapshot, and the rungs they held at that point. */
+export type TenureRungs = {
+  earners: number;
+  medianPoints: number | null;
+  /** 0 is under the first floor. */
+  medianRung: number | null;
+  p99Rung: number | null;
+};
+
+const CAP_NAMES: readonly CapName[] = ['sendCap', 'strengthCap', 'ratingBundleCap', 'betaCap', 'setterWeeklyCap'];
+
+/** The tenure horizons the ladder's targets name: Rung 2-3 at 3 months, the top 1% at Rung 8+ at 12. */
+const TENURE_MONTHS = { months3: 3, months12: 12 } as const;
+
 /** One earner's bucket: rows and points per cap that counts in it. */
 type BucketCount = Record<CapName, number> & { bundles: Set<string> };
 
 function emptyBucketCount(): BucketCount {
   return { sendCap: 0, strengthCap: 0, ratingBundleCap: 0, betaCap: 0, setterWeeklyCap: 0, bundles: new Set() };
+}
+
+function emptyCapCounts(): Record<CapName, number> {
+  return { sendCap: 0, strengthCap: 0, ratingBundleCap: 0, betaCap: 0, setterWeeklyCap: 0 };
+}
+
+/** Each (earner, ISO week) bucket's count toward every cap. Month and `none` buckets hold no weekly cap. */
+function countBuckets(rows: readonly DesiredRow[]): Map<string, BucketCount> {
+  const buckets = new Map<string, BucketCount>();
+  for (const row of rows) {
+    if (!isIsoWeek(row.bucket)) {
+      continue;
+    }
+    const bucketKey = `${row.userId}\u0000${row.bucket}`;
+    const count = buckets.get(bucketKey) ?? emptyBucketCount();
+    countTowardCap(count, row);
+    buckets.set(bucketKey, count);
+  }
+  return buckets;
+}
+
+function addMonths(at: number, months: number): number {
+  const shifted = new Date(at);
+  shifted.setUTCMonth(shifted.getUTCMonth() + months);
+  return shifted.getTime();
+}
+
+/** An earner's first row and their points by each tenure horizon after it. */
+type EarnerTenure = { firstEarnedAt: number; months3: number; months12: number };
+
+function tenureOf(rows: readonly DesiredRow[]): EarnerTenure {
+  const firstEarnedAt = rows.reduce((first, row) => Math.min(first, row.earnedAt.getTime()), Infinity);
+  const pointsBy = (months: number) => {
+    const horizon = addMonths(firstEarnedAt, months);
+    return rows.reduce((sum, row) => sum + (row.earnedAt.getTime() < horizon ? row.points : 0), 0);
+  };
+  return { firstEarnedAt, months3: pointsBy(TENURE_MONTHS.months3), months12: pointsBy(TENURE_MONTHS.months12) };
 }
 
 /** Add a row to its bucket's count of the cap it falls under, if any. */
@@ -121,10 +186,23 @@ function capLimits(config: RewardConfig): Record<CapName, number> {
   };
 }
 
-export function createDryRunAccumulator() {
+export type DryRunAccumulatorOptions = {
+  /** The snapshot's time, against which tenure is measured. Defaults to now. */
+  asOf?: Date;
+};
+
+export type DryRunPageExtras = {
+  /** The page's rows planned with every cap lifted: the candidates each cap chose from. */
+  uncapped?: readonly DesiredRow[];
+};
+
+export function createDryRunAccumulator(options: DryRunAccumulatorOptions = {}) {
+  const asOf = (options.asOf ?? new Date()).getTime();
   const lifetimeByEarner = new Map<string, number>();
+  const tenureByEarner = new Map<string, EarnerTenure>();
   const weekTotals = new Map<string, { total: number; karma: number }>();
-  const bucketCounts = new Map<string, BucketCount>();
+  const capHits = emptyCapCounts();
+  const capReached = emptyCapCounts();
   const settingBySetter = new Map<string, Map<string, number>>();
   const rowsByKind: DryRunReport['rowsByKind'] = {};
   const categoryTotals = new Map<ContributionCategory, { rows: number; points: number }>();
@@ -144,17 +222,13 @@ export function createDryRunAccumulator() {
     categoryTotal.points += row.points;
     categoryTotals.set(row.category, categoryTotal);
 
-    const weekKey = `${row.userId}\u0000${isoWeek(row.earnedAt)}`;
-    const week = weekTotals.get(weekKey) ?? { total: 0, karma: 0 };
-    week.total += row.points;
-    week.karma += row.category === 'help' ? row.points : 0;
-    weekTotals.set(weekKey, week);
-    if (isIsoWeek(row.bucket)) {
-      const bucketKey = `${row.userId}\u0000${row.bucket}`;
-      const count = bucketCounts.get(bucketKey) ?? emptyBucketCount();
-      countTowardCap(count, row);
-      bucketCounts.set(bucketKey, count);
-    }
+    // A row's week is its cap bucket: a late rating field counts in its opportunity's week.
+    const week = isIsoWeek(row.bucket) ? row.bucket : isoWeek(row.earnedAt);
+    const weekKey = `${row.userId}\u0000${week}`;
+    const weekTotal = weekTotals.get(weekKey) ?? { total: 0, karma: 0 };
+    weekTotal.total += row.points;
+    weekTotal.karma += row.category === 'help' ? row.points : 0;
+    weekTotals.set(weekKey, weekTotal);
 
     if (row.category === 'setting' && row.actorId) {
       const bySender = settingBySetter.get(row.userId) ?? new Map<string, number>();
@@ -168,31 +242,67 @@ export function createDryRunAccumulator() {
     }
   }
 
-  function addPage(climberCount: number, desired: readonly DesiredRow[], plan: RowDiffPlan): void {
+  /**
+   * Cap hits for one page. A page plans each of its earners whole, so every
+   * bucket it names is complete here and never seen again.
+   */
+  function addCapCounts(desired: readonly DesiredRow[], uncapped: readonly DesiredRow[]): void {
+    for (const [bucketKey, count] of countBuckets(desired)) {
+      const limits = capLimits(versionAt(isoWeekStart(bucketKey.split('\u0000')[1])).config);
+      for (const cap of CAP_NAMES) {
+        capReached[cap] += count[cap] >= limits[cap] ? 1 : 0;
+      }
+    }
+    for (const [bucketKey, count] of countBuckets(uncapped)) {
+      const limits = capLimits(versionAt(isoWeekStart(bucketKey.split('\u0000')[1])).config);
+      for (const cap of CAP_NAMES) {
+        capHits[cap] += count[cap] > limits[cap] ? 1 : 0;
+      }
+    }
+  }
+
+  function addTenure(desired: readonly DesiredRow[]): void {
+    const rowsByEarner = new Map<string, DesiredRow[]>();
+    for (const row of desired) {
+      const rows = rowsByEarner.get(row.userId);
+      if (rows) {
+        rows.push(row);
+      } else {
+        rowsByEarner.set(row.userId, [row]);
+      }
+    }
+    for (const [userId, rows] of rowsByEarner) {
+      tenureByEarner.set(userId, tenureOf(rows));
+    }
+  }
+
+  function addPage(
+    climberCount: number,
+    desired: readonly DesiredRow[],
+    plan: RowDiffPlan,
+    extras: DryRunPageExtras = {},
+  ): void {
     pages += 1;
     climbers += climberCount;
     desired.forEach(addRow);
+    addCapCounts(desired, extras.uncapped ?? desired);
+    addTenure(desired);
     diff.insert += plan.insert.length;
     diff.revoke += plan.revoke.length;
     diff.supersede += plan.supersede.length;
     diff.restore += plan.restore.length;
   }
 
-  function capHits(): Record<CapName, number> {
-    const hits: Record<CapName, number> = {
-      sendCap: 0,
-      strengthCap: 0,
-      ratingBundleCap: 0,
-      betaCap: 0,
-      setterWeeklyCap: 0,
+  function tenureRungs(months: number, pointsOf: (tenure: EarnerTenure) => number): TenureRungs {
+    const tenured = [...tenureByEarner.values()].filter((tenure) => addMonths(tenure.firstEarnedAt, months) <= asOf);
+    const points = tenured.map(pointsOf).sort((left, right) => left - right);
+    const rungs = points.map((value) => rungFor(value).rung ?? 0);
+    return {
+      earners: tenured.length,
+      medianPoints: percentile(points, 0.5),
+      medianRung: percentile(rungs, 0.5),
+      p99Rung: percentile(rungs, 0.99),
     };
-    for (const [bucketKey, count] of bucketCounts) {
-      const limits = capLimits(versionAt(isoWeekStart(bucketKey.split('\u0000')[1])).config);
-      for (const cap of Object.keys(hits) as CapName[]) {
-        hits[cap] += count[cap] >= limits[cap] ? 1 : 0;
-      }
-    }
-    return hits;
   }
 
   function topSenderShare(): DryRunReport['topSenderShare'] {
@@ -246,8 +356,13 @@ export function createDryRunAccumulator() {
         karma: summariseWeeks(weeklyKarma),
         top1PercentShare: { total: topFractionShare(weeklyTotals), karma: topFractionShare(weeklyKarma) },
       },
-      capHits: capHits(),
+      capHits: { ...capHits },
+      capReached: { ...capReached },
       rungDistribution,
+      tenure: {
+        months3: tenureRungs(TENURE_MONTHS.months3, (tenure) => tenure.months3),
+        months12: tenureRungs(TENURE_MONTHS.months12, (tenure) => tenure.months12),
+      },
       settersWithOutsideSends: {
         count: setterRungs.length,
         medianRung: percentile(setterRungs, 0.5),

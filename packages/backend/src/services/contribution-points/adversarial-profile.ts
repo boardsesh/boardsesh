@@ -13,10 +13,19 @@
  * - each sock first-sends one of the account's own climbs a day, inside
  *   every climb's first 10 senders.
  *
- * The target is the spec's farming bound: the account's setting points stay
- * at or below the setter's weekly cap (50) in every week. The report also
- * gives the account's best week against the sum of the weekly ceilings of
- * the kinds it farms, and the rung it reaches.
+ * Two checks:
+ * - `settingWithinCap`, a sanity check: the account's setting points stay at
+ *   or below the setter's weekly cap (50) in every week. The setting planner
+ *   enforces that by construction, so it fails only if the planner breaks;
+ * - `meetsTarget`, the pace target of `science-alignment.md` section 5: the
+ *   farmer's rung after the run is no higher than the rung an honest climber
+ *   reaches who scores the model's 99th-percentile week every week for as
+ *   long. The model's number is private, so it comes from the baseline file
+ *   (`paceWeeklyPoints`); without one the target is open (`null`) and the
+ *   owner reads the farmer's rung against the ladder himself.
+ *
+ * The report also gives the account's best week against the sum of the weekly
+ * ceilings of the kinds it farms, and the rung it reaches.
  *
  * Pure: no I/O, the same answer every run for the shipped prices and caps.
  */
@@ -36,7 +45,13 @@ import {
   type TickFact,
 } from '@boardsesh/contribution-points';
 
-export type AdversarialProfileOptions = { days?: number; socks?: number; start?: Date };
+export type AdversarialProfileOptions = {
+  days?: number;
+  socks?: number;
+  start?: Date;
+  /** The honest pace to hold the farmer to: points a week, sustained. The model's p99 week in the dry run. */
+  paceWeeklyPoints?: number;
+};
 
 export type AdversarialProfileReport = {
   days: number;
@@ -46,13 +61,18 @@ export type AdversarialProfileReport = {
   rung: number | null;
   /** The account's most setting points in one ISO week. */
   maxWeeklySettingPoints: number;
-  /** The setter's weekly points cap the target holds it to. */
+  /** The setter's weekly points cap. */
   settingWeeklyCap: number;
+  /** Sanity: never more setting points in a week than the cap. */
+  settingWithinCap: boolean;
   /** The account's most points of every kind in one ISO week. */
   maxWeeklyPoints: number;
   /** The sum of the weekly ceilings of the kinds it farms: climbing, ratings, beta, setting. */
   weeklyCeiling: number;
-  meetsTarget: boolean;
+  /** The rung `paceWeeklyPoints` a week reaches over the same days; null without a pace. */
+  paceRung: number | null;
+  /** The farmer's rung is no higher than `paceRung`; null (open) without a pace. */
+  meetsTarget: boolean | null;
 };
 
 const BOARD = 'kilter';
@@ -179,16 +199,23 @@ export function simulateAdversarialProfile(options: AdversarialProfileOptions = 
   const lifetime = rows.reduce((sum, row) => sum + row.points, 0);
   const maxWeeklySettingPoints = maxByWeek(rows.filter((row) => row.category === 'setting'));
   const settingWeeklyCap = versionAt(start).config.setterWeeklyCap;
+  const rung = rungFor(lifetime).rung;
+  const paceRung =
+    options.paceWeeklyPoints === undefined
+      ? null
+      : (rungFor(Math.floor((options.paceWeeklyPoints * days) / 7)).rung ?? 0);
   return {
     days,
     socks,
     pointsByKind,
     lifetime,
-    rung: rungFor(lifetime).rung,
+    rung,
     maxWeeklySettingPoints,
     settingWeeklyCap,
+    settingWithinCap: maxWeeklySettingPoints <= settingWeeklyCap,
     maxWeeklyPoints: maxByWeek(rows),
     weeklyCeiling: weeklyCeiling(start),
-    meetsTarget: maxWeeklySettingPoints <= settingWeeklyCap,
+    paceRung,
+    meetsTarget: paceRung === null ? null : (rung ?? 0) <= paceRung,
   };
 }

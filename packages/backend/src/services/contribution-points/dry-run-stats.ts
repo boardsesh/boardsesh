@@ -20,12 +20,18 @@ export type WeeklySummary = {
   mean: number | null;
 };
 
-/** The value at `fraction` of the sorted list: the nearest rank at or below it. */
+/**
+ * The value at `fraction` of the sorted list, by the inverse empirical CDF:
+ * the first value whose cumulative count reaches `fraction` of the whole. That
+ * is the model's `weighted_quantile` with every weight 1
+ * (`searchsorted(cumulative, q * N, side='left')`), so p50 of four values is
+ * the second, not the third.
+ */
 export function percentile(sorted: readonly number[], fraction: number): number | null {
   if (sorted.length === 0) {
     return null;
   }
-  return sorted[Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))];
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(fraction * sorted.length) - 1))];
 }
 
 export function summarise(values: readonly number[]): DistributionSummary {
