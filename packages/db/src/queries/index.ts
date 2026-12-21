@@ -1,4 +1,5 @@
 export * from './climb-opinions/index';
+export * from './climb-opinions/import-ticks';
 export * from './climb-opinion-rollout';
 export * from './boards/clear-aurora-board';
 export * from './boards/index';
