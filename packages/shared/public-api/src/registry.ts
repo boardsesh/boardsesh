@@ -4,6 +4,7 @@
  */
 import { OpenAPIRegistry, type ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
+import { KILTER_PREVIEWS_PER_ADDRESS, KilterPreviewQuerySchema, KilterPreviewSchema } from './kilter-previews';
 import {
   CreateWorkoutSchema,
   WorkoutCreatedSchema,
@@ -116,18 +117,18 @@ const ImageHeadersSchema = z.object({
   }),
   'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may show the image.' }),
 });
-const ImageErrorHeadersSchema = z.object({
+const PublicHeadersSchema = z.object({
   'Boardsesh-Request-Id': z.string().openapi({ description: 'Quote this when something looks wrong.' }),
-  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may read the error.' }),
+  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may read this response.' }),
 });
-const ImageRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend(RetryAfterHeadersSchema.shape);
-const ImageMaybeRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend({
+const ImageRetryAfterHeadersSchema = PublicHeadersSchema.extend(RetryAfterHeadersSchema.shape);
+const PublicMaybeRetryAfterHeadersSchema = PublicHeadersSchema.extend({
   'Retry-After': z.number().int().optional().openapi({ description: 'Seconds to wait before retrying, when known.' }),
 });
 const BINARY_SCHEMA = z.string().openapi({ type: 'string', format: 'binary' });
 
-function imageErrorResponse(description: string): ResponseConfig {
-  return { description, headers: ImageErrorHeadersSchema, content: jsonContent(ApiErrorResponseSchema) };
+function publicErrorResponse(description: string): ResponseConfig {
+  return { description, headers: PublicHeadersSchema, content: jsonContent(ApiErrorResponseSchema) };
 }
 
 export function createPublicApiRegistry(): OpenAPIRegistry {
@@ -286,10 +287,10 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
           'image/jpeg': { schema: BINARY_SCHEMA },
         },
       },
-      404: imageErrorResponse(
+      404: publicErrorResponse(
         '`not_found`: no such image, or it can no longer be shown (the climb was removed or became a draft, or your app was suspended). Stop showing it.',
       ),
-      410: imageErrorResponse(
+      410: publicErrorResponse(
         '`url_expired`: the URL is past `expiresAt`, or was signed with a key Boardsesh has since retired. Mint a new one with `GET /v1/logbook/images`.',
       ),
       429: {
@@ -299,7 +300,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
       },
       '5XX': {
         description: '`server_error`: our fault, or images are busy (`503` with `Retry-After`). Retry with backoff.',
-        headers: ImageMaybeRetryAfterHeadersSchema,
+        headers: PublicMaybeRetryAfterHeadersSchema,
         content: jsonContent(ApiErrorResponseSchema),
       },
     },
@@ -371,6 +372,53 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     security: requireScope('workouts:write'),
     request: { params: z.object({ id: z.string().min(1) }) },
     responses: { 204: { description: 'Cancelled.', headers: RateLimitHeadersSchema }, ...workoutErrors },
+  });
+  const previewErrors = {
+    400: publicErrorResponse('Send exactly one uuid and one angle, with no other parameters.'),
+    404: publicErrorResponse('No suitable public preview. The JPEG also returns 404 when image is null.'),
+    429: {
+      ...publicErrorResponse('Rate limited. Wait for Retry-After before retrying.'),
+      headers: PublicHeadersSchema.extend({ 'Retry-After': RetryAfterHeadersSchema.shape['Retry-After'] }),
+    },
+    500: publicErrorResponse('Unexpected error. Retry with backoff.'),
+    503: {
+      ...publicErrorResponse('Preview service unavailable. Retry later.'),
+      headers: PublicMaybeRetryAfterHeadersSchema,
+    },
+  };
+  const previewRequest = {
+    method: 'get' as const,
+    security: [],
+    description: `Boardsesh Links previews one shared public climb without OAuth. Send only the UUID and angle from the link. There is no search, logbook access or raw hold data. Both preview routes share a limit of ${KILTER_PREVIEWS_PER_ADDRESS} requests per minute per client address.`,
+    request: { query: KilterPreviewQuerySchema },
+  };
+  registry.registerPath({
+    ...previewRequest,
+    path: '/v1/previews/kilter',
+    operationId: 'getKilterPreview',
+    summary: 'Preview a shared Kilter climb',
+    responses: {
+      200: {
+        description: 'Public climb details and Open Graph metadata for the shared angle.',
+        headers: PublicHeadersSchema,
+        content: jsonContent(KilterPreviewSchema),
+      },
+      ...previewErrors,
+    },
+  });
+  registry.registerPath({
+    ...previewRequest,
+    path: '/v1/previews/kilter.jpg',
+    operationId: 'getKilterPreviewImage',
+    summary: 'Show a shared Kilter climb as an Aura card',
+    responses: {
+      200: {
+        description: 'The Boardsesh smartlink graphic at the requested angle.',
+        headers: PublicHeadersSchema,
+        content: { 'image/jpeg': { schema: BINARY_SCHEMA } },
+      },
+      ...previewErrors,
+    },
   });
   return registry;
 }

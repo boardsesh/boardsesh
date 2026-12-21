@@ -10,7 +10,9 @@ import { DeveloperAccess } from '@/components/developer-access';
 
 <DeveloperAccess invitation={"注册需受邀，请联系 support@boardsesh.com 申请访问。"} />
 
-API 主机为 https://api.boardsesh.com。/v1 下的调用使用面向 https://api.boardsesh.com/v1 资源的不透明 Bearer 令牌。OAuth 端点及其元数据独立于此 REST 契约。下方参考与后端使用同一份已提交的 OpenAPI 文档。
+API 主机为 https://api.boardsesh.com。/v1 下访问账户数据的请求使用面向 https://api.boardsesh.com/v1 资源的不透明 Bearer 令牌。OAuth 端点及其元数据独立于此 REST 契约。下方参考与后端使用同一份已提交的 OpenAPI 文档。
+
+[公开 Kilter 线路预览无需 OAuth。](/zh-CN/developers#kilter-previews)
 
 可从文档生成客户端，或运行下方 Prism 模拟服务。所有响应示例仅供说明。模拟服务无法为应用授权、刷新令牌、维持快照或执行所有权校验。这些流程请用自己的账号测试。
 

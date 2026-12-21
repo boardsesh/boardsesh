@@ -3,6 +3,7 @@ import type { BoardName } from '@boardsesh/board-constants';
 import {
   BoundedLru,
   MAX_CARD_NAME_CODEPOINTS,
+  MAX_CARD_SETTER_CODEPOINTS,
   OG_IMAGE_HEIGHT,
   OG_IMAGE_WIDTH,
   isValidFramesString,
@@ -84,6 +85,8 @@ export type PartnerClimbArt = {
 
 /** A card's words, read from the database. */
 export type PartnerCardText = {
+  /** Only public share cards include the catalogue setter. */
+  setter?: string;
   name: string | null;
   /** The grade label at `angle`, e.g. `7a/V6`. */
   grade: string | null;
@@ -168,6 +171,10 @@ function cardName(card: PartnerCardText): string {
   return normalizeOgCardText(card.name ?? '', MAX_CARD_NAME_CODEPOINTS);
 }
 
+function cardSetter(card: PartnerCardText): string {
+  return normalizeOgCardText(card.setter ?? '', MAX_CARD_SETTER_CODEPOINTS);
+}
+
 function cardGrade(card: PartnerCardText): string {
   return card.grade?.trim() ?? '';
 }
@@ -184,7 +191,7 @@ function cardDigest(request: PartnerRenderRequest): string {
   }
   const { card } = request;
   return createHash('sha256')
-    .update(JSON.stringify([cardName(card), cardGrade(card), card.angle, PARTNER_CARD_FONT_FAMILY]))
+    .update(JSON.stringify([cardName(card), cardGrade(card), card.angle, PARTNER_CARD_FONT_FAMILY, cardSetter(card)]))
     .digest('base64url')
     .slice(0, 16);
 }
@@ -300,6 +307,7 @@ async function drawPartnerImage(request: PartnerRenderRequest): Promise<Watermar
     });
     const content = buildOgClimbCardContent({
       name: cardName(request.card),
+      setter: cardSetter(request.card),
       grade: cardGrade(request.card),
       angle: request.card.angle,
       boardLine: describeBoardConfig(climb.boardName, climb.layoutId, climb.sizeId),

@@ -13,7 +13,7 @@
     "media": true,
     "http": {
       "enable": true,
-      "domains": ["ws.boardsesh.com"]
+      "domains": ["api.boardsesh.com"]
     }
   },
   "settings": {

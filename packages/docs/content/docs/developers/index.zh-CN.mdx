@@ -6,6 +6,7 @@ description: "攀岩者授权后，训练规划工具、日志应用或你自己
 
 import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { KILTER_PREVIEWS_PER_ADDRESS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -20,6 +21,16 @@ import { DeveloperAccess } from '@/components/developer-access';
 - 为攀岩者创建训练，并读取你的应用所创建训练的结果。[训练指南](/zh-CN/developers/workouts)介绍了具体做法。
 - 可选的 Webhook 会告诉你何时同步，或攀岩者何时断开连接。[Webhook 指南](/zh-CN/developers/webhooks)介绍了设置和签名。[合作伙伴 API 参考](/zh-CN/developers/reference)只列出 REST 路由：Webhook 由 Boardsesh 发送给你，因此不在 OpenAPI 文档中。
 - 完整同步攀爬活动和训练需要 sessions:read 权限。不包含 Beta 视频和训练板控制。
+
+## 预览分享的 Kilter 线路 [#kilter-previews]
+
+Boardsesh Links 只发送公开线路链接中的 UUID 和角度，无需注册或提供 OAuth 令牌。预览接口无法读取攀爬日志、获取岩点坐标或搜索线路库。
+
+每个参数只发送一次。`uuid` 使用小写字母，并保留链接中原有的连字符。`angle` 取 0 到 70 之间的 5 的倍数。
+
+[JSON 响应](/zh-CN/api/partner/operations/get-v1-previews-kilter)包含线路名称、定线员、布局、角度和 Open Graph 字段 `title`、`description`、`url` 和 `image`。通过 `url` 打开线路，通过 `image` 获取 [Aura JPEG 图片](/zh-CN/api/partner/operations/get-v1-previews-kilter-jpg)。图片功能关闭或图片不可用时，`image` 为 `null`，JPEG 接口返回 404。每个客户端地址每分钟合计最多可向这两个接口发送 {KILTER_PREVIEWS_PER_ADDRESS} 次请求。遇到 429 时按照 `Retry-After` 指定的时间等待。
+
+<CodeSample id="kilterPreview" title={"预览分享的 Kilter 线路"} />
 
 ## 使用流程 [#steps]
 

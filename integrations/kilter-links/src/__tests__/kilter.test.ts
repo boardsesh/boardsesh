@@ -10,15 +10,15 @@ const home = {
   ...share,
   layoutId: 8,
   name: 'My Test!',
-  setter_username: 'Test setter',
-  difficulty: '7a+/V7',
-  statsAngle: 35,
-  frames: 'p12r15p13r14',
-  is_hidden: false,
-  is_draft: false,
-  compatibleSizeIds: [25],
+  setter: 'Test setter',
+  title: 'My Test! · 35°',
+  description: 'My Test! by Test setter',
+  url:
+    'https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/short-slug-' +
+    uuid,
+  image: 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + uuid + '&angle=35',
 };
-const request = (data: unknown, errors?: unknown) => vi.fn(async () => Response.json({ data, errors }));
+const request = (data: unknown) => vi.fn(async () => Response.json(data));
 
 describe('single Kilter shares', () => {
   it('recognises an escaped query separator in a pasted Markdown destination', () => {
@@ -77,71 +77,63 @@ Check out this climb! [${link}](${escaped})`;
 
 describe('catalogue', () => {
   it('keeps the exact ID and angle and uses the returned layout', async () => {
-    const get = request({ home, original: null });
+    // New metadata fields must not break existing consumers or alter the destination.
+    const get = request({ ...home, thumbnail: 'https://other.example' });
     const card = await resolveShare(share, get);
-    expect(card?.url).toBe(
-      'https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/my-test-' +
-        uuid,
-    );
+    expect(card?.url).toBe(home.url);
     expect(card?.label).toBe('My Test! by Test setter · Kilter Homewall · 35°');
-    const image = new URL(card!.image!);
-    expect(image.origin + image.pathname).toBe('https://ws.boardsesh.com/og/climb');
-    expect(Object.fromEntries(image.searchParams)).toEqual({
-      board_name: 'kilter',
-      layout_id: '8',
-      size_id: '25',
-      set_ids: '26,27,28,29',
-      frames: home.frames,
-      format: 'jpeg',
-      render_mode: 'aura',
-      field_color: '#181225',
-      n: home.name,
-      g: '7a+/V7',
-      s: home.setter_username,
-      angle: '35',
+    expect(card?.image).toBe('https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + uuid + '&angle=35');
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(get).toHaveBeenCalledWith('https://api.boardsesh.com/v1/previews/kilter?uuid=' + uuid + '&angle=35', {
+      method: 'GET',
+      redirect: 'error',
+      signal: expect.any(AbortSignal),
     });
-    expect(get).toHaveBeenCalledWith(
-      'https://ws.boardsesh.com/graphql',
-      expect.objectContaining({
-        body: expect.stringContaining(JSON.stringify({ id: uuid, angle: 35 })),
-      }),
-    );
-    const original = {
-      ...home,
-      layoutId: 1,
-      compatibleSizeIds: [7],
-      frames: 'unsupported',
-    };
-    const other = await resolveShare(share, request({ home: null, original }));
-    expect(other?.url).toContain('/original/12x14-commercial/screw_bolt/35/view/');
-    expect(other?.image).toBeUndefined();
   });
-  it.each([{ statsAngle: 15 }, { statsAngle: null }, { difficulty: '' }, { difficulty: 'V7&angle=15' }])(
-    'keeps the graphic without an unreliable grade for %j',
+  it('retains the portal text reply when there is no image', async () => {
+    const url = 'https://www.boardsesh.com/kilter/original/12x14-commercial/screw_bolt/35/view/' + uuid;
+    const card = await resolveShare(share, request({ ...home, layoutId: 1, image: null, url }));
+    expect(card?.url).toContain('/original/12x14-commercial/screw_bolt/35/view/');
+    expect(card?.label).toBe('My Test! by Test setter · Kilter Original · 35°');
+    expect(card?.image).toBeUndefined();
+  });
+  it.each([{ uuid: uuid + '&x=1' }, { uuid: uuid.toUpperCase() }, { angle: 71 }, { angle: 36 }])(
+    'does not send invalid lookup parameters %j',
     async (change) => {
-      const card = await resolveShare(share, request({ home: { ...home, ...change }, original: null }));
-      const params = new URL(card!.image!).searchParams;
-      expect(params.has('g')).toBe(false);
-      expect(params.get('angle')).toBe('35');
+      const get = request(home);
+      expect(await resolveShare({ ...share, ...change }, get)).toBeUndefined();
+      expect(get).not.toHaveBeenCalled();
     },
   );
   it.each([
-    { is_hidden: true },
-    { is_draft: true },
     { angle: 40 },
-    { layoutId: 1 },
+    { layoutId: 2 },
     { uuid: 'other' },
-    { compatibleSizeIds: [9] },
     { name: '[click](https://bad.example)' },
-    { setter_username: 'test\nspam' },
-  ])('skips %j', async (change) => {
-    expect(await resolveShare(share, request({ home: { ...home, ...change }, original: null }))).toBeUndefined();
+    { setter: 'test\nspam' },
+    { setter: null },
+    { name: undefined },
+    { title: null },
+    { description: false },
+    { url: home.url.replace('www.', 'other.') },
+    { url: home.url.replace('/35/', '/40/') },
+    { url: home.url.replace('short-slug', '../x') },
+    { url: home.url.replace(uuid, uuid.replace('1234', '9999')) },
+    { url: home.url + '?extra=1' },
+    { layoutId: 1 },
+    { image: home.image.replace('35', '40') },
+    { image: home.image.replace(uuid, uuid.replace('1234', '9999')) },
+    { image: home.image + '&extra=1' },
+    { image: undefined },
+    { image: 'https://bad.example' },
+  ])('skips mismatched or malformed results %j', async (change) => {
+    expect(await resolveShare(share, request({ ...home, ...change }))).toBeUndefined();
   });
-  it('rejects incomplete, missing and ambiguous results', async () => {
-    await expect(resolveShare(share, request({ home }))).rejects.toThrow();
-    await expect(resolveShare(share, request({ home, original: null }, [{}]))).rejects.toThrow();
-    expect(await resolveShare(share, request({ home, original: home }))).toBeUndefined();
-    expect(await resolveShare(share, request({ home: null, original: null }))).toBeUndefined();
+  it('skips missing climbs and surfaces other failures', async () => {
+    expect(await resolveShare(share, async () => new Response(null, { status: 404 }))).toBeUndefined();
+    await expect(resolveShare(share, async () => new Response(null, { status: 503 }))).rejects.toThrow(
+      'Catalogue unavailable',
+    );
   });
 });
 

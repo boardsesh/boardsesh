@@ -6,6 +6,7 @@ description: "Deja que un planificador de entrenamiento, un logbook o tu propio 
 
 import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { KILTER_PREVIEWS_PER_ADDRESS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -20,6 +21,16 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Crear entrenamientos para el escalador y leer los resultados de los que creó tu app. La [guía de entrenamientos](/es/developers/workouts) explica cómo.
 - Los webhooks opcionales te avisan cuándo sincronizar o cuándo un escalador desconecta. La [guía de webhooks](/es/developers/webhooks) cubre la configuración y las firmas. La [referencia de la API de socios](/es/developers/reference) lista solo las rutas REST: Boardsesh envía los webhooks a tu servidor, así que no aparecen en el documento OpenAPI.
 - La sincronización completa de sesiones y entrenamientos requiere sessions:read. No incluye vídeos de beta ni el control del plafón.
+
+## Vista previa de un bloque de Kilter compartido [#kilter-previews]
+
+Boardsesh Links solo envía el UUID y el ángulo del enlace público. No hace falta registrarse ni usar un token OAuth. La vista previa no permite acceder a diarios, coordenadas de presas ni búsquedas en el catálogo.
+
+Envía cada parámetro una sola vez. Escribe `uuid` en minúsculas y conserva los guiones que tenga. Indica un `angle` de 0 a 70 en pasos de 5.
+
+La [respuesta JSON](/es/api/partner/operations/get-v1-previews-kilter) incluye el nombre, el equipador, la distribución y el ángulo, además de los campos Open Graph `title`, `description`, `url` e `image`. Abre el bloque con `url` y descarga el [JPEG de Aura](/es/api/partner/operations/get-v1-previews-kilter-jpg) con `image`. Si la imagen está desactivada o no está disponible, `image` vale `null` y el JPEG devuelve 404. Ambas rutas comparten un límite de {KILTER_PREVIEWS_PER_ADDRESS} solicitudes por minuto y dirección de cliente. Respeta `Retry-After` si recibes un 429.
+
+<CodeSample id="kilterPreview" title={"Vista previa de un bloque de Kilter compartido"} />
 
 ## Cómo funciona [#steps]
 

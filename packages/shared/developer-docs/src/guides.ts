@@ -1,6 +1,7 @@
 import {
   AUTHORIZE_SAMPLE,
   CLIENT_AUTH_SAMPLE,
+  KILTER_PREVIEW_SAMPLE,
   OPENAPI_URL,
   REFRESH_SAMPLE,
   REVOKE_SAMPLE,
@@ -48,6 +49,7 @@ export function guideCode(slug: GuideSlug, section: string): string | undefined 
 }
 
 export const CODE_SAMPLES = {
+  kilterPreview: KILTER_PREVIEW_SAMPLE,
   authorize: AUTHORIZE_SAMPLE,
   token: TOKEN_SAMPLE,
   tokenResponse: TOKEN_RESPONSE_SAMPLE,

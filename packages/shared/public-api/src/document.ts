@@ -9,7 +9,7 @@ export function generatePublicApiDocument(): ReturnType<OpenApiGeneratorV31['gen
       title: 'Boardsesh API',
       version: '1.0.0',
       description:
-        "Read a climber's Boardsesh logbook with their consent. Draft v1. JSON, UTF-8, camelCase, timestamps are RFC 3339 in UTC, ids are strings. Additive changes ship on v1 without notice: read what you know and ignore the rest.",
+        "Preview a shared public Kilter climb without OAuth or read a climber's Boardsesh logbook with their consent. Draft v1. JSON, UTF-8, camelCase, timestamps are RFC 3339 in UTC, ids are strings. Additive changes ship on v1 without notice: read what you know and ignore the rest.",
     },
     servers: [{ url: API_ORIGIN }],
   });

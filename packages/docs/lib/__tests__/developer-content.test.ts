@@ -39,6 +39,7 @@ describe('developer MDX publication', () => {
 
   it('uses shared backend figures in every translated guide that states them', () => {
     const required = {
+      index: ['KILTER_PREVIEWS_PER_ADDRESS'],
       auth: [
         'APPS_PER_DEVELOPER',
         'REDIRECT_URIS_PER_APP',

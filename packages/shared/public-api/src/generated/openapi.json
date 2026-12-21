@@ -3,7 +3,7 @@
   "info": {
     "title": "Boardsesh API",
     "version": "1.0.0",
-    "description": "Read a climber's Boardsesh logbook with their consent. Draft v1. JSON, UTF-8, camelCase, timestamps are RFC 3339 in UTC, ids are strings. Additive changes ship on v1 without notice: read what you know and ignore the rest."
+    "description": "Preview a shared public Kilter climb without OAuth or read a climber's Boardsesh logbook with their consent. Draft v1. JSON, UTF-8, camelCase, timestamps are RFC 3339 in UTC, ids are strings. Additive changes ship on v1 without notice: read what you know and ignore the rest."
   },
   "servers": [
     {
@@ -3302,6 +3302,97 @@
           "ticks": [],
           "blocks": []
         }
+      },
+      "KilterPreview": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "pattern": "^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$",
+            "description": "Public Kilter climb ID from the shared link, in lowercase. Preserve its hyphens if present.",
+            "example": "9c148ce710184d489401fc7c17caee4c"
+          },
+          "angle": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 70,
+            "multipleOf": 5
+          },
+          "layoutId": {
+            "anyOf": [
+              {
+                "type": "number",
+                "enum": [
+                  1
+                ]
+              },
+              {
+                "type": "number",
+                "enum": [
+                  8
+                ]
+              }
+            ],
+            "description": "1 for Kilter Original, 8 for Kilter Homewall."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "setter": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Public setter name as it appears on the climb."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Open Graph title for the shared angle."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Open Graph description of the climb."
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Boardsesh climb permalink (og:url)."
+          },
+          "image": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "Aura card (og:image), or null when images are disabled or the climb cannot be drawn."
+          }
+        },
+        "required": [
+          "uuid",
+          "angle",
+          "layoutId",
+          "name",
+          "setter",
+          "title",
+          "description",
+          "url",
+          "image"
+        ],
+        "additionalProperties": true,
+        "example": {
+          "uuid": "9c148ce710184d489401fc7c17caee4c",
+          "angle": 35,
+          "layoutId": 8,
+          "name": "#GFO Scheune - A tribute to Thüringen",
+          "setter": "Matthiashas",
+          "title": "#GFO Scheune - A tribute to Thüringen, V5 (6c+) Kilter climb at 35°",
+          "description": "#GFO Scheune - A tribute to Thüringen is V5 (6c+) on Kilter Board Homewall at 35°, set by Matthiashas. 4 sends, rated 3 of 5. Light it on your board with Boardsesh.",
+          "url": "https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/gfo-scheune-a-tribute-to-thringen-9c148ce710184d489401fc7c17caee4c",
+          "image": "https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=9c148ce710184d489401fc7c17caee4c&angle=35"
+        }
       }
     },
     "parameters": {}
@@ -5207,10 +5298,10 @@
                   "enum": [
                     "*"
                   ],
-                  "description": "Any site may read the error."
+                  "description": "Any site may read this response."
                 },
                 "required": true,
-                "description": "Any site may read the error."
+                "description": "Any site may read this response."
               }
             },
             "content": {
@@ -5238,10 +5329,10 @@
                   "enum": [
                     "*"
                   ],
-                  "description": "Any site may read the error."
+                  "description": "Any site may read this response."
                 },
                 "required": true,
-                "description": "Any site may read the error."
+                "description": "Any site may read this response."
               }
             },
             "content": {
@@ -5269,10 +5360,10 @@
                   "enum": [
                     "*"
                   ],
-                  "description": "Any site may read the error."
+                  "description": "Any site may read this response."
                 },
                 "required": true,
-                "description": "Any site may read the error."
+                "description": "Any site may read this response."
               },
               "RateLimit-Limit": {
                 "schema": {
@@ -5332,10 +5423,10 @@
                   "enum": [
                     "*"
                   ],
-                  "description": "Any site may read the error."
+                  "description": "Any site may read this response."
                 },
                 "required": true,
-                "description": "Any site may read the error."
+                "description": "Any site may read this response."
               },
               "Retry-After": {
                 "schema": {
@@ -7290,6 +7381,483 @@
                 },
                 "required": true,
                 "description": "Seconds until the window resets."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying, when known."
+                },
+                "required": false,
+                "description": "Seconds to wait before retrying, when known."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/previews/kilter": {
+      "get": {
+        "security": [],
+        "description": "Boardsesh Links previews one shared public climb without OAuth. Send only the UUID and angle from the link. There is no search, logbook access or raw hold data. Both preview routes share a limit of 60 requests per minute per client address.",
+        "operationId": "getKilterPreview",
+        "summary": "Preview a shared Kilter climb",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$",
+              "description": "Public Kilter climb ID from the shared link, in lowercase. Preserve its hyphens if present.",
+              "example": "9c148ce710184d489401fc7c17caee4c"
+            },
+            "required": true,
+            "description": "Public Kilter climb ID from the shared link, in lowercase. Preserve its hyphens if present.",
+            "name": "uuid",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|5|[1-6][05]|70)$",
+              "description": "Board angle in degrees from 0 through 70 in steps of 5, without leading zeroes.",
+              "example": "35"
+            },
+            "required": true,
+            "description": "Board angle in degrees from 0 through 70 in steps of 5, without leading zeroes.",
+            "name": "angle",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public climb details and Open Graph metadata for the shared angle.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KilterPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Send exactly one uuid and one angle, with no other parameters.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No suitable public preview. The JPEG also returns 404 when image is null.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait for Retry-After before retrying.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying."
+                },
+                "required": true,
+                "description": "Seconds to wait before retrying."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error. Retry with backoff.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Preview service unavailable. Retry later.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying, when known."
+                },
+                "required": false,
+                "description": "Seconds to wait before retrying, when known."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/previews/kilter.jpg": {
+      "get": {
+        "security": [],
+        "description": "Boardsesh Links previews one shared public climb without OAuth. Send only the UUID and angle from the link. There is no search, logbook access or raw hold data. Both preview routes share a limit of 60 requests per minute per client address.",
+        "operationId": "getKilterPreviewImage",
+        "summary": "Show a shared Kilter climb as an Aura card",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$",
+              "description": "Public Kilter climb ID from the shared link, in lowercase. Preserve its hyphens if present.",
+              "example": "9c148ce710184d489401fc7c17caee4c"
+            },
+            "required": true,
+            "description": "Public Kilter climb ID from the shared link, in lowercase. Preserve its hyphens if present.",
+            "name": "uuid",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|5|[1-6][05]|70)$",
+              "description": "Board angle in degrees from 0 through 70 in steps of 5, without leading zeroes.",
+              "example": "35"
+            },
+            "required": true,
+            "description": "Board angle in degrees from 0 through 70 in steps of 5, without leading zeroes.",
+            "name": "angle",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Boardsesh smartlink graphic at the requested angle.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Send exactly one uuid and one angle, with no other parameters.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No suitable public preview. The JPEG also returns 404 when image is null.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait for Retry-After before retrying.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying."
+                },
+                "required": true,
+                "description": "Seconds to wait before retrying."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error. Retry with backoff.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Preview service unavailable. Retry later.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
               },
               "Retry-After": {
                 "schema": {
