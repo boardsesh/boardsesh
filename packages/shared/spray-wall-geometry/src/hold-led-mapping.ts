@@ -103,7 +103,7 @@ export function findSprayHoldAtPoint(
 }
 
 /** The generated ID remembers the original slot even after an older LED was moved. */
-function originalPosition(led: LedPosition): TnutPoint {
+export function originalPosition(led: LedPosition): TnutPoint {
   if (led.origin) {
     return led.origin;
   }
