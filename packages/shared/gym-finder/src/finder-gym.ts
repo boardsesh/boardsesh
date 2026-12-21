@@ -129,6 +129,26 @@ export function distinctBoardTypes(boards: readonly FinderBoard[]): string[] {
   );
 }
 
+/**
+ * A home wall someone else listed: hidden until "Show home walls" is on. Your
+ * own gyms (`origin: 'mine'`) never are, so you always see what you listed.
+ */
+export function isHiddenHomeWall(gym: { homeWall?: boolean; origin?: FinderGym['origin'] }): boolean {
+  return gym.homeWall === true && gym.origin !== 'mine';
+}
+
+/**
+ * The address can place the gym on its own: once whitespace and invisible
+ * format characters (zero-width spaces, bidi marks) are gone, it still holds a
+ * digit, a house number or a postcode. "Paris", "," and a lone zero-width
+ * space place nothing, so they leave the pin as the only locator. The snapshot
+ * encoder's pin rule; `mergeOwnGyms` applies the same rule to your own gyms.
+ */
+export function hasPlaceableAddress(address: string | null | undefined): boolean {
+  const visible = (address ?? '').replace(/[\s\p{Cf}]/gu, '');
+  return /\p{Nd}/u.test(visible);
+}
+
 /** The last two comma-separated parts of an address, at most 40 characters. */
 export function localityFromAddress(address: string | null | undefined): string | null {
   const parts = (address ?? '')

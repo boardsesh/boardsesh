@@ -45,6 +45,14 @@ describe('gymMatchesFilter', () => {
     expect(slugs({ showHomeWalls: true })).toContain('garage');
   });
 
+  it('never hides your own home wall', () => {
+    const mine = gym('my-garage', { homeWall: true, origin: 'mine' });
+    const withMine = [...gyms, mine];
+    expect(applyFinderFilter(withMine, {}).map((entry) => entry.slug)).toContain('my-garage');
+    // "Show home walls" would add only the one someone else listed.
+    expect(facetCounts(withMine, {}).homeWalls).toBe(1);
+  });
+
   it('matches a board type on any board', () => {
     expect(slugs({ boardTypes: ['tension'] })).toEqual(['homewall', 'fixed-tension']);
   });
