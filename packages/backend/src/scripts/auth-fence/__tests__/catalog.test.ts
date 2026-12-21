@@ -80,6 +80,7 @@ describe('backend-owned authentication state', () => {
       'contribution_dirty',
       'contribution_overrides',
       'contribution_points',
+      'contribution_send_blockers',
       'contribution_state',
       'contribution_tick_facts',
       'contribution_totals',

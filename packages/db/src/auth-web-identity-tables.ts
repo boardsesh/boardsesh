@@ -29,6 +29,7 @@ export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
   'contribution_points',
   'contribution_totals',
   'contribution_tick_facts',
+  'contribution_send_blockers',
   'contribution_dirty',
   'contribution_state',
   'contribution_overrides',

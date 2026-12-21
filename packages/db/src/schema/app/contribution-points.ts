@@ -25,8 +25,9 @@ import { tickStatusEnum } from './ascents';
  * One exclusive backend worker (`contribution-points` queue) is the only
  * writer of every table here. It reads tick changes from `logbook_changes` and
  * the keys other writers drop in `contribution_dirty`, replans the affected
- * groups from facts and writes the difference. All six tables are backend-only:
- * the web role can neither read nor write them (`BACKEND_ONLY_PARTNER_TABLES`).
+ * groups from facts and writes the difference. All seven tables are
+ * backend-only: the web role can neither read nor write them
+ * (`BACKEND_ONLY_PARTNER_TABLES`).
  */
 
 /**
@@ -38,6 +39,8 @@ import { tickStatusEnum } from './ascents';
  *   or invitee). No foreign key: when that account is deleted the worker
  *   revokes the row and clears `actor_id`, `tick_uuid` and `source_id`, so the
  *   earner keeps a "Send removed" row that points at nobody.
+ * - `climb_uuid` is the alias-resolved canonical climb (`DesiredRow.climbUuid`),
+ *   unlike `contribution_tick_facts.climb_uuid`, which is the logged climb.
  * - `board_type`, `layout_id`, `board_id` and `gym_id` place the row for the
  *   per-board and per-gym standings. The two ids are copied from the causing
  *   tick's `reporting_board_id` / `reporting_gym_id`, with no foreign key, like
@@ -52,6 +55,9 @@ import { tickStatusEnum } from './ascents';
  *   kind with no cap. A replan of one window scopes the earner's rows by
  *   (`user_id`, kind family, `bucket`), never by `earned_at`, because a late
  *   rating field keeps its bundle's week. A bucket change supersedes the row.
+ *   The check ties the format to the category, so a planner bug that would
+ *   leave a row no replan can scope fails the insert instead: community rows
+ *   take a month, every other category a week (W01 to W53) or `none`.
  */
 export const contributionPoints = pgTable(
   'contribution_points',
@@ -97,7 +103,10 @@ export const contributionPoints = pgTable(
     index('contribution_points_tick_idx').on(table.tickUuid),
     check('contribution_points_points_check', sql`${table.points} > 0`),
     check('contribution_points_category_check', sql`${table.category} IN ('climbing', 'setting', 'help', 'community')`),
-    check('contribution_points_bucket_check', sql`${table.bucket} ~ '^([0-9]{4}-W[0-9]{2}|[0-9]{4}-[0-9]{2}|none)$'`),
+    check(
+      'contribution_points_bucket_check',
+      sql`CASE WHEN ${table.category} = 'community' THEN ${table.bucket} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' ELSE ${table.bucket} ~ '^([0-9]{4}-W(0[1-9]|[1-4][0-9]|5[0-3])|none)$' END`,
+    ),
     check(
       'contribution_points_revoke_reason_check',
       sql`(${table.revokedAt} IS NULL) = (${table.revokeReason} IS NULL)`,
@@ -107,10 +116,13 @@ export const contributionPoints = pgTable(
 
 /**
  * Each earner's live totals, written in the same transaction as the ledger
- * rows that change them. `lifetime_points` is the sum of the four categories
- * and drives the rung. `help_points` is karma (#8422): climbing, setting and
- * invites count toward the rung only. "Points this month" is not stored: it is
- * a range read on `contribution_points (user_id, earned_at)`.
+ * rows that change them. `lifetime_points` is the sum of the four categories.
+ * The rung shown anywhere comes from `displayedTotals()`, which removes
+ * `community_points` below the 5-signup referral display floor
+ * (science-alignment 4.4), so never build a rung from `lifetime_points` alone.
+ * `help_points` is karma (#8422): climbing, setting and invites count toward
+ * the rung only. "Points this month" is not stored: it is a range read on
+ * `contribution_points (user_id, earned_at)`.
  */
 export const contributionTotals = pgTable('contribution_totals', {
   userId: text('user_id')
@@ -131,11 +143,8 @@ export const contributionTotals = pgTable('contribution_totals', {
  * `(canonical climb, angle, server time)` reads, and adding one would cost
  * every tick write. Attempts are here because an active week counts them.
  *
- * Imported (non-native) sends are not copied. They never earn, but they block
- * a later native first send, so the planners read them live from
- * `boardsesh_ticks` through its user-keyed indexes. Copying them would hold
- * about 506,000 more rows: the replica size gate measured about 370 MB with
- * them and about 100 MB without, against a 250 MB budget.
+ * Imported (non-native) sends are not facts. The ones that can block a native
+ * first send live in `contribution_send_blockers`.
  *
  * No foreign keys, like `logbook_changes`: deleting an account cascades its
  * ticks, and the worker still needs each deleted tick's climb to replan it.
@@ -144,9 +153,10 @@ export const contributionTotals = pgTable('contribution_totals', {
  * - `tick_id` is `boardsesh_ticks.id`. It breaks ties in both orders: the
  *   pick order `(climbed_at, tick_id)` that chooses a first send, and the
  *   server order `(created_at, tick_id)` that dates and caps it.
+ * - `climb_uuid` is the climb the tick was logged on, possibly an alias.
  * - `canonical_climb_uuid` is `climb_uuid` resolved through
  *   `board_climb_aliases`, computed when the fact is written. Every source id
- *   and group key uses it; `climb_uuid` stays the climb the tick was logged on.
+ *   and group key uses it.
  * - `difficulty` is the climber's own grade. A tick with `quality` or
  *   `difficulty` is a rating.
  * - No grade columns: strength is priced from the climb's current grade, read
@@ -197,6 +207,52 @@ export const contributionTickFacts = pgTable(
 );
 
 /**
+ * Imported (non-native) flashes and sends that can block a native first send.
+ * They never earn, and an imported first send takes no setter rank, so one
+ * matters only on a (user, board, canonical climb) that also has a native
+ * send fact. The worker keeps every live, not Kilter-detached, non-native
+ * send on such a pair here. When a native send fact lands on a new pair, it
+ * loads that pair's imports from `boardsesh_ticks` first. An extra row is
+ * harmless, so the last native send's delete may leave its blockers.
+ *
+ * The row is what lets the worker replan after an import changes. A delete
+ * change in `logbook_changes` carries only (user, tick), and the tick is gone,
+ * so the stored canonical climb names the `climber_climb` and `setter_climb`
+ * groups to dirty. A re-pointed or detached import works the same way, and a
+ * `canon:` re-sync finds the import here by `canonical_climb_uuid` even when
+ * no native fact changes.
+ *
+ * Size (replica, 22 Dec 2026): 505,796 live non-native sends in all, about
+ * 93 MB of heap and 175 MB with both indexes, which with about 100 MB of facts
+ * is over the 250 MB budget. 31,106 sit on a (user, logged climb) pair with a
+ * native send, about 11 MB. The live load costs one read per climber and
+ * board through `boardsesh_ticks_user_board_idx`: 1,338 warm buffers and 5 ms
+ * for the heaviest climber's 10,950 ticks. A one-climb read picks
+ * `boardsesh_ticks_climb_idx` instead, so PR 3 picks the read and confirms it
+ * with `EXPLAIN` on the replica.
+ *
+ * No foreign keys, for the same reason as the facts. `tick_id` and
+ * `climbed_at` (timestamptz, converted like the facts) give the pick order.
+ */
+export const contributionSendBlockers = pgTable(
+  'contribution_send_blockers',
+  {
+    tickUuid: text('tick_uuid').primaryKey(),
+    tickId: bigint('tick_id', { mode: 'number' }).notNull(),
+    userId: text('user_id').notNull(),
+    boardType: text('board_type').notNull(),
+    canonicalClimbUuid: text('canonical_climb_uuid').notNull(),
+    climbedAt: timestamp('climbed_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    // A climber's blockers on one climb, read with their native history.
+    index('contribution_send_blockers_user_canonical_idx').on(table.userId, table.boardType, table.canonicalClimbUuid),
+    // `canon:` re-syncs: every blocker stored on one canonical climb.
+    index('contribution_send_blockers_canonical_idx').on(table.boardType, table.canonicalClimbUuid),
+  ],
+);
+
+/**
  * The outbox for writers other than ticks (privacy, moderation, beta, account
  * deletion). A writer upserts its group key in its own transaction:
  * `INSERT … ON CONFLICT (group_key) DO UPDATE SET seq = nextval(…)`. The worker
@@ -224,9 +280,10 @@ export const contributionState = pgTable(
     seq: text('seq').default('0').notNull(),
     rebuildCursor: text('rebuild_cursor'),
     /**
-     * Referral milestones are paid only for signups at or before this
-     * instant. The hourly run advances it, and the planner and the rebuild
-     * read it instead of the clock, so both see the same referrals.
+     * A referral milestone row is written only once its `earned_at`
+     * (`signed_up_at` + 7 days for activation, + 28 days for retention) is at
+     * or before this instant. The hourly run advances it, and the planner and
+     * the rebuild read it instead of the clock, so both see the same referrals.
      */
     referralCutoff: timestamp('referral_cutoff', { withTimezone: true }),
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
@@ -257,3 +314,4 @@ export const contributionOverrides = pgTable(
 export type ContributionPoint = typeof contributionPoints.$inferSelect;
 export type ContributionTotals = typeof contributionTotals.$inferSelect;
 export type ContributionTickFact = typeof contributionTickFacts.$inferSelect;
+export type ContributionSendBlocker = typeof contributionSendBlockers.$inferSelect;

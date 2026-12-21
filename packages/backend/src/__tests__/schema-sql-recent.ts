@@ -65,6 +65,6 @@ export const recentMigrationsSQL = `
     referrals, referral_deals, referral_names, referral_accounts;
   ${withoutEnumChanges(migration('0399_referral_milestones'))};
   DROP TABLE IF EXISTS contribution_points, contribution_totals, contribution_tick_facts, contribution_dirty,
-    contribution_state, contribution_overrides;
+    contribution_send_blockers, contribution_state, contribution_overrides;
   ${migration('0400_contribution_points_ledger')};
 `;
