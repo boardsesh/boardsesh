@@ -37,6 +37,7 @@
     "@boardsesh/gym-filters": "workspace:*",
     "@boardsesh/i18n": "workspace:*",
     "@boardsesh/key-value-storage": "workspace:*",
+    "@boardsesh/kiosk": "workspace:*",
     "@boardsesh/led-controller": "workspace:*",
     "@boardsesh/logbook": "workspace:*",
     "@boardsesh/new-benchmarks": "workspace:*",

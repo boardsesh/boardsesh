@@ -914,6 +914,9 @@ importers:
       '@boardsesh/key-value-storage':
         specifier: workspace:*
         version: link:../shared/key-value-storage
+      '@boardsesh/kiosk':
+        specifier: workspace:*
+        version: link:../shared/kiosk
       '@boardsesh/led-controller':
         specifier: workspace:*
         version: link:../shared/led-controller
