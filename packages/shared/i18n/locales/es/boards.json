@@ -250,7 +250,8 @@
         "picked": "Elegida",
         "optionMeta": "{{creator}} · {{climbs}}",
         "noOptions": "Aún no hay playlists públicas que encajen en este plafón. Haz pública la tuya desde su página.",
-        "noBoards": "Primero añade un plafón a tu rocódromo."
+        "noBoards": "Primero añade un plafón a tu rocódromo.",
+        "showOlder": "Ver playlists más antiguas"
       },
       "errors": {
         "limit": "Puedes elegir hasta 50 playlists. Quita una para añadir otra.",
