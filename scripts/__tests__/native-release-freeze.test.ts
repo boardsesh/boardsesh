@@ -26,6 +26,7 @@ function plan(action: string, frozen: boolean, apply = false) {
   // Execute the workflow's actual shell branch, recording the CLI args without Git or store access.
   return spawnSync('bash', ['-e', '-c', 'node() { echo "$@"; }\n' + command.run], {
     env: {
+      NODE_ENV: 'test',
       ACTION: action,
       NATIVE_FROZEN: String(frozen),
       APPLY_BASELINE: String(apply),

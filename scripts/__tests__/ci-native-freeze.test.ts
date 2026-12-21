@@ -115,7 +115,7 @@ describe('required native freeze check', () => {
     [compatible, compatible, '', 1],
   ] as const)('requires a complete comparison (%s, iOS %s, Android %s)', (overall, ios, android, status) => {
     const result = spawnSync('bash', ['-e', '-c', enforce.run!], {
-      env: { OVERALL: overall, IOS: ios, ANDROID: android },
+      env: { NODE_ENV: 'test', OVERALL: overall, IOS: ios, ANDROID: android },
       encoding: 'utf8',
     });
     expect(result.status).toBe(status);
