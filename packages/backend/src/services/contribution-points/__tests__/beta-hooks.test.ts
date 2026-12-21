@@ -1,10 +1,10 @@
 /**
- * First beta and account deletion, replanned through the writers that change
- * them (#8409, plan 5.5 hooks 1, 4 and 5): a climber's beta insert, its
- * audience, the thumbnail and username enrichment, a tick delete that detaches
- * beta, the climb cleanup that deletes beta rows, the Aurora shared sync, and
- * account deletion (sender diversity and withdrawn beta). Real test Postgres;
- * each writer drops its key and the worker applies it.
+ * Beta rows and account deletion, replanned through the writers that change
+ * them (#8409, plan 5.5 hooks 1, 4 and 5; `science-alignment.md` 2.2.3): a
+ * climber's beta insert, its audience, the thumbnail and username enrichment,
+ * a tick delete that detaches beta, the climb cleanup that deletes beta rows,
+ * the Aurora shared sync (listing toggles included), and account deletion.
+ * Real test Postgres; each writer drops its key and the worker applies it.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { and, eq, inArray, like } from 'drizzle-orm';
@@ -98,19 +98,23 @@ function senderBeta(tickUuid: string, overrides: Partial<TestBetaLink> = {}): Te
   };
 }
 
-async function firstBetaRows() {
+/** `[earner, kind, points, revoked, reason]` of every beta row. */
+async function betaRows() {
   return (await ledgerRows())
-    .filter((row) => row.kind === 'help_first_beta')
-    .map((row) => [row.userId, row.points, row.revoked, row.revokeReason]);
+    .filter((row) => row.kind.startsWith('help_beta_'))
+    .map((row) => [row.userId, row.kind, row.points, row.revoked, row.revokeReason]);
 }
 
-describe('first beta replanned by beta writers', () => {
+const FIRST = 'help_beta_first';
+const ALTERNATIVE = 'help_beta_alternative';
+
+describe('beta replanned by beta writers', () => {
   it('pays on a beta insert, takes it back when the video goes private and restores it', async () => {
     const tickUuid = await earnSettingRows();
     expect(await postUserBeta(senderBeta(tickUuid))).toBe(true);
     expect(await dirtyKeys()).toEqual([BETA_KEY]);
     await settleAndRun();
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+    expect(await betaRows()).toEqual([[SENDER, FIRST, 20, false, null]]);
 
     // A re-submission is a no-op and drops no key.
     expect(await postUserBeta(senderBeta(tickUuid))).toBe(false);
@@ -120,12 +124,12 @@ describe('first beta replanned by beta writers', () => {
     await db.transaction((tx) => setContentPrivacy(tx, SENDER, 'beta', entityId, 'only_me', 0));
     expect(await dirtyKeys()).toEqual([BETA_KEY]);
     await settleAndRun();
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, true, 'video_removed']]);
+    expect(await betaRows()).toEqual([[SENDER, FIRST, 20, true, 'video_removed']]);
 
     await db.transaction((tx) => setContentPrivacy(tx, SENDER, 'beta', entityId, 'followers', 0));
     const restored = await settleAndRun();
     expect([restored.inserted, restored.restored]).toEqual([0, 1]);
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+    expect(await betaRows()).toEqual([[SENDER, FIRST, 20, false, null]]);
   });
 
   it('pays once enrichment verifies the video, and an enrichment that changes nothing writes no key', async () => {
@@ -133,20 +137,20 @@ describe('first beta replanned by beta writers', () => {
     await postUserBeta(senderBeta(tickUuid, { thumbnail: null }));
     await settleAndRun();
     // An Instagram video with neither a thumbnail nor a username is not verified.
-    expect(await firstBetaRows()).toEqual([]);
+    expect(await betaRows()).toEqual([]);
 
     const [stored] = await db.select().from(boardBetaLinks).where(eq(boardBetaLinks.link, LINK));
     await persistEnrichedBetaLink(stored, 'https://bucket.example.com/beta/CpHookBeta1.jpg', null);
     expect(await dirtyKeys()).toEqual([BETA_KEY]);
     await settleAndRun();
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+    expect(await betaRows()).toEqual([[SENDER, FIRST, 20, false, null]]);
 
     const [enriched] = await db.select().from(boardBetaLinks).where(eq(boardBetaLinks.link, LINK));
     await persistEnrichedBetaLink(enriched, null, 'climber_handle');
     expect(await dirtyKeys()).toEqual([]);
   });
 
-  it('hands first beta back to an earlier video when deleting a private attempt reveals it', async () => {
+  it('pays an earlier video once deleting the private attempt it sat on reveals it', async () => {
     const tickUuid = await earnSettingRows();
     const earlierPoster = SETTERS[0];
     const attemptUuid = await insertPastSend({
@@ -165,27 +169,32 @@ describe('first beta replanned by beta writers', () => {
     await postUserBeta(senderBeta(tickUuid, earlierVideo));
     await postUserBeta(senderBeta(tickUuid));
     await settleAndRun();
-    // The earlier video sits on a private attempt, so it is hidden and the sender's earns.
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+    // The earlier video is listed, so it is first and the sender's is an alternative.
+    // It sits on a private attempt, so it earns nothing (D5).
+    expect(await betaRows()).toEqual([[SENDER, ALTERNATIVE, 10, false, null]]);
 
-    // An attempt has no fact, so only the delete's beta key replans the climb.
+    // The delete detaches the video and drops the climb's beta key.
     await tickMutations.deleteTick(undefined, { uuid: attemptUuid }, { ...senderContext(), userId: earlierPoster });
     expect(await dirtyKeys()).toEqual([BETA_KEY]);
     await settleAndRun();
-    // The detached video is visible now and first, and its poster has no send to earn with.
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, true, 'corrected']]);
+    // No own send is needed: the detached video is visible now and earns first.
+    expect(await betaRows()).toEqual([
+      [SENDER, ALTERNATIVE, 10, false, null],
+      [earlierPoster, FIRST, 20, false, null],
+    ]);
   });
 
-  it('takes first beta back when the climb cleanup deletes the beta rows', async () => {
+  it('takes beta back when the climb cleanup deletes the beta rows', async () => {
     const tickUuid = await earnSettingRows();
+    const helpBefore = (await totalsByUser()).get(SENDER)?.help;
     await postUserBeta(senderBeta(tickUuid));
     await settleAndRun();
 
     await db.transaction((tx) => deleteClimbDependentRows(tx, BOARD, [THIRD_CLIMB]));
     expect(await dirtyKeys()).toEqual([BETA_KEY]);
     await settleAndRun();
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, true, 'video_removed']]);
-    expect((await totalsByUser()).get(SENDER)?.help).toBe(0);
+    expect(await betaRows()).toEqual([[SENDER, FIRST, 20, true, 'video_removed']]);
+    expect((await totalsByUser()).get(SENDER)?.help).toBe(helpBefore);
   });
 
   it('moves first beta to an earlier Aurora video, and an identical re-send writes no key', async () => {
@@ -204,36 +213,45 @@ describe('first beta replanned by beta writers', () => {
     const auroraOnly = { ...auroraRow, climb_uuid: CLIMBS[0], link: 'https://www.instagram.com/p/CpAuroraOnly/' };
 
     await db.transaction((tx) => upsertBetaLinks(tx, 'kilter', [auroraRow, auroraOnly]));
-    // Only the climb holding a climber's video gets a key.
-    expect(await dirtyKeys()).toEqual([BETA_KEY]);
+    // Every changed climb gets a key: a climber's video may sit on another alias of it.
+    expect(await dirtyKeys()).toEqual([`beta:${BOARD}:${CLIMBS[0]}`, BETA_KEY]);
     await settleAndRun();
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, true, 'corrected']]);
+    expect(await betaRows()).toEqual([
+      [SENDER, ALTERNATIVE, 10, false, null],
+      [SENDER, FIRST, 20, true, 'corrected'],
+    ]);
 
     await db.transaction((tx) => upsertBetaLinks(tx, 'kilter', [auroraRow, auroraOnly]));
     expect(await dirtyKeys()).toEqual([]);
+
+    // Unlisting the Aurora video takes it out of the competition: first comes back.
+    await db.transaction((tx) => upsertBetaLinks(tx, 'kilter', [{ ...auroraRow, is_listed: false }]));
+    expect(await dirtyKeys()).toEqual([BETA_KEY]);
+    await settleAndRun();
+    expect(await betaRows()).toEqual([
+      [SENDER, ALTERNATIVE, 10, true, 'corrected'],
+      [SENDER, FIRST, 20, false, null],
+    ]);
   });
 });
 
 describe('contribution points after an account deletion', () => {
-  it('replans every sender of a deleted setter’s climbs (sender diversity)', async () => {
+  it('keeps the senders’ rows when a setter’s account goes', async () => {
     await earnSettingRows();
+    const senderRows = (await ledgerRows()).filter((row) => row.userId === SENDER);
     await deleteAccountOf(SETTERS[0]);
-    expect(await dirtyKeys()).toEqual([`account:${SETTERS[0]}`, `sender:${SENDER}`]);
+    // No sender guard reads the setter any more, so only the account key is written.
+    expect(await dirtyKeys()).toEqual([`account:${SETTERS[0]}`]);
     await settleAndRun();
 
-    // The setter's own rows went with the account. The sender now has sends on two
-    // setters' climbs, short of the three that vest their setting rows.
     const rows = await ledgerRows();
+    const otherSetters: readonly string[] = SETTERS.slice(1);
     expect(rows.some((row) => row.userId === SETTERS[0])).toBe(false);
-    expect(rows.map((row) => [row.userId, row.revoked, row.revokeReason])).toEqual(
-      SETTERS.slice(1).flatMap((setterId) => [
-        [setterId, true, 'corrected'],
-        [setterId, true, 'corrected'],
-      ]),
-    );
+    expect(rows.filter((row) => row.userId === SENDER)).toEqual(senderRows);
+    expect(rows.filter((row) => otherSetters.includes(row.userId)).every((row) => !row.revoked)).toBe(true);
   });
 
-  it('hands first beta to the next poster when the first poster’s account goes', async () => {
+  it('keeps a deleted poster’s withdrawn video first, so the next poster stays an alternative', async () => {
     const tickUuid = await earnSettingRows();
     const nextPoster = SETTERS[0];
     const nextPosterSend = await insertPastSend({ climbUuid: THIRD_CLIMB, daysAgo: 1, userId: nextPoster });
@@ -246,12 +264,16 @@ describe('contribution points after an account deletion', () => {
     };
     await postUserBeta(senderBeta(tickUuid, laterVideo));
     await settleAndRun();
-    expect(await firstBetaRows()).toEqual([[SENDER, 10, false, null]]);
+    expect(await betaRows()).toEqual([
+      [SENDER, FIRST, 20, false, null],
+      [nextPoster, ALTERNATIVE, 10, false, null],
+    ]);
 
     await deleteAccountOf(SENDER);
     expect(await dirtyKeys()).toContain(BETA_KEY);
     await settleAndRun();
-    // The sender's own row went with the account; the next video earns now.
-    expect(await firstBetaRows()).toEqual([[nextPoster, 10, false, null]]);
+    // The sender's row went with the account. Their video is withdrawn to only_me
+    // but still listed, and a listed row blocks "first" whoever posted it (2.2.3).
+    expect(await betaRows()).toEqual([[nextPoster, ALTERNATIVE, 10, false, null]]);
   });
 });

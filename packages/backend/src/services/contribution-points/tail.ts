@@ -34,8 +34,9 @@
  *
  * Outbox keys come in two kinds: group keys the planners read directly, and
  * source keys (`tick:`, `climb-state:`, `beta:`) that name what a writer
- * changed. Source keys are expanded into group keys here (source-keys.ts),
- * against the facts as they stand when the page reads them.
+ * changed. Source keys are expanded here (source-keys.ts), against the facts
+ * as they stand when the page reads them: a climb-state key becomes its
+ * canonical climb's paged `climb_state:` key, the others fact changes.
  *
  * READ COMMITTED, not the walker's REPEATABLE READ: rows below the horizon are
  * committed and stay visible to every later statement, and the outbox delete
@@ -49,7 +50,7 @@
  */
 import { and, asc, eq, inArray, like, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { contributionDirty, contributionState, logbookChanges } from '@boardsesh/db/schema';
-import { parseContributionSourceKey } from '@boardsesh/db/queries';
+import { enqueueContributionDirty, parseContributionSourceKey } from '@boardsesh/db/queries';
 import { expandChange, parseGroupKey } from '@boardsesh/contribution-points';
 import { db, type Database } from '../../db/client';
 import { logger } from '../../utils/logger';
@@ -420,8 +421,11 @@ export async function runContributionPage(
           keptCursors.push({ entry, cursor: climbStatePage.nextCursor });
         }
       }
-      // Source keys (`tick:`, `climb-state:`, `beta:`) become fact changes; other keys pass through.
+      // Source keys (`tick:`, `climb-state:`, `beta:`) become fact changes or paged keys; others pass through.
       const sources = await expandSourceKeys(transaction, outbox.planned);
+      // A writer's climb-state key becomes its canonical climb's `climb_state:` key, walked by later pages.
+      await enqueueContributionDirty(transaction, sources.climbStateKeys, 'climb_state');
+      enqueued += sources.climbStateKeys.length;
       const replanned = await replanKeys(transaction, [
         ...[...tickSync.changes, ...closed.changes, ...sources.changes].flatMap(expandChange),
         ...tickSync.blockerGroupKeys,

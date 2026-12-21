@@ -10,8 +10,8 @@
  * commits replans nothing new, and the key it leaves is picked up by the next
  * run. The queue's `exclusive` policy turns extra nudges into no-ops.
  */
-import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
-import { boardBetaLinks, boardClimbs, boardseshTicks, contributionTickFacts } from '@boardsesh/db/schema';
+import { and, eq, inArray, isNotNull, or } from 'drizzle-orm';
+import { boardBetaLinks, boardseshTicks } from '@boardsesh/db/schema';
 import {
   contributionBetaKey,
   contributionBetaKeySql,
@@ -22,7 +22,6 @@ import {
   type ContributionDirtyExecutor,
 } from '@boardsesh/db/queries';
 import { CONTRIBUTION_POINTS_QUEUE } from '@boardsesh/db/job-queue-schema';
-import { senderGroupKey } from '@boardsesh/contribution-points';
 import type { db } from '../../db/client';
 import { logger } from '../../utils/logger';
 
@@ -112,27 +111,17 @@ type DeletionExecutor = ContributionDirtyExecutor & Pick<typeof db, 'select' | '
 
 /**
  * Hook 5, in the account deletion's transaction, before the author foreign keys
- * are cleared (`withdrawDeletedAccountContent`):
- * - every sender of the setter's climbs loses that setter from their sender
- *   diversity, which can move their rows on other setters' climbs;
- * - every climb where the account posted beta, or holds beta on its sends,
- *   replans first beta: those rows are withdrawn to `only_me`, which can hand
- *   first beta to the next poster.
+ * are cleared (`withdrawDeletedAccountContent`): every climb where the account
+ * posted beta, or holds beta on its sends, replans its posters. Those rows are
+ * withdrawn to `only_me`, which takes them out of earning (D5) and can move
+ * another poster's dedup winner or weekly cap.
+ *
+ * The account's own rows, facts and setting rows go with the `account:` key
+ * (closed-accounts.ts). The senders of its climbs need nothing: no sender guard
+ * reads the setter any more (`science-alignment.md` section 3), and a sender's
+ * rank only ever paid the setter.
  */
 export async function enqueueDeletedAccountReplans(executor: DeletionExecutor, userId: string): Promise<void> {
-  const senders = executor
-    .selectDistinct({ groupKey: sql<string>`${senderGroupKey('')} || ${contributionTickFacts.userId}`.as('group_key') })
-    .from(contributionTickFacts)
-    .innerJoin(
-      boardClimbs,
-      and(
-        eq(boardClimbs.boardType, contributionTickFacts.boardType),
-        eq(boardClimbs.uuid, contributionTickFacts.climbUuid),
-      ),
-    )
-    .where(eq(boardClimbs.userId, userId))
-    .as('contribution_setter_senders');
-  await enqueueContributionDirtyKeys(executor, senders, 'setter_deleted');
   const userTicks = executor
     .select({ uuid: boardseshTicks.uuid })
     .from(boardseshTicks)

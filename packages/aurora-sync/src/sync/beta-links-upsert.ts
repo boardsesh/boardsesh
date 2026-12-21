@@ -1,10 +1,10 @@
-import { and, eq, inArray, isNotNull, sql, type SQL } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import {
   conflictSetChangesRowSql,
   conflictSetEntries,
-  contributionBetaKeySql,
-  enqueueContributionDirtyKeys,
+  contributionBetaKey,
+  enqueueContributionDirty,
 } from '@boardsesh/db/queries';
 import type { AuroraBoardName } from '../api/types';
 import type { BetaLink } from '../api/sync-api-types';
@@ -16,12 +16,15 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 /**
  * Upsert Aurora's shared `beta_links` rows.
  *
- * An Aurora video can be a climb's first beta, ahead of a Boardsesh climber's
- * (#8409, plan 5.3). So every climb whose rows this batch inserted or changed,
- * and that also holds a row a climber posted, gets a `beta:` key in the
- * contribution points outbox, in one `INSERT … SELECT` on the same
- * transaction. A climb with Aurora rows only has no first-beta points to move,
- * and an identical re-send changes no row, so neither writes a key.
+ * Every listed Aurora video competes for a climb's first beta, ahead of a
+ * Boardsesh climber's (#8409, `science-alignment.md` 2.2.3), on every member
+ * of the canonical climb. So every climb whose rows this batch inserted or
+ * changed (a listing toggle included) gets a `beta:` key in the contribution
+ * points outbox, on the same transaction. A climber's video may sit on another
+ * alias of the climb, which this role cannot see, so the key is written even
+ * when the batch's climb holds Aurora rows only; the worker resolves the
+ * canonical climb and finds nothing to move there. An identical re-send
+ * changes no row and writes no key.
  */
 export async function upsertBetaLinks(db: DrizzleDb, board: AuroraBoardName, data: BetaLink[]): Promise<void> {
   const betaLinksSchema = UNIFIED_TABLES.betaLinks;
@@ -55,27 +58,11 @@ export async function upsertBetaLinks(db: DrizzleDb, board: AuroraBoardName, dat
         setWhere: conflictSetChangesRowSql(betaLinkGuardEntries),
       })
       .returning({ climbUuid: betaLinksSchema.climbUuid });
-    await enqueueUserBetaClimbs(db, board, [...new Set(changed.map((row) => row.climbUuid))]);
+    await enqueueChangedBetaClimbs(db, board, [...new Set(changed.map((row) => row.climbUuid))]);
   });
 }
 
-async function enqueueUserBetaClimbs(db: DrizzleDb, board: AuroraBoardName, climbUuids: readonly string[]) {
-  if (climbUuids.length === 0) {
-    return;
-  }
-  const betaLinksSchema = UNIFIED_TABLES.betaLinks;
-  const climbsWithUserBeta = db
-    .selectDistinct({
-      groupKey: contributionBetaKeySql(betaLinksSchema.boardType, betaLinksSchema.climbUuid).as('group_key'),
-    })
-    .from(betaLinksSchema)
-    .where(
-      and(
-        eq(betaLinksSchema.boardType, board),
-        inArray(betaLinksSchema.climbUuid, [...climbUuids]),
-        isNotNull(betaLinksSchema.createdByUserId),
-      ),
-    )
-    .as('contribution_aurora_beta');
-  await enqueueContributionDirtyKeys(db, climbsWithUserBeta, 'aurora_beta');
+async function enqueueChangedBetaClimbs(db: DrizzleDb, board: AuroraBoardName, climbUuids: readonly string[]) {
+  const keys = climbUuids.map((climbUuid) => contributionBetaKey(board, climbUuid));
+  await enqueueContributionDirty(db, keys, 'aurora_beta');
 }

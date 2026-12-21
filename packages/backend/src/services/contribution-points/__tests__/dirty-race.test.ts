@@ -88,12 +88,9 @@ describe('contribution outbox race', () => {
 
     const next = await settleAndRun();
     expect(next.revoked).toBeGreaterThan(0);
+    // The third setter's one row: the sender's early send on their climb.
     const thirdSetterRows = (await rowStates()).filter(([userId]) => userId === SETTERS[2]);
-    expect(thirdSetterRows.map(([, , revoked, reason]) => [revoked, reason])).toEqual([
-      [true, 'send_private'],
-      [true, 'send_private'],
-      [true, 'send_private'],
-    ]);
+    expect(thirdSetterRows).toEqual([[SETTERS[2], 'setting_early', true, 'send_private']]);
     expect(await dirtyKeys()).toEqual([]);
   });
 });

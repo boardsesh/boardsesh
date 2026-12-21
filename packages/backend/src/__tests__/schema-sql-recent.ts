@@ -67,4 +67,14 @@ export const recentMigrationsSQL = `
   DROP TABLE IF EXISTS contribution_points, contribution_totals, contribution_tick_facts, contribution_dirty,
     contribution_send_blockers, contribution_state, contribution_overrides;
   ${migration('0400_contribution_points_ledger')};
+  DROP TRIGGER IF EXISTS trg_board_climb_grades_contribution_insert ON board_climb_grades;
+  DROP TRIGGER IF EXISTS trg_board_climb_grades_contribution_update ON board_climb_grades;
+  DROP TRIGGER IF EXISTS trg_board_climb_grades_contribution_delete ON board_climb_grades;
+  DROP TRIGGER IF EXISTS trg_board_climb_stats_contribution_insert ON board_climb_stats;
+  DROP TRIGGER IF EXISTS trg_board_climb_stats_contribution_update ON board_climb_stats;
+  DROP TRIGGER IF EXISTS trg_board_climb_stats_contribution_delete ON board_climb_stats;
+  DROP TRIGGER IF EXISTS trg_board_climb_aliases_contribution_insert ON board_climb_aliases;
+  DROP TRIGGER IF EXISTS trg_board_climb_aliases_contribution_update ON board_climb_aliases;
+  DROP TRIGGER IF EXISTS trg_board_climb_aliases_contribution_delete ON board_climb_aliases;
+  ${migration('0401_contribution_points_triggers')};
 `;

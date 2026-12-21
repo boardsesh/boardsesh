@@ -157,9 +157,9 @@ export const ROUTINE_PROVIDER_EXTRA_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'board_attempts', privileges: CATALOG_WRITE },
   { table: 'board_kits', privileges: CATALOG_WRITE },
   { table: 'board_climb_holds', privileges: CATALOG_WRITE },
-  // A shared-sync batch that changes beta on a climb holding a climber's video
-  // asks the contribution points worker to replan its first beta (#8409,
-  // `upsertBetaLinks`): an upsert of one `beta:<board>:<climb>` key that bumps
+  // A shared-sync batch that changes beta on a climb asks the contribution
+  // points worker to replan its beta (#8409, `upsertBetaLinks`): an upsert of
+  // one `beta:<board>:<climb>` key per changed climb that bumps
   // `seq` on conflict. The conflict target and EXCLUDED.reason need SELECT;
   // the owned `seq` sequence gets USAGE with the INSERT. Nothing else of the
   // ledger is readable.

@@ -98,16 +98,43 @@ groups against the facts as they stand when the page reads them
 
 | Key | Written by | The worker replans |
 | --- | --- | --- |
-| `tick:<uuid>` | `setContentPrivacy` on a tick that already existed (`updateTick`, `setContentAudience`). A tick created in the same transaction writes none: the tail replans it | the tick's fact, as a tick change, and first beta on the climb of any beta attached to it, even an attempt with no fact |
-| `climb-state:<board>:<climb>` | an approved or reverted hide proposal (`social/proposals/effects.ts`); `updateClimb` when a climb goes back to drafts or is republished | every sender and rated angle in the climb's facts, and its first beta |
-| `beta:<board>:<climb>` | a climber's beta insert (`insertUserBetaLink`, from `saveTick` and `attachBetaLink`); `setContentPrivacy` on a beta row; `deleteTick` detaching beta; the climb cleanup deleting beta rows; thumbnail and username enrichment when it changes whether an Instagram video is verified (`persistEnrichedBetaLink`); the Aurora shared sync when a batch changes beta on a climb holding a climber's video | first beta on the climb, plus the daily first-beta cap of every poster with beta on it now or a live first-beta row on it before the change |
-| `sender:<user>` | account deletion, for every sender of the deleted setter's climbs (sender diversity) | that sender's setting rows |
+| `tick:<uuid>` | `setContentPrivacy` on a tick that already existed (`updateTick`, `setContentAudience`). A tick created in the same transaction writes none: the tail replans it | the tick's fact as a tick change with the same before and after (facts carry no audience), so every bucket it earns or blocks in; and the beta rows on the climb of any beta attached to it, attempts included |
+| `climb-state:<board>:<climb>` | an approved or reverted hide proposal (`social/proposals/effects.ts`); `updateClimb` when a climb goes back to drafts or is republished | nothing directly: it becomes the `climb_state:` key of the canonical climb, which later pages walk |
+| `beta:<board>:<climb>` | a climber's beta insert (`insertUserBetaLink`, from `saveTick` and `attachBetaLink`); `setContentPrivacy` on a beta row; `deleteTick` detaching beta; the climb cleanup deleting beta rows; thumbnail and username enrichment when it changes whether an Instagram video is verified (`persistEnrichedBetaLink`); account deletion, for beta the account posted or holds on its sends; the Aurora shared sync for every climb a batch inserts or changes, listing toggles included | the beta rows of every poster on any member of the canonical climb (`poster_climb`) |
+| `grade:<board>:<climb>:<angle>` | the 0385 trigger on `board_climb_grades` and MoonBoard `board_climb_stats.benchmark_difficulty` (below) | the week of every first send at that climb-angle |
+| `canon:<board>:<climb>` | the 0385 trigger on `board_climb_aliases` (below) | re-syncs the facts and blockers stored on the climb and every tick on its members, in pages |
 | `account:<user>` | `deleteAccount` (below) | closes the account |
+
+A source key names the climb the writer touched, which may be an alias; the
+worker resolves it to its canonical climb before it names any group.
 
 The Aurora shared sync runs as the restricted `routine-provider` login, which
 holds column grants on `contribution_dirty` for exactly that upsert
-(`packages/db/src/provider-sync-grants.ts`). No other worker role can touch
-the ledger, and the web login is fenced off it.
+(`packages/db/src/provider-sync-grants.ts`). It writes a key for every changed
+climb, even one holding Aurora rows only: a climber's video may sit on another
+alias of the climb, which that login cannot see. No other worker role can
+touch the ledger, and the web login is fenced off it.
+
+### Catalogue triggers (0385)
+
+Two writes the planners read never reach `logbook_changes`, so deferred
+`SECURITY DEFINER` triggers write their keys at commit, with the grant model of
+0298 (pinned `search_path`, schema-qualified tables, bodies pinned by sha256 in
+`packages/db/src/auth-web-reviewed-triggers.ts`):
+
+- **Grades.** `log_contribution_grade_change` runs on `board_climb_grades`
+  (`local_grade`, `confidence`) and on MoonBoard `board_climb_stats`
+  (`benchmark_difficulty`). It computes the strength bonus and its source
+  before and after, the way `strengthGradeFor` does (a NaN benchmark is no
+  grade), and writes `grade:` only when either moved and the climb-angle has a
+  send fact. The stats triggers filter in their `WHEN` clause, so the stats
+  recompute every tick save runs queues nothing.
+- **Aliases.** `log_contribution_alias_change` runs on `board_climb_aliases`
+  rows that are not self-aliases. For the old and the new row it writes
+  `canon:` for the alias climb and for the climb its `canonical_uuid` resolves
+  to at commit (the same walk as `canonical-climb.ts`). 0298 re-logs only the
+  ticks on the alias row's own climb; the `canon:` keys reach the ticks further
+  up the chain.
 
 - A key no planner in this version reads stays in the outbox with a warning
   ("Left outbox keys no planner here reads"). During a rolling deploy an older
@@ -122,8 +149,9 @@ the ledger, and the web login is fenced off it.
 by the earner, the kind and the row's `source_id`, and drops the keys that
 replan the vetoed row in the same transaction. The planners treat an override
 as "never earns", so the worker revokes the row as `corrected` and a rebuild
-keeps it revoked. A vetoed setting row also replans the sender's other climbs,
-because it frees a slot in their caps.
+keeps it revoked. The keys are the package's `vetoReplanKeys`: only the
+earner's buckets that held the vetoed candidate, since a veto frees a cap slot
+and nothing else.
 
 ## Account deletion
 
@@ -132,7 +160,7 @@ transaction, so the worker never sees the cascaded tick deletes. Instead,
 `withdrawDeletedAccountContent` writes an `account:<user>` key. For each such
 key whose account is gone, the worker:
 
-1. deletes every fact of that account and replans the climbs, senders,
+1. deletes every fact of that account and replans the climber weeks, setters,
    climb-angles, raters and posters those facts fed;
 2. revokes any row the account still causes as actor (`send_removed`);
 3. anonymises every row the account caused, live or revoked:
