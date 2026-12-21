@@ -61,6 +61,7 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
           created_at timestamp DEFAULT '2025-01-01', updated_at timestamp DEFAULT '2025-01-01'
         )
       `);
+      await tx.execute(sql.raw(migration('managed_tick_opinions')));
       await tx.execute(sql`
         CREATE TEMP TABLE board_climb_aliases (
           board_type text, alias_uuid text, canonical_uuid text, PRIMARY KEY (board_type, alias_uuid)

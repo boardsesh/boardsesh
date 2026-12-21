@@ -1,10 +1,15 @@
-import { setTimeout as delay } from 'node:timers/promises';
 import { and, eq, sql } from 'drizzle-orm';
 import { boardSharedSyncs } from '../../schema/boards/unified';
 import type { JobDatabase } from '../../jobs/types';
 import { rowsOf } from '../util/rows';
 import { setSerialPlan } from '../util/serial-plan';
-import { CLIMB_OPINION_BASELINE, climbOpinionReadsEnabled, climbOpinionWritesEnabled } from '../climb-opinion-rollout';
+import { retryOpinionBatch } from '../climb-opinions/retry-batch';
+import {
+  RolloutError,
+  CLIMB_OPINION_BASELINE,
+  climbOpinionReadsEnabled,
+  climbOpinionWritesEnabled,
+} from '../climb-opinion-rollout';
 import { recomputeClimbStatsBulk, type ClimbStatsKey } from './recompute';
 
 type Snapshot = ClimbStatsKey & { grade: number | null; stars: number | null; sends: number; manufacturer: boolean };
@@ -136,40 +141,29 @@ function report(totals: Map<string, Change>, batch: Batch) {
   }
 }
 
-function retryable(error: unknown): boolean {
-  // Drizzle wraps the postgres.js error. A failure at COMMIT can arrive directly.
-  const cause = error instanceof Error ? (error.cause ?? error) : error;
-  return !!cause && typeof cause === 'object' && 'code' in cause && (cause.code === '40001' || cause.code === '40P01');
-}
-
 async function runBatch(db: JobDatabase, keys: ClimbStatsKey[], read: boolean, apply: boolean) {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await db.transaction(
-        async (tx) => {
-          await setSerialPlan(tx);
-          if (!apply) {
-            return rolledBack(tx, (preview) => compareBatch(preview, keys, read));
-          }
-          const batch = await compareBatch(tx, keys, read);
-          if (
-            batch.some(
-              ({ row, old, stored }) => old.sends !== row.sends || (stored.manufacturer && stored.grade !== row.grade),
-            )
-          ) {
-            throw new Error('Unexpected send count or manufacturer grade change. This batch was rolled back.');
-          }
-          return batch;
-        },
-        { isolationLevel: 'repeatable read' },
-      );
-    } catch (error) {
-      if (attempt >= 3 || !retryable(error)) {
-        throw error;
-      }
-      await delay(100 * 2 ** attempt + Math.random() * 100);
-    }
-  }
+  return retryOpinionBatch(() =>
+    db.transaction(
+      async (tx) => {
+        await setSerialPlan(tx);
+        if (!apply) {
+          return rolledBack(tx, (preview) => compareBatch(preview, keys, read));
+        }
+        const batch = await compareBatch(tx, keys, read);
+        if (
+          batch.some(
+            ({ row, old, stored }) => old.sends !== row.sends || (stored.manufacturer && stored.grade !== row.grade),
+          )
+        ) {
+          throw new RolloutError(
+            'Unexpected send count or manufacturer grade change. Batch rolled back. Stop and investigate.',
+          );
+        }
+        return batch;
+      },
+      { isolationLevel: 'repeatable read' },
+    ),
+  );
 }
 
 export async function rebuildOpinionStats(db: JobDatabase, apply = false, progress: Progress = {}) {
@@ -190,6 +184,9 @@ export async function rebuildOpinionStats(db: JobDatabase, apply = false, progre
   // A batch committed early would skip votes filled in later, even on resume.
   if (apply && read && baseline.metadata?.historyLoaded !== true) {
     throw new Error('Finish the climb opinion backfill before applying read-mode stats.');
+  }
+  if (apply && read && baseline.metadata?.liveCutover === true && baseline.metadata.historyVerified !== true) {
+    throw new RolloutError('Finish the live replay before applying read-mode stats.');
   }
   const totals = new Map<string, Change>();
   let after = progress.after;
