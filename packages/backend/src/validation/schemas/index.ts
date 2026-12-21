@@ -29,3 +29,4 @@ export * from './rest-cadence';
 export * from './cnc-packs';
 export * from './directory-reports';
 export * from './comps';
+export * from './comp-live';

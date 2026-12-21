@@ -21,7 +21,7 @@ import {
   RECOMPUTE_VOTE_GRADE_GRANTS,
   ROUTINE_PROVIDER_EXTRA_GRANTS,
 } from './provider-sync-grants';
-import { LOGBOOK_ARRIVAL_SWEEP_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS, YEAR_RECAP_PUSH_QUEUE } from './push-sweep-queues';
+import { PRODUCT_SWEEP_QUEUES, PUSH_SWEEP_QUEUE_OPTIONS } from './push-sweep-queues';
 
 /**
  * The backend's daily popular-board-configs refresh (and the refresh a reader's
@@ -177,7 +177,7 @@ const DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS = {
   retryDelay: 300,
 } as const;
 
-export { LOGBOOK_ARRIVAL_SWEEP_QUEUE, YEAR_RECAP_PUSH_QUEUE } from './push-sweep-queues';
+export { COMP_STALE_SWEEP_QUEUE, LOGBOOK_ARRIVAL_SWEEP_QUEUE, YEAR_RECAP_PUSH_QUEUE } from './push-sweep-queues';
 
 export type TablePrivilege = 'SELECT' | 'INSERT' | 'UPDATE' | 'DELETE';
 
@@ -962,8 +962,7 @@ export async function initializeJobQueueSchema(
     for (const [queue, options] of [
       [PARTNER_OAUTH_SWEEP_QUEUE, PARTNER_OAUTH_SWEEP_QUEUE_OPTIONS],
       [DIRECTORY_REPORT_SWEEP_QUEUE, DIRECTORY_REPORT_SWEEP_QUEUE_OPTIONS],
-      [LOGBOOK_ARRIVAL_SWEEP_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS],
-      [YEAR_RECAP_PUSH_QUEUE, PUSH_SWEEP_QUEUE_OPTIONS],
+      ...PRODUCT_SWEEP_QUEUES.map((queue) => [queue, PUSH_SWEEP_QUEUE_OPTIONS] as const),
       [PARTNER_CONNECTION_NOTICES_QUEUE, PARTNER_CONNECTION_NOTICES_OPTIONS],
     ] as const) {
       await boss.createQueue(queue, { partition: false, ...options });

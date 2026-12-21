@@ -138,7 +138,7 @@ import { resolveClimbAuthorId } from './climbs/climb-author';
 import { cncComputationQueries, cncComputationMutations } from './cnc-packs/computations';
 import { cncPackQueries } from './cnc-packs/queries';
 import { cncPackMutations } from './cnc-packs/mutations';
-import { compQueries, compMutations } from './comps';
+import { compQueries, compMutations, compSubscriptions } from './comps';
 
 export const resolvers = {
   // Scalar types
@@ -314,6 +314,7 @@ export const resolvers = {
     ...newClimbFeedSubscription,
     ...boardPresenceResolvers.Subscription,
     ...climbStatsSubscriptions,
+    ...compSubscriptions,
   },
 
   ...boardSessionPrivacyResolvers,
