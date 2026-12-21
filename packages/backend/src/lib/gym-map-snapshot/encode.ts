@@ -9,6 +9,7 @@ import {
   type GymSnapshotV1,
 } from '@boardsesh/gym-finder';
 import { isBoardConfigVisible, type BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
+import { DEFAULT_ANGLE } from '@boardsesh/location-sync';
 import { SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { classifyBoardSetupSource } from '../board-setup-source';
 import { countryCodeFromAddress, localityFromAddress } from './address-parts';
@@ -52,10 +53,17 @@ function isFinderBoard(board: GymMapBoardRow, visibilityFlags: BoardVisibilityFl
   );
 }
 
-/** A crawled fixed angle as whole degrees in 1–90; anything else is 0, which clients read as "no angle". */
+/**
+ * A crawled fixed angle as whole degrees in 1–90; anything else is 0, which
+ * clients read as a fixed wall with no number. The sync writes
+ * {@link DEFAULT_ANGLE} for a fixed wall that reported 0 or nothing and keeps
+ * no record that it did, so that value is never published as measured. A real
+ * fixed wall at exactly that angle loses its number: understated, never made up.
+ */
 function wireAngle(angle: number): number {
   const degrees = Math.round(angle);
-  return Number.isFinite(degrees) && degrees >= 1 && degrees <= 90 ? degrees : 0;
+  const inRange = Number.isFinite(degrees) && degrees >= 1 && degrees <= 90;
+  return inRange && degrees !== DEFAULT_ANGLE ? degrees : 0;
 }
 
 /** `[typeIndex, layoutId, sizeId, src, angleState, angle]`, with every field a source cannot vouch for zeroed. */

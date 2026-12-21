@@ -118,8 +118,12 @@ describe('encodeGymMapSnapshot', () => {
   });
 
   it.each([
+    [45, 45],
     [44.6, 45],
     [90, 90],
+    // The sync's stand-in for a wall that reported 0 or nothing: fixed, no number.
+    [40, 0],
+    [40.4, 0],
     [0, 0],
     [-5, 0],
     [95, 0],
@@ -133,6 +137,17 @@ describe('encodeGymMapSnapshot', () => {
     };
     const [entry] = encode([gym(1)], [board(1, { ...crawled, angle })]).gyms[0].boards;
     expect(entry.slice(4)).toEqual([AngleState.FIXED, wireAngle]);
+  });
+
+  it.each([40, 45])('sends an adjustable crawled wall at %s° as adjustable with no number', (angle) => {
+    const adjustable = {
+      boardType: 'tension',
+      hasKilterSource: false,
+      hasAuroraWallSource: true,
+      isAngleAdjustable: true,
+    };
+    const [entry] = encode([gym(1)], [board(1, { ...adjustable, angle })]).gyms[0].boards;
+    expect(entry.slice(4)).toEqual([AngleState.ADJUSTABLE, 0]);
   });
 
   it('writes six-entry tuples the shared v1 reader takes at face value', () => {
