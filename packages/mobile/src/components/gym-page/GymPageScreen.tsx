@@ -33,30 +33,20 @@ import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { OfflineState } from '../OfflineState';
 import { Text } from '../Text';
-import { addBoardRoute } from '../board-discovery/add-board-route';
-import { trackBoardKindChosen, trackBoardPickerAddSelected } from '../../lib/boards/board-picker-add-analytics';
 import { useAddBoardWizardEnabled } from '../../providers/feature-flags-provider';
-import { wizardGymBoardsHref } from '../../lib/boards/add-board-wizard';
 import { ClaimGymSheet } from '../gym-directory/ClaimGymSheet';
 import { gymBoardsToItems } from './gym-board-items';
-import { GYM_PAGE_CLAIM_DENIED, gymAnalyticsHref, gymEditHref } from './gym-page-route';
+import { GYM_PAGE_CLAIM_DENIED, gymEditHref } from './gym-page-route';
 import { useGymRouteStack } from './use-gym-route-stack';
 import { openSignIn } from '../../lib/routing/open-sign-in';
 import {
   boardsHeaderIndex,
   buildGymPageItems,
   deriveGymPageViewModel,
-  gymEmailUrl,
   gymMapsUrl,
-  gymPhoneUrl,
-  gymWebsiteUrl,
-  isGymPageExternalUrl,
   shouldLoadPendingClaim,
   type GymBoardsState,
-  type GymInfoRow,
   type GymPageViewer,
-  type GymStaffTool,
-  type GymStartRow,
 } from './gym-page-view-model';
 import { GymPageHeaderActions } from './GymPageHeaderActions';
 import { useGymPageRenderItem, type GymPageListItem } from './gym-page-render-item';
