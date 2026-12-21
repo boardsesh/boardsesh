@@ -51,7 +51,7 @@ Indexes cover the reads the API makes: a gym's comps by start time, a comp's cat
 
 | Who | Role |
 | --- | --- |
-| Owner, admin or editor of the comp's gym (after a gym merge, the gym it merged into) | Host, with no `comp_staff` row |
+| Owner, admin or editor of the comp's gym (see "The comp's gym" below) | Host, with no `comp_staff` row |
 | A `comp_staff` row with role `host` | Host |
 | A `comp_staff` row with role `judge` | Judge |
 | Anyone else | Nothing; staff reads and writes answer as if the comp did not exist (`NOT_FOUND`, or null) |
@@ -59,6 +59,15 @@ Indexes cover the reads the API makes: a gym's comps by start time, a comp's cat
 Hosts change setup. Judges read the staff view, check climbers in and mark no-shows on the day, and, from slice 3, record scores. A judge who tries any other setup write gets `FORBIDDEN` ("Judges score the comp; only hosts change its setup.").
 
 A host adds or removes a judge by user id (`addCompJudge`, `removeCompJudge`), up to 20 per comp. No API adds a `host` row yet; gym editors already cover it.
+
+### The comp's gym
+
+A comp belongs to exactly one gym, and the same rule (`resolveCompGym` in `comps/comp-gym.ts`) decides whose editors host it, which gym lists it and which gym the shapes name:
+
+1. The gym that created it, followed to the surviving gym after a merge. A merge moves the boards and leaves `comps.gym_id`, so after a merge the survivor's editors host the merged gym's comps and the survivor lists them.
+2. Only when that gym is gone (deleted without a merge): the gym the comp's board stands at now.
+
+Moving a board to another gym without a merge leaves its comps with the gym that created them: the new gym's editors neither see nor run them.
 
 `requireCompStaff(compUuid, userId)` returns the comp and the caller's role, or throws `NOT_FOUND`. Slice 3 reuses it for scoring.
 
@@ -70,7 +79,7 @@ Two GraphQL shapes, kept apart so the staff one can never leak:
 - `comp(compUuid)` → `Comp`, for everyone who can see the gym and read the board without a link. Null while the comp is a draft.
   - `revealedRungs` holds only rungs in state `live` or `done`. The filter is in the SQL query, so a pending climb never leaves the database for a non-staff reader. Before a category starts the list is empty.
   - `entrants` carries `screenName` only when `nameConsent` is true; otherwise null. `user_id` is never sent.
-- `gymComps(gymUuid)` → `[CompSummary]`. A host sees every comp at the gym. Anyone else sees comps that are scheduled, live or finished on a board they can read without a link, plus any comp they judge. Earliest start first; comps with no start time last. After a gym merge, the surviving gym lists the merged gym's comps too: the merge moves their boards, and a comp is listed where either it or its board points.
+- `gymComps(gymUuid)` → `[CompSummary]`. A host sees every comp at the gym. Anyone else sees comps that are scheduled, live or finished on a board they can read without a link, plus any comp they judge. Earliest start first; comps with no start time last. A gym lists the comps that belong to it by "The comp's gym" above, including those of gyms merged into it.
 
 ### Draft climbs on a ladder
 
