@@ -12,7 +12,7 @@ export function climbOpinionReadsEnabled(mode = process.env.BOARDSESH_CLIMB_OPIN
 
 // Like the weekly stats snapshot, this is a local checkpoint. It must be
 // visible to both the CLI and batch worker, independent of their environments.
-const BASELINE = { boardType: 'boardsesh', tableName: '__local_climb_opinion_baseline__' };
+export const CLIMB_OPINION_BASELINE = { boardType: 'boardsesh', tableName: '__local_climb_opinion_baseline__' };
 
 type Runner = Pick<JobDatabase, 'execute' | 'select'>;
 
@@ -31,8 +31,9 @@ export async function protectGradeBaseline(db: JobDatabase): Promise<void> {
     await tx
       .insert(boardSharedSyncs)
       .values({
-        ...BASELINE,
-        lastSynchronizedAt: new Date().toISOString(),
+        ...CLIMB_OPINION_BASELINE,
+        // Use the same clock as boardsesh_ticks.created_at, avoiding CLI skew.
+        lastSynchronizedAt: sql`to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
       })
       .onConflictDoNothing();
   });
@@ -42,7 +43,12 @@ export async function gradeBaselineProtected(db: Runner): Promise<boolean> {
   const markers = await db
     .select({ tableName: boardSharedSyncs.tableName })
     .from(boardSharedSyncs)
-    .where(and(eq(boardSharedSyncs.boardType, BASELINE.boardType), eq(boardSharedSyncs.tableName, BASELINE.tableName)));
+    .where(
+      and(
+        eq(boardSharedSyncs.boardType, CLIMB_OPINION_BASELINE.boardType),
+        eq(boardSharedSyncs.tableName, CLIMB_OPINION_BASELINE.tableName),
+      ),
+    );
   return markers.length > 0;
 }
 

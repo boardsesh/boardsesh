@@ -4,6 +4,7 @@ import { v5 as uuidv5 } from 'uuid';
 import { classifyMoonBoardLogRow } from '@boardsesh/shared-schema/moonboard-import';
 import { boardseshTicks } from '../schema/app/ascents.js';
 import { syncImportedTickOpinions } from '../queries/climb-opinions/import-ticks.js';
+import { upsertClimbOpinion } from '../queries/climb-opinions/index.js';
 import { climbOpinionWritesEnabled } from '../queries/climb-opinion-rollout.js';
 import { lockUserTicksForImport } from '../queries/ticks/first-imported-tick.js';
 import { recomputeClimbStatsBulk } from '../queries/climb-stats/recompute.js';
@@ -311,6 +312,19 @@ export async function applyMoonBoardLogbook(
             WHERE uuid = ${tickUuid} AND user_id = ${userId}`;
           if (claim.count !== 1) {
             throw new MoonBoardLogbookNeedsAttention('A matched tick is not this climber’s');
+          }
+          if (climbOpinionWritesEnabled()) {
+            await upsertClimbOpinion(db, {
+              boardType: 'moonboard',
+              climbUuid: canonical,
+              userId,
+              angle: row.angle,
+              origin: 'moonboard_import',
+              status: row.status,
+              decidedAt: new Date(row.climbedAt.slice(0, 10)),
+              difficulty: row.difficulty ?? undefined,
+              rating: row.quality ?? undefined,
+            });
           }
           claimed++;
           if (variant && (await (variantNoteAccess ??= canNoteVariantTicks(connection)))) {
