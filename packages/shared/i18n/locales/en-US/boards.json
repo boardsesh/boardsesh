@@ -677,7 +677,7 @@
       "retry": "Try again",
       "loadFailed": "Couldn’t load gyms",
       "loadFailedDetail": "Check your connection and try again.",
-      "truncated": "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest.",
+      "truncated": "Showing the {{shown}} closest of {{total}}. Move the map to see more.",
       "distance": {
         "m": "{{value}} m",
         "km": "{{value}} km",

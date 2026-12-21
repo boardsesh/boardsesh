@@ -677,7 +677,7 @@
       "retry": "Intentar de nuevo",
       "loadFailed": "No se pudieron cargar los rocódromos",
       "loadFailedDetail": "Comprueba tu conexión e inténtalo de nuevo.",
-      "truncated": "Mostrando los {{shown}} más cercanos de {{total}}. Acerca el mapa para ver el resto.",
+      "truncated": "Mostrando los {{shown}} más cercanos de {{total}}. Mueve el mapa para ver más.",
       "distance": {
         "m": "{{value}} m",
         "km": "{{value}} km",

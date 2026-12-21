@@ -677,7 +677,7 @@
       "retry": "Erneut versuchen",
       "loadFailed": "Hallen konnten nicht geladen werden",
       "loadFailedDetail": "Prüf deine Verbindung und versuch es noch einmal.",
-      "truncated": "Die {{shown}} nächsten von {{total}} Hallen. Zoom hinein, um den Rest zu sehen.",
+      "truncated": "Die {{shown}} nächsten von {{total}} Hallen. Verschieb die Karte, um mehr zu sehen.",
       "distance": {
         "m": "{{value}} m",
         "km": "{{value}} km",

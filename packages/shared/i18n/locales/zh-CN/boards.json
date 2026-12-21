@@ -828,7 +828,7 @@
       "retry": "重试",
       "loadFailed": "无法加载岩馆",
       "loadFailedDetail": "请检查网络连接后重试。",
-      "truncated": "显示最近的 {{shown}} 家，共 {{total}} 家。放大地图查看其余岩馆。",
+      "truncated": "显示最近的 {{shown}} 家，共 {{total}} 家。移动地图查看更多。",
       "distance": {
         "m": "{{value}} 米",
         "km": "{{value}} 公里",
