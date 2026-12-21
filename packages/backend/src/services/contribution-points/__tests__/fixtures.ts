@@ -1,17 +1,22 @@
 /**
  * Fixtures for the contribution points worker tests: three setters with one
- * Boardsesh climb each, a sender old enough to earn, and readers for the
- * ledger and totals. Accounts are 30 days old so every send passes the 14-day
- * age gate.
+ * Boardsesh climb each, a sender, and readers for the ledger and totals.
+ * Server times are relative to now, so a test that needs a week reads it from
+ * the facts (`senderWeeks`) instead of assuming one.
  */
 import { asc, eq, inArray, sql } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { isoWeek } from '@boardsesh/contribution-points';
 import {
+  boardBetaLinks,
+  boardClimbAliases,
+  boardClimbGrades,
   boardClimbs,
   boardseshTicks,
   contributionDirty,
   contributionOverrides,
   contributionPoints,
+  contributionSendBlockers,
   contributionState,
   contributionTickFacts,
   contributionTotals,
@@ -31,6 +36,8 @@ export const SENDER = 'cp-sender';
 export const SETTERS = ['cp-setter-a', 'cp-setter-b', 'cp-setter-c'] as const;
 export const CLIMBS = ['cp-climb-a', 'cp-climb-b', 'cp-climb-c'] as const;
 export const ALL_USERS = [SENDER, ...SETTERS];
+/** A climb uuid the alias tests point at a test climb. */
+export const ALIAS_CLIMB = 'cp-climb-alias';
 
 let nextTick = 0;
 
@@ -62,7 +69,7 @@ export async function seedAccountsAndClimbs(): Promise<void> {
         isListed: true,
       })),
     )
-    .onConflictDoNothing();
+    .onConflictDoUpdate({ target: [boardClimbs.uuid], set: { isHidden: false, isListed: true, isDraft: false } });
 }
 
 /** Stand in for the rebuild job (#8409 PR 5): once it finishes, the worker replans again. */
@@ -76,10 +83,14 @@ export async function finishRebuild(): Promise<void> {
  */
 export async function resetLedger(): Promise<void> {
   await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, ALL_USERS));
+  await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...CLIMBS]));
+  await db.delete(boardClimbAliases).where(eq(boardClimbAliases.aliasUuid, ALIAS_CLIMB));
+  await db.delete(boardClimbGrades).where(inArray(boardClimbGrades.climbUuid, [...CLIMBS]));
   for (const table of [
     contributionPoints,
     contributionTotals,
     contributionTickFacts,
+    contributionSendBlockers,
     contributionDirty,
     contributionState,
     contributionOverrides,
@@ -90,26 +101,34 @@ export async function resetLedger(): Promise<void> {
   await finishRebuild();
 }
 
-/** A native send written straight to the table, at a server time in the past. */
+/** A tick written straight to the table, at a server time in the past. Native send by default. */
 export async function insertPastSend(options: {
   climbUuid: string;
   daysAgo: number;
+  /** The climbed-at time, when it differs from the server time (a backdated log). */
+  climbedDaysAgo?: number;
+  origin?: 'native' | 'aurora_pull' | 'kilter_pull';
+  status?: 'send' | 'flash' | 'attempt';
+  kilterDetached?: boolean;
   reportingBoardId?: number;
   reportingGymId?: number;
 }): Promise<string> {
   nextTick += 1;
   const uuid = `cp-tick-${process.pid}-${nextTick}`;
   const createdAt = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${options.daysAgo})`;
+  const climbedAt = sql`(now() AT TIME ZONE 'UTC') - make_interval(days => ${options.climbedDaysAgo ?? options.daysAgo})`;
   await db.insert(boardseshTicks).values({
     uuid,
     userId: SENDER,
     boardType: BOARD,
     climbUuid: options.climbUuid,
     angle: ANGLE,
-    status: 'send',
+    status: options.status ?? 'send',
+    origin: options.origin ?? 'native',
     attemptCount: 1,
-    climbedAt: sql`${createdAt}`,
+    climbedAt: sql`${climbedAt}`,
     createdAt: sql`${createdAt}`,
+    kilterDetachedAt: options.kilterDetached ? sql`now() AT TIME ZONE 'UTC'` : undefined,
     reportingBoardId: options.reportingBoardId,
     reportingGymId: options.reportingGymId,
   });
@@ -199,6 +218,8 @@ export async function ledgerRows() {
       gymId: contributionPoints.gymId,
       layoutId: contributionPoints.layoutId,
       tickUuid: contributionPoints.tickUuid,
+      climbUuid: contributionPoints.climbUuid,
+      bucket: contributionPoints.bucket,
       revoked: sql<boolean>`${contributionPoints.revokedAt} IS NOT NULL`,
       revokeReason: contributionPoints.revokeReason,
     })
@@ -218,10 +239,32 @@ export async function totalsByUser() {
       row.userId,
       {
         lifetime: row.lifetimePoints,
+        climbing: row.climbingPoints,
         setting: row.settingPoints,
         help: row.helpPoints,
         community: row.communityPoints,
       },
     ]),
   );
+}
+
+/** The ISO weeks (server time) the sender has facts in: one participation row each. */
+export async function senderWeeks(): Promise<string[]> {
+  const facts = await db
+    .select({ createdAt: contributionTickFacts.createdAt })
+    .from(contributionTickFacts)
+    .where(eq(contributionTickFacts.userId, SENDER));
+  return [...new Set(facts.map((fact) => isoWeek(fact.createdAt)))].sort();
+}
+
+/** What a live row is worth, by earner and kind. */
+export async function livePoints(): Promise<Map<string, number>> {
+  const points = new Map<string, number>();
+  for (const row of await ledgerRows()) {
+    if (!row.revoked) {
+      const key = `${row.userId}:${row.kind}`;
+      points.set(key, (points.get(key) ?? 0) + row.points);
+    }
+  }
+  return points;
 }

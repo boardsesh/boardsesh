@@ -9,18 +9,19 @@
  * reach the same code through the facts the tail removes.
  *
  * For each closed account the worker:
- * 1. deletes every fact of theirs and replans the groups those facts fed
- *    (climb, sender, climb-angle, rater and poster), so no planner counts a
- *    send that is gone;
+ * 1. deletes every fact and blocker of theirs and replans the buckets those
+ *    facts fed (their own weeks, the setter's, other raters' scarce flags),
+ *    so no planner counts a send that is gone;
  * 2. revokes any row they still cause as actor;
  * 3. anonymises every row they caused, live or revoked: no actor, no tick and
  *    a `source_id` of the row's own id. The earner keeps a "Send removed" row.
  */
 import { and, inArray, isNull, sql } from 'drizzle-orm';
 import { contributionDirty, contributionPoints, contributionTickFacts, users } from '@boardsesh/db/schema';
-import type { ContributionFactChange } from '@boardsesh/contribution-points';
+import { isContributionKind, kindFamilyOf, type ContributionFactChange } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
 import { applyLedgerPlan } from './apply';
+import { removeBlockersOfUsers } from './send-blockers';
 import { describeFactChanges } from './tick-facts';
 
 const ledger = contributionPoints;
@@ -73,7 +74,13 @@ export async function removeClosedAccountFacts(
     .delete(contributionTickFacts)
     .where(inArray(contributionTickFacts.userId, userIds))
     .returning();
-  return { userIds, changes: await describeFactChanges(transaction, removed) };
+  // Their imports only ever blocked their own first sends, which went with their facts.
+  await removeBlockersOfUsers(transaction, userIds);
+  const changes = await describeFactChanges(
+    transaction,
+    removed.map((fact) => ({ before: fact, after: null })),
+  );
+  return { userIds, changes };
 }
 
 /**
@@ -95,7 +102,7 @@ export async function anonymiseClosedAccounts(transaction: FeedTransaction, user
     restore: [],
     revoke: stillLive.map(({ id, kind }) => ({
       id,
-      reason: kind === 'community_referral' ? 'invite_removed' : 'send_removed',
+      reason: isContributionKind(kind) && kindFamilyOf(kind) === 'referral' ? 'invite_removed' : 'send_removed',
     })),
   });
   const anonymised = await transaction

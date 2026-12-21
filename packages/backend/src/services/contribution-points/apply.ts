@@ -7,13 +7,16 @@
  * - only returned rows move the totals, so replaying a page changes nothing;
  * - totals are upserted in `user_id` order, in the page's transaction.
  */
-import { and, asc, inArray, isNotNull, isNull, or, eq, sql, type SQL } from 'drizzle-orm';
+import { and, asc, inArray, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { contributionPoints, contributionTotals } from '@boardsesh/db/schema';
 import {
   compareKeys,
+  CONTRIBUTION_KIND_FAMILIES,
+  earnerBucketKey,
   isContributionKind,
-  SETTING_SEND_KINDS,
+  kindFamilyOf,
   type ContributionCategory,
+  type ContributionKindFamily,
   type ContributionRevokeReason,
   type ContributionSourceType,
   type DesiredRow,
@@ -21,57 +24,45 @@ import {
   type RowDiffPlan,
 } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
-import type { ClimbRef } from './fact-reader';
+import { unique, type UserWeekRef } from './fact-reader';
 
 const ledger = contributionPoints;
 const INSERT_BATCH = 500;
 
-export const RATING_KINDS = ['help_rating', 'help_rating_scarce'] as const;
+/**
+ * The ledger rows a replan owns: per kind family, the earner's rows in each
+ * scoped bucket (`science-alignment.md` 1.1). Keyed by `earnerBucketKey`.
+ */
+export type LedgerScope = Partial<Record<ContributionKindFamily, ReadonlyMap<string, UserWeekRef>>>;
 
-/** The ledger rows the planners could want, per planner: the same scope the planners ran with. */
-export type LedgerScope = {
-  settingClimbs: readonly ClimbRef[];
-  settingActorIds: readonly string[];
-  ratingSourceIds: readonly string[];
-  raterIds: readonly string[];
-  firstBetaSourceIds: readonly string[];
-  posterIds: readonly string[];
-};
-
-function climbsCondition(refs: readonly ClimbRef[]): SQL | undefined {
-  return refs.length === 0
-    ? undefined
-    : and(
-        inArray(ledger.boardType, [...new Set(refs.map((ref) => ref.boardType))]),
-        inArray(ledger.climbUuid, [...new Set(refs.map((ref) => ref.climbUuid))]),
-      );
+/** True when the row is one of the scope's (earner, family, bucket) rows. */
+export function inLedgerScope(row: Pick<ExistingRow, 'userId' | 'kind' | 'bucket'>, scope: LedgerScope): boolean {
+  const family = kindFamilyOf(row.kind);
+  return family !== null && (scope[family]?.has(earnerBucketKey(row.userId, row.bucket)) ?? false);
 }
 
-function inList(
-  column: typeof ledger.sourceId | typeof ledger.actorId | typeof ledger.userId,
-  values: readonly string[],
-) {
-  return values.length === 0 ? undefined : inArray(column, [...values]);
+function familyCondition(family: ContributionKindFamily, buckets: ReadonlyMap<string, UserWeekRef>): SQL | undefined {
+  if (buckets.size === 0) {
+    return undefined;
+  }
+  const refs = [...buckets.values()];
+  return and(
+    inArray(ledger.kind, [...CONTRIBUTION_KIND_FAMILIES[family]]),
+    inArray(ledger.userId, unique(refs.map((ref) => ref.userId))),
+    inArray(ledger.bucket, unique(refs.map((ref) => ref.week))),
+  );
 }
 
 /**
  * Live and revoked rows in scope. Revoked rows are read because a desired row
- * that matches one exactly restores it instead of inserting a duplicate.
- * Board type and climb are matched separately for the index; the caller
- * filters the few rows a cross-board uuid match could add.
+ * that matches one exactly restores it instead of inserting a duplicate; a
+ * revoked row in another bucket can never match, since the bucket is a value
+ * column. Earners and buckets are matched separately, then exactly here.
  */
 export async function readLedgerRows(transaction: FeedTransaction, scope: LedgerScope): Promise<ExistingRow[]> {
-  const settingCondition = or(climbsCondition(scope.settingClimbs), inList(ledger.actorId, scope.settingActorIds));
-  const ratingCondition = or(inList(ledger.sourceId, scope.ratingSourceIds), inList(ledger.userId, scope.raterIds));
-  const firstBetaCondition = or(
-    inList(ledger.sourceId, scope.firstBetaSourceIds),
-    inList(ledger.userId, scope.posterIds),
-  );
-  const conditions = [
-    settingCondition && and(inArray(ledger.kind, [...SETTING_SEND_KINDS]), settingCondition),
-    ratingCondition && and(inArray(ledger.kind, [...RATING_KINDS]), ratingCondition),
-    firstBetaCondition && and(eq(ledger.kind, 'help_first_beta'), firstBetaCondition),
-  ].filter((condition): condition is SQL => condition !== undefined);
+  const conditions = Object.entries(scope)
+    .map(([family, buckets]) => (buckets ? familyCondition(family as ContributionKindFamily, buckets) : undefined))
+    .filter((condition): condition is SQL => condition !== undefined);
   if (conditions.length === 0) {
     return [];
   }
@@ -81,7 +72,7 @@ export async function readLedgerRows(transaction: FeedTransaction, scope: Ledger
     .where(or(...conditions))
     .orderBy(asc(ledger.id));
   return rows.flatMap((row) =>
-    isContributionKind(row.kind)
+    isContributionKind(row.kind) && inLedgerScope({ ...row, kind: row.kind }, scope)
       ? [
           {
             ...row,
@@ -97,18 +88,24 @@ export async function readLedgerRows(transaction: FeedTransaction, scope: Ledger
 }
 
 type ChangedRow = { userId: string; category: string; points: number };
-type TotalsDelta = { lifetime: number; help: number; setting: number; community: number };
+type TotalsDelta = Record<ContributionCategory | 'lifetime', number>;
 
 export type AppliedCounts = { inserted: number; revoked: number; superseded: number; restored: number };
 
 const changedColumns = { userId: ledger.userId, category: ledger.category, points: ledger.points };
 
+const CATEGORIES: readonly ContributionCategory[] = ['climbing', 'setting', 'help', 'community'];
+
+function isCategory(candidate: string): candidate is ContributionCategory {
+  return (CATEGORIES as readonly string[]).includes(candidate);
+}
+
 function addDeltas(deltas: Map<string, TotalsDelta>, rows: readonly ChangedRow[], sign: 1 | -1): void {
   for (const row of rows) {
-    const delta = deltas.get(row.userId) ?? { lifetime: 0, help: 0, setting: 0, community: 0 };
+    const delta = deltas.get(row.userId) ?? { lifetime: 0, climbing: 0, help: 0, setting: 0, community: 0 };
     const points = sign * row.points;
     delta.lifetime += points;
-    if (row.category === 'help' || row.category === 'setting' || row.category === 'community') {
+    if (isCategory(row.category)) {
       delta[row.category] += points;
     }
     deltas.set(row.userId, delta);
@@ -158,6 +155,7 @@ async function writeTotals(transaction: FeedTransaction, deltas: Map<string, Tot
     .map(([userId, delta]) => ({
       userId,
       lifetimePoints: delta.lifetime,
+      climbingPoints: delta.climbing,
       helpPoints: delta.help,
       settingPoints: delta.setting,
       communityPoints: delta.community,
@@ -172,6 +170,7 @@ async function writeTotals(transaction: FeedTransaction, deltas: Map<string, Tot
       target: contributionTotals.userId,
       set: {
         lifetimePoints: sql`${contributionTotals.lifetimePoints} + excluded.lifetime_points`,
+        climbingPoints: sql`${contributionTotals.climbingPoints} + excluded.climbing_points`,
         helpPoints: sql`${contributionTotals.helpPoints} + excluded.help_points`,
         settingPoints: sql`${contributionTotals.settingPoints} + excluded.setting_points`,
         communityPoints: sql`${contributionTotals.communityPoints} + excluded.community_points`,

@@ -5,13 +5,14 @@
  * before anyone sees it, so being specific here leaks nothing.
  *
  * The first cause that applies wins: the climb's state, then the account,
- * then the causing send, then (for first beta) the video. Anything else, such
- * as a cap or a rank that moved, is `corrected`.
+ * then the causing send, then (for beta) the video. Anything else, such as a
+ * cap, a rank or a first send that moved, is `corrected`.
  */
 import {
   isBetaVisible,
-  isVerifiedBeta,
+  isCompetingBeta,
   isVisibleAudience,
+  kindFamilyOf,
   type BetaFact,
   type ClimbFact,
   type ContributionRevokeReason,
@@ -54,14 +55,16 @@ export function revokeReasonFor(row: ExistingRow, context: RevokeContext): Contr
   if (tick && !isVisibleAudience(tick.audience)) {
     return 'send_private';
   }
-  if (row.kind === 'help_first_beta') {
+  if (kindFamilyOf(row.kind) === 'beta') {
+    // `row.climbUuid` is the canonical climb; the video may sit on any member of it.
     const stillPosted = context.betas.some(
       (beta) =>
         beta.createdByUserId === row.userId &&
         beta.boardType === row.boardType &&
-        beta.climbUuid === row.climbUuid &&
+        beta.canonicalClimbUuid === row.climbUuid &&
+        isCompetingBeta(beta) &&
         isBetaVisible(beta) &&
-        isVerifiedBeta(beta),
+        beta.verified,
     );
     if (!stillPosted) {
       return 'video_removed';

@@ -69,11 +69,12 @@ describe('contribution points after an account deletion', () => {
     const summary = await settleAndRun();
 
     expect(summary.changes).toBe(0);
-    expect(summary.anonymised).toBe(7);
+    // One setting row per setter. The sender's own climbing and rating rows went with the account.
+    expect(summary.anonymised).toBe(3);
     expect(await senderFacts()).toEqual([]);
     const rows = await ledgerRows();
-    // The sender's own rating rows went with the account; the setters keep "Send removed" rows.
-    expect(rows).toHaveLength(7);
+    // The setters keep "Send removed" rows.
+    expect(rows).toHaveLength(3);
     for (const row of rows) {
       expect([row.revoked, row.revokeReason, row.actorId, row.tickUuid]).toEqual([true, 'send_removed', null, null]);
       expect(row.sourceId).toMatch(/^closed:\d+$/);
@@ -103,13 +104,15 @@ describe('contribution points after an account deletion', () => {
     await deleteSenderAccount();
     const summary = await settleAndRun();
 
-    expect([summary.changes, summary.anonymised, summary.revoked]).toEqual([0, 6, 0]);
+    expect([summary.changes, summary.anonymised, summary.revoked]).toEqual([0, 3, 0]);
     const rows = await ledgerRows();
-    expect(rows.map((row) => [row.actorId, row.tickUuid])).toEqual(revokedBefore.map(() => [null, null]));
+    // The sender's own rows went with the account; the setters' revoked rows stay, anonymised.
+    const setterRowsBefore = revokedBefore.filter((row) => row.userId !== SENDER);
+    expect(rows.map((row) => [row.actorId, row.tickUuid])).toEqual(setterRowsBefore.map(() => [null, null]));
     // Each row keeps the reason it was revoked for. One climb per setter, so earner and kind name a row.
     const reasons = (ledger: typeof rows) =>
       new Map(ledger.map((row) => [`${row.userId}:${row.kind}`, row.revokeReason]));
-    expect(reasons(rows)).toEqual(reasons(revokedBefore));
+    expect(reasons(rows)).toEqual(reasons(setterRowsBefore));
   });
 
   it('touches nothing for an outbox key naming an account that still exists', async () => {

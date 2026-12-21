@@ -1,11 +1,10 @@
 /**
  * The contribution points worker end to end on the real test Postgres, with
- * the shipped logbook triggers: a send saved through `saveTick` becomes ledger
- * rows and totals, a rating earns help points, a deleted send takes them back,
- * and replaying the same changes or groups writes nothing.
- *
- * The sender has sent climbs by all three setters (sender diversity), so the
- * third-setter send vests the earlier two climbs as well.
+ * the shipped logbook triggers: a send saved through `saveTick` becomes
+ * climbing, rating and setting rows and totals, a deleted send takes its rows
+ * back, and replaying the same changes or outbox keys writes nothing. The
+ * science rules themselves (blockers, aliases, strength, climb state) are in
+ * science.test.ts.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq, inArray, sql } from 'drizzle-orm';
@@ -16,7 +15,13 @@ import {
   contributionTickFacts,
   users,
 } from '@boardsesh/db/schema';
-import { climbGroupKey, senderGroupKey } from '@boardsesh/contribution-points';
+import {
+  climberClimbGroupKey,
+  climberWeekGroupKey,
+  posterClimbGroupKey,
+  raterClimbAngleGroupKey,
+  setterClimbGroupKey,
+} from '@boardsesh/contribution-points';
 
 vi.mock('../../analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
 vi.mock('../../../events', () => ({ publishSocialEvent: vi.fn(async () => undefined) }));
@@ -40,11 +45,13 @@ import {
   finishRebuild,
   LAYOUT,
   ledgerRows,
+  livePoints,
   resetLedger,
   saveThirdSetterSend,
   seedAccountsAndClimbs,
   SENDER,
   senderContext,
+  senderWeeks,
   sendFirstTwoSetters,
   SETTERS,
   settleAndRun,
@@ -66,80 +73,99 @@ afterAll(async () => {
   await db.delete(users).where(inArray(users.id, ALL_USERS));
 });
 
+/** The sender's rows for three first sends and a grade opinion on the third climb. */
+function senderRowCount(weeks: readonly string[], ratingRows: number) {
+  return CLIMBS.length + weeks.length + ratingRows;
+}
+
 describe('contribution points worker', () => {
-  it('turns a native send on another climber’s climb into setting rows and totals', async () => {
+  it('turns native sends into climbing, rating and setting rows and totals', async () => {
     await sendFirstTwoSetters();
     const tickUuid = await saveThirdSetterSend(null);
     const summary = await settleAndRun();
 
     expect(summary.changes).toBe(3);
-    const rows = await ledgerRows();
-    expect(rows.map((row) => [row.userId, row.kind, row.points, row.revoked])).toEqual(
-      SETTERS.flatMap((setterId) => [
-        [setterId, 'setting_early', 3, false],
-        [setterId, 'setting_send', 2, false],
+    const weeks = await senderWeeks();
+    const points = await livePoints();
+    expect(points).toEqual(
+      new Map([
+        [`${SENDER}:climb_first_send`, 15],
+        [`${SENDER}:climb_participation`, 5 * weeks.length],
+        // saveThirdSetterSend logs a grade opinion; nobody rated before, so it is scarce.
+        [`${SENDER}:help_rating_grade`, 2],
+        [`${SENDER}:help_rating_grade_scarce`, 1],
+        ...SETTERS.map((setterId) => [`${setterId}:setting_early`, 3] as const),
       ]),
     );
+    const rows = await ledgerRows();
+    expect(rows.every((row) => !row.revoked)).toBe(true);
     expect(new Set(rows.map((row) => row.actorId))).toEqual(new Set([SENDER]));
-    // The earlier climbs vest when the third setter's send lands, not before.
-    const vestedAt = rows.find((row) => row.tickUuid === tickUuid)?.earnedAt;
-    expect(vestedAt).toBeInstanceOf(Date);
-    expect(new Set(rows.map((row) => row.earnedAt.getTime()))).toEqual(new Set([vestedAt?.getTime()]));
     // Place columns are copied from the causing tick and its climb.
-    const firstClimbRows = rows.filter((row) => row.userId === SETTERS[0]);
-    expect(firstClimbRows.map((row) => [row.boardId, row.gymId, row.layoutId])).toEqual([
-      [501, 77, LAYOUT],
-      [501, 77, LAYOUT],
-    ]);
+    const firstClimbRow = rows.find((row) => row.userId === SETTERS[0]);
+    expect([firstClimbRow?.boardId, firstClimbRow?.gymId, firstClimbRow?.layoutId]).toEqual([501, 77, LAYOUT]);
+    const thirdClimbRow = rows.find((row) => row.userId === SETTERS[2]);
+    expect(thirdClimbRow?.tickUuid).toBe(tickUuid);
+    expect(weeks).toContain(thirdClimbRow?.bucket);
     const totals = await totalsByUser();
     for (const setterId of SETTERS) {
-      expect(totals.get(setterId)).toEqual({ lifetime: 5, setting: 5, help: 0, community: 0 });
+      expect(totals.get(setterId)).toEqual({ lifetime: 3, climbing: 0, setting: 3, help: 0, community: 0 });
     }
-    expect(totals.has(SENDER)).toBe(false);
+    const climbing = 15 + 5 * weeks.length;
+    expect(totals.get(SENDER)).toEqual({ lifetime: climbing + 3, climbing, setting: 0, help: 3, community: 0 });
   });
 
-  it('pays the rater for stars and the setter for a 4-star send', async () => {
+  it('pays the rater for a quality and a grade opinion at the climb-angle', async () => {
     await sendFirstTwoSetters();
     await saveThirdSetterSend(5);
     await settleAndRun();
 
     const rows = await ledgerRows();
-    expect(rows.filter((row) => row.userId === SENDER).map((row) => [row.kind, row.sourceId, row.points])).toEqual([
-      ['help_rating', `${BOARD}:${CLIMBS[2]}:${ANGLE}`, 1],
-      ['help_rating_scarce', `${BOARD}:${CLIMBS[2]}:${ANGLE}`, 1],
+    const ratingRows = rows.filter((row) => row.kind.startsWith('help_rating'));
+    expect(ratingRows.map((row) => [row.userId, row.kind, row.points, row.climbUuid])).toEqual([
+      [SENDER, 'help_rating_grade', 2, CLIMBS[2]],
+      [SENDER, 'help_rating_grade_scarce', 1, CLIMBS[2]],
+      [SENDER, 'help_rating_quality', 2, CLIMBS[2]],
+      [SENDER, 'help_rating_quality_scarce', 1, CLIMBS[2]],
     ]);
-    expect(rows.filter((row) => row.userId === SETTERS[2]).map((row) => row.kind)).toEqual([
-      'setting_early',
-      'setting_send',
-      'setting_star',
-    ]);
-    const totals = await totalsByUser();
-    expect(totals.get(SENDER)).toEqual({ lifetime: 2, setting: 0, help: 2, community: 0 });
-    expect(totals.get(SETTERS[2])).toEqual({ lifetime: 7, setting: 7, help: 0, community: 0 });
+    expect(new Set(ratingRows.map((row) => row.sourceId)).size).toBe(1);
+    expect((await totalsByUser()).get(SENDER)?.help).toBe(6);
+    // Stars no longer pay the setter: one row per sender.
+    expect(rows.filter((row) => row.userId === SETTERS[2]).map((row) => row.kind)).toEqual(['setting_early']);
   });
 
-  it('revokes every row a deleted send held up and zeroes the totals', async () => {
+  it('revokes the rows a deleted send held up and keeps the others', async () => {
     await sendFirstTwoSetters();
     const tickUuid = await saveThirdSetterSend(5);
     await settleAndRun();
     await tickMutations.deleteTick(undefined, { uuid: tickUuid }, senderContext());
-    const summary = await settleAndRun();
+    await settleAndRun();
 
-    expect(summary.revoked).toBe(9);
     const rows = await ledgerRows();
-    expect(rows.every((row) => row.revoked)).toBe(true);
-    // The deleted send's own rows say so; the earlier climbs lost sender diversity.
-    const reasons = new Map(rows.map((row) => [`${row.userId}:${row.kind}`, row.revokeReason]));
-    expect(reasons.get(`${SETTERS[2]}:setting_send`)).toBe('send_deleted');
-    expect(reasons.get(`${SENDER}:help_rating`)).toBe('send_deleted');
-    expect(reasons.get(`${SETTERS[0]}:setting_send`)).toBe('corrected');
+    const revoked = rows.filter((row) => row.revoked);
+    expect(revoked.every((row) => row.tickUuid === tickUuid && row.revokeReason === 'send_deleted')).toBe(true);
+    // The third climb's first send, its four rating rows and its setter's row. The week's
+    // participation row goes too when the deleted send was the only one that week.
+    expect(
+      revoked.filter((row) => row.kind !== 'climb_participation').map((row) => `${row.userId}:${row.kind}`),
+    ).toEqual([
+      `${SENDER}:climb_first_send`,
+      `${SENDER}:help_rating_grade`,
+      `${SENDER}:help_rating_grade_scarce`,
+      `${SENDER}:help_rating_quality`,
+      `${SENDER}:help_rating_quality_scarce`,
+      `${SETTERS[2]}:setting_early`,
+    ]);
+    const points = await livePoints();
+    expect(points.get(`${SENDER}:climb_first_send`)).toBe(10);
+    expect(points.get(`${SETTERS[2]}:setting_early`)).toBeUndefined();
+    expect(points.get(`${SETTERS[0]}:setting_early`)).toBe(3);
+    expect(points.get(`${SENDER}:climb_participation`)).toBe(5 * (await senderWeeks()).length);
     const totals = await totalsByUser();
-    for (const userId of [SENDER, ...SETTERS]) {
-      expect(totals.get(userId)).toEqual({ lifetime: 0, setting: 0, help: 0, community: 0 });
-    }
+    expect(totals.get(SETTERS[2])?.lifetime).toBe(0);
+    expect(totals.get(SENDER)?.help).toBe(0);
   });
 
-  it('writes nothing when the same changes or the same groups are replayed', async () => {
+  it('writes nothing when the same changes or the same outbox keys are replayed', async () => {
     const [start] = await db.select().from(contributionState);
     await sendFirstTwoSetters();
     await saveThirdSetterSend(5);
@@ -151,12 +177,18 @@ describe('contribution points worker', () => {
     const replayed = await settleAndRun();
     expect(replayed.changes).toBe(3);
 
-    await db.insert(contributionDirty).values([
-      { groupKey: climbGroupKey(BOARD, CLIMBS[0]), reason: 'test' },
-      { groupKey: senderGroupKey(SENDER), reason: 'test' },
-    ]);
+    const weeks = await senderWeeks();
+    await db
+      .insert(contributionDirty)
+      .values([
+        { groupKey: climberClimbGroupKey(SENDER, BOARD, CLIMBS[0]), reason: 'test' },
+        { groupKey: setterClimbGroupKey(BOARD, CLIMBS[0]), reason: 'test' },
+        { groupKey: raterClimbAngleGroupKey(SENDER, BOARD, CLIMBS[2], ANGLE), reason: 'test' },
+        ...weeks.map((week) => ({ groupKey: climberWeekGroupKey(SENDER, week), reason: 'test' })),
+      ]);
     const drained = await settleAndRun();
-    expect(drained.dirtyKeys).toBe(2);
+    expect(drained.dirtyKeys).toBe(3 + weeks.length);
+    expect(drained.groups).toBeGreaterThan(0);
 
     for (const summary of [replayed, drained]) {
       expect([summary.inserted, summary.revoked, summary.superseded, summary.restored]).toEqual([0, 0, 0, 0]);
@@ -179,15 +211,15 @@ describe('contribution points worker', () => {
       createdByUserId: SENDER,
       tickUuid,
     });
-    // Beta writers drop the climb's key in the outbox (#8409 PR 4); here the test does.
-    await db.insert(contributionDirty).values({ groupKey: climbGroupKey(BOARD, CLIMBS[2]), reason: 'beta' });
+    // Beta writers drop the climb's poster key in the outbox (#8409 PR 4); here the test does.
+    await db.insert(contributionDirty).values({ groupKey: posterClimbGroupKey(BOARD, CLIMBS[2]), reason: 'beta' });
     await settleAndRun();
 
     const rows = await ledgerRows();
-    expect(rows.filter((row) => row.kind === 'help_first_beta').map((row) => [row.userId, row.points])).toEqual([
-      [SENDER, 10],
-    ]);
-    expect((await totalsByUser()).get(SENDER)).toEqual({ lifetime: 10, setting: 0, help: 10, community: 0 });
+    expect(
+      rows.filter((row) => row.kind.startsWith('help_beta')).map((row) => [row.userId, row.kind, row.points]),
+    ).toEqual([[SENDER, 'help_beta_first', 20]]);
+    expect((await totalsByUser()).get(SENDER)?.help).toBe(23);
   });
 
   it('holds the cursor while CONTRIBUTION_POINTS_WRITES=off', async () => {
@@ -200,7 +232,7 @@ describe('contribution points worker', () => {
 
     const resumed = await settleAndRun();
     expect(resumed.changes).toBe(3);
-    expect(await ledgerRows()).toHaveLength(6);
+    expect(await ledgerRows()).toHaveLength(SETTERS.length + senderRowCount(await senderWeeks(), 2));
   });
 
   it('asks for a full rebuild when the feed generation changes, restarting one in progress', async () => {
@@ -218,7 +250,9 @@ describe('contribution points worker', () => {
 
   it('keeps the facts current but writes no ledger rows while a rebuild is pending', async () => {
     await db.update(contributionState).set({ rebuildCursor: 'requested' });
-    await db.insert(contributionDirty).values({ groupKey: senderGroupKey(SENDER), reason: 'test' });
+    await db
+      .insert(contributionDirty)
+      .values({ groupKey: climberClimbGroupKey(SENDER, BOARD, CLIMBS[0]), reason: 'test' });
     await sendFirstTwoSetters();
     await saveThirdSetterSend(5);
     const pending = await settleAndRun();
@@ -228,14 +262,18 @@ describe('contribution points worker', () => {
     expect(await totalsByUser()).toEqual(new Map());
     const facts = await db.select().from(contributionTickFacts).where(eq(contributionTickFacts.userId, SENDER));
     expect(facts).toHaveLength(3);
-    // The rebuild replans every group from full facts, so the outbox key goes with the page.
+    // The rebuild replans every bucket from full facts, so the outbox key goes with the page.
     expect(await db.select().from(contributionDirty)).toEqual([]);
 
     await finishRebuild();
-    await db.insert(contributionDirty).values({ groupKey: senderGroupKey(SENDER), reason: 'test' });
+    // Bucket keys replan one family: the sender's climbing weeks.
+    const weeks = await senderWeeks();
+    await db
+      .insert(contributionDirty)
+      .values(weeks.map((week) => ({ groupKey: climberWeekGroupKey(SENDER, week), reason: 'test' })));
     const resumed = await settleAndRun();
     expect(resumed.rebuildPending).toBe(false);
-    expect(await ledgerRows()).toHaveLength(7);
+    expect(await ledgerRows()).toHaveLength(senderRowCount(weeks, 0));
   });
 
   it('leaves outbox keys it has no planner for, so a newer replica can replan them', async () => {

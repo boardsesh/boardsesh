@@ -1,51 +1,53 @@
 /**
- * Replan dirtied groups (plan 5.4 step 4): turn group keys into planner
- * scopes, load each planner's fact closure, run the pure planners, read the
- * ledger rows for the same scope and diff them.
+ * Replan dirtied bucket groups (`science-alignment.md` 6.1): turn bucket keys
+ * into per-family scopes, load each family's fact closure, run the pure
+ * planners scoped to those (earner, bucket) pairs, read the ledger rows of the
+ * same pairs and diff them.
  *
- * Each group maps to the scope of the planners whose candidate rows read it:
- * - `climb`: every sender's setting rows on the climb, and its first beta;
- * - `sender`: the sender's setting rows on every climb;
- * - `climb-angle`: every rater's rating rows there;
- * - `rater`: the rater's rating rows everywhere, a superset of the day's
- *   window that keeps the scope a plain set of ids;
- * - `poster`: the poster's first-beta rows everywhere, for the same reason;
- * - `referral`, or any key this version cannot read: no planner here, so the
- *   key stays in the outbox for a version that has one (#8934, or a newer
- *   replica mid-deploy).
+ * - `climber_week` → climbing, `rater_week` → rating, `setter_week` →
+ *   setting, `poster_week` → beta. Each replans exactly the earner's rows of
+ *   that family with that `bucket`, never by `earned_at`: a late rating field
+ *   keeps its bundle's week.
+ * - `referral_cohort`, or any key this version cannot read, has no planner
+ *   here, so it stays in the outbox for a version that has one (the referral
+ *   planner, #8934, or a newer replica mid-deploy).
+ *
+ * Expansion keys never reach this file: expansions.ts turns them into bucket
+ * keys first.
  */
 import {
   diffRows,
+  earnerBucketKey,
   parseGroupKey,
-  planFirstBetaRows,
+  planBetaRows,
+  planClimbingRows,
   planRatingRows,
   planSettingRows,
-  SETTING_SEND_KINDS,
+  type BetaFact,
+  type ContributionKindFamily,
   type DesiredRow,
-  type ExistingRow,
   type RowDiffPlan,
 } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
-import { readLedgerRows, RATING_KINDS } from './apply';
-import { loadFirstBetaClosure, loadRatingClosure, loadSettingClosure } from './closures';
-import {
-  climbAngleKeyOf,
-  climbKeyOf,
-  createFactReader,
-  type ClimbAngleRef,
-  type ClimbRef,
-  type FactReader,
-} from './fact-reader';
+import { readLedgerRows, type LedgerScope } from './apply';
+import { createBetaReader } from './beta-reader';
+import { loadBetaClosure, loadClimbingClosure, loadRatingClosure, loadSettingClosure, planScopeOf } from './closures';
+import { createFactReader, type FactReader, type UserWeekRef } from './fact-reader';
+import { createGradeReader } from './grade-reader';
 import { revokeReasonFor } from './revoke-reason';
 
-export type ReplanScopes = {
-  settingClimbs: Map<string, ClimbRef>;
-  senderIds: Set<string>;
-  ratingClimbAngles: Map<string, ClimbAngleRef>;
-  raterIds: Set<string>;
-  firstBetaClimbs: Map<string, ClimbRef>;
-  posterIds: Set<string>;
+/** The families planned here; referral waits for #8934. */
+export type PlannedFamily = Exclude<ContributionKindFamily, 'referral'>;
+
+const FAMILY_OF_GROUP: Readonly<Record<string, PlannedFamily>> = {
+  climber_week: 'climbing',
+  rater_week: 'rating',
+  setter_week: 'setting',
+  poster_week: 'beta',
 };
+
+/** Per family, the (earner, bucket) pairs to replan, keyed by `earnerBucketKey`. */
+export type ReplanScopes = Record<PlannedFamily, Map<string, UserWeekRef>>;
 
 export type GroupScopes = {
   scopes: ReplanScopes;
@@ -53,127 +55,69 @@ export type GroupScopes = {
   unplannedKeys: string[];
 };
 
+export function emptyReplanScopes(): ReplanScopes {
+  return { climbing: new Map(), rating: new Map(), setting: new Map(), beta: new Map() };
+}
+
 export function scopesForGroups(groupKeys: Iterable<string>): GroupScopes {
-  const scopes: ReplanScopes = {
-    settingClimbs: new Map(),
-    senderIds: new Set(),
-    ratingClimbAngles: new Map(),
-    raterIds: new Set(),
-    firstBetaClimbs: new Map(),
-    posterIds: new Set(),
-  };
+  const scopes = emptyReplanScopes();
   const unplannedKeys: string[] = [];
   for (const groupKey of groupKeys) {
     const group = parseGroupKey(groupKey);
-    switch (group?.type) {
-      case 'climb': {
-        const ref = { boardType: group.boardType, climbUuid: group.climbUuid };
-        scopes.settingClimbs.set(climbKeyOf(ref), ref);
-        scopes.firstBetaClimbs.set(climbKeyOf(ref), ref);
-        break;
-      }
-      case 'sender':
-        scopes.senderIds.add(group.userId);
-        break;
-      case 'climb_angle': {
-        const ref = { boardType: group.boardType, climbUuid: group.climbUuid, angle: group.angle };
-        scopes.ratingClimbAngles.set(climbAngleKeyOf(ref), ref);
-        break;
-      }
-      case 'rater_day':
-        scopes.raterIds.add(group.userId);
-        break;
-      case 'poster_day':
-        scopes.posterIds.add(group.userId);
-        break;
-      default:
-        unplannedKeys.push(groupKey);
+    const family = group && 'bucket' in group ? FAMILY_OF_GROUP[group.type] : undefined;
+    if (group && 'bucket' in group && family) {
+      scopes[family].set(earnerBucketKey(group.userId, group.bucket), { userId: group.userId, week: group.bucket });
+    } else {
+      unplannedKeys.push(groupKey);
     }
   }
   return { scopes, unplannedKeys };
 }
 
-/** Exactly the rows the planners were scoped to, so a live row outside them is never revoked. */
-function inLedgerScope(row: ExistingRow, scopes: ReplanScopes): boolean {
-  if (SETTING_SEND_KINDS.some((kind) => kind === row.kind)) {
-    const onScopedClimb =
-      row.boardType !== null &&
-      row.climbUuid !== null &&
-      scopes.settingClimbs.has(climbKeyOf({ boardType: row.boardType, climbUuid: row.climbUuid }));
-    return onScopedClimb || (row.actorId !== null && scopes.senderIds.has(row.actorId));
-  }
-  if (RATING_KINDS.some((kind) => kind === row.kind)) {
-    return scopes.ratingClimbAngles.has(row.sourceId) || scopes.raterIds.has(row.userId);
-  }
-  if (row.kind === 'help_first_beta') {
-    return scopes.firstBetaClimbs.has(row.sourceId) || scopes.posterIds.has(row.userId);
-  }
-  return false;
+export function isEmptyScopes(scopes: ReplanScopes): boolean {
+  return Object.values(scopes).every((buckets) => buckets.size === 0);
 }
 
-async function planDesiredRows(reader: FactReader, scopes: ReplanScopes) {
+async function planDesiredRows(transaction: FeedTransaction, reader: FactReader, scopes: ReplanScopes) {
   const desired: DesiredRow[] = [];
-  const settingClimbs = [...scopes.settingClimbs.values()];
-  if (settingClimbs.length > 0 || scopes.senderIds.size > 0) {
-    const facts = await loadSettingClosure(reader, { climbs: settingClimbs, senderIds: scopes.senderIds });
-    desired.push(
-      ...planSettingRows(facts, { climbKeys: new Set(scopes.settingClimbs.keys()), senderIds: scopes.senderIds }),
-    );
+  let betas: BetaFact[] = [];
+  if (scopes.climbing.size > 0) {
+    const facts = await loadClimbingClosure(reader, createGradeReader(transaction), [...scopes.climbing.values()]);
+    desired.push(...planClimbingRows(facts, planScopeOf(scopes.climbing)));
   }
-  const climbAngles = [...scopes.ratingClimbAngles.values()];
-  if (climbAngles.length > 0 || scopes.raterIds.size > 0) {
-    const facts = await loadRatingClosure(reader, { climbAngles, raterIds: scopes.raterIds });
-    desired.push(
-      ...planRatingRows(facts, {
-        climbAngleKeys: new Set(scopes.ratingClimbAngles.keys()),
-        raterIds: scopes.raterIds,
-      }),
-    );
+  if (scopes.rating.size > 0) {
+    const facts = await loadRatingClosure(reader, [...scopes.rating.values()]);
+    desired.push(...planRatingRows(facts, planScopeOf(scopes.rating)));
   }
-  const firstBetaClimbs = [...scopes.firstBetaClimbs.values()];
-  const firstBetaFacts =
-    firstBetaClimbs.length > 0 || scopes.posterIds.size > 0
-      ? await loadFirstBetaClosure(reader, { climbs: firstBetaClimbs, posterIds: scopes.posterIds })
-      : null;
-  if (firstBetaFacts) {
-    desired.push(
-      ...planFirstBetaRows(firstBetaFacts, {
-        climbKeys: new Set(scopes.firstBetaClimbs.keys()),
-        posterIds: scopes.posterIds,
-      }),
-    );
+  if (scopes.setting.size > 0) {
+    const facts = await loadSettingClosure(reader, [...scopes.setting.values()]);
+    desired.push(...planSettingRows(facts, planScopeOf(scopes.setting)));
   }
-  return { desired, betas: firstBetaFacts?.betas ?? [] };
+  if (scopes.beta.size > 0) {
+    const facts = await loadBetaClosure(reader, createBetaReader(transaction), [...scopes.beta.values()]);
+    desired.push(...planBetaRows(facts, planScopeOf(scopes.beta)));
+    betas = [...facts.betas];
+  }
+  return { desired, betas };
 }
 
-/** Plan the diff for every scoped group in one pass, inside the page's transaction. */
+/** Plan the diff for every scoped bucket in one pass, inside the page's transaction. */
 export async function replanScopes(transaction: FeedTransaction, scopes: ReplanScopes): Promise<RowDiffPlan> {
   const reader = createFactReader(transaction);
-  const { desired, betas } = await planDesiredRows(reader, scopes);
-  const existing = (
-    await readLedgerRows(transaction, {
-      settingClimbs: [...scopes.settingClimbs.values()],
-      settingActorIds: [...scopes.senderIds],
-      ratingSourceIds: [...scopes.ratingClimbAngles.keys()],
-      raterIds: [...scopes.raterIds],
-      firstBetaSourceIds: [...scopes.firstBetaClimbs.keys()],
-      posterIds: [...scopes.posterIds],
-    })
-  ).filter((row) => inLedgerScope(row, scopes));
+  const { desired, betas } = await planDesiredRows(transaction, reader, scopes);
+  const ledgerScope: LedgerScope = scopes;
+  const existing = await readLedgerRows(transaction, ledgerScope);
   const live = existing.filter((row) => row.revokedAt === null);
   // The reason a live row goes reads its own climb, actor and send, which may sit
   // outside every closure: its only send on the climb is the one that went.
   const rowClimbs = live.flatMap((row) =>
     row.boardType !== null && row.climbUuid !== null ? [{ boardType: row.boardType, climbUuid: row.climbUuid }] : [],
   );
-  const climbsByKey = await reader.climbs(rowClimbs);
-  const actorIds = live.flatMap((row) => (row.actorId ? [row.actorId] : []));
-  const liveAccounts = await reader.accounts(actorIds);
   const liveTicks = await reader.ticksByUuid(live.flatMap((row) => (row.tickUuid ? [row.tickUuid] : [])));
   const context = {
-    climbsByKey,
+    climbsByKey: await reader.climbs(rowClimbs),
     ticksByUuid: new Map(liveTicks.map((tick) => [tick.tickUuid, tick])),
-    accountIds: new Set(liveAccounts.map((account) => account.userId)),
+    accountIds: await reader.liveAccountIds(live.flatMap((row) => (row.actorId ? [row.actorId] : []))),
     betas,
   };
   return diffRows(

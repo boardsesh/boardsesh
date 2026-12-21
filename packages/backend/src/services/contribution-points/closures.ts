@@ -1,22 +1,46 @@
 /**
- * The fact closure each planner needs for a scoped run (the "Facts a scoped
- * run needs" note at the top of each planner in `@boardsesh/contribution-points`).
+ * The fact closure each bucket group needs (`science-alignment.md` 6.1): for
+ * one earner's bucket, every fact that any candidate of that bucket reads, so
+ * the scoped planner picks, caps and prices it exactly as a rebuild would.
  *
- * A planner evaluates every candidate row whole, so for each row in scope it
- * must see every fact that row's predicate reads: all of the sender's or
- * rater's facts for the caps, and all of the climb's facts for the rank or the
- * scarcity count. Facts outside that closure may still be loaded (another
- * climber's ticks on a scoped climb); the planner's scope drops the rows they
- * would produce, so a partial history never writes a row.
+ * Facts outside the closure may still be loaded (another climber's ticks at a
+ * climb-angle, a climb the earner also sent in another week); the planner's
+ * `earnerBuckets` scope drops every row they would produce, so a partial
+ * history never writes a row.
+ *
+ * - `climber_week`: the climber's ticks logged that week (participation),
+ *   their whole history on each climb they sent that week (which send is
+ *   first, imported blockers included), and the current grades there.
+ * - `rater_week`: the rater's ticks that week, their whole history on each
+ *   climb they sent that week (the opportunity and the fields), and every
+ *   rated tick at those climb-angles (scarcity).
+ * - `setter_week`: every tick and blocker on each of the setter's climbs with
+ *   a tick logged that week, so every sender's rank is exact.
+ * - `poster_week`: every beta row on each canonical climb the poster has a
+ *   row dated that week, and the ticks there ("wanted" counts senders).
  */
-import type { BetaFact, ContributionFacts, FirstBetaFacts, TickFact } from '@boardsesh/contribution-points';
-import { climbAngleKeyOf, climbKeyOf, type ClimbAngleRef, type ClimbRef, type FactReader } from './fact-reader';
+import {
+  isSend,
+  type BetaPlanFacts,
+  type ContributionFacts,
+  type ContributionPlanScope,
+  type TickFact,
+} from '@boardsesh/contribution-points';
+import type { BetaReader } from './beta-reader';
+import {
+  canonicalRefOf,
+  climbAngleKeyOf,
+  climberClimbKeyOf,
+  climbKeyOf,
+  type ClimbAngleRef,
+  type ClimberClimbRef,
+  type ClimbRef,
+  type FactReader,
+  type UserWeekRef,
+} from './fact-reader';
+import type { GradeReader } from './grade-reader';
 
-export type SettingClosureScope = { climbs: readonly ClimbRef[]; senderIds: ReadonlySet<string> };
-export type RatingClosureScope = { climbAngles: readonly ClimbAngleRef[]; raterIds: ReadonlySet<string> };
-export type FirstBetaClosureScope = { climbs: readonly ClimbRef[]; posterIds: ReadonlySet<string> };
-
-function uniqueTicks(...tickLists: readonly TickFact[][]): TickFact[] {
+export function uniqueTicks(...tickLists: readonly TickFact[][]): TickFact[] {
   const byUuid = new Map<string, TickFact>();
   for (const tick of tickLists.flat()) {
     byUuid.set(tick.tickUuid, tick);
@@ -24,7 +48,7 @@ function uniqueTicks(...tickLists: readonly TickFact[][]): TickFact[] {
   return [...byUuid.values()];
 }
 
-function uniqueRefs<Ref extends ClimbRef>(refs: Iterable<Ref>, keyOf: (ref: Ref) => string): Ref[] {
+export function uniqueRefs<Ref>(refs: Iterable<Ref>, keyOf: (ref: Ref) => string): Ref[] {
   const byKey = new Map<string, Ref>();
   for (const ref of refs) {
     byKey.set(keyOf(ref), ref);
@@ -32,85 +56,73 @@ function uniqueRefs<Ref extends ClimbRef>(refs: Iterable<Ref>, keyOf: (ref: Ref)
   return [...byKey.values()];
 }
 
-async function assemble(
-  reader: FactReader,
-  ticks: TickFact[],
-  extraClimbs: readonly ClimbRef[],
-  accountIds: Iterable<string>,
-): Promise<ContributionFacts> {
-  const climbsByKey = await reader.climbs([...ticks, ...extraClimbs]);
-  const setterIds = [...climbsByKey.values()].flatMap((climb) => (climb.setterId ? [climb.setterId] : []));
-  return {
-    accounts: await reader.accounts([...accountIds, ...setterIds]),
-    climbs: [...climbsByKey.values()],
-    ticks,
-    overrides: await reader.overrides(),
-  };
-}
-
-/**
- * Setting rows on the scoped climbs and of the scoped senders. Only climbs with
- * a Boardsesh author can earn setting points, so an Aurora- or Kilter-set
- * climb's ticks are never read here: that keeps a send on a popular catalog
- * climb from loading its whole history.
- */
-export async function loadSettingClosure(reader: FactReader, scope: SettingClosureScope): Promise<ContributionFacts> {
-  const scopedClimbs = await reader.climbs(scope.climbs);
-  const authoredClimbs = scope.climbs.filter((ref) => scopedClimbs.get(climbKeyOf(ref))?.setterId);
-  const climbTicks = await reader.ticksOnClimbs(authoredClimbs);
-  // Every candidate sender's whole history: catch-up batches, diversity and the pair caps.
-  const senderIds = new Set([...scope.senderIds, ...climbTicks.map((tick) => tick.userId)]);
-  const senderTicks = await reader.ticksOfUsers([...senderIds]);
-  // The early rank of a scoped sender's row reads every send on that climb.
-  const scopedSenderClimbs = uniqueRefs(
-    senderTicks.filter((tick) => scope.senderIds.has(tick.userId)),
-    climbKeyOf,
-  );
-  const senderClimbs = await reader.climbs(senderTicks);
-  const loadedClimbKeys = new Set(authoredClimbs.map(climbKeyOf));
-  const rankClimbs = scopedSenderClimbs.filter(
-    (ref) => !loadedClimbKeys.has(climbKeyOf(ref)) && senderClimbs.get(climbKeyOf(ref))?.setterId,
-  );
-  const rankTicks = await reader.ticksOnClimbs(rankClimbs);
-  const ticks = uniqueTicks(climbTicks, senderTicks, rankTicks);
-  return assemble(
-    reader,
-    ticks,
-    scope.climbs,
-    ticks.map((tick) => tick.userId),
+/** The climber-climb of each send among the ticks. */
+function sentClimbs(ticks: readonly TickFact[]): ClimberClimbRef[] {
+  return uniqueRefs(
+    ticks.filter(isSend).map((tick) => ({ ...canonicalRefOf(tick), userId: tick.userId })),
+    climberClimbKeyOf,
   );
 }
 
-/** Rating rows at the scoped climb-angles and of the scoped raters. The planner reads only rated sends. */
-export async function loadRatingClosure(reader: FactReader, scope: RatingClosureScope): Promise<ContributionFacts> {
-  const scopedTicks = await reader.ratedTicksAtClimbAngles(scope.climbAngles);
-  // Every candidate rater's rated history: the daily cap and the same-value streak.
-  const raterIds = new Set([...scope.raterIds, ...scopedTicks.map((tick) => tick.userId)]);
-  const raterTicks = await reader.ticksOfUsers([...raterIds], true);
-  // The scarcity count of a scoped rater's row reads every rated send at its climb-angle.
-  const loadedKeys = new Set(scope.climbAngles.map(climbAngleKeyOf));
-  const scarcityClimbAngles = uniqueRefs(
-    raterTicks.filter((tick) => scope.raterIds.has(tick.userId) && !loadedKeys.has(climbAngleKeyOf(tick))),
+function sendClimbAngles(ticks: readonly TickFact[]): ClimbAngleRef[] {
+  return uniqueRefs(
+    ticks.filter(isSend).map((tick) => ({ ...canonicalRefOf(tick), angle: tick.angle })),
     climbAngleKeyOf,
   );
-  const scarcityTicks = await reader.ratedTicksAtClimbAngles(scarcityClimbAngles);
-  return assemble(reader, uniqueTicks(scopedTicks, raterTicks, scarcityTicks), [], raterIds);
 }
 
-/** First beta on the scoped climbs and of the scoped posters. */
-export async function loadFirstBetaClosure(reader: FactReader, scope: FirstBetaClosureScope): Promise<FirstBetaFacts> {
-  const scopedBetas = await reader.betasOnClimbs(scope.climbs);
-  const posterIds = new Set([
-    ...scope.posterIds,
-    ...scopedBetas.flatMap((beta) => (beta.createdByUserId ? [beta.createdByUserId] : [])),
-  ]);
-  // Every climb a candidate poster posted on: who is first there, and the daily cap across them.
-  const loadedKeys = new Set(scope.climbs.map(climbKeyOf));
-  const posterClimbs = (await reader.betaClimbsOfPosters([...posterIds])).filter(
-    (ref) => !loadedKeys.has(climbKeyOf(ref)),
-  );
-  const betas: BetaFact[] = [...scopedBetas, ...(await reader.betasOnClimbs(posterClimbs))];
-  const ticks = await reader.ticksByUuid(betas.flatMap((beta) => (beta.tickUuid ? [beta.tickUuid] : [])));
-  const facts = await assemble(reader, ticks, [...scope.climbs, ...posterClimbs], posterIds);
+async function withClimbs(reader: FactReader, ticks: TickFact[], climbRefs: readonly ClimbRef[] = []) {
+  const climbsByKey = await reader.climbs([...ticks.map(canonicalRefOf), ...climbRefs]);
+  return { climbs: [...climbsByKey.values()], ticks, overrides: await reader.overrides() };
+}
+
+export async function loadClimbingClosure(
+  reader: FactReader,
+  grades: GradeReader,
+  buckets: readonly UserWeekRef[],
+): Promise<ContributionFacts> {
+  const weekTicks = await reader.ticksInUserWeeks(buckets);
+  const climbs = sentClimbs(weekTicks);
+  const history = await reader.ticksOfClimbers(climbs);
+  const blockers = await reader.blockersOfClimbers(climbs);
+  const facts = await withClimbs(reader, uniqueTicks(weekTicks, history, blockers));
+  // Strength reads the grade at the first send's angle, which is one of the climber's native sends there.
+  return { ...facts, grades: await grades.gradesAt(sendClimbAngles(history)) };
+}
+
+export async function loadRatingClosure(
+  reader: FactReader,
+  buckets: readonly UserWeekRef[],
+): Promise<ContributionFacts> {
+  const weekTicks = await reader.ticksInUserWeeks(buckets);
+  const history = await reader.ticksOfClimbers(sentClimbs(weekTicks));
+  const scarcity = await reader.ratedTicksAtClimbAngles(sendClimbAngles(weekTicks));
+  return withClimbs(reader, uniqueTicks(weekTicks, history, scarcity));
+}
+
+export async function loadSettingClosure(
+  reader: FactReader,
+  buckets: readonly UserWeekRef[],
+): Promise<ContributionFacts> {
+  const authoredClimbs = await reader.authoredClimbsInWeeks(buckets);
+  const ticks = uniqueTicks(await reader.ticksOnClimbs(authoredClimbs), await reader.blockersOnClimbs(authoredClimbs));
+  // Only the authored climbs: the planner walks every climb it is given.
+  const climbsByKey = await reader.climbs(authoredClimbs);
+  return { climbs: [...climbsByKey.values()], ticks, overrides: await reader.overrides() };
+}
+
+export async function loadBetaClosure(
+  reader: FactReader,
+  betaReader: BetaReader,
+  buckets: readonly UserWeekRef[],
+): Promise<BetaPlanFacts> {
+  const posterClimbs = uniqueRefs(await betaReader.betaClimbsOfPosterWeeks(buckets), climbKeyOf);
+  const betas = await betaReader.betasOnClimbs(posterClimbs);
+  const facts = await withClimbs(reader, await reader.ticksOnClimbs(posterClimbs), posterClimbs);
   return { ...facts, betas };
+}
+
+/** The planner scope of a set of buckets. */
+export function planScopeOf(buckets: ReadonlyMap<string, UserWeekRef>): ContributionPlanScope {
+  return { earnerBuckets: new Set(buckets.keys()) };
 }

@@ -1,28 +1,27 @@
 /**
- * Keeps `contribution_tick_facts` in step with the ticks one page of
- * `logbook_changes` names (plan 5.4 step 2), and says which facts changed.
+ * Keeps `contribution_tick_facts` and `contribution_send_blockers` in step
+ * with the ticks one page names (`logbook_changes` rows and `canon:` re-syncs),
+ * and says which facts changed.
  *
- * - Each tick is re-read. A native flash or send is upserted: the naive UTC
- *   `created_at` and `climbed_at` are converted with `AT TIME ZONE 'UTC'`,
- *   `layout_id` comes from the climb, and `board_id` / `gym_id` from the
- *   tick's `reporting_board_id` / `reporting_gym_id`.
- * - A tick that is gone, or no longer a native flash or send, loses its fact.
- *   The old fact still names the climb, so its groups are replanned without it.
+ * - Each tick is re-read. A native tick of any status that is not
+ *   Kilter-detached is upserted through `tickFactSelection`, which resolves
+ *   its canonical climb (fact-selection.ts).
+ * - A tick that is gone, Kilter-detached or no longer native loses its fact.
+ *   The old fact still names its climb, so its groups are replanned without it.
+ * - Imported sends become or stop being blockers (send-blockers.ts), after the
+ *   native facts, so a pair whose native send lands in this page counts.
  * - A change that leaves every fact column alone (a comment edit, a session
  *   regroup) dirties nothing.
  */
-import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
-import { boardBetaLinks, boardClimbs, boardseshTicks, contributionTickFacts } from '@boardsesh/db/schema';
-import {
-  parseBetaTimestamp,
-  utcDay,
-  type ContributionFactChange,
-  type PosterDay,
-} from '@boardsesh/contribution-points';
+import { and, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { boardClimbs, boardseshTicks, contributionTickFacts } from '@boardsesh/db/schema';
+import { type ContributionFactChange, type TickChangeSide } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
-import { climbKeyOf, type ClimbRef } from './fact-reader';
+import { climbKeyOf, createFactReader } from './fact-reader';
+import { contributionFactFilter, tickClimbJoin, tickFactSelection } from './fact-selection';
+import { loadBlockersForNewPairs, newNativeSendPairs, syncSendBlockers } from './send-blockers';
 
-type TickFactRow = typeof contributionTickFacts.$inferSelect;
+export type TickFactRow = typeof contributionTickFacts.$inferSelect;
 
 const facts = contributionTickFacts;
 
@@ -31,15 +30,18 @@ const facts = contributionTickFacts;
  * The upsert's SET list and its unchanged-row test are both built from this list.
  */
 const FACT_COLUMNS = [
+  'tickId',
   'userId',
   'boardType',
   'layoutId',
   'boardId',
   'gymId',
   'climbUuid',
+  'canonicalClimbUuid',
   'angle',
   'status',
   'quality',
+  'difficulty',
   'createdAt',
   'climbedAt',
   'timePrecision',
@@ -74,37 +76,12 @@ async function readFacts(
   return new Map(rows.map((row) => [row.tickUuid, row]));
 }
 
-function nativeSendCondition(tickUuids: readonly string[]) {
-  return and(
-    inArray(boardseshTicks.uuid, [...tickUuids]),
-    eq(boardseshTicks.origin, 'native'),
-    inArray(boardseshTicks.status, ['flash', 'send']),
-  );
-}
-
 async function upsertFacts(transaction: FeedTransaction, tickUuids: readonly string[]): Promise<void> {
   const source = transaction
-    .select({
-      tickUuid: boardseshTicks.uuid,
-      userId: boardseshTicks.userId,
-      boardType: boardseshTicks.boardType,
-      layoutId: boardClimbs.layoutId,
-      boardId: boardseshTicks.reportingBoardId,
-      gymId: boardseshTicks.reportingGymId,
-      climbUuid: boardseshTicks.climbUuid,
-      angle: boardseshTicks.angle,
-      status: boardseshTicks.status,
-      quality: boardseshTicks.quality,
-      createdAt: sql<Date>`${boardseshTicks.createdAt} AT TIME ZONE 'UTC'`.as('created_at'),
-      climbedAt: sql<Date>`${boardseshTicks.climbedAt} AT TIME ZONE 'UTC'`.as('climbed_at'),
-      timePrecision: boardseshTicks.reportingTimePrecision,
-    })
+    .select(tickFactSelection())
     .from(boardseshTicks)
-    .leftJoin(
-      boardClimbs,
-      and(eq(boardClimbs.uuid, boardseshTicks.climbUuid), eq(boardClimbs.boardType, boardseshTicks.boardType)),
-    )
-    .where(nativeSendCondition(tickUuids));
+    .leftJoin(boardClimbs, tickClimbJoin())
+    .where(and(inArray(boardseshTicks.uuid, [...tickUuids]), contributionFactFilter()));
   const storedValues = sql.join(
     FACT_COLUMNS.map((column) => facts[column]),
     sql`, `,
@@ -121,81 +98,74 @@ async function upsertFacts(transaction: FeedTransaction, tickUuids: readonly str
     });
 }
 
-/** Every poster with a dated beta row on the climbs: their first-beta daily cap can move. */
-async function betaPosterDaysByClimb(
-  transaction: FeedTransaction,
-  climbs: readonly ClimbRef[],
-): Promise<Map<string, PosterDay[]>> {
-  const byClimb = new Map<string, PosterDay[]>();
-  if (climbs.length === 0) {
-    return byClimb;
-  }
-  const wanted = new Set(climbs.map(climbKeyOf));
-  const rows = await transaction
-    .select({
-      boardType: boardBetaLinks.boardType,
-      climbUuid: boardBetaLinks.climbUuid,
-      userId: boardBetaLinks.createdByUserId,
-      createdAt: boardBetaLinks.createdAt,
-    })
-    .from(boardBetaLinks)
-    .where(
-      and(
-        inArray(boardBetaLinks.boardType, [...new Set(climbs.map((climb) => climb.boardType))]),
-        inArray(boardBetaLinks.climbUuid, [...new Set(climbs.map((climb) => climb.climbUuid))]),
-      ),
-    );
-  for (const row of rows) {
-    const postedAt = parseBetaTimestamp(row.createdAt)?.at;
-    if (!row.userId || !postedAt || !wanted.has(climbKeyOf(row))) {
-      continue;
-    }
-    const key = climbKeyOf(row);
-    byClimb.set(key, [...(byClimb.get(key) ?? []), { userId: row.userId, day: utcDay(postedAt) }]);
-  }
-  return byClimb;
-}
-
-/** Each fact as a tick change, with the beta posters on its climb the group DAG needs. */
-export async function describeFactChanges(
-  transaction: FeedTransaction,
-  changedFacts: readonly TickFactRow[],
-): Promise<ContributionFactChange[]> {
-  const posterDays = await betaPosterDaysByClimb(transaction, changedFacts);
-  return changedFacts.map((fact): ContributionFactChange => ({
-    type: 'tick',
+function changeSide(fact: TickFactRow): TickChangeSide {
+  return {
     userId: fact.userId,
     boardType: fact.boardType,
-    climbUuid: fact.climbUuid,
+    canonicalClimbUuid: fact.canonicalClimbUuid,
     angle: fact.angle,
     createdAt: fact.createdAt,
-    rated: fact.quality !== null,
-    betaPosterDays: posterDays.get(climbKeyOf(fact)) ?? [],
-  }));
+    climbedAt: fact.climbedAt,
+    tickId: fact.tickId,
+    rated: fact.quality !== null || fact.difficulty !== null,
+  };
 }
 
-function userIdsOf(removed: readonly TickFactRow[]): string[] {
-  return [...new Set(removed.map((fact) => fact.userId))];
+export type FactChange = { before: TickFactRow | null; after: TickFactRow | null };
+
+/**
+ * Each changed fact as a tick change, with the setter of its canonical climb.
+ * A fact that moved to another canonical climb is two changes, one per climb,
+ * so each side carries its own climb's setter.
+ */
+export async function describeFactChanges(
+  transaction: FeedTransaction,
+  changed: readonly FactChange[],
+): Promise<ContributionFactChange[]> {
+  const sides = changed.flatMap(({ before, after }) => [before, after]).filter((fact) => fact !== null);
+  const climbs = await createFactReader(transaction).climbs(
+    sides.map((fact) => ({ boardType: fact.boardType, climbUuid: fact.canonicalClimbUuid })),
+  );
+  const setterOf = (fact: TickFactRow) =>
+    climbs.get(climbKeyOf({ boardType: fact.boardType, climbUuid: fact.canonicalClimbUuid }))?.setterId ?? null;
+  return changed.flatMap(({ before, after }): ContributionFactChange[] => {
+    const sameClimb =
+      before !== null &&
+      after !== null &&
+      before.boardType === after.boardType &&
+      before.canonicalClimbUuid === after.canonicalClimbUuid;
+    if (sameClimb) {
+      return [{ type: 'tick', before: changeSide(before), after: changeSide(after), setterId: setterOf(after) }];
+    }
+    return [
+      ...(before
+        ? [{ type: 'tick' as const, before: changeSide(before), after: null, setterId: setterOf(before) }]
+        : []),
+      ...(after ? [{ type: 'tick' as const, before: null, after: changeSide(after), setterId: setterOf(after) }] : []),
+    ];
+  });
 }
 
 export type TickFactSync = {
   changes: ContributionFactChange[];
+  /** Expansion keys from imported sends that started or stopped blocking. */
+  blockerGroupKeys: string[];
   /** Climbers whose facts were deleted: the tail checks whether their account is gone (closed-accounts.ts). */
   removedFactUserIds: string[];
 };
 
-/** Bring the facts of these ticks up to date and describe every fact that changed. */
+/** Bring the facts and blockers of these ticks up to date and describe every fact that changed. */
 export async function syncTickFacts(transaction: FeedTransaction, tickUuids: readonly string[]): Promise<TickFactSync> {
   if (tickUuids.length === 0) {
-    return { changes: [], removedFactUserIds: [] };
+    return { changes: [], blockerGroupKeys: [], removedFactUserIds: [] };
   }
   const before = await readFacts(transaction, tickUuids);
   await upsertFacts(transaction, tickUuids);
-  const liveSends = await transaction
+  const live = await transaction
     .select({ uuid: boardseshTicks.uuid })
     .from(boardseshTicks)
-    .where(nativeSendCondition(tickUuids));
-  const liveUuids = new Set(liveSends.map((tick) => tick.uuid));
+    .where(and(inArray(boardseshTicks.uuid, [...tickUuids]), contributionFactFilter()));
+  const liveUuids = new Set(live.map((tick) => tick.uuid));
   const removed = [...before.values()].filter((fact) => !liveUuids.has(fact.tickUuid));
   if (removed.length > 0) {
     await transaction.delete(facts).where(
@@ -206,14 +176,20 @@ export async function syncTickFacts(transaction: FeedTransaction, tickUuids: rea
     );
   }
   const after = await readFacts(transaction, tickUuids);
-  // Both sides of an edit: the old climb, angle or stars lose the send, the new ones gain it.
-  const changedFacts = tickUuids.flatMap((tickUuid) => {
-    const previous = before.get(tickUuid);
-    const current = after.get(tickUuid);
-    if (previous && current && sameFact(previous, current)) {
+  const changed = tickUuids.flatMap((tickUuid): FactChange[] => {
+    const previous = before.get(tickUuid) ?? null;
+    const current = after.get(tickUuid) ?? null;
+    if ((previous && current && sameFact(previous, current)) || (!previous && !current)) {
       return [];
     }
-    return [previous, current].filter((fact): fact is TickFactRow => fact !== undefined);
+    return [{ before: previous, after: current }];
   });
-  return { changes: await describeFactChanges(transaction, changedFacts), removedFactUserIds: userIdsOf(removed) };
+  // A pair's imports are copied when its first native send lands, before anything plans it.
+  await loadBlockersForNewPairs(transaction, await newNativeSendPairs(transaction, changed, tickUuids));
+  const blockerGroupKeys = await syncSendBlockers(transaction, tickUuids);
+  return {
+    changes: await describeFactChanges(transaction, changed),
+    blockerGroupKeys,
+    removedFactUserIds: [...new Set(removed.map((fact) => fact.userId))],
+  };
 }
