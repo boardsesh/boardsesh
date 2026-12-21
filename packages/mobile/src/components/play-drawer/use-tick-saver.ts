@@ -30,7 +30,7 @@ import { useGymWallKeys } from '../../providers/queue/use-reachable-board-keys';
 import { useClimberBoards } from '../../hooks/use-climber-boards';
 import { sprayWallUuidFor, sprayWallWhereabouts } from '../../lib/spray/spray-wall-registry';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
-import { extractGraphqlCode } from '../../lib/graphql/extract-error-message';
+import { extractGraphqlCode, isSprayFirstSendGradeRequired } from '../../lib/graphql/extract-error-message';
 import { QueueActionsContext } from '../../providers/queue/queue-contexts';
 import { getEffectiveRestPacing } from '../../hooks/use-effective-rest-pacing';
 import { noteSessionTimerTick } from '../../lib/session-timer/tick-events';
@@ -75,7 +75,7 @@ export type UseTickSaverInput = {
 };
 
 /** What one tick says. The saver adds the climb, board, session and privacy. */
-export type TickSaveFields = Pick<SaveTickOptions, 'qualityEdited' | 'difficultyEdited'> & {
+export type TickSaveFields = Pick<SaveTickOptions, 'qualityEdited' | 'difficultyEdited' | 'priorOpinion'> & {
   status: TickStatus;
   /** The tries the climber was shown. Clamped to the server's rules inside (a flash is one try). */
   attemptCount: number;
@@ -258,6 +258,7 @@ export function useTickSaver({
           attemptCount,
           quality,
           difficulty: fields.difficulty,
+          priorOpinion: fields.priorOpinion,
           qualityEdited: fields.qualityEdited ?? false,
           difficultyEdited: fields.difficultyEdited ?? false,
           opinionAt: new Date().toISOString(),
@@ -350,6 +351,9 @@ export function useTickSaver({
             const resolveOnError = () => {
               if (hasGraphqlErrorCode(error, 'PRIVACY_REVISION_CONFLICT')) {
                 return tSettings('privacy.revisionChanged');
+              }
+              if (isSprayFirstSendGradeRequired(error)) {
+                return tClimbs('mobile.tick.firstAscent');
               }
               if (isOfflineRef.current) {
                 return tClimbs('mobile.logAscent.offlineErrorMessage');
@@ -457,11 +461,6 @@ export function useHasPriorTickHistory(climbUuid: string, boardName: string, ang
     // opened at: a climb sent at 40° is a flash candidate at 45°.
     return (boardLogbook.logbookByClimbAngle.get(logbookClimbAngleKey(climbUuid, angle))?.length ?? 0) > 0;
   }, [boardLogbook, climbUuid, angle, localPendingTicks]);
-}
-
-/** Only an ungraded first send at this angle requires the grade picker. */
-export function isFirstAscentTick(boardName: string | undefined, baseAscensionistCount: number): boolean {
-  return boardName === 'spray' && baseAscensionistCount === 0;
 }
 
 /**

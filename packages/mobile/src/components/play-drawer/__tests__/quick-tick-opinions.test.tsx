@@ -2,8 +2,13 @@
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useQuickTickForm, type QuickTickFormInput } from '../use-quick-tick-form';
+import { runMigrations, stampLocalUserId } from '@boardsesh/offline-sync';
+import { createTestDatabase } from '@boardsesh/offline-sync/testing';
+import { getClimbLocal } from '../../../db/queries/get-climb-local';
+import { getGradeLabel } from '../../../lib/grade-label';
 
-const { decisions, save } = vi.hoisted(() => ({
+const { decisions, save, detailAtAngle } = vi.hoisted(() => ({
+  detailAtAngle: vi.fn(),
   decisions: new Map<number, { quality: number | null; difficulty: number | null }>(),
   save: vi.fn(),
 }));
@@ -12,12 +17,14 @@ vi.mock('../../../hooks/use-climb-opinion', () => ({
 }));
 vi.mock('@boardsesh/board-react', () => ({ useEffectiveClimbStats: (...args: unknown[]) => args[4] }));
 vi.mock('../use-tick-saver', () => ({
-  useTickSaver: () => ({ save, tickBoardName: 'kilter' }),
+  useTickSaver: ({ boardName }: QuickTickFormInput) => ({ save, tickBoardName: boardName }),
   useHasPriorTickHistory: () => true,
-  isFirstAscentTick: () => false,
 }));
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: vi.fn() }) }));
-vi.mock('../../../lib/graphql/hooks', () => ({ useGrades: () => ({ data: [] }) }));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useGrades: () => ({ data: [{ difficultyId: 20, name: getGradeLabel(20) }] }),
+  useClimb: (variables: unknown) => ({ data: detailAtAngle(variables) }),
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 const props: QuickTickFormInput = {
@@ -37,10 +44,56 @@ function openForm() {
 describe('Quick Tick personal opinions', () => {
   beforeEach(() => {
     save.mockClear();
+    detailAtAngle.mockReset();
     decisions.clear();
     decisions.set(40, { quality: 3, difficulty: 18 });
     decisions.set(45, { quality: 5, difficulty: 25 });
   });
+
+  it.each([
+    { difficulty: 20, senders: 0, blocked: false },
+    { difficulty: null, senders: 1, blocked: false },
+    { difficulty: null, senders: 0, blocked: true },
+  ])(
+    'checks downloaded spray stats at the selected angle ($difficulty, $senders senders)',
+    async ({ difficulty, senders, blocked }) => {
+      const db = createTestDatabase();
+      const request = {
+        boardName: 'spray',
+        layoutId: 7,
+        sizeId: 7,
+        setIds: '1',
+        climbUuid: props.climbUuid,
+        angle: 45,
+      };
+      try {
+        await runMigrations(db);
+        await stampLocalUserId(db, 'owner');
+        await db.runAsync(
+          "INSERT INTO board_climbs (uuid, board_type, layout_id, name, is_listed, is_draft) VALUES (?, 'spray', 7, 'Project', 1, 0)",
+          [props.climbUuid],
+        );
+        await db.runAsync(
+          "INSERT INTO board_climb_stats (board_type, climb_uuid, angle, display_difficulty, ascensionist_count) VALUES ('spray', ?, 40, 22, 1), ('spray', ?, 45, ?, ?)",
+          [props.climbUuid, props.climbUuid, difficulty, senders],
+        );
+        detailAtAngle.mockReturnValue(await getClimbLocal(db, { ...request, viewerId: 'owner' }));
+      } finally {
+        db.close();
+      }
+      decisions.clear();
+      const { result } = renderHook(() =>
+        useQuickTickForm({ ...props, boardName: 'spray', layoutId: 7, consensusGradeName: 'V6' }),
+      );
+      expect(result.current.firstAscent).toBe(false);
+      act(() => result.current.onAngleSelect(45));
+      expect(detailAtAngle).toHaveBeenLastCalledWith(request);
+      expect(result.current.saveBlockedByGrade).toBe(blocked);
+      expect(result.current.consensusDifficultyId).toBe(difficulty ?? undefined);
+      act(() => result.current.onSave());
+      expect(save).toHaveBeenCalledTimes(blocked ? 0 : 1);
+    },
+  );
 
   it('loads each angle independently without submitting a prefill as a vote', () => {
     const { result } = openForm();
@@ -57,6 +110,7 @@ describe('Quick Tick personal opinions', () => {
       comment: 'left foot',
       quality: 5,
       difficulty: 25,
+      priorOpinion: decisions.get(45),
       qualityEdited: false,
       difficultyEdited: false,
     });

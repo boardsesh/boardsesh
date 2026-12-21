@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useWindowDimensions } from 'react-native';
 import { useTickListActivation } from '../../lib/playlists/use-tick-list-activation';
 import { LogbookDayDivider, LogbookWallSubDivider } from './LogbookDayDivider';
+import { LogbookGradeReminder } from './LogbookGradeReminder';
 import { LogbookEditSheet } from './LogbookEditSheet';
 import { LogbookEntryChooserSheet } from './LogbookEntryChooserSheet';
 import { LogbookFilterSheet } from './LogbookFilterSheet';
@@ -113,7 +114,14 @@ export function useLogbookList({
   const { filters, sort, name } = logbookFilters;
   const overlays = (
     <>
-      {viewerIsOwner ? <LogbookEditSheet sheetRef={editSheetRef} ascent={editAscent} onClose={closeEditSheet} /> : null}
+      {viewerIsOwner ? (
+        <LogbookEditSheet
+          sheetRef={editSheetRef}
+          ascent={editAscent}
+          gradeRequired={!!editAscent && 'gradeRequired' in editAscent}
+          onClose={closeEditSheet}
+        />
+      ) : null}
       {chooser && !chooserEmptied ? (
         <LogbookEntryChooserSheet
           entries={visibleChooserEntries}
@@ -157,7 +165,9 @@ export function useLogbookList({
     [handleActivate, handleOpenActions, handleEdit, handleDeleteRequest, viewerIsOwner],
   );
 
-  return { renderItem, overlays, entryHandlers, fontScale };
+  const gradeRecovery =
+    viewerIsOwner && userId ? <LogbookGradeReminder key={userId} owner={userId} onEdit={handleEdit} /> : null;
+  return { renderItem, overlays, entryHandlers, fontScale, gradeRecovery };
 }
 
 export type LogbookEntryHandlers = ReturnType<typeof useLogbookList>['entryHandlers'];

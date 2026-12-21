@@ -1,4 +1,5 @@
 import type { OfflineDatabase, QueryInvalidator } from '../database';
+import { recordRejection } from './spray-tick-recovery';
 import type { GraphQLFetch } from './handlers';
 import { processMutation } from './handlers';
 import {
@@ -6,7 +7,7 @@ import {
   observeOfflineWriteLocalRecovery,
   observeOfflineWriteServerResponse,
 } from './delivery-journal';
-import { peekPending, markCompleted, recordFailure, markDeadLetter, type PendingMutation } from './queue';
+import { peekPending, markCompleted, recordFailure, type PendingMutation } from './queue';
 import {
   isGraphQLEmptyResponseError,
   isRetryable,
@@ -835,14 +836,10 @@ export async function drainMutationQueue(
             retryableHit = true;
             break;
           } else {
-            // Non-retryable (validation / 4xx): retrying can't help, so
-            // dead-letter immediately regardless of retry_count. Reaching here
-            // means a SERVER verdict (or a genuinely broken local write — a
-            // full disk, a corrupt file); lock contention was classified as
-            // retryable above and never lands in this branch, because for a
-            // deterministic key (favorites, follows) a dead letter owns that key
-            // until something revives it (#4331).
-            await markDeadLetter(db, mutation.id, errorMessage);
+            const canWrite = () => !_isSigningOut && getWipeEpoch() === startEpoch && !_isBackgrounded;
+            if (!(await recordRejection(db, mutation, error, errorMessage, canWrite))) {
+              continue;
+            }
             queueInvalidationForTable(invalidations, mutation.table_name);
             notifyMutationStatus(options, {
               tableName: mutation.table_name,

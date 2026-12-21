@@ -19,7 +19,9 @@ export type LogbookEntry = {
   // stays the raw per-tick value so edit-draft prefills don't adopt the synced
   // rating. 1-5 native (no rescaling); null when neither exists.
   effectiveQuality?: number | null;
-  currentOpinion?: ClimbOpinion | null;
+  // An optimistic save may know just one decision. A missing clock on a
+  // partial opinion leaves that field unresolved until a full read lands.
+  currentOpinion?: (ClimbOpinion & { partial?: true }) | null;
   difficulty: number | null;
   comment: string;
   climbed_at: string;

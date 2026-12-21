@@ -5,12 +5,8 @@ import { createElement, type ReactNode } from 'react';
 import { logbookClimbAngleKey, type LogbookEntry } from '@boardsesh/board-react';
 import { MIN_ATTEMPT_COUNT } from '@boardsesh/play-view';
 
-// The behavioural half of the create-tick sheet: flash-vs-send derivation, the
-// tries clamp, the climbedAt rule, the analytics events and the save-error
-// channel. These used to live in quick-tick-bar.test.tsx; they moved with the
-// logic when the form state was lifted into this hook, so QuickTickBar could
-// become the presentational field stack and LogAscentSheet could put the same
-// form's actions in ModalSheet's pinned footer.
+// The form owns status, tries, climbedAt, analytics and save errors. QuickTickBar
+// renders the fields and LogAscentSheet keeps the same form's actions pinned.
 
 const CLIMB_UUID = 'climb-1';
 const ANGLE = 40;
@@ -53,7 +49,10 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../../../lib/graphql/hooks', () => ({ useGrades: () => ({ data: gradesState.current }) }));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useGrades: () => ({ data: gradesState.current }),
+  useClimb: () => ({}),
+}));
 // Partial mock: keep the real exports (BOULDER_GRADES et al., pulled in
 // transitively via climbed-at.ts → @boardsesh/profile-stats) and override only
 // the board-name normaliser.

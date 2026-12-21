@@ -68,10 +68,12 @@ export function useLivePlayDrawerHeaderModel({
 
   // Your grade wins over the crowd's. Resolved ABOVE `resolveGrade`, never
   // inside it — that resolver's contract is community-grades-only.
-  // Falls back to the device's own ticks table while the logbook is unresolved,
-  // so the drawer shows the climber's grade offline too — the same grade the
-  // on-device search placed this climb by.
-  const myGrade = useMyGrade(climb?.uuid ?? '', angle, { localFallback: climb !== null });
+  // A provider can supply a grade without any logbook entry. Only carry the
+  // search result on the angle it was filtered by.
+  const myGrade = useMyGrade(climb?.uuid ?? '', angle, {
+    rowDifficulty: climb?.angle === angle ? climb.myDifficulty : undefined,
+    localFallback: climb !== null,
+  });
   const mine = myGrade.status === 'set' ? renderDifficulty(myGrade.difficultyId, gradeFormat, boardName) : null;
   const personal = derivePersonalGradeDisplay(mine?.label ?? null, displayedGrade.label);
   const showsMine = personal.source === 'personal' && mine !== null;
