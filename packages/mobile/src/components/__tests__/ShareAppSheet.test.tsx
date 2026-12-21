@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { act, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 
+import { FeatureFlagsContext } from '../../providers/feature-flag-context';
+
 type ModalMockProps = { children?: ReactNode; header?: ReactNode; onClose?: () => void };
 type SegmentMockProps = {
   options: { key: string; label: string }[];
@@ -101,9 +103,16 @@ describe('ShareAppSheet', () => {
     vi.unstubAllGlobals();
   });
 
-  it('shares one dedicated referral URL as QR, copied link and message, without store tracking', async () => {
-    const { getByText, queryByText } = render(<ShareAppSheet referralName="chalkfox42" onDismiss={vi.fn()} />);
-    const link = 'https://bse.sh/r/chalkfox42';
+  it.each([
+    { enabled: undefined, link: 'https://www.boardsesh.com/r/chalkfox42' },
+    { enabled: false, link: 'https://www.boardsesh.com/r/chalkfox42' },
+    { enabled: true, link: 'https://bse.sh/r/chalkfox42' },
+  ])('uses $link for QR, copy and share without store tracking (short links $enabled)', async ({ enabled, link }) => {
+    const { getByText, queryByText } = render(
+      <FeatureFlagsContext.Provider value={{ 'short-share-links': enabled }}>
+        <ShareAppSheet referralName="chalkfox42" onDismiss={vi.fn()} />
+      </FeatureFlagsContext.Provider>,
+    );
     expect(captures.qrValue).toBe(link);
     expect(captures.qrLabel).toBe('referralMobile:qr');
     expect(queryByText('mobile.about.shareApp.appStore')).toBeNull();

@@ -12,6 +12,7 @@ import { getHttpClient } from '../../lib/graphql/client';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { dashboardKey } from '../../lib/referrals/hooks';
 import { registerNotificationDevice } from '../../notifications/device-registration';
+import { useFeatureFlag } from '../../providers/feature-flag-context';
 import { useToast } from '../../providers/toast-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -32,6 +33,7 @@ export function ReferralLink({ dashboard, userId, edit }: { edit: boolean } & Pr
   const { systemColors } = useTheme();
   const client = useQueryClient();
   const { showToast } = useToast();
+  const shortLinks = useFeatureFlag('short-share-links') === true;
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(edit);
   const [draft, setDraft] = useState(dashboard.username ?? '');
@@ -60,7 +62,7 @@ export function ReferralLink({ dashboard, userId, edit }: { edit: boolean } & Pr
   return (
     <ReferralCard title={t('invite')}>
       <Text variant="headline" selectable color={systemColors.accent}>
-        {referralUrl(dashboard.name)}
+        {referralUrl(dashboard.name, shortLinks)}
       </Text>
       <Button title={t('share')} icon="share" onPress={() => setSharing(true)} />
       {sharing ? <ShareAppSheet referralName={dashboard.name} onDismiss={() => setSharing(false)} /> : null}
@@ -84,7 +86,7 @@ export function ReferralLink({ dashboard, userId, edit }: { edit: boolean } & Pr
           </Text>
           {valid ? (
             <Text color={systemColors.accent} variant="subheadline">
-              {referralUrl(name)}
+              {referralUrl(name, shortLinks)}
             </Text>
           ) : null}
           <View style={styles.actions}>

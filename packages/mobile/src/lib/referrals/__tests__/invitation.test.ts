@@ -27,7 +27,7 @@ beforeEach(async () => {
 
 describe('referral invitations', () => {
   it('accepts dedicated links only and keeps the last tap through sign-in without analytics', async () => {
-    expect(recordReferralUrl('https://bse.sh/r/firstOne')).toBe(true);
+    expect(recordReferralUrl('https://www.boardsesh.com/r/firstOne')).toBe(true);
     expect(recordReferralUrl('https://bse.sh/r/Maya?igsh=tracking#ignored')).toBe(true);
     expect(recordReferralUrl('https://bse.sh/c/12345678')).toBe(false);
     expect(await invitationFor('new-account')).toBe('maya');
@@ -42,6 +42,9 @@ describe('referral invitations', () => {
   it.each([
     'http://bse.sh/r/maya',
     'https://bse.sh.evil/r/maya',
+    'https://www.boardsesh.com.evil/r/maya',
+    'https://www.boardsesh.com/c/maya',
+    'https://www.boardsesh.com/r/other/name',
     'https://bse.sh/r/maya/route',
     'https://bse.sh/r/a%2Fb',
     'https://bse.sh/c/maya',

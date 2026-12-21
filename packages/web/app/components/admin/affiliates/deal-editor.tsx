@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useId, useState } from 'react';
+import { useFeatureFlag } from '@/app/components/providers/feature-flags-provider';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -143,6 +144,7 @@ function MilestoneRow({
 
 export default function DealEditor({ token, close, saved }: DealEditorProps) {
   const { t, i18n } = useTranslation('referralAdmin');
+  const shortLinks = useFeatureFlag('short-share-links') === true;
   const titleId = useId();
   const [account, setAccount] = useState<ReferralAccount | null>(null);
   const [instagram, setInstagram] = useState('');
@@ -227,7 +229,7 @@ export default function DealEditor({ token, close, saved }: DealEditorProps) {
               <Typography variant="body2" color="text.secondary">
                 {t('deal.accountLabel', { id: account.userId })}
               </Typography>
-              {account.name && <Typography variant="body2">{referralUrl(account.name)}</Typography>}
+              {account.name && <Typography variant="body2">{referralUrl(account.name, shortLinks)}</Typography>}
               <Button
                 onClick={() => {
                   setConfirmed(false);

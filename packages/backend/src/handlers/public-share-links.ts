@@ -59,6 +59,11 @@ export async function handleShareLinksApi(req: IncomingMessage, res: ServerRespo
   if (!applyCorsHeaders(req, res)) {
     return;
   }
+  // Invitations are not share links: route them before the share-link counts start.
+  const invitation = /^\/share-links\/r\/([a-zA-Z0-9]{1,32})$/.exec(url.pathname);
+  if (invitation && (req.method === 'GET' || req.method === 'HEAD')) {
+    return redirectInvitation(req, res, invitation[1]);
+  }
   const observation = observePublicShare(res, req.method === 'POST' ? 'issue' : 'lookup');
   if (url.pathname === API && req.method === 'POST') {
     return limited(req, res, async () => {
@@ -127,20 +132,7 @@ export async function handleShareHost(req: IncomingMessage, res: ServerResponse,
   }
   const referral = /^\/r\/([A-Za-z0-9]{1,32})$/.exec(url.pathname);
   if (readable && referral) {
-    return limited(req, res, async () => {
-      const { resolveInvitation } = await import('../services/referrals/redirect');
-      const destination = await resolveInvitation(referral[1].toLowerCase(), req.headers['user-agent'] ?? '');
-      if (!destination) {
-        return unavailable(res);
-      }
-      res.writeHead(302, {
-        Location: destination,
-        'Cache-Control': 'private, no-store',
-        'Referrer-Policy': 'no-referrer',
-        'X-Robots-Tag': 'noindex, follow',
-      });
-      res.end();
-    });
+    return redirectInvitation(req, res, referral[1]);
   }
   const observation = observePublicShare(res, 'redirect');
   const path = parseShortLink(SHARE_ORIGIN + url.pathname);
@@ -154,5 +146,23 @@ export async function handleShareHost(req: IncomingMessage, res: ServerResponse,
       return unavailable(res);
     }
     redirect(res, destination.path);
+  });
+}
+
+/** Both public hosts use the same rate limit, database lookup and store handoff. */
+function redirectInvitation(req: IncomingMessage, res: ServerResponse, name: string) {
+  return limited(req, res, async () => {
+    const { resolveInvitation } = await import('../services/referrals/redirect');
+    const destination = await resolveInvitation(name.toLowerCase(), req.headers['user-agent'] ?? '');
+    if (!destination) {
+      return unavailable(res);
+    }
+    res.writeHead(302, {
+      Location: destination,
+      'Cache-Control': 'private, no-store',
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex, follow',
+    });
+    res.end();
   });
 }

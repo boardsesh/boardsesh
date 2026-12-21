@@ -145,13 +145,13 @@ describe('Referrals', () => {
 
   it('keeps the generated link and only permits seven or more alphanumerics', async () => {
     render(<ReferralLink userId="creator" dashboard={dashboard} edit />, { wrapper });
-    expect(screen.getByText('https://bse.sh/r/chalkfox42')).toBeDefined();
+    expect(screen.getByText('https://www.boardsesh.com/r/chalkfox42')).toBeDefined();
     for (const name of ['maya12', 'three words', 'x'.repeat(33)]) {
       fireEvent.change(screen.getByRole('textbox'), { target: { value: name } });
       expect(screen.getByText('save').hasAttribute('disabled')).toBe(true);
     }
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'CrimpCrew' } });
-    expect(screen.getByText('https://bse.sh/r/crimpcrew')).toBeDefined();
+    expect(screen.getByText('https://www.boardsesh.com/r/crimpcrew')).toBeDefined();
     fireEvent.click(screen.getByText('save'));
     await waitFor(() => expect(calls.request).toHaveBeenCalledWith(CLAIM_REFERRAL_USERNAME, { name: 'crimpcrew' }));
   });

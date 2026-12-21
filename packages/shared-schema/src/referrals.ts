@@ -92,10 +92,19 @@ export const referralAchievements = [
   { key: 'ambassador', target: 'activation', threshold: 50 },
 ] as const;
 
-export const referralUrl = (name: string) => 'https://bse.sh/r/' + name;
-export function parseReferralName(input: string): string | null {
-  const match = /^(?:https:\/\/bse\.sh\/r\/)?([a-zA-Z0-9]{1,32})$/.exec(input.trim());
+/** The rollout only controls outgoing links. Both hosts always accept invitations. */
+export function referralUrl(name: string, shortLinks = false) {
+  return (shortLinks ? 'https://bse.sh/r/' : 'https://www.boardsesh.com/r/') + name;
+}
+
+export function parseReferralUrl(url: string): string | null {
+  const match = /^https:\/\/(?:www\.boardsesh\.com|bse\.sh)\/r\/([a-z0-9]{1,32})(?:[?#].*)?$/i.exec(url);
   return match ? match[1].toLowerCase() : null;
+}
+
+export function parseReferralName(input: string): string | null {
+  const name = input.trim();
+  return /^[a-z0-9]{1,32}$/i.test(name) ? name.toLowerCase() : parseReferralUrl(name);
 }
 
 const dealFields = `

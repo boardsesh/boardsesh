@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useId, useState } from 'react';
+import { useFeatureFlag } from '@/app/components/providers/feature-flags-provider';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -27,6 +28,7 @@ export default function DealCard({
   disabled: boolean;
 }) {
   const { t, i18n } = useTranslation('referralAdmin');
+  const shortLinks = useFeatureFlag('short-share-links') === true;
   const detailId = useId();
   const [expanded, setExpanded] = useState(false);
   const money = (amount: number) => formatMoney(amount, deal.currency, i18n.language);
@@ -72,7 +74,7 @@ export default function DealCard({
         </Stack>
         <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ justifyContent: 'space-between' }}>
           <Typography variant="body2" color="text.secondary">
-            {archived ? deal.id : referralUrl(deal.name)}
+            {archived ? deal.id : referralUrl(deal.name, shortLinks)}
           </Typography>
           <Typography variant="body2" color="text.secondary">
             {date(deal.startsAt) + ' – ' + date(deal.endsAt)}

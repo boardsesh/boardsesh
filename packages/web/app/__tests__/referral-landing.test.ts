@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { NextRequest } from 'next/server';
 import { middleware } from '@/middleware';
 
@@ -6,6 +6,32 @@ const home = 'https://www.boardsesh.com/';
 function visit(path: string, headers: Record<string, string> = {}) {
   return middleware(new NextRequest(new URL(path, home), { headers }));
 }
+
+describe('permanent www invitation links', () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it.each(['GET', 'HEAD'])('routes %s through the backend before locale handling', (method) => {
+    vi.stubEnv('NEXT_PUBLIC_WS_URL', 'wss://ws.boardsesh.com/graphql');
+    const request = new NextRequest(home + 'r/CrimpCrew?igsh=tracking&next=https://example.org', {
+      method,
+      headers: { 'accept-language': 'es', cookie: 'locale=es' },
+    });
+    const response = middleware(request);
+    expect(response.headers.get('x-middleware-rewrite')).toBe('https://ws.boardsesh.com/share-links/r/crimpcrew');
+    expect(response.headers.get('x-robots-tag')).toBe('noindex, follow');
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(response.cookies.has('bse_ref')).toBe(false);
+  });
+
+  it.each(['/r/', '/r/maya/x', '/r/a%2fb', '/r/' + 'x'.repeat(33)])('rejects malformed invitations at %s', (path) => {
+    expect(visit(path).status).toBe(404);
+  });
+
+  it('never proxies a write', () => {
+    const request = new NextRequest(home + 'r/maya', { method: 'POST' });
+    expect(middleware(request).status).toBe(404);
+  });
+});
 
 describe('desktop referral handoff', () => {
   it('hands an explicit visit to www and Expo without caching or forwarding the invitation', () => {

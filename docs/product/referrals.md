@@ -4,7 +4,7 @@ Every signed-in climber can use Referrals to share a link or QR code. The app is
 
 ## Attribution
 
-Only `https://bse.sh/r/<name>` carries a referral. Public [share links](../operations/public-share-links.md) stay anonymous. A preview, tap, download or repeat login earns nothing.
+Share `https://www.boardsesh.com/r/<name>` by default. When `short-share-links` is enabled, new invitations use `https://bse.sh/r/<name>`. Missing or blocked flag data keeps the www link. Both URLs use the same referral name and remain valid across a switch or rollback. Only dedicated invitations carry credit. Public [share links](../operations/public-share-links.md) stay anonymous. A preview, tap, download or repeat login earns nothing.
 
 | Entry | Handoff |
 | --- | --- |
@@ -37,7 +37,9 @@ Ending a deal stops new intake. Earlier signups keep their original qualificatio
 
 Apply the generated Drizzle migration and provision the regular backend job queues before enabling the clients. The `referral-progress` sweep checks due accounts every minute in bounded batches. The backend refreshes recent activity more often than old activity. Check for backlog warnings and failed enqueue or qualification logs. The dashboard remains authoritative when a device cannot receive a push.
 
-[Native registration of bse.sh is deferred](../operations/public-share-links.md). Verify HTTPS and both association documents before the next planned native release. That release needs the iOS associated domain `applinks:bse.sh` and a separate verified Android filter for `https://bse.sh/r/`. Test both signed builds. The invitation handler alone cannot register the domain.
+Keep `short-share-links` off until the [public share rollout](../operations/public-share-links.md) is ready. Check the www route first. It proxies valid invitations to `/share-links/r/<name>` on the backend, which shares its store redirect and alias lookup with bse.sh. Test the original www QR code again after the switch. Referral credit never requires a flag lookup.
+
+[Native registration of bse.sh is deferred](../operations/public-share-links.md). Existing Android builds send www invitations through the browser to Play. Someone who has the app already can enter the invitation name manually. For the next planned native release, verify HTTPS and both association documents. Add `/r/` to the existing Android www filter, a separate verified filter for `https://bse.sh/r/` and the iOS associated domain `applinks:bse.sh`. Test both signed builds. The invitation handler alone cannot register the domain.
 
 Keep `REFERRAL_IOS_UNIVERSAL_LINKS` unset until the compatible app is distributed. Then set it to `true` on the backend and check the Apple association document includes `/r/*`. For an approved Apple custom product page, set its Open link to the creator's invitation and enter the page UUID on that creator's deal. Test on physical devices before promising automatic credit. A campaign report alone cannot assign an account.
 

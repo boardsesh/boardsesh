@@ -91,7 +91,7 @@ describe('referral on first use', { timeout: 15000 }, () => {
     expect(request).toHaveBeenCalledWith(CLAIM_REFERRAL, { name: null });
     fireEvent.click(await screen.findByRole('button', { name: 'Add a referral' }));
     const field = screen.getByLabelText('Referral name or link');
-    fireEvent.change(field, { target: { value: 'https://bse.sh/r/ChalkFox42' } });
+    fireEvent.change(field, { target: { value: 'https://www.boardsesh.com/r/ChalkFox42?igsh=abc' } });
     request.mockResolvedValueOnce({ claimReferral: false });
     click('Credit chalkfox42');
     expect(await screen.findByText(/Couldn’t save the referral/)).toBeTruthy();

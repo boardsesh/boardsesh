@@ -1,3 +1,4 @@
+import { useFeatureFlag } from '../providers/feature-flag-context';
 import { referralUrl } from '@boardsesh/shared-schema/referrals';
 import { useCallback, useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
@@ -59,7 +60,8 @@ export function ShareAppSheet({ onDismiss, referralName }: ShareAppSheetProps) {
   const [store, setStore] = useState<StorePlatform>(initialStore);
   const storeLabel =
     store === 'android' ? t('mobile.about.shareApp.qrLabelAndroid') : t('mobile.about.shareApp.qrLabelIos');
-  const storeUrl = referralName ? referralUrl(referralName) : storeUrlForAppShare(store);
+  const shortLinks = useFeatureFlag('short-share-links') === true;
+  const storeUrl = referralName ? referralUrl(referralName, shortLinks) : storeUrlForAppShare(store);
 
   // Toast texts come in translated: a link copy and a message copy say different things.
   // On web expo-clipboard resolves `false` rather than rejecting when the copy is blocked.
