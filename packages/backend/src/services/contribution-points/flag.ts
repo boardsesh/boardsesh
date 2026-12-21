@@ -7,7 +7,8 @@
  * transaction. The cursor stays where it is, so turning writes back on resumes
  * from the first change it has not applied and loses nothing, as long as that
  * is within the change feed's 90-day retention (past it, the worker asks for a
- * full rebuild). Any other value, or none, leaves writes on.
+ * full rebuild). Any other value, or none, leaves writes on. Operator notes:
+ * docs/product/contribution-points.md.
  */
 
 export const CONTRIBUTION_POINTS_WRITES_ENV = 'CONTRIBUTION_POINTS_WRITES';

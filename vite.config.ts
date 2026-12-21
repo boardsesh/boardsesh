@@ -1,3 +1,4 @@
+import { docsTypecheckTasks } from './scripts/lib/docs-typecheck-tasks';
 import { mobileDiagnosticsTasks } from './scripts/lib/mobile-diagnostics-tasks';
 import { otaTasks } from './scripts/lib/ota-tasks';
 import { selfContainedTypecheckTaskNames, selfContainedTypecheckTasks } from './scripts/lib/shared-typecheck-tasks';
@@ -651,22 +652,7 @@ export default defineConfig({
         command: 'pnpm --filter @boardsesh/docs run build',
         cache: false,
       },
-      'typecheck:docs': {
-        command: 'pnpm --filter @boardsesh/docs run typecheck',
-        cache: false,
-      },
-      'typecheck:store-links': {
-        command: 'pnpm --filter @boardsesh/store-links run typecheck',
-      },
-      'typecheck:developer-docs': {
-        command: 'pnpm --filter @boardsesh/developer-docs run typecheck',
-      },
-      'typecheck:web-api-docs': {
-        command: 'pnpm --filter @boardsesh/web-api-docs run typecheck',
-      },
-      'typecheck:docs-links': {
-        command: 'pnpm --filter @boardsesh/docs-links run typecheck',
-      },
+      ...docsTypecheckTasks,
       'build:web': {
         command: 'pnpm --filter @boardsesh/web run build',
         dependsOn: ['build:shared', 'build:crypto', 'build:db', 'build:constants'],
@@ -971,10 +957,13 @@ export default defineConfig({
       },
 
       // --- Typecheck (depends on build for type declarations) ---
-      // Covers the repo-root scripts in scripts/tsconfig.json `include`; add a script there once it is type-clean.
-      // typescript is a ROOT devDependency for this. A scripts/ workspace package would not work: the service
-      // Docker contexts copy workspace manifests from packages/ only, so a workspace outside it fails
-      // check:service-deploy-inputs and would need all three Dockerfiles changed to ship build tooling.
+      // Covers the repo-root scripts listed in scripts/tsconfig.json `include`;
+      // add a script there once it is type-clean.
+      // typescript is a ROOT devDependency for this. Making scripts/ a workspace
+      // package to scope it instead does not work: the service Docker contexts
+      // copy workspace manifests from packages/ only, so a workspace outside it
+      // fails check:service-deploy-inputs and would need all three Dockerfiles
+      // changed to ship build tooling into production images.
       'typecheck:scripts': {
         command: 'tsc -p scripts/tsconfig.json',
         dependsOn: ['codegen', 'typecheck:video-worker'],
@@ -1231,8 +1220,9 @@ export default defineConfig({
       // transitively via build:backend today, and build:shared/build:db via
       // build:web: spelling them out means an unrelated edit to someone else's
       // dependsOn cannot quietly drop one of them out of the typecheck graph.
-      // `scheduler` follows the same plain-`tsc` pattern, so the aggregate `typecheck` task below depends on
-      // `build:scheduler` rather than this standalone task (kept for `vp run typecheck:scheduler`).
+      // `scheduler` follows the same plain-`tsc` build/typecheck pattern, so the
+      // aggregate `typecheck` task below depends on `build:scheduler` rather
+      // than this standalone task (kept for `vp run typecheck:scheduler`).
       'typecheck:scheduler': {
         command: 'pnpm --filter @boardsesh/scheduler run typecheck',
         dependsOn: ['build:scheduler'],

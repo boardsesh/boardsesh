@@ -2,15 +2,23 @@
  * One page of the contribution points worker (plan 5.4 steps 1-4), in one
  * transaction: read up to 1,000 tick changes below the feed horizon and up to
  * 500 outbox keys, bring the tick facts up to date, replan every group they
- * dirty, write the difference and the totals, then move the cursor and clear
- * the outbox keys it replanned. A failure rolls all of it back, so the next
- * run reads the same page again.
+ * dirty, write the difference and the totals, close deleted accounts, then
+ * move the cursor and clear the outbox keys it handled. A failure rolls all of
+ * it back, so the next run reads the same page again.
  *
  * Modelled on the partner webhook walker (services/partner-webhooks/logbook.ts)
  * with one difference: this cursor never skips. A first run, a changed feed
  * generation or a cursor behind the feed's 90-day prune asks for a full
- * rebuild (`rebuild_cursor`), because pruned change rows can't say which ticks
- * changed, then carries on from the horizon.
+ * rebuild (`rebuild_cursor = 'requested'`), because pruned change rows can't
+ * say which ticks changed, then carries on from the horizon. Such a gap also
+ * restarts a rebuild already in progress: the changes in the gap may sit
+ * behind its position, where it would never read them again.
+ *
+ * While `rebuild_cursor` is set, a page keeps the facts and the cursor up to
+ * date and clears the outbox, but replans nothing: the facts are partial until
+ * the rebuild (#8409 PR 5) backfills them, and planning from partial facts
+ * would grant rows the rebuild then takes back. Closing a deleted account
+ * still runs, because nothing may name it.
  *
  * READ COMMITTED, not the walker's REPEATABLE READ: rows below the horizon are
  * committed and stay visible to every later statement, and the outbox delete
@@ -24,8 +32,14 @@ import { contributionDirty, contributionState, logbookChanges } from '@boardsesh
 import { expandChange } from '@boardsesh/contribution-points';
 import { db, type Database } from '../../db/client';
 import { logger } from '../../utils/logger';
-import { readLogbookFeedState, type FeedTransaction, type LogbookFeedPosition } from '../logbook-feed';
-import { anonymiseDeletedActors, applyLedgerPlan, type AppliedCounts } from './apply';
+import {
+  positionIsBefore,
+  readLogbookFeedState,
+  type FeedTransaction,
+  type LogbookFeedPosition,
+} from '../logbook-feed';
+import { applyLedgerPlan, type AppliedCounts } from './apply';
+import { anonymiseClosedAccounts, removeClosedAccountFacts, splitClosedAccountKeys } from './closed-accounts';
 import { replanScopes, scopesForGroups } from './replan';
 import { syncTickFacts } from './tick-facts';
 
@@ -34,8 +48,8 @@ export const CONTRIBUTION_DIRTY_PAGE_SIZE = 500;
 
 /**
  * `contribution_state.rebuild_cursor` while a full rebuild is wanted and has
- * not started. The rebuild job (#8409 PR 5) picks it up and replaces it with
- * its own position.
+ * not started. The rebuild job (#8409 PR 5) picks it up, replaces it with its
+ * own position, and clears it once the facts are backfilled and replanned.
  */
 export const CONTRIBUTION_REBUILD_REQUESTED = 'requested';
 
@@ -44,11 +58,21 @@ export type ContributionPageResult = AppliedCounts & {
   dirtyKeys: number;
   groups: number;
   anonymised: number;
+  /** This page found a gap and asked for a full rebuild. */
   rebuildRequested: boolean;
+  /** A rebuild is wanted or running, so this page replanned nothing. */
+  rebuildPending: boolean;
   hasMore: boolean;
 };
 
-type CursorRead = { position: LogbookFeedPosition; horizon: string; rebuildRequested: boolean };
+type CursorRead = {
+  position: LogbookFeedPosition;
+  horizon: string;
+  restarted: boolean;
+  rebuildPending: boolean;
+};
+
+const NOTHING_APPLIED: AppliedCounts = { inserted: 0, revoked: 0, superseded: 0, restored: 0 };
 
 /** Lock the cursor row (creating it on the first run) and decide where this page starts. */
 async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
@@ -59,10 +83,10 @@ async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
     .onConflictDoNothing()
     .returning({ id: contributionState.id });
   const [cursor] = await transaction.select().from(contributionState).where(eq(contributionState.id, 1)).for('update');
-  const prunedPast =
-    BigInt(cursor.txid) < BigInt(feed.prunedThrough.txid) ||
-    (cursor.txid === feed.prunedThrough.txid && BigInt(cursor.seq) < BigInt(feed.prunedThrough.seq));
-  const stale = initialized.length > 0 || cursor.feedGeneration !== feed.generation || prunedPast;
+  const stale =
+    initialized.length > 0 ||
+    cursor.feedGeneration !== feed.generation ||
+    positionIsBefore({ txid: cursor.txid, seq: cursor.seq }, feed.prunedThrough);
   if (stale) {
     await transaction
       .update(contributionState)
@@ -70,13 +94,18 @@ async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
         feedGeneration: feed.generation,
         txid: feed.horizon,
         seq: '0',
-        rebuildCursor: cursor.rebuildCursor ?? CONTRIBUTION_REBUILD_REQUESTED,
+        rebuildCursor: CONTRIBUTION_REBUILD_REQUESTED,
         updatedAt: sql`now()`,
       })
       .where(eq(contributionState.id, 1));
-    return { position: { txid: feed.horizon, seq: '0' }, horizon: feed.horizon, rebuildRequested: true };
+    return { position: { txid: feed.horizon, seq: '0' }, horizon: feed.horizon, restarted: true, rebuildPending: true };
   }
-  return { position: { txid: cursor.txid, seq: cursor.seq }, horizon: feed.horizon, rebuildRequested: false };
+  return {
+    position: { txid: cursor.txid, seq: cursor.seq },
+    horizon: feed.horizon,
+    restarted: false,
+    rebuildPending: cursor.rebuildCursor !== null,
+  };
 }
 
 async function readChangePage(transaction: FeedTransaction, cursor: CursorRead) {
@@ -97,7 +126,7 @@ async function readChangePage(transaction: FeedTransaction, cursor: CursorRead) 
     .limit(CONTRIBUTION_CHANGE_PAGE_SIZE);
 }
 
-/** Oldest keys first. Referral keys wait for the referral planner (#8934) and are left unread. */
+/** Oldest keys first. Referral keys wait for the referral planner (#8934), left unread so they never fill a page. */
 async function readDirtyPage(transaction: FeedTransaction) {
   return transaction
     .select({ groupKey: contributionDirty.groupKey, seq: contributionDirty.seq })
@@ -132,19 +161,23 @@ export async function runContributionPage(database: Database = db): Promise<Cont
     const changes = await readChangePage(transaction, cursor);
     const tickSync = await syncTickFacts(transaction, [...new Set(changes.map((change) => change.tickUuid))]);
     const dirty = await readDirtyPage(transaction);
-    const groupKeys = new Set([...tickSync.changes.flatMap(expandChange), ...dirty.map((entry) => entry.groupKey)]);
-    const { scopes, deferredKeys, unknownKeys } = scopesForGroups(groupKeys);
-    if (unknownKeys.length > 0) {
-      logger.warn('[ContributionPoints] Dropped outbox keys no planner reads', { keys: unknownKeys.slice(0, 20) });
+    const { accountIds, groupEntries } = splitClosedAccountKeys(dirty);
+    const closed = await removeClosedAccountFacts(transaction, [...accountIds, ...tickSync.removedFactUserIds]);
+    const groupKeys = new Set([
+      ...[...tickSync.changes, ...closed.changes].flatMap(expandChange),
+      ...groupEntries.map((entry) => entry.groupKey),
+    ]);
+    const { scopes, unplannedKeys } = scopesForGroups(groupKeys);
+    if (unplannedKeys.length > 0) {
+      logger.warn('[ContributionPoints] Left outbox keys no planner here reads', { keys: unplannedKeys.slice(0, 20) });
     }
-    const { plan } = await replanScopes(transaction, scopes);
-    const counts = await applyLedgerPlan(transaction, plan);
-    const anonymised = await anonymiseDeletedActors(transaction, tickSync.removedFactUserIds);
-    const deferred = new Set(deferredKeys);
-    await clearDirtyKeys(
-      transaction,
-      dirty.filter((entry) => !deferred.has(entry.groupKey)),
-    );
+    const counts = cursor.rebuildPending
+      ? NOTHING_APPLIED
+      : await applyLedgerPlan(transaction, await replanScopes(transaction, scopes));
+    const closedRows = await anonymiseClosedAccounts(transaction, closed.userIds);
+    const unplanned = new Set(unplannedKeys);
+    const handled = dirty.filter((entry) => !unplanned.has(entry.groupKey));
+    await clearDirtyKeys(transaction, handled);
     const fullPage = changes.length === CONTRIBUTION_CHANGE_PAGE_SIZE;
     const last = changes.at(-1);
     await transaction
@@ -157,12 +190,15 @@ export async function runContributionPage(database: Database = db): Promise<Cont
       .where(eq(contributionState.id, 1));
     return {
       ...counts,
+      revoked: counts.revoked + closedRows.revoked,
       changes: changes.length,
       dirtyKeys: dirty.length,
-      groups: groupKeys.size,
-      anonymised,
-      rebuildRequested: cursor.rebuildRequested,
-      hasMore: fullPage || dirty.length === CONTRIBUTION_DIRTY_PAGE_SIZE,
+      groups: cursor.rebuildPending ? 0 : groupKeys.size,
+      anonymised: closedRows.anonymised,
+      rebuildRequested: cursor.restarted,
+      rebuildPending: cursor.rebuildPending,
+      // A full outbox page of keys left for another version is not more work for this one.
+      hasMore: fullPage || (dirty.length === CONTRIBUTION_DIRTY_PAGE_SIZE && handled.length > 0),
     };
   });
 }

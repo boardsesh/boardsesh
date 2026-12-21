@@ -9,7 +9,9 @@
  *   keeps paging while a page comes back full and stops starting pages after
  *   25 minutes, under the queue's 30-minute expiry.
  * - **A deploy costs nothing.** Nothing runs on boot; the first cron tick
- *   creates the cursor at the feed horizon and asks for a full rebuild.
+ *   creates the cursor at the feed horizon and asks for a full rebuild. Until
+ *   the rebuild clears `rebuild_cursor`, runs keep the facts current and write
+ *   no ledger rows (tail.ts).
  * - **`CONTRIBUTION_POINTS_WRITES=off`** stops a run before its first page and
  *   holds the cursor (flag.ts).
  */
@@ -41,6 +43,7 @@ function emptySummary(skipped: boolean): ContributionRunSummary {
     restored: 0,
     anonymised: 0,
     rebuildRequested: false,
+    rebuildPending: false,
   };
 }
 
@@ -65,6 +68,7 @@ export async function runContributionPoints(
     summary.restored += page.restored;
     summary.anonymised += page.anonymised;
     summary.rebuildRequested ||= page.rebuildRequested;
+    summary.rebuildPending = page.rebuildPending;
     if (!hasMore || Date.now() >= deadline) {
       return summary;
     }
@@ -78,7 +82,7 @@ export async function startContributionPoints(boss: PgBoss): Promise<void> {
     if (summary.rebuildRequested) {
       logger.warn('[ContributionPoints] Cursor restarted at the feed horizon; a full rebuild is requested');
     }
-    if (summary.groups > 0) {
+    if (summary.groups > 0 || summary.anonymised > 0) {
       logger.info('[ContributionPoints] Run finished', summary);
     }
   });

@@ -7,8 +7,8 @@
  * - only returned rows move the totals, so replaying a page changes nothing;
  * - totals are upserted in `user_id` order, in the page's transaction.
  */
-import { and, asc, inArray, isNotNull, isNull, notExists, or, eq, sql, type SQL } from 'drizzle-orm';
-import { contributionPoints, contributionTotals, users } from '@boardsesh/db/schema';
+import { and, asc, inArray, isNotNull, isNull, or, eq, sql, type SQL } from 'drizzle-orm';
+import { contributionPoints, contributionTotals } from '@boardsesh/db/schema';
 import {
   compareKeys,
   isContributionKind,
@@ -204,31 +204,4 @@ export async function applyLedgerPlan(transaction: FeedTransaction, plan: RowDif
   counts.inserted = inserted.length;
   await writeTotals(transaction, deltas);
   return counts;
-}
-
-/**
- * Plan 5.5, account deletion: once a deleted climber's rows as actor are
- * revoked, nothing in the ledger may name or point at them. The earner keeps a
- * "Send removed" row with no actor, no tick and a `source_id` of its own id.
- * Only accounts that no longer exist are touched.
- */
-export async function anonymiseDeletedActors(
-  transaction: FeedTransaction,
-  actorIds: readonly string[],
-): Promise<number> {
-  if (actorIds.length === 0) {
-    return 0;
-  }
-  const anonymised = await transaction
-    .update(ledger)
-    .set({ actorId: null, tickUuid: null, sourceId: sql`'closed:' || ${ledger.id}` })
-    .where(
-      and(
-        inArray(ledger.actorId, [...new Set(actorIds)]),
-        isNotNull(ledger.revokedAt),
-        notExists(transaction.select({ id: users.id }).from(users).where(eq(users.id, ledger.actorId))),
-      ),
-    )
-    .returning({ id: ledger.id });
-  return anonymised.length;
 }

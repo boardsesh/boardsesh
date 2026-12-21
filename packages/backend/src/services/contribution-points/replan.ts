@@ -10,8 +10,9 @@
  * - `rater`: the rater's rating rows everywhere, a superset of the day's
  *   window that keeps the scope a plain set of ids;
  * - `poster`: the poster's first-beta rows everywhere, for the same reason;
- * - `referral`: deferred until the referral planner ships (#8934); the key
- *   stays in the outbox.
+ * - `referral`, or any key this version cannot read: no planner here, so the
+ *   key stays in the outbox for a version that has one (#8934, or a newer
+ *   replica mid-deploy).
  */
 import {
   diffRows,
@@ -19,6 +20,7 @@ import {
   planFirstBetaRows,
   planRatingRows,
   planSettingRows,
+  SETTING_SEND_KINDS,
   type DesiredRow,
   type ExistingRow,
   type RowDiffPlan,
@@ -47,10 +49,8 @@ export type ReplanScopes = {
 
 export type GroupScopes = {
   scopes: ReplanScopes;
-  /** Keys this version cannot replan yet; they stay in the outbox. */
-  deferredKeys: string[];
-  /** Keys no version of the package wrote; dropped with a warning. */
-  unknownKeys: string[];
+  /** Keys this version has no planner for. They stay in the outbox, never dropped. */
+  unplannedKeys: string[];
 };
 
 export function scopesForGroups(groupKeys: Iterable<string>): GroupScopes {
@@ -62,8 +62,7 @@ export function scopesForGroups(groupKeys: Iterable<string>): GroupScopes {
     firstBetaClimbs: new Map(),
     posterIds: new Set(),
   };
-  const deferredKeys: string[] = [];
-  const unknownKeys: string[] = [];
+  const unplannedKeys: string[] = [];
   for (const groupKey of groupKeys) {
     const group = parseGroupKey(groupKey);
     switch (group?.type) {
@@ -87,19 +86,16 @@ export function scopesForGroups(groupKeys: Iterable<string>): GroupScopes {
       case 'poster_day':
         scopes.posterIds.add(group.userId);
         break;
-      case 'referral':
-        deferredKeys.push(groupKey);
-        break;
       default:
-        unknownKeys.push(groupKey);
+        unplannedKeys.push(groupKey);
     }
   }
-  return { scopes, deferredKeys, unknownKeys };
+  return { scopes, unplannedKeys };
 }
 
 /** Exactly the rows the planners were scoped to, so a live row outside them is never revoked. */
 function inLedgerScope(row: ExistingRow, scopes: ReplanScopes): boolean {
-  if (row.kind === 'setting_send' || row.kind === 'setting_early' || row.kind === 'setting_star') {
+  if (SETTING_SEND_KINDS.some((kind) => kind === row.kind)) {
     const onScopedClimb =
       row.boardType !== null &&
       row.climbUuid !== null &&
@@ -114,8 +110,6 @@ function inLedgerScope(row: ExistingRow, scopes: ReplanScopes): boolean {
   }
   return false;
 }
-
-export type ReplanResult = { plan: RowDiffPlan; desiredRows: number };
 
 async function planDesiredRows(reader: FactReader, scopes: ReplanScopes) {
   const desired: DesiredRow[] = [];
@@ -153,7 +147,7 @@ async function planDesiredRows(reader: FactReader, scopes: ReplanScopes) {
 }
 
 /** Plan the diff for every scoped group in one pass, inside the page's transaction. */
-export async function replanScopes(transaction: FeedTransaction, scopes: ReplanScopes): Promise<ReplanResult> {
+export async function replanScopes(transaction: FeedTransaction, scopes: ReplanScopes): Promise<RowDiffPlan> {
   const reader = createFactReader(transaction);
   const { desired, betas } = await planDesiredRows(reader, scopes);
   const existing = (
@@ -182,11 +176,10 @@ export async function replanScopes(transaction: FeedTransaction, scopes: ReplanS
     accountIds: new Set(liveAccounts.map((account) => account.userId)),
     betas,
   };
-  const plan = diffRows(
+  return diffRows(
     desired,
     live,
     existing.filter((row) => row.revokedAt !== null),
     (row) => revokeReasonFor(row, context),
   );
-  return { plan, desiredRows: desired.length };
 }

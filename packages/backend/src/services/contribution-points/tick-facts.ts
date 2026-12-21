@@ -11,7 +11,7 @@
  * - A change that leaves every fact column alone (a comment edit, a session
  *   regroup) dirties nothing.
  */
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { boardBetaLinks, boardClimbs, boardseshTicks, contributionTickFacts } from '@boardsesh/db/schema';
 import {
   parseBetaTimestamp,
@@ -26,7 +26,10 @@ type TickFactRow = typeof contributionTickFacts.$inferSelect;
 
 const facts = contributionTickFacts;
 
-/** The columns a planner reads. A difference in any of them changes the ledger. */
+/**
+ * The columns a planner reads. A difference in any of them changes the ledger.
+ * The upsert's SET list and its unchanged-row test are both built from this list.
+ */
 const FACT_COLUMNS = [
   'userId',
   'boardType',
@@ -41,6 +44,13 @@ const FACT_COLUMNS = [
   'climbedAt',
   'timePrecision',
 ] as const satisfies readonly (keyof TickFactRow)[];
+
+const FACT_TABLE_COLUMNS = getTableColumns(facts);
+
+/** `excluded.<column>` in the upsert: the value the re-read tick would write. */
+function excludedValue(column: (typeof FACT_COLUMNS)[number]) {
+  return sql`excluded.${sql.identifier(FACT_TABLE_COLUMNS[column].name)}`;
+}
 
 function sameFact(left: TickFactRow, right: TickFactRow): boolean {
   return FACT_COLUMNS.every((column) => {
@@ -95,32 +105,19 @@ async function upsertFacts(transaction: FeedTransaction, tickUuids: readonly str
       and(eq(boardClimbs.uuid, boardseshTicks.climbUuid), eq(boardClimbs.boardType, boardseshTicks.boardType)),
     )
     .where(nativeSendCondition(tickUuids));
-  const excluded = (column: string) => sql.raw(`excluded.${column}`);
+  const storedValues = sql.join(
+    FACT_COLUMNS.map((column) => facts[column]),
+    sql`, `,
+  );
+  const incomingValues = sql.join(FACT_COLUMNS.map(excludedValue), sql`, `);
   await transaction
     .insert(facts)
     .select(source)
     .onConflictDoUpdate({
       target: facts.tickUuid,
-      set: {
-        userId: excluded('user_id'),
-        boardType: excluded('board_type'),
-        layoutId: excluded('layout_id'),
-        boardId: excluded('board_id'),
-        gymId: excluded('gym_id'),
-        climbUuid: excluded('climb_uuid'),
-        angle: excluded('angle'),
-        status: excluded('status'),
-        quality: excluded('quality'),
-        createdAt: excluded('created_at'),
-        climbedAt: excluded('climbed_at'),
-        timePrecision: excluded('time_precision'),
-      },
+      set: Object.fromEntries(FACT_COLUMNS.map((column) => [column, excludedValue(column)])),
       // An unchanged re-read writes nothing.
-      setWhere: sql`(${facts.userId}, ${facts.boardType}, ${facts.layoutId}, ${facts.boardId}, ${facts.gymId},
-        ${facts.climbUuid}, ${facts.angle}, ${facts.status}, ${facts.quality}, ${facts.createdAt}, ${facts.climbedAt},
-        ${facts.timePrecision}) IS DISTINCT FROM (excluded.user_id, excluded.board_type, excluded.layout_id,
-        excluded.board_id, excluded.gym_id, excluded.climb_uuid, excluded.angle, excluded.status, excluded.quality,
-        excluded.created_at, excluded.climbed_at, excluded.time_precision)`,
+      setWhere: sql`(${storedValues}) IS DISTINCT FROM (${incomingValues})`,
     });
 }
 
@@ -159,9 +156,31 @@ async function betaPosterDaysByClimb(
   return byClimb;
 }
 
+/** Each fact as a tick change, with the beta posters on its climb the group DAG needs. */
+export async function describeFactChanges(
+  transaction: FeedTransaction,
+  changedFacts: readonly TickFactRow[],
+): Promise<ContributionFactChange[]> {
+  const posterDays = await betaPosterDaysByClimb(transaction, changedFacts);
+  return changedFacts.map((fact): ContributionFactChange => ({
+    type: 'tick',
+    userId: fact.userId,
+    boardType: fact.boardType,
+    climbUuid: fact.climbUuid,
+    angle: fact.angle,
+    createdAt: fact.createdAt,
+    rated: fact.quality !== null,
+    betaPosterDays: posterDays.get(climbKeyOf(fact)) ?? [],
+  }));
+}
+
+function userIdsOf(removed: readonly TickFactRow[]): string[] {
+  return [...new Set(removed.map((fact) => fact.userId))];
+}
+
 export type TickFactSync = {
   changes: ContributionFactChange[];
-  /** Climbers whose facts were deleted: candidates for the account-deletion anonymisation. */
+  /** Climbers whose facts were deleted: the tail checks whether their account is gone (closed-accounts.ts). */
   removedFactUserIds: string[];
 };
 
@@ -196,16 +215,5 @@ export async function syncTickFacts(transaction: FeedTransaction, tickUuids: rea
     }
     return [previous, current].filter((fact): fact is TickFactRow => fact !== undefined);
   });
-  const posterDays = await betaPosterDaysByClimb(transaction, changedFacts);
-  const changes = changedFacts.map((fact): ContributionFactChange => ({
-    type: 'tick',
-    userId: fact.userId,
-    boardType: fact.boardType,
-    climbUuid: fact.climbUuid,
-    angle: fact.angle,
-    createdAt: fact.createdAt,
-    rated: fact.quality !== null,
-    betaPosterDays: posterDays.get(climbKeyOf(fact)) ?? [],
-  }));
-  return { changes, removedFactUserIds: [...new Set(removed.map((fact) => fact.userId))] };
+  return { changes: await describeFactChanges(transaction, changedFacts), removedFactUserIds: userIdsOf(removed) };
 }

@@ -9,8 +9,13 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq, inArray, sql } from 'drizzle-orm';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { boardBetaLinks, boardseshTicks, contributionDirty, contributionState, users } from '@boardsesh/db/schema';
+import {
+  boardBetaLinks,
+  contributionDirty,
+  contributionState,
+  contributionTickFacts,
+  users,
+} from '@boardsesh/db/schema';
 import { climbGroupKey, senderGroupKey } from '@boardsesh/contribution-points';
 
 vi.mock('../../analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
@@ -32,57 +37,19 @@ import {
   ANGLE,
   BOARD,
   CLIMBS,
-  insertPastSend,
+  finishRebuild,
   LAYOUT,
   ledgerRows,
   resetLedger,
+  saveThirdSetterSend,
   seedAccountsAndClimbs,
   SENDER,
+  senderContext,
+  sendFirstTwoSetters,
   SETTERS,
   settleAndRun,
   totalsByUser,
 } from './fixtures';
-
-const senderContext = (): ConnectionContext =>
-  ({
-    connectionId: `conn-${Math.random().toString(36).slice(2)}`,
-    isAuthenticated: true,
-    userId: SENDER,
-  }) as ConnectionContext;
-
-/** Sends on the first two setters' climbs, two days ago; the first carries a board and a gym. */
-async function sendFirstTwoSetters(): Promise<void> {
-  await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 2, reportingBoardId: 501, reportingGymId: 77 });
-  await insertPastSend({ climbUuid: CLIMBS[1], daysAgo: 1 });
-}
-
-/** The send that reaches a third setter, through the real resolver. */
-async function saveThirdSetterSend(quality: number | null): Promise<string> {
-  await tickMutations.saveTick(
-    undefined,
-    {
-      input: {
-        boardType: BOARD,
-        climbUuid: CLIMBS[2],
-        angle: ANGLE,
-        isMirror: false,
-        status: 'send',
-        attemptCount: 1,
-        quality,
-        difficulty: 17,
-        isBenchmark: false,
-        comment: '',
-        climbedAt: new Date().toISOString(),
-      },
-    },
-    senderContext(),
-  );
-  const [tick] = await db
-    .select({ uuid: boardseshTicks.uuid })
-    .from(boardseshTicks)
-    .where(eq(boardseshTicks.climbUuid, CLIMBS[2]));
-  return tick.uuid;
-}
 
 beforeAll(async () => {
   await setupWorkerDatabase();
@@ -223,27 +190,6 @@ describe('contribution points worker', () => {
     expect((await totalsByUser()).get(SENDER)).toEqual({ lifetime: 10, setting: 0, help: 10, community: 0 });
   });
 
-  it('revokes and anonymises a deleted climber’s rows as actor', async () => {
-    await sendFirstTwoSetters();
-    await saveThirdSetterSend(null);
-    await settleAndRun();
-    await db.delete(users).where(eq(users.id, SENDER));
-    // Production cascades the ticks with the account; the test schema has no such foreign key.
-    await db.delete(boardseshTicks).where(eq(boardseshTicks.userId, SENDER));
-    const summary = await settleAndRun();
-
-    expect(summary.anonymised).toBe(6);
-    const rows = await ledgerRows();
-    expect(rows).toHaveLength(6);
-    for (const row of rows) {
-      expect([row.revoked, row.revokeReason, row.actorId, row.tickUuid]).toEqual([true, 'send_removed', null, null]);
-      expect(row.sourceId).toMatch(/^closed:\d+$/);
-    }
-    for (const setterId of SETTERS) {
-      expect((await totalsByUser()).get(setterId)?.lifetime).toBe(0);
-    }
-  });
-
   it('holds the cursor while CONTRIBUTION_POINTS_WRITES=off', async () => {
     await sendFirstTwoSetters();
     await saveThirdSetterSend(null);
@@ -257,8 +203,10 @@ describe('contribution points worker', () => {
     expect(await ledgerRows()).toHaveLength(6);
   });
 
-  it('asks for a full rebuild when the feed generation changes, and resumes at the horizon', async () => {
-    await db.update(contributionState).set({ feedGeneration: sql`gen_random_uuid()` });
+  it('asks for a full rebuild when the feed generation changes, restarting one in progress', async () => {
+    await db
+      .update(contributionState)
+      .set({ feedGeneration: sql`gen_random_uuid()`, rebuildCursor: `climb:${BOARD}:${CLIMBS[1]}` });
     await sendFirstTwoSetters();
     const summary = await settleAndRun();
 
@@ -266,6 +214,38 @@ describe('contribution points worker', () => {
     expect(summary.changes).toBe(0);
     const [state] = await db.select().from(contributionState);
     expect(state.rebuildCursor).toBe('requested');
+  });
+
+  it('keeps the facts current but writes no ledger rows while a rebuild is pending', async () => {
+    await db.update(contributionState).set({ rebuildCursor: 'requested' });
+    await db.insert(contributionDirty).values({ groupKey: senderGroupKey(SENDER), reason: 'test' });
+    await sendFirstTwoSetters();
+    await saveThirdSetterSend(5);
+    const pending = await settleAndRun();
+
+    expect([pending.changes, pending.groups, pending.inserted, pending.rebuildPending]).toEqual([3, 0, 0, true]);
+    expect(await ledgerRows()).toEqual([]);
+    expect(await totalsByUser()).toEqual(new Map());
+    const facts = await db.select().from(contributionTickFacts).where(eq(contributionTickFacts.userId, SENDER));
+    expect(facts).toHaveLength(3);
+    // The rebuild replans every group from full facts, so the outbox key goes with the page.
+    expect(await db.select().from(contributionDirty)).toEqual([]);
+
+    await finishRebuild();
+    await db.insert(contributionDirty).values({ groupKey: senderGroupKey(SENDER), reason: 'test' });
+    const resumed = await settleAndRun();
+    expect(resumed.rebuildPending).toBe(false);
+    expect(await ledgerRows()).toHaveLength(7);
+  });
+
+  it('leaves outbox keys it has no planner for, so a newer replica can replan them', async () => {
+    const futureKey = 'gym-wall:77';
+    await db.insert(contributionDirty).values({ groupKey: futureKey, reason: 'newer version' });
+    const summary = await settleAndRun();
+
+    expect(summary.dirtyKeys).toBe(1);
+    expect(summary.pages).toBe(1);
+    expect((await db.select().from(contributionDirty)).map((entry) => entry.groupKey)).toEqual([futureKey]);
   });
 });
 

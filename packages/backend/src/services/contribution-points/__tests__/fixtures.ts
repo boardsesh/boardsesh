@@ -4,7 +4,8 @@
  * ledger and totals. Accounts are 30 days old so every send passes the 14-day
  * age gate.
  */
-import { asc, inArray, sql } from 'drizzle-orm';
+import { asc, eq, inArray, sql } from 'drizzle-orm';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import {
   boardClimbs,
   boardseshTicks,
@@ -17,6 +18,8 @@ import {
   users,
 } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import { tickMutations } from '../../../graphql/resolvers/ticks/mutations';
+import { userMutations } from '../../../graphql/resolvers/users/mutations';
 import { waitForLogbookFeedHorizon } from '../../../__tests__/logbook-feed-horizon';
 import type { ContributionEnvironment } from '../flag';
 import { runContributionPoints } from '../worker';
@@ -62,7 +65,15 @@ export async function seedAccountsAndClimbs(): Promise<void> {
     .onConflictDoNothing();
 }
 
-/** Empty every contribution table and this file's ticks, then let the worker start its cursor afresh. */
+/** Stand in for the rebuild job (#8409 PR 5): once it finishes, the worker replans again. */
+export async function finishRebuild(): Promise<void> {
+  await db.update(contributionState).set({ rebuildCursor: null });
+}
+
+/**
+ * Empty every contribution table and this file's ticks, then let the worker
+ * start its cursor afresh, with the rebuild that asks for already done.
+ */
 export async function resetLedger(): Promise<void> {
   await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, ALL_USERS));
   for (const table of [
@@ -76,6 +87,7 @@ export async function resetLedger(): Promise<void> {
     await db.delete(table);
   }
   await settleAndRun();
+  await finishRebuild();
 }
 
 /** A native send written straight to the table, at a server time in the past. */
@@ -102,6 +114,70 @@ export async function insertPastSend(options: {
     reportingGymId: options.reportingGymId,
   });
   return uuid;
+}
+
+export const senderContext = (): ConnectionContext =>
+  ({
+    connectionId: `conn-${Math.random().toString(36).slice(2)}`,
+    isAuthenticated: true,
+    userId: SENDER,
+  }) as ConnectionContext;
+
+/** Sends on the first two setters' climbs, two days ago; the first carries a board and a gym. */
+export async function sendFirstTwoSetters(): Promise<void> {
+  await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 2, reportingBoardId: 501, reportingGymId: 77 });
+  await insertPastSend({ climbUuid: CLIMBS[1], daysAgo: 1 });
+}
+
+/** The send that reaches a third setter, through the real resolver. */
+export async function saveThirdSetterSend(quality: number | null): Promise<string> {
+  await tickMutations.saveTick(
+    undefined,
+    {
+      input: {
+        boardType: BOARD,
+        climbUuid: CLIMBS[2],
+        angle: ANGLE,
+        isMirror: false,
+        status: 'send',
+        attemptCount: 1,
+        quality,
+        difficulty: 17,
+        isBenchmark: false,
+        comment: '',
+        climbedAt: new Date().toISOString(),
+      },
+    },
+    senderContext(),
+  );
+  const [tick] = await db
+    .select({ uuid: boardseshTicks.uuid })
+    .from(boardseshTicks)
+    .where(eq(boardseshTicks.climbUuid, CLIMBS[2]));
+  return tick.uuid;
+}
+
+/**
+ * Delete the sender's account through the real mutation. Production cascades
+ * the ticks with the account, and that cascade is what deletion purges from
+ * the change feed; the test schema leaves the foreign key out, so add it here.
+ */
+export async function deleteSenderAccount(): Promise<void> {
+  await db.execute(sql`
+    ALTER TABLE boardsesh_ticks ADD CONSTRAINT contribution_test_tick_user_fk
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+  `);
+  try {
+    const context: ConnectionContext = {
+      connectionId: 'contribution-account-deletion',
+      transport: 'http',
+      isAuthenticated: true,
+      userId: SENDER,
+    };
+    await userMutations.deleteAccount(undefined, { input: { removeSetterName: false } }, context);
+  } finally {
+    await db.execute(sql`ALTER TABLE boardsesh_ticks DROP CONSTRAINT contribution_test_tick_user_fk`);
+  }
 }
 
 /** Wait until every committed write is below the feed horizon, then run the worker to the end. */
