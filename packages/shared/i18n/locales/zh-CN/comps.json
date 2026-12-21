@@ -242,7 +242,21 @@
     "removeBody": "出场顺序会在这个人之后自动补上。",
     "shuffleTitle": "打乱出场顺序？",
     "shuffleBody": "每位攀岩者都会换到新的出场位置。",
-    "shuffleConfirm": "打乱"
+    "shuffleConfirm": "打乱",
+    "showClaimCode": "显示认领码"
+  },
+  "claimCode": {
+    "title": "认领码",
+    "qrLabel": "{{name}}的认领码",
+    "body": "请对方先登录 Boardsesh，再用手机相机扫描此码。裁判会记录其比赛线路，这些记录会进入其攀爬记录。",
+    "making": "正在生成认领码",
+    "minutesLeft_one": "还可使用 {{count}} 分钟",
+    "minutesLeft_other": "还可使用 {{count}} 分钟",
+    "expired": "此认领码已失效。点按“新认领码”生成一个新的。",
+    "newCode": "新认领码",
+    "failed": "无法生成认领码。请检查网络连接，然后点按“再试一次”。",
+    "retry": "再试一次",
+    "linked": "{{name}}的报名已关联账号。其比赛线路会进入攀爬记录。"
   },
   "entrant": {
     "title": "攀岩者",

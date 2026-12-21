@@ -44,12 +44,7 @@ function decodeBase64Url(encoded: string): string | null {
   }
 }
 
-/**
- * What a claim code says about itself, read without checking its signature:
- * only a hint for the screen (which entry, and whether it looks expired on the
- * phone's clock). The server decides. Null for anything that isn't a code.
- */
-export function readCompClaimToken(token: string): { entrantUuid: string; expiresAtMs: number } | null {
+function readClaimPayload(token: string): { entrantUuid?: unknown; iat?: unknown; exp?: unknown } | null {
   const [payload, signature, extra] = token.split('.');
   if (!payload || !signature || extra !== undefined) {
     return null;
@@ -59,12 +54,34 @@ export function readCompClaimToken(token: string): { entrantUuid: string; expire
     return null;
   }
   try {
-    const parsed = JSON.parse(json) as { entrantUuid?: unknown; exp?: unknown };
-    if (typeof parsed.entrantUuid !== 'string' || typeof parsed.exp !== 'number') {
-      return null;
-    }
-    return { entrantUuid: parsed.entrantUuid, expiresAtMs: parsed.exp * 1000 };
+    const parsed: unknown = JSON.parse(json);
+    return typeof parsed === 'object' && parsed !== null ? parsed : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * What a claim code says about itself, read without checking its signature:
+ * only a hint for the screen (which entry, and whether it looks expired on the
+ * phone's clock). The server decides. Null for anything that isn't a code.
+ */
+export function readCompClaimToken(token: string): { entrantUuid: string; expiresAtMs: number } | null {
+  const parsed = readClaimPayload(token);
+  if (!parsed || typeof parsed.entrantUuid !== 'string' || typeof parsed.exp !== 'number') {
+    return null;
+  }
+  return { entrantUuid: parsed.entrantUuid, expiresAtMs: parsed.exp * 1000 };
+}
+
+/**
+ * How long a code lasts, both ends on the server's clock, so a phone whose
+ * clock is off still counts the code down right. Null when the code doesn't say.
+ */
+export function readCompClaimLifetimeMs(token: string): number | null {
+  const parsed = readClaimPayload(token);
+  if (!parsed || typeof parsed.iat !== 'number' || typeof parsed.exp !== 'number' || parsed.exp <= parsed.iat) {
+    return null;
+  }
+  return (parsed.exp - parsed.iat) * 1000;
 }

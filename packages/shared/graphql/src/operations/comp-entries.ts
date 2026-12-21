@@ -1,7 +1,7 @@
 import { gql } from 'graphql-request';
-import type { JoinCompInput, MyCompEntry } from '../generated/graphql';
+import type { CompEntryClaimToken, JoinCompInput, MyCompEntry } from '../generated/graphql';
 
-export type { JoinCompInput, MyCompEntry } from '../generated/graphql';
+export type { CompEntryClaimToken, JoinCompInput, MyCompEntry } from '../generated/graphql';
 
 // ============================================
 // Gym comps: a climber's own entries (epic #8916, slices 7 and 8)
@@ -67,3 +67,20 @@ export const CLAIM_COMP_ENTRY = gql`
 
 export type ClaimCompEntryMutationVariables = { token: string };
 export type ClaimCompEntryMutationResponse = { claimCompEntry: MyCompEntry };
+
+/**
+ * Hosts and judges: a claim code for an entrant a host typed in, shown as a QR
+ * code. Works before, during and after the comp; CONFLICT once the entry has an
+ * account, NOT_FOUND for anyone who isn't the comp's staff.
+ */
+export const CREATE_COMP_ENTRY_CLAIM_TOKEN = gql`
+  mutation CreateCompEntryClaimToken($entrantUuid: ID!) {
+    createCompEntryClaimToken(entrantUuid: $entrantUuid) {
+      token
+      expiresAt
+    }
+  }
+`;
+
+export type CreateCompEntryClaimTokenMutationVariables = { entrantUuid: string };
+export type CreateCompEntryClaimTokenMutationResponse = { createCompEntryClaimToken: CompEntryClaimToken };

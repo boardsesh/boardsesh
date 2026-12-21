@@ -242,7 +242,21 @@
     "removeBody": "Die Startreihenfolge rückt hinter dieser Person zusammen.",
     "shuffleTitle": "Startreihenfolge mischen?",
     "shuffleBody": "Alle Kletterer*innen bekommen einen neuen Platz in der Reihenfolge.",
-    "shuffleConfirm": "Mischen"
+    "shuffleConfirm": "Mischen",
+    "showClaimCode": "Code zum Verknüpfen zeigen"
+  },
+  "claimCode": {
+    "title": "Code zum Verknüpfen",
+    "qrLabel": "Code zum Verknüpfen für {{name}}",
+    "body": "Die Person meldet sich bei Boardsesh an und scannt den Code mit der Handykamera. Kampfrichter*innen erfassen ihre Wettkampf-Boulder, und die landen in ihrem Routenbuch.",
+    "making": "Code wird erstellt",
+    "minutesLeft_one": "Gilt noch {{count}} Minute",
+    "minutesLeft_other": "Gilt noch {{count}} Minuten",
+    "expired": "Dieser Code ist abgelaufen. Tippe auf „Neuer Code“ für einen neuen.",
+    "newCode": "Neuer Code",
+    "failed": "Der Code ließ sich nicht erstellen. Prüfe deine Verbindung und tippe auf „Noch einmal versuchen“.",
+    "retry": "Noch einmal versuchen",
+    "linked": "Die Anmeldung von {{name}} ist mit einem Konto verknüpft. Die Wettkampf-Boulder landen in ihrem Routenbuch."
   },
   "entrant": {
     "title": "Kletterer*in",

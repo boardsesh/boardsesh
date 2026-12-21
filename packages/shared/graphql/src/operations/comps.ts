@@ -109,6 +109,7 @@ export const COMP_SETUP_FIELDS = `
       nameConsent
       runningOrder
       status
+      hasAccount
     }
   }
 `;

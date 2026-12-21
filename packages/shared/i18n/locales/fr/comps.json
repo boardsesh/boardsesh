@@ -242,7 +242,21 @@
     "removeBody": "L'ordre de passage se resserre derrière lui.",
     "shuffleTitle": "Mélanger l'ordre de passage ?",
     "shuffleBody": "Chaque grimpeur reçoit une nouvelle place dans l'ordre.",
-    "shuffleConfirm": "Mélanger"
+    "shuffleConfirm": "Mélanger",
+    "showClaimCode": "Afficher le code à scanner"
+  },
+  "claimCode": {
+    "title": "Code à scanner",
+    "qrLabel": "Code à scanner pour {{name}}",
+    "body": "La personne se connecte à Boardsesh, puis scanne ce code avec l'appareil photo de son téléphone. Les juges notent ses blocs de la compétition, qui arrivent dans son carnet.",
+    "making": "Création du code",
+    "minutesLeft_one": "Valable encore {{count}} minute",
+    "minutesLeft_other": "Valable encore {{count}} minutes",
+    "expired": "Ce code a expiré. Touche « Nouveau code » pour en créer un autre.",
+    "newCode": "Nouveau code",
+    "failed": "Impossible de créer le code. Vérifie ta connexion, puis touche « Réessayer ».",
+    "retry": "Réessayer",
+    "linked": "L'inscription de {{name}} est reliée à un compte. Ses blocs de la compétition vont dans son carnet."
   },
   "entrant": {
     "title": "Grimpeur",
