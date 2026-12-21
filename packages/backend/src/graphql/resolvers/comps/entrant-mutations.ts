@@ -14,19 +14,24 @@ import {
 } from '../../../validation/schemas';
 import { validateInput } from '../shared/helpers';
 import { compBadInput, compConflict, compNotFound } from './access';
-import { COMP_LIMITS, runCategoryWrite } from './setup-writes';
+import { COMP_LIMITS, runCategoryWrite, type CategoryWriteOptions } from './setup-writes';
 
 /**
  * Writes to a category's entrants (docs/product/gym-comps.md, "Entrants").
  * Hosts type the names; joining with an account comes later. When each write
  * is allowed:
  *
- * - Add a climber: until the category finishes. Once it is live, only while
- *   their division's start rung has not been lit (a walk-in before their first
- *   climb).
- * - Change a name or the consent: until the category finishes.
- * - Change a division, the running order, or remove a climber: draft or ready.
- * - Check in, mark a no-show, or back to registered: until the category finishes.
+ * - Add a climber (hosts): until the category finishes. Once it is live, only
+ *   while their division's start rung has not been lit (a late entry before
+ *   their first climb).
+ * - Change a name or the consent, or the running order (hosts): until the
+ *   category finishes.
+ * - Change a division or remove a climber (hosts): draft or ready.
+ * - Check in, mark a no-show, or back to registered (hosts and judges): until
+ *   the category finishes.
+ *
+ * None of them moves the category's revision: that token guards running the
+ * category, and a check-in must never make the host's next move fail.
  */
 
 type InputArgs = { input: unknown };
@@ -34,6 +39,9 @@ type CategoryStatus = CompCategoryRow['status'];
 
 const SETUP_STATUSES: readonly CategoryStatus[] = ['draft', 'ready'];
 const OPEN_STATUSES: readonly CategoryStatus[] = ['draft', 'ready', 'live', 'paused'];
+
+const HOST_ENTRANT_WRITE: CategoryWriteOptions = { bumpsRevision: false };
+const STAFF_ENTRANT_WRITE: CategoryWriteOptions = { bumpsRevision: false, writer: 'staff' };
 
 function assertCategoryIn(category: CompCategoryRow, statuses: readonly CategoryStatus[], message: string): void {
   if (!statuses.includes(category.status)) {
@@ -144,6 +152,7 @@ async function addCompEntrant(_: unknown, { input }: InputArgs, ctx: ConnectionC
       insertEntrants(tx, category, validated.nameConsent, [
         { divisionUuid: validated.divisionUuid, screenName: validated.screenName },
       ]),
+    HOST_ENTRANT_WRITE,
   );
   return comp;
 }
@@ -154,6 +163,7 @@ async function addCompEntrants(_: unknown, { input }: InputArgs, ctx: Connection
     ctx,
     async () => validated.categoryUuid,
     ({ tx, category }) => insertEntrants(tx, category, validated.nameConsent, validated.entrants),
+    HOST_ENTRANT_WRITE,
   );
   return comp;
 }
@@ -188,6 +198,7 @@ async function updateCompEntrant(_: unknown, { input }: InputArgs, ctx: Connecti
           .where(eq(dbSchema.compEntrants.id, entrant.id));
       }
     },
+    HOST_ENTRANT_WRITE,
   );
   return comp;
 }
@@ -202,7 +213,7 @@ async function setCompRunningOrder(
     ctx,
     async () => validated.categoryUuid,
     async ({ tx, category }) => {
-      assertCategoryIn(category, SETUP_STATUSES, 'The running order is set before the category starts.');
+      assertCategoryIn(category, OPEN_STATUSES, 'This category has finished.');
       const entrants = await tx
         .select({ id: dbSchema.compEntrants.id, uuid: dbSchema.compEntrants.uuid })
         .from(dbSchema.compEntrants)
@@ -221,6 +232,7 @@ async function setCompRunningOrder(
           .where(eq(dbSchema.compEntrants.id, idByUuid.get(entrantUuid)!));
       }
     },
+    HOST_ENTRANT_WRITE,
   );
   return comp;
 }
@@ -243,6 +255,7 @@ async function setCompEntrantStatus(_: unknown, args: { entrantUuid: string; sta
           .where(eq(dbSchema.compEntrants.id, entrant.id));
       }
     },
+    STAFF_ENTRANT_WRITE,
   );
   return comp;
 }
@@ -266,6 +279,7 @@ async function removeCompEntrant(_: unknown, args: { entrantUuid: string }, ctx:
           ),
         );
     },
+    HOST_ENTRANT_WRITE,
   );
   return comp;
 }

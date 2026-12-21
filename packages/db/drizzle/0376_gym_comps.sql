@@ -132,6 +132,7 @@ CREATE INDEX "comp_divisions_category_idx" ON "comp_divisions" USING btree ("cat
 CREATE INDEX "comp_entrants_category_order_idx" ON "comp_entrants" USING btree ("category_id","running_order");--> statement-breakpoint
 CREATE INDEX "comp_entrants_division_idx" ON "comp_entrants" USING btree ("division_id");--> statement-breakpoint
 CREATE INDEX "comp_entrants_user_idx" ON "comp_entrants" USING btree ("user_id") WHERE "comp_entrants"."user_id" IS NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "comp_entrants_category_user_idx" ON "comp_entrants" USING btree ("category_id","user_id") WHERE "comp_entrants"."user_id" IS NOT NULL;--> statement-breakpoint
 CREATE INDEX "comp_rungs_category_position_idx" ON "comp_rungs" USING btree ("category_id","position");--> statement-breakpoint
 CREATE UNIQUE INDEX "comp_score_events_category_seq_idx" ON "comp_score_events" USING btree ("category_id","seq");--> statement-breakpoint
 CREATE INDEX "comp_staff_user_idx" ON "comp_staff" USING btree ("user_id");--> statement-breakpoint

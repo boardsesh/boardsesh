@@ -37,11 +37,13 @@ Seven tables, all named `comp*`. Deleting a gym, its board or a comp removes eve
 | `comp_categories` | name, angle, lives, `format`, status, position, `revision`, `last_event_seq` | Status `draft`, `ready`, `live`, `paused`, `finished`, `published`. `format` has one value, `ladder_knockout`. The start, finish and publish times and `last_event_seq` are for slice 3. |
 | `comp_divisions` | name, start rung position, position | |
 | `comp_rungs` | position, `climb_uuid`, `mirrored`, `grade_label`, `spare_of_rung_id`, state | State `pending`, `live`, `done`, `skipped`. A spare shares its rung's position. No foreign key to the climb: the rung keeps its copy if the catalogue changes. |
-| `comp_entrants` | division, `screen_name`, `user_id`, `name_consent`, running order, status | Status `registered`, `checked_in`, `no_show`, `withdrawn`. Postgres refuses a name of 0 or more than 16 characters. A division with entrants cannot be deleted. |
+| `comp_entrants` | division, `screen_name`, `user_id`, `name_consent`, running order, status | Status `registered`, `checked_in`, `no_show`, `withdrawn`. Postgres refuses a name of 0 or more than 16 characters. A division with entrants cannot be deleted. One account holds at most one entry per category (a partial unique index on `(category_id, user_id)`); typed entries with no account can repeat. |
 | `comp_staff` | comp, user, role, who invited them | Role `host` or `judge`. |
 | `comp_score_events` | one row per thing that happened during a category | Created now, written from slice 3. The primary key is the uuid the judge's phone makes, so a retried send is the same row; `(category_id, seq)` is unique. A `void` must name the event it cancels and no other kind may. `top`, `fall` and `withdraw` must name an entrant. Nothing is ever updated or deleted. |
 
-`revision` on `comps` and `comp_categories` goes up by one on every setup write. Setup writes do not check it; slice 3's control moves (start, advance, pause) will compare and set it.
+`revision` is the compare-and-set token for running a comp. On `comp_categories` it guards the category's control moves in slice 3 (start, advance a rung, pause, end): it goes up by one when the category's own fields, its divisions or its ladder change, and with every control move. Entrant writes (adds, names, running order, check-in, no-show) leave it alone, so a check-in during a live category never makes the host's "Next rung" fail. On `comps` it goes up with every write to the comp row or its list of categories. Setup writes do not check either one.
+
+The status and kind values are the ones `@boardsesh/comp-scoring` exports (`COMP_STATUSES`, `CATEGORY_STATUSES`, `RUNG_STATES` and the rest). `comps-enum-parity.test.ts` fails if the Postgres enums or the GraphQL enums drift from them, and the input rules read the lives and screen-name limits from the same package.
 
 Indexes cover the reads the API makes: a gym's comps by start time, a comp's categories, a category's divisions, rungs and running order, a user's staff rows. A partial index on `comps.board_id` covers comps that are not finished or cancelled, for the "comp on this board" check slice 3 adds.
 
@@ -54,7 +56,7 @@ Indexes cover the reads the API makes: a gym's comps by start time, a comp's cat
 | A `comp_staff` row with role `judge` | Judge |
 | Anyone else | Nothing; staff reads and writes answer as if the comp did not exist (`NOT_FOUND`, or null) |
 
-Hosts change setup. Judges read the staff view and, from slice 3, record scores. A judge who tries a setup write gets `FORBIDDEN` ("Judges score the comp; only hosts change its setup."). Checking climbers in and marking no-shows is a host job too.
+Hosts change setup. Judges read the staff view, check climbers in and mark no-shows on the day, and, from slice 3, record scores. A judge who tries any other setup write gets `FORBIDDEN` ("Judges score the comp; only hosts change its setup.").
 
 A host adds or removes a judge by user id (`addCompJudge`, `removeCompJudge`), up to 20 per comp. No API adds a `host` row yet; gym editors already cover it.
 
@@ -109,6 +111,8 @@ A ladder holds up to 60 rungs, spares not counted.
 
 A cancelled comp refuses every write with `CONFLICT`. A started comp cannot be cancelled. A gym can have 20 comps that are draft, scheduled or live at once.
 
+Spray walls can host a comp: scoring and the gym TV work the same, only lighting the climb needs a board with LEDs.
+
 ### Category
 
 A category's ladder, divisions, angle, lives and name change only while it is `draft`. `setCompCategoryReady(ready: true)` moves it to `ready` after checking:
@@ -121,14 +125,16 @@ A category's ladder, divisions, angle, lives and name change only while it is `d
 
 ### Entrants
 
-| Write | Allowed while the category is |
-| --- | --- |
-| Add one, or paste up to 100 lines (name and division) at once | `draft`, `ready`, `live`, `paused`. While live or paused, only into a division whose start rung has not been lit yet. A paste adds every line or none. |
-| Change name or consent | `draft`, `ready`, `live`, `paused` |
-| Move to another division | `draft`, `ready` |
-| Set the running order (send every entrant once) | `draft`, `ready` |
-| Check in, mark no-show, back to registered | `draft`, `ready`, `live`, `paused`; not for a climber who withdrew |
-| Remove (the running order closes up) | `draft`, `ready` |
+| Write | Who | Allowed while the category is |
+| --- | --- | --- |
+| Add one, or paste up to 100 lines (name and division) at once | Hosts | `draft`, `ready`, `live`, `paused`. While live or paused, only into a division whose start rung has not been lit yet; a late entry joins the end of the running order. A paste adds every line or none. |
+| Change name or consent | Hosts | `draft`, `ready`, `live`, `paused` |
+| Set the running order (send every entrant once) | Hosts | `draft`, `ready`, `live`, `paused` |
+| Check in, mark no-show, back to registered | Hosts and judges | `draft`, `ready`, `live`, `paused`; not for a climber who withdrew |
+| Move to another division | Hosts | `draft`, `ready` |
+| Remove (the running order closes up) | Hosts | `draft`, `ready` |
+
+Every other status (`finished`, `published`) refuses these with `CONFLICT`. None of them moves the category's `revision`.
 
 A category holds up to 200 entrants. Names are trimmed, and names with control characters are refused. Withdrawing happens through a score event in slice 3, not here.
 

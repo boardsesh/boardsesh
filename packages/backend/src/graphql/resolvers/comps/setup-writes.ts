@@ -8,8 +8,9 @@ import {
   assertCompOpenForSetup,
   bumpCategoryRevision,
   compNotFound,
-  lockCategoryForHost,
+  lockCategoryForWrite,
   requireCompCaller,
+  type CategoryWriter,
   requireCompHost,
   requireCompsEnabled,
 } from './access';
@@ -76,27 +77,42 @@ export async function runCompWrite(
   return loadCompSetupById(compId, 'host');
 }
 
+export type CategoryWriteOptions = {
+  /** Who may make the write. Hosts unless a caller says otherwise. */
+  writer?: CategoryWriter;
+  /**
+   * Whether the write moves the category's revision on (see
+   * `bumpCategoryRevision`). True for the category's fields, divisions and
+   * ladder; false for entrant writes.
+   */
+  bumpsRevision?: boolean;
+};
+
 /**
  * A write to one category or its divisions, rungs or entrants. The comp row is
- * held for share and the category for update; the category's revision moves on
- * after `work`. `categoryUuidOf` finds the category from what the caller named
- * (a rung, a division, an entrant) without locking.
+ * held for share and the category for update. `categoryUuidOf` finds the
+ * category from what the caller named (a rung, a division, an entrant) without
+ * locking. Returns the staff shape after the commit, as the caller sees it.
  */
 export async function runCategoryWrite<Result = void>(
   ctx: ConnectionContext,
   categoryUuidOf: (tx: DbTransaction) => Promise<string | null>,
   work: (write: SetupWriteContext & { comp: CompRow; category: CompCategoryRow }) => Promise<Result>,
+  options: CategoryWriteOptions = {},
 ): Promise<{ comp: CompSetup; result: Result }> {
+  const { writer = 'host', bumpsRevision = true } = options;
   const userId = await beginSetupWrite(ctx);
-  const { compId, result } = await db.transaction(async (tx) => {
+  const { compId, role, result } = await db.transaction(async (tx) => {
     const categoryUuid = await categoryUuidOf(tx);
     if (!categoryUuid) {
       throw compNotFound();
     }
-    const { comp, category } = await lockCategoryForHost(tx, categoryUuid, userId);
-    const workResult = await work({ tx, userId, comp, category });
-    await bumpCategoryRevision(tx, category.id);
-    return { compId: comp.id, result: workResult };
+    const locked = await lockCategoryForWrite(tx, categoryUuid, userId, writer);
+    const workResult = await work({ tx, userId, comp: locked.comp, category: locked.category });
+    if (bumpsRevision) {
+      await bumpCategoryRevision(tx, locked.category.id);
+    }
+    return { compId: locked.comp.id, role: locked.role, result: workResult };
   });
-  return { comp: await loadCompSetupById(compId, 'host'), result };
+  return { comp: await loadCompSetupById(compId, role), result };
 }

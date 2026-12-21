@@ -15,8 +15,9 @@ import { resolveCanonicalGym, userCanEditGym } from '../social/gyms';
  * - **Host**: the gym's owner, admins and editors (the `requireGymEditAccess`
  *   rule, read on the comp's gym), or a `comp_staff` row with role `host`.
  *   Hosts change setup and, in later slices, run the comp.
- * - **Judge**: a `comp_staff` row with role `judge`. Judges read setup and, in
- *   later slices, score. They change no setup.
+ * - **Judge**: a `comp_staff` row with role `judge`. Judges read setup, check
+ *   climbers in and mark no-shows, and, in later slices, score. They change no
+ *   other setup.
  * - Everyone else reads the public shape only, and none of this.
  *
  * Every write reads the role again inside its own transaction, after locking
@@ -149,21 +150,28 @@ export async function compUuidOfCategory(executor: CompExecutor, categoryUuid: s
   return row?.compUuid ?? null;
 }
 
+/** Who a category write is for: hosts only, or any staff (check-in). */
+export type CategoryWriter = 'host' | 'staff';
+
 /**
  * For a category write inside a transaction: the comp row held for share (so
- * the comp cannot be cancelled underneath), the caller checked as a host, and
- * the category row held for update. Lock order is always comp, then category.
+ * the comp cannot be cancelled underneath), the caller's role checked, and the
+ * category row held for update. Lock order is always comp, then category.
  */
-export async function lockCategoryForHost(
+export async function lockCategoryForWrite(
   tx: DbTransaction,
   categoryUuid: string,
   userId: string,
-): Promise<{ comp: CompRow; category: CompCategoryRow }> {
+  writer: CategoryWriter,
+): Promise<{ comp: CompRow; category: CompCategoryRow; role: CompRole }> {
   const compUuid = await compUuidOfCategory(tx, categoryUuid);
   if (!compUuid) {
     throw compNotFound();
   }
-  const comp = await requireCompHost(compUuid, userId, tx, { lock: 'share' });
+  const { comp, role } =
+    writer === 'host'
+      ? { comp: await requireCompHost(compUuid, userId, tx, { lock: 'share' }), role: 'host' as const }
+      : await requireCompStaff(compUuid, userId, tx, { lock: 'share' });
   assertCompOpenForSetup(comp);
   const [category] = await tx
     .select()
@@ -174,7 +182,7 @@ export async function lockCategoryForHost(
   if (!category) {
     throw compNotFound();
   }
-  return { comp, category };
+  return { comp, category, role };
 }
 
 /** Ladder, division and category-field changes happen only while the category is a draft. */
@@ -184,7 +192,13 @@ export function assertCategoryDraft(category: Pick<CompCategoryRow, 'status'>): 
   }
 }
 
-/** Every write to a category or its children moves its revision on. */
+/**
+ * Moves a category's revision on. `revision` is the compare-and-set token for
+ * running the category (start, advance a rung, pause, end): it moves on when
+ * the category's own fields, its divisions or its ladder change, and with every
+ * control move. Entrant writes (adds, names, running order, check-in) leave it,
+ * so a check-in during a live category never fails the host's next move.
+ */
 export async function bumpCategoryRevision(tx: DbTransaction, categoryId: number): Promise<void> {
   await tx
     .update(dbSchema.compCategories)

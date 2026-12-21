@@ -1,4 +1,5 @@
 import { and, asc, eq, inArray, type SQL } from 'drizzle-orm';
+import type { RungState } from '@boardsesh/comp-scoring';
 import type { Comp, CompEntrant, CompRevealedRung } from '@boardsesh/shared-schema/generated';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { CompRow } from '@boardsesh/db/schema';
@@ -28,7 +29,7 @@ import {
  */
 
 /** Rung states anyone may see: the rung lit now, and the ones already climbed. */
-export const REVEALED_RUNG_STATES = ['live', 'done'] as const;
+export const REVEALED_RUNG_STATES = ['live', 'done'] as const satisfies readonly RungState[];
 
 /** The SQL filter every public rung read must carry. */
 export function revealedRungCondition(): SQL {

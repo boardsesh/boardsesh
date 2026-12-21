@@ -1,5 +1,5 @@
 {
-  "id": "b05c54d3-c069-4127-bda2-df3c1d7f359d",
+  "id": "cbee5bf8-c45b-4049-bef4-c37d71561c89",
   "prevId": "b74629d1-505c-47e2-a721-ce0e2811846e",
   "version": "7",
   "dialect": "postgresql",
@@ -29786,6 +29786,28 @@
             }
           ],
           "isUnique": false,
+          "where": "\"comp_entrants\".\"user_id\" IS NOT NULL",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "comp_entrants_category_user_idx": {
+          "name": "comp_entrants_category_user_idx",
+          "columns": [
+            {
+              "expression": "category_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "where": "\"comp_entrants\".\"user_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",

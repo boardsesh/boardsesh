@@ -13,16 +13,13 @@ import {
   insertPlaylist,
   restoreGymCompsFlag,
   seedCompWorld,
-  setCategoryStatus,
-  setRungState,
   type CompSeed,
 } from './helpers/comps-fixtures';
 
 /**
- * Ladder, divisions, entrants and the draft-to-ready step
- * (docs/product/gym-comps.md): a ladder is a copy of a playlist taken once,
- * the ready step checks the category can run, and each write keeps to the
- * category status it is allowed in.
+ * Ladder, divisions and the draft-to-ready step (docs/product/gym-comps.md): a
+ * ladder is a copy of a playlist taken once, and the ready step checks the
+ * category can run. Entrants are in comps-setup-entrants.test.ts.
  */
 
 let seed: CompSeed;
@@ -221,124 +218,5 @@ describe('ready', () => {
       owner(),
     );
     await expect(compMutations.scheduleComp(null, { compUuid: created.uuid }, owner())).rejects.toThrow(/category/);
-  });
-});
-
-describe('entrants', () => {
-  async function categoryWithDivisions() {
-    const { category } = await createCompWithCategory(seed);
-    await importLadder(
-      category.uuid,
-      (await insertPlaylist(COMP_USERS.owner, [await insertClimb({ name: 'R1' })])).uuid,
-    );
-    await compMutations.addCompDivision(null, { input: { categoryUuid: category.uuid, name: 'Women' } }, owner());
-    const comp = await compMutations.addCompDivision(
-      null,
-      { input: { categoryUuid: category.uuid, name: 'Open' } },
-      owner(),
-    );
-    const [women, open] = categoryOf(comp, category.uuid).divisions;
-    return { categoryUuid: category.uuid, women: women.uuid, open: open.uuid };
-  }
-
-  it('pastes a roster, keeps names to 16 characters and sets the running order', async () => {
-    const { categoryUuid, women, open } = await categoryWithDivisions();
-    await expect(
-      compMutations.addCompEntrant(
-        null,
-        { input: { categoryUuid, divisionUuid: open, screenName: 'Seventeen chars!!', nameConsent: true } },
-        owner(),
-      ),
-    ).rejects.toThrow(/longer than 16/);
-
-    const pasted = await compMutations.addCompEntrants(
-      null,
-      {
-        input: {
-          categoryUuid,
-          nameConsent: true,
-          entrants: [
-            { divisionUuid: women, screenName: '  Ana  ' },
-            { divisionUuid: open, screenName: 'Ben' },
-            { divisionUuid: open, screenName: 'Cai' },
-          ],
-        },
-      },
-      owner(),
-    );
-    const entrants = categoryOf(pasted, categoryUuid).entrants;
-    expect(entrants.map((entrant) => [entrant.screenName, entrant.runningOrder, entrant.nameConsent])).toEqual([
-      ['Ana', 1, true],
-      ['Ben', 2, true],
-      ['Cai', 3, true],
-    ]);
-
-    const reordered = await compMutations.setCompRunningOrder(
-      null,
-      { categoryUuid, entrantUuids: [entrants[2].uuid, entrants[0].uuid, entrants[1].uuid] },
-      owner(),
-    );
-    expect(categoryOf(reordered, categoryUuid).entrants.map((entrant) => entrant.screenName)).toEqual([
-      'Cai',
-      'Ana',
-      'Ben',
-    ]);
-
-    const removed = await compMutations.removeCompEntrant(null, { entrantUuid: entrants[2].uuid }, owner());
-    expect(
-      categoryOf(removed, categoryUuid).entrants.map((entrant) => [entrant.screenName, entrant.runningOrder]),
-    ).toEqual([
-      ['Ana', 1],
-      ['Ben', 2],
-    ]);
-    await expect(compMutations.deleteCompDivision(null, { divisionUuid: women }, owner())).rejects.toMatchObject({
-      extensions: { code: 'CONFLICT' },
-    });
-  });
-
-  it('checks climbers in on the day and takes walk-ins until their start rung is lit', async () => {
-    const { categoryUuid, open } = await categoryWithDivisions();
-    const withAna = await compMutations.addCompEntrant(
-      null,
-      { input: { categoryUuid, divisionUuid: open, screenName: 'Ana', nameConsent: false } },
-      owner(),
-    );
-    const ana = categoryOf(withAna, categoryUuid).entrants[0];
-    const ladder = categoryOf(withAna, categoryUuid).rungs;
-
-    await setCategoryStatus(categoryUuid, 'live');
-    const checkedIn = await compMutations.setCompEntrantStatus(
-      null,
-      { entrantUuid: ana.uuid, status: 'checked_in' },
-      owner(),
-    );
-    expect(categoryOf(checkedIn, categoryUuid).entrants[0].status).toBe('checked_in');
-    await expect(
-      compMutations.setCompEntrantStatus(null, { entrantUuid: ana.uuid, status: 'withdrawn' }, owner()),
-    ).rejects.toThrow(/registered, checked_in or no_show/);
-    await expect(
-      compMutations.setCompRunningOrder(null, { categoryUuid, entrantUuids: [ana.uuid] }, owner()),
-    ).rejects.toMatchObject({ extensions: { code: 'CONFLICT' } });
-
-    // A walk-in before the first climb is lit, then none after.
-    await compMutations.addCompEntrant(
-      null,
-      { input: { categoryUuid, divisionUuid: open, screenName: 'Walk-in', nameConsent: true } },
-      owner(),
-    );
-    await setRungState(ladder[0].uuid, 'live');
-    await expect(
-      compMutations.addCompEntrant(
-        null,
-        { input: { categoryUuid, divisionUuid: open, screenName: 'Too late', nameConsent: true } },
-        owner(),
-      ),
-    ).rejects.toThrow(/has started/);
-
-    // A judge cannot check anyone in.
-    await compMutations.addCompJudge(null, { compUuid: withAna.uuid, userId: COMP_USERS.judge }, owner());
-    await expect(
-      compMutations.setCompEntrantStatus(null, { entrantUuid: ana.uuid, status: 'no_show' }, authCtx(COMP_USERS.judge)),
-    ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
   });
 });

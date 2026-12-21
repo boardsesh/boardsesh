@@ -224,6 +224,10 @@ export const compEntrants = pgTable(
     index('comp_entrants_user_idx')
       .on(table.userId)
       .where(sql`${table.userId} IS NOT NULL`),
+    // One account, one entry per category: claiming an entry (slice 8) relies on it.
+    uniqueIndex('comp_entrants_category_user_idx')
+      .on(table.categoryId, table.userId)
+      .where(sql`${table.userId} IS NOT NULL`),
     check('comp_entrants_screen_name_check', sql`char_length(${table.screenName}) BETWEEN 1 AND 16`),
   ],
 );

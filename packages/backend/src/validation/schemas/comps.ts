@@ -1,4 +1,11 @@
 import { z } from 'zod';
+import {
+  DEFAULT_LIVES,
+  ENTRANT_REGISTRATION_STATUSES,
+  MAX_LIVES,
+  MIN_LIVES,
+  SCREEN_NAME_MAX_LENGTH,
+} from '@boardsesh/comp-scoring';
 import { ClimbUuidSchema, UUIDSchema } from './primitives';
 
 /**
@@ -7,11 +14,13 @@ import { ClimbUuidSchema, UUIDSchema } from './primitives';
  * the database and live in the resolvers.
  */
 
-/** Screen names show on a gym TV in large type; 16 characters is the contract's limit. */
-export const COMP_SCREEN_NAME_MAX_LENGTH = 16;
+// The contract's numbers come from @boardsesh/comp-scoring, so the API and the
+// scoring fold cannot disagree. Screen names show on a gym TV in large type.
+export const COMP_SCREEN_NAME_MAX_LENGTH = SCREEN_NAME_MAX_LENGTH;
 export const COMP_GRADE_LABEL_MAX_LENGTH = 16;
-export const COMP_MAX_LIVES = 5;
-export const COMP_DEFAULT_LIVES = 3;
+export const COMP_MIN_LIVES = MIN_LIVES;
+export const COMP_MAX_LIVES = MAX_LIVES;
+export const COMP_DEFAULT_LIVES = DEFAULT_LIVES;
 /** Most lines one pasted roster may carry. */
 export const COMP_MAX_ENTRANTS_PER_PASTE = 100;
 /** Most uuids a reorder may name; above any cap on what it reorders. */
@@ -63,7 +72,7 @@ const CompAngleSchema = z.number().int().min(-5).max(90);
 const CompLivesSchema = z
   .number()
   .int()
-  .min(1, 'At least 1 life')
+  .min(COMP_MIN_LIVES, `At least ${COMP_MIN_LIVES} life`)
   .max(COMP_MAX_LIVES, `At most ${COMP_MAX_LIVES} lives`);
 const RungPositionSchema = z.number().int().min(1, 'Rung positions start at 1').max(1000);
 
@@ -182,9 +191,13 @@ export const SetCompRunningOrderArgsSchema = z.object({
 });
 
 /** `withdrawn` comes from a scoring event, never from setup. */
+const SETUP_ENTRANT_STATUSES = ENTRANT_REGISTRATION_STATUSES.filter(
+  (status): status is Exclude<typeof status, 'withdrawn'> => status !== 'withdrawn',
+);
+
 export const SetCompEntrantStatusArgsSchema = z.object({
   entrantUuid: UUIDSchema,
-  status: z.enum(['registered', 'checked_in', 'no_show'], {
-    message: 'Status must be registered, checked_in or no_show',
+  status: z.enum(SETUP_ENTRANT_STATUSES, {
+    message: `Status must be ${SETUP_ENTRANT_STATUSES.join(', ')}`,
   }),
 });
