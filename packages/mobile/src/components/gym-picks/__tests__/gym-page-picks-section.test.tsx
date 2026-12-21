@@ -202,12 +202,16 @@ describe('GymPagePicksSection', () => {
 });
 
 describe('useGymPagePicks: one read per viewer', () => {
-  function renderPicks(identity: { authLoading: boolean; isAuthenticated: boolean; viewerId: string | undefined }) {
-    vi.mocked(useGymPicksEnabled).mockReturnValue(true);
+  const refetch = vi.fn();
+  function renderPicks(
+    identity: { authLoading: boolean; isAuthenticated: boolean; viewerId: string | undefined },
+    killed = false,
+  ) {
+    vi.mocked(useGymPicksEnabled).mockReturnValue(!killed);
     vi.mocked(useGymPicksEditingEnabled).mockReturnValue(false);
     vi.mocked(useGymPicksDismissed).mockReturnValue({ dismissed: false, dismiss: vi.fn(), restore: vi.fn() });
-    vi.mocked(useGymPicks).mockReturnValue({ picks: [], loaded: false, isLoading: false, refetch: vi.fn() } as never);
-    renderHook(() =>
+    vi.mocked(useGymPicks).mockReturnValue({ picks: [], loaded: false, isLoading: false, refetch } as never);
+    const { result } = renderHook(() =>
       useGymPagePicks({
         gymUuid: 'gym-1',
         gymName: 'Toolbox',
@@ -217,28 +221,39 @@ describe('useGymPagePicks: one read per viewer', () => {
         stack: 'root',
       }),
     );
-    return vi.mocked(useGymPicks).mock.lastCall;
+    return { args: vi.mocked(useGymPicks).mock.lastCall, refresh: result.current.refetch };
   }
 
   it('waits while auth is loading', () => {
-    expect(renderPicks({ authLoading: true, isAuthenticated: false, viewerId: undefined })?.[1]).toEqual({
+    expect(renderPicks({ authLoading: true, isAuthenticated: false, viewerId: undefined }).args?.[1]).toEqual({
       enabled: false,
       viewerId: null,
     });
   });
 
   it('waits for a signed-in climber’s id, so they are never read as nobody first', () => {
-    expect(renderPicks({ authLoading: false, isAuthenticated: true, viewerId: undefined })?.[1].enabled).toBe(false);
+    expect(renderPicks({ authLoading: false, isAuthenticated: true, viewerId: undefined }).args?.[1].enabled).toBe(
+      false,
+    );
   });
 
   it('reads once auth settles: under the id when signed in, as nobody when signed out', () => {
-    expect(renderPicks({ authLoading: false, isAuthenticated: true, viewerId: 'climber-1' })?.[1]).toEqual({
+    expect(renderPicks({ authLoading: false, isAuthenticated: true, viewerId: 'climber-1' }).args?.[1]).toEqual({
       enabled: true,
       viewerId: 'climber-1',
     });
-    expect(renderPicks({ authLoading: false, isAuthenticated: false, viewerId: undefined })?.[1]).toEqual({
+    expect(renderPicks({ authLoading: false, isAuthenticated: false, viewerId: undefined }).args?.[1]).toEqual({
       enabled: true,
       viewerId: null,
     });
+  });
+
+  it('pull-to-refresh reads only when the read may run', () => {
+    refetch.mockClear();
+    renderPicks({ authLoading: true, isAuthenticated: false, viewerId: undefined }).refresh();
+    renderPicks({ authLoading: false, isAuthenticated: false, viewerId: undefined }, true).refresh();
+    expect(refetch).not.toHaveBeenCalled();
+    renderPicks({ authLoading: false, isAuthenticated: true, viewerId: 'climber-1' }).refresh();
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });

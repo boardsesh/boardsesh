@@ -106,8 +106,9 @@ export function useGymPagePicks({
   const { showToast } = useToast();
   const enabled = useGymPicksEnabled();
   const canAuthor = useGymPicksEditingEnabled();
+  const readEnabled = enabled && identityResolved;
   const { picks, loaded, refetch } = useGymPicks(gymUuid, {
-    enabled: enabled && identityResolved,
+    enabled: readEnabled,
     viewerId: viewerId ?? null,
   });
   const { dismissed, dismiss, restore } = useGymPicksDismissed(gymUuid);
@@ -146,6 +147,12 @@ export function useGymPagePicks({
     pickCount: picks.length,
     climberPickCount: isStaff ? climbsGymPicks(picks, null).length : picks.length,
   });
-  const refetchPicks = useCallback(() => void refetch(), [refetch]);
+  // `refetch` runs even on a disabled query, so pull-to-refresh asks only when
+  // the read itself may run: never with the kill switch on, nor as nobody.
+  const refetchPicks = useCallback(() => {
+    if (readEnabled) {
+      void refetch();
+    }
+  }, [readEnabled, refetch]);
   return { section, props, restore: canRestore ? restore : undefined, refetch: refetchPicks };
 }
