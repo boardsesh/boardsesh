@@ -21,7 +21,7 @@ const token = 'A'.repeat(43);
 function openPage(fragment: string) {
   const transport = vi.fn();
   vi.stubGlobal('fetch', transport);
-  window.history.replaceState({}, '', '/auth/confirm-email' + fragment);
+  window.history.replaceState({}, '', '/api/links/auth/confirm-email' + fragment);
   render(
     <StrictMode>
       <ConfirmEmailContent />
