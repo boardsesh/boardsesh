@@ -2640,6 +2640,13 @@
       "when": 1797775664317,
       "tag": "0376_public_share_links",
       "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1797828756914,
+      "tag": "0377_gym_comps",
+      "breakpoints": true
     }
   ]
 }
