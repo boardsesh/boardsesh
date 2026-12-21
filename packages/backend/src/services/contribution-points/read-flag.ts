@@ -67,6 +67,33 @@ export function isContributionPointsReadEnabledNow(environment: FlagEnvironment 
 }
 
 /**
+ * Whether this climber is known not to be shown contribution points, without
+ * waiting: the service-wide answer is on (cached) but the per-person answer
+ * PostHog last gave for them is off. During QA that is a non-tester. For code
+ * inside a transaction that holds row locks, where `isContributionPointsShownTo`
+ * can't be awaited. An unknown person answer reads as not hidden (the
+ * service-wide answer decides, as before) and starts a refresh, so the next
+ * call usually knows; delivery still asks `isContributionPointsShownTo`.
+ *
+ * Community builder recording uses it so a non-tester's goals stay
+ * unadvanced instead of raising an alert that delivery then drops: their
+ * stage would be spent with no push. Once they are shown, the next loud
+ * record celebrates it (docs/product/contribution-points.md, "QA period").
+ */
+export function isContributionPointsHiddenNow(userId: string, environment: FlagEnvironment = process.env): boolean {
+  return contributionPointsFlag.enabledNow(environment) && contributionPointsPersonFlag.answerNow(userId) === false;
+}
+
+/**
+ * The `contributors` option for Codex's `reconcile` (`claimReferral`,
+ * `refreshClaim`, `setExclusion`): the cached service-wide answer, and not
+ * known hidden from this inviter. Never waits.
+ */
+export function contributorsRecordableNow(userId: string): boolean {
+  return isContributionPointsReadEnabledNow() && !isContributionPointsHiddenNow(userId);
+}
+
+/**
  * Read the first answer (at most 1.5 s) and keep it fresh, so
  * `isContributionPointsReadEnabledNow()` rarely reads a stale one. Boot awaits
  * it before the server and the referral sweep start: a cold cache reads as
