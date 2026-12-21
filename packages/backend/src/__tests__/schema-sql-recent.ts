@@ -36,5 +36,5 @@ export const recentMigrationsSQL = `
   DROP TYPE IF EXISTS upstream_tick_source;
   ${migration('0377_user_deleted_upstream_ticks')};
   DROP TABLE IF EXISTS gym_featured_playlists;
-  ${migration('0376_gym_featured_playlists')};
+  ${migration('0378_gym_featured_playlists')};
 `;
