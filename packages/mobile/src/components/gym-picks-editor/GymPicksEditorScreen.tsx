@@ -107,6 +107,33 @@ export function GymPicksEditorScreen({ gymUuid, openAddOnArrival }: { gymUuid: s
   );
 }
 
+/**
+ * The editor while gym picks are switched off for this phone: the
+ * `gym-picks-kill` switch is on, or staff authoring (`gym-picks`) is not open to
+ * this account. The server refuses the options and the save then anyway.
+ */
+export function GymPicksEditorClosed() {
+  const router = useRouter();
+  const { t } = useTranslation('boards');
+  const { systemColors } = useTheme();
+  const screenOptions = useStackScreenOptions();
+  return (
+    <View style={[styles.centered, { backgroundColor: systemColors.background }]} testID="gym-picks-editor-closed">
+      <Stack.Screen options={{ ...screenOptions, title: t('mobile.gymPicksEditor.screenTitle'), headerShown: true }} />
+      <Icon name="error" size={40} color={systemColors.secondaryLabel} />
+      <Text variant="headline" style={styles.stateTitle}>
+        {t('mobile.gymPicksEditor.errors.closed')}
+      </Text>
+      <Button
+        title={t('mobile.gymEdit.back')}
+        variant="outlined"
+        onPress={() => router.back()}
+        style={styles.stateButton}
+      />
+    </View>
+  );
+}
+
 function GymPicksEditorBody({ gym, openAddOnArrival }: { gym: Gym; openAddOnArrival: boolean }) {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
