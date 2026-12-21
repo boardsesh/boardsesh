@@ -1,29 +1,39 @@
 /**
  * The full rebuild of the contribution ledger from source data (#8409, plan
- * 5.4 "Cursor safety" and 5.8 "Backfill"). It runs inside the worker job, one
- * page per transaction after each tail page, so the ledger keeps one writer.
- * Its position is `contribution_state.rebuild_cursor` (rebuild-cursor.ts):
+ * 5.4 "Cursor safety" and 5.8 "Backfill"; `science-alignment.md` 8, PR 5).
+ * It runs inside the worker job, one page per transaction after each tail
+ * page, so the ledger keeps one writer. Its position is
+ * `contribution_state.rebuild_cursor` (rebuild-cursor.ts):
  *
- * 1. **facts**: walk `boardsesh_ticks` by uuid, 2,000 ticks a page, upsert
- *    `contribution_tick_facts` for the native flashes and sends among them,
- *    and delete every fact in the page's uuid range whose tick is gone or no
- *    longer a native send.
- *    Ticks that change behind the walk reach the facts through the tail.
- * 2. **plan**: walk every climber who could hold or cause a row
- *    (rebuild-users.ts), 200 a page, and replan each whole with the same
- *    planners and closures as the incremental path, then anonymise any row
- *    still naming an account that is gone.
+ * 1. **facts**: walk `boardsesh_ticks` by uuid, 2,000 ticks a page, and sync
+ *    them exactly as the tail does (tick-facts.ts): native ticks of any status
+ *    become `contribution_tick_facts`, each with its canonical climb, and
+ *    imported sends on a pair with a native send become
+ *    `contribution_send_blockers`. Then delete every fact and blocker in the
+ *    page's uuid range whose tick is gone or no longer qualifies. Ticks that
+ *    change behind the walk reach the copies through the tail.
+ * 2. **plan**: walk every climber who could earn or hold a row
+ *    (rebuild-users.ts), 200 a page, and replan every bucket of each
+ *    (rebuild-scopes.ts) with the same planners and closures as the
+ *    incremental path, then anonymise any row still naming an account that
+ *    is gone. Grades are read as they are now, as every worker page reads
+ *    them, so nothing about them is kept between phases.
  * 3. **totals**: recompute `contribution_totals` from the live rows, 1,000
  *    earners a page, and count the rows that had drifted.
  *
  * A rebuild never deletes a ledger row: a row nothing wants is revoked, an
  * exact revoked match is restored, and a changed one is superseded, as in
  * every worker page. A rebuild over a correct ledger writes nothing.
+ *
+ * Referral rows are not planned yet: their planner and the stored
+ * `referral_cutoff` it reads arrive with the referral milestones (PR 8).
  */
-import { and, eq, gt, inArray, isNull, lte, notExists, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lte, notExists, sql, type SQL } from 'drizzle-orm';
+import type { AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   boardseshTicks,
   contributionPoints,
+  contributionSendBlockers,
   contributionState,
   contributionTickFacts,
   contributionTotals,
@@ -32,11 +42,13 @@ import { db, type Database } from '../../db/client';
 import type { FeedTransaction } from '../logbook-feed';
 import { applyLedgerPlan, type AppliedCounts } from './apply';
 import { anonymiseClosedAccounts, closedAccountIds } from './closed-accounts';
+import { contributionFactFilter, sendBlockerFilter } from './fact-selection';
 import { formatRebuildCursor, parseRebuildCursor, type RebuildCursor, type RebuildPhase } from './rebuild-cursor';
+import { wholeClimberScopes } from './rebuild-scopes';
 import { nextRebuildUserPage, nextTotalsUserPage } from './rebuild-users';
-import { planScopes, userScopes } from './replan';
-import { nativeSendFilter } from './tick-sources';
-import { upsertTickFacts } from './tick-facts';
+import { planScopes } from './replan';
+import { syncTickFacts } from './tick-facts';
+import { planningReader } from './tick-sources';
 
 export const REBUILD_TICK_PAGE_SIZE = 2000;
 export const REBUILD_USER_PAGE_SIZE = 200;
@@ -66,10 +78,33 @@ const NOTHING: Omit<RebuildPageResult, 'phase' | 'hasMore'> = {
 type PhaseStep = Omit<RebuildPageResult, 'phase' | 'hasMore'> & { next: string | null };
 
 /**
+ * Rows of a copy in the page's uuid range whose tick is gone or no longer
+ * passes the copy's filter. The sync only sees ticks that still exist.
+ */
+function staleInRange(
+  transaction: FeedTransaction,
+  tickUuid: AnyPgColumn,
+  range: { after: string; last: string | null },
+  keeps: SQL | undefined,
+) {
+  const { after, last } = range;
+  return and(
+    gt(tickUuid, after),
+    last === null ? undefined : lte(tickUuid, last),
+    notExists(
+      transaction
+        .select({ uuid: boardseshTicks.uuid })
+        .from(boardseshTicks)
+        .where(and(eq(boardseshTicks.uuid, tickUuid), keeps)),
+    ),
+  );
+}
+
+/**
  * A page is the next 2,000 ticks of any kind, a walk of the uuid index alone:
- * filtering to native sends in the walk would read the heap of every imported
- * tick and attempt until 2,000 matched, with no bound on a page's cost. The
- * upsert picks the native sends among them.
+ * filtering in the walk would read the heap of every Kilter-detached tick
+ * until 2,000 matched, with no bound on a page's cost. The sync picks the
+ * facts and blockers among them.
  */
 async function factsPage(transaction: FeedTransaction, after: string): Promise<PhaseStep> {
   const page = await transaction
@@ -80,22 +115,14 @@ async function factsPage(transaction: FeedTransaction, after: string): Promise<P
     .limit(REBUILD_TICK_PAGE_SIZE);
   const uuids = page.map((tick) => tick.uuid);
   if (uuids.length > 0) {
-    await upsertTickFacts(transaction, uuids);
+    await syncTickFacts(transaction, uuids);
   }
   const last = uuids.length === REBUILD_TICK_PAGE_SIZE ? uuids[uuids.length - 1] : null;
   const facts = contributionTickFacts;
-  await transaction.delete(facts).where(
-    and(
-      gt(facts.tickUuid, after),
-      last === null ? undefined : lte(facts.tickUuid, last),
-      notExists(
-        transaction
-          .select({ uuid: boardseshTicks.uuid })
-          .from(boardseshTicks)
-          .where(and(eq(boardseshTicks.uuid, facts.tickUuid), nativeSendFilter())),
-      ),
-    ),
-  );
+  const blockers = contributionSendBlockers;
+  const range = { after, last };
+  await transaction.delete(facts).where(staleInRange(transaction, facts.tickUuid, range, contributionFactFilter()));
+  await transaction.delete(blockers).where(staleInRange(transaction, blockers.tickUuid, range, sendBlockerFilter()));
   return {
     ...NOTHING,
     processed: uuids.length,
@@ -108,7 +135,8 @@ async function planPage(transaction: FeedTransaction, after: string): Promise<Ph
   if (userIds.length === 0) {
     return { ...NOTHING, next: formatRebuildCursor('totals') };
   }
-  const { plan } = await planScopes(transaction, userScopes(userIds));
+  const reader = planningReader(transaction, 'facts');
+  const { plan } = await planScopes(transaction, await wholeClimberScopes(transaction, reader, userIds), reader);
   const counts = await applyLedgerPlan(transaction, plan);
   const closed = await anonymiseClosedAccounts(transaction, await closedAccountIds(transaction, userIds));
   return {
@@ -133,6 +161,7 @@ async function totalsPage(transaction: FeedTransaction, after: string): Promise<
     .select({
       userId: contributionPoints.userId,
       lifetimePoints: sql<number>`coalesce(sum(${contributionPoints.points}), 0)::int`,
+      climbingPoints: sumOf('climbing'),
       helpPoints: sumOf('help'),
       settingPoints: sumOf('setting'),
       communityPoints: sumOf('community'),
@@ -147,20 +176,28 @@ async function totalsPage(transaction: FeedTransaction, after: string): Promise<
     .values(
       userIds.map(
         (userId) =>
-          sumsByUser.get(userId) ?? { userId, lifetimePoints: 0, helpPoints: 0, settingPoints: 0, communityPoints: 0 },
+          sumsByUser.get(userId) ?? {
+            userId,
+            lifetimePoints: 0,
+            climbingPoints: 0,
+            helpPoints: 0,
+            settingPoints: 0,
+            communityPoints: 0,
+          },
       ),
     )
     .onConflictDoUpdate({
       target: totals.userId,
       set: {
         lifetimePoints: sql`excluded.lifetime_points`,
+        climbingPoints: sql`excluded.climbing_points`,
         helpPoints: sql`excluded.help_points`,
         settingPoints: sql`excluded.setting_points`,
         communityPoints: sql`excluded.community_points`,
         updatedAt: sql`now()`,
       },
-      setWhere: sql`(${totals.lifetimePoints}, ${totals.helpPoints}, ${totals.settingPoints}, ${totals.communityPoints})
-        IS DISTINCT FROM (excluded.lifetime_points, excluded.help_points, excluded.setting_points, excluded.community_points)`,
+      setWhere: sql`(${totals.lifetimePoints}, ${totals.climbingPoints}, ${totals.helpPoints}, ${totals.settingPoints}, ${totals.communityPoints})
+        IS DISTINCT FROM (excluded.lifetime_points, excluded.climbing_points, excluded.help_points, excluded.setting_points, excluded.community_points)`,
     })
     .returning({ userId: totals.userId });
   return {

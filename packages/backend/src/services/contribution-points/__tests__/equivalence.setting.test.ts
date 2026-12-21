@@ -1,8 +1,10 @@
 /**
- * Rebuild equals incremental for setting rows (#8409, plan 7.1): the targeted
- * cases where one write moves a row's cause, a batch or a sender's diversity.
- * Each script runs through the real resolvers with the worker after every
- * step, then `assertRebuildEquivalence` rebuilds and compares.
+ * Rebuild equals incremental for setting rows (#8409, `science-alignment.md`
+ * 2.3): a first send that moves into the next ISO week, and the sender-rank
+ * boundary between `setting_early` (1-10) and `setting_later` (11-50), each
+ * moved by one write. Each script runs through the real resolvers with the
+ * worker after every step, then `assertRebuildEquivalence` rebuilds and
+ * compares. The setter's 50-a-week cap is in the climbing equivalence test.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
@@ -23,6 +25,7 @@ import { createScriptRunner, type ScriptAction } from './scripted/actions';
 import {
   assertRebuildEquivalence,
   EQ_CLIMBS,
+  EQ_CROWD,
   EQ_USERS,
   resetEquivalenceWorld,
   snapshotLedger,
@@ -30,24 +33,20 @@ import {
   withSessionTimeZone,
 } from './harness';
 
-const [SETTER_ONE, SETTER_TWO, SETTER_THREE, SETTER_FOUR, SENDER, LATE_SENDER] = EQ_USERS;
-const [CLIMB_ONE, CLIMB_TWO, CLIMB_THREE, CLIMB_FOUR] = EQ_CLIMBS;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const [SETTER_ONE, , , , SENDER] = EQ_USERS;
+const [CLIMB_ONE] = EQ_CLIMBS;
+const HOUR_MS = 60 * 60 * 1000;
 const TIMEOUT_MS = 240_000;
 
-/** The sender's sends on the first three setters' climbs, which vest their setting rows. */
-function diversitySends(userId: string, prefix: string, quality: number | null = 3): ScriptAction[] {
-  return [CLIMB_ONE, CLIMB_TWO, CLIMB_THREE].map((climbUuid, index) => ({
-    kind: 'send',
-    label: `${prefix}-${index + 1}`,
-    userId,
-    climbUuid,
-    quality,
-  }));
+async function settingRows(userId: string) {
+  return (await snapshotLedger()).live.filter(
+    (row) => row.userId === userId && String(row.kind).startsWith('setting_'),
+  );
 }
 
-async function liveRowsOf(userId: string) {
-  return (await snapshotLedger()).live.filter((row) => row.userId === userId);
+/** The setter's live rows as `sender kind`. */
+async function rowsBySender(setterId: string) {
+  return (await settingRows(setterId)).map((row) => `${String(row.sourceId).split(':')[2]} ${row.kind}`).sort();
 }
 
 beforeAll(async () => {
@@ -65,99 +64,59 @@ afterEach(() => {
 
 describe('contribution points rebuild equals incremental: setting', () => {
   it(
-    'moves setting_send into the next month when the first send is deleted, built in Pacific/Auckland',
+    'moves setting_early into the next ISO week when the first send is deleted, built in Pacific/Auckland',
     async () => {
-      // 10:00 UTC on 31 March is already 1 April in Auckland; the worker's
+      // 20:00 UTC on Sunday 29 March is already Monday in Auckland; the worker's
       // session reads there, and the rebuild reads in UTC.
-      useScriptClock(new Date('2026-03-31T10:00:00Z'));
+      useScriptClock(new Date('2026-03-29T20:00:00Z'));
       const runner = createScriptRunner(withSessionTimeZone('Pacific/Auckland'));
-      await runner.runAll(diversitySends(SENDER, 'first'));
       await runner.runAll([
-        { kind: 'wait', ms: 14.5 * 60 * 60 * 1000 },
+        { kind: 'send', label: 'first', userId: SENDER, climbUuid: CLIMB_ONE, quality: 3 },
+        { kind: 'wait', ms: 5 * HOUR_MS },
         { kind: 'send', label: 'next', userId: SENDER, climbUuid: CLIMB_ONE, quality: 5 },
       ]);
-      const before = (await liveRowsOf(SETTER_ONE)).map((row) => [row.kind, row.earnedAt.slice(0, 7)]);
-      expect(before).toEqual([
-        ['setting_early', '2026-03'],
-        ['setting_send', '2026-03'],
-        ['setting_star', '2026-04'],
-      ]);
+      const placed = async () =>
+        (await settingRows(SETTER_ONE)).map((row) => [row.kind, row.bucket, row.earnedAt.slice(0, 10), row.tickUuid]);
+      expect(await placed()).toEqual([['setting_early', '2026-W13', '2026-03-29', runner.tickUuid('first')]]);
 
-      await runner.run({ kind: 'delete', label: 'first-1' });
-      const after = (await liveRowsOf(SETTER_ONE)).map((row) => [row.kind, row.earnedAt.slice(0, 10), row.tickUuid]);
-      const nextTick = runner.tickUuid('next');
-      expect(after).toEqual([
-        ['setting_early', '2026-04-01', nextTick],
-        ['setting_send', '2026-04-01', nextTick],
-        ['setting_star', '2026-04-01', nextTick],
-      ]);
+      await runner.run({ kind: 'delete', label: 'first' });
+      expect(await placed()).toEqual([['setting_early', '2026-W14', '2026-03-30', runner.tickUuid('next')]]);
       await assertRebuildEquivalence(runner.deleted());
     },
     TIMEOUT_MS,
   );
 
   it(
-    'takes back a send when a late send completes a catch-up batch',
+    'moves the eleventh sender into the early ranks when an earlier first send goes',
     async () => {
       const runner = createScriptRunner();
-      await runner.runAll(diversitySends(SENDER, 'diversity'));
-      await runner.run({ kind: 'wait', ms: DAY_MS });
-      for (let index = 1; index <= 7; index++) {
-        await runner.runAll([
-          { kind: 'send', label: `burst-${index}`, userId: SENDER, climbUuid: CLIMB_FOUR, quality: 4 },
-          { kind: 'wait', ms: 10_000 },
-        ]);
-      }
-      // Seven sends in 77 seconds are not a batch, so the fourth setter earns.
-      expect((await liveRowsOf(SETTER_FOUR)).map((row) => row.kind)).toEqual([
-        'setting_early',
-        'setting_send',
-        'setting_star',
-      ]);
-
-      // The eighth arrives from the offline outbox, climbed half a minute before it was sent.
-      await runner.run({
-        kind: 'send',
-        label: 'late',
-        userId: SENDER,
-        climbUuid: CLIMB_FOUR,
-        quality: 4,
-        climbedAgoMs: 30_000,
-      });
-      expect(await liveRowsOf(SETTER_FOUR)).toEqual([]);
-      expect((await liveRowsOf(SETTER_ONE)).length).toBe(2);
-      await assertRebuildEquivalence(runner.deleted());
-    },
-    TIMEOUT_MS,
-  );
-
-  it(
-    'takes back every setter’s rows when the sender’s third-setter send is deleted',
-    async () => {
-      const runner = createScriptRunner();
-      // Past the late account's age gate, so both senders earn.
-      await runner.run({ kind: 'wait', ms: 5 * DAY_MS });
-      await runner.runAll(diversitySends(SENDER, 'sender', 5));
+      // The setter's own send takes no rank.
+      await runner.run({ kind: 'send', label: 'setter', userId: SETTER_ONE, climbUuid: CLIMB_ONE });
+      await runner.runAll(
+        EQ_CROWD.map((userId, index): ScriptAction => ({
+          kind: 'send',
+          label: `crowd-${index + 1}`,
+          userId,
+          climbUuid: CLIMB_ONE,
+        })),
+      );
       await runner.runAll([
-        { kind: 'send', label: 'late-1', userId: LATE_SENDER, climbUuid: CLIMB_ONE, quality: 4 },
-        { kind: 'send', label: 'late-2', userId: LATE_SENDER, climbUuid: CLIMB_TWO },
-        { kind: 'send', label: 'late-4', userId: LATE_SENDER, climbUuid: CLIMB_FOUR },
-        { kind: 'replay', label: 'sender-3' },
+        { kind: 'send', label: 'sender', userId: SENDER, climbUuid: CLIMB_ONE },
+        // The offline outbox sends it again: nothing changes.
+        { kind: 'replay', label: 'sender' },
       ]);
-      const sourceSenders = async () =>
-        [
-          ...new Set(
-            (await snapshotLedger()).live
-              .filter((row) => String(row.kind).startsWith('setting_'))
-              .map((row) => String(row.sourceId).split(':')[2]),
-          ),
-        ].sort();
-      expect(await sourceSenders()).toEqual([SENDER, LATE_SENDER]);
+      const early = EQ_CROWD.map((userId) => `${userId} setting_early`);
+      expect(await rowsBySender(SETTER_ONE)).toEqual([...early, `${SENDER} setting_later`].sort());
 
-      await runner.run({ kind: 'delete', label: 'sender-3' });
-      expect(await sourceSenders()).toEqual([LATE_SENDER]);
-      expect(await liveRowsOf(SETTER_THREE)).toEqual([]);
-      expect((await liveRowsOf(SETTER_TWO)).map((row) => row.kind)).toEqual(['setting_early', 'setting_send']);
+      await runner.run({ kind: 'delete', label: 'crowd-3' });
+      const withoutThird = early.filter((row) => !row.startsWith(`${EQ_CROWD[2]} `));
+      expect(await rowsBySender(SETTER_ONE)).toEqual([...withoutThird, `${SENDER} setting_early`].sort());
+
+      // A hidden climb pays its setter nothing; brought back, every rank returns.
+      await runner.run({ kind: 'hide', climbUuid: CLIMB_ONE, hidden: true });
+      expect(await settingRows(SETTER_ONE)).toEqual([]);
+      await runner.run({ kind: 'hide', climbUuid: CLIMB_ONE, hidden: false });
+      expect(await settingRows(SETTER_ONE)).toHaveLength(10);
       await assertRebuildEquivalence(runner.deleted());
     },
     TIMEOUT_MS,

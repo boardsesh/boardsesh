@@ -3,8 +3,10 @@
  * (docs/product/contribution-points.md, "Rebuild runbook").
  *
  *   # What a rebuild would write, on the read-only standby. Counts only, never an id.
+ *   # `--baseline=<file>` sets the figures beside the karma reward model's
+ *   # (dry-run-baseline.ts); the file stays outside this repository.
  *   DATABASE_URL="$BOARDSESH_READONLY_DATABASE_URL" \
- *     vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts dry-run
+ *     vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts dry-run [--baseline=<file>]
  *
  *   # Start the rebuild on the primary; the worker runs it from its next minute.
  *   vp exec tsx packages/backend/src/scripts/contribution-points-rebuild.ts start [--plan-only]
@@ -18,24 +20,28 @@
  * the work. `--plan-only` skips the facts backfill, for a planner change; it
  * is refused while a rebuild is `requested` or still walking the facts.
  */
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sql } from 'drizzle-orm';
 import { closePool } from '@boardsesh/db/client';
 import { db } from '../db/client';
 import { dryRunContributionRebuild } from '../services/contribution-points/dry-run';
+import { parseScienceBaseline, type ScienceBaseline } from '../services/contribution-points/dry-run-baseline';
 import { readContributionRebuild, startContributionRebuild } from '../services/contribution-points/rebuild';
 import type { RebuildCursor } from '../services/contribution-points/rebuild-cursor';
 
 const LOG_PREFIX = '[contribution-points-rebuild]';
 
 export type RebuildCommand =
-  | { action: 'dry-run'; allowPrimary: boolean }
+  | { action: 'dry-run'; allowPrimary: boolean; baselinePath?: string }
   | { action: 'start'; planOnly: boolean }
   | { action: 'status' };
 
+const BASELINE_FLAG = '--baseline=';
+
 const FLAGS: Record<RebuildCommand['action'], readonly string[]> = {
-  'dry-run': ['--allow-primary'],
+  'dry-run': ['--allow-primary', BASELINE_FLAG],
   start: ['--plan-only'],
   status: [],
 };
@@ -47,16 +53,25 @@ function isAction(candidate: string | undefined): candidate is RebuildCommand['a
 export function parseRebuildArgs(argv: readonly string[]): RebuildCommand {
   const [action, ...flags] = argv;
   if (!isAction(action)) {
-    throw new Error('Usage: contribution-points-rebuild.ts dry-run [--allow-primary] | start [--plan-only] | status');
+    throw new Error(
+      'Usage: contribution-points-rebuild.ts dry-run [--allow-primary] [--baseline=<file>] | start [--plan-only] | status',
+    );
   }
-  for (const flag of flags) {
-    if (!FLAGS[action].includes(flag) || flags.indexOf(flag) !== flags.lastIndexOf(flag)) {
-      throw new Error(`Unknown or repeated option for ${action}: ${flag}`);
+  // A valued flag is named by its prefix: `--baseline=` for `--baseline=<file>`.
+  const names = flags.map((flag) => (flag.startsWith(BASELINE_FLAG) ? BASELINE_FLAG : flag));
+  for (const [index, name] of names.entries()) {
+    if (!FLAGS[action].includes(name) || names.indexOf(name) !== names.lastIndexOf(name)) {
+      throw new Error(`Unknown or repeated option for ${action}: ${flags[index]}`);
     }
   }
   switch (action) {
-    case 'dry-run':
-      return { action, allowPrimary: flags.includes('--allow-primary') };
+    case 'dry-run': {
+      const baselinePath = flags.find((flag) => flag.startsWith(BASELINE_FLAG))?.slice(BASELINE_FLAG.length);
+      if (baselinePath === '') {
+        throw new Error('--baseline= needs a file');
+      }
+      return { action, allowPrimary: flags.includes('--allow-primary'), ...(baselinePath ? { baselinePath } : {}) };
+    }
     case 'start':
       return { action, planOnly: flags.includes('--plan-only') };
     default:
@@ -78,7 +93,11 @@ export function describeRebuildCursor(cursor: RebuildCursor | null): string {
   }
 }
 
-async function dryRun(allowPrimary: boolean): Promise<void> {
+async function readBaseline(path: string): Promise<ScienceBaseline> {
+  return parseScienceBaseline(JSON.parse(await readFile(path, 'utf8')));
+}
+
+async function dryRun(allowPrimary: boolean, baseline: ScienceBaseline | undefined): Promise<void> {
   const report = await db.transaction(
     async (transaction) => {
       const [session] = await transaction.execute<{ readOnly: string; standby: boolean }>(
@@ -91,6 +110,7 @@ async function dryRun(allowPrimary: boolean): Promise<void> {
         throw new Error('That database is a primary. Use the read-only standby, or pass --allow-primary.');
       }
       return dryRunContributionRebuild(transaction, {
+        baseline,
         onPage: (climbers) => process.stderr.write(`${LOG_PREFIX} planned ${climbers} climbers\n`),
       });
     },
@@ -102,7 +122,8 @@ async function dryRun(allowPrimary: boolean): Promise<void> {
 async function main(argv: readonly string[]): Promise<void> {
   const command = parseRebuildArgs(argv);
   if (command.action === 'dry-run') {
-    await dryRun(command.allowPrimary);
+    const baseline = command.baselinePath ? await readBaseline(command.baselinePath) : undefined;
+    await dryRun(command.allowPrimary, baseline);
     return;
   }
   if (command.action === 'start') {

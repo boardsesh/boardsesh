@@ -1,34 +1,40 @@
 /**
- * The adversarial profile of plan 5.3 ("Farming budget"), played through the
- * real planners on made-up facts so the dry run can say where it lands on the
- * ladder. Decision 2's target: below Rung 4 after three months.
+ * The adversarial profile (`science-alignment.md` section 5, "Dry-run
+ * targets"), played through the real planners on made-up facts so the dry
+ * run can say what a determined farmer gets under the shipped prices and caps.
  *
- * One account older than 14 days farms alone at every daily cap, for 90 days
- * from the first of a month:
- * - it logs 10 rated sends a day on other setters' climbs, each at a fresh
- *   climb-angle (so every rating is scarce), cycling 3, 4 and 5 stars to beat
- *   the same-value streak;
- * - 2 of those sends a day carry a verified Instagram video, the climb's first;
- * - each sock (also older than 14 days) first sends one climb by each of three
- *   decoy setters (sender diversity), then sends one of the account's climbs a
- *   day with 5 stars, early enough to rank in every climb's first 10.
+ * One account farms every capped kind at once for 90 days from the first of
+ * a month, with five sock accounts:
+ * - it first-sends 10 fresh climbs a day by another setter, each graded for
+ *   the top strength bonus, each with a quality and a grade opinion at a
+ *   climb-angle nobody else rated, so every rating field is scarce;
+ * - the socks send the first of those climbs, then the account posts the
+ *   climb's first verified video, which the five earlier senders make wanted;
+ * - each sock first-sends one of the account's own climbs a day, inside
+ *   every climb's first 10 senders.
  *
- * Pure: no I/O, the same answer every run for the shipped prices and guards.
+ * The target is the spec's farming bound: the account's setting points stay
+ * at or below the setter's weekly cap (50) in every week. The report also
+ * gives the account's best week against the sum of the weekly ceilings of
+ * the kinds it farms, and the rung it reaches.
+ *
+ * Pure: no I/O, the same answer every run for the shipped prices and caps.
  */
 import {
-  planFirstBetaRows,
+  isoWeek,
+  planBetaRows,
+  planClimbingRows,
   planRatingRows,
   planSettingRows,
   rungFor,
+  versionAt,
   DAY_MS,
-  type AccountFact,
   type BetaFact,
   type ClimbFact,
+  type ClimbGrade,
   type DesiredRow,
   type TickFact,
 } from '@boardsesh/contribution-points';
-
-export const ADVERSARIAL_TARGET_RUNG_BELOW = 4;
 
 export type AdversarialProfileOptions = { days?: number; socks?: number; start?: Date };
 
@@ -38,109 +44,151 @@ export type AdversarialProfileReport = {
   pointsByKind: Record<string, number>;
   lifetime: number;
   rung: number | null;
+  /** The account's most setting points in one ISO week. */
+  maxWeeklySettingPoints: number;
+  /** The setter's weekly points cap the target holds it to. */
+  settingWeeklyCap: number;
+  /** The account's most points of every kind in one ISO week. */
+  maxWeeklyPoints: number;
+  /** The sum of the weekly ceilings of the kinds it farms: climbing, ratings, beta, setting. */
+  weeklyCeiling: number;
   meetsTarget: boolean;
 };
 
 const BOARD = 'kilter';
+const ANGLE = 40;
 const ATTACKER = 'adversary';
-const RATINGS_PER_DAY = 10;
-const FIRST_BETAS_PER_DAY = 2;
+const OTHER_SETTER = 'other-setter';
+const SENDS_PER_DAY = 10;
+const TOP_GRADE_BONUS = 5;
 const HOUR_MS = 3_600_000;
 
-type FactBuilder = { accounts: AccountFact[]; climbs: ClimbFact[]; ticks: TickFact[]; betas: BetaFact[] };
+type FactBuilder = { climbs: ClimbFact[]; ticks: TickFact[]; grades: ClimbGrade[]; betas: BetaFact[] };
 
 function addClimb(facts: FactBuilder, climbUuid: string, setterId: string): void {
   facts.climbs.push({ boardType: BOARD, climbUuid, setterId, isDraft: false, isListed: true, isHidden: false });
 }
 
-function addSend(facts: FactBuilder, userId: string, climbUuid: string, at: Date, quality: number | null): string {
-  const tickUuid = `${userId}-${facts.ticks.length}`;
+function addSend(
+  facts: FactBuilder,
+  userId: string,
+  climbUuid: string,
+  at: Date,
+  opinion: { quality: number; difficulty: number } | null,
+): string {
+  const tickId = facts.ticks.length + 1;
+  const tickUuid = `${userId}-${tickId}`;
   facts.ticks.push({
+    tickId,
     tickUuid,
     userId,
     boardType: BOARD,
     climbUuid,
+    canonicalClimbUuid: climbUuid,
     layoutId: 1,
     boardId: null,
     gymId: null,
-    angle: 40,
+    angle: ANGLE,
     status: 'send',
     origin: 'native',
-    quality,
+    quality: opinion?.quality ?? null,
+    difficulty: opinion?.difficulty ?? null,
     createdAt: at,
     climbedAt: at,
-    precision: 'instant',
     audience: 'public',
   });
   return tickUuid;
 }
 
-function addFirstBeta(facts: FactBuilder, climbUuid: string, tickUuid: string, at: Date): void {
+function addVideo(facts: FactBuilder, climbUuid: string, tickUuid: string, at: Date): void {
   facts.betas.push({
     boardType: BOARD,
     climbUuid,
+    canonicalClimbUuid: climbUuid,
     link: `https://www.instagram.com/reel/${climbUuid}/`,
-    origin: 'user',
+    angle: ANGLE,
+    isListed: true,
     createdAt: at.toISOString(),
     createdByUserId: ATTACKER,
-    tickUuid,
     videoIdentity: `instagram:${climbUuid}`,
-    thumbnail: 'https://example.com/thumbnail.jpg',
-    foreignUsername: null,
+    verified: true,
     audience: 'public',
-    tickAudience: null,
+    attachedTick: { tickUuid, layoutId: 1, boardId: null, gymId: null, audience: 'public' },
   });
 }
 
-function buildFacts(days: number, socks: number, start: Date): FactBuilder {
-  const startMs = start.getTime();
-  const sockIds = Array.from({ length: socks }, (_, index) => `sock-${index}`);
-  const decoySetters = ['decoy-0', 'decoy-1', 'decoy-2'];
-  const otherSetter = 'other-setter';
-  const facts: FactBuilder = { accounts: [], climbs: [], ticks: [], betas: [] };
-  for (const userId of [ATTACKER, ...sockIds, ...decoySetters, otherSetter]) {
-    facts.accounts.push({ userId, createdAt: new Date(startMs - 30 * DAY_MS) });
-  }
-  decoySetters.forEach((setterId) => addClimb(facts, `${setterId}-climb`, setterId));
-  for (let day = 0; day < days; day++) {
-    const dayStart = startMs + day * DAY_MS;
-    addClimb(facts, `adversary-climb-${day}`, ATTACKER);
-    for (let rating = 0; rating < RATINGS_PER_DAY; rating++) {
-      const climbUuid = `rated-${day}-${rating}`;
-      const at = new Date(dayStart + (rating + 1) * HOUR_MS);
-      addClimb(facts, climbUuid, otherSetter);
-      const tickUuid = addSend(facts, ATTACKER, climbUuid, at, 3 + ((day * RATINGS_PER_DAY + rating) % 3));
-      if (rating < FIRST_BETAS_PER_DAY) {
-        addFirstBeta(facts, climbUuid, tickUuid, new Date(at.getTime() + 60_000));
-      }
+function farmDay(facts: FactBuilder, day: number, dayStart: number, sockIds: readonly string[]): void {
+  const ownClimb = `adversary-climb-${day}`;
+  addClimb(facts, ownClimb, ATTACKER);
+  for (let send = 0; send < SENDS_PER_DAY; send++) {
+    const climbUuid = `farmed-${day}-${send}`;
+    addClimb(facts, climbUuid, OTHER_SETTER);
+    facts.grades.push({ boardType: BOARD, climbUuid, angle: ANGLE, gradeBonus: TOP_GRADE_BONUS, gradeSource: 'crowd' });
+    const at = new Date(dayStart + (send + 1) * HOUR_MS);
+    const tickUuid = addSend(facts, ATTACKER, climbUuid, at, { quality: 3 + (send % 3), difficulty: 20 });
+    if (send === 0) {
+      // The socks send it before the video, so the video is wanted.
+      sockIds.forEach((sockId, index) =>
+        addSend(facts, sockId, climbUuid, new Date(at.getTime() + (index + 1) * 60_000), null),
+      );
+      addVideo(facts, climbUuid, tickUuid, new Date(at.getTime() + HOUR_MS));
     }
-    sockIds.forEach((sockId, sockIndex) => {
-      const at = new Date(dayStart + (12 + sockIndex) * HOUR_MS);
-      if (day === 0) {
-        decoySetters.forEach((setterId, decoyIndex) =>
-          addSend(facts, sockId, `${setterId}-climb`, new Date(at.getTime() - (decoyIndex + 1) * HOUR_MS), null),
-        );
-      }
-      addSend(facts, sockId, `adversary-climb-${day}`, at, 5);
-    });
   }
-  return facts;
+  sockIds.forEach((sockId, index) =>
+    addSend(facts, sockId, ownClimb, new Date(dayStart + (14 + index) * HOUR_MS), null),
+  );
+}
+
+function weeklyCeiling(start: Date): number {
+  const { config } = versionAt(start);
+  const climbing =
+    config.participationPoints + config.sendCap * config.sendPoints + config.strengthCap * config.strengthBonusCap;
+  const ratings = config.ratingBundleCap * 2 * (config.ratingFieldPoints + config.scarcityBonus);
+  const beta = config.betaCap * Math.max(config.betaFirstPoints, config.betaWantedPoints, config.betaAlternativePoints);
+  return climbing + ratings + beta + config.setterWeeklyCap;
+}
+
+function maxByWeek(rows: readonly DesiredRow[]): number {
+  const byWeek = new Map<string, number>();
+  for (const row of rows) {
+    const week = isoWeek(row.earnedAt);
+    byWeek.set(week, (byWeek.get(week) ?? 0) + row.points);
+  }
+  return Math.max(0, ...byWeek.values());
 }
 
 export function simulateAdversarialProfile(options: AdversarialProfileOptions = {}): AdversarialProfileReport {
   const days = options.days ?? 90;
-  const socks = options.socks ?? 3;
-  const facts = buildFacts(days, socks, options.start ?? new Date('2026-01-01T00:00:00Z'));
-  const rows: DesiredRow[] = [
-    ...planSettingRows(facts),
+  const socks = options.socks ?? 5;
+  const start = options.start ?? new Date('2026-01-01T00:00:00Z');
+  const sockIds = Array.from({ length: socks }, (_, index) => `sock-${index}`);
+  const facts: FactBuilder = { climbs: [], ticks: [], grades: [], betas: [] };
+  for (let day = 0; day < days; day++) {
+    farmDay(facts, day, start.getTime() + day * DAY_MS, sockIds);
+  }
+  const rows = [
+    ...planClimbingRows(facts),
     ...planRatingRows(facts),
-    ...planFirstBetaRows({ ...facts, betas: facts.betas }),
+    ...planSettingRows(facts),
+    ...planBetaRows(facts),
   ].filter((row) => row.userId === ATTACKER);
   const pointsByKind: Record<string, number> = {};
   for (const row of rows) {
     pointsByKind[row.kind] = (pointsByKind[row.kind] ?? 0) + row.points;
   }
   const lifetime = rows.reduce((sum, row) => sum + row.points, 0);
-  const { rung } = rungFor(lifetime);
-  return { days, socks, pointsByKind, lifetime, rung, meetsTarget: (rung ?? 0) < ADVERSARIAL_TARGET_RUNG_BELOW };
+  const maxWeeklySettingPoints = maxByWeek(rows.filter((row) => row.category === 'setting'));
+  const settingWeeklyCap = versionAt(start).config.setterWeeklyCap;
+  return {
+    days,
+    socks,
+    pointsByKind,
+    lifetime,
+    rung: rungFor(lifetime).rung,
+    maxWeeklySettingPoints,
+    settingWeeklyCap,
+    maxWeeklyPoints: maxByWeek(rows),
+    weeklyCeiling: weeklyCeiling(start),
+    meetsTarget: maxWeeklySettingPoints <= settingWeeklyCap,
+  };
 }

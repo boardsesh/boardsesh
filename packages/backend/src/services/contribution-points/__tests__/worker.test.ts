@@ -330,15 +330,17 @@ describe('contribution points worker', () => {
     expect(facts).toHaveLength(3);
     const [state] = await db.select().from(contributionState);
     expect(state.rebuildCursor).toBeNull();
-    expect((await ledgerRows()).map((row) => [row.userId, row.kind, row.revoked])).toEqual(
-      SETTERS.flatMap((setterId) => [
-        [setterId, 'setting_early', false],
-        [setterId, 'setting_send', false],
+    const weeks = await senderWeeks();
+    expect(await livePoints()).toEqual(
+      new Map([
+        [`${SENDER}:climb_first_send`, 15],
+        [`${SENDER}:climb_participation`, 5 * weeks.length],
+        ...SETTERS.map((setterId) => [`${setterId}:setting_early`, 3] as const),
       ]),
     );
     const totals = await totalsByUser();
     for (const setterId of SETTERS) {
-      expect(totals.get(setterId)).toEqual({ lifetime: 5, setting: 5, help: 0, community: 0 });
+      expect(totals.get(setterId)).toEqual({ lifetime: 3, climbing: 0, setting: 3, help: 0, community: 0 });
     }
   });
 

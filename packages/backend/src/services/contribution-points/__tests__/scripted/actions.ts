@@ -2,7 +2,8 @@
  * The scripted actions of the equivalence tests (#8409, plan 7.1), each made
  * through the real write path a climber, a setter, a moderator or the Aurora
  * sync uses. `createScriptRunner` performs them on the test clock and runs the
- * worker after every one; `seededScript` writes a long valid script from a seed.
+ * worker after every one; `seededScript` (seeded-script.ts) writes a long valid
+ * script from a seed.
  *
  * Ticks are named by labels, so a script can save, rate, replay and delete
  * the same tick without knowing its uuid. The uuids are fixed by the label's
@@ -10,16 +11,18 @@
  */
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { climbProposals } from '@boardsesh/db/schema';
-import { boardClimbs } from '@boardsesh/db/schema';
+import { boardClimbGrades, boardClimbs, boardseshTicks } from '@boardsesh/db/schema';
 import { upsertBetaLinks } from '@boardsesh/aurora-sync/sync';
+import type { ContributionKind } from '@boardsesh/contribution-points';
 import { and, eq } from 'drizzle-orm';
 import { db, type Database } from '../../../../db/client';
 import { climbMutations } from '../../../../graphql/resolvers/climbs/mutations';
 import { applyProposalEffect, revertProposalEffect } from '../../../../graphql/resolvers/social/proposals/effects';
 import { tickMutations } from '../../../../graphql/resolvers/ticks/mutations';
 import { betaPrivacyEntityId, setContentPrivacy } from '../../../privacy';
+import { revokeContribution } from '../../revoke';
 import { deleteAccountOf, postUserBeta } from '../fixtures';
-import { advanceClock, EQ_BOARD, EQ_CLIMBS, EQ_SETTER_OF, EQ_USERS, runWorker, type DeletedSources } from '../harness';
+import { advanceClock, EQ_BOARD, EQ_SETTER_OF, EQ_USERS, runWorker, type DeletedSources } from '../harness';
 
 export const EQ_ANGLE = 40;
 /** Every action happens this long after the one before, so server times never tie. */
@@ -55,6 +58,12 @@ export type ScriptAction =
   | { kind: 'beta'; label: string; link: string; verified: boolean }
   | { kind: 'betaAudience'; label: string; link: string; audience: Audience }
   | { kind: 'auroraBeta'; climbUuid: string; link: string; createdAt: string }
+  /** A send the Aurora sync imported, climbed this long before it arrived. It only blocks first sends. */
+  | { kind: 'importedSend'; label: string; userId: string; climbUuid: string; climbedAgoMs: number }
+  /** The nightly crowd grade at a climb-angle, or its removal (`null`). */
+  | { kind: 'grade'; climbUuid: string; angle?: number; localGrade: number | null }
+  /** An admin veto of one ledger row identity. */
+  | { kind: 'veto'; earnerId: string; contributionKind: ContributionKind; sourceId: string }
   | { kind: 'deleteAccount'; userId: string }
   | { kind: 'wait'; ms: number };
 
@@ -224,6 +233,67 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
         await db.transaction((tx) => upsertBetaLinks(tx, EQ_BOARD, [row]));
         return;
       }
+      case 'importedSend': {
+        const uuid = tickUuidFor(ticks.size + 1);
+        const now = new Date();
+        ticks.set(action.label, { uuid, userId: action.userId, climbUuid: action.climbUuid, input: {} });
+        await db.insert(boardseshTicks).values({
+          uuid,
+          userId: action.userId,
+          boardType: EQ_BOARD,
+          climbUuid: action.climbUuid,
+          angle: EQ_ANGLE,
+          status: 'send',
+          origin: 'aurora_pull',
+          attemptCount: 1,
+          climbedAt: new Date(now.getTime() - action.climbedAgoMs).toISOString(),
+          createdAt: now.toISOString(),
+          updatedAt: now.toISOString(),
+        });
+        return;
+      }
+      case 'grade': {
+        const angle = action.angle ?? EQ_ANGLE;
+        if (action.localGrade === null) {
+          await db
+            .delete(boardClimbGrades)
+            .where(
+              and(
+                eq(boardClimbGrades.boardType, EQ_BOARD),
+                eq(boardClimbGrades.climbUuid, action.climbUuid),
+                eq(boardClimbGrades.angle, angle),
+              ),
+            );
+          return;
+        }
+        await db
+          .insert(boardClimbGrades)
+          .values({
+            boardType: EQ_BOARD,
+            climbUuid: action.climbUuid,
+            angle,
+            localGrade: action.localGrade,
+            confidence: 'confirmed',
+            modelVersion: 'eq',
+            coeffVersion: 'eq',
+          })
+          .onConflictDoUpdate({
+            target: [boardClimbGrades.boardType, boardClimbGrades.climbUuid, boardClimbGrades.angle],
+            set: { localGrade: action.localGrade },
+          });
+        return;
+      }
+      case 'veto': {
+        const revocation = {
+          userId: action.earnerId,
+          kind: action.contributionKind,
+          sourceId: action.sourceId,
+          reason: 'equivalence script',
+          adminId: 'eq-admin',
+        };
+        await db.transaction((tx) => revokeContribution(tx, revocation));
+        return;
+      }
       case 'deleteAccount': {
         await deleteAccountOf(action.userId);
         deletedUserIds.add(action.userId);
@@ -263,205 +333,4 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
     }),
   };
   return runner;
-}
-
-// ── The seeded script ────────────────────────────────────────────────────────
-
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
-const WAITS_MS = [MINUTE_MS, 60 * MINUTE_MS, 9 * 60 * MINUTE_MS, DAY_MS, 3 * DAY_MS, 11 * DAY_MS];
-
-/** mulberry32: a small seeded generator, so a failing script can be replayed from its seed. */
-function seededRandom(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mixed = state;
-    mixed = Math.imul(mixed ^ (mixed >>> 15), mixed | 1);
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61);
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-type ScriptTickState = { label: string; userId: string; climbUuid: string; betas: string[] };
-
-/**
- * About `length` valid actions over the six climbers and four climbs, ending
- * with two account deletions: a sender and a setter. Every kind of action is
- * drawn by weight; bursts (8 sends in 80 s, a catch-up batch) and offline
- * drains (back-dated sends saved together, some with a day only) come as runs.
- */
-export function seededScript(seed: number, length = 200): ScriptAction[] {
-  const random = seededRandom(seed);
-  const pick = <Item>(items: readonly Item[]): Item => items[Math.floor(random() * items.length)];
-  const actions: ScriptAction[] = [];
-  const liveTicks: ScriptTickState[] = [];
-  const hidden = new Set<string>();
-  const drafts = new Set<string>();
-  const deletedUsers = new Set<string>();
-  let labels = 0;
-  let videos = 0;
-
-  const climbers = () => EQ_USERS.filter((userId) => !deletedUsers.has(userId));
-  const send = (userId: string, extra: Partial<Extract<ScriptAction, { kind: 'send' }>> = {}) => {
-    const label = `t${++labels}`;
-    const climbUuid = extra.climbUuid ?? pick(EQ_CLIMBS);
-    const status = extra.status ?? pick<TickStatus>(['send', 'send', 'flash', 'attempt']);
-    const quality = pick([null, 2, 3, 4, 5]);
-    actions.push({ kind: 'send', label, userId, quality, ...extra, climbUuid, status });
-    liveTicks.push({ label, userId, climbUuid, betas: [] });
-  };
-  const deleteAccount = (userId: string) => {
-    actions.push({ kind: 'deleteAccount', userId });
-    deletedUsers.add(userId);
-    liveTicks.splice(0, liveTicks.length, ...liveTicks.filter((tick) => tick.userId !== userId));
-  };
-
-  const draws: Array<[number, () => void]> = [
-    [30, () => send(pick(climbers()))],
-    [6, () => liveTicks.length > 0 && actions.push({ kind: 'replay', label: pick(liveTicks).label })],
-    [
-      10,
-      () => {
-        if (liveTicks.length === 0) {
-          return;
-        }
-        const status = pick<TickStatus | undefined>([undefined, 'send', 'flash', 'attempt']);
-        actions.push({ kind: 'update', label: pick(liveTicks).label, status, quality: pick([null, 1, 3, 4, 5]) });
-      },
-    ],
-    [
-      7,
-      () => {
-        if (liveTicks.length === 0) {
-          return;
-        }
-        const tick = liveTicks.splice(Math.floor(random() * liveTicks.length), 1)[0];
-        actions.push({ kind: 'delete', label: tick.label });
-      },
-    ],
-    [
-      6,
-      () =>
-        liveTicks.length > 0 &&
-        actions.push({ kind: 'tickAudience', label: pick(liveTicks).label, audience: pick(['only_me', 'public']) }),
-    ],
-    [
-      3,
-      () => {
-        const climbUuid = pick(EQ_CLIMBS);
-        actions.push({ kind: 'hide', climbUuid, hidden: !hidden.has(climbUuid) });
-        if (hidden.has(climbUuid)) {
-          hidden.delete(climbUuid);
-        } else {
-          hidden.add(climbUuid);
-        }
-      },
-    ],
-    [
-      3,
-      () => {
-        const climbUuid = pick(EQ_CLIMBS);
-        if (deletedUsers.has(EQ_SETTER_OF[climbUuid])) {
-          return;
-        }
-        actions.push({ kind: 'draft', climbUuid, isDraft: !drafts.has(climbUuid) });
-        if (drafts.has(climbUuid)) {
-          drafts.delete(climbUuid);
-        } else {
-          drafts.add(climbUuid);
-        }
-      },
-    ],
-    [
-      7,
-      () => {
-        const withoutBeta = liveTicks.filter((tick) => tick.betas.length === 0);
-        if (withoutBeta.length === 0) {
-          return;
-        }
-        const tick = pick(withoutBeta);
-        const link = `https://www.instagram.com/reel/EqSeed${seed}V${++videos}/`;
-        tick.betas.push(link);
-        actions.push({ kind: 'beta', label: tick.label, link, verified: random() < 0.75 });
-      },
-    ],
-    [
-      3,
-      () => {
-        const withBeta = liveTicks.filter((tick) => tick.betas.length > 0);
-        if (withBeta.length === 0) {
-          return;
-        }
-        const tick = pick(withBeta);
-        actions.push({
-          kind: 'betaAudience',
-          label: tick.label,
-          link: pick(tick.betas),
-          audience: pick(['only_me', 'public']),
-        });
-      },
-    ],
-    [
-      1,
-      () =>
-        actions.push({
-          kind: 'auroraBeta',
-          climbUuid: pick(EQ_CLIMBS),
-          link: `https://www.instagram.com/p/EqAurora${seed}V${++videos}/`,
-          createdAt: pick(['2020-01-01 00:00:00.000000', '2026-12-01 00:00:00.000000']),
-        }),
-    ],
-    [10, () => actions.push({ kind: 'wait', ms: pick(WAITS_MS) })],
-    [
-      2,
-      () => {
-        const userId = pick(climbers());
-        for (let index = 0; index < 8; index++) {
-          send(userId, { status: 'send' });
-          actions.push({ kind: 'wait', ms: 10_000 });
-        }
-      },
-    ],
-    [
-      3,
-      () => {
-        const userId = pick(climbers());
-        for (let index = 0; index < 4; index++) {
-          send(userId, { status: 'send', climbedAgoMs: (index + 1) * 5 * DAY_MS, dayPrecision: random() < 0.5 });
-        }
-      },
-    ],
-  ];
-  const totalWeight = draws.reduce((sum, [weight]) => sum + weight, 0);
-
-  while (actions.length < length - 2) {
-    let roll = random() * totalWeight;
-    const draw = draws.find(([weight]) => (roll -= weight) < 0) ?? draws[0];
-    draw[1]();
-    // A sender's account goes three quarters in, so later actions run without them.
-    if (actions.length >= Math.floor(length * 0.75) && !deletedUsers.has(EQ_USERS[4])) {
-      deleteAccount(EQ_USERS[4]);
-    }
-  }
-  // Every kind appears in every script, however the draws fell.
-  if (!actions.some((action) => action.kind === 'auroraBeta')) {
-    actions.push({
-      kind: 'auroraBeta',
-      climbUuid: pick(EQ_CLIMBS),
-      link: `https://www.instagram.com/p/EqAurora${seed}V${++videos}/`,
-      createdAt: '2020-01-01 00:00:00.000000',
-    });
-  }
-  // Climbs come back before the end, so the final ledger has rows on all four.
-  for (const climbUuid of hidden) {
-    actions.push({ kind: 'hide', climbUuid, hidden: false });
-  }
-  for (const climbUuid of drafts) {
-    if (!deletedUsers.has(EQ_SETTER_OF[climbUuid])) {
-      actions.push({ kind: 'draft', climbUuid, isDraft: false });
-    }
-  }
-  deleteAccount(EQ_USERS[2]);
-  return actions;
 }

@@ -25,7 +25,8 @@ vi.mock('../apply', async (importOriginal) =>
 
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { failureInjection, resetFailureInjection } from './failure-injection';
-import { createScriptRunner, seededScript, type ScriptAction } from './scripted/actions';
+import { createScriptRunner, type ScriptAction } from './scripted/actions';
+import { seededScript } from './scripted/seeded-script';
 import {
   assertRebuildEquivalence,
   EQ_CLIMBS,
@@ -42,9 +43,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const SCRIPT_SEED = 8409;
 const TIMEOUT_MS = 600_000;
 
-/** Both senders vest: sends on four setters' climbs, the last starred. */
+/** Both senders send every setter's climb, so every setter has two ranked senders. */
 const bothSendersEarn: ScriptAction[] = [
-  { kind: 'wait', ms: 5 * DAY_MS },
+  { kind: 'wait', ms: DAY_MS },
   ...[SENDER, LATE_SENDER].flatMap((userId) =>
     [CLIMB_ONE, CLIMB_TWO, CLIMB_THREE, CLIMB_FOUR].map((climbUuid, index): ScriptAction => ({
       kind: 'send',
@@ -95,14 +96,14 @@ describe('contribution points rebuild equals incremental: account deletion', () 
       });
       expect(await liveEarners()).toEqual([...EQ_USERS].sort());
 
-      // The sender's rating and first-beta rows go with them; the setters' rows
-      // they caused are taken back, and first beta passes to the next video.
+      // The setters' rows the sender caused are taken back. Their video stays
+      // as an unattributed row, which still holds "first": the next video
+      // stays an alternative.
       await runner.run({ kind: 'deleteAccount', userId: SENDER });
       const afterSender = await snapshotLedger();
       expect(afterSender.live.some((row) => String(row.sourceId).endsWith(`:${SENDER}`))).toBe(false);
-      expect(afterSender.live.filter((row) => row.kind === 'help_first_beta').map((row) => row.userId)).toEqual([
-        LATE_SENDER,
-      ]);
+      const betaKinds = afterSender.live.filter((row) => String(row.kind).startsWith('help_beta_'));
+      expect(betaKinds.map((row) => [row.userId, row.kind])).toEqual([[LATE_SENDER, 'help_beta_alternative']]);
 
       // A setter's account goes: their rows go too, and the late sender is left with three setters.
       await runner.run({ kind: 'deleteAccount', userId: SETTER_ONE });
@@ -117,7 +118,7 @@ describe('contribution points rebuild equals incremental: account deletion', () 
     async () => {
       const script = seededScript(SCRIPT_SEED);
       expect(script.length).toBeGreaterThanOrEqual(195);
-      expect(new Set(script.map((action) => action.kind)).size).toBe(12);
+      expect(new Set(script.map((action) => action.kind)).size).toBe(15);
       const plainRunner = createScriptRunner();
       for (const [index, action] of script.entries()) {
         await plainRunner.run(action);

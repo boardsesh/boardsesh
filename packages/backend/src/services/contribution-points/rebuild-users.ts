@@ -1,30 +1,32 @@
 /**
  * The keyset pages a full rebuild (and its dry run) walks.
  *
- * A rebuild replans every climber whole: their sends (setting rows they
- * cause), their ratings and their first beta (rows they earn). So the climbers
- * to visit are everyone who could have a desired row, plus everyone who holds
- * a live row that may have to go:
- * - every climber with a native send (facts, or live ticks in a dry run);
+ * A rebuild replans every climber whole, as an earner (rebuild-scopes.ts).
+ * So the climbers to visit are everyone who could earn a row, plus everyone
+ * who holds or is named by a row that may have to go:
+ * - every climber with a fact: a native tick of any status (facts, or live
+ *   ticks through the same filter in a dry run). Climbing and rating rows;
+ * - every Boardsesh author: setting rows, earned when others send their climbs;
  * - every poster of a beta row;
+ * - every earner of a live row of any kind;
  * - every actor any row still names, live or revoked, so the plan phase
- *   sees each closed account a row names and anonymises it (plan 5.5);
- * - every earner of a live rating or first-beta row.
+ *   sees each closed account a row names and anonymises it (plan 5.5).
  * Each arm reads its own index past the position and stops after one page, so
- * a page costs four short index scans whatever the table sizes.
+ * a page costs five short index scans whatever the table sizes.
  */
-import { and, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, gt, isNotNull, isNull, sql, type SQL } from 'drizzle-orm';
 import { union, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import {
   boardBetaLinks,
+  boardClimbs,
   boardseshTicks,
   contributionPoints,
   contributionTickFacts,
   contributionTotals,
 } from '@boardsesh/db/schema';
 import type { FeedTransaction } from '../logbook-feed';
-import { RATING_KINDS } from './apply';
-import { nativeSendFilter, type TickSourceName } from './tick-sources';
+import { contributionFactFilter } from './fact-selection';
+import type { TickSourceName } from './tick-sources';
 
 /** One arm: the distinct ids in `column` past `after`, in order, at most `limit`. */
 function idArm(
@@ -54,21 +56,16 @@ export async function nextRebuildUserPage(
   ticksFrom: TickSourceName = 'facts',
 ): Promise<string[]> {
   const ledger = contributionPoints;
-  const senders =
+  const climbers =
     ticksFrom === 'facts'
       ? idArm(transaction, contributionTickFacts.userId, after, limit, undefined)
-      : idArm(transaction, boardseshTicks.userId, after, limit, nativeSendFilter());
+      : idArm(transaction, boardseshTicks.userId, after, limit, contributionFactFilter());
   const rows = await union(
-    senders,
+    climbers,
+    idArm(transaction, boardClimbs.userId, after, limit, isNotNull(boardClimbs.userId)),
     idArm(transaction, boardBetaLinks.createdByUserId, after, limit, undefined),
+    idArm(transaction, ledger.userId, after, limit, isNull(ledger.revokedAt)),
     idArm(transaction, ledger.actorId, after, limit, undefined),
-    idArm(
-      transaction,
-      ledger.userId,
-      after,
-      limit,
-      and(inArray(ledger.kind, [...RATING_KINDS, 'help_first_beta']), isNull(ledger.revokedAt)),
-    ),
   )
     .orderBy(sql`user_id`)
     .limit(limit);

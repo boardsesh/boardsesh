@@ -4,10 +4,11 @@
  * built is the one a rebuild from source data builds.
  *
  * The world: six climbers, the first four each the setter of one Boardsesh
- * climb. Five accounts open on 1 January 2026; `eq-u6` opens on 20 February,
- * so its first sends in early March fall inside the 14-day age gate. Server
- * time is the test clock (`saveTick` stamps `created_at` from `Date`), so a
- * script can cross days and months without waiting.
+ * climb, ten more climbers (the crowd) for the rank-10 boundaries, and 31
+ * more climbs by the fourth setter for the weekly caps. Every account opens
+ * on 1 January 2026. Server time is the test clock (`saveTick` stamps
+ * `created_at` from `Date`), so a script can cross days and weeks without
+ * waiting.
  *
  * `assertRebuildEquivalence` checks, in order:
  * 1. the unscoped planners over every fact want exactly the live rows;
@@ -20,24 +21,37 @@ import { expect, vi } from 'vite-plus/test';
 import { asc, inArray, isNull, sql } from 'drizzle-orm';
 import {
   boardBetaLinks,
+  boardClimbGrades,
   boardClimbs,
   boardseshTicks,
   contentPrivacy,
   contributionDirty,
   contributionOverrides,
   contributionPoints,
+  contributionSendBlockers,
   contributionState,
   contributionTickFacts,
   contributionTotals,
   users,
 } from '@boardsesh/db/schema';
-import { planFirstBetaRows, planRatingRows, planSettingRows, type DesiredRow } from '@boardsesh/contribution-points';
+import {
+  isSend,
+  planBetaRows,
+  planClimbingRows,
+  planRatingRows,
+  planSettingRows,
+  type DesiredRow,
+} from '@boardsesh/contribution-points';
 import { db, type Database } from '../../../db/client';
 import { waitForLogbookFeedHorizon } from '../../../__tests__/logbook-feed-horizon';
+import { createBetaReader } from '../beta-reader';
+import { uniqueRefs, uniqueTicks } from '../closures';
 import { createFactReader } from '../fact-reader';
+import { createGradeReader } from '../grade-reader';
 import { readContributionRebuild, startContributionRebuild } from '../rebuild';
 import { runContributionPoints, type ContributionRunSummary } from '../worker';
 import { INJECTED_FAILURE } from './failure-injection';
+import { nameTestGrades } from './fixtures';
 
 export const EQ_BOARD = 'kilter';
 export const EQ_USERS = ['eq-u1', 'eq-u2', 'eq-u3', 'eq-u4', 'eq-u5', 'eq-u6'] as const;
@@ -45,7 +59,13 @@ export const EQ_CLIMBS = ['eq-climb-1', 'eq-climb-2', 'eq-climb-3', 'eq-climb-4'
 export const EQ_SETTER_OF: Readonly<Record<string, string>> = Object.fromEntries(
   EQ_CLIMBS.map((climbUuid, index) => [climbUuid, EQ_USERS[index]]),
 );
-export const EQ_LATE_ACCOUNT = 'eq-u6';
+/** Ten more climbers, so a script can reach the tenth rater or sender of a climb. */
+export const EQ_CROWD = Array.from({ length: 10 }, (_, index) => `eq-crowd-${index + 1}`);
+/** 31 more climbs, all the fourth setter's, so one climber can pass the 30-a-week caps. */
+export const EQ_CAP_CLIMBS = Array.from({ length: 31 }, (_, index) => `eq-cap-${String(index + 1).padStart(2, '0')}`);
+const ALL_USERS = [...EQ_USERS, ...EQ_CROWD];
+const ALL_CLIMBS = [...EQ_CLIMBS, ...EQ_CAP_CLIMBS];
+/** A Monday, so a script's first week starts with it. */
 export const SCRIPT_START = new Date('2026-03-02T09:00:00Z');
 
 const COMPARED_COLUMNS = [
@@ -59,6 +79,7 @@ const COMPARED_COLUMNS = [
   'gymId',
   'climbUuid',
   'tickUuid',
+  'bucket',
   'configVersion',
 ] as const;
 
@@ -100,37 +121,39 @@ export function advanceClock(milliseconds: number): void {
 
 /** Fresh accounts and climbs, nothing else of theirs, and a worker that replans from the first change. */
 export async function resetEquivalenceWorld(): Promise<void> {
-  await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, [...EQ_USERS]));
-  await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...EQ_CLIMBS]));
-  await db.delete(contentPrivacy).where(inArray(contentPrivacy.ownerId, [...EQ_USERS]));
+  await db.delete(boardseshTicks).where(inArray(boardseshTicks.userId, ALL_USERS));
+  await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, ALL_CLIMBS));
+  await db.delete(boardClimbGrades).where(inArray(boardClimbGrades.climbUuid, ALL_CLIMBS));
+  await db.delete(contentPrivacy).where(inArray(contentPrivacy.ownerId, ALL_USERS));
   for (const table of [
     contributionPoints,
     contributionTotals,
     contributionTickFacts,
+    contributionSendBlockers,
     contributionDirty,
     contributionState,
     contributionOverrides,
   ]) {
     await db.delete(table);
   }
-  await db.delete(users).where(inArray(users.id, [...EQ_USERS]));
+  await db.delete(users).where(inArray(users.id, ALL_USERS));
   await db.insert(users).values(
-    EQ_USERS.map((userId) => ({
+    ALL_USERS.map((userId) => ({
       id: userId,
       email: `${userId}@test.com`,
       name: userId,
-      createdAt: new Date(userId === EQ_LATE_ACCOUNT ? '2026-02-20T00:00:00Z' : '2026-01-01T00:00:00Z'),
+      createdAt: new Date('2026-01-01T00:00:00Z'),
       updatedAt: new Date('2026-01-01T00:00:00Z'),
     })),
   );
-  await db.delete(boardClimbs).where(inArray(boardClimbs.uuid, [...EQ_CLIMBS]));
+  await db.delete(boardClimbs).where(inArray(boardClimbs.uuid, ALL_CLIMBS));
   await db.insert(boardClimbs).values(
-    EQ_CLIMBS.map((climbUuid) => ({
+    ALL_CLIMBS.map((climbUuid) => ({
       uuid: climbUuid,
       boardType: EQ_BOARD,
       layoutId: 1,
-      userId: EQ_SETTER_OF[climbUuid],
-      setterUsername: EQ_SETTER_OF[climbUuid],
+      userId: EQ_SETTER_OF[climbUuid] ?? EQ_USERS[3],
+      setterUsername: EQ_SETTER_OF[climbUuid] ?? EQ_USERS[3],
       name: climbUuid,
       frames: 'p1r12',
       angle: 40,
@@ -139,6 +162,8 @@ export async function resetEquivalenceWorld(): Promise<void> {
       publishedAt: '2026-01-02T00:00:00.000Z',
     })),
   );
+  // The strength grades a script sets (90 is V6, 96 is V10) need their names on the board.
+  await nameTestGrades(EQ_BOARD);
   await runWorker();
   await db.update(contributionState).set({ rebuildCursor: null });
 }
@@ -186,8 +211,11 @@ export async function snapshotLedger(): Promise<LedgerSnapshot> {
     totals: Object.fromEntries(
       totals
         // A totals row the worker zeroed and a missing one say the same thing.
-        .filter((row) => row.lifetimePoints !== 0 || row.helpPoints !== 0 || row.settingPoints !== 0)
-        .map((row) => [row.userId, [row.lifetimePoints, row.settingPoints, row.helpPoints, row.communityPoints]]),
+        .filter((row) => row.lifetimePoints !== 0)
+        .map((row) => [
+          row.userId,
+          [row.lifetimePoints, row.climbingPoints, row.settingPoints, row.helpPoints, row.communityPoints],
+        ]),
     ),
   };
 }
@@ -199,18 +227,30 @@ async function plannedOverAllFacts(): Promise<ComparedRow[]> {
     const factUsers = await transaction
       .selectDistinct({ userId: contributionTickFacts.userId })
       .from(contributionTickFacts);
-    const ticks = await reader.ticksOfUsers(factUsers.map((row) => row.userId));
-    const climbRefs = EQ_CLIMBS.map((climbUuid) => ({ boardType: EQ_BOARD, climbUuid }));
-    const climbsByKey = await reader.climbs([...ticks, ...climbRefs]);
-    const betas = await reader.betasOnClimbs(climbRefs);
-    const setterIds = [...climbsByKey.values()].flatMap((climb) => (climb.setterId ? [climb.setterId] : []));
+    const climbRefs = ALL_CLIMBS.map((climbUuid) => ({ boardType: EQ_BOARD, climbUuid }));
+    const ticks = uniqueTicks(
+      await reader.ticksOfUsers(factUsers.map((row) => row.userId)),
+      await reader.blockersOnClimbs(climbRefs),
+    );
+    const sendAngles = uniqueRefs(
+      ticks
+        .filter(isSend)
+        .map((tick) => ({ boardType: tick.boardType, climbUuid: tick.canonicalClimbUuid, angle: tick.angle })),
+      (ref) => `${ref.boardType}:${ref.climbUuid}:${ref.angle}`,
+    );
     const facts = {
-      accounts: await reader.accounts([...EQ_USERS, ...setterIds]),
-      climbs: [...climbsByKey.values()],
+      climbs: [...(await reader.climbs(climbRefs)).values()],
       ticks,
+      grades: await createGradeReader(transaction).gradesAt(sendAngles),
       overrides: await reader.overrides(),
     };
-    const rows = [...planSettingRows(facts), ...planRatingRows(facts), ...planFirstBetaRows({ ...facts, betas })];
+    const betas = await createBetaReader(transaction).betasOnClimbs(climbRefs);
+    const rows = [
+      ...planClimbingRows(facts),
+      ...planRatingRows(facts),
+      ...planSettingRows(facts),
+      ...planBetaRows({ ...facts, betas }),
+    ];
     return sortCompared(rows.map(compared));
   });
 }
@@ -280,7 +320,7 @@ export async function assertRebuildEquivalence(
   expect(writes.flat().every((count) => count === 0)).toBe(true);
   expect(await snapshotLedger()).toEqual(incremental);
 
-  for (const table of [contributionPoints, contributionTotals, contributionTickFacts]) {
+  for (const table of [contributionPoints, contributionTotals, contributionTickFacts, contributionSendBlockers]) {
     await db.delete(table);
   }
   await rebuild(database);

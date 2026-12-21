@@ -1,171 +1,216 @@
 /**
- * Where the fact reader reads native sends from (#8409):
+ * Where a rebuild and its dry run read ticks from (#8409,
+ * `science-alignment.md` 8, PR 5):
  *
- * - `contribution_tick_facts` (`factTableTicks`), the worker's narrow copy.
- *   Every incremental page and the rebuild's plan phase read it.
- * - `boardsesh_ticks` itself (`liveTicks`), filtered to native flashes and
- *   sends and shaped like a fact. The dry run reads it on the read-only
- *   standby, where the facts table may still be partial and can't be written.
- *   It is the "lean design" of plan 5.2 and goes through the tick table's own
- *   indexes: `(user_id, board_type)`, `(climb_uuid, board_type)` and `uuid`.
+ * - `facts`: `contribution_tick_facts` and `contribution_send_blockers`, the
+ *   worker's copies (fact-reader.ts). The rebuild's plan phase reads them.
+ * - `ticks`: `boardsesh_ticks` itself, through the filters the copies are made
+ *   with (fact-selection.ts). The dry run reads it on the read-only standby,
+ *   where the copies may be empty or partial and can't be written.
  *
- * Both join the tick's `content_privacy` row for its audience and return
- * times as instants: the facts store timestamptz, and the naive tick times are
- * read `AT TIME ZONE 'UTC'`, never by an implicit cast in the session TimeZone.
+ * The live reader keeps the fact reader's other reads (climbs, accounts,
+ * vetoes) and replaces its tick reads. It never filters on the resolved
+ * canonical climb in SQL, which no index serves: it lists each canonical
+ * climb's members (`climbMembers`), reads the ticks on them through
+ * `boardsesh_ticks_climb_idx`, resolves each row's canonical climb and keeps
+ * exact matches, as the blocker sync does (send-blockers.ts). Per-climber
+ * reads go through `boardsesh_ticks_user_board_idx`.
+ *
+ * Both readers come wrapped for planning a climber whole (`planningReader`):
+ * the closures ask for one climber's weeks, and a rebuild wants every week,
+ * so a climber's ticks are read once by climber instead of as one range per
+ * week, and a setter's climbs are every climb they authored.
  */
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
-import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { and, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { boardClimbs, boardseshTicks, contentPrivacy, contributionTickFacts } from '@boardsesh/db/schema';
-import type { ContentAudience, TickFact, TickTimePrecision } from '@boardsesh/contribution-points';
+import { isoWeek, type TickFact } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
-
-/** The columns a reader filters on, so one condition builder serves both sources. */
-export type TickColumns = {
-  tickUuid: AnyPgColumn;
-  userId: AnyPgColumn;
-  boardType: AnyPgColumn;
-  climbUuid: AnyPgColumn;
-  angle: AnyPgColumn;
-  quality: AnyPgColumn;
-};
-
-export type TickSource = {
-  columns: TickColumns;
-  read(where: SQL | undefined): Promise<TickFact[]>;
-};
+import { canonicalClimbsOf, climbMembers } from './canonical-climb';
+import { uniqueRefs } from './closures';
+import {
+  canonicalRefOf,
+  climbAngleKeyOf,
+  climberClimbKeyOf,
+  climbKeyOf,
+  createFactReader,
+  unique,
+  type ClimbAngleRef,
+  type ClimberClimbRef,
+  type ClimbRef,
+  type FactReader,
+  type UserWeekRef,
+} from './fact-reader';
+import {
+  contributionFactFilter,
+  ownedAudience,
+  sendBlockerFilter,
+  tickCanonicalClimb,
+  tickClimbJoin,
+  tickInstant,
+} from './fact-selection';
 
 export type TickSourceName = 'facts' | 'ticks';
 
-const tickPrivacy = alias(contentPrivacy, 'contribution_tick_privacy');
+const ticks = boardseshTicks;
+const liveTickPrivacy = alias(contentPrivacy, 'contribution_live_tick_privacy');
 
-/** A row with no privacy row, or one owned by someone else, reads as `public`. */
-export function ownedAudience(
-  privacyOwnerId: string | null,
-  audience: ContentAudience | null,
-  ownerId: string | null,
-): ContentAudience {
-  if (ownerId === null) {
-    // `contentVisibilityCondition`: an ownerless item with any privacy row is a deny tombstone.
-    return audience === null ? 'public' : 'only_me';
-  }
-  return privacyOwnerId === ownerId && audience !== null ? audience : 'public';
-}
-
-type TickRow = Omit<TickFact, 'origin' | 'audience' | 'precision'> & {
-  precision: TickTimePrecision | undefined;
-  privacyOwnerId: string | null;
-  audience: ContentAudience | null;
-};
-
-function toTickFact({ privacyOwnerId, audience, precision, ...tick }: TickRow): TickFact {
+/** The columns a fact and a blocker share, each tick's canonical climb resolved. */
+function sharedColumns() {
   return {
-    ...tick,
-    origin: 'native',
-    precision: precision ?? null,
-    audience: ownedAudience(privacyOwnerId, audience, tick.userId),
-  };
-}
-
-export function factTableTicks(transaction: FeedTransaction): TickSource {
-  const facts = contributionTickFacts;
-  return {
-    columns: facts,
-    async read(where) {
-      const rows = await transaction
-        .select({
-          tickUuid: facts.tickUuid,
-          userId: facts.userId,
-          boardType: facts.boardType,
-          climbUuid: facts.climbUuid,
-          layoutId: facts.layoutId,
-          boardId: facts.boardId,
-          gymId: facts.gymId,
-          angle: facts.angle,
-          status: facts.status,
-          quality: facts.quality,
-          createdAt: facts.createdAt,
-          climbedAt: facts.climbedAt,
-          precision: facts.timePrecision,
-          privacyOwnerId: tickPrivacy.ownerId,
-          audience: tickPrivacy.audience,
-        })
-        .from(facts)
-        .leftJoin(tickPrivacy, and(eq(tickPrivacy.entityType, 'tick'), eq(tickPrivacy.entityId, facts.tickUuid)))
-        .where(where);
-      return rows.map(toTickFact);
-    },
-  };
-}
-
-/** The filter that makes a tick a fact: a native flash or send. */
-export function nativeSendFilter(): SQL | undefined {
-  return and(eq(boardseshTicks.origin, 'native'), inArray(boardseshTicks.status, ['flash', 'send']));
-}
-
-/**
- * A tick projected onto the fact columns, keyed as `contribution_tick_facts`
- * names them. The facts upsert (tick-facts.ts) inserts exactly this selection
- * and `liveTicks` reads it, so the dry run and the facts can't drift apart.
- * The naive UTC times are read `AT TIME ZONE 'UTC'`, and `layout_id` comes
- * from the climb: join it with `tickClimbJoin`.
- */
-export function tickFactSelection() {
-  const ticks = boardseshTicks;
-  return {
+    tickId: sql<number>`${ticks.id}`.mapWith(Number),
     tickUuid: ticks.uuid,
     userId: ticks.userId,
     boardType: ticks.boardType,
-    layoutId: boardClimbs.layoutId,
-    boardId: ticks.reportingBoardId,
-    gymId: ticks.reportingGymId,
     climbUuid: ticks.climbUuid,
+    canonicalClimbUuid: tickCanonicalClimb(),
     angle: ticks.angle,
     status: ticks.status,
-    quality: ticks.quality,
-    createdAt: sql<Date>`${ticks.createdAt} AT TIME ZONE 'UTC'`
-      .mapWith(contributionTickFacts.createdAt)
-      .as('created_at'),
-    climbedAt: sql<Date>`${ticks.climbedAt} AT TIME ZONE 'UTC'`
-      .mapWith(contributionTickFacts.climbedAt)
-      .as('climbed_at'),
-    timePrecision: ticks.reportingTimePrecision,
+    createdAt: tickInstant(ticks.createdAt).mapWith(contributionTickFacts.createdAt),
+    climbedAt: tickInstant(ticks.climbedAt).mapWith(contributionTickFacts.climbedAt),
   };
 }
 
-/** The left join that gives `tickFactSelection` its climb's layout. */
-export function tickClimbJoin(): SQL | undefined {
-  return and(eq(boardClimbs.uuid, boardseshTicks.climbUuid), eq(boardClimbs.boardType, boardseshTicks.boardType));
+/** A setter's climbs that are their own canonical climb: every climb a setting row can sit on. */
+export async function authoredClimbsOf(transaction: FeedTransaction, setterIds: readonly string[]) {
+  if (setterIds.length === 0) {
+    return [];
+  }
+  const authored = await transaction
+    .select({ boardType: boardClimbs.boardType, climbUuid: boardClimbs.uuid, setterId: boardClimbs.userId })
+    .from(boardClimbs)
+    .where(inArray(boardClimbs.userId, unique(setterIds)));
+  const canonical = await canonicalClimbsOf(transaction, authored);
+  return authored.filter((climb) => canonical.get(climbKeyOf(climb)) === climb.climbUuid);
 }
 
-export function liveTicks(transaction: FeedTransaction): TickSource {
-  const ticks = boardseshTicks;
+/** The ticks among these logged (server time) in one of the climbers' wanted weeks. */
+function inWeeks(refs: readonly UserWeekRef[], climberTicks: readonly TickFact[]): TickFact[] {
+  const wanted = new Set(refs.map((ref) => `${ref.userId}\u0000${ref.week}`));
+  return climberTicks.filter((tick) => wanted.has(`${tick.userId}\u0000${isoWeek(tick.createdAt)}`));
+}
+
+/** The fact reader over `boardsesh_ticks`, for the dry run. */
+export function liveTickReader(transaction: FeedTransaction): FactReader {
+  async function readFacts(where: SQL | undefined): Promise<TickFact[]> {
+    const rows = await transaction
+      .select({
+        ...sharedColumns(),
+        layoutId: boardClimbs.layoutId,
+        boardId: ticks.reportingBoardId,
+        gymId: ticks.reportingGymId,
+        quality: ticks.quality,
+        difficulty: ticks.difficulty,
+        privacyOwnerId: liveTickPrivacy.ownerId,
+        audience: liveTickPrivacy.audience,
+      })
+      .from(ticks)
+      .leftJoin(boardClimbs, tickClimbJoin())
+      .leftJoin(liveTickPrivacy, and(eq(liveTickPrivacy.entityType, 'tick'), eq(liveTickPrivacy.entityId, ticks.uuid)))
+      .where(and(contributionFactFilter(), where));
+    return rows.map(({ privacyOwnerId, audience, ...tick }) => ({
+      ...tick,
+      origin: 'native',
+      audience: ownedAudience(privacyOwnerId, audience, tick.userId),
+    }));
+  }
+
+  /** Imported sends as blockers; they never earn, so their place, opinions and audience are never read. */
+  async function readBlockers(where: SQL | undefined): Promise<TickFact[]> {
+    const rows = await transaction
+      .select({ ...sharedColumns(), origin: ticks.origin })
+      .from(ticks)
+      .where(and(sendBlockerFilter(), where));
+    return rows.map((row) => ({
+      ...row,
+      layoutId: null,
+      boardId: null,
+      gymId: null,
+      quality: null,
+      difficulty: null,
+      audience: 'public',
+    }));
+  }
+
+  /** Ticks on any member of the canonical climbs, kept only where they resolve to one of them. */
+  async function onClimbs(
+    read: (where: SQL | undefined) => Promise<TickFact[]>,
+    refs: readonly ClimbRef[],
+    where?: SQL,
+  ): Promise<TickFact[]> {
+    if (refs.length === 0) {
+      return [];
+    }
+    const members = await climbMembers(transaction, uniqueRefs(refs, climbKeyOf));
+    const wanted = new Set(refs.map(climbKeyOf));
+    const rows = await read(
+      and(
+        inArray(ticks.boardType, unique(refs.map((ref) => ref.boardType))),
+        inArray(ticks.climbUuid, unique([...members.values()].flat())),
+        where,
+      ),
+    );
+    return rows.filter((tick) => wanted.has(climbKeyOf(canonicalRefOf(tick))));
+  }
+
+  async function ofClimbers(read: (where: SQL | undefined) => Promise<TickFact[]>, refs: readonly ClimberClimbRef[]) {
+    const wanted = new Set(refs.map(climberClimbKeyOf));
+    const rows = await onClimbs(read, refs, inArray(ticks.userId, unique(refs.map((ref) => ref.userId))));
+    return rows.filter((tick) => wanted.has(climberClimbKeyOf({ ...canonicalRefOf(tick), userId: tick.userId })));
+  }
+
+  async function ticksOfUsers(userIds: readonly string[]): Promise<TickFact[]> {
+    return userIds.length === 0 ? [] : readFacts(inArray(ticks.userId, unique(userIds)));
+  }
+
+  async function ticksOnClimbs(refs: readonly ClimbRef[]): Promise<TickFact[]> {
+    return onClimbs(readFacts, refs);
+  }
+
   return {
-    columns: {
-      tickUuid: ticks.uuid,
-      userId: ticks.userId,
-      boardType: ticks.boardType,
-      climbUuid: ticks.climbUuid,
-      angle: ticks.angle,
-      quality: ticks.quality,
+    ...createFactReader(transaction),
+    ticksOfUsers,
+    ticksOnClimbs,
+    ticksOfClimbers: (refs) => ofClimbers(readFacts, refs),
+    async ticksOnClimbPage(ref, afterTickUuid, limit) {
+      // Byte order, as the facts walk pages (fact-selection.ts `inUuidOrder`).
+      const climbTicks = await ticksOnClimbs([ref]);
+      return climbTicks
+        .filter((tick) => afterTickUuid === null || tick.tickUuid > afterTickUuid)
+        .sort((left, right) => (left.tickUuid < right.tickUuid ? -1 : 1))
+        .slice(0, limit);
     },
-    async read(where) {
-      const { timePrecision, ...factColumns } = tickFactSelection();
-      const rows = await transaction
-        .select({
-          ...factColumns,
-          precision: timePrecision,
-          privacyOwnerId: tickPrivacy.ownerId,
-          audience: tickPrivacy.audience,
-        })
-        .from(ticks)
-        .leftJoin(boardClimbs, tickClimbJoin())
-        .leftJoin(tickPrivacy, and(eq(tickPrivacy.entityType, 'tick'), eq(tickPrivacy.entityId, ticks.uuid)))
-        .where(and(nativeSendFilter(), where));
-      return rows.map(toTickFact);
+    async ratedTicksAtClimbAngles(refs: readonly ClimbAngleRef[]) {
+      const wanted = new Set(refs.map(climbAngleKeyOf));
+      const rated = await onClimbs(
+        readFacts,
+        refs,
+        and(
+          inArray(ticks.angle, unique(refs.map((ref) => ref.angle))),
+          or(isNotNull(ticks.quality), isNotNull(ticks.difficulty)),
+        ),
+      );
+      return rated.filter((tick) => wanted.has(climbAngleKeyOf({ ...canonicalRefOf(tick), angle: tick.angle })));
     },
+    ticksInUserWeeks: async (refs) => inWeeks(refs, await ticksOfUsers(unique(refs.map((ref) => ref.userId)))),
+    ticksByUuid: async (tickUuids) => (tickUuids.length === 0 ? [] : readFacts(inArray(ticks.uuid, unique(tickUuids)))),
+    blockersOfClimbers: (refs) => ofClimbers(readBlockers, refs),
+    blockersOnClimbs: (refs) => onClimbs(readBlockers, refs),
+    authoredClimbsInWeeks: (refs) => authoredClimbsOf(transaction, unique(refs.map((ref) => ref.userId))),
   };
 }
 
-export function tickSource(transaction: FeedTransaction, name: TickSourceName): TickSource {
-  return name === 'facts' ? factTableTicks(transaction) : liveTicks(transaction);
+/**
+ * A reader for planning climbers whole: each climber's weeks are read as all
+ * their ticks, and a setter's climbs as all they authored. A closure may then
+ * hold more than its buckets need; the planner's scope drops what it would
+ * produce outside them, so the rows are the same.
+ */
+export function planningReader(transaction: FeedTransaction, source: TickSourceName): FactReader {
+  const base = source === 'facts' ? createFactReader(transaction) : liveTickReader(transaction);
+  return {
+    ...base,
+    ticksInUserWeeks: async (refs) => inWeeks(refs, await base.ticksOfUsers(unique(refs.map((ref) => ref.userId)))),
+    authoredClimbsInWeeks: (refs) => authoredClimbsOf(transaction, unique(refs.map((ref) => ref.userId))),
+  };
 }
