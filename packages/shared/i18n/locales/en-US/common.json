@@ -482,6 +482,8 @@
         "pendingMessage_other": "{{count}} changes haven't synced yet. We'll try to send them first, and anything left over is dropped.",
         "failedMessage_one": "1 change couldn't sync, and signing out deletes it. Cancel and hit Retry sync first if you want to keep it.",
         "failedMessage_other": "{{count}} changes couldn't sync, and signing out deletes them. Cancel and hit Retry sync first if you want to keep them.",
+        "compTapsMessage_one": "1 comp tap hasn't sent yet. It stays on this phone and sends when you sign back in with this account.",
+        "compTapsMessage_other": "{{count}} comp taps haven't sent yet. They stay on this phone and send when you sign back in with this account.",
         "confirm": "Sign out",
         "cancel": "Cancel",
         "downgradeMessage": "This phone is waiting on an app update before it can open your offline data. If someone else signs in here before that update, any sends still waiting to sync on this phone are lost.",

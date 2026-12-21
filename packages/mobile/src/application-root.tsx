@@ -94,12 +94,7 @@ import { KeychainNamespaceMigration } from './components/KeychainNamespaceMigrat
 import { OnboardingGate } from './components/onboarding/OnboardingGate';
 import { FirstConnectHost } from './components/onboarding/FirstConnectHost';
 import { AccessoryOnboardingTip } from './components/onboarding/AccessoryOnboardingTip';
-import { RestTimerRuntime } from './components/queue-control/RestTimerRuntime';
-import { IntegrationSessionSync } from './components/integrations/IntegrationSessionSync';
-import { WorkoutRunSessionSync } from './components/queue-control/WorkoutRunSessionSync';
-import { CrewHolderSuspicionSync } from './providers/crew-holder-suspicion';
-import { DriveModeWatcher } from './components/play-drawer/DriveModeWatcher';
-import { LastPickWatcher } from './components/queue-control/LastPickWatcher';
+import { QueueRuntimes } from './components/queue-control/QueueRuntimes';
 import { RootRestTimerPillHost } from './components/queue-control/RestTimerPillHost';
 import { FoldHingeObserver } from './components/navigation/FoldHingeObserver';
 import { OfflineDownloadPill } from './components/offline/OfflineDownloadPill';
@@ -708,25 +703,8 @@ function RootLayout() {
                                                             and re-renders only when the lock changes hands. */}
                                                                           <OfflineDownloadKeepAwake />
                                                                           <OwnedSprayWallsOfflinePin />
-                                                                          {/* Rest timer runtime (#5378): renders nothing, and mounts
-                                                            its queue/session subscriptions only once the flag is on
-                                                            AND a climber has armed the timer. Sits inside
-                                                            QueueProvider so it can advance the queue. */}
-                                                                          <RestTimerRuntime />
-                                                                          {/* Workout stages (#5379): renders nothing; follows the session
-                                                                            and drops the stage map when that session ends. */}
-                                                                          <WorkoutRunSessionSync />
-                                                                          <IntegrationSessionSync />
-                                                                          {/* A crewmate's hold presence hasn't confirmed yet (#7017): renders
-                                                                            nothing; asks the feed to confirm it, and lets it go in 10 s. */}
-                                                                          <CrewHolderSuspicionSync />
-                                                                          {/* Driving the wall (#7113): renders nothing; ends the drive
-                                                                            when the link drops, the session or board changes, or on sign-out. */}
-                                                                          <DriveModeWatcher />
-                                                                          {/* The climber's last pick (owner decision A): renders
-                                                                            nothing; ends it when the queue's current, the board
-                                                                            or the account changes. */}
-                                                                          <LastPickWatcher />
+                                                                          {/* Headless runtimes that need the queue and Bluetooth providers (QueueRuntimes.tsx). */}
+                                                                          <QueueRuntimes />
                                                                           {/* One-time tip floating above the tab bar / accessory bar,
                                                             mounted next to PersistentQueueBar so it watches climb
                                                             presence globally and overlays both the native (iOS 26) and

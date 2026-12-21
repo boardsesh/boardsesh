@@ -3,13 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
-import { artRowTextStart, type ArtSize } from '../art-slot';
+import { ROW_GUTTER, artRowTextStart, type ArtSize } from '../art-slot';
 import type { GroupedCellPosition } from './gym-page-view-model';
 
 type InsetGroupedCellProps = {
   position: GroupedCellPosition;
-  /** Where the hairline above a row starts: at the text after its art. */
-  separatorInset: ArtSize;
+  /** Where the hairline above a row starts: at the text after its art, or at the 16pt `gutter` for rows with no art. */
+  separatorInset: ArtSize | 'gutter';
   /** Space after the card's last row, before whatever follows it (a shelf's 28pt). */
   endGap?: number;
   children: ReactNode;
@@ -40,7 +40,13 @@ export const InsetGroupedCell = memo(function InsetGroupedCell({
     [variant, m3.elevation.level1, m3.outlineVariant, systemColors.secondaryBackground, systemColors.separator],
   );
   const separatorStyle = useMemo(
-    () => [styles.separator, { marginStart: artRowTextStart(separatorInset), backgroundColor: systemColors.separator }],
+    () => [
+      styles.separator,
+      {
+        marginStart: separatorInset === 'gutter' ? ROW_GUTTER : artRowTextStart(separatorInset),
+        backgroundColor: systemColors.separator,
+      },
+    ],
     [separatorInset, systemColors.separator],
   );
   const hasRowAbove = position === 'middle' || position === 'last';

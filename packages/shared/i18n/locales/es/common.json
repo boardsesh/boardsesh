@@ -757,6 +757,8 @@
         "pendingMessage_other": "{{count}} cambios siguen sin sincronizar. Intentaremos enviarlos primero; lo que quede se descarta.",
         "failedMessage_one": "1 cambio no se pudo sincronizar y al cerrar sesión se borra. Cancela y pulsa Reintentar sincronización primero si quieres conservarlo.",
         "failedMessage_other": "{{count}} cambios no se pudieron sincronizar y al cerrar sesión se borran. Cancela y pulsa Reintentar sincronización primero si quieres conservarlos.",
+        "compTapsMessage_one": "Hay 1 toque de la competición sin enviar. Se queda en este móvil y se envía cuando vuelvas a iniciar sesión con esta cuenta.",
+        "compTapsMessage_other": "Hay {{count}} toques de la competición sin enviar. Se quedan en este móvil y se envían cuando vuelvas a iniciar sesión con esta cuenta.",
         "confirm": "Cerrar sesión",
         "cancel": "Cancelar",
         "downgradeMessage": "Este teléfono espera una actualización de la app para poder abrir tus datos sin conexión. Si otra persona inicia sesión aquí antes de esa actualización, se pierden los encadenes que aún esperan sincronizarse en este teléfono.",

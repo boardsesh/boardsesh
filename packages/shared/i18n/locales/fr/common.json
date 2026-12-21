@@ -482,6 +482,8 @@
         "pendingMessage_other": "{{count}} modifications ne sont pas encore synchronisées. On essaie de les envoyer d'abord, et ce qui reste est supprimé.",
         "failedMessage_one": "1 modification n'a pas pu se synchroniser, et la déconnexion la supprime. Annule et lance Réessayer la synchronisation d'abord si tu veux la garder.",
         "failedMessage_other": "{{count}} modifications n'ont pas pu se synchroniser, et la déconnexion les supprime. Annule et lance Réessayer la synchronisation d'abord si tu veux les garder.",
+        "compTapsMessage_one": "1 touche de la compétition n'est pas encore envoyée. Elle reste sur ce téléphone et part quand tu te reconnectes avec ce compte.",
+        "compTapsMessage_other": "{{count}} touches de la compétition ne sont pas encore envoyées. Elles restent sur ce téléphone et partent quand tu te reconnectes avec ce compte.",
         "confirm": "Se déconnecter",
         "cancel": "Annuler",
         "downgradeMessage": "Ce téléphone attend une mise à jour de l'app pour pouvoir ouvrir tes données hors ligne. Si quelqu'un d'autre se connecte ici avant cette mise à jour, les croix encore en attente de synchronisation sur ce téléphone sont perdues.",
