@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { buildSchema, execute, parse, type GraphQLResolveInfo } from 'graphql';
+import { buildSchema, execute, isObjectType, Kind, parse, type GraphQLResolveInfo } from 'graphql';
 import { getTableColumns } from 'drizzle-orm';
 import { gyms } from '@boardsesh/db/schema';
 import {
@@ -10,6 +10,7 @@ import {
 import { typeDefs, type ConnectionContext, type SearchGymsInput } from '@boardsesh/shared-schema';
 import { validateOperation } from '../graphql/query-validation';
 import { socialGymQueries } from '../graphql/resolvers/social/gyms';
+import { selectedDirectoryFields } from '../graphql/resolvers/social/gym-directory';
 import { SYSTEM_BOARD_OWNER_ID } from '../graphql/resolvers/board-presence/shared';
 
 // Observe actual SQL submissions, not calls that build correlated subqueries.
@@ -210,5 +211,46 @@ describe('public gym directory SQL', () => {
       ([statement, params]) => statement.includes('from "gym_members"') && params.includes('viewer'),
     );
     expect(readsViewerMembership).toBe(true);
+  });
+});
+
+describe('directory field guard', () => {
+  // Fields that depend on who asks, or expose the owner. Selecting any one must
+  // send searchGyms down the per-gym enrichment, never the shared projection.
+  const viewerFields = [
+    'isFollowedByMe',
+    'isMember',
+    'myRole',
+    'canEdit',
+    'canGrantAccess',
+    'canClaim',
+    'canDelete',
+    'deleteBlocker',
+    'myPendingClaim',
+    'ownerId',
+    'ownerDisplayName',
+    'ownerAvatarUrl',
+  ];
+  const directoryFields = 'uuid slug name address latitude longitude isClaimed listingState boardSummaries __typename';
+  const selectionInfo = (gymFields: string) => {
+    const [operation] = parse(`{ searchGyms(input: {}) { gyms { ${gymFields} } } }`).definitions;
+    if (operation.kind !== Kind.OPERATION_DEFINITION) {
+      throw new Error('Expected an operation');
+    }
+    return { fieldNodes: operation.selectionSet.selections, fragments: {} } as unknown as GraphQLResolveInfo;
+  };
+
+  it('names fields the Gym type still has', () => {
+    const gymType = schema.getType('Gym');
+    const gymFieldNames = isObjectType(gymType) ? Object.keys(gymType.getFields()) : [];
+    expect(gymFieldNames).toEqual(expect.arrayContaining(viewerFields));
+  });
+
+  it('takes the batched projection for every directory field', () => {
+    expect(selectedDirectoryFields(selectionInfo(directoryFields))).not.toBeNull();
+  });
+
+  it.each(viewerFields)('enriches each gym when %s is selected', (field) => {
+    expect(selectedDirectoryFields(selectionInfo(`${directoryFields} ${field}`))).toBeNull();
   });
 });

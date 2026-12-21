@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import type * as GraphQLModule from 'graphql';
 import { expect, it, vi } from 'vite-plus/test';
-import { gyms, resourcePrivacy, userBoards, users } from '@boardsesh/db/schema';
+import { gymClaims, gymMembers, gyms, resourcePrivacy, userBoards, users } from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { schema } from '../graphql/index';
 import { privacyMutations } from '../graphql/resolvers/privacy';
@@ -63,7 +63,7 @@ async function makeGym() {
     expect(result.errors).toBeUndefined();
     return result.data?.searchGyms;
   };
-  return { uuid, ownerId, addBoard, search };
+  return { uuid, gymId: gym.id, ownerId, addBoard, search };
 }
 
 it('only counts publicly listed boards, including when selecting full gym fields', async () => {
@@ -116,36 +116,46 @@ it.each([false, true])(
   },
 );
 
-it('gives signed-in viewers, the gym owner included, the anonymous directory card', async () => {
-  const { uuid, ownerId, addBoard, search } = await makeGym();
-  await addBoard('kilter', 40);
-  await addBoard('kilter', 15, false);
-  await addBoard('moonboard', 25, true, true);
-  const resourceId = await addBoard('tension', 30);
-  await db.insert(resourcePrivacy).values({ kind: 'board', resourceId, ownerId, audience: 'only_me' });
+it.each(['CLIMBER_LISTED', 'RUN_BY_GYM'] as const)(
+  'gives signed-in viewers, gym staff included, the anonymous %s directory card',
+  async (listingState) => {
+    const { uuid, gymId, ownerId, addBoard, search } = await makeGym();
+    const editorId = randomUUID();
+    await db.insert(users).values({ id: editorId, email: editorId + '@example.com', name: 'Gym editor' });
+    await db.insert(gymMembers).values({ gymId, userId: editorId, role: 'editor' });
+    if (listingState === 'RUN_BY_GYM') {
+      await db.insert(gymClaims).values({ gymId, claimantUserId: ownerId, method: 'admin', status: 'approved' });
+    }
+    await addBoard('kilter', 40);
+    await addBoard('kilter', 15, false);
+    await addBoard('moonboard', 25, true, true);
+    await addBoard('tension', 20, false, false, editorId);
+    const resourceId = await addBoard('tension', 30);
+    await db.insert(resourcePrivacy).values({ kind: 'board', resourceId, ownerId, audience: 'only_me' });
 
-  // Every DIRECTORY_FIELDS entry: these selections take the batched projection.
-  const directoryFields = 'slug name address latitude longitude isClaimed listingState __typename';
-  type DirectoryPage = { totalCount: number; gyms: Record<string, unknown>[] };
-  const anonymous = (await search({}, directoryFields)) as DirectoryPage;
-  expect(anonymous.gyms).toEqual([
-    expect.objectContaining({
-      uuid,
-      isClaimed: true,
-      listingState: 'CLIMBER_LISTED',
-      boardSummaries: [{ boardType: 'kilter', angle: 40 }],
-    }),
-  ]);
+    // Every DIRECTORY_FIELDS entry: these selections take the batched projection.
+    const directoryFields = 'slug name address latitude longitude isClaimed listingState __typename';
+    type DirectoryPage = { totalCount: number; gyms: Record<string, unknown>[] };
+    const anonymous = (await search({}, directoryFields)) as DirectoryPage;
+    expect(anonymous.gyms).toEqual([
+      expect.objectContaining({
+        uuid,
+        isClaimed: true,
+        listingState,
+        boardSummaries: [{ boardType: 'kilter', angle: 40 }],
+      }),
+    ]);
 
-  for (const viewerId of [ownerId, randomUUID()]) {
-    expect(await search({}, directoryFields, viewerId)).toEqual(anonymous);
-    // canEdit forces the per-gym enrichment; its directory fields must agree.
-    expect(await search({}, `${directoryFields} canEdit`, viewerId)).toEqual({
-      totalCount: 1,
-      gyms: [{ ...anonymous.gyms[0], canEdit: viewerId === ownerId }],
-    });
-  }
-});
+    for (const viewerId of [ownerId, editorId, randomUUID()]) {
+      expect(await search({}, directoryFields, viewerId)).toEqual(anonymous);
+      // canEdit forces the per-gym enrichment; its directory fields must agree.
+      expect(await search({}, `${directoryFields} canEdit`, viewerId)).toEqual({
+        totalCount: 1,
+        gyms: [{ ...anonymous.gyms[0], canEdit: viewerId === ownerId || viewerId === editorId }],
+      });
+    }
+  },
+);
 
 it('keeps private boards out of filter matches and totals', async () => {
   const { ownerId, addBoard, search } = await makeGym();
