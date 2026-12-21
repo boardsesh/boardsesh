@@ -3,7 +3,9 @@ import {
   CONTRIBUTION_KIND_FAMILIES,
   CONTRIBUTION_KINDS,
   COMMUNITY_BUILDER,
+  COMMUNITY_BUILDER_KIND,
   countsTowardKarma,
+  isReferralKind,
   isContributionKind,
   kindFamilyOf,
   LIVE_CONTRIBUTION_KINDS,
@@ -85,9 +87,13 @@ describe('config', () => {
       setterEarlyPoints: 3,
       setterLaterPoints: 1,
       setterWeeklyCap: 50,
-      referralActivationPoints: 10,
-      referralRetentionPoints: 20,
-      referralMonthlyCap: 3,
+      // D12: the owner's taper replaces referralActivationPoints, referralRetentionPoints and referralMonthlyCap.
+      referralTiers: [
+        { fromPosition: 1, activationPoints: 10, retentionPoints: 20 },
+        { fromPosition: 4, activationPoints: 5, retentionPoints: 10 },
+        { fromPosition: 11, activationPoints: 2, retentionPoints: 5 },
+      ],
+      referralCohortCeiling: null,
     });
   });
 
@@ -104,8 +110,6 @@ describe('config', () => {
       help_beta_alternative: 10,
       setting_early: 3,
       setting_later: 1,
-      community_referral_activation: 10,
-      community_referral_retention: 20,
     };
     for (const [kind, points] of Object.entries(expected)) {
       expect(priceFor(kind as FlatPricedKind, NOON)).toEqual({ points, configVersion: 1 });
@@ -171,7 +175,12 @@ describe('kinds', () => {
     expect(parseWeekSourceId('kilter:climb')).toBeNull();
   });
 
-  it('Community builder completes at 3', () => {
+  it('Community builder completes at 3 live activation rows', () => {
     expect(COMMUNITY_BUILDER).toEqual({ key: 'communityBuilder', threshold: 3 });
+    expect(COMMUNITY_BUILDER_KIND).toBe('community_referral_activation');
+  });
+
+  it('referral kinds are the referral family', () => {
+    expect(LIVE_CONTRIBUTION_KINDS.filter(isReferralKind)).toEqual([...CONTRIBUTION_KIND_FAMILIES.referral]);
   });
 });

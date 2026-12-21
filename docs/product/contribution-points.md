@@ -30,7 +30,7 @@ The bucket is the ISO week (UTC) the row is capped in, read from server time.
 | `help_beta_alternative` | help | climb and video | 10 | every other earning video |
 | `setting_early` | setting | climb and sender | 3 | a sender ranked 1 to 10 on your climb |
 | `setting_later` | setting | climb and sender | 1 | a sender ranked 11 to 50 |
-| `community_referral_activation`, `community_referral_retention` | community | invitee | 10, 20 | reserved for #8934 |
+| `community_referral_activation`, `community_referral_retention` | community | invitee | 10, 20 by taper | an invitee you brought in started climbing (signup + 7 days), then came back (signup + 28 days) |
 
 A rating bundle is one rater, climb and angle. Up to 30 bundles a week earn,
 and a bundle takes a slot only when one of its fields earns. A poster earns at
@@ -40,13 +40,28 @@ remainder. The strength bonus is `min(5, floor(V / 2))` of the climb's current
 grade at that angle: a confirmed or provisional crowd grade, or on MoonBoard a
 real catalogue benchmark.
 
+Referral rows follow a taper over each signup-month cohort (deviation D12,
+owner override of 21 Dec 2026) instead of the model's cap of 3 invitees
+(`model.py:315-344`). The cohort is an inviter's referrals signed up in one
+UTC month. Invitees that activated, are not excluded or self-referrals, and
+whose activation is not vetoed are ranked by signup time, then referred id.
+Positions 1 to 3 earn 10 and 20, positions 4 to 10 earn 5 and 10, and every
+later position earns 2 and 5. A retention row keeps its invitee's position.
+A veto, an exclusion or a deleted invitee frees its position, so later
+invitees move up and their rows are superseded at the new price. The tail is
+open: there is no ceiling (owner decision 6). `referralCohortCeiling` and a
+last tier that pays 0 are both built, so bounding it is a new price version.
+The dry-run metric for D12 is the tier distribution.
+
 "Help" is the karma category: rating and beta rows count toward both the Rung
 and karma. Climbing, setting and community rows count toward the Rung only.
 
 Prices and caps live in `CONTRIBUTION_PRICE_VERSIONS` (`packages/shared/contribution-points/src/values.ts`).
 A retune appends a version with a start date. A row keeps the price of the
 version in force at its `earned_at` and stores that version in
-`config_version`, so a retune never reprices old rows. `earned_at` is always
+`config_version`, so a retune never reprices old rows. A referral row takes
+its tier and points from the version in force at the start of its signup
+month (`referralPriceFor`), so one cohort is never priced two ways. `earned_at` is always
 server time, never the climber's `climbed_at`.
 
 The level, "Rung", is a ladder over lifetime points of every category: 25, 60,
@@ -105,8 +120,8 @@ the referral floor is its section 4.4.
 | 10 | Verified video identity | Kept, for earning only | The model assumes usable, deduplicated video upstream. Unverified rows still block "first" |
 | 11 | Own native send needed for beta | Dropped | The model pays any attributed, listed video not by the setter. Filming a friend earns |
 | 12 | Referral: 3 help rows on 2 days | Dropped | Replaced by Codex's activation and retention signals (#8934) |
-| 13 | Referral: 5-signup vesting floor | Kept as a display floor only | Payout follows the model's cohort slots, which have no floor. Below 5 counted signups the points are hidden from everyone, the inviter included, and nothing is revoked (section 4.4) |
-| 14 | Referral: 10 a month | Replaced by 3 invitees per signup-month cohort | The model's referral cohort cap |
+| 13 | Referral: 5-signup vesting floor | Kept as a display floor only | Payout follows the cohort taper, which has no floor. Below 5 counted signups the points are hidden from everyone, the inviter included, and nothing is revoked (section 4.4) |
+| 14 | Referral: 10 a month | Replaced by a taper per signup-month cohort: 10 and 20, then 5 and 10 from the 4th invitee, then 2 and 5 from the 11th | The model's cap of 3 invitees, loosened by the owner (D12) |
 | 15 | Native only; `only_me` never earns; no drafts, hidden, unlisted or spray climbs | Kept, plus Kilter-detached ticks | The model's eligibility filter, and owner decision 6 |
 | 16 | Admin vetoes on (earner, kind, source) | Kept | Applied before the caps rank, so a veto frees one slot |
 | 17 | Server time for caps and `earned_at` | Kept | `climbed_at` only picks which tick counts |

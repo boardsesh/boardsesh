@@ -58,7 +58,7 @@ export const CONTRIBUTION_KINDS = {
   help_beta_alternative: { category: 'help', sourceType: 'beta', status: 'live' },
   setting_early: { category: 'setting', sourceType: 'climb_sender', status: 'live' },
   setting_later: { category: 'setting', sourceType: 'climb_sender', status: 'live' },
-  // Planned and written only once #8934 (referrals) is on main.
+  // Priced by taper position (`referralPriceFor`), never flat.
   community_referral_activation: { category: 'community', sourceType: 'referral', status: 'live' },
   community_referral_retention: { category: 'community', sourceType: 'referral', status: 'live' },
   // Earns only with independent usefulness corroboration, which no table holds yet.
@@ -104,6 +104,13 @@ export const CONTRIBUTION_KIND_FAMILIES = {
 
 export type ContributionKindFamily = keyof typeof CONTRIBUTION_KIND_FAMILIES;
 
+/** The two referral kinds, priced by the invitee's taper position (`referralPriceFor`). */
+export type ReferralKind = (typeof CONTRIBUTION_KIND_FAMILIES.referral)[number];
+
+export function isReferralKind(kind: ContributionKind): kind is ReferralKind {
+  return (CONTRIBUTION_KIND_FAMILIES.referral as readonly string[]).includes(kind);
+}
+
 export const LIVE_CONTRIBUTION_KINDS: readonly LiveContributionKind[] =
   Object.values(CONTRIBUTION_KIND_FAMILIES).flat();
 
@@ -120,8 +127,15 @@ export function kindFamilyOf(kind: ContributionKind): ContributionKindFamily | n
 /** The bucket of a row whose kind has no cap. Every live kind has one. */
 export const NO_BUCKET = 'none';
 
-/** The Community builder achievement on Codex's `/referrals` screen (`referral-contract.md` section 5). */
+/**
+ * The Community builder achievement on the `/referrals` screen. Its count is
+ * the inviter's invitees holding a live `COMMUNITY_BUILDER_KIND` row, which
+ * lands at signup + 7 days, not the dashboard's "Started" count.
+ */
 export const COMMUNITY_BUILDER = { key: 'communityBuilder', threshold: 3 } as const;
+
+/** The kind whose live rows Community builder counts, one per invitee. */
+export const COMMUNITY_BUILDER_KIND = 'community_referral_activation' satisfies ReferralKind;
 
 /** `source_id` of a `week` row: `week:YYYY-Www`. */
 export function weekSourceId(isoWeekLabel: string): string {

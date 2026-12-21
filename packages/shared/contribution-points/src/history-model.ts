@@ -6,7 +6,11 @@
  * Rules:
  * - Rows group by (period, climb, kind group, revoked, reason). The period is
  *   the server UTC day of `earned_at`; active-week rows group by the ISO
- *   week's Monday, referral rows by month only.
+ *   week's Monday. Referral rows are lifetime groups, period `'all'`, never a
+ *   month (owner decision 7): a month would split one signup cohort across
+ *   the history pages and show one invitee's month, beyond the totals the
+ *   invitee agreed to share. Lifetime groups come first, ahead of the newest
+ *   month.
  * - Own first sends, strength and ratings of one period share a group across
  *   climbs ("3 new sends"). Setting and beta rows group per climb.
  * - `superseded` rows never show; the live row replacing them does.
@@ -16,8 +20,8 @@
  * - A climb the viewer can't read (back in someone's drafts) is "A climb".
  * - Referral rows stay out below 5 counted signups (`showsReferrals`).
  */
-import { CONTRIBUTION_KIND_FAMILIES, kindFamilyOf, type ContributionKind, type LiveContributionKind } from './kinds';
-import { compareKeys, isoWeekMonday, utcDay, utcMonth } from './time';
+import { isReferralKind, kindFamilyOf, type ContributionKind, type LiveContributionKind } from './kinds';
+import { compareKeys, isoWeekMonday, utcDay } from './time';
 import type { ContributionRevokeReason } from './types';
 
 /** One ledger row as the history reader returns it for the signed-in earner. */
@@ -64,10 +68,14 @@ export type HistoryReason =
 /** A `contributions:row.*` key for the row's title. */
 export type HistoryCopyKey = `row.${HistoryKindGroup}` | 'row.unreadableClimb' | 'row.corrected';
 
-export type HistoryPeriodKind = 'day' | 'week' | 'month';
+/** `all`: a lifetime group (referral rows only), shown as "All time". */
+export type HistoryPeriodKind = 'day' | 'week' | 'all';
+
+/** The period of a lifetime group, and the `month` of its section. */
+export const LIFETIME_PERIOD = 'all';
 
 export type HistoryGroup = {
-  /** `YYYY-MM-DD` (the ISO week's Monday for active weeks), or `YYYY-MM` for referral groups. */
+  /** `YYYY-MM-DD` (the ISO week's Monday for active weeks), or `LIFETIME_PERIOD` for referral groups. */
   period: string;
   periodKind: HistoryPeriodKind;
   kindGroup: HistoryKindGroup;
@@ -86,9 +94,9 @@ export type HistoryGroup = {
 };
 
 export type HistorySection = {
-  /** `YYYY-MM`. */
+  /** `YYYY-MM`, or `LIFETIME_PERIOD` for the "All time" section of referral groups. */
   month: string;
-  /** Points of the month's live groups. */
+  /** Points of the section's live groups. */
   livePoints: number;
   groups: HistoryGroup[];
 };
@@ -159,11 +167,13 @@ function isOwnAction(kind: ContributionKind): boolean {
 
 /** The reason the earner sees. Another climber's choice collapses to `sendRemoved`. */
 export function historyReasonFor(kind: ContributionKind, stored: ContributionRevokeReason | null): HistoryReason {
-  if ((CONTRIBUTION_KIND_FAMILIES.referral as readonly string[]).includes(kind)) {
+  if (isReferralKind(kind)) {
     return 'inviteRemoved';
   }
   const ownAction = isOwnAction(kind);
   switch (stored) {
+    case 'invite_removed':
+      return 'inviteRemoved';
     case 'send_removed':
       return 'sendRemoved';
     case 'send_deleted':
@@ -226,7 +236,8 @@ function finishGroup(accumulator: GroupAccumulator): HistoryGroup {
 
 function periodOf(kindGroup: HistoryKindGroup, earnedAt: Date): { period: string; periodKind: HistoryPeriodKind } {
   if (REFERRAL_GROUPS.has(kindGroup)) {
-    return { period: utcMonth(earnedAt), periodKind: 'month' };
+    // Never `earned_at`: it is signup + 7 or + 28 days and would date the invitee.
+    return { period: LIFETIME_PERIOD, periodKind: 'all' };
   }
   if (kindGroup === 'activeWeek') {
     return { period: utcDay(isoWeekMonday(earnedAt)), periodKind: 'week' };
@@ -300,19 +311,24 @@ function climbSortKey(group: HistoryGroup): string {
   return group.climb ? `${group.climb.boardType}:${group.climb.climbUuid}` : UNREADABLE_CLIMB_KEY;
 }
 
+/** The section a group belongs to: its `YYYY-MM`, or `LIFETIME_PERIOD`. */
+function sectionOf(group: Pick<HistoryGroup, 'period' | 'periodKind'>): string {
+  return group.periodKind === 'all' ? LIFETIME_PERIOD : group.period.slice(0, 7);
+}
+
 /**
- * Newest month first; a month's referral (month) groups after its day and week
- * groups; then newest period, kind group, climb, live before taken back, and
- * the shown reason. The GraphQL reader's keyset cursor pages in this order.
+ * Lifetime (referral) groups first; then newest month first; then newest
+ * period, kind group, climb, live before taken back, and the shown reason.
+ * The GraphQL reader's keyset cursor pages in this order.
  */
 function compareGroups(left: HistoryGroup, right: HistoryGroup): number {
-  const monthDelta = compareKeys(right.period.slice(0, 7), left.period.slice(0, 7));
+  const leftIsLifetime = left.periodKind === 'all';
+  if (leftIsLifetime !== (right.periodKind === 'all')) {
+    return leftIsLifetime ? -1 : 1;
+  }
+  const monthDelta = compareKeys(sectionOf(right), sectionOf(left));
   if (monthDelta !== 0) {
     return monthDelta;
-  }
-  const leftIsMonth = left.periodKind === 'month';
-  if (leftIsMonth !== (right.periodKind === 'month')) {
-    return leftIsMonth ? 1 : -1;
   }
   return (
     compareKeys(right.period, left.period) ||
@@ -324,27 +340,28 @@ function compareGroups(left: HistoryGroup, right: HistoryGroup): number {
 }
 
 /** What sectioning reads from a group: the model's own or one the GraphQL reader served. */
-export type HistorySectionInput = Pick<HistoryGroup, 'period' | 'points' | 'revoked'>;
+export type HistorySectionInput = Pick<HistoryGroup, 'period' | 'periodKind' | 'points' | 'revoked'>;
 
 export type HistoryMonthSection<Group extends HistorySectionInput> = {
-  /** `YYYY-MM`. */
+  /** `YYYY-MM`, or `LIFETIME_PERIOD` for the "All time" section of referral groups. */
   month: string;
-  /** Points of the month's live groups. */
+  /** Points of the section's live groups. */
   livePoints: number;
   groups: Group[];
 };
 
 /**
- * Already ordered groups (newest month first, as `buildHistoryGroups` and the
- * history query return them) in month sections. A month split over two pages
- * comes back as one section, since the pages are joined before this runs.
+ * Already ordered groups (lifetime referral groups first, then newest month
+ * first, as `buildHistoryGroups` and the history query return them) in
+ * sections. A month split over two pages comes back as one section, since the
+ * pages are joined before this runs.
  */
 export function groupHistorySections<Group extends HistorySectionInput>(
   groups: readonly Group[],
 ): HistoryMonthSection<Group>[] {
   const sections: HistoryMonthSection<Group>[] = [];
   for (const group of groups) {
-    const month = group.period.slice(0, 7);
+    const month = sectionOf(group);
     let section = sections[sections.length - 1];
     if (!section || section.month !== month) {
       section = { month, livePoints: 0, groups: [] };
@@ -356,7 +373,10 @@ export function groupHistorySections<Group extends HistorySectionInput>(
   return sections;
 }
 
-/** Groups in month sections, each with the month's live points ("December · 38 points"). */
+/**
+ * Groups in sections, each with its live points ("December · 38 points"): the
+ * "All time" section of referral groups first, then months, newest first.
+ */
 export function buildHistorySections(
   rows: readonly HistoryLedgerRow[],
   options: HistoryModelOptions,

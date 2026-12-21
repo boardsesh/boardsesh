@@ -1,26 +1,31 @@
 /**
- * Referral rows (`science-alignment.md` section 4), counted toward the rung
- * only. Mirrors `qualify_referral_cohort` (`model.py:315-344`) on Codex's
- * activation and retention signals (#8934, deviation D8):
- * 1. a cohort is an inviter's non-excluded referrals signed up in one UTC month;
- * 2. invitees whose activation row is vetoed leave the cohort (a veto frees the slot);
- * 3. walk the cohort by (`signed_up_at`, referred user id); an activated
- *    invitee takes a slot while fewer than 3 are taken;
- * 4. a slot holder earns `community_referral_activation` (10) at signup + 7
- *    days and, once retained, `community_referral_retention` (20) at signup +
- *    28 days. The slot holds for both milestones.
- * A row is written only once its `earned_at` is at or before the stored
- * referral cutoff, never against the wall clock, so a rebuild equals the
- * incremental ledger. No signup floor: the 5-signup floor is display only
- * (`displayedTotals`, D9).
+ * Referral rows (`referral-integration.md` sections 2 and 3), counted toward
+ * the rung only. Built on `qualify_referral_cohort` (`model.py:315-344`) and
+ * Codex's activation and retention signals (#8934, deviation D8), with the
+ * owner's taper in place of the cap of 3 (deviation D12):
+ * 1. a cohort is an inviter's referrals signed up in one UTC month;
+ * 2. excluded and self referrals, invitees who never activated and invitees
+ *    whose activation row is vetoed take no position (`countsInReferralRanking`);
+ * 3. the rest are ranked by (`signed_up_at`, referred user id), position 1 first;
+ * 4. each ranked invitee earns `community_referral_activation` at signup + 7
+ *    days and, once retained, `community_referral_retention` at signup + 28
+ *    days, both priced by its position's tier (`referralPriceFor`);
+ * 5. an optional per-cohort ceiling (`referralCohortCeiling`) trims the row
+ *    that crosses it and drops later ones, in position order.
+ * Positions and the ceiling are computed from facts only. The stored referral
+ * cutoff decides only whether a row is written yet, never its value: a row is
+ * written once its `earned_at` is at or before the cutoff, never against the
+ * wall clock, so a rebuild equals the incremental ledger. No signup floor:
+ * the 5-signup floor is display only (`displayedTotals`, D9). `needs_review`,
+ * `deal_id`, `check_after` and `claimed_at` are never read (section 2).
  *
  * Facts a scoped run of `referral_cohort:<inviter>:<month>` needs: every
  * `referrals` row of the inviter, the vetoes and the cutoff.
  */
 import { isNotSelf, isOverridden, overrideSet } from '../guards';
-import type { LiveContributionKind } from '../kinds';
-import { compareTimeThenKey, DAY_MS, utcMonth, utcMonthStart } from '../time';
-import { priceFor, versionAt, type ContributionPriceVersion } from '../values';
+import type { ReferralKind } from '../kinds';
+import { compareTimeThenKey, DAY_MS, utcMonth } from '../time';
+import { referralPriceFor, referralVersionFor, type ContributionPriceVersion } from '../values';
 import type { ContributionOverride, DesiredRow, ReferralFact } from '../types';
 import { buildRow, earnerBucketKey, groupBy, inScope, NO_PLACE, sortRows, type ContributionPlanScope } from './facts';
 
@@ -37,85 +42,123 @@ export type ReferralFacts = {
   priceVersions?: readonly ContributionPriceVersion[];
 };
 
+/** An invitee that holds a taper position. `position` is 1-based. */
+export type RankedInvitee = { referral: ReferralFact; position: number };
+
 type ReferralMilestone = {
-  kind: Extract<LiveContributionKind, 'community_referral_activation' | 'community_referral_retention'>;
-  afterDays: number;
+  kind: ReferralKind;
   reached: (referral: ReferralFact) => boolean;
 };
 
+/** In position order: a ranked invitee's activation comes before its retention. */
 const MILESTONES: readonly ReferralMilestone[] = [
-  {
-    kind: 'community_referral_activation',
-    afterDays: REFERRAL_ACTIVATION_EARNED_AFTER_DAYS,
-    reached: (referral) => referral.activated,
-  },
-  {
-    kind: 'community_referral_retention',
-    afterDays: REFERRAL_RETENTION_EARNED_AFTER_DAYS,
-    reached: (referral) => referral.activated && referral.retained,
-  },
+  { kind: 'community_referral_activation', reached: (referral) => referral.activated },
+  { kind: 'community_referral_retention', reached: (referral) => referral.activated && referral.retained },
 ];
+
+/** When a referral row of `kind` is earned: the end of Codex's window for it, in fixed 24-hour days. */
+export function referralEarnedAt(kind: ReferralKind, signedUpAt: Date): Date {
+  const afterDays =
+    kind === 'community_referral_activation'
+      ? REFERRAL_ACTIVATION_EARNED_AFTER_DAYS
+      : REFERRAL_RETENTION_EARNED_AFTER_DAYS;
+  return new Date(signedUpAt.getTime() + afterDays * DAY_MS);
+}
+
+/**
+ * Section 2's eligibility as one guard: a `referrals` row takes a taper
+ * position when it is not excluded, not a self-referral, activated, and its
+ * activation kind is not vetoed for (inviter, referred id).
+ */
+export function countsInReferralRanking(referral: ReferralFact, vetoes: ReadonlySet<string>): boolean {
+  return (
+    !referral.excluded &&
+    isNotSelf(referral.referredUserId, referral.referrerId) &&
+    referral.activated &&
+    !isOverridden(vetoes, referral.referrerId, 'community_referral_activation', referral.referredUserId)
+  );
+}
 
 function compareInviteOrder(left: ReferralFact, right: ReferralFact): number {
   return compareTimeThenKey(left.signedUpAt, left.referredUserId, right.signedUpAt, right.referredUserId);
 }
 
-/** The cohort's slot holders, in stable invite order. */
-export function referralSlotHolders(
+/**
+ * The cohort's ranked invitees: rows not excluded, not self, activated, and
+ * whose activation kind is not vetoed, in stable invite order (`signedUpAt`,
+ * then referred user id). Positions come from facts only, never the cutoff.
+ */
+export function rankReferralCohort(cohort: readonly ReferralFact[], vetoes: ReadonlySet<string>): RankedInvitee[] {
+  return cohort
+    .filter((referral) => countsInReferralRanking(referral, vetoes))
+    .sort(compareInviteOrder)
+    .map((referral, index) => ({ referral, position: index + 1 }));
+}
+
+/**
+ * One cohort's rows, cutoff aside: every reached, unvetoed milestone of every
+ * ranked invitee in position order, priced by its tier. A row priced 0 (a
+ * terminal tier) is skipped and its invitee keeps the position. The ceiling,
+ * when set, trims the crossing row to the remainder and drops later rows. It
+ * runs over the whole cohort, not only the rows already past the cutoff, so
+ * advancing the cutoff never reprices a written row.
+ */
+function planCohortRows(
   cohort: readonly ReferralFact[],
-  monthlyCap: number,
+  month: string,
   vetoes: ReadonlySet<string>,
-): ReferralFact[] {
-  const holders: ReferralFact[] = [];
-  for (const referral of [...cohort].sort(compareInviteOrder)) {
-    if (holders.length >= monthlyCap) {
-      break;
-    }
-    const vetoed = isOverridden(vetoes, referral.referrerId, 'community_referral_activation', referral.referredUserId);
-    if (referral.activated && !vetoed) {
-      holders.push(referral);
+  priceVersions: readonly ContributionPriceVersion[] | undefined,
+): DesiredRow[] {
+  const ceiling = referralVersionFor(month, priceVersions).config.referralCohortCeiling;
+  let remaining = ceiling ?? Number.POSITIVE_INFINITY;
+  const rows: DesiredRow[] = [];
+  for (const { referral, position } of rankReferralCohort(cohort, vetoes)) {
+    for (const milestone of MILESTONES) {
+      if (
+        !milestone.reached(referral) ||
+        isOverridden(vetoes, referral.referrerId, milestone.kind, referral.referredUserId)
+      ) {
+        continue;
+      }
+      const price = referralPriceFor(milestone.kind, position, month, priceVersions);
+      const points = Math.min(price.points, remaining);
+      if (points <= 0) {
+        continue;
+      }
+      remaining -= points;
+      const input = {
+        userId: referral.referrerId,
+        actorId: referral.referredUserId,
+        sourceId: referral.referredUserId,
+        earnedAt: referralEarnedAt(milestone.kind, referral.signedUpAt),
+        bucket: month,
+        ...NO_PLACE,
+      };
+      rows.push(buildRow(milestone.kind, input, { points, configVersion: price.configVersion }));
     }
   }
-  return holders;
+  return rows;
 }
 
 export function planReferralRows(facts: ReferralFacts, scope: ContributionPlanScope = {}): DesiredRow[] {
-  const vetoes = overrideSet(facts.overrides);
-  const counted = facts.referrals.filter(
-    (referral) => !referral.excluded && isNotSelf(referral.referredUserId, referral.referrerId),
-  );
   const cutoff = facts.referralCutoff;
-  const rows: DesiredRow[] = [];
   if (cutoff === null) {
-    return rows;
+    return [];
   }
-  const cohorts = groupBy(counted, (referral) => earnerBucketKey(referral.referrerId, utcMonth(referral.signedUpAt)));
+  const vetoes = overrideSet(facts.overrides);
+  const cohorts = groupBy(facts.referrals, (referral) =>
+    earnerBucketKey(referral.referrerId, utcMonth(referral.signedUpAt)),
+  );
+  const rows: DesiredRow[] = [];
   for (const cohort of cohorts.values()) {
     const inviterId = cohort[0].referrerId;
     const month = utcMonth(cohort[0].signedUpAt);
     if (!inScope(scope, inviterId, month)) {
       continue;
     }
-    const { config } = versionAt(utcMonthStart(month), facts.priceVersions);
-    for (const referral of referralSlotHolders(cohort, config.referralMonthlyCap, vetoes)) {
-      for (const milestone of MILESTONES) {
-        const earnedAt = new Date(referral.signedUpAt.getTime() + milestone.afterDays * DAY_MS);
-        if (
-          !milestone.reached(referral) ||
-          earnedAt.getTime() > cutoff.getTime() ||
-          isOverridden(vetoes, inviterId, milestone.kind, referral.referredUserId)
-        ) {
-          continue;
-        }
-        const input = {
-          userId: inviterId,
-          actorId: referral.referredUserId,
-          sourceId: referral.referredUserId,
-          earnedAt,
-          bucket: month,
-          ...NO_PLACE,
-        };
-        rows.push(buildRow(milestone.kind, input, priceFor(milestone.kind, earnedAt, facts.priceVersions)));
+    for (const row of planCohortRows(cohort, month, vetoes, facts.priceVersions)) {
+      if (row.earnedAt.getTime() <= cutoff.getTime()) {
+        rows.push(row);
       }
     }
   }
