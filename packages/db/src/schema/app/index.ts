@@ -16,6 +16,7 @@ export * from './playlists';
 export * from './playlist-grade-summaries';
 export * from './playlist-layout-summaries';
 export * from './deleted-upstream-playlists';
+export * from './deleted-upstream-ticks';
 export * from './hold-classifications';
 export * from './controllers';
 export * from './follows';
