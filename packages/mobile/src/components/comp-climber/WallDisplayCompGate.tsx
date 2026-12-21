@@ -1,15 +1,10 @@
 import { memo, useMemo, type ReactNode } from 'react';
 import type { BoardName } from '@boardsesh/shared-schema';
-import { buildCompViewerModel } from '../../lib/comps/comp-viewer-model';
+import { useCompScreenModel, wallDisplayCompModel } from '../../lib/comps/comp-screen-model';
 import { useBoardCompWatch } from '../../lib/comps/use-board-comp-watch';
 import { useGymCompsEnabled } from '../../lib/comps/use-gym-comps-enabled';
 import type { CompBoard } from '../comp-setup/use-comp-board';
 import { WallDisplayCompView } from './WallDisplayCompView';
-
-/** Snapshot phases the wall display gives the whole screen to. Before the first category the wall stays itself. */
-const COMP_PHASES = new Set(['live', 'break', 'between_categories', 'finished']);
-
-const NO_ENTRIES: never[] = [];
 
 type WallDisplayCompGateProps = {
   /** The board this iPad is the wall display for. */
@@ -23,7 +18,7 @@ type WallDisplayCompGateProps = {
  * Swaps the iPad wall display for the full-screen comp view while its board
  * runs a comp: from the first category's start until the board stops showing
  * the comp (12 hours after it ends). Off with the `gym-comps` flag, and the
- * ordinary display whenever there is no comp.
+ * ordinary display whenever there is no comp or it has not started.
  */
 export const WallDisplayCompGate = memo(function WallDisplayCompGate({
   boardUuid,
@@ -32,12 +27,7 @@ export const WallDisplayCompGate = memo(function WallDisplayCompGate({
 }: WallDisplayCompGateProps) {
   const enabled = useGymCompsEnabled();
   const { snapshot, serverNow } = useBoardCompWatch(enabled ? (boardUuid ?? null) : null, { enabled });
-  const showsComp = snapshot !== null && COMP_PHASES.has(snapshot.phase);
-  const model = useMemo(
-    () =>
-      showsComp ? buildCompViewerModel({ comp: null, snapshot, myEntries: NO_ENTRIES, nowMs: serverNow() }) : null,
-    [showsComp, snapshot, serverNow],
-  );
+  const model = wallDisplayCompModel(useCompScreenModel(snapshot, serverNow));
   const board = useMemo<CompBoard>(
     () => ({
       boardName: boardConfig.boardName as BoardName,

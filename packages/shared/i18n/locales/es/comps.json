@@ -461,7 +461,27 @@
       "invalid_name": "Revisa tu nombre e inténtalo de nuevo.",
       "unknown": "No se pudo completar. Revisa tu conexión e inténtalo de nuevo."
     },
-    "podiumTitle": "{{category}} · {{division}}"
+    "podiumTitle": "{{category}} · {{division}}",
+    "wall": {
+      "toTheBoard": "Escaladores al plafón",
+      "firstUp": "Primero: {{name}}",
+      "rules_one": "{{count}} vida · si fallas un bloque, pierdes una vida",
+      "rules_other": "{{count}} vidas · si fallas un bloque, pierdes una vida",
+      "startsAt": "{{division}} empiezan en el bloque {{position}}",
+      "joinsAt": "{{division}} entran en el bloque {{position}}",
+      "runningOrder": "Orden de salida",
+      "more": "+ {{number}} más",
+      "nextSoon": "Próximo bloque en breve",
+      "attempt": "Intento {{number}}",
+      "onMat": "En el colchón",
+      "through": "Pasa este bloque",
+      "out": "Fuera",
+      "backAt": "Volvemos en el bloque {{position}}",
+      "nextNoTime": "Siguiente: {{category}}",
+      "lastCategory": "Esa fue la última categoría.",
+      "throughTo": "Pasa al bloque {{position}}",
+      "placeReached": "{{place}} · llegó a {{grade}}"
+    }
   },
   "run": {
     "host": "Dirigir la competición",

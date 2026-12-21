@@ -461,7 +461,27 @@
       "invalid_name": "Prüf deinen Namen und versuch es noch einmal.",
       "unknown": "Das hat nicht geklappt. Prüf deine Verbindung und versuch es noch einmal."
     },
-    "podiumTitle": "{{category}} · {{division}}"
+    "podiumTitle": "{{category}} · {{division}}",
+    "wall": {
+      "toTheBoard": "Kletterer*innen ans Board",
+      "firstUp": "Zuerst dran: {{name}}",
+      "rules_one": "{{count}} Leben · Boulder verpasst, Leben weg",
+      "rules_other": "{{count}} Leben · Boulder verpasst, Leben weg",
+      "startsAt": "{{division}} starten bei Boulder {{position}}",
+      "joinsAt": "{{division}} steigen bei Boulder {{position}} ein",
+      "runningOrder": "Startreihenfolge",
+      "more": "+ {{number}} weitere",
+      "nextSoon": "Nächster Boulder gleich",
+      "attempt": "Versuch {{number}}",
+      "onMat": "Auf der Matte",
+      "through": "Weiter nach diesem Boulder",
+      "out": "Raus",
+      "backAt": "Weiter bei Boulder {{position}}",
+      "nextNoTime": "Als Nächstes: {{category}}",
+      "lastCategory": "Das war die letzte Kategorie.",
+      "throughTo": "Weiter zu Boulder {{position}}",
+      "placeReached": "{{place}} · bis {{grade}}"
+    }
   },
   "run": {
     "host": "Wettkampf leiten",

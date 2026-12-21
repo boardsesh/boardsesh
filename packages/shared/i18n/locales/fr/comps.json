@@ -461,7 +461,27 @@
       "invalid_name": "Vérifie ton nom et réessaie.",
       "unknown": "Ça n'a pas marché. Vérifie ta connexion et réessaie."
     },
-    "podiumTitle": "{{category}} · {{division}}"
+    "podiumTitle": "{{category}} · {{division}}",
+    "wall": {
+      "toTheBoard": "Grimpeurs à la board",
+      "firstUp": "Premier : {{name}}",
+      "rules_one": "{{count}} vie · un bloc raté, une vie en moins",
+      "rules_other": "{{count}} vies · un bloc raté, une vie en moins",
+      "startsAt": "{{division}} démarrent au bloc {{position}}",
+      "joinsAt": "{{division}} arrivent au bloc {{position}}",
+      "runningOrder": "Ordre de passage",
+      "more": "+ {{number}} de plus",
+      "nextSoon": "Prochain bloc bientôt",
+      "attempt": "Essai {{number}}",
+      "onMat": "Sur le tapis",
+      "through": "Passe ce bloc",
+      "out": "Éliminé",
+      "backAt": "Retour au bloc {{position}}",
+      "nextNoTime": "Ensuite : {{category}}",
+      "lastCategory": "C'était la dernière catégorie.",
+      "throughTo": "Passe au bloc {{position}}",
+      "placeReached": "{{place}} · jusqu'à {{grade}}"
+    }
   },
   "run": {
     "host": "Diriger la compétition",
