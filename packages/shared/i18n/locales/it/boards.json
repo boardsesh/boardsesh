@@ -226,9 +226,9 @@
     },
     "gymPicksEditor": {
       "screenTitle": "Prima volta qui?",
-      "footer_one": "{{count, number}} scelta. La vede chi è nuovo sul suo pannello.",
-      "footer_other": "{{count, number}} scelte. Chi è nuovo su questi pannelli le vede in questo ordine.",
-      "emptyBody": "Scegli playlist pubbliche per chi è nuovo sui tuoi pannelli. Le vedrà nell'ordine che imposti qui.",
+      "footer_one": "{{count, number}} scelta. La vede chi è nuovo in questa palestra.",
+      "footer_other": "{{count, number}} scelte. Chi è nuovo in questa palestra le vede in questo ordine.",
+      "emptyBody": "Scegli playlist pubbliche per chi è nuovo nella tua palestra. Le vedrà nell'ordine che imposti qui.",
       "addList": "Aggiungi una playlist",
       "privateNow": "Ora privata",
       "privateLine": "Nascosta ai climber finché non torna pubblica.",

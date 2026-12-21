@@ -377,9 +377,9 @@
     },
     "gymPicksEditor": {
       "screenTitle": "初来乍到？",
-      "footer_one": "{{count, number}} 个精选。初次使用这块训练板的攀岩者会看到它。",
-      "footer_other": "{{count, number}} 个精选。初次使用这些训练板的攀岩者会按此顺序看到它们。",
-      "emptyBody": "为初次使用你们训练板的攀岩者挑选公开线路清单。他们会按你在这里设置的顺序看到。",
+      "footer_one": "{{count, number}} 个精选。第一次来这家岩馆的攀岩者会看到它。",
+      "footer_other": "{{count, number}} 个精选。第一次来这家岩馆的攀岩者会按此顺序看到它们。",
+      "emptyBody": "为第一次来你们岩馆的攀岩者挑选公开线路清单。他们会按你在这里设置的顺序看到。",
       "addList": "添加线路清单",
       "privateNow": "现为私密",
       "privateLine": "在重新公开之前，攀岩者看不到它。",

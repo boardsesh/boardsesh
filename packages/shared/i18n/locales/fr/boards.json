@@ -226,9 +226,9 @@
     },
     "gymPicksEditor": {
       "screenTitle": "Première fois ici ?",
-      "footer_one": "{{count, number}} sélection. Les grimpeurs qui découvrent sa board la voient.",
-      "footer_other": "{{count, number}} sélections. Les grimpeurs qui découvrent ces boards les voient dans cet ordre.",
-      "emptyBody": "Choisis des playlists publiques pour les grimpeurs qui découvrent tes boards. Ils les voient dans l'ordre fixé ici.",
+      "footer_one": "{{count, number}} sélection. Les grimpeurs qui découvrent cette salle la voient.",
+      "footer_other": "{{count, number}} sélections. Les grimpeurs qui découvrent cette salle les voient dans cet ordre.",
+      "emptyBody": "Choisis des playlists publiques pour les grimpeurs qui découvrent ta salle. Ils les voient dans l'ordre fixé ici.",
       "addList": "Ajouter une playlist",
       "privateNow": "Privée désormais",
       "privateLine": "Masquée pour les grimpeurs jusqu'à ce qu'elle redevienne publique.",
