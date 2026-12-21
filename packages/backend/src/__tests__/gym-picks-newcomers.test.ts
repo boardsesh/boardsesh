@@ -3,21 +3,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { db } from '../db/client';
 import { GYM_PICKS_TICK_PROBE } from '../graphql/resolvers/social/gym-picks-newcomer';
 import { resetGymPicksFlagForTests } from '../services/gym-picks-flag';
-import { climber, OWNER, read, save, tick, world } from './helpers/gym-picks-world';
+import { board, climber, gym, OWNER, read, save, tick, world } from './helpers/gym-picks-world';
 
-/** A gym with one picked Kilter list, the shape every test here starts from. */
+/** A gym with one picked Kilter list and a second, unpicked board, the shape every test here starts from. */
 async function pickedGym() {
   const { home, wall, list } = await world();
   await save(home.uuid, [{ boardUuid: wall.uuid, playlistUuid: list.uuid }]);
-  return home;
+  const otherWall = await board(home.id);
+  return { home, wall, otherWall };
 }
 
-/** One Kilter tick on each of the first `days` days of December 2026, two on the first. */
-async function ticksOnDays(userId: string, days: number, boardType = 'kilter') {
+/** One tick on `boardId` on each of the first `days` days of December 2026, two on the first. */
+async function ticksOnDays(userId: string, days: number, boardId: number | null) {
   for (let day = 1; day <= days; day += 1) {
-    await tick(userId, boardType, `2026-12-0${day} 18:00:00`);
+    await tick(userId, boardId, `2026-12-0${day} 18:00:00`);
   }
-  await tick(userId, boardType, '2026-12-01 19:30:00');
+  await tick(userId, boardId, '2026-12-01 19:30:00');
 }
 
 beforeEach(() => {
@@ -30,49 +31,56 @@ afterEach(() => {
   resetGymPicksFlagForTests();
 });
 
-describe('gym picks for climbers new to a board', () => {
+describe('gym picks for climbers new to the gym', () => {
   it('shows picks signed out and to a climber with no ticks', async () => {
-    const home = await pickedGym();
+    const { home } = await pickedGym();
     for (const viewer of [null, await climber()]) {
       expect(await read(home.uuid, viewer)).toMatchObject([{ position: 0, shownToViewer: true }]);
     }
   });
 
-  it('keeps showing them through 2 days of ticks on the board and stops on the 3rd', async () => {
-    const home = await pickedGym();
+  it('keeps showing them through 2 days of ticks at the gym and stops on the 3rd, on any of its boards', async () => {
+    const { home, wall, otherWall } = await pickedGym();
     const newcomer = await climber();
-    await ticksOnDays(newcomer, 2);
+    await ticksOnDays(newcomer, 2, wall.id);
     expect(await read(home.uuid, newcomer)).toMatchObject([{ shownToViewer: true }]);
-    await tick(newcomer, 'kilter', '2026-12-09 10:00:00');
+    // The 3rd day is on a board with no picks: it is still a day at this gym.
+    await tick(newcomer, otherWall.id, '2026-12-09 10:00:00');
     expect(await read(home.uuid, newcomer)).toEqual([]);
   });
 
-  it('counts imported ticks, and only ticks on the pick board type', async () => {
-    const home = await pickedGym();
-    const otherBoards = await climber();
-    await ticksOnDays(otherBoards, 5, 'tension');
-    expect(await read(home.uuid, otherBoards)).toMatchObject([{ shownToViewer: true }]);
-    const imported = await climber();
-    await tick(imported, 'kilter', '2025-03-01 12:00:00', 'aurora_pull');
-    await tick(imported, 'kilter', '2025-03-08 12:00:00', 'kilter_pull');
-    await tick(imported, 'kilter', '2025-03-15 12:00:00', 'json_import');
-    expect(await read(home.uuid, imported)).toEqual([]);
+  it('ignores ticks at another gym, on a deleted board, and without a board', async () => {
+    const { home, otherWall } = await pickedGym();
+    const elsewhere = await gym();
+    const away = await board(elsewhere.id);
+    const visitor = await climber();
+    await ticksOnDays(visitor, 5, away.id);
+    await ticksOnDays(visitor, 5, null);
+    await tick(visitor, otherWall.id, '2025-03-01 12:00:00', 'aurora_pull');
+    await tick(visitor, otherWall.id, '2025-03-08 12:00:00', 'json_import');
+    expect(await read(home.uuid, visitor)).toMatchObject([{ shownToViewer: true }]);
+    // An import that does carry this gym's board counts: the 3rd day hides the picks.
+    await tick(visitor, otherWall.id, '2025-03-15 12:00:00', 'kilter_pull');
+    expect(await read(home.uuid, visitor)).toEqual([]);
+    await db.execute(sql`UPDATE user_boards SET deleted_at = now() WHERE id = ${otherWall.id}`);
+    expect(await read(home.uuid, visitor)).toMatchObject([{ shownToViewer: true }]);
   });
 
-  it('treats a climber with a full probe of ticks as familiar, however few days', async () => {
-    const home = await pickedGym();
+  it('treats a climber with a full probe of ticks as a regular, however few days', async () => {
+    const { home, wall } = await pickedGym();
     const busy = await climber();
     await db.execute(sql`
-      INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at)
-      SELECT gen_random_uuid()::text, ${busy}, 'kilter', gen_random_uuid()::text, 40, 'attempt', '2026-12-01 18:00:00'
+      INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, climbed_at, board_id)
+      SELECT gen_random_uuid()::text, ${busy}, 'kilter', gen_random_uuid()::text, 40, 'attempt',
+        '2026-12-01 18:00:00', ${wall.id}
       FROM generate_series(1, ${GYM_PICKS_TICK_PROBE})
     `);
     expect(await read(home.uuid, busy)).toEqual([]);
   });
 
   it('gives staff every pick with their own shownToViewer, so the editor can mark it', async () => {
-    const home = await pickedGym();
-    await ticksOnDays(OWNER, 3);
+    const { home, wall } = await pickedGym();
+    await ticksOnDays(OWNER, 3, wall.id);
     try {
       expect(await read(home.uuid, OWNER)).toMatchObject([
         { position: 0, isVisibleToClimbers: true, shownToViewer: false },

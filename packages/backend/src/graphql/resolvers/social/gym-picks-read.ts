@@ -14,7 +14,7 @@ import {
   type GradeCollectionHeader,
   type InventoryBoardRow,
 } from './gym-inventory';
-import { readFamiliarBoardTypes } from './gym-picks-newcomer';
+import { readIsGymRegular } from './gym-picks-newcomer';
 import type { GymReportingTransaction } from './gym-reporting';
 
 /** The board columns the fit check reads. */
@@ -141,17 +141,18 @@ function visibleToClimbersSql(): SQL<boolean> {
 const NO_FIT = { fitCount: null, angle: null } as const;
 
 /**
- * The fit of every pick (staff only, null otherwise) and the board types the
- * viewer already knows (signed in only), in one read-only transaction under a
- * 2-second statement timeout. A signed-out climber reads nothing here.
+ * The fit of every pick (staff only, null otherwise) and whether the viewer is
+ * already a regular at the gym (signed in only), in one read-only transaction
+ * under a 2-second statement timeout. A signed-out climber reads nothing here.
  */
-async function readFitsAndFamiliarity(
+async function readFitsAndRegular(
+  gymId: number,
   rows: { board: typeof dbSchema.userBoards.$inferSelect; playlist: { id: bigint } }[],
   viewerId: string | null,
   canEdit: boolean,
-): Promise<{ fits: Map<string, GymPickFit> | null; familiar: Set<string> }> {
+): Promise<{ fits: Map<string, GymPickFit> | null; isRegular: boolean }> {
   if (!canEdit && !viewerId) {
-    return { fits: null, familiar: new Set() };
+    return { fits: null, isRegular: false };
   }
   return db.transaction(
     async (tx) => {
@@ -163,9 +164,7 @@ async function readFitsAndFamiliarity(
               rows.map(({ board, playlist }) => ({ board: pickBoard(board), playlistId: playlist.id.toString() })),
             )
           : null,
-        familiar: viewerId
-          ? await readFamiliarBoardTypes(tx, viewerId, [...new Set(rows.map(({ board }) => board.boardType))])
-          : new Set<string>(),
+        isRegular: viewerId ? await readIsGymRegular(tx, viewerId, gymId) : false,
       };
     },
     { accessMode: 'read only' },
@@ -176,7 +175,7 @@ async function readFitsAndFamiliarity(
  * A gym's picks as this viewer sees them (docs/product/gym-picks.md#who-sees-what).
  * Every row needs a live board still on this gym that the viewer may see there,
  * and a list the viewer may see. Staff (`canEdit`) also get rows hidden from
- * climbers and rows meant for climbers newer than them (`shownToViewer` false).
+ * climbers, and every row even when they are regulars here (`shownToViewer` false).
  *
  * Only staff get `fitCount` and `angle`: this runs on every gym page view, and
  * the fit check can read GYM_INVENTORY_MAX_REFS rows per pick. Climbers get
@@ -212,10 +211,12 @@ export async function readGymPicks(gymId: number, viewerId: string | null, canEd
   if (rows.length === 0) {
     return [];
   }
-  const { fits, familiar } = await readFitsAndFamiliarity(rows, viewerId, canEdit);
-  const shown = rows
-    .map((row) => ({ ...row, shownToViewer: !familiar.has(row.board.boardType) }))
-    .filter(({ shownToViewer }) => canEdit || shownToViewer);
+  const { fits, isRegular } = await readFitsAndRegular(gymId, rows, viewerId, canEdit);
+  // One answer for the whole gym: a regular gets none of its picks, staff get them all.
+  if (isRegular && !canEdit) {
+    return [];
+  }
+  const shown = rows.map((row) => ({ ...row, shownToViewer: !isRegular }));
   const [boards, playlists] = await Promise.all([
     enrichBoards(
       shown.map(({ board }) => ({ board })),
