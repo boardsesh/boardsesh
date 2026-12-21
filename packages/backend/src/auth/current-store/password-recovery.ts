@@ -1,3 +1,4 @@
+import { markResetEmail } from '../account-email/identity';
 import { mintNativeDeviceToken } from '../device-token';
 import { createHash, randomBytes } from 'node:crypto';
 import { executeFirstRow, type DbInstance } from '@boardsesh/db/client';
@@ -19,7 +20,6 @@ import {
   authPasswordRecoveryTokens,
   authSubjectCutoffs,
   mobileRefreshTokens,
-  users,
   verificationTokens,
 } from '@boardsesh/db/schema/auth';
 import { and, eq, isNull, sql } from 'drizzle-orm';
@@ -376,12 +376,7 @@ async function consumeBoundLegacyReset(
   if (!changed) {
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
   }
-  if (!user.emailVerified) {
-    await transaction
-      .update(users)
-      .set({ emailVerified: resetAt, updatedAt: resetAt })
-      .where(and(eq(users.id, userId), isNull(users.emailVerified)));
-  }
+  await markResetEmail(transaction, user, resetAt);
   await recordIdentityPasswordMutation(
     transaction,
     {
@@ -595,12 +590,7 @@ export async function consumePasswordRecovery(
     if (!changed) {
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
     }
-    if (!user.emailVerified) {
-      await transaction
-        .update(users)
-        .set({ emailVerified: consumed.consumedAt, updatedAt: consumed.consumedAt })
-        .where(and(eq(users.id, receipt.userId), isNull(users.emailVerified)));
-    }
+    await markResetEmail(transaction, user, consumed.consumedAt);
     await recordIdentityPasswordMutation(
       transaction,
       {

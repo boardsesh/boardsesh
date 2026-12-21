@@ -119,8 +119,7 @@ export async function isLocalDataStampedFor(db: SqlExecutor, userId: string | nu
  * account would hand them over. Answering `'mismatch'` instead makes readers
  * decline and `OfflineSyncBridge` run the account wipe.
  *
- * Only `boardsesh_ticks` and `user_favorites` carry a user column, so only they
- * can tell. Rows with no `user_id` say nothing either way: they are this
+ * Consult every table that stores an explicit user id. Rows with no `user_id` say nothing either way: they are this
  * device's own offline writes made before the stamp existed, which must survive,
  * or a legacy row from before the writer stamped `user_id`, which cannot be told
  * apart. Playlists, follows and the outbox carry no user column at all.
@@ -130,8 +129,9 @@ async function holdsAnotherAccountsRows(db: SqlExecutor, currentUserId: string):
     `SELECT (
        EXISTS (SELECT 1 FROM boardsesh_ticks WHERE user_id IS NOT NULL AND user_id <> ?)
        OR EXISTS (SELECT 1 FROM user_favorites WHERE user_id IS NOT NULL AND user_id <> ?)
+       OR EXISTS (SELECT 1 FROM board_climb_ratings WHERE user_id <> ?)
      ) AS found`,
-    [currentUserId, currentUserId],
+    [currentUserId, currentUserId, currentUserId],
   );
   return Boolean(row?.found);
 }

@@ -2651,15 +2651,78 @@
     {
       "idx": 378,
       "version": "7",
-      "when": 1797832330872,
-      "tag": "0378_gym_comps",
+      "when": 1797830260610,
+      "tag": "0378_climb_opinions",
       "breakpoints": true
     },
     {
       "idx": 379,
       "version": "7",
-      "when": 1797833033314,
-      "tag": "0379_comp_logbook_ticks",
+      "when": 1797830332605,
+      "tag": "0379_opinion_sync_cursor",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797830417488,
+      "tag": "0380_kilter_opinion_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1797830423609,
+      "tag": "0381_kilter_opinion_lookups",
+      "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797830577595,
+      "tag": "0382_personal_opinion_filters",
+      "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1797830622838,
+      "tag": "0383_opinion_tick_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1797833346894,
+      "tag": "0384_account_email_ownership",
+      "breakpoints": true
+    },
+    {
+      "idx": 385,
+      "version": "7",
+      "when": 1797849347720,
+      "tag": "0385_managed_tick_opinions",
+      "breakpoints": true
+    },
+    {
+      "idx": 386,
+      "version": "7",
+      "when": 1797853661275,
+      "tag": "0386_gym_featured_playlists",
+      "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1797853921357,
+      "tag": "0387_gym_comps",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1797854503169,
+      "tag": "0388_comp_logbook_ticks",
       "breakpoints": true
     }
   ]

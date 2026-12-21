@@ -1,10 +1,9 @@
 /**
  * The viewer marker on Expo web (#7596 decision, "how the guard learns of an
  * account switch on another host"): the browser's copy of
- * `@boardsesh/auth-protocol/viewer-marker`. The app package does not depend on
- * auth-protocol, and adding it would change a file that ships to phones, so
- * this `.web` file carries the three pieces the guard needs. Its test holds it
- * to the same value vector as the shared module and the server.
+ * `@boardsesh/auth-protocol/viewer-marker`. This `.web` implementation uses
+ * WebCrypto. Its test holds it to the same value vector as the shared module
+ * and the server.
  *
  * Name: `__Secure-boardsesh.viewer` on https, `boardsesh.viewer` on local http.
  * Value: the first 16 characters of

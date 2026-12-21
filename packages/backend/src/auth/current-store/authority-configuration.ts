@@ -157,7 +157,8 @@ export function currentStoreAuthorityConfiguration(environment: Environment): We
     expectedProjectionId: projectionId,
     expectedNormalizerVersion: CURRENT_EMAIL_NORMALIZER_VERSION,
     expectedWriterEpoch: Number(epochText),
-    emailVerificationEnabled: environment.EMAIL_VERIFICATION_ENABLED === 'true',
+    emailVerificationEnabled:
+      environment.ACCOUNT_EMAIL_VERIFICATION === 'required' || environment.EMAIL_VERIFICATION_ENABLED === 'true',
   };
 }
 

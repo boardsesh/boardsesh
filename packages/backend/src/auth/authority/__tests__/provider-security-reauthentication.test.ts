@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { hash } from 'bcryptjs';
@@ -223,6 +224,25 @@ describe('operation-bound selected-authority actual password reauthentication', 
       ).rejects.toMatchObject({ outcome: 'identity_changed' });
       expect(await receipts(owner)).toHaveLength(0);
       expect(await intentRow(owner)).toEqual(before);
+    });
+    it.each(['before', 'during'] as const)(`${selected}: refuses a password blocked %s comparison`, async (timing) => {
+      vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'drain');
+      const owner = await actorFixture(selected);
+      async function verifyProvider() {
+        phase.afterCompare = undefined;
+        await environment.database.transaction((tx) =>
+          recordAccountEmailProof(tx, owner.userId, `provider-${owner.userId}@example.test`, 'apple'),
+        );
+      }
+      if (timing === 'before') {
+        await verifyProvider();
+      } else {
+        phase.afterCompare = verifyProvider;
+      }
+      await expect(
+        reauthenticateProviderWithPassword(environment.database, runtime, { ...owner, password: ' exact password ' }),
+      ).rejects.toMatchObject({ outcome: timing === 'before' ? 'reauthentication_unavailable' : 'identity_changed' });
+      expect(await receipts(owner)).toHaveLength(0);
     });
     it(`${selected}: a generation change after actual comparison cannot restamp proof or consume intent`, async () => {
       const owner = await actorFixture(selected);

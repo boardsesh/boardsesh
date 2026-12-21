@@ -206,6 +206,21 @@ async function selectorBoard(
   lock: boolean,
 ) {
   const gym = await requireGymEditAccess(gymUuid, viewerId, tx);
+  return selectableGymBoard(tx, gym.id, boardUuid, viewerId, lock);
+}
+
+/**
+ * A board on this gym that staff may tie a list to: live, visible to them, and
+ * neither a spray wall nor a shared-config feed board. Callers check gym edit
+ * access first. Also used by gym picks.
+ */
+export async function selectableGymBoard(
+  tx: GymReportingTransaction,
+  gymId: number,
+  boardUuid: string,
+  viewerId: string,
+  lock: boolean,
+) {
   const read = tx
     .select({
       id: userBoards.id,
@@ -220,7 +235,7 @@ async function selectorBoard(
       isAngleAdjustable: userBoards.isAngleAdjustable,
     })
     .from(userBoards)
-    .where(and(eq(userBoards.uuid, boardUuid), authorizedReportingBoardCondition(gym.id, viewerId)));
+    .where(and(eq(userBoards.uuid, boardUuid), authorizedReportingBoardCondition(gymId, viewerId)));
   const [board] = lock ? await read.for('no key update', { of: userBoards }) : await read;
   if (!board || board.boardType === 'spray' || !isValidBoardName(board.boardType) || isSharedConfigFeedBoard(board)) {
     throw reportingBoardNotFound();

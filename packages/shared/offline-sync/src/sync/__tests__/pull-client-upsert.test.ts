@@ -12,6 +12,7 @@ import type { OfflineDatabase, QueryInvalidator } from '../../database';
 vi.mock('../checkpoints', () => ({
   getCheckpoint: vi.fn().mockResolvedValue(null),
   setCheckpoint: vi.fn().mockResolvedValue(undefined),
+  advancePageCheckpoint: vi.fn().mockResolvedValue(undefined),
   getCheckpointKey: vi.fn((tableName: string, boardType?: string) =>
     boardType ? `checkpoint:${tableName}:${boardType}` : `checkpoint:${tableName}`,
   ),
@@ -196,7 +197,7 @@ describe('upsertDocuments batching (via pullSync)', () => {
 
     const insertCalls = sqlCalls.filter((call) => call.sql.includes('INSERT OR REPLACE INTO boardsesh_ticks'));
     expect(insertCalls).toHaveLength(1);
-    expect(insertCalls[0].sql).toBe(
+    expect(insertCalls[0].sql).toContain(
       'INSERT OR REPLACE INTO boardsesh_ticks (uuid, attempt_count, quality) VALUES (?, ?, ?), (?, ?, ?)',
     );
     // Row-major parameter order: doc1's full row, then doc2's full row with

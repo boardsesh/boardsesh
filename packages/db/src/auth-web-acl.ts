@@ -1,69 +1,17 @@
 import type postgres from 'postgres';
 import { createHash } from 'node:crypto';
+import { verifySourceTypes } from './auth-source-types-acl';
 import {
   GYM_INVENTORY_PRIVATE_TABLES,
   SPRAY_EXPOSURE_EVENT_SEQUENCE,
   sprayExposureTriggerIdentity,
   verifySprayExposureClosure,
 } from './auth-spray-exposure-acl';
+import { BACKEND_ONLY_AUTH_TABLES, NAMED_IDENTITY_TABLES, protectedIdentityTable } from './auth-web-identity-tables';
+export * from './auth-web-identity-tables';
 
 export const WEB_ROLE = 'boardsesh_web';
 export const quoteIdentifier = (identifier: string) => `"${identifier.replaceAll('"', '""')}"`;
-/** Partner state is served through backend APIs, never directly by the web database role. */
-export const BACKEND_ONLY_PARTNER_TABLES: readonly string[] = Object.freeze([
-  'partner_developer_emails',
-  'partner_developer_email_sends',
-  'partner_connection_notices',
-  'gym_mcp_write_receipts',
-  'partner_app_cap_audit',
-  'partner_developer_bans',
-  'partner_app_registrations',
-  'partner_app_suspension_audit',
-  'partner_developer_email_vouches',
-  'app_workouts',
-  'app_workout_requests',
-  'oauth_client_webhooks',
-  'partner_webhook_outbox',
-  'webhook_deliveries',
-  'partner_webhook_feed_state',
-  'partner_webhook_debounce',
-  'partner_webhook_endpoint_state',
-]);
-/** Identity tables outside the `auth_`/`oauth_` prefixes. The web role may read them, never write. */
-export const NAMED_IDENTITY_TABLES: readonly string[] = Object.freeze([
-  'users',
-  'accounts',
-  'sessions',
-  'verificationTokens',
-  'user_credentials',
-  'mobile_refresh_tokens',
-  'integration_credentials',
-  // Encrypted board passwords and refresh tokens. Written by the backend's
-  // board-credential service and the sync workers; the web only reads it.
-  'aurora_credentials',
-  // Which board account a Boardsesh user is. Written by the backend and the
-  // sync workers; the web only reads it (sitemap, profile).
-  'user_board_mappings',
-  // Once-off MoonBoard import requests. Written by the backend and the import
-  // worker; the web never touches it. Its completion trigger deletes a row of
-  // aurora_credentials as the trigger's owner, so a web write here would reach
-  // a table the web may only read.
-  'moonboard_import_jobs',
-  ...BACKEND_ONLY_PARTNER_TABLES,
-]);
-export function protectedIdentityTable(name: string): boolean {
-  return /^(auth_|oauth_)/.test(name) || NAMED_IDENTITY_TABLES.includes(name);
-}
-/**
- * Tables declared under `packages/db/src/schema/auth/` that the web role may
- * still write, each with the reason. Every other table there must be an
- * identity table above: the fence grants web CRUD on anything that is not, so
- * a new auth table missing from both lists fails `catalog.test.ts`.
- */
-export const WEB_WRITABLE_AUTH_SCHEMA_TABLES: Readonly<Record<string, string>> = Object.freeze({
-  user_profiles:
-    'Display name, avatar and privacy, not a credential. Web sign-in inserts the row (auth-options.ts) and registration creates it.',
-});
 /**
  * Serializes fence `apply` with the web reconcile every migration runs. Both
  * take it inside their transaction. The migration runner had no lock of its own.
@@ -157,7 +105,7 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
       }
       // An identity table's own sequence stays closed: the web never inserts there.
       const identitySequence = !!relation.sequenceOwner && protectedIdentityTable(relation.sequenceOwner);
-      if (identitySequence && !BACKEND_ONLY_PARTNER_TABLES.includes(relation.sequenceOwner!)) {
+      if (identitySequence && !BACKEND_ONLY_AUTH_TABLES.includes(relation.sequenceOwner!)) {
         rollback.push(`GRANT USAGE ON SEQUENCE ${target} TO ${role};`);
       } else if (identitySequence) {
         continue;
@@ -175,7 +123,7 @@ export function fencePlan(catalog: FenceCatalog, options: { readonly ddlOwner?: 
     const readable =
       relation.name !== 'auth_session' &&
       relation.name !== '__drizzle_migrations' &&
-      !BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) &&
+      !BACKEND_ONLY_AUTH_TABLES.includes(relation.name) &&
       !GYM_INVENTORY_PRIVATE_TABLES.includes(relation.name) &&
       ['r', 'p'].includes(relation.kind);
     if (readable) {
@@ -403,7 +351,7 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     }
     if (
       (relation.name === 'auth_session' ||
-        BACKEND_ONLY_PARTNER_TABLES.includes(relation.name) ||
+        BACKEND_ONLY_AUTH_TABLES.includes(relation.name) ||
         ['v', 'm', 'f'].includes(relation.kind)) &&
       relation.reads
     ) {
@@ -549,25 +497,7 @@ export async function verifyFence(client: postgres.Sql | postgres.TransactionSql
     client,
     triggerFunctions.some((trigger) => trigger.routine === 'revoke_gym_reporting_aliases_on_board_move'),
   );
-  const enumTypes = await client<{ name: string; labels: string[]; safe: boolean }[]>`
-    SELECT type.typname AS name, to_json(ARRAY(SELECT enumlabel FROM pg_enum WHERE enumtypid=type.oid ORDER BY enumsortorder)) AS labels,
-      type.typtype='e' AND type.typinput='pg_catalog.enum_in'::regproc AND type.typoutput='pg_catalog.enum_out'::regproc
-      AND type.typreceive='pg_catalog.enum_recv'::regproc AND type.typsend='pg_catalog.enum_send'::regproc AS safe
-    FROM pg_type type JOIN pg_namespace namespace ON namespace.oid=type.typnamespace
-    WHERE namespace.nspname='public' AND type.typname IN ('tick_status','aurora_table_type','kilter_table_type','tick_origin') ORDER BY type.typname`;
-  const expectedEnums = [
-    { name: 'aurora_table_type', labels: ['ascents', 'bids'], safe: true },
-    { name: 'kilter_table_type', labels: ['logs', 'attempts'], safe: true },
-    {
-      name: 'tick_origin',
-      labels: ['native', 'aurora_pull', 'kilter_pull', 'json_import', 'moonboard_import', 'comp'],
-      safe: true,
-    },
-    { name: 'tick_status', labels: ['flash', 'send', 'attempt'], safe: true },
-  ];
-  if (JSON.stringify([...enumTypes]) !== JSON.stringify(expectedEnums)) {
-    throw new Error('UNREVIEWED_SOURCE_TYPES');
-  }
+  await verifySourceTypes(client);
   const [closure] = await client<
     { safe: boolean; sink: { columns: unknown; indexes: unknown; constraints: unknown } }[]
   >`

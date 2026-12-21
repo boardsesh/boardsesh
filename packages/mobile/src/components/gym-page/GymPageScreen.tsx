@@ -33,55 +33,28 @@ import { Button } from '../Button';
 import { Icon } from '../Icon';
 import { OfflineState } from '../OfflineState';
 import { Text } from '../Text';
-import { addBoardRoute } from '../board-discovery/add-board-route';
-import { trackBoardKindChosen, trackBoardPickerAddSelected } from '../../lib/boards/board-picker-add-analytics';
 import { useAddBoardWizardEnabled } from '../../providers/feature-flags-provider';
-import { wizardGymBoardsHref } from '../../lib/boards/add-board-wizard';
-import type { DiscoveryBoardItem } from '../board-discovery/BoardDiscoveryCardView';
 import { ClaimGymSheet } from '../gym-directory/ClaimGymSheet';
 import { gymBoardsToItems } from './gym-board-items';
-import { GYM_PAGE_CLAIM_DENIED, gymAnalyticsHref, gymEditHref } from './gym-page-route';
+import { GYM_PAGE_CLAIM_DENIED, gymEditHref } from './gym-page-route';
 import { useGymRouteStack } from './use-gym-route-stack';
 import { openSignIn } from '../../lib/routing/open-sign-in';
 import {
   boardsHeaderIndex,
   buildGymPageItems,
   deriveGymPageViewModel,
-  gymEmailUrl,
   gymMapsUrl,
-  gymPhoneUrl,
-  gymWebsiteUrl,
-  isGymPageExternalUrl,
   shouldLoadPendingClaim,
   gymBoardsState,
-  type GymInfoRow,
-  type GymPageItem,
   type GymPageViewer,
-  type GymStaffTool,
-  type GymStartRow,
 } from './gym-page-view-model';
-import { GymBoardRow } from './GymBoardRow';
-import { GymCompsSection } from './GymCompsSection';
 import { useGymCompsEnabled } from '../../lib/comps/use-gym-comps-enabled';
 import { GymPageHeaderActions } from './GymPageHeaderActions';
-import {
-  GymBoardsEmpty,
-  GymBoardsError,
-  GymBoardsHeader,
-  GymBoardsLoading,
-  GymClaimCardBlock,
-  GymInfoSection,
-  GymPageTopBlock,
-  GymReportSection,
-  GymStaffToolsSection,
-  GymStartHereSection,
-  type GymPageActions,
-} from './GymPageSections';
+import { useGymPageRenderItem, type GymPageListItem } from './gym-page-render-item';
+import { useGymPageActions } from './use-gym-page-actions';
 import { gymPendingClaimQueryKey, useGymPageGym, useGymPendingClaim } from './use-gym-page-data';
 import { useGymBoardMenu } from './use-gym-board-menu';
 import { useGymReportAction } from './use-gym-report-action';
-
-type GymPageListItem = GymPageItem<DiscoveryBoardItem>;
 
 const keyExtractor = (item: GymPageListItem) => item.key;
 const getItemType = (item: GymPageListItem) => item.kind;
@@ -362,77 +335,22 @@ function GymPageContent({
   }, []);
   const mapsUrl = useMemo(() => gymMapsUrl(gym, MAPS_PLATFORM), [gym]);
 
-  const actions = useMemo<GymPageActions>(
-    () => ({
-      onOpenAddress: () => void openExternal(mapsUrl, isGymPageExternalUrl),
-      onClaim: claim,
-      onSignIn: claimSignIn,
-      onStartRow: (row: GymStartRow) => {
-        if (row === 'boards') {
-          scrollToBoards();
-        } else if (row === 'hours') {
-          editGym();
-        } else {
-          openManage('kiosks');
-        }
-      },
-      onStaffTool: (tool: GymStaffTool) => {
-        if (tool === 'editDetails') {
-          editGym();
-        } else if (tool === 'insights') {
-          hapticSelection();
-          router.push(gymAnalyticsHref(gym.uuid, stack));
-        } else if (tool === 'nearbyBoards') {
-          openManage('boards');
-        } else {
-          openManage(tool);
-        }
-      },
-      onInfoRow: (row: GymInfoRow) => {
-        if (row === 'website') {
-          void openExternal(gymWebsiteUrl(gym.website), isGymPageExternalUrl);
-        } else if (row === 'phone') {
-          void openExternal(gymPhoneUrl(gym.contactPhone), isGymPageExternalUrl);
-        } else if (row === 'email') {
-          void openExternal(gymEmailUrl(gym.contactEmail), isGymPageExternalUrl);
-        }
-      },
-      onSetUpBoard: () => {
-        hapticSelection();
-        // With the add-a-board wizard on the gym is already known: open the
-        // wizard on its boards ("Boards at {gym}"), where an existing one can
-        // be taken before a copy is added. Off, the builder as before.
-        if (wizardEnabled) {
-          trackBoardPickerAddSelected({ kind: 'board', surface: 'gym_page', boardKind: 'gym' });
-          trackBoardKindChosen({ kind: 'gym', surface: 'gym_page', preAnswered: true });
-          router.push(wizardGymBoardsHref({ returnTo: boardReturnTo, entry: 'gym_page', trail: [] }, gym.uuid));
-          return;
-        }
-        router.push(addBoardRoute('board', { returnTo: boardReturnTo }));
-      },
-      onRetryBoards: () => void refetchBoards(),
-      onReport: () => reportAction?.open(),
-    }),
-    [
-      openExternal,
-      mapsUrl,
-      claim,
-      claimSignIn,
-      scrollToBoards,
-      editGym,
-      openManage,
-      gym.website,
-      gym.uuid,
-      gym.contactPhone,
-      gym.contactEmail,
-      router,
-      stack,
-      boardReturnTo,
-      wizardEnabled,
-      refetchBoards,
-      reportAction,
-    ],
-  );
+  const actions = useGymPageActions({
+    gym,
+    router,
+    stack,
+    boardReturnTo,
+    wizardEnabled,
+    mapsUrl,
+    openExternal,
+    openManage,
+    claim,
+    claimSignIn,
+    scrollToBoards,
+    editGym,
+    refetchBoards,
+    reportAction,
+  });
 
   // --- the header: share, and ⋯ with follow, edit and report ---
   const headerActions = useMemo(
@@ -461,44 +379,14 @@ function GymPageContent({
   }, [onRefreshGym, refetchBoards, refetchPendingClaim]);
 
   const canOpenAddress = mapsUrl !== null;
-  const renderItem = useCallback(
-    ({ item }: { item: GymPageListItem }) => {
-      switch (item.kind) {
-        case 'top':
-          return <GymPageTopBlock gym={gym} model={model} canOpenAddress={canOpenAddress} actions={actions} />;
-        case 'start':
-          return <GymStartHereSection rows={item.rows} actions={actions} />;
-        case 'comps':
-          return <GymCompsSection gymUuid={gym.uuid} canCreate={model.staffRole !== null} />;
-        case 'boardsHeader':
-          return <GymBoardsHeader count={item.count} />;
-        case 'board':
-          return (
-            <GymBoardRow
-              item={item.board}
-              position={item.position}
-              menu={boardMenu.menu}
-              onPress={boardMenu.onPressBoard}
-            />
-          );
-        case 'boardsLoading':
-          return <GymBoardsLoading />;
-        case 'boardsError':
-          return <GymBoardsError actions={actions} />;
-        case 'boardsEmpty':
-          return <GymBoardsEmpty actions={actions} />;
-        case 'staff':
-          return <GymStaffToolsSection tools={item.tools} actions={actions} />;
-        case 'info':
-          return <GymInfoSection gym={gym} rows={item.rows} actions={actions} />;
-        case 'claim':
-          return <GymClaimCardBlock card={item.card} gymName={gym.name} actions={actions} />;
-        case 'report':
-          return <GymReportSection actions={actions} />;
-      }
-    },
-    [gym, model, canOpenAddress, actions, boardMenu.menu, boardMenu.onPressBoard],
-  );
+  const renderItem = useGymPageRenderItem({
+    gym,
+    model,
+    canOpenAddress,
+    actions,
+    boardMenu: boardMenu.menu,
+    onPressBoard: boardMenu.onPressBoard,
+  });
 
   const contentStyle = useMemo(
     () => ({ paddingBottom: bottomChrome.scrollBottomPadding + spacing[4] }),

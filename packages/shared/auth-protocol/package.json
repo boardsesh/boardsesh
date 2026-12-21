@@ -77,6 +77,11 @@
       "import": "./src/account-email.ts",
       "default": "./src/account-email.ts"
     },
+    "./account-email-client": {
+      "types": "./src/account-email-client.ts",
+      "import": "./src/account-email-client.ts",
+      "default": "./src/account-email-client.ts"
+    },
     "./native-v1": {
       "types": "./src/native-v1.ts",
       "import": "./src/native-v1.ts",

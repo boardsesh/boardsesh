@@ -131,6 +131,9 @@ export function PlayCoreSheetHosts({
   const mountBleControl = useMountedOnFirstOpen(bleControlVisible);
   // Resolve once, retaining the pinned identity through dismiss animations.
   const tickClimb = tickTarget?.climb ?? displayedClimb;
+  const tickBoard = tickTarget?.boardConfig.boardName ?? boardName;
+  const tickAngle = tickTarget?.boardConfig.angle ?? angle;
+  const otherSprayAngle = tickBoard === 'spray' && tickClimb?.statsAngle != null && tickClimb.statsAngle !== tickAngle;
 
   return (
     <>
@@ -253,23 +256,22 @@ export function PlayCoreSheetHosts({
           onClose={handleTickBarDismiss}
           climbUuid={tickClimb.uuid}
           climbName={tickClimb.name}
-          boardName={tickTarget?.boardConfig.boardName ?? boardName}
-          angle={tickTarget?.boardConfig.angle ?? angle}
+          boardName={tickBoard}
+          angle={tickAngle}
           isMirror={tickTarget?.isMirror ?? isMirrored}
           isBenchmark={tickClimb.benchmark_difficulty != null}
-          baseAscensionistCount={tickClimb.ascensionist_count ?? 0}
+          baseAscensionistCount={otherSprayAngle ? 0 : (tickClimb.ascensionist_count ?? 0)}
           layoutId={tickTarget?.boardConfig.layoutId ?? layoutId}
           sizeId={tickTarget?.boardConfig.sizeId ?? sizeId}
           setIds={tickTarget?.boardConfig.setIds ?? setIds}
           sessionId={sessionId}
           boardLabel={tickBoardLabel}
-          // The tick picker opens on the Boardsesh grade (when the toggle is on and
-          // a trusted one exists) instead of the Aurora consensus, so a logged grade
-          // defaults to what the app now shows. Only the DEFAULT changes — the saved
-          // tick value stays on the Aurora scale and null until the climber picks.
+          // Outline the displayed consensus as a reference. Only a personal
+          // opinion can preselect the grade being logged.
           consensusGradeName={
-            resolveTickDefaultGradeName(tickClimb, boardseshActive, tickTarget?.boardConfig.boardName ?? boardName) ??
-            tickClimb.difficulty
+            otherSprayAngle
+              ? undefined
+              : (resolveTickDefaultGradeName(tickClimb, boardseshActive, tickBoard) ?? tickClimb.difficulty)
           }
         />
       )}

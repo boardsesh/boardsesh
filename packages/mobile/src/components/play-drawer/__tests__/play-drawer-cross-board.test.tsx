@@ -276,8 +276,8 @@ vi.mock('react-native-gesture-handler', () => ({
   // Native platforms compose the dismiss and scroll-intent gestures.
   Gesture: { Simultaneous: (...gestures: unknown[]) => ({ gestures }) },
 }));
-vi.mock('react-native-reanimated', () => ({
-  default: { View: ({ children }: { children?: ReactNode }) => createElement('div', null, children) },
+vi.mock('react-native-reanimated', async () => ({
+  default: { View: (await import('react-native')).View, createAnimatedComponent: (component: unknown) => component },
   useAnimatedStyle: () => ({}),
   useAnimatedReaction: () => undefined,
   useSharedValue: (initial: unknown) => useRef({ value: initial }).current,

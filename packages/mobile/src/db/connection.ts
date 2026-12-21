@@ -66,6 +66,7 @@ export { DATABASE_NAME } from './database-name';
 // reason. Re-downloading it costs one page, not a catalogue crawl.
 const USER_DATA_TABLES_TO_CLEAR = [
   'boardsesh_ticks',
+  'board_climb_ratings',
   'playlists',
   'playlist_climbs',
   'user_favorites',
@@ -81,8 +82,7 @@ const USER_DATA_TABLES_TO_CLEAR = [
 /** The wire value for the spray board type, as every scope key and resolver spells it. */
 const SPRAY_BOARD_TYPE = 'spray';
 
-// The per-board reference tables whose SPRAY rows are cleared on sign-out too
-// (#5448). The wall row is not the only private thing a mirrored wall leaves
+// The per-board reference tables whose SPRAY rows are cleared on sign-out too (#5448). The wall row is not the only private thing a mirrored wall leaves
 // behind: these three hold its climbs' names, descriptions, frames, grades and
 // stats, and `searchClimbsLocal` serves board reference data with no owner stamp
 // — deliberately, because a Kilter catalogue is shared. So the rows for the one

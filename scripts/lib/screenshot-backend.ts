@@ -1045,13 +1045,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
    */
   type BatchedScopeIndex = { itemsById: Map<string, unknown[]>; templateResponse: unknown };
 
-  /**
-   * Replay only: `operationName` -> (`documentHash + non-id variables`) -> that
-   * scope's decomposed fixtures. Built lazily, once per operation, on the first
-   * request of a batched operation that misses its exact key — a set with no
-   * batched traffic never reads a fixture twice, and one with it pays the read
-   * once instead of per request.
-   */
+  // Index once per requested document so legacy and adapted responses stay separate.
   const batchedIndexes = new Map<string, Map<string, BatchedScopeIndex>>();
 
   // Count queries do not consume pagination in count-climbs.ts. Keep the exact
@@ -1131,16 +1125,24 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     return scopes.get(requestedScope)?.entry ?? null;
   };
 
-  const batchedIndexFor = (operationName: string, spec: BatchedOperationSpec): Map<string, BatchedScopeIndex> => {
-    const cached = batchedIndexes.get(operationName);
+  const batchedIndexFor = (
+    operationName: string,
+    spec: BatchedOperationSpec,
+    documentHash: string,
+    query: string,
+  ): Map<string, BatchedScopeIndex> => {
+    const indexKey = `${operationName}\n${documentHash}`;
+    const cached = batchedIndexes.get(indexKey);
     if (cached) {
       return cached;
     }
     const scopes = new Map<string, BatchedScopeIndex>();
-    for (const entry of manifest.graphql) {
-      if (entry.operationName !== operationName) {
-        continue;
-      }
+    const entries = manifest.graphql.filter((entry) => entry.operationName === operationName);
+    // Exact recordings win, including empty rows. Preserve order within each group.
+    entries.sort(
+      (left, right) => Number(right.documentHash === documentHash) - Number(left.documentHash === documentHash),
+    );
+    for (const entry of entries) {
       if (!isFixtureFileWithinDirectory(fixturesDir, entry.file)) {
         continue;
       }
@@ -1148,37 +1150,39 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       try {
         fixture = JSON.parse(readFileSync(join(fixturesDir, entry.file), 'utf8')) as GraphqlFixtureFile;
       } catch {
-        // The startup check already refuses to serve a set with an unreadable
-        // fixture, so this only happens to a file that went missing mid-run —
-        // reported by the request that asks for it directly.
+        // A file lost since startup is reported by its direct request.
         continue;
       }
       const recordedIds = batchRequestIds(spec, fixture.variables);
       if (!recordedIds) {
         continue;
       }
-      const itemsById = indexBatchItemsById(spec, recordedIds, fixture.response);
+      let response = fixture.response;
+      if (entry.documentHash !== documentHash) {
+        const compatible = operationName === 'GetTicks' && replayCompatibleFixtureResponse(query, fixture);
+        if (!compatible) {
+          continue;
+        }
+        response = compatible.response;
+      }
+      const itemsById = indexBatchItemsById(spec, recordedIds, response);
       if (!itemsById) {
         continue;
       }
-      // The document hash is part of the scope: a fixture recorded against an
-      // older selection set must not compose an answer to today's query.
-      const scopeKey = `${entry.documentHash}\n${batchScopeKey(operationName, spec, fixture.variables)}`;
+      const scopeKey = batchScopeKey(operationName, spec, fixture.variables);
       const scope = scopes.get(scopeKey);
       if (!scope) {
-        scopes.set(scopeKey, { itemsById, templateResponse: fixture.response });
+        scopes.set(scopeKey, { itemsById, templateResponse: response });
         continue;
       }
-      // FIRST RECORDING WINS per id, matching the recorder's own duplicate
-      // rule, so which fixture answers an id does not depend on manifest order
-      // changing under a re-record.
+      // Match the recorder's first-wins rule within a document.
       for (const [id, items] of itemsById) {
         if (!scope.itemsById.has(id)) {
           scope.itemsById.set(id, items);
         }
       }
     }
-    batchedIndexes.set(operationName, scopes);
+    batchedIndexes.set(indexKey, scopes);
     return scopes;
   };
 
@@ -1187,33 +1191,9 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
    * recorded: the items for the ids it asked for, in request order, inside a
    * recorded response's own envelope.
    *
-   * UNCOVERED IDS ARE TOLERATED, and that is the load-bearing decision here.
-   * The read coordinator eventually asks for stats for every row that mounts,
-   * so every row VISIBLE during the recording had its id in some recorded
-   * batch. A replay shows the same viewport over the same data, so an id the
-   * recorded set does not know can only come from a row the recording never
-   * mounted — one drawn past the fold, or picked by something the capture does
-   * not pin (the workout generator shuffles its grade pool, so run 34259455408
-   * asked for a different set on every attempt). Such a row is not in the
-   * frame, and even if it were, `useEffectiveClimbStats` falls back to the
-   * search payload's own counts when there is no canonical row, so it renders
-   * the same numbers the list already showed. Answering with items for the
-   * covered ids and nothing for the rest is a shape the real server produces
-   * too — a climb with no stats simply has no row.
-   *
-   * A batch where NOT ONE id was covered is answered the same way, with an
-   * empty list. It used to miss, on the theory that only a screen the
-   * recording never reached could produce one. Run 37258958437 showed
-   * otherwise: the same twenty Grasshopper ids were asked for on all three
-   * attempts, two of them covered, and the attempt where the read coordinator
-   * happened to split the eighteen uncovered ids into a chunk of their own
-   * failed the capture. Whether a chunk holds a covered id is flush timing, so
-   * it cannot be what decides a miss. The hit line carries `composed=0`, and
-   * the capture's note counts those batches apart.
-   *
-   * What still misses is a SCOPE nothing was recorded under — another board,
-   * another entity type, an older document — which falls through to
-   * `no-fixture` below.
+   * Viewport timing can put uncovered IDs in any chunk, even one with zero
+   * matches (Android run 37258958437). Keep just the recorded rows for that
+   * scope and log the rest. No matching document and scope means a miss.
    *
    * Returns true when it answered, false when this request is not composable
    * at all and belongs on the ordinary miss path.
@@ -1222,6 +1202,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     sendResponse: SendGraphqlResponse,
     operationName: string,
     documentHash: string,
+    query: string,
     hash12: string,
     variables: unknown,
   ): boolean => {
@@ -1233,8 +1214,8 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
     if (!requestedIds) {
       return false;
     }
-    const scopeKey = `${documentHash}\n${batchScopeKey(operationName, spec, variables)}`;
-    const scope = batchedIndexFor(operationName, spec).get(scopeKey);
+    const scopeKey = batchScopeKey(operationName, spec, variables);
+    const scope = batchedIndexFor(operationName, spec, documentHash, query).get(scopeKey);
     // Nothing was recorded under these non-id variables (another board, another
     // entity type). That is an ordinary "nobody recorded this", not a partial
     // batch — composing across scopes would answer with the wrong board's rows.
@@ -1435,7 +1416,7 @@ export function createScreenshotBackend(options: ScreenshotBackendServerOptions)
       // own recorded bytes. Only a batch nobody recorded as a whole is composed
       // out of the recorded ones — see `BATCHED_OPERATIONS` for why membership,
       // not the exact id list, is the stable key for these.
-      if (replayComposedBatch(sendResponse, operationName, key.documentHash, hash12, parsedBody.variables)) {
+      if (replayComposedBatch(sendResponse, operationName, key.documentHash, query, hash12, parsedBody.variables)) {
         return;
       }
       // A declared default answers only an operation the set holds NOTHING for.

@@ -236,6 +236,18 @@ const iconNames = (container: HTMLElement) =>
 const renderRow = () =>
   render(<ClimbListItemContent climb={baseClimb} boardName="kilter" layoutId={1} sizeId={1} setIds="1" angle={40} />);
 
+const renderProjectRow = (climb: Record<string, unknown>, boardName: 'spray' | 'kilter' = 'spray') =>
+  render(
+    <ClimbListItemContent
+      climb={{ ...baseClimb, ...climb }}
+      boardName={boardName}
+      layoutId={1}
+      sizeId={1}
+      setIds="1"
+      angle={40}
+    />,
+  );
+
 describe('ClimbListItemContent grade', () => {
   beforeEach(() => {
     resolveGrade.mockReset();
@@ -933,19 +945,9 @@ describe('ClimbListItemContent community grade token', () => {
 
   it('shows no token on a Project', () => {
     resolveGrade.mockReturnValue({ label: '', color: '#000000', isBoardsesh: false });
-    const { container } = render(
-      <ClimbListItemContent
-        climb={{ ...baseClimb, difficulty: '', boardseshDifficulty: null }}
-        boardName="spray"
-        layoutId={1}
-        sizeId={1}
-        setIds="1"
-        angle={40}
-      />,
-    );
-
+    const { container } = renderProjectRow({ ascensionist_count: 0, difficulty: '', boardseshDifficulty: null });
     expect(container.querySelector('[aria-label="mobile.project.chip"]')).not.toBeNull();
-    expect(detailLine(container)?.textContent).toBe('sends · 4.5★');
+    expect(detailLine(container)?.textContent).toBe('4.5★');
     expect(detailLine(container)?.hasAttribute('aria-label')).toBe(false);
   });
 
@@ -1327,50 +1329,48 @@ describe('ClimbListItemContent project chip (#5971)', () => {
     myGradeOverride.current = { status: 'unknown' };
   });
 
-  const chip = (container: HTMLElement) => container.querySelector('[aria-label="mobile.project.chip"]');
+  const chip = (container: HTMLElement) => container.querySelector('[aria-label^="mobile.project.chip"]');
 
-  const renderWith = (climb: Record<string, unknown>, boardName: 'spray' | 'kilter' = 'spray') =>
-    render(
-      <ClimbListItemContent
-        climb={{ ...baseClimb, ...climb }}
-        boardName={boardName}
-        layoutId={1}
-        sizeId={1}
-        setIds="1"
-        angle={40}
-      />,
-    );
-
-  it('puts Project in the grade slot of a published climb nobody has graded', () => {
+  it('keeps a grade label even when the final grade disappears after a spray send', () => {
     resolveGrade.mockReturnValue({ label: '', color: '#000000', isBoardsesh: false });
-    const { container } = renderWith({ difficulty: '', boardseshDifficulty: null });
+    const { container } = renderProjectRow({ ascensionist_count: 0, difficulty: '', boardseshDifficulty: null });
     expect(chip(container)?.textContent).toBe('mobile.project.chip');
     expect(gradeNode(container)).toBeNull();
+    const sent = renderProjectRow({ difficulty: '', boardseshDifficulty: null, ascensionist_count: 1 });
+    expect(chip(sent.container)?.textContent).toBe('mobile.project.chip');
   });
 
-  it('shows your own grade instead, once you have graded it', () => {
+  it('keeps the attempt grade beside Project until the first send', () => {
+    resolveGrade.mockReturnValue({ label: 'V6', color: '#111111', isBoardsesh: false });
+    expect(chip(renderProjectRow({ ascensionist_count: 0 }).container)).toBeNull();
+    const unsent = renderProjectRow({ ascensionist_count: 0, statsAngle: 40 });
+    expect(chip(unsent.container)?.textContent).toBe('mobile.project.chip · V6');
+    expect(gradeNode(renderProjectRow({ ascensionist_count: 1 }).container)?.textContent).toBe('V6');
+  });
+
+  it('shows your own grade on a sent spray climb', () => {
     resolveGrade.mockReturnValue({ label: '', color: '#000000', isBoardsesh: false });
     myGradeOverride.current = { status: 'set', difficultyId: 27, climbedAt: '2026-08-01T00:00:00.000Z' };
-    const { container } = renderWith({ difficulty: '', boardseshDifficulty: null });
+    const { container } = renderProjectRow({ difficulty: '', boardseshDifficulty: null });
     expect(chip(container)).toBeNull();
     expect(gradeNode(container)?.textContent).not.toBe('');
   });
 
   it('leaves an offline Kilter row with no stats yet blank, not a project', () => {
     resolveGrade.mockReturnValue({ label: '', color: '#000000', isBoardsesh: false });
-    const offline = renderWith({ difficulty: '', boardseshDifficulty: null, statsAngle: null }, 'kilter');
+    const offline = renderProjectRow({ difficulty: '', boardseshDifficulty: null, statsAngle: null }, 'kilter');
     expect(chip(offline.container)).toBeNull();
     offline.unmount();
     // Once its stats are known, an ungraded Kilter climb is a project like any other.
-    const synced = renderWith({ difficulty: '', boardseshDifficulty: null, statsAngle: 40 }, 'kilter');
+    const synced = renderProjectRow({ difficulty: '', boardseshDifficulty: null, statsAngle: 40 }, 'kilter');
     expect(chip(synced.container)?.textContent).toBe('mobile.project.chip');
   });
 
   it('leaves a graded climb, and an ungraded draft, without it', () => {
     resolveGrade.mockReturnValue({ label: 'V4', color: '#111111', isBoardsesh: false });
-    expect(chip(renderWith({}).container)).toBeNull();
+    expect(chip(renderProjectRow({}).container)).toBeNull();
     resolveGrade.mockReturnValue({ label: '', color: '#000000', isBoardsesh: false });
-    expect(chip(renderWith({ difficulty: '', is_draft: true }).container)).toBeNull();
+    expect(chip(renderProjectRow({ difficulty: '', is_draft: true, ascensionist_count: 0 }).container)).toBeNull();
   });
 });
 

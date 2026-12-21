@@ -9,7 +9,7 @@
  * vitest project without dragging Node builtins into that graph.
  */
 
-import { replayUserTicksWithoutGrades } from './screenshot-tick-replay';
+import * as tickReplay from './screenshot-tick-replay';
 
 /** Prefix every line the screenshot backend logs, so a tee'd capture log is greppable. */
 export const SCREENSHOT_BACKEND_LOG_PREFIX = '[screenshot-backend]';
@@ -197,14 +197,8 @@ export type ReplayCompatibilityEvidence = {
   getSessionFixtures?: () => readonly GraphqlFixtureFile[];
 };
 
-/**
- * The operations whose pinned recordings predate a tick's nullable
- * `characteristics` (#5245). Every tick object in them selects it straight
- * after `isNoMatch`, sometimes twice in one document (a session's highlights
- * and its grouped items), so the single-copy `matchesWithoutSelection` rule does
- * not fit. Replayed as null on every tick, which is what the drawer showed for
- * these climbs when the set was recorded. GetCrewFeed was recorded with the current fragment in the additive overlay.
- */
+// A session can contain several tick lists. Replay characteristics as null
+// after each isNoMatch (#5245). GetCrewFeed has a current recording.
 const TICK_CHARACTERISTICS_OPERATIONS = new Set([
   'GetSessionDetail',
   'GetSessionGroupedFeed',
@@ -212,27 +206,13 @@ const TICK_CHARACTERISTICS_OPERATIONS = new Set([
 ]);
 const TICK_CHARACTERISTICS_SELECTION = 'isNoMatch characteristics';
 
-/**
- * The operations whose pinned recordings predate each board's
- * `litByWallDevice`, selected straight after `hasLeds` on every board object.
- * The field is non-null, so it replays as `false`, never null: that is the
- * value the column (`NOT NULL DEFAULT false`) gave every board row that existed
- * when these sets were recorded, so it is a fact about the recorded boards, not
- * an invented one. A recording that already holds the field is not this case.
- */
+// Existing boards received the column default false when litByWallDevice
+// was introduced. Its selection follows hasLeds on every board.
 const BOARD_WALL_DEVICE_OPERATIONS = new Set(['GetBoard', 'GetMyBoards', 'GetGymBoardsForSwitcher']);
 const BOARD_WALL_DEVICE_SELECTION = 'hasLeds litByWallDevice';
 
-/**
- * The same three operations predate each board's `canDelete` and
- * `canRemoveFromGym` (#8043), which every board object now selects as a pair
- * (after `isPinnedByMe` in BOARD_FIELDS, after `canEdit` in GYM_BOARD_FIELDS).
- * Both are non-null and say what the viewer may do, which the recording cannot
- * tell us, so they replay as `false`: the conservative answer, under which a
- * screen offers no staff action the recording never showed. No capture opens a
- * board card's menu, so no shot changes. A recording that already holds either
- * field is not this case.
- */
+// The recordings predate the two staff permissions (#8043). Replay both as
+// false to preserve the original actions visible on each board.
 const BOARD_STAFF_ACTION_SELECTION = ' canDelete canRemoveFromGym';
 
 /**
@@ -289,31 +269,9 @@ export function legacyScreenshotJoinVariables(variables: unknown): Record<string
 }
 
 /**
- * Pinned recordings that predate a change to the current selection.
- * Adapt those responses in memory; never rewrite their bytes or hashes. A
- * nullable field may replay as null; a non-null one only as a value the same
- * set recorded. An exact selection match keeps every other document/schema
- * change detectable.
- *
- * - GetBoard / GetMyBoards: the spray-only `sprayImport`, null on every
- *   manufacturer board.
- * - DiscoverPlaylists: each playlist's `gradeSummary`, and its
- *   `primaryLayoutId` (`replayDiscoverPlaylistsWithoutPrimaryLayout`), which
- *   composes with the grade adapter.
- * - GetSmartPlaylist: the list's `unfilteredCount`.
- * - SessionUpdates: the crew rest clock's union member, which the recorded
- *   roster frame never is.
- * - GetSession: the non-null `isPermanent`, taken from what the set recorded
- *   (`replayGetSessionWithPermanence`), never defaulted.
- * - SessionStatus: the active board geometry, from a same-session GetSession
- *   recording with a positional board path.
- * - GetSessionDetail / GetSessionGroupedFeed / GetUserGroupedAscentsFeed: each
- *   tick's `characteristics`.
- * - GetUserTicks drops two unused grade fields and keeps effectiveDifficulty.
- * - GetBoard / GetMyBoards / GetGymBoardsForSwitcher compose the board adapters
- *   with `sprayImport`. Replay `litByWallDevice`, `canDelete`, `canRemoveFromGym`
- *   as false and nullable `openReportCount`, `viewerHasOpenReport` as null.
- * - GetSessionWorkoutHeadlines: each headline's `mainTargetBoardType`.
+ * Adapt only documented selection changes in memory. Pinned bytes and
+ * hashes stay intact. A nullable field can replay as null. Other fields
+ * need evidence from the recorded set. See docs/qa/mobile-screenshot-fixtures.md.
  */
 export function replayCompatibleFixtureResponse(
   requestQuery: string,
@@ -328,12 +286,33 @@ export function replayCompatibleFixtureResponse(
   if (controllerRouteAdaptation) {
     return controllerRouteAdaptation;
   }
+  if (operationName === 'GetTicks') {
+    return tickReplay.replayTicksWithoutOpinions(
+      normalizeDocument(requestQuery),
+      normalizeDocument(fixture.query),
+      fixture.response,
+    );
+  }
+  if (
+    operationName === 'SearchClimbs' ||
+    operationName === 'GetSmartPlaylist' ||
+    operationName === 'GetPlaylistClimbs'
+  ) {
+    const adapted = tickReplay.replayClimbListGrades(operationName, normalizeDocument(requestQuery), (legacy) =>
+      legacy === normalizeDocument(fixture.query)
+        ? { response: fixture.response }
+        : replayCompatibleFixtureResponse(legacy, fixture, evidence),
+    );
+    if (adapted) {
+      return adapted;
+    }
+  }
   if (operationName === 'GetIntegrations') {
     return replayUnreleasedStravaAvailability(requestQuery, fixture);
   }
   if (operationName === 'GetUserTicks') {
     const recorded = normalizeDocument(fixture.query);
-    return replayUserTicksWithoutGrades(normalizeDocument(requestQuery), recorded, fixture.response);
+    return tickReplay.replayUserTicksWithoutGrades(normalizeDocument(requestQuery), recorded, fixture.response);
   }
   if (operationName === 'GetSession') {
     return replayGetSessionWithPermanence(requestQuery, fixture, evidence);
@@ -2125,6 +2104,23 @@ export type ReplayDefaultResponse = {
  * that does not answer the current document.
  */
 export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResponse>> = {
+  GetMyClimbOpinion: {
+    response: { data: { getMyClimbOpinion: null } },
+    reason: 'the captured tick form predates personal opinion prefills',
+  },
+  SyncClimbOpinions: {
+    response: {
+      data: {
+        climbOpinionReadsEnabled: false,
+        syncClimbOpinions: {
+          documents: [],
+          cursor: { updatedAt: '1970-01-01T00:00:00.000Z', syncSeq: '0' },
+          hasMore: false,
+        },
+      },
+    },
+    reason: 'the recorded account predates opinion sync and has no opinion checkpoint',
+  },
   QueueCapabilitiesProbe: {
     response: {
       data: { queueState: { fields: [] }, currentClimbChanged: { fields: [] } },
@@ -2145,11 +2141,6 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     },
     reason: 'privacy rollout is disabled for the existing screenshot capture account',
   },
-  // query ProfileAdminFlag — packages/mobile/src/lib/graphql/operations.ts.
-  // `useCatalogQuerySourceState` asks it for every board that is not
-  // downloaded, so it fires on most captured screens. `useIsAdmin` reads a
-  // null profile as "not an admin", the same answer the server gives the
-  // screenshots account.
   ProfileAdminFlag: {
     response: { data: { profile: null } },
     reason: 'the screenshots account is not an admin',
@@ -2160,37 +2151,18 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
     response: { data: { sessionWorkouts: [] } },
     reason: 'no recorded session followed a workout stored on the server',
   },
-  // query GetPartnerAppsEnabled — packages/shared/graphql/src/operations/connected-apps.ts
-  // (#6981 F16). The create-climb editor and the Spraywall visibility controls
-  // ask it whether to mention connected apps. Partner apps are off in production,
-  // where the set is recorded, and both screens draw exactly as before on false.
   GetPartnerAppsEnabled: {
     response: { data: { partnerAppsEnabled: false } },
     reason: 'partner apps are off in production, where the set is recorded',
   },
-  // query GetUserPublicPlaylists — packages/shared/graphql/src/operations/playlists.ts
-  // (#8387). The captured profile Progress tab mounts the Playlists shelf, which
-  // renders nothing for an empty answer, so the profile shots draw exactly as
-  // they were recorded. The pinned set predates the query; record it in the next
-  // re-record once the backend that answers it is in production.
   GetUserPublicPlaylists: {
     response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
     reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
   },
-  // query GetNewBenchmarksForMe — packages/shared/graphql/src/operations/new-benchmarks.ts.
-  // Home's New benchmarks shelf asks it on every captured Home. Its answer moves
-  // every night with the benchmark ledger, so a recorded copy would date the
-  // store shots; with no shelf the shelf draws nothing and Home looks as it did.
   GetNewBenchmarksForMe: {
     response: { data: { newBenchmarksForMe: [] } },
     reason: 'the shelf changes nightly with the benchmark ledger; the store shots show Home without it',
   },
-  // query GetMyDraftClimbCount — packages/shared/graphql/src/operations/playlists.ts.
-  // The Climbs menu's "My drafts (N)" row and My climbs' "· N drafts" read it.
-  // At 0 the row hides and the hero reads
-  // "N climbs", exactly as the screens were recorded. The pinned set predates the
-  // query; record it in the next re-record once the backend that answers it is in
-  // production.
   GetMyDraftClimbCount: {
     response: { data: { myDraftClimbCount: 0 } },
     reason: 'the drafts count is newer than the recorded set and every captured screen hides it at zero',

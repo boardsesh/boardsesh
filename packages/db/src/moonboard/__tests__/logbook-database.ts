@@ -67,9 +67,6 @@ export function useLogbookDatabase(
       return;
     }
     await sql.unsafe(`CREATE SCHEMA "${schema}"`);
-    await sql.unsafe(
-      "CREATE TYPE tick_origin AS ENUM ('native','aurora_pull','kilter_pull','json_import','moonboard_import')",
-    );
     for (const table of [boardseshTicks, boardClimbs, boardClimbStats]) {
       await createLooseTable(sql, table);
     }

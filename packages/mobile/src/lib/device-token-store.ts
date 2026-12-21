@@ -37,9 +37,8 @@ import { userIdFromJwt } from './jwt-user-id';
 export const DEVICE_TOKEN_LEDGER_KEY = 'boardsesh_device_tokens';
 
 /**
- * The request header that returns a stored token (`NATIVE_V1_DEVICE_TOKEN_HEADER`
- * in @boardsesh/auth-protocol, which mobile does not depend on; a test pins the
- * two together). Sent on `/auth/native/credentials` only.
+ * A test pins this header to `NATIVE_V1_DEVICE_TOKEN_HEADER` in
+ * @boardsesh/auth-protocol. Sent on `/auth/native/credentials` only.
  */
 export const NATIVE_DEVICE_TOKEN_HEADER = 'x-boardsesh-device-token';
 

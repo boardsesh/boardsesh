@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 vi.mock('server-only', () => ({}));
+const deliveryUrl = 'http://127.0.0.1:54321/api/internal/auth/current-store/account-email/v1/deliver';
 
 // EMAIL_VERIFICATION_ENABLED is a module-level constant — must be set before
 // the route module is imported and evaluated.
@@ -17,7 +18,8 @@ vi.mock('@/app/lib/auth/rate-limiter', () => ({
 }));
 
 const mockSendVerificationEmail = vi.fn();
-vi.mock('@boardsesh/email', () => ({
+vi.mock('@boardsesh/email', async (importActual) => ({
+  ...(await importActual<typeof import('@boardsesh/email')>()),
   sendVerificationEmail: (...args: unknown[]) => mockSendVerificationEmail(...args),
 }));
 
@@ -36,7 +38,11 @@ vi.mock('bcryptjs', () => ({
 const lookup = vi.hoisted(() => ({ stored: [] as StoredAccount[] }));
 vi.mock('@boardsesh/db/queries/account-email', async () => {
   const { fakeAccountEmailLookup } = await import('@/app/test-utils/account-email-lookup');
-  return fakeAccountEmailLookup(() => lookup.stored);
+  return {
+    ...fakeAccountEmailLookup(() => lookup.stored),
+    lockAccountEmailKey: vi.fn(),
+    registrationEmailHolders: vi.fn().mockResolvedValue([]),
+  };
 });
 
 const mockProfileValues = vi.fn();
@@ -80,7 +86,11 @@ vi.mock('@/app/lib/db/schema', () => ({
 }));
 
 import type { StoredAccount } from '@/app/test-utils/account-email-lookup';
-import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
+import {
+  findAccountsByEmail,
+  lockAccountEmailKey,
+  registrationEmailHolders,
+} from '@boardsesh/db/queries/account-email';
 import { POST } from '../route';
 
 function createRequest(
@@ -108,6 +118,8 @@ describe('POST /api/auth/register', () => {
     lookup.stored = []; // no existing user
     mockSendVerificationEmail.mockResolvedValue(undefined);
     vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+    vi.stubEnv('CURRENT_STORE_AUTH_BACKEND_ORIGIN', 'http://127.0.0.1:54321');
+    vi.stubEnv('CURRENT_STORE_AUTH_RPC_SECRET', 'dedicated-delivery-secret-at-least-32');
   });
 
   afterEach(() => {
@@ -124,6 +136,57 @@ describe('POST /api/auth/register', () => {
     expect(response.status).toBe(429);
     expect(mockCheckRateLimit).toHaveBeenCalledWith('register:127.0.0.1', 10, 60_000);
     expect(mockGetClientIp).toHaveBeenCalledOnce();
+  });
+
+  it('serializes registration with a still-live replacement during drain', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'drain');
+    const response = await POST(createRequest({ email: 'New@Example.com', password: 'password123' }));
+    expect(response.status).toBe(201);
+    expect(lockAccountEmailKey).toHaveBeenCalledWith(expect.anything(), 'new@example.com');
+    expect(await response.json()).toMatchObject({ requiresVerification: true, canCorrectEmail: false });
+    expect(mockSendVerificationEmail).toHaveBeenCalledOnce();
+  });
+
+  it.each(['sent', 'unavailable'])('requires verification after registration when delivery is %s', async (status) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const deliver = vi.fn().mockResolvedValue(Response.json({ status }));
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(
+      createRequest({ email: 'New@Example.com', password: 'password123' }, 'https://other.test', {
+        ...edgeHeaders,
+        'Accept-Language': 'de,fr;q=0.6',
+      }),
+    );
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({
+      requiresVerification: true,
+      canCorrectEmail: true,
+      emailSent: status === 'sent',
+    });
+    expect(lockAccountEmailKey).toHaveBeenCalledWith(expect.anything(), 'new@example.com');
+    expect(mockUserValues).toHaveBeenCalledWith(expect.objectContaining({ emailVerified: null }));
+    expect(mockTokenValues).not.toHaveBeenCalled();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+    expect(deliver).toHaveBeenCalledExactlyOnceWith(deliveryUrl, expect.anything());
+    expect(JSON.parse(deliver.mock.calls[0][1].body)).toEqual({
+      email: 'new@example.com',
+      locale: 'de',
+      clientKey: 'web:172.70.1.2',
+      issuedAt: expect.any(Number),
+    });
+  });
+
+  it('rechecks address ownership after locking before issuing verification', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    vi.mocked(registrationEmailHolders).mockResolvedValueOnce([
+      { id: 'other', email: 'taken@example.com ', emailVerified: null, createdAt: new Date() },
+    ]);
+    const deliver = vi.fn();
+    vi.stubGlobal('fetch', deliver);
+    const response = await POST(createRequest({ email: 'taken@example.com', password: 'password123' }));
+    expect(response.status).toBe(409);
+    expect(mockUserValues).not.toHaveBeenCalled();
+    expect(deliver).not.toHaveBeenCalled();
   });
 
   // Sign-in compares an unknown address against a cost-12 stand-in. A new
@@ -148,55 +211,30 @@ describe('POST /api/auth/register', () => {
     }
   });
 
-  it('uses BASE_URL env var for verification email link when set', async () => {
-    const savedBaseUrl = process.env.BASE_URL;
-    process.env.BASE_URL = 'https://www.boardsesh.com';
-    try {
-      await POST(createRequest({ email: 'test@example.com', password: 'password123' }, 'https://attacker.com'));
-      const [, , baseUrl] = mockSendVerificationEmail.mock.calls[0] as [string, string, string];
-      expect(baseUrl).toBe('https://www.boardsesh.com');
-    } finally {
-      if (savedBaseUrl === undefined) {
-        delete process.env.BASE_URL;
-      } else {
-        process.env.BASE_URL = savedBaseUrl;
-      }
-    }
-  });
+  it.each(['climber@example.invalid', 'x'.repeat(310) + '@example.com'])(
+    'refuses undeliverable addresses before writing a password account',
+    async (email) => {
+      vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+      const response = await POST(createRequest({ email, password: 'password123' }));
+      expect(response.status).toBe(400);
+      expect(mockUserValues).not.toHaveBeenCalled();
+      expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+    },
+  );
 
-  it('falls back to request origin for verification email link when BASE_URL is not set', async () => {
-    const savedBaseUrl = process.env.BASE_URL;
-    delete process.env.BASE_URL;
-    try {
-      await POST(createRequest({ email: 'test@example.com', password: 'password123' }, 'https://www.boardsesh.com'));
-      const [, , baseUrl] = mockSendVerificationEmail.mock.calls[0] as [string, string, string];
-      expect(baseUrl).toBe('https://www.boardsesh.com');
-      expect(baseUrl).not.toBe('http://localhost:3000');
-    } finally {
-      if (savedBaseUrl !== undefined) {
-        process.env.BASE_URL = savedBaseUrl;
-      }
-    }
-  });
-
-  it('falls back to the request origin when BASE_URL is present but empty', async () => {
-    // Dockerfile.web's runner stage declares `ENV BASE_URL=$BASE_URL`, which is
-    // the empty string in an image built without the build arg — present, not
-    // absent. With `??` that empty string wins and every link in the email
-    // loses its origin.
-    const savedBaseUrl = process.env.BASE_URL;
-    process.env.BASE_URL = '';
-    try {
-      await POST(createRequest({ email: 'test@example.com', password: 'password123' }, 'https://www.boardsesh.com'));
-      const [, , baseUrl] = mockSendVerificationEmail.mock.calls[0] as [string, string, string];
-      expect(baseUrl).toBe('https://www.boardsesh.com');
-    } finally {
-      if (savedBaseUrl === undefined) {
-        delete process.env.BASE_URL;
-      } else {
-        process.env.BASE_URL = savedBaseUrl;
-      }
-    }
+  it.each([
+    ['https://www.boardsesh.com', 'https://attacker.com'],
+    [undefined, 'https://www.boardsesh.com'],
+    // The Dockerfile runner declares BASE_URL even when its build argument is empty.
+    ['', 'https://www.boardsesh.com'],
+  ])('uses the configured verification origin or the request origin for BASE_URL=%s', async (baseUrl, origin) => {
+    vi.stubEnv('BASE_URL', baseUrl);
+    await POST(createRequest({ email: 'test@example.com', password: 'password123' }, origin));
+    expect(mockSendVerificationEmail).toHaveBeenCalledWith(
+      'test@example.com',
+      expect.any(String),
+      'https://www.boardsesh.com',
+    );
   });
 
   describe('one account per address in any capitalisation (BA-02)', () => {
@@ -281,6 +319,9 @@ describe('backend-staging registration public adapter', () => {
   });
   function backend(outcome: Record<string, unknown>, status: number) {
     const fetchMock = vi.fn(async (_url: string, init: RequestInit) => {
+      if (_url === deliveryUrl) {
+        return Response.json({ status: 'sent' });
+      }
       if (typeof init.body !== 'string') {
         throw new Error('Expected serialized command');
       }
@@ -293,6 +334,29 @@ describe('backend-staging registration public adapter', () => {
     vi.stubGlobal('fetch', fetchMock);
     return fetchMock;
   }
+  it('requires verification for staged registration and sends only the committed recipient to delivery', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const fetchMock = backend(created(true), 201);
+    const response = await POST(createRequest({ email: 'input@example.org', password: 'password123' }));
+    expect(await response.json()).toEqual({ requiresVerification: true, canCorrectEmail: true, emailSent: true });
+    expect(fetchMock).toHaveBeenLastCalledWith(deliveryUrl, expect.anything());
+    const delivered = fetchMock.mock.calls[1][1].body;
+    expect(typeof delivered === 'string' && JSON.parse(delivered)).toEqual({
+      email: committedEmail,
+      clientKey: 'web:unknown',
+      issuedAt: expect.any(Number),
+    });
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when staged registration disagrees on verification policy', async () => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    const fetchMock = backend(created(false), 201);
+    const response = await POST(createRequest({ email: 'x', password: 'x' }));
+    expect(response.status).toBe(503);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(mockSendVerificationEmail).not.toHaveBeenCalled();
+  });
   function created(requiresVerification: boolean) {
     return {
       outcome: 'created',
@@ -320,6 +384,7 @@ describe('backend-staging registration public adapter', () => {
     expect(await response.json()).toEqual({
       message: 'Account created. Please check your email to verify your account.',
       requiresVerification: true,
+      canCorrectEmail: false,
       emailSent: true,
     });
     expect(mockSendVerificationEmail).toHaveBeenCalledWith(committedEmail, token, 'https://www.boardsesh.test');
@@ -348,6 +413,7 @@ describe('backend-staging registration public adapter', () => {
     expect(await response.json()).toEqual({
       message: 'Account created. Please request a new verification email.',
       requiresVerification: true,
+      canCorrectEmail: false,
       emailSent: false,
     });
     expect(fetchMock).toHaveBeenCalledOnce();
