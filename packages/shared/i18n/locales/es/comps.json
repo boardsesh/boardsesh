@@ -582,8 +582,6 @@
       "void": "Deshacer para {{name}} no se aplicó: {{why}}.",
       "voidUnknown": "Un Deshacer no se aplicó: {{why}}."
     },
-    "refusalDismiss": "Ocultar",
-    "refusalDismissLabel": "Ocultar aviso: {{what}}",
     "undoRefused": "El Deshacer no se aplicó: {{why}}",
     "waiting_one": "{{count}} toque esperando para enviar",
     "waiting_other": "{{count}} toques esperando para enviar",
@@ -609,5 +607,9 @@
     "lightIt": "Iluminar",
     "taken": "Otro móvil tiene el plafón. Este móvil sigue a cargo de iluminarlo: recupéralo para continuar.",
     "takeBack": "Recuperarlo"
+  },
+  "notice": {
+    "dismiss": "Ocultar",
+    "dismissLabel": "Ocultar aviso: {{what}}"
   }
 }

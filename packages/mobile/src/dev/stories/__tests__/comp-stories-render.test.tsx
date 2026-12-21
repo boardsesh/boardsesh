@@ -56,6 +56,7 @@ vi.mock('react-native', () => ({
   useWindowDimensions: () => ({ width: 430, height: 932, scale: 3, fontScale: 1 }),
   PlatformColor: (name: string) => name,
   DynamicColorIOS: ({ dark }: { dark: string }) => dark,
+  AccessibilityInfo: { announceForAccessibility: () => {} },
 }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
@@ -148,6 +149,8 @@ vi.mock('../../../components/queue-control/use-wall-capsule-dismiss', () => ({
 // The wall button draws its glow on the GPU: a stand-in, so the comp wall
 // button stories test their own models (slice 7).
 vi.mock('../../../components/play-drawer/WallControlButton', () => ({ WallControlButton: () => null }));
+// The notice card's Dismiss (the console's conflict story).
+vi.mock('../../../components/Button', () => ({ Button: () => null }));
 vi.mock('../../../components/InsetGroupedList', () => ({
   InsetGroupedList: passthrough,
   insetGroupedRowStyles: anyStyle,

@@ -1,6 +1,8 @@
 import type { TFunction } from 'i18next';
 import type { CompScoreRejection } from '@boardsesh/graphql/operations/comp-live';
 import type { PadRefusal } from '../../lib/comps/comp-pad-refusals';
+import type { CompControlNotice } from '../../lib/comps/use-comp-control';
+import type { CompNotice } from './CompNotices';
 
 // The judge pad's words that are built from data: names, climbs, and why the
 // server turned a tap down. No React Native here, so the sentences can be
@@ -72,4 +74,17 @@ export function refusalLine(t: CompsT, refusal: PadRefusal): string {
       refusal.kind satisfies never;
       return t('pad.refusal.voidUnknown', { why });
   }
+}
+
+/**
+ * A control move that didn't go as tapped, as a notice card: the conflict
+ * sentence after someone else moved first, or why it failed. The id follows
+ * the hook's counter, so a repeat conflict is a new card and read out again.
+ */
+export function controlNotice(t: CompsT, notice: CompControlNotice | null): CompNotice | null {
+  if (!notice) {
+    return null;
+  }
+  const line = notice.kind === 'conflict' ? t('console.conflict') : notice.message;
+  return { id: `control-${notice.id}`, line };
 }

@@ -1,22 +1,32 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { STORY_CONSOLE_IDLE, STORY_CONSOLE_LIVE, STORY_CONSOLE_SUGGEST_NEXT } from '../../../dev/fixtures/comp-console';
 
 type Children = { children?: ReactNode };
 type ActionRowProps = { label: string; onPress: () => void; disabled?: boolean; testID?: string };
 
+const announce = vi.hoisted(() => vi.fn());
 vi.mock('react-native', () => ({
-  View: ({ children }: Children) => createElement('div', null, children),
+  View: ({ children, testID }: Children & { testID?: string }) =>
+    createElement('div', { 'data-testid': testID }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  AccessibilityInfo: { announceForAccessibility: announce },
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { board?: string }) => (options?.board ? `${key}:${options.board}` : key),
   }),
 }));
-vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+vi.mock('../../../providers/theme-provider', () => ({
+  useTheme: () => ({ systemColors: {}, brandColors: { warning: 'orange' } }),
+}));
+vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12 }, borderRadius: { lg: 12 } }));
+vi.mock('../../Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) =>
+    createElement('button', { type: 'button', onClick: onPress }, title),
+}));
 vi.mock('../../Text', () => ({
   Text: ({ children, testID }: Children & { testID?: string }) =>
     createElement('span', { 'data-testid': testID }, children),
@@ -63,7 +73,10 @@ vi.mock('../judge-pad-copy', () => ({
 import { CompConsoleView, type CompConsoleViewProps } from '../CompConsoleView';
 import { CompFollowerCard, type CompFollowerCardProps } from '../CompFollowerCard';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  announce.mockClear();
+});
 
 function renderConsole(overrides: Partial<CompConsoleViewProps>) {
   const props: CompConsoleViewProps = {
@@ -71,14 +84,19 @@ function renderConsole(overrides: Partial<CompConsoleViewProps>) {
     isHost: true,
     pendingMove: null,
     notice: null,
+    onDismissNotice: vi.fn(),
     onMove: vi.fn(),
     onOpenPad: vi.fn(),
     follower: createElement('aside', { 'data-testid': 'follower' }),
     ...overrides,
   };
-  render(createElement(CompConsoleView, props));
-  return props;
+  const view = render(createElement(CompConsoleView, props));
+  const rerender = (next: Partial<CompConsoleViewProps>) =>
+    view.rerender(createElement(CompConsoleView, { ...props, ...next }));
+  return { ...props, rerender };
 }
+
+const CONFLICT = { id: 'control-1', line: 'console.conflict' };
 
 const moveButtons = () =>
   screen.queryAllByRole('button').filter((button) => button.dataset.testid?.startsWith('comp-console-') ?? false);
@@ -113,9 +131,26 @@ describe('CompConsoleView', () => {
     expect(screen.getByText('console.suggestNext')).toBeTruthy();
   });
 
-  it('shows the conflict line it is given', () => {
-    renderConsole({ notice: 'console.conflict' });
-    expect(screen.getByTestId('comp-console-notice').textContent).toBe('console.conflict');
+  it('shows a move someone else beat on the same card as a refused tap, read out once', () => {
+    const { rerender } = renderConsole({ notice: CONFLICT });
+    const card = within(screen.getByTestId('comp-console-notice')).getByTestId('comp-notice-control-1');
+    expect(card.textContent).toContain('console.conflict');
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith('console.conflict');
+    // The same line standing through a re-render is not read out again; a repeat conflict is.
+    rerender({ notice: { ...CONFLICT } });
+    expect(announce).toHaveBeenCalledTimes(1);
+    rerender({ notice: { id: 'control-2', line: 'console.conflict' } });
+    expect(announce).toHaveBeenCalledTimes(2);
+  });
+
+  it('drops the card on Dismiss and shows nothing without a notice', () => {
+    const props = renderConsole({ notice: CONFLICT });
+    fireEvent.click(screen.getByText('notice.dismiss'));
+    expect(props.onDismissNotice).toHaveBeenCalledTimes(1);
+    props.rerender({ notice: null });
+    expect(screen.queryByTestId('comp-console-notice')).toBeNull();
+    expect(screen.queryByText('console.conflict')).toBeNull();
   });
 
   it('holds every other move while one is in flight', () => {

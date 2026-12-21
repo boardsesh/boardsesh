@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PadRefusal } from '../../../lib/comps/comp-pad-refusals';
-import { reasonText, refusalLine, type CompsT } from '../judge-pad-copy';
+import { controlNotice, reasonText, refusalLine, type CompsT } from '../judge-pad-copy';
 
 // Echo the key and its options so a test can name the exact sentence chosen.
 const t = ((key: string, options?: Record<string, unknown>) =>
@@ -51,5 +51,16 @@ describe('reasonText', () => {
     expect(reasonText(t, 'a_reason_from_a_newer_server')).toBe('pad.reason.other');
     expect(reasonText(t, 'toString')).toBe('pad.reason.other');
     expect(reasonText(t, null)).toBe('pad.reason.other');
+  });
+});
+
+describe('controlNotice', () => {
+  it('reads the conflict sentence or the failure, keyed by the move that failed', () => {
+    expect(controlNotice(t, { id: 3, kind: 'conflict' })).toEqual({ id: 'control-3', line: 'console.conflict' });
+    expect(controlNotice(t, { id: 4, kind: 'error', message: 'No signal' })).toEqual({
+      id: 'control-4',
+      line: 'No signal',
+    });
+    expect(controlNotice(t, null)).toBeNull();
   });
 });

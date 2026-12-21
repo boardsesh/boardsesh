@@ -7,9 +7,9 @@ import { useTheme } from '../../providers/theme-provider';
 import { ArtRow } from '../ArtRow';
 import { Icon } from '../Icon';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
-import { Text } from '../Text';
 import { CompFootnote, CompFormScroll, CompGroup, CompGroupLabel } from '../comp-setup/CompFormParts';
 import { CompCategoryStatusPill } from '../comp-setup/CompStatusPill';
+import { CompNotices, type CompNotice } from './CompNotices';
 import { climbLabel, padName } from './judge-pad-copy';
 
 export type ConsolePendingMove = { categoryUuid: string; move: CompControlMove };
@@ -19,8 +19,13 @@ export type CompConsoleViewProps = {
   /** Hosts move the comp on; judges read the same screen and score on the pad. */
   isHost: boolean;
   pendingMove: ConsolePendingMove | null;
-  /** The one line after a move: the conflict sentence, or why it failed. */
-  notice: string | null;
+  /**
+   * The one line after a move that did not go as tapped: the conflict
+   * sentence, or why it failed. Same card as a refused tap on the pad; it
+   * stays until Dismiss or the next move that goes through.
+   */
+  notice: CompNotice | null;
+  onDismissNotice: () => void;
   onMove: (row: ConsoleCategoryRow, move: CompControlMove) => void;
   onOpenPad: () => void;
   /** "This phone lights the board", hosts only. */
@@ -63,25 +68,18 @@ export function CompConsoleView({
   isHost,
   pendingMove,
   notice,
+  onDismissNotice,
   onMove,
   onOpenPad,
   follower,
 }: CompConsoleViewProps) {
   const { t } = useTranslation('comps');
   const { systemColors } = useTheme();
+  const notices = useMemo(() => (notice ? [notice] : []), [notice]);
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <CompFormScroll testID="comp-console">
-        {notice ? (
-          <Text
-            variant="subheadline"
-            color={systemColors.label}
-            accessibilityLiveRegion="polite"
-            testID="comp-console-notice"
-          >
-            {notice}
-          </Text>
-        ) : null}
+        <CompNotices notices={notices} onDismiss={onDismissNotice} testID="comp-console-notice" />
         <CompGroup footnote={isHost ? undefined : t('console.judgeNote')}>
           <InsetGroupedActionRow
             label={t('console.openPad')}
