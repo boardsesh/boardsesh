@@ -472,6 +472,7 @@
       "noSticker": "None",
       "chooseClip": "Choose video for Instagram",
       "stickerHint": "We’ll copy your caption. Paste it in Instagram before posting.",
+      "stickerHintIos": "Before posting, come back to Boardsesh, tap Copy caption, then paste in Instagram. On iPhones with Face ID, swipe along the bottom edge to switch apps.",
       "stickerFailed": "Couldn’t add the sticker. Try again or choose None to open Instagram.",
       "instagramNotInstalled": "Instagram isn't installed — opened the website instead",
       "instagramOpenFailed": "Couldn't open Instagram",
