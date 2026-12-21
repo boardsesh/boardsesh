@@ -44,6 +44,7 @@ import {
   buildGymPageItems,
   deriveGymPageViewModel,
   gymMapsUrl,
+  isGymViewerResolved,
   shouldLoadPendingClaim,
   type GymBoardsState,
   type GymPageViewer,
@@ -250,7 +251,15 @@ function GymPageContent({
     returnTo: boardReturnTo,
   });
   const { refetch: refetchBoards } = boardsQuery;
-  const picks = useGymPagePicks({ gymUuid: gym.uuid, gymName: gym.name, isStaff: gym.canEdit, viewerId, stack });
+  const identityResolved = isGymViewerResolved(authLoading, isAuthenticated, viewerId);
+  const picks = useGymPagePicks({
+    gymUuid: gym.uuid,
+    gymName: gym.name,
+    isStaff: gym.canEdit,
+    viewerId,
+    identityResolved,
+    stack,
+  });
 
   const items = useMemo(
     () =>
@@ -266,7 +275,6 @@ function GymPageContent({
 
   // --- analytics: once per gym per visit, after the viewer's role is known ---
   const viewedGymRef = useRef<string | null>(null);
-  const identityResolved = !authLoading && (!isAuthenticated || viewerId !== undefined);
   useEffect(() => {
     if (!identityResolved || viewedGymRef.current === gym.uuid) {
       return;

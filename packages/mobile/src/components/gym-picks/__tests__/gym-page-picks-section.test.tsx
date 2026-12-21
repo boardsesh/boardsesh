@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement, Fragment, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import type { GymPickRow } from '@boardsesh/graphql/operations';
 
 type Children = { children?: ReactNode };
@@ -99,7 +99,11 @@ vi.mock('../../playlist/PlaylistShelf', () => ({
     ),
 }));
 
-import { GymPagePicksSection } from '../../gym-page/GymPagePicks';
+import { useGymPicks } from '../../../lib/graphql/hooks/use-gym-picks';
+import { useGymPicksDismissed } from '../../../lib/gym-picks/gym-picks-dismissed';
+import { useGymPicksEditingEnabled, useGymPicksEnabled } from '../../../lib/gym-picks/gym-picks-flags';
+import { isGymViewerResolved } from '../../gym-page/gym-page-view-model';
+import { GymPagePicksSection, useGymPagePicks } from '../../gym-page/GymPagePicks';
 
 function pick(playlistUuid: string, boardUuid = 'board-a'): GymPickRow {
   return {
@@ -194,5 +198,47 @@ describe('GymPagePicksSection', () => {
     expect(screen.getAllByTestId('pick-card')).toHaveLength(1);
     expect(screen.queryByTestId('gym-picks-add-card')).toBeNull();
     expect(screen.queryByTestId('gym-picks-edit')).toBeNull();
+  });
+});
+
+describe('useGymPagePicks: one read per viewer', () => {
+  function renderPicks(identity: { authLoading: boolean; isAuthenticated: boolean; viewerId: string | undefined }) {
+    vi.mocked(useGymPicksEnabled).mockReturnValue(true);
+    vi.mocked(useGymPicksEditingEnabled).mockReturnValue(false);
+    vi.mocked(useGymPicksDismissed).mockReturnValue({ dismissed: false, dismiss: vi.fn(), restore: vi.fn() });
+    vi.mocked(useGymPicks).mockReturnValue({ picks: [], loaded: false, isLoading: false, refetch: vi.fn() } as never);
+    renderHook(() =>
+      useGymPagePicks({
+        gymUuid: 'gym-1',
+        gymName: 'Toolbox',
+        isStaff: false,
+        viewerId: identity.viewerId,
+        identityResolved: isGymViewerResolved(identity.authLoading, identity.isAuthenticated, identity.viewerId),
+        stack: 'root',
+      }),
+    );
+    return vi.mocked(useGymPicks).mock.lastCall;
+  }
+
+  it('waits while auth is loading', () => {
+    expect(renderPicks({ authLoading: true, isAuthenticated: false, viewerId: undefined })?.[1]).toEqual({
+      enabled: false,
+      viewerId: null,
+    });
+  });
+
+  it('waits for a signed-in climber’s id, so they are never read as nobody first', () => {
+    expect(renderPicks({ authLoading: false, isAuthenticated: true, viewerId: undefined })?.[1].enabled).toBe(false);
+  });
+
+  it('reads once auth settles: under the id when signed in, as nobody when signed out', () => {
+    expect(renderPicks({ authLoading: false, isAuthenticated: true, viewerId: 'climber-1' })?.[1]).toEqual({
+      enabled: true,
+      viewerId: 'climber-1',
+    });
+    expect(renderPicks({ authLoading: false, isAuthenticated: false, viewerId: undefined })?.[1]).toEqual({
+      enabled: true,
+      viewerId: null,
+    });
   });
 });
