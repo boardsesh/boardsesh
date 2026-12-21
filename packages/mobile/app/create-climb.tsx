@@ -1,5 +1,6 @@
 import { CreateClimbRoute } from '../src/components/create-climb/CreateClimbRoute';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
+import { CompSheetHost } from '../src/components/comp-climber/CompSheetHost';
 
 /**
  * New climb, a root-stack route (registered in src/application-root.tsx): full
@@ -9,7 +10,13 @@ import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until
  * entry points keep working.
  */
 function CreateClimbScreenRoute() {
-  return <CreateClimbRoute />;
+  return (
+    <>
+      <CreateClimbRoute />
+      {/* The light-up's Comp sheet must present over this modal (slice 7 of #8916). */}
+      <CompSheetHost watchable={false} />
+    </>
+  );
 }
 
 export default holdUntilLaunchReady(CreateClimbScreenRoute);

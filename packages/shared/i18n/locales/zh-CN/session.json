@@ -1123,7 +1123,10 @@
       "switchBoard": "切换训练板",
       "youAreOn": "你在 {{board}} 上",
       "switchBoardHint": "切换到 {{board}}。此线路保持打开。",
-      "switchBoardPickerHint": "打开你的训练板"
+      "switchBoardPickerHint": "打开你的训练板",
+      "compOnBoard": "这块训练板上的比赛",
+      "compBoardBusy": "比赛休息之前，Boardsesh 不会点亮它",
+      "compHint": "显示比赛，以及训练板何时空闲"
     },
     "setActive": "设为当前使用",
     "paneEmpty": {

@@ -36,6 +36,13 @@ export function useGymComps(gymUuid: string | null | undefined, options: { enabl
     comps,
     /** True until the first answer (or error) for an enabled query. */
     isLoading: query.isLoading,
+    /**
+     * An answer is in (fresh or cached). False while the first read loads, is
+     * parked offline (where `isLoading` is already false) or failed outright.
+     */
+    hasData: query.data !== undefined,
+    /** Nothing more is coming soon: answered, failed, or parked offline. */
+    settled: query.data !== undefined || query.error !== null || query.fetchStatus === 'paused',
     error: query.error,
     refetch: query.refetch,
   };

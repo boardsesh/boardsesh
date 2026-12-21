@@ -52,6 +52,10 @@ vi.mock('../feature-flags-provider', () => ({
   useFeatureFlagsResolved: () => flags.resolved,
 }));
 
+// The comp runtime and the root Comp sheet are covered by their own suites.
+vi.mock('../../components/comp-climber/CompBoardHoldRuntime', () => ({ CompBoardHoldRuntime: () => null }));
+vi.mock('../../components/comp-climber/CompSheetHost', () => ({ CompSheetHost: () => null }));
+
 import { BluetoothProviderWrapper } from '../bluetooth-provider-wrapper.web';
 
 describe('BluetoothProviderWrapper on web', () => {

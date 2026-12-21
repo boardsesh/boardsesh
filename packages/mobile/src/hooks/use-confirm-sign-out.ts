@@ -6,6 +6,7 @@ import { useConfirm } from '../providers/dialog-provider';
 import { getDatabaseHandle } from '../db';
 import { getSchemaDowngrade } from '../db/schema-downgrade';
 import { hasDownloadedBoardData } from '../db/queries/board-download-status';
+import { compTapsWaitingCount } from '../lib/comps/comp-score-outbox-store';
 import { reportError } from '../lib/error-reporting';
 import { showSignOutFailure } from '../lib/sign-out-failure-alert';
 
@@ -141,11 +142,14 @@ export function useConfirmSignOut(): (signal?: AbortSignal) => Promise<void> {
         }
         const pendingCount = outbox?.pendingCount ?? 0;
         const deadLetterCount = outbox?.deadLetterCount ?? 0;
+        // A judge's comp taps stay saved under this account (comp-score-outbox-store.ts).
+        const compTaps = compTapsWaitingCount();
 
         const message = [
           hasDownloads ? t('mobile.settings.signOut.messageOffline') : t('mobile.settings.signOut.message'),
           ...(pendingCount > 0 ? [t('mobile.settings.signOut.pendingMessage', { count: pendingCount })] : []),
           ...(deadLetterCount > 0 ? [t('mobile.settings.signOut.failedMessage', { count: deadLetterCount })] : []),
+          ...(compTaps > 0 ? [t('mobile.settings.signOut.compTapsMessage', { count: compTaps })] : []),
         ].join('\n\n');
 
         // Closing Account cancels only preparation. Once the climber confirms,

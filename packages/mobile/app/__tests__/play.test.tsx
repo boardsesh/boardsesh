@@ -37,7 +37,7 @@ const logAscentHost = vi.hoisted(() => ({ open: vi.fn(), queueOpeners: [] as unk
 const device = vi.hoisted(() => ({ isPad: false, width: 400, height: 900 }));
 const drawerProps = vi.hoisted(() => ({ fitBoardToHeight: undefined as boolean | undefined }));
 const boardConfig = { boardName: 'kilter', layoutId: 1, sizeId: 1, setIds: '1', angle: 40 };
-
+vi.mock('../../src/components/comp-climber/CompSheetHost', () => ({ CompSheetHost: () => null }));
 // The play route now asks which boards stand at this gym, to decide whether a
 // foreign climb blocks or invites. Both are React Query hooks this harness does
 // not mount; an empty set means "nothing else in reach", i.e. today's behaviour.

@@ -10,7 +10,8 @@ import {
 } from '../../lib/analytics-wall-control';
 import { trackBoardControlsOpened } from '../../lib/analytics-board-connect';
 import type { DriveModeStartedBy } from '@boardsesh/analytics';
-import { hapticLight, hapticMedium, hapticSuccess, hapticWarning } from '../../lib/haptics';
+import { requestCompSheet } from '../../lib/comps/comp-sheet-store';
+import { hapticLight, hapticMedium, hapticSelection, hapticSuccess, hapticWarning } from '../../lib/haptics';
 import type { KeepLightingPlan } from '../../lib/keep-lighting';
 import { getSetting } from '../../settings';
 import {
@@ -385,6 +386,12 @@ export function useWallControl({
         // No buzz here: the switch itself gives the one selection tick
         // (`useSwitchBoard`), so the tap doesn't buzz twice.
         run.switchBoard();
+        return;
+      case 'open_comp':
+        // A comp holds the board (slice 7 of #8916): the Comp sheet says whose
+        // it is and when it is free. Nothing connects or lights.
+        hapticSelection();
+        requestCompSheet();
         return;
       case 'noop':
         return;

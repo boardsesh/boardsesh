@@ -265,8 +265,10 @@ export type DriveModeEndReason =
  * automatically: this phone's own link came up, the switch turned on, or a
  * Put on board resumed it after a stop. `solo_carry` (a solo climber driving
  * by Light the board as I swipe when a crew formed) went with that switch.
+ * `comp` (gym comps, #8916): the phone a comp host marked as the one that
+ * lights the board followed the comp's climb.
  */
-export type DriveModeStartedBy = 'swipe' | 'tap' | 'action' | 'lock_screen' | 'always';
+export type DriveModeStartedBy = 'swipe' | 'tap' | 'action' | 'lock_screen' | 'always' | 'comp';
 
 /**
  * Who had the board after a drive's link dropped on its own (board plan item

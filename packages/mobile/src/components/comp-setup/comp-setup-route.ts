@@ -18,7 +18,10 @@ export type CompSetupScreen =
   | 'roster'
   | 'entrant'
   | 'paste'
-  | 'judges';
+  | 'judges'
+  // Running it (slice 6): the host's console and the judge pad.
+  | 'console'
+  | 'judge';
 
 export type CompSetupParams = {
   gymUuid?: string;

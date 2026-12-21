@@ -58,6 +58,7 @@ vi.mock('../../EmptyState', () => ({
   },
 }));
 
+vi.mock('../../comp-climber/CompSheetHost', () => ({ CompSheetHost: () => null }));
 vi.mock('../../board-presence/WallStrip', () => ({
   WallStrip: () => createElement('div', { 'data-wall-strip': 'true' }),
 }));

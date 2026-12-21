@@ -16,6 +16,7 @@ import { SIDEBAR_WIDTH } from '../../theme/layout';
 import { useWallDisplayOpen } from '../../lib/wall-display-presence';
 import { NO_BOARD_PICKER_HREF } from '../../lib/boards/first-board-mode';
 import { spacing } from '../../theme/tokens';
+import { CompSheetHost } from '../comp-climber/CompSheetHost';
 
 /**
  * The persistent right column on the JS tablet shell (Android tablets, Expo web, a
@@ -111,6 +112,8 @@ function IpadPlayPaneComponent({
         acceptsScrollHandoff={acceptsScrollHandoff}
         fitBoardToHeight={phoneSplit}
       />
+      {/* The wall button's Comp sheet; /play mounts its own over the player. */}
+      <CompSheetHost />
     </View>
   );
 }

@@ -58,6 +58,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetBoardComp',
   // Report a problem: only the report review sheet asks, behind a report notification or a menu row.
   'GetBoardReports',
+  'GetBoardUpcomingComp', // Gym comps (gym-comps flag, off in every capture).
   'GetBoardsBySerialNumbers',
   'GetClimbLogs',
   'GetClimbLostHolds',
@@ -97,6 +98,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // ConsentGate skips account privacy synchronization in screenshot mode.
   'GetMyAnalyticsConsent',
   'GetMyBoardSerialConfigs',
+  'GetMyCompEntries', // Gym comps (gym-comps flag, off in every capture).
   'GetMyConnectedApps', // Only Settings › Connected apps; no capture flow opens it.
   'GetMyGyms',
   'GetMyRoles',
@@ -123,6 +125,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Its Benchmarks card and detail screen ask for benchmark completion on the same page.
   'GetProfileBenchmarks',
   'GetProfileSummary',
+  'GetPublicComp', // Gym comps (gym-comps flag, off in every capture).
   // Home's Fresh beta shelf (#6289), off by default; captures shoot the default Home.
   'GetRecentBetaLinks',
   // Strava session actions are gated off in native screenshot captures.

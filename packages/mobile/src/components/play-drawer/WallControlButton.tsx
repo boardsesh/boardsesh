@@ -55,6 +55,7 @@ import { useTranslation } from 'react-i18next';
 import { Platform, StyleSheet, View, type ColorValue, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { Icon } from '../Icon';
+import { wallControlGlyph } from './wall-control-glyph';
 import { Text } from '../Text';
 import { LargeContentViewer } from '../LargeContentViewer';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -420,17 +421,9 @@ function WallControlButtonComponent({
   const background = resolveBackground();
   const face = model.holderFace;
 
-  // Switch to {board}: the transfer glyph in the bulb's place (#8510).
-  const resolveGlyph = () => {
-    if (model.state === 'switch_board') {
-      return 'transfer' as const;
-    }
-    if (holdsBoard) {
-      return 'lightbulb.fill' as const;
-    }
-    return 'lightbulb' as const;
-  };
-  const glyph = resolveGlyph();
+  // Switch to {board}: the transfer glyph in the bulb's place (#8510); a comp
+  // holding the board: the trophy (`wallControlGlyph`).
+  const glyph = wallControlGlyph(model.state, holdsBoard);
   /** The bulb, the label, the chevrons and the face slot, in one set of colours. */
   const row = (rowColors: {
     foreground: ColorValue;

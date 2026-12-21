@@ -50,6 +50,9 @@ export const WINDOW_RING_WIDTH = 2;
  * - `switch_board` — the climb on screen is drawn on a board the climber isn't
  *   at and can't walk to from here (#8510): a tap makes that board theirs, or
  *   opens their boards, and the climb stays open. Nothing is lit or relayed.
+ * - `comp` — a comp category is live on this board and the climber isn't its
+ *   staff or its lighting device (`withCompWallControl`, slice 7 of #8916): "Comp
+ *   on this board", and a tap opens the Comp sheet. An app rule only.
  * - `null` — nothing to offer: no board selected, no climb, or a climb this
  *   wall can't light (see `offWall`).
  */
@@ -64,6 +67,7 @@ export type WallControlState =
   | 'release_wall'
   | 'move_to_board'
   | 'switch_board'
+  | 'comp'
   | null;
 
 /**
@@ -243,6 +247,7 @@ export function resolveWallHolder({
  *   there, and light it (a preview is put up first).
  * - `switch_board` — make the climb's board the climber's own, or open their
  *   boards (#8510). The climb stays on screen.
+ * - `open_comp` — open the Comp sheet (`comp` state). Nothing connects or lights.
  * - `noop` — nothing to do (a connect already in flight, say).
  */
 export type WallControlAction =
@@ -257,6 +262,7 @@ export type WallControlAction =
   | 'release_wall'
   | 'move_to_board'
   | 'switch_board'
+  | 'open_comp'
   | 'noop';
 
 export type WallControlActionInput = {
@@ -309,6 +315,8 @@ export function resolveWallControlAction({
       return 'move_to_board';
     case 'switch_board':
       return 'switch_board';
+    case 'comp':
+      return 'open_comp';
     case null:
       return 'noop';
   }
@@ -416,7 +424,8 @@ export type WallControlLabelKey =
   | 'takeWall'
   | 'releaseWall'
   | 'putOnGymBoard'
-  | 'switchToBoard';
+  | 'switchToBoard'
+  | 'compOnBoard';
 
 /**
  * Where things stand, spoken after the label ("Put on board, Sam has the
@@ -431,7 +440,8 @@ export type WallControlA11yValueKey =
   | 'crewHasBoard'
   | 'onOtherPhone'
   | 'onWall'
-  | 'youAreOn';
+  | 'youAreOn'
+  | 'compBoardBusy';
 
 /** What a tap does, spoken as the hint. */
 export type WallControlA11yHintKey =
@@ -445,7 +455,8 @@ export type WallControlA11yHintKey =
   | 'relayHintOtherPhone'
   | 'moveToGymBoardHint'
   | 'switchBoardHint'
-  | 'switchBoardPickerHint';
+  | 'switchBoardPickerHint'
+  | 'compHint';
 
 /** The bulb's value, after its "Board lights" label. */
 export type WallControlBulbValueKey =
@@ -456,7 +467,8 @@ export type WallControlBulbValueKey =
   | 'onOtherPhone'
   | 'valueOtherClimb'
   | 'valueOff'
-  | 'youAreOn';
+  | 'youAreOn'
+  | 'compBoardBusy';
 
 export type WallControlInput = WallControlStateInput & {
   /** This phone holds a wall with no lights (`useLightbulbControl().wallHeldLocally`). */
@@ -679,6 +691,8 @@ function labelKeyOf(
       return 'putOnGymBoard';
     case 'switch_board':
       return 'switchToBoard';
+    case 'comp':
+      return 'compOnBoard';
     case null:
       return null;
   }
@@ -996,30 +1010,4 @@ export const EMPTY_WALL_CONTROL: WallControlModel = Object.freeze({
   writing: false,
 });
 
-/**
- * The player's board sheet's status line (spec B3): what the wall button says
- * about the climb on screen, in full at any text size, since the button's own
- * label is capped at 1.2x and Android has no Large Content Viewer.
- *
- * - `preview` — a preview, not on the wall (Put on board).
- * - `on_wall` — this phone's link has the climb on screen lit.
- * - `window` — Put on board's timed drive, with its time left.
- * - `driving` — an open-ended drive.
- * - null — anything else (no link, a crewmate's board, a wall with no lights).
- */
-export type BoardSheetStatus = 'preview' | 'on_wall' | 'window' | 'driving';
-
-export function resolveBoardSheetStatus(
-  model: Pick<WallControlModel, 'state' | 'holder' | 'lightWindow' | 'driving'>,
-): BoardSheetStatus | null {
-  if (model.state === 'lit' && model.holder === 'self') {
-    if (model.lightWindow) {
-      return 'window';
-    }
-    return model.driving ? 'driving' : 'on_wall';
-  }
-  if (model.state === 'put_on_wall' && model.holder !== 'crew') {
-    return 'preview';
-  }
-  return null;
-}
+export { resolveBoardSheetStatus, type BoardSheetStatus } from './board-sheet-status';

@@ -144,6 +144,16 @@ function CompOverview({ screen, setup }: { screen: ReturnType<typeof useCompSetu
           />
         </CompGroup>
 
+        {setup.status !== 'cancelled' && setup.status !== 'draft' ? (
+          <CompGroup>
+            <CompValueRow
+              label={isHost ? t('run.host') : t('run.judge')}
+              onPress={() => open('console')}
+              testID="comp-overview-run"
+            />
+          </CompGroup>
+        ) : null}
+
         <CompGroupLabel>{t('overview.categories')}</CompGroupLabel>
         {categories.length === 0 && !(isHost && compOpen) ? (
           <CompFootnote>{t('overview.noCategories')}</CompFootnote>

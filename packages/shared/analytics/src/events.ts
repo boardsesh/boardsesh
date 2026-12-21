@@ -153,7 +153,7 @@ export const SHARED_EVENTS = {
   // counts from that press, climbsLit only the climbs the app itself saw
   // light. Android arms it in the app at the press, like Put on board, and an
   // unlit press ends 'arming_timed_out'. A press after a window ran out ends
-  // that one 'window_ended' at its own end and starts its own) }. A
+  // that one 'window_ended' at its own end and starts its own) | 'comp' (#8916: a comp's lighting phone) }. A
   // window that a swipe or Light every climb turned open-ended keeps
   // startedBy 'tap'. Fired once per drive by the drive-mode store.
   DriveModeEnded: 'Drive Mode Ended',

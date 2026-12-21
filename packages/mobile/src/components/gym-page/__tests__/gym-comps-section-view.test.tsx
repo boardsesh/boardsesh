@@ -7,7 +7,8 @@ import { STORY_GYM_COMPS } from '../../../dev/fixtures/comps';
 type Children = { children?: ReactNode };
 
 vi.mock('react-native', () => ({
-  View: ({ children }: Children) => createElement('div', null, children),
+  View: ({ children, style }: Children & { style?: { gap?: number } }) =>
+    createElement('div', { 'data-gap': style?.gap }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
 vi.mock('react-i18next', () => ({
@@ -22,6 +23,7 @@ vi.mock('../../InsetGroupedList', () => ({
   InsetGroupedList: ({ children }: Children) => createElement('ul', null, children),
 }));
 vi.mock('../../ShelfHeader', () => ({
+  SHELF_SECTION_GAP: 28,
   ShelfSection: ({
     children,
     title,
@@ -44,6 +46,10 @@ vi.mock('../../TextAction', () => ({
 }));
 vi.mock('../../comp-setup/CompStatusPill', () => ({
   CompStatusPill: ({ status }: { status: string }) => createElement('span', null, `status.${status}`),
+}));
+vi.mock('../../comp-climber/GymCompLeadUpCard', () => ({
+  GymCompLeadUpCard: ({ comp, onJoin }: { comp: { name: string }; onJoin: (comp: unknown) => void }) =>
+    createElement('button', { type: 'button', onClick: () => onJoin(comp), 'data-testid': 'lead-up-card' }, comp.name),
 }));
 vi.mock('../../ArtRow', () => ({
   ArtRow: ({ title, onPress, testID }: { title: string; onPress?: () => void; testID: string }) =>
@@ -80,12 +86,33 @@ describe('GymCompsSectionView', () => {
     expect(container.innerHTML).toBe('');
   });
 
-  it('lists comps for a climber with no New comp, and opens only the ones they judge or host', () => {
+  it('lists comps for a climber with no New comp, and opens every one', () => {
     const { props } = renderSection();
     expect(screen.queryByText('section.newComp')).toBeNull();
-    expect(screen.getByText('Friday night ladder').tagName).toBe('DIV');
+    fireEvent.click(screen.getByText('Friday night ladder'));
+    expect(props.onOpenComp).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'story-comp-live' }));
     fireEvent.click(screen.getByText('Winter ladder'));
     expect(props.onOpenComp).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'story-comp-winter-ladder' }));
+  });
+
+  it('draws the lead-up comp as a card with I am in, and leaves it out of the list', () => {
+    const [live] = STORY_GYM_COMPS;
+    const onJoin = vi.fn();
+    const leadUp = {
+      compUuid: live.uuid,
+      gymUuid: 'story-gym-klimmuur',
+      boardUuid: live.boardUuid,
+      name: live.name,
+      stage: 'week' as const,
+      startsAt: live.startsAt ?? null,
+    };
+    renderSection({ leadUp: { comp: live, leadUp, onJoin } });
+    expect(screen.queryByTestId(`gym-page-comp-${live.uuid}`)).toBeNull();
+    fireEvent.click(screen.getByTestId('lead-up-card'));
+    expect(onJoin).toHaveBeenCalledWith(expect.objectContaining({ uuid: live.uuid }));
+    expect(screen.getByTestId('gym-page-comp-story-comp-winter-ladder')).toBeTruthy();
+    // Two cards: the gym page's gap between cards keeps them apart.
+    expect(screen.getByTestId('lead-up-card').parentElement?.getAttribute('data-gap')).toBe('28');
   });
 
   it('gives staff New comp and opens every comp', () => {
