@@ -51,10 +51,12 @@ export function sampleDownloadStorage(downloadRequest: DownloadRequestCorrelatio
     }
     const measurement = measureOfflineDownloadStorage();
     track(SHARED_EVENTS.OfflineDownloadStorageSampled, {
-      ...downloadRequest,
+      // The caller can pass a full request context, including private spray scope keys.
+      requestId: downloadRequest.requestId,
+      batchId: downloadRequest.batchId,
       phase,
       measuredAt: new Date().toISOString(),
-      measurementAvailable: measurement !== null,
+      measurementAvailable: measurement.totalBytes !== undefined,
       ...measurement,
       peakCoverage: 'incomplete',
       ...releaseProperties(),
