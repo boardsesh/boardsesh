@@ -1,3 +1,4 @@
+import type { UpNextSkipReason } from '@boardsesh/play-view';
 import {
   SWIPE_ACTION_REVEAL as DELETE_BUTTON_WIDTH,
   SWIPE_REVEAL_THRESHOLD,
@@ -61,6 +62,7 @@ export type QueueItemRowBoard = {
 export type QueueItemRowProps = {
   item: ClimbQueueItem;
   position: number;
+  swipeSkip?: UpNextSkipReason;
   /** The queue's board. Used as the fallback for climbs that carry no board of
    *  their own — each row resolves its own thumbnail board from its climb. */
   board: QueueItemRowBoard;
@@ -92,42 +94,10 @@ export type QueueItemRowProps = {
   showcaseAvatarAnchor?: boolean;
 };
 
-function PositionIndicator({
-  isEditMode,
-  isSelected,
-  isCurrentClimb,
-  position,
-}: {
-  isEditMode: boolean;
-  isSelected: boolean;
-  isCurrentClimb: boolean;
-  position: number;
-}) {
-  const { brandColors, systemColors, selection } = useTheme();
-  if (isEditMode) {
-    return (
-      <Icon
-        name={isSelected ? 'checkmark.circle.fill' : 'circle'}
-        size={22}
-        color={isSelected ? selection.checkmark : systemColors.tertiaryLabel}
-      />
-    );
-  }
-
-  if (isCurrentClimb) {
-    return <Icon name="play.fill" size={14} color={brandColors.primary} />;
-  }
-
-  return (
-    <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.positionText}>
-      {String(position)}
-    </Text>
-  );
-}
-
 function QueueItemRowComponent({
   item,
   position,
+  swipeSkip,
   board,
   isCurrentClimb,
   onPress,
@@ -153,7 +123,7 @@ function QueueItemRowComponent({
   menu: ReturnType<typeof useClimbMenu>;
   ContentComponent: ComponentType<ComponentProps<typeof ClimbListItemContent>>;
 }) {
-  const { systemColors, selection } = useTheme();
+  const { brandColors, systemColors, selection } = useTheme();
   const tickColor = useVariantValue({ liquidGlass: systemColors.label, material: systemColors.secondaryLabel });
   const { t } = useTranslation(['session', 'climbs']);
   // The climber's thumbnail switch moves two things in this row with it: where
@@ -468,13 +438,41 @@ function QueueItemRowComponent({
   // A plain const, deliberately NOT a useMemo: `rowAccessibilityActions` above is
   // memoized because a test asserts its identity across re-renders, but a string
   // has no such contract and memoizing it would only add a deps array to keep true.
-  const positionLabel = t('mobile.queue.positionLabel', { position });
+  let skipLabel: string | undefined;
+  if (swipeSkip === 'list') {
+    skipLabel = t('mobile.queue.skipList');
+  } else if (swipeSkip === 'incompatible') {
+    skipLabel = t('mobile.queue.skipBoard');
+  }
+  const positionLabel = [t('mobile.queue.positionLabel', { position }), skipLabel].filter(Boolean).join(', ');
   const baseRowAccessibilityLabel = addedBy
     ? `${climbName}, ${positionLabel}, ${t('mobile.queue.addedByAria', { name: addedBy.name })}`
     : `${climbName}, ${positionLabel}`;
   const rowAccessibilityLabel = isMultiFrameClimb(item.climb?.framesCount)
     ? `${baseRowAccessibilityLabel}, ${t('mobile.climbRow.frameCount', { ns: 'climbs', count: item.climb.framesCount })}`
     : baseRowAccessibilityLabel;
+
+  const renderPosition = () => {
+    if (isEditMode) {
+      return (
+        <Icon
+          name={isSelected ? 'checkmark.circle.fill' : 'circle'}
+          size={22}
+          color={isSelected ? selection.checkmark : systemColors.tertiaryLabel}
+        />
+      );
+    }
+
+    if (isCurrentClimb) {
+      return <Icon name="play.fill" size={14} color={brandColors.primary} />;
+    }
+
+    return (
+      <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.positionText}>
+        {String(position)}
+      </Text>
+    );
+  };
 
   const resolveRowContent = () => {
     if (showTick && tickGesture) {
@@ -553,18 +551,12 @@ function QueueItemRowComponent({
             style={styles.climbBody}
           >
             {/* Position number / play indicator / edit checkbox */}
-            <View style={styles.positionContainer}>
-              <PositionIndicator
-                isEditMode={isEditMode}
-                isSelected={isSelected}
-                isCurrentClimb={isCurrentClimb}
-                position={position}
-              />
-            </View>
+            <View style={styles.positionContainer}>{renderPosition()}</View>
 
             {/* Shared climb visual: thumbnail + name/subtitle + grade */}
             <ContentComponent
               allowNameWrapping={false}
+              primarySubtitleOverride={skipLabel}
               climb={item.climb}
               boardName={rowBoard.boardName as BoardName}
               layoutId={rowBoard.layoutId}

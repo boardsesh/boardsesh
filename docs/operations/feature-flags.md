@@ -201,6 +201,10 @@ It does not remove flag checks or sample experiment assignments.
 
 ## Mobile flags
 
+`short-share-links` controls outgoing public share URLs on iOS, Android, Expo web
+and www. Off or unresolved keeps full URLs. Incoming codes remain readable
+independently of the flag. See the [domain and release checks](public-share-links.md).
+
 The app keeps its own copy of the two Report a problem switches, read per climber from PostHog: `directory-reports` (`useDirectoryReportsEnabled`) and, on top of it, `directory-setup-suggestions` (`useDirectorySetupSuggestionsEnabled`): the setup menus on "Set up wrong", "Use this setup" on the review sheet and Undo on the climber-change notice. Both are positive and fail closed, so an unresolved flag shows the plain note field. The plain 100% condition that turns the server copy on turns these on too.
 
 `moonboard-logbook-import` (`useMoonBoardLogbookImportEnabled`) is the app's copy of the backend switch above, read per climber. On, a signed-in climber whose active board is a MoonBoard sees the "Bring your MoonBoard logbook, favorites and lists over" invite once, and the MoonBoard card in Connected apps offers "Bring it all over" where "Request your data" (the email to Moon Climbing) was. Positive and fail-closed: off or unresolved shows no invite and keeps the email. On is not enough by itself: the app also waits for `importOpen: true` from `GET /api/moonboard-migration/status`, so a tester override, a cohort or a partial rollout that turns the app's copy on ahead of the backend's shows nothing, records nothing and keeps the email. The plain 100% condition that opens the backend opens the app too.

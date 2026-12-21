@@ -1,4 +1,4 @@
-import type { Quad } from './homography';
+import { invert, type Quad } from './homography';
 import { readLedPositions, readTnutWiring, type LedPosition, type TnutWiring } from './led-layout';
 import { readHoldLedLinks, type SprayHoldLedLink } from './hold-led-links';
 import { readLedPairs, type SprayLedPair } from './led-pairs';
@@ -177,7 +177,18 @@ function squareToWallFrame(corners: TnutCorners): number[] {
     topLeft.y,
     perspectiveX,
     perspectiveY,
+    1,
   ];
+}
+
+export function wallFrame(layout: Pick<TnutLayout, 'corners'>) {
+  if (!isValidTnutCorners(layout.corners)) {
+    return null;
+  }
+  // Start with the grid preview's map. Its inverse can have a zero last
+  // coefficient, which the direct photo-to-rectangle solver cannot represent.
+  const toWall = squareToWallFrame(layout.corners);
+  return { toUnit: invert(toWall), toWall };
 }
 
 /** A single axis uses only its visible endpoints; hidden corners cannot bend it. */

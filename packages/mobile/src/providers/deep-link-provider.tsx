@@ -9,6 +9,7 @@ import { reportHandledError } from '../lib/error-reporting';
 import { isLegacyPreviewLink } from '../lib/legacy-preview-link';
 import { RELAXES_ANONYMOUS_ROUTES } from '../lib/routing/anonymous-auth-gate';
 import { isBoardLinkPath, parseBoardLinkPath } from '../lib/routing/board-deep-link';
+import { isShortLinkHost, isShortLinkRoute, shortLinkRoute } from '../lib/routing/short-link-route';
 import { clearBoardLinkReplay, setBoardLinkReplay } from '../lib/routing/board-link-replay';
 import { useAuth } from './auth-provider';
 import {
@@ -31,9 +32,8 @@ import {
 // and replay it once auth flips to authenticated.
 const PENDING_JOIN_KEY = 'boardsesh_pending_join_session_id';
 const PENDING_LEGACY_PREVIEW_KEY = 'boardsesh_pending_legacy_preview';
-// A board or climb link (`/{board}/…`, `/b/{slug}/…`) that arrived signed out,
-// stored as `{ path, stashedAt }`. Same reason as the join stash, and the path
-// a new climber takes: tap a shared climb, install, sign up, tap it again.
+// A board, climb or public short link tapped while signed out. Keep a single
+// destination across these shares so the latest tap wins.
 const PENDING_BOARD_LINK_KEY = 'boardsesh_pending_board_link';
 
 /**
@@ -84,7 +84,7 @@ function readPendingBoardLink(stored: string | null, nowMs: number): string | nu
   if (ageMs < 0 || ageMs > PENDING_BOARD_LINK_MAX_AGE_MS) {
     return null;
   }
-  return isBoardLinkPath(path) ? path : null;
+  return typeof path === 'string' && (isBoardLinkPath(path) || isShortLinkRoute(path)) ? path : null;
 }
 
 // Loose UUID-ish guard: 8-4-4-4-12 hex, the shape our session ids take. Rejects
@@ -150,8 +150,8 @@ export function parseJoinSessionId(url: string): string | null {
  * and replayed once `useAuth().isAuthenticated` flips true (the auth gate routes
  * the cold-start to login first). Clears the stash on consume.
  *
- * Board and climb links get the auth survival and nothing else: signed in, Expo
- * Router has already opened the route, so this provider leaves them alone.
+ * For boards, climbs and public short links, the provider only preserves the
+ * route through sign-in. Expo Router handles taps while signed in.
  */
 export function DeepLinkProvider({ children }: { children: ReactNode }) {
   const consentSettled = useConsentSettled();
@@ -249,6 +249,13 @@ export function DeepLinkProvider({ children }: { children: ReactNode }) {
   const handleUrl = useCallback(
     (url: string | null, isLaunchUrl: boolean) => {
       if (!url) {
+        return;
+      }
+      if (isShortLinkHost(url)) {
+        const route = shortLinkRoute(url);
+        if (route) {
+          void handleBoardLink(url, route, isLaunchUrl);
+        }
         return;
       }
       const historyExportId = parseSessionHistoryExportId(url);

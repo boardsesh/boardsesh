@@ -19,7 +19,7 @@ export function useStoryBottomInset(): number {
   const insets = useSafeAreaInsets();
   const nativeBar = useNativeTabBar();
   const layout = useDeviceLayout();
-  const sidebar = layout.isTablet && layout.widthClass === 'regular' && !nativeBar;
+  const sidebar = layout.widthClass === 'regular' && !nativeBar;
   return insets.bottom + (!nativeBar && !sidebar ? MATERIAL_TAB_BAR_HEIGHT : 0);
 }
 /** Fixed controls clear an overlay, while the in-flow Material bar already reduces their host. */
@@ -28,7 +28,7 @@ export function useStoryFixedFooterBottom(): number {
   const nativeBar = useNativeTabBar();
   const overlay = useStoryTabBarOverlay();
   const layout = useDeviceLayout();
-  const sidebar = layout.isTablet && layout.widthClass === 'regular' && !nativeBar;
+  const sidebar = layout.widthClass === 'regular' && !nativeBar;
   if (nativeBar || sidebar) {
     return insets.bottom;
   } else {

@@ -6,6 +6,7 @@ import { cleanup, renderHook } from '@testing-library/react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 
 const fixtures = vi.hoisted(() => ({
+  generation: 1,
   database: { name: 'offline-test-db' },
   board: {
     uuid: 'garage',
@@ -32,6 +33,11 @@ const spies = vi.hoisted(() => ({
   restoreBootstrapRetryBudget: vi.fn(async () => ({})),
 }));
 
+vi.mock('../../lib/auth-store', () => ({
+  subscribeAuthCredentialGenerationChanges: () => () => {},
+  captureAuthCredentialGeneration: () => fixtures.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => fixtures.generation === generation,
+}));
 vi.mock('expo-sqlite', () => ({ useSQLiteContext: () => fixtures.database }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
@@ -78,6 +84,42 @@ afterEach(() => {
 });
 
 describe('useConfirmBoardDownload', () => {
+  it('rejects a download handler captured by the previous account', async () => {
+    const { result } = renderHook(() => useConfirmBoardDownload());
+    const { confirmAndDownload } = result.current;
+    fixtures.generation += 1;
+    await expect(confirmAndDownload(fixtures.board)).resolves.toBe(false);
+    expect(spies.confirm).not.toHaveBeenCalled();
+    expect(spies.enableBoardsOffline).not.toHaveBeenCalled();
+  });
+
+  it('does not enable a download for another account while the dialog is open', async () => {
+    const { result } = renderHook(() => useConfirmBoardDownload());
+    const onDialog = vi.fn();
+    spies.confirm.mockImplementationOnce(async () => {
+      fixtures.generation += 1;
+      return true;
+    });
+    await expect(result.current.confirmAndDownload(fixtures.board, { onDialog })).resolves.toBe(false);
+    expect(onDialog).not.toHaveBeenCalled();
+    expect(spies.restoreBootstrapRetryBudget).not.toHaveBeenCalled();
+    expect(spies.enableBoardsOffline).not.toHaveBeenCalled();
+  });
+
+  it('counts a cancelled dialog once it settles, never while queued', async () => {
+    const { result } = renderHook(() => useConfirmBoardDownload());
+    const onDialog = vi.fn();
+    const pending = Promise.withResolvers<boolean>();
+    spies.confirm.mockImplementationOnce(() => pending.promise);
+    const confirmation = result.current.confirmAndDownload(fixtures.board, { onDialog });
+    await vi.waitFor(() => expect(spies.confirm).toHaveBeenCalledTimes(1));
+    expect(onDialog).not.toHaveBeenCalled();
+    pending.resolve(false);
+    await expect(confirmation).resolves.toBe(false);
+    expect(onDialog).toHaveBeenCalledTimes(1);
+    expect(spies.enableBoardsOffline).not.toHaveBeenCalled();
+  });
+
   it('marks a size-disclosed partial heal as user-requested before starting it', async () => {
     const { result } = renderHook(() => useConfirmBoardDownload());
 

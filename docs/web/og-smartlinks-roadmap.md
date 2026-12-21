@@ -1,6 +1,8 @@
 # OG Smart Links & Share Buttons
 
 The app shares public page URLs so chat apps can read their Open Graph metadata.
+With `short-share-links` enabled, public shares can use [bse.sh links](../operations/public-share-links.md)
+that resolve to the same pages. The table below lists the final page paths.
 Cards are rendered on the public backend origin (normally `https://ws.boardsesh.com`).
 [OG rendering and privacy rules](./og-climb.md) describe the full card contract.
 
@@ -52,10 +54,10 @@ Expo landing aliases send `/profile/{user_id}` to the Profile tab's user detail
 and `/session/{id}` to Home's session detail, with a tab root behind the screen
 for Back. Playlist and setter links have equivalent aliases into Discover.
 
-Gym pages intentionally open in the browser. The iOS association excludes
-`/gym/*`. Android's existing associations claim board, join, workout, and preview
-links; people, playlist, and recap links continue to open in the browser.
-Changing those Android associations requires a native rebuild.
+Long gym links open in the browser. The iOS association excludes `/gym/*`.
+Android's www associations include boards, playlists, joins, workouts and previews.
+Direct opening of bse.sh links is [deferred](../operations/public-share-links.md).
+The short-link resolver uses the gym UUID for in-app navigation.
 
 ## Web metadata and compatibility
 

@@ -117,7 +117,14 @@ export function classifySnapshotTransferFailure(cause: unknown): SnapshotTransfe
           return true;
         }
       }
-      return /\bserver returned HTTP 416\b/i.test(errorMessage(entry));
+      const message = errorMessage(entry);
+      // Expo Android wraps the HTTP status in UnableToDownloadException at
+      // processDownloadResponse and again at onResponse. ExpoModulesCore can
+      // prefix the resulting message with a function rejection and cause line.
+      return (
+        /\bserver returned HTTP 416\b/i.test(message) ||
+        /(?:^|\n→ Caused by: )(?:Unable to download a file: ){1,2}HTTP 416$/.test(message)
+      );
     })
   ) {
     return failure('http-range');

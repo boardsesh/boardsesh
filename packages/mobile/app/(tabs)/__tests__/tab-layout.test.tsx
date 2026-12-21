@@ -853,13 +853,13 @@ describe('TabLayout', () => {
     expect(container.querySelector('[data-tabs="true"]')).toBeNull();
   });
 
-  it('adapts an eligible web screen from the Material bar to the desktop tablet shell', () => {
-    cfg.platformOS = 'web';
+  it.each(['android', 'web'] as const)('preserves the %s navigator when switching to the rail', (platform) => {
+    cfg.platformOS = platform;
     cfg.variant = 'material';
     cfg.glassCapable = false;
-    cfg.isTablet = true;
+    cfg.isTablet = platform === 'web';
     cfg.widthClass = 'compact';
-    cfg.windowWidth = 699;
+    cfg.windowWidth = 390;
 
     const { container, rerender } = render(<TabLayout />);
     const tabsNavigator = container.querySelector('[data-tabs-material="true"]');

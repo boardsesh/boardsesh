@@ -4,6 +4,7 @@ import { createElement, Fragment, useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem } from '@boardsesh/queue';
+import { clearActivePartnerWorkout, rememberPartnerWorkout } from '../../lib/pending-workout-store';
 
 // Self-contained QueueProvider harness scoped to clearSession's notifyServer
 // option: an intentional session switch must emit LEAVE_SESSION so peers see
@@ -115,7 +116,12 @@ vi.mock('../queue/use-cross-board-add-gate', () => ({
   useCrossBoardAddGate: () => async () => ({ outcome: 'add' }),
 }));
 vi.mock('../party-profile-provider', () => ({
-  usePartyProfile: () => ({ username: undefined, avatarUrl: undefined }),
+  usePartyProfile: () => ({
+    username: undefined,
+    avatarUrl: undefined,
+    isAuthenticated: true,
+    authenticatedUserId: 'guest',
+  }),
 }));
 
 // The board continuation feed (the re-anchor after a board switch) is a React
@@ -293,7 +299,66 @@ describe('QueueProvider clearSession notifyServer', () => {
 
     // The backend was told we left, BEFORE local state reset cleared the id.
     expect(leaveSessionCalls()).toHaveLength(1);
+    expect(leaveSessionCalls()[0][1].query).not.toContain('finishGuestWorkoutIn');
     await waitFor(() => expect(snapshots.at(-1)?.sessionId).toBeNull());
+  });
+
+  const confirmLeave = { notifyServer: true, finishGuestWorkoutIn: 'session-1' };
+
+  async function joinCrew() {
+    const snapshots: Snapshot[] = [];
+    render(createElement(QueueProvider, null, createElement(Probe, { onSnapshot: (snap) => snapshots.push(snap) })));
+    await waitFor(() => expect(snapshots.at(-1)?.sessionId).toBe('session-1'));
+    return snapshots;
+  }
+
+  it('sends the room ID even before the guest workout hydrates', async () => {
+    const snapshots = await joinCrew();
+    await act(async () => {
+      await snapshots.at(-1)?.clearSession(confirmLeave);
+    });
+    expect(leaveSessionCalls().map((call) => call[1])).toEqual([
+      {
+        query: expect.stringContaining('leaveSession(finishGuestWorkoutIn: $sessionId)'),
+        variables: { sessionId: 'session-1' },
+      },
+    ]);
+    expect(snapshots.at(-1)?.sessionId).toBeNull();
+  });
+
+  it('retains ordinary Leave on a fresh socket that has not rejoined', async () => {
+    const snapshots = await joinCrew();
+    graph.execute.mockResolvedValueOnce({ leaveSession: false });
+    await act(async () => {
+      await snapshots.at(-1)?.clearSession(confirmLeave);
+    });
+    expect(snapshots.at(-1)?.sessionId).toBeNull();
+  });
+
+  it('keeps a known workout available when the server refuses completion', async () => {
+    const snapshots = await joinCrew();
+    await rememberPartnerWorkout('session-1', 'guest-workout');
+    graph.execute.mockResolvedValueOnce({ leaveSession: false });
+    await act(async () => {
+      await expect(snapshots.at(-1)?.clearSession(confirmLeave)).rejects.toThrow();
+    });
+    expect(snapshots.at(-1)?.sessionId).toBe('session-1');
+    expect(leaveSessionCalls()).toHaveLength(1);
+    await clearActivePartnerWorkout('session-1');
+  });
+
+  it('only downgrades the confirmed command when an old server rejects the new argument', async () => {
+    const snapshots = await joinCrew();
+    graph.execute.mockRejectedValueOnce(
+      new Error('Unknown argument "finishGuestWorkoutIn" on field "Mutation.leaveSession".'),
+    );
+    await act(async () => {
+      await snapshots.at(-1)?.clearSession(confirmLeave);
+    });
+    const calls = leaveSessionCalls();
+    expect(calls).toHaveLength(2);
+    expect(calls[1][1].query).not.toContain('finishGuestWorkoutIn');
+    expect(snapshots.at(-1)?.sessionId).toBeNull();
   });
 
   it('does NOT emit LEAVE_SESSION for a plain clearSession (remote end / successful endSession)', async () => {
@@ -422,6 +487,7 @@ describe('QueueProvider clearSession notifyServer', () => {
 
     expect(summary).toBeNull();
     expect(leaveSessionCalls()).toHaveLength(1);
+    expect(leaveSessionCalls()[0][1].query).not.toContain('finishGuestWorkoutIn');
     await waitFor(() => expect(snapshots.at(-1)?.sessionId).toBeNull());
   });
 });

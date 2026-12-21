@@ -281,6 +281,10 @@
     "resetZoom": "Restablecer zoom"
   },
   "mobile": {
+    "shortLink": {
+      "title": "Enlace compartido",
+      "unavailable": "Este enlace ya no está disponible."
+    },
     "highlightShare": {
       "board": "Plafón",
       "text": "Texto",

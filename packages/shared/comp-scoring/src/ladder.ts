@@ -43,16 +43,20 @@ function compareRungs(left: FoldRung, right: FoldRung): number {
   return left.id < right.id ? -1 : 1;
 }
 
-/** The primary rung a spare belongs to, following spare-of-spare links. Null when the chain is broken. */
-function findPrimary(rung: FoldRung, rungsById: ReadonlyMap<string, FoldRung>): FoldRung | null {
-  let current: FoldRung | undefined = rung;
-  for (let depth = 0; depth < MAX_SPARE_DEPTH && current; depth += 1) {
-    if (!current.spareOfRungId) {
-      return current;
-    }
-    current = rungsById.get(current.spareOfRungId);
+/**
+ * The spares that can take over from `rungId`, in takeover order: each spare
+ * is followed by its own spares before its next sibling, so a broken spare
+ * hands over to the spare declared for it. Siblings keep position-then-id
+ * order. Chains that never reach a primary rung are left out.
+ */
+function collectSpares(rungId: string, sparesByParent: ReadonlyMap<string, readonly FoldRung[]>, depth = 0): string[] {
+  if (depth >= MAX_SPARE_DEPTH) {
+    return [];
   }
-  return null;
+  return (sparesByParent.get(rungId) ?? []).flatMap((spare) => [
+    spare.id,
+    ...collectSpares(spare.id, sparesByParent, depth + 1),
+  ]);
 }
 
 function applyLadderEvent(slot: LadderSlot, event: ValidScoreEvent): RejectionReason | null {
@@ -101,18 +105,18 @@ export function buildLadder(
       phase: 'pending',
     }));
 
-  const slotIndexByRungId = new Map(slots.map((slot) => [slot.primaryRungId, slot.index]));
+  const sparesByParent = new Map<string, FoldRung[]>();
   for (const rung of sortedRungs) {
-    if (!rung.spareOfRungId) {
-      continue;
+    if (rung.spareOfRungId) {
+      sparesByParent.set(rung.spareOfRungId, [...(sparesByParent.get(rung.spareOfRungId) ?? []), rung]);
     }
-    const primary = findPrimary(rung, rungsById);
-    const slotIndex = primary ? slotIndexByRungId.get(primary.id) : undefined;
-    if (slotIndex === undefined) {
-      continue;
+  }
+  const slotIndexByRungId = new Map(slots.map((slot) => [slot.primaryRungId, slot.index]));
+  for (const slot of slots) {
+    slot.unusedSpareIds = collectSpares(slot.primaryRungId, sparesByParent);
+    for (const spareId of slot.unusedSpareIds) {
+      slotIndexByRungId.set(spareId, slot.index);
     }
-    slots[slotIndex].unusedSpareIds.push(rung.id);
-    slotIndexByRungId.set(rung.id, slotIndex);
   }
 
   const appliedEventIds = new Set<string>();

@@ -89,11 +89,8 @@ vi.mock('expo-crypto', () => ({ randomUUID: () => 'fresh-uuid' }));
 vi.mock('@boardsesh/play-view', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@boardsesh/play-view')>();
   return {
-    // Real: the list a look carries is what these cases check (#7227).
-    resolvePreviewStepSource: actual.resolvePreviewStepSource,
-    // Real: which walk a step takes, read off its place and its `trackResume`.
-    resolveStepTrack: actual.resolveStepTrack,
-    stepCrossesIntoList: actual.stepCrossesIntoList,
+    // Keep the real preview source (#7227), trackResume interpretation and Up next count.
+    ...actual,
     computeNavigationTargetsWithSuggestions: (
       _queue: unknown,
       from: ClimbQueueItem | null,
