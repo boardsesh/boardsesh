@@ -71,7 +71,8 @@ type SaveContext = { previous: GymPickForEditor[] | undefined };
 
 /**
  * Saves the whole ordered list at once. The editor shows the new list straight
- * away; a failure puts the last list back and says why in a toast.
+ * away. When the last save in the queue fails, the editor puts the list before
+ * it back, re-reads the server's list and says why in one toast.
  *
  * Saves for one gym run one after another (`scope`), each carrying the list as
  * it stood after the edits before it, so quick taps never land out of order.
@@ -101,9 +102,19 @@ export function useSaveGymPicks(gymUuid: string) {
       return { previous };
     },
     onError: (error, _picks, context) => {
+      // A save waiting behind this one already carries this edit in its whole
+      // list, so that save decides what sticks; putting this list back now would
+      // only flash away edits that are still on their way.
+      if (queryClient.isMutating({ mutationKey }) > 1) {
+        return;
+      }
+      // The last save failed. Its `previous` can itself be an edit that never
+      // saved (an earlier save in the queue failed too), so show it for now and
+      // re-read what the server holds.
       if (context?.previous) {
         queryClient.setQueryData(queryKey, context.previous);
       }
+      void queryClient.invalidateQueries({ queryKey });
       showToast(errorCopy(error), 'error');
     },
     onSuccess: (savedPicks) => {

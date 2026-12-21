@@ -110,6 +110,39 @@ describe('useSaveGymPicks', () => {
     );
   });
 
+  it('lets the save behind a failed one decide, and says nothing when that save lands', async () => {
+    const first = deferred<{ setGymPicks: GymPickForEditor[] }>();
+    const second = deferred<{ setGymPicks: GymPickForEditor[] }>();
+    mocks.request.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { result, cached } = setup([pick('a', 0), pick('b', 1)]);
+
+    act(() => result.current.mutate([pick('b', 0), pick('a', 1)]));
+    act(() => result.current.mutate([pick('b', 0)]));
+    await waitFor(() => expect(cached()).toEqual(['b']));
+
+    await act(async () => first.reject(new Error('offline')));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2));
+    // The waiting save's edit stays on screen while it runs.
+    expect(cached()).toEqual(['b']);
+    expect(mocks.showToast).not.toHaveBeenCalled();
+
+    await act(async () => second.resolve({ setGymPicks: [pick('b', 0)] }));
+    await waitFor(() => expect(cached()).toEqual(['b']));
+    expect(mocks.showToast).not.toHaveBeenCalled();
+  });
+
+  it('toasts once and re-reads the server list when every queued save fails', async () => {
+    const closed = { response: { errors: [{ extensions: { code: 'GYM_PICKS_CLOSED' } }] } };
+    mocks.request.mockRejectedValueOnce(closed).mockRejectedValueOnce(closed);
+    const { result, invalidate } = setup([pick('a', 0), pick('b', 1)]);
+
+    act(() => result.current.mutate([pick('b', 0), pick('a', 1)]));
+    act(() => result.current.mutate([pick('b', 0)]));
+    await waitFor(() => expect(mocks.showToast).toHaveBeenCalledTimes(1));
+    expect(mocks.showToast).toHaveBeenCalledWith('mobile.gymPicksEditor.errors.closed', 'error');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: gymPicksEditorQueryKey(GYM) });
+  });
+
   it('runs quick edits one after another and never lets an earlier answer undo a later edit', async () => {
     const first = deferred<{ setGymPicks: GymPickForEditor[] }>();
     const second = deferred<{ setGymPicks: GymPickForEditor[] }>();
