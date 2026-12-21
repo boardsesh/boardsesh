@@ -1,6 +1,7 @@
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { RecordCompScoreEventsResult } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
+import { enqueueCompLogbookWrite } from '../../../services/comp-logbook/enqueue';
 import { RecordCompScoreEventsArgsSchema } from '../../../validation/schemas';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { lockCategoryForWrite, requireCompCaller, requireCompsEnabled } from './access';
@@ -49,6 +50,10 @@ async function recordCompScoreEvents(
       results.push(await batch.record(tx, event));
     }
     await batch.finish(tx);
+    if (batch.inserted > 0 && category.status === 'finished') {
+      // A host's void after End changes results already in the logbooks: write them again.
+      await enqueueCompLogbookWrite(tx, category.uuid);
+    }
     return { compId: comp.id, results, inserted: batch.inserted };
   });
   const snapshot = outcome.inserted > 0 ? await notifyCompChanged(outcome.compId) : null;

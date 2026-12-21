@@ -4,6 +4,7 @@
 export {
   climbAngleKeyOf,
   climbKeyOf,
+  isImportedTickOrigin,
   isSendStatus,
   type ProfileGradeRef,
   type ProfilePerspective,

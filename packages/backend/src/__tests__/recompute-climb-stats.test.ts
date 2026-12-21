@@ -263,7 +263,7 @@ describe('recomputeClimbStats', () => {
     expect(sql).toMatch(/boardsesh_quality_sum\s*=\s*CASE[\s\S]+?bq\.bs_quality_sum/);
     expect(sql).toMatch(/boardsesh_quality_count\s*=\s*CASE[\s\S]+?NULLIF\(bq\.bs_quality_count, 0\)/);
     expect(sql).toMatch(/DISTINCT ON \(bt\.user_id\)/);
-    expect(sql).toContain("bt.origin     = 'native'");
+    expect(sql).toContain("bt.origin     IN ('native','comp')");
     expect(sql).toContain('bt.quality <= 5');
     expect(sql).toMatch(/bs_quality AS \([\s\S]*?bt\.quality <= 5\s+AND bt\.kilter_detached_at IS NULL\s+ORDER BY/);
     expect(sql).toMatch(/ORDER BY bt\.user_id, bt\.climbed_at DESC, bt\.id DESC/);

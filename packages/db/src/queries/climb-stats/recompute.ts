@@ -24,8 +24,8 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  * The counting rule (the whole point of the ascent double-count fix):
  *
  *   boardsesh_ascensionist_count = number of DISTINCT users who have ≥1
- *   UNABSORBED native flash/send tick at the (board, climb, angle) key AND
- *   have NO flash/send tick at that key with origin != 'native'.
+ *   UNABSORBED native or comp flash/send tick at the (board, climb, angle) key
+ *   AND have NO flash/send tick there with origin NOT IN ('native', 'comp').
  *
  * A user with any imported flash/send tick (aurora_pull / kilter_pull /
  * json_import) at the key is already inside upstream_ascensionist_count, so
@@ -244,7 +244,7 @@ export async function recomputeClimbStats(
                  AND bt_u.kilter_detached_at IS NULL
                GROUP BY bt_u.user_id
               HAVING bool_or(
-                       bt_u.origin = 'native' AND bt_u.status IN ('flash','send')
+                       bt_u.origin IN ('native','comp') AND bt_u.status IN ('flash','send')
                        AND NOT (
                          bt_u.kilter_id IS NOT NULL
                          AND bt_u.kilter_synced_at IS NOT NULL
@@ -252,7 +252,7 @@ export async function recomputeClimbStats(
                          AND bt_u.kilter_synced_at < (SELECT upstream_synced_at FROM stat) - interval '48 hours'
                        )
                      )
-                 AND NOT bool_or(bt_u.origin <> 'native' AND bt_u.status IN ('flash','send'))
+                 AND NOT bool_or(bt_u.origin NOT IN ('native','comp') AND bt_u.status IN ('flash','send'))
             ) counting_users)          AS distinct_senders,
           MIN(bt.climbed_at)           AS first_at,
           -- Not origin-filtered: avg_quality only reaches OWNED climbs (no
@@ -291,7 +291,7 @@ export async function recomputeClimbStats(
              WHERE bt.board_type = ${boardType}
                AND bt.climb_uuid = ${climbUuid}
                AND bt.angle      = ${angle}
-               AND bt.origin     = 'native'
+               AND bt.origin     IN ('native','comp')
                AND bt.status IN ('flash','send')
                AND bt.quality IS NOT NULL
                AND bt.quality >= 1
@@ -502,7 +502,7 @@ export async function recomputeClimbStatsBulk(
                -- immediately; upstream_synced_at NULL (MoonBoard / owned) is
                -- never absorbed. s.upstream_synced_at is constant per key.
                bool_or(
-                 bt.origin = 'native' AND bt.status IN ('flash','send')
+                 bt.origin IN ('native','comp') AND bt.status IN ('flash','send')
                  AND NOT (
                    bt.kilter_id IS NOT NULL
                    AND bt.kilter_synced_at IS NOT NULL
@@ -513,7 +513,7 @@ export async function recomputeClimbStatsBulk(
                -- Only imported FLASH/SEND ticks mark a user as upstream-
                -- represented: upstream ascent counts don't include bids, so an
                -- imported attempt must not disqualify a native send.
-               bool_or(bt.origin <> 'native' AND bt.status IN ('flash','send')) AS has_upstream
+               bool_or(bt.origin NOT IN ('native','comp') AND bt.status IN ('flash','send')) AS has_upstream
           FROM boardsesh_ticks bt
           JOIN keys k
             ON k.board_type = bt.board_type AND k.climb_uuid = bt.climb_uuid AND k.angle = bt.angle
@@ -574,7 +574,7 @@ export async function recomputeClimbStatsBulk(
               FROM boardsesh_ticks bt
               JOIN keys k
                 ON k.board_type = bt.board_type AND k.climb_uuid = bt.climb_uuid AND k.angle = bt.angle
-             WHERE bt.origin = 'native'
+             WHERE bt.origin IN ('native','comp')
                AND bt.status IN ('flash','send')
                AND bt.quality IS NOT NULL
                AND bt.quality >= 1

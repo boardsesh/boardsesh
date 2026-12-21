@@ -99,7 +99,7 @@ export async function seedCompWorld(): Promise<CompSeed> {
   setGymCompsFlag(true);
   await db.execute(sql`
     TRUNCATE TABLE
-      "comp_score_events", "comp_staff", "comp_entrants", "comp_rungs", "comp_divisions",
+      "comp_logbook_ticks", "comp_score_events", "comp_staff", "comp_entrants", "comp_rungs", "comp_divisions",
       "comp_categories", "comps", "playlist_climbs", "playlist_ownership", "playlists",
       "community_roles", "gym_members", "gym_follows", "user_boards", "gyms"
     RESTART IDENTITY CASCADE
