@@ -66,15 +66,12 @@ import { useOfflineCatalogState } from '../../../src/offline/use-offline-catalog
 import { OfflineCatalogCta } from '../../../src/components/offline/OfflineCatalogCta';
 import { shouldShowUnsetWallEmptyState } from '../../../src/lib/spray/unset-wall-empty-state';
 import { useSprayWallIsArchived } from '../../../src/lib/spray/use-spray-wall-archive';
-import { SprayWallArchivedBanner } from '../../../src/components/spray-wall/SprayWallArchivedBanner';
 import { NO_BOARD_PICKER_HREF } from '../../../src/lib/boards/first-board-mode';
 import { FollowedAuthorsUnavailableError } from '../../../src/lib/followed-authors-error';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
-import { OnboardingTipBanner } from '../../../src/components/onboarding/OnboardingTipBanner';
-import { FirstConnectCard } from '../../../src/components/onboarding/FirstConnectCard';
+import { ClimbsListHeaderCards } from '../../../src/components/climbs/ClimbsListHeaderCards';
 import { usePersonalGradesActive } from '../../../src/hooks/use-personal-grades';
 import { filtersForBoard } from '../../../src/lib/climb-filter-types';
-import { spacing } from '../../../src/theme/tokens';
 import { timing } from '../../../src/theme/animations';
 import { useClimbsSearchSession } from '../../../src/hooks/climbs/use-climbs-search-session';
 import { useClimbsFilterPresentation } from '../../../src/hooks/climbs/use-climbs-filter-presentation';
@@ -442,53 +439,26 @@ function ClimbListInner() {
   const showInitialSkeletons = (isClimbsLoading || isPlaceholderData || isBoardResolving) && visibleClimbs.length === 0;
   // Memoized so FlashList doesn't re-measure/re-render the header on every
   // ClimbListInner render — only when the title, pills, or filters change.
-  const connectCardBoardName = (activeBoard?.name ?? '').trim() || null;
   const listHeader = useMemo(
     () => (
-      <>
-        <FirstConnectCard
-          boardName={connectCardBoardName}
-          boardHasLights={connectCardBoardHasLights}
-          style={styles.revealBanner}
-        />
-        <SprayWallArchivedBanner
-          boardName={boardName}
-          layoutId={hasBoardConfig ? layoutId : null}
-          style={styles.revealBanner}
-        />
-        {showRevealTip ? (
-          <OnboardingTipBanner
-            text={tCommon('mobile.onboarding.boardRevealTip')}
-            icon="history"
-            dismissLabel={tCommon('actions.close')}
-            onPress={handleOpenBoardDetail}
-            onDismiss={dismissRevealTip}
-            style={styles.revealBanner}
-          />
-        ) : null}
-        {showQuickActionsTip ? (
-          <OnboardingTipBanner
-            text={tCommon('mobile.onboarding.quickActionsTip')}
-            icon="more.actions"
-            dismissLabel={tCommon('actions.close')}
-            onDismiss={dismissQuickActionsTip}
-            style={styles.revealBanner}
-          />
-        ) : null}
-      </>
+      <ClimbsListHeaderCards
+        board={activeBoard}
+        connectCardBoardHasLights={connectCardBoardHasLights}
+        showRevealTip={showRevealTip}
+        onOpenBoardDetail={handleOpenBoardDetail}
+        onDismissRevealTip={dismissRevealTip}
+        showQuickActionsTip={showQuickActionsTip}
+        onDismissQuickActionsTip={dismissQuickActionsTip}
+      />
     ),
     [
-      connectCardBoardName,
+      activeBoard,
       connectCardBoardHasLights,
       showRevealTip,
       handleOpenBoardDetail,
       dismissRevealTip,
       showQuickActionsTip,
       dismissQuickActionsTip,
-      tCommon,
-      boardName,
-      hasBoardConfig,
-      layoutId,
     ],
   );
 
@@ -950,10 +920,5 @@ const styles = StyleSheet.create({
   skeletonGridCell: {
     flex: 1,
     minWidth: 0,
-  },
-  revealBanner: {
-    marginHorizontal: spacing[4],
-    marginTop: spacing[2],
-    marginBottom: spacing[2],
   },
 });
