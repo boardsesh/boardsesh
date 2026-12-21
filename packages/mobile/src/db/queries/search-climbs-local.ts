@@ -1,4 +1,5 @@
-import { getLocalUserId, type OfflineDatabase } from '@boardsesh/offline-sync';
+import { localSprayGradeJoin } from './local-spray-stats';
+import { getLocalUserId, OPINION_MODE_SQL, type OfflineDatabase } from '@boardsesh/offline-sync';
 import type { Climb, ClimbSearchInput } from '@boardsesh/shared-schema';
 import { resolveClimbNoMatch } from '@boardsesh/shared-schema';
 import { getBoardCapabilities, isSizeScopedBoard, supportsLayerOverlapFiltering } from '@boardsesh/board-config';
@@ -41,36 +42,13 @@ import { pushClimbRuleFilterLocal } from './climb-rule-filter-local';
 
 export type LocalSearchResult = { climbs: Climb[]; hasMore: boolean };
 
-/** One owner/angle-scoped first graded ascent, before filtering or pagination. */
-export function localSprayGradeJoin(
-  boardName: string,
-  angle: number,
-  viewerId: string | null,
-): {
-  sql: string;
-  binds: (string | number | null)[];
-} {
-  if (boardName !== 'spray') {
-    return { sql: '', binds: [] };
-  }
-  return {
-    sql: `LEFT JOIN boardsesh_ticks local_first_ascent ON local_first_ascent.uuid = (
-      SELECT first_tick.uuid FROM boardsesh_ticks first_tick
-      WHERE first_tick.climb_uuid = c.uuid AND first_tick.board_type = 'spray'
-        AND first_tick.angle = ? AND first_tick.user_id = ?
-        AND first_tick.status IN ('send', 'flash') AND first_tick.difficulty IS NOT NULL
-      ORDER BY first_tick.climbed_at ASC, first_tick.uuid ASC LIMIT 1
-    )`,
-    binds: [angle, viewerId],
-  };
-}
-
 /** Canonical stats and grade estimates take precedence over an offline first ascent. */
 export function effectiveDisplayDifficultySql(boardName: string, crossAngle: boolean): string {
   const canonical = effectiveStatsSql('display_difficulty', crossAngle);
   return boardName === 'spray'
     ? `COALESCE(${canonical}, CASE WHEN COALESCE(g.universal_grade, g.local_grade) IS NULL
-        THEN local_first_ascent.difficulty END)`
+        THEN CASE WHEN COALESCE(${OPINION_MODE_SQL} = 'read', local_vote.difficulty_updated_at IS NOT NULL) THEN local_vote.difficulty
+          ELSE local_first_ascent.difficulty END END)`
     : canonical;
 }
 
@@ -309,11 +287,15 @@ export function isDetailCrossAngleStats(boardName: ClimbSearchInput['boardName']
  * browsed-angle row carries a NULL. Every caller shares the one probe below, so a
  * multi-column expression always describes one real row.
  */
-export function effectiveStatsSql(column: StatsColumn, crossAngle: boolean): string {
-  if (!crossAngle) {
-    return `s.${column}`;
-  }
-  return `CASE WHEN s.climb_uuid IS NOT NULL THEN s.${column} ELSE s_set.${column} END`;
+export function effectiveStatsSql(column: StatsColumn, crossAngle: boolean, boardName?: string): string {
+  const stats = crossAngle
+    ? `CASE WHEN s.climb_uuid IS NOT NULL THEN s.${column} ELSE s_set.${column} END`
+    : `s.${column}`;
+  // The downloaded count can predate this device's first send. One local
+  // climber supplies a floor of one, even after restart or multiple repeats.
+  return boardName === 'spray' && column === 'ascensionist_count'
+    ? `MAX(COALESCE(${stats}, 0), local_first_ascent.uuid IS NOT NULL)`
+    : stats;
 }
 
 // Catalogue progress/ratings read the current holds (#6023). Playlist filters
@@ -325,21 +307,9 @@ function ticksExists(negated: boolean, statusSql: string, currentHoldsOnly = tru
     ${currentHoldsOnly ? `AND ${tickOnCurrentHoldsLocalSql('t')}` : ''})`;
 }
 
-// ---------------------------------------------------------------------------
-// Personal grades (#4828), the on-device half of the rule the server states in
-// packages/db/src/queries/climbs/create-climb-filters.ts:
-//
-//   personal grade  := difficulty of the LATEST tick for
-//                      (user, board_type, climb_uuid, angle) whose difficulty is
-//                      NOT NULL, ordered by (climbed_at DESC, uuid DESC)
-//   effective grade := COALESCE(clamped personal grade, gradeValueSql(...))
-//
-// The local ticks table carries both `difficulty` and `uuid`, so unlike the
-// personal-RATING filter above — which has to fall back to updated_at because
-// the server tie-breaks on a bigserial id this table lacks — this half can tie
-// -break on exactly the same key the server does, and an offline search returns
-// the same rows in the same order as an online one.
-// ---------------------------------------------------------------------------
+// With current opinions enabled, the owner’s vote at this angle supplies the
+// personal grade. A withdrawal or missing vote falls back to the public grade.
+// Ticks only supply personal grades on legacy reads or before the first pull.
 
 /** Scale bounds, derived from the shared table (currently 10..33), never hardcoded. */
 const GRADE_SCALE_MIN_ID = BOULDER_GRADES[0].difficulty_id;
@@ -350,21 +320,23 @@ function clampToBoulderScale(difficultyExpr: string): string {
   return `MIN(MAX(${difficultyExpr}, ${GRADE_SCALE_MIN_ID}), ${GRADE_SCALE_MAX_ID})`;
 }
 
-/**
- * The climber's own clamped grade for the outer row's climb, or NULL when they
- * never graded it. Binds: board_type, angle, ownerUserId.
- *
- * A correlated scalar subquery rather than the server's DISTINCT ON join: the
- * local ticks table holds one climber's ticks for boards they downloaded, so
- * `idx_ticks_climb` makes each probe a handful of rows and there is no 220k-row
- * candidate set for a per-row probe to multiply against.
- */
-export const MY_GRADE_SUBQUERY = `(SELECT ${clampToBoulderScale('mg.difficulty')}
-    FROM boardsesh_ticks mg
-    WHERE mg.climb_uuid = c.uuid AND mg.board_type = ? AND mg.angle = ? AND ${ownedTicks('mg')}
-    AND mg.difficulty IS NOT NULL
-    ORDER BY mg.climbed_at DESC, mg.uuid DESC
-    LIMIT 1)`;
+// Three binds for each expression, shared with the playlist query. A timed
+// withdrawal is authoritative. Only pre-rollout reads fall back to tick rows.
+function personalOpinionSql(field: 'quality' | 'difficulty', currentHoldsOnly = false): string {
+  const clock = field === 'quality' ? 'rating_updated_at' : 'difficulty_updated_at';
+  return `(SELECT CASE WHEN COALESCE(${OPINION_MODE_SQL} = 'read', personal.${clock} IS NOT NULL) THEN personal.${field}
+    ELSE (SELECT previous.${field} FROM boardsesh_ticks previous
+      WHERE previous.climb_uuid = c.uuid AND previous.board_type = scope.board AND previous.angle = scope.angle
+        AND (previous.user_id = scope.owner OR previous.user_id IS NULL) AND previous.${field} IS NOT NULL
+        AND ${currentHoldsOnly ? tickOnCurrentHoldsLocalSql('previous') : '1 = 1'}
+      ORDER BY previous.climbed_at DESC, ${field === 'quality' ? 'previous.updated_at DESC,' : ''} previous.uuid DESC
+      LIMIT 1) END
+    FROM (SELECT ? AS board, ? AS angle, ? AS owner) scope
+    LEFT JOIN local_climb_opinions personal ON personal.board_type = scope.board AND personal.climb_uuid = c.uuid
+      AND personal.angle = scope.angle AND personal.user_id = scope.owner)`;
+}
+
+export const MY_GRADE_SUBQUERY = clampToBoulderScale(personalOpinionSql('difficulty'));
 
 /**
  * COALESCE(my grade, the crowd's) for the grade filter. `crowdGrade` is the
@@ -381,7 +353,7 @@ function myGradeBinds(boardType: string, angle: number, ownerUserId: string | nu
   return [boardType, angle, ownerUserId];
 }
 
-/** Whether this search keys grades off the climber's own ticks. */
+/** Whether this search uses the climber's current grade when available. */
 function usesMyGrades(input: ClimbSearchInput): boolean {
   return !!input.useMyGrades;
 }
@@ -413,7 +385,8 @@ export function buildJoinAndWhere(
   const isDraftQuery = context === 'catalogue' && input.onlyDrafts === true;
 
   const crossAngle = context === 'catalogue' && isCrossAngleStats(input);
-  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle);
+  const eff = (column: StatsColumn) =>
+    effectiveStatsSql(column, crossAngle, context === 'catalogue' ? boardType : undefined);
 
   // Stats drive grade/quality/ascents; grades add the Boardsesh grade + confidence
   // for the requested angle (mirrors the server's board_climb_grades LEFT JOIN). Both
@@ -665,37 +638,13 @@ export function buildJoinAndWhere(
     push(ticksExists(false, `t.status IN ${COMPLETED_STATUSES}`, currentHoldsOnly), boardType, angle, ownerUserId);
   }
 
-  // Personal rating, mirroring create-climb-filters.ts case for case so an
-  // offline search returns the same rows as an online one. The local ticks
-  // table has no bigserial id, so the latest-rating tie-break falls back to
-  // updated_at where the server uses id — only reachable when two ratings of
-  // one climb share a climbed_at.
+  const rating = personalOpinionSql('quality', currentHoldsOnly);
   if (input.onlyRatedByMe) {
-    push(ticksExists(false, 't.quality IS NOT NULL', currentHoldsOnly), boardType, angle, ownerUserId);
+    push(`${rating} IS NOT NULL`, boardType, angle, ownerUserId);
   }
   if (input.minUserRating) {
-    push(
-      `NOT EXISTS (SELECT 1 FROM boardsesh_ticks rating_below
-        WHERE rating_below.climb_uuid = c.uuid AND rating_below.board_type = ? AND rating_below.angle = ?
-        AND ${ownedTicks('rating_below')}
-        AND rating_below.quality IS NOT NULL AND rating_below.quality < ?
-        AND ${currentHoldsOnly ? tickOnCurrentHoldsLocalSql('rating_below') : '1 = 1'}
-        AND NOT EXISTS (SELECT 1 FROM boardsesh_ticks rating_newer
-          WHERE rating_newer.climb_uuid = rating_below.climb_uuid
-          AND rating_newer.board_type = rating_below.board_type
-          AND rating_newer.angle = rating_below.angle
-          AND ${ownedTicks('rating_newer')}
-          AND rating_newer.quality IS NOT NULL
-          AND ${currentHoldsOnly ? tickOnCurrentHoldsLocalSql('rating_newer') : '1 = 1'}
-          AND (rating_newer.climbed_at > rating_below.climbed_at
-            OR (rating_newer.climbed_at = rating_below.climbed_at
-              AND rating_newer.updated_at > rating_below.updated_at))))`,
-      boardType,
-      angle,
-      ownerUserId,
-      input.minUserRating,
-      ownerUserId,
-    );
+    // A minimum excludes a lower vote, but still admits unrated climbs.
+    push(`COALESCE(${rating}, 5) >= ?`, boardType, angle, ownerUserId, input.minUserRating);
   }
 
   // Liked climbs (#6002), mirroring `onlyFavorited` in create-climb-filters.ts:
@@ -729,7 +678,7 @@ export function sortColumnSql(
   useMyGrades: boolean,
   boardName?: string,
 ): string {
-  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle);
+  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle, boardName);
   switch (sortBy) {
     case 'ascents':
       return eff('ascensionist_count');
@@ -1099,7 +1048,8 @@ function canWalkAscentsRanking(
   sortOrder: 'ASC' | 'DESC',
   crossAngle: boolean,
 ): boolean {
-  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle) {
+  // A local spray send can move a zero-count row into the ranking.
+  if (sortBy !== 'ascents' || sortOrder !== 'DESC' || crossAngle || input.boardName === 'spray') {
     return false;
   }
   if (hasNameQuery(input) || (input.setter && input.setter.length > 0) || input.onlyFollowedAuthors) {
@@ -1224,7 +1174,7 @@ export async function searchClimbsLocal(db: OfflineDatabase, input: ClimbSearchI
   // Re-derived from the same two inputs buildJoinAndWhere used, so the SELECT and
   // the ORDER BY read the same row the WHERE filtered on.
   const crossAngle = isCrossAngleStats(input);
-  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle);
+  const eff = (column: StatsColumn) => effectiveStatsSql(column, crossAngle, boardType);
 
   // SELECT-clause binds come first textually: the two per-climb tick counts
   // (board, angle, owner each), then the optional popular-total subquery, then

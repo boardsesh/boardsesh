@@ -1,3 +1,4 @@
+import { markOpinionCoverage } from './climb-opinions';
 import type { OfflineDatabase, QueryInvalidator, SqlExecutor } from '../database';
 import type { SyncCursorInput, SyncResult, SyncDeletionsResult } from '../types';
 import {
@@ -11,6 +12,7 @@ import {
   getCheckpoint,
   compareCheckpoints,
   setCheckpoint,
+  advancePageCheckpoint,
   getCheckpointKey,
   markScopeDownloadComplete,
   isScopeDownloadComplete,
@@ -752,6 +754,7 @@ function buildSyncQuery(queryName: string, isPerBoard: boolean, supplemental = f
         }
         hasMore
       }
+      ${queryName === 'syncClimbOpinions' ? 'climbOpinionReadsEnabled' : ''}
     }
   `;
 }
@@ -915,31 +918,24 @@ class RefreshColumnsMissingError extends Error {
   }
 }
 
-/** Only schema validation can retire the optimization; transport/auth failures retain resumable coverage. */
-// GraphQL validation messages identify servers that predate these optional
-// arguments. This compatibility heuristic falls back to ordinary paging while
-// retaining the legacy cursor; it never claims missing artifact coverage.
-function rejectsSnapshotSupplement(error: unknown, depth = 0): boolean {
+// Skip optional fields only for explicit schema errors, never on transport or auth failures.
+function rejectsOptionalField(error: unknown, pattern: RegExp, depth = 0): boolean {
   if (typeof error !== 'object' || error === null || depth > 3) {
     return false;
   }
   const record = error as Record<string, unknown>;
-  if (
-    typeof record.message === 'string' &&
-    /Unknown (?:argument "(?:audience|snapshotClimbWatermark)"|type "SyncAudience")/.test(record.message)
-  ) {
+  if (typeof record.message === 'string' && pattern.test(record.message)) {
     return true;
   }
   if (
     Array.isArray(record.errors) &&
-    record.errors.some((entry: unknown) => rejectsSnapshotSupplement(entry, depth + 1))
+    record.errors.some((entry: unknown) => rejectsOptionalField(entry, pattern, depth + 1))
   ) {
     return true;
   }
-  if (record.response && rejectsSnapshotSupplement(record.response, depth + 1)) {
-    return true;
-  }
-  return record.cause !== error && rejectsSnapshotSupplement(record.cause, depth + 1);
+  return (
+    rejectsOptionalField(record.response, pattern, depth + 1) || rejectsOptionalField(record.cause, pattern, depth + 1)
+  );
 }
 
 async function syncTable(
@@ -965,11 +961,7 @@ async function syncTable(
     throw new Error(`No sync config for table: ${tableName}`);
   }
 
-  // Derived ONCE here rather than at each guard, and from `boardScope` rather
-  // than from a caller argument, so there is exactly one place a board-scoped
-  // call could forget it (a forgotten namespace degrades to global-only, i.e.
-  // no abort). `undefined` for a user table is the correct answer, not an
-  // omission: a board purge can never invalidate boardsesh_ticks.
+  // User tables are global. A board purge cannot invalidate them.
   const purgeKey = boardScope ? purgeNamespaceKey(boardScope) : undefined;
 
   const checkpointKey = getCheckpointKey(tableName, boardScope?.scopeKey);
@@ -985,11 +977,7 @@ async function syncTable(
       (previousRefresh?.revision === revision && previousRefresh?.mode === 'download' && !previousRefresh.complete));
   const canWrite = (): boolean => !isSigningOut() && !hasPurgeLanded(purgeToken, purgeKey) && !isBackgrounded();
   let lastCursor: SyncCheckpoint = checkpoint ?? REFRESH_START_CURSOR;
-  // Whether some earlier call already advanced this cursor, so the caller can
-  // tell "these are all the rows" from "these are the tail of a crawl someone
-  // else started" (issue #4393). Sound because `setCheckpoint` below only runs
-  // after a NON-EMPTY page: a table that genuinely never had rows never leaves
-  // a checkpoint behind.
+  // An empty table never advances a checkpoint.
   const resumedFromCheckpoint = checkpoint !== null;
   const query = buildSyncQuery(config.queryName, config.isPerBoard);
   const supplementalQuery = buildSyncQuery(config.queryName, config.isPerBoard, true);
@@ -1006,18 +994,13 @@ async function syncTable(
     return { reachedTail, rowsProcessed: totalProcessed, resumedFromCheckpoint };
   };
 
-  // The signing-out boolean is only true for the milliseconds the wipe takes;
-  // a page fetch in flight across that window sees `false` on both sides and
-  // would write the old user's rows (and checkpoints!) back into the wiped DB
-  // — a cross-account leak, plus checkpoints past the new user's data. The
-  // epoch is monotonic, so comparing it catches a wipe that started AND
-  // finished while we were awaiting the network.
-  //
-  // The token compared against is the CYCLE's, passed in — never one captured
-  // here. Capturing locally would make each table re-baseline against the
-  // post-purge value and carry on, so a purge would only ever abort whichever
-  // table happened to be mid-flight (see `cycleAborted` in pullSync).
-
+  // The cycle token fences a wipe that started AND ended during a fetch.
+  let opinionsEnabled: boolean | undefined;
+  const publishCoverage = async () => {
+    if (opinionsEnabled !== undefined && (await markOpinionCoverage(db, opinionsEnabled, canWrite))) {
+      invalidations.add(config.invalidateKeys);
+    }
+  };
   let hasMore = true;
   try {
     // An older writer replaces this whole checkpoint. Missing/corrupt or another
@@ -1072,7 +1055,18 @@ async function syncTable(
       try {
         response = await graphqlFetch<Record<string, SyncResult>>(supplement ? supplementalQuery : query, variables);
       } catch (cause) {
-        if (!supplement || !rejectsSnapshotSupplement(cause)) {
+        if (
+          tableName === 'board_climb_ratings' &&
+          rejectsOptionalField(cause, /Cannot query field "(?:syncClimbOpinions|climbOpinionReadsEnabled)"/)
+        ) {
+          opinionsEnabled = false;
+          await publishCoverage();
+          return finish(true); // Older server: do not advance this table's checkpoint.
+        }
+        if (
+          !supplement ||
+          !rejectsOptionalField(cause, /Unknown (?:argument "(?:audience|snapshotClimbWatermark)"|type "SyncAudience")/)
+        ) {
           throw cause;
         }
         let cleared = false;
@@ -1098,11 +1092,13 @@ async function syncTable(
         cursor = { updatedAt: checkpoint!.updatedAt, syncSeq: checkpoint!.syncSeq };
         continue;
       }
+      if (tableName === 'board_climb_ratings') {
+        const mode = (response as Record<string, unknown>).climbOpinionReadsEnabled;
+        opinionsEnabled = typeof mode === 'boolean' ? mode : undefined;
+      }
       const result = response[config.queryName];
 
-      // Re-check after the await: the wipe (or this scope's purge) may have
-      // started AND fully completed while this page was on the wire. This is the
-      // check that discards an in-flight page.
+      // Discard a page that was in flight during a wipe or purge.
       if (isSigningOut() || hasPurgeLanded(purgeToken, purgeKey) || isBackgrounded()) {
         return finish(false);
       }
@@ -1189,8 +1185,7 @@ async function syncTable(
                 }
                 return result.cursor;
               };
-              const nextCheckpoint = resolveAfterUpsert();
-              await setCheckpoint(transaction, checkpointKey, nextCheckpoint);
+              await advancePageCheckpoint(transaction, checkpointKey, resolveAfterUpsert(), cursor);
             }
             if (clearDownloadCoverage && boardScope) {
               await transaction.runAsync('DELETE FROM sync_meta WHERE key = ?', [
@@ -1224,15 +1219,7 @@ async function syncTable(
       }
       lastCursor = pageSupplement && !result.hasMore ? pageSupplement.artifactWatermark : result.cursor;
 
-      // Side effects that belong to the page but not to the row — today only the
-      // spray-wall photo, fetched with the presigned URL the page carried and
-      // stored on the filesystem rather than in SQLite. Deliberately AFTER the
-      // commit: a sink that runs for rows the write rolled back would download a
-      // photo for a wall the device does not have.
-      //
-      // Never fatal. A photo is an asset, and a download that failed (or a
-      // platform with no photo store at all) must not end a sync cycle that has
-      // already written its rows and advanced its checkpoint.
+      // Side effects such as spray-wall downloads run after commit, best effort.
       if (onDocumentsPulled) {
         try {
           await onDocumentsPulled({ tableName, documents: result.documents, db });
@@ -1294,7 +1281,8 @@ async function syncTable(
       }
     }
 
-    // Completion requires a terminal page; malformed empty/nonadvancing pages throw.
+    // An empty, complete page can authoritatively say there are no opinions.
+    await publishCoverage();
     return finish(true);
   } finally {
     // A later fetch/validation/write can fail after earlier pages committed.

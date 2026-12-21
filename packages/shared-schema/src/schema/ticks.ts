@@ -1,4 +1,25 @@
 export const ticksTypeDefs = /* GraphQL */ `
+  extend type Query {
+    "The signed-in climber's current votes. Null when the feature is off."
+    getMyClimbOpinion(boardType: String!, climbUuid: String!, angle: Int!): ClimbOpinion
+    "Whether the signed-in climber should use synced opinions, even when the current page is empty."
+    climbOpinionReadsEnabled: Boolean!
+    "Pull the signed-in climber's current votes, including withdrawn fields."
+    syncClimbOpinions(cursor: SyncCursorInput, limit: Int! = 500): SyncResult!
+  }
+
+  type ClimbOpinion {
+    boardType: String!
+    climbUuid: String!
+    angle: Int!
+    quality: Int
+    difficulty: Int
+    ratingUpdatedAt: String
+    difficultyUpdatedAt: String
+    "Server row revision in UTC, including provider removals and relinks."
+    updatedAt: String
+  }
+
   type TickBoardOption {
     uuid: ID!
     name: String!
@@ -34,6 +55,8 @@ export const ticksTypeDefs = /* GraphQL */ `
   A recorded climb attempt or completion.
   """
   type Tick {
+    "Live votes, available only on the signed-in climber’s own ticks query."
+    currentOpinion: ClimbOpinion
     "Unique identifier for this tick"
     uuid: ID!
     "User who recorded this tick"
@@ -117,6 +140,13 @@ export const ticksTypeDefs = /* GraphQL */ `
   }
 
   input SaveTickInput {
+    "True to set or explicitly clear the star vote, false to keep it."
+    qualityEdited: Boolean
+    "True to set or explicitly clear the grade vote, false to keep it."
+    difficultyEdited: Boolean
+    "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
+    opinionAt: String
+    qualityOpinionAt: String
     privacy: PrivacyPublicationInput
     "Optional client-generated UUID for offline idempotent replay"
     uuid: ID
@@ -166,6 +196,15 @@ export const ticksTypeDefs = /* GraphQL */ `
   All fields are optional — only provided fields are updated.
   """
   input UpdateTickInput {
+    "Angle where the opinion was made. Reject a stale vote if the tick has since moved."
+    opinionAngle: Int
+    "True to set or explicitly clear the star vote, false to keep it."
+    qualityEdited: Boolean
+    "True to set or explicitly clear the grade vote, false to keep it."
+    difficultyEdited: Boolean
+    "ISO instant the climber chose the opinions, independent of the climb date or offline delivery."
+    opinionAt: String
+    qualityOpinionAt: String
     privacy: PrivacyPublicationInput
     "Omit to preserve attribution; null clears it; a UUID selects a compatible physical board."
     boardUuid: String

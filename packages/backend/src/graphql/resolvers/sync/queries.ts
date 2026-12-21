@@ -1,4 +1,5 @@
 import {
+  climbOpinionReadsEnabled,
   climbDraftVisibilityCondition,
   hidesWithdrawnClimbsBoardCondition,
   privateSafeFirstAscentName,
@@ -24,6 +25,8 @@ import { requireAuthenticated } from '../shared/helpers';
 import { isSprayBoardType, sprayLayoutIsReadableWithCapability } from '../climbs/spray-read-access';
 import { normalizeRow, toIso, type RawRow } from './row-normalize';
 import { syncClimbDocuments } from './saved-climb';
+import { syncTickMutationGroup } from './tick-mutation-group';
+import { syncOpinionColumns, syncTickClimbUuid } from '../ticks/climb-opinion-reads';
 import {
   validateInput,
   SyncCursorInputSchema,
@@ -68,11 +71,7 @@ const EPOCH_SEQ = '0';
 const parsedStabilityWindow = Number(process.env.SYNC_STABILITY_WINDOW_SECONDS ?? 30);
 const STABILITY_WINDOW_SECONDS = Number.isFinite(parsedStabilityWindow) ? parsedStabilityWindow : 30;
 
-/**
- * Resolve the incoming cursor into the two bound comparison values. Null/absent
- * components fall back to the epoch boundary so the first pull starts from the
- * beginning.
- */
+// Missing cursor components default to the first page.
 function cursorBounds(cursor: SyncCursorInput | null | undefined): { ts: string; seq: string } {
   return {
     ts: cursor?.updatedAt ?? EPOCH_TS,
@@ -574,6 +573,29 @@ async function enrichSprayWallDocument(document: RawRow): Promise<RawRow> {
   return { ...document, holds, photo_url: photoUrl };
 }
 
+/** User tables with a shared (updated_at, id) cursor. */
+function userTablePage(fromClause: SQL, selectList: SQL, ownerColumn: SQL, enabled?: () => boolean) {
+  return async (
+    _: unknown,
+    { cursor, limit }: { cursor?: SyncCursorInput | null; limit: number },
+    ctx: ConnectionContext,
+  ): Promise<SyncResult> => {
+    const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
+    if (enabled && !enabled()) {
+      return emptySyncPage(cursor);
+    }
+    return runSyncPage({
+      selectList,
+      fromClause,
+      scope: sql`${ownerColumn} = ${userId}`,
+      updatedAtColumn: sql`${fromClause}.updated_at`,
+      seqColumn: sql`id`,
+      cursor,
+      limit: lim,
+    });
+  };
+}
+
 export const syncQueries = {
   syncClimbDocuments,
   /**
@@ -587,10 +609,10 @@ export const syncQueries = {
   ): Promise<SyncResult> => {
     const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
     return runSyncPage({
-      selectList: sql`uuid, user_id, board_type, climb_uuid, climb_revision, angle, is_mirror, status,
-        attempt_count, quality, difficulty, is_benchmark, comment, climbed_at, session_id,
-        created_at, updated_at`,
-      fromClause: sql`boardsesh_ticks`,
+      selectList: sql`uuid, user_id, board_type, ${syncTickClimbUuid} AS climb_uuid,
+        climb_revision, ${syncTickMutationGroup} AS mutation_group_uuid, angle, is_mirror, status, attempt_count, quality, difficulty,
+        is_benchmark, comment, climbed_at, session_id, created_at, updated_at`,
+      fromClause: sql`boardsesh_ticks t`,
       scope: sql`user_id = ${userId}`,
       updatedAtColumn: sql`updated_at`,
       seqColumn: sql`id`,
@@ -599,10 +621,7 @@ export const syncQueries = {
     });
   },
 
-  /**
-   * Pull playlists owned by the authenticated user (join playlist_ownership).
-   * Local PK = uuid. Seq = playlists.id.
-   */
+  // Owned playlists use uuid for the local key and playlists.id for the cursor.
   syncPlaylists: async (
     _: unknown,
     { cursor, limit }: { cursor?: SyncCursorInput | null; limit: number },
@@ -650,89 +669,36 @@ export const syncQueries = {
     });
   },
 
-  /**
-   * Pull the authenticated user's favorites. Local PK =
-   * (board_name, climb_uuid, angle). Seq = id.
-   */
-  syncFavorites: async (
-    _: unknown,
-    { cursor, limit }: { cursor?: SyncCursorInput | null; limit: number },
-    ctx: ConnectionContext,
-  ): Promise<SyncResult> => {
-    const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
-    return runSyncPage({
-      selectList: sql`board_name, climb_uuid, angle, user_id, created_at, updated_at`,
-      fromClause: sql`user_favorites`,
-      scope: sql`user_id = ${userId}`,
-      updatedAtColumn: sql`updated_at`,
-      seqColumn: sql`id`,
-      cursor,
-      limit: lim,
-    });
+  climbOpinionReadsEnabled: (_: unknown, _args: unknown, ctx: ConnectionContext) => {
+    requireAuthenticated(ctx);
+    return climbOpinionReadsEnabled();
   },
-
-  /**
-   * Pull the authenticated user's user-follows. Local PK = (following_id).
-   * Scope = follower_id = userId. Seq = id.
-   */
-  syncUserFollows: async (
-    _: unknown,
-    { cursor, limit }: { cursor?: SyncCursorInput | null; limit: number },
-    ctx: ConnectionContext,
-  ): Promise<SyncResult> => {
-    const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
-    return runSyncPage({
-      selectList: sql`following_id, follower_id, created_at, updated_at`,
-      fromClause: sql`user_follows`,
-      scope: sql`follower_id = ${userId}`,
-      updatedAtColumn: sql`updated_at`,
-      seqColumn: sql`id`,
-      cursor,
-      limit: lim,
-    });
-  },
-
-  /**
-   * Pull the authenticated user's setter-follows. Local PK = (setter_username).
-   * Scope = follower_id = userId. Seq = id.
-   */
-  syncSetterFollows: async (
-    _: unknown,
-    { cursor, limit }: { cursor?: SyncCursorInput | null; limit: number },
-    ctx: ConnectionContext,
-  ): Promise<SyncResult> => {
-    const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
-    return runSyncPage({
-      selectList: sql`setter_username, follower_id, created_at, updated_at`,
-      fromClause: sql`setter_follows`,
-      scope: sql`follower_id = ${userId}`,
-      updatedAtColumn: sql`updated_at`,
-      seqColumn: sql`id`,
-      cursor,
-      limit: lim,
-    });
-  },
-
-  /**
-   * Pull the authenticated user's playlist-follows. Local PK = (playlist_uuid).
-   * Scope = follower_id = userId. Seq = id.
-   */
-  syncPlaylistFollows: async (
-    _: unknown,
-    { cursor, limit }: { cursor?: SyncCursorInput | null; limit: number },
-    ctx: ConnectionContext,
-  ): Promise<SyncResult> => {
-    const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
-    return runSyncPage({
-      selectList: sql`playlist_uuid, follower_id, created_at, updated_at`,
-      fromClause: sql`playlist_follows`,
-      scope: sql`follower_id = ${userId}`,
-      updatedAtColumn: sql`updated_at`,
-      seqColumn: sql`id`,
-      cursor,
-      limit: lim,
-    });
-  },
+  syncClimbOpinions: userTablePage(
+    sql`board_climb_ratings`,
+    syncOpinionColumns,
+    sql`user_id`,
+    climbOpinionReadsEnabled,
+  ),
+  syncFavorites: userTablePage(
+    sql`user_favorites`,
+    sql`board_name, climb_uuid, angle, user_id, created_at, updated_at`,
+    sql`user_id`,
+  ),
+  syncUserFollows: userTablePage(
+    sql`user_follows`,
+    sql`following_id, follower_id, created_at, updated_at`,
+    sql`follower_id`,
+  ),
+  syncSetterFollows: userTablePage(
+    sql`setter_follows`,
+    sql`setter_username, follower_id, created_at, updated_at`,
+    sql`follower_id`,
+  ),
+  syncPlaylistFollows: userTablePage(
+    sql`playlist_follows`,
+    sql`playlist_uuid, follower_id, created_at, updated_at`,
+    sql`follower_id`,
+  ),
 
   /**
    * Pull board climbs for a board type (reference data, per-board). Local PK =

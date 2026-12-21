@@ -2651,8 +2651,43 @@
     {
       "idx": 378,
       "version": "7",
-      "when": 1797832702753,
-      "tag": "0378_gym_featured_playlists",
+      "when": 1797830260610,
+      "tag": "0378_climb_opinions",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797830332605,
+      "tag": "0379_opinion_sync_cursor",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797830417488,
+      "tag": "0380_kilter_opinion_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1797830423609,
+      "tag": "0381_kilter_opinion_lookups",
+      "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797830577595,
+      "tag": "0382_personal_opinion_filters",
+      "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1797830622838,
+      "tag": "0383_opinion_tick_sources",
       "breakpoints": true
     }
   ]

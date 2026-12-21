@@ -88,6 +88,7 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
       // The climb revision the tick was logged against (#6023). NULL on a tick
       // pulled before schema v11 and on every import; both mean unknown.
       'climb_revision',
+      'mutation_group_uuid',
       'angle',
       'is_mirror',
       'status',
@@ -99,6 +100,24 @@ const TABLE_SYNC_DEFINITIONS: Record<string, TableSyncDefinition> = {
       'climbed_at',
       'session_id',
       'created_at',
+      'updated_at',
+    ],
+  },
+  board_climb_ratings: {
+    queryName: 'syncClimbOpinions',
+    cursorColumn: UPDATED_AT_CURSOR,
+    operationKey: 'SYNC_CLIMB_OPINIONS',
+    isPerBoard: false,
+    primaryKeyColumns: ['board_type', 'climb_uuid', 'angle'],
+    localColumns: [
+      'user_id',
+      'board_type',
+      'climb_uuid',
+      'angle',
+      'quality',
+      'difficulty',
+      'rating_updated_at',
+      'difficulty_updated_at',
       'updated_at',
     ],
   },

@@ -226,10 +226,10 @@ describe('recomputeClimbStats', () => {
     // half additionally fences spray walls out (SW-05c), whose setter grade is
     // seeded and authoritative — see `ownedGradeIsOursSql`.
     expect(sql).toMatch(
-      /difficulty_average\s*=\s*CASE[\s\S]+?boardsesh_graded FROM owner[\s\S]+?derive_from_ticks FROM grade_source[\s\S]+?agg\.avg_difficulty[\s\S]+?s\.difficulty_average/,
+      /difficulty_average\s*=\s*CASE[\s\S]+?boardsesh_graded FROM owner[\s\S]+?s\.display_difficulty IS NULL[\s\S]+?agg\.avg_difficulty[\s\S]+?s\.difficulty_average/,
     );
     expect(sql).toMatch(
-      /display_difficulty\s*=\s*CASE[\s\S]+?boardsesh_graded FROM owner[\s\S]+?derive_from_ticks FROM grade_source[\s\S]+?agg\.avg_difficulty[\s\S]+?s\.display_difficulty/,
+      /display_difficulty\s*=\s*CASE[\s\S]+?boardsesh_graded FROM owner[\s\S]+?s\.display_difficulty IS NULL[\s\S]+?agg\.avg_difficulty[\s\S]+?s\.display_difficulty/,
     );
     // …and that fence is in the owner CTE, beside the unfenced `boardsesh_owned`
     // the quality and FA branches still use.
@@ -237,18 +237,18 @@ describe('recomputeClimbStats', () => {
     // The marker column is written on the same branch, stamped now() when the
     // derive produced a grade and NULLed when it did not (last graded tick gone).
     expect(sql).toMatch(
-      /tick_graded_at\s*=\s*CASE[\s\S]+?derive_from_ticks FROM grade_source[\s\S]+?agg\.avg_difficulty IS NULL THEN NULL ELSE \(now\(\) AT TIME ZONE 'UTC'\)[\s\S]+?s\.tick_graded_at/,
+      /tick_graded_at\s*=\s*CASE[\s\S]+?s\.display_difficulty IS NULL[\s\S]+?agg\.avg_difficulty IS NULL THEN NULL ELSE \(now\(\) AT TIME ZONE 'UTC'\)[\s\S]+?s\.tick_graded_at/,
     );
     // The derive predicate itself: no grade to protect, or a grade carrying our
     // marker. Marker PRESENCE, never a timestamp race against upstream_synced_at
     // — kilter-sync stamps that on every pass, so comparing them froze grades we
     // owned the moment a pass shipped no display difficulty.
-    expect(sql).toMatch(/grade_source AS \([\s\S]+?s\.display_difficulty IS NULL/);
+    expect(sql).not.toContain('grade_source AS');
     expect(sql).toMatch(/s\.tick_graded_at IS NOT NULL/);
     expect(sql).not.toMatch(/tick_graded_at\s*>\s*\S*upstream_synced_at/);
     // MoonBoard is fenced out of both non-owned legs — an ungraded MoonBoard
     // catalog row belongs to the Moon-catalog repair scripts, not to us.
-    expect(sql).toMatch(/grade_source AS \([\s\S]+?s\.board_type <> 'moonboard'/);
+    expect(sql).toMatch(/s\.board_type <> 'moonboard'/);
     // UTC wall time, not bare now(): the marker is compared against
     // upstream_synced_at, which upstream writers store as a JS ISO string.
     expect(sql).toContain("now() AT TIME ZONE 'UTC'");

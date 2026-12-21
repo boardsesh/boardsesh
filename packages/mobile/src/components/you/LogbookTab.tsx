@@ -62,7 +62,7 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
   const isFiltered = countLogbookFilters(filters, name) > 0;
   // Rows, what a tap does, and the edit / chooser / filter sheets: shared with
   // the Logbook screen.
-  const { renderItem, overlays } = useLogbookList({
+  const { renderItem, overlays, gradeRecovery } = useLogbookList({
     userId,
     viewerIsOwner,
     logbookFilters,
@@ -76,6 +76,7 @@ export function LogbookTab({ userId, topInset = 0, viewerIsOwner = true, renderH
 
   const controls = (
     <LogbookControls
+      gradeRecovery={gradeRecovery}
       heading={!hasComposedHeader}
       topInset={topInset}
       viewerIsOwner={viewerIsOwner}
