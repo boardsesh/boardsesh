@@ -61,6 +61,7 @@ describe('manual climb opinion rollout', () => {
     const confirm = (stage: string, confirmation: string, sha = 'current', attempt = '1') =>
       spawnSync('bash', ['-c', check], {
         env: {
+          NODE_ENV: 'test',
           STAGE: stage,
           CONFIRMATION: confirmation,
           EXPECTED_SHA: sha,
