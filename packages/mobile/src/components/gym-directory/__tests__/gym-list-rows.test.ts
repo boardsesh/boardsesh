@@ -5,6 +5,7 @@ import {
   buildGymListRows,
   filterBoardsByChips,
   findRowIndex,
+  gymMapMarkers,
   type FinderGym,
   type GymListLabels,
   type GymListRow,
@@ -144,6 +145,16 @@ describe('findRowIndex', () => {
     const rows = build({ gyms: [makeGym('g1')] });
     expect(rows[findRowIndex(rows, 'gym:g1')].key).toBe('gym:g1');
     expect(findRowIndex(rows, 'gym:missing')).toBe(-1);
+  });
+});
+
+describe('gymMapMarkers', () => {
+  it('pins every gym with coordinates, in list order, and skips the rest', () => {
+    const noPin = makeGym('nopin', { latitude: null, longitude: null });
+    expect(gymMapMarkers([makeGym('a'), noPin, makeGym('b', { latitude: 3, longitude: 4 })])).toEqual([
+      { id: 'a', latitude: 1, longitude: 2, name: 'Gym a' },
+      { id: 'b', latitude: 3, longitude: 4, name: 'Gym b' },
+    ]);
   });
 });
 

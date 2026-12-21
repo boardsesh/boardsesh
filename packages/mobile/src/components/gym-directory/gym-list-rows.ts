@@ -1,6 +1,7 @@
 import type { BoardName, Gym, UserBoard } from '@boardsesh/shared-schema';
 import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import type { GymBoardFilter } from '@boardsesh/gym-filters';
+import type { GymMapMarker } from './GymMap';
 
 // One flat, heterogeneous row list for the gym panel's FlashList. The gyms are
 // flattened into one virtualized array; the expanded gym carries its own (tiny,
@@ -91,6 +92,18 @@ export function filterBoardsByChips(boards: readonly UserBoard[], filter: GymBoa
 /** Board types in the order the summaries list them, once each. */
 export function boardTypesFromSummaries(gym: GymFinderGym): BoardName[] {
   return [...new Set(gym.boardSummaries.map((summary) => summary.boardType as BoardName))];
+}
+
+/** A pin for every gym that has coordinates, in list order. */
+export function gymMapMarkers(gyms: readonly FinderGym[]): GymMapMarker[] {
+  return gyms
+    .filter((gym) => Number.isFinite(gym.latitude) && Number.isFinite(gym.longitude))
+    .map((gym) => ({
+      id: gym.uuid,
+      latitude: gym.latitude as number,
+      longitude: gym.longitude as number,
+      name: gym.name,
+    }));
 }
 
 function statusRow(args: BuildGymListRowsArgs): GymListRow | null {
