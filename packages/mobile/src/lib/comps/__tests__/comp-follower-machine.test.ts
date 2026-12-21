@@ -141,12 +141,52 @@ describe('stepFollower', () => {
   });
 
   it('does not retry a failed start until the climb changes or the judge asks', () => {
-    const first = run(INITIAL_FOLLOWER, {}, 100).memory;
+    // No drive came on: startDrive refused (no board in range, say).
+    const first = run(INITIAL_FOLLOWER, {}).memory;
     const failed = run(first, {});
     expect(failed.kinds).toEqual([]);
     expect(failed.memory.phase).toBe('stopped');
     expect(run(failed.memory, { target: onClimb('r2') }).kinds).toEqual(['show_climb', 'start_drive']);
     expect(run(failed.memory, { retake: true }).kinds).toEqual(['take_back']);
+  });
+});
+
+describe('stepFollower: it never acts against a choice', () => {
+  it('leaves a drive the host stopped off, on the next climb too, until Light it', () => {
+    const first = run(INITIAL_FOLLOWER, {}, 100).memory;
+    const stopped = run(first, { driveStartedAt: null });
+    expect(stopped.kinds).toEqual([]);
+    expect(stopped.memory.phase).toBe('stopped');
+    const next = run(stopped.memory, { target: onClimb('r2') });
+    expect(next.kinds).toEqual(['show_climb']);
+    expect(next.memory.phase).toBe('stopped');
+    expect(run(next.memory, { target: onClimb('r2'), retake: true }).kinds).toEqual(['take_back']);
+  });
+
+  it('keeps the board taken through a break, and says so', () => {
+    const first = run(INITIAL_FOLLOWER, {}, 100).memory;
+    const taken = run(first, { taken: true }).memory;
+    const onBreak = run(taken, { target: { kind: 'break' }, taken: false });
+    expect(onBreak.memory.phase).toBe('taken');
+    const resumed = run(onBreak.memory, { target: onClimb('r2') });
+    expect(resumed.kinds).toEqual(['show_climb']);
+    expect(resumed.memory.phase).toBe('taken');
+  });
+
+  it('keeps the board taken while following is off and back on', () => {
+    const first = run(INITIAL_FOLLOWER, {}, 100).memory;
+    const taken = run(first, { taken: true }).memory;
+    const off = run(taken, { enabled: false, taken: false }).memory;
+    expect(off.phase).toBe('off');
+    expect(run(off, {}).kinds).toEqual(['show_climb']);
+  });
+
+  it('forgets both once the comp is over', () => {
+    const first = run(INITIAL_FOLLOWER, {}, 100).memory;
+    const taken = run(first, { taken: true }).memory;
+    const over = run(taken, { target: { kind: 'over' }, taken: false }).memory;
+    expect(over.phase).toBe('over');
+    expect(over.takenLatched).toBe(false);
   });
 });
 

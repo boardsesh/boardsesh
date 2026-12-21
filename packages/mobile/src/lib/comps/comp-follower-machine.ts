@@ -34,7 +34,7 @@ export type FollowerPhase =
   | 'idle'
   /** Lighting each climb. */
   | 'following'
-  /** A start was tried for this climb and no drive is on now. */
+  /** The drive is off: the host stopped it, or a start failed. Light it starts it again. */
   | 'stopped'
   | 'break'
   | 'over'
@@ -49,8 +49,14 @@ export type FollowerMemory = {
   startTriedKey: string | null;
   /** `startedAt` of the drive this follower armed, so it only ever stops its own. */
   ownDriveStartedAt: number | null;
-  /** Another phone took the board while this one followed; cleared by Take it back. */
+  /**
+   * Another phone took the board; cleared only by Take it back. It holds
+   * through a break, between categories and while following is off, so the
+   * follower never takes the board back without a press.
+   */
   takenLatched: boolean;
+  /** The follower's own drive ended without it (the host stopped it); cleared by Light it. */
+  stoppedLatched: boolean;
   /**
    * `taken` at the last step. Only a change to taken latches it: just after
    * Take it back, presence still names the other phone for a moment.
@@ -64,6 +70,7 @@ export const INITIAL_FOLLOWER: FollowerMemory = {
   startTriedKey: null,
   ownDriveStartedAt: null,
   takenLatched: false,
+  stoppedLatched: false,
   sawTaken: false,
 };
 
@@ -97,12 +104,27 @@ export function stepFollower(
   memory: FollowerMemory,
   input: FollowerInput,
 ): { memory: FollowerMemory; actions: FollowerAction[] } {
+  const takenLatched = !input.retake && (memory.takenLatched || (input.taken && !memory.sawTaken));
+  const sawTaken = input.taken;
   if (!input.enabled) {
-    return { memory: INITIAL_FOLLOWER, actions: stopOwn(memory, input) };
+    return {
+      memory: { ...INITIAL_FOLLOWER, takenLatched, sawTaken },
+      actions: stopOwn(memory, input),
+    };
   }
+  // A drive of ours that is no longer on is no longer ours to stop, and one
+  // that ended while nobody took the board was stopped by the host.
+  const ownDriveOn = memory.ownDriveStartedAt !== null && input.driveStartedAt === memory.ownDriveStartedAt;
+  const ownDriveEnded = memory.ownDriveStartedAt !== null && !ownDriveOn;
+  const ownDriveStartedAt = ownDriveOn ? memory.ownDriveStartedAt : null;
+  const stoppedLatched = !input.retake && (memory.stoppedLatched || (ownDriveEnded && !input.taken && !takenLatched));
   const { target } = input;
   if (target.kind !== 'climb' && target.kind !== 'no_climb') {
-    const phase: FollowerPhase = target.kind === 'idle' ? 'idle' : target.kind;
+    let phase: FollowerPhase = target.kind === 'idle' ? 'idle' : target.kind;
+    if (takenLatched && target.kind !== 'over') {
+      // Said now, so the host can take it back before the comp moves on.
+      phase = 'taken';
+    }
     // The queue may move on meanwhile, so the climb goes in again when the comp does.
     return {
       memory: {
@@ -110,22 +132,19 @@ export function stepFollower(
         shownKey: null,
         startTriedKey: null,
         ownDriveStartedAt: null,
-        takenLatched: false,
-        sawTaken: input.taken,
+        takenLatched: target.kind === 'over' ? false : takenLatched,
+        stoppedLatched: target.kind === 'over' ? false : stoppedLatched,
+        sawTaken,
       },
       actions: stopOwn(memory, input),
     };
   }
-  // A drive of ours that is no longer on is no longer ours to stop.
-  const ownDriveStartedAt =
-    memory.ownDriveStartedAt !== null && input.driveStartedAt === memory.ownDriveStartedAt
-      ? memory.ownDriveStartedAt
-      : null;
-  const takenLatched = !input.retake && (memory.takenLatched || (input.taken && !memory.sawTaken));
-  const sawTaken = input.taken;
   if (target.kind === 'no_climb') {
     const phase: FollowerPhase = takenLatched ? 'taken' : 'following';
-    return { memory: { ...memory, phase, ownDriveStartedAt, takenLatched, sawTaken }, actions: [] };
+    return {
+      memory: { ...memory, phase, ownDriveStartedAt, takenLatched, stoppedLatched, sawTaken },
+      actions: [],
+    };
   }
   const actions: FollowerAction[] = [];
   const { climb } = target;
@@ -142,6 +161,8 @@ export function stepFollower(
     phase = 'taken';
   } else if (input.driveStartedAt !== null) {
     phase = 'following';
+  } else if (stoppedLatched) {
+    phase = 'stopped';
   } else if (startTriedKey !== climb.key) {
     actions.push({ kind: 'start_drive' });
     startTriedKey = climb.key;
@@ -150,7 +171,7 @@ export function stepFollower(
     phase = 'stopped';
   }
   return {
-    memory: { phase, shownKey: climb.key, startTriedKey, ownDriveStartedAt, takenLatched, sawTaken },
+    memory: { phase, shownKey: climb.key, startTriedKey, ownDriveStartedAt, takenLatched, stoppedLatched, sawTaken },
     actions,
   };
 }

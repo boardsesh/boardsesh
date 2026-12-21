@@ -38,7 +38,11 @@ export type PadTapRow = {
   climbPosition: number | null;
   state: PadTapState;
   reason: string | null;
-  /** Undo is offered: counted or waiting, and not undone yet. */
+  /**
+   * Undo is offered: counted or waiting, not undone yet, the fold expects it
+   * to count, and the category still takes an Undo (live, on a break, or
+   * finished and not yet published).
+   */
   canUndo: boolean;
 };
 
@@ -87,12 +91,17 @@ function entrantOf(
   };
 }
 
+/** Category statuses the server takes a void in. */
+const UNDO_STATUSES: ReadonlySet<string> = new Set(['live', 'paused', 'finished']);
+
 function tapRows(
   setup: CompCategory,
+  status: CompLiveCategory['status'],
   waiting: readonly CompTap[],
   history: readonly CompTapRecord[],
   refusedTapIds: ReadonlySet<string>,
 ): PadTapRow[] {
+  const undoOpen = UNDO_STATUSES.has(status);
   const positionByRung = new Map(setup.revealedRungs.map((rung) => [rung.uuid, rung.position]));
   const registrationByUuid = new Map(setup.entrants.map((entrant) => [entrant.uuid, entrant]));
   // Undos still standing: counted by the server or waiting to send.
@@ -108,7 +117,7 @@ function tapRows(
     }
   }
   const rows: PadTapRow[] = [];
-  const add = (tap: CompTap, base: PadTapState, reason: string | null) => {
+  const add = (tap: CompTap, base: PadTapState, reason: string | null, expectedToCount = true) => {
     if (tap.kind === 'void') {
       return;
     }
@@ -123,15 +132,16 @@ function tapRows(
       climbPosition: tap.rungUuid ? (positionByRung.get(tap.rungUuid) ?? null) : null,
       state,
       reason,
-      canUndo: state === 'counted' || state === 'waiting',
+      canUndo: undoOpen && expectedToCount && (state === 'counted' || state === 'waiting'),
     });
   };
   for (const record of history) {
     add(record, record.outcome, record.reason);
   }
   for (const tap of waiting) {
-    // A tap the fold already refuses will be refused: no Undo for it.
-    add(tap, refusedTapIds.has(tap.id) ? 'refused' : 'waiting', null);
+    // Still waiting, whatever the fold expects; only the server says it didn't
+    // count. A tap the fold expects to be refused gets no Undo.
+    add(tap, 'waiting', null, !refusedTapIds.has(tap.id));
   }
   return rows.reverse();
 }
@@ -147,6 +157,33 @@ export function padCategoryUuid(snapshot: Pick<CompLiveSnapshot, 'liveCategoryUu
   }
   const next = snapshot.categories.find((category) => category.status === 'ready');
   return next?.categoryUuid ?? snapshot.categories.at(-1)?.categoryUuid ?? null;
+}
+
+/**
+ * The snapshot the pad folds its waiting taps onto. While a sent tap has no
+ * answer that is the pinned one, read before it left, because a newer one may
+ * already hold it and would count it twice. Once the newest snapshot has moved
+ * the category on (another climb, a break, the end), the pin no longer shows
+ * what is on the wall, so the newest one wins. Taps for the climb before then
+ * fold as not counting until their answer lands: the pad may show too little
+ * for a moment, never a go twice.
+ */
+export function padBase(
+  pinned: CompLiveSnapshot | null,
+  newest: CompLiveSnapshot | null,
+  categoryUuid: string | null,
+): CompLiveSnapshot | null {
+  if (!pinned || !newest || !categoryUuid) {
+    return newest ?? pinned;
+  }
+  const before = pinned.categories.find((category) => category.categoryUuid === categoryUuid);
+  const now = newest.categories.find((category) => category.categoryUuid === categoryUuid);
+  if (!before || !now) {
+    return newest;
+  }
+  const movedOn =
+    before.status !== now.status || (before.liveRung?.rungUuid ?? null) !== (now.liveRung?.rungUuid ?? null);
+  return movedOn ? newest : pinned;
 }
 
 export type JudgePadInput = {
@@ -193,6 +230,6 @@ export function judgePadModel({
     canScore: category.status === 'live' && climb !== null && upNow !== null,
     hostPrompt: category.hostPrompt ?? null,
     lastUndoableEventId: category.lastUndoableEventId ?? null,
-    taps: tapRows(setup, waiting, history, new Set(refusedTapIds)),
+    taps: tapRows(setup, category.status, waiting, history, new Set(refusedTapIds)),
   };
 }

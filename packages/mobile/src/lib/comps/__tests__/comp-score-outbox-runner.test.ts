@@ -20,8 +20,13 @@ function harness() {
   const order: string[] = [];
   let now = 1_000;
   let base: Base | null = { revision: 1 };
+  const unreadable: string[] = [];
+  let snapshotThrows = false;
   const io: CompOutboxIO<Base> = {
     load: (ownerId) => storage.get(ownerId) ?? null,
+    keepUnreadable: (_ownerId, text) => {
+      unreadable.push(text);
+    },
     save: (ownerId, text) => {
       storage.set(ownerId, text);
     },
@@ -32,6 +37,9 @@ function harness() {
     classify: (error) => (error instanceof Error && error.message === 'forbidden' ? 'refused' : 'retry'),
     captureBase: () => base,
     onSnapshot: (compUuid, snapshot) => {
+      if (snapshotThrows) {
+        throw new Error('cache');
+      }
       order.push('snapshot');
       snapshots.push({ compUuid, snapshot });
     },
@@ -57,8 +65,12 @@ function harness() {
     timers,
     snapshots,
     order,
+    unreadable,
     setBase: (next: Base | null) => {
       base = next;
+    },
+    breakSnapshots: () => {
+      snapshotThrows = true;
     },
     advance: (ms: number) => {
       now += ms;
@@ -71,12 +83,12 @@ function harness() {
 }
 
 let nextId = 0;
-function tap(kind: CompTap['kind'] = 'fall'): CompTap {
+function tap(kind: CompTap['kind'] = 'fall', categoryUuid = 'category-1'): CompTap {
   nextId += 1;
   return {
     id: `tap-${nextId}`,
-    compUuid: 'comp-1',
-    categoryUuid: 'category-1',
+    compUuid: categoryUuid === 'category-1' ? 'comp-1' : 'comp-2',
+    categoryUuid,
     kind,
     entrantUuid: 'sam',
     rungUuid: 'r1',
@@ -133,7 +145,7 @@ describe('createCompScoreOutbox', () => {
     outbox.enqueue(first);
     sends[0].reject(new Error('network'));
     await flush();
-    expect(outbox.getState().retryAt).toBe(2_000);
+    expect(outbox.getState().retryAt['category-1']).toBe(2_000);
     advance(999);
     expect(sends).toHaveLength(1);
     advance(1);
@@ -141,7 +153,7 @@ describe('createCompScoreOutbox', () => {
     expect(sends[1].taps.map((sent) => sent.id)).toEqual([first.id]);
     sends[1].reject(new Error('network'));
     await flush();
-    expect(outbox.getState().failures).toBe(2);
+    expect(outbox.getState().failures['category-1']).toBe(2);
     const second = tap();
     outbox.enqueue(second);
     expect(sends).toHaveLength(3);
@@ -154,13 +166,47 @@ describe('createCompScoreOutbox', () => {
     outbox.enqueue(tap());
     sends[0].reject(new Error('forbidden'));
     await flush();
-    expect(outbox.getState().blocked).toBe('refused');
+    expect(outbox.getState().blocked).toEqual({ 'category-1': 'refused' });
     outbox.enqueue(tap());
     advance(60_000);
     expect(sends).toHaveLength(1);
-    outbox.flush();
+    outbox.flush('category-1');
     expect(sends).toHaveLength(2);
     expect(sends[1].taps).toHaveLength(2);
+  });
+
+  it('keeps scoring another comp while one category is turned down', async () => {
+    const { outbox, sends } = harness();
+    outbox.setOwner('judge-1');
+    outbox.enqueue(tap());
+    sends[0].reject(new Error('forbidden'));
+    await flush();
+    const other = tap('top', 'category-2');
+    outbox.enqueue(other);
+    expect(sends).toHaveLength(2);
+    expect(sends[1].categoryUuid).toBe('category-2');
+    sends[1].resolve({ results: accept(sends[1].taps), snapshot: null });
+    await flush();
+    expect(outbox.getState().waiting.map((waiting) => waiting.categoryUuid)).toEqual(['category-1']);
+  });
+
+  it('finishes a batch even when the snapshot cache throws', async () => {
+    const { outbox, sends, breakSnapshots } = harness();
+    outbox.setOwner('judge-1');
+    outbox.enqueue(tap());
+    breakSnapshots();
+    sends[0].resolve({ results: accept(sends[0].taps), snapshot: { revision: 2 } });
+    await flush();
+    expect(outbox.getState().inFlight).toBeNull();
+    expect(outbox.getState().history.map((record) => record.outcome)).toEqual(['counted']);
+  });
+
+  it('copies saved text it can not read aside before writing over it', () => {
+    const { outbox, storage, unreadable } = harness();
+    storage.set('judge-1', '{"version":2}');
+    outbox.setOwner('judge-1');
+    expect(unreadable).toEqual(['{"version":2}']);
+    expect(outbox.getState().waiting).toEqual([]);
   });
 
   it('wakes from a wait at once but leaves a refused block alone', async () => {

@@ -407,6 +407,7 @@
     "discard": "丢弃",
     "discardTitle": "丢弃等待中的点按？",
     "discardBody": "它们不会计分。如果这些尝试确实发生了，请重新点按。",
+    "discardBodySent": "其中一些可能已经计分。再次点按尝试前，请先查看当前攀爬者和剩余的命。",
     "discardConfirm": "丢弃",
     "signIn": "登录后才能记录尝试。"
   },

@@ -56,6 +56,7 @@ vi.mock('../../lib/error-reporting', () => ({ reportError: reportErrorMock }));
 
 const showSignOutFailureMock = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/sign-out-failure-alert', () => ({ showSignOutFailure: showSignOutFailureMock }));
+vi.mock('../../lib/comps/comp-score-outbox-store', () => ({ compTapsWaitingCount: vi.fn(() => 0) }));
 
 // The real catalogs are long; echo the key back so assertions can name the exact
 // string the dialog would show without pinning its wording.
@@ -65,6 +66,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 
+import { compTapsWaitingCount } from '../../lib/comps/comp-score-outbox-store';
 import { useConfirmSignOut } from '../use-confirm-sign-out';
 
 // The hook holds a ref, so it needs a render tree; this drives it as a real
@@ -82,11 +84,7 @@ function renderConfirmSignOut(): {
   render(createElement(Probe));
   const invoke = (signal?: AbortSignal) => hookRef.current?.(signal) ?? Promise.resolve();
   return {
-    press: async (signal?: AbortSignal) => {
-      await act(async () => {
-        await invoke(signal);
-      });
-    },
+    press: (signal?: AbortSignal) => act(() => invoke(signal)),
     tap: invoke,
   };
 }
@@ -174,15 +172,17 @@ describe('useConfirmSignOut', () => {
     expect(messageOf()).toContain('mobile.settings.signOut.pendingMessage#3');
   });
 
-  it('says both when there are downloads and unsynced changes', async () => {
+  it('says every warning at once: downloads, unsynced changes and comp taps', async () => {
     hasDownloadedBoardDataMock.mockResolvedValue(true);
     getOutboxSummaryMock.mockResolvedValue(outbox(1, 0));
+    vi.mocked(compTapsWaitingCount).mockReturnValueOnce(3);
     const { press } = renderConfirmSignOut();
 
     await press();
 
     expect(messageOf()).toContain('mobile.settings.signOut.messageOffline');
     expect(messageOf()).toContain('mobile.settings.signOut.pendingMessage#1');
+    expect(messageOf()).toContain('mobile.settings.signOut.compTapsMessage#3');
   });
 
   it('omits the unsynced warning when the queue is empty', async () => {

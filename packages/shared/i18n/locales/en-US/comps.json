@@ -407,6 +407,7 @@
     "discard": "Discard",
     "discardTitle": "Discard the waiting taps?",
     "discardBody": "They won't count. Tap the goes again if they happened.",
+    "discardBodySent": "Some of these may already count. Check who is up and their lives before you tap a go again.",
     "discardConfirm": "Discard",
     "signIn": "Sign in to record goes."
   },

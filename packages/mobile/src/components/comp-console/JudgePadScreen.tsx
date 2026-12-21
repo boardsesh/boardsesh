@@ -121,7 +121,9 @@ function JudgePad({
   const discard = useCallback(async () => {
     const confirmed = await confirmCompAction({
       title: t('pad.discardTitle'),
-      body: t('pad.discardBody'),
+      // Taps that left the phone may have counted without an answer: re-tapping
+      // them would count those goes twice.
+      body: pad.waitingSent ? t('pad.discardBodySent') : t('pad.discardBody'),
       confirm: t('pad.discardConfirm'),
       cancel: t('pad.keep'),
       destructive: true,
@@ -129,7 +131,7 @@ function JudgePad({
     if (confirmed) {
       actions.discardWaiting();
     }
-  }, [actions, t]);
+  }, [actions, t, pad.waitingSent]);
   const onDiscard = useCallback(() => void discard(), [discard]);
 
   // The server's own view of the category, not the optimistic one: a control

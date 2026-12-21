@@ -2,11 +2,14 @@ import {
   addTap,
   applyFailure,
   applyResults,
-  clearWait,
+  clearCategoryWait,
+  clearWaits,
   discardWaiting,
   emptyOutbox,
   markSending,
+  nextRetryAt,
   parseOutbox,
+  retryCategory,
   serializeOutbox,
   takeBatch,
   type CompOutboxState,
@@ -20,6 +23,12 @@ export type CompOutboxIO<Base> = {
   /** The saved outbox of one account, or null. */
   load: (ownerId: string) => string | null;
   save: (ownerId: string, text: string) => void;
+  /**
+   * Saved text this version can't read (a newer version wrote it, then an
+   * update was rolled back), copied aside before this account's next tap
+   * writes over it.
+   */
+  keepUnreadable?: (ownerId: string, text: string) => void;
   send: (
     categoryUuid: string,
     taps: readonly CompTap[],
@@ -43,8 +52,8 @@ export type CompScoreOutbox<Base> = {
   getOwner: () => string | null;
   /** False when no account is signed in: a tap needs an owner to be kept. */
   enqueue: (tap: CompTap) => boolean;
-  /** Send now, ending a wait or a block (the judge pressed Try again). */
-  flush: () => void;
+  /** Send now, ending every wait and this category's block (the judge pressed Try again). */
+  flush: (categoryUuid: string) => void;
   /** Send now if only a wait holds it back (the phone came online, the app came back). A block stays. */
   wake: () => void;
   discard: (categoryUuid: string) => void;
@@ -99,8 +108,9 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
     const now = io.now();
     const batch = takeBatch(state, now);
     if (!batch) {
-      if (!state.inFlight && !state.blocked && state.retryAt !== null && state.waiting.length > 0) {
-        timer = io.setTimer(pump, Math.max(0, state.retryAt - now));
+      const retryAt = state.inFlight ? null : nextRetryAt(state);
+      if (retryAt !== null) {
+        timer = io.setTimer(pump, Math.max(0, retryAt - now));
       }
       return;
     }
@@ -112,11 +122,16 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
           return;
         }
         // The cache takes the answer's snapshot first, so the pad never folds
-        // these taps onto a snapshot without them once they leave the list.
+        // these taps onto a snapshot without them once they leave the list. A
+        // cache that throws must not leave the batch in flight for good.
         if (snapshot !== null) {
-          io.onSnapshot(batch.compUuid, snapshot, io.now());
+          try {
+            io.onSnapshot(batch.compUuid, snapshot, io.now());
+          } catch {
+            // The stream sends the same state again; the answers still count.
+          }
         }
-        const answered = applyResults(state, results);
+        const answered = applyResults(state, batch.categoryUuid, results);
         commit(answered.state);
         if (answered.refused.length > 0) {
           io.onRefused?.(answered.refused);
@@ -127,7 +142,7 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
         if (sentGeneration !== generation) {
           return;
         }
-        commit(applyFailure(state, io.now(), io.classify(error)));
+        commit(applyFailure(state, batch.categoryUuid, io.now(), io.classify(error)));
         pump();
       },
     );
@@ -141,9 +156,13 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
       cancelTimer();
       generation += 1;
       ownerId = nextOwnerId;
-      const loaded = nextOwnerId === null ? emptyOutbox<Base>() : parseOutbox<Base>(io.load(nextOwnerId));
-      // Unreadable text (only a newer app version could write it) stays as it
-      // is until this account taps again.
+      const text = nextOwnerId === null ? null : io.load(nextOwnerId);
+      const loaded = parseOutbox<Base>(text);
+      if (loaded === null && nextOwnerId !== null && text) {
+        // Only a newer app version could write it: keep a copy before this
+        // account's next tap saves over it.
+        io.keepUnreadable?.(nextOwnerId, text);
+      }
       state = loaded ?? emptyOutbox<Base>();
       for (const listener of listeners) {
         listener();
@@ -156,22 +175,21 @@ export function createCompScoreOutbox<Base>(io: CompOutboxIO<Base>): CompScoreOu
         return false;
       }
       const added = addTap(state, tap);
-      // A new tap tries at once instead of waiting out the backoff: the judge
-      // is at the wall, and the network may be back. A block stays a block.
-      commit(added.retryAt !== null && added !== state ? { ...added, retryAt: null } : added);
+      // A new tap tries its category at once instead of waiting out the
+      // backoff: the judge is at the wall, and the network may be back. A
+      // block stays a block.
+      commit(added === state ? state : clearCategoryWait(added, tap.categoryUuid));
       if (!state.inFlight) {
         pump();
       }
       return true;
     },
-    flush() {
-      commit(clearWait(state));
+    flush(categoryUuid) {
+      commit(retryCategory(state, categoryUuid));
       pump();
     },
     wake() {
-      if (state.retryAt !== null) {
-        commit({ ...state, retryAt: null });
-      }
+      commit(clearWaits(state));
       pump();
     },
     discard(categoryUuid) {

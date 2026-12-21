@@ -407,6 +407,7 @@
     "discard": "Descartar",
     "discardTitle": "¿Descartar los toques pendientes?",
     "discardBody": "No contarán. Vuelve a tocar los intentos si ocurrieron.",
+    "discardBodySent": "Puede que algunos ya cuenten. Mira quién está ahora y sus vidas antes de volver a tocar un intento.",
     "discardConfirm": "Descartar",
     "signIn": "Inicia sesión para registrar intentos."
   },

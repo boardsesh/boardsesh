@@ -407,6 +407,7 @@
     "discard": "Scarta",
     "discardTitle": "Scartare i tocchi in attesa?",
     "discardBody": "Non conteranno. Tocca di nuovo i tentativi se ci sono stati.",
+    "discardBodySent": "Alcuni potrebbero già contare. Controlla chi è in pedana e le sue vite prima di toccare di nuovo un tentativo.",
     "discardConfirm": "Scarta",
     "signIn": "Accedi per registrare i tentativi."
   },

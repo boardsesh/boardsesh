@@ -13,7 +13,7 @@ import {
   type CompControlResult,
   type CompLiveCategory,
   type CompLiveSnapshot,
-} from '@boardsesh/graphql/operations/comp-live';
+} from '@boardsesh/graphql/operations';
 import type { CompSetupCategory, CompSetupRung } from '@boardsesh/graphql/operations/comps';
 
 // The host's console as pure rules (epic #8916, slice 6): which control moves a

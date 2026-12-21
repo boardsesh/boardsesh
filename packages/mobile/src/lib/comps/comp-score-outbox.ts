@@ -2,8 +2,10 @@
 // judge pad becomes a `CompTap` with an id made on the phone; the id is the
 // score event's id, so sending it twice records it once (the server answers a
 // repeat with the seq it already stamped). Taps leave in the order they were
-// made, one batch in flight at a time, and stay here until the server answers
-// for each one. Nothing in this file touches storage, the network or a clock:
+// made within each category, one batch in flight at a time, and stay here until
+// the server answers for each one. Order matters only inside a category (an
+// Undo always shares its go's category), so a category that is waiting out a
+// failure, or that the server turned down, never holds up another. Nothing in this file touches storage, the network or a clock:
 // `comp-score-outbox-runner.ts` drives it with those injected.
 
 export type CompTapKind = 'top' | 'fall' | 'withdraw' | 'void';
@@ -42,11 +44,11 @@ export type CompTapRecord = CompTap & {
 };
 
 /**
- * - `refused`: the server turned the whole batch down in a way sending it again
- *   cannot fix (no longer staff on this comp, bad input). The taps wait until
- *   the judge discards them or tries again.
+ * `refused`: the server turned a category's whole batch down in a way sending
+ * it again cannot fix (no longer staff on this comp, the comp cancelled, bad
+ * input). Its taps wait until the judge discards them or tries again.
  */
-export type CompOutboxBlock = 'refused' | null;
+export type CompOutboxBlock = 'refused';
 
 export type CompOutboxState<Base> = {
   /** Taps the server hasn't answered for, in tap order. */
@@ -55,11 +57,12 @@ export type CompOutboxState<Base> = {
   history: CompTapRecord[];
   /** Ids of the batch in flight, or null. Never persisted. */
   inFlight: string[] | null;
-  /** Failed sends in a row, for the backoff. */
-  failures: number;
-  /** `Date.now()` before which no send starts, or null. */
-  retryAt: number | null;
-  blocked: CompOutboxBlock;
+  /** Per category: failed sends in a row, for the backoff. */
+  failures: Record<string, number>;
+  /** Per category: `Date.now()` before which no send of it starts. */
+  retryAt: Record<string, number>;
+  /** Categories held until the judge acts. */
+  blocked: Record<string, CompOutboxBlock>;
   /**
    * Per category: the snapshot read just before the first send of a tap that is
    * still waiting. Until the server answers for every sent tap, the pad folds
@@ -80,13 +83,31 @@ export const RETRY_FIRST_MS = 1_000;
 export const RETRY_MAX_MS = 30_000;
 
 export function emptyOutbox<Base>(): CompOutboxState<Base> {
-  return { waiting: [], history: [], inFlight: null, failures: 0, retryAt: null, blocked: null, pinned: {} };
+  return { waiting: [], history: [], inFlight: null, failures: {}, retryAt: {}, blocked: {}, pinned: {} };
 }
 
 /** 1 s, 2 s, 4 s ... up to 30 s after the nth failure in a row. */
 export function retryDelayMs(failures: number): number {
   const exponent = Math.max(0, failures - 1);
   return Math.min(RETRY_FIRST_MS * 2 ** exponent, RETRY_MAX_MS);
+}
+
+/** A copy of `record` without `key`, or `record` itself when it has none. */
+function without<Value>(record: Record<string, Value>, key: string): Record<string, Value> {
+  if (!(key in record)) {
+    return record;
+  }
+  const { [key]: _dropped, ...rest } = record;
+  return rest;
+}
+
+/** The category may send now: not held by the judge, not waiting out a failure. */
+function mayCategorySend<Base>(state: CompOutboxState<Base>, categoryUuid: string, now: number): boolean {
+  if (categoryUuid in state.blocked) {
+    return false;
+  }
+  const retryAt = state.retryAt[categoryUuid];
+  return retryAt === undefined || now >= retryAt;
 }
 
 function knowsTap<Base>(state: CompOutboxState<Base>, id: string): boolean {
@@ -106,36 +127,43 @@ export function addTap<Base>(state: CompOutboxState<Base>, tap: CompTap): CompOu
 }
 
 /**
- * The next batch to send: the leading run of waiting taps in one category, up
- * to the server's limit. Null while a batch is in flight, the outbox is
- * blocked, a retry is not due yet, or nothing waits.
+ * The next batch to send: the oldest waiting tap's category among those that
+ * may send now, and that category's waiting taps in tap order, up to the
+ * server's limit. Null while a batch is in flight or nothing may send.
  */
 export function takeBatch<Base>(
   state: CompOutboxState<Base>,
   now: number,
   limit = COMP_TAP_BATCH_LIMIT,
 ): CompTapBatch | null {
-  if (state.inFlight || state.blocked || state.waiting.length === 0) {
+  if (state.inFlight) {
     return null;
   }
-  if (state.retryAt !== null && now < state.retryAt) {
+  const first = state.waiting.find((tap) => mayCategorySend(state, tap.categoryUuid, now));
+  if (!first) {
     return null;
   }
-  const first = state.waiting[0];
-  const taps: CompTap[] = [];
-  for (const tap of state.waiting) {
-    if (tap.categoryUuid !== first.categoryUuid || taps.length >= limit) {
-      break;
-    }
-    taps.push(tap);
-  }
+  const taps = state.waiting.filter((tap) => tap.categoryUuid === first.categoryUuid).slice(0, limit);
   return { compUuid: first.compUuid, categoryUuid: first.categoryUuid, taps };
 }
 
+/** When the next wait ends for a category with taps that only a wait holds back, or null. */
+export function nextRetryAt<Base>(state: CompOutboxState<Base>): number | null {
+  let next: number | null = null;
+  for (const tap of state.waiting) {
+    const retryAt = state.retryAt[tap.categoryUuid];
+    if (retryAt !== undefined && !(tap.categoryUuid in state.blocked) && (next === null || retryAt < next)) {
+      next = retryAt;
+    }
+  }
+  return next;
+}
+
 /**
- * The batch is leaving. Stamps each tap's first send and, if this category
- * has no pinned snapshot yet, pins `base` (read before anything in the batch
- * could have reached the server).
+ * The batch is leaving. Stamps each tap's first send and, on the first send of
+ * every tap in it, pins `base` if the category has no pin yet: read before
+ * anything in the batch could have reached the server. A resend never pins,
+ * because a snapshot read now may already hold the taps it carries.
  */
 export function markSending<Base>(
   state: CompOutboxState<Base>,
@@ -144,8 +172,9 @@ export function markSending<Base>(
   base: Base | null,
 ): CompOutboxState<Base> {
   const ids = new Set(batch.taps.map((tap) => tap.id));
+  const firstSend = batch.taps.every((tap) => tap.firstSentAt === null);
   const pinned =
-    base !== null && !(batch.categoryUuid in state.pinned)
+    base !== null && firstSend && !(batch.categoryUuid in state.pinned)
       ? { ...state.pinned, [batch.categoryUuid]: base }
       : state.pinned;
   return {
@@ -173,6 +202,7 @@ function releasePins<Base>(pinned: Record<string, Base>, waiting: readonly CompT
  */
 export function applyResults<Base>(
   state: CompOutboxState<Base>,
+  categoryUuid: string,
   results: readonly CompTapResult[],
 ): { state: CompOutboxState<Base>; refused: CompTapRecord[] } {
   const resultsById = new Map(results.map((result) => [result.id, result]));
@@ -197,8 +227,8 @@ export function applyResults<Base>(
       waiting,
       history: trimHistory([...state.history, ...answered]),
       inFlight: null,
-      failures: 0,
-      retryAt: null,
+      failures: without(state.failures, categoryUuid),
+      retryAt: without(state.retryAt, categoryUuid),
       pinned: releasePins(state.pinned, waiting),
     },
     refused: answered.filter((record) => record.outcome === 'refused'),
@@ -206,30 +236,51 @@ export function applyResults<Base>(
 }
 
 /**
- * The send failed. `retry`: the network, a timeout or a server that will
- * answer later; wait longer each time. `refused`: the server turned the whole
- * batch down for good; stop until the judge acts. The taps stay waiting either
- * way, and so does the pin: the server may have recorded them before the
- * answer was lost.
+ * A category's send failed. `retry`: the network, a timeout or a server that
+ * will answer later; that category waits longer each time. `refused`: the
+ * server turned the batch down for good; the category stops until the judge
+ * acts. The taps stay waiting either way, and so does the pin: the server may
+ * have recorded them before the answer was lost.
  */
 export function applyFailure<Base>(
   state: CompOutboxState<Base>,
+  categoryUuid: string,
   now: number,
   kind: 'retry' | 'refused',
 ): CompOutboxState<Base> {
   if (kind === 'refused') {
-    return { ...state, inFlight: null, blocked: 'refused', retryAt: null };
+    return {
+      ...state,
+      inFlight: null,
+      blocked: { ...state.blocked, [categoryUuid]: 'refused' },
+      retryAt: without(state.retryAt, categoryUuid),
+    };
   }
-  const failures = state.failures + 1;
-  return { ...state, inFlight: null, failures, retryAt: now + retryDelayMs(failures) };
+  const failures = (state.failures[categoryUuid] ?? 0) + 1;
+  return {
+    ...state,
+    inFlight: null,
+    failures: { ...state.failures, [categoryUuid]: failures },
+    retryAt: { ...state.retryAt, [categoryUuid]: now + retryDelayMs(failures) },
+  };
 }
 
-/** Send now: clears the wait and a block (the judge pressed Try again, or the phone came back online). */
-export function clearWait<Base>(state: CompOutboxState<Base>): CompOutboxState<Base> {
-  if (state.retryAt === null && state.blocked === null) {
-    return state;
-  }
-  return { ...state, retryAt: null, blocked: null };
+/** Ends every wait (the phone came back online, the app came back). Blocks stay. */
+export function clearWaits<Base>(state: CompOutboxState<Base>): CompOutboxState<Base> {
+  return Object.keys(state.retryAt).length === 0 ? state : { ...state, retryAt: {} };
+}
+
+/** Ends one category's wait, after a new tap in it: the judge is at the wall. */
+export function clearCategoryWait<Base>(state: CompOutboxState<Base>, categoryUuid: string): CompOutboxState<Base> {
+  const retryAt = without(state.retryAt, categoryUuid);
+  return retryAt === state.retryAt ? state : { ...state, retryAt };
+}
+
+/** Try again: ends every wait and the category's block. */
+export function retryCategory<Base>(state: CompOutboxState<Base>, categoryUuid: string): CompOutboxState<Base> {
+  const waited = clearWaits(state);
+  const blocked = without(waited.blocked, categoryUuid);
+  return blocked === waited.blocked ? waited : { ...waited, blocked };
 }
 
 /**
@@ -252,7 +303,9 @@ export function discardWaiting<Base>(state: CompOutboxState<Base>, categoryUuid:
       ...state.history,
       ...discarded.map((tap) => ({ ...tap, outcome: 'discarded' as const, seq: null, reason: null })),
     ]),
-    blocked: waiting.length === 0 ? null : state.blocked,
+    blocked: waiting.some((tap) => tap.categoryUuid === categoryUuid)
+      ? state.blocked
+      : without(state.blocked, categoryUuid),
     pinned: releasePins(state.pinned, waiting),
   };
 }
@@ -267,6 +320,10 @@ export function historyFor<Base>(state: CompOutboxState<Base>, categoryUuid: str
 
 export function pinnedFor<Base>(state: CompOutboxState<Base>, categoryUuid: string): Base | null {
   return state.pinned[categoryUuid] ?? null;
+}
+
+export function isCategoryBlocked<Base>(state: CompOutboxState<Base>, categoryUuid: string): boolean {
+  return categoryUuid in state.blocked;
 }
 
 // ---- Persistence -----------------------------------------------------------
@@ -287,6 +344,24 @@ function isTap(value: unknown): value is CompTap {
     typeof tap.kind === 'string' &&
     TAP_KINDS.has(tap.kind) &&
     typeof tap.tappedAt === 'number'
+  );
+}
+
+function numberRecord(value: unknown): Record<string, number> {
+  if (typeof value !== 'object' || value === null) {
+    return {};
+  }
+  return Object.fromEntries(Object.entries(value).filter(([, entry]) => typeof entry === 'number'));
+}
+
+function blockRecord(value: unknown): Record<string, CompOutboxBlock> {
+  if (typeof value !== 'object' || value === null) {
+    return {};
+  }
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([, entry]) => entry === 'refused')
+      .map(([categoryUuid]) => [categoryUuid, 'refused' as const]),
   );
 }
 
@@ -331,10 +406,10 @@ export function parseOutbox<Base>(text: string | null | undefined): CompOutboxSt
     })),
     history: trimHistory(history),
     inFlight: null,
-    failures: typeof stored.failures === 'number' ? stored.failures : 0,
+    failures: numberRecord(stored.failures),
     // A wait from before a relaunch is over: send at once.
-    retryAt: null,
-    blocked: stored.blocked === 'refused' ? 'refused' : null,
+    retryAt: {},
+    blocked: blockRecord(stored.blocked),
     pinned: typeof stored.pinned === 'object' && stored.pinned !== null ? stored.pinned : {},
   };
 }

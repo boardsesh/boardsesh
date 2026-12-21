@@ -407,6 +407,7 @@
     "discard": "Verwerfen",
     "discardTitle": "Wartende Taps verwerfen?",
     "discardBody": "Sie zählen nicht. Tippe die Versuche noch einmal, wenn sie stattgefunden haben.",
+    "discardBodySent": "Einige zählen vielleicht schon. Prüfe, wer jetzt dran ist und wie viele Leben übrig sind, bevor du einen Versuch noch einmal tippst.",
     "discardConfirm": "Verwerfen",
     "signIn": "Melde dich an, um Versuche zu erfassen."
   },

@@ -43,6 +43,8 @@ describe('classifyCompScoreError', () => {
   it('holds the taps when the server says no to the request itself', () => {
     expect(classifyCompScoreError(graphqlError('NOT_FOUND'))).toBe('refused');
     expect(classifyCompScoreError(graphqlError('FEATURE_DISABLED'))).toBe('refused');
+    // The comp was cancelled.
+    expect(classifyCompScoreError(graphqlError('CONFLICT'))).toBe('refused');
     expect(classifyCompScoreError(graphqlError('BAD_USER_INPUT'))).toBe('refused');
   });
 

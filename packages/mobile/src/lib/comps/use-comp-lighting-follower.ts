@@ -123,11 +123,15 @@ export function useCompLightingFollower(enabled: boolean): void {
       } else if (action.kind === 'take_back' && ble) {
         // The existing connect path: on a board that takes the last phone to
         // connect, connecting is what takes it back.
-        void ble.connect().then((connected) => {
-          if (connected && !getDriveMode()) {
-            start(true, true);
-          }
-        });
+        ble.connect().then(
+          (connected) => {
+            if (connected && !getDriveMode()) {
+              start(true, true);
+            }
+          },
+          // A connect that throws leaves the drive off: the card offers Light it.
+          () => {},
+        );
       } else if (action.kind === 'stop_drive') {
         exitDriveMode('stopped', { keepLink: true });
       }
@@ -135,5 +139,16 @@ export function useCompLightingFollower(enabled: boolean): void {
     publishFollowerStatus({ compUuid, phase: memory.current.phase });
   }, [enabled, compUuid, onCompBoard, target, drive?.startedAt, taken, retakeRequests]);
 
-  useEffect(() => () => publishFollowerStatus({ compUuid: null, phase: 'off' }), []);
+  // Unmounted (the flag went off): stop the drive this follower armed, if it is
+  // still the one on, and say the follower is off.
+  useEffect(
+    () => () => {
+      const own = memory.current.ownDriveStartedAt;
+      if (own !== null && getDriveMode()?.startedAt === own) {
+        exitDriveMode('stopped', { keepLink: true });
+      }
+      publishFollowerStatus({ compUuid: null, phase: 'off' });
+    },
+    [],
+  );
 }

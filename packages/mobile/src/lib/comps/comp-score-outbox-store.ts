@@ -7,7 +7,7 @@ import {
   type CompLiveSnapshot,
   type RecordCompScoreEventsMutationResponse,
   type RecordCompScoreEventsMutationVariables,
-} from '@boardsesh/graphql/operations/comp-live';
+} from '@boardsesh/graphql/operations';
 import { getHttpClient } from '../graphql/client';
 import { emptyOutbox, type CompOutboxState, type CompTap, type CompTapKind } from './comp-score-outbox';
 import { createCompScoreOutbox, type CompOutboxIO, type CompScoreOutbox } from './comp-score-outbox-runner';
@@ -53,17 +53,18 @@ export function setCompOutboxSnapshotBridge(next: CompOutboxSnapshotBridge | nul
 
 /**
  * `refused` only for a verdict on the request itself: bad input, a judge no
- * longer on the comp (the server answers "Comp not found" then), or comps
- * switched off. Everything else, the network and a server that will answer
+ * longer on the comp (the server answers "Comp not found" then), a cancelled
+ * comp, or comps switched off. Everything else, the network and a server that will answer
  * later included, is retried.
  */
 export function classifyCompScoreError(error: unknown): 'retry' | 'refused' {
   if (isPermanentRejection(error)) {
     return 'refused';
   }
-  return hasGraphqlErrorCode(error, 'NOT_FOUND') || hasGraphqlErrorCode(error, 'FEATURE_DISABLED')
-    ? 'refused'
-    : 'retry';
+  // NOT_FOUND: no longer staff on the comp. CONFLICT: the comp was
+  // cancelled. FEATURE_DISABLED: comps are switched off.
+  const refusals = ['NOT_FOUND', 'CONFLICT', 'FEATURE_DISABLED'];
+  return refusals.some((code) => hasGraphqlErrorCode(error, code)) ? 'refused' : 'retry';
 }
 
 const io: CompOutboxIO<CompLiveSnapshot> = {
@@ -79,6 +80,17 @@ const io: CompOutboxIO<CompLiveSnapshot> = {
       getStorage()?.set(storageKey(ownerId), text);
     } catch {
       // A full disk keeps the taps in memory for this run; nothing else to do.
+    }
+  },
+  keepUnreadable: (ownerId, text) => {
+    try {
+      const store = getStorage();
+      const key = `${storageKey(ownerId)}:unreadable`;
+      if (store && !store.getString(key)) {
+        store.set(key, text);
+      }
+    } catch {
+      // Nowhere to keep it; the next tap saves over it.
     }
   },
   send: async (categoryUuid, taps) => {

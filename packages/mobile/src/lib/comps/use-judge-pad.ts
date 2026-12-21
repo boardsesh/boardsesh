@@ -1,9 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { hapticLight } from '../haptics';
 import { foldWaitingTaps } from './comp-optimistic-fold';
-import { historyFor, pinnedFor, waitingFor, type CompTapKind } from './comp-score-outbox';
+import { historyFor, isCategoryBlocked, pinnedFor, waitingFor, type CompTapKind } from './comp-score-outbox';
 import { compScoreOutbox, makeCompTap, useCompOutboxState } from './comp-score-outbox-store';
-import { judgePadModel, padCategoryUuid, type JudgePadModel } from './comp-judge-pad-model';
+import { judgePadModel, padBase, padCategoryUuid, type JudgePadModel } from './comp-judge-pad-model';
 import { useCompLive } from './use-comp-snapshots';
 
 export type JudgePadActions = {
@@ -25,7 +25,8 @@ export type JudgePadActions = {
  * (`padCategoryUuid`).
  *
  * While a sent tap is unanswered the pad folds onto the snapshot pinned when it
- * left (`pinned`), not the newest one, which may already hold it.
+ * left, not the newest one, which may already hold it, until the comp moves
+ * the category on (`padBase`).
  */
 export function useJudgePad(compUuid: string | null, categoryUuid: string | null, options: { enabled: boolean }) {
   const live = useCompLive(compUuid, options);
@@ -41,7 +42,8 @@ export function useJudgePad(compUuid: string | null, categoryUuid: string | null
     () => (activeCategoryUuid ? historyFor(outbox, activeCategoryUuid) : []),
     [outbox, activeCategoryUuid],
   );
-  const base = (activeCategoryUuid ? pinnedFor(outbox, activeCategoryUuid) : null) ?? snapshot;
+  const pinned = activeCategoryUuid ? pinnedFor(outbox, activeCategoryUuid) : null;
+  const base = padBase(pinned, snapshot, activeCategoryUuid);
   const optimistic = useMemo(
     () => (base && activeCategoryUuid ? foldWaitingTaps(base, activeCategoryUuid, waiting, history) : null),
     [base, activeCategoryUuid, waiting, history],
@@ -86,7 +88,11 @@ export function useJudgePad(compUuid: string | null, categoryUuid: string | null
           : null,
       withdraw: (entrantUuid) => (climbRungUuid ? enqueue('withdraw', { entrantUuid, rungUuid: climbRungUuid }) : null),
       undo: (targetEventId) => enqueue('void', { targetEventId }),
-      retry: () => compScoreOutbox.flush(),
+      retry: () => {
+        if (activeCategoryUuid) {
+          compScoreOutbox.flush(activeCategoryUuid);
+        }
+      },
       discardWaiting: () => {
         if (activeCategoryUuid) {
           compScoreOutbox.discard(activeCategoryUuid);
@@ -103,11 +109,13 @@ export function useJudgePad(compUuid: string | null, categoryUuid: string | null
       actions,
       isWaiting: live.isWaiting,
       waitingCount: waiting.length,
-      blocked: outbox.blocked !== null && waiting.length > 0,
+      /** Some waiting tap has left the phone: the server may already have counted it. */
+      waitingSent: waiting.some((tap) => tap.firstSentAt !== null),
+      blocked: activeCategoryUuid !== null && isCategoryBlocked(outbox, activeCategoryUuid) && waiting.length > 0,
       // Read with the state: an owner change always commits a new state.
       signedIn: compScoreOutbox.getOwner() !== null,
       applySnapshot: live.applySnapshot,
     }),
-    [snapshot, model, actions, live.isWaiting, waiting.length, outbox, live.applySnapshot],
+    [snapshot, model, actions, live.isWaiting, waiting, outbox, live.applySnapshot],
   );
 }

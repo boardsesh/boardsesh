@@ -407,6 +407,7 @@
     "discard": "Supprimer",
     "discardTitle": "Supprimer les touches en attente ?",
     "discardBody": "Elles ne compteront pas. Retouche les essais s'ils ont eu lieu.",
+    "discardBodySent": "Certaines comptent peut-être déjà. Vérifie qui est en piste et ses vies avant de retoucher un essai.",
     "discardConfirm": "Supprimer",
     "signIn": "Connecte-toi pour enregistrer les essais."
   },

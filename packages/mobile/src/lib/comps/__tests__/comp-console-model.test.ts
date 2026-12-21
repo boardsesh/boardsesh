@@ -4,7 +4,7 @@ import {
   type CompControlMutationVariables,
   type CompControlResult,
   type CompLiveSnapshot,
-} from '@boardsesh/graphql/operations/comp-live';
+} from '@boardsesh/graphql/operations';
 import {
   confirmsFirst,
   consoleControls,

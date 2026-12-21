@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CompTap, CompTapRecord } from '../comp-score-outbox';
-import { judgePadModel, padCategoryUuid } from '../comp-judge-pad-model';
-import { ServerLog, ladder, makeTap, rungId, snapshotOf } from './comp-live-test-snapshot';
+import { judgePadModel, padBase, padCategoryUuid } from '../comp-judge-pad-model';
+import { CATEGORY_UUID, ServerLog, ladder, makeTap, rungId, snapshotOf } from './comp-live-test-snapshot';
 
 function counted(tap: CompTap, seq: number): CompTapRecord {
   return { ...tap, outcome: 'counted', seq, reason: null };
@@ -49,7 +49,7 @@ describe('judgePadModel', () => {
     expect(model?.taps[0]).toMatchObject({ kind: 'top', name: 'Mia', runningOrder: 2, climbPosition: 1 });
   });
 
-  it('shows a waiting tap the fold already turns down as refused, with no Undo', () => {
+  it('keeps a tap the fold expects to be refused as waiting, with no Undo, until the server answers', () => {
     const snapshot = snapshotOf(ladder(1), []);
     const late = makeTap('top', 'ana', rungId(1));
     const model = judgePadModel({
@@ -59,7 +59,7 @@ describe('judgePadModel', () => {
       history: [],
       refusedTapIds: [late.id],
     });
-    expect(model?.taps).toEqual([expect.objectContaining({ id: late.id, state: 'refused', canUndo: false })]);
+    expect(model?.taps).toEqual([expect.objectContaining({ id: late.id, state: 'waiting', canUndo: false })]);
   });
 
   it('keeps the server’s reason on a refused tap and drops a discarded one’s Undo', () => {
@@ -79,6 +79,49 @@ describe('judgePadModel', () => {
       ['discarded', null, false],
       ['refused', 'entrant_out', false],
     ]);
+  });
+  it('offers no Undo once the category no longer takes one', () => {
+    const fall = makeTap('fall', 'sam', rungId(1));
+    for (const status of ['ready', 'published'] as const) {
+      const snapshot = snapshotOf(ladder(1), [], status);
+      const model = judgePadModel({
+        snapshot,
+        category: snapshot.categories[0],
+        waiting: [],
+        history: [counted(fall, 1)],
+      });
+      expect(model?.taps[0].canUndo).toBe(false);
+    }
+    const finished = snapshotOf(ladder(1), [], 'finished');
+    const model = judgePadModel({
+      snapshot: finished,
+      category: finished.categories[0],
+      waiting: [],
+      history: [counted(fall, 1)],
+    });
+    expect(model?.taps[0].canUndo).toBe(true);
+  });
+});
+
+describe('padBase', () => {
+  const log = new ServerLog();
+  log.add('fall', 'sam', rungId(1));
+  const pinned = snapshotOf(ladder(1), [], 'live', 3);
+  const sameClimb = snapshotOf(ladder(1), log.events, 'live', 3);
+
+  it('folds onto the pin while the category is on the same climb', () => {
+    expect(padBase(pinned, sameClimb, CATEGORY_UUID)).toBe(pinned);
+  });
+
+  it('shows the newest snapshot once the comp moved on: next climb or a break', () => {
+    const nextClimb = snapshotOf(ladder(2), log.events, 'live', 4);
+    expect(padBase(pinned, nextClimb, CATEGORY_UUID)).toBe(nextClimb);
+    const onBreak = snapshotOf(ladder(1), log.events, 'paused', 4);
+    expect(padBase(pinned, onBreak, CATEGORY_UUID)).toBe(onBreak);
+  });
+
+  it('shows the newest snapshot with no pin', () => {
+    expect(padBase(null, sameClimb, CATEGORY_UUID)).toBe(sameClimb);
   });
 });
 
