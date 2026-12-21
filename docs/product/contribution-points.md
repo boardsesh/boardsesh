@@ -15,6 +15,8 @@ PR in the #8409 stack, and referral rows by #8934.
 
 Every row has a kind, a price, a source and a bucket. The source names what
 the row is for, and at most one live row exists per earner, kind and source.
+An invite row has a second guard: at most one live row per invited climber
+and kind across every inviter (`contribution_points_referral_once_idx`).
 The bucket is the ISO week (UTC) the row is capped in, read from server time.
 
 | Kind | Category | Source | Points | When |
@@ -134,7 +136,7 @@ the referral floor is its section 4.4.
 
 ## Tables
 
-All seven are backend-only; the web login can neither read nor write them.
+All eight are backend-only; the web login can neither read nor write them.
 
 | Table | Holds |
 | --- | --- |
@@ -145,6 +147,7 @@ All seven are backend-only; the web login can neither read nor write them.
 | `contribution_state` | one row: the feed cursor and `rebuild_cursor` |
 | `contribution_dirty` | the outbox writers drop keys in (below) |
 | `contribution_overrides` | admin vetoes (below) |
+| `contribution_override_events` | the append-only audit of every admin veto and restore: who, when and why |
 
 ## The worker
 

@@ -29,6 +29,7 @@ import {
   boardseshTicks,
   contentPrivacy,
   contributionDirty,
+  contributionOverrideEvents,
   contributionOverrides,
   contributionPoints,
   contributionSendBlockers,
@@ -142,6 +143,7 @@ export async function resetEquivalenceWorld(): Promise<void> {
     contributionDirty,
     contributionState,
     contributionOverrides,
+    contributionOverrideEvents,
   ]) {
     await db.delete(table);
   }
