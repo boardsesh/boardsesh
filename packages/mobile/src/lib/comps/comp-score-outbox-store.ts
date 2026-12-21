@@ -147,17 +147,9 @@ export function useCompOutboxState(): CompOutboxState<CompLiveSnapshot> {
   return useSyncExternalStore(compScoreOutbox.subscribe, compScoreOutbox.getState, getServerState);
 }
 
-const getWaitingCount = () => compScoreOutbox.getState().waiting.length;
-const getNoWaiting = () => 0;
-
-/** How many taps wait to send, for every comp; re-renders only when that number moves. */
-export function useCompOutboxWaitingCount(): number {
-  return useSyncExternalStore(compScoreOutbox.subscribe, getWaitingCount, getNoWaiting);
-}
-
-/** For the sign-out question, outside React. */
+/** How many taps wait to send, for every comp: for the sign-out question, outside React. */
 export function compTapsWaitingCount(): number {
-  return getWaitingCount();
+  return compScoreOutbox.getState().waiting.length;
 }
 
 /** For tests: swap the storage handle. */

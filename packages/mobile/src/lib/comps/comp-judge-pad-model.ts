@@ -61,12 +61,8 @@ export type JudgePadModel = {
   hostPrompt: CompLiveCategory['hostPrompt'];
   /** What the Undo after a tap voids. */
   lastUndoableEventId: string | null;
-  /** Entrants not out yet, in running order: who Withdraw can name. */
-  withdrawable: PadEntrant[];
   taps: PadTapRow[];
 };
-
-const WITHDRAWABLE: ReadonlySet<string> = new Set(['waiting', 'in', 'through']);
 
 function entrantOf(
   setup: CompCategory,
@@ -187,11 +183,6 @@ export function judgePadModel({
   const upNext = category.upNext
     .map((entrantUuid) => entrantOf(setup, category, entrantUuid))
     .filter((entrant): entrant is PadEntrant => entrant !== null);
-  const withdrawable = category.entrants
-    .filter((entrant) => WITHDRAWABLE.has(entrant.status))
-    .map((entrant) => entrantOf(setup, category, entrant.entrantUuid))
-    .filter((entrant): entrant is PadEntrant => entrant !== null)
-    .sort((left, right) => left.runningOrder - right.runningOrder);
   return {
     categoryUuid: category.categoryUuid,
     categoryName: setup.name,
@@ -202,7 +193,6 @@ export function judgePadModel({
     canScore: category.status === 'live' && climb !== null && upNow !== null,
     hostPrompt: category.hostPrompt ?? null,
     lastUndoableEventId: category.lastUndoableEventId ?? null,
-    withdrawable,
     taps: tapRows(setup, waiting, history, new Set(refusedTapIds)),
   };
 }

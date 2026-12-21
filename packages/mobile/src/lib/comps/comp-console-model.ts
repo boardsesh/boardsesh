@@ -195,7 +195,7 @@ export type ConsoleCategoryRow = {
 };
 
 export type ConsoleSetup = {
-  categories: ReadonlyArray<Pick<CompSetupCategory, 'uuid' | 'rungs'>>;
+  categories: ReadonlyArray<Pick<CompSetupCategory, 'uuid'> & { rungs: readonly SetupRung[] }>;
 };
 
 /**
