@@ -134,6 +134,7 @@ describe('native email verification', () => {
         authenticated: false,
         requiresVerification: true,
         emailSent,
+        canCorrectEmail: true,
       });
       expect(authStore.storeTokens).not.toHaveBeenCalled();
       expect(ledgerWrites()).toBe(0);
