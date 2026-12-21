@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import React, { createElement, type ReactNode } from 'react';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { OfflineNudgeState as OfflineNudgeStateShape } from '../../../lib/offline-nudges/nudge-policy';
 
@@ -22,8 +22,14 @@ const spies = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
+  Dimensions: { get: () => ({ width: 320, height: 600 }) },
+  View: ({ children, testID, ref }: { children?: ReactNode; testID?: string; ref?: React.Ref<unknown> }) => {
+    React.useImperativeHandle(ref, () => ({
+      measureInWindow: (report: (...bounds: number[]) => void) => report(0, 20, 320, 100),
+    }));
+    return createElement('div', { 'data-testid': testID }, children);
+  },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('../../Text', () => ({
@@ -42,7 +48,11 @@ vi.mock('../../../providers/theme-provider', () => ({
   }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('expo-router', () => ({ useRouter: () => ({ push: spies.push }) }));
+vi.mock('expo-router', () => ({
+  useRouter: () => ({ push: spies.push }),
+  useIsFocused: () => true,
+  useNavigation: () => React.useMemo(() => ({}), []),
+}));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: state.activeBoard }) }));
 vi.mock('../../../offline/use-downloaded-scope-keys', () => ({
   useDownloadedScopeKeys: () => ({ data: state.downloadedScopeKeys }),
@@ -112,7 +122,7 @@ describe('OfflineSpotlightCard', () => {
     expect(spies.push).toHaveBeenCalledWith('/boards/manage');
     expect(spies.track).toHaveBeenCalledWith(
       SHARED_EVENTS.OfflineNudgeAccepted,
-      expect.objectContaining({ surface: 'whats_new' }),
+      expect.objectContaining({ surface: 'whats_new', action: 'handoff' }),
     );
   });
 

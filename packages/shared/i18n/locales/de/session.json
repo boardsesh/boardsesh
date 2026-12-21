@@ -472,6 +472,7 @@
       "noSticker": "Keiner",
       "chooseClip": "Video für Instagram wählen",
       "stickerHint": "Wir kopieren deine Bildunterschrift. Füg sie vor dem Posten in Instagram ein.",
+      "stickerHintIos": "Geh vor dem Posten zurück zu Boardsesh, tipp auf „Bildunterschrift kopieren“ und füg sie in Instagram ein. Wisch auf iPhones mit Face ID am unteren Bildschirmrand, um die App zu wechseln.",
       "stickerFailed": "Der Sticker konnte nicht hinzugefügt werden. Versuch es erneut oder wähle „Keiner“, um Instagram zu öffnen.",
       "instagramNotInstalled": "Instagram ist nicht installiert — stattdessen die Website geöffnet",
       "instagramOpenFailed": "Instagram konnte nicht geöffnet werden",
@@ -489,6 +490,8 @@
     "queue": {
       "unknownClimb": "Unbekannter Boulder",
       "removeClimb": "Boulder entfernen",
+      "skipList": "Liste · Swipe überspringt",
+      "skipBoard": "Anderes Board · entfällt",
       "positionLabel": "Position {{position}}",
       "addedByAria": "Hinzugefügt von {{name}}",
       "syncError": "Sync-Fehler in der Warteschlange",

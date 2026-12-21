@@ -64,14 +64,14 @@ async function viewerMaySee(snapshot: CompLiveMessage, board: BoardRef, viewerId
     return canAccessResourceWithoutLink('board', board.uuid, viewerId);
   }
   const [comp] = await db
-    .select({ gymId: dbSchema.comps.gymId, status: dbSchema.comps.status })
+    .select({ gymId: dbSchema.comps.gymId, boardId: dbSchema.comps.boardId, status: dbSchema.comps.status })
     .from(dbSchema.comps)
     .where(eq(dbSchema.comps.uuid, snapshot.comp.uuid))
     .limit(1);
   if (!comp || comp.status === 'draft') {
     return false;
   }
-  return viewerMayReadCompAt(comp.gymId, board.uuid, viewerId);
+  return viewerMayReadCompAt(comp, board.uuid, viewerId);
 }
 
 async function boardCompFor(board: BoardRef, viewerId: string | null): Promise<CompLiveSnapshot | null> {
@@ -102,7 +102,12 @@ async function boardUpcomingComp(
   const board = await readableBoard(args.boardUuid, viewerId);
   const cached = board ? await loadBoardUpcomingComp(board) : null;
   // The cache is per board; the gym check is per viewer, so it runs every time.
-  if (!board || !cached || !(await viewerMayReadCompAt(cached.gymId, board.uuid, viewerId))) {
+  // The cached comp stands on this board, so its board id is `board.id`.
+  if (
+    !board ||
+    !cached ||
+    !(await viewerMayReadCompAt({ gymId: cached.gymId, boardId: board.id }, board.uuid, viewerId))
+  ) {
     return null;
   }
   return cached.upcoming;

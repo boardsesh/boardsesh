@@ -24,8 +24,9 @@ import {
  * - Names: the public audience gets the public `Comp`, a name only with
  *   consent. The staff audience (compLive) gets every name.
  * - From the fold, only the fields the contract names plus revision, lastSeq,
- *   status, hostPrompt and lastUndoableEventId. The ladder, per-rung records
- *   and rejected events stay on the server.
+ *   status, hostPrompt and lastUndoableEventId (the last two for staff only;
+ *   null for the public audience). The ladder, per-rung records and rejected
+ *   events stay on the server.
  */
 
 export type SnapshotAudience = 'public' | 'staff';
@@ -59,13 +60,19 @@ function presentUuids(uuids: Array<string | null>): string[] {
   return uuids.filter((uuid): uuid is string => uuid !== null);
 }
 
-/** One category's fold as the snapshot carries it. */
+/**
+ * One category's fold as the snapshot carries it. `hostPrompt` and
+ * `lastUndoableEventId` drive the host's console, so only staff get them; the
+ * public audience reads null.
+ */
 export function liveCategoryOf(
   category: CompCategoryRow,
   state: CategoryState,
   maps: UuidMaps,
   estimatedStartAt: string | null,
+  audience: SnapshotAudience,
 ): CompLiveCategory {
+  const forStaff = audience === 'staff';
   const liveRungUuid = state.liveRung ? maps.revealedRung(state.liveRung.rungId) : null;
   return {
     categoryUuid: category.uuid,
@@ -119,8 +126,8 @@ export function liveCategoryOf(
           : [];
       }),
     })),
-    hostPrompt: state.hostPrompt,
-    lastUndoableEventId: state.lastUndoableEventId,
+    hostPrompt: forStaff ? state.hostPrompt : null,
+    lastUndoableEventId: forStaff ? state.lastUndoableEventId : null,
     estimatedStartAt,
   };
 }
@@ -202,7 +209,7 @@ export function buildCompLiveSnapshot(
       lastSeq = state.lastSeq;
       lastCall = lastCallOf(rows, state, maps);
     }
-    return liveCategoryOf(category, state, maps, starts.get(category.id) ?? null);
+    return liveCategoryOf(category, state, maps, starts.get(category.id) ?? null, audience);
   });
   const running = data.categories.find((category) => category.status === 'live' || category.status === 'paused');
   return {

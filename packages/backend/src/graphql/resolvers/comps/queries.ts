@@ -7,8 +7,9 @@ import { isGymCompsEnabled } from '../../../services/gym-comps-flag';
 import { canAccessResourceWithoutLink, resourceAccessCondition } from '../../../services/privacy';
 import { UUIDSchema } from '../../../validation/schemas';
 import { applyRateLimit } from '../shared/helpers';
-import { resolveCanonicalGym, resolveCanonicalGymByUuid, userCanEditGym, viewerCanSeeGym } from '../social/gyms';
+import { resolveCanonicalGymByUuid, userCanEditGym, viewerCanSeeGym } from '../social/gyms';
 import { resolveCompRole } from './access';
+import { resolveCompGym } from './comp-gym';
 import { isPubliclyVisibleComp, loadPublicComp } from './public-view';
 import { loadCompSetup } from './staff-view';
 
@@ -34,6 +35,25 @@ function parseUuid(value: unknown): string | null {
   return parsed.success ? parsed.data : null;
 }
 
+/**
+ * Whether a comp belongs to `gym` by `resolveCompGym`, the rule roles use too.
+ * `gym` is a live canonical row, so a comp whose own gym it is needs no lookup.
+ */
+async function compBelongsToGym(comp: { gymId: number; boardId: number }, gym: { id: number }): Promise<boolean> {
+  if (comp.gymId === gym.id) {
+    return true;
+  }
+  return (await resolveCompGym(comp))?.id === gym.id;
+}
+
+async function keepCompsOfGym<Row extends { gymId: number; boardId: number }>(
+  rows: Row[],
+  gym: { id: number },
+): Promise<Row[]> {
+  const belongs = await Promise.all(rows.map((row) => compBelongsToGym(row, gym)));
+  return rows.filter((_, index) => belongs[index]);
+}
+
 async function gymComps(_: unknown, args: { gymUuid: string }, ctx: ConnectionContext): Promise<CompSummary[]> {
   await applyRateLimit(ctx, RATE_LIMIT_GYM_COMPS, 'gymComps');
   const gymUuid = parseUuid(args.gymUuid);
@@ -46,18 +66,37 @@ async function gymComps(_: unknown, args: { gymUuid: string }, ctx: ConnectionCo
     return [];
   }
   const viewerIsHost = viewerId ? await userCanEditGym(gym, viewerId) : false;
-  // A gym merge moves the boards to the surviving gym but leaves comps.gym_id,
-  // so a comp belongs here when either it or its board points at this gym.
-  const compIsAtGym = or(eq(dbSchema.comps.gymId, gym.id), eq(dbSchema.userBoards.gymId, gym.id));
+  // Candidates, narrowed below to the comps that belong here (keepCompsOfGym):
+  // the gym's own, those of gyms merged into it, and those on its boards, which
+  // after a merge are the merged gym's (a merge moves boards, not comps).
+  const mergedGyms = await db
+    .select({ id: dbSchema.gyms.id })
+    .from(dbSchema.gyms)
+    .where(eq(dbSchema.gyms.mergedIntoGymId, gym.id));
+  const compMayBeAtGym = or(
+    eq(dbSchema.comps.gymId, gym.id),
+    eq(dbSchema.userBoards.gymId, gym.id),
+    mergedGyms.length > 0
+      ? inArray(
+          dbSchema.comps.gymId,
+          mergedGyms.map((mergedGym) => mergedGym.id),
+        )
+      : undefined,
+  );
   const staffRoles = new Map<number, dbSchema.CompStaffRow['role']>();
   if (viewerId && !viewerIsHost) {
     const staffRows = await db
-      .select({ compId: dbSchema.compStaff.compId, role: dbSchema.compStaff.role })
+      .select({
+        compId: dbSchema.compStaff.compId,
+        role: dbSchema.compStaff.role,
+        gymId: dbSchema.comps.gymId,
+        boardId: dbSchema.comps.boardId,
+      })
       .from(dbSchema.compStaff)
       .innerJoin(dbSchema.comps, eq(dbSchema.comps.id, dbSchema.compStaff.compId))
       .innerJoin(dbSchema.userBoards, eq(dbSchema.userBoards.id, dbSchema.comps.boardId))
-      .where(and(eq(dbSchema.compStaff.userId, viewerId), compIsAtGym));
-    for (const row of staffRows) {
+      .where(and(eq(dbSchema.compStaff.userId, viewerId), compMayBeAtGym));
+    for (const row of await keepCompsOfGym(staffRows, gym)) {
       staffRoles.set(row.compId, row.role);
     }
   }
@@ -69,6 +108,8 @@ async function gymComps(_: unknown, args: { gymUuid: string }, ctx: ConnectionCo
   const rows = await db
     .select({
       id: dbSchema.comps.id,
+      gymId: dbSchema.comps.gymId,
+      boardId: dbSchema.comps.boardId,
       uuid: dbSchema.comps.uuid,
       name: dbSchema.comps.name,
       startsAt: dbSchema.comps.startsAt,
@@ -81,7 +122,7 @@ async function gymComps(_: unknown, args: { gymUuid: string }, ctx: ConnectionCo
     .innerJoin(dbSchema.userBoards, eq(dbSchema.userBoards.id, dbSchema.comps.boardId))
     .where(
       and(
-        compIsAtGym,
+        compMayBeAtGym,
         viewerIsHost
           ? undefined
           : or(
@@ -96,7 +137,7 @@ async function gymComps(_: unknown, args: { gymUuid: string }, ctx: ConnectionCo
     )
     .orderBy(sql`${dbSchema.comps.startsAt} ASC NULLS LAST`, asc(dbSchema.comps.id));
 
-  return rows.map((row) => ({
+  return (await keepCompsOfGym(rows, gym)).map((row) => ({
     uuid: row.uuid,
     boardUuid: row.boardUuid,
     boardName: row.boardName,
@@ -134,9 +175,8 @@ async function comp(_: unknown, args: { compUuid: string }, ctx: ConnectionConte
     return null;
   }
   const viewerId = viewerIdOf(ctx);
-  const [gym] = await db.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, compRow.gymId)).limit(1);
-  const canonicalGym = gym ? await resolveCanonicalGym(gym) : null;
-  if (!canonicalGym || !(await viewerCanSeeGym(canonicalGym, viewerId))) {
+  const compGym = await resolveCompGym(compRow);
+  if (!compGym || !(await viewerCanSeeGym(compGym, viewerId))) {
     return null;
   }
   const [board] = await db

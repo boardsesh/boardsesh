@@ -12,6 +12,7 @@ export const DEEP_LINK_SEGMENTS: ReadonlySet<string> = new Set([
   'join',
   'w',
   'share-beta',
+  'shared',
   'session',
   'history',
   'auth',

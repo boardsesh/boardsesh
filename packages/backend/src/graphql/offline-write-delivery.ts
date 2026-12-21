@@ -43,6 +43,9 @@ function isSingleRootMutation(info: GraphQLResolveInfo): boolean {
 // permission and post-commit failures are ambiguous and never establish rejection.
 const PRECOMMIT_REJECTIONS = new Set(['BAD_USER_INPUT', 'VALIDATION_ERROR', 'CLIMB_NOT_FOUND', 'TICK_UUID_CONFLICT']);
 
+// Only updateTick verifies a selected board before changing the tick.
+const UPDATE_TICK_BOARD_REJECTIONS = new Set(['TICK_BOARD_UNAVAILABLE', 'TICK_BOARD_INCOMPATIBLE']);
+
 type DeliveryResolver = GraphQLFieldResolver<unknown, ConnectionContext, Record<string, unknown>>;
 
 export function observeOfflineWriteResolver(
@@ -80,7 +83,8 @@ export function observeOfflineWriteResolver(
         identity &&
         error instanceof GraphQLError &&
         typeof error.extensions.code === 'string' &&
-        PRECOMMIT_REJECTIONS.has(error.extensions.code)
+        (PRECOMMIT_REJECTIONS.has(error.extensions.code) ||
+          (operation === 'updateTick' && UPDATE_TICK_BOARD_REJECTIONS.has(error.extensions.code)))
       ) {
         await recordSafely({ ...identity, accepted: false, rejectionCode: error.extensions.code });
       }

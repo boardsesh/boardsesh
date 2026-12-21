@@ -15,7 +15,7 @@ import { WEB_BASE_URL } from '../../../lib/env';
 import { useSessionDetail } from '../../../lib/graphql/hooks/use-session-detail';
 import { sessionDetailHref } from '../../../lib/routing/session-detail-href';
 import { useHighlightShare } from '../../../hooks/use-highlight-share';
-import { shareLink } from '../../../lib/share-link';
+import { useShortShareLink } from '../../../hooks/use-short-share-link';
 import { buildSessionRecapOgImageUrl, prewarmShareCaches } from '../../../lib/share-prewarm';
 import { useQueueSessionId } from '../../../providers/queue-provider';
 import { useToast } from '../../../providers/toast-provider';
@@ -106,6 +106,7 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
 
   const { showToast } = useToast();
   const openHighlight = useHighlightShare();
+  const shareLink = useShortShareLink();
   const shareSession = useCallback(
     async (sessionId: string, summary: LogbookParent['summary']) => {
       const url = `${WEB_BASE_URL}/session/${encodeURIComponent(sessionId)}`;
@@ -123,7 +124,7 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
       if (ogImageUrl) {
         void prewarmShareCaches(url, ogImageUrl);
       }
-      void shareLink({ url, message: tSession('detail.shareText') }).then(
+      void shareLink({ url, message: tSession('detail.shareText') }, !summary?.isLive).then(
         (result) => {
           if (result === 'copied') {
             showToast(tSession('detail.shareSuccess'), 'success');
@@ -132,7 +133,7 @@ export function useLogbookSessionActions({ viewerIsOwner }: { viewerIsOwner: boo
         () => showToast(tSession('detail.shareError'), 'error'),
       );
     },
-    [showToast, tSession, openHighlight],
+    [showToast, tSession, openHighlight, shareLink],
   );
 
   const selectMenuAction = useCallback(

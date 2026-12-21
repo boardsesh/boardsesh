@@ -5,6 +5,11 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 
 const store = vi.hoisted(() => ({ value: undefined as unknown, writes: 0 }));
 
+vi.mock('expo-router', () => ({ useIsFocused: () => true, useNavigation: () => ({}) }));
+vi.mock('react-native', () => ({
+  AppState: { currentState: 'active', addEventListener: () => ({ remove: vi.fn() }) },
+  Dimensions: { get: () => ({ width: 320, height: 600 }) },
+}));
 vi.mock('../../preference-store', () => ({
   getPreference: vi.fn(async () => store.value),
   setPreference: vi.fn(async (_key: string, value: unknown) => {
@@ -43,7 +48,7 @@ describe('useOfflineNudge writes', () => {
   // whole session. Its impression must build on what is stored now, not on the
   // copy it loaded at mount, or it wipes the Strava offer's "Don't ask again".
   it('keeps a Strava dismiss-forever written after the host mounted', async () => {
-    const { rerender } = renderHook(
+    const { result, rerender } = renderHook(
       ({ current }: { current: UserBoard | null }) => useOfflineNudge({ surface: 'board_card', board: current }),
       { initialProps: { current: null as UserBoard | null } },
     );
@@ -53,6 +58,7 @@ describe('useOfflineNudge writes', () => {
     const writesBefore = store.writes;
 
     rerender({ current: board });
+    result.current.expose();
     await waitFor(() => expect(store.writes).toBeGreaterThan(writesBefore));
 
     const stored = store.value as OfflineNudgeState;
@@ -66,6 +72,7 @@ describe('useOfflineNudge writes', () => {
       { initialProps: { current: board as UserBoard | null } },
     );
     await waitFor(() => expect(result.current.visible).toBe(true));
+    result.current.expose();
     await waitFor(() => expect(store.writes).toBe(1));
 
     await updateNudgeState((state) => ({ ...state, lastPromptAtMs: 123 }));

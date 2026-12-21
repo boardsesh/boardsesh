@@ -1,6 +1,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, type Dispatch, type SetStateAction } from 'react';
 import {
   computeNavigationTargetsWithSuggestions,
+  projectUpNext,
   resolveNavigationSuggestionSource,
   resolvePreviewStepSource,
   resolveStepTrack,
@@ -37,7 +38,6 @@ import {
 } from '../play-drawer/use-climb-change-lights';
 import { useTrackPaging } from '../play-drawer/use-track-paging';
 import { resolvePreviewStepCommit } from '../play-drawer/preview-step-commit';
-import { countUpNext } from '../play-drawer/track-end';
 import { resolvePickBoard } from './pick-board';
 import { barOpenOptions, useBarClimb } from './use-bar-climb';
 import { getLastPick, resolveBarPick } from '../../lib/last-pick-store';
@@ -190,12 +190,15 @@ export function useMiniPlayerNavigation(): MiniPlayerNavigation {
     () => (prevItem === null ? null : miniPlayerStepWalk(previousTrack, listName)),
     [prevItem, previousTrack, listName],
   );
-  // Up next as the player counts it, for the event's bucket: after the queue's
-  // Now, or from the History line with nothing current.
-  const currentUuid = currentClimbQueueItem?.uuid;
+  // Match the sheet's committed queue even when navigating a preview.
   const upNextCount = useMemo(
-    () => countUpNext(queue, currentUuid ? queue.findIndex(({ uuid }) => uuid === currentUuid) : -1, historyCount),
-    [queue, currentUuid, historyCount],
+    () =>
+      projectUpNext(queue, currentClimbQueueItem, playlistSuggestionSource, {
+        activeConfig: toActiveBoardCompatibilityConfig(activeBoard),
+        isReachable: reachableClimbPredicate(reachableBoardKeys),
+        historyCount,
+      }).count,
+    [queue, currentClimbQueueItem, playlistSuggestionSource, activeBoard, reachableBoardKeys, historyCount],
   );
   const from = pick ? 'preview' : 'current';
 

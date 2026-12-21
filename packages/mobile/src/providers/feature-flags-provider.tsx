@@ -43,9 +43,8 @@ import {
   type AuraGpuRollout,
 } from '../lib/board-render/gpu-rollout';
 
-export type FeatureFlags = Record<string, boolean | string | undefined>;
-
-const DEFAULT_FEATURE_FLAGS: FeatureFlags = {};
+import { DEFAULT_FEATURE_FLAGS, FeatureFlagsContext, useFeatureFlag, type FeatureFlags } from './feature-flag-context';
+export { useFeatureFlag, useFeatureFlags, type FeatureFlags } from './feature-flag-context';
 export type { FeatureFlagDefinition } from './feature-flag-definition';
 export {
   useOfflineDownloadsEnabled,
@@ -58,6 +57,12 @@ export {
 // Add a flag once, here, and it shows up in both. Labels/descriptions are
 // tester-facing English only — this never reaches a non-tester surface.
 export const FEATURE_FLAG_DEFINITIONS = [
+  {
+    key: 'short-share-links',
+    label: 'Short public links',
+    description: 'Share public links on bse.sh. Off or unresolved keeps the full link. Existing links always open.',
+    defaultEnabled: false,
+  },
   {
     key: QUANTUM_BOARD_FLAG,
     label: 'Quantum Board',
@@ -388,8 +393,6 @@ export function applyOverridePolicy(overrides: FeatureFlagOverrides): FeatureFla
   return allowed ?? overrides;
 }
 
-const FeatureFlagsContext = createContext<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
-
 /**
  * Whether the live flag values have had their chance to arrive.
  *
@@ -561,13 +564,6 @@ export function useFeatureFlagsFresh(): boolean {
   return useContext(FeatureFlagsFreshContext);
 }
 
-export function useFeatureFlags(): FeatureFlags {
-  return useContext(FeatureFlagsContext);
-}
-
-export function useFeatureFlag<K extends keyof FeatureFlags>(key: K): FeatureFlags[K] {
-  return useFeatureFlags()[key];
-}
 /**
  * Kill switch for the signed-out read-only climb view on app.boardsesh.com.
  *
