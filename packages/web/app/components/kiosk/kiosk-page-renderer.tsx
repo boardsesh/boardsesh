@@ -26,13 +26,15 @@ import { buildKioskViewModel } from './kiosk-view-model';
 import KioskThemeScope from './kiosk-theme-scope';
 import KioskPresenceHub from './presence/kiosk-presence-hub';
 import KioskHeader from './kiosk-header';
-import KioskLayout from './kiosk-layout';
 import KioskAttribution from './kiosk-attribution';
 import KioskReliability from './kiosk-reliability';
 import KioskRetryScreen from './kiosk-retry-screen';
 import KioskAnalytics from './kiosk-analytics';
 import BoardSlot from './board-slot/board-slot';
 import LeaderboardRail from './leaderboard-rail/leaderboard-rail';
+import { KioskCompFeeds } from './comp/kiosk-comp-feeds';
+import KioskCompLayout from './comp/kiosk-comp-layout';
+import KioskCompTakeover, { type KioskCompBoard } from './comp/kiosk-comp-takeover';
 import layoutStyles from './kiosk-layout.module.css';
 import { webClientIdentityHeaders } from '@/app/lib/client-identity';
 
@@ -167,6 +169,20 @@ export default async function KioskPageRenderer({ gymSlug, kioskSlug }: { gymSlu
   const viewModel = buildKioskViewModel({ layout: kiosk.layout, boards: renderedBoards });
   const preset = viewModel.preset;
   const distinctBoardIds = Array.from(new Set(renderedBoards.map((board) => board.boardId)));
+  // One comp feed per distinct board, in slot order. Only the render identity
+  // crosses to the client: the comp art needs no hold data.
+  const compBoards = new Map<string, KioskCompBoard>();
+  for (const slot of slots) {
+    if (!compBoards.has(slot.board.boardUuid)) {
+      const { board_name, layout_id, size_id, set_ids } = slot.boardDetails;
+      compBoards.set(slot.board.boardUuid, {
+        boardId: slot.board.boardId,
+        boardUuid: slot.board.boardUuid,
+        identity: { board_name, layout_id, size_id, set_ids },
+      });
+    }
+  }
+  const gymLogoUrl = resolveGymLogoDisplayUrl(kiosk.gym.logoUrl ?? null, getPublicBackendHttpUrl());
 
   const rail =
     viewModel.leaderboard === null ? null : (
@@ -188,42 +204,49 @@ export default async function KioskPageRenderer({ gymSlug, kioskSlug }: { gymSlu
           boardIds={distinctBoardIds}
           boardUuids={Object.fromEntries(renderedBoards.map((board) => [board.boardId, board.boardUuid]))}
         >
-          <div className={layoutStyles.root}>
-            <KioskHeader
-              gymName={kiosk.gym.name}
-              // Stored logo paths are backend-relative; resolve against the
-              // BROWSER-reachable backend origin (split-domain deploys would
-              // otherwise 404 the logo against the web host).
-              logoUrl={resolveGymLogoDisplayUrl(kiosk.gym.logoUrl ?? null, getPublicBackendHttpUrl())}
-              kioskName={kiosk.name}
-              gymSlug={kiosk.gym.slug ?? null}
+          <KioskCompFeeds boardUuids={Array.from(compBoards.keys())} hideComps={viewModel.hideComps}>
+            <div className={layoutStyles.root}>
+              <KioskHeader
+                gymName={kiosk.gym.name}
+                // Stored logo paths are backend-relative; resolve against the
+                // BROWSER-reachable backend origin (split-domain deploys would
+                // otherwise 404 the logo against the web host).
+                logoUrl={gymLogoUrl}
+                kioskName={kiosk.name}
+                gymSlug={kiosk.gym.slug ?? null}
+              />
+              {preset === null ? (
+                <div className={layoutStyles.setupPlaceholder}>
+                  <h1 className={layoutStyles.setupTitle}>{t('setup.title')}</h1>
+                  <p className={layoutStyles.setupBody}>{t('setup.body')}</p>
+                </div>
+              ) : (
+                <KioskCompLayout preset={preset} rail={rail}>
+                  {slots.map((slot) => (
+                    <BoardSlot
+                      key={slot.board.boardUuid}
+                      boardId={slot.board.boardId}
+                      boardUuid={slot.board.boardUuid}
+                      boardName={slot.board.name}
+                      angle={slot.board.angle}
+                      boardDetails={slot.boardDetails}
+                      initialClimb={slot.initialClimb}
+                      initialClimbImageUrl={slot.initialClimbImageUrl}
+                      bareBoardImageUrl={slot.bareBoardImageUrl}
+                      slug={slot.board.slug}
+                      showInstallQr={viewModel.showInstallQr}
+                      theme={viewModel.theme}
+                    />
+                  ))}
+                </KioskCompLayout>
+              )}
+            </div>
+            <KioskCompTakeover
+              boards={Array.from(compBoards.values())}
+              gym={{ name: kiosk.gym.name, logoUrl: gymLogoUrl }}
+              theme={viewModel.theme}
             />
-            {preset === null ? (
-              <div className={layoutStyles.setupPlaceholder}>
-                <h1 className={layoutStyles.setupTitle}>{t('setup.title')}</h1>
-                <p className={layoutStyles.setupBody}>{t('setup.body')}</p>
-              </div>
-            ) : (
-              <KioskLayout preset={preset} rail={rail}>
-                {slots.map((slot) => (
-                  <BoardSlot
-                    key={slot.board.boardUuid}
-                    boardId={slot.board.boardId}
-                    boardUuid={slot.board.boardUuid}
-                    boardName={slot.board.name}
-                    angle={slot.board.angle}
-                    boardDetails={slot.boardDetails}
-                    initialClimb={slot.initialClimb}
-                    initialClimbImageUrl={slot.initialClimbImageUrl}
-                    bareBoardImageUrl={slot.bareBoardImageUrl}
-                    slug={slot.board.slug}
-                    showInstallQr={viewModel.showInstallQr}
-                    theme={viewModel.theme}
-                  />
-                ))}
-              </KioskLayout>
-            )}
-          </div>
+          </KioskCompFeeds>
         </KioskPresenceHub>
         <KioskAttribution hasRail={rail !== null && preset !== null} />
       </KioskThemeScope>

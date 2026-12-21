@@ -7,6 +7,7 @@ import {
   moveBoardSlot,
   removeBoardSlot,
   serializeKioskLayout,
+  setCompsShown,
   setInstallQrEnabled,
   setKioskTheme,
   setLeaderboardEnabled,
@@ -27,8 +28,9 @@ function stateWith(
   leaderboard: KioskEditorState['leaderboard'] = null,
   showInstallQr = false,
   theme: KioskEditorState['theme'] = 'dark',
+  hideComps = false,
 ): KioskEditorState {
-  return { boardUuids, leaderboard, showInstallQr, theme };
+  return { boardUuids, leaderboard, showInstallQr, theme, hideComps };
 }
 
 describe('editorStateFromLayout', () => {
@@ -48,12 +50,14 @@ describe('editorStateFromLayout', () => {
       leaderboard: null,
       showInstallQr: false,
       theme: 'dark',
+      hideComps: false,
     });
     expect(editorStateFromLayout(emptyKioskLayout())).toEqual({
       boardUuids: [],
       leaderboard: null,
       showInstallQr: false,
       theme: 'dark',
+      hideComps: false,
     });
   });
 
@@ -148,7 +152,7 @@ describe('removeBoardSlot', () => {
   it('turns the rail off when the last board goes (editor invariant)', () => {
     const initial = stateWith([boardA], { boardUuid: null, period: 'session' });
     const state = removeBoardSlot(initial, 0);
-    expect(state).toEqual({ boardUuids: [], leaderboard: null, showInstallQr: false, theme: 'dark' });
+    expect(state).toEqual({ boardUuids: [], leaderboard: null, showInstallQr: false, theme: 'dark', hideComps: false });
   });
 
   it('preserves the install-QR toggle when the last board goes', () => {
@@ -199,6 +203,7 @@ describe('serializeKioskLayout', () => {
       leaderboard: { boardUuid: boardA, period: 'day' },
       showInstallQr: false,
       theme: 'dark',
+      hideComps: false,
     });
   });
 
@@ -206,6 +211,13 @@ describe('serializeKioskLayout', () => {
     const layout = serializeKioskLayout(stateWith([boardA], null, true));
     expect(layout.showInstallQr).toBe(true);
     expect(() => KioskLayoutSchema.parse(layout)).not.toThrow();
+  });
+
+  it.each([true, false])('keeps hideComps %s through a save', (hideComps) => {
+    const state = stateWith([boardA], null, false, 'dark', hideComps);
+    const saved = JSON.parse(JSON.stringify(KioskLayoutSchema.parse(serializeKioskLayout(state)))) as unknown;
+    expect(editorStateFromLayout(saved)).toEqual(state);
+    expect(editorStatesEqual(state, { ...state, hideComps: !hideComps })).toBe(false);
   });
 
   it.each(['dark', 'light'] as const)('round-trips the %s theme through saved JSON', (theme) => {
@@ -280,5 +292,21 @@ describe('editorStatesEqual', () => {
     const off = stateWith([boardA], { boardUuid: null, period: 'session' }, false);
     const on = stateWith([boardA], { boardUuid: null, period: 'session' }, true);
     expect(editorStatesEqual(off, on)).toBe(false);
+  });
+});
+
+describe('setCompsShown', () => {
+  it('stores the switch inverted as hideComps and leaves the rest alone', () => {
+    const shown = stateWith([boardA], { boardUuid: boardA, period: 'week' }, true);
+    const hidden = setCompsShown(shown, false);
+    expect(hidden.hideComps).toBe(true);
+    expect(hidden.boardUuids).toBe(shown.boardUuids);
+    expect(serializeKioskLayout(hidden).hideComps).toBe(true);
+    expect(setCompsShown(hidden, true)).toEqual(shown);
+  });
+
+  it('returns the same state when nothing changes', () => {
+    const shown = stateWith([]);
+    expect(setCompsShown(shown, true)).toBe(shown);
   });
 });

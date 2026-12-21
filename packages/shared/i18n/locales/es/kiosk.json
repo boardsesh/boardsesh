@@ -402,6 +402,9 @@
       "installQrHeading": "QR de instalación",
       "installQrSwitch": "Mostrar el QR de instalación en cada plafón",
       "installQrHelper": "Cada plafón muestra un código que los escaladores escanean para conseguir Boardsesh y registrar sus encadenes en ese muro.",
+      "compsHeading": "Competiciones",
+      "compsSwitch": "Mostrar las competiciones en esta pantalla",
+      "compsHelper": "Mientras haya una competición en uno de estos plafones, esta pantalla muestra su marcador. Antes de empezar, una tarjeta muestra el horario.",
       "discardTitle": "¿Descartar los cambios?",
       "discardBody": "Tus cambios de diseño aún no están guardados.",
       "keepEditing": "Seguir editando",
@@ -524,6 +527,101 @@
       "confirm": "Restablecer",
       "cancel": "Cancelar",
       "done": "Marca restablecida."
+    }
+  },
+  "comp": {
+    "climberStandIn": "Escalador {{number}}",
+    "place_ordinal_one": "{{count}}.º",
+    "place_ordinal_two": "{{count}}.º",
+    "place_ordinal_few": "{{count}}.º",
+    "place_ordinal_other": "{{count}}.º",
+    "livesLeft": "Quedan {{left}} de {{total}} vidas",
+    "status": {
+      "boardOpen": "Plafón abierto",
+      "startingSoon": "Empieza pronto",
+      "climbLive": "Bloque {{number}} · en directo",
+      "climbDone": "Bloque {{number}} hecho",
+      "break": "Descanso corto",
+      "finished": "Terminado",
+      "thanksForComing": "Gracias por venir"
+    },
+    "heading": {
+      "results": "Resultados"
+    },
+    "leadUp": {
+      "title": "Competición en el {{board}}",
+      "doors": "{{date}} · puertas {{time}}",
+      "scan": "Escanea para ver la página de la competición"
+    },
+    "schedule": {
+      "title": "Hoy",
+      "here": "{{checkedIn}} de {{total}} aquí",
+      "onNow": "Ahora",
+      "done": "Hecho",
+      "timesMove": "Los horarios se mueven: si una categoría se alarga, la siguiente empieza más tarde. Esta pantalla se actualiza sola."
+    },
+    "doors": {
+      "untilCalled": "Escala lo que quieras hasta que llamen a {{category}} (~{{time}})",
+      "untilCalledNoTime": "Escala lo que quieras hasta que llamen a {{category}}",
+      "untilNext": "Escala lo que quieras hasta que llamen a la siguiente categoría"
+    },
+    "starting": {
+      "label": "Escaladores al plafón",
+      "firstUp": "Primero: {{name}}",
+      "rules_one": "{{angle}}° · {{count}} vida · si fallas un bloque, pierdes una vida",
+      "rules_other": "{{angle}}° · {{count}} vidas · si fallas un bloque, pierdes una vida",
+      "startsAt": "{{division}} empiezan en el bloque {{number}}",
+      "joinsAt": "{{division}} entran en el bloque {{number}}",
+      "runningOrder": "Orden de salida"
+    },
+    "climb": {
+      "meta": "{{angle}}° · bloque {{number}}",
+      "mirrored": "en espejo",
+      "unnamed": "Bloque sin nombre",
+      "nextSoon": "Próximo bloque en breve"
+    },
+    "field": {
+      "stillIn": "{{division}} · {{number}} en juego",
+      "joinsAt": "Entra en el bloque {{number}}",
+      "out": "Fuera",
+      "more": "+ {{number}} más",
+      "onMat": "En el colchón",
+      "through": "Pasan este bloque"
+    },
+    "upNow": {
+      "label": "Ahora",
+      "attempt": "Intento {{number}}",
+      "next": "Siguiente",
+      "then": "Después"
+    },
+    "call": {
+      "sent": "Encadenado",
+      "throughTo": "Pasa al bloque {{number}}",
+      "toppedAll": "Todos los bloques encadenados",
+      "lifeLost": "Vida perdida",
+      "livesLeft_one": "Queda {{count}} vida",
+      "livesLeft_other": "Quedan {{count}} vidas",
+      "out": "Fuera",
+      "reached": "{{place}} · llegó a {{grade}}",
+      "winner": "Ganador",
+      "lastOneIn": "Último en pie",
+      "lastOneInTopped": "Último en pie · encadenó {{grade}}"
+    },
+    "break": {
+      "backAt": "Volvemos en el bloque {{number}}"
+    },
+    "finished": {
+      "next": "{{category}} ({{angle}}°) a las ~{{time}}",
+      "nextNoTime": "Sigue {{category}} ({{angle}}°)",
+      "lastCategory": "Esa fue la última categoría"
+    },
+    "results": {
+      "title": "Todos los resultados, bloque a bloque",
+      "scan": "Escanea para ver toda la competición"
+    },
+    "qr": {
+      "followLive": "Sigue en directo",
+      "fullResults": "Resultados completos"
     }
   }
 }
