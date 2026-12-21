@@ -971,13 +971,10 @@ export default defineConfig({
       },
 
       // --- Typecheck (depends on build for type declarations) ---
-      // Covers the repo-root scripts listed in scripts/tsconfig.json `include`;
-      // add a script there once it is type-clean.
-      // typescript is a ROOT devDependency for this. Making scripts/ a workspace
-      // package to scope it instead does not work: the service Docker contexts
-      // copy workspace manifests from packages/ only, so a workspace outside it
-      // fails check:service-deploy-inputs and would need all three Dockerfiles
-      // changed to ship build tooling into production images.
+      // Covers the repo-root scripts in scripts/tsconfig.json `include`; add a script there once it is type-clean.
+      // typescript is a ROOT devDependency for this. A scripts/ workspace package would not work: the service
+      // Docker contexts copy workspace manifests from packages/ only, so a workspace outside it fails
+      // check:service-deploy-inputs and would need all three Dockerfiles changed to ship build tooling.
       'typecheck:scripts': {
         command: 'tsc -p scripts/tsconfig.json',
         dependsOn: ['codegen', 'typecheck:video-worker'],
@@ -1234,9 +1231,8 @@ export default defineConfig({
       // transitively via build:backend today, and build:shared/build:db via
       // build:web: spelling them out means an unrelated edit to someone else's
       // dependsOn cannot quietly drop one of them out of the typecheck graph.
-      // `scheduler` follows the same plain-`tsc` build/typecheck pattern, so the
-      // aggregate `typecheck` task below depends on `build:scheduler` rather
-      // than this standalone task (kept for `vp run typecheck:scheduler`).
+      // `scheduler` follows the same plain-`tsc` pattern, so the aggregate `typecheck` task below depends on
+      // `build:scheduler` rather than this standalone task (kept for `vp run typecheck:scheduler`).
       'typecheck:scheduler': {
         command: 'pnpm --filter @boardsesh/scheduler run typecheck',
         dependsOn: ['build:scheduler'],

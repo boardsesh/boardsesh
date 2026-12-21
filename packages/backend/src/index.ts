@@ -23,6 +23,7 @@ import { db } from './db/client';
 import { startPopularBoardConfigsRefresh } from './services/popular-board-configs';
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
 import { startMoonBoardOpinionRepair } from './services/moonboard-opinion-repair';
+import { startContributionPoints } from './services/contribution-points/worker';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
 import { startReferralSweep } from './services/referrals/sweep';
@@ -111,6 +112,11 @@ async function main() {
   });
   await startMoonBoardOpinionRepair(jobQueue).catch(() => {
     logger.error('[MoonBoardOpinions] Could not register the repair job');
+  });
+  // Not fatal: without the worker no contribution points are written; its cursor
+  // waits, and the next replica that registers it catches up from there.
+  await startContributionPoints(jobQueue).catch((error: unknown) => {
+    logger.error('[ContributionPoints] Could not register the worker', { error });
   });
   // Not fatal: without the sweep, reports wait for the next replica that
   // registers it: no reminders, no hand-off to the admin queue, no digest.
