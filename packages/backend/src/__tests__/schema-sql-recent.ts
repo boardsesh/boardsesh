@@ -30,4 +30,6 @@ export const recentMigrationsSQL = `
   ${withoutEnumChanges(migration('0372_year_recap_push'))};
   ${migration('0373_tick_edited_at')};
   ${migration('0374_tick_edited_at_trigger')};
+  DROP TABLE IF EXISTS gym_featured_playlists;
+  ${migration('0376_gym_featured_playlists')};
 `;

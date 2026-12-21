@@ -89,6 +89,7 @@ import { socialBoardWallCandidateQueries } from './social/board-wall-candidates'
 import { socialGymKioskQueries, socialGymKioskMutations } from './social/gym-kiosks';
 import { socialGymInsightsQueries } from './social/gym-insights';
 import { gymGradeComparisonQueries, gymGradeComparisonMutations } from './social/gym-grade-comparison';
+import { gymPicksQueries, gymPicksMutations } from './social/gym-picks';
 import { gymReportingSettingsMutations } from './social/gym-reporting-settings';
 import { socialGymClaimQueries, socialGymClaimMutations, gymClaimFieldResolvers } from './social/gym-claims';
 import { gymDeleteFieldResolvers } from './social/gym-delete';
@@ -196,6 +197,7 @@ export const resolvers = {
     ...socialGymKioskQueries,
     ...socialGymInsightsQueries,
     ...gymGradeComparisonQueries,
+    ...gymPicksQueries,
     ...socialGymClaimQueries,
     ...socialGymDuplicateQueries,
     ...socialLocationSyncFreezeQueries,
@@ -264,6 +266,7 @@ export const resolvers = {
     ...socialGymMutations,
     ...gymReportingSettingsMutations,
     ...gymGradeComparisonMutations,
+    ...gymPicksMutations,
     ...gymActivityStatsMutations,
     ...setterSitemapMutations,
     ...socialGymStrayBoardMutations,

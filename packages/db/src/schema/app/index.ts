@@ -70,6 +70,7 @@ export * from './partner-webhooks';
 export * from './offline-write-delivery';
 
 export * from './gym-inventory';
+export * from './gym-featured-playlists';
 export * from './directory-reports';
 export * from './moonboard-sync';
 export * from './benchmark-marks';

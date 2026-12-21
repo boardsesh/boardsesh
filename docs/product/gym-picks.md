@@ -1,0 +1,77 @@
+# Gym picks
+
+A gym's staff can pick up to 6 public lists for climbers new to its boards, each tied to one of the gym's boards. Climbers see them on the gym page, and later on Climbs after binding that board; tapping one binds the board and opens the list. This page covers the backend half (epic #8915, slice 1): the table, the GraphQL API, the rules and the flag. The app's section, editor and Climbs card are described in their own PRs.
+
+Code: `packages/backend/src/graphql/resolvers/social/gym-picks.ts` (resolvers), `gym-picks-read.ts` (the read and the fit count), `gym-picks-board-merge.ts` (the board merge hand-off), `packages/backend/src/services/gym-picks-flag.ts` (the flag), `packages/shared-schema/src/schema/gym-picks.ts` (SDL), `packages/db/src/schema/app/gym-featured-playlists.ts` (table).
+
+## The table
+
+`gym_featured_playlists`, one row per pick:
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `gym_id` | bigint, FK `gyms`, cascade | The gym. |
+| `board_id` | bigint, FK `user_boards`, cascade | The board a tap binds. |
+| `playlist_id` | bigint, FK `playlists`, cascade | The list. |
+| `position` | smallint | 0-based order across the whole gym. |
+| `added_by_user_id` | text, FK `users`, set null | Who first picked it. Kept when a later save keeps the pick. |
+| `created_at` | timestamptz | When it was first picked. Kept the same way. |
+
+Primary key `(gym_id, board_id, playlist_id)`; unique `(gym_id, position)`; indexes on `playlist_id` and `board_id`. Migration `0376_gym_featured_playlists`.
+
+The cascades rarely fire. Boards and gyms are soft-deleted, and a board that leaves a gym keeps its row with `gym_id` set to null. What keeps picks right is the read (see below): a pick shows only while its board is live and still on this gym, and the next save drops the rest.
+
+## API
+
+All three live outside the `Gym` type, so an older backend without them only hides the section.
+
+- `gymPicks(gymUuid)`: the gym's picks in order. Open to everyone, signed out included, and not behind the flag, so a gym keeps its picks while the flag is off. Empty for a gym that does not exist or that the viewer cannot see (a private gym is visible only to its staff). 30 reads a minute.
+- `gymPickOptions(input: { gymUuid, boardUuid, search, cursor })`: lists staff can pick for one board, 20 a page, newest first. Staff and the flag only. 30 a minute.
+- `setGymPicks(input: { gymUuid, picks: [{ boardUuid, playlistUuid }] })`: replaces the gym's whole ordered list and returns it as staff see it. An empty list removes every pick. Staff and the flag only. 10 saves a minute.
+
+A `GymPick` carries `position`, `board` (a regular `UserBoard`), `playlist` (a regular `Playlist`, so the grade band, creator and climb count come with it), `fitCount`, `angle` and `isVisibleToClimbers`. A `GymPickOption` carries `playlist`, `fitCount` and `angle`.
+
+## Fit
+
+`fitCount` is how many of the list's climbs light on the board. It reuses the grade comparison's check (`ledInventoryVariantsSql` in `gym-inventory.ts`): the climb's board type, layout, size and sets must match the board, its angle must be one the board type can route, and a fixed board needs the climb at the board's own angle. A climb stored without an angle counts at the board's angle. The count is over list rows, the way `climbCount` counts them, and stops at 4,096 so a list that grew after it was picked cannot make the read slow.
+
+`angle` is the one angle all fitting climbs share, or null when they are at more than one angle or none fit. It is there because an adjustable board accepts any routable angle: a list built at 20° "fits" a board the gym keeps at 40°, and the row tells the climber which angle the list is for.
+
+## Rules
+
+Saving (`setGymPicks`):
+
+1. The staffer needs gym edit access (`requireGymEditAccess`) and the `gym-picks` flag.
+2. At most 6 picks per gym and 2 per board (`GYM_PICKS_LIMIT`). The same list twice on one board is refused (`BAD_USER_INPUT`).
+3. Each board must pass the grade comparison's board check (`selectableGymBoard`): live, on this gym, visible to the staffer, not a spray wall, not a shared-config feed board. Otherwise `NOT_FOUND`.
+4. A newly added pick needs a list that is public to a signed-out climber (`PLAYLIST_NOT_PUBLIC`), matches the board's type and has its layout or none, has at most 4,096 rows (`SCOPE_TOO_LARGE`), and has at least one climb that lights (`PLAYLIST_DOES_NOT_FIT`).
+5. A pick the gym already has (same board and list) is kept even if its list is private now, so reordering never forces staff to drop it. The same list added to a different board counts as new.
+6. A list the staffer cannot see and the gym does not already pick reads as `PLAYLIST_NOT_FOUND`, whether it exists or not.
+7. The save locks the gym row, deletes the gym's rows and inserts the new list in one transaction, so two saves at once run one after the other and the second one wins. Lock or statement timeouts come back as `TEMPORARILY_UNAVAILABLE`.
+
+Errors that point at one row carry `boardUuid` and, where it applies, `playlistUuid` in their extensions.
+
+## Who sees what
+
+Every pick needs a live board still on this gym (`user_boards.gym_id` equal to the pick's gym, not deleted, not merged away) that the viewer may see in the gym's board list, and a list the viewer may see (`playlistVisibilityCondition` with the real viewer, which also applies the owner's content rules).
+
+- **Climbers** get only picks where `isVisibleToClimbers` is true: the board is listed for a signed-out climber and the list is public to one. They also never get a pick none of whose climbs light now.
+- **Staff** (anyone who can edit the gym) also get the picks hidden from climbers, with `isVisibleToClimbers` false, so the editor can show "Private now". A list its owner hides even from the staffer drops out of the staff read too; the next save removes it.
+
+`position` in the answer is counted over the picks that viewer receives, so it always runs 0, 1, 2 without gaps.
+
+## When a board leaves a gym
+
+Handled the way the grade comparison collection is:
+
+- **Detach, delete, move to another gym, account deletion:** nothing writes to `gym_featured_playlists`. The read keeps only boards that are live and still on this gym, so the pick disappears at once. Because the row holds `gym_id`, a board that moves to another gym never carries a pick there. The next save replaces the gym's rows and drops it for good. A board that comes back to the gym before then brings its pick back.
+- **Board merge** (`mergeDuplicateBoards`): picks on the merged-away boards move to the surviving board and keep their place; a list the survivor already has is not doubled; every other row of the merged-away boards is deleted. The survivor can end up with more than 2 picks. Staff see them all, and their next save has to come back under the cap.
+- **Gym merge:** picks stay on the merged-away gym's row and stop showing. Staff pick again on the surviving gym.
+
+## The flag
+
+`gym-picks` is read per person: the backend asks PostHog for the staffer's `users.id` (`createPersonServerFlag`, as `logbook-import-onboarding` and `cnc-packs` do), `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed. It gates `gymPickOptions` and `setGymPicks` with the error `GYM_PICKS_CLOSED` ("Gym picks aren't open to your gym yet."). `gymPicks` never reads it. Target it by `distinct_id` only.
+
+To let a gym set picks, add its owner's (and editors') `users.id` to the flag's `distinct_id` condition. With the flag off for everyone, gyms keep and show the picks they already have; nobody can change them.
+
+The app has its own kill switch, `gym-picks-kill`, that hides every surface (slice 2b).
