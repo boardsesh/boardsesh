@@ -224,6 +224,44 @@
       "hours": "Opening hours",
       "hoursPlaceholder": "Mon-Fri 10-22, Sat-Sun 9-20"
     },
+    "gymPicksEditor": {
+      "screenTitle": "New here?",
+      "footer_one": "{{count, number}} pick. Climbers new to this gym see it.",
+      "footer_other": "{{count, number}} picks. Climbers new to this gym see them in this order.",
+      "emptyBody": "Pick public lists for climbers new to your gym. They see them in the order you set here.",
+      "addList": "Add a list",
+      "privateNow": "Private now",
+      "privateLine": "Hidden from climbers until it's public again.",
+      "climbCount_one": "{{count, number}} climb",
+      "climbCount_other": "{{count, number}} climbs",
+      "angle": "{{angle}}°",
+      "partialFit": "{{fit, number}} of {{total, number}} light on this board",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "remove": "Remove",
+      "rowActions": "{{name}} actions",
+      "loadError": "Couldn't load your picks.",
+      "retry": "Try again",
+      "sheet": {
+        "boardStepTitle": "Which board?",
+        "listStepTitle": "Lists for {{board}}",
+        "searchPlaceholder": "Search public lists",
+        "clearSearch": "Clear search",
+        "picked": "Picked",
+        "optionMeta": "{{creator}} · {{climbs}}",
+        "noOptions": "No public lists fit this board yet. Make yours public from its page.",
+        "noBoards": "Add a board to your gym first.",
+        "showOlder": "Show older lists"
+      },
+      "errors": {
+        "limit": "You can pick up to 50 lists. Remove one to add another.",
+        "closed": "Gym picks aren't open to your gym yet.",
+        "rateLimited": "That's a lot of changes at once. Wait a minute, then try again.",
+        "notPublic": "That list isn't public any more, so climbers can't open it.",
+        "doesNotFit": "None of that list's climbs light on this board.",
+        "generic": "Couldn't save your picks. Try again."
+      }
+    },
     "manage": {
       "ownedHeader": "Added by you",
       "followingHeader": "Following",
