@@ -147,6 +147,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
   'Query.gymKiosks': 'kiosk configuration, and the seed creates none',
   'Query.gymGradeCollectionOptions':
     'staff LED playlist picker. selectorBoard rejects spray before the playlist lookup, and the response contains only collection UUIDs and names. gym-grade-comparison.test.ts proves the owner can find a compatible private Kilter collection.',
+  'Query.gymComps':
+    "comp summaries: name, board name, start time, status and category count, never a climb, and the seed creates no comp. A comp's climbs come only from compSetup (staff) and comp (lit rungs only), which take a comp uuid; comps-setup-access.test.ts pins both.",
   'Query.gymPicks':
     'gym picks. setGymPicks ties a list only to a board selectableGymBoard accepts, which rejects spray, so a wall never carries a pick; the answer is board and playlist rows, never a climb. gym-picks.test.ts pins the read rules.',
   'Query.gymPickOptions':

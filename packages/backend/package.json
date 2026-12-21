@@ -43,6 +43,7 @@
     "@boardsesh/board-renderer-wasm": "workspace:*",
     "@boardsesh/climb-filters": "workspace:*",
     "@boardsesh/community-roles": "workspace:*",
+    "@boardsesh/comp-scoring": "workspace:*",
     "@boardsesh/consent": "workspace:*",
     "@boardsesh/crypto": "workspace:*",
     "@boardsesh/db": "workspace:*",

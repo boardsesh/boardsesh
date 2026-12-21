@@ -170,6 +170,52 @@ export type AddCommentInput = {
   privacy?: InputMaybe<PrivacyPublicationInput>;
 };
 
+export type AddCompCategoryInput = {
+  /** An angle the comp's board supports. */
+  angle: Scalars['Int']['input'];
+  compUuid: Scalars['ID']['input'];
+  /** 1 to 5, default 3. */
+  lives?: InputMaybe<Scalars['Int']['input']>;
+  /** 1 to 60 characters. */
+  name: Scalars['String']['input'];
+  /** ISO 8601. */
+  plannedStartAt?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type AddCompDivisionInput = {
+  categoryUuid: Scalars['ID']['input'];
+  /** 1 to 40 characters. */
+  name: Scalars['String']['input'];
+  /** Default 1. */
+  startRungPosition?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type AddCompEntrantInput = {
+  categoryUuid: Scalars['ID']['input'];
+  divisionUuid: Scalars['ID']['input'];
+  /** The climber agreed to show this name on gym screens. */
+  nameConsent: Scalars['Boolean']['input'];
+  /** 1 to 16 characters. */
+  screenName: Scalars['String']['input'];
+};
+
+/** A pasted roster. All lines land or none do. */
+export type AddCompEntrantsInput = {
+  categoryUuid: Scalars['ID']['input'];
+  /** 1 to 100 lines. */
+  entrants: Array<CompEntrantLineInput>;
+  /** Applies to every line. */
+  nameConsent: Scalars['Boolean']['input'];
+};
+
+export type AddCompSpareRungInput = {
+  /** A climb on the comp's board the caller can read. */
+  climbUuid: Scalars['String']['input'];
+  mirrored?: InputMaybe<Scalars['Boolean']['input']>;
+  /** The rung this spare stands in for. */
+  rungUuid: Scalars['ID']['input'];
+};
+
 /** Input for adding a climb to favorites (idempotent, sync-safe). */
 export type AddFavoriteInput = {
   /** Legacy storage hint; ignored for favorite identity. Kept for shipped clients. */
@@ -2801,6 +2847,216 @@ export type CommunityStats = {
   litLast30Days: Scalars['Int']['output'];
 };
 
+/** A comp as everyone sees it. Drafts are never shown. */
+export type Comp = {
+  __typename?: 'Comp';
+  boardName: Scalars['String']['output'];
+  boardUuid: Scalars['ID']['output'];
+  categories: Array<CompCategory>;
+  description?: Maybe<Scalars['String']['output']>;
+  gymUuid: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  registrationUrl?: Maybe<Scalars['String']['output']>;
+  startsAt?: Maybe<Scalars['String']['output']>;
+  status: CompStatus;
+  uuid: Scalars['ID']['output'];
+};
+
+export type CompCategory = {
+  __typename?: 'CompCategory';
+  angle: Scalars['Int']['output'];
+  divisions: Array<CompDivision>;
+  /** By running order. */
+  entrants: Array<CompEntrant>;
+  format: CompCategoryFormat;
+  lives: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  plannedStartAt?: Maybe<Scalars['String']['output']>;
+  position: Scalars['Int']['output'];
+  /** Only rungs that are live or done, by position. */
+  revealedRungs: Array<CompRevealedRung>;
+  status: CompCategoryStatus;
+  uuid: Scalars['ID']['output'];
+};
+
+/** How a category is climbed. One format today. */
+export type CompCategoryFormat =
+  /** Climb the ladder rung by rung. A top is through, a fall costs a life, the last life lost is out. */
+  'ladder_knockout';
+
+/** Where a category stands. Setup changes only while draft; finished may return to live. */
+export type CompCategoryStatus = 'draft' | 'finished' | 'live' | 'paused' | 'published' | 'ready';
+
+/** A podium inside a category. Its entrants start at startRungPosition. */
+export type CompDivision = {
+  __typename?: 'CompDivision';
+  name: Scalars['String']['output'];
+  /** Order inside the category, from 1. */
+  position: Scalars['Int']['output'];
+  /** A rung position, from 1. */
+  startRungPosition: Scalars['Int']['output'];
+  uuid: Scalars['ID']['output'];
+};
+
+/** An entrant as everyone sees them. */
+export type CompEntrant = {
+  __typename?: 'CompEntrant';
+  divisionUuid: Scalars['ID']['output'];
+  runningOrder: Scalars['Int']['output'];
+  /** The host-typed name, only when the climber agreed to show it. Null otherwise: show a stand-in from the running order. */
+  screenName?: Maybe<Scalars['String']['output']>;
+  status: CompEntrantStatus;
+  uuid: Scalars['ID']['output'];
+};
+
+export type CompEntrantLineInput = {
+  divisionUuid: Scalars['ID']['input'];
+  screenName: Scalars['String']['input'];
+};
+
+export type CompEntrantStatus =
+  | 'checked_in'
+  | 'no_show'
+  | 'registered'
+  /** Set by scoring (a withdraw event), never by setStatus. */
+  | 'withdrawn';
+
+/** A judge invited to one comp. */
+export type CompJudge = {
+  __typename?: 'CompJudge';
+  /** ISO 8601. */
+  addedAt: Scalars['String']['output'];
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  displayName?: Maybe<Scalars['String']['output']>;
+  userId: Scalars['ID']['output'];
+};
+
+/** What a ladder import did. */
+export type CompLadderImport = {
+  __typename?: 'CompLadderImport';
+  comp: CompSetup;
+  /** Rungs added. */
+  imported: Scalars['Int']['output'];
+  /** Playlist climbs left out: not on this board, not readable by the caller, or already on the ladder. */
+  skipped: Scalars['Int']['output'];
+};
+
+/** A rung everyone may see: it is lit now or was climbed. Rungs still to come are never sent. */
+export type CompRevealedRung = {
+  __typename?: 'CompRevealedRung';
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  frames?: Maybe<Scalars['String']['output']>;
+  gradeLabel?: Maybe<Scalars['String']['output']>;
+  mirrored: Scalars['Boolean']['output'];
+  position: Scalars['Int']['output'];
+  state: CompRungState;
+  uuid: Scalars['ID']['output'];
+};
+
+export type CompRungState = 'done' | 'live' | 'pending' | 'skipped';
+
+/** A comp as its staff see it. Only hosts and judges of the comp can read it. */
+export type CompSetup = {
+  __typename?: 'CompSetup';
+  boardName: Scalars['String']['output'];
+  boardType: Scalars['String']['output'];
+  boardUuid: Scalars['ID']['output'];
+  /** By position. */
+  categories: Array<CompSetupCategory>;
+  /** ISO 8601. */
+  createdAt: Scalars['String']['output'];
+  description?: Maybe<Scalars['String']['output']>;
+  gymUuid: Scalars['ID']['output'];
+  judges: Array<CompJudge>;
+  name: Scalars['String']['output'];
+  /** The gym's own sign-up page. */
+  registrationUrl?: Maybe<Scalars['String']['output']>;
+  revision: Scalars['Int']['output'];
+  /** ISO 8601. When the comp is planned to start. */
+  startsAt?: Maybe<Scalars['String']['output']>;
+  status: CompStatus;
+  /** ISO 8601. */
+  updatedAt: Scalars['String']['output'];
+  uuid: Scalars['ID']['output'];
+  /** The caller's role on this comp. */
+  viewerRole: CompStaffRole;
+};
+
+export type CompSetupCategory = {
+  __typename?: 'CompSetupCategory';
+  angle: Scalars['Int']['output'];
+  divisions: Array<CompDivision>;
+  /** By running order. */
+  entrants: Array<CompSetupEntrant>;
+  format: CompCategoryFormat;
+  /** 1 to 5. */
+  lives: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  /** ISO 8601. When the host plans to start it. Nothing starts on its own. */
+  plannedStartAt?: Maybe<Scalars['String']['output']>;
+  /** Order inside the comp, from 1. */
+  position: Scalars['Int']['output'];
+  revision: Scalars['Int']['output'];
+  /** Every rung, spares included, by position (each spare after the rung it stands in for). */
+  rungs: Array<CompSetupRung>;
+  status: CompCategoryStatus;
+  uuid: Scalars['ID']['output'];
+};
+
+/** One entrant as staff see it. */
+export type CompSetupEntrant = {
+  __typename?: 'CompSetupEntrant';
+  divisionUuid: Scalars['ID']['output'];
+  /** Whether the host confirmed the climber agreed to show this name on gym screens. */
+  nameConsent: Scalars['Boolean']['output'];
+  /** From 1, contiguous inside the category. */
+  runningOrder: Scalars['Int']['output'];
+  /** At most 16 characters, as the host typed it. */
+  screenName: Scalars['String']['output'];
+  status: CompEntrantStatus;
+  uuid: Scalars['ID']['output'];
+};
+
+/** One rung as staff see it, whatever its state. */
+export type CompSetupRung = {
+  __typename?: 'CompSetupRung';
+  /** The climb's name from the catalogue. Null when the climb is gone from it. */
+  climbName?: Maybe<Scalars['String']['output']>;
+  climbUuid: Scalars['String']['output'];
+  /** Encoded holds from the catalogue. Null when the climb is gone from it. */
+  frames?: Maybe<Scalars['String']['output']>;
+  /** Copied at the category angle when the rung was made; the host may change it. */
+  gradeLabel?: Maybe<Scalars['String']['output']>;
+  mirrored: Scalars['Boolean']['output'];
+  /** From 1. A spare has the position of the rung it stands in for. */
+  position: Scalars['Int']['output'];
+  /** Set on a spare: the rung it stands in for. */
+  spareOfRungUuid?: Maybe<Scalars['ID']['output']>;
+  state: CompRungState;
+  uuid: Scalars['ID']['output'];
+};
+
+/** A role on one comp. Gym owners, admins and editors are hosts; judges score and read setup but change nothing. */
+export type CompStaffRole = 'host' | 'judge';
+
+/** Where a comp stands. A draft is seen only by its staff. */
+export type CompStatus = 'cancelled' | 'draft' | 'finished' | 'live' | 'scheduled';
+
+/** One comp in a gym's list. */
+export type CompSummary = {
+  __typename?: 'CompSummary';
+  boardName: Scalars['String']['output'];
+  boardUuid: Scalars['ID']['output'];
+  categoryCount: Scalars['Int']['output'];
+  name: Scalars['String']['output'];
+  startsAt?: Maybe<Scalars['String']['output']>;
+  status: CompStatus;
+  uuid: Scalars['ID']['output'];
+  /** The caller's role on this comp, or null when they have none. */
+  viewerRole?: Maybe<CompStaffRole>;
+};
+
 /** An app the signed-in climber connected to their account (docs/integrations/integration-platform.md, Connected apps). */
 export type ConnectedApp = {
   __typename?: 'ConnectedApp';
@@ -3025,6 +3281,20 @@ export type CreateBoardInput = {
   sizeId: Scalars['Int']['input'];
   /** Paired Rogue Fitness timer's advertised BLE name */
   timerName?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type CreateCompInput = {
+  /** A board linked to the gym. */
+  boardUuid: Scalars['ID']['input'];
+  /** Up to 2000 characters. */
+  description?: InputMaybe<Scalars['String']['input']>;
+  gymUuid: Scalars['ID']['input'];
+  /** 1 to 80 characters. */
+  name: Scalars['String']['input'];
+  /** An https link to the gym's own sign-up page. */
+  registrationUrl?: InputMaybe<Scalars['String']['input']>;
+  /** ISO 8601. */
+  startsAt?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Input for creating a gym. */
@@ -5621,6 +5891,14 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+export type ImportCompLadderInput = {
+  categoryUuid: Scalars['ID']['input'];
+  /** A playlist the caller can read. Its climbs are copied; later playlist edits do not change the comp. */
+  playlistUuid: Scalars['ID']['input'];
+  /** Remove the ladder's rungs (and spares) first. Default false: add after the last rung. */
+  replace?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
 export type InstagramArtworkInput = {
   angle?: InputMaybe<Scalars['Int']['input']>;
   boardType?: InputMaybe<Scalars['String']['input']>;
@@ -6213,6 +6491,13 @@ export type Mutation = {
   addClimbToPlaylist: PlaylistClimb;
   /** Add a comment to an entity. */
   addComment: Comment;
+  addCompCategory: CompSetup;
+  addCompDivision: CompSetup;
+  addCompEntrant: CompSetup;
+  addCompEntrants: CompSetup;
+  /** Invite a judge. Hosts only. */
+  addCompJudge: CompSetup;
+  addCompSpareRung: CompSetup;
   /**
    * Add a climb to favorites. Idempotent (ON CONFLICT DO NOTHING) so the offline
    * mutation queue can safely retry. Always returns true.
@@ -6246,6 +6531,8 @@ export type Mutation = {
   attachBoardToGym: Scalars['Boolean']['output'];
   authorizeControllerForSession: Scalars['Boolean']['output'];
   banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
+  /** Cancel a draft or scheduled comp. Hosts only. */
+  cancelComp: CompSetup;
   cancelFollowRequest: Scalars['Boolean']['output'];
   /** Take back your own waiting request. True when one was waiting. */
   cancelResourceAccessRequest: Scalars['Boolean']['output'];
@@ -6321,6 +6608,8 @@ export type Mutation = {
    * Requires authentication.
    */
   createCncPreview: CncOrder;
+  /** Create a draft comp on a board of the gym. Requires gym edit access. */
+  createComp: CompSetup;
   /** Create a new gym. */
   createGym: Gym;
   /**
@@ -6406,6 +6695,10 @@ export type Mutation = {
   deleteClimb: Scalars['Boolean']['output'];
   /** Delete a comment (soft-delete if it has replies). */
   deleteComment: Scalars['Boolean']['output'];
+  /** Draft categories only. */
+  deleteCompCategory: CompSetup;
+  /** Only a division with no entrants. */
+  deleteCompDivision: CompSetup;
   deleteController: Scalars['Boolean']['output'];
   /**
    * Delete one of the current user's unpublished draft climbs.
@@ -6539,6 +6832,8 @@ export type Mutation = {
   grantGymWriteAccess: Scalars['Boolean']['output'];
   /** Grant a community role to a user (admin only). */
   grantRole: CommunityRoleAssignment;
+  /** Copy a playlist's climbs onto the ladder at the category angle. Draft categories only. */
+  importCompLadder: CompLadderImport;
   inviteResourceMember: Scalars['Boolean']['output'];
   /**
    * Join an existing session or create it if it doesn't exist.
@@ -6685,6 +6980,12 @@ export type Mutation = {
   registerNotificationDevice: Scalars['Boolean']['output'];
   /** Remove a climb from a playlist. */
   removeClimbFromPlaylist: Scalars['Boolean']['output'];
+  /** Only while the category is draft or ready. */
+  removeCompEntrant: CompSetup;
+  /** Remove a judge. Hosts only. */
+  removeCompJudge: CompSetup;
+  /** Removes the rung and its spares; the rungs after it move up one. */
+  removeCompRung: CompSetup;
   /**
    * Remove a climb from favorites. Idempotent (deleting a nonexistent row is a
    * no-op) so the offline mutation queue can safely retry. Always returns true.
@@ -6703,6 +7004,10 @@ export type Mutation = {
    * it has to stay findable and countable. Owner only.
    */
   removeSprayWallHolds: Scalars['Int']['output'];
+  /** The full list of the comp's category uuids in their new order. */
+  reorderCompCategories: CompSetup;
+  /** The full list of the ladder's rung uuids (no spares) in their new order. Spares follow their rung. */
+  reorderCompRungs: CompSetup;
   /** Reorder a climb within a playlist by moving it to a new index (owner only). */
   reorderPlaylistClimb: Scalars['Boolean']['output'];
   /** Move a queue item from one position to another. */
@@ -6936,6 +7241,8 @@ export type Mutation = {
   saveSprayWallLedSetup: SprayWallLedSetup;
   /** Save a new tick (climb attempt record). */
   saveTick: Tick;
+  /** Draft to scheduled. Needs a start time and at least one category. Hosts only. */
+  scheduleComp: CompSetup;
   sendAppBugReportMessage: AppBugReportMessage;
   sendDeviceLogs: SendDeviceLogsResponse;
   /** Record the signed-in climber's analytics consent answer and return the account's current answer. */
@@ -6948,6 +7255,16 @@ export type Mutation = {
   setClimbFromLedPositions: ClimbMatchResult;
   /** Set a community setting (admin/leader only). */
   setCommunitySettings: CommunitySetting;
+  /**
+   * ready true: draft to ready, once the category has at least one rung, at least
+   * one division, and every division starts on a rung of the ladder. ready false:
+   * back to draft for more changes.
+   */
+  setCompCategoryReady: CompSetup;
+  /** Check in, mark a no-show, or back to registered. withdrawn is refused here. */
+  setCompEntrantStatus: CompSetup;
+  /** The full list of the category's entrant uuids in running order. */
+  setCompRunningOrder: CompSetup;
   setContentAudience: Scalars['Boolean']['output'];
   /**
    * Set the currently displayed climb.
@@ -7141,6 +7458,12 @@ export type Mutation = {
   updateClimb: UpdateClimbResult;
   /** Update a comment's body text. */
   updateComment: Comment;
+  /** Change a comp's details. Hosts only; not once cancelled. */
+  updateComp: CompSetup;
+  updateCompCategory: CompSetup;
+  updateCompDivision: CompSetup;
+  updateCompEntrant: CompSetup;
+  updateCompRung: CompSetup;
   /** Update a gym's metadata. */
   updateGym: Gym;
   /**
@@ -7230,6 +7553,37 @@ export type MutationAddCommentArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationAddCompCategoryArgs = {
+  input: AddCompCategoryInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAddCompDivisionArgs = {
+  input: AddCompDivisionInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAddCompEntrantArgs = {
+  input: AddCompEntrantInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAddCompEntrantsArgs = {
+  input: AddCompEntrantsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAddCompJudgeArgs = {
+  compUuid: Scalars['ID']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAddCompSpareRungArgs = {
+  input: AddCompSpareRungInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationAddFavoriteArgs = {
   input: AddFavoriteInput;
 };
@@ -7290,6 +7644,11 @@ export type MutationBanPartnerDeveloperArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationCancelCompArgs = {
+  compUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationCancelFollowRequestArgs = {
   userId: Scalars['ID']['input'];
 };
@@ -7346,6 +7705,11 @@ export type MutationCreateCncDownloadGrantArgs = {
 /** Root mutation type for all write operations. */
 export type MutationCreateCncPreviewArgs = {
   config: CncBoardConfigInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationCreateCompArgs = {
+  input: CreateCompInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -7440,6 +7804,16 @@ export type MutationDeleteClimbArgs = {
 /** Root mutation type for all write operations. */
 export type MutationDeleteCommentArgs = {
   commentUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationDeleteCompCategoryArgs = {
+  categoryUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationDeleteCompDivisionArgs = {
+  divisionUuid: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -7579,6 +7953,11 @@ export type MutationGrantGymWriteAccessArgs = {
 /** Root mutation type for all write operations. */
 export type MutationGrantRoleArgs = {
   input: GrantRoleInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationImportCompLadderArgs = {
+  input: ImportCompLadderInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -7756,6 +8135,22 @@ export type MutationRemoveClimbFromPlaylistArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveCompEntrantArgs = {
+  entrantUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRemoveCompJudgeArgs = {
+  compUuid: Scalars['ID']['input'];
+  userId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationRemoveCompRungArgs = {
+  rungUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveFavoriteArgs = {
   input: RemoveFavoriteInput;
 };
@@ -7778,6 +8173,18 @@ export type MutationRemoveQueueItemArgs = {
 /** Root mutation type for all write operations. */
 export type MutationRemoveSprayWallHoldsArgs = {
   input: RemoveSprayWallHoldsInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReorderCompCategoriesArgs = {
+  categoryUuids: Array<Scalars['ID']['input']>;
+  compUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationReorderCompRungsArgs = {
+  categoryUuid: Scalars['ID']['input'];
+  rungUuids: Array<Scalars['ID']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -8021,6 +8428,11 @@ export type MutationSaveTickArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationScheduleCompArgs = {
+  compUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationSendAppBugReportMessageArgs = {
   input: SendAppBugReportMessageInput;
 };
@@ -8050,6 +8462,24 @@ export type MutationSetClimbFromLedPositionsArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSetCommunitySettingsArgs = {
   input: SetCommunitySettingInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetCompCategoryReadyArgs = {
+  categoryUuid: Scalars['ID']['input'];
+  ready: Scalars['Boolean']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetCompEntrantStatusArgs = {
+  entrantUuid: Scalars['ID']['input'];
+  status: CompEntrantStatus;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetCompRunningOrderArgs = {
+  categoryUuid: Scalars['ID']['input'];
+  entrantUuids: Array<Scalars['ID']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -8270,6 +8700,31 @@ export type MutationUpdateClimbArgs = {
 /** Root mutation type for all write operations. */
 export type MutationUpdateCommentArgs = {
   input: UpdateCommentInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUpdateCompArgs = {
+  input: UpdateCompInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUpdateCompCategoryArgs = {
+  input: UpdateCompCategoryInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUpdateCompDivisionArgs = {
+  input: UpdateCompDivisionInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUpdateCompEntrantArgs = {
+  input: UpdateCompEntrantInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUpdateCompRungArgs = {
+  input: UpdateCompRungInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -10468,6 +10923,10 @@ export type Query = {
   communitySettings: Array<CommunitySetting>;
   /** Headline usage numbers for the marketing site. Public, cached, no auth. */
   communityStats: CommunityStats;
+  /** A comp as everyone sees it. Null for drafts, or when the caller cannot read its gym or board. */
+  comp?: Maybe<Comp>;
+  /** A comp with everything staff need. Null for anyone who is not a host or judge of it. */
+  compSetup?: Maybe<CompSetup>;
   /** Whether this request comes from a region where the analytics prompt is shown. No sign-in needed. */
   consentRegion: ConsentRegion;
   contentAudience: PrivacyContentAudience;
@@ -10612,6 +11071,8 @@ export type Query = {
   gymBoards: Array<UserBoard>;
   /** Get a gym by slug (for URL routing). */
   gymBySlug?: Maybe<Gym>;
+  /** A gym's comps, soonest first. Staff see every comp; others see scheduled, live and finished comps on boards they can read. */
+  gymComps: Array<CompSummary>;
   gymGradeCollectionOptions: GymGradeCollectionPage;
   /** Compare current inventory and attributable sends. Requires live gym staff access. */
   gymGradeComparison: GymGradeComparison;
@@ -11657,6 +12118,16 @@ export type QueryCommunitySettingsArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryCompArgs = {
+  compUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryCompSetupArgs = {
+  compUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryContentAudienceArgs = {
   entityId: Scalars['ID']['input'];
   entityType: PrivacyContentType;
@@ -11782,6 +12253,11 @@ export type QueryGymBoardsArgs = {
 /** Root query type for all read operations. */
 export type QueryGymBySlugArgs = {
   slug: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryGymCompsArgs = {
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -16118,6 +16594,44 @@ export type UpdateCommentInput = {
   privacy?: InputMaybe<PrivacyPublicationInput>;
 };
 
+/** Draft categories only. Changing the angle reads every rung's grade label again. */
+export type UpdateCompCategoryInput = {
+  angle?: InputMaybe<Scalars['Int']['input']>;
+  categoryUuid: Scalars['ID']['input'];
+  lives?: InputMaybe<Scalars['Int']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  plannedStartAt?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateCompDivisionInput = {
+  divisionUuid: Scalars['ID']['input'];
+  name?: InputMaybe<Scalars['String']['input']>;
+  startRungPosition?: InputMaybe<Scalars['Int']['input']>;
+};
+
+export type UpdateCompEntrantInput = {
+  divisionUuid?: InputMaybe<Scalars['ID']['input']>;
+  entrantUuid: Scalars['ID']['input'];
+  nameConsent?: InputMaybe<Scalars['Boolean']['input']>;
+  screenName?: InputMaybe<Scalars['String']['input']>;
+};
+
+/** Omitted fields stay as they are; null clears an optional field. */
+export type UpdateCompInput = {
+  compUuid: Scalars['ID']['input'];
+  description?: InputMaybe<Scalars['String']['input']>;
+  name?: InputMaybe<Scalars['String']['input']>;
+  registrationUrl?: InputMaybe<Scalars['String']['input']>;
+  startsAt?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type UpdateCompRungInput = {
+  /** Up to 16 characters; null clears it. */
+  gradeLabel?: InputMaybe<Scalars['String']['input']>;
+  mirrored?: InputMaybe<Scalars['Boolean']['input']>;
+  rungUuid: Scalars['ID']['input'];
+};
+
 /** Input for updating a gym. */
 export type UpdateGymInput = {
   /** New address */
@@ -16918,6 +17432,11 @@ export type ResolversTypes = ResolversObject<{
   ActivityFeedResult: ResolverTypeWrapper<ActivityFeedResult>;
   AddClimbToPlaylistInput: AddClimbToPlaylistInput;
   AddCommentInput: AddCommentInput;
+  AddCompCategoryInput: AddCompCategoryInput;
+  AddCompDivisionInput: AddCompDivisionInput;
+  AddCompEntrantInput: AddCompEntrantInput;
+  AddCompEntrantsInput: AddCompEntrantsInput;
+  AddCompSpareRungInput: AddCompSpareRungInput;
   AddFavoriteInput: AddFavoriteInput;
   AddGymMemberInput: AddGymMemberInput;
   AdminAppFeedbackInput: AdminAppFeedbackInput;
@@ -17075,6 +17594,25 @@ export type ResolversTypes = ResolversObject<{
   CommunityRoleType: CommunityRoleType;
   CommunitySetting: ResolverTypeWrapper<CommunitySetting>;
   CommunityStats: ResolverTypeWrapper<CommunityStats>;
+  Comp: ResolverTypeWrapper<Comp>;
+  CompCategory: ResolverTypeWrapper<CompCategory>;
+  CompCategoryFormat: CompCategoryFormat;
+  CompCategoryStatus: CompCategoryStatus;
+  CompDivision: ResolverTypeWrapper<CompDivision>;
+  CompEntrant: ResolverTypeWrapper<CompEntrant>;
+  CompEntrantLineInput: CompEntrantLineInput;
+  CompEntrantStatus: CompEntrantStatus;
+  CompJudge: ResolverTypeWrapper<CompJudge>;
+  CompLadderImport: ResolverTypeWrapper<CompLadderImport>;
+  CompRevealedRung: ResolverTypeWrapper<CompRevealedRung>;
+  CompRungState: CompRungState;
+  CompSetup: ResolverTypeWrapper<CompSetup>;
+  CompSetupCategory: ResolverTypeWrapper<CompSetupCategory>;
+  CompSetupEntrant: ResolverTypeWrapper<CompSetupEntrant>;
+  CompSetupRung: ResolverTypeWrapper<CompSetupRung>;
+  CompStaffRole: CompStaffRole;
+  CompStatus: CompStatus;
+  CompSummary: ResolverTypeWrapper<CompSummary>;
   ConnectedApp: ResolverTypeWrapper<ConnectedApp>;
   ConnectedApps: ResolverTypeWrapper<ConnectedApps>;
   ConsentRegion: ResolverTypeWrapper<ConsentRegion>;
@@ -17089,6 +17627,7 @@ export type ResolversTypes = ResolversObject<{
   ControllerQueueSync: ResolverTypeWrapper<ControllerQueueSync>;
   ControllerRegistration: ResolverTypeWrapper<ControllerRegistration>;
   CreateBoardInput: CreateBoardInput;
+  CreateCompInput: CreateCompInput;
   CreateGymInput: CreateGymInput;
   CreateGymKioskInput: CreateGymKioskInput;
   CreateOAuthClientInput: CreateOAuthClientInput;
@@ -17273,6 +17812,7 @@ export type ResolversTypes = ResolversObject<{
   HoldOutlineOverride: ResolverTypeWrapper<HoldOutlineOverride>;
   HoldStat: ResolverTypeWrapper<HoldStat>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
+  ImportCompLadderInput: ImportCompLadderInput;
   InstagramArtworkInput: InstagramArtworkInput;
   InstagramArtworkKind: InstagramArtworkKind;
   InstagramArtworkStyle: InstagramArtworkStyle;
@@ -17674,6 +18214,11 @@ export type ResolversTypes = ResolversObject<{
   UpdateClimbInput: UpdateClimbInput;
   UpdateClimbResult: ResolverTypeWrapper<UpdateClimbResult>;
   UpdateCommentInput: UpdateCommentInput;
+  UpdateCompCategoryInput: UpdateCompCategoryInput;
+  UpdateCompDivisionInput: UpdateCompDivisionInput;
+  UpdateCompEntrantInput: UpdateCompEntrantInput;
+  UpdateCompInput: UpdateCompInput;
+  UpdateCompRungInput: UpdateCompRungInput;
   UpdateGymInput: UpdateGymInput;
   UpdateGymKioskInput: UpdateGymKioskInput;
   UpdateOAuthClientInput: UpdateOAuthClientInput;
@@ -17729,6 +18274,11 @@ export type ResolversParentTypes = ResolversObject<{
   ActivityFeedResult: ActivityFeedResult;
   AddClimbToPlaylistInput: AddClimbToPlaylistInput;
   AddCommentInput: AddCommentInput;
+  AddCompCategoryInput: AddCompCategoryInput;
+  AddCompDivisionInput: AddCompDivisionInput;
+  AddCompEntrantInput: AddCompEntrantInput;
+  AddCompEntrantsInput: AddCompEntrantsInput;
+  AddCompSpareRungInput: AddCompSpareRungInput;
   AddFavoriteInput: AddFavoriteInput;
   AddGymMemberInput: AddGymMemberInput;
   AdminAppFeedbackInput: AdminAppFeedbackInput;
@@ -17868,6 +18418,19 @@ export type ResolversParentTypes = ResolversObject<{
   CommunityRoleAssignment: CommunityRoleAssignment;
   CommunitySetting: CommunitySetting;
   CommunityStats: CommunityStats;
+  Comp: Comp;
+  CompCategory: CompCategory;
+  CompDivision: CompDivision;
+  CompEntrant: CompEntrant;
+  CompEntrantLineInput: CompEntrantLineInput;
+  CompJudge: CompJudge;
+  CompLadderImport: CompLadderImport;
+  CompRevealedRung: CompRevealedRung;
+  CompSetup: CompSetup;
+  CompSetupCategory: CompSetupCategory;
+  CompSetupEntrant: CompSetupEntrant;
+  CompSetupRung: CompSetupRung;
+  CompSummary: CompSummary;
   ConnectedApp: ConnectedApp;
   ConnectedApps: ConnectedApps;
   ConsentRegion: ConsentRegion;
@@ -17882,6 +18445,7 @@ export type ResolversParentTypes = ResolversObject<{
   ControllerQueueSync: ControllerQueueSync;
   ControllerRegistration: ControllerRegistration;
   CreateBoardInput: CreateBoardInput;
+  CreateCompInput: CreateCompInput;
   CreateGymInput: CreateGymInput;
   CreateGymKioskInput: CreateGymKioskInput;
   CreateOAuthClientInput: CreateOAuthClientInput;
@@ -18031,6 +18595,7 @@ export type ResolversParentTypes = ResolversObject<{
   HoldOutlineOverride: HoldOutlineOverride;
   HoldStat: HoldStat;
   ID: Scalars['ID']['output'];
+  ImportCompLadderInput: ImportCompLadderInput;
   InstagramArtworkInput: InstagramArtworkInput;
   InstagramBetaAmbiguous: InstagramBetaAmbiguous;
   InstagramBetaCandidate: InstagramBetaCandidate;
@@ -18373,6 +18938,11 @@ export type ResolversParentTypes = ResolversObject<{
   UpdateClimbInput: UpdateClimbInput;
   UpdateClimbResult: UpdateClimbResult;
   UpdateCommentInput: UpdateCommentInput;
+  UpdateCompCategoryInput: UpdateCompCategoryInput;
+  UpdateCompDivisionInput: UpdateCompDivisionInput;
+  UpdateCompEntrantInput: UpdateCompEntrantInput;
+  UpdateCompInput: UpdateCompInput;
+  UpdateCompRungInput: UpdateCompRungInput;
   UpdateGymInput: UpdateGymInput;
   UpdateGymKioskInput: UpdateGymKioskInput;
   UpdateOAuthClientInput: UpdateOAuthClientInput;
@@ -19988,6 +20558,186 @@ export type CommunityStatsResolvers<
   climbersLast30Days?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   computedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   litLast30Days?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['Comp'] = ResolversParentTypes['Comp'],
+> = ResolversObject<{
+  boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  categories?: Resolver<Array<ResolversTypes['CompCategory']>, ParentType, ContextType>;
+  description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  registrationUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  startsAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompCategoryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompCategory'] = ResolversParentTypes['CompCategory'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  divisions?: Resolver<Array<ResolversTypes['CompDivision']>, ParentType, ContextType>;
+  entrants?: Resolver<Array<ResolversTypes['CompEntrant']>, ParentType, ContextType>;
+  format?: Resolver<ResolversTypes['CompCategoryFormat'], ParentType, ContextType>;
+  lives?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  plannedStartAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  revealedRungs?: Resolver<Array<ResolversTypes['CompRevealedRung']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompCategoryStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompDivisionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompDivision'] = ResolversParentTypes['CompDivision'],
+> = ResolversObject<{
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  startRungPosition?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompEntrantResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompEntrant'] = ResolversParentTypes['CompEntrant'],
+> = ResolversObject<{
+  divisionUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  runningOrder?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  screenName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompEntrantStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompJudgeResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompJudge'] = ResolversParentTypes['CompJudge'],
+> = ResolversObject<{
+  addedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  displayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompLadderImportResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompLadderImport'] = ResolversParentTypes['CompLadderImport'],
+> = ResolversObject<{
+  comp?: Resolver<ResolversTypes['CompSetup'], ParentType, ContextType>;
+  imported?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  skipped?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompRevealedRungResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompRevealedRung'] = ResolversParentTypes['CompRevealedRung'],
+> = ResolversObject<{
+  climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gradeLabel?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  mirrored?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['CompRungState'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompSetupResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompSetup'] = ResolversParentTypes['CompSetup'],
+> = ResolversObject<{
+  boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardType?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  categories?: Resolver<Array<ResolversTypes['CompSetupCategory']>, ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gymUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  judges?: Resolver<Array<ResolversTypes['CompJudge']>, ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  registrationUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  revision?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  startsAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompStatus'], ParentType, ContextType>;
+  updatedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  viewerRole?: Resolver<ResolversTypes['CompStaffRole'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompSetupCategoryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompSetupCategory'] = ResolversParentTypes['CompSetupCategory'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  divisions?: Resolver<Array<ResolversTypes['CompDivision']>, ParentType, ContextType>;
+  entrants?: Resolver<Array<ResolversTypes['CompSetupEntrant']>, ParentType, ContextType>;
+  format?: Resolver<ResolversTypes['CompCategoryFormat'], ParentType, ContextType>;
+  lives?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  plannedStartAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  revision?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  rungs?: Resolver<Array<ResolversTypes['CompSetupRung']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompCategoryStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompSetupEntrantResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompSetupEntrant'] = ResolversParentTypes['CompSetupEntrant'],
+> = ResolversObject<{
+  divisionUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  nameConsent?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  runningOrder?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  screenName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompEntrantStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompSetupRungResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompSetupRung'] = ResolversParentTypes['CompSetupRung'],
+> = ResolversObject<{
+  climbName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  frames?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gradeLabel?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  mirrored?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  spareOfRungUuid?: Resolver<Maybe<ResolversTypes['ID']>, ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['CompRungState'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type CompSummaryResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['CompSummary'] = ResolversParentTypes['CompSummary'],
+> = ResolversObject<{
+  boardName?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  boardUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  categoryCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  startsAt?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['CompStatus'], ParentType, ContextType>;
+  uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  viewerRole?: Resolver<Maybe<ResolversTypes['CompStaffRole']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -21776,6 +22526,42 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationAddCommentArgs, 'input'>
   >;
+  addCompCategory?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAddCompCategoryArgs, 'input'>
+  >;
+  addCompDivision?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAddCompDivisionArgs, 'input'>
+  >;
+  addCompEntrant?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAddCompEntrantArgs, 'input'>
+  >;
+  addCompEntrants?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAddCompEntrantsArgs, 'input'>
+  >;
+  addCompJudge?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAddCompJudgeArgs, 'compUuid' | 'userId'>
+  >;
+  addCompSpareRung?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationAddCompSpareRungArgs, 'input'>
+  >;
   addFavorite?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -21842,6 +22628,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationBanPartnerDeveloperArgs, 'input'>
   >;
+  cancelComp?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationCancelCompArgs, 'compUuid'>
+  >;
   cancelFollowRequest?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -21907,6 +22699,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationCreateCncPreviewArgs, 'config'>
+  >;
+  createComp?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationCreateCompArgs, 'input'>
   >;
   createGym?: Resolver<ResolversTypes['Gym'], ParentType, ContextType, RequireFields<MutationCreateGymArgs, 'input'>>;
   createGymKiosk?: Resolver<
@@ -22010,6 +22808,18 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationDeleteCommentArgs, 'commentUuid'>
+  >;
+  deleteCompCategory?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationDeleteCompCategoryArgs, 'categoryUuid'>
+  >;
+  deleteCompDivision?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationDeleteCompDivisionArgs, 'divisionUuid'>
   >;
   deleteController?: Resolver<
     ResolversTypes['Boolean'],
@@ -22173,6 +22983,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationGrantRoleArgs, 'input'>
+  >;
+  importCompLadder?: Resolver<
+    ResolversTypes['CompLadderImport'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationImportCompLadderArgs, 'input'>
   >;
   inviteResourceMember?: Resolver<
     ResolversTypes['Boolean'],
@@ -22352,6 +23168,24 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationRemoveClimbFromPlaylistArgs, 'input'>
   >;
+  removeCompEntrant?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveCompEntrantArgs, 'entrantUuid'>
+  >;
+  removeCompJudge?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveCompJudgeArgs, 'compUuid' | 'userId'>
+  >;
+  removeCompRung?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationRemoveCompRungArgs, 'rungUuid'>
+  >;
   removeFavorite?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -22381,6 +23215,18 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationRemoveSprayWallHoldsArgs, 'input'>
+  >;
+  reorderCompCategories?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReorderCompCategoriesArgs, 'categoryUuids' | 'compUuid'>
+  >;
+  reorderCompRungs?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationReorderCompRungsArgs, 'categoryUuid' | 'rungUuids'>
   >;
   reorderPlaylistClimb?: Resolver<
     ResolversTypes['Boolean'],
@@ -22640,6 +23486,12 @@ export type MutationResolvers<
     RequireFields<MutationSaveSprayWallLedSetupArgs, 'input'>
   >;
   saveTick?: Resolver<ResolversTypes['Tick'], ParentType, ContextType, RequireFields<MutationSaveTickArgs, 'input'>>;
+  scheduleComp?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationScheduleCompArgs, 'compUuid'>
+  >;
   sendAppBugReportMessage?: Resolver<
     ResolversTypes['AppBugReportMessage'],
     ParentType,
@@ -22675,6 +23527,24 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSetCommunitySettingsArgs, 'input'>
+  >;
+  setCompCategoryReady?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetCompCategoryReadyArgs, 'categoryUuid' | 'ready'>
+  >;
+  setCompEntrantStatus?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetCompEntrantStatusArgs, 'entrantUuid' | 'status'>
+  >;
+  setCompRunningOrder?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetCompRunningOrderArgs, 'categoryUuid' | 'entrantUuids'>
   >;
   setContentAudience?: Resolver<
     ResolversTypes['Boolean'],
@@ -22927,6 +23797,36 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationUpdateCommentArgs, 'input'>
+  >;
+  updateComp?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateCompArgs, 'input'>
+  >;
+  updateCompCategory?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateCompCategoryArgs, 'input'>
+  >;
+  updateCompDivision?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateCompDivisionArgs, 'input'>
+  >;
+  updateCompEntrant?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateCompEntrantArgs, 'input'>
+  >;
+  updateCompRung?: Resolver<
+    ResolversTypes['CompSetup'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUpdateCompRungArgs, 'input'>
   >;
   updateGym?: Resolver<ResolversTypes['Gym'], ParentType, ContextType, RequireFields<MutationUpdateGymArgs, 'input'>>;
   updateGymKiosk?: Resolver<
@@ -24496,6 +25396,13 @@ export type QueryResolvers<
     RequireFields<QueryCommunitySettingsArgs, 'scope' | 'scopeKey'>
   >;
   communityStats?: Resolver<ResolversTypes['CommunityStats'], ParentType, ContextType>;
+  comp?: Resolver<Maybe<ResolversTypes['Comp']>, ParentType, ContextType, RequireFields<QueryCompArgs, 'compUuid'>>;
+  compSetup?: Resolver<
+    Maybe<ResolversTypes['CompSetup']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryCompSetupArgs, 'compUuid'>
+  >;
   consentRegion?: Resolver<ResolversTypes['ConsentRegion'], ParentType, ContextType>;
   contentAudience?: Resolver<
     ResolversTypes['PrivacyContentAudience'],
@@ -24634,6 +25541,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryGymBySlugArgs, 'slug'>
+  >;
+  gymComps?: Resolver<
+    Array<ResolversTypes['CompSummary']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymCompsArgs, 'gymUuid'>
   >;
   gymGradeCollectionOptions?: Resolver<
     ResolversTypes['GymGradeCollectionPage'],
@@ -27403,6 +28316,18 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   CommunityRoleAssignment?: CommunityRoleAssignmentResolvers<ContextType>;
   CommunitySetting?: CommunitySettingResolvers<ContextType>;
   CommunityStats?: CommunityStatsResolvers<ContextType>;
+  Comp?: CompResolvers<ContextType>;
+  CompCategory?: CompCategoryResolvers<ContextType>;
+  CompDivision?: CompDivisionResolvers<ContextType>;
+  CompEntrant?: CompEntrantResolvers<ContextType>;
+  CompJudge?: CompJudgeResolvers<ContextType>;
+  CompLadderImport?: CompLadderImportResolvers<ContextType>;
+  CompRevealedRung?: CompRevealedRungResolvers<ContextType>;
+  CompSetup?: CompSetupResolvers<ContextType>;
+  CompSetupCategory?: CompSetupCategoryResolvers<ContextType>;
+  CompSetupEntrant?: CompSetupEntrantResolvers<ContextType>;
+  CompSetupRung?: CompSetupRungResolvers<ContextType>;
+  CompSummary?: CompSummaryResolvers<ContextType>;
   ConnectedApp?: ConnectedAppResolvers<ContextType>;
   ConnectedApps?: ConnectedAppsResolvers<ContextType>;
   ConsentRegion?: ConsentRegionResolvers<ContextType>;
