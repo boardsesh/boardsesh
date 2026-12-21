@@ -251,7 +251,7 @@ describe('applyLogs — natural-key adoption', () => {
 
     await applyLogs(tx as unknown as TxArg, 'user-1', [remove, sameClimbLog('deleted')], new Map(), logSpy);
 
-    expect(calls.map((call) => call.kind)).toEqual(['update', 'deletedLookup']);
+    expect(calls.map((call) => call.kind)).toEqual(['update', 'deletedLookup', 'gradeCopy']);
     expect(recomputedKeys()).toEqual([{ climbUuid: 'other', angle: 50 }]);
     expect(logSpy).not.toHaveBeenCalled();
   });

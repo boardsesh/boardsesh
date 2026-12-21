@@ -155,13 +155,17 @@ function createDb(failPhase: 'ratings' | 'circuits' | 'none') {
       },
       update: (table: unknown) => {
         observe(table);
-        if (table === boardseshTicks) {
-          removedTicks();
-        }
         return {
-          set: () => ({
-            where: () => Object.assign(Promise.resolve(), { returning: () => Promise.resolve([{ id: BigInt(1) }]) }),
-          }),
+          set: (fields: Record<string, unknown>) => {
+            // Retiring a detached ID after a successful link is not a REMOVE.
+            if (table === boardseshTicks && fields.kilterId === null) {
+              removedTicks();
+            }
+            const rows = table === boardseshTicks ? [] : [{ id: BigInt(1) }];
+            return {
+              where: () => Object.assign(Promise.resolve(), { returning: () => Promise.resolve(rows) }),
+            };
+          },
         };
       },
       delete: (table: unknown) => {
