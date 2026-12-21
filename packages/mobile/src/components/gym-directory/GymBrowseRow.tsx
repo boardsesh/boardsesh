@@ -3,7 +3,9 @@
 // the list (`GymFinderCardScreen`). A gym row expands to its boards, a board
 // row makes that board active, and an expanded gym offers its page, its share
 // and, for the person a claim is for, "Claim this gym". Rows come from
-// `buildGymListRows` (gym-list-rows.ts).
+// `buildGymListRows` (gym-list-rows.ts). The list reads the cheap directory
+// fields; whatever needs the viewer (claim, edit, share) waits for the one
+// expanded gym's full record (`row.detail`).
 //
 // Every row is memoized and reads its own colours, so a list's `renderItem`
 // deps stay free of theme values. The rows carry no gutter: the panel's list
@@ -22,28 +24,28 @@ import { namedAccessibilityActions, onNamedAccessibilityAction } from '../../lib
 import { boardTypeLabel } from '../board-discovery/board-builder-labels';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing, borderRadius } from '../../theme/tokens';
-import type { GymListRow } from './gym-list-rows';
+import type { FinderGym, GymListRow } from './gym-list-rows';
 import { GymShareButton } from './GymShareButton';
 import { GymListingPill } from '../gym-page/GymListingPill';
-import { GymListEmptyRow, GymListSectionHeader } from './GymListTextRows';
+import { GymListEmptyRow, GymListErrorRow, GymListSectionHeader } from './GymListTextRows';
 
 export type GymBrowseRowHandlers = {
   /** Caption shown under an expanded gym that has no boards yet. */
   noBoardsLabel: string;
   /** Tap/expand a gym row — the screen toggles expansion, selects it, recenters the map. */
-  onPressGym: (gym: Gym) => void;
-  /** Tap a board (under a gym, or a standalone) — makes it active. */
+  onPressGym: (gym: FinderGym) => void;
+  /** Tap a board under a gym — makes it active. */
   onActivateBoard: (board: UserBoard) => void;
-  /** Edit a gym the viewer can edit — only shown on rows whose `gym.canEdit` is true. */
-  onEditGym: (gym: Gym) => void;
+  /** Edit a gym the viewer can edit — only on the expanded row, once its record says `canEdit`. */
+  onEditGym: (gym: FinderGym) => void;
   /** Edit a board the viewer can edit — only shown on rows whose `board.canEdit` is true. */
   onEditBoard: (board: UserBoard) => void;
-  /** Start an ownership claim — shown inside an EXPANDED gym row whose `gym.canClaim`
-   *  is true. Kept off collapsed rows (almost every signed-in viewer can claim almost
+  /** Start an ownership claim — shown inside an EXPANDED gym row whose record says
+   *  `canClaim`. Kept off collapsed rows (almost every signed-in viewer can claim almost
    *  any gym, so a per-row button would clutter the finder). */
   onClaimGym?: (gym: Gym) => void;
   /** Open the gym's own page — shown inside an EXPANDED gym row, under its boards. */
-  onOpenGym?: (gym: Gym) => void;
+  onOpenGym?: (gym: FinderGym) => void;
 };
 
 /** One row of the gym map's list, whatever its kind. */
@@ -63,12 +65,19 @@ export const GymBrowseRow = memo(function GymBrowseRow({
     case 'loading':
       return <ActivityIndicator style={styles.listSpinner} />;
     case 'empty':
+    case 'notice':
       return <GymListEmptyRow label={row.label} />;
+    case 'error':
+      return (
+        <GymListErrorRow title={row.title} detail={row.detail} retryLabel={row.retryLabel} onRetry={row.onRetry} />
+      );
     case 'gym':
       return (
         <GymRow
           gym={row.gym}
+          detail={row.detail}
           subtitle={row.subtitle}
+          distance={row.distance}
           expanded={row.expanded}
           selected={row.selected}
           boards={row.boards}
@@ -82,38 +91,32 @@ export const GymBrowseRow = memo(function GymBrowseRow({
           onOpenGym={onOpenGym}
         />
       );
-    case 'standalone':
-      return (
-        <StandaloneRow
-          board={row.board}
-          subtitle={row.subtitle}
-          selected={row.selected}
-          onActivateBoard={onActivateBoard}
-          onEditBoard={onEditBoard}
-        />
-      );
   }
 });
 
 type GymRowProps = {
-  gym: Gym;
-  subtitle: string;
+  gym: FinderGym;
+  detail: Gym | null;
+  subtitle: string | null;
+  distance: string | null;
   expanded: boolean;
   selected: boolean;
   boards: UserBoard[];
   boardsPending: boolean;
   noBoardsLabel: string;
-  onPressGym: (gym: Gym) => void;
+  onPressGym: (gym: FinderGym) => void;
   onActivateBoard: (board: UserBoard) => void;
-  onEditGym: (gym: Gym) => void;
+  onEditGym: (gym: FinderGym) => void;
   onEditBoard: (board: UserBoard) => void;
   onClaimGym?: (gym: Gym) => void;
-  onOpenGym?: (gym: Gym) => void;
+  onOpenGym?: (gym: FinderGym) => void;
 };
 
 const GymRow = memo(function GymRow({
   gym,
+  detail,
   subtitle,
+  distance,
   expanded,
   selected,
   boards,
@@ -130,7 +133,12 @@ const GymRow = memo(function GymRow({
   const { t } = useTranslation('boards');
   const handlePress = useCallback(() => onPressGym(gym), [onPressGym, gym]);
   const handleEdit = useCallback(() => onEditGym(gym), [onEditGym, gym]);
-  const handleClaim = useCallback(() => onClaimGym?.(gym), [onClaimGym, gym]);
+  const handleClaim = useCallback(() => {
+    if (detail) {
+      onClaimGym?.(detail);
+    }
+  }, [onClaimGym, detail]);
+  const canEdit = detail?.canEdit === true;
   const handleOpenGym = useCallback(() => onOpenGym?.(gym), [onOpenGym, gym]);
   const resolveGymRow = () => {
     if (expanded) {
@@ -151,7 +159,7 @@ const GymRow = memo(function GymRow({
     return null;
   };
   const resolveGymRow2 = () => {
-    if (expanded && gym.canClaim && gym.listingState !== 'RUN_BY_GYM' && onClaimGym) {
+    if (expanded && detail?.canClaim && gym.listingState !== 'RUN_BY_GYM' && onClaimGym) {
       return <ClaimRow onPress={handleClaim} label={t('mobile.gymClaim.claimAction')} />;
     }
     return null;
@@ -172,9 +180,9 @@ const GymRow = memo(function GymRow({
           onPress={handlePress}
           accessibilityState={{ expanded }}
           accessibilityActions={
-            gym.canEdit ? namedAccessibilityActions(EDIT_ACTION_NAME, t('mobile.gyms.editGym')) : undefined
+            canEdit ? namedAccessibilityActions(EDIT_ACTION_NAME, t('mobile.gyms.editGym')) : undefined
           }
-          onAccessibilityAction={gym.canEdit ? onNamedAccessibilityAction(EDIT_ACTION_NAME, handleEdit) : undefined}
+          onAccessibilityAction={canEdit ? onNamedAccessibilityAction(EDIT_ACTION_NAME, handleEdit) : undefined}
           style={[styles.gymRow, styles.gymHeadingMain]}
         >
           <Icon name="pin" size={20} color={selection.text} />
@@ -182,9 +190,11 @@ const GymRow = memo(function GymRow({
             <Text variant="headline" emphasized={selected}>
               {gym.name}
             </Text>
-            <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {subtitle}
-            </Text>
+            {subtitle ? (
+              <Text variant="subheadline" color={systemColors.secondaryLabel}>
+                {subtitle}
+              </Text>
+            ) : null}
             {gym.boardTypes.length > 0 ? (
               <Text variant="caption1" color={systemColors.secondaryLabel}>
                 {gym.boardTypes.map(formatBoardDisplayName).join(' · ')}
@@ -197,10 +207,15 @@ const GymRow = memo(function GymRow({
               </View>
             ) : null}
           </View>
-          {gym.canEdit ? <EditButton onPress={handleEdit} label={t('mobile.gyms.editGym')} /> : null}
+          {distance ? (
+            <Text variant="subheadline" color={systemColors.secondaryLabel} testID="gym-list-distance">
+              {distance}
+            </Text>
+          ) : null}
+          {canEdit ? <EditButton onPress={handleEdit} label={t('mobile.gyms.editGym')} /> : null}
           <Icon name={expanded ? 'minus' : 'add'} size={20} color={systemColors.tertiaryLabel} />
         </PressableSurface>
-        {expanded ? <GymShareButton gym={gym} /> : null}
+        {expanded && detail ? <GymShareButton gym={detail} /> : null}
       </View>
 
       {resolveGymRow()}
@@ -312,58 +327,6 @@ const BoardRow = memo(function BoardRow({
   );
 });
 
-const StandaloneRow = memo(function StandaloneRow({
-  board,
-  subtitle,
-  selected,
-  onActivateBoard,
-  onEditBoard,
-}: {
-  board: UserBoard;
-  subtitle: string;
-  selected: boolean;
-  onActivateBoard: (board: UserBoard) => void;
-  onEditBoard: (board: UserBoard) => void;
-}) {
-  const { systemColors, selection } = useTheme();
-  const { t } = useTranslation('boards');
-  const handlePress = useCallback(() => onActivateBoard(board), [onActivateBoard, board]);
-  const handleEdit = useCallback(() => onEditBoard(board), [onEditBoard, board]);
-  return (
-    <View
-      style={[
-        styles.gymBlock,
-        {
-          borderColor: selected ? selection.checkmark : systemColors.separator,
-          backgroundColor: selected ? selection.fill : undefined,
-        },
-      ]}
-    >
-      {selected ? <View style={[styles.selectedAccent, { backgroundColor: selection.checkmark }]} /> : null}
-      <PressableSurface
-        onPress={handlePress}
-        accessibilityActions={
-          board.canEdit ? namedAccessibilityActions(EDIT_ACTION_NAME, t('mobile.gyms.editBoard')) : undefined
-        }
-        onAccessibilityAction={board.canEdit ? onNamedAccessibilityAction(EDIT_ACTION_NAME, handleEdit) : undefined}
-        style={styles.standaloneRow}
-      >
-        <Icon name="boards" size={20} color={selection.text} />
-        <View style={styles.rowText}>
-          <Text variant="headline" emphasized={selected}>
-            {board.name}
-          </Text>
-          <Text variant="subheadline" color={systemColors.secondaryLabel}>
-            {subtitle}
-          </Text>
-        </View>
-        {board.canEdit ? <EditButton onPress={handleEdit} label={t('mobile.gyms.editBoard')} /> : null}
-        <Icon name="chevron.right" size={18} color={systemColors.tertiaryLabel} />
-      </PressableSurface>
-    </View>
-  );
-});
-
 const EDIT_ACTION_NAME = 'edit';
 
 /**
@@ -451,12 +414,6 @@ const styles = StyleSheet.create({
   },
   seeGymLabel: {
     flex: 1,
-  },
-  standaloneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    padding: spacing[3],
   },
   editButton: {
     padding: spacing[1],

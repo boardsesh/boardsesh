@@ -16,7 +16,11 @@ import { GymSearchField } from './GymSearchField';
 import { WallFinderFilterChips } from './WallFinderFilterChips';
 import type { GymFinder } from './use-gym-finder';
 
-/** The search field: a typed place relocates, anything else filters gyms by name. */
+/**
+ * The search field: gyms whose name matches come first, then towns. Enter takes
+ * the first row shown; with none, a postcode relocates and anything else
+ * filters gyms by name.
+ */
 export function GymFinderSearch({
   finder,
   onFocusChange,
@@ -32,6 +36,8 @@ export function GymFinderSearch({
       onChangeText={finder.onChangeSearchText}
       onSubmit={() => void finder.onSubmitSearch()}
       onSelectPlace={finder.onSelectPlace}
+      gymSuggestions={finder.gymSuggestions}
+      onSelectGym={finder.onSelectGym}
       onClear={finder.clearSearch}
       onFocusChange={onFocusChange}
     />

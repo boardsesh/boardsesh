@@ -1,6 +1,7 @@
 import { memo } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../Text';
+import { PressableSurface } from '../PressableSurface';
 import { useTheme } from '../../providers/theme-provider';
 import { applySectionCaption } from '../../theme/variants/variant-tokens';
 import { sectionHeaderText } from '../section-header-text';
@@ -40,6 +41,34 @@ export const GymListEmptyRow = memo(function GymListEmptyRow({ label }: { label:
   );
 });
 
+/** A failed lookup with nothing on screen: what happened, what to do, and Try again. */
+export const GymListErrorRow = memo(function GymListErrorRow({
+  title,
+  detail,
+  retryLabel,
+  onRetry,
+}: {
+  title: string;
+  detail: string;
+  retryLabel: string;
+  onRetry: () => void;
+}) {
+  const { systemColors } = useTheme();
+  return (
+    <View style={styles.error} accessibilityLiveRegion="polite" testID="gym-list-error">
+      <Text variant="headline">{title}</Text>
+      <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.errorDetail}>
+        {detail}
+      </Text>
+      <PressableSurface onPress={onRetry} accessibilityRole="button" hitSlop={8} style={styles.retry}>
+        <Text variant="subheadline" color={systemColors.accent}>
+          {retryLabel}
+        </Text>
+      </PressableSurface>
+    </View>
+  );
+});
+
 const styles = StyleSheet.create({
   sectionLabel: {
     marginBottom: spacing[1],
@@ -48,5 +77,19 @@ const styles = StyleSheet.create({
   empty: {
     marginTop: spacing[4],
     textAlign: 'center',
+  },
+  error: {
+    alignItems: 'center',
+    marginTop: spacing[4],
+  },
+  errorDetail: {
+    marginTop: spacing[1],
+    textAlign: 'center',
+  },
+  retry: {
+    marginTop: spacing[2],
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing[3],
   },
 });

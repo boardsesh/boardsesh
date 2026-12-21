@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { useState } from 'react';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { placeSuggestionLabel } from '@boardsesh/gym-filters';
+import type { GymFinderGym } from '@boardsesh/graphql/operations';
+import type { GymSuggestion } from '../use-gym-name-suggestions';
 
 const request = vi.hoisted(() => vi.fn());
 const onSubmit = vi.hoisted(() => vi.fn());
@@ -227,5 +229,50 @@ describe('browser gym search, towns listed by the screen', () => {
     expect(onSelect).not.toHaveBeenCalled();
     expect(onSubmit).toHaveBeenCalledOnce();
     expect(onSuggestions).toHaveBeenLastCalledWith([]);
+  });
+});
+
+describe('browser gym search on the gym map: gyms above towns', () => {
+  const EUSTON_WALL = { uuid: 'g-euston', name: 'EustonWall Climbing Centre' } as GymFinderGym;
+  const onSelectGym = vi.fn();
+
+  function MapHarness({ gyms }: { gyms: readonly GymSuggestion[] }) {
+    const [text, setText] = useState('');
+    return (
+      <GymSearchField
+        text={text}
+        hasSelectedPlace={false}
+        isGeocoding={false}
+        onChangeText={setText}
+        onSelectPlace={onSelect}
+        gymSuggestions={gyms}
+        onSelectGym={onSelectGym}
+        onSubmit={onSubmit}
+        onClear={vi.fn()}
+      />
+    );
+  }
+
+  it('lists the gym first and opens it on Enter with nothing highlighted', async () => {
+    const screen = render(<MapHarness gyms={[{ gym: EUSTON_WALL, detail: 'London · 2.3 km' }]} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Atlanta' } });
+    await lookupCity();
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'EustonWall Climbing Centre · London · 2.3 km',
+      'Atlanta, Georgia, United States',
+    ]);
+    fireEvent.submit(screen.getByRole('search'));
+    expect(onSelectGym).toHaveBeenCalledWith(EUSTON_WALL);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('opens the first town on Enter when no gym matches', async () => {
+    const screen = render(<MapHarness gyms={[]} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Atlanta' } });
+    await lookupCity();
+    fireEvent.submit(screen.getByRole('search'));
+    expect(onSelect).toHaveBeenCalledWith(ATLANTA);
+    expect(onSubmit).not.toHaveBeenCalled();
   });
 });

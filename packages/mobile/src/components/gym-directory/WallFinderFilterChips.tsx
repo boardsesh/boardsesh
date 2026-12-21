@@ -1,10 +1,11 @@
 import { Pressable } from 'react-native';
 import { PressableSurface } from '../PressableSurface';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useTranslation } from 'react-i18next';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
+import { isCatalogueBoardType } from '@boardsesh/board-constants';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
 import { spacing } from '../../theme/tokens';
@@ -112,7 +113,10 @@ export function WallFinderFilterChips({
 }: WallFinderFilterChipsProps) {
   const { t } = useTranslation('common');
   const { systemColors } = useTheme();
-  const availableBoardTypes = useAvailableCatalogBoards();
+  // Gyms list catalogue boards only: a spray wall is one climber's own wall, so
+  // it never gets a chip here (the web directory leaves it out the same way).
+  const catalogBoards = useAvailableCatalogBoards();
+  const availableBoardTypes = useMemo(() => catalogBoards.filter(isCatalogueBoardType), [catalogBoards]);
 
   const hasActive =
     multiBoardTypeOnly || selected.length > 0 || selectedLayoutIds.length > 0 || selectedSizeIds.length > 0;

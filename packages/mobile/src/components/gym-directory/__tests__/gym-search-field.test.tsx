@@ -7,6 +7,8 @@ import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, useState, type ReactNode } from 'react';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { placeSuggestionLabel } from '@boardsesh/gym-filters';
+import type { GymFinderGym } from '@boardsesh/graphql/operations';
+import type { GymSuggestion } from '../use-gym-name-suggestions';
 
 type Children = { children?: ReactNode; testID?: string };
 
@@ -222,5 +224,65 @@ describe('native gym search, towns listed by the screen', () => {
     await typeTown(screen);
     fireEvent.keyDown(screen.getByTestId('gym-search-input'), { key: 'Enter' });
     expect(onSuggestions).toHaveBeenLastCalledWith([]);
+  });
+});
+
+describe('native gym search on the gym map: gyms above towns', () => {
+  const EUSTON_WALL = { uuid: 'g-euston', name: 'EustonWall Climbing Centre' } as GymFinderGym;
+  const onSelectGym = vi.fn();
+  const onSubmit = vi.fn();
+
+  function MapHarness({ gyms }: { gyms: readonly GymSuggestion[] }) {
+    const [text, setText] = useState('');
+    return (
+      <GymSearchField
+        text={text}
+        hasSelectedPlace={false}
+        isGeocoding={false}
+        onChangeText={setText}
+        onSelectPlace={onSelect}
+        gymSuggestions={gyms}
+        onSelectGym={onSelectGym}
+        onSubmit={onSubmit}
+        onClear={vi.fn()}
+      />
+    );
+  }
+
+  it('lists the matching gym first, then the towns', async () => {
+    const screen = render(<MapHarness gyms={[{ gym: EUSTON_WALL, detail: 'London · 2.3 km' }]} />);
+    await typeTown(screen);
+    const rows = [...screen.getByTestId('gym-search-places').querySelectorAll('button')].map(
+      (button) => button.dataset.testid,
+    );
+    expect(rows).toEqual([`gym-search-gym-${EUSTON_WALL.uuid}`, `gym-search-place-${AMSTERDAM.id}`]);
+    fireEvent.click(screen.getByTestId(`gym-search-gym-${EUSTON_WALL.uuid}`));
+    expect(onSelectGym).toHaveBeenCalledWith(EUSTON_WALL);
+  });
+
+  it('opens row 1 on Enter: the gym before any town', async () => {
+    const screen = render(<MapHarness gyms={[{ gym: EUSTON_WALL, detail: null }]} />);
+    await typeTown(screen);
+    fireEvent.keyDown(screen.getByTestId('gym-search-input'), { key: 'Enter' });
+    expect(onSelectGym).toHaveBeenCalledWith(EUSTON_WALL);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('opens the first town on Enter when no gym matches', async () => {
+    const screen = render(<MapHarness gyms={[]} />);
+    await typeTown(screen);
+    fireEvent.keyDown(screen.getByTestId('gym-search-input'), { key: 'Enter' });
+    expect(onSelect).toHaveBeenCalledWith(AMSTERDAM);
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('submits the text on Enter when nothing is shown', () => {
+    const screen = render(<MapHarness gyms={[]} />);
+    fireEvent.focus(screen.getByTestId('gym-search-input'));
+    fireEvent.change(screen.getByTestId('gym-search-input'), { target: { value: 'N1 9' } });
+    fireEvent.keyDown(screen.getByTestId('gym-search-input'), { key: 'Enter' });
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSelectGym).not.toHaveBeenCalled();
   });
 });

@@ -25,10 +25,11 @@ import { createElement, useEffect, useImperativeHandle, type ReactNode, type Ref
 import type { Gym, PlaceSuggestion, UserBoard } from '@boardsesh/shared-schema';
 import type { Coords } from '../../../src/lib/use-device-location';
 import type { WallFinderFilterChipsProps } from '../../../src/components/gym-directory/WallFinderFilterChips';
-import type { useNearbyBoards, useNearbyGyms } from '../../../src/lib/graphql/hooks';
+import type { GymFinderGym } from '@boardsesh/graphql/operations';
+import type { useGymFinderGyms } from '../../../src/lib/graphql/hooks/gym-finder';
 
 type DiscoveryQuery = {
-  data: { gyms: Gym[]; boards: UserBoard[] } | undefined;
+  data: { gyms: Gym[]; totalCount?: number } | undefined;
   isLoading: boolean;
   isFetching: boolean;
   isError: boolean;
@@ -44,8 +45,7 @@ const routerMock = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), dismissTo: 
 const bindMock = vi.hoisted(() => vi.fn((): Promise<void> => Promise.resolve()));
 const trackSelectionMock = vi.hoisted(() => vi.fn((): Promise<void> => Promise.resolve()));
 const refetchGyms = vi.hoisted(() => vi.fn());
-const refetchBoards = vi.hoisted(() => vi.fn());
-const queryMocks = vi.hoisted(() => ({ gyms: vi.fn(), boards: vi.fn() }));
+const queryMocks = vi.hoisted(() => ({ gyms: vi.fn() }));
 const geocodeMock = vi.hoisted(() => vi.fn<(text: string) => Promise<Coords | null>>());
 const locationMocks = vi.hoisted(() => ({
   request: vi.fn(async () => 'granted' as const),
@@ -83,15 +83,16 @@ const captured = vi.hoisted(() => ({
   chips: null as WallFinderFilterChipsProps | null,
   coords: undefined as Coords | undefined,
   gymsQuery: null as DiscoveryQuery | null,
-  boardsQuery: null as DiscoveryQuery | null,
-  standaloneBoards: [] as UserBoard[],
   gyms: [] as Gym[],
   locationPrompt: undefined as ReactNode,
   onSelectPlace: null as ((place: PlaceSuggestion) => void) | null,
+  onSelectGym: null as ((gym: GymFinderGym) => void) | null | undefined,
   rowArgs: null as {
     expandedGymUuid: string | null;
-    expandedGymRoster?: UserBoard[];
-    expandedGymRosterPending?: boolean;
+    expandedGymBoards?: UserBoard[];
+    expandedGymBoardsPending?: boolean;
+    loadFailed?: boolean;
+    truncatedTotal?: number | null;
   } | null,
   rosterQuery: { data: undefined, isPending: false, isError: false } as {
     data: UserBoard[] | undefined;
@@ -174,20 +175,21 @@ vi.mock('../../../src/components/gym-directory/GymBrowseRow', () => ({
     return null;
   },
 }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
+}));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-vi.mock('../../../src/lib/graphql/hooks', () => ({
-  useNearbyGyms: (...args: Parameters<typeof useNearbyGyms>) => {
+vi.mock('../../../src/lib/graphql/hooks', () => ({ useGym: () => ({ data: undefined }) }));
+vi.mock('../../../src/lib/graphql/hooks/gym-finder', () => ({
+  useGymFinderGyms: (...args: Parameters<typeof useGymFinderGyms>) => {
     queryMocks.gyms(...args);
     return { ...captured.gymsQuery, refetch: refetchGyms };
   },
-  useNearbyBoards: (...args: Parameters<typeof useNearbyBoards>) => {
-    queryMocks.boards(...args);
-    return { ...captured.boardsQuery, refetch: refetchBoards };
-  },
+  useGymFinderNameMatches: () => ({ data: undefined }),
 }));
+vi.mock('expo-localization', () => ({ getLocales: () => [] }));
 vi.mock('../../../src/lib/graphql/hooks/use-gym-boards', () => ({
   useGymBoards: (gymUuid: string | null) => {
     captured.rosterGymUuids.push(gymUuid);
@@ -317,6 +319,7 @@ vi.mock('../../../src/components/gym-directory/GymSearchField', async (importOri
       props: import('../../../src/components/gym-directory/GymSearchField.types').GymSearchFieldProps,
     ) => {
       captured.onSelectPlace = props.onSelectPlace;
+      captured.onSelectGym = props.onSelectGym;
       return createElement(original.GymSearchField, props);
     },
   };
@@ -333,12 +336,10 @@ vi.mock('../../../src/components/gym-directory/gym-list-rows', async (importOrig
   ...(await importOriginal<typeof import('../../../src/components/gym-directory/gym-list-rows')>()),
   buildGymListRows: (props: {
     gyms: Gym[];
-    standaloneBoards: UserBoard[];
     expandedGymUuid: string | null;
-    expandedGymRoster?: UserBoard[];
-    expandedGymRosterPending?: boolean;
+    expandedGymBoards?: UserBoard[];
+    expandedGymBoardsPending?: boolean;
   }) => {
-    captured.standaloneBoards = props.standaloneBoards;
     captured.gyms = props.gyms;
     captured.rowArgs = props;
     return [];
@@ -378,10 +379,10 @@ beforeEach(() => {
   captured.onPressGym = null;
   captured.chips = null;
   captured.coords = undefined;
-  captured.standaloneBoards = [];
   captured.gyms = [];
   captured.locationPrompt = undefined;
   captured.onSelectPlace = null;
+  captured.onSelectGym = null;
   captured.rowArgs = null;
   captured.rosterQuery = { data: undefined, isPending: false, isError: false };
   captured.rosterGymUuids = [];
@@ -390,7 +391,6 @@ beforeEach(() => {
   captured.cardList = null;
   captured.browseRow = null;
   captured.gymsQuery = idleQuery();
-  captured.boardsQuery = idleQuery();
 });
 
 afterEach(() => {
@@ -573,10 +573,9 @@ describe('discovery search integration', () => {
             name: 'Central Rock Gym Atlanta Bouldering',
             latitude: null,
             longitude: null,
-            boardTypes: [],
+            boardSummaries: [],
           } as unknown as Gym,
         ],
-        boards: [],
       },
     };
     const screen = render(createElement(GymDiscovery));
@@ -588,7 +587,7 @@ describe('discovery search integration', () => {
     expect(captured.mapAvailable).toBe(false);
     expect(screen.getByText('Central Rock Gym Atlanta Bouldering')).toBeTruthy();
     expect(queryMocks.gyms.mock.lastCall?.[0]).toBeNull();
-    expect(queryMocks.gyms.mock.lastCall?.[2]).toBe('atlanta bouldering');
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBe('atlanta bouldering');
   });
 
   it('uses selected city coordinates without a name filter and preserves board chips', () => {
@@ -607,44 +606,11 @@ describe('discovery search integration', () => {
     };
     act(() => captured.onSelectPlace?.(place));
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual({ latitude: 33.749, longitude: -84.388 });
-    expect(queryMocks.gyms.mock.lastCall?.[2]).toBeUndefined();
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBeUndefined();
     expect(captured.chips?.selected).toEqual(['kilter']);
     expect(captured.locationPrompt).toBeUndefined();
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(queryMocks.gyms.mock.lastCall?.[2]).toBeUndefined();
-  });
-
-  it('drops retained standalone boards when a city is replaced with a global name search', () => {
-    platform.OS = 'web';
-    captured.coords = undefined;
-    captured.boardsQuery = {
-      ...idleQuery(),
-      isSuccess: true,
-      data: {
-        gyms: [],
-        boards: [
-          { uuid: 'old-board', name: 'Old city board', gymUuid: null, latitude: 33.7, longitude: -84.3 } as UserBoard,
-        ],
-      },
-    };
-    const screen = render(createElement(GymDiscovery));
-    act(() =>
-      captured.onSelectPlace?.({
-        id: 4180439,
-        name: 'Atlanta',
-        region: 'Georgia',
-        country: 'United States',
-        countryCode: 'US',
-        latitude: 33.749,
-        longitude: -84.388,
-      }),
-    );
-    expect(captured.standaloneBoards).toHaveLength(1);
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'atlanta bouldering' } });
-    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    act(() => vi.advanceTimersByTime(500));
-    expect(queryMocks.gyms.mock.lastCall?.[0]).toBeNull();
-    expect(captured.standaloneBoards).toEqual([]);
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBeUndefined();
   });
 
   it('clears a town picked from the native suggestions once its label is edited', () => {
@@ -664,7 +630,7 @@ describe('discovery search integration', () => {
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual({ latitude: 33.749, longitude: -84.388 });
     // Submitting the picked label again is not a gym-name search.
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(queryMocks.gyms.mock.lastCall?.[2]).toBeUndefined();
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBeUndefined();
 
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Atlant' } });
     act(() => {
@@ -762,7 +728,7 @@ describe('discovery search integration', () => {
       }),
     );
     const screen = render(createElement(GymDiscovery));
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Paris' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '75001' } });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
     act(() => captured.chips?.onToggle('kilter'));
     await act(async () => {
@@ -770,7 +736,7 @@ describe('discovery search integration', () => {
     });
     act(() => vi.advanceTimersByTime(500));
     expect(captured.chips?.selected).toEqual(['kilter']);
-    expect(queryMocks.gyms.mock.lastCall?.[3]).toEqual(['kilter']);
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.boardTypes).toEqual(['kilter']);
   });
 
   it('discards a geocode response after clearing the search', async () => {
@@ -781,9 +747,9 @@ describe('discovery search integration', () => {
       }),
     );
     const screen = render(createElement(GymDiscovery));
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Paris' } });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '75001' } });
     fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
-    expect(geocodeMock).toHaveBeenCalledWith('Paris');
+    expect(geocodeMock).toHaveBeenCalledWith('75001');
     fireEvent.click(screen.getByRole('button', { name: 'mobile.gyms.clearSearch' }));
     await act(async () => {
       resolveGeocode({ latitude: 48.86, longitude: 2.35 });
@@ -793,8 +759,27 @@ describe('discovery search integration', () => {
     });
     expect(screen.getByRole('textbox')).toHaveProperty('value', '');
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual(madrid);
-    expect(queryMocks.boards.mock.lastCall?.[0]).toEqual(madrid);
-    expect(distinctQueries(queryMocks.boards)).toHaveLength(1);
+  });
+
+  it('filters gyms by a typed name on Enter, never sending it to the geocoder', () => {
+    const screen = render(createElement(GymDiscovery));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Euston' } });
+    fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' });
+    act(() => vi.advanceTimersByTime(500));
+    expect(geocodeMock).not.toHaveBeenCalled();
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBe('Euston');
+  });
+
+  it('opens a gym picked from the suggestions on the map, or its page without a pin', () => {
+    render(createElement(GymDiscovery));
+    const euston = { uuid: 'gym-euston', name: 'EustonWall', latitude: 51.5265, longitude: -0.1387 };
+    act(() => captured.onSelectGym?.(euston as GymFinderGym));
+    act(() => vi.advanceTimersByTime(500));
+    expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual({ latitude: 51.5265, longitude: -0.1387 });
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBeUndefined();
+    expect(captured.rowArgs?.expandedGymUuid).toBe('gym-euston');
+    act(() => captured.onSelectGym?.({ uuid: 'gym-nopin', name: 'Garage' } as GymFinderGym));
+    expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/[gym]', params: { gym: 'gym-nopin' } });
   });
 
   it('commits rapid chips and a pan together after the final 500 ms', () => {
@@ -812,22 +797,12 @@ describe('discovery search integration', () => {
       vi.advanceTimersByTime(499);
     });
     expect(distinctQueries(queryMocks.gyms)).toHaveLength(1);
-    expect(distinctQueries(queryMocks.boards)).toHaveLength(1);
     act(() => {
       vi.advanceTimersByTime(1);
     });
     expect(distinctQueries(queryMocks.gyms)).toHaveLength(2);
-    expect(distinctQueries(queryMocks.boards)).toHaveLength(2);
-    expect(queryMocks.gyms).toHaveBeenLastCalledWith(
-      panned,
-      50,
-      undefined,
-      ['tension'],
-      undefined,
-      undefined,
-      undefined,
-    );
-    expect(queryMocks.boards).toHaveBeenLastCalledWith(panned, 50, undefined, 50, ['tension'], undefined, undefined);
+    expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual(panned);
+    expect(queryMocks.gyms.mock.lastCall?.[1]?.boardTypes).toEqual(['tension']);
     expect(screen.queryByText('mobile.gyms.updating')).toBeNull();
   });
 
@@ -844,38 +819,38 @@ describe('discovery search integration', () => {
       vi.advanceTimersByTime(500);
     });
     expect(distinctQueries(queryMocks.gyms)).toHaveLength(1);
-    expect(distinctQueries(queryMocks.boards)).toHaveLength(1);
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual(madrid);
   });
 
-  it('shows updating during recovery, then retries both queries after terminal failure', () => {
-    captured.boardsQuery = { ...idleQuery(), isFetching: true };
+  it('shows updating during recovery, then retries the gym search after terminal failure', () => {
+    const crux = { uuid: 'gym-1', name: 'Crux', boardSummaries: [] } as unknown as Gym;
+    captured.gymsQuery = { ...idleQuery(), isSuccess: true, data: { gyms: [crux] } };
     const screen = render(createElement(GymDiscovery));
+    captured.gymsQuery = { ...idleQuery(), isFetching: true };
+    screen.rerender(createElement(GymDiscovery));
     expect(screen.getByText('mobile.gyms.updating')).toBeTruthy();
     expect(screen.queryByText('mobile.gyms.retry')).toBeNull();
-    captured.boardsQuery = { ...idleQuery(), isError: true };
+    captured.gymsQuery = { ...idleQuery(), isError: true };
     screen.rerender(createElement(GymDiscovery));
     expect(screen.queryByText('mobile.gyms.updating')).toBeNull();
     expect(screen.getByText('mobile.gyms.refreshFailed')).toBeTruthy();
+    expect(captured.rowArgs?.loadFailed).toBe(true);
     fireEvent.click(screen.getByText('mobile.gyms.retry'));
     expect(refetchGyms).toHaveBeenCalledTimes(1);
-    expect(refetchBoards).toHaveBeenCalledTimes(1);
   });
 
-  it('retains visible boards on a failed refresh and replaces them after an empty success', () => {
-    const standalone = { ...GYM_WALL, gymUuid: null, latitude: madrid.latitude, longitude: madrid.longitude };
-    captured.boardsQuery = { ...idleQuery(), isSuccess: true, data: { gyms: [], boards: [standalone] } };
+  it('hands a failure with no gyms to the list, which says so, instead of the pill', () => {
+    captured.gymsQuery = { ...idleQuery(), isError: true };
     const screen = render(createElement(GymDiscovery));
-    expect(captured.standaloneBoards).toEqual([standalone]);
-    captured.boardsQuery = { ...idleQuery(), isFetching: true };
-    screen.rerender(createElement(GymDiscovery));
-    expect(captured.standaloneBoards).toEqual([standalone]);
-    captured.boardsQuery = { ...idleQuery(), isError: true };
-    screen.rerender(createElement(GymDiscovery));
-    expect(captured.standaloneBoards).toEqual([standalone]);
-    captured.boardsQuery = { ...idleQuery(), isSuccess: true, data: { gyms: [], boards: [] } };
-    screen.rerender(createElement(GymDiscovery));
-    expect(captured.standaloneBoards).toEqual([]);
+    expect(captured.rowArgs?.loadFailed).toBe(true);
+    expect(screen.queryByText('mobile.gyms.refreshFailed')).toBeNull();
+  });
+
+  it('passes the total on when more gyms matched than the closest 50 shown', () => {
+    const crux = { uuid: 'gym-1', name: 'Crux', boardSummaries: [] } as unknown as Gym;
+    captured.gymsQuery = { ...idleQuery(), isSuccess: true, data: { gyms: [crux], totalCount: 120 } };
+    render(createElement(GymDiscovery));
+    expect(captured.rowArgs?.truncatedTotal).toBe(120);
   });
 
   it('fetches the expanded gym roster and narrows it by the board-type chip', () => {
@@ -885,13 +860,13 @@ describe('discovery search integration', () => {
     const screen = render(createElement(GymDiscovery));
     act(() => captured.onPressGym?.({ uuid: 'gym-1', name: 'Crux' } as unknown as Gym));
     expect(captured.rosterGymUuids.at(-1)).toBe('gym-1');
-    expect(captured.rowArgs?.expandedGymRoster?.map((board) => board.uuid)).toEqual(['k', 't']);
+    expect(captured.rowArgs?.expandedGymBoards?.map((board) => board.uuid)).toEqual(['k', 't']);
     vi.useFakeTimers();
     act(() => captured.chips?.onToggle('tension'));
     act(() => {
       vi.advanceTimersByTime(500);
     });
-    expect(captured.rowArgs?.expandedGymRoster?.map((board) => board.uuid)).toEqual(['t']);
+    expect(captured.rowArgs?.expandedGymBoards?.map((board) => board.uuid)).toEqual(['t']);
     screen.unmount();
   });
 
@@ -899,13 +874,13 @@ describe('discovery search integration', () => {
     captured.rosterQuery = { data: undefined, isPending: true, isError: false };
     render(createElement(GymDiscovery));
     act(() => captured.onPressGym?.({ uuid: 'gym-1', name: 'Crux' } as unknown as Gym));
-    expect(captured.rowArgs?.expandedGymRosterPending).toBe(true);
+    expect(captured.rowArgs?.expandedGymBoardsPending).toBe(true);
     captured.rosterQuery = { data: undefined, isPending: false, isError: true };
     act(() => captured.onPressGym?.({ uuid: 'gym-2', name: 'Other' } as unknown as Gym));
-    expect(captured.rowArgs?.expandedGymRosterPending).toBe(false);
+    expect(captured.rowArgs?.expandedGymBoardsPending).toBe(false);
     captured.rosterQuery = { data: [], isPending: false, isError: false };
     act(() => captured.onPressGym?.({ uuid: 'gym-3', name: 'Third' } as unknown as Gym));
-    expect(captured.rowArgs?.expandedGymRosterPending).toBe(false);
+    expect(captured.rowArgs?.expandedGymBoardsPending).toBe(false);
   });
 });
 
