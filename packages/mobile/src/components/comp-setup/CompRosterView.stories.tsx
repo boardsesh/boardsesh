@@ -10,8 +10,8 @@ import { CompRosterView, type RosterPermissions } from './CompRosterView';
 const noop = () => {};
 
 const DIVISION_NAMES = new Map(STORY_COMP_CATEGORY.divisions.map((division) => [division.uuid, division.name]));
-const HOST: RosterPermissions = { canCheckIn: true, canEdit: true, canRemove: true };
-const JUDGE: RosterPermissions = { canCheckIn: true, canEdit: false, canRemove: false };
+const HOST: RosterPermissions = { canCheckIn: true, canEdit: true, canRemove: true, canShowClaimCode: true };
+const JUDGE: RosterPermissions = { canCheckIn: true, canEdit: false, canRemove: false, canShowClaimCode: true };
 
 function Roster({ permissions, empty = false }: { permissions: RosterPermissions; empty?: boolean }) {
   const { systemColors } = useTheme();

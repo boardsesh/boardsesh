@@ -242,7 +242,21 @@
     "removeBody": "El orden de salida se cierra detrás de esa persona.",
     "shuffleTitle": "¿Mezclar el orden de salida?",
     "shuffleBody": "Cada escalador recibe un nuevo puesto en el orden.",
-    "shuffleConfirm": "Mezclar"
+    "shuffleConfirm": "Mezclar",
+    "showClaimCode": "Mostrar código para vincular"
+  },
+  "claimCode": {
+    "title": "Código para vincular",
+    "qrLabel": "Código para vincular de {{name}}",
+    "body": "Que inicie sesión en Boardsesh y escanee esto con la cámara de su móvil. Los jueces registran sus bloques de la competición, que aparecen en su logbook.",
+    "making": "Creando un código",
+    "minutesLeft_one": "Vale {{count}} minuto más",
+    "minutesLeft_other": "Vale {{count}} minutos más",
+    "expired": "Este código ha caducado. Toca «Código nuevo» para crear otro.",
+    "newCode": "Código nuevo",
+    "failed": "No se pudo crear el código. Revisa la conexión y toca «Inténtalo de nuevo».",
+    "retry": "Inténtalo de nuevo",
+    "linked": "La inscripción de {{name}} ya está vinculada a una cuenta. Sus bloques de la competición van a su logbook."
   },
   "entrant": {
     "title": "Escalador",

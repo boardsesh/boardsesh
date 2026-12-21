@@ -156,15 +156,25 @@ Results come from the board's snapshot, which the server sends for 12 hours afte
 
 Leave sits on the climber's card until their category starts, behind a confirm. Errors are read from the GraphQL code, never the message (`comp-entry-errors.ts`): `CONFLICT` on a join is "already entered" when the climber's entries show it and "not taking entries" otherwise.
 
+### Showing a claim code
+
+A host or judge opens a climber's ⋯ on the roster and picks "Show claim code". It is offered for every entry without an account (`hasAccount` false in the staff view), withdrawn ones too, before, during and after the comp, until the comp is cancelled (`rosterPermissions` in `CompRosterView.tsx`). The judge pad has no such action: its live snapshot is the public shape, which never carries `hasAccount`.
+
+The sheet (`CompClaimCodeSheet.tsx`) makes a code as it opens and shows its QR, the climber's name, what scanning does, and the minutes the code still works. The minutes count from when the request left the phone, using the lifetime the code itself carries (`exp` minus `iat`), so a phone with a wrong clock still counts right (`comp-claim-code.ts`). Once the code runs out the QR goes and the top bar's trailing action is New code; when the request failed it is Try again. Close leads the top bar, and nothing in the body is a button. A `CONFLICT` reads as "linked to an account". The roster has no live feed, so the sheet reads it again as it closes, and the menu stops offering a code to a climber who just claimed.
+
+The QR is drawn with `react-native-qrcode-svg`, the same library as the session invite and share-app sheets.
+
 ### Claim links
 
-The judge's QR code (slice 6) opens:
+The claim code's QR opens:
 
 ```
 com.boardsesh.app://comps/claim?token=<claim code>&comp=<comp uuid>
 ```
 
 `buildCompClaimLink` builds it; the route is `/comps/claim`. `comp` is optional. The server answers `CONFLICT` both for an entry linked to another account and for a climber who already has an entry in that category; with `comp`, the app tells them apart from the public roster and the climber's own entries, and without it shows one message that covers both. The screen's states: linking, done (with "See the comp"), expired, already claimed, already entered, not available, comps off, signed out (with Sign in) and no connection (with Try again).
+
+Signed out, the app never draws that screen today: `AuthProvider` sends every signed-out route outside `/auth` to `/auth/login` (the browser app's signed-out exceptions in `read-only-routes.ts` do not include `/comps/claim`), and a sign-in on native lands on the app's entry with no way back (`?next=` is web only). The claim code is lost, so the sheet asks the climber to sign in first and then scan; a climber who scanned first scans again. The screen's signed-out state is a fallback nothing reaches yet. The link uses the app's scheme, so a phone without the app installed cannot open it.
 
 ### The iPad wall display
 

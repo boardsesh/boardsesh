@@ -79,11 +79,11 @@ vi.mock('../../ArtRow', () => ({
   }) => createElement('li', { 'data-testid': testID }, title, status, accessory),
 }));
 
-import { CompRosterView, sortByRunningOrder, type RosterPermissions } from '../CompRosterView';
+import { CompRosterView, rosterPermissions, sortByRunningOrder, type RosterPermissions } from '../CompRosterView';
 
 const DIVISIONS = new Map(STORY_COMP_CATEGORY.divisions.map((division) => [division.uuid, division.name]));
-const HOST: RosterPermissions = { canCheckIn: true, canEdit: true, canRemove: true };
-const JUDGE: RosterPermissions = { canCheckIn: true, canEdit: false, canRemove: false };
+const HOST: RosterPermissions = { canCheckIn: true, canEdit: true, canRemove: true, canShowClaimCode: false };
+const JUDGE: RosterPermissions = { canCheckIn: true, canEdit: false, canRemove: false, canShowClaimCode: false };
 
 function renderRoster(permissions: RosterPermissions, entrants: CompSetupEntrant[] = STORY_COMP_CATEGORY.entrants) {
   const onAction = vi.fn();
@@ -162,5 +162,83 @@ describe('CompRosterView', () => {
   it('shows the empty state with no climbers', () => {
     renderRoster(HOST, []);
     expect(screen.getByText('roster.emptyTitle')).toBeTruthy();
+  });
+});
+
+describe('the claim code on the roster', () => {
+  const STAFF_AFTER_THE_COMP: RosterPermissions = {
+    canCheckIn: false,
+    canEdit: false,
+    canRemove: false,
+    canShowClaimCode: true,
+  };
+
+  it('offers a judge the claim code for a climber with no account, after the status changes', () => {
+    renderRoster({ ...JUDGE, canShowClaimCode: true });
+    expect(menuLabels('story-entrant-2')).toEqual(['roster.checkIn', 'roster.noShow', 'roster.showClaimCode']);
+  });
+
+  it('offers no claim code once the entry has an account', () => {
+    renderRoster({ ...HOST, canShowClaimCode: true });
+    // Ana (the fifth) claimed hers.
+    expect(menuLabels('story-entrant-5')).not.toContain('roster.showClaimCode');
+  });
+
+  it('still offers it after the category is over, for a late claim, and for a climber who withdrew', () => {
+    const withdrawn = STORY_COMP_CATEGORY.entrants.map((entrant) =>
+      entrant.uuid === 'story-entrant-2' ? { ...entrant, status: 'withdrawn' as const } : entrant,
+    );
+    renderRoster(STAFF_AFTER_THE_COMP, withdrawn);
+    expect(menuLabels('story-entrant-2')).toEqual(['roster.showClaimCode']);
+  });
+
+  it('hands the claim code action and climber to the screen', () => {
+    const onAction = renderRoster(STAFF_AFTER_THE_COMP);
+    const row = screen.getByTestId('comp-roster-entrant-story-entrant-3');
+    fireEvent.click(within(row).getByRole('button', { name: 'roster.showClaimCode' }));
+    expect(onAction).toHaveBeenCalledWith(expect.objectContaining({ uuid: 'story-entrant-3' }), 'claimCode');
+  });
+});
+
+describe('rosterPermissions', () => {
+  const live = { status: 'live' as const };
+  const finished = { status: 'finished' as const };
+
+  it('lets hosts and judges show a claim code before, during and after the category', () => {
+    for (const role of ['host', 'judge'] as const) {
+      expect(rosterPermissions(role, true, live).canShowClaimCode).toBe(true);
+      expect(rosterPermissions(role, true, finished).canShowClaimCode).toBe(true);
+    }
+  });
+
+  it('gives no one else a claim code, or any other roster action', () => {
+    for (const role of [null, undefined]) {
+      expect(rosterPermissions(role, true, live)).toEqual({
+        canCheckIn: false,
+        canEdit: false,
+        canRemove: false,
+        canShowClaimCode: false,
+      });
+    }
+  });
+
+  it('shows no claim code once the comp is cancelled', () => {
+    expect(rosterPermissions('host', false, live).canShowClaimCode).toBe(false);
+  });
+
+  it('keeps check-in open to judges and editing to hosts while the roster is open', () => {
+    expect(rosterPermissions('judge', true, live)).toEqual({
+      canCheckIn: true,
+      canEdit: false,
+      canRemove: false,
+      canShowClaimCode: true,
+    });
+    expect(rosterPermissions('host', true, { status: 'draft' })).toEqual({
+      canCheckIn: true,
+      canEdit: true,
+      canRemove: true,
+      canShowClaimCode: true,
+    });
+    expect(rosterPermissions('host', true, finished)).toMatchObject({ canCheckIn: false, canEdit: false });
   });
 });

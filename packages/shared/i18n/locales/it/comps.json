@@ -242,7 +242,21 @@
     "removeBody": "L'ordine di partenza si richiude dietro di lui.",
     "shuffleTitle": "Mescolare l'ordine di partenza?",
     "shuffleBody": "Ogni climber riceve un nuovo posto nell'ordine.",
-    "shuffleConfirm": "Mescola"
+    "shuffleConfirm": "Mescola",
+    "showClaimCode": "Mostra il codice da scansionare"
+  },
+  "claimCode": {
+    "title": "Codice da scansionare",
+    "qrLabel": "Codice da scansionare per {{name}}",
+    "body": "La persona accede a Boardsesh e scansiona il codice con la fotocamera del telefono. I giudici registrano i suoi blocchi della gara, che finiscono nel suo diario.",
+    "making": "Creazione del codice",
+    "minutesLeft_one": "Vale ancora {{count}} minuto",
+    "minutesLeft_other": "Vale ancora {{count}} minuti",
+    "expired": "Questo codice è scaduto. Tocca «Nuovo codice» per crearne un altro.",
+    "newCode": "Nuovo codice",
+    "failed": "Impossibile creare il codice. Controlla la connessione, poi tocca «Riprova».",
+    "retry": "Riprova",
+    "linked": "L'iscrizione di {{name}} è collegata a un account. I suoi blocchi della gara finiscono nel suo diario."
   },
   "entrant": {
     "title": "Climber",

@@ -242,7 +242,21 @@
     "removeBody": "The running order closes up behind them.",
     "shuffleTitle": "Shuffle the running order?",
     "shuffleBody": "Every climber gets a new place in the order.",
-    "shuffleConfirm": "Shuffle"
+    "shuffleConfirm": "Shuffle",
+    "showClaimCode": "Show claim code"
+  },
+  "claimCode": {
+    "title": "Claim code",
+    "qrLabel": "Claim code for {{name}}",
+    "body": "They sign in to Boardsesh, then scan this with their phone's camera. Judges log their comp climbs, and the climbs land in their logbook.",
+    "making": "Making a code",
+    "minutesLeft_one": "Works for {{count}} more minute",
+    "minutesLeft_other": "Works for {{count}} more minutes",
+    "expired": "This code ran out. Tap New code for a fresh one.",
+    "newCode": "New code",
+    "failed": "Couldn't make a code. Check your connection, then tap Try again.",
+    "retry": "Try again",
+    "linked": "{{name}}'s entry is linked to an account. Their comp climbs go to their logbook."
   },
   "entrant": {
     "title": "Climber",

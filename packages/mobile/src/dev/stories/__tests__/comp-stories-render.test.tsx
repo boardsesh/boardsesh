@@ -104,6 +104,8 @@ vi.mock('../../../hooks/use-sticky-accessory-presence', () => ({ useStickyAccess
 vi.mock('../../../lib/workout-run-store', () => ({ useWorkoutRunPendingStart: () => false }));
 vi.mock('../../../components/Text', () => ({ Text: passthrough }));
 vi.mock('../../../components/Icon', () => ({ Icon: () => null }));
+// The claim code sheet's QR (react-native-svg underneath).
+vi.mock('react-native-qrcode-svg', () => ({ default: () => null }));
 vi.mock('../../../components/ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../../components/PressableSurface', () => ({ PressableSurface: passthrough }));
 vi.mock('../../../components/AccessibleTextInput', () => ({ AccessibleTextInput: () => null }));
@@ -177,6 +179,9 @@ describe('comp stories', () => {
       expect.arrayContaining([
         'comp-ladder-view--ready',
         'comp-roster-view--host',
+        'comp-claim-code-sheet--ready',
+        'comp-claim-code-sheet--expired',
+        'comp-claim-code-sheet--linked',
         'gym-comps-section-view--staff',
         'comp-console-view--live',
         'comp-console-view--conflict',

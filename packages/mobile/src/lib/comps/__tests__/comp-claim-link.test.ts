@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildCompClaimLink, COMP_CLAIM_ROUTE, readCompClaimToken } from '../comp-claim-link';
+import { buildCompClaimLink, COMP_CLAIM_ROUTE, readCompClaimLifetimeMs, readCompClaimToken } from '../comp-claim-link';
 
 /** A code shaped like the backend's: base64url(JSON payload) + '.' + signature. */
 function claimCode(payload: Record<string, unknown>, signature = 'c2lnbmF0dXJl'): string {
@@ -50,5 +50,20 @@ describe('readCompClaimToken', () => {
     ['expiry as text', claimCode({ ...PAYLOAD, exp: 'soon' })],
   ])('is null for %s', (_label, token) => {
     expect(readCompClaimToken(token)).toBeNull();
+  });
+});
+
+describe('readCompClaimLifetimeMs', () => {
+  it('reads how long the code lasts from its own two times', () => {
+    expect(readCompClaimLifetimeMs(claimCode(PAYLOAD))).toBe(900_000);
+  });
+
+  it.each([
+    ['not a code', 'nope'],
+    ['no issue time', claimCode({ ...PAYLOAD, iat: undefined })],
+    ['no expiry', claimCode({ ...PAYLOAD, exp: undefined })],
+    ['expiry before issue', claimCode({ ...PAYLOAD, exp: PAYLOAD.iat - 1 })],
+  ])('is null for %s', (_label, token) => {
+    expect(readCompClaimLifetimeMs(token)).toBeNull();
   });
 });

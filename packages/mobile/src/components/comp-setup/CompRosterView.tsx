@@ -2,7 +2,13 @@ import { memo, useCallback, useMemo, type ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
-import type { CompEntrantStatus, CompSetupEntrant } from '@boardsesh/graphql/operations/comps';
+import type {
+  CompEntrantStatus,
+  CompSetupCategory,
+  CompSetupEntrant,
+  CompStaffRole,
+} from '@boardsesh/graphql/operations/comps';
+import { isRosterOpen, isRosterStructureEditable } from '../../lib/comps/comp-category-rules';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
@@ -15,7 +21,7 @@ import { Text } from '../Text';
 import { ART_SLOTS } from '../art-slot';
 import { useCompRowMenu, type CompRowMenuItem } from './CompRowMenu';
 
-export type RosterAction = 'checkIn' | 'noShow' | 'registered' | 'up' | 'down' | 'edit' | 'remove';
+export type RosterAction = 'checkIn' | 'noShow' | 'registered' | 'claimCode' | 'up' | 'down' | 'edit' | 'remove';
 
 export type RosterPermissions = {
   /** Hosts and judges, until the category finishes. */
@@ -24,6 +30,11 @@ export type RosterPermissions = {
   canEdit: boolean;
   /** Hosts, before the category starts. */
   canRemove: boolean;
+  /**
+   * Hosts and judges, before, during and after the comp (late claims): a claim
+   * code for an entrant with no account. Never on a public screen.
+   */
+  canShowClaimCode: boolean;
 };
 
 export type CompRosterViewProps = {
@@ -45,14 +56,37 @@ const STATUS_TONES: Record<CompEntrantStatus, StatusPillTone | null> = {
   withdrawn: 'neutral',
 };
 
+/**
+ * What the viewer may do on a category's roster. Only a comp's hosts and
+ * judges get the setup view at all; the role is checked here too, so a claim
+ * code never shows for anyone else. `compOpen` is false once the comp is
+ * cancelled, when the server refuses every setup write.
+ */
+export function rosterPermissions(
+  viewerRole: CompStaffRole | null | undefined,
+  compOpen: boolean,
+  category: Pick<CompSetupCategory, 'status'>,
+): RosterPermissions {
+  const staff = (viewerRole === 'host' || viewerRole === 'judge') && compOpen;
+  const canHost = staff && viewerRole === 'host';
+  const rosterOpen = staff && isRosterOpen(category);
+  return {
+    canCheckIn: rosterOpen,
+    canEdit: canHost && rosterOpen,
+    canRemove: canHost && isRosterStructureEditable(category),
+    canShowClaimCode: staff,
+  };
+}
+
 /** Climbers in running order, the order they climb each rung. */
 export function sortByRunningOrder(entrants: readonly CompSetupEntrant[]): CompSetupEntrant[] {
   return [...entrants].sort((left, right) => left.runningOrder - right.runningOrder);
 }
 
 /**
- * A category's roster in running order. Each row's ⋯ holds check in, no-show
- * and, for hosts, the order, the edit and remove. Virtualised: a roster can
+ * A category's roster in running order. Each row's ⋯ holds check in, no-show,
+ * a claim code for a climber with no account and, for hosts, the order, the
+ * edit and remove. Virtualised: a roster can
  * reach a hundred climbers.
  */
 export function CompRosterView({ entrants, divisionNames, permissions, onAction, header }: CompRosterViewProps) {
@@ -158,6 +192,9 @@ const RosterRow = memo(function RosterRow({
         menu.push({ key: 'registered', label: t('roster.backToRegistered') });
       }
     }
+    if (permissions.canShowClaimCode && !entrant.hasAccount) {
+      menu.push({ key: 'claimCode', label: t('roster.showClaimCode'), dividerBefore: menu.length > 0 });
+    }
     if (permissions.canEdit) {
       if (!isFirst) {
         menu.push({ key: 'up', label: t('menu.moveUp'), dividerBefore: menu.length > 0 });
@@ -171,7 +208,7 @@ const RosterRow = memo(function RosterRow({
       menu.push({ key: 'remove', label: t('roster.remove'), destructive: true, dividerBefore: true });
     }
     return menu;
-  }, [entrant.status, permissions, isFirst, isLast, t]);
+  }, [entrant.status, entrant.hasAccount, permissions, isFirst, isLast, t]);
   const select = useCallback((action: RosterAction) => onAction(entrant, action), [onAction, entrant]);
   const menu = useCompRowMenu(items, select, t('roster.actions', { name: entrant.screenName }));
 

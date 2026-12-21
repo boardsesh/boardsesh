@@ -10,6 +10,7 @@ import { redirectSystemPath } from '../../../app/+native-intent';
 import { setSetting } from '../../settings/hooks';
 import { updateConsentState } from '../consent-state';
 import { consumeConsentDestination } from '../consent-navigation';
+import { buildCompClaimLink } from '../comps/comp-claim-link';
 
 const JOIN_LINK = '/join/123e4567-e89b-12d3-a456-426614174000';
 
@@ -34,6 +35,12 @@ describe('redirectSystemPath', () => {
   it('leaves ordinary deep links untouched', () => {
     getShareExtensionKeyMock.mockReturnValue('SHAREKEY');
     expect(redirectSystemPath({ path: JOIN_LINK, initial: true })).toBe(JOIN_LINK);
+  });
+
+  it.each([true, false])("passes a judge's comp claim link through to the claim screen (initial=%s)", (initial) => {
+    getShareExtensionKeyMock.mockReturnValue('SHAREKEY');
+    const link = buildCompClaimLink('eyJlbnRyYW50VXVpZCI6ImEifQ.sig', 'comp-1');
+    expect(redirectSystemPath({ path: link, initial })).toBe(link);
   });
 
   it.each([true, false])('routes short links before Expo treats a board code as a slug (initial=%s)', (initial) => {

@@ -1,9 +1,10 @@
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { CompEntrantStatus, CompSetupCategory, CompSetupEntrant } from '@boardsesh/graphql/operations/comps';
-import { isRosterOpen, isRosterStructureEditable, moveItem, shuffled } from '../../lib/comps/comp-category-rules';
+import { moveItem, shuffled } from '../../lib/comps/comp-category-rules';
+import { useCompClaimCode } from '../../lib/comps/use-comp-claim-code';
 import { useStackScreenOptions } from '../../hooks/use-stack-screen-options';
 import { hapticSelection } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
@@ -11,7 +12,8 @@ import { spacing } from '../../theme/tokens';
 import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { CompFootnote, CompGroup } from './CompFormParts';
-import { CompRosterView, sortByRunningOrder, type RosterAction, type RosterPermissions } from './CompRosterView';
+import { CompClaimCodeSheetView } from './CompClaimCodeSheet';
+import { CompRosterView, rosterPermissions, sortByRunningOrder, type RosterAction } from './CompRosterView';
 import { CompSetupScreenState } from './CompSetupScreenState';
 import { confirmCompAction } from './comp-confirm';
 import { useCompSetupScreen } from './use-comp-setup-screen';
@@ -25,7 +27,8 @@ const STATUS_FOR_ACTION: Partial<Record<RosterAction, CompEntrantStatus>> = {
 /**
  * A category's climbers in running order. Hosts add one, paste a list,
  * shuffle or move the order, and edit names; hosts and judges check climbers
- * in and mark no-shows on the day.
+ * in and mark no-shows on the day, and show a walk-in the claim code that links
+ * the entry to their account (also after the comp).
  */
 export default function CompRosterScreen() {
   const screen = useCompSetupScreen();
@@ -55,16 +58,16 @@ export default function CompRosterScreen() {
 
 function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupScreen>; category: CompSetupCategory }) {
   const { t } = useTranslation('comps');
-  const { canHost, compOpen, open, actions, clearError, reportError, errorMessage } = screen;
-  const rosterOpen = compOpen && isRosterOpen(category);
-  const permissions = useMemo<RosterPermissions>(
-    () => ({
-      canCheckIn: rosterOpen,
-      canEdit: canHost && rosterOpen,
-      canRemove: canHost && isRosterStructureEditable(category),
-    }),
-    [rosterOpen, canHost, category],
+  const { compOpen, open, actions, clearError, reportError, errorMessage } = screen;
+  const viewerRole = screen.setup?.viewerRole;
+  const permissions = useMemo(
+    () => rosterPermissions(viewerRole, compOpen, category),
+    [viewerRole, compOpen, category],
   );
+  // The entrant whose claim code is open. Read from the live roster, so the
+  // sheet says "linked" once a refetch shows the entry has an account.
+  const [claimUuid, setClaimUuid] = useState<string | null>(null);
+  const claimEntrant = claimUuid ? (category.entrants.find((entrant) => entrant.uuid === claimUuid) ?? null) : null;
   const divisionNames = useMemo(
     () => new Map(category.divisions.map((division) => [division.uuid, division.name])),
     [category.divisions],
@@ -122,6 +125,11 @@ function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
         open('entrant', { categoryUuid: category.uuid, entrantUuid: entrant.uuid });
         return;
       }
+      if (action === 'claimCode') {
+        clearError();
+        setClaimUuid(entrant.uuid);
+        return;
+      }
       void (async () => {
         const confirmed = await confirmCompAction({
           title: t('roster.removeTitle', { name: entrant.screenName }),
@@ -135,7 +143,7 @@ function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
         }
       })();
     },
-    [run, runAction, setOrder, open, category.uuid, t],
+    [run, runAction, setOrder, open, clearError, category.uuid, t],
   );
 
   const shuffle = useCallback(async () => {
@@ -203,13 +211,39 @@ function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
   );
 
   return (
-    <CompRosterView
-      entrants={category.entrants}
-      divisionNames={divisionNames}
-      permissions={permissions}
-      onAction={onAction}
-      header={listHeader}
-    />
+    <>
+      <CompRosterView
+        entrants={category.entrants}
+        divisionNames={divisionNames}
+        permissions={permissions}
+        onAction={onAction}
+        header={listHeader}
+      />
+      {claimEntrant && permissions.canShowClaimCode ? (
+        <ClaimCodeSheet
+          key={claimEntrant.uuid}
+          entrant={claimEntrant}
+          compUuid={screen.params.compUuid}
+          onDismiss={() => setClaimUuid(null)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** One entrant's claim code: made as the sheet opens, renewed from its top bar. */
+function ClaimCodeSheet({
+  entrant,
+  compUuid,
+  onDismiss,
+}: {
+  entrant: CompSetupEntrant;
+  compUuid: string | undefined;
+  onDismiss: () => void;
+}) {
+  const { state, renew } = useCompClaimCode({ entrantUuid: entrant.uuid, compUuid, hasAccount: entrant.hasAccount });
+  return (
+    <CompClaimCodeSheetView visible name={entrant.screenName} state={state} onRenew={renew} onDismiss={onDismiss} />
   );
 }
 
