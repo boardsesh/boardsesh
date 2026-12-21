@@ -2,7 +2,7 @@ import { webCredentialProofMode, webCredentialProofSchema } from '@boardsesh/aut
 import { BROWSER_SESSION_MODE_ENV, parseBrowserSessionMode } from '@boardsesh/auth-protocol/browser-session-mode';
 import type { NextAuthOptions } from 'next-auth';
 import { randomUUID } from 'node:crypto';
-import * as Sentry from '@sentry/nextjs';
+import { signInGeneration } from './sign-in-generation.server';
 import { DrizzleAdapter } from '@auth/drizzle-adapter';
 import GoogleProvider from 'next-auth/providers/google';
 import { oidcStandInWellKnown } from './oidc-stand-in.server';
@@ -15,12 +15,14 @@ import { compare } from 'bcryptjs';
 import { ABSENT_PASSWORD_HASH } from '@boardsesh/auth-protocol/password-hash';
 import { normalizeAccountEmail, soleAccount } from '@boardsesh/auth-protocol/account-email';
 import { findAccountsByEmail } from '@boardsesh/db/queries/account-email';
-import { nativeOAuthTransferSpentMarker, verifyNativeOAuthTransferToken } from '@/app/lib/auth/native-oauth-transfer';
+import { verifyNativeOAuthTransferToken } from '@/app/lib/auth/native-oauth-transfer';
 import { isSecureCookieContext, sessionCookieDomain } from '@/app/lib/auth/secure-cookies';
 import { isAllowedAppOrigin } from '@/app/lib/auth/app-origin-allowlist';
 import { applyCanonicalAuthUrl } from '@/app/lib/auth/canonical-auth-url';
 import { partnerLinkGuardActive } from '@/app/lib/auth/partner-link-guard-mode';
 import { admitLegacyWebPasswordGuess } from './guess-limit-client.server';
+import { webPasswordMode, AuthBackendUnavailableError } from './password-command-client.server';
+import { createNativeTransferCommandClient } from './native-transfer-command-client.server';
 import { parseAccountCreationReceipt } from '@boardsesh/analytics';
 
 // Must run before anything below reads NEXTAUTH_URL (the cookie block does, via
@@ -37,35 +39,6 @@ applyCanonicalAuthUrl();
 // swap). Long enough that ordinary browsing never re-queries the DB, short
 // enough that out-of-band edits still surface within a few minutes.
 const PROFILE_CLAIMS_TTL_MS = 5 * 60 * 1000;
-
-/**
- * The cutoff generation a new login is stamped with: 0 when the climber has no
- * cutoff row. Rotations never call this; they keep the login's stamp. A failed
- * read also stamps 0 and lets the sign-in through: generations only rise, so a
- * low stamp can end the cookie sooner but never let it outlive a reset. For a
- * climber whose generation has moved, the backend refuses that cookie, so the
- * emission check answers 401 before any cookie is sent and the sign-in fails.
- * Each failure is reported to Sentry so a run of them (or a web role that
- * lost SELECT on the table) raises an issue instead of quietly failing sign-ins.
- */
-async function signInGeneration(userId: string): Promise<number> {
-  try {
-    const [cutoff] = await getDb()
-      .select({ generation: schema.authSubjectCutoffs.generation })
-      .from(schema.authSubjectCutoffs)
-      .where(eq(schema.authSubjectCutoffs.userId, userId))
-      .limit(1);
-    return cutoff?.generation ?? 0;
-  } catch {
-    console.warn(JSON.stringify({ event: 'auth_generation_read_unavailable', phase: 'jwt' }));
-    Sentry.captureMessage('auth_generation_read_unavailable', {
-      level: 'warning',
-      tags: { area: 'auth', phase: 'jwt' },
-      fingerprint: ['auth_generation_read_unavailable'],
-    });
-    return 0;
-  }
-}
 
 /** Any mode but `legacy` (an unknown value too) takes the generation from a backend proof only. */
 function browserSessionModeRequiresProof(): boolean {
@@ -164,36 +137,23 @@ providers.push(
         return null;
       }
 
-      const db = getDb();
-      const users = await db.select().from(schema.users).where(eq(schema.users.id, decoded.userId)).limit(1);
-
-      if (users.length === 0) {
+      const client = createNativeTransferCommandClient({ preEnforcement: webPasswordMode() === 'legacy' });
+      const reply = await client.claim(credentials.transferToken);
+      if (reply.outcome === 'denied') {
         return null;
       }
-
-      // A transfer token signs in once. The insert is the claim: a second use
-      // meets the row the first one wrote and is refused.
-      const spentMarker = nativeOAuthTransferSpentMarker(credentials.transferToken);
-      if (!spentMarker) {
-        return null;
+      // The backend may confirm the claim, never restamp the signed source.
+      if (
+        reply.user.id !== decoded.userId ||
+        reply.sourceGeneration !== decoded.generation ||
+        JSON.stringify(reply.credentialProof) !== JSON.stringify(decoded.credentialProof)
+      ) {
+        throw new AuthBackendUnavailableError();
       }
-      const claimed = await db
-        .insert(schema.verificationTokens)
-        .values(spentMarker)
-        .onConflictDoNothing()
-        .returning({ token: schema.verificationTokens.token });
-      if (claimed.length !== 1) {
-        return null;
-      }
-
-      const user = users[0];
       return {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        image: user.image,
-        nativeOAuthSourceGeneration: decoded.generation ?? 0,
-        ...(decoded.credentialProof ? { webCredentialProof: decoded.credentialProof } : {}),
+        ...reply.user,
+        nativeOAuthSourceGeneration: reply.sourceGeneration,
+        ...(reply.credentialProof ? { webCredentialProof: reply.credentialProof } : {}),
       };
     },
   }),
