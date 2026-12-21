@@ -71,6 +71,7 @@ type Documents = {
   '\n  mutation SendAppBugReportMessage($input: SendAppBugReportMessageInput!) {\n    sendAppBugReportMessage(input: $input) {\n      id\n      reportId\n      body\n      authorRole\n      deliveryStatus\n      createdAt\n    }\n  }\n': typeof types.SendAppBugReportMessageDocument;
   '\n  mutation RetryAppBugReportMessage($id: ID!) {\n    retryAppBugReportMessage(id: $id) {\n      id\n      reportId\n      body\n      authorRole\n      deliveryStatus\n      createdAt\n    }\n  }\n': typeof types.RetryAppBugReportMessageDocument;
   '\n  subscription AppBugReportChanged {\n    appBugReportChanged {\n      reportId\n    }\n  }\n': typeof types.AppBugReportChangedDocument;
+  '\n  query GymBoardSetups($gymUuid: ID!) {\n    gymBoards(gymUuid: $gymUuid) {\n      uuid\n      setupSource\n    }\n  }\n': typeof types.GymBoardSetupsDocument;
   '\n  query SearchGymsDirectoryCounts {\n    all: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1 }) {\n      totalCount\n    }\n    kilter: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1, boardTypes: ["kilter"] }) {\n      totalCount\n    }\n    moonboard: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1, boardTypes: ["moonboard"] }) {\n      totalCount\n    }\n    tension: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1, boardTypes: ["tension"] }) {\n      totalCount\n    }\n  }\n': typeof types.SearchGymsDirectoryCountsDocument;
   '\n  query SearchGymsFinder($input: SearchGymsInput!) {\n    searchGyms(input: $input) {\n      gyms {\n        uuid\n        slug\n        name\n        address\n        latitude\n        longitude\n        listingState\n        boardSummaries {\n          boardType\n          angle\n        }\n      }\n      totalCount\n    }\n  }\n': typeof types.SearchGymsFinderDocument;
   '\n  query GymOwnershipLookup($input: GymOwnershipLookupInput!) {\n    gymOwnershipLookup(input: $input) {\n      gym {\n        gymUuid\n        slug\n        name\n        currentOwnerId\n        currentOwnerLabel\n        currentOwnerIsSystem\n        syncFrozenAt\n        isDeleted\n        isMerged\n      }\n      newOwner {\n        userId\n        label\n        email\n      }\n    }\n  }\n': typeof types.GymOwnershipLookupDocument;
@@ -358,6 +359,8 @@ const documents: Documents = {
     types.RetryAppBugReportMessageDocument,
   '\n  subscription AppBugReportChanged {\n    appBugReportChanged {\n      reportId\n    }\n  }\n':
     types.AppBugReportChangedDocument,
+  '\n  query GymBoardSetups($gymUuid: ID!) {\n    gymBoards(gymUuid: $gymUuid) {\n      uuid\n      setupSource\n    }\n  }\n':
+    types.GymBoardSetupsDocument,
   '\n  query SearchGymsDirectoryCounts {\n    all: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1 }) {\n      totalCount\n    }\n    kilter: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1, boardTypes: ["kilter"] }) {\n      totalCount\n    }\n    moonboard: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1, boardTypes: ["moonboard"] }) {\n      totalCount\n    }\n    tension: searchGyms(input: { requireSlug: true, requireLocation: true, limit: 1, boardTypes: ["tension"] }) {\n      totalCount\n    }\n  }\n':
     types.SearchGymsDirectoryCountsDocument,
   '\n  query SearchGymsFinder($input: SearchGymsInput!) {\n    searchGyms(input: $input) {\n      gyms {\n        uuid\n        slug\n        name\n        address\n        latitude\n        longitude\n        listingState\n        boardSummaries {\n          boardType\n          angle\n        }\n      }\n      totalCount\n    }\n  }\n':
@@ -1059,6 +1062,12 @@ export function graphql(
 export function graphql(
   source: '\n  subscription AppBugReportChanged {\n    appBugReportChanged {\n      reportId\n    }\n  }\n',
 ): (typeof documents)['\n  subscription AppBugReportChanged {\n    appBugReportChanged {\n      reportId\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GymBoardSetups($gymUuid: ID!) {\n    gymBoards(gymUuid: $gymUuid) {\n      uuid\n      setupSource\n    }\n  }\n',
+): (typeof documents)['\n  query GymBoardSetups($gymUuid: ID!) {\n    gymBoards(gymUuid: $gymUuid) {\n      uuid\n      setupSource\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

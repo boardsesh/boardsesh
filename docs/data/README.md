@@ -30,6 +30,7 @@ a production rollout or a physical-device result.
 | [Climb popularity table](climb-popularity.md) | `climb-popularity.md` |
 | [Climb2Vec — the hold-geometry content model](climb2vec.md) | `climb2vec.md` |
 | [Boardsesh Entity Structure](entity-structure.md) | `entity-structure.md` |
+| [Gym map snapshot](gym-map-snapshot.md) | `gym-map-snapshot.md` |
 | [Inferred-session backfill](inferred-sessions-backfill.md) | `inferred-sessions-backfill.md` |
 | [Inferred sessions](inferred-sessions.md) | `inferred-sessions.md` |
 | [Kilter live history integration](kilter-live-history.md) | `kilter-live-history.md` |

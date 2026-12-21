@@ -13,7 +13,7 @@ import {
   CONFIGURATION_RULE_PHASE,
   DYNAMIC_REDIRECT_RULE_PHASE,
   LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION,
-  OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
+  OG_PARTNER_IMAGES_AND_GYM_MAP_CACHE_EXPRESSION,
   RATE_LIMIT_RULE_PHASE,
   REQUEST_HEADER_RULE_PHASE,
   RESPONSE_HEADER_RULE_PHASE,
@@ -543,7 +543,7 @@ export function upsertCacheRule(
       (rule) =>
         rule.action === 'set_cache_settings' &&
         rule.description === CACHE_RULE_DESCRIPTION &&
-        rule.expression === OG_AND_PARTNER_IMAGES_CACHE_EXPRESSION,
+        rule.expression === OG_PARTNER_IMAGES_AND_GYM_MAP_CACHE_EXPRESSION,
     );
   const retired = foldsPartnerImages
     ? existingRules.filter((rule) => rule.description === LEGACY_PARTNER_IMAGES_CACHE_RULE_DESCRIPTION)
