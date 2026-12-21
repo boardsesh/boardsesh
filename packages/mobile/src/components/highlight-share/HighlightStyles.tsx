@@ -9,31 +9,30 @@ import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { HighlightBoardThumbnail } from './HighlightBoardThumbnail';
 
+export type HighlightStyle = InstagramArtworkStyle | 'none';
+
 type Props = {
   request: HighlightRequest;
   reel: boolean;
-  selected: InstagramArtworkStyle;
+  selected: HighlightStyle;
   disabled: boolean;
-  onSelect: (style: InstagramArtworkStyle) => void;
+  onSelect: (style: HighlightStyle) => void;
 };
 
 const thumbnailSize = { width: 26, height: 36 };
-const formats: InstagramArtworkStyle[] = ['card', 'beta', 'text', 'minimal', 'visual'];
+const formats: HighlightStyle[] = ['card', 'beta', 'text', 'minimal', 'visual', 'none'];
 
 // Use the local climb art and small layout samples. Only the selected format
 // needs an online render, even for a private session or a long recap.
-function Sample({
-  request: { target, climbFrames },
-  format,
-}: {
-  request: HighlightRequest;
-  format: InstagramArtworkStyle;
-}) {
+function Sample({ request: { target, climbFrames }, format }: { request: HighlightRequest; format: HighlightStyle }) {
   const { brandColors, systemColors } = useTheme();
   const card = format === 'card';
   const ink = card ? brandColors.onPrimary : systemColors.label;
   const line = <View style={[styles.line, { backgroundColor: ink }]} />;
   function content() {
+    if (format === 'none') {
+      return <Icon name="camera" size={22} color={ink} maxFontSizeMultiplier={1} />;
+    }
     if (format === 'text') {
       return (
         <Text emphasized maxFontSizeMultiplier={1}>
@@ -72,6 +71,7 @@ function Sample({
 
 export function HighlightStyles({ request, reel, selected, disabled, onSelect }: Props) {
   const { t } = useTranslation('common');
+  const { t: session } = useTranslation('session');
   const { brandColors } = useTheme();
   const labels = {
     card: t('mobile.highlightShare.card'),
@@ -79,10 +79,14 @@ export function HighlightStyles({ request, reel, selected, disabled, onSelect }:
     text: t('mobile.highlightShare.text'),
     minimal: t('mobile.highlightShare.minimal'),
     visual: t('mobile.highlightShare.visual'),
+    none: session('mobile.betaVideos.noSticker'),
   };
   return (
     <View style={styles.picker} accessibilityLabel={t('mobile.highlightShare.format')}>
       {formats.map((format) => {
+        if (format === 'none' && !(reel && request.target.kind === 'climb' && request.reelCaption)) {
+          return null;
+        }
         if (reel && format === 'card') {
           return null;
         }

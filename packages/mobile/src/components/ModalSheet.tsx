@@ -67,7 +67,7 @@ type ModalSheetProps = SheetPresentationOptions & {
   stacked?: boolean;
   /** Actual native parent; valid only with an in-content child Host. */
   parentSheetId?: string;
-  children: ReactNode;
+  children: ReactNode | ((sheetId: string) => ReactNode);
   /** Controlled open state. Leave undefined for purely imperative consumers that
    * drive the sheet through the forwarded ref. */
   visible?: boolean;
@@ -127,7 +127,7 @@ type ModalSheetProps = SheetPresentationOptions & {
 
 export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(function ModalSheet(
   {
-    children,
+    children: content,
     surfaceSize,
     accessibilityLabel,
     onRequestClose,
@@ -319,11 +319,11 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
     },
     [observeContentLayout, hasChrome, onColumnLayout],
   );
-  const bodyLayout = handleBodyLayout;
+  const children = typeof content === 'function' ? content(managed.sheetId) : content;
   // A focused field that opts in (the tick note) is scrolled clear of the pinned
   // footer once the keyboard shrinks the body (#5665). See sheet-scroll-into-view.
   const { scrollIntoView, scrollProps } = useSheetScrollIntoViewHost({
-    onBodyLayout: bodyLayout,
+    onBodyLayout: handleBodyLayout,
     lastDetentIndex,
     activeIndex,
     snapToIndex: snapWithoutHaptic,
@@ -353,7 +353,7 @@ export const ModalSheet = forwardRef<ManagedSheetHandle, ModalSheetProps>(functi
       );
     }
     return (
-      <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={bodyLayout}>
+      <View style={[bodyStyle, bodyContentContainerStyle]} onLayout={handleBodyLayout}>
         {children}
       </View>
     );

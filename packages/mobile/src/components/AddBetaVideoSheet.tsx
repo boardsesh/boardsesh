@@ -8,19 +8,15 @@ import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View, StyleSheet, type ViewInstance } from 'react-native';
 
 import { useTranslation } from 'react-i18next';
-import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { isBetaVideoUrl, isInstagramShareUrl, isInstagramUrl, isTikTokUrl } from '@boardsesh/shared-schema';
-import { buildInstagramCaption } from '@boardsesh/climb-actions';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { ModalSheet } from './ModalSheet';
 import { Text } from './Text';
-import { Button } from './Button';
+import { ReelCamera } from './highlight-share/ReelCamera';
 import { SheetTopBar } from './SheetTopBar';
 import { useSheetScrollIntoView } from './sheet-scroll-into-view';
-import { openInstagram } from '../lib/instagram';
-import { climbShareTarget } from '../lib/climb-share-target';
+import { climbReelCaption, climbShareTarget } from '../lib/climb-share-target';
 import { useHighlightShare } from '../hooks/use-highlight-share';
 import { track } from '../lib/analytics';
 import { useAttachBetaLink } from '../lib/graphql/hooks';
@@ -83,55 +79,16 @@ export function AddBetaVideoSheet({
     scope: climb?.uuid,
   });
 
-  const caption = useMemo(() => {
-    if (!climb) {
-      return '';
-    }
-    return buildInstagramCaption({
-      climbName: climb.name,
-      angle,
-      boardType: boardName,
-      grade: climb.difficulty,
-      setter: climb.setter_username,
-      layoutId,
-    });
-  }, [climb, angle, boardName, layoutId]);
+  const caption = useMemo(
+    () => (climb ? climbReelCaption(climb, { boardName, angle, layoutId }) : ''),
+    [climb, angle, boardName, layoutId],
+  );
 
   const handleFullyDismissed = useCallback(() => {
     setUrl('');
     clearError();
     onFullyDismissed?.();
   }, [onFullyDismissed, clearError]);
-
-  const handleCopyCaption = useCallback(async () => {
-    if (!caption || !climb) {
-      return;
-    }
-    await Clipboard.setStringAsync(caption);
-    // The success toast below plays the success haptic; don't double it.
-    track(SHARED_EVENTS.BetaCaptionCopied, { boardType: boardName, climbUuid: climb.uuid });
-    showToast(t('mobile.betaVideos.captionCopied'), 'success');
-  }, [caption, climb, boardName, showToast, t]);
-
-  const handleOpenInstagram = useCallback(async () => {
-    if (!climb) {
-      return;
-    }
-    void Haptics.selectionAsync();
-    // Copy the caption first so anyone who taps "Open Instagram" without hitting
-    // "Copy caption" still lands in the camera with it on the clipboard. The old
-    // web flow copied + opened atomically; keep that guarantee here.
-    if (caption) {
-      await Clipboard.setStringAsync(caption);
-    }
-    const { opened, usedFallback } = await openInstagram();
-    track(SHARED_EVENTS.BetaInstagramOpened, { boardType: boardName, climbUuid: climb.uuid, opened, usedFallback });
-    if (!opened) {
-      setSubmitError(t('mobile.betaVideos.instagramOpenFailed'));
-    } else if (usedFallback) {
-      showToast(t('mobile.betaVideos.instagramNotInstalled'), 'info');
-    }
-  }, [caption, climb, boardName, showToast, t, setSubmitError]);
 
   const trimmed = url.trim();
   const hasInput = trimmed.length > 0;
@@ -177,33 +134,20 @@ export function AddBetaVideoSheet({
 
   // Once a link is being entered, Attach is the primary action.
   const instagramVariant = hasInput ? 'outlined' : 'filled';
-  const captionCard = (
-    <View style={[styles.captionBox, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
-      <Text variant="subheadline" style={styles.caption}>
-        {caption}
+  const cameraFallback = visible && climb && (
+    <>
+      <Text variant="headline" accessibilityRole="header">
+        {t('mobile.betaVideos.reelTitle')}
       </Text>
-      <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
-      <Button
-        title={t('mobile.betaVideos.copyCaption')}
-        variant="text"
-        icon="copy"
-        ignoreContainerSafeArea
-        disabled={!caption}
-        onPress={handleCopyCaption}
-        style={styles.actionButton}
+      <ReelCamera
+        key={climb.uuid}
+        caption={caption}
+        boardType={boardName}
+        climbUuid={climb.uuid}
+        variant={instagramVariant}
+        disabled={attach.isPending}
       />
-    </View>
-  );
-  const cameraButton = (
-    <Button
-      title={t('mobile.betaVideos.openInstagram')}
-      variant={instagramVariant}
-      size="large"
-      ignoreContainerSafeArea
-      icon="instagram"
-      onPress={handleOpenInstagram}
-      style={styles.actionButton}
-    />
+    </>
   );
 
   const header = (
@@ -233,55 +177,46 @@ export function AddBetaVideoSheet({
       scrollable
       header={header}
     >
-      <View style={styles.container}>
-        <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
-        <View style={styles.section}>
-          <Text variant="headline" accessibilityRole="header">
-            {t('mobile.betaVideos.pasteSectionLabel')}
-          </Text>
-          <BetaUrlField
-            value={url}
-            invalid={showError}
-            onChangeText={(next) => {
-              setUrl(next);
-              setSubmitError(null);
-            }}
-            onSubmit={handleSubmit}
-          />
-        </View>
+      {(sheetId) => (
+        <View style={styles.container}>
+          <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
+          <View style={styles.section}>
+            <Text variant="headline" accessibilityRole="header">
+              {t('mobile.betaVideos.pasteSectionLabel')}
+            </Text>
+            <BetaUrlField
+              value={url}
+              invalid={showError}
+              onChangeText={(next) => {
+                setUrl(next);
+                setSubmitError(null);
+              }}
+              onSubmit={handleSubmit}
+            />
+          </View>
 
-        <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
+          <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />
 
-        <View style={styles.section}>
-          <Text variant="headline" accessibilityRole="header">
-            {t('mobile.betaVideos.reelTitle')}
-          </Text>
-          {target ? (
-            <Suspense
-              fallback={
-                <>
-                  {captionCard}
-                  <ActivityIndicator />
-                </>
-              }
-            >
-              <BetaReelLauncher
-                target={target}
-                caption={caption}
-                captionCard={captionCard}
-                cameraButton={cameraButton}
-                actionVariant={instagramVariant}
-              />
-            </Suspense>
-          ) : (
-            <>
-              {captionCard}
-              {cameraButton}
-            </>
-          )}
-          <Text variant="footnote">{t('mobile.betaVideos.shareBackInstructions')}</Text>
+          <View style={styles.section}>
+            {target && climb ? (
+              <Suspense fallback={<ActivityIndicator />}>
+                <BetaReelLauncher
+                  target={target}
+                  parentSheetId={sheetId}
+                  climbFrames={climb.frames}
+                  caption={caption}
+                  fallback={cameraFallback}
+                  actionVariant={instagramVariant}
+                  disabled={attach.isPending}
+                />
+              </Suspense>
+            ) : (
+              cameraFallback
+            )}
+            <Text variant="footnote">{t('mobile.betaVideos.shareBackInstructions')}</Text>
+          </View>
         </View>
-      </View>
+      )}
     </ModalSheet>
   );
 }
@@ -362,16 +297,6 @@ const styles = StyleSheet.create({
   },
   divider: {
     height: StyleSheet.hairlineWidth,
-  },
-  captionBox: {
-    borderRadius: borderRadius.lg,
-    paddingHorizontal: spacing[3],
-  },
-  caption: {
-    paddingVertical: spacing[2],
-  },
-  actionButton: {
-    width: '100%',
   },
   input: {
     borderWidth: 2,

@@ -98,6 +98,8 @@ describe('useShareClimb', () => {
     expect(ctrl.highlight).toHaveBeenCalledWith({
       url: expectedReadableShareUrl,
       climbFrames: 'p1145r15p1146r12',
+      reelCaption:
+        '"Test Climb" @ 40° on the Kilter Board.\n@kilterboard #kilterboard #kiltergrips @boardsesh #boardsesh',
       target: {
         kind: 'climb',
         id: 'climb-uuid-123',

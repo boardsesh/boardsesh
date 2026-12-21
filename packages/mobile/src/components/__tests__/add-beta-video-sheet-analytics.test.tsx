@@ -36,7 +36,7 @@ const captured = vi.hoisted(() => ({
   buttons: {} as Record<string, (() => Promise<void>) | undefined>,
 }));
 
-const clipboard = vi.hoisted(() => ({ setStringAsync: vi.fn(async (_text: string) => {}) }));
+const clipboard = vi.hoisted(() => ({ setStringAsync: vi.fn(async (_text: string) => true) }));
 
 vi.mock('../../lib/analytics', () => ({ track: analytics.track }));
 
@@ -66,8 +66,8 @@ vi.mock('expo-haptics', () => ({
 }));
 vi.mock('../ModalSheet', () => ({
   // Render both slots: the submit lives in the `header` top bar.
-  ModalSheet: ({ children, header }: { children?: ReactNode; header?: ReactNode }) =>
-    createElement('div', null, header, children),
+  ModalSheet: ({ children, header }: { children: (sheetId: string) => ReactNode; header?: ReactNode }) =>
+    createElement('div', null, header, children('add-beta')),
 }));
 vi.mock('../SheetTopBar', async () => (await import('../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../sheet-scroll-into-view', () => ({ useSheetScrollIntoView: () => null }));
@@ -100,6 +100,7 @@ import { AddBetaVideoSheet } from '../AddBetaVideoSheet';
 const CLIMB = {
   uuid: 'climb-1',
   name: 'Test Climb',
+  frames: 'p1145r15',
   difficulty: 'V4',
   setter_username: 'someone',
 } as unknown as Parameters<typeof AddBetaVideoSheet>[0]['climb'];
@@ -170,6 +171,8 @@ describe('AddBetaVideoSheet attach analytics', () => {
     expect(highlight.launcher).toHaveBeenCalledWith(
       expect.objectContaining({
         caption: expect.stringContaining('Test Climb'),
+        parentSheetId: 'add-beta',
+        climbFrames: 'p1145r15',
         target: {
           kind: 'climb',
           id: 'climb-1',
@@ -189,6 +192,13 @@ describe('AddBetaVideoSheet attach analytics', () => {
       { boardType: 'kilter', climbUuid: 'climb-1', angle: 40, link: 'https://www.instagram.com/reel/ABC123/' },
       expect.anything(),
     );
+  });
+
+  it('disables the Reel shortcut while a link is being attached', async () => {
+    highlight.enabled = true;
+    attach.isPending = true;
+    await renderSheet().findByText('reel sticker');
+    expect(highlight.launcher).toHaveBeenLastCalledWith(expect.objectContaining({ disabled: true }));
   });
 
   it('fires "Beta Video Added" with platform "TikTok" on a successful submit', () => {

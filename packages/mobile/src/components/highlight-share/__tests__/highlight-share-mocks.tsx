@@ -1,5 +1,6 @@
 import { type ReactNode, type Ref, useEffect, useImperativeHandle } from 'react';
-import { vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
+import { cleanup } from '@testing-library/react';
 
 import type { SheetTopBarTrailing } from '../../SheetTopBar';
 import type { ButtonProps } from '../../Button.types';
@@ -7,9 +8,11 @@ import type { SegmentedControlProps } from '../../SegmentedControl.types';
 
 const calls = vi.hoisted(() => ({
   snap: vi.fn(),
+  camera: vi.fn(),
   copySticker: vi.fn(),
   request: vi.fn(),
   available: vi.fn(),
+  canCopyCaption: vi.fn(),
   share: vi.fn(),
   pick: vi.fn(),
   copy: vi.fn(),
@@ -76,12 +79,16 @@ vi.mock('../../ModalSheet', () => ({
     header,
     children,
     onFullyDismissed,
+    presenterGroup,
+    parentSheetId,
   }: {
     ref: Ref<{ snapToIndex: (index: number) => void }>;
     visible: boolean;
     header: ReactNode;
     children: ReactNode;
     onFullyDismissed: () => void;
+    presenterGroup?: string;
+    parentSheetId?: string;
   }) => {
     useImperativeHandle(ref, () => ({ snapToIndex: calls.snap }));
     useEffect(() => {
@@ -90,7 +97,7 @@ vi.mock('../../ModalSheet', () => ({
       }
     }, [visible, onFullyDismissed]);
     return visible ? (
-      <div>
+      <div data-parent={parentSheetId} data-group={presenterGroup}>
         {header}
         {children}
       </div>
@@ -103,9 +110,10 @@ vi.mock('../use-highlight-menu-size', () => ({
 vi.mock('../../../theme/tokens', () => ({ cardCorners: {}, spacing: {}, borderRadius: {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'font' }) }));
 vi.mock('../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request: calls.request }) }));
+vi.mock('../../../lib/instagram', () => ({ openInstagram: calls.camera }));
 vi.mock('../../../lib/analytics', () => ({ track: calls.track }));
 vi.mock('../../../lib/instagram-share', () => ({
-  isBetaReelAvailable: calls.available,
+  canCopyReelCaption: calls.canCopyCaption,
   isInstagramAvailable: calls.available,
   shareInstagramArtwork: calls.share,
   hasInstagramShareModule: () => true,
@@ -160,4 +168,37 @@ vi.mock('../../PressableSurface', () => ({
     </button>
   ),
 }));
-export { calls };
+const climb = {
+  kind: 'climb',
+  id: 'climb-1',
+  angle: 40,
+  boardType: 'kilter',
+  layoutId: 1,
+  sizeId: 7,
+  setIds: '1,20',
+  mirrored: true,
+} as const;
+const url = 'https://www.boardsesh.com/session/session-1';
+const preview = { createInstagramArtwork: 'preview-png' };
+const filename = '8d41c561-1f90-4e25-8b26-96a9aa67c9bd.mp4';
+const clip = { uri: `file:///cache/ImagePicker/${filename}`, duration: 9100 };
+const stagedUri = `file:///cache/boardsesh-reel-clips/${filename}`;
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  calls.current = true;
+  calls.camera.mockResolvedValue({ opened: true, usedFallback: false });
+  calls.canCopyCaption.mockReturnValue(true);
+  calls.platform.OS = 'ios';
+  calls.available.mockResolvedValue(true);
+  calls.request.mockResolvedValue(preview);
+  calls.pick.mockResolvedValue({ canceled: false, assets: [clip] });
+  calls.stage.mockReturnValue({ uri: stagedUri, release: calls.release });
+  calls.copy.mockResolvedValue(true);
+  calls.write.mockImplementation(async (_png: string, _generation: number, send: (uri: string) => Promise<void>) =>
+    send('file:///image.png'),
+  );
+});
+afterEach(cleanup);
+
+export { calls, climb, url, preview, clip, stagedUri };

@@ -60,16 +60,13 @@ Choose Reel to pick a local clip. For a video already in progress, open **Save i
 
 ### Share your beta
 
-Open **Add beta video** on a climb to attach a link or create a reel.
+Open **Share → Reel** on a climb to preview a sticker and its caption. **Add beta video → Create a reel** opens the same preview. Back returns to the link form with any edits intact. If you already have a public Instagram or TikTok link, paste it in **Add beta video** and confirm in the top bar.
 
-- **Already have a link?** Paste a public Instagram or TikTok link and confirm in the top bar. While you enter a link, the Instagram button stays available with less emphasis.
-- **Create a reel** starts with the same **Board** sticker as the Share sheet. Choose **Text** to leave out the diagram. Tap **Choose video for Instagram** and pick a clip. Instagram opens with the clip and sticker as separate layers.
+The preview starts on **Board**. Pick a style and tap **Choose video**. Instagram opens with the clip and sticker as separate layers. To film without a sticker, choose **None** and tap **Open Instagram**. When the climb or app build doesn’t support stickers, **Add beta video** offers **Open Instagram** directly. If Instagram isn’t installed, the button opens the website.
 
-Choose **None** and tap **Open Instagram** to film without a sticker. When a climb or app build doesn’t support stickers, the sheet offers **Open Instagram** directly. If Instagram isn’t installed, the button opens the website.
+**Copy caption** works even if the preview image can’t load. The caption stays on the phone. On iPhone, Instagram can clear the clipboard when it imports the video and sticker. Switch back to the open Boardsesh preview, tap **Copy caption**, then paste in Instagram. On Android builds with automatic caption support, or when you choose **None**, the caption is copied when you open Instagram.
 
-With a Board or Text sticker, **Choose video for Instagram** comes before **Copy caption**. Instagram can clear the iPhone clipboard when it imports the video and sticker. When you reach the caption field, return to Boardsesh, tap **Copy caption**, then switch back to Instagram and paste. On iPhones with Face ID, swipe along the bottom edge to switch apps.
-
-On Android or when you choose **None**, Boardsesh copies the caption when you open Instagram. After posting, share the reel to Boardsesh or paste its link at the top of the sheet.
+After posting, share the reel to Boardsesh or paste its link in **Add beta video**.
 
 ## Full-screen cards
 
@@ -99,7 +96,7 @@ Under the [session membership rules](./privacy.md#session-members-see-each-other
 
 Share opens one [bottom sheet](../mobile/mobile-sheets-vs-routes.md) across all six content types on iOS and Android. Quick Share keeps the climb visible above a row of round shortcuts. A separate row opens the image and sticker options. Copy link and Share link work without rendering artwork. Highlights without a URL offer More sharing options instead. Story and Reel appear independently when installed and supported. Saving artwork works without Instagram.
 
-Choosing an artwork destination expands the sheet. The portrait preview uses the space above the style picker. Back cancels pending work and restores the shortcuts. The style picker uses local samples and requests just the selected preview. Stories start with an unbranded Card. Reels offer only stickers and start on Board for climbs or Minimal for other highlights. Climb export starts on Board so Copy sticker is immediately available. All other exports start on Card.
+Choosing an artwork destination expands the sheet. The portrait preview uses the space above the style picker. Back cancels pending work and restores the shortcuts. The style picker uses local samples and requests just the selected preview. Stories start with an unbranded Card. Reels start on Board for climbs or Minimal for other highlights. Climb Reels also offer None for filming directly in Instagram. Climb export starts on Board so Copy sticker is immediately available. All other exports start on Card.
 
 | Goal | Path from a climb |
 | --- | --- |

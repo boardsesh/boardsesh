@@ -19,6 +19,7 @@ export type HighlightRequest = {
   target: HighlightTarget;
   // Local sheet content only. Artwork requests use the target alone.
   climbFrames?: string;
+  reelCaption?: string;
   // Share via the system menu after the native preview has fully dismissed.
   url?: string;
 };

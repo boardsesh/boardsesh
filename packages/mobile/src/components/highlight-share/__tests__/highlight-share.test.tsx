@@ -1,168 +1,18 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import type { HighlightTarget } from '../../../hooks/use-highlight-share';
-import { calls } from './highlight-share-mocks';
+import { calls, climb, url, preview, clip, stagedUri } from './highlight-share-mocks';
 import HighlightShareSheet from '../HighlightShareSheet';
-import BetaReelLauncher from '../BetaReelLauncher';
 import { HighlightShareProvider } from '../../../providers/highlight-share-provider';
 import { useHighlightShare } from '../../../hooks/use-highlight-share';
 import { HighlightShareHost } from '../HighlightShareHost';
 
 const target = { kind: 'session', id: 'session-1', scope: 'both' } as const;
-const climb = {
-  kind: 'climb',
-  id: 'climb-1',
-  angle: 40,
-  boardType: 'kilter',
-  layoutId: 1,
-  sizeId: 7,
-  setIds: '1,20',
-  mirrored: true,
-} as const;
-const url = 'https://www.boardsesh.com/session/session-1';
-const preview = { createInstagramArtwork: 'preview-png' };
-const filename = '8d41c561-1f90-4e25-8b26-96a9aa67c9bd.mp4';
-const clip = { uri: `file:///cache/ImagePicker/${filename}`, duration: 9100 };
-const stagedUri = `file:///cache/boardsesh-reel-clips/${filename}`;
 const click = (text: string) => fireEvent.click(screen.getByText(text));
 function sheet(subject: HighlightTarget = target) {
   return render(<HighlightShareSheet request={{ target: subject, url }} generation={1} onFinish={calls.finish} />);
 }
-
-beforeEach(() => {
-  vi.resetAllMocks();
-  calls.current = true;
-  calls.platform.OS = 'ios';
-  calls.available.mockResolvedValue(true);
-  calls.request.mockResolvedValue(preview);
-  calls.pick.mockResolvedValue({ canceled: false, assets: [clip] });
-  calls.stage.mockReturnValue({ uri: stagedUri, release: calls.release });
-  calls.copy.mockResolvedValue(true);
-  calls.write.mockImplementation(async (_png: string, _generation: number, send: (uri: string) => Promise<void>) =>
-    send('file:///image.png'),
-  );
-});
-afterEach(cleanup);
-
-describe('Share your beta', () => {
-  const caption = 'Mighty Morphin V8 @ 40°';
-  function launcher(actionVariant: 'filled' | 'outlined') {
-    return (
-      <BetaReelLauncher
-        target={climb}
-        caption={caption}
-        captionCard={<button>copyCaption</button>}
-        cameraButton={<button>camera</button>}
-        actionVariant={actionVariant}
-      />
-    );
-  }
-  function beta() {
-    return render(launcher('filled'));
-  }
-
-  function actionOrder() {
-    return screen
-      .getAllByRole('button')
-      .slice(-2)
-      .map((button) => button.textContent);
-  }
-
-  it('keeps the Android copy hint with the video action first', async () => {
-    calls.platform.OS = 'android';
-    beta();
-    await screen.findByText('stickerHint');
-    expect(screen.queryByText('stickerHintIos')).toBeNull();
-    expect(actionOrder()).toEqual(['chooseClip', 'copyCaption']);
-  });
-
-  it('keeps the selected sticker when the link becomes the primary action', async () => {
-    const sheet = beta();
-    await screen.findByText('preview-png');
-    click('textSticker');
-    await screen.findByText('preview-png');
-    expect(screen.getByText('chooseClip').getAttribute('data-variant')).toBe('filled');
-    sheet.rerender(launcher('outlined'));
-    expect(screen.getByText('chooseClip').getAttribute('data-variant')).toBe('outlined');
-    expect(screen.getByText('preview-png')).toBeTruthy();
-    expect(calls.request).toHaveBeenCalledTimes(2);
-    expect(calls.request.mock.calls.at(-1)?.[0].variables.input.style).toBe('text');
-  });
-
-  it.each(['beta', 'text'])('shows Copy after the %s sticker action on iOS', async (style) => {
-    beta();
-    await screen.findByText('preview-png');
-    expect(calls.request.mock.calls[0][0].variables.input).toMatchObject({ ...climb, style: 'beta' });
-    if (style === 'text') {
-      click('textSticker');
-      await screen.findByText('preview-png');
-    }
-    expect(screen.getByText('stickerHintIos')).toBeTruthy();
-    expect(screen.queryByText('stickerHint')).toBeNull();
-    expect(actionOrder()).toEqual(['chooseClip', 'copyCaption']);
-    click('chooseClip');
-    await waitFor(() =>
-      expect(calls.share).toHaveBeenCalledWith({
-        action: 'reel',
-        sticker: true,
-        imageUri: 'file:///image.png',
-        videoUri: stagedUri,
-        caption,
-      }),
-    );
-    expect(calls.request.mock.calls.at(-1)?.[0].variables.input).toMatchObject({
-      ...climb,
-      gradeFormat: 'font',
-      style,
-      branded: true,
-    });
-    expect(JSON.stringify(calls.request.mock.calls)).not.toContain(caption);
-    expect(calls.track).toHaveBeenCalledWith('Beta Instagram Opened', expect.objectContaining({ opened: true }));
-    expect(screen.getByText('chooseClip')).toBeTruthy();
-  });
-
-  it('keeps the camera path without generating a sticker when the native handoff is unavailable', async () => {
-    calls.available.mockResolvedValue(false);
-    beta();
-    await screen.findByText('camera');
-    expect(actionOrder()).toEqual(['copyCaption', 'camera']);
-    expect(screen.queryByText('stickerHintIos')).toBeNull();
-    expect(screen.queryByText('chooseClip')).toBeNull();
-    expect(calls.request).not.toHaveBeenCalled();
-  });
-
-  it('lets the climber opt out or retry when the artwork is unavailable', async () => {
-    calls.request.mockRejectedValueOnce(new Error('offline'));
-    beta();
-    await screen.findByText('stickerFailed');
-    click('retry');
-    await screen.findByText('preview-png');
-    click('noSticker');
-    expect(actionOrder()).toEqual(['copyCaption', 'camera']);
-    expect(screen.queryByText('stickerHintIos')).toBeNull();
-    expect(screen.queryByText('preview-png')).toBeNull();
-    expect(calls.request).toHaveBeenCalledTimes(2);
-    expect(calls.pick).not.toHaveBeenCalled();
-  });
-
-  it('leaves the clipboard alone when the clip picker is cancelled or the composer closes', async () => {
-    const picker = Promise.withResolvers<unknown>();
-    calls.pick.mockResolvedValueOnce({ canceled: true }).mockReturnValueOnce(picker.promise);
-    const composer = beta();
-    await screen.findByText('preview-png');
-    await act(async () => {
-      click('chooseClip');
-    });
-    click('chooseClip');
-    composer.unmount();
-    await act(async () => picker.resolve({ canceled: false, assets: [clip] }));
-    expect(calls.release).toHaveBeenCalledWith(false);
-    expect(calls.share).not.toHaveBeenCalled();
-    expect(calls.copy).not.toHaveBeenCalled();
-    expect(calls.track).not.toHaveBeenCalled();
-  });
-});
 
 describe('highlight share sheet', () => {
   it('starts with destinations, then previews only the requested style without local climb metadata', async () => {

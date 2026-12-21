@@ -78,8 +78,8 @@ vi.mock('expo-haptics', () => ({
 }));
 vi.mock('../ModalSheet', () => ({
   // Render both slots: the submit lives in the `header` top bar.
-  ModalSheet: ({ children, header }: { children?: ReactNode; header?: ReactNode }) =>
-    createElement('div', null, header, children),
+  ModalSheet: ({ children, header }: { children: (sheetId: string) => ReactNode; header?: ReactNode }) =>
+    createElement('div', null, header, children('add-beta')),
 }));
 vi.mock('../SheetTopBar', async () => (await import('../../test/sheet-top-bar-stub')).sheetTopBarModule);
 const scrollIntoView = vi.hoisted(() => ({ reveal: vi.fn(), follow: vi.fn(), release: vi.fn() }));
