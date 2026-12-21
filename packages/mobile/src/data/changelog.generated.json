@@ -1,6 +1,55 @@
 {
-  "generatedAt": "2026-12-21T01:54:42.249Z",
+  "generatedAt": "2026-12-21T03:59:34.328Z",
   "entries": [
+    {
+      "prNumber": 8746,
+      "category": "fixed",
+      "title": "Reset your Spraywall without rebuilding your LED setup and wiring.",
+      "mergedAt": "2026-12-21T03:42:02Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8746"
+    },
+    {
+      "prNumber": 8518,
+      "category": "fixed",
+      "title": "Older beta thumbnails keep showing up in feeds and sessions.",
+      "mergedAt": "2026-12-21T03:40:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8518"
+    },
+    {
+      "prNumber": 8904,
+      "category": "fixed",
+      "title": "Up next now marks climbs a swipe skips. You can still tap, move or remove those climbs, and the count matches what you can play.",
+      "mergedAt": "2026-12-21T03:39:19Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8904"
+    },
+    {
+      "prNumber": 8903,
+      "category": "fixed",
+      "title": "Leave a crew session and your connected training app gets your finished workout while your friends keep climbing.",
+      "mergedAt": "2026-12-21T03:39:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8903"
+    },
+    {
+      "prNumber": 8901,
+      "category": "fixed",
+      "title": "Fold or resize your Android screen without losing your place in a tab.",
+      "mergedAt": "2026-12-21T03:38:45Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8901"
+    },
+    {
+      "prNumber": 8883,
+      "category": "fixed",
+      "title": "Android retries interrupted board downloads when the server refuses to resume them. If retries run out, the app downloads the board in smaller batches.",
+      "mergedAt": "2026-12-21T03:38:34Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8883"
+    },
+    {
+      "prNumber": 8913,
+      "category": "new",
+      "title": "Share a shorter link to a climb and bring your crew straight to the same board and angle.",
+      "mergedAt": "2026-12-21T03:03:46Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8913"
+    },
     {
       "prNumber": 8917,
       "category": "fixed",
@@ -11758,6 +11807,17 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-21T03:03:47Z",
+      "sha": "2f3f060f76eccabc18b018c08123b326e5bdc899",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "173ec39575154e1e6989fe0b433998ce067c7419"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-18T08:56:04Z",
