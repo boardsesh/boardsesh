@@ -254,7 +254,7 @@ diagnostic) applies on native. The whole surface lives in three files:
 - **Catalog**: `FEATURE_FLAG_DEFINITIONS` in
   `packages/mobile/src/providers/feature-flags-provider.tsx` — `{ key, label,
   description, variants? }`. `useFeatureFlag` itself lives in
-  `feature-flags-context.ts`, so a flag hook in its own module (`queue-flags.ts`,
+  `feature-flag-context.ts`, so a flag hook in its own module (`queue-flags.ts`, `wall-button-flags.ts`,
   `lib/gym-picks/gym-picks-flags.ts`) reads the bag without an import cycle. Add a flag once here and it shows up in the live
   PostHog read AND the tester-only Feature Flags screen (Settings → Developer → Feature Flags).
   Two of them steer telemetry rather than UI: `observe-dispatch-enabled` is the
