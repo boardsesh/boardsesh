@@ -159,7 +159,9 @@ describe('public NextAuth App Router password delegation', () => {
   it('uses the UID-bound unverified verdict and emits no login cookie', async () => {
     vi.stubGlobal('fetch', backendResponse({ verified: false }));
     const response = await password();
-    expect(((await response.json()) as { url: string }).url).toContain('/auth/verify-request?error=EmailNotVerified');
+    expect(((await response.json()) as { url: string }).url).toBe(
+      `${baseUrl}/auth/verify-request?error=EmailNotVerified`,
+    );
     expect(response.headers.getSetCookie().some((cookie) => cookie.startsWith('next-auth.session-token='))).toBe(false);
     expect(legacySignIn).not.toHaveBeenCalled();
   });

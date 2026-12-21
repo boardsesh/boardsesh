@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto';
+import { recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import postgres from 'postgres';
 import { and, eq } from 'drizzle-orm';
@@ -24,11 +25,23 @@ let pair: Awaited<ReturnType<typeof generateKeyPair>>;
 let publicKey: Awaited<ReturnType<typeof exportJWK>>;
 let duringVerification: (() => Promise<void>) | undefined;
 const keyId = 'operation-bound-actual-google-key';
-async function start(selected: 'current-store' | 'better-auth', unlink = false) {
+async function start(selected: 'current-store' | 'better-auth', unlink = false, blockedPassword = false) {
   const subject = randomUUID();
-  const owner = await environment.actor(selected, 'canonical-token', { provider: 'google', subject, password: false });
+  const owner = await environment.actor(selected, 'canonical-token', {
+    provider: 'google',
+    subject,
+    password: blockedPassword,
+  });
+  if (blockedPassword) {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    await environment.database.transaction((tx) =>
+      recordAccountEmailProof(tx, owner.userId, `provider-final-${owner.userId}@example.test`, 'google'),
+    );
+  }
   const methods = await readProviderSecurityMethods(environment.database, environment.runtime, owner.webActor);
   expect(methods.googleReauthenticationAvailable).toBe(true);
+  expect(methods.passwordUsable).toBe(false);
+  expect(methods.providers[0]?.canUnlink).toBe(false);
   const intent = await createProviderSecurityIntent(environment.database, environment.runtime, {
     actor: owner.webActor,
     action: unlink ? 'unlink' : 'link',
@@ -273,38 +286,41 @@ describe('durable qualified Google authentication proof with actual provider sig
       await noProof(command.intentToken);
       expect(await intentState(command.intentToken)).toEqual(before);
     });
-    it(`${selected}: unlink last usable method spends only the validated intent after actual Google reauthentication`, async () => {
-      const command = await start(selected, true);
-      actualGoogleKeys();
-      const proof = await reauthenticateProviderWithGoogle(environment.database, environment.runtime, {
-        ...command,
-        idToken: await signed(command.subject, command.nonce),
-      });
-      expect(
-        await prepareProviderSecurityMutation(environment.database, environment.runtime, {
+    it.each([false, true])(
+      `${selected}: keeps the last provider after Google reauthentication (blocked password %s)`,
+      async (blockedPassword) => {
+        const command = await start(selected, true, blockedPassword);
+        actualGoogleKeys();
+        const proof = await reauthenticateProviderWithGoogle(environment.database, environment.runtime, {
           ...command,
-          reauthenticationToken: proof.reauthenticationToken,
-          flowHash: null,
-          providerProof: null,
-        }),
-      ).toMatchObject({ outcome: 'denied', code: 'last_usable_method' });
-      expect((await intentState(command.intentToken)).phase).toBe('terminal');
-      const linked =
-        selected === 'better-auth'
-          ? await environment.database
-              .select()
-              .from(authAccount)
-              .where(and(eq(authAccount.userId, command.userId), eq(authAccount.accountId, command.subject)))
-          : await environment.database
-              .select()
-              .from(accounts)
-              .where(and(eq(accounts.userId, command.userId), eq(accounts.providerAccountId, command.subject)));
-      expect(linked).toHaveLength(1);
-      const [receipt] = await environment.database
-        .select()
-        .from(authProviderReauthenticationReceipts)
-        .where(eq(authProviderReauthenticationReceipts.receiptHash, providerTokenHash(proof.reauthenticationToken)));
-      expect(receipt.consumedAt).toBeNull();
-    });
+          idToken: await signed(command.subject, command.nonce),
+        });
+        expect(
+          await prepareProviderSecurityMutation(environment.database, environment.runtime, {
+            ...command,
+            reauthenticationToken: proof.reauthenticationToken,
+            flowHash: null,
+            providerProof: null,
+          }),
+        ).toMatchObject({ outcome: 'denied', code: 'last_usable_method' });
+        expect((await intentState(command.intentToken)).phase).toBe('terminal');
+        const linked =
+          selected === 'better-auth'
+            ? await environment.database
+                .select()
+                .from(authAccount)
+                .where(and(eq(authAccount.userId, command.userId), eq(authAccount.accountId, command.subject)))
+            : await environment.database
+                .select()
+                .from(accounts)
+                .where(and(eq(accounts.userId, command.userId), eq(accounts.providerAccountId, command.subject)));
+        expect(linked).toHaveLength(1);
+        const [receipt] = await environment.database
+          .select()
+          .from(authProviderReauthenticationReceipts)
+          .where(eq(authProviderReauthenticationReceipts.receiptHash, providerTokenHash(proof.reauthenticationToken)));
+        expect(receipt.consumedAt).toBeNull();
+      },
+    );
   }
 });

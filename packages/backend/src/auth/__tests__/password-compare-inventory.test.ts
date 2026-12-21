@@ -26,7 +26,8 @@ const REVIEWED_COMPARES: Readonly<Record<string, string>> = {
 
 /** Who may call a compare helper, and why that caller is covered. */
 const REVIEWED_HELPER_CALLERS: Readonly<Record<string, string>> = {
-  'auth/authority/password-verification.ts': 'authenticateIdentityPassword: called only by native credentials sign-in.',
+  'auth/authority/password-verification.ts':
+    'authenticateIdentityPassword: native credentials sign-in and password confirmation for an email change.',
   'auth/current-store/web-password.ts': 'authenticateWebPassword: called only by the staged password command.',
   'auth/current-store/password-login-family.ts':
     'authenticatePasswordBeforeEnforcement: the default password handler admits account guesses before the family; its whole-command work slot encloses the matcher and sequential bcrypt callback.',
@@ -42,6 +43,7 @@ const GUARDED_ENTRY_POINTS = [
   'authenticatePasswordBeforeEnforcement(',
 ];
 const GUARDED_CALLERS = [
+  'handlers/account-email.ts',
   'handlers/native-auth.ts',
   'handlers/current-store-web-auth.ts',
   'handlers/current-store-password-login.ts',
@@ -122,7 +124,7 @@ describe('password compare inventory (#7656)', () => {
     expect(familyAt).toBeLessThan(handler.indexOf('}, callerGone.signal)'));
   });
 
-  it('runs the guess limit before each sign-in entry point', () => {
+  it('runs the guess limit before each password sign-in or email change', () => {
     const callers = sources
       .filter(
         ({ path, text }) =>

@@ -1,3 +1,5 @@
+import { accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import { requestVerificationDelivery } from './verification-delivery.server';
 import 'server-only';
 import { NextResponse, type NextRequest } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
@@ -44,6 +46,13 @@ export async function registerWithPasswordCommand(request: NextRequest): Promise
       }
       return passwordCommandUnavailableResponse();
     }
+    if (accountEmailRequired()) {
+      if (!reply.requiresVerification) {
+        return passwordCommandUnavailableResponse();
+      }
+      const emailSent = await requestVerificationDelivery(request, reply.mailPlan.recipient);
+      return NextResponse.json({ requiresVerification: true, canCorrectEmail: true, emailSent }, { status: 201 });
+    }
     if (!reply.requiresVerification) {
       return NextResponse.json(
         { message: 'Account created. You can now log in.', requiresVerification: false },
@@ -68,6 +77,7 @@ export async function registerWithPasswordCommand(request: NextRequest): Promise
           ? 'Account created. Please check your email to verify your account.'
           : 'Account created. Please request a new verification email.',
         requiresVerification: true,
+        canCorrectEmail: false,
         emailSent,
       },
       { status: 201 },

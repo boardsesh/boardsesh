@@ -109,6 +109,49 @@ beforeEach(() => {
   fetchMock.mockReset();
 });
 
+describe('native email verification', () => {
+  it.each([true, false])(
+    'never stores credentials for a challenged login or registration (sent=%s)',
+    async (emailSent) => {
+      fetchMock.mockImplementation(async () =>
+        Response.json(
+          {
+            code: 'EMAIL_VERIFICATION_REQUIRED',
+            error: 'EmailVerificationRequired',
+            emailSent,
+          },
+          { status: 403 },
+        ),
+      );
+      await expect(signInWithCredentials('me@example.com', 'pw')).resolves.toEqual({
+        success: false,
+        status: 403,
+        error: 'email_not_verified',
+        emailSent,
+      });
+      await expect(registerWithCredentials('me@example.com', 'pw')).resolves.toEqual({
+        success: true,
+        authenticated: false,
+        requiresVerification: true,
+        emailSent,
+        canCorrectEmail: true,
+      });
+      expect(authStore.storeTokens).not.toHaveBeenCalled();
+      expect(ledgerWrites()).toBe(0);
+    },
+  );
+
+  it('does not treat an unrelated 403 as a completed registration', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ error: 'Forbidden' }, { status: 403 }));
+    await expect(registerWithCredentials('me@example.com', 'pw')).resolves.toEqual({
+      success: false,
+      status: 403,
+      error: 'Forbidden',
+    });
+    expect(authStore.storeTokens).not.toHaveBeenCalled();
+  });
+});
+
 describe('native password retry delay', () => {
   it.each([
     [429, '86400', 86_400],

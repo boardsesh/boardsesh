@@ -1,4 +1,5 @@
 import 'server-only';
+import { accountEmailRequired } from '@boardsesh/db/queries/account-email';
 import type { NextAuthOptions } from 'next-auth';
 import CredentialsProvider from 'next-auth/providers/credentials';
 import {
@@ -14,7 +15,7 @@ import {
   type PasswordCommandClient,
 } from './password-command-client.server';
 import { PasswordGuessRefusedError, readRequestDeviceToken } from './guess-limit-client.server';
-import { resolvePublicAuthOrigin } from './canonical-auth-url';
+import { resolvePublicAuthOrigin, verificationRequestUrl } from './canonical-auth-url';
 import { checkRateLimit, releaseRateLimitAttempt } from './rate-limiter';
 import { cloudflareVisitorRateLimitKey, trustedClientRateLimitKey } from './trusted-client-ip.server';
 
@@ -147,7 +148,10 @@ export function createPasswordCommandAuthRequest(
           retryAfterSeconds = reply.retryAfterSeconds;
           return null;
         }
-        if (reply.outcome !== 'authenticated') {
+        if (
+          reply.outcome !== 'authenticated' ||
+          (accountEmailRequired() && (!reply.verification.required || reply.verification.policy !== 'address-v1'))
+        ) {
           return rejectUnavailable();
         }
         if (webSession && !issuedAsAsked(reply)) {
@@ -178,9 +182,7 @@ export function createPasswordCommandAuthRequest(
         ) {
           return rejectUnavailable();
         }
-        return verdict.verification.required && !verdict.verification.verified
-          ? '/auth/verify-request?error=EmailNotVerified'
-          : true;
+        return verdict.verification.required && !verdict.verification.verified ? verificationRequestUrl() : true;
       },
     },
   };

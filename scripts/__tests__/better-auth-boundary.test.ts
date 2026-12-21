@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { REVIEWED_IDENTITY_WRITERS } from '../lib/reviewed-identity-writers';
 
 const repoRoot = resolve(import.meta.dirname, '../..');
 
@@ -490,7 +491,7 @@ describe('Better Auth dependency boundary', () => {
 /**
  * One credential writer (BA-03 #6977): a direct write to an identity table
  * (`users`, `user_credentials`, provider `accounts`, `verificationTokens`,
- * `mobile_refresh_tokens` or any `auth_*` table) outside the two authority
+ * `mobile_refresh_tokens`, `account_email_*` or any `auth_*` table) outside the two authority
  * folders must be reviewed into this list, with the gate it sits behind. The
  * reasons are in docs/auth/better-auth-writer-inventory.md, "Writer gate
  * classification". The auth `sessions` table is left out: NextAuth issues JWTs
@@ -498,8 +499,8 @@ describe('Better Auth dependency boundary', () => {
  * writers are catalogued under #7596; mobile has no database.
  */
 const IDENTITY_WRITE_PATTERNS = [
-  /\.(?:insert|update|delete)\(\s*(?:[\w$]+\.)?(?:users|userCredentials|accounts|verificationTokens|mobileRefreshTokens|auth[A-Z]\w*)\s*\)/g,
-  /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?"?(?:users|user_credentials|accounts|verificationTokens|verification_tokens|mobile_refresh_tokens|auth_[a-z_]+)\b/g,
+  /\.(?:insert|update|delete)\(\s*(?:[\w$]+\.)?(?:users|userCredentials|accounts|verificationTokens|mobileRefreshTokens|accountEmailProofs|accountEmailRequests|auth[A-Z]\w*)\s*\)/g,
+  /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+(?:public\.)?"?(?:users|user_credentials|accounts|verificationTokens|verification_tokens|mobile_refresh_tokens|account_email_proofs|account_email_requests|auth_[a-z_]+)\b/g,
 ];
 /**
  * The authority module and the staged commands: every write there runs under
@@ -518,49 +519,6 @@ const UNGATED_AUTHORITY_WRITES: Readonly<Record<string, readonly string[]>> = {
   // session that is still valid. The gate would add a statement to every roll
   // and fence nothing.
   'packages/backend/src/auth/authority/web-session.ts': ['rollWebSession'],
-};
-
-interface ReviewedIdentityWriter {
-  /** Direct writes in the file. Outside the authority folders a new one needs review here. */
-  readonly writes?: number;
-  /** The gate the file's legacy writes sit behind, which must stay in the file. */
-  readonly gate?: string;
-}
-
-const REVIEWED_IDENTITY_WRITERS: Readonly<Record<string, ReviewedIdentityWriter>> = {
-  // Legacy writers: the shared gate and manifest check before the first write.
-  'packages/backend/src/auth/current-store/legacy-native-oauth-identity.ts': {
-    writes: 4,
-    gate: 'lockLegacyIdentityWriterManifest(',
-  },
-  'packages/backend/src/handlers/native-auth.ts': { writes: 2, gate: 'requireHumanSubjectForIssuance(' },
-  'packages/backend/src/graphql/resolvers/users/mutations.ts': {
-    writes: 1,
-    gate: 'beginLegacyAccountDeletion(',
-  },
-  'packages/backend/src/graphql/resolvers/board-presence/shared.ts': {
-    writes: 1,
-    gate: 'assertLegacyIdentityWriterAllowed(',
-  },
-  'packages/backend/src/auth/email-resolution/resolution.ts': { writes: 8, gate: 'lockLegacyIdentityWriterManifest(' },
-  'packages/backend/src/auth/current-store/password-identity.ts': { gate: 'assertLegacyIdentityWriterAllowed(' },
-  'packages/backend/src/auth/current-store/system-identities.ts': { gate: 'assertLegacyIdentityWriterAllowed(' },
-  // The operator switch itself: the gate held exclusively.
-  'packages/backend/src/scripts/auth-authority.ts': { writes: 3, gate: 'lockAuthorityGateExclusively(' },
-  // Per-account password guess counter (#7656): no identity, credential or user
-  // id, only rejected-password counts by keyed digest. Fails open in 250 ms, so
-  // it must never wait on the authority gate.
-  // The fifth write is a give-back replay record in verificationTokens, which the existing cleanup removes.
-  'packages/backend/src/auth/password-guess-windows.ts': { writes: 5 },
-  // Documented legacy branches of the worker jobs; their staged modes go through the backend.
-  'packages/db/src/jobs/system-user.ts': { writes: 1 },
-  'packages/location-sync/src/upsert.ts': { writes: 1 },
-  // Local fixtures, each refusing a non-loopback or non-development target.
-  'packages/backend/src/scripts/seed-instructional-video.ts': { writes: 2 },
-  'packages/db/scripts/create-test-user.ts': { writes: 2 },
-  'packages/db/scripts/seed-ios-performance.ts': { writes: 1 },
-  'packages/db/scripts/seed-social.ts': { writes: 2 },
-  'packages/db/src/testing/dedup-replay.ts': { writes: 1 },
 };
 
 function countIdentityWrites(source: string): number {
@@ -587,6 +545,8 @@ describe('identity writer catalog', () => {
 
   it.each([
     ['await tx.insert(users).values(row);'],
+    ['await tx.insert(accountEmailProofs).values(proof);'],
+    ['await tx.delete(accountEmailRequests).where(expired);'],
     ['await transaction.update(dbSchema.users).set({ email });'],
     ['await transaction\n  .delete(authEmailReservations)\n  .where(condition);'],
     ['await transaction.execute(sql`INSERT INTO users (id, name) VALUES (1, 2)`);'],

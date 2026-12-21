@@ -57,6 +57,23 @@ describe('buildAccountModel', () => {
     expect(buildAccountModel(makeInput({ email: null })).sections[0].footer).toBeUndefined();
   });
 
+  it('offers Change email next to the current address and identifies a pending replacement', () => {
+    const onChangeEmail = vi.fn();
+    const profile = buildAccountModel(makeInput({ onChangeEmail, pendingEmail: 'new@example.com' })).sections[0];
+    const email = profile.rows[1];
+    expect(profile.footer).toBe('alex@example.com');
+    expect(email).toMatchObject({
+      kind: 'nav',
+      key: 'changeEmail',
+      label: 'auth:accountEmail.title',
+      subtitle: 'auth:accountEmail.pending:{"email":"new@example.com"}',
+    });
+    if (email.kind === 'nav') {
+      email.onPress();
+    }
+    expect(onChangeEmail).toHaveBeenCalledOnce();
+  });
+
   it('makes Sign out the full-strength red action and Delete account the quiet one', () => {
     const input = makeInput();
     expect(button(input, 'signOut')).toMatchObject({ role: 'destructive', emphasis: 'primary' });

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
-  BACKEND_ONLY_PARTNER_TABLES,
+  BACKEND_ONLY_AUTH_TABLES,
   fencePlan,
   protectedIdentityTable,
   readFenceCatalog,
@@ -627,8 +627,8 @@ ${triggers}`);
     }
     expect(allowed).toEqual([]);
   });
-  it('refuses SELECT on every backend-owned partner table', async () => {
-    for (const table of BACKEND_ONLY_PARTNER_TABLES) {
+  it('refuses SELECT on every backend-owned authentication table', async () => {
+    for (const table of BACKEND_ONLY_AUTH_TABLES) {
       await expect(web.unsafe(`SELECT * FROM public.${quoteIdentifier(table)}`)).rejects.toMatchObject({
         code: '42501',
       });

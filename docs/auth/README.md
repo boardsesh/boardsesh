@@ -6,6 +6,7 @@ Released authentication behavior, staged Better Auth contracts, compatibility re
 
 ## Start here
 
+- [Email verification and address changes](account-email-verification.md)
 - [Mobile Auth Flow](mobile-auth-flow.md)
 - [Better Auth migration: backend-owned identity without disrupting installed clients](better-auth-migration.md)
 - [Browser sign-in for www and the browser app](better-auth-browser-session.md)
