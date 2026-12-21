@@ -5,37 +5,38 @@
   "screen": {
     "title": "Your points",
     "explainA11y": "How points work",
-    "errorTitle": "Couldn't load your points"
+    "signedOutTitle": "Sign in to see your points"
   },
   "standing": {
     "rung": "Rung {{rung}}",
-    "firstRung": "First rung at {{count}} points",
-    "progress": "{{points}} points · {{remaining}} to Rung {{next}}",
+    "firstRung": "First rung at {{points}} points",
+    "progress_one": "{{points}} point · {{remaining}} to Rung {{next}}",
+    "progress_other": "{{points}} points · {{remaining}} to Rung {{next}}",
     "split": "Setting {{setting}} · Help {{help}} · Invites {{community}}",
     "splitNoInvites": "Setting {{setting}} · Help {{help}}",
     "pending": "New points show up within a few minutes."
   },
   "month": {
-    "total_one": "{{count}} point",
-    "total_other": "{{count}} points"
+    "total_one": "{{points}} point",
+    "total_other": "{{points}} points"
   },
   "row": {
-    "sends_one": "{{count}} send",
-    "sends_other": "{{count}} sends",
+    "sends_one": "{{sends}} send",
+    "sends_other": "{{sends}} sends",
     "boardAngle": "{{board}} {{angle}}°",
     "firstBeta": "First beta on {{climb}}",
-    "ratings_one": "Your stars on {{climb}}",
-    "ratings_other": "Your stars on {{count}} climbs",
+    "ratings_other": "Your stars on {{climbs}} climbs",
+    "ratingsOne": "Your stars on {{climb}}",
     "ratingsHidden": "Your stars on a climb",
     "referral_one": "A climber you invited started helping",
-    "referral_other": "{{count}} climbers you invited started helping",
+    "referral_other": "{{climbers}} climbers you invited started helping",
     "unreadableClimb": "A climb",
-    "corrected_one": "Corrected · {{count}} send",
-    "corrected_other": "Corrected · {{count}} sends",
-    "points": "+{{count}}",
+    "corrected_one": "Corrected · {{sends}} send",
+    "corrected_other": "Corrected · {{sends}} sends",
+    "points": "+{{points}}",
     "takenBack": "Taken back",
-    "takenBackA11y_one": "{{count}} point, taken back. {{reason}}",
-    "takenBackA11y_other": "{{count}} points, taken back. {{reason}}"
+    "takenBackA11y_one": "{{points}} point, taken back. {{reason}}",
+    "takenBackA11y_other": "{{points}} points, taken back. {{reason}}"
   },
   "reason": {
     "sendRemoved": "Send removed",

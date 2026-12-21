@@ -5,37 +5,38 @@
   "screen": {
     "title": "Tus puntos",
     "explainA11y": "Cómo funcionan los puntos",
-    "errorTitle": "No se pudieron cargar tus puntos"
+    "signedOutTitle": "Inicia sesión para ver tus puntos"
   },
   "standing": {
     "rung": "Peldaño {{rung}}",
-    "firstRung": "Primer peldaño a los {{count}} puntos",
-    "progress": "{{points}} puntos · {{remaining}} para el peldaño {{next}}",
+    "firstRung": "Primer peldaño a los {{points}} puntos",
+    "progress_one": "{{points}} punto · {{remaining}} para el peldaño {{next}}",
+    "progress_other": "{{points}} puntos · {{remaining}} para el peldaño {{next}}",
     "split": "Apertura {{setting}} · Ayuda {{help}} · Invitaciones {{community}}",
     "splitNoInvites": "Apertura {{setting}} · Ayuda {{help}}",
     "pending": "Los puntos nuevos aparecen en unos minutos."
   },
   "month": {
-    "total_one": "{{count}} punto",
-    "total_other": "{{count}} puntos"
+    "total_one": "{{points}} punto",
+    "total_other": "{{points}} puntos"
   },
   "row": {
-    "sends_one": "{{count}} encadene",
-    "sends_other": "{{count}} encadenes",
+    "sends_one": "{{sends}} encadene",
+    "sends_other": "{{sends}} encadenes",
     "boardAngle": "{{board}} {{angle}}°",
     "firstBeta": "Primera beta en {{climb}}",
-    "ratings_one": "Tus estrellas en {{climb}}",
-    "ratings_other": "Tus estrellas en {{count}} bloques",
+    "ratings_other": "Tus estrellas en {{climbs}} bloques",
+    "ratingsOne": "Tus estrellas en {{climb}}",
     "ratingsHidden": "Tus estrellas en un bloque",
     "referral_one": "Una persona que invitaste empezó a ayudar",
-    "referral_other": "{{count}} personas que invitaste empezaron a ayudar",
+    "referral_other": "{{climbers}} personas que invitaste empezaron a ayudar",
     "unreadableClimb": "Un bloque",
-    "corrected_one": "Corregido · {{count}} encadene",
-    "corrected_other": "Corregido · {{count}} encadenes",
-    "points": "+{{count}}",
+    "corrected_one": "Corregido · {{sends}} encadene",
+    "corrected_other": "Corregido · {{sends}} encadenes",
+    "points": "+{{points}}",
     "takenBack": "Retirados",
-    "takenBackA11y_one": "{{count}} punto, retirado. {{reason}}",
-    "takenBackA11y_other": "{{count}} puntos, retirados. {{reason}}"
+    "takenBackA11y_one": "{{points}} punto, retirado. {{reason}}",
+    "takenBackA11y_other": "{{points}} puntos, retirados. {{reason}}"
   },
   "reason": {
     "sendRemoved": "Encadene eliminado",

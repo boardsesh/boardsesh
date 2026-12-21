@@ -69,7 +69,7 @@ function ContributionsStory({ standing, groups, revokedStyle = 'dash', explainer
       buildContributionsBody({
         blockedReason: null,
         loading: false,
-        failed: false,
+        signedOut: false,
         standing,
         groups,
         t,
@@ -97,6 +97,7 @@ function ContributionsStory({ standing, groups, revokedStyle = 'dash', explainer
       onCloseExplainer={noop}
       onExplainerPresented={explainer ? onReady : undefined}
       onRetry={noop}
+      onSignIn={noop}
       paddingBottom={bottomInset + 24}
       onArtDisplayed={onDisplayed}
       renderPoints={revokedStyle === 'strikethrough' ? renderStruckPoints : undefined}

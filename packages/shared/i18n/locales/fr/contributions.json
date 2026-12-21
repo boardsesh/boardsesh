@@ -5,37 +5,38 @@
   "screen": {
     "title": "Tes points",
     "explainA11y": "Comment marchent les points",
-    "errorTitle": "Impossible de charger tes points"
+    "signedOutTitle": "Connecte-toi pour voir tes points"
   },
   "standing": {
     "rung": "Échelon {{rung}}",
-    "firstRung": "Premier échelon à {{count}} points",
-    "progress": "{{points}} points · encore {{remaining}} pour l'échelon {{next}}",
+    "firstRung": "Premier échelon à {{points}} points",
+    "progress_one": "{{points}} point · encore {{remaining}} pour l'échelon {{next}}",
+    "progress_other": "{{points}} points · encore {{remaining}} pour l'échelon {{next}}",
     "split": "Ouverture {{setting}} · Aide {{help}} · Invitations {{community}}",
     "splitNoInvites": "Ouverture {{setting}} · Aide {{help}}",
     "pending": "Les nouveaux points arrivent en quelques minutes."
   },
   "month": {
-    "total_one": "{{count}} point",
-    "total_other": "{{count}} points"
+    "total_one": "{{points}} point",
+    "total_other": "{{points}} points"
   },
   "row": {
-    "sends_one": "{{count}} croix",
-    "sends_other": "{{count}} croix",
+    "sends_one": "{{sends}} croix",
+    "sends_other": "{{sends}} croix",
     "boardAngle": "{{board}} {{angle}}°",
     "firstBeta": "Première beta sur {{climb}}",
-    "ratings_one": "Tes étoiles sur {{climb}}",
-    "ratings_other": "Tes étoiles sur {{count}} blocs",
+    "ratings_other": "Tes étoiles sur {{climbs}} blocs",
+    "ratingsOne": "Tes étoiles sur {{climb}}",
     "ratingsHidden": "Tes étoiles sur un bloc",
     "referral_one": "Une personne que tu as invitée a commencé à aider",
-    "referral_other": "{{count}} personnes que tu as invitées ont commencé à aider",
+    "referral_other": "{{climbers}} personnes que tu as invitées ont commencé à aider",
     "unreadableClimb": "Un bloc",
-    "corrected_one": "Corrigé · {{count}} croix",
-    "corrected_other": "Corrigé · {{count}} croix",
-    "points": "+{{count}}",
+    "corrected_one": "Corrigé · {{sends}} croix",
+    "corrected_other": "Corrigé · {{sends}} croix",
+    "points": "+{{points}}",
     "takenBack": "Retirés",
-    "takenBackA11y_one": "{{count}} point, retiré. {{reason}}",
-    "takenBackA11y_other": "{{count}} points, retirés. {{reason}}"
+    "takenBackA11y_one": "{{points}} point, retiré. {{reason}}",
+    "takenBackA11y_other": "{{points}} points, retirés. {{reason}}"
   },
   "reason": {
     "sendRemoved": "Croix supprimée",

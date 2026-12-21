@@ -32,6 +32,7 @@ export type ContributionsScreenViewProps = {
   onCloseExplainer: () => void;
   onExplainerPresented?: () => void;
   onRetry: () => void;
+  onSignIn: () => void;
   onRefresh?: () => void;
   refreshing?: boolean;
   onEndReached?: () => void;
@@ -51,6 +52,7 @@ export function ContributionsScreenView({
   onCloseExplainer,
   onExplainerPresented,
   onRetry,
+  onSignIn,
   onRefresh,
   refreshing = false,
   onEndReached,
@@ -120,13 +122,13 @@ export function ContributionsScreenView({
         );
       case 'blocked':
         return <OfflineState reason={body.reason} onRetry={onRetry} />;
-      case 'error':
+      case 'signedOut':
         return (
           <EmptyState
             size="screen"
-            icon="error"
-            title={t('screen.errorTitle')}
-            actions={<TextAction label={t('common:actions.retry')} onPress={onRetry} />}
+            icon="person"
+            title={t('screen.signedOutTitle')}
+            actions={<TextAction label={t('common:header.signIn')} onPress={onSignIn} />}
           />
         );
       default:

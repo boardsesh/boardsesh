@@ -5,37 +5,38 @@
   "screen": {
     "title": "我的积分",
     "explainA11y": "积分规则",
-    "errorTitle": "无法加载你的积分"
+    "signedOutTitle": "登录后查看你的积分"
   },
   "standing": {
     "rung": "第 {{rung}} 阶",
-    "firstRung": "{{count}} 积分达到第一阶",
-    "progress": "{{points}} 积分 · 还差 {{remaining}} 到第 {{next}} 阶",
+    "firstRung": "{{points}} 积分达到第一阶",
+    "progress_one": "{{points}} 积分 · 还差 {{remaining}} 到第 {{next}} 阶",
+    "progress_other": "{{points}} 积分 · 还差 {{remaining}} 到第 {{next}} 阶",
     "split": "定线 {{setting}} · 帮助 {{help}} · 邀请 {{community}}",
     "splitNoInvites": "定线 {{setting}} · 帮助 {{help}}",
     "pending": "新积分会在几分钟内显示。"
   },
   "month": {
-    "total_one": "{{count}} 积分",
-    "total_other": "{{count}} 积分"
+    "total_one": "{{points}} 积分",
+    "total_other": "{{points}} 积分"
   },
   "row": {
-    "sends_one": "{{count}} 次完攀",
-    "sends_other": "{{count}} 次完攀",
+    "sends_one": "{{sends}} 次完攀",
+    "sends_other": "{{sends}} 次完攀",
     "boardAngle": "{{board}} {{angle}}°",
     "firstBeta": "{{climb}} 的首个 Beta",
-    "ratings_one": "你给 {{climb}} 的评星",
-    "ratings_other": "你给 {{count}} 条线路的评星",
+    "ratings_other": "你给 {{climbs}} 条线路的评星",
+    "ratingsOne": "你给 {{climb}} 的评星",
     "ratingsHidden": "你给一条线路的评星",
     "referral_one": "一位你邀请的岩友开始帮助他人",
-    "referral_other": "{{count}} 位你邀请的岩友开始帮助他人",
+    "referral_other": "{{climbers}} 位你邀请的岩友开始帮助他人",
     "unreadableClimb": "一条线路",
-    "corrected_one": "已更正 · {{count}} 次完攀",
-    "corrected_other": "已更正 · {{count}} 次完攀",
-    "points": "+{{count}}",
+    "corrected_one": "已更正 · {{sends}} 次完攀",
+    "corrected_other": "已更正 · {{sends}} 次完攀",
+    "points": "+{{points}}",
     "takenBack": "已收回",
-    "takenBackA11y_one": "{{count}} 积分，已收回。{{reason}}",
-    "takenBackA11y_other": "{{count}} 积分，已收回。{{reason}}"
+    "takenBackA11y_one": "{{points}} 积分，已收回。{{reason}}",
+    "takenBackA11y_other": "{{points}} 积分，已收回。{{reason}}"
   },
   "reason": {
     "sendRemoved": "完攀已移除",

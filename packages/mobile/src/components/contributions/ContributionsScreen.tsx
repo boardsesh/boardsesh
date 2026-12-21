@@ -20,7 +20,7 @@ import { useContributionHistory, useContributionStanding } from './use-contribut
 
 export default function ContributionsScreen() {
   const { t, i18n } = useTranslation('contributions');
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isLoading: authLoading } = useAuth();
   const { userId } = useStoredUserId(isAuthenticated);
   const accountId = isAuthenticated ? userId : undefined;
   const { scrollBottomPadding } = useBottomChromeMetrics();
@@ -35,14 +35,15 @@ export default function ContributionsScreen() {
 
   const locale = i18n.language;
   const standing = standingQuery.data;
+  const signedOut = !authLoading && !isAuthenticated;
+  // Only a read that failed or paused with nothing loaded blocks: a failed
+  // refetch or next page keeps what is already on screen.
   const blocked = standingOffline.isBlocked || historyOffline.isBlocked;
   const blockedReason = blocked ? (standingOffline.reason ?? historyOffline.reason) : null;
   const loading = !accountId || standingQuery.isPending || historyQuery.isPending;
-  // A failed next page keeps the pages already on screen.
-  const failed = standingQuery.isError || (historyQuery.isError && groups.length === 0);
   const body = useMemo(
-    () => buildContributionsBody({ blockedReason, loading, failed, standing, groups, t, locale, now: new Date() }),
-    [blockedReason, loading, failed, standing, groups, t, locale],
+    () => buildContributionsBody({ signedOut, blockedReason, loading, standing, groups, t, locale, now: new Date() }),
+    [signedOut, blockedReason, loading, standing, groups, t, locale],
   );
 
   const { refetch: refetchStanding } = standingQuery;
@@ -51,6 +52,7 @@ export default function ContributionsScreen() {
     void refetchStanding({ cancelRefetch: false });
     void refetchHistory({ cancelRefetch: false });
   }, [refetchStanding, refetchHistory]);
+  const signIn = useCallback(() => router.push('/auth/login'), [router]);
   const openExplainer = useCallback(() => setExplainerVisible(true), []);
   const closeExplainer = useCallback(() => setExplainerVisible(false), []);
   const openClimb = useCallback(
@@ -83,6 +85,7 @@ export default function ContributionsScreen() {
       onOpenExplainer={openExplainer}
       onCloseExplainer={closeExplainer}
       onRetry={handleRefresh}
+      onSignIn={signIn}
       onRefresh={handleRefresh}
       refreshing={isRefetching && !isFetchingNextPage}
       onEndReached={loadMore}

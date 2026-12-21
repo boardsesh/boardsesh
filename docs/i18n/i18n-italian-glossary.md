@@ -78,7 +78,8 @@ Never: _spray wall_, _spray-wall_, _parete spray_, _muro spray_. Never a bare _p
 | No matching (climb rule)                                 | Vietato accoppiare (allowed: Accoppiare consentito) |
 | beta video                                               | video della beta                              |
 | Established 2+ (popularity filter: sent by 2+ people)    | Consolidati 2+                                |
-| Rung (contribution level, "Rung 4")                      | gradino (masculine: _Gradino 4_, _al gradino 5_) |
+| Rung (contribution level, "Rung 4")                      | piolo (masculine: _Piolo 4_, _al piolo 5_, plural _pioli_; awaiting Daniele's review) |
+| workout pyramid step                                     | gradino (only the workout step; never the contribution rung) |
 | Taken back (points pill)                                 | Ritirati (the points: _12 punti, ritirati_)   |
 | Unrepeated (popularity filter)                           | Mai ripetuti                                  |
 | benchmark (curated reference climb)                      | Benchmark (kept in English)                   |

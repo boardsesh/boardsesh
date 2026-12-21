@@ -176,9 +176,9 @@ afterEach(() => {
 
 function body(overrides: Partial<ContributionsBodyInput> = {}): ContributionsBody {
   return buildContributionsBody({
+    signedOut: false,
     blockedReason: null,
     loading: false,
-    failed: false,
     standing: STORY_STANDING,
     groups: STORY_POPULATED_GROUPS,
     t,
@@ -193,6 +193,7 @@ function renderView(props: Partial<ContributionsScreenViewProps> & { body: Contr
     onOpenExplainer: vi.fn(),
     onCloseExplainer: vi.fn(),
     onRetry: vi.fn(),
+    onSignIn: vi.fn(),
     onEndReached: vi.fn(),
     onOpenClimb: vi.fn(),
   };
@@ -223,11 +224,12 @@ describe('ContributionsScreenView', () => {
     expect(handlers.onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('shows an error with a retry', () => {
-    const handlers = renderView({ body: body({ failed: true }) });
-    expect(screen.getByTestId('empty-state').textContent).toContain('screen.errorTitle');
-    fireEvent.click(screen.getByText('common:actions.retry'));
-    expect(handlers.onRetry).toHaveBeenCalledTimes(1);
+  it('asks a signed-out climber to sign in', () => {
+    const handlers = renderView({ body: body({ signedOut: true }) });
+    expect(screen.getByTestId('empty-state').textContent).toContain('screen.signedOutTitle');
+    expect(screen.queryByTestId('spinner-large')).toBeNull();
+    fireEvent.click(screen.getByText('common:header.signIn'));
+    expect(handlers.onSignIn).toHaveBeenCalledTimes(1);
   });
 
   it('shows the standing header and month cards, and opens a climb row', () => {

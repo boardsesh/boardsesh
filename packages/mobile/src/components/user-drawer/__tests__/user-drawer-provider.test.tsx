@@ -336,11 +336,11 @@ vi.mock('../FeedbackSheet', () => ({
     return null;
   },
 }));
-// Its standing read has its own tests (your-points-drawer-row.test.tsx).
+// The points row and the drawer's prefetch read the standing; contributions/__tests__ covers both.
 vi.mock('../../contributions/YourPointsDrawerRow', () => ({ YourPointsDrawerRow: () => null }));
-// Same root-mounted-sheet shape as FeedbackSheet: the real one pulls @expo/ui's
-// native bottom sheet into the graph, which can't mount under this suite's
-// narrow react-native mock.
+vi.mock('../../contributions/use-points-prefetch', () => ({ usePointsPrefetch: () => vi.fn() }));
+// Same root-mounted-sheet shape as FeedbackSheet: the real one pulls @expo/ui's native bottom sheet into the
+// graph, which can't mount under this suite's narrow react-native mock.
 vi.mock('../QaVerdictSheet', () => ({
   QaVerdictSheet: ({ sheetRef }: { sheetRef?: { current: { present: () => void } | null } }) => {
     if (sheetRef) {

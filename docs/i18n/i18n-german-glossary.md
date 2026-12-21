@@ -75,7 +75,8 @@ Never: _Spraywand_, _Spraywände_, _Spray Wall_, _Spray Walls_, bare _Wand_ / _W
 | Boardsesh grade         | Boardsesh-Grad                              |
 | kickboard (climb rule)  | Fußleiste (abbreviated "FL" in badges)       |
 | campus (no feet)        | Campus (kept in English)                    |
-| Rung (contribution level, "Rung 4") | Stufe (feminine: _Stufe 4_, _bis Stufe 5_) |
+| Rung (contribution level, "Rung 4") | Sprosse (feminine: _Sprosse 4_, _bis Sprosse 5_, plural _Sprossen_) |
+| workout pyramid step | Stufe (only the workout step; never the contribution rung) |
 | Taken back (points pill) | Zurückgenommen (_12 Punkte, zurückgenommen_) |
 
 « Tentative »-style false friends: a go on a climb is **Versuch**, not a login/retry "attempt" calqued oddly. Login/rate-limit attempts can still use Versuch where natural German already does.

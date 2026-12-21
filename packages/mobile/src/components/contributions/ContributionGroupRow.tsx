@@ -1,16 +1,16 @@
-// One history row in its month's inset grouped card. The card is drawn cell by
-// cell so the list stays virtualized: `position` rounds the first and last
-// row's corners and keeps the hairline off the last one. A revoked row reads
+// One history row in its month's inset grouped card, drawn cell by cell
+// (InsetGroupedCell) so the list stays virtualized. A revoked row reads
 // "Taken back" in a neutral pill and shows a dash, never a strikethrough.
 
 import { memo, useCallback, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
-import { borderRadius, cardCorners, spacing } from '../../theme/tokens';
+import { borderRadius } from '../../theme/tokens';
 import { ArtRow } from '../ArtRow';
-import { ART_SLOTS, artRowTextStart } from '../art-slot';
+import { ART_SLOTS } from '../art-slot';
 import { ClimbListThumbnail } from '../ClimbListThumbnail';
 import { Icon } from '../Icon';
+import { InsetGroupedCell } from '../InsetGroupedCell';
 import { StatusPill } from '../StatusPill';
 import { Text } from '../Text';
 import type { ContributionCardPosition, ContributionRowArt, ContributionRowModel } from './contributions-view-model';
@@ -53,7 +53,7 @@ export const ContributionGroupRow = memo(function ContributionGroupRow({
     [row.takenBackLabel],
   );
   return (
-    <ContributionCardCell position={position}>
+    <InsetGroupedCell position={position} separatorInset="compact">
       <ArtRow
         art={art}
         artSize="compact"
@@ -66,7 +66,7 @@ export const ContributionGroupRow = memo(function ContributionGroupRow({
         accessibilityLabel={row.accessibilityLabel}
         testID={`contribution-row-${row.key}`}
       />
-    </ContributionCardCell>
+    </InsetGroupedCell>
   );
 });
 
@@ -119,34 +119,7 @@ const ContributionRowArtView = memo(function ContributionRowArtView({
   );
 });
 
-/** A row's slice of its month's card: corners on the first and last, a hairline between. */
-function ContributionCardCell({ position, children }: { position: ContributionCardPosition; children: ReactNode }) {
-  const { systemColors } = useTheme();
-  const top = position === 'first' || position === 'only';
-  const bottom = position === 'last' || position === 'only';
-  return (
-    <View style={styles.gutter}>
-      <View
-        style={[
-          styles.cell,
-          { backgroundColor: systemColors.secondaryGroupedBackground },
-          top && styles.top,
-          bottom && styles.bottom,
-        ]}
-      >
-        {children}
-        {bottom ? null : <View style={[styles.separator, { backgroundColor: systemColors.separator }]} />}
-      </View>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  gutter: { paddingHorizontal: spacing[4] },
-  cell: { overflow: 'hidden', borderCurve: cardCorners.borderCurve },
-  top: { borderTopLeftRadius: cardCorners.borderRadius, borderTopRightRadius: cardCorners.borderRadius },
-  bottom: { borderBottomLeftRadius: cardCorners.borderRadius, borderBottomRightRadius: cardCorners.borderRadius },
-  separator: { height: StyleSheet.hairlineWidth, marginStart: artRowTextStart('compact') },
   glyphTile: {
     width: GLYPH_TILE,
     height: GLYPH_TILE,

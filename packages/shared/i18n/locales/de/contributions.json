@@ -5,37 +5,38 @@
   "screen": {
     "title": "Deine Punkte",
     "explainA11y": "So funktionieren Punkte",
-    "errorTitle": "Deine Punkte konnten nicht geladen werden"
+    "signedOutTitle": "Melde dich an, um deine Punkte zu sehen"
   },
   "standing": {
-    "rung": "Stufe {{rung}}",
-    "firstRung": "Erste Stufe ab {{count}} Punkten",
-    "progress": "{{points}} Punkte · noch {{remaining}} bis Stufe {{next}}",
+    "rung": "Sprosse {{rung}}",
+    "firstRung": "Erste Sprosse ab {{points}} Punkten",
+    "progress_one": "{{points}} Punkt · noch {{remaining}} bis Sprosse {{next}}",
+    "progress_other": "{{points}} Punkte · noch {{remaining}} bis Sprosse {{next}}",
     "split": "Routenbau {{setting}} · Hilfe {{help}} · Einladungen {{community}}",
     "splitNoInvites": "Routenbau {{setting}} · Hilfe {{help}}",
     "pending": "Neue Punkte erscheinen innerhalb weniger Minuten."
   },
   "month": {
-    "total_one": "{{count}} Punkt",
-    "total_other": "{{count}} Punkte"
+    "total_one": "{{points}} Punkt",
+    "total_other": "{{points}} Punkte"
   },
   "row": {
-    "sends_one": "{{count}} Begehung",
-    "sends_other": "{{count}} Begehungen",
+    "sends_one": "{{sends}} Begehung",
+    "sends_other": "{{sends}} Begehungen",
     "boardAngle": "{{board}} {{angle}}°",
     "firstBeta": "Erste Beta zu {{climb}}",
-    "ratings_one": "Deine Sterne für {{climb}}",
-    "ratings_other": "Deine Sterne für {{count}} Boulder",
+    "ratings_other": "Deine Sterne für {{climbs}} Boulder",
+    "ratingsOne": "Deine Sterne für {{climb}}",
     "ratingsHidden": "Deine Sterne für einen Boulder",
     "referral_one": "Eine von dir eingeladene Person hilft jetzt mit",
-    "referral_other": "{{count}} von dir eingeladene Personen helfen jetzt mit",
+    "referral_other": "{{climbers}} von dir eingeladene Personen helfen jetzt mit",
     "unreadableClimb": "Ein Boulder",
-    "corrected_one": "Korrigiert · {{count}} Begehung",
-    "corrected_other": "Korrigiert · {{count}} Begehungen",
-    "points": "+{{count}}",
+    "corrected_one": "Korrigiert · {{sends}} Begehung",
+    "corrected_other": "Korrigiert · {{sends}} Begehungen",
+    "points": "+{{points}}",
     "takenBack": "Zurückgenommen",
-    "takenBackA11y_one": "{{count}} Punkt, zurückgenommen. {{reason}}",
-    "takenBackA11y_other": "{{count}} Punkte, zurückgenommen. {{reason}}"
+    "takenBackA11y_one": "{{points}} Punkt, zurückgenommen. {{reason}}",
+    "takenBackA11y_other": "{{points}} Punkte, zurückgenommen. {{reason}}"
   },
   "reason": {
     "sendRemoved": "Begehung entfernt",
@@ -83,8 +84,8 @@
     },
     "takenBack": "Punkte werden zurückgenommen, wenn eine Begehung entfernt, ein Boulder ausgeblendet oder ein Video entfernt wird.",
     "rungs": {
-      "title": "Stufen",
-      "body": "Deine Stufe steigt mit deiner Gesamtpunktzahl, über alle Boards hinweg."
+      "title": "Sprossen",
+      "body": "Du steigst mit deiner Gesamtpunktzahl Sprosse für Sprosse auf, über alle Boards hinweg."
     }
   }
 }

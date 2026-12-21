@@ -5,37 +5,38 @@
   "screen": {
     "title": "I tuoi punti",
     "explainA11y": "Come funzionano i punti",
-    "errorTitle": "Impossibile caricare i tuoi punti"
+    "signedOutTitle": "Accedi per vedere i tuoi punti"
   },
   "standing": {
-    "rung": "Gradino {{rung}}",
-    "firstRung": "Primo gradino a {{count}} punti",
-    "progress": "{{points}} punti · ancora {{remaining}} al gradino {{next}}",
+    "rung": "Piolo {{rung}}",
+    "firstRung": "Primo piolo a {{points}} punti",
+    "progress_one": "{{points}} punto · ancora {{remaining}} al piolo {{next}}",
+    "progress_other": "{{points}} punti · ancora {{remaining}} al piolo {{next}}",
     "split": "Tracciatura {{setting}} · Aiuto {{help}} · Inviti {{community}}",
     "splitNoInvites": "Tracciatura {{setting}} · Aiuto {{help}}",
     "pending": "I nuovi punti arrivano entro pochi minuti."
   },
   "month": {
-    "total_one": "{{count}} punto",
-    "total_other": "{{count}} punti"
+    "total_one": "{{points}} punto",
+    "total_other": "{{points}} punti"
   },
   "row": {
-    "sends_one": "{{count}} ripetizione",
-    "sends_other": "{{count}} ripetizioni",
+    "sends_one": "{{sends}} ripetizione",
+    "sends_other": "{{sends}} ripetizioni",
     "boardAngle": "{{board}} {{angle}}°",
     "firstBeta": "Prima beta su {{climb}}",
-    "ratings_one": "Le tue stelle su {{climb}}",
-    "ratings_other": "Le tue stelle su {{count}} blocchi",
+    "ratings_other": "Le tue stelle su {{climbs}} blocchi",
+    "ratingsOne": "Le tue stelle su {{climb}}",
     "ratingsHidden": "Le tue stelle su un blocco",
     "referral_one": "Una persona che hai invitato ha iniziato ad aiutare",
-    "referral_other": "{{count}} persone che hai invitato hanno iniziato ad aiutare",
+    "referral_other": "{{climbers}} persone che hai invitato hanno iniziato ad aiutare",
     "unreadableClimb": "Un blocco",
-    "corrected_one": "Corretto · {{count}} ripetizione",
-    "corrected_other": "Corretto · {{count}} ripetizioni",
-    "points": "+{{count}}",
+    "corrected_one": "Corretto · {{sends}} ripetizione",
+    "corrected_other": "Corretto · {{sends}} ripetizioni",
+    "points": "+{{points}}",
     "takenBack": "Ritirati",
-    "takenBackA11y_one": "{{count}} punto, ritirato. {{reason}}",
-    "takenBackA11y_other": "{{count}} punti, ritirati. {{reason}}"
+    "takenBackA11y_one": "{{points}} punto, ritirato. {{reason}}",
+    "takenBackA11y_other": "{{points}} punti, ritirati. {{reason}}"
   },
   "reason": {
     "sendRemoved": "Ripetizione rimossa",
@@ -83,8 +84,8 @@
     },
     "takenBack": "I punti vengono ritirati se una ripetizione viene rimossa, un blocco nascosto o un video rimosso.",
     "rungs": {
-      "title": "Gradini",
-      "body": "Il tuo gradino sale con il totale dei tuoi punti, su tutti i pannelli."
+      "title": "Pioli",
+      "body": "Sali di piolo in piolo con il totale dei tuoi punti, su tutti i pannelli."
     }
   }
 }

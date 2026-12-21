@@ -2,7 +2,7 @@
 // history. Network only (docs/data/offline-reads.md, Bucket 3): no SQLite and
 // no persisted copy, so with no signal the screen shows the standard placard.
 
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { hasGraphqlErrorCode } from '@boardsesh/graphql/errors';
 import {
   GET_MY_CONTRIBUTION_HISTORY,
@@ -27,11 +27,10 @@ export const contributionQueryKeys = {
   history: (userId: string | undefined) => ['contributionHistory', userId ?? ''] as const,
 };
 
-/** The standing, or null when signed out or while the server flag is off. Drives the drawer row too. */
-export function useContributionStanding(userId: string | undefined, enabled = true) {
-  return useQuery({
+/** The standing read, shared by the hook and the drawer's prefetch. */
+export function contributionStandingQueryOptions(userId: string | undefined) {
+  return queryOptions({
     queryKey: contributionQueryKeys.standing(userId),
-    enabled: !!userId && enabled,
     staleTime: STALE_MS,
     queryFn: async () => {
       const response =
@@ -39,6 +38,11 @@ export function useContributionStanding(userId: string | undefined, enabled = tr
       return response.myContributionStanding;
     },
   });
+}
+
+/** The standing, or null when signed out or while the server flag is off. Drives the drawer row too. */
+export function useContributionStanding(userId: string | undefined, enabled = true) {
+  return useQuery({ ...contributionStandingQueryOptions(userId), enabled: !!userId && enabled });
 }
 
 export async function fetchContributionHistoryPage(after: string | null): Promise<ContributionHistoryPage> {
