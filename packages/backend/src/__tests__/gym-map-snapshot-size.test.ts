@@ -76,6 +76,7 @@ function syntheticRows(): { gyms: GymMapGymRow[]; boards: GymMapBoardRow[] } {
     isAngleAdjustable: true,
     hasKilterSource: false,
     hasAuroraWallSource: false,
+    gymWallsCrawled: false,
   };
   for (let id = 1; id <= GYM_COUNT; id++) {
     const town = pick(towns);

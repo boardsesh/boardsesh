@@ -241,43 +241,92 @@ describe('setup sources', () => {
     );
   });
 
-  it('is a only when a listed wall row of the same type names the board, never for a crawl stamp alone', async () => {
-    const tension = { boardType: 'tension', layoutId: 10, sizeId: 6, angle: 40, isAngleAdjustable: false };
-    const wallRow = (sourceBoardUuid: string, overrides: Partial<typeof auroraWallSources.$inferInsert> = {}) => ({
+  it('is a for a listed wall row, or a crawled gym whose board is no longer the pin sync guess', async () => {
+    // The pin sync's Tension guess, and a crawled setup that differs from it.
+    const guess = {
+      boardType: 'tension',
+      layoutId: 10,
+      sizeId: 6,
+      setIds: '12,13',
+      angle: 40,
+      isAngleAdjustable: true,
+    };
+    const crawledSetup = { ...guess, layoutId: 11, angle: 45, isAngleAdjustable: false };
+    const stampCrawled = (gymId: number) => ({
       sourceKey: `tension:${randomUUID()}`,
-      sourceBoardUuid,
+      gymId,
+      wallsCrawledAt: new Date(),
+    });
+
+    const crawledDiffers = await makeGym();
+    const crawledEqualsGuess = await makeGym();
+    const crawledNoWalls = await makeGym();
+    const notCrawled = await makeGym();
+    const listedWall = await makeGym();
+    await addBoard(crawledDiffers.id, crawledSetup);
+    // Same setup as the guess, set ids stored in another order.
+    await addBoard(crawledEqualsGuess.id, { ...guess, setIds: '13,12' });
+    // The crawl found no listed wall, so the guessed board stayed.
+    await addBoard(crawledNoWalls.id, guess);
+    await addBoard(notCrawled.id, crawledSetup);
+    const listedBoard = await addBoard(listedWall.id, guess);
+    await db
+      .insert(locationSyncGymSources)
+      .values([crawledDiffers, crawledEqualsGuess, crawledNoWalls].map((gym) => stampCrawled(gym.id)));
+    await db.insert(auroraWallSources).values({
+      sourceKey: `tension:${randomUUID()}`,
+      sourceBoardUuid: listedBoard,
       boardType: 'tension',
       gymUserId: 1,
       wallUuid: randomUUID(),
       serialNumber: 'SERIAL',
       layoutId: 10,
       sizeId: 6,
+      setIds: '12,13',
+    });
+
+    const rows = await snapshotRows();
+    const boardOf = (gym: { slug: string | null }) => rows.get(gym.slug ?? '')?.boards[0]?.slice(1);
+    const unconfirmed = [0, 0, 'd', AngleState.UNKNOWN, 0];
+    expect(boardOf(crawledDiffers)).toEqual([11, 6, 'a', AngleState.FIXED, 45]);
+    expect(boardOf(crawledEqualsGuess)).toEqual(unconfirmed);
+    expect(boardOf(crawledNoWalls)).toEqual(unconfirmed);
+    expect(boardOf(notCrawled)).toEqual(unconfirmed);
+    expect(boardOf(listedWall)).toEqual([10, 6, 'a', AngleState.ADJUSTABLE, 0]);
+  });
+
+  it("ignores an unlisted wall row, one of another type, and another provider's crawl stamp", async () => {
+    const setup = { boardType: 'tension', layoutId: 11, sizeId: 6, setIds: '1', angle: 45, isAngleAdjustable: false };
+    const wallRow = (sourceBoardUuid: string, overrides: Partial<typeof auroraWallSources.$inferInsert>) => ({
+      sourceKey: `tension:${randomUUID()}`,
+      sourceBoardUuid,
+      boardType: 'tension',
+      gymUserId: 1,
+      wallUuid: randomUUID(),
+      serialNumber: 'SERIAL',
+      layoutId: 11,
+      sizeId: 6,
       setIds: '1',
       ...overrides,
     });
-    // The crawl read this gym and found no listed wall, so the default board stayed.
-    const emptyCrawl = await makeGym();
-    await addBoard(emptyCrawl.id, tension);
-    await db
-      .insert(locationSyncGymSources)
-      .values({ sourceKey: `tension:${randomUUID()}`, gymId: emptyCrawl.id, wallsCrawledAt: new Date() });
     const unlistedWall = await makeGym();
     const otherTypeWall = await makeGym();
-    const listedWall = await makeGym();
+    const otherProvider = await makeGym();
     await db
       .insert(auroraWallSources)
       .values([
-        wallRow(await addBoard(unlistedWall.id, tension), { isListed: false }),
-        wallRow(await addBoard(otherTypeWall.id, tension), { boardType: 'decoy' }),
-        wallRow(await addBoard(listedWall.id, tension)),
+        wallRow(await addBoard(unlistedWall.id, setup), { isListed: false }),
+        wallRow(await addBoard(otherTypeWall.id, setup), { boardType: 'decoy' }),
       ]);
+    await addBoard(otherProvider.id, setup);
+    await db
+      .insert(locationSyncGymSources)
+      .values({ sourceKey: `decoy:${randomUUID()}`, gymId: otherProvider.id, wallsCrawledAt: new Date() });
 
     const rows = await snapshotRows();
-    const unconfirmed = [0, 0, 'd', AngleState.UNKNOWN, 0];
-    expect(rows.get(emptyCrawl.slug ?? '')?.boards[0]?.slice(1)).toEqual(unconfirmed);
-    expect(rows.get(unlistedWall.slug ?? '')?.boards[0]?.slice(1)).toEqual(unconfirmed);
-    expect(rows.get(otherTypeWall.slug ?? '')?.boards[0]?.slice(1)).toEqual(unconfirmed);
-    expect(rows.get(listedWall.slug ?? '')?.boards[0]?.slice(1)).toEqual([10, 6, 'a', AngleState.FIXED, 40]);
+    for (const gym of [unlistedWall, otherTypeWall, otherProvider]) {
+      expect(rows.get(gym.slug ?? '')?.boards[0]?.slice(1)).toEqual([0, 0, 'd', AngleState.UNKNOWN, 0]);
+    }
   });
 });
 
@@ -295,7 +344,9 @@ describe('flags and privacy', () => {
 
   it('flags run-by-gym, website and shared pins', async () => {
     const staff = await makePerson();
-    const point = randomPoint();
+    // A 4 dp cell centre, so the twin 2 m away is always in the same cell.
+    const { latitude, longitude } = randomPoint();
+    const point = { latitude: Math.round(latitude * 1e4) / 1e4, longitude: Math.round(longitude * 1e4) / 1e4 };
     const runByGym = await makeGym({ ownerId: staff, website: 'https://example.com', ...point });
     await db
       .insert(gymClaims)

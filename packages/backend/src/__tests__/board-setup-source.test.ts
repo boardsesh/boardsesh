@@ -38,7 +38,11 @@ async function makeGymWithBoards() {
       longitude: -145,
     })
     .returning();
-  const addBoard = async (boardType: string, ownerId = SYSTEM_BOARD_OWNER_ID) => {
+  const addBoard = async (
+    boardType: string,
+    ownerId = SYSTEM_BOARD_OWNER_ID,
+    setup: Partial<typeof userBoards.$inferInsert> = {},
+  ) => {
     const uuid = randomUUID();
     await db.insert(userBoards).values({
       uuid,
@@ -52,6 +56,7 @@ async function makeGymWithBoards() {
       setIds: '1',
       angle: 40,
       isPublic: true,
+      ...setup,
     });
     return uuid;
   };
@@ -105,11 +110,14 @@ describe('UserBoard.setupSource', () => {
     });
     expected[wall] = 'AURORA_CRAWL';
 
-    // A crawl stamp on the gym alone confirms nothing: that crawl found no listed decoy wall.
+    // The gym's Tension walls were crawled: a board still on the pin sync's
+    // guess stays unconfirmed, one the crawl changed is crawl data.
     await db
       .insert(locationSyncGymSources)
-      .values({ sourceKey: `decoy:${randomUUID()}`, gymId: gym.id, wallsCrawledAt: new Date() });
-    expected[await addBoard('decoy')] = 'DEFAULT';
+      .values({ sourceKey: `tension:${randomUUID()}`, gymId: gym.id, wallsCrawledAt: new Date() });
+    const guess = { layoutId: 10, sizeId: 6, setIds: '12,13', angle: 40, isAngleAdjustable: true };
+    expected[await addBoard('tension', SYSTEM_BOARD_OWNER_ID, guess)] = 'DEFAULT';
+    expected[await addBoard('tension', SYSTEM_BOARD_OWNER_ID, { ...guess, layoutId: 11 })] = 'AURORA_CRAWL';
     expected[await addBoard('grasshopper')] = 'DEFAULT';
     expected[await addBoard('kilter', person)] = 'OWNER';
     expected[await addBoard('moonboard')] = 'MOONBOARD_SYNC';
