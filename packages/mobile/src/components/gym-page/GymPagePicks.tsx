@@ -118,12 +118,12 @@ export function useGymPagePicks({
   const { showToast } = useToast();
   const enabled = useGymPicksEnabled();
   const canAuthor = useGymPicksEditingEnabled();
-  const { picks, refetch } = useGymPicks(gymUuid, { enabled, viewerId: viewerId ?? null });
+  const { picks, loaded, refetch } = useGymPicks(gymUuid, { enabled, viewerId: viewerId ?? null });
   const { dismissed, dismiss, restore } = useGymPicksDismissed(gymUuid);
 
   const section = useMemo(
-    () => gymPicksSectionFor({ pickCount: picks.length, isStaff, canAuthor, enabled, dismissed }),
-    [picks.length, isStaff, canAuthor, enabled, dismissed],
+    () => gymPicksSectionFor({ pickCount: picks.length, isStaff, canAuthor, enabled, loaded, dismissed }),
+    [picks.length, isStaff, canAuthor, enabled, loaded, dismissed],
   );
 
   const openPick = useOpenGymPick({ surface: 'gym_page', stack });

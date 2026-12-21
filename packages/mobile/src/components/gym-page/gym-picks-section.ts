@@ -18,6 +18,12 @@ export type GymPicksSectionInput = {
   canAuthor: boolean;
   /** Off while the `gym-picks-kill` switch is on. */
   enabled: boolean;
+  /**
+   * The read has answered. Until then, and after a first read that failed (an
+   * older backend without `gymPicks`, no connection), the section stays off,
+   * so staff never get a lone + card over picks that do exist.
+   */
+  loaded: boolean;
   /** This climber hid the shelf for this gym. Staff have no ✕, so it never applies to them. */
   dismissed: boolean;
 };
@@ -27,9 +33,10 @@ export function gymPicksSectionFor({
   isStaff,
   canAuthor,
   enabled,
+  loaded,
   dismissed,
 }: GymPicksSectionInput): GymPicksSection | null {
-  if (!enabled) {
+  if (!enabled || !loaded) {
     return null;
   }
   if (isStaff) {

@@ -46,5 +46,11 @@ export function useGymPicks(gymUuid: string | null, { enabled, viewerId }: UseGy
     staleTime: GYM_PICKS_STALE_TIME_MS,
     retry: 1,
   });
-  return { picks: query.data ?? NO_PICKS, isLoading: query.isPending && enabled, refetch: query.refetch };
+  return {
+    picks: query.data ?? NO_PICKS,
+    // An answer is in hand: a failed refetch keeps the last one, a failed first read has none.
+    loaded: query.data !== undefined,
+    isLoading: query.isPending && enabled,
+    refetch: query.refetch,
+  };
 }
