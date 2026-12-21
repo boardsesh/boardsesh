@@ -91,6 +91,24 @@ describe('sanitized offline fixture archives', () => {
     expect(readFileSync(FIXTURE_SNAPSHOT_REFERENCE)).toEqual(pinnedBefore);
   });
 
+  it('refuses public uploads before reading a recording or loading credentials', () => {
+    expect(() =>
+      execFileSync('vp', ['exec', 'tsx', 'scripts/screenshot-fixtures-publish.ts', 'missing-directory'], {
+        stdio: 'pipe',
+      }),
+    ).toThrow('Public upload of recorded fixtures is disabled');
+  });
+
+  it.each([
+    { userId: 'other', status: 'send' },
+    { actorId: 'other', attemptCount: 1 },
+    { userId: 'own-user', comment: 'Marker' },
+  ])('rejects attributed activity or free text before export', (row) => {
+    expect(() => createFixtureSnapshotArchive(recording({ response: { data: { items: [row] } } }))).toThrow(
+      'unsanitized',
+    );
+  });
+
   it('rejects live credentials in recorded variables before any archive is exported', () => {
     expect(() => createFixtureSnapshotArchive(recording({ variables: { password: 'real-secret' } }))).toThrow(
       'unsanitized',

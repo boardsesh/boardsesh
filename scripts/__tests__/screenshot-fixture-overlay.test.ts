@@ -86,11 +86,25 @@ describe('recorded replay overlays', () => {
     });
     expect(() => applyFixtureOverlay(base, baseSha, candidate.bytes, candidate.reference)).toThrow('unsanitized');
   });
+  it('refuses new account approvals and nested third-party sends', () => {
+    for (const approvedTestUserIds of [undefined, ['11111111-1111-4111-8111-111111111111']]) {
+      const candidate = overlay({
+        'manifest.json': JSON.stringify({ ...manifest, graphql: [entry], approvedTestUserIds }),
+        [entry.file]: JSON.stringify({
+          variables: {},
+          response: { hardestSend: { userId: '11111111-1111-4111-8111-111111111111', climbedAt: 'today' } },
+        }),
+      });
+      expect(() => applyFixtureOverlay(base, baseSha, candidate.bytes, candidate.reference)).toThrow(
+        approvedTestUserIds ? 'provenance' : 'unsanitized',
+      );
+    }
+  });
   it('rejects paths outside the committed overlay directory', () => {
     const { reference } = overlay();
     expect(() => validateFixtureOverlayReference({ ...reference, path: '../../private' })).toThrow('Invalid');
   });
-  it('pins genuine crew recordings and dependent requests in the repository artifact', () => {
+  it('pins filtered crew recordings and dependent requests in the repository artifact', () => {
     const reference = readFixtureSnapshotReference();
     expect(reference.overlay).toBeDefined();
     const bytes = readFileSync(resolve(import.meta.dirname, '../../', reference.overlay!.path));
@@ -118,7 +132,7 @@ describe('recorded replay overlays', () => {
       expect(recording.response.errors).toBeUndefined();
     }
     for (const recording of recordings.filter((recording) => recording.operationName === 'GetCrewFeed')) {
-      expect(recording.response.data.crewFeed.items).toHaveLength(20);
+      expect(recording.response.data.crewFeed.items).toHaveLength(13);
     }
     expect(recordings.some((recording) => recording.operationName === 'GetSessionWorkoutHeadlines')).toBe(true);
   });

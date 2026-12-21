@@ -1,3 +1,4 @@
+import { assertFixturePrivacy } from './screenshot-fixture-privacy';
 import { createHash } from 'node:crypto';
 import { gunzipSync } from 'node:zlib';
 import {
@@ -89,6 +90,7 @@ export function applyFixtureOverlay(
   const previous = oldManifest.manifest,
     next = newManifest.manifest;
   if (
+    canonicalJson(previous.approvedTestUserIds ?? []) !== canonicalJson(next.approvedTestUserIds ?? []) ||
     previous.accountUserId !== next.accountUserId ||
     previous.accountEmail !== next.accountEmail ||
     previous.upstream !== next.upstream ||
@@ -115,6 +117,7 @@ export function applyFixtureOverlay(
       continue;
     }
     const fixture = JSON.parse(merged.get(entry.file)!.toString()) as GraphqlFixtureFile;
+    assertFixturePrivacy(fixture, next);
     if (
       findSensitiveVariableKeys(fixture.variables).length ||
       findUnpseudonymisedPersonFields(fixture.response, {

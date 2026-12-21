@@ -1,3 +1,4 @@
+import { LEGACY_SHARED_SHA, projectLegacyReplay } from './screenshot-fixture-legacy';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -146,7 +147,7 @@ export function decodeFixtureSnapshot(bytes: Buffer, reference: FixtureSnapshotR
     }
     return contents;
   });
-  return files;
+  return reference.sha256 === LEGACY_SHARED_SHA ? projectLegacyReplay(files) : files;
 }
 
 function writeAtomic(filename: string, bytes: Buffer): void {
