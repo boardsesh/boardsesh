@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { decodeGymSnapshot, mergeOwnGyms, snapshotNameIndex, type DecodedGymSnapshot, type OwnGym } from '../snapshot';
-import { localityFromAddress } from '../finder-gym';
+import { hasPlaceableAddress, localityFromAddress } from '../finder-gym';
 import { GymSnapshotFlag, type GymSnapshotV1 } from '../snapshot-types';
 
 function wire(gyms: unknown[], boardTypes = ['kilter', 'tension', 'moonboard', 'spray']): GymSnapshotV1 {
@@ -241,6 +241,135 @@ describe('mergeOwnGyms', () => {
     expect(homeWall.bySlug.get('mine')).toMatchObject({ homeWall: true, lat: 51.12, lng: -0.1 });
     const stacked = mergeOwnGyms(base, [own({ latitude: 51.6, longitude: -0.2 })]);
     expect(stacked.bySlug.get('mine')?.approximate).toBe(true);
+  });
+});
+
+describe('mergeOwnGyms pin rule', () => {
+  // A precise neighbour on the 51.6, -0.2 spot; a home wall and a two-board listing the backend left at 2 dp;
+  // two precise gyms the backend saw on one spot.
+  const { APPROXIMATE, HOME_WALL } = GymSnapshotFlag;
+  const base = decoded([
+    { ...euston, slug: 'neighbour', name: 'Neighbour', lat: 51.60001, lng: -0.20002, flags: 0 },
+    { ...euston, slug: 'garage', name: 'Garage', lat: 48.86, lng: 2.35, flags: HOME_WALL | APPROXIMATE },
+    { ...euston, slug: 'loft', name: 'Loft', lat: 48.86, lng: 2.35, flags: APPROXIMATE },
+    { ...euston, slug: 'twin-a', name: 'Twin A', lat: 52.20512, lng: 0.12134, flags: APPROXIMATE },
+    { ...euston, slug: 'twin-b', name: 'Twin B', lat: 52.20512, lng: 0.12134, flags: APPROXIMATE },
+  ]);
+  const own = (overrides: Partial<OwnGym>): OwnGym => ({
+    slug: 'mine',
+    name: 'Mine',
+    latitude: 48.856613,
+    longitude: 2.352222,
+    address: null,
+    isPublic: true,
+    isListed: true,
+    listingState: 'CLIMBER_LISTED',
+    boardCount: 1,
+    boardTypes: ['kilter'],
+    ...overrides,
+  });
+
+  it.each<[string, Partial<OwnGym>, { homeWall: boolean; approximate: boolean; lat: number; lng: number }]>([
+    [
+      'a place name places nothing: 2 dp',
+      { address: 'Paris', boardCount: 2 },
+      { homeWall: false, approximate: true, lat: 48.86, lng: 2.35 },
+    ],
+    [
+      'one board and no address: a home wall',
+      { boardCount: 1 },
+      { homeWall: true, approximate: true, lat: 48.86, lng: 2.35 },
+    ],
+    [
+      'run by the gym, no address: exact',
+      { listingState: 'RUN_BY_GYM' },
+      { homeWall: false, approximate: false, lat: 48.85661, lng: 2.35222 },
+    ],
+    [
+      'a synced gym, no address: exact',
+      { listingState: 'UNCLAIMED' },
+      { homeWall: false, approximate: false, lat: 48.85661, lng: 2.35222 },
+    ],
+    [
+      'a home wall that gains a house number: exact',
+      { slug: 'garage', address: '12 Rue de Rivoli, Paris' },
+      { homeWall: false, approximate: false, lat: 48.85661, lng: 2.35222 },
+    ],
+    [
+      'a home wall that gains a second board: 2 dp, no label',
+      { slug: 'garage', boardCount: 2 },
+      { homeWall: false, approximate: true, lat: 48.86, lng: 2.35 },
+    ],
+    [
+      'no listing state: the snapshot row stands',
+      { slug: 'garage', listingState: null, address: '12 Rue de Rivoli' },
+      { homeWall: true, approximate: true, lat: 48.86, lng: 2.35 },
+    ],
+    [
+      'no board count: the snapshot label stands',
+      { slug: 'garage', boardCount: null },
+      { homeWall: true, approximate: true, lat: 48.86, lng: 2.35 },
+    ],
+    [
+      'no listing state on a two-board 2 dp row: stays 2 dp',
+      { slug: 'loft', listingState: null },
+      { homeWall: false, approximate: true, lat: 48.86, lng: 2.35 },
+    ],
+  ])('%s', (_case, overrides, expected) => {
+    const merged = mergeOwnGyms(base, [own(overrides)]);
+    expect(merged.bySlug.get(overrides.slug ?? 'mine')).toMatchObject({ origin: 'mine', ...expected });
+  });
+
+  it.each<[string, OwnGym[], Record<string, boolean>]>([
+    [
+      'two of your gyms on one spot flag each other',
+      [own({ address: '1 Road', latitude: 51.4 }), own({ slug: 'mine-2', address: '1 Road', latitude: 51.40001 })],
+      { mine: true, 'mine-2': true },
+    ],
+    [
+      'your gym moved onto a neighbour flags both',
+      [own({ address: '1 Road', latitude: 51.60003, longitude: -0.20001 })],
+      { mine: true, neighbour: true },
+    ],
+    [
+      'a 2 dp pin never flags the precise gym it lands on',
+      [own({ latitude: 51.601, longitude: -0.199 })],
+      { mine: true, neighbour: false },
+    ],
+    [
+      'a gym that leaves a shared spot: its partner keeps the flag',
+      [own({ slug: 'twin-a', address: '1 Road', latitude: 52.3, longitude: 0.12134 })],
+      { 'twin-a': false, 'twin-b': true },
+    ],
+    [
+      'two of your gyms the backend saw on one spot stay approximate',
+      [
+        own({ slug: 'twin-a', address: '1 Road', latitude: 52.20512, longitude: 0.12134 }),
+        own({ slug: 'twin-b', address: '2 Road', latitude: 52.20512, longitude: 0.12134 }),
+      ],
+      { 'twin-a': true, 'twin-b': true },
+    ],
+  ])('%s', (_case, myGyms, expected) => {
+    const merged = mergeOwnGyms(base, myGyms);
+    const approximate = Object.fromEntries(
+      Object.keys(expected).map((slug) => [slug, merged.bySlug.get(slug)?.approximate]),
+    );
+    expect(approximate).toEqual(expected);
+  });
+});
+
+describe('hasPlaceableAddress', () => {
+  it.each<[string | null, boolean]>([
+    ['12 Rue de Rivoli, Paris', true],
+    ['SW1A 1AA', true],
+    ['٣ شارع', true],
+    ['Paris', false],
+    [',', false],
+    ['\u200B', false],
+    ['\u200E \u200B', false],
+    [null, false],
+  ])('%j places the gym: %s', (address, expected) => {
+    expect(hasPlaceableAddress(address)).toBe(expected);
   });
 });
 

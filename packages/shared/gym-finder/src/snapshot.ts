@@ -24,6 +24,7 @@ import {
   compareText,
   LOCALITY_MAX_CHARS,
   distinctBoardTypes,
+  hasPlaceableAddress,
   isFinderBoardType,
   localityFromAddress,
   presentText,
@@ -196,7 +197,8 @@ export interface OwnGym {
   isPublic: boolean;
   isListed?: boolean;
   listingState?: GymListingState | null;
-  boardCount: number;
+  /** Boards you can see at the gym; null or missing when the query did not ask. */
+  boardCount?: number | null;
   boardTypes: string[];
 }
 
@@ -236,33 +238,79 @@ function ownPin(own: OwnGym): OwnPin | null {
   return Number.isFinite(latitude) && Number.isFinite(longitude) ? { slug, lat: latitude, lng: longitude } : null;
 }
 
-function mergedGym(
-  own: OwnGym,
-  pin: OwnPin,
-  existing: FinderGym | undefined,
-  otherSpots: ReadonlySet<string>,
-): FinderGym {
+/**
+ * A snapshot row whose pin the backend left at 2 dp. The file says so only
+ * through HOME_WALL (one board) or APPROXIMATE on a pin that sits on the 2 dp
+ * grid; a 5 dp pin lands there by chance about once in a million.
+ */
+function isRoundedRow(gym: FinderGym): boolean {
+  const onTwoDecimalGrid =
+    roundCoordinate(gym.lat, HOME_WALL_COORDINATE_DECIMALS) === gym.lat &&
+    roundCoordinate(gym.lng, HOME_WALL_COORDINATE_DECIMALS) === gym.lng;
+  return gym.homeWall || (gym.approximate && onTwoDecimalGrid);
+}
+
+interface PinRule {
+  /** Shipped at 2 dp: approximate by construction, and never counted in a shared spot. */
+  rounded: boolean;
+  homeWall: boolean;
+  /** Approximate before the shared-spot pass. */
+  approximate: boolean;
+}
+
+/**
+ * The snapshot encoder's pin rule on your current details, so a gym you just
+ * gave an address or a second board, or claimed, reads as the next snapshot
+ * will. A person listed it, does not run it as a gym and gave no address that
+ * places it: 2 dp, and with exactly one board the home-wall label. Without a
+ * listing state (an older query) the snapshot row's flags stand. `boardCount`
+ * counts your private boards too, so the label can differ from the public
+ * file's; the rounding never depends on it.
+ */
+function ownPinRule(own: OwnGym, existing: FinderGym | undefined): PinRule {
+  if (!own.listingState) {
+    return {
+      rounded: existing ? isRoundedRow(existing) : false,
+      homeWall: existing?.homeWall ?? false,
+      approximate: existing?.approximate ?? false,
+    };
+  }
+  const rounded = own.listingState === 'CLIMBER_LISTED' && !hasPlaceableAddress(own.address);
+  const oneBoard = Number.isInteger(own.boardCount) ? own.boardCount === 1 : (existing?.homeWall ?? false);
+  return { rounded, homeWall: rounded && oneBoard, approximate: rounded };
+}
+
+interface MergedOwnGym {
+  gym: FinderGym;
+  rounded: boolean;
+  /** The 4 dp spot of the precise pin, as the encoder counts it. */
+  spot: string;
+}
+
+function mergedGym(own: OwnGym, pin: OwnPin, existing: FinderGym | undefined): MergedOwnGym {
   const boards = mergedBoards(existing, own.boardTypes);
-  const homeWall =
-    existing?.homeWall ?? (own.listingState === 'CLIMBER_LISTED' && !presentText(own.address) && own.boardCount === 1);
-  const decimals = homeWall ? HOME_WALL_COORDINATE_DECIMALS : GYM_COORDINATE_DECIMALS;
-  const lat = roundCoordinate(pin.lat, decimals);
-  const lng = roundCoordinate(pin.lng, decimals);
-  return {
+  const rule = ownPinRule(own, existing);
+  const decimals = rule.rounded ? HOME_WALL_COORDINATE_DECIMALS : GYM_COORDINATE_DECIMALS;
+  const gym: FinderGym = {
     slug: pin.slug,
     name: own.name.trim() || existing?.name || pin.slug,
-    lat,
-    lng,
+    lat: roundCoordinate(pin.lat, decimals),
+    lng: roundCoordinate(pin.lng, decimals),
     countryCode: existing?.countryCode ?? null,
     locality: localityFromAddress(own.address) ?? existing?.locality ?? null,
     runByGym: own.listingState ? own.listingState === 'RUN_BY_GYM' : (existing?.runByGym ?? false),
-    homeWall,
-    approximate: otherSpots.has(spotKey(lat, lng)),
+    homeWall: rule.homeWall,
+    approximate: rule.approximate,
     hasWebsite: own.website !== undefined ? Boolean(presentText(own.website)) : (existing?.hasWebsite ?? false),
     boards,
     boardTypes: distinctBoardTypes(boards),
     origin: 'mine',
   };
+  return { gym, rounded: rule.rounded, spot: spotKey(pin.lat, pin.lng) };
+}
+
+function withApproximate(gym: FinderGym): FinderGym {
+  return gym.approximate ? gym : { ...gym, approximate: true };
 }
 
 /**
@@ -271,21 +319,46 @@ function mergedGym(
  * shows at once. A gym you made private or unlisted, or took off the map,
  * leaves, because the finder lists what everyone can see. With no own gyms the
  * snapshot comes back as the same object, so memoised views keep their rows.
+ *
+ * Shared spots are counted over the merged set as the encoder counts them:
+ * gyms not left at 2 dp, per 4 dp spot. An own gym is approximate when rounded
+ * or when its spot holds another such gym (two of yours included); a snapshot
+ * row turns approximate when one of yours lands on its spot, and never loses a
+ * flag the backend set.
  */
 export function mergeOwnGyms(snapshot: DecodedGymSnapshot, myGyms: readonly OwnGym[]): DecodedGymSnapshot {
   const ownSlugs = new Set(myGyms.map((own) => presentText(own.slug)).filter((slug): slug is string => slug !== null));
   if (ownSlugs.size === 0) {
     return snapshot;
   }
-  const gyms = snapshot.gyms.filter((gym) => !ownSlugs.has(gym.slug));
-  const otherSpots = new Set(gyms.map((gym) => spotKey(gym.lat, gym.lng)));
+  const kept = snapshot.gyms.filter((gym) => !ownSlugs.has(gym.slug));
+  const mine: MergedOwnGym[] = [];
   const merged = new Set<string>();
   for (const own of myGyms) {
     const pin = ownPin(own);
     if (pin && !merged.has(pin.slug)) {
       merged.add(pin.slug);
-      gyms.push(mergedGym(own, pin, snapshot.bySlug.get(pin.slug), otherSpots));
+      mine.push(mergedGym(own, pin, snapshot.bySlug.get(pin.slug)));
     }
+  }
+  const preciseGymsPerSpot = new Map<string, number>();
+  const countSpot = (spot: string) => preciseGymsPerSpot.set(spot, (preciseGymsPerSpot.get(spot) ?? 0) + 1);
+  for (const gym of kept) {
+    if (!isRoundedRow(gym)) {
+      countSpot(spotKey(gym.lat, gym.lng));
+    }
+  }
+  const spotsWithPreciseOwnGym = new Set<string>();
+  for (const { rounded, spot } of mine) {
+    if (!rounded) {
+      countSpot(spot);
+      spotsWithPreciseOwnGym.add(spot);
+    }
+  }
+  const gyms = kept.map((gym) => (spotsWithPreciseOwnGym.has(spotKey(gym.lat, gym.lng)) ? withApproximate(gym) : gym));
+  for (const { gym, rounded, spot } of mine) {
+    const sharesSpot = !rounded && (preciseGymsPerSpot.get(spot) ?? 0) > 1;
+    gyms.push(sharesSpot ? withApproximate(gym) : gym);
   }
   return indexed(snapshot.generatedAt, gyms, snapshot.dropped);
 }

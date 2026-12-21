@@ -24,6 +24,7 @@
  */
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { haversineMeters, type LatLng } from './distance';
+import { isHiddenHomeWall, type FinderGym } from './finder-gym';
 import { looksLikePostcode } from './postcode';
 import {
   FAR_FROM_ORIGIN_METERS,
@@ -63,8 +64,8 @@ export interface PlaceSuggestionRow {
 
 export type SearchSuggestion<Gym> = GymSuggestion<Gym> | PlaceSuggestionRow;
 
-/** A gym the ranker can match. `homeWall` gyms are left out unless asked for. */
-export type RankableGym = MatchableGym & { slug: string; homeWall?: boolean };
+/** A gym the ranker can match. Other people's `homeWall` gyms are left out unless asked for. */
+export type RankableGym = MatchableGym & { slug: string; homeWall?: boolean; origin?: FinderGym['origin'] };
 
 export interface RankOptions {
   /** Home walls are hidden by default; "Show home walls" brings them back. */
@@ -92,7 +93,8 @@ function placeScore(
 /**
  * The suggestion list for a query: up to 5 gyms and 4 places, best first.
  * `gymIndex` is `snapshotNameIndex(snapshot)` (or `buildGymNameIndex` over any
- * gym list); home walls in it are skipped unless `includeHomeWalls`.
+ * gym list); home walls in it are skipped unless `includeHomeWalls`, except
+ * your own (`origin: 'mine'`).
  * `places` is the `searchPlaces` answer in server order (pass `[]` while it is
  * loading). `origin` is your location, else the searched place or the map
  * centre; without one nothing is penalised for distance.
@@ -109,7 +111,7 @@ export function rankSearchSuggestions<Gym extends RankableGym>(
     return [];
   }
   const gymRows: SearchSuggestion<Gym>[] = matchGymNames(query, gymIndex, origin)
-    .filter((match) => includeHomeWalls || !match.gym.homeWall)
+    .filter((match) => includeHomeWalls || !isHiddenHomeWall(match.gym))
     .slice(0, maxGyms)
     .map((match) => ({
       kind: 'gym',

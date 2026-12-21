@@ -8,12 +8,12 @@
  *   §4.1). "Include gyms that haven't confirmed their setup" lets the rest through.
  * - Angle is "adjustable" or "fixed", read only from an Aurora crawl. There is no
  *   degree filter: 40° is a default on most rows, not a fact.
- * - Home walls are hidden unless "Show home walls" is on.
+ * - Home walls are hidden unless "Show home walls" is on; your own gyms never are.
  * - Counts are gyms, never people.
  */
 import { buildLayoutOptions, buildSizeOptions, setBoardTypesFilter, type GymBoardFilter } from '@boardsesh/gym-filters';
 import type { BoardName } from '@boardsesh/shared-schema';
-import { FINDER_BOARD_TYPES, type FinderBoard, type FinderGym } from './finder-gym';
+import { FINDER_BOARD_TYPES, isHiddenHomeWall, type FinderBoard, type FinderGym } from './finder-gym';
 
 export type AngleStateFilter = 'adjustable' | 'fixed';
 
@@ -88,7 +88,7 @@ function boardMatchesSetup(board: FinderBoard, filter: GymFinderFilter): boolean
 
 /** Whether a gym passes the filter. Board facets must hold for one physical board, as on the server. */
 export function gymMatchesFilter(gym: FinderGym, filter: GymFinderFilter): boolean {
-  if (gym.homeWall && !filter.showHomeWalls) {
+  if (isHiddenHomeWall(gym) && !filter.showHomeWalls) {
     return false;
   }
   if (filter.multiBoardTypeOnly && gym.boardTypes.length < 2) {
@@ -135,7 +135,7 @@ export interface FinderFacetCounts {
   setup: SetupFacetCounts | { kind: 'moonboard' } | null;
   /** Results if "Two or more board types" were on. */
   multiBoardType: number;
-  /** Home walls in view that "Show home walls" would add. */
+  /** Home walls in view that "Show home walls" would add (your own already show). */
   homeWalls: number;
 }
 
@@ -216,9 +216,6 @@ export function facetCounts(gymsInView: readonly FinderGym[], filter: GymFinderF
     boardTypes,
     setup,
     multiBoardType: applyFinderFilter(gymsInView, { ...filter, multiBoardTypeOnly: true }).length,
-    homeWalls: applyFinderFilter(
-      gymsInView.filter((gym) => gym.homeWall),
-      { ...filter, showHomeWalls: true },
-    ).length,
+    homeWalls: applyFinderFilter(gymsInView.filter(isHiddenHomeWall), { ...filter, showHomeWalls: true }).length,
   };
 }

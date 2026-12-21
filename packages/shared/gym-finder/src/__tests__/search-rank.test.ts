@@ -3,7 +3,15 @@ import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { buildGymNameIndex } from '../match-names';
 import { enterAction, rankSearchSuggestions, type EnterContext, type SearchSuggestion } from '../search-rank';
 
-type TestGym = { slug: string; name: string; locality: string | null; lat: number; lng: number; homeWall?: boolean };
+type TestGym = {
+  slug: string;
+  name: string;
+  locality: string | null;
+  lat: number;
+  lng: number;
+  homeWall?: boolean;
+  origin?: 'snapshot' | 'mine';
+};
 
 const LONDON = { lat: 51.5074, lng: -0.1278 };
 
@@ -113,6 +121,22 @@ describe('rankSearchSuggestions', () => {
       rankSearchSuggestions('Euston', gyms, [], LONDON, { includeHomeWalls }).map(label);
     expect(names(false)).toEqual(['EustonWall Climbing Centre']);
     expect(names(true)).toEqual(['EustonWall Climbing Centre', 'Euston Garage Board']);
+  });
+
+  it('always finds your own home wall', () => {
+    const shed: TestGym = {
+      slug: 'shed',
+      name: 'Euston Shed',
+      locality: null,
+      lat: 51.53,
+      lng: -0.13,
+      homeWall: true,
+      origin: 'mine',
+    };
+    const withMine = buildGymNameIndex([...gymList, shed]);
+    const names = rankSearchSuggestions('Euston', withMine, [], LONDON).map(label);
+    expect(names).toContain('Euston Shed');
+    expect(names).not.toContain('Euston Garage Board');
   });
 
   it('caps gyms at 5 and places at 4', () => {
