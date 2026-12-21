@@ -18,7 +18,7 @@ import type { SqlExecutor } from '@boardsesh/offline-sync';
  */
 
 /** The tick aliases the local readers use. A literal union so no runtime string reaches the SQL. */
-export type LocalTickAlias = 't' | 'rating_below' | 'rating_newer';
+export type LocalTickAlias = 't' | 'previous';
 
 /** A synced NULL is known; a local write without a server answer is not. */
 export function tickRevisionKnownLocalSql(tickAlias: LocalTickAlias): string {

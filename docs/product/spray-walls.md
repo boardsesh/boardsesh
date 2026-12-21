@@ -4006,19 +4006,13 @@ four rules there are what the gate was standing in for:
    wrong — send it unconditionally. An edit needs it too: `updateClimb` resolves
    the wall from the stored climb's `layoutId`, which is no more a secret than the
    one on the create.
-2. **No setter grade: the first ascent grades the climb (#5971).** A climb
-   publishes ungraded and shows as a project. Its grade is the climbers' vote, a
-   recompute rule fenced to `CLIMBER_VOTE_GRADE_BOARDS` (spray only;
-   `packages/db/src/queries/climb-stats/climber-vote-grade.ts`), in this order:
-   an approved community grade, which is pinned until a newer proposal; else one
-   vote per climber, the grade on their latest graded flash/send; else a grade an
-   older app sent with the publish. That last one is seeded unstamped
-   (`tick_graded_at IS NULL`), which marks it provisional: the first graded send
-   replaces it, and once a vote has graded the climb, losing every graded send
-   takes it back to ungraded. `userGrade` on an edit is ignored: a published
-   climb's grade changes through a proposal. A grade proposal the wall owner
-   files applies at once; anyone else's, the setter's included, goes to the vote
-   (`docs/product/climb-moderation.md`). The setter override is refused on spray.
+2. **New climbs start ungraded (#5971, #8719).** Each climber has one
+   current grade vote per angle, including attempts. An approved community
+   grade stays pinned. Otherwise use the mean of current votes. A legacy
+   setter grade applies until replaced by a vote. Withdrawing every vote
+   then leaves the climb ungraded. Published climbs ignore `userGrade` edits.
+   The wall owner's proposal applies immediately. Other proposals follow
+   [climb moderation](climb-moderation.md).
 3. **Every hold has to be alive on the PUBLISHED version**, checked inside the
    write transaction so a reset committing mid-write cannot let a climb through on
    a hold that just came off. `updateClimb` runs the same check on every spray
@@ -4335,21 +4329,19 @@ differently, and they live as pure functions in
 `packages/mobile/src/components/create-climb/spray-climb-rules.ts`:
 
 1. **No grade field (#5971).** The editor asks for no grade and sends none: a
-   wall climb publishes ungraded and its first ascent grades it. The grade row,
+   wall climb publishes ungraded and accepts grades from attempts. The grade row,
    the "Pick your grade to publish" prompt, the last-used grade seed and the
    remix grade carry-over are gone. Save is disabled only while a start or a
    finish hold is missing (`publishBlocked`), and that hint gives its line to the
    hold heatmap's legend while the heat is on (`yieldsToHeatmap`).
 
-   Downstream, an ungraded published climb shows a **Project** chip in the
-   grade's slot (`isProjectClimb` in `@boardsesh/play-view`, on every board) in
-   list rows and the play-drawer header. The tick sheet on a spray climb nobody
-   has sent says "First ascent. Your grade sets this climb's grade.", offers no
-   default grade, and keeps Send disabled until a grade is picked; an attempt
-   needs none. The sheet's subtitle says "consensus" only from the first ascent
-   on. A setter can report their own published spray climb, because a grade
-   proposal is how its grade changes; a wall owner's applies at once and the
-   toast says "Grade changed".
+   On a spray wall, list rows and the play drawer show **Project** until
+   the first send at this angle. A grade on an attempt changes the label
+   to **Project · V6**. After the first send, the label is **V6**. Quick Tick
+   requires a grade only for a first send on an ungraded climb. One-tap
+   workouts open Quick Tick in that case. Attempts never require a grade.
+   With no cached or live stats at an angle, the form treats it as ungraded
+   and unsent until stats arrive.
 2. **Feet are open by default, and the toggle follows the paint.** A wall is a
    field of holds with no set-piece feet, so "any feet" starts on. It is not
    derived, though: the first FOOT hold turns it off and clearing the last one

@@ -148,7 +148,7 @@
     "title": "Grado Boardsesh",
     "moonboardBody": "Per ora non abbiamo dati sui gradi della community per la MoonBoard. Registra su Boardsesh le tue ripetizioni sulla MoonBoard per aiutarci a sbloccarli.",
     "woodsBody": "Per ora non abbiamo dati sui gradi della community per il Woods Board. Registra su Boardsesh le tue ripetizioni sul Woods Board per aiutarci a sbloccarli.",
-    "sprayBody": "Su una Spraywall è la crew a dare il grado a ogni blocco. La prima salita fissa il grado, poi ogni grado dato dai climber lo sposta.",
+    "sprayBody": "Su una Spraywall la crew dà il grado a ogni blocco. Puoi proporre un grado già durante un tentativo, anche prima della prima salita.",
     "loadError": "Impossibile caricare il grado in questo momento.",
     "byAngle": "Com'è a ogni inclinazione",
     "summaryLocal": "locale",
@@ -372,7 +372,7 @@
       "dateLabel": "Data",
       "timeLabel": "Ora",
       "gradeLabel": "Il mio grado",
-      "gradeHelp": "Lo vedi solo tu su questo blocco. Non serve averlo chiuso.",
+      "gradeHelp": "Conta l’ultimo grado che hai dato a questa inclinazione, anche in un tentativo.",
       "starsLabel": "Stelle",
       "triesLabel": "Tentativi",
       "noteLabel": "Nota",
@@ -405,7 +405,7 @@
       "setTriesAria_one": "Imposta {{count}} tentativo",
       "setTriesAria_other": "Imposta {{count}} tentativi",
       "moreTriesAria": "Un altro tentativo",
-      "firstAscent": "Prima salita: imposta il grado del blocco per registrare la ripetizione.",
+      "firstAscent": "Questo blocco non ha ancora un grado. Scegline uno per registrare la prima salita.",
       "boardAngleMeta": "{{board}} · {{angle}}°"
     },
     "filter": {

@@ -84,6 +84,55 @@ function seedLogbooks(queryClient: QueryClient) {
 }
 
 describe('tick mutations reconcile mounted logbooks', () => {
+  it.each(['edit', 'delete'] as const)('waits for the direct %s mirror before invalidating', async (kind) => {
+    const serverAnswer = updatedTick();
+    const executeHttp = vi.fn(async () => ({ updateTick: serverAnswer, deleteTick: true }));
+    const mirror = vi.fn(async () => undefined);
+    const prepareTickMirror = vi.fn(async () => mirror);
+    const { wrapper, queryClient } = createWrapper({
+      executeHttp: executeHttp as unknown as ExecuteHttp,
+      prepareTickMirror,
+      captureAuthEpoch: () => 7,
+    });
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const view = renderHook(useTickMutations, { wrapper });
+    await act(async () => {
+      await runMutation(kind, view.result.current);
+    });
+    expect(prepareTickMirror).toHaveBeenCalledWith('tick-1', 7, queryClient);
+    expect(prepareTickMirror).toHaveBeenCalledBefore(executeHttp);
+    if (kind === 'edit') {
+      expect(mirror).toHaveBeenCalledWith(serverAnswer, mutationInput.input);
+    } else {
+      expect(mirror).toHaveBeenCalledWith(null);
+    }
+    expect(mirror).toHaveBeenCalledBefore(invalidate);
+    view.unmount();
+    queryClient.clear();
+  });
+
+  it('does not apply a delete response to a replacement account', async () => {
+    let generation = 1;
+    const executeHttp = vi.fn(async () => {
+      generation++;
+      return { deleteTick: true };
+    });
+    const mirror = vi.fn();
+    const { wrapper, queryClient } = createWrapper({
+      executeHttp: executeHttp as unknown as ExecuteHttp,
+      prepareTickMirror: async () => mirror,
+      captureAuthEpoch: () => generation,
+      isAuthEpochCurrent: (captured) => captured === generation,
+    });
+    const view = renderHook(useTickMutations, { wrapper });
+    await act(async () => {
+      await expect(runMutation('delete', view.result.current)).rejects.toThrow('Account changed');
+    });
+    expect(mirror).not.toHaveBeenCalled();
+    view.unmount();
+    queryClient.clear();
+  });
+
   it('removes a deleted tick from the open drawer and its reusable fetch batch', async () => {
     let deleted = false;
     const executeHttp = vi.fn(async (document: string) => {

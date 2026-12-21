@@ -8,13 +8,12 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { and, eq, inArray, like, sql } from 'drizzle-orm';
+import { and, eq, like, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import {
   ClimbNeighborsInterruptedError,
   MoonboardFitUnusableError,
   runMoonboardWideAngleEstimates,
-  runRefreshClimbGrades,
   runRefreshClimbNeighbors,
   type JobDatabase,
   type JobTransact,
@@ -28,6 +27,7 @@ import { refreshHoldFeaturesFamily } from '../workers/families/refresh-hold-feat
 import { refreshMoonboardAngleEstimatesFamily } from '../workers/families/refresh-moonboard-angle-estimates';
 import { refreshMoonboardWideAngleEstimatesFamily } from '../workers/families/refresh-moonboard-wide-angle-estimates';
 import { refreshRecommendationsFamily } from '../workers/families/refresh-recommendations';
+import { registerGradePublicationCases } from './helpers/grade-publication-cases';
 import {
   FIXTURE_PREFIX,
   KILTER_CLIMBS,
@@ -243,40 +243,7 @@ describe('batch families on the test database', () => {
     expect(await db.$count(dbSchema.boardGradeCoefficients)).toBe(coefficientsBefore);
   });
 
-  it('refresh-climb-grades publishes coefficients, gates and grades in one batch', async () => {
-    const database: JobDatabase = db;
-    const gateRunsBefore = await db.$count(
-      dbSchema.boardGradeCoefficients,
-      eq(dbSchema.boardGradeCoefficients.kind, 'gate_results'),
-    );
-    const transacts = { calls: 0 };
-    const transact: JobTransact = (callback) => {
-      transacts.calls += 1;
-      return database.transaction((transaction) => callback(transaction));
-    };
-    const result = await runRefreshClimbGrades({
-      db: database,
-      signal: new AbortController().signal,
-      transact,
-      log: silentLog,
-      refit: false,
-      dryRun: false,
-      validateOnly: false,
-      allowEmptyBacktest: true,
-      publishCrossAngleEstimates: false,
-    });
-    expect(result.mode).toBe('published');
-    // The publish is the only fenced batch; the honesty report is a plain read.
-    expect(transacts.calls).toBe(1);
-    const grades = await db
-      .select()
-      .from(dbSchema.boardClimbGrades)
-      .where(inArray(dbSchema.boardClimbGrades.climbUuid, KILTER_CLIMBS));
-    expect(grades).toHaveLength(KILTER_CLIMBS.length);
-    expect(
-      await db.$count(dbSchema.boardGradeCoefficients, eq(dbSchema.boardGradeCoefficients.kind, 'gate_results')),
-    ).toBe(gateRunsBefore + 1);
-  });
+  registerGradePublicationCases();
 
   // MoonBoard is a CROWD_MEAN_BOARDS member (constants.ts), so the earlier
   // refresh-climb-grades test above already wrote its own (confirmed/

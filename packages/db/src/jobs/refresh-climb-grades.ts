@@ -1,27 +1,16 @@
 /**
  * Nightly Boardsesh grade refresh.
  *
- *   1. Refit coefficients if the frozen set is older than a week (echo
- *      fraction λ, σ_within, angle surface, τ², Kilter↔Tension offset) —
- *      otherwise reuse the frozen set so grades can't wander on hyperparameter
- *      noise between refits.
- *   2. Run the validation gates (history backtest, cross-board residual,
- *      offset stability, no-shock, fingerprint consistency). Any blocking gate
- *      failing aborts the run before a single grade row is written.
- *   3. Recompute board_climb_grades for every listed, non-draft climb+angle on
- *      boards with a crowd mean (MoonBoard is deliberately excluded — its feed
- *      has no crowd signal; the UI explains instead). Publish hysteresis keeps
- *      surfaced grades stable.
+ * Refit stale coefficients, run validation and publish through one fenced
+ * transaction. The climb opinion backfill holds the last validated output
+ * until its replacement passes independent validation. Read-only diagnostics
+ * remain available.
  *
  * Model spec and the reasoning behind every threshold: docs/data/boardsesh-grade.md.
  *
- * Callers: the CLI `packages/db/scripts/refresh-climb-grades.ts` (`vp run
- * db:refresh-climb-grades --`, flags documented there) and the batch worker's
- * `refresh-climb-grades` family (docs/backend/background-workers.md). Every read runs
- * with parallel workers off in its own short transaction (see `readRows`);
- * the publish and the honesty report go through `transact`. A blocking gate
- * failure throws {@link GradeGatesFailedError}: nothing is written, and a
- * retry would only fail the same gate.
+ * See scripts/refresh-climb-grades.ts for CLI flags and docs/backend/background-workers.md
+ * for the nightly refresh-climb-grades worker. Each heavy read runs serially
+ * in a short transaction. A failing gate prevents every write.
  */
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -114,8 +103,9 @@ import {
   type TensionBenchmarkPrediction,
   type TauSampleRow,
 } from '../queries/grade-model';
+import { canPublishLegacyGrades, gradeBaselineProtected, recordGradeGuardSeen } from '../queries/climb-opinion-rollout';
 import { rowsOf } from '../queries/util/rows';
-import { nightlyGradeOwnership } from '../queries/grade-model/ownership';
+import { createRefreshKeyTable, insertRefreshKeys, deleteStaleGrades } from './grade-refresh-keys';
 import {
   findReusableBacktest,
   gradeModelCodeHash,
@@ -128,7 +118,6 @@ const COEFF_MAX_AGE_DAYS = 7;
 const BACKTEST_SAMPLE_LIMIT = 20000;
 const READ_PAGE_ROWS = 20000;
 const UPSERT_BATCH = 500;
-const REFRESH_KEY_BATCH = 5000;
 
 /**
  * Every heavy read runs with parallel workers off, each in its own short
@@ -157,7 +146,7 @@ function describeQueryFailure(error: unknown): string {
   return `${name}, SQLSTATE ${code}`;
 }
 
-/** Thrown when a blocking validation gate fails. Nothing was written. */
+/** Thrown when a blocking validation gate fails. Nothing was written and retrying the same data fails the same gate. */
 export class GradeGatesFailedError extends Error {
   readonly gates: readonly GateResult[];
 
@@ -1115,66 +1104,6 @@ async function upsertGrades(
   return { written, held };
 }
 
-async function createRefreshKeyTable(db: JobDatabase): Promise<void> {
-  await db.execute(sql`
-    CREATE TEMP TABLE IF NOT EXISTS boardsesh_grade_refresh_keys (
-      board_type text NOT NULL,
-      climb_uuid text NOT NULL,
-      angle integer NOT NULL,
-      PRIMARY KEY (board_type, climb_uuid, angle)
-    ) ON COMMIT DROP
-  `);
-  await db.execute(sql`TRUNCATE TABLE pg_temp.boardsesh_grade_refresh_keys`);
-}
-
-async function insertRefreshKeys(db: JobDatabase, boardType: string, computed: ComputedRow[]): Promise<void> {
-  for (let start = 0; start < computed.length; start += REFRESH_KEY_BATCH) {
-    const batch = computed.slice(start, start + REFRESH_KEY_BATCH);
-    const valueRows = batch.map((row) => sql`(${boardType}, ${row.climbUuid}, ${row.angle})`);
-    await db.execute(sql`
-      INSERT INTO pg_temp.boardsesh_grade_refresh_keys (board_type, climb_uuid, angle)
-      VALUES ${sql.join(valueRows, sql`, `)}
-      ON CONFLICT DO NOTHING
-    `);
-  }
-}
-
-/**
- * Reaps only rows this pipeline published, including its previous model versions.
- *
- * MoonBoard shares `board_climb_grades` with two other, independent jobs —
- * moonboard-angle-model.ts (`moonboard-angle-v1`, transposes between 25°/40°)
- * and moonboard-wide-angle-model.ts (`moonboard-wide-angle-v1`, borrowed-shape
- * estimates outside 25°/40°) — each covering angles this pipeline never
- * computes a row for (see the CROWD_MEAN_BOARDS comment). Before this scope
- * was added, running this job deleted both of their tiers wholesale as
- * "stale", because the un-scoped query only knew about rows this job itself
- * had just recomputed. Every board's rows already carry their producing
- * job's own `model_version` stamp, so scoping here is safe for every board,
- * not just MoonBoard's three-way split.
- */
-async function deleteStaleGrades(db: JobDatabase, boardType: string): Promise<number> {
-  const rows = rowsOf<{ deleted: number }>(
-    await db.execute(sql`
-      WITH deleted AS (
-        DELETE FROM board_climb_grades g
-        WHERE g.board_type = ${boardType}
-          AND ${nightlyGradeOwnership(sql`g.model_version`)}
-          AND NOT EXISTS (
-            SELECT 1
-            FROM pg_temp.boardsesh_grade_refresh_keys k
-            WHERE k.board_type = g.board_type
-              AND k.climb_uuid = g.climb_uuid
-              AND k.angle = g.angle
-          )
-        RETURNING 1
-      )
-      SELECT COUNT(*)::int AS deleted FROM deleted
-    `),
-  );
-  return rows[0]?.deleted ?? 0;
-}
-
 export interface PublishedBoardResult {
   boardType: string;
   written: number;
@@ -1195,8 +1124,12 @@ async function publishPassedRun(
   computedByBoard: Map<string, ComputedRow[]>,
   persistCoefficientSet: boolean,
   codeHash: string,
-): Promise<PublishedBoardResult[]> {
+  workerPublication: boolean,
+): Promise<PublishedBoardResult[] | null> {
   return transact(async (tx) => {
+    if (!(await canPublishLegacyGrades(tx))) {
+      return null;
+    }
     // The script used to run under a session-level SET; keep the publish's
     // board_climb_grades scans serial too.
     await tx.execute(sql`SET LOCAL max_parallel_workers_per_gather = 0`);
@@ -1214,6 +1147,9 @@ async function publishPassedRun(
       const { written, held } = await upsertGrades(tx, boardType, computed, coefficients);
       const deleted = await deleteStaleGrades(tx, boardType);
       published.push({ boardType, written, held, deleted });
+    }
+    if (workerPublication) {
+      await recordGradeGuardSeen(tx);
     }
     return published;
   });
@@ -1466,7 +1402,7 @@ export type RefreshClimbGradesParams = {
 export type RefreshClimbGradesOptions = JobRunOptions & RefreshClimbGradesParams;
 
 export type RefreshClimbGradesResult = {
-  mode: 'validate-only' | 'dry-run' | 'published';
+  mode: 'validate-only' | 'dry-run' | 'published' | 'held';
   gates: GateResult[];
   published: PublishedBoardResult[];
 };
@@ -1486,6 +1422,10 @@ export async function runRefreshClimbGrades(options: RefreshClimbGradesOptions):
   if (options.validateOnly) {
     const gates = await validateOnly(db, signal, log, allowEmptyBacktest, contentPriorFile);
     return { mode: 'validate-only', gates, published: [] };
+  }
+  if (!dryRun && (await gradeBaselineProtected(db))) {
+    log.info('[grades] retaining validated predictions during the climb opinion rollout');
+    return { mode: 'held', gates: [], published: [] };
   }
   let coefficients = forceRefit ? null : await loadFrozenCoefficients(db);
   let persistCoefficientSet = false;
@@ -1649,17 +1589,19 @@ export async function runRefreshClimbGrades(options: RefreshClimbGradesOptions):
     computedByBoard,
     persistCoefficientSet,
     codeHash,
+    // Only the worker supplies its attempt fence. A CLI run cannot prove deployment.
+    options.transact !== undefined,
   );
+  if (publishedBoards === null) {
+    log.info('[grades] opinion rollout began during refresh, retaining validated predictions');
+    return { mode: 'held', gates, published: [] };
+  }
   for (const { boardType, written, held, deleted } of publishedBoards) {
     log.info(`[grades]   ${boardType}: ${written} published, ${held} held by hysteresis, ${deleted} stale deleted`);
   }
 
-  // Honesty report (never blocks): boards whose grade is just the label. A
-  // plain read with parallel workers off (readRows): the 589k×900k hash join's
-  // parallel workers exhausted prod's /dev/shm (SQLSTATE 53100) on the first
-  // prod run; serial execution spills to disk instead. It runs outside the
-  // fence, so a slow report never holds the run row the heartbeat needs, and a
-  // report-only failure never fails the run after grades published.
+  // Serial read outside the worker fence to bound shared memory and avoid
+  // blocking heartbeats. This diagnostic cannot fail an already published run.
   try {
     const honesty = await readRows<{
       board_type: string;

@@ -35,8 +35,9 @@ export const recentMigrationsSQL = `
   DROP TABLE IF EXISTS user_deleted_upstream_ticks;
   DROP TYPE IF EXISTS upstream_tick_source;
   ${migration('0377_user_deleted_upstream_ticks')};
+  ${migration('0383_opinion_tick_sources')};
   DROP TABLE IF EXISTS comp_score_events, comp_staff, comp_entrants, comp_rungs, comp_divisions, comp_categories, comps;
   DROP TYPE IF EXISTS comp_category_format, comp_category_status, comp_entrant_status, comp_rung_state,
     comp_score_event_kind, comp_staff_role, comp_status;
-  ${migration('0378_gym_comps')};
+  ${migration('0384_gym_comps')};
 `;

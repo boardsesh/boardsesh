@@ -1,7 +1,8 @@
 import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { describePlayDrawerHeader, type LivePlayDrawerHeaderModel } from './PlayDrawerHeader';
+import type { LivePlayDrawerHeaderModel } from './PlayDrawerHeader';
+import { describePlayDrawerHeader } from './PlayDrawerHeaderView';
 import { useWallStatePillAccessibility, type WallStatePillState } from './WallStatePill';
 
 type PlayDrawerHeaderAccessibilityProps = {

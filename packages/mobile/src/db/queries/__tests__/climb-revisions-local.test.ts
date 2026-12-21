@@ -77,7 +77,7 @@ describe('climb revisions on the device (#6023)', () => {
       expect(tickOnCurrentHoldsLocalSql('t')).toBe(
         'COALESCE(t.climb_revision, 1) >= COALESCE(c.holds_revision_number, 1)',
       );
-      expect(tickOnCurrentHoldsLocalSql('rating_newer')).toContain('rating_newer.climb_revision');
+      expect(tickOnCurrentHoldsLocalSql('previous')).toContain('previous.climb_revision');
     });
   });
 

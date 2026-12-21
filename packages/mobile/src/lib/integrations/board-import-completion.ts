@@ -49,6 +49,11 @@ const IMPORT_EXTRA_KEYS = [['userTickCountsByBoard'], ['userPlaylists'], ['playl
  */
 export function invalidateOwnDataAfterImport(queryClient: QueryClient): void {
   invalidateTickDependents(queryClient);
+  // A provider can change an opinion without changing the tick. Only the
+  // server knows yet. The next SQLite pull invalidates the device readers.
+  void queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => queryKey[0] === 'localTicks' && queryKey[3] === 'opinion' && queryKey[6] === 'remote',
+  });
   for (const queryKey of IMPORT_EXTRA_KEYS) {
     void queryClient.invalidateQueries({ queryKey });
   }
