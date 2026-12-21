@@ -8,7 +8,7 @@ Only `https://bse.sh/r/<name>` carries a referral. Public [share links](../opera
 
 | Entry | Handoff |
 | --- | --- |
-| Installed app | The dedicated link opens the invitation. The latest detected invitation is suggested. |
+| Installed app with a verified association | The dedicated link opens the invitation. The latest detected invitation is suggested. Until registration ships, the browser handles the link. |
 | Browser on Android | Google Play receives `bse_ref` inside the install referrer. Reading it requires the climber's explicit consent to install attribution. |
 | Browser on iOS | The standard store listing has no account handoff. A reviewed custom page can open the creator link when the climber taps Open on that page. |
 | Desktop | The browser opens www, which saves the invitation for up to a day and redirects to the clean home page. |
@@ -37,7 +37,9 @@ Ending a deal stops new intake. Earlier signups keep their original qualificatio
 
 Apply the generated Drizzle migration and provision the regular backend job queues before enabling the clients. The `referral-progress` sweep checks due accounts every minute in bounded batches. The backend refreshes recent activity more often than old activity. Check for backlog warnings and failed enqueue or qualification logs. The dashboard remains authoritative when a device cannot receive a push.
 
-Keep `REFERRAL_IOS_UNIVERSAL_LINKS` unset until the compatible app is distributed. Then set it to `true` on the backend and check the Apple association document includes `/r/*`. Test a signed Android build with the updated intent filter. Older clients may need manual entry. For an approved Apple custom product page, set its Open link to the creator's invitation and enter the page UUID on that creator's deal. Test on physical devices before promising automatic credit. A campaign report alone cannot assign an account.
+[Native registration of bse.sh is deferred](../operations/public-share-links.md). Verify HTTPS and both association documents before the next planned native release. That release needs the iOS associated domain `applinks:bse.sh` and a separate verified Android filter for `https://bse.sh/r/`. Test both signed builds. The invitation handler alone cannot register the domain.
+
+Keep `REFERRAL_IOS_UNIVERSAL_LINKS` unset until the compatible app is distributed. Then set it to `true` on the backend and check the Apple association document includes `/r/*`. For an approved Apple custom product page, set its Open link to the creator's invitation and enter the page UUID on that creator's deal. Test on physical devices before promising automatic credit. A campaign report alone cannot assign an account.
 
 - Open invitations in Instagram with the app installed and after a fresh installation. Check desktop lands on `/`. Check recovery with analytics blocked and install attribution declined.
 - Open two different links and choose the earlier creator. Verify the later link cannot replace that choice. Try a second account on the same phone.
