@@ -3,9 +3,10 @@
  * 1.2-1.3, 6.2-6.4), end to end on the test Postgres:
  *
  * - an imported send logged earlier makes a later native send "not first",
- *   whether it arrives before or after the native send, and a Kilter-detached
- *   one is ignored;
+ *   whether it arrives before or after the native send, a Kilter-detached
+ *   one is ignored, and deleting or detaching it gives the first send back;
  * - a backdated native log becomes the first send (pick order is `climbed_at`);
+ * - a week with only an attempt is active, and an `only_me` send earns nothing;
  * - an alias moves a tick to its canonical climb once a `canon:` key re-syncs it;
  * - strength reads the current grade, and a `grade:` key reprices it;
  * - a `climb_state:` key revokes the rows on a hidden climb.
@@ -14,24 +15,20 @@
  * hooks (#8409 PR 4); here the tests drop the keys themselves.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   boardClimbAliases,
   boardClimbGrades,
   boardClimbs,
   boardDifficultyGrades,
+  boardseshTicks,
+  contentPrivacy,
   contributionDirty,
   contributionSendBlockers,
   contributionTickFacts,
   users,
 } from '@boardsesh/db/schema';
-import {
-  canonGroupKey,
-  climbStateGroupKey,
-  gradeBonusForV,
-  gradeGroupKey,
-  vGradeOf,
-} from '@boardsesh/contribution-points';
+import { canonGroupKey, climbStateGroupKey, gradeGroupKey } from '@boardsesh/contribution-points';
 
 vi.mock('../../analytics/posthog', () => ({ captureBackendEvent: vi.fn(() => true) }));
 vi.mock('../../../events', () => ({ publishSocialEvent: vi.fn(async () => undefined) }));
@@ -52,6 +49,7 @@ import {
   SENDER,
   SETTERS,
   settleAndRun,
+  STRENGTH_TEST_GRADES,
 } from './fixtures';
 
 beforeAll(async () => {
@@ -139,7 +137,79 @@ describe('first sends and imported history', () => {
 
     const firstSends = await liveRowsOf('climb_first_send');
     expect(firstSends.map((row) => row.tickUuid)).toEqual([backdated]);
+    // earned_at is the new first send's own server time (spec 1.3), not the replaced row's.
+    const [backdatedFact] = await db
+      .select({ createdAt: contributionTickFacts.createdAt })
+      .from(contributionTickFacts)
+      .where(eq(contributionTickFacts.tickUuid, backdated));
+    expect(firstSends[0].earnedAt.getTime()).toBe(backdatedFact.createdAt.getTime());
     expect((await liveRowsOf('setting_early')).map((row) => row.tickUuid)).toEqual([backdated]);
+    const revoked = (await ledgerRows()).filter((row) => row.revoked);
+    expect(revoked.map((row) => [row.kind, row.tickUuid === backdated, row.revokeReason])).toEqual([
+      ['climb_first_send', false, 'superseded'],
+      ['setting_early', false, 'superseded'],
+    ]);
+  });
+
+  it('gives the first send back when the earlier import is deleted or Kilter-detached', async () => {
+    const native = await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 1 });
+    await insertPastSend({ climbUuid: CLIMBS[1], daysAgo: 1 });
+    await settleAndRun();
+    const imported = { daysAgo: 0, climbedDaysAgo: 30 };
+    const deleted = await insertPastSend({ ...imported, climbUuid: CLIMBS[0], origin: 'aurora_pull' });
+    const detached = await insertPastSend({ ...imported, climbUuid: CLIMBS[1], origin: 'kilter_pull' });
+    await settleAndRun();
+    expect(new Set(await blockerUuids())).toEqual(new Set([deleted, detached]));
+    expect((await livePoints()).get(`${SENDER}:climb_first_send`)).toBeUndefined();
+
+    await db.delete(boardseshTicks).where(eq(boardseshTicks.uuid, deleted));
+    await db
+      .update(boardseshTicks)
+      .set({ kilterDetachedAt: sql`now() AT TIME ZONE 'UTC'` })
+      .where(eq(boardseshTicks.uuid, detached));
+    const summary = await settleAndRun();
+
+    expect(await blockerUuids()).toEqual([]);
+    // Both climbs pay their first send and their setter again: the four revoked rows come back.
+    expect([summary.inserted, summary.restored]).toEqual([0, 4]);
+    // Rows come back ordered by source id, the climb.
+    expect((await liveRowsOf('climb_first_send')).map((row) => row.climbUuid)).toEqual([CLIMBS[0], CLIMBS[1]]);
+    expect((await liveRowsOf('climb_first_send')).find((row) => row.climbUuid === CLIMBS[0])?.tickUuid).toBe(native);
+    const points = await livePoints();
+    expect([points.get(`${SETTERS[0]}:setting_early`), points.get(`${SETTERS[1]}:setting_early`)]).toEqual([3, 3]);
+  });
+});
+
+describe('what earns: attempts and audiences', () => {
+  it('counts a week with only an attempt as active, with no first send', async () => {
+    await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 0, status: 'attempt' });
+    await settleAndRun();
+
+    expect((await ledgerRows()).filter((row) => !row.revoked).map((row) => [row.userId, row.kind, row.points])).toEqual(
+      [[SENDER, 'climb_participation', 5]],
+    );
+  });
+
+  it('pays nothing for an only_me send, and still pays the public one beside it', async () => {
+    const hidden = await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 0 });
+    await db.update(boardseshTicks).set({ quality: 3 }).where(eq(boardseshTicks.uuid, hidden));
+    await db
+      .insert(contentPrivacy)
+      .values({ entityType: 'tick', entityId: hidden, ownerId: SENDER, audience: 'only_me' });
+    await insertPastSend({ climbUuid: CLIMBS[1], daysAgo: 0 });
+    try {
+      await settleAndRun();
+      const live = (await ledgerRows()).filter((row) => !row.revoked);
+      // No climbing, rating or setter rank from the hidden send; the public send earns all of its own.
+      expect(live.filter((row) => row.climbUuid === CLIMBS[0] || row.tickUuid === hidden)).toEqual([]);
+      expect(live.map((row) => [row.userId, row.kind, row.climbUuid])).toEqual([
+        [SENDER, 'climb_first_send', CLIMBS[1]],
+        [SENDER, 'climb_participation', CLIMBS[1]],
+        [SETTERS[1], 'setting_early', CLIMBS[1]],
+      ]);
+    } finally {
+      await db.delete(contentPrivacy).where(eq(contentPrivacy.entityId, hidden));
+    }
   });
 });
 
@@ -168,41 +238,38 @@ describe('climb state and catalogue changes', () => {
   });
 
   it('pays strength from the current grade and reprices it from a grade key', async () => {
-    const difficulties = [20, 26];
     await db
       .insert(boardDifficultyGrades)
       .values(
-        difficulties.map((difficulty) => ({ boardType: BOARD, difficulty, boulderName: `test/V${difficulty - 14}` })),
+        [...STRENGTH_TEST_GRADES].map(([difficulty, boulderName]) => ({ boardType: BOARD, difficulty, boulderName })),
       )
-      .onConflictDoNothing();
-    const names = await db
-      .select()
-      .from(boardDifficultyGrades)
-      .where(and(eq(boardDifficultyGrades.boardType, BOARD), inArray(boardDifficultyGrades.difficulty, difficulties)));
-    const bonusAt = (difficulty: number) =>
-      gradeBonusForV(vGradeOf(names.find((row) => row.difficulty === difficulty)?.boulderName ?? null));
+      .onConflictDoUpdate({
+        target: [boardDifficultyGrades.boardType, boardDifficultyGrades.difficulty],
+        set: { boulderName: sql`excluded.boulder_name` },
+      });
     await db.insert(boardClimbGrades).values({
       boardType: BOARD,
       climbUuid: CLIMBS[0],
       angle: ANGLE,
-      localGrade: 20,
+      localGrade: 90,
       confidence: 'confirmed',
       modelVersion: 'test',
       coeffVersion: 'test',
     });
     await insertPastSend({ climbUuid: CLIMBS[0], daysAgo: 0 });
     await settleAndRun();
-    expect((await livePoints()).get(`${SENDER}:climb_strength`)).toBe(bonusAt(20) || undefined);
+    // 90 maps to V6: floor(6 / 2) = 3.
+    expect((await livePoints()).get(`${SENDER}:climb_strength`)).toBe(3);
 
     await db
       .update(boardClimbGrades)
-      .set({ localGrade: 26 })
+      .set({ localGrade: 96 })
       .where(and(eq(boardClimbGrades.boardType, BOARD), eq(boardClimbGrades.climbUuid, CLIMBS[0])));
     await db.insert(contributionDirty).values({ groupKey: gradeGroupKey(BOARD, CLIMBS[0], ANGLE), reason: 'grade' });
     await settleAndRun();
 
-    expect(bonusAt(26)).toBeGreaterThan(bonusAt(20));
-    expect((await livePoints()).get(`${SENDER}:climb_strength`)).toBe(bonusAt(26));
+    // 96 maps to V10: floor(10 / 2) = 5, the cap.
+    expect((await livePoints()).get(`${SENDER}:climb_strength`)).toBe(5);
     expect(await liveRowsOf('climb_strength')).toHaveLength(1);
   });
 

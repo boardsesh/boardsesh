@@ -20,6 +20,7 @@ import { CONTRIBUTION_POINTS_QUEUE } from '@boardsesh/db/job-queue-schema';
 import { db, type Database } from '../../db/client';
 import { logger } from '../../utils/logger';
 import { areContributionPointWritesEnabled, type ContributionEnvironment } from './flag';
+import type { ContributionPageSizes } from './outbox-pages';
 import { runContributionPage, type ContributionPageResult } from './tail';
 
 /** Every minute: new points show up "within a few minutes". */
@@ -49,7 +50,12 @@ function emptySummary(skipped: boolean): ContributionRunSummary {
 
 /** The body of the job. Throws on a database error so pg-boss retries; the cursor only moves on commit. */
 export async function runContributionPoints(
-  options: { database?: Database; environment?: ContributionEnvironment; budgetMs?: number } = {},
+  options: {
+    database?: Database;
+    environment?: ContributionEnvironment;
+    budgetMs?: number;
+    pageSizes?: ContributionPageSizes;
+  } = {},
 ): Promise<ContributionRunSummary> {
   if (!areContributionPointWritesEnabled(options.environment)) {
     return emptySummary(true);
@@ -57,7 +63,7 @@ export async function runContributionPoints(
   const deadline = Date.now() + (options.budgetMs ?? CONTRIBUTION_POINTS_RUN_BUDGET_MS);
   const summary = emptySummary(false);
   for (;;) {
-    const { hasMore, ...page } = await runContributionPage(options.database ?? db);
+    const { hasMore, ...page } = await runContributionPage(options.database ?? db, options.pageSizes);
     summary.pages += 1;
     summary.changes += page.changes;
     summary.dirtyKeys += page.dirtyKeys;

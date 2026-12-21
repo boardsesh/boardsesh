@@ -5,9 +5,9 @@
  * rank, so it matters only on a (climber, board, canonical climb) pair that
  * also has a native send fact. Only those pairs are copied:
  *
- * - when a native send fact first lands on a pair, every import of that
- *   climber on that board is read once through `boardsesh_ticks_user_board_idx`
- *   and the ones on the pair's canonical climb are copied;
+ * - when a native send fact first lands on a pair, the climbs that resolve to
+ *   the pair's canonical climb are listed first (`climbMembers`), then only
+ *   the climber's imports on those climbs are read and copied;
  * - when an import itself changes (a new import, a delete, a re-point, a
  *   detach), its row is rewritten and the `climber_climb` and `setter_climb`
  *   keys of its old and new climb are dirtied, because which send is first can
@@ -16,12 +16,23 @@
  *
  * An extra row is harmless (it blocks a pair where nothing earns), so the last
  * native send's delete may leave its blockers behind.
+ *
+ * Why members first (`science-alignment.md` 7.1, `EXPLAIN (ANALYZE, BUFFERS)`
+ * on the replica, 22 Dec 2026, for the heaviest importer: 8,455 imported
+ * Kilter sends, 12,952 ticks on the board). Reading every import of the
+ * climber on the board uses `boardsesh_ticks_user_board_idx` and runs the
+ * recursive alias walk once per row: 8,455 walks, 35,154 buffers (3,557 read
+ * from disk), 1,971 ms. Listing the members takes 3 ms; the climber's imports
+ * on them then come through `boardsesh_ticks_climb_idx` in 0.1 ms (29 index
+ * rows, 31 buffers), and the walk runs only on those.
  */
 import { and, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
 import { boardseshTicks, contributionSendBlockers, contributionTickFacts } from '@boardsesh/db/schema';
 import { climberClimbGroupKey, setterClimbGroupKey } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
-import { climberClimbKeyOf, unique, type ClimberClimbRef } from './fact-reader';
+import { climbMembers } from './canonical-climb';
+import { uniqueRefs } from './closures';
+import { climberClimbKeyOf, climbKeyOf, unique, type ClimberClimbRef, type ClimbRef } from './fact-reader';
 import { SEND_STATUSES, sendBlockerFilter, tickCanonicalClimb, tickInstant } from './fact-selection';
 import type { FactChange, TickFactRow } from './tick-facts';
 
@@ -131,11 +142,14 @@ export async function loadBlockersForNewPairs(
     return;
   }
   const wanted = new Set(pairs.map(climberClimbKeyOf));
+  const members = await climbMembers(transaction, uniqueRefs<ClimbRef>(pairs, climbKeyOf));
+  // The resolved canonical climb is checked below, so a member that resolves elsewhere is dropped there.
   const imports = await readImports(
     transaction,
     and(
       inArray(ticks.userId, unique(pairs.map((pair) => pair.userId))),
       inArray(ticks.boardType, unique(pairs.map((pair) => pair.boardType))),
+      inArray(ticks.climbUuid, unique([...members.values()].flat())),
     ),
   );
   await upsertBlockers(

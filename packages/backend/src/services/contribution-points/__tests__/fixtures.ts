@@ -4,7 +4,7 @@
  * Server times are relative to now, so a test that needs a week reads it from
  * the facts (`senderWeeks`) instead of assuming one.
  */
-import { asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { isoWeek } from '@boardsesh/contribution-points';
 import {
@@ -12,6 +12,7 @@ import {
   boardClimbAliases,
   boardClimbGrades,
   boardClimbs,
+  boardDifficultyGrades,
   boardseshTicks,
   contributionDirty,
   contributionOverrides,
@@ -27,6 +28,7 @@ import { tickMutations } from '../../../graphql/resolvers/ticks/mutations';
 import { userMutations } from '../../../graphql/resolvers/users/mutations';
 import { waitForLogbookFeedHorizon } from '../../../__tests__/logbook-feed-horizon';
 import type { ContributionEnvironment } from '../flag';
+import type { ContributionPageSizes } from '../outbox-pages';
 import { runContributionPoints } from '../worker';
 
 export const BOARD = 'kilter';
@@ -38,6 +40,14 @@ export const CLIMBS = ['cp-climb-a', 'cp-climb-b', 'cp-climb-c'] as const;
 export const ALL_USERS = [SENDER, ...SETTERS];
 /** A climb uuid the alias tests point at a test climb. */
 export const ALIAS_CLIMB = 'cp-climb-alias';
+/**
+ * Difficulties far above any real board grade, so the strength test owns their
+ * `board_difficulty_grades` names outright and removes them again.
+ */
+export const STRENGTH_TEST_GRADES = new Map([
+  [90, 'test/V6'],
+  [96, 'test/V10'],
+]);
 
 let nextTick = 0;
 
@@ -86,6 +96,14 @@ export async function resetLedger(): Promise<void> {
   await db.delete(boardBetaLinks).where(inArray(boardBetaLinks.climbUuid, [...CLIMBS]));
   await db.delete(boardClimbAliases).where(eq(boardClimbAliases.aliasUuid, ALIAS_CLIMB));
   await db.delete(boardClimbGrades).where(inArray(boardClimbGrades.climbUuid, [...CLIMBS]));
+  await db
+    .delete(boardDifficultyGrades)
+    .where(
+      and(
+        eq(boardDifficultyGrades.boardType, BOARD),
+        inArray(boardDifficultyGrades.difficulty, [...STRENGTH_TEST_GRADES.keys()]),
+      ),
+    );
   for (const table of [
     contributionPoints,
     contributionTotals,
@@ -200,9 +218,9 @@ export async function deleteSenderAccount(): Promise<void> {
 }
 
 /** Wait until every committed write is below the feed horizon, then run the worker to the end. */
-export async function settleAndRun(environment: ContributionEnvironment = {}) {
+export async function settleAndRun(environment: ContributionEnvironment = {}, pageSizes?: ContributionPageSizes) {
   await waitForLogbookFeedHorizon();
-  return runContributionPoints({ environment });
+  return runContributionPoints({ environment, pageSizes });
 }
 
 export async function ledgerRows() {

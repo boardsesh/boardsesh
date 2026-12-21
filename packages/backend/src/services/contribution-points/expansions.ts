@@ -22,6 +22,7 @@ import {
   BUCKET_GROUP_FAMILIES,
   bucketGroupKey,
   climbAngleExpansion,
+  climbAngleGroupKey,
   climbAngleSourceId,
   climberClimbExpansion,
   compareKeys,
@@ -120,8 +121,17 @@ function ticksByClimb(ticks: readonly TickFact[]): Map<string, TickFact[]> {
   return grouped;
 }
 
-/** `climb_angle` first: the raters whose scarce flag can flip, as `rater_climb_angle` keys. */
-async function expandClimbAngles(reader: FactReader, keys: readonly KeyOf<'climb_angle'>[]) {
+/**
+ * `climb_angle` first: the raters whose scarce flag can flip, as
+ * `rater_climb_angle` keys. The facts are read after the page synced them, so
+ * the cutoff widens by the page's changes at each climb-angle to reach the
+ * raters at positions 1-11 before them (`scarcityRaterIds`).
+ */
+async function expandClimbAngles(
+  reader: FactReader,
+  keys: readonly KeyOf<'climb_angle'>[],
+  changesPerKey: ReadonlyMap<string, number>,
+) {
   const ticks = await reader.ratedTicksAtClimbAngles(keys);
   const climbs = await reader.climbs(keys);
   return keys.flatMap((key) => {
@@ -130,7 +140,9 @@ async function expandClimbAngles(reader: FactReader, keys: readonly KeyOf<'climb
         tick.boardType === key.boardType && tick.canonicalClimbUuid === key.climbUuid && tick.angle === key.angle,
     );
     const setterId = climbs.get(climbKeyOf(key))?.setterId ?? null;
-    return climbAngleExpansion(key.boardType, key.climbUuid, key.angle, atClimbAngle, setterId).flatMap((groupKey) => {
+    const changes = changesPerKey.get(climbAngleGroupKey(key.boardType, key.climbUuid, key.angle)) ?? 0;
+    const raterKeys = climbAngleExpansion(key.boardType, key.climbUuid, key.angle, atClimbAngle, setterId, changes);
+    return raterKeys.flatMap((groupKey) => {
       const parsed = parseGroupKey(groupKey);
       return parsed?.type === 'rater_climb_angle' ? [parsed] : [];
     });
@@ -139,14 +151,22 @@ async function expandClimbAngles(reader: FactReader, keys: readonly KeyOf<'climb
 
 export type ExpansionReaders = { transaction: FeedTransaction; reader: FactReader; betaReader: BetaReader };
 
-/** Every bucket key the expansion keys name, sorted and unique. Bucket keys pass through. */
+/**
+ * Every bucket key the expansion keys name, sorted and unique. Bucket keys
+ * pass through. `changesPerKey` counts, per `climb_angle` key, the changes in
+ * the page that named it; a key missing from it widens nothing.
+ */
 export async function expandToBucketKeys(
   { transaction, reader, betaReader }: ExpansionReaders,
   parsedKeys: readonly ParsedGroupKey[],
+  changesPerKey: ReadonlyMap<string, number> = new Map(),
 ): Promise<string[]> {
   const ofType = <Type extends ParsedGroupKey['type']>(type: Type) =>
     parsedKeys.filter((key): key is KeyOf<Type> => key.type === type);
-  const raterKeys = [...ofType('rater_climb_angle'), ...(await expandClimbAngles(reader, ofType('climb_angle')))];
+  const raterKeys = [
+    ...ofType('rater_climb_angle'),
+    ...(await expandClimbAngles(reader, ofType('climb_angle'), changesPerKey)),
+  ];
   const climberKeys = ofType('climber_climb');
   const setterKeys = ofType('setter_climb');
   const posterKeys = ofType('poster_climb');

@@ -8,6 +8,7 @@ import {
   isVerifiedBetaLink,
   parseBetaTimestamp,
   passesClimbFilter,
+  roundHalfToEven,
   strengthGradeFor,
   trustedDifficulty,
   vGradeOf,
@@ -111,6 +112,26 @@ describe('strength grade (2.1.1)', () => {
     expect(
       trustedDifficulty({ boardType: 'kilter', localGrade: 20, confidence: 'low', benchmarkDifficulty: 25 }),
     ).toBeNull();
+  });
+
+  it('never falls back to the catalogue once the crowd confidence is trusted (users.sql CASE)', () => {
+    for (const localGrade of [null, Number.NaN]) {
+      expect(trustedDifficulty({ ...moon, localGrade, confidence: 'provisional', benchmarkDifficulty: 22 })).toBeNull();
+    }
+  });
+
+  it('rounds a tie to the even integer, as Postgres round(double precision) does', () => {
+    expect([20.5, 21.5, 22.4, 22.6, 23].map(roundHalfToEven)).toEqual([20, 22, 22, 23, 23]);
+    const boulderNames = new Map([
+      [20, '6c/V5'],
+      [21, '7a/V6'],
+    ]);
+    const lookup = (_board: string, difficulty: number) => boulderNames.get(difficulty) ?? null;
+    // 20.5 reads difficulty 20 (V5, bonus 2), never 21 (V6, bonus 3).
+    expect(strengthGradeFor({ ...moon, benchmarkDifficulty: 20.5 }, lookup)).toEqual({
+      gradeBonus: 2,
+      gradeSource: 'catalogue',
+    });
   });
 
   it('falls back to a real MoonBoard benchmark only; NaN, 0 and negative are not real (D11)', () => {

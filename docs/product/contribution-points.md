@@ -14,7 +14,7 @@ One backend job writes every `contribution_*` table. Nothing else writes them.
 | Queue | `contribution-points`, `exclusive` policy: one job queued or running across every replica |
 | Schedule | every minute (`* * * * *`, UTC), registered by each backend replica at startup |
 | Budget | a run stops starting pages after 25 minutes, under the queue's 30-minute expiry; one retry after 60 s |
-| Page | one transaction: up to 1,000 `logbook_changes` rows below the feed horizon and up to 500 `contribution_dirty` keys |
+| Page | one transaction: up to 1,000 `logbook_changes` rows below the feed horizon, up to 500 `contribution_dirty` keys, and apart from those the oldest two `canon:` and two `climb_state:` keys |
 | Code | `packages/backend/src/services/contribution-points/` (`worker.ts`, `tail.ts`) |
 
 Each page:
@@ -26,6 +26,13 @@ Each page:
    to `contribution_points` and `contribution_totals`;
 4. closes deleted accounts (below);
 5. moves the cursor in `contribution_state` and deletes the keys it handled.
+
+A `climb_state:` key (a hidden, drafted or unlisted climb) reads 10,000 facts
+per page and writes the weeks they name back to the outbox. A `canon:` key (an
+alias change) re-syncs 1,000 ticks per page. Each stores where it got to in its
+own `reason` (`cursor:<tick uuid>`) and goes to the back of the outbox. If a
+writer dirties the same climb while a page works it, the writer's write wins
+and the walk starts again from the first fact.
 
 A failed page rolls back whole. The next run reads the same page again, and a
 replayed page writes nothing.

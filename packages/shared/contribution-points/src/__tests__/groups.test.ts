@@ -294,6 +294,24 @@ describe('expansions', () => {
     expect(raters).not.toContain('m10');
   });
 
+  it('climb_angle reaches one rater further per change, for raters pushed down by earlier inserts', () => {
+    // r09 sat at position 10 (scarce) before two older raters landed in the same page; it is at 12 now.
+    const ticks = [
+      ...Array.from({ length: 2 }, (_, index) =>
+        tick({ userId: `older${index}`, quality: 3, createdAt: minutesAfter(NOON, -10 + index) }),
+      ),
+      ...Array.from({ length: 12 }, (_, index) =>
+        tick({ userId: `r${String(index).padStart(2, '0')}`, quality: 3, createdAt: minutesAfter(NOON, index) }),
+      ),
+    ];
+    expect(scarcityRaterIds(ticks, null)).not.toContain('r09');
+    expect(scarcityRaterIds(ticks, null, 2)).toContain('r10');
+    expect(scarcityRaterIds(ticks, null, 2)).not.toContain('r11');
+    expect(climbAngleExpansion('kilter', 'climb-a', 40, ticks, null, 2)).toContain(
+      raterClimbAngleGroupKey('r09', 'kilter', 'climb-a', 40),
+    );
+  });
+
   it('setter_climb covers ranks 1-51 and nothing on a catalog climb', () => {
     const ticks = Array.from({ length: 52 }, (_, index) =>
       tick({ userId: `s${String(index).padStart(2, '0')}`, createdAt: daysAfter(NOON, index < 51 ? 0 : 7) }),

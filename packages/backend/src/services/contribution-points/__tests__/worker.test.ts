@@ -18,6 +18,7 @@ import {
 import {
   climberClimbGroupKey,
   climberWeekGroupKey,
+  isoWeek,
   posterClimbGroupKey,
   raterClimbAngleGroupKey,
   setterClimbGroupKey,
@@ -105,7 +106,12 @@ describe('contribution points worker', () => {
     expect([firstClimbRow?.boardId, firstClimbRow?.gymId, firstClimbRow?.layoutId]).toEqual([501, 77, LAYOUT]);
     const thirdClimbRow = rows.find((row) => row.userId === SETTERS[2]);
     expect(thirdClimbRow?.tickUuid).toBe(tickUuid);
-    expect(weeks).toContain(thirdClimbRow?.bucket);
+    // The setter row sits in the ISO week of the sender's first send, by its server time.
+    const [thirdFact] = await db
+      .select({ createdAt: contributionTickFacts.createdAt })
+      .from(contributionTickFacts)
+      .where(eq(contributionTickFacts.tickUuid, tickUuid));
+    expect(thirdClimbRow?.bucket).toBe(isoWeek(thirdFact.createdAt));
     const totals = await totalsByUser();
     for (const setterId of SETTERS) {
       expect(totals.get(setterId)).toEqual({ lifetime: 3, climbing: 0, setting: 3, help: 0, community: 0 });
@@ -238,7 +244,8 @@ describe('contribution points worker', () => {
   it('asks for a full rebuild when the feed generation changes, restarting one in progress', async () => {
     await db
       .update(contributionState)
-      .set({ feedGeneration: sql`gen_random_uuid()`, rebuildCursor: `climb:${BOARD}:${CLIMBS[1]}` });
+      // Any position a running rebuild stored; the gap must replace it.
+      .set({ feedGeneration: sql`gen_random_uuid()`, rebuildCursor: 'rebuild-in-progress' });
     await sendFirstTwoSetters();
     const summary = await settleAndRun();
 
@@ -295,9 +302,11 @@ describe('logbook_changes trigger (0298) WHEN list', () => {
     `)) as unknown as Array<{ definition: string }>;
     const compared = [...rows[0].definition.matchAll(/old\.(\w+) IS DISTINCT FROM/gi)].map((match) => match[1]);
     // Pinned: a change here must be checked against contribution_tick_facts. The facts read
-    // user_id, board_type, climb_uuid, angle, status, quality, created_at, climbed_at and origin
-    // directly; reporting_board_id, reporting_gym_id and reporting_time_precision reach the
-    // feed through updated_at, which trg_boardsesh_ticks_set_updated_at bumps for them.
+    // id, uuid, user_id, board_type, climb_uuid, angle, status, quality, difficulty, created_at,
+    // climbed_at and origin directly. reporting_board_id, reporting_gym_id,
+    // reporting_time_precision and kilter_detached_at (which takes a tick out of the facts and
+    // the blockers) have no comparison of their own: they reach the feed through updated_at,
+    // which trg_boardsesh_ticks_set_updated_at bumps for them.
     expect(compared).toEqual([
       'uuid',
       'user_id',
@@ -324,7 +333,7 @@ describe('logbook_changes trigger (0298) WHEN list', () => {
       SELECT pg_get_triggerdef(oid) AS definition FROM pg_trigger
       WHERE tgname = 'trg_boardsesh_ticks_set_updated_at'
     `)) as unknown as Array<{ definition: string }>;
-    for (const column of ['reporting_board_id', 'reporting_gym_id', 'reporting_time_precision']) {
+    for (const column of ['reporting_board_id', 'reporting_gym_id', 'reporting_time_precision', 'kilter_detached_at']) {
       expect(updatedAtRows[0].definition).not.toContain(`'${column}'`);
     }
   });

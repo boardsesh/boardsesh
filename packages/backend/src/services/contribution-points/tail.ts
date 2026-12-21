@@ -2,8 +2,9 @@
  * One page of the contribution points worker (plan 5.4 steps 1-4,
  * `science-alignment.md` 6), in one transaction:
  *
- * 1. read up to 1,000 tick changes below the feed horizon and up to 500
- *    outbox keys;
+ * 1. read up to 1,000 tick changes below the feed horizon, up to 500 outbox
+ *    keys, and apart from those the oldest two `canon:` and two
+ *    `climb_state:` keys;
  * 2. bring the facts and blockers of the changed ticks up to date, with one
  *    page of the ticks each `canon:` key names (outbox-pages.ts);
  * 3. turn every fact change, blocker change and outbox key into expansion
@@ -36,7 +37,7 @@
  * of every table it changes but the outbox, and `contribution_state` is
  * locked for the page, so a second worker waits instead of writing beside it.
  */
-import { and, asc, eq, notLike, or, sql } from 'drizzle-orm';
+import { and, asc, eq, like, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { contributionDirty, contributionState, logbookChanges } from '@boardsesh/db/schema';
 import { expandChange, parseGroupKey } from '@boardsesh/contribution-points';
 import { db, type Database } from '../../db/client';
@@ -53,10 +54,11 @@ import { createBetaReader } from './beta-reader';
 import { expandToBucketKeys } from './expansions';
 import { createFactReader, unique } from './fact-reader';
 import {
+  DEFAULT_CONTRIBUTION_PAGE_SIZES,
   expandClimbStatePage,
   keepPagedKey,
-  PAGED_KEYS_PER_PAGE,
   readCanonPage,
+  type ContributionPageSizes,
   type PagedEntry,
 } from './outbox-pages';
 import { isEmptyScopes, replanScopes, scopesForGroups } from './replan';
@@ -145,17 +147,41 @@ async function readChangePage(transaction: FeedTransaction, cursor: CursorRead) 
     .limit(CONTRIBUTION_CHANGE_PAGE_SIZE);
 }
 
-/** Oldest keys first. Referral keys wait for the referral planner (#8934), left unread so they never fill a page. */
-async function readDirtyPage(transaction: FeedTransaction) {
+/** `canon:` and `climb_state:` keys, read on their own so a backlog of them never fills a page. */
+const PAGED_KEY_PATTERNS = ['canon:%', 'climb\\_state:%'];
+
+async function readOutboxKeys(transaction: FeedTransaction, where: SQL | undefined, limit: number) {
   return transaction
     .select({ groupKey: contributionDirty.groupKey, seq: contributionDirty.seq, reason: contributionDirty.reason })
     .from(contributionDirty)
-    .where(notLike(contributionDirty.groupKey, 'referral%'))
+    .where(where)
     .orderBy(asc(contributionDirty.seq))
-    .limit(CONTRIBUTION_DIRTY_PAGE_SIZE);
+    .limit(limit);
 }
 
-type DirtyEntry = Awaited<ReturnType<typeof readDirtyPage>>[number];
+type DirtyEntry = Awaited<ReturnType<typeof readOutboxKeys>>[number];
+
+/**
+ * Oldest keys first. Referral keys wait for the referral planner (#8934),
+ * left unread so they never fill a page. Paged keys are read apart, one more
+ * of each type than a page works, so a long queue of them can't hold back the
+ * keys behind it and a page still knows when some are left.
+ */
+async function readDirtyPage(transaction: FeedTransaction, pagedKeys: number): Promise<DirtyEntry[]> {
+  const otherKeys = await readOutboxKeys(
+    transaction,
+    and(
+      notLike(contributionDirty.groupKey, 'referral%'),
+      ...PAGED_KEY_PATTERNS.map((pattern) => notLike(contributionDirty.groupKey, pattern)),
+    ),
+    CONTRIBUTION_DIRTY_PAGE_SIZE,
+  );
+  const pagedEntries: DirtyEntry[] = [];
+  for (const pattern of PAGED_KEY_PATTERNS) {
+    pagedEntries.push(...(await readOutboxKeys(transaction, like(contributionDirty.groupKey, pattern), pagedKeys + 1)));
+  }
+  return [...otherKeys, ...pagedEntries];
+}
 
 /** Delete each handled key only where `seq` is still what this page read; a writer that bumped it keeps its key. */
 async function clearDirtyKeys(transaction: FeedTransaction, keys: readonly DirtyEntry[]) {
@@ -182,10 +208,12 @@ type OutboxPage = {
   planned: string[];
   /** Handled by this page: cleared once it commits. */
   handled: DirtyEntry[];
-  /** Keys this version reads nothing for, or paged keys over the per-page limit: left in the outbox. */
+  /** Keys this version reads nothing for: left in the outbox. */
   leftKeys: string[];
-  /** Paged keys over the per-page limit, so a later page has work. */
+  /** Paged keys over the per-page limit, left for a later page. */
   deferred: number;
+  /** Keys read besides the paged ones: a full page of them means more may wait. */
+  otherKeys: number;
 };
 
 /** The list a `canon:` or `climb_state:` key joins, null for any other key. */
@@ -196,7 +224,7 @@ function pagedListOf(page: OutboxPage, parsed: ReturnType<typeof parseGroupKey>)
   return parsed?.type === 'climb_state' ? page.climbState : null;
 }
 
-function sortOutbox(dirty: readonly DirtyEntry[]): OutboxPage {
+function sortOutbox(dirty: readonly DirtyEntry[], pagedKeys: number): OutboxPage {
   const { accountIds, groupEntries } = splitClosedAccountKeys(dirty);
   const page: OutboxPage = {
     accountIds,
@@ -206,17 +234,20 @@ function sortOutbox(dirty: readonly DirtyEntry[]): OutboxPage {
     handled: dirty.filter((entry) => !groupEntries.includes(entry)),
     leftKeys: [],
     deferred: 0,
+    otherKeys: dirty.length,
   };
   for (const entry of groupEntries) {
     const parsed = parseGroupKey(entry.groupKey);
     const paged = pagedListOf(page, parsed);
+    if (paged) {
+      page.otherKeys -= 1;
+    }
     if (parsed === null || parsed.type === 'referral' || parsed.type === 'referral_cohort') {
       page.leftKeys.push(entry.groupKey);
-    } else if (paged && 'climbUuid' in parsed && paged.length < PAGED_KEYS_PER_PAGE) {
+    } else if (paged && 'climbUuid' in parsed && paged.length < pagedKeys) {
       paged.push({ ...entry, boardType: parsed.boardType, climbUuid: parsed.climbUuid });
       page.handled.push(entry);
     } else if (paged) {
-      page.leftKeys.push(entry.groupKey);
       page.deferred += 1;
     } else {
       page.planned.push(entry.groupKey);
@@ -226,8 +257,22 @@ function sortOutbox(dirty: readonly DirtyEntry[]): OutboxPage {
   return page;
 }
 
+/**
+ * How many times each `climb_angle` key was named: once per change at the
+ * climb-angle, since `expandChange` names a key once per change.
+ */
+function climbAngleChangeCounts(groupKeys: readonly string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const groupKey of groupKeys) {
+    if (parseGroupKey(groupKey)?.type === 'climb_angle') {
+      counts.set(groupKey, (counts.get(groupKey) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /** Bucket keys of the expansion keys, then the ledger diff of their buckets. */
-async function replanKeys(transaction: FeedTransaction, groupKeys: Iterable<string>) {
+async function replanKeys(transaction: FeedTransaction, groupKeys: readonly string[]) {
   const parsed = unique(groupKeys).flatMap((groupKey) => {
     const key = parseGroupKey(groupKey);
     return key ? [key] : [];
@@ -235,6 +280,7 @@ async function replanKeys(transaction: FeedTransaction, groupKeys: Iterable<stri
   const bucketKeys = await expandToBucketKeys(
     { transaction, reader: createFactReader(transaction), betaReader: createBetaReader(transaction) },
     parsed,
+    climbAngleChangeCounts(groupKeys),
   );
   const { scopes } = scopesForGroups(bucketKeys);
   const counts = isEmptyScopes(scopes)
@@ -243,28 +289,31 @@ async function replanKeys(transaction: FeedTransaction, groupKeys: Iterable<stri
   return { counts, groups: bucketKeys.length };
 }
 
-export async function runContributionPage(database: Database = db): Promise<ContributionPageResult> {
+export async function runContributionPage(
+  database: Database = db,
+  pageSizes: ContributionPageSizes = DEFAULT_CONTRIBUTION_PAGE_SIZES,
+): Promise<ContributionPageResult> {
   return database.transaction(async (transaction) => {
     await transaction.execute(
       sql`select set_config('statement_timeout', '60s', true), set_config('lock_timeout', '5s', true), set_config('idle_in_transaction_session_timeout', '60s', true)`,
     );
     const cursor = await readCursor(transaction);
     const changes = await readChangePage(transaction, cursor);
-    const dirty = await readDirtyPage(transaction);
-    const outbox = sortOutbox(dirty);
+    const dirty = await readDirtyPage(transaction, pageSizes.pagedKeys);
+    const outbox = sortOutbox(dirty, pageSizes.pagedKeys);
     if (outbox.leftKeys.length > 0) {
       logger.warn('[ContributionPoints] Left outbox keys for a later page or version', {
         keys: outbox.leftKeys.slice(0, 20),
       });
     }
     // An alias change re-syncs facts even during a rebuild, which reads the facts it leaves behind.
-    const keptCursors: { groupKey: string; cursor: string }[] = [];
+    const keptCursors: { entry: DirtyEntry; cursor: string }[] = [];
     const canonTickUuids: string[] = [];
     for (const entry of outbox.canon) {
-      const canonPage = await readCanonPage(transaction, entry);
+      const canonPage = await readCanonPage(transaction, entry, pageSizes.canonTicks);
       canonTickUuids.push(...canonPage.tickUuids);
       if (canonPage.nextCursor !== null) {
-        keptCursors.push({ groupKey: entry.groupKey, cursor: canonPage.nextCursor });
+        keptCursors.push({ entry, cursor: canonPage.nextCursor });
       }
     }
     const tickSync = await syncTickFacts(
@@ -278,10 +327,10 @@ export async function runContributionPage(database: Database = db): Promise<Cont
     if (!cursor.rebuildPending) {
       const reader = createFactReader(transaction);
       for (const entry of outbox.climbState) {
-        const climbStatePage = await expandClimbStatePage(transaction, reader, entry);
+        const climbStatePage = await expandClimbStatePage(transaction, reader, entry, pageSizes.climbStateFacts);
         enqueued += climbStatePage.enqueued;
         if (climbStatePage.nextCursor !== null) {
-          keptCursors.push({ groupKey: entry.groupKey, cursor: climbStatePage.nextCursor });
+          keptCursors.push({ entry, cursor: climbStatePage.nextCursor });
         }
       }
       const replanned = await replanKeys(transaction, [
@@ -294,8 +343,8 @@ export async function runContributionPage(database: Database = db): Promise<Cont
     }
     const closedRows = await anonymiseClosedAccounts(transaction, closed.userIds);
     await clearDirtyKeys(transaction, outbox.handled);
-    for (const { groupKey, cursor: nextCursor } of keptCursors) {
-      await keepPagedKey(transaction, groupKey, nextCursor);
+    for (const { entry, cursor: nextCursor } of keptCursors) {
+      await keepPagedKey(transaction, entry.groupKey, entry.seq, nextCursor);
     }
     const fullPage = changes.length === CONTRIBUTION_CHANGE_PAGE_SIZE;
     const last = changes.at(-1);
@@ -322,7 +371,7 @@ export async function runContributionPage(database: Database = db): Promise<Cont
         keptCursors.length > 0 ||
         enqueued > 0 ||
         outbox.deferred > 0 ||
-        (dirty.length === CONTRIBUTION_DIRTY_PAGE_SIZE && outbox.handled.length > 0),
+        (outbox.otherKeys === CONTRIBUTION_DIRTY_PAGE_SIZE && outbox.handled.length > 0),
     };
   });
 }
