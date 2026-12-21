@@ -563,6 +563,7 @@ export type DeleteTickVariables = {
 };
 
 export type UpdateTickInput = TickOpinionIntent & {
+  opinionAngle?: number;
   privacy?: { audience: 'public' | 'followers' | 'only_me'; privacyRevision: number };
   boardUuid?: string | null;
   status?: 'flash' | 'send' | 'attempt';
@@ -577,10 +578,8 @@ export type UpdateTickInput = TickOpinionIntent & {
 };
 
 // Compile-time drift guard: this hand-written UpdateTickInput must stay in step
-// with the codegen-generated input (which the `codegen-drift` CI job keeps
-// locked to the GraphQL SDL + its Zod validation gate). A field added to the
-// SDL but forgotten here would otherwise type-check fine and silently never be
-// sent on an edit. Mirrors the offline-sync UPDATE_TICK_INPUT_FIELDS guard
+// with the generated schema. A missing field would type-check but never reach
+// the server. Mirrors the offline-sync UPDATE_TICK_INPUT_FIELDS guard
 // (handlers.test.ts). Three checks:
 //   1. no field the generated input has is missing here (the silent-drop risk);
 //   2. no field here is unknown to the generated input (would fail GraphQL

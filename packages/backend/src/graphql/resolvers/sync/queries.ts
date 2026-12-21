@@ -25,6 +25,7 @@ import { requireAuthenticated } from '../shared/helpers';
 import { isSprayBoardType, sprayLayoutIsReadableWithCapability } from '../climbs/spray-read-access';
 import { normalizeRow, toIso, type RawRow } from './row-normalize';
 import { syncClimbDocuments } from './saved-climb';
+import { syncTickMutationGroup } from './tick-mutation-group';
 import { syncOpinionColumns, syncTickClimbUuid } from '../ticks/climb-opinion-reads';
 import {
   validateInput,
@@ -608,9 +609,8 @@ export const syncQueries = {
   ): Promise<SyncResult> => {
     const { userId, limit: lim } = prepareUserSync(ctx, cursor, limit);
     return runSyncPage({
-      // Use the same identity as the opinion pull, preserving the tick UUID for edits.
       selectList: sql`uuid, user_id, board_type, ${syncTickClimbUuid} AS climb_uuid,
-        climb_revision, angle, is_mirror, status, attempt_count, quality, difficulty,
+        climb_revision, ${syncTickMutationGroup} AS mutation_group_uuid, angle, is_mirror, status, attempt_count, quality, difficulty,
         is_benchmark, comment, climbed_at, session_id, created_at, updated_at`,
       fromClause: sql`boardsesh_ticks t`,
       scope: sql`user_id = ${userId}`,

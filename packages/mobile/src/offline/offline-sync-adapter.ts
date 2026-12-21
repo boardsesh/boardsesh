@@ -828,7 +828,7 @@ export function drainMutationQueue(
   queryClient: QueryClient,
   graphqlFetch: GraphQLFetch,
   // All mobile drains check the stamp against the token in SecureStore.
-  options?: Partial<Omit<DrainOptions, 'getSignedInUserId'>>,
+  options?: Partial<Omit<DrainOptions, 'getSignedInUserId' | 'isAccountCurrent'>>,
 ): Promise<void> {
   const sourceGeneration = captureAuthCredentialGeneration();
   return runDiagnosticOperation('data', 'sync.outbox', async () =>
@@ -840,7 +840,7 @@ export function drainMutationQueue(
         await options?.beforeMutationAcknowledged?.(mutation, fetch);
       },
       isOnline: options?.isOnline ?? isOnline,
-      // Read the same token that the HTTP client attaches (#6824).
+      isAccountCurrent: () => isAuthCredentialGenerationCurrent(sourceGeneration),
       getSignedInUserId: readSignedInUserId,
       onOutboxOwnerRefused: (reason) => {
         try {

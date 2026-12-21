@@ -119,6 +119,75 @@ describe('online tick reconciliation', () => {
     }
   });
 
+  it.each([false, true])(
+    'falls back to remaining local ticks on a failed delete read, sibling = %s',
+    async (sibling) => {
+      if (sibling) {
+        await db.execAsync(`INSERT INTO boardsesh_ticks (uuid, board_type, climb_uuid, user_id, status, angle, climbed_at)
+        VALUES ('other','kilter','problem','owner','attempt',40,'2026-01-01T00:00:00Z')`);
+      }
+      await db.runAsync("INSERT OR REPLACE INTO sync_meta (key,value) VALUES ('checkpoint:board_climb_ratings','old')");
+      const apply = await prepareTickMirror(db, 'tick', auth.generation, readOwner, async () => {
+        throw new Error('disconnected');
+      });
+      await apply?.(null);
+      expect(await db.getFirstAsync("SELECT 1 FROM sync_meta WHERE key='checkpoint:board_climb_ratings'")).toBeNull();
+      expect(await readClimbOpinionLocal(db, 'owner', source)).toMatchObject(
+        sibling ? original : { quality: null, difficulty: null },
+      );
+    },
+  );
+
+  it('bounds a stalled read and preserves only the explicitly cleared field', async () => {
+    const apply = await prepareTickMirror(
+      db,
+      'tick',
+      auth.generation,
+      readOwner,
+      async () => new Promise<never>(() => {}),
+    );
+    vi.useFakeTimers();
+    try {
+      const result = apply?.(
+        { ...edit, angle: 40, difficulty: null },
+        { difficultyEdited: true, difficulty: null, opinionAt: second },
+      );
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(await result).toMatchObject({ ...original, difficulty: null, difficultyUpdatedAt: second });
+      expect(await db.getFirstAsync('SELECT difficulty FROM boardsesh_ticks')).toEqual({ difficulty: null });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('preserves a confirmed replay clear after its overlay is removed without replacing newer decisions', async () => {
+    await enqueue(
+      db,
+      'boardsesh_ticks',
+      'create',
+      { ...source, difficultyEdited: true, difficulty: null, qualityEdited: true, quality: null, opinionAt: second },
+      'replay',
+    );
+    const [queued] = await peekPending(db);
+    const latest = '2026-12-01T00:00:00.000Z';
+    await writeSyncedClimbOpinion(db, 'owner', { ...original, quality: 5, ratingUpdatedAt: latest });
+    await acknowledgeTickWrite(
+      db,
+      queued,
+      async () => {
+        throw new Error('disconnected');
+      },
+      auth.generation,
+      readOwner,
+    );
+    expect((await readClimbOpinionState(db, 'owner', source))?.cached).toMatchObject({
+      quality: 5,
+      ratingUpdatedAt: latest,
+      difficulty: null,
+      difficultyUpdatedAt: second,
+    });
+  });
+
   it('keeps a concurrent pending clear over a newly fetched base', async () => {
     const fetch = mockFetch(() => ({ ...updated, angle: 40 }));
     const apply = await prepareTickMirror(db, 'tick', auth.generation, readOwner, fetch as GraphQLFetch);

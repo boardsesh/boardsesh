@@ -305,6 +305,7 @@ export const UpdateTickInputSchema = z
       )
       .optional(),
     reportingTime: TickReportingTimeInputSchema.nullish(),
+    opinionAngle: z.number().int().min(-5).max(90).optional(),
     // The board type comes from the stored tick, so the resolver performs the
     // board-aware check after lookup.
     angle: z.number().int().min(-5).max(90).optional(),

@@ -457,6 +457,16 @@ export async function runMigrations(db: OfflineDatabase): Promise<SchemaCompatib
   // stable bundle out of its v16 logbook and outbox after an OTA rollback.
   // A rolled-back bundle doesn't know this table, so its normal stamp removal
   // also needs to wipe the cache when accounts change.
+  const hasGroup = "SELECT 1 FROM pragma_table_info('boardsesh_ticks') WHERE name = 'mutation_group_uuid'";
+  if (!(await db.getFirstAsync(hasGroup))) {
+    await db.withExclusiveTransactionAsync(async (txn) => {
+      await applyBusyTimeout(txn);
+      if (!(await txn.getFirstAsync(hasGroup))) {
+        await txn.execAsync('ALTER TABLE boardsesh_ticks ADD COLUMN mutation_group_uuid TEXT');
+        await txn.runAsync("DELETE FROM sync_meta WHERE key = 'checkpoint:boardsesh_ticks'");
+      }
+    });
+  }
   await db.execAsync(`CREATE TABLE IF NOT EXISTS board_climb_ratings (
     user_id TEXT NOT NULL,
     board_type TEXT NOT NULL,

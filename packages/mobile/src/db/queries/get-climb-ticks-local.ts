@@ -1,6 +1,6 @@
 import { canServeLocalUserData, getLocalUserId, OPINION_MODE_SQL, type SqlExecutor } from '@boardsesh/offline-sync';
 import { toLogbookEntry, type LogbookEntry, type TickStatus } from '@boardsesh/board-react';
-import { TICK_GROUP_SQL } from './tick-twins-local';
+import { TICK_GROUP_SQL, VISIBLE_TICK_SQL } from './tick-twins-local';
 import { tickRevisionKnownLocalSql } from './climb-revisions-local';
 
 export type LocalTickRow = {
@@ -52,7 +52,7 @@ const UUIDS_PER_STATEMENT = 400;
  * direction. User-data sync is independent of board downloads. A declined
  * ownership/completeness gate returns null; a valid empty logbook returns [].
  *
- * Aurora twins collapse by the full ascent natural key and identical payload.
+ * Synced Aurora twins share the server's mutation group and its visible UUID.
  * The holds revision stays outside that key so a stamped copy can supply it
  * to its unstamped twin. A pending write with no known revision stays unknown,
  * rather than becoming an import with the implicit first holds revision.
@@ -118,23 +118,27 @@ export async function readTickRowsLocal(
   for (const chunk of chunks) {
     const climbFilter = chunk ? `AND t.climb_uuid IN (${chunk.map(() => '?').join(', ')})` : '';
     const rows = await db.getAllAsync<LocalTickRow>(
-      `SELECT MIN(t.uuid) AS uuid, t.climb_uuid, t.angle, t.is_mirror, t.status, t.attempt_count,
+      `WITH visible AS (
+         SELECT ${VISIBLE_TICK_SQL} AS uuid, MAX(t.climb_revision) AS climb_revision,
+           MAX(CASE WHEN ${tickRevisionKnownLocalSql('t')} THEN 1 ELSE 0 END) AS revision_known
+         FROM boardsesh_ticks t
+         WHERE t.board_type = ? ${climbFilter}
+           AND (t.user_id = ? OR t.user_id IS NULL)
+           AND t.status IN ('flash', 'send', 'attempt')
+           AND t.climb_uuid IS NOT NULL AND t.angle IS NOT NULL AND t.climbed_at IS NOT NULL
+         GROUP BY ${TICK_GROUP_SQL}
+       )
+       SELECT t.uuid, t.climb_uuid, t.angle, t.is_mirror, t.status, t.attempt_count,
          t.quality, t.difficulty, t.is_benchmark, t.comment, t.climbed_at,
          ${OPINION_MODE_SQL} AS opinion_mode,
          CASE WHEN ${OPINION_MODE_SQL} IS NOT 'off' THEN opinion.quality END AS current_quality,
          opinion.difficulty AS current_difficulty,
          opinion.rating_updated_at, opinion.difficulty_updated_at,
-         MAX(t.climb_revision) AS climb_revision,
-         MAX(CASE WHEN ${tickRevisionKnownLocalSql('t')} THEN 1 ELSE 0 END) AS revision_known
-       FROM boardsesh_ticks t
+         visible.climb_revision, visible.revision_known
+       FROM visible JOIN boardsesh_ticks t ON t.uuid = visible.uuid
        LEFT JOIN local_climb_opinions opinion ON opinion.board_type = t.board_type
-         AND opinion.climb_uuid = t.climb_uuid AND opinion.angle = t.angle AND opinion.user_id = ?
-       WHERE t.board_type = ? ${climbFilter}
-         AND (t.user_id = ? OR t.user_id IS NULL)
-         AND t.status IN ('flash', 'send', 'attempt')
-         AND t.climb_uuid IS NOT NULL AND t.angle IS NOT NULL AND t.climbed_at IS NOT NULL
-       GROUP BY ${TICK_GROUP_SQL}`,
-      [ownerUserId, boardName, ...(chunk ?? []), ownerUserId],
+         AND opinion.climb_uuid = t.climb_uuid AND opinion.angle = t.angle AND opinion.user_id = ?`,
+      [boardName, ...(chunk ?? []), ownerUserId, ownerUserId],
     );
     for (const row of rows) {
       tickRows.push(row);

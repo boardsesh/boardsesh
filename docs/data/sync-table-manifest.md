@@ -148,9 +148,11 @@ rows. A pending edit keeps its snapshot while the pull updates its canonical cli
 - Scope: `user_id = $userId`. Seq: `id`. updated_at: **exists**. Hook: **yes** (`saveTick`).
 - Local PK: **`uuid`** (client-generated = idempotency key). table-config: `['uuid']` ✓ (already correct).
 - Del: trigger emits `record_id = OLD.uuid` (1 segment).
-- Columns (snake*case): `uuid` (PK), `user_id`, `board_type`, `climb_uuid`, `climb_revision` (schema v11), `angle`,
+- Columns (snake*case): `uuid` (PK), `user_id`, `board_type`, `climb_uuid`, `climb_revision` (schema v11), `mutation_group_uuid`, `angle`,
   `is_mirror`, `status`, `attempt_count`, `quality`, `difficulty`, `is_benchmark`, `comment`, `climbed_at`,
   `session_id`, `created_at`, `updated_at`.
+- `mutation_group_uuid` identifies the visible tick allowed to edit or delete a group of Aurora copies.
+  Each independent tick carries its own UUID. Older pulls lack this field, so local edits affect only the selected tick.
   (Skip aurora*\_/kilter\_\_ bookkeeping, `board_id`, `inferred_session_id`.) Index `(climb_uuid, board_type, angle)` for logbook reads.
 - `climb_revision` is a nullable INTEGER: the climb revision the tick was logged against
   (#6023, [spray-walls.md](../product/spray-walls.md#climb-revisions-retired)). The server no longer stamps it, so it is

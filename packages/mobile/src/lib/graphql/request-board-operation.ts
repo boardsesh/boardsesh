@@ -41,6 +41,14 @@ export async function requestBoardOperation<TResponse>(document: string, variabl
       throw error;
     }
     const input = { ...(variables.input as Record<string, unknown>) };
+    // Only a pre-opinion schema may omit the angle guard. An API that
+    // accepts votes must enforce their original angle.
+    if (
+      graphqlErrorRejectsUnknownInputField(error, 'qualityEdited') &&
+      graphqlErrorRejectsUnknownInputField(error, 'difficultyEdited')
+    ) {
+      delete input.opinionAngle;
+    }
     for (const field of opinionFields) {
       delete input[field];
     }

@@ -91,24 +91,19 @@ describe('one current opinion per climber, climb and angle', () => {
   });
 
   it('includes attempts immediately, separates angles and owners, and retains tick history', async () => {
-    await save({ quality: 3, difficulty: 17, qualityEdited: true, difficultyEdited: true, opinionAt: first });
+    const vote = { quality: 3, difficulty: 17 };
+    await save({ ...vote, qualityEdited: true, difficultyEdited: true, opinionAt: first });
     expect(await read()).toEqual({
       ...route,
-      quality: 3,
-      difficulty: 17,
+      ...vote,
       ratingUpdatedAt: first,
       difficultyUpdatedAt: first,
       updatedAt: expect.any(String),
     });
     expect(await read(25)).toMatchObject({ angle: 25, quality: null, difficulty: null });
     const other = { ...owner, userId: 'other' };
-    const emptyOpinion = {
-      quality: null,
-      difficulty: null,
-      ratingUpdatedAt: null,
-      difficultyUpdatedAt: null,
-      updatedAt: null,
-    };
+    const emptyClocks = { ratingUpdatedAt: null, difficultyUpdatedAt: null, updatedAt: null };
+    const emptyOpinion = { ...emptyClocks, quality: null, difficulty: null };
     expect(await read(40, other)).toEqual({ ...route, ...emptyOpinion });
     const unknown = { ...route, climbUuid: 'UNKNOWN-CLIMB' };
     expect(await tickQueries.getMyClimbOpinion(undefined, unknown, other)).toEqual({ ...unknown, ...emptyOpinion });
@@ -172,6 +167,22 @@ describe('one current opinion per climber, climb and angle', () => {
     expect(await read()).toMatchObject({ quality: 1, difficulty: null, difficultyUpdatedAt: third });
     await edit(old.uuid, { quality: null, qualityEdited: true });
     expect(await read()).toMatchObject({ quality: null, difficulty: null });
+  });
+
+  it('keeps a newer move and snapshot when another device replays an unrelated note', async () => {
+    const snapshot = { quality: 1, difficulty: 15 };
+    const old = await save(snapshot);
+    const later = { angle: 25, quality: 4, difficulty: 20, opinionAt: third };
+    await edit(old.uuid, { ...later, qualityEdited: true, difficultyEdited: true });
+    const stale = { ...snapshot, difficultyEdited: true, opinionAngle: 40 };
+    await expect(edit(old.uuid, stale)).rejects.toThrow('another angle');
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', '');
+    await expect(edit(old.uuid, stale)).rejects.toThrow('another angle');
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'read');
+    const note = { ...snapshot, comment: 'Note', opinionAt: second };
+    const tick = await edit(old.uuid, { ...note, qualityEdited: false, difficultyEdited: false });
+    expect(tick).toMatchObject({ angle: 25, quality: 4, difficulty: 20, comment: 'Note' });
+    expect(await read(25)).toMatchObject({ quality: 4, difficulty: 20 });
   });
 
   it('ignores repeated saves and late offline choices independently for each field', async () => {

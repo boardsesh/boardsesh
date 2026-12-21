@@ -60,7 +60,6 @@ describe('LogbookEditSheet', () => {
     expect(firstUpdateVariables().input).toMatchObject({
       difficulty: null,
       difficultyEdited: true,
-      quality: 4,
       qualityEdited: false,
     });
   });
@@ -105,7 +104,7 @@ describe('LogbookEditSheet', () => {
     expect(mutations.updateMutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('V5'));
     save();
-    expect(firstUpdateVariables().input).toMatchObject({ status: 'send', difficulty: 20, difficultyEdited: true });
+    expect(firstUpdateVariables().input).toMatchObject({ difficulty: 20, difficultyEdited: true });
   });
 
   it('asks again when a queued send was rejected after opening the regular editor', () => {
@@ -145,14 +144,19 @@ describe('LogbookEditSheet', () => {
     expect(mutations.updateMutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByText('V5'));
     save();
-    expect(firstUpdateVariables().input).toMatchObject({ angle: 25, difficulty: 20, difficultyEdited: true });
+    expect(firstUpdateVariables().input).toMatchObject({
+      angle: 25,
+      opinionAngle: 25,
+      difficulty: 20,
+      difficultyEdited: true,
+    });
   });
 
   it.each(['attempt', 'send'] as const)('allows a note-only edit on an ungraded %s', (status) => {
     renderSheet(makeAscent({ ...project, status }));
     fireEvent.change(screen.getByLabelText('mobile.tick.noteAria'), { target: { value: 'Left foot' } });
     save();
-    expect(firstUpdateVariables().input).toMatchObject({ status, comment: 'Left foot', difficultyEdited: false });
+    expect(firstUpdateVariables().input).toMatchObject({ comment: 'Left foot', difficultyEdited: false });
   });
 
   it.each([
@@ -163,7 +167,7 @@ describe('LogbookEditSheet', () => {
     renderSheet(makeAscent(project));
     fireEvent.click(screen.getByTestId('status-send'));
     save();
-    expect(firstUpdateVariables().input).toMatchObject({ status: 'send', difficulty: null, difficultyEdited: false });
+    expect(firstUpdateVariables().input).toMatchObject({ status: 'send', difficultyEdited: false });
   });
   it('keeps an untouched board out of the mutation', () => {
     renderSheet(makeAscent({ boardId: 942, boardDisplayName: 'Original' }));
@@ -196,7 +200,7 @@ describe('LogbookEditSheet', () => {
     fireEvent.click(screen.getByLabelText('mobile.logbook.boardPickerLabel'));
     fireEvent.click(screen.getByText('Choose Homewall'));
     save();
-    expect(firstUpdateVariables().input).toMatchObject({ boardUuid: 'homewall-uuid', angle: 35 });
+    expect(firstUpdateVariables().input).toMatchObject({ boardUuid: 'homewall-uuid' });
   });
 
   it('returning without choosing preserves the existing attribution', () => {
@@ -378,25 +382,20 @@ describe('LogbookEditSheet', () => {
     fireEvent.click(screen.getByTestId('status-send'));
     save();
 
-    expect(mutations.updateMutate).toHaveBeenCalledWith(
-      {
-        uuid: 'tick-1',
-        input: expect.objectContaining({
-          status: 'send',
-          attemptCount: 5,
-        }),
-      },
-      expect.any(Object),
-    );
+    expect(firstUpdateVariables().input).not.toHaveProperty('attemptCount');
+    expect(firstUpdateVariables().input).not.toHaveProperty('status');
   });
 
-  it('includes the ascent angle unchanged in the save payload', () => {
+  it('omits the old angle and tick snapshot on a note-only edit', () => {
     renderSheet(makeAscent({ angle: 40 }));
-
+    fireEvent.change(screen.getByLabelText('mobile.tick.noteAria'), { target: { value: 'Left foot' } });
     save();
-
-    const variables = firstUpdateVariables();
-    expect(variables.input.angle).toBe(40);
+    expect(firstUpdateVariables().input).toEqual({
+      comment: 'Left foot',
+      opinionAt: expect.any(String),
+      qualityEdited: false,
+      difficultyEdited: false,
+    });
   });
 
   it('saves a new angle after the slider is moved', () => {
@@ -414,14 +413,14 @@ describe('LogbookEditSheet', () => {
     const secondAscent = makeAscent({ uuid: 'tick-2', angle: 25 });
     const { rerender } = renderSheet(firstAscent);
 
+    fireEvent.click(screen.getByTestId('angle-option-25'));
     save();
-    expect(firstUpdateVariables().input.angle).toBe(40);
+    expect(firstUpdateVariables().input.angle).toBe(25);
     mutations.updateMutate.mockClear();
 
     rerender(secondAscent);
-
     save();
-    expect(firstUpdateVariables().input.angle).toBe(25);
+    expect(firstUpdateVariables().input).not.toHaveProperty('angle');
   });
 
   it('shows the angle row on a board with angles to pick', () => {
@@ -437,7 +436,7 @@ describe('LogbookEditSheet', () => {
     expect(screen.queryByText('mobile.tick.angleLabel')).toBeNull();
     // The saved angle is left alone.
     save();
-    expect(firstUpdateVariables().input.angle).toBe(40);
+    expect(firstUpdateVariables().input).not.toHaveProperty('angle');
   });
 
   it('prints a failed save in the top bar instead of a toast the sheet covers', () => {

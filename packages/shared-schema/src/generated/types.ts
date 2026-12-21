@@ -16238,6 +16238,8 @@ export type UpdateTickInput = {
   difficultyEdited?: InputMaybe<Scalars['Boolean']['input']>;
   /** Whether this is a benchmark ascent */
   isBenchmark?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Angle where the opinion was made. Reject a stale vote if the tick has since moved. */
+  opinionAngle?: InputMaybe<Scalars['Int']['input']>;
   /** ISO instant the climber chose the opinions, independent of the climb date or offline delivery. */
   opinionAt?: InputMaybe<Scalars['String']['input']>;
   privacy?: InputMaybe<PrivacyPublicationInput>;

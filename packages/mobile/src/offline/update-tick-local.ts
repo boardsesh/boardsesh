@@ -16,13 +16,13 @@ import { runLocalWrite } from './interactive-write';
 import { notifyOutboxChanged } from './outbox-store';
 
 type EditedTick = UpdateTickResponse['updateTick'] & { currentOpinion: ClimbOpinion | null; preserveBoard: boolean };
-type TickRow = Pick<
-  EditedTick,
-  'status' | 'attemptCount' | 'quality' | 'difficulty' | 'angle' | 'climbedAt' | 'comment'
-> & {
+type TickRow = Pick<EditedTick, 'status' | 'quality' | 'difficulty' | 'angle' | 'climbedAt'> & {
   boardType: string;
   climbUuid: string;
-  isBenchmark: number;
+  isBenchmark: number | null;
+  attemptCount: number | null;
+  comment: string | null;
+  updatedAt: string | null;
 };
 
 export async function hasPendingTickWrite(db: SqlExecutor, uuid: string) {
@@ -88,8 +88,7 @@ async function repairRejectedUpdate(
     return false;
   }
   const corrected = { ...original };
-  // Only replace fields that this write actually tried to change. The form
-  // sends historical stars and grade even if neither control was touched.
+  // Only replace fields that this write actually tried to change.
   for (const field of [
     'boardUuid',
     'status',
@@ -128,7 +127,7 @@ async function repairRejectedUpdate(
   if (payload === root.payload) {
     return false;
   }
-  // Each Logbook edit includes an angle, even a note-only change. Carry the
+  // Each queued snapshot includes an angle for local reads. Carry the
   // correction through inherited snapshots before the trigger resumes them.
   // A deliberate later move still chooses its own destination and votes.
   let replayAngle = typeof corrected.angle === 'number' ? corrected.angle : undefined;
@@ -183,8 +182,8 @@ export async function updateTickLocal(
       }
       const tick = await txn.getFirstAsync<TickRow>(
         `SELECT board_type AS boardType, climb_uuid AS climbUuid, status, angle, quality, difficulty,
-       COALESCE(attempt_count,1) AS attemptCount, is_benchmark AS isBenchmark,
-       COALESCE(comment, '') AS comment, climbed_at AS climbedAt FROM boardsesh_ticks
+       attempt_count AS attemptCount, is_benchmark AS isBenchmark, comment,
+       climbed_at AS climbedAt, updated_at AS updatedAt FROM boardsesh_ticks
        WHERE uuid = ? AND (user_id = ? OR user_id IS NULL)`,
         [uuid, owner],
       );
@@ -203,9 +202,9 @@ export async function updateTickLocal(
       const quality = input.quality === undefined ? tick.quality : input.quality;
       const difficulty = input.difficulty === undefined ? tick.difficulty : input.difficulty;
       const status = input.status ?? tick.status;
-      const attemptCount = input.attemptCount ?? tick.attemptCount;
+      const attemptCount = input.attemptCount ?? tick.attemptCount ?? 1;
       const isBenchmark = input.isBenchmark ?? !!tick.isBenchmark;
-      const comment = input.comment ?? tick.comment;
+      const comment = input.comment ?? tick.comment ?? '';
       const climbedAt = input.climbedAt ?? tick.climbedAt;
       // SQLITE_BUSY can surface after a successful commit. An in-place
       // correction retains its original key, so a retry must recognise it too.
@@ -215,14 +214,22 @@ export async function updateTickLocal(
       if (previous?.idempotency_key !== key) {
         // Capture the group before changing its key. Move every copy before
         // checking for remaining ticks, but send only one update to the server.
-        const group = [uuid, ...(await readTickTwinUuids(txn, owner, uuid))];
-        // A pending edit may have addressed a different copy. The backend expands
-        // only the visible tick, so keep targeting that UUID while it is in this group.
-        const target = previous?.entity_key && group.includes(previous.entity_key) ? previous.entity_key : uuid;
+        // Continue a queued edit through the visible UUID only while the
+        // server still places the addressed copy in that mutation group.
+        const candidate = previous?.entity_key ?? uuid;
+        const members = [candidate, ...(await readTickTwinUuids(txn, owner, candidate))];
+        const group = members.includes(uuid) ? members : [uuid];
+        const target = group[0];
         const location = { boardType, climbUuid, owner, group };
         let previousAngle = tick.angle;
         if (previous?.status === 'dead_letter' && previous.last_error !== SPRAY_GRADE_REQUIRED) {
-          const recovery = await repairRejectedUpdate(txn, target, previous.idempotency_key, input, location);
+          const recovery = await repairRejectedUpdate(
+            txn,
+            target,
+            previous.idempotency_key,
+            { ...input, angle },
+            location,
+          );
           if (!recovery) {
             throw new Error('Retry the rejected tick before editing it');
           }
@@ -264,6 +271,9 @@ export async function updateTickLocal(
               uuid: target,
               opinionAt,
               previousAngle,
+              // A predecessor can be repaired before delivery. Only a root
+              // edit starts from a confirmed snapshot, including nullable fields.
+              previousTick: previous ? undefined : tick,
               previousStatus: boardType === 'spray' ? tick.status : undefined,
               vacatedAngle: await vacatedAngle(txn, location, previousAngle, angle),
               twinUuids: twinUuids.length ? twinUuids : undefined,
