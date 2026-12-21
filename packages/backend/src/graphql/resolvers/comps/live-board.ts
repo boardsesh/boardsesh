@@ -6,7 +6,8 @@ import { db } from '../../../db/client';
 import { redisClientManager } from '../../../redis/client';
 import { canAccessResourceWithoutLink } from '../../../services/privacy';
 import { logger } from '../../../utils/logger';
-import { resolveCanonicalGym, viewerCanSeeGym } from '../social/gyms';
+import { viewerCanSeeGym } from '../social/gyms';
+import { resolveCompGym } from './comp-gym';
 import { loadCompGymUuid } from './view-common';
 
 /**
@@ -94,13 +95,16 @@ export async function findBoardComp(boardId: number, now: Date = new Date()): Pr
 
 /**
  * The reading every public comp read applies, the same as `comp(compUuid)`:
- * the viewer can see the comp's gym (the survivor after a merge) and can read
- * the board without a link.
+ * the viewer can see the comp's gym (`resolveCompGym`) and can read the board
+ * without a link.
  */
-export async function viewerMayReadCompAt(gymId: number, boardUuid: string, viewerId: string | null): Promise<boolean> {
-  const [gym] = await db.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, gymId)).limit(1);
-  const canonicalGym = gym ? await resolveCanonicalGym(gym) : null;
-  if (!canonicalGym || !(await viewerCanSeeGym(canonicalGym, viewerId))) {
+export async function viewerMayReadCompAt(
+  comp: Pick<CompRow, 'gymId' | 'boardId'>,
+  boardUuid: string,
+  viewerId: string | null,
+): Promise<boolean> {
+  const compGym = await resolveCompGym(comp);
+  if (!compGym || !(await viewerCanSeeGym(compGym, viewerId))) {
     return false;
   }
   return canAccessResourceWithoutLink('board', boardUuid, viewerId);

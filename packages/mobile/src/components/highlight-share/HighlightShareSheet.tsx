@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Image, Platform, StyleSheet, View } from 'react-native';
 import type { HighlightOutcome, HighlightRequest } from '../../hooks/use-highlight-share';
+import { useSheetShareUrl } from '../../hooks/use-short-share-link';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { cardCorners, spacing } from '../../theme/tokens';
 import { Button } from '../Button';
@@ -25,7 +26,8 @@ type Props = {
 type Editor = { destination: Destination; style: InstagramArtworkStyle };
 
 export default function HighlightShareSheet({ request, generation, onFinish }: Props) {
-  const { target, url } = request;
+  const { target } = request;
+  const url = useSheetShareUrl(request.url ?? null);
   const { t } = useTranslation('common');
   const sheet = useRef<ManagedSheetHandle>(null);
   const showScope = target.kind === 'session' && target.scope === 'both';

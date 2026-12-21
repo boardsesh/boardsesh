@@ -1,11 +1,10 @@
-// `Offline Artifact Transfer` — one event per artifact transfer that actually
-// moved bytes (issue #4394).
+// `Offline Artifact Transfer` — one event per attempted transfer (#4394).
+// Failures and cancellations can precede the first byte.
 //
 // The download funnel cannot answer "how fast is this device downloading?":
 // `Offline Board Download Completed` fires at SCOPE completion, omits
 // `downloadMs` whenever the delta pull lands in a later cycle, and carries no
-// transport dimension. A reused artifact emits nothing here, so the denominator
-// is always real network work.
+// transport dimension. A reused artifact emits nothing here.
 //
 // Every prop is ABSENT when unknown, never zero — a 0 kbit/s row and a row with
 // no measurement are different facts, and only one of them is a slow download.
@@ -36,6 +35,10 @@ export type ArtifactTransferReport = {
   bytesOnDisk?: number;
   wallMs: number;
   firstByteMs?: number;
+  /** Time in downloadAsync, excluding local preparation and validation. */
+  taskMs?: number;
+  /** Time from downloadAsync to the first positive progress callback seen by JS. */
+  taskFirstProgressMs?: number;
   backgroundedDuringTransfer: boolean;
   /** Reserved for the resume follow-up; always false today. */
   resumed: boolean;
@@ -43,24 +46,21 @@ export type ArtifactTransferReport = {
   sizeMismatch?: boolean;
 };
 
-/**
- * Wire throughput in kbit/s, or undefined when it would not mean anything.
- *
- * WIRE scale deliberately: it is the number directly comparable to the
- * ~15 Mbit/s Safari and ~1.3 Mbit/s in-app figures in #4394. Only computed for a
- * completed transfer with a positive duration — a failed transfer moved an
- * unknown number of bytes, and dividing by a zero-ish wall clock produces a
- * headline figure nobody can reproduce.
- */
-function wireKbps(report: ArtifactTransferReport): number | undefined {
-  if (report.outcome !== 'completed' || report.wallMs <= 0) {
+// The manifest gives a completed object's encoded size. Partial transfers
+// and decoded progress frames cannot supply that numerator.
+function transferKbps(report: ArtifactTransferReport, durationMs: number | undefined): number | undefined {
+  if (report.outcome !== 'completed' || durationMs === undefined || durationMs <= 0) {
     return undefined;
   }
-  return Math.round((report.wireBytes * 8) / report.wallMs);
+  return Math.round((report.wireBytes * 8) / durationMs);
 }
 
 export function reportArtifactTransfer(report: ArtifactTransferReport): void {
   const metered = getLastKnownMetered();
+  const wireKbps = transferKbps(report, report.wallMs);
+  // Keep the historical wall rate unchanged. A delayed JS wake-up makes
+  // downloadAsync's observed duration unreliable for speed comparisons.
+  const taskKbps = report.backgroundedDuringTransfer ? undefined : transferKbps(report, report.taskMs);
   track(SHARED_EVENTS.OfflineArtifactTransfer, {
     ...downloadTransferProperties(report.downloadRequest),
     ...(report.transferId ? { transferId: report.transferId } : {}),
@@ -74,7 +74,10 @@ export function reportArtifactTransfer(report: ArtifactTransferReport): void {
     ...(report.bytesOnDisk !== undefined ? { bytesOnDisk: report.bytesOnDisk } : {}),
     wallMs: report.wallMs,
     ...(report.firstByteMs !== undefined ? { firstByteMs: report.firstByteMs } : {}),
-    ...(wireKbps(report) !== undefined ? { wireKbps: wireKbps(report) } : {}),
+    ...(wireKbps !== undefined ? { wireKbps } : {}),
+    ...(report.taskMs !== undefined ? { taskMs: report.taskMs } : {}),
+    ...(report.taskFirstProgressMs !== undefined ? { taskFirstProgressMs: report.taskFirstProgressMs } : {}),
+    ...(taskKbps !== undefined ? { taskKbps } : {}),
     backgroundedDuringTransfer: report.backgroundedDuringTransfer,
     resumed: report.resumed,
     ...(report.sizeMismatch !== undefined ? { sizeMismatch: report.sizeMismatch } : {}),

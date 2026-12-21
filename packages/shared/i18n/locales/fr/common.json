@@ -6,6 +6,10 @@
     "mustBeSignedIn": "Vous devez être connecté"
   },
   "mobile": {
+    "shortLink": {
+      "title": "Lien partagé",
+      "unavailable": "Ce lien n’est plus disponible."
+    },
     "highlightShare": {
       "board": "Board",
       "text": "Texte",

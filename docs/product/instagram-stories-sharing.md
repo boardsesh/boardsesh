@@ -67,7 +67,9 @@ Open **Add beta video** on a climb to attach a link or create a reel.
 
 Choose **None** and tap **Open Instagram** to film without a sticker. When a climb or app build doesn’t support stickers, the sheet offers **Open Instagram** directly. If Instagram isn’t installed, the button opens the website.
 
-Boardsesh copies the caption when you open Instagram. You can also use **Copy caption** separately. Paste the caption before posting, then share the reel to Boardsesh or paste its link at the top of the sheet.
+With a Board or Text sticker, **Choose video for Instagram** comes before **Copy caption**. Instagram can clear the iPhone clipboard when it imports the video and sticker. When you reach the caption field, return to Boardsesh, tap **Copy caption**, then switch back to Instagram and paste. On iPhones with Face ID, swipe along the bottom edge to switch apps.
+
+On Android or when you choose **None**, Boardsesh copies the caption when you open Instagram. After posting, share the reel to Boardsesh or paste its link at the top of the sheet.
 
 ## Full-screen cards
 

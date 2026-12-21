@@ -7,6 +7,13 @@ const SESSION_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const CLIMB_PATH = '/kilter/1/7/1,20/40/view/the-proj-a1b2c3d4';
 
 describe('parseScannedBoardCode', () => {
+  it.each(['c', 'b'])('opens a short %s code through the public lookup', (prefix) => {
+    expect(parseScannedBoardCode(`https://bse.sh/${prefix}/7Kp3mQ2x`)).toEqual({
+      kind: 'board',
+      href: `/shared/${prefix}/7Kp3mQ2x`,
+    });
+  });
+
   it("opens a friend's board invite code with its token", () => {
     expect(parseScannedBoardCode(`https://www.boardsesh.com/b/the-garage?invite=${INVITE_TOKEN}`)).toEqual({
       kind: 'board',
@@ -53,6 +60,8 @@ describe('parseScannedBoardCode', () => {
   });
 
   it.each([
+    ['a short profile link', 'https://bse.sh/u/7Kp3mQ2x'],
+    ['a malformed short board link', 'https://bse.sh/b/abc'],
     ['another site', 'https://example.com/b/the-garage'],
     ['a lookalike host', 'https://www.boardsesh.com.evil.example/b/the-garage'],
     ['a subdomain we do not serve links from', 'https://evil.boardsesh.com/b/the-garage'],

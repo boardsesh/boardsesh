@@ -20,7 +20,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { createElement, useRef, type ReactNode } from 'react';
 import type { ClimbQueueItem } from '@boardsesh/queue';
-import type { QueueItemRowBoard } from '../QueueItemRow';
+import type { QueueItemRowBoard, QueueItemRowProps } from '../QueueItemRow';
 
 type BoardProps = { boardName?: string; layoutId?: number; sizeId?: number; setIds?: string; angle?: number };
 const recorded = vi.hoisted(() => ({ rows: [] as BoardProps[], menuTarget: null as unknown }));
@@ -29,7 +29,8 @@ vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
-  View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  View: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
+    createElement('div', { 'aria-label': accessibilityLabel }, children),
   Pressable: ({ children }: { children?: ReactNode }) => createElement('button', null, children),
   StyleSheet: {
     flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
@@ -106,11 +107,13 @@ function makeItem(uuid: string, climb: Record<string, unknown>): ClimbQueueItem 
   return { uuid, climb: { uuid: `climb-${uuid}`, name: uuid, frames: 'p1145r15', ...climb } } as ClimbQueueItem;
 }
 
-function renderRow(item: ClimbQueueItem) {
+function renderRow(item: ClimbQueueItem, swipeSkip?: QueueItemRowProps['swipeSkip'], isEditMode = false) {
   return render(
     createElement(QueueItemRow, {
       item,
       position: 1,
+      swipeSkip,
+      isEditMode,
       board: queueBoard,
       isCurrentClimb: false,
       onPress: vi.fn(),
@@ -127,6 +130,17 @@ function renderRow(item: ClimbQueueItem) {
 beforeEach(() => {
   recorded.rows = [];
   vi.clearAllMocks();
+});
+
+describe('Up next swipe labels', () => {
+  it.each([
+    ['list', 'mobile.queue.skipList', false],
+    ['incompatible', 'mobile.queue.skipBoard', true],
+  ] as const)('shows and announces %s while preserving the queue position', (reason, label, edit) => {
+    const { getByLabelText } = renderRow(makeItem('Ada', {}), reason, edit);
+    expect(recorded.rows.at(-1)).toMatchObject({ primarySubtitleOverride: label });
+    expect(getByLabelText(`Ada, mobile.queue.positionLabel, ${label}`)).toBeTruthy();
+  });
 });
 
 describe('QueueItemRow board resolution (#5099)', () => {

@@ -87,6 +87,9 @@ const NUDGE_CONTEXT = {
   layoutId: 1,
   scopeKey: 'kilter:1:10',
   downloadedBoardCount: 1,
+  primaryAction: 'single_board',
+  offersAllBoards: false,
+  nudgeExposureId: expect.any(String),
 };
 
 function renderRoute() {
@@ -103,7 +106,10 @@ describe('OnboardingBoardRoute', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     activateBoardMock.mockReset().mockResolvedValue(undefined);
-    confirmAndDownloadMock.mockResolvedValue(true);
+    confirmAndDownloadMock.mockImplementation(async (_board, options) => {
+      options.onDialog();
+      return true;
+    });
     boardsCtrl.boards = [BOARD];
     boardsCtrl.isLoading = false;
     boardsCtrl.isError = false;
@@ -150,16 +156,21 @@ describe('OnboardingBoardRoute', () => {
       expect(confirmAndDownloadMock).toHaveBeenCalledWith(BOARD, {
         trigger: 'onboarding',
         source: 'onboarding',
+        onDialog: expect.any(Function),
+        nudgeExposureId: expect.any(String),
       });
       expect(nudgeMocks.trackNudgeAccepted).toHaveBeenCalledWith(
         { surface: 'onboarding', ...NUDGE_CONTEXT },
-        'download',
+        'single_board',
       );
       expect(nudgeMocks.trackNudgeDismissed).not.toHaveBeenCalled();
     });
 
     it('records a decline, so the take rate is readable', async () => {
-      confirmAndDownloadMock.mockResolvedValue(false);
+      confirmAndDownloadMock.mockImplementation(async (_board, options) => {
+        options.onDialog();
+        return false;
+      });
       renderRoute();
       await runOnBound();
 

@@ -64,6 +64,9 @@ describe('measureOfflineDownloadStorage', () => {
     filesystem.metadata.set(PHOTO_PATH, { exists: true, size: 8_000_000 });
 
     expect(measureOfflineDownloadStorage()).toEqual({
+      mainDatabaseBytes: 100_000_000,
+      walBytes: 30_000_000,
+      shmBytes: 32_768,
       databaseBytes: 130_032_768,
       artifactBytes: 270_000_000,
       photoBytes: 8_000_000,
@@ -74,6 +77,9 @@ describe('measureOfflineDownloadStorage', () => {
 
   it('treats nonexistent files and directories as zero without opening the database', () => {
     expect(measureOfflineDownloadStorage()).toEqual({
+      mainDatabaseBytes: 0,
+      walBytes: 0,
+      shmBytes: 0,
       databaseBytes: 0,
       artifactBytes: 0,
       photoBytes: 0,
@@ -87,6 +93,9 @@ describe('measureOfflineDownloadStorage', () => {
     filesystem.metadata.set(ARTIFACT_PATH, { exists: true, size: 0 });
 
     expect(measureOfflineDownloadStorage()).toEqual({
+      mainDatabaseBytes: 4096,
+      walBytes: 0,
+      shmBytes: 0,
       databaseBytes: 4096,
       artifactBytes: 0,
       photoBytes: 0,
@@ -94,26 +103,26 @@ describe('measureOfflineDownloadStorage', () => {
     });
   });
 
-  it.each(MEASURED_PATHS)('returns an unknown sample if %s exists but has no size', (path) => {
+  it.each(MEASURED_PATHS)('withholds the total if %s exists but has no size', (path) => {
     filesystem.metadata.set(path, { exists: true });
-    expect(measureOfflineDownloadStorage()).toBeNull();
+    expect(measureOfflineDownloadStorage().totalBytes).toBeUndefined();
   });
 
-  it.each(MEASURED_PATHS)('returns an unknown sample if %s has a null size', (path) => {
+  it.each(MEASURED_PATHS)('withholds the total if %s has a null size', (path) => {
     filesystem.metadata.set(path, { exists: true, size: null });
-    expect(measureOfflineDownloadStorage()).toBeNull();
+    expect(measureOfflineDownloadStorage().totalBytes).toBeUndefined();
   });
 
-  it.each(MEASURED_PATHS)('returns an unknown sample if reading %s throws', (path) => {
+  it.each(MEASURED_PATHS)('withholds the total if reading %s throws', (path) => {
     filesystem.failures.add(path);
-    expect(measureOfflineDownloadStorage()).toBeNull();
+    expect(measureOfflineDownloadStorage().totalBytes).toBeUndefined();
   });
 
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, 0.5, Number.MAX_SAFE_INTEGER + 1])(
     'rejects an invalid byte measurement: %s',
     (bytes) => {
       filesystem.metadata.set(DATABASE_PATH, { exists: true, size: bytes });
-      expect(measureOfflineDownloadStorage()).toBeNull();
+      expect(measureOfflineDownloadStorage().totalBytes).toBeUndefined();
     },
   );
 
@@ -121,15 +130,57 @@ describe('measureOfflineDownloadStorage', () => {
     filesystem.metadata.set(DATABASE_PATH, { exists: true, size: Number.MAX_SAFE_INTEGER });
     filesystem.metadata.set(ARTIFACT_PATH, { exists: true, size: 1 });
 
-    expect(measureOfflineDownloadStorage()).toBeNull();
+    expect(measureOfflineDownloadStorage().totalBytes).toBeUndefined();
+  });
+
+  it('distinguishes a large WAL from the same total retained in the database', () => {
+    const nineGiB = 9 * 1024 ** 3;
+    filesystem.metadata.set(DATABASE_PATH, { exists: true, size: 4096 });
+    filesystem.metadata.set(WAL_PATH, { exists: true, size: nineGiB });
+    const during = measureOfflineDownloadStorage();
+    filesystem.metadata.set(DATABASE_PATH, { exists: true, size: nineGiB + 4096 });
+    filesystem.metadata.delete(WAL_PATH);
+    const after = measureOfflineDownloadStorage();
+    expect(during).toMatchObject({ mainDatabaseBytes: 4096, walBytes: nineGiB, databaseBytes: nineGiB + 4096 });
+    expect(after).toMatchObject({ mainDatabaseBytes: nineGiB + 4096, walBytes: 0, databaseBytes: nineGiB + 4096 });
+    expect(after.totalBytes).toBe(during.totalBytes);
+  });
+
+  it('keeps other readings when a sidecar cannot be read', () => {
+    filesystem.metadata.set(DATABASE_PATH, { exists: true, size: 4096 });
+    filesystem.failures.add(WAL_PATH);
+    filesystem.metadata.set(PHOTO_PATH, { exists: true, size: 500 });
+    const sample = measureOfflineDownloadStorage();
+    expect(sample).toMatchObject({ mainDatabaseBytes: 4096, shmBytes: 0, artifactBytes: 0, photoBytes: 500 });
+    expect(sample.walBytes).toBeUndefined();
+    expect(sample.databaseBytes).toBeUndefined();
+    expect(sample.totalBytes).toBeUndefined();
+    expect(filesystem.inspected).toEqual(MEASURED_PATHS);
+  });
+
+  it('preserves the SQLite subtotal when only another directory is unknown', () => {
+    filesystem.metadata.set(DATABASE_PATH, { exists: true, size: 4096 });
+    filesystem.failures.add(ARTIFACT_PATH);
+    const sample = measureOfflineDownloadStorage();
+    expect(sample.databaseBytes).toBe(4096);
+    expect(sample.artifactBytes).toBeUndefined();
+    expect(sample.totalBytes).toBeUndefined();
+  });
+
+  it('rejects a combined SQLite size that would overflow', () => {
+    filesystem.metadata.set(DATABASE_PATH, { exists: true, size: Number.MAX_SAFE_INTEGER });
+    filesystem.metadata.set(WAL_PATH, { exists: true, size: 1 });
+    const sample = measureOfflineDownloadStorage();
+    expect(sample.databaseBytes).toBeUndefined();
+    expect(sample.totalBytes).toBeUndefined();
   });
 
   it('takes a fresh sample each time instead of retaining a stale total', () => {
     filesystem.metadata.set(DATABASE_PATH, { exists: true, size: 4096 });
-    expect(measureOfflineDownloadStorage()?.totalBytes).toBe(4096);
+    expect(measureOfflineDownloadStorage().totalBytes).toBe(4096);
 
     filesystem.metadata.set(WAL_PATH, { exists: true, size: 8192 });
 
-    expect(measureOfflineDownloadStorage()?.totalBytes).toBe(12_288);
+    expect(measureOfflineDownloadStorage().totalBytes).toBe(12_288);
   });
 });

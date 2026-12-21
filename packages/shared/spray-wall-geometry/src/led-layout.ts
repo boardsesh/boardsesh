@@ -1,7 +1,7 @@
-import { homographyFromAnchors, invert, mapPoint } from './homography';
+import { mapPoint } from './homography';
 import { MAX_LED_POSITIONS } from './led-limits';
 export { MAX_LED_POSITIONS } from './led-limits';
-import { generateTnutGrid, isValidTnutCorners, type TnutLayout, type TnutPoint } from './tnut-layout';
+import { generateTnutGrid, wallFrame, type TnutLayout, type TnutPoint } from './tnut-layout';
 
 export type LedPosition = TnutPoint & {
   id: string;
@@ -147,17 +147,6 @@ export function readTnutWiring(candidate: unknown, leds: LedPosition[]): TnutWir
     skips,
     ...(candidate.initialSkip !== undefined ? { initialSkip: candidate.initialSkip as number } : {}),
   };
-}
-function wallFrame(layout: TnutLayout) {
-  const { topLeft, topRight, bottomRight, bottomLeft } = layout.corners;
-  if (!isValidTnutCorners(layout.corners)) {
-    return null;
-  }
-  const toUnit = homographyFromAnchors(
-    [topLeft, topRight, bottomRight, bottomLeft].map(({ x, y }) => [x, y]),
-    { width: 1, height: 1 },
-  );
-  return { toUnit, toWall: invert(toUnit) };
 }
 /** Offsets are applied in the calibrated grid plane, as in CRUX, before projection. */
 export function generateLedPositions(layout: TnutLayout): LedPosition[] {

@@ -54,7 +54,7 @@ import {
   type PlaylistClimbsResult,
 } from '@boardsesh/graphql/operations/playlists';
 import { useSnackbar } from '@/app/components/providers/snackbar-provider';
-import { shareWithFallback } from '@/app/lib/share-utils';
+import { usePublicShare } from '@/app/hooks/use-public-share-url';
 import { LoadingSpinner } from '@/app/components/ui/loading-spinner';
 import { EmptyState } from '@/app/components/ui/empty-state';
 import LocaleLink from '@/app/components/i18n/locale-link';
@@ -428,10 +428,9 @@ export default function PlaylistDetailContent({
     }
   }, [token, playlist, playlistUuid, router, showMessage, playlistsBasePath, t]);
 
+  const sharePublicLink = usePublicShare(`/playlists/${playlistUuid}`, playlist?.isPublic === true);
   const handleShare = useCallback(async () => {
-    const shareUrl = `${window.location.origin}/playlists/${playlistUuid}`;
-    await shareWithFallback({
-      url: shareUrl,
+    await sharePublicLink({
       title: playlist?.name || t('detail.shareFallbackTitle'),
       text: t('detail.shareText'),
       trackingEvent: 'Playlist Shared',
@@ -439,7 +438,7 @@ export default function PlaylistDetailContent({
       onClipboardSuccess: () => showMessage(t('detail.shareSuccess'), 'success'),
       onError: () => showMessage(t('detail.shareError'), 'error'),
     });
-  }, [playlistUuid, playlist, showMessage, t]);
+  }, [playlistUuid, playlist, showMessage, t, sharePublicLink]);
 
   // Pin / unpin from the detail header. Optimistically flip the local state
   // so the icon swaps immediately; revert on failure. Same mutation as the
