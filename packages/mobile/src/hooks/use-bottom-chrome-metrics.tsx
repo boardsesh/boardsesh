@@ -262,6 +262,21 @@ export function BottomChromeMetricsProvider({ children }: { children: ReactNode 
   return <BottomChromeMetricsContext.Provider value={metrics}>{children}</BottomChromeMetricsContext.Provider>;
 }
 
+/**
+ * Supplies fixed metrics, for an isolated root that has no queue, session or
+ * flags to compute them from (the story harness). The app mounts
+ * {@link BottomChromeMetricsProvider} instead.
+ */
+export function BottomChromeMetricsValueProvider({
+  value,
+  children,
+}: {
+  value: BottomChromeMetrics;
+  children: ReactNode;
+}) {
+  return <BottomChromeMetricsContext.Provider value={value}>{children}</BottomChromeMetricsContext.Provider>;
+}
+
 // Last-resort geometry for the bug-only case where a consumer renders OUTSIDE the
 // provider in a release build. Everything collapses to the no-chrome baseline.
 // It is never returned in dev or tests — those still throw so a mount-tree misuse

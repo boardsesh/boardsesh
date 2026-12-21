@@ -10,9 +10,11 @@ import { BottomActionBar, type BottomAction } from '../BottomActionBar';
 import { bottomActionHeight } from '../bottom-action-metrics';
 import { groupedCellPosition, type GroupedCellPosition } from '../gym-page/gym-page-view-model';
 import { InsetGroupedCell } from '../gym-page/InsetGroupedCell';
+import { SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP, ShelfHeader } from '../ShelfHeader';
 import { Text } from '../Text';
 import { UndoSnackbar } from '../UndoSnackbar';
-import { TapRow, UpNextList, UpNowCard, WaitingBanner, climbLabel, padName } from './JudgePadParts';
+import { TapRow, UpNextList, UpNowCard, WaitingBanner } from './JudgePadParts';
+import { climbLabel, padName } from './judge-pad-copy';
 import { RefusalNotices } from './JudgePadRefusals';
 
 /** How long Undo stays up after a tap. */
@@ -99,7 +101,7 @@ export function JudgePadView({
   );
   const renderItem = useCallback(
     ({ item }: { item: TapItem }) => (
-      <InsetGroupedCell position={item.position} separatorInset="compact">
+      <InsetGroupedCell position={item.position} separatorInset="gutter">
         <TapRow row={item.row} onUndo={onUndoTap} />
       </InsetGroupedCell>
     ),
@@ -110,29 +112,37 @@ export function JudgePadView({
   const climbLine = model.climb ? climbLabel(t, model.climb) : t('console.noClimb');
   const header = useMemo(
     () => (
-      <View style={styles.header}>
-        <RefusalNotices refusals={model.refusals} onDismiss={onDismissRefusal} />
-        <WaitingBanner count={waitingCount} blocked={blocked} onRetry={onRetry} onDiscard={onDiscard} />
-        {controlNotice ? (
-          <Text variant="footnote" tone="secondary" accessibilityLiveRegion="polite" testID="judge-pad-control-notice">
-            {controlNotice}
-          </Text>
-        ) : null}
-        <View style={styles.climbLine}>
-          <Text variant="headline" numberOfLines={2} testID="judge-pad-climb">
-            {climbLine}
-          </Text>
-          {model.climb?.gradeLabel ? (
-            <Text variant="subheadline" tone="secondary">
-              {model.climb.gradeLabel}
+      <View>
+        <View style={styles.header}>
+          <RefusalNotices refusals={model.refusals} onDismiss={onDismissRefusal} />
+          <WaitingBanner count={waitingCount} blocked={blocked} onRetry={onRetry} onDiscard={onDiscard} />
+          {controlNotice ? (
+            <Text
+              variant="footnote"
+              tone="secondary"
+              accessibilityLiveRegion="polite"
+              testID="judge-pad-control-notice"
+            >
+              {controlNotice}
             </Text>
           ) : null}
+          <View style={styles.climbLine}>
+            <Text variant="headline" numberOfLines={2} testID="judge-pad-climb">
+              {climbLine}
+            </Text>
+            {model.climb?.gradeLabel ? (
+              <Text variant="subheadline" tone="secondary">
+                {model.climb.gradeLabel}
+              </Text>
+            ) : null}
+          </View>
+          <UpNowCard entrant={model.upNow} emptyLine={closed ?? t('pad.nobodyUp')} onWithdraw={onWithdraw} />
+          <UpNextList entrants={model.upNext} />
         </View>
-        <UpNowCard entrant={model.upNow} emptyLine={closed ?? t('pad.nobodyUp')} onWithdraw={onWithdraw} />
-        <UpNextList entrants={model.upNext} />
-        <Text variant="footnote" tone="secondary" accessibilityRole="header" style={styles.sectionLabel}>
-          {t('pad.yourTaps')}
-        </Text>
+        {/* A shelf of this phone's taps: 28pt after the pad, 8pt to the list. */}
+        <View style={styles.tapsHeader} testID="judge-pad-taps-header">
+          <ShelfHeader title={t('pad.yourTaps')} />
+        </View>
       </View>
     ),
     [
@@ -212,6 +222,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   header: { paddingHorizontal: spacing[4], paddingTop: spacing[4], gap: spacing[4] },
   climbLine: { gap: spacing[1] },
-  sectionLabel: { marginBottom: -spacing[2] },
-  empty: { paddingHorizontal: spacing[4], paddingTop: spacing[2] },
+  tapsHeader: { paddingTop: SHELF_SECTION_GAP, paddingBottom: SHELF_HEADER_CONTENT_GAP },
+  empty: { paddingHorizontal: spacing[4] },
 });

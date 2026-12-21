@@ -604,7 +604,7 @@
     "over": "La competición terminó.",
     "stopped": "No se ilumina el plafón.",
     "lightIt": "Iluminar",
-    "taken": "Plafón tomado.",
+    "taken": "Otro móvil tiene el plafón. Este móvil sigue a cargo de iluminarlo: recupéralo para continuar.",
     "takeBack": "Recuperarlo"
   }
 }
