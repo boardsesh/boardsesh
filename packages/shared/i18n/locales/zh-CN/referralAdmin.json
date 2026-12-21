@@ -123,8 +123,8 @@
     "month": "{{month}} · 邀请 {{count}} · 积分 {{points}}",
     "vetoMonth": "撤回本月积分",
     "restoreMonth": "恢复本月积分",
-    "monthHint": "适用于此账号在 {{month}}（UTC）发出的所有邀请。",
-    "monthOpenHint": "本月尚未结束。此后在 {{month}} 新增的邀请不受此操作影响，并会占据空出的靠前名次。",
+    "monthHint": "适用于此账号在 {{month}}（UTC）发出的所有邀请，包括之后加入该月的邀请。",
+    "monthVetoed": "本月已撤回",
     "monthChanged": "已更改的邀请：{{count}}",
     "veto": "撤回积分",
     "restore": "恢复积分",
@@ -140,6 +140,11 @@
     "vetoedAction": "已撤回",
     "restoredAction": "已恢复",
     "activationKind": "开始攀爬",
-    "retentionKind": "已回访"
+    "retentionKind": "已回访",
+    "allStopped": "邀请积分已停止",
+    "stopAll": "停止所有邀请积分",
+    "resumeAll": "恢复邀请积分",
+    "stopAllHint": "此账号已发出和今后发出的邀请都不再获得积分。现金奖励保持不变。",
+    "resumeAllHint": "邀请重新获得积分，单独撤回的邀请和月份除外。"
   }
 }

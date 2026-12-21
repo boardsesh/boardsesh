@@ -12,6 +12,12 @@
  *   `referral:<referred id>` key `vetoReplanKeys` gives.
  * - A veto can exist before the ledger row does (runbook step 3), so the first
  *   credit pass never writes a pre-vetoed invite.
+ * - A per-invite veto can't name an invite that does not exist yet. A month
+ *   veto therefore also writes a lasting block on the month, and
+ *   `setReferralInviterPoints` one on every invite of the inviter
+ *   (`referral-blocks.ts` in the package). The planner treats a block as a
+ *   veto of every matching invite, now and later, so an invite added to a
+ *   vetoed month after the veto never takes a freed position.
  * - Every change writes one `contribution_override_events` row per kind, in
  *   `revokeContribution` / `restoreContribution`.
  * - Writes run under `lockAccount(inviter)`, the lock every Codex referral
@@ -21,14 +27,30 @@
 import { and, desc, eq, gte, inArray, isNull, lt, sql, sum } from 'drizzle-orm';
 import { z } from 'zod';
 import { contributionOverrideEvents, contributionOverrides, contributionPoints, referrals } from '@boardsesh/db/schema';
-import { CONTRIBUTION_KIND_FAMILIES, utcMonth, utcMonthStart } from '@boardsesh/contribution-points';
-import type { AdminReferralInvite, AdminReferralInviteEvent } from '@boardsesh/shared-schema/referrals';
+import {
+  CONTRIBUTION_KIND_FAMILIES,
+  parseReferralBlock,
+  REFERRAL_INVITER_BLOCK_SOURCE_ID,
+  referralCohortBlockSourceId,
+  referralCohortGroupKey,
+  utcMonth,
+  utcMonthStart,
+} from '@boardsesh/contribution-points';
+import type {
+  AdminReferralInvite,
+  AdminReferralInviteBlocks,
+  AdminReferralInviteEvent,
+} from '@boardsesh/shared-schema/referrals';
 import { db } from '../../db/client';
 import { lockAccount, type Tx } from '../referrals/accounts';
-import { restoreContribution, revokeContribution } from './revoke';
+import { enqueueContributionReplan } from './enqueue';
+import { unique } from './fact-reader';
+import { restoreContribution, revokeContribution, type ContributionRevocation } from './revoke';
 
 const REFERRAL_KINDS = CONTRIBUTION_KIND_FAMILIES.referral;
 const REFERRAL_KIND_LIST = [...REFERRAL_KINDS];
+/** Blocks are filed under the activation kind: an invite without activation takes no position. */
+const BLOCK_KIND = 'community_referral_activation';
 
 const accountId = z.string().trim().min(1).max(255);
 const reason = z.string().trim().min(1).max(500);
@@ -39,6 +61,7 @@ const cohortInput = z.object({
   earnsPoints: z.boolean(),
   reason,
 });
+const inviterInput = z.object({ inviterId: accountId, earnsPoints: z.boolean(), reason });
 
 /** All of an inviter's invites, personal and deal, oldest first, with the ledger state an admin needs. */
 export async function listInvites(inviterId: string): Promise<AdminReferralInvite[]> {
@@ -167,8 +190,80 @@ export async function setReferralCohortPoints(adminId: string, raw: unknown): Pr
       // Held until commit, as for one invite: a deleted invitee's closure must see the veto.
       .for('key share');
     const referredIds = cohort.map((row) => row.referredUserId);
-    return applyToInvites(tx, adminId, input.inviterId, referredIds, input.earnsPoints, input.reason);
+    const changed = await applyToInvites(tx, adminId, input.inviterId, referredIds, input.earnsPoints, input.reason);
+    // The lasting block covers invites that join the month later; its replan key is the cohort.
+    await toggleBlock(tx, input.earnsPoints, {
+      userId: input.inviterId,
+      kind: BLOCK_KIND,
+      sourceId: referralCohortBlockSourceId(input.month),
+      reason: input.reason,
+      adminId,
+    });
+    return changed;
   });
+}
+
+function toggleBlock(tx: Tx, earnsPoints: boolean, block: ContributionRevocation): Promise<boolean> {
+  return earnsPoints ? restoreContribution(tx, block) : revokeContribution(tx, block);
+}
+
+/** Every cohort of the inviter: the months of its `referrals` rows and of its referral ledger rows. */
+async function inviterCohortKeys(tx: Tx, inviterId: string): Promise<string[]> {
+  const [invites, ledger] = await Promise.all([
+    tx.select({ signedUpAt: referrals.signedUpAt }).from(referrals).where(eq(referrals.referrerId, inviterId)),
+    tx
+      .selectDistinct({ bucket: contributionPoints.bucket })
+      .from(contributionPoints)
+      .where(and(eq(contributionPoints.userId, inviterId), inArray(contributionPoints.kind, REFERRAL_KIND_LIST))),
+  ]);
+  const months = unique([...invites.map((row) => utcMonth(row.signedUpAt)), ...ledger.map((row) => row.bucket)]);
+  return months.map((month) => referralCohortGroupKey(inviterId, month));
+}
+
+/**
+ * Stop (earnsPoints=false) or resume (true) the contributor points of every
+ * invite one account has made or makes later, in one transaction under
+ * `lockAccount(inviter)`. Writes or lifts the inviter-wide block, its audit
+ * row, and a replan key for each of the inviter's cohorts. Per-invite and
+ * month vetoes stay as they are. Cash is untouched. Returns false when
+ * nothing changed.
+ */
+export async function setReferralInviterPoints(adminId: string, raw: unknown): Promise<boolean> {
+  const input = inviterInput.parse(raw);
+  return db.transaction(async (tx) => {
+    await lockAccount(tx, input.inviterId);
+    const changed = await toggleBlock(tx, input.earnsPoints, {
+      userId: input.inviterId,
+      kind: BLOCK_KIND,
+      sourceId: REFERRAL_INVITER_BLOCK_SOURCE_ID,
+      reason: input.reason,
+      adminId,
+    });
+    if (changed) {
+      const reasonKey = input.earnsPoints ? 'admin_restore' : 'admin_veto';
+      await enqueueContributionReplan(tx, await inviterCohortKeys(tx, input.inviterId), reasonKey);
+    }
+    return changed;
+  });
+}
+
+/** The lasting blocks in force on one inviter: every invite, and whole signup months (newest first). */
+export async function listInviteBlocks(inviterId: string): Promise<AdminReferralInviteBlocks> {
+  const inviter = accountId.parse(inviterId);
+  const rows = await db
+    .select({ sourceId: contributionOverrides.sourceId })
+    .from(contributionOverrides)
+    .where(and(eq(contributionOverrides.userId, inviter), eq(contributionOverrides.kind, BLOCK_KIND)));
+  const blocks = rows.flatMap((row) => {
+    const block = parseReferralBlock(row.sourceId);
+    return block ? [block] : [];
+  });
+  return {
+    allInvites: blocks.some((block) => block.type === 'inviter'),
+    months: blocks
+      .flatMap((block) => (block.type === 'cohort' ? [block.month] : []))
+      .sort((left, right) => right.localeCompare(left)),
+  };
 }
 
 /** The append-only audit of one invite (both kinds, any inviter), newest first. */

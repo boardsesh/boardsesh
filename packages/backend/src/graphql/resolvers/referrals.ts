@@ -4,10 +4,12 @@ import { claimReferral, claimUsername, eligibility, searchCreators } from '../..
 import { claims, createDeal, endDeal, lookupAccount, reviewBonus, setExclusion } from '../../services/referrals/admin';
 import { dashboard, listDeals, setPreferences } from '../../services/referrals/dashboard';
 import {
+  listInviteBlocks,
   listInviteEvents,
   listInvites,
   setReferralCohortPoints,
   setReferralInvitePoints,
+  setReferralInviterPoints,
 } from '../../services/contribution-points/referral-veto';
 import { applyRateLimit, requireAuthenticated } from './shared/helpers';
 import { requireAdmin } from './social/roles';
@@ -56,6 +58,10 @@ export const referralQueries = {
     await admin(ctx);
     return listInviteEvents(referredUserId);
   },
+  adminReferralInviteBlocks: async (_: unknown, { inviterId }: { inviterId: string }, ctx: ConnectionContext) => {
+    await admin(ctx);
+    return listInviteBlocks(inviterId);
+  },
 };
 export const referralMutations = {
   claimReferral: async (_: unknown, { name }: { name?: string | null }, ctx: ConnectionContext) =>
@@ -76,4 +82,6 @@ export const referralMutations = {
     setReferralInvitePoints(await admin(ctx), args),
   setReferralCohortPoints: async (_: unknown, args: unknown, ctx: ConnectionContext) =>
     setReferralCohortPoints(await admin(ctx), args),
+  setReferralInviterPoints: async (_: unknown, args: unknown, ctx: ConnectionContext) =>
+    setReferralInviterPoints(await admin(ctx), args),
 };

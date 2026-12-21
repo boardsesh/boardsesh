@@ -123,8 +123,8 @@
     "month": "{{month}} · Einladungen {{count}} · Punkte {{points}}",
     "vetoMonth": "Diesen Monat sperren",
     "restoreMonth": "Diesen Monat wiederherstellen",
-    "monthHint": "Gilt für jede Einladung dieses Kontos im {{month}} (UTC).",
-    "monthOpenHint": "Dieser Monat läuft noch. Einladungen, die nach dieser Sperre im {{month}} dazukommen, sind nicht erfasst und rücken auf die frei gewordenen vorderen Plätze.",
+    "monthHint": "Gilt für jede Einladung dieses Kontos im {{month}} (UTC), auch für Einladungen, die später in diesem Monat dazukommen.",
+    "monthVetoed": "Monat gesperrt",
     "monthChanged": "Geänderte Einladungen: {{count}}",
     "veto": "Punkte sperren",
     "restore": "Punkte wiederherstellen",
@@ -140,6 +140,11 @@
     "vetoedAction": "Gesperrt",
     "restoredAction": "Wiederhergestellt",
     "activationKind": "Klettert",
-    "retentionKind": "Zurückgekehrt"
+    "retentionKind": "Zurückgekehrt",
+    "allStopped": "Einladungspunkte gestoppt",
+    "stopAll": "Alle Einladungspunkte stoppen",
+    "resumeAll": "Einladungspunkte wieder erlauben",
+    "stopAllHint": "Keine Einladung dieses Kontos bringt Punkte, weder bisherige noch spätere. Bargeldboni bleiben unverändert.",
+    "resumeAllHint": "Einladungen bringen wieder Punkte, außer einzeln gesperrte Einladungen und Monate."
   }
 }

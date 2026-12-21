@@ -123,8 +123,8 @@
     "month": "{{month}} · Invitaciones {{count}} · Puntos {{points}}",
     "vetoMonth": "Vetar este mes",
     "restoreMonth": "Restaurar este mes",
-    "monthHint": "Se aplica a todas las invitaciones de esta cuenta en {{month}} (UTC).",
-    "monthOpenHint": "Este mes sigue abierto. Las invitaciones que se sumen a {{month}} después de este veto no quedan incluidas y ocupan los primeros puestos liberados.",
+    "monthHint": "Se aplica a todas las invitaciones de esta cuenta en {{month}} (UTC), también a las que se sumen a ese mes más tarde.",
+    "monthVetoed": "Mes vetado",
     "monthChanged": "Invitaciones cambiadas: {{count}}",
     "veto": "Vetar puntos",
     "restore": "Restaurar puntos",
@@ -140,6 +140,11 @@
     "vetoedAction": "Vetado",
     "restoredAction": "Restaurado",
     "activationKind": "Empezó a escalar",
-    "retentionKind": "Volvió"
+    "retentionKind": "Volvió",
+    "allStopped": "Puntos por invitación detenidos",
+    "stopAll": "Detener todos los puntos por invitación",
+    "resumeAll": "Reanudar los puntos por invitación",
+    "stopAllHint": "Ninguna invitación de esta cuenta, ni las actuales ni las futuras, gana puntos. Las bonificaciones en efectivo no cambian.",
+    "resumeAllHint": "Las invitaciones vuelven a ganar puntos, salvo las invitaciones y los meses vetados por separado."
   }
 }

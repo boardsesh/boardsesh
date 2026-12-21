@@ -13,6 +13,7 @@ import {
   type ContributionKind,
   type ContributionKindFamily,
 } from './kinds';
+import { parseReferralBlock } from './referral-blocks';
 import { compareKeys, isIsoWeek } from './time';
 
 /** Bucket groups: one planner run each, over one earner's rows of one family in one bucket. */
@@ -268,8 +269,15 @@ export function vetoReplanKeys(userId: string, kind: ContributionKind, sourceId:
       return climb ? [posterClimbGroupKey(climb.boardType, climb.climbUuid, userId)] : [];
     case 'setting':
       return climb ? [setterClimbGroupKey(climb.boardType, climb.climbUuid)] : [];
-    case 'referral':
+    case 'referral': {
+      // A block names a cohort or every cohort of the inviter; the inviter-wide
+      // block's caller enqueues the inviter's cohorts (referral-veto.ts).
+      const block = parseReferralBlock(sourceId);
+      if (block) {
+        return block.type === 'cohort' ? [referralCohortGroupKey(userId, block.month)] : [];
+      }
       return [referralGroupKey(sourceId)];
+    }
     default:
       return [];
   }

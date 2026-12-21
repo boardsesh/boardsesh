@@ -184,6 +184,13 @@ export interface AdminReferralInvite {
   /** Points the inviter holds for this invite now (live ledger rows). */
   livePoints: number;
 }
+/** Lasting blocks on one inviter: they cover invites made after them too. */
+export interface AdminReferralInviteBlocks {
+  /** Every invite of this account, now and later, earns no points. */
+  allInvites: boolean;
+  /** UTC signup months (`YYYY-MM`, newest first) whose invites, now and later, earn no points. */
+  months: string[];
+}
 export interface AdminReferralInviteEvent {
   kind: string;
   action: 'vetoed' | 'restored';
@@ -199,3 +206,7 @@ export const SET_REFERRAL_INVITE_POINTS =
   'mutation SetReferralInvitePoints($referredUserId: ID!, $earnsPoints: Boolean!, $reason: String!) { setReferralInvitePoints(referredUserId: $referredUserId, earnsPoints: $earnsPoints, reason: $reason) }';
 export const SET_REFERRAL_COHORT_POINTS =
   'mutation SetReferralCohortPoints($inviterId: ID!, $month: String!, $earnsPoints: Boolean!, $reason: String!) { setReferralCohortPoints(inviterId: $inviterId, month: $month, earnsPoints: $earnsPoints, reason: $reason) }';
+export const ADMIN_REFERRAL_INVITE_BLOCKS =
+  'query AdminReferralInviteBlocks($inviterId: ID!) { adminReferralInviteBlocks(inviterId: $inviterId) { allInvites months } }';
+export const SET_REFERRAL_INVITER_POINTS =
+  'mutation SetReferralInviterPoints($inviterId: ID!, $earnsPoints: Boolean!, $reason: String!) { setReferralInviterPoints(inviterId: $inviterId, earnsPoints: $earnsPoints, reason: $reason) }';

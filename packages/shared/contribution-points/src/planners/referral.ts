@@ -5,7 +5,8 @@
  * owner's taper in place of the cap of 3 (deviation D12):
  * 1. a cohort is an inviter's referrals signed up in one UTC month;
  * 2. excluded and self referrals, invitees who never activated and invitees
- *    whose activation row is vetoed take no position (`countsInReferralRanking`);
+ *    whose activation row is vetoed, or whose month or inviter is blocked,
+ *    take no position (`countsInReferralRanking`);
  * 3. the rest are ranked by (`signed_up_at`, referred user id), position 1 first;
  * 4. each ranked invitee earns `community_referral_activation` at signup + 7
  *    days and, once retained, `community_referral_retention` at signup + 28
@@ -27,6 +28,7 @@
  */
 import { isNotSelf, isOverridden, overrideSet } from '../guards';
 import type { ReferralKind } from '../kinds';
+import { REFERRAL_INVITER_BLOCK_SOURCE_ID, referralCohortBlockSourceId } from '../referral-blocks';
 import { compareTimeThenKey, DAY_MS, utcMonth } from '../time';
 import { referralPriceFor, referralVersionFor, type ContributionPriceVersion } from '../values';
 import type { ContributionOverride, DesiredRow, ReferralFact } from '../types';
@@ -73,15 +75,21 @@ export function referralEarnedAt(kind: ReferralKind, signedUpAt: Date): Date {
 
 /**
  * Section 2's eligibility as one guard: a `referrals` row takes a taper
- * position when it is not excluded, not a self-referral, activated, and its
- * activation kind is not vetoed for (inviter, referred id).
+ * position when it is not excluded, not a self-referral, activated, and no
+ * activation override covers it: not the invite's own veto, not a block on
+ * its signup month, not a block on every invite of its inviter
+ * (referral-blocks.ts). Blocks cover invites added after them too.
  */
 export function countsInReferralRanking(referral: ReferralFact, vetoes: ReadonlySet<string>): boolean {
+  const vetoed = (sourceId: string) =>
+    isOverridden(vetoes, referral.referrerId, 'community_referral_activation', sourceId);
   return (
     !referral.excluded &&
     isNotSelf(referral.referredUserId, referral.referrerId) &&
     referral.activated &&
-    !isOverridden(vetoes, referral.referrerId, 'community_referral_activation', referral.referredUserId)
+    !vetoed(referral.referredUserId) &&
+    !vetoed(referralCohortBlockSourceId(utcMonth(referral.signedUpAt))) &&
+    !vetoed(REFERRAL_INVITER_BLOCK_SOURCE_ID)
   );
 }
 

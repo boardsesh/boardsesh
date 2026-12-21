@@ -123,8 +123,8 @@
     "month": "{{month}} · Inviti {{count}} · Punti {{points}}",
     "vetoMonth": "Blocca questo mese",
     "restoreMonth": "Ripristina questo mese",
-    "monthHint": "Vale per ogni invito di questo account in {{month}} (UTC).",
-    "monthOpenHint": "Questo mese è ancora aperto. Gli inviti aggiunti in {{month}} dopo questo blocco non sono inclusi e prendono i primi posti liberati.",
+    "monthHint": "Vale per ogni invito di questo account in {{month}} (UTC), anche per gli inviti aggiunti a quel mese più tardi.",
+    "monthVetoed": "Mese bloccato",
     "monthChanged": "Inviti modificati: {{count}}",
     "veto": "Blocca i punti",
     "restore": "Ripristina i punti",
@@ -140,6 +140,11 @@
     "vetoedAction": "Bloccato",
     "restoredAction": "Ripristinato",
     "activationKind": "Ha iniziato ad arrampicare",
-    "retentionKind": "È tornato"
+    "retentionKind": "È tornato",
+    "allStopped": "Punti invito fermati",
+    "stopAll": "Ferma tutti i punti invito",
+    "resumeAll": "Riattiva i punti invito",
+    "stopAllHint": "Nessun invito di questo account, attuale o futuro, porta punti. I bonus in denaro restano invariati.",
+    "resumeAllHint": "Gli inviti tornano a portare punti, tranne gli inviti e i mesi bloccati singolarmente."
   }
 }

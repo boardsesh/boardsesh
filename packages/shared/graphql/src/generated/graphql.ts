@@ -467,6 +467,15 @@ export type AdminReferralInvite = {
   vetoed: Scalars['Boolean']['output'];
 };
 
+/** Lasting points blocks on one inviter. They cover invites made after them too. */
+export type AdminReferralInviteBlocks = {
+  __typename?: 'AdminReferralInviteBlocks';
+  /** Every invite of this account, now and later, earns no points. */
+  allInvites: Scalars['Boolean']['output'];
+  /** UTC signup months, YYYY-MM and newest first, whose invites, now and later, earn no points. */
+  months: Array<Scalars['String']['output']>;
+};
+
 /** One veto or restore of one invite kind, from the append-only audit. */
 export type AdminReferralInviteEvent = {
   __typename?: 'AdminReferralInviteEvent';
@@ -8421,11 +8430,13 @@ export type Mutation = {
    */
   setQueue: QueueState;
   setReferralAlerts: Scalars['Boolean']['output'];
-  /** The same for every invite of one inviter's UTC signup month. Returns the invites changed. */
+  /** The same for every invite of one inviter's UTC signup month, including invites added later. Returns the invites changed. */
   setReferralCohortPoints: Scalars['Int']['output'];
   setReferralExclusion: Scalars['Boolean']['output'];
   /** Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched. */
   setReferralInvitePoints: Scalars['Boolean']['output'];
+  /** Stop (earnsPoints false) or resume the contributor points of every invite one account makes, now and later. Cash is untouched. */
+  setReferralInviterPoints: Scalars['Boolean']['output'];
   /**
    * Update the session's stored boardPath so every participant follows the same
    * angle (and any future presentational route-segment changes). Today the
@@ -9889,6 +9900,13 @@ export type MutationSetReferralInvitePointsArgs = {
   earnsPoints: Scalars['Boolean']['input'];
   reason: Scalars['String']['input'];
   referredUserId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetReferralInviterPointsArgs = {
+  earnsPoints: Scalars['Boolean']['input'];
+  inviterId: Scalars['ID']['input'];
+  reason: Scalars['String']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -12101,6 +12119,7 @@ export type Query = {
   adminReferralAccounts: Array<ReferralAccount>;
   adminReferralClaims: Array<AdminReferralClaim>;
   adminReferralDeals: Array<ReferralDeal>;
+  adminReferralInviteBlocks: AdminReferralInviteBlocks;
   adminReferralInviteEvents: Array<AdminReferralInviteEvent>;
   adminReferralInvites: Array<AdminReferralInvite>;
   /**
@@ -13349,6 +13368,11 @@ export type QueryAdminReferralAccountsArgs = {
 /** Root query type for all read operations. */
 export type QueryAdminReferralClaimsArgs = {
   dealId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryAdminReferralInviteBlocksArgs = {
+  inviterId: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */

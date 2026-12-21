@@ -246,8 +246,9 @@ describe('vetoing a cohort month', () => {
       const vetoedSources = await db
         .selectDistinct({ sourceId: contributionOverrides.sourceId })
         .from(contributionOverrides);
-      expect(vetoedSources.map((row) => row.sourceId).sort()).toEqual([...MARCH].sort());
-      expect(await db.select().from(contributionOverrideEvents)).toHaveLength(MARCH.length * 2);
+      // One veto per invite and kind, plus the lasting block on the month for invites added later.
+      expect(vetoedSources.map((row) => row.sourceId).sort()).toEqual(['cohort:2026-03', ...MARCH].sort());
+      expect(await db.select().from(contributionOverrideEvents)).toHaveLength(MARCH.length * 2 + 1);
 
       const restore = { ...cohort, earnsPoints: true, reason: 'cleared' };
       expect(await referralMutations.setReferralCohortPoints(null, restore, asAdmin())).toBe(MARCH.length);

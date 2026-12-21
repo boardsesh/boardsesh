@@ -109,6 +109,13 @@ export const referralTypeDefs = /* GraphQL */ `
     "Points the inviter holds for this invite now."
     livePoints: Int!
   }
+  "Lasting points blocks on one inviter. They cover invites made after them too."
+  type AdminReferralInviteBlocks {
+    "Every invite of this account, now and later, earns no points."
+    allInvites: Boolean!
+    "UTC signup months, YYYY-MM and newest first, whose invites, now and later, earn no points."
+    months: [String!]!
+  }
   "One veto or restore of one invite kind, from the append-only audit."
   type AdminReferralInviteEvent {
     kind: String!
@@ -122,6 +129,7 @@ export const referralTypeDefs = /* GraphQL */ `
     adminReferralClaims(dealId: ID!): [AdminReferralClaim!]!
     adminReferralInvites(inviterId: ID!): [AdminReferralInvite!]!
     adminReferralInviteEvents(referredUserId: ID!): [AdminReferralInviteEvent!]!
+    adminReferralInviteBlocks(inviterId: ID!): AdminReferralInviteBlocks!
     referralDashboard: ReferralDashboard!
     referralEligibility: ReferralEligibility!
     searchReferralCreators(query: String!): [ReferralCreator!]!
@@ -132,8 +140,10 @@ export const referralTypeDefs = /* GraphQL */ `
     setReferralExclusion(dealId: ID!, userId: ID!, excluded: Boolean!, reason: String!): Boolean!
     "Veto (earnsPoints false) or restore one invite's contributor points. Cash is untouched."
     setReferralInvitePoints(referredUserId: ID!, earnsPoints: Boolean!, reason: String!): Boolean!
-    "The same for every invite of one inviter's UTC signup month. Returns the invites changed."
+    "The same for every invite of one inviter's UTC signup month, including invites added later. Returns the invites changed."
     setReferralCohortPoints(inviterId: ID!, month: String!, earnsPoints: Boolean!, reason: String!): Int!
+    "Stop (earnsPoints false) or resume the contributor points of every invite one account makes, now and later. Cash is untouched."
+    setReferralInviterPoints(inviterId: ID!, earnsPoints: Boolean!, reason: String!): Boolean!
     claimReferral(name: String): Boolean!
     claimReferralUsername(name: String!): String!
     setReferralAlerts(reminders: Boolean!, celebrations: Boolean!): Boolean!

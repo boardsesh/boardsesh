@@ -123,8 +123,8 @@
     "month": "{{month}} · Invites {{count}} · Points {{points}}",
     "vetoMonth": "Veto this month",
     "restoreMonth": "Restore this month",
-    "monthHint": "Applies to every invite this account made in {{month}} (UTC).",
-    "monthOpenHint": "This month is still open. Invites added to {{month}} after this veto are not covered and take the freed top positions.",
+    "monthHint": "Applies to every invite this account made in {{month}} (UTC), and to invites added to that month later.",
+    "monthVetoed": "Month vetoed",
     "monthChanged": "Invites changed: {{count}}",
     "veto": "Veto points",
     "restore": "Restore points",
@@ -140,6 +140,11 @@
     "vetoedAction": "Vetoed",
     "restoredAction": "Restored",
     "activationKind": "Started climbing",
-    "retentionKind": "Came back"
+    "retentionKind": "Came back",
+    "allStopped": "Invite points stopped",
+    "stopAll": "Stop all invite points",
+    "resumeAll": "Resume invite points",
+    "stopAllHint": "Every invite this account has made, and every invite it makes later, earns no points. Cash bonuses stay as they are.",
+    "resumeAllHint": "Invites earn points again, except invites and months vetoed on their own."
   }
 }

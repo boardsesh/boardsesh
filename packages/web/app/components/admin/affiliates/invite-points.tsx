@@ -9,19 +9,22 @@ import Chip from '@mui/material/Chip';
 import LinearProgress from '@mui/material/LinearProgress';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import {
+  ADMIN_REFERRAL_INVITE_BLOCKS,
   ADMIN_REFERRAL_INVITE_EVENTS,
   ADMIN_REFERRAL_INVITES,
   SET_REFERRAL_COHORT_POINTS,
   SET_REFERRAL_INVITE_POINTS,
+  SET_REFERRAL_INVITER_POINTS,
   type AdminReferralInvite,
+  type AdminReferralInviteBlocks,
   type AdminReferralInviteEvent,
   type ReferralAccount,
 } from '@boardsesh/shared-schema/referrals';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import { AccountLookup } from './deal-editor';
+import { ReasonForm } from './reason-form';
 
 /**
  * The admin points veto for invites (#8409, `referral-integration.md` 10).
@@ -68,7 +71,8 @@ export default function InvitePoints({ token }: { token: string }) {
 
 type Selection =
   | { type: 'invite'; referredUserId: string; earnsPoints: boolean }
-  | { type: 'month'; month: string; earnsPoints: boolean };
+  | { type: 'month'; month: string; earnsPoints: boolean }
+  | { type: 'inviter'; earnsPoints: boolean };
 
 function groupByMonth(invites: readonly AdminReferralInvite[]) {
   const months = new Map<string, AdminReferralInvite[]>();
@@ -77,18 +81,6 @@ function groupByMonth(invites: readonly AdminReferralInvite[]) {
   }
   // Newest cohort first; invites inside a month keep their invite order.
   return [...months.entries()].sort(([left], [right]) => right.localeCompare(left));
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-/**
- * Whether invites can still join a cohort month: until it ends, plus the one
- * day an account has to claim an invite after signing up. A month veto covers
- * only the invites that exist when it runs, so a later one takes a freed position.
- */
-function monthStillOpen(month: string, now: number) {
-  const start = new Date(`${month}-01T00:00:00Z`);
-  return now < Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) + DAY_MS;
 }
 
 function InviteList({ token, inviterId }: { token: string; inviterId: string }) {
@@ -117,6 +109,21 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
     staleTime: 0,
     retry: false,
   });
+  // Lasting blocks: a vetoed month or a stopped inviter covers invites added later too.
+  const blocksQuery = useQuery({
+    queryKey: ['admin-referral-invite-blocks', inviterId],
+    queryFn: async () => {
+      const result = await createGraphQLHttpClient(token).request<{
+        adminReferralInviteBlocks: AdminReferralInviteBlocks;
+      }>(ADMIN_REFERRAL_INVITE_BLOCKS, { inviterId });
+      return result.adminReferralInviteBlocks;
+    },
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+  const blocks = blocksQuery.data;
+  const busy = pending || isFetching || blocksQuery.isFetching;
   const monthLabel = (month: string) =>
     new Date(`${month}-01T00:00:00Z`).toLocaleString(i18n.language, {
       month: 'long',
@@ -151,6 +158,17 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
         } else {
           setFailed(true);
         }
+      } else if (selection.type === 'inviter') {
+        const result = await graphql.request<{ setReferralInviterPoints: boolean }>(SET_REFERRAL_INVITER_POINTS, {
+          inviterId,
+          earnsPoints: selection.earnsPoints,
+          reason: reason.trim(),
+        });
+        if (result.setReferralInviterPoints) {
+          choose(null);
+        } else {
+          setFailed(true);
+        }
       } else {
         const { month, earnsPoints } = selection;
         const result = await graphql.request<{ setReferralCohortPoints: number }>(SET_REFERRAL_COHORT_POINTS, {
@@ -162,7 +180,11 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
         choose(null);
         setMonthChanged(result.setReferralCohortPoints);
       }
-      await Promise.all([refetch(), client.invalidateQueries({ queryKey: ['admin-referral-invite-events'] })]);
+      await Promise.all([
+        refetch(),
+        blocksQuery.refetch(),
+        client.invalidateQueries({ queryKey: ['admin-referral-invite-events'] }),
+      ]);
     } catch {
       setFailed(true);
     } finally {
@@ -178,7 +200,7 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
       hint={hint}
       failed={failed}
       pending={pending}
-      disabled={isFetching || failed || stale}
+      disabled={isFetching || blocksQuery.isFetching || failed || stale}
       confirmLabel={confirmLabel}
       earnsPoints={earnsPoints}
       cancel={() => choose(null)}
@@ -189,10 +211,39 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
   return (
     <Stack spacing={2}>
       {isFetching && <LinearProgress />}
-      {isError && (
-        <Alert severity="error" action={<Button onClick={() => void refetch()}>{t('refresh')}</Button>}>
+      {(isError || blocksQuery.isError) && (
+        <Alert
+          severity="error"
+          action={<Button onClick={() => void Promise.all([refetch(), blocksQuery.refetch()])}>{t('refresh')}</Button>}
+        >
           {t('loadFailed')}
         </Alert>
+      )}
+      {blocks && (
+        <Stack spacing={1}>
+          <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+            {blocks.allInvites && <Chip size="small" color="error" label={t('points.allStopped')} />}
+            {selection?.type !== 'inviter' && (
+              <Button
+                size="small"
+                sx={{ ml: 'auto' }}
+                color={blocks.allInvites ? 'primary' : 'error'}
+                disabled={busy}
+                onClick={() => choose({ type: 'inviter', earnsPoints: blocks.allInvites })}
+              >
+                {blocks.allInvites ? t('points.resumeAll') : t('points.stopAll')}
+              </Button>
+            )}
+          </Stack>
+          {selection?.type === 'inviter' &&
+            form(
+              selection.earnsPoints ? t('points.resumeAll') : t('points.stopAll'),
+              selection.earnsPoints,
+              // Stale once a refetch shows the account already in the chosen state.
+              selection.earnsPoints !== blocks.allInvites,
+              selection.earnsPoints ? t('points.resumeAllHint') : t('points.stopAllHint'),
+            )}
+        </Stack>
       )}
       {monthChanged !== null && (
         <Alert severity="success" onClose={() => setMonthChanged(null)}>
@@ -202,8 +253,8 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
       {invites?.length === 0 && <Typography>{t('points.empty')}</Typography>}
       {invites &&
         groupByMonth(invites).map(([month, cohort]) => {
-          const anyVetoed = cohort.some((invite) => invite.vetoed);
-          const allVetoed = cohort.every((invite) => invite.vetoed);
+          const monthBlocked = blocks?.months.includes(month) ?? false;
+          const anyVetoed = monthBlocked || cohort.some((invite) => invite.vetoed);
           const label = monthLabel(month);
           const points = cohort.reduce((total, invite) => total + invite.livePoints, 0);
           const monthSelection = selection?.type === 'month' && selection.month === month ? selection : null;
@@ -211,7 +262,7 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
             <Button
               size="small"
               color={earnsPoints ? 'primary' : 'error'}
-              disabled={pending || isFetching}
+              disabled={busy || !blocks}
               onClick={() => choose({ type: 'month', month, earnsPoints })}
             >
               {earnsPoints ? t('points.restoreMonth') : t('points.vetoMonth')}
@@ -223,9 +274,10 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
                 <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700 }}>
                   {t('points.month', { month: label, count: cohort.length, points })}
                 </Typography>
+                {monthBlocked && <Chip size="small" color="error" label={t('points.monthVetoed')} />}
                 {!monthSelection && (
                   <Stack direction="row" spacing={1} sx={{ ml: 'auto' }}>
-                    {!allVetoed && monthButton(false)}
+                    {!monthBlocked && monthButton(false)}
                     {anyVetoed && monthButton(true)}
                   </Stack>
                 )}
@@ -235,15 +287,8 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
                   monthSelection.earnsPoints ? t('points.restoreMonth') : t('points.vetoMonth'),
                   monthSelection.earnsPoints,
                   // Stale once a refetch leaves nothing for the chosen action to change.
-                  monthSelection.earnsPoints ? !anyVetoed : allVetoed,
-                  [
-                    t('points.monthHint', { month: label }),
-                    !monthSelection.earnsPoints && monthStillOpen(month, Date.now())
-                      ? t('points.monthOpenHint', { month: label })
-                      : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' '),
+                  monthSelection.earnsPoints ? !anyVetoed : monthBlocked,
+                  t('points.monthHint', { month: label }),
                 )}
               {cohort.map((invite) => {
                 const selected = selection?.type === 'invite' && selection.referredUserId === invite.referredUserId;
@@ -252,7 +297,7 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
                     key={invite.referredUserId}
                     token={token}
                     invite={invite}
-                    busy={pending || isFetching}
+                    busy={busy}
                     selected={selected}
                     select={() =>
                       choose({ type: 'invite', referredUserId: invite.referredUserId, earnsPoints: invite.vetoed })
@@ -372,64 +417,6 @@ function InviteHistory({ token, referredUserId }: { token: string; referredUserI
           </Typography>
         </li>
       ))}
-    </Stack>
-  );
-}
-
-function ReasonForm({
-  reason,
-  setReason,
-  hint,
-  failed,
-  pending,
-  disabled,
-  confirmLabel,
-  earnsPoints,
-  cancel,
-  confirm,
-}: {
-  reason: string;
-  setReason: (reason: string) => void;
-  hint?: string;
-  failed: boolean;
-  pending: boolean;
-  disabled: boolean;
-  confirmLabel: string;
-  earnsPoints: boolean;
-  cancel: () => void;
-  confirm: () => void;
-}) {
-  const { t } = useTranslation('referralAdmin');
-  return (
-    <Stack spacing={1}>
-      {hint && (
-        <Typography variant="body2" color="text.secondary">
-          {hint}
-        </Typography>
-      )}
-      <TextField
-        required
-        label={t('audit.reason')}
-        size="small"
-        value={reason}
-        disabled={pending}
-        slotProps={{ htmlInput: { maxLength: 500 } }}
-        onChange={(event) => setReason(event.target.value)}
-      />
-      {failed && <Alert severity="error">{t('saveFailed')}</Alert>}
-      <Stack direction="row" spacing={1}>
-        <Button onClick={cancel} disabled={pending}>
-          {t('cancel')}
-        </Button>
-        <Button
-          variant="outlined"
-          color={earnsPoints ? 'primary' : 'error'}
-          disabled={!reason.trim() || pending || disabled}
-          onClick={confirm}
-        >
-          {confirmLabel}
-        </Button>
-      </Stack>
     </Stack>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { diffRows } from '../diff';
 import { earnerBucketKey, sortRows } from '../planners/facts';
 import { planReferralRows, rankReferralCohort } from '../planners/referral';
+import { REFERRAL_INVITER_BLOCK_SOURCE_ID, referralCohortBlockSourceId } from '../referral-blocks';
 import type { ReferralKind } from '../kinds';
 import type { ContributionOverride, ReferralFact } from '../types';
 import { daysAfter, minutesAfter, NOON, pointsOf, referral, rowsOf } from './fixtures';
@@ -161,6 +162,32 @@ describe('removals free a position', () => {
   it('an activation veto also takes the retention row', () => {
     const rows = plan([referral({ retained: true })], LATE_CUTOFF, [veto('community_referral_activation', 'invitee')]);
     expect(rows).toEqual([]);
+  });
+
+  it('a month block covers every invite of that month, including one it never named, and frees no position', () => {
+    const june = cohort([ACTIVE, ACTIVE, ACTIVE, ACTIVE]);
+    const july = referral({ referredUserId: 'july', signedUpAt: daysAfter(NOON, 30), activated: true });
+    const rows = plan([...june, july], LATE_CUTOFF, [
+      veto('community_referral_activation', referralCohortBlockSourceId('2026-06')),
+    ]);
+    expect(rows.map((row) => [row.sourceId, row.points])).toEqual([['july', 10]]);
+  });
+
+  it("an inviter block covers every invite of every month; another inviter's block changes nothing", () => {
+    const invites = [
+      ...cohort([RETAINED, ACTIVE]),
+      referral({ referredUserId: 'july', signedUpAt: daysAfter(NOON, 30) }),
+    ];
+    const block = veto('community_referral_activation', REFERRAL_INVITER_BLOCK_SOURCE_ID);
+    expect(plan(invites, LATE_CUTOFF, [block])).toEqual([]);
+    expect(plan(invites, LATE_CUTOFF, [{ ...block, userId: 'other' }])).toEqual(plan(invites));
+  });
+
+  it('a block filed under the retention kind is not a block', () => {
+    const rows = plan(cohort([ACTIVE]), LATE_CUTOFF, [
+      veto('community_referral_retention', REFERRAL_INVITER_BLOCK_SOURCE_ID),
+    ]);
+    expect(rows).toHaveLength(1);
   });
 });
 
