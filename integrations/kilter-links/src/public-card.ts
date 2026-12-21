@@ -38,12 +38,18 @@ export function publicPath(url: URL): string | undefined {
     return path + (query.size ? '?' + query : '');
   }
   if (
-    /^\/(playlists|session)\/[A-Za-z0-9-]{1,100}$/.test(path) ||
+    /^\/(playlists|join|session)\/[A-Za-z0-9-]{1,100}$/.test(path) ||
     /^\/profile\/[\w-]{1,100}$/.test(path) ||
     /^\/(gym|b)\/[a-z0-9-]{1,120}$/.test(path) ||
     /^\/b\/[a-z0-9-]{1,120}\/-?\d{1,2}\/list$/.test(path)
   ) {
     return path;
+  }
+  if (path.startsWith('/session/')) {
+    const id = decodeURIComponent(path.slice(9));
+    if (/^daily:(?:[\w-]{1,100}:\d{4}-\d\d-\d\d|board:[\w-]{1,100}:[\w-]{1,100})$/.test(id)) {
+      return '/session/' + id;
+    }
   }
   if (path.startsWith('/setter/')) {
     const name = decodeURIComponent(path.slice(8));

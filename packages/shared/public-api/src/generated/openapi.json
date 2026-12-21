@@ -7925,7 +7925,7 @@
     "/v1/previews/share": {
       "get": {
         "security": [],
-        "description": "Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned profile recap, session recap, gym or board. Private and link-only content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.",
+        "description": "Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned monthly recap, session recap, public session invitation, public daily activity, gym or board. The session, activity and board must be visible without the link. Signed and unlisted content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.",
         "operationId": "getPublicSharePreview",
         "summary": "Preview a public Boardsesh link",
         "parameters": [
@@ -8152,7 +8152,7 @@
     "/v1/previews/share.jpg": {
       "get": {
         "security": [],
-        "description": "Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned profile recap, session recap, gym or board. Private and link-only content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.",
+        "description": "Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned monthly recap, session recap, public session invitation, public daily activity, gym or board. The session, activity and board must be visible without the link. Signed and unlisted content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.",
         "operationId": "getPublicSharePreviewImage",
         "summary": "Show a public Boardsesh smartlink graphic",
         "parameters": [

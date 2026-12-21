@@ -255,11 +255,11 @@ describe('public smartlink previews', () => {
     },
   );
   it.each([
-    '?path=/join/abc',
+    '?path=/join/abc%3Finvite%3Dsecret',
     '?path=/profile/a&path=/profile/b',
     '?path=/b/wall%3Finvite%3Dsecret',
     '?path=https://other.example/profile/a',
-    '?path=/session/daily:abc:2026-01-01',
+    '?path=/session/daily:abc:2026-02-31',
   ])('rejects %s before opening the runtime', async (query) => {
     const loadRuntime = vi.fn();
     expect((await get(endpoint + query, { loadRuntime })).status).toBe(400);

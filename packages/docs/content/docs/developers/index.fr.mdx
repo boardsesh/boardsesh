@@ -32,7 +32,7 @@ La [réponse JSON](/fr/api/partner/operations/get-v1-previews-kilter) indique le
 
 <CodeSample id="kilterPreview" title={"Voir un bloc Kilter partagé"} />
 
-Pour les autres cartes publiques, envoie le chemin encodé à [l’API des aperçus](/fr/api/partner/operations/get-v1-previews-share). Elle accepte les blocs, listes, ouvreurs, profils, bilans mensuels et de séance, salles et pans. Utilise `image` pour le JPEG. La limite est commune à tous les aperçus. Exclus les invitations et les liens signés.
+Pour les autres cartes publiques, envoie le chemin encodé à [l’API des aperçus](/fr/api/partner/operations/get-v1-previews-share). Elle accepte les blocs, listes, ouvreurs, profils, bilans mensuels et de séance, salles et pans. Utilise `image` pour le JPEG. La limite est commune à tous les aperçus. Les invitations publiques aux séances et les activités quotidiennes publiques sont acceptées. Les accès par lien uniquement, les jetons d’invitation et les liens signés sont exclus.
 
 `GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
 

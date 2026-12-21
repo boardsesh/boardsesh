@@ -24,6 +24,16 @@ beforeEach(() => {
 });
 
 describe('public previews reauthorize through the backend', () => {
+  it.each(['daily:owner:2026-09-10', 'daily:board:wall:tick'])('skips the live roster for %s', async (sessionId) => {
+    execute.mockResolvedValueOnce({
+      sessionDetail: { participants: [], boardTypes: [], totalSends: 1, gradeDistribution: [], ticks: [] },
+    });
+    expect(await getSessionOgSummary(sessionId)).toMatchObject({ found: true, totalSends: 1, isLive: false });
+    expect(execute).toHaveBeenCalledWith(expect.stringContaining('session(sessionId: $sessionId) @skip(if: $daily)'), {
+      sessionId,
+      daily: true,
+    });
+  });
   it('never fetches activity for a private profile', async () => {
     webProfile.mockResolvedValue({ displayName: 'Private climber', avatarUrl: '/avatar', isPrivate: true });
     expect(await getProfileOgSummary('owner')).toBeNull();

@@ -122,6 +122,9 @@ describe('Reddit delivery', () => {
     '/profile/climber_1/recap/2026-08?tz=Europe%2FBerlin&board=kilter',
     '/gym/downtown',
     '/b/home',
+    '/join/123',
+    '/session/daily:abc:2026-01-01',
+    '/session/daily:board:abc:def',
     '/b/play/35/list',
     '/profile/play/recap/2026-08',
     '/b/home/35/list',
@@ -145,11 +148,11 @@ describe('Reddit delivery', () => {
   });
   it.each([
     '/profile/a/recap/2025',
-    '/join/123',
+    '/join/123?invite=secret',
     '/setter/%zz',
     '/setter/a%2Fb',
     '/b/home?wall=x',
-    '/session/daily:abc:2026-01-01',
+    '/session/daily:abc:2026-01-01?wall=secret',
     '/playlists/a?invite=abc',
     '/profile/u/recap/2026-08?tz=UTC&exp=123&sig=abc',
     '/settings',

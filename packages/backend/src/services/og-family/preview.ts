@@ -1,3 +1,5 @@
+import { getResourcePrivacy } from '../privacy';
+import { readDailyCard } from './preview-daily';
 import { getPublicShareTarget } from '../public-share-target';
 
 import {
@@ -6,7 +8,13 @@ import {
   renderOgFamilyArt,
   RenderQueueSaturatedError,
 } from '../board-render';
-import { loadPlaylistCard, loadProfileCard, loadSessionRecapCard, loadSetterCard } from './load-cards';
+import {
+  loadSessionJoinCard,
+  loadPlaylistCard,
+  loadProfileCard,
+  loadSessionRecapCard,
+  loadSetterCard,
+} from './load-cards';
 import { loadBoardPlaceCard, loadGymPlaceCard } from './load-place-cards';
 import { loadProfileRecapCard } from './load-profile-recap';
 import { OgFamilyNotFoundError } from './run-document';
@@ -56,7 +64,10 @@ function family(surface: string, card: LoadedOgFamilyCard | null, publicName?: s
   };
 }
 
-async function load(target: PreviewTarget, playlistName?: string): Promise<Card | null> {
+async function load(
+  target: Exclude<PreviewTarget, { kind: 'join' | 'daily' }>,
+  playlistName?: string,
+): Promise<Card | null> {
   switch (target.kind) {
     case 'profile-recap':
       return family('profile-recap', await loadProfileRecapCard(target.request, font));
@@ -78,21 +89,40 @@ async function load(target: PreviewTarget, playlistName?: string): Promise<Card 
   }
 }
 
+async function loadListed(target: PreviewTarget): Promise<Card | null> {
+  if (target.kind === 'daily') {
+    return readDailyCard(target);
+  }
+  if (target.kind === 'join') {
+    // The session resolver allows link holders. Require the effective public
+    // audience independently before loading either a live card or its recap.
+    if ((await getResourcePrivacy('session', target.id))?.audience !== 'public') {
+      return null;
+    }
+    const invite = await loadSessionJoinCard(target.id, font);
+    if (invite) {
+      return family('session-join', invite);
+    }
+    target = { kind: 'session', id: target.id };
+  }
+  // Require the same public listing as issuance of a public short code, on
+  // every JSON and JPEG read. Link-only access never qualifies. A recap
+  // additionally needs a public profile and an unsigned, anonymous card.
+  if (target.kind === 'profile-recap' && target.request.signedByOwner) {
+    return null;
+  }
+  const listed = await getPublicShareTarget(
+    target.kind === 'profile-recap' ? { kind: 'profile', id: target.request.userId } : target,
+  );
+  if (!listed) {
+    return null;
+  }
+  return load(target.kind === 'profile-recap' ? target : listed.target, listed.playlistName);
+}
+
 export async function readSharePreview(target: PreviewTarget, path: string, images: boolean) {
   try {
-    // Require the same public listing as issuance of a public short code, on
-    // every JSON and JPEG read. Link-only access never qualifies. A recap
-    // additionally needs a public profile and an unsigned, anonymous card.
-    if (target.kind === 'profile-recap' && target.request.signedByOwner) {
-      return null;
-    }
-    const listed = await getPublicShareTarget(
-      target.kind === 'profile-recap' ? { kind: 'profile', id: target.request.userId } : target,
-    );
-    if (!listed) {
-      return null;
-    }
-    const card = await load(target.kind === 'profile-recap' ? target : listed.target, listed.playlistName);
+    const card = await loadListed(target);
     if (!card) {
       return null;
     }

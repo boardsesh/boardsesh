@@ -11,7 +11,7 @@ vp exec vitest run --reporter=agent
 node src/preview.ts 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=e5de1310-b226-42f8-a2e0-96c32454f2f4'
 ```
 
-Replay a public playlist or setter link too. Verify that `/v1/previews/share?path=%2Fsetter%2FMatthiashas` returns a matching public graphic and that signed or invitation links are skipped.
+Replay a public playlist or setter link too. Verify that `/v1/previews/share?path=%2Fsetter%2FMatthiashas` returns a matching public graphic and that signed or unlisted links are skipped. Check a public invitation and a daily activity card, then confirm an unlisted session and a private tick both return 404.
 
 The preview reads public Boardsesh data without using Reddit credentials. Pass a Boardsesh Kilter `/view/` URL to see the image-only payload. Original and Homewall links accept compact and dashed UUIDs. The app never fetches a user-supplied URL. The [public preview API](../integrations/partner-api.md#public-kilter-link-previews) returns Open Graph metadata at the shared angle, even when the webpage uses a different canonical angle.
 

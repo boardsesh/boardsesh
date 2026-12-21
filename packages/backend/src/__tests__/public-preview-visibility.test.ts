@@ -12,8 +12,8 @@ vi.mock('../services/og-family/preview-climb', () => ({}));
 describe('Only publicly listed smartlinks', () => {
   it.each([
     '/profile/play/recap/2025',
-    '/join/private',
-    '/session/daily:someone:2026-01-01',
+    '/join/private?invite=secret',
+    '/session/daily:someone:2026-02-31',
     '/profile/a/recap/2026-09?tz=UTC&exp=12&sig=123',
     '/profile/a?invite=secret',
     '/b/gym?wall=x',

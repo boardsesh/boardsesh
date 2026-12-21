@@ -32,7 +32,7 @@ The [JSON response](/en/api/partner/operations/get-v1-previews-kilter) includes 
 
 <CodeSample id="kilterPreview" title={"Preview a shared Kilter climb"} />
 
-For other public Boardsesh cards, pass the encoded page path to [the smartlink API](/en/api/partner/operations/get-v1-previews-share). It supports climbs, playlists, setters, profiles, monthly recaps, session recaps, gyms and boards. Use the returned `image` for the JPEG. All preview requests share the same limit. Omit invitations and signed links.
+For other public Boardsesh cards, pass the encoded page path to [the smartlink API](/en/api/partner/operations/get-v1-previews-share). It supports climbs, playlists, setters, profiles, monthly recaps, session recaps, gyms and boards. Use the returned `image` for the JPEG. All preview requests share the same limit. Public session invitations and daily activity also qualify. Link-only access, invitation tokens and signed links never qualify.
 
 `GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
 

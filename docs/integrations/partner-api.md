@@ -44,7 +44,7 @@ GET /v1/previews/share?path=%2Fsetter%2FMatthiashas
 GET /v1/previews/share.jpg?path=%2Fsetter%2FMatthiashas
 ```
 
-Supported public paths include catalogue and spray climbs, playlists, profiles, setters, unsigned monthly profile recaps, session recaps, gyms, boards and spray walls. Use only `tz` and optional `board` on a monthly recap. Never include origins, tracking data, invites, signatures or other access parameters. Daily feed groups and join links are excluded. Both routes recheck public visibility. Skip a 400 or 404 and do not reuse cached images after access changes.
+Supported public paths include catalogue and spray climbs, playlists, profiles, setters, unsigned monthly profile recaps, session recaps, gyms, boards and spray walls. Use only `tz` and optional `board` on a monthly recap. Never include origins, tracking data, invitation tokens, signatures or other access parameters. A plain `/join/{sessionId}` needs an explicitly public session. An ended public session may show a public recap. Personal `/session/daily:{userId}:{YYYY-MM-DD}` and board `/session/daily:board:{boardUuid}:{tickUuid}` paths require public activity. A board group also requires a publicly listed board and a visible tick on that board. The daily graphic uses the existing anonymous web renderer and is converted from PNG to JPEG. Possession of a URL grants no access. Both routes recheck public visibility. Skip a 400 or 404 and do not reuse cached images after access changes.
 
 ## Public Kilter link previews
 

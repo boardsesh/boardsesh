@@ -4,7 +4,7 @@ Boardsesh Links is an optional Reddit app operated by Marco de Jongh of Boardses
 
 ## Sharing a link
 
-Share only links you are comfortable discussing in the community. A public Boardsesh link can generate an image reply showing a climb, playlist, setter, climber, monthly recap, session recap, gym or board. A Kilter portal post can also receive a link to Boardsesh. Images can include public names, photos and activity. Making an item private later stops new previews but does not remove existing Reddit copies. The audience depends on the community's visibility. Follow Reddit's rules and the community's rules. Do not use the app to spam threads, harass people or collect a catalogue in bulk.
+Share only links you are comfortable discussing in the community. A public Boardsesh link can generate an image reply showing a climb, playlist, setter, climber, monthly recap, public session invitation, daily activity, session recap, gym or board. A Kilter portal post can also receive a link to Boardsesh. Images can include public names, photos and activity. Making an item private later stops new previews but does not remove existing Reddit copies. The audience depends on the community's visibility. Follow Reddit's rules and the community's rules. Do not use the app to spam threads, harass people or collect a catalogue in bulk.
 
 Include `[no bot]` in your original post or comment to skip a preview. Moderators can disable replies, turn off diagrams or remove an existing reply. Editing or deleting your link after a reply appears does not automatically remove that reply.
 

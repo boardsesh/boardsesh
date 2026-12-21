@@ -430,7 +430,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     method: 'get' as const,
     security: [],
     description:
-      'Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned profile recap, session recap, gym or board. Private and link-only content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.',
+      'Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned monthly recap, session recap, public session invitation, public daily activity, gym or board. The session, activity and board must be visible without the link. Signed and unlisted content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.',
     request: { query: PublicShareQuerySchema },
   };
   registry.registerPath({
