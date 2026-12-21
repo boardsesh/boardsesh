@@ -9,12 +9,18 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./comp-fixtures": {
+      "types": "./src/comp-screen/fixtures/index.ts",
+      "import": "./src/comp-screen/fixtures/index.ts",
+      "default": "./src/comp-screen/fixtures/index.ts"
     }
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@boardsesh/comp-scoring": "workspace:*",
     "zod": "^4.4.3"
   },
   "devDependencies": {

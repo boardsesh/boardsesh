@@ -1816,6 +1816,9 @@ importers:
 
   packages/shared/kiosk:
     dependencies:
+      '@boardsesh/comp-scoring':
+        specifier: workspace:*
+        version: link:../comp-scoring
       zod:
         specifier: ^4.4.3
         version: 4.4.3

@@ -63,7 +63,7 @@ describe('kiosk editor appearance', () => {
     expect(controls.execute).toHaveBeenCalledWith({
       input: {
         kioskUuid: kiosk.uuid,
-        layout: { version: 1, boards: [], leaderboard: null, showInstallQr: false, theme: 'light' },
+        layout: { version: 1, boards: [], leaderboard: null, showInstallQr: false, theme: 'light', hideComps: false },
       },
     });
     await waitFor(() => expect(onDirtyChange).toHaveBeenLastCalledWith(false));
