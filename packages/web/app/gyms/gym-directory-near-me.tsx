@@ -32,6 +32,7 @@ import SelectedCheck from '@/app/components/ui/selected-check';
 import GymDirectorySearchForm, { type GymDirectorySearchFormProps } from './gym-directory-search-form';
 import { buildDirectoryHref, type DirectoryFacet, type DirectoryQuery } from './directory-facets';
 import { numberFormatFor } from './directory-card-model';
+import { radiusLabel, useDistanceUnits } from './distance-copy';
 import GymDirectoryCard from './gym-directory-card';
 import GymDirectoryMap from './gym-directory-map';
 import {
@@ -39,7 +40,6 @@ import {
   NEAR_ME_RADIUS_OPTIONS_KM,
   NEAR_ME_RESULT_LIMIT,
   nearMeFallbackReason,
-  pinCoverage,
   roundCoordinate,
   toMapPins,
   type MapPin,
@@ -78,8 +78,6 @@ type GymDirectoryNearMeProps = {
   locale: Locale;
   /** Pins for the server-rendered page, so browse mode has a populated map. */
   browsePins: MapPin[];
-  browsePinnedCount: number;
-  browseShownCount: number;
   /** The server-rendered results block: heading, card grid, pagination. */
   children: React.ReactNode;
   /** Claim mode (`?claim=1`): near-me cards carry Claim this gym too. */
@@ -123,12 +121,11 @@ export default function GymDirectoryNearMe({
   searchQuery,
   locale,
   browsePins,
-  browsePinnedCount,
-  browseShownCount,
   children,
   claim,
 }: GymDirectoryNearMeProps) {
   const { t } = useTranslation('gyms');
+  const units = useDistanceUnits(locale);
 
   // Called with NO argument. `useGeolocation(options)` lists `options` in a
   // `useCallback` dependency array, so an inline object literal rebuilds the
@@ -245,11 +242,8 @@ export default function GymDirectoryNearMe({
     [showingNearMeResults, nearMeData, visibilityFlags],
   );
   const nearMePins = useMemo(() => toMapPins(nearMeGyms), [nearMeGyms]);
-  const nearMeCoverage = useMemo(() => pinCoverage(nearMeGyms), [nearMeGyms]);
 
   const pins = showingNearMeResults ? nearMePins : browsePins;
-  const pinnedCount = showingNearMeResults ? nearMeCoverage.pinned : browsePinnedCount;
-  const shownCount = showingNearMeResults ? nearMeCoverage.total : browseShownCount;
 
   const origin = showingNearMeResults && latitude !== null && longitude !== null ? { latitude, longitude } : null;
 
@@ -403,44 +397,48 @@ export default function GymDirectoryNearMe({
           {renderClearLocationAction()}
 
           {/* Wraps, so the label can sit above the group when a translated
-              label and the selected button's check do not fit one row. */}
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
-            <Typography variant="body2" color="text.secondary" id="gym-near-me-radius-label">
-              {t('nearMe.radiusLabel')}
-            </Typography>
-            <ToggleButtonGroup
-              exclusive
-              size="small"
-              value={activeRadiusKm}
-              onChange={selectedArea ? undefined : handleRadiusChange}
-              aria-labelledby="gym-near-me-radius-label"
-            >
-              {NEAR_ME_RADIUS_OPTIONS_KM.map((option) => (
-                <ToggleButton
-                  key={option}
-                  value={option}
-                  // With a place picked the buttons are links, so the selected one
-                  // is aria-current and none carries ToggleButton's aria-pressed
-                  // (which only a button may carry).
-                  {...(selectedArea
-                    ? {
-                        component: LocaleLink,
-                        href: buildDirectoryHref(selectedArea.facet, { ...selectedArea.query, radiusKm: option }, 1),
-                        'aria-pressed': undefined,
-                        'aria-current': option === activeRadiusKm ? ('true' as const) : undefined,
-                      }
-                    : {})}
-                  // The theme draws both states (grey edge at rest, the tonal
-                  // container when selected); the check is the selected state's
-                  // non-colour cue.
-                  sx={{ minHeight: 44, fontSize: 14, gap: 0.5 }}
-                >
-                  {option === activeRadiusKm && <SelectedCheck />}
-                  {radiusOptionLabel(t, option)}
-                </ToggleButton>
-              ))}
-            </ToggleButtonGroup>
-          </Box>
+              label and the selected button's check do not fit one row. Only
+              while near me or a picked place is driving the list: in browse
+              mode the radius changes nothing. */}
+          {(nearMeOn || selectedArea) && (
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+              <Typography variant="body2" color="text.secondary" id="gym-near-me-radius-label">
+                {t('nearMe.radiusLabel')}
+              </Typography>
+              <ToggleButtonGroup
+                exclusive
+                size="small"
+                value={activeRadiusKm}
+                onChange={selectedArea ? undefined : handleRadiusChange}
+                aria-labelledby="gym-near-me-radius-label"
+              >
+                {NEAR_ME_RADIUS_OPTIONS_KM.map((option) => (
+                  <ToggleButton
+                    key={option}
+                    value={option}
+                    // With a place picked the buttons are links, so the selected one
+                    // is aria-current and none carries ToggleButton's aria-pressed
+                    // (which only a button may carry).
+                    {...(selectedArea
+                      ? {
+                          component: LocaleLink,
+                          href: buildDirectoryHref(selectedArea.facet, { ...selectedArea.query, radiusKm: option }, 1),
+                          'aria-pressed': undefined,
+                          'aria-current': option === activeRadiusKm ? ('true' as const) : undefined,
+                        }
+                      : {})}
+                    // The theme draws both states (grey edge at rest, the tonal
+                    // container when selected); the check is the selected state's
+                    // non-colour cue.
+                    sx={{ minHeight: 44, fontSize: 14, gap: 0.5 }}
+                  >
+                    {option === activeRadiusKm && <SelectedCheck />}
+                    {radiusLabel(t, option, units, locale)}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Box>
+          )}
 
           {/* The list keeps showing the full catalog until the near-me results
               land, so the in-flight feedback belongs here, next to the control
@@ -474,13 +472,8 @@ export default function GymDirectoryNearMe({
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
             {t('places.area', {
               place: selectedArea.query.place ?? t('places.selectedArea'),
-              radius: selectedArea.query.radiusKm ?? 50,
+              radius: radiusLabel(t, selectedArea.query.radiusKm ?? 50, units, locale),
             })}
-          </Typography>
-        )}
-        {(showingNearMeResults || selectedArea) && (
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, maxWidth: '68ch' }}>
-            {selectedArea ? t('places.pinlessNotice') : t('nearMe.pinlessNotice')}
           </Typography>
         )}
       </Box>
@@ -532,7 +525,7 @@ export default function GymDirectoryNearMe({
               [WIDE_LAYOUT]: { display: 'block' },
             }}
           >
-            <GymDirectoryMap pins={pins} pinnedCount={pinnedCount} shownCount={shownCount} locale={locale} />
+            <GymDirectoryMap pins={pins} locale={locale} />
           </Box>
         </Box>
       </Box>
@@ -541,26 +534,6 @@ export default function GymDirectoryNearMe({
 }
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
-
-/**
- * Radius labels as LITERAL `t()` call sites.
- *
- * `t(\`nearMe.radius.${km}\`)` reads better and is a hard lint failure: the
- * orphan checker cannot follow a computed key, so those four strings would look
- * unused and get deleted from the catalogs by the next cleanup pass.
- */
-function radiusOptionLabel(t: TranslateFn, km: NearMeRadiusKm): string {
-  switch (km) {
-    case 10:
-      return t('nearMe.radius.10');
-    case 25:
-      return t('nearMe.radius.25');
-    case 50:
-      return t('nearMe.radius.50');
-    case 100:
-      return t('nearMe.radius.100');
-  }
-}
 
 function fallbackBody(t: TranslateFn, reason: 'unsupported' | 'denied' | 'unavailable'): string {
   switch (reason) {
@@ -585,6 +558,7 @@ type NearMeResultsProps = {
 
 function NearMeResults({ gyms, totalCount, origin, radiusKm, locale, claim }: NearMeResultsProps) {
   const { t } = useTranslation('gyms');
+  const units = useDistanceUnits(locale);
   const formatNumber = numberFormatFor(locale);
   // The request is capped at the backend's 50 and near-me has no pagination, so
   // at 100 km around a dense metro the list is a truncation. Saying "50 gyms
@@ -604,12 +578,12 @@ function NearMeResults({ gyms, totalCount, origin, radiusKm, locale, claim }: Ne
               count: totalCount,
               shown: formatNumber.format(gyms.length),
               formattedCount: formatNumber.format(totalCount),
-              radius: radiusKm,
+              radius: radiusLabel(t, radiusKm, units, locale),
             })
           : t('nearMe.resultsHeading', {
               count: gyms.length,
               formattedCount: formatNumber.format(gyms.length),
-              radius: radiusKm,
+              radius: radiusLabel(t, radiusKm, units, locale),
             })}
       </Typography>
 

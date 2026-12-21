@@ -192,7 +192,10 @@ export default function GymPlaceSearch({
               autoFocus={focusSearch}
               inputRef={searchInput}
               name={selectedPlace ? undefined : 'q'}
-              type="search"
+              // Not type="search": its native cancel button doubled the
+              // Autocomplete clear icon. The hints keep the search keyboard.
+              type="text"
+              inputProps={{ ...params.inputProps, inputMode: 'search', enterKeyHint: 'search' }}
               size="small"
               label={directory?.searchLabel ?? t('search.label')}
               placeholder={directory?.searchPlaceholder ?? t('search.placeholder')}

@@ -93,11 +93,6 @@ export function toMapPins(gyms: readonly GymDirectoryCard[]): MapPin[] {
   return pins;
 }
 
-/** How many of the gyms on screen have a pin — the pill's two numbers. */
-export function pinCoverage(gyms: readonly GymDirectoryCard[]): { pinned: number; total: number } {
-  return { pinned: toMapPins(gyms).length, total: gyms.length };
-}
-
 /**
  * Above this many pins, buckets replace individual markers.
  *

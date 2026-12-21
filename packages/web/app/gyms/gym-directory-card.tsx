@@ -18,15 +18,8 @@ import LocaleLink from '@/app/components/i18n/locale-link';
 import type { Locale } from '@/app/lib/i18n/config';
 import { trackGymFunnelEvent } from '@/app/lib/gym-funnel-analytics';
 import { themeTokens } from '@/app/theme/theme-config';
-import {
-  boardChips,
-  cardClaimHref,
-  cardListingState,
-  cardLocation,
-  distanceChipKm,
-  numberFormatFor,
-  roundDistanceKm,
-} from './directory-card-model';
+import { boardChips, cardClaimHref, cardListingState, cardLocation, distanceChipKm } from './directory-card-model';
+import { distanceLabel, useDistanceUnits } from './distance-copy';
 import styles from './gym-directory-card.module.css';
 
 type GymDirectoryCardProps = {
@@ -67,10 +60,13 @@ type GymDirectoryCardProps = {
  */
 export default function GymDirectoryCard({ gym, origin, locale, claim }: GymDirectoryCardProps) {
   const { t } = useTranslation('gyms');
-  // Shared across the 24 cards on the page rather than constructed per card.
-  const formatNumber = numberFormatFor(locale);
+  const units = useDistanceUnits(locale);
   const location = cardLocation(gym, origin);
   const distanceKm = distanceChipKm(gym, origin, location);
+  const awayLabel = (km: number) => {
+    const distance = distanceLabel(t, km, units, locale);
+    return distance === null ? null : t('card.distance', { distance });
+  };
   const chips = boardChips(gym.boardSummaries);
   const listingState = cardListingState(gym);
   const isRunByGym = listingState === 'RUN_BY_GYM';
@@ -135,9 +131,7 @@ export default function GymDirectoryCard({ gym, origin, locale, claim }: GymDire
         <Box className={styles.location}>
           <LocationOnOutlined sx={{ fontSize: themeTokens.typography.fontSize.base, color: 'var(--neutral-500)' }} />
           <Typography variant="body2" color="text.secondary">
-            {location.kind === 'address'
-              ? location.address
-              : t('card.distance', { distance: formatNumber.format(roundDistanceKm(location.km)) })}
+            {location.kind === 'address' ? location.address : awayLabel(location.km)}
           </Typography>
         </Box>
       )}
@@ -149,7 +143,7 @@ export default function GymDirectoryCard({ gym, origin, locale, claim }: GymDire
         <Box className={styles.location}>
           <NearMeOutlined sx={{ fontSize: themeTokens.typography.fontSize.base, color: 'var(--neutral-500)' }} />
           <Typography variant="body2" color="text.secondary">
-            {t('card.distance', { distance: formatNumber.format(roundDistanceKm(distanceKm)) })}
+            {awayLabel(distanceKm)}
           </Typography>
         </Box>
       )}
