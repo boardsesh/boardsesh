@@ -685,7 +685,7 @@
       "retry": "Riprova",
       "loadFailed": "Impossibile caricare le palestre",
       "loadFailedDetail": "Controlla la connessione e riprova.",
-      "truncated": "Ecco le {{shown}} palestre più vicine su {{total}}. Ingrandisci per vedere le altre.",
+      "truncated": "Ecco le {{shown}} palestre più vicine su {{total}}. Sposta la mappa per vederne altre.",
       "distance": {
         "m": "{{value}} m",
         "km": "{{value}} km",
