@@ -99,6 +99,7 @@ ENV CATALOG_MANIFEST_URL=${CATALOG_MANIFEST_URL}
 # packages/shared-schema below. All paths here are repo-root-relative.
 
 COPY packages/db/docker/legacy-aurora-schema-stub.sql \
+     packages/db/docker/verify-snapshot-seed.sql \
      packages/db/docker/bootstrap-pg18-development-roles.sql \
      /db/
 COPY packages/db/docker/apply-drizzle-migrations.sh \
@@ -123,6 +124,7 @@ COPY packages/db/tsconfig.json /app/tsconfig.json
 # Loaded at runtime, so copied in below:
 #   @boardsesh/shared-schema    the climb-characteristics helper + BoardName
 #   @boardsesh/sync-runtime     the fa_at range guard (issue #3536)
+#   @boardsesh/offline-sync     snapshot parser, columns and withdrawal rules
 #   @boardsesh/board-constants  convertLitUpHoldsStringToMap, which the snapshot
 #                               loader derives board_climb_holds with
 #
@@ -138,11 +140,12 @@ COPY packages/db/tsconfig.json /app/tsconfig.json
 #   @boardsesh/session-inference  the inferred-session algorithm, run only by tick writers
 #   sharp                       native; only the cell-set generator uses it
 RUN cd /app && \
-    sed -i -e '/"@boardsesh\/shared-schema"/d' -e '/"@boardsesh\/board-config"/d' -e '/"@boardsesh\/climb-filters"/d' -e '/"@boardsesh\/board-constants"/d' -e '/"@boardsesh\/kiosk"/d' -e '/"@boardsesh\/playlist-generator"/d' -e '/"@boardsesh\/board-look"/d' -e '/"@boardsesh\/sync-runtime"/d' -e '/"@boardsesh\/auth-protocol"/d' -e '/"@boardsesh\/play-view"/d' -e '/"@boardsesh\/privacy"/d' -e '/"@boardsesh\/session-inference"/d' -e '/"sharp"/d' package.json && \
+    sed -i -e '/"@boardsesh\/shared-schema"/d' -e '/"@boardsesh\/board-config"/d' -e '/"@boardsesh\/climb-filters"/d' -e '/"@boardsesh\/board-constants"/d' -e '/"@boardsesh\/kiosk"/d' -e '/"@boardsesh\/playlist-generator"/d' -e '/"@boardsesh\/board-look"/d' -e '/"@boardsesh\/sync-runtime"/d' -e '/"@boardsesh\/offline-sync"/d' -e '/"@boardsesh\/auth-protocol"/d' -e '/"@boardsesh\/play-view"/d' -e '/"@boardsesh\/privacy"/d' -e '/"@boardsesh\/session-inference"/d' -e '/"sharp"/d' package.json && \
     npm install --global --no-fund --no-audit pnpm@11.22.0 && \
     pnpm install --ignore-workspace --ignore-scripts --no-frozen-lockfile
 COPY packages/shared-schema/ /app/node_modules/@boardsesh/shared-schema/
 COPY packages/sync-runtime/ /app/node_modules/@boardsesh/sync-runtime/
+COPY packages/shared/offline-sync/ /app/node_modules/@boardsesh/offline-sync/
 COPY packages/board-constants/ /app/node_modules/@boardsesh/board-constants/
 
 # Single RUN: start PG → migrate → load snapshots → seed → stop PG → clean
@@ -217,6 +220,9 @@ RUN set -e && \
     # ── Seed social data ─────────────────────────────────────────────── \
     echo ">>> Seeding social data..." && \
     DATABASE_URL=postgresql://postgres@localhost/main node --import tsx scripts/seed-social.ts && \
+    \
+    # Fail before publication if any seed step included a beta link. \
+    gosu postgres psql -X -v ON_ERROR_STOP=1 -h /var/run/postgresql -d main -f /db/verify-snapshot-seed.sql && \
     \
     # ── Compact and refresh planner statistics ───────────────────────── \
     # The seed scripts UPDATE stats rows in place; without this the image ships \

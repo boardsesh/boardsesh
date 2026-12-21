@@ -189,7 +189,7 @@ describe('complete snapshot verification', () => {
   it('still rejects a current published format-1 manifest', async () => {
     const setup = await fixture();
     setup.setManifest('board-snapshots/v1', { ...setup.manifest(setup.identity), formatVersion: 1 });
-    await expect(verifySnapshots(setup.options, setup.dependencies)).rejects.toThrow('invalid shared manifest');
+    await expect(verifySnapshots(setup.options, setup.dependencies)).rejects.toThrow('Unsupported layout manifest');
   });
 
   it.each([
@@ -280,6 +280,14 @@ describe('complete snapshot verification', () => {
     const { grades: _grades, ...missingGrades } = setup.gzip;
     setup.setManifest('board-snapshots/v1-gzip', setup.manifest(missingGrades));
     await expect(verifySnapshots(setup.options, setup.dependencies)).rejects.toThrow('missing expected grades');
+  });
+
+  it('rejects grades from another build before requesting either layout artifact for that prefix', async () => {
+    const setup = await fixture();
+    const grades = { ...setup.gzip.grades!, builtAt: '2026-10-01T23:59:59Z' };
+    setup.setManifest('board-snapshots/v1-gzip', setup.manifest({ ...setup.gzip, grades }));
+    await expect(verifySnapshots(setup.options, setup.dependencies)).rejects.toThrow('Grades and layout builds differ');
+    expect(setup.publicGet.mock.calls.map(([url]) => url)).not.toContain(setup.gzip.url);
   });
 
   it('rejects a valid object labeled as another layout', async () => {

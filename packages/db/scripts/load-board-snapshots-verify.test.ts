@@ -1,22 +1,37 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { artifactSelectSql, CATALOG_LOAD_ORDER, DEFERRED_CATALOG_TABLES } from './load-board-snapshots.js';
+import { CATALOG_SNAPSHOT_TABLES } from '../src/catalog-snapshot.js';
+import {
+  artifactSelectSql,
+  CATALOG_LOAD_ORDER,
+  DEFERRED_CATALOG_TABLES,
+  mapSqliteRows,
+  sqliteColumns,
+} from './load-board-snapshots.js';
 import { validateManifest, verifyArtifact } from './load-board-snapshots-verify.js';
 
 const scope = { kind: 'layout', boardType: 'kilter', layoutId: 8 } as const;
+const stats = { rowCount: 1, watermarkUpdatedAt: '2026-11-29T00:00:00Z', watermarkSyncSeq: '9007199254740993' };
 const artifact = {
   boardType: scope.boardType,
   layoutId: scope.layoutId,
   key: 'layout.db',
   url: 'https://example.test/layout.db',
   bytes: 1024,
+  uncompressedBytes: 2048,
+  contentEncoding: 'gzip',
   builtAt: '2026-11-30T00:00:00.000Z',
   schemaVersion: 16,
   privacyVersion: 1,
-  tables: { board_climbs: { rowCount: 1 }, board_climb_stats: { rowCount: 1 } },
+  tables: { board_climbs: stats, board_climb_stats: stats },
 };
-const grades = { ...artifact, key: 'grades.db', tables: { board_climb_grades: { rowCount: 1 } } };
+const grades = {
+  ...artifact,
+  key: 'grades.db',
+  url: 'https://example.test/grades.db',
+  tables: { board_climb_grades: stats },
+};
 const manifest = { formatVersion: 2, generatedAt: artifact.builtAt, entries: [{ ...artifact, grades }] };
 
 void describe('dev database snapshot manifest', () => {
@@ -33,10 +48,51 @@ void describe('dev database snapshot manifest', () => {
   });
 
   void it('keeps the catalogue on its separate contract', () => {
-    const catalog = { formatVersion: 1, artifact: { ...artifact, schemaVersion: 1, privacyVersion: undefined } };
+    const tables = Object.fromEntries(CATALOG_SNAPSHOT_TABLES.map(({ name }) => [name, { rowCount: 1 }]));
+    const catalog = {
+      formatVersion: 1,
+      generatedAt: artifact.builtAt,
+      artifact: { ...artifact, tables, schemaVersion: 1, privacyVersion: undefined },
+    };
     assert.deepEqual(validateManifest(catalog, 'artifact'), catalog);
     assert.throws(() => validateManifest({ ...catalog, formatVersion: 2 }, 'artifact'), /catalogue manifest/);
     assert.throws(() => validateManifest({ ...catalog, artifact }, 'artifact'), /catalogue schema/);
+    for (const override of [
+      { tables: {} },
+      { key: '' },
+      { bytes: 0 },
+      { url: 'invalid' },
+      { builtAt: null },
+      { uncompressedBytes: -1 },
+    ]) {
+      assert.throws(() => validateManifest({ ...catalog, artifact: { ...catalog.artifact, ...override } }, 'artifact'));
+    }
+  });
+
+  void it('rejects incomplete provenance, malformed stats and mismatched grades before loading', () => {
+    assert.throws(() => validateManifest({ ...manifest, generatedAt: 'yesterday' }, 'entries'));
+    for (const override of [
+      { key: '' },
+      { url: 'file:///layout.db' },
+      { url: 'https://example.test/other.db' },
+      { bytes: 0 },
+      { builtAt: undefined },
+      { tables: { board_climbs: stats } },
+      { tables: { ...artifact.tables, extra: stats } },
+      { tables: { ...artifact.tables, board_climbs: { ...stats, rowCount: -1 } } },
+      { grades: { ...grades, key: undefined } },
+      { grades: { ...grades, tables: { board_climb_grades: { rowCount: 1 } } } },
+      { grades: { ...grades, builtAt: '2026-11-29T00:00:00Z' } },
+      { grades: { ...grades, schemaVersion: 17 } },
+    ]) {
+      assert.throws(() => validateManifest({ ...manifest, entries: [{ ...artifact, ...override }] }, 'entries'));
+    }
+  });
+
+  void it('rejects duplicate layout pairs even at another URL but allows a shared id across boards', () => {
+    const other = { ...artifact, key: 'other.db', url: 'https://example.test/other.db' };
+    assert.throws(() => validateManifest({ ...manifest, entries: [artifact, other] }, 'entries'), /duplicate/i);
+    validateManifest({ ...manifest, entries: [artifact, { ...other, boardType: 'tension' }] }, 'entries');
   });
 
   for (const privacyVersion of [undefined, null, '1', 0, 2]) {
@@ -56,6 +112,7 @@ void describe('dev database snapshot manifest', () => {
   void it('requires a public board and a schema with authorship provenance', () => {
     for (const override of [
       { boardType: 'spray' },
+      { boardType: 'quantum', layoutId: 9105 },
       { boardType: '../outside' },
       { layoutId: null },
       { schemaVersion: 15 },
@@ -90,6 +147,47 @@ function withLayout(shape: 1 | 2, inspect: (database: DatabaseSync) => void) {
 }
 
 void describe('dev database snapshot content', () => {
+  void it('requires listed supplier routes on released Quantum layouts', () => {
+    withLayout(2, (database) => {
+      const quantum = { ...scope, boardType: 'quantum', layoutId: 9101 };
+      database.exec(`
+        ALTER TABLE board_climbs ADD COLUMN controller_route_uuid TEXT;
+        UPDATE board_climbs SET board_type = 'quantum', layout_id = 9101, is_listed = 1;
+        UPDATE board_climb_stats SET board_type = 'quantum';
+      `);
+      assert.throws(() => verifyArtifact(database, artifact, quantum), /withdrawn/);
+      database.exec("UPDATE board_climbs SET controller_route_uuid = 'supplier'");
+      verifyArtifact(database, artifact, quantum);
+      for (const listed of ['0', 'NULL']) {
+        database.exec(`UPDATE board_climbs SET is_listed = ${listed}`);
+        assert.throws(() => verifyArtifact(database, artifact, quantum), /withdrawn/);
+      }
+    });
+  });
+
+  void it('excludes database-only fields from the import even when an artifact adds them', () => {
+    withLayout(1, (database) => {
+      database.exec(`
+        ALTER TABLE board_climbs ADD COLUMN sync_error TEXT;
+        ALTER TABLE board_climb_stats ADD COLUMN upstream_ascensionist_count INTEGER;
+        CREATE TABLE board_climb_grades (climb_uuid TEXT, model_version TEXT);
+      `);
+      assert.ok(!sqliteColumns(database, 'board_climbs').includes('sync_error'));
+      assert.ok(!sqliteColumns(database, 'board_climb_stats').includes('upstream_ascensionist_count'));
+      assert.deepEqual(sqliteColumns(database, 'board_climb_grades'), ['climb_uuid']);
+    });
+  });
+
+  void it('streams 64-bit SQLite sequences without rounding', () => {
+    withLayout(1, (database) => {
+      const plans = [
+        { name: 'sync_seq', formatType: 'bigint', read: (row: { sync_seq?: unknown }) => String(row.sync_seq) },
+      ];
+      const rows = mapSqliteRows(database, 'SELECT 9007199254740993 AS sync_seq', plans);
+      assert.deepEqual([...rows], [[stats.watermarkSyncSeq]]);
+    });
+  });
+
   for (const shape of [1, 2] as const) {
     void it(`accepts unlisted imported climbs and detects a short table in shape ${shape}`, () => {
       withLayout(shape, (database) => {

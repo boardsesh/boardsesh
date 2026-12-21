@@ -3,6 +3,14 @@
  * Docker builder only installs packages/db and its seed-time dependencies.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { QUANTUM_RELEASED_LAYOUT_IDS } from '@boardsesh/board-constants/quantum';
+import {
+  parseSnapshotManifest,
+  SNAPSHOT_MANIFEST_FORMAT_VERSION,
+  TABLE_CONFIGS,
+  type SnapshotManifest,
+} from '@boardsesh/offline-sync';
+import { boardHidesWithdrawnClimbs } from '@boardsesh/offline-sync/withdrawn-climb';
 import {
   CATALOG_SNAPSHOT_COLUMNS,
   CATALOG_SNAPSHOT_EXCLUDED_BOARD_TYPES,
@@ -12,11 +20,26 @@ import {
   CATALOG_SNAPSHOT_TABLES,
 } from '../src/catalog-snapshot.js';
 
-const LAYOUT_FORMAT = 2;
+const LAYOUT_FORMAT = SNAPSHOT_MANIFEST_FORMAT_VERSION;
 // Schema 16 is the first one with explicit authorship after account deletion.
 const MIN_LAYOUT_SCHEMA = 16;
 const CATALOG_FORMAT = 1;
 const CATALOG_SCHEMA = 1;
+const TABLES = {
+  catalog: CATALOG_SNAPSHOT_TABLES.map(({ name }) => name),
+  layout: ['board_climbs', 'board_climb_stats'],
+  grades: ['board_climb_grades'],
+};
+
+/** Only the exporter's layout projection can enter the image, even on a newer Postgres schema. */
+export function snapshotImportColumns(table: string, columns: string[]): string[] {
+  if (!TABLES.layout.includes(table) && !TABLES.grades.includes(table)) {
+    // Catalogue artifacts already have an exact column check.
+    return columns;
+  }
+  const approved = TABLE_CONFIGS[table].localColumns;
+  return columns.filter((name) => approved.includes(name));
+}
 
 export type SnapshotArtifact = {
   key: string;
@@ -33,9 +56,11 @@ type ArtifactScope =
   | { kind: 'catalog' }
   | (Layout & { kind: 'layout' })
   | (Layout & { kind: 'grades'; mainArtifactPath: string });
-type LayoutEntry = SnapshotArtifact & Layout & { grades?: SnapshotArtifact };
-type ClimbsManifest = { formatVersion: number; generatedAt: string; entries: LayoutEntry[] };
-type CatalogManifest = { formatVersion: number; generatedAt: string; artifact: SnapshotArtifact };
+type CatalogManifest = {
+  formatVersion: number;
+  generatedAt: string;
+  artifact: SnapshotArtifact & { contentEncoding: 'gzip' | 'identity'; uncompressedBytes: number };
+};
 
 export function requireCondition(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -49,6 +74,9 @@ function checkLayout({ boardType, layoutId }: Layout): void {
     'Invalid public board type',
   );
   requireCondition(Number.isSafeInteger(layoutId) && layoutId >= 0, 'Invalid layout id');
+  if (boardType === 'quantum') {
+    requireCondition(QUANTUM_RELEASED_LAYOUT_IDS.includes(layoutId), 'Unreleased Quantum layout');
+  }
 }
 
 function checkVersion(artifact: SnapshotArtifact, catalog: boolean): void {
@@ -63,28 +91,76 @@ function checkVersion(artifact: SnapshotArtifact, catalog: boolean): void {
   );
 }
 
+function checkArtifact(artifact: SnapshotArtifact, kind: ArtifactScope['kind'], generatedAt: string): void {
+  checkVersion(artifact, kind === 'catalog');
+  requireCondition(
+    typeof artifact.key === 'string' &&
+      /^[A-Za-z0-9/_.-]+$/.test(artifact.key) &&
+      artifact.key.split('/').every((segment) => segment && segment !== '.' && segment !== '..'),
+    'Invalid artifact key',
+  );
+  requireCondition(
+    typeof artifact.url === 'string' && URL.canParse(artifact.url) && /^https?:\/\//.test(artifact.url),
+    'Invalid artifact URL',
+  );
+  const url = new URL(artifact.url);
+  requireCondition(
+    !url.username && !url.password && url.pathname.endsWith(`/${artifact.key}`),
+    'Artifact URL must identify its key without credentials',
+  );
+  requireCondition(Number.isSafeInteger(artifact.bytes) && artifact.bytes > 0, 'Invalid artifact size');
+  requireCondition(
+    typeof artifact.builtAt === 'string' &&
+      typeof generatedAt === 'string' &&
+      timestampMicros(artifact.builtAt) <= timestampMicros(generatedAt),
+    'Invalid artifact build time',
+  );
+  const tables = TABLES[kind];
+  requireCondition(
+    artifact.tables && typeof artifact.tables === 'object' && Object.keys(artifact.tables).length === tables.length,
+    'Invalid artifact table coverage',
+  );
+  for (const table of tables) {
+    const count = artifact.tables[table]?.rowCount;
+    requireCondition(Number.isSafeInteger(count) && count >= 0, `Invalid row count for ${table}`);
+  }
+}
+
 /** Check the whole manifest before accepting a URL, including filtered-out layouts. */
-export function validateManifest(input: unknown, key: 'entries'): ClimbsManifest;
+export function validateManifest(input: unknown, key: 'entries'): SnapshotManifest;
 export function validateManifest(input: unknown, key: 'artifact'): CatalogManifest;
-export function validateManifest(input: unknown, key: 'entries' | 'artifact'): ClimbsManifest | CatalogManifest {
+export function validateManifest(input: unknown, key: 'entries' | 'artifact'): SnapshotManifest | CatalogManifest {
   requireCondition(input && typeof input === 'object' && Object.hasOwn(input, key), `Missing snapshot manifest ${key}`);
   if (key === 'artifact') {
     const manifest = input as CatalogManifest;
     requireCondition(manifest.formatVersion === CATALOG_FORMAT && manifest.artifact, 'Unsupported catalogue manifest');
-    checkVersion(manifest.artifact, true);
+    checkArtifact(manifest.artifact, 'catalog', manifest.generatedAt);
+    const { contentEncoding, uncompressedBytes } = manifest.artifact;
+    requireCondition(
+      (contentEncoding === 'gzip' || contentEncoding === 'identity') &&
+        Number.isSafeInteger(uncompressedBytes) &&
+        uncompressedBytes > 0,
+      'Invalid catalogue encoding or size',
+    );
     return manifest;
   }
-  const manifest = input as ClimbsManifest;
-  requireCondition(
-    manifest.formatVersion === LAYOUT_FORMAT && Array.isArray(manifest.entries) && manifest.entries.length > 0,
-    'Unsupported layout manifest',
-  );
+  const manifest = parseSnapshotManifest(input);
+  requireCondition(manifest && manifest.entries.length > 0, 'Unsupported layout manifest');
+  const layouts = new Set<string>();
   for (const entry of manifest.entries) {
     checkLayout(entry);
-    checkVersion(entry, false);
+    checkArtifact(entry, 'layout', manifest.generatedAt);
     if (entry.grades !== undefined) {
-      checkVersion(entry.grades, false);
+      checkArtifact(entry.grades, 'grades', manifest.generatedAt);
+      requireCondition(
+        entry.grades.schemaVersion === entry.schemaVersion &&
+          timestampMicros(entry.grades.builtAt) === timestampMicros(entry.builtAt),
+        'Grades and layout builds differ',
+      );
     }
+    const layout = `${entry.boardType}:${entry.layoutId}`;
+    requireCondition(!layouts.has(layout), `Duplicate layout: ${layout}`);
+    layouts.add(layout);
   }
   return manifest;
 }
@@ -118,16 +194,7 @@ export function verifyArtifact(database: DatabaseSync, artifact: SnapshotArtifac
     integrity.length === 1 && integrity[0].quick_check === 'ok',
     `${artifact.key}: SQLite quick_check failed`,
   );
-  const resolveAllowedTables = () => {
-    if (catalog) {
-      return CATALOG_SNAPSHOT_TABLES.map(({ name }) => name);
-    }
-    if (scope.kind === 'grades') {
-      return ['board_climb_grades'];
-    }
-    return ['board_climbs', 'board_climb_stats'];
-  };
-  const allowedTables = resolveAllowedTables();
+  const allowedTables = TABLES[scope.kind];
   const tableNames = database
     .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
     .all()
@@ -201,6 +268,12 @@ export function verifyArtifact(database: DatabaseSync, artifact: SnapshotArtifac
         .prepare('SELECT count(*) AS count FROM board_climbs WHERE layout_id IS NULL OR layout_id <> ?')
         .get(scope.layoutId)?.count;
       requireCondition(outsideLayout === 0, `${artifact.key}: rows belong to another layout`);
+      if (boardHidesWithdrawnClimbs(scope.boardType)) {
+        const withdrawn = database
+          .prepare('SELECT 1 FROM board_climbs WHERE is_listed IS NOT 1 OR controller_route_uuid IS NULL LIMIT 1')
+          .get();
+        requireCondition(!withdrawn, `${artifact.key}: withdrawn supplier route`);
+      }
     } else {
       requireCondition(scope.mainArtifactPath, `${artifact.key}: missing verified main artifact for grades`);
       database.prepare('ATTACH DATABASE ? AS layout_artifact').run(scope.mainArtifactPath);

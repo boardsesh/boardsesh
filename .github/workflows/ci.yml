@@ -574,6 +574,10 @@ jobs:
               # out of a rebuilt image, and only this job runs it.
               - 'packages/db/scripts/load-board-snapshots*'
               - 'packages/db/src/catalog-snapshot.ts'
+              - 'packages/shared/offline-sync/src/sync/snapshot-manifest.ts'
+              - 'packages/shared/offline-sync/src/sync/table-config.ts'
+              - 'packages/shared/offline-sync/src/sync/withdrawn-climb.ts'
+              - 'packages/board-constants/src/quantum.ts'
               # Once-off MoonBoard imports use node:test, outside Vitest's graph.
               - 'packages/db/src/moonboard/**'
               - 'packages/db/scripts/moonboard-logbook-identity.test.ts'

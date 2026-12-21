@@ -28,6 +28,7 @@ on:
       - 'packages/db/drizzle/**'
       - 'packages/db/package.json'
       - 'packages/sync-runtime/**'
+      - 'packages/shared/offline-sync/**'
       - 'packages/shared-schema/**'
       - 'packages/board-constants/**'
       - '.github/workflows/dev-db-docker.yml'

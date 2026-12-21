@@ -175,8 +175,7 @@ avoid dropping data on a broken read:
 `packages/backend/src/workers/families/export-board-snapshots.ts` runs the same exporter
 (`runExportWithOptions` and `runCatalogExportWithOptions`) on the homelab batch worker
 (`docs/backend/background-workers.md`, "Batch families"). It runs by default (`BATCH_FAMILIES_DISABLED` switches it off),
-and owns production publishing; Actions has only the isolated R2 rehearsal. Part of #5800; it
-implements the job side of #5622.
+and owns production publishing (#5800, #5622). The Actions rehearsal has been retired.
 
 | Schedule key | Cron (UTC) | Payload | What runs |
 | --- | --- | --- | --- |
@@ -184,9 +183,8 @@ implements the job side of #5622.
 | `live-scan` | `7,22,37,52 * * * *` | `{ "mode": "live-scan" }` | gzip `v1-gzip` with `--refresh-threshold 500` |
 
 The payload also takes `board`, `layout` (needs `board`), `refreshThreshold` and, on the nightly only,
-`gzipOnly`. They narrow a run the way the retired workflow's dispatch inputs did: a threshold skips the
-identity and catalogue passes, and a board or layout skips the catalogue. There is no dry run and no
-storage target; the gated R2 rehearsal stays the workflow's only `workflow_dispatch`.
+`gzipOnly`. A threshold skips the identity and catalogue passes. A board or layout filter skips
+the catalogue. The worker accepts neither a dry run nor a storage target override.
 
 - **One publisher at a time.** Each mode has its own singleton key (`nightly`, `live-scan`) on the
   stately batch queue, which holds one running and one queued job per key. A scan that fires while the
@@ -232,8 +230,7 @@ storage target; the gated R2 rehearsal stays the workflow's only `workflow_dispa
 **Environment** on the batch container is managed through blackheathdc-ansible's vault and deployment.
 The permanent worker uses the complete named R2 configuration below. Its actual
 production storage client passed signed and public manifest reads; normal nightly
-and live job acceptance is tracked in `docs/operations/r2-migration-2026-10.md`. Legacy Tigris
-`AWS_*` settings remain in the complete rollback configuration. Set these named
+and live job acceptance is tracked in `docs/operations/r2-migration-2026-10.md`. Set these named
 configuration fields together when deploying a replacement worker:
 
 - `SNAPSHOTS_S3_BUCKET_NAME=boardsesh-board-snapshots` and `SNAPSHOTS_AWS_REGION=auto`.
@@ -304,15 +301,13 @@ never overlap:
    defaults: #5622 allows one publisher across Actions, Ansible timers and pg-boss.
 2. Grant `pg_read_all_stats` (above), and deploy the environment and the `/tmp` tmpfs (1 GiB as
    deployed; see "Scratch space" above).
-3. `gh workflow disable export-board-snapshots.yml`. That stops new scheduled runs, not a run already
-   in progress or queued, so wait until
-   `gh run list --workflow export-board-snapshots.yml --status in_progress` and `--status queued` both
-   list nothing. Then run one operator nightly:
+3. The cutover plan required disabling the former Actions publisher and checking for queued
+   and running jobs before the first operator nightly. The worker command was
    `node --import tsx packages/backend/src/workers/operator.ts enqueue export-board-snapshots '{"mode":"nightly"}'`.
    Every `[export-snapshots] uploaded` line must carry a `deletionsReplayFrom`, and the starting line
    `readsAllStats: true`. Record the run's duration on the homelab uplink (`started_at` to
    `finished_at` on its ledger row) in the cutover PR; Actions took 10 to 14 minutes.
-   That original Actions fallback is retired; use the sole-worker rollback below.
+   The Actions fallback is retired. Use the worker recovery procedure below.
 4. As soon as that nightly succeeds, remove the family from the backend's `BATCH_FAMILIES_DISABLED` and
    redeploy, so the live prefix goes no longer than one deploy without a scan.
 5. The cutover originally removed the Actions schedule and retained a gated migration rehearsal.
@@ -321,7 +316,7 @@ never overlap:
 6. Wait for three nights of `succeeded` nightly rows and compare each night's manifest with the one
    before (entry count, per-layout row counts).
 
-Rollback: add the family to `BATCH_FAMILIES_DISABLED` and redeploy (the backend unschedules it on
+For worker recovery, add the family to `BATCH_FAMILIES_DISABLED` and redeploy (the backend unschedules it on
 boot). Jobs already queued still run, so wait until
 
 ```sql
@@ -329,12 +324,10 @@ SELECT id, status FROM background_job_runs
 WHERE family = 'export-board-snapshots' AND status IN ('queued', 'running', 'retrying');
 ```
 
-returns nothing. Restore the complete rollback worker configuration, translating archived
-bucket credentials into named `SNAPSHOTS_*` settings and restoring both public bases, then run a full operator nightly with `skipPrune: true`. Verify
-the fresh manifests, artifacts, deletion replay boundaries, grades, and catalog
-before restoring the backend family's schedules. Keep Actions and DR publishing
-disabled; do not recreate a second publisher. If reader bases have changed, follow
-the [storage rollback procedure](#moving-the-snapshot-bucket-to-r2).
+returns nothing. Keep the worker on R2 with the [named producer configuration](#required-producer-configuration).
+Record trusted coverage before a full operator nightly with `skipPrune: true` and capture
+its UTC start. Follow the [R2 verification procedure](#moving-the-snapshot-bucket-to-r2)
+before restoring the backend schedules. Keep Actions and DR publishing disabled.
 
 ### Storage layout and cache headers
 
@@ -1460,11 +1453,8 @@ in-memory map loses exactly that one. `unknown` is an explicit, expected value.
 
 ### Manual export
 
-For a complete isolated R2 rehearsal only: trigger `.github/workflows/export-board-snapshots.yml` via
-`workflow_dispatch` after its producer-target gate is configured. Ordinary exports run on the worker.
-
-From the batch worker host, which owns the schedule (worker environment plus
-`WORKER_OPERATOR_ENABLED=true`):
+Only the batch worker publishes to production. Run one of the following commands
+on the worker host with the worker environment and `WORKER_OPERATOR_ENABLED=true`.
 
 ```sh
 node --import tsx packages/backend/src/workers/operator.ts enqueue export-board-snapshots '{"mode":"nightly"}'
@@ -1475,14 +1465,14 @@ node --import tsx packages/backend/src/workers/operator.ts enqueue export-board-
 A run enqueued while a scan or nightly is already queued returns that queued run (`ALREADY_QUEUED`);
 enqueue again once it has started.
 
-From a local shell, from `packages/backend/`:
+For a local dry run, set `DATABASE_URL` to a local test database and run this
+from `packages/backend/`. For a staging upload, configure the [named settings](#required-producer-configuration)
+for an isolated staging bucket and public base before removing `--dry-run`.
+Keep production prefixes under the sole worker.
 
 ```sh
-DATABASE_URL=<primary connection string> \
-AWS_S3_BUCKET_NAME=... AWS_ACCESS_KEY_ID=... AWS_SECRET_ACCESS_KEY=... AWS_ENDPOINT_URL=... AWS_DEFAULT_REGION=... \
-node --import tsx src/scripts/export-board-snapshots.ts \
-  [--dry-run] [--gzip] [--key-prefix <prefix>] [--refresh-threshold <rows>] \
-  [--board <boardType>] [--layout <layoutId>]
+vp exec node --import tsx src/scripts/export-board-snapshots.ts \
+  --dry-run --gzip --key-prefix board-snapshots/v1-gzip
 ```
 
 - `--dry-run` builds artifacts locally (in a temp dir, cleaned up after) and logs sizes/row counts, but
@@ -1493,7 +1483,7 @@ node --import tsx src/scripts/export-board-snapshots.ts \
   identity `v1` rollback prefix.
 - `--key-prefix <prefix>` (default `board-snapshots/v1`) targets a self-contained prefix: its own manifest,
   merge, and prune, isolated from every other prefix. Validated against a safe key charset. The nightly
-  workflow uses it to publish `v1` (identity) and `v1-gzip` (gzip) in one run.
+  worker uses it to publish `v1` (identity) and `v1-gzip` (gzip) in one run.
 - `--refresh-threshold <rows>` reads that prefix's current manifest and rebuilds only layouts with at
   least that many stable rows after any artifact-table watermark. The production schedule uses `500`
   with `--gzip --key-prefix board-snapshots/v1-gzip`; the identity rollback remains a nightly full export.
@@ -1702,13 +1692,12 @@ with a larger declared size fails closed. Cache probes stop after 13 attempts ac
 reports include each verified artifact and a final `passed`/`failed` result; any failed gate exits nonzero.
 A curl/Node transport check does not replace real iOS/Android gzip decoding and import verification.
 
-Rollback: disable/drain Actions, pause snapshot scheduling and drain worker jobs, restore the homelab
-Tigris configuration and run a full `skipPrune: true` export. Validate the fresh Tigris gzip manifest
-and every main artifact with the curl/SQLite deletion-replay recipe above; fetch its grades and catalog
-artifacts and exercise the dev-database loader plus fresh native board imports. The new
-`storage:verify-snapshots` command is specifically pinned to R2 and cannot validate the Tigris rollback.
-Restore scheduling after those Tigris checks pass, and revert reader bases by OTA if they already moved. Do not re-enable retired Actions schedules or introduce a
-second publisher. Both providers remain intact throughout this rollback window.
+**Recovery after migration.** The historical Tigris rollback is retired. Never restore
+anonymous reads on retired paths or point readers back to historical artifacts.
+Recover on R2 using the sole worker and the verification steps above. Check the
+dev image loader and fresh native imports before resuming scheduling. If fresh
+output cannot be verified, keep the affected snapshot inputs unavailable and
+use paged sync until recovery.
 
 ### Recovery controls
 
@@ -1956,9 +1945,16 @@ unless a verified replication watermark proves the latest revocation is visible.
 The dev image loader validates both manifests before downloading data. It requires format 2,
 privacy version 1 and schema 16 or newer for every layout and grades file. Schema 16 added
 `is_boardsesh_authored`, which identifies app climbs even after their owner is removed.
-The loader and release verifier share SQLite checks for table coverage, format, build time,
-row counts and board and layout scope. A failed check stops the build before rows from
-that file enter PostgreSQL or supply hold geometry. A recent edit can put a climb inside
+Both the loader and release verifier reject duplicate board and layout pairs,
+incomplete artifact metadata, and grades whose build time or schema differs from
+the parent layout. They verify SQLite table coverage, format, build time, row
+counts and board and layout scope. Quantum requires a released layout, a listed
+climb and a supplier route ID. Other boards can still include unlisted climbs.
+The loader copies only the layout columns selected by the exporter's `TABLE_CONFIGS`.
+The build checks that `board_beta_links` is empty after social seeding and before
+publication. The final image smoke test repeats that check.
+
+Each file passes its checks before it supplies PostgreSQL rows or hold geometry. A recent edit can put a climb inside
 the stability window while older stats and grades remain outside it. The loader skips
 those unmatched rows before staging. The release verifier rejects unmatched rows. The catalogue retains
 its separate format 1 and schema 1. Both consumers check its exact column projection.

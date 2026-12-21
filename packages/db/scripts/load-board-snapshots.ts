@@ -65,6 +65,7 @@ import {
 } from '../src/catalog-snapshot.js';
 import {
   snapshotClimbExists,
+  snapshotImportColumns,
   validateManifest,
   verifyArtifact,
   type SnapshotArtifact,
@@ -335,7 +336,8 @@ export function sqliteColumns(db: DatabaseSync, tableName: string): string[] {
   if (rows.length === 0) {
     throw new Error(`artifact has no table ${tableName}`);
   }
-  return rows.map((row) => assertSafeIdentifier(row.name, 'artifact column'));
+  const columns = rows.map((row) => assertSafeIdentifier(row.name, 'artifact column'));
+  return snapshotImportColumns(tableName, columns);
 }
 
 /**
@@ -465,16 +467,14 @@ export function* mapSqliteRows(
   selectSql: string,
   plans: readonly ColumnPlan[],
 ): Generator<readonly (string | null)[]> {
-  for (const row of db.prepare(selectSql).iterate() as Iterable<SqliteRow>) {
+  const statement = db.prepare(selectSql);
+  statement.setReadBigInts(true);
+  for (const row of statement.iterate()) {
     yield plans.map((plan) => plan.read(row));
   }
 }
 
-/**
- * The SELECT that reads one artifact table. Rows of an excluded board type
- * (spray) are skipped whatever the artifact carries: artifacts built before the
- * exporter filtered them still hold private spray-wall rows.
- */
+/** Exclude private board rows and unmatched children before staging. */
 export function artifactSelectSql(table: string, artifactCols: readonly string[]): string {
   if (table === 'board_beta_links') {
     throw new Error('The seed image does not import beta links');
@@ -727,9 +727,7 @@ async function main(): Promise<void> {
     // guard. 120s is far longer than any single step here takes.
     idle_timeout: 120,
     prepare: false,
-    // `DROP TABLE IF EXISTS` on a staging table that is not there emits a NOTICE
-    // per table, and postgres.js prints the whole protocol object by default,
-    // which would bury the load progress in the build log.
+    // Suppress a verbose NOTICE for each missing staging table.
     onnotice: () => {},
   });
   const workDir = options.workDir ?? (await mkdtemp(join(tmpdir(), 'board-snapshots-')));

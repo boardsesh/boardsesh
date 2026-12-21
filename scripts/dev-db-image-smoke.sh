@@ -85,6 +85,9 @@ cutoff_contract="$(boardsesh_sync_cutoff_contract_sql boardsesh_runtime | \
 }
 
 docker exec -i "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d main \
+  < "$REPOSITORY_ROOT/packages/db/docker/verify-snapshot-seed.sql"
+
+docker exec -i "$CONTAINER_NAME" psql -X -v ON_ERROR_STOP=1 -U postgres -d main \
   -v expected_migration_count="$EXPECTED_MIGRATION_COUNT" \
   -v expected_postgis_version="$EXPECTED_POSTGIS_VERSION" <<'SQL'
 SELECT set_config('boardsesh.expected_migration_count', :'expected_migration_count', false);
