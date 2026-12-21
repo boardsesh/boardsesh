@@ -9,7 +9,7 @@ vp run mobile:ios-shots -- --story climbs--populated --theme dark --shutdown
 vp run mobile:android-shots -- --story climbs--populated --variant material --shutdown
 ```
 
-These commands boot Metro with `EXPO_PUBLIC_STORY_MODE=1`. The root chooses the story application before importing the production application. It mounts fonts, translation, theme, safe areas, gestures, native navigation and sheet/dialog infrastructure. It does **not** mount authentication, database, queries, sync, queues, BLE or network providers. Appearance changes are in memory and do not update user preferences.
+These commands boot Metro with `EXPO_PUBLIC_STORY_MODE=1`. The root chooses the story application before importing the production application. It mounts fonts, translation, theme, safe areas, gestures, native navigation and sheet/dialog infrastructure. It also supplies fixed bottom-chrome metrics, so a view that calls `useBottomChromeMetrics()` gets the reserve of a pushed route with nothing playing (`StoryBottomChromeMetricsProvider`). It does **not** mount authentication, database, queries, sync, queues, BLE or network providers. Appearance changes are in memory and do not update user preferences.
 
 The route `dev/stories/<id>` also selects that isolated root in a dev bundle. For a fresh capture, use the commands above so the production root cannot initialize before the router resolves the link. A production bundle does not load story modules.
 
