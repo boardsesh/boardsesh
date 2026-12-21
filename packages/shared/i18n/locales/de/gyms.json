@@ -149,7 +149,7 @@
     },
     "loading": "Wir suchen Hallen in deiner Nähe…",
     "error": "Die Suche hat nicht geklappt. Warte kurz und probier es nochmal.",
-    "empty": "In dem Umkreis hat keine Halle eine Markierung auf der Karte. Mach den Umkreis größer oder such nach einem Ort.",
+    "empty": "In dem Umkreis gibt es keine Halle. Mach den Umkreis größer oder such nach einem Ort.",
     "resultsHeading_one": "{{formattedCount}} Halle im Umkreis von {{radius}}",
     "resultsHeading_other": "{{formattedCount}} Hallen im Umkreis von {{radius}}",
     "resultsHeadingCapped_one": "Die nächste von {{formattedCount}} Halle im Umkreis von {{radius}}",

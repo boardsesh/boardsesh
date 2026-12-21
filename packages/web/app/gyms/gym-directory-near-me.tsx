@@ -32,7 +32,8 @@ import SelectedCheck from '@/app/components/ui/selected-check';
 import GymDirectorySearchForm, { type GymDirectorySearchFormProps } from './gym-directory-search-form';
 import { buildDirectoryHref, type DirectoryFacet, type DirectoryQuery } from './directory-facets';
 import { numberFormatFor } from './directory-card-model';
-import { radiusLabel, useDistanceUnits } from './distance-copy';
+import { radiusLabel } from './distance-copy';
+import { useDistanceUnits } from './use-distance-units';
 import GymDirectoryCard from './gym-directory-card';
 import GymDirectoryMap from './gym-directory-map';
 import {
@@ -398,9 +399,8 @@ export default function GymDirectoryNearMe({
 
           {/* Wraps, so the label can sit above the group when a translated
               label and the selected button's check do not fit one row. Only
-              while near me or a picked place is driving the list: in browse
-              mode the radius changes nothing. */}
-          {(nearMeOn || selectedArea) && (
+              while near me (not denied) or a place drives the list. */}
+          {((nearMeOn && fallbackReason === null) || selectedArea) && (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
               <Typography variant="body2" color="text.secondary" id="gym-near-me-radius-label">
                 {t('nearMe.radiusLabel')}

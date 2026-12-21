@@ -126,7 +126,7 @@
     },
     "loading": "Looking for gyms near you…",
     "error": "We couldn't run that search. Give it a moment and try again.",
-    "empty": "No gyms with a map pin in that radius. Widen it, or search by town.",
+    "empty": "No gyms in that radius. Widen it, or search by town.",
     "resultsHeading_one": "{{formattedCount}} gym within {{radius}}",
     "resultsHeading_other": "{{formattedCount}} gyms within {{radius}}",
     "resultsHeadingCapped_one": "Showing the closest of {{formattedCount}} gym within {{radius}}",

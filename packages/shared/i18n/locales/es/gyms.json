@@ -149,7 +149,7 @@
     },
     "loading": "Buscando rocódromos cerca de ti…",
     "error": "No hemos podido hacer esa búsqueda. Espera un momento y vuelve a intentarlo.",
-    "empty": "Ningún rocódromo con chincheta en el mapa en ese radio. Amplíalo o busca por ciudad.",
+    "empty": "Ningún rocódromo en ese radio. Amplíalo o busca por ciudad.",
     "resultsHeading_one": "{{formattedCount}} rocódromo a menos de {{radius}}",
     "resultsHeading_other": "{{formattedCount}} rocódromos a menos de {{radius}}",
     "resultsHeadingCapped_one": "Mostrando el más cercano de {{formattedCount}} rocódromo a menos de {{radius}}",
