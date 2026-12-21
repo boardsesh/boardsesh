@@ -78,8 +78,17 @@ export function roundCoordinate(value: number, decimals: number = COORDINATE_DEC
   return Math.round(value * factor) / factor;
 }
 
+/**
+ * The centre of a coordinate's 4 dp spot. Every gym on one spot shares it, so
+ * the map reads a pin's cluster cell from it and a cell edge never splits a spot.
+ */
+export function spotCentre(lat: number, lng: number): { lat: number; lng: number } {
+  return { lat: roundCoordinate(lat, SAME_SPOT_DECIMALS), lng: roundCoordinate(lng, SAME_SPOT_DECIMALS) };
+}
+
 export function spotKey(lat: number, lng: number): string {
-  return `${roundCoordinate(lat, SAME_SPOT_DECIMALS)},${roundCoordinate(lng, SAME_SPOT_DECIMALS)}`;
+  const centre = spotCentre(lat, lng);
+  return `${centre.lat},${centre.lng}`;
 }
 
 /** Steepest angle a board can be set to; anything past it is bad data. */

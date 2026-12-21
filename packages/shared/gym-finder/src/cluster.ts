@@ -9,15 +9,17 @@
  * the integer zoom does, which is when clusters should split or merge.
  *
  * Above `maxMarkers` cells, cells double (one zoom level coarser) until the
- * markers fit. Gyms on one spot share a cell at every zoom and stay a cluster;
- * expanding it opens a list instead of a zoom (the stacked Bristol pins).
+ * markers fit. A pin's cell is read from its 4 dp spot centre (`spotCentre`),
+ * so gyms on one spot share a cell at every zoom, even where a cell edge runs
+ * between them, and stay a cluster; expanding it opens a list instead of a
+ * zoom (the stacked Bristol pins). A pin drawn alone keeps its own position.
  *
  * A cell is kept or left out whole, at whatever grid zoom is drawn, so a
  * cluster's count is always every gym in its cell: it does not change as a pan
  * moves the cell toward the screen edge.
  */
 import type { LatLng } from './distance';
-import { compareText, spotKey } from './finder-gym';
+import { compareText, spotCentre, spotKey } from './finder-gym';
 import {
   TILE_SIZE,
   boundsOf,
@@ -111,7 +113,7 @@ function bucket<Pin extends LatLng>(
 ): Map<string, Cell<Pin>> {
   const cells = new Map<string, Cell<Pin>>();
   for (const pin of pins) {
-    const world = projectToWorld(pin, gridZoom);
+    const world = projectToWorld(spotCentre(pin.lat, pin.lng), gridZoom);
     const x = Math.floor(world.x / cellPx);
     const y = Math.floor(world.y / cellPx);
     if (!keep(x, y)) {
