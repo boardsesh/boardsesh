@@ -3,6 +3,7 @@
 // No React; unit-tested with fixture histories/leaderboards.
 
 import { rankSessionClimbers, type RankedSessionClimber } from '@boardsesh/board-presence';
+import type { CompBoardWindow } from '@boardsesh/kiosk';
 import type { BoardLeaderboard, BoardPresenceClimb } from '@boardsesh/shared-schema';
 
 export const KIOSK_LEADERBOARD_MAX_ROWS = 10;
@@ -29,11 +30,35 @@ export type KioskLeaderboardRowData = {
  */
 export function buildSessionLeaderboardRows(
   histories: BoardPresenceClimb[][],
-  options: { windowMinutes: number; now: Date; maxRows?: number },
+  options: {
+    windowMinutes: number;
+    now: Date;
+    maxRows?: number;
+    /** Climbs that are not a climber's session: the comp's lighting device (see `compLitClimbs`). */
+    excludeClimb?: (climb: BoardPresenceClimb) => boolean;
+  },
 ): KioskLeaderboardRowData[] {
   const merged = histories.flat();
-  const ranked = rankSessionClimbers(merged, { windowMinutes: options.windowMinutes, now: options.now });
+  const ranked = rankSessionClimbers(merged, {
+    windowMinutes: options.windowMinutes,
+    now: options.now,
+    excludeClimb: options.excludeClimb,
+  });
   return ranked.slice(0, options.maxRows ?? KIOSK_LEADERBOARD_MAX_ROWS).map(sessionClimberToRow);
+}
+
+/**
+ * The climbs one board's comp lit: everything sent on that board inside the
+ * comp's window. The public comp stream names no device, so the window stands
+ * in for "the host's lighting device": a climber who lights a climb on the
+ * comp board mid-comp is left out too, which is fine while the board is the
+ * comp's.
+ */
+export function compLitClimbs(history: readonly BoardPresenceClimb[], window: CompBoardWindow): BoardPresenceClimb[] {
+  return history.filter((climb) => {
+    const sentAtMs = Date.parse(climb.sentAt);
+    return Number.isFinite(sentAtMs) && sentAtMs >= window.startMs && sentAtMs <= window.endMs;
+  });
 }
 
 function sessionClimberToRow(climber: RankedSessionClimber): KioskLeaderboardRowData {

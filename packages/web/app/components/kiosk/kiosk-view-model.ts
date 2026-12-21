@@ -37,6 +37,8 @@ export type KioskViewModel = {
   leaderboard: KioskLeaderboardConfig | null;
   /** When true, every board renders its own "install Boardsesh" QR (deep link to that board). */
   showInstallQr: boolean;
+  /** When true, a comp on one of the boards never takes over this screen or adds its card. */
+  hideComps: boolean;
 };
 
 /**
@@ -81,5 +83,6 @@ export function buildKioskViewModel(kiosk: Pick<GymKiosk, 'layout' | 'boards'>):
     preset: kioskPresetForBoardCount(boards.length),
     leaderboard,
     showInstallQr: layout.showInstallQr,
+    hideComps: layout.hideComps,
   };
 }

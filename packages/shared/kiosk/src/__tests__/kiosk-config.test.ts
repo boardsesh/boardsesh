@@ -234,6 +234,7 @@ describe('KioskLayoutSchema (strict writer)', () => {
       // variant and style keys are stripped.
       showInstallQr: false,
       theme: 'dark',
+      hideComps: false,
     });
   });
 });

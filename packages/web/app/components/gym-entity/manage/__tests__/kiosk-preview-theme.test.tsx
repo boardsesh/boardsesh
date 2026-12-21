@@ -36,7 +36,13 @@ const gymBoards = [
     angle: 40,
   },
 ] as UserBoard[];
-const state: KioskEditorState = { boardUuids: [boardUuid], leaderboard: null, showInstallQr: false, theme: 'dark' };
+const state: KioskEditorState = {
+  boardUuids: [boardUuid],
+  leaderboard: null,
+  showInstallQr: false,
+  theme: 'dark',
+  hideComps: false,
+};
 
 afterEach(() => {
   cleanup();

@@ -60,6 +60,11 @@ export const KioskLayoutSchema = z
     // (and the lenient reader below) read it as false without a version bump.
     showInstallQr: z.boolean().default(false),
     theme: z.enum(KIOSK_THEMES).default(KIOSK_DEFAULT_THEME),
+    // Per-kiosk opt-out from gym comps (epic #8916). By default a kiosk that
+    // shows a comp's board turns into the comp scoreboard for the day and shows
+    // a lead-up card the week before. True keeps this TV on its normal layout.
+    // Additive + defaulted: older stored layouts read as false (comps show).
+    hideComps: z.boolean().default(false),
   })
   .superRefine((layout, ctx) => {
     const seen = new Set<string>();
@@ -98,6 +103,7 @@ export function emptyKioskLayout(): KioskLayout {
     leaderboard: null,
     showInstallQr: false,
     theme: KIOSK_DEFAULT_THEME,
+    hideComps: false,
   };
 }
 
@@ -144,6 +150,7 @@ export function parseKioskLayoutLenient(value: unknown): LenientKioskLayoutResul
     leaderboard?: unknown;
     showInstallQr?: unknown;
     theme?: unknown;
+    hideComps?: unknown;
   };
 
   if (record.version !== KIOSK_LAYOUT_VERSION) {
@@ -159,6 +166,7 @@ export function parseKioskLayoutLenient(value: unknown): LenientKioskLayoutResul
   // Booleans need no repair: an absent field or any non-`true` value (including a
   // malformed one) reads as false — the safe off default for a new toggle.
   const showInstallQr = record.showInstallQr === true;
+  const hideComps = record.hideComps === true;
   // Only an explicit light selection changes existing TVs' appearance. Unknown
   // future theme values degrade to the same dark default as legacy layouts.
   const theme = record.theme === 'light' ? 'light' : KIOSK_DEFAULT_THEME;
@@ -201,7 +209,7 @@ export function parseKioskLayoutLenient(value: unknown): LenientKioskLayoutResul
   }
 
   return {
-    layout: { version: KIOSK_LAYOUT_VERSION, boards, leaderboard, showInstallQr, theme },
+    layout: { version: KIOSK_LAYOUT_VERSION, boards, leaderboard, showInstallQr, theme, hideComps },
     droppedBoardCount,
     droppedLeaderboard,
   };

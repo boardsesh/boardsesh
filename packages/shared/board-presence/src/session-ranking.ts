@@ -17,6 +17,12 @@ export type SessionRankingOptions = {
   windowMinutes?: number;
   /** Reference "now" the window is measured against. Default `new Date()`. */
   now?: Date;
+  /**
+   * Climbs that must not count toward anyone's session. Gym comps (epic #8916)
+   * pass a predicate that recognises the lights of the comp's own lighting
+   * device, so the host never tops the session rail. Omitted, every climb counts.
+   */
+  excludeClimb?: (climb: BoardPresenceClimb) => boolean;
 };
 
 const DEFAULT_WINDOW_MINUTES = 180;
@@ -38,12 +44,16 @@ export function rankSessionClimbers(
   const windowMinutes = options.windowMinutes ?? DEFAULT_WINDOW_MINUTES;
   const now = options.now ?? new Date();
   const windowStartMs = now.getTime() - windowMinutes * 60_000;
+  const excludeClimb = options.excludeClimb;
 
   const climbersByKey = new Map<string, ClimberAccumulator>();
 
   for (const climb of history) {
     const sentAtMs = new Date(climb.sentAt).getTime();
     if (!Number.isFinite(sentAtMs) || sentAtMs < windowStartMs) {
+      continue;
+    }
+    if (excludeClimb?.(climb)) {
       continue;
     }
 

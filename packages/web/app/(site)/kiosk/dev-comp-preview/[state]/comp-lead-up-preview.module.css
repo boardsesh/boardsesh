@@ -1,0 +1,38 @@
+/* Mirrors the kiosk's single-board preset with the rail on (kiosk-layout.module.css). */
+.page {
+  --comp-u: 1vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--kiosk-rail-width);
+  gap: var(--spacing-4);
+  height: 100vh;
+  padding: var(--spacing-4);
+  overflow: hidden;
+  background: var(--kiosk-surface);
+  color: var(--kiosk-text);
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  min-height: 0;
+  min-width: 0;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-1);
+}
+
+.overline {
+  font-size: var(--kiosk-font-small);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--kiosk-accent-text);
+}
+
+.name {
+  font-size: var(--kiosk-font-hero);
+  font-weight: 700;
+}
