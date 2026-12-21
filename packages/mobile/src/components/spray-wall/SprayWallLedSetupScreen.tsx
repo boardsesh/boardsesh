@@ -19,7 +19,6 @@ import {
   migrateHoldLedLinksToTnuts,
   sprayLedLayoutForPhoto,
   realignResetLedLayout,
-  SPRAY_LED_RESET_REVIEW_KEY,
   createWiring,
   ledPairs,
   rowMajorLedIndices,
@@ -373,8 +372,8 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const validCorners =
     rejectedAlignment !== layout &&
     isValidTnutGrid({ ...layout, pattern: layout.pattern === 'offset' ? 'offset' : 'grid' });
-  // Calibrated resets already have the new photo key, but the installed grid can still need alignment.
-  const canRealign = initialLedSignature !== null || loaded.saved?.photoKey === SPRAY_LED_RESET_REVIEW_KEY;
+  // A calibrated reset can already have edited holes before any LED positions are saved.
+  const canRealign = Boolean(matchingSaved?.holes.length);
   const [resetGrid, setResetGrid] = useState(() => (canRealign ? { original: layout, projected: layout } : null));
   const resetBasis = step === 'align' ? resetAlignmentSource(resetGrid, layout, generatedLeds.current) : null;
   const { source, photoUri } = loaded;

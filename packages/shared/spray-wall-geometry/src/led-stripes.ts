@@ -1,9 +1,9 @@
-import { homographyFromAnchors, invert, mapPoint, type ReferenceSize } from './homography';
+import { mapPoint, type ReferenceSize } from './homography';
 import { MAX_LED_POSITIONS } from './led-limits';
 import type { LedPosition, TnutWiring } from './led-layout';
 import { readLedPairs } from './led-pairs';
 import { pruneTnutLedLinks } from './tnut-led-links';
-import { isValidTnutCorners, type TnutLayout, type TnutPoint } from './tnut-layout';
+import { wallFrame, type TnutLayout, type TnutPoint } from './tnut-layout';
 
 export type SprayLedStripe = { id: string; start: TnutPoint; end: TnutPoint; ledIds: string[] };
 export type SprayLedStripes = {
@@ -207,15 +207,8 @@ export function createLedStripes(
   if (!countValid(ledsPerStripe) || total * ledsPerStripe > MAX_LED_POSITIONS) {
     return 'capacity';
   }
-  const { topLeft, topRight, bottomRight, bottomLeft } = layout.corners;
-  const toWall = isValidTnutCorners(layout.corners)
-    ? invert(
-        homographyFromAnchors(
-          [topLeft, topRight, bottomRight, bottomLeft].map(({ x, y }) => [x, y]),
-          { width: 1, height: 1 },
-        ),
-      )
-    : null;
+  const { topLeft, topRight, bottomLeft } = layout.corners;
+  const toWall = wallFrame(layout)?.toWall;
   const project = (column: number, row: number): TnutPoint => {
     if (!toWall) {
       return { x: column, y: row };
