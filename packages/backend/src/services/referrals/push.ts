@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, gt } from 'drizzle-orm';
 import { notificationDeliveries, notificationDevices, notifications } from '@boardsesh/db/schema';
 import { db } from '../../db/client';
+import { isContributionPointsReadEnabledNow } from '../contribution-points/read-flag';
 import { enqueueOn, requireJobQueue } from '../job-queue';
 import { NOTIFICATION_PUSH_QUEUE, NOTIFICATION_PUSH_RETRIES } from '../notification-push-options';
 import { pushStrings } from '../push-catalogs';
@@ -15,7 +16,8 @@ const REFERRAL_NOTIFICATION = 'referral_milestone';
  * An enqueue failure leaves the referral intact and the event safe to retry.
  */
 export async function enqueueReferralPush(eventId: string, recipientId: string): Promise<void> {
-  if (!(await getReferralAlert(eventId, recipientId))) {
+  const contributors = isContributionPointsReadEnabledNow();
+  if (!(await getReferralAlert(eventId, recipientId, db, { contributors }))) {
     return;
   }
   await db.transaction(async (transaction) => {
@@ -105,14 +107,20 @@ export function referralPushCopy(locale: string, alert: NonNullable<Awaited<Retu
   return { title: push.referralTitle, body: messages[alert.kind] };
 }
 
-/** Recheck consent, visibility and current progress inside the device validation read. */
+/**
+ * Recheck consent, visibility and current progress inside the device
+ * validation read. The caller passes whether the contributor ledger is
+ * readable, read without waiting (`isContributionPointsReadEnabledNow`), so a
+ * Community builder push is not dropped at delivery.
+ */
 export async function referralPushTarget(
   notificationUuid: string,
   recipientId: string,
   locale: string,
   executor: Pick<typeof db, 'select'> = db,
+  options: { contributors?: boolean } = {},
 ) {
-  const alert = await getReferralAlert(notificationUuid, recipientId, executor);
+  const alert = await getReferralAlert(notificationUuid, recipientId, executor, options);
   if (!alert) {
     return null;
   }

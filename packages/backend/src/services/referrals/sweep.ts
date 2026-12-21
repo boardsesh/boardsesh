@@ -4,6 +4,7 @@ import { REFERRAL_SWEEP_QUEUE } from '@boardsesh/db/job-queue-schema';
 import { notifications, referralAlerts, referrals } from '@boardsesh/db/schema';
 import { referralGroupKey } from '@boardsesh/contribution-points';
 import { db } from '../../db/client';
+import { isContributionPointsReadEnabledNow } from '../contribution-points/read-flag';
 import { logger } from '../../utils/logger';
 import { enqueueContributionReplan } from '../contribution-points/enqueue';
 import { lockAccount } from './accounts';
@@ -48,7 +49,7 @@ export async function refreshClaim(row: Claim, now: Date) {
       .set({ activatedAt, retainedAt, needsReview, checkAfter })
       .where(eq(referrals.userId, row.userId));
     if (Boolean(activatedAt) !== Boolean(current.activatedAt) || Boolean(retainedAt) !== Boolean(current.retainedAt)) {
-      await reconcile(tx, row.referrerId, row.dealId);
+      await reconcile(tx, row.referrerId, row.dealId, { contributors: isContributionPointsReadEnabledNow() });
       // The contributor ledger reads only presence, so only a flip replans the invite (#8409).
       await enqueueContributionReplan(tx, referralGroupKey(row.userId), 'referral_signal');
     }

@@ -117,10 +117,17 @@ export async function reachableCounts(
   return { ...reachable, activation: potential.total, retention: returning.total };
 }
 
+/**
+ * Recheck one alert against live counts. `options.contributors` says whether
+ * the contributor ledger is readable (the `contribution-points` flag, read by
+ * the caller): without it `contributors` is null and every Community builder
+ * item drops, so delivery must pass it (`referral-integration.md` 6.2).
+ */
 export async function getReferralAlert(
   eventId: string,
   recipientId: string,
   executor: Reader = db,
+  options: { contributors?: boolean } = {},
 ): Promise<Message | null> {
   const [event] = await executor
     .select({
@@ -135,7 +142,7 @@ export async function getReferralAlert(
   if (!event || Date.now() - event.created.getTime() > day) {
     return null;
   }
-  const counts = visibleCounts(await getCounts(executor, recipientId));
+  const counts = visibleCounts(await getCounts(executor, recipientId, undefined, options));
   const dealId = event.items.find((item) => item.dealId)?.dealId;
   const [deal] = dealId
     ? await executor

@@ -21,8 +21,8 @@ import { KIND_GROUP_ORDER, type HistoryCursor, type MonthWindow } from './histor
  * `buildHistoryGroups` in @boardsesh/contribution-points (history-model.ts):
  *
  * - a group is (period, climb, kind group, live or taken back, shown reason);
- *   the period is the UTC day of the server `earned_at`, the ISO week's Monday
- *   for active weeks, the UTC month for referral groups; first sends,
+ *   the period is the UTC day of the server `earned_at`, or the ISO week's
+ *   Monday for active weeks; first sends,
  *   strength and ratings of one period share a group across climbs, setting
  *   and beta group per climb;
  * - `superseded` rows never show; the live row that replaced them does;
@@ -31,7 +31,8 @@ import { KIND_GROUP_ORDER, type HistoryCursor, type MonthWindow } from './histor
  * - a climb is named only through `climbReferenceReadableCondition` for the
  *   viewer, and spray climbs never (none earn, and wall access is not checked
  *   here); every unreadable climb of a period and kind shares one "A climb" group;
- * - referral groups show only above the 5-signup display floor.
+ * - invite (referral) rows never enter a month: they are lifetime groups,
+ *   read on their own (history-lifetime.ts) above the 5-signup display floor.
  *
  * Groups are ordered by the month of their period first, so a page reads one
  * month's rows at a time through the `(user_id, earned_at)` index and never
@@ -91,13 +92,11 @@ const kindOrderExpression = sql<number>`(CASE ${contributionPoints.kind} ${sql.j
 )} END)`;
 
 const isOwnAction = isKindIn(OWN_ACTION_KINDS);
-const isReferral = isKindIn(REFERRAL_KINDS);
 const isWeek = isKindIn(WEEK_KINDS);
 
-/** `historyReasonFor` in SQL. Null for a live row. */
+/** `historyReasonFor` in SQL, for the month kinds (no referral kind). Null for a live row. */
 const reasonExpression = sql<ContributionHistoryReason | null>`CASE
   WHEN ${contributionPoints.revokedAt} IS NULL THEN NULL
-  WHEN ${isReferral} THEN 'inviteRemoved'
   WHEN ${contributionPoints.revokeReason} = 'send_removed' THEN 'sendRemoved'
   WHEN ${contributionPoints.revokeReason} = 'send_deleted' THEN CASE WHEN ${isOwnAction} THEN 'sendDeleted' ELSE 'sendRemoved' END
   WHEN ${contributionPoints.revokeReason} = 'send_private' THEN CASE WHEN ${isOwnAction} THEN 'sendPrivate' ELSE 'sendRemoved' END
@@ -124,17 +123,15 @@ const angleExpression = sql<number | null>`CASE
 
 const timestamp = (instant: Date) => sql`${instant.toISOString()}::timestamptz`;
 
-/** The viewer's rows the history shows, optionally only those whose period starts in `[from, before)`. */
-function visibleRowsCondition(
-  viewerId: string,
-  showReferrals: boolean,
-  range: { from?: Date; before?: Date | null },
-): SQL | undefined {
-  const shownKinds = LIVE_CONTRIBUTION_KINDS.filter((kind) => showReferrals || !REFERRAL_KINDS.includes(kind));
+/** Every kind a month shows: all but the referral family, whose groups are lifetime ones. */
+const MONTH_KINDS = LIVE_CONTRIBUTION_KINDS.filter((kind) => !REFERRAL_KINDS.includes(kind));
+
+/** The viewer's month rows, optionally only those whose period starts in `[from, before)`. */
+function visibleRowsCondition(viewerId: string, range: { from?: Date; before?: Date | null }): SQL | undefined {
   return and(
     eq(contributionPoints.userId, viewerId),
     or(isNull(contributionPoints.revokeReason), ne(contributionPoints.revokeReason, 'superseded')),
-    inArray(contributionPoints.kind, shownKinds),
+    inArray(contributionPoints.kind, MONTH_KINDS),
     // A period starts at or before its row's `earned_at` and less than a week before it.
     range.from ? gte(contributionPoints.earnedAt, range.from) : undefined,
     range.from ? sql`${historyPeriodStart} >= ${timestamp(range.from)}` : undefined,
@@ -177,17 +174,15 @@ function windowClimbs(viewerId: string, inWindow: SQL | undefined) {
     .as('window_climbs');
 }
 
-function historyRows(viewerId: string, showReferrals: boolean, window: MonthWindow) {
-  const inWindow = visibleRowsCondition(viewerId, showReferrals, { from: window.start, before: window.end });
+function historyRows(viewerId: string, window: MonthWindow) {
+  const inWindow = visibleRowsCondition(viewerId, { from: window.start, before: window.end });
   const climbs = windowClimbs(viewerId, inWindow);
   const readable = sql<boolean>`COALESCE(${climbs.readable}, false)`;
   const climbKey = sql`${contributionPoints.boardType} || ':' || ${contributionPoints.climbUuid}`;
   return db
     .select({
-      period: sql<string>`CASE WHEN ${isReferral} THEN to_char(${periodStartUtc}, 'YYYY-MM')
-        ELSE to_char(${periodStartUtc}, 'YYYY-MM-DD') END`.as('period'),
-      periodKind: sql<ContributionHistoryPeriodKind>`CASE WHEN ${isReferral} THEN 'month'
-        WHEN ${isWeek} THEN 'week' ELSE 'day' END`.as('period_kind'),
+      period: sql<string>`to_char(${periodStartUtc}, 'YYYY-MM-DD')`.as('period'),
+      periodKind: sql<ContributionHistoryPeriodKind>`CASE WHEN ${isWeek} THEN 'week' ELSE 'day' END`.as('period_kind'),
       kindGroup: kindGroupExpression.as('kind_group'),
       reason: reasonExpression.as('reason'),
       revoked: sql<boolean>`${contributionPoints.revokedAt} IS NOT NULL`.as('revoked'),
@@ -202,9 +197,9 @@ function historyRows(viewerId: string, showReferrals: boolean, window: MonthWind
         sql<number>`(-(EXTRACT(YEAR FROM ${periodStartUtc}) * 12 + EXTRACT(MONTH FROM ${periodStartUtc})))::int`.as(
           'month_key',
         ),
-      monthGroup: sql<number>`CASE WHEN ${isReferral} THEN 1 ELSE 0 END`.as('month_group'),
-      dayKey: sql<number>`CASE WHEN ${isReferral} THEN 0
-        ELSE -((${periodStartUtc})::date - DATE '1970-01-01') END`.as('day_key'),
+      // 1 is the lifetime groups' (history-lifetime.ts); a month's groups are all 0.
+      monthGroup: sql<number>`0`.as('month_group'),
+      dayKey: sql<number>`(-((${periodStartUtc})::date - DATE '1970-01-01'))`.as('day_key'),
       kindOrder: kindOrderExpression.as('kind_order'),
       climbKey: sql<string>`CASE
         WHEN ${isKindIn(PER_CLIMB_KINDS)} THEN CASE WHEN ${readable} THEN ${climbKey} ELSE 'unreadable' END
@@ -240,7 +235,6 @@ export type GroupRow = Omit<ContributionHistoryGroup, 'climb'> & {
 
 export type MonthGroupsRequest = {
   viewerId: string;
-  showReferrals: boolean;
   window: MonthWindow;
   /** Only groups after this one, in the cursor's month. */
   after: HistoryCursor | null;
@@ -249,7 +243,7 @@ export type MonthGroupsRequest = {
 
 /** The first `limit` groups whose period is in one UTC month, after the cursor, in page order. */
 export async function readMonthGroups(request: MonthGroupsRequest): Promise<GroupRow[]> {
-  const rows = historyRows(request.viewerId, request.showReferrals, request.window);
+  const rows = historyRows(request.viewerId, request.window);
   const climbCount = sql<number>`COUNT(DISTINCT ${rows.rowClimbKey})::int`;
   const singleReadableClimb = sql`(${climbCount} = 1 AND ${rows.climbKey} <> 'unreadable' AND bool_or(${rows.readable}))`;
   const groups = await db
@@ -316,7 +310,7 @@ export async function readMonthGroups(request: MonthGroupsRequest): Promise<Grou
 }
 
 /**
- * The newest month (`YYYY-MM`) holding the period of a row the history
+ * The newest month (`YYYY-MM`) holding the period of a month row the history
  * shows, before `before` when given; null when there is none.
  *
  * Two probes down the `(user_id, earned_at)` index: the newest row whose
@@ -325,12 +319,8 @@ export async function readMonthGroups(request: MonthGroupsRequest): Promise<Grou
  * than its row, so the newest row need not hold the newest period, but no row
  * earned more than a week before it can hold a newer one.
  */
-export async function newestVisibleMonth(
-  viewerId: string,
-  showReferrals: boolean,
-  before: Date | null,
-): Promise<string | null> {
-  const shown = visibleRowsCondition(viewerId, showReferrals, { before });
+export async function newestVisibleMonth(viewerId: string, before: Date | null): Promise<string | null> {
+  const shown = visibleRowsCondition(viewerId, { before });
   const newestEarnedAt = db
     .select({ earnedAt: contributionPoints.earnedAt })
     .from(contributionPoints)

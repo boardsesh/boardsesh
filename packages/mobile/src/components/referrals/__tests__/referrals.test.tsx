@@ -81,6 +81,7 @@ const dashboard: ReferralDashboard = {
   reminders: false,
   celebrations: false,
   deals: [],
+  contributorPoints: false,
 };
 
 const deal: ReferralDeal = {
@@ -199,6 +200,17 @@ describe('Referrals', () => {
     expect(screen.getByText('5 / 10')).toBeDefined();
     expect(screen.getByText('status.pending')).toBeDefined();
     expect(screen.getByText('budget $0.00 $20.00')).toBeDefined();
+  });
+
+  it('shows the Community builder bar second, and only while contributor points are on', () => {
+    const counted = { ...dashboard, counts: { signup: 6, activation: 2, retention: 1, contributors: 2 } };
+    const { unmount } = render(<PersonalProgress dashboard={counted} />, { wrapper });
+    expect(screen.queryByText('achievement.communityBuilder')).toBeNull();
+    unmount();
+    render(<PersonalProgress dashboard={{ ...counted, contributorPoints: true }} />, { wrapper });
+    const labels = screen.getAllByText(/^achievement\./).map((label) => label.textContent);
+    expect(labels.slice(0, 2)).toEqual(['achievement.firstInvite', 'achievement.communityBuilder']);
+    expect(screen.getByText('2 / 3')).toBeDefined();
   });
 
   it('keeps 1,000 recurring bonuses independently renderable alongside previous deals', () => {

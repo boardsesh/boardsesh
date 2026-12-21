@@ -3,8 +3,9 @@
  * grouping gives exactly what the shared history model gives for the same
  * rows, for every live kind, pages without gaps or repeats, names a climb only
  * when the viewer may read it, hides referral groups below the 5-signup
- * display floor (month-only from it), never reads another climber's rows, and
- * answers null with the flag off or signed out.
+ * display floor (lifetime groups only from it, first on the first page),
+ * never reads another climber's rows, and answers null with the flag off or
+ * signed out.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
@@ -106,7 +107,7 @@ const VARIED_ROWS: SeedRow[] = [
   { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'climb_draft' },
   { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'corrected' },
   { kind: 'setting_later', climbUuid: CLIMB_B, earnedAt: NOV_9, points: 1, revokeReason: 'video_removed' },
-  // Invites: month groups per milestone, only from 5 counted signups.
+  // Invites: lifetime groups per milestone, only from 5 counted signups.
   { kind: 'community_referral_activation', climbUuid: null, earnedAt: NOV_3, sourceId: 'invitee-1', points: 10 },
   { kind: 'community_referral_activation', climbUuid: null, earnedAt: NOV_9, sourceId: 'invitee-2', points: 10 },
   { kind: 'community_referral_retention', climbUuid: null, earnedAt: NOV_9, sourceId: 'invitee-1', points: 20 },
@@ -230,16 +231,69 @@ describe('myContributionHistory grouping', () => {
     const paged = await readAllPages(EARNER, 2);
     expect(paged).toEqual(allAtOnce);
     expect(paged.length).toBeGreaterThan(6);
-    const months = paged.map((group) => group.period.slice(0, 7));
-    expect(months).toEqual([...months].sort().reverse());
-    // A month's referral groups sit after its day and week groups, one per milestone.
-    const november = paged.filter((group) => group.period.startsWith('2026-11'));
-    expect(november.slice(-2)).toMatchObject([
-      { kind: 'referralActivation', period: '2026-11', periodKind: 'month', count: 2, points: 20 },
-      { kind: 'referralRetention', period: '2026-11', periodKind: 'month', count: 1, points: 20 },
+    // The lifetime invite groups come first, one per milestone and one per kind taken back, with no date.
+    const lifetime = paged.filter((group) => group.periodKind === 'all');
+    expect(paged.slice(0, lifetime.length)).toEqual(lifetime);
+    expect(lifetime).toMatchObject([
+      { kind: 'referralActivation', period: 'all', revoked: false, count: 2, points: 20 },
+      { kind: 'referralActivation', period: 'all', revoked: true, revokeReason: 'inviteRemoved', count: 1 },
+      { kind: 'referralRetention', period: 'all', revoked: false, count: 1, points: 20 },
     ]);
+    const months = paged.slice(lifetime.length).map((group) => group.period.slice(0, 7));
+    expect(months).toEqual([...months].sort().reverse());
     // The week of Monday 30 November is November's, though its row was earned in December.
-    expect(paged[0]).toMatchObject({ kind: 'activeWeek', period: '2026-11-30' });
+    expect(paged[lifetime.length]).toMatchObject({ kind: 'activeWeek', period: '2026-11-30' });
+  });
+
+  it('pages a cohort whose rows straddle months: every group once, invites first, no day skipped', async () => {
+    referrals.countedSignups = REFERRAL_DISPLAY_FLOOR;
+    // Signed up 2 January (activation 9 Jan, retention 30 Jan) and 28 January (4 Feb, 25 Feb).
+    const invite = (
+      kind: 'community_referral_activation' | 'community_referral_retention',
+      iso: string,
+      id: string,
+    ) => ({
+      kind,
+      climbUuid: null,
+      earnedAt: at(iso),
+      sourceId: id,
+      points: kind === 'community_referral_activation' ? 10 : 20,
+    });
+    // One row a day, each on its own source (a first send pays once per climb).
+    const day = (iso: string, kind: SeedRow['kind'], climbUuid: string): SeedRow => ({
+      kind,
+      climbUuid,
+      earnedAt: at(iso),
+      points: 5,
+    });
+    const modelRows = await insertLedgerRows([
+      invite('community_referral_activation', '2026-01-09T09:00:00Z', 'invitee-jan-2'),
+      invite('community_referral_retention', '2026-01-30T09:00:00Z', 'invitee-jan-2'),
+      invite('community_referral_activation', '2026-02-04T09:00:00Z', 'invitee-jan-28'),
+      invite('community_referral_retention', '2026-02-25T09:00:00Z', 'invitee-jan-28'),
+      day('2026-01-03T10:00:00Z', 'climb_first_send', CLIMB_A),
+      day('2026-01-09T10:00:00Z', 'climb_first_send', CLIMB_B),
+      day('2026-02-04T10:00:00Z', 'setting_early', CLIMB_A),
+      day('2026-02-25T10:00:00Z', 'setting_later', CLIMB_B),
+    ]);
+    const expected = buildHistoryGroups(modelRows, { showReferrals: true });
+    for (const first of [1, 2, 3, 50]) {
+      const paged = await readAllPages(EARNER, first);
+      expect(paged.map((group) => [group.period, group.kind, group.revoked])).toEqual(
+        expected.map((group) => [group.period, group.kindGroup, group.revoked]),
+      );
+      expect(new Set(paged.map((group) => JSON.stringify(group))).size).toBe(paged.length);
+    }
+    const all = await readAllPages(EARNER, 1);
+    expect(all.slice(0, 2)).toMatchObject([
+      { kind: 'referralActivation', period: 'all', periodKind: 'all', count: 2, points: 20 },
+      { kind: 'referralRetention', period: 'all', periodKind: 'all', count: 2, points: 40 },
+    ]);
+    expect(all.slice(2).map((group) => group.period)).toEqual(['2026-02-25', '2026-02-04', '2026-01-09', '2026-01-03']);
+    // No invite group carries a date, so none dates an invitee's signup.
+    for (const group of all.slice(0, 2)) {
+      expect(JSON.stringify(group)).not.toMatch(/\d{4}-\d{2}/);
+    }
   });
 
   it('names a readable climb, and returns null once its setter pulls it back to drafts', async () => {

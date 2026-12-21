@@ -24,6 +24,7 @@
   "achievements": "Achievements",
   "achievement": {
     "firstInvite": "First invite · Signups",
+    "communityBuilder": "Community builder · Invites earning you points",
     "crewBuilder": "Crew builder · Started",
     "regularCrew": "Regular crew · Returned",
     "ambassador": "Ambassador · Started"

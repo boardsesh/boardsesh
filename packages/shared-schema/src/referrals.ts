@@ -68,6 +68,11 @@ export interface ReferralDashboard {
   reminders: boolean;
   celebrations: boolean;
   deals: ReferralDeal[];
+  /**
+   * Whether contributor points are on (the `contribution-points` flag): the
+   * app shows the Community builder bar and its footnote only then.
+   */
+  contributorPoints: boolean;
 }
 export interface ReferralEligibility {
   canClaim: boolean;
@@ -95,6 +100,9 @@ export interface ReferralReviewInput {
 
 export const referralAchievements = [
   { key: 'firstInvite', target: 'signup', threshold: 1 },
+  // Invitees earning you contributor points; equals COMMUNITY_BUILDER in
+  // @boardsesh/contribution-points (a backend parity test checks it).
+  { key: 'communityBuilder', target: 'contributors', threshold: 3 },
   { key: 'crewBuilder', target: 'activation', threshold: 5 },
   { key: 'regularCrew', target: 'retention', threshold: 10 },
   { key: 'ambassador', target: 'activation', threshold: 50 },
@@ -123,7 +131,7 @@ const dealFields = `
 `;
 export const REFERRAL_DASHBOARD = `query ReferralDashboard {
   referralDashboard {
-    name username reminders celebrations
+    name username reminders celebrations contributorPoints
     counts { signup activation retention contributors }
     deals { ${dealFields} }
   }

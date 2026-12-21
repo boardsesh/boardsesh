@@ -4,19 +4,28 @@ import { boardClimbs } from '@boardsesh/db/schema';
 import type { ContributionClimbSummary, ContributionHistoryPage } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { showsReferrals, utcMonthStart } from '@boardsesh/contribution-points';
-import { cursorMonthWindow, decodeHistoryCursor, encodeHistoryCursor, monthWindowOf } from './history-cursor';
+import {
+  cursorMonthWindow,
+  decodeHistoryCursor,
+  encodeHistoryCursor,
+  LIFETIME_MONTH_KEY,
+  monthWindowOf,
+} from './history-cursor';
 import { newestVisibleMonth, readMonthGroups, type GroupRow } from './history-groups';
+import { readLifetimeGroups } from './history-lifetime';
 import { countedReferralSignups } from './referral-floor';
 
 /**
  * The signed-in climber's points history (#8409; docs/product/contribution-points.md),
  * grouped in SQL by the history model's rules (history-groups.ts).
  *
- * A page reads one UTC month of periods at a time, newest first: the cursor's
- * month (or the month of the newest period on the first page), then each older
- * month that has rows, found by an index probe, until it holds one group more
- * than the page. So a page costs what its months hold, not the climber's whole
- * history. Referral groups are left out below the 5-signup display floor.
+ * The first page opens with the lifetime invite groups ("All time",
+ * history-lifetime.ts), shown only from 5 counted signups. Then a page reads
+ * one UTC month of periods at a time, newest first: the cursor's month (or the
+ * month of the newest period after the lifetime groups), then each older month
+ * that has rows, found by an index probe, until it holds one group more than
+ * the page. So a page costs what its months hold, not the climber's whole
+ * history. Invite rows never enter a month.
  */
 
 const MAX_PAGE_SIZE = 50;
@@ -26,21 +35,25 @@ async function readGroups(viewerId: string, first: number, after: string | null 
   if (after && !cursor) {
     throw new GraphQLError('Invalid contribution history cursor', { extensions: { code: 'BAD_USER_INPUT' } });
   }
-  const showReferrals = showsReferrals(await countedReferralSignups(viewerId));
   const wanted = first + 1;
-  const windowOfMonth = (month: string | null) => (month ? monthWindowOf(utcMonthStart(month)) : null);
-  let window = cursor
-    ? cursorMonthWindow(cursor)
-    : windowOfMonth(await newestVisibleMonth(viewerId, showReferrals, null));
   const groups: GroupRow[] = [];
+  const inLifetime = !cursor || cursor.monthKey === LIFETIME_MONTH_KEY;
+  if (inLifetime && showsReferrals(await countedReferralSignups(viewerId))) {
+    groups.push(...(await readLifetimeGroups(viewerId, cursor, wanted)));
+    if (groups.length >= wanted) {
+      return groups;
+    }
+  }
+  const windowOfMonth = (month: string | null) => (month ? monthWindowOf(utcMonthStart(month)) : null);
+  // A lifetime cursor sorts before every month, so it can stand as the month reads' `after` too.
+  let window =
+    cursor && !inLifetime ? cursorMonthWindow(cursor) : windowOfMonth(await newestVisibleMonth(viewerId, null));
   while (window) {
-    groups.push(
-      ...(await readMonthGroups({ viewerId, showReferrals, window, after: cursor, limit: wanted - groups.length })),
-    );
+    groups.push(...(await readMonthGroups({ viewerId, window, after: cursor, limit: wanted - groups.length })));
     if (groups.length >= wanted) {
       break;
     }
-    window = windowOfMonth(await newestVisibleMonth(viewerId, showReferrals, window.start));
+    window = windowOfMonth(await newestVisibleMonth(viewerId, window.start));
   }
   return groups;
 }

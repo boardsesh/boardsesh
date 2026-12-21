@@ -255,14 +255,15 @@ off ([feature-flags.md](../operations/feature-flags.md)).
   and places the total on the rung ladder (`rungFor`). "This month" files a
   row by its history period, so an active week counts in the month of its ISO
   Monday: a week that began on Monday 30 November counts in November even when
-  its row was earned on 1 December. `pointsThisMonth` therefore always equals
-  the live points of the month's history groups. There is no age gate, so
+  its row was earned on 1 December. `pointsThisMonth` therefore equals the
+  live points of the month's history groups, plus invite points earned this
+  month (invite groups are lifetime groups, below). There is no age gate, so
   there is no "points start on" date.
 - `myContributionHistory(first, after)` groups the climber's rows in SQL by the
   same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
-  the ISO week's Monday for active weeks; the month for referrals), climb,
-  kind group, live or taken back, and the shown reason. Each group says its
-  `periodKind` (`day`, `week`, `month`). First sends, strength and ratings of
+  the ISO week's Monday for active weeks; `all` for invites), climb, kind
+  group, live or taken back, and the shown reason. Each group says its
+  `periodKind` (`day`, `week`, `all`). First sends, strength and ratings of
   one period share a group across climbs; setting and beta group per climb.
   `superseded` rows are left out. A test feeds the same rows, one of every
   live kind, to both and compares them in page order. The reader imports
@@ -275,6 +276,15 @@ off ([feature-flags.md](../operations/feature-flags.md)).
   the previous month is filed under that month, so a month's read reaches a
   week past its end on `earned_at`. A cursor the server did not write is
   refused as `BAD_USER_INPUT`.
+- Invite (referral) rows are **lifetime groups** (`history-lifetime.ts`,
+  owner decision 7): one live group per invite kind and one "Invite no longer
+  counts" group per kind, counting invitees, period `all`, shown as "All
+  time". They come first on the first page; their cursor's `monthKey` is
+  `LIFETIME_MONTH_KEY` (-1,000,000), below every real month, and month reads
+  never include the referral family. A month group would split one signup
+  cohort across pages (its rows land at signup + 7 and + 28 days) and date one
+  invitee's signup; the invitee agreed to totals only. So the API never returns
+  a date for an invite row.
 
 What the history never shows: `actor_id`, `tick_uuid` or `source_id`; the
 stored revoke reason (another climber's choice always reads `sendRemoved`;
@@ -285,11 +295,35 @@ which comes back as `climb: null, unreadableClimb: true`.
 The referral display floor (`displayedTotals`, science-alignment 4.4) applies
 to both reads: below 5 counted signups the standing leaves community points
 out of the total, the split, the month and the rung, and the history leaves
-referral groups out. From 5 they show, by month only. Nothing is revoked, so
-the points appear the day the inviter reaches 5. Until the referrals table
-ships (#8934) nobody has a counted signup, so `referral-floor.ts` answers 0;
-the referral ledger step replaces it with the referral dashboard's
-`getCounts`.
+the invite groups out. From 5 they show, as lifetime groups only. Nothing is
+revoked, so the points appear the day the inviter reaches 5 and hide again if
+an exclusion takes them back to 4. Counted signups are the referral
+dashboard's own `signup` count (`getCounts`: non-excluded `referrals` rows by
+`referrer_id`), read by `referral-floor.ts`, so this floor and the dashboard's
+`visibleCounts` agree. Any future public rung read must go through it too.
+
+### Community builder and the flag
+
+The referral dashboard's `contributors` count (Community builder, threshold
+3) is invitees holding a live activation row (`countContributors`), so it
+moves at signup + 7 days, when the row is written, not when `activated_at` is
+set. It is filled only while the `contribution-points` flag is on, and never
+for a deal's counts, so no cash rule can read it. The flag is read awaited
+outside a transaction (`dashboard()`, and the worker once per run) and
+without waiting inside one (`isContributionPointsReadEnabledNow`: Codex's
+`reconcile` in `claimReferral`, `refreshClaim` and `setExclusion`, and the
+referral push revalidation, which must pass it or a Community builder push is
+dropped at delivery). Boot warms that cached answer before the sweep and the
+push worker start; a cold cache reads as off. The dashboard returns the flag
+as `contributorPoints`, and the app shows the Community builder bar only
+then. The bar shows the live count, like the other four achievements; the
+100 % alert fires once (stages are high-water marks).
+
+Cash stays independent (`referral-integration.md` 7): no ledger source
+imports Codex's cash modules (`referrals/rewards`, `referrals/admin`) or
+tables (`referral_deals`, `referral_bonuses`, `referral_reviews`);
+`referral-cash.test.ts` checks the imports and proves each side's actions
+leave the other's rows unchanged.
 
 ## The cursor and `rebuild_cursor`
 

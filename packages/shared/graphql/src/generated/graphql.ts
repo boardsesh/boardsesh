@@ -3891,7 +3891,8 @@ export type ContributionHistoryGroup = {
   kind: ContributionKindGroup;
   /**
    * YYYY-MM-DD: the UTC day of the server time the points were earned, or the
-   * ISO week's Monday for activeWeek. YYYY-MM for referral groups.
+   * ISO week's Monday for activeWeek. "all" for referral groups, which are
+   * lifetime groups and come first on the first page.
    */
   period: Scalars['String']['output'];
   periodKind: ContributionHistoryPeriodKind;
@@ -3914,10 +3915,14 @@ export type ContributionHistoryPage = {
 
 /** How long a history group's period is. */
 export type ContributionHistoryPeriodKind =
+  /**
+   * A lifetime group, shown as "All time": period is "all". Only invite
+   * (referral) groups, which never carry a date: a date would reveal when an
+   * invited climber joined.
+   */
+  | 'all'
   /** A UTC day: period is YYYY-MM-DD. */
   | 'day'
-  /** A UTC month: period is YYYY-MM. */
-  | 'month'
   /** An ISO week: period is its Monday, YYYY-MM-DD. */
   | 'week';
 
@@ -3993,7 +3998,9 @@ export type ContributionStanding = {
   /**
    * Live points of this UTC month (server time), counted the same way as
    * lifetimePoints and filed by history period: an active week counts in the
-   * month of its Monday. Equals the live points of this month's history groups.
+   * month of its Monday. Equals the live points of this month's history
+   * groups, plus invite points earned this month: invite groups are lifetime
+   * groups and sit under All time.
    */
   pointsThisMonth: Scalars['Int']['output'];
   /** Your rung. Null below the first rung: there is no rung 0. */
@@ -14802,6 +14809,8 @@ export type ReferralCreator = {
 export type ReferralDashboard = {
   __typename?: 'ReferralDashboard';
   celebrations: Scalars['Boolean']['output'];
+  /** Whether contributor points are on: show the Community builder bar and its footnote. */
+  contributorPoints: Scalars['Boolean']['output'];
   counts: ReferralCounts;
   deals: Array<ReferralDeal>;
   name: Scalars['String']['output'];

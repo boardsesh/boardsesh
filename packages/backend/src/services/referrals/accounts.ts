@@ -3,6 +3,7 @@ import { and, eq, gt, lte, or, isNull, sql } from 'drizzle-orm';
 import { referralAccounts, referralDeals, referralNames, referrals, users } from '@boardsesh/db/schema';
 import { parseReferralName } from '@boardsesh/shared-schema/referrals';
 import { db } from '../../db/client';
+import { isContributionPointsReadEnabledNow } from '../contribution-points/read-flag';
 import { day, inClaimWindow } from './logic';
 import { reconcile } from './rewards';
 
@@ -199,7 +200,7 @@ export async function claimReferral(userId: string, input: string | null, now = 
       .where(and(eq(referralDeals.userId, owner), atSignup(account.created)));
     await tx.insert(referrals).values({ userId, referrerId: owner, signedUpAt: account.created, dealId: deal?.id });
     await tx.update(referralAccounts).set({ credited: true }).where(eq(referralAccounts.userId, userId));
-    await reconcile(tx, owner, deal?.id);
+    await reconcile(tx, owner, deal?.id, { contributors: isContributionPointsReadEnabledNow() });
     return true;
   });
 }

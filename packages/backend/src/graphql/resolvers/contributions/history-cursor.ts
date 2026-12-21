@@ -7,9 +7,10 @@ import type { ContributionKindGroup } from '@boardsesh/shared-schema/generated';
  * the order is seven values, each sorted ascending, so a page continues with
  * one row comparison `(keys) > (cursor)`:
  *
- * 1. `monthKey`: minus (year * 12 + month) of the period's UTC month, so newer months first.
- * 2. `monthGroup`: 0 for day and week groups, 1 for referral (month) groups, which sit at the end of their month.
- * 3. `dayKey`: minus the UTC day number of the period's first day, 0 for a month group.
+ * 1. `monthKey`: minus (year * 12 + month) of the period's UTC month, so newer months first;
+ *    `LIFETIME_MONTH_KEY` for the lifetime (referral) groups, which come before every month.
+ * 2. `monthGroup`: 0 for day and week groups, 1 for lifetime groups.
+ * 3. `dayKey`: minus the UTC day number of the period's first day, 0 for a lifetime group.
  * 4. `kindOrder`: the kind group's place in `KIND_GROUP_ORDER` (the history model's order).
  * 5. `climbKey`: `board:climb`, `unreadable`, or `*` for groups over many climbs (byte order).
  * 6. `revokedKey`: live (0) before taken back (1).
@@ -34,8 +35,14 @@ export type HistoryCursor = {
  */
 export const KIND_GROUP_ORDER = HISTORY_KIND_GROUP_ORDER satisfies readonly ContributionKindGroup[];
 
+/**
+ * The `monthKey` of the lifetime (referral) groups: below every real month's
+ * `-(year * 12 + month)`, so they sort first and need no month of their own.
+ */
+export const LIFETIME_MONTH_KEY = -1_000_000;
+
 const CursorTupleSchema = z.tuple([
-  z.number().int().min(-1_000_000).max(0),
+  z.number().int().min(LIFETIME_MONTH_KEY).max(0),
   z.number().int().min(0).max(1),
   z.number().int().min(-1_000_000).max(0),
   z
@@ -93,6 +100,7 @@ export function monthWindowOf(instant: Date): MonthWindow {
 /**
  * The UTC month of the cursor's group. Groups are ordered month first, so the
  * next page starts in this month and the reader never looks at a newer row.
+ * Never called with a lifetime group's cursor, which has no month.
  */
 export function cursorMonthWindow(cursor: HistoryCursor): MonthWindow {
   const monthIndex = -cursor.monthKey;

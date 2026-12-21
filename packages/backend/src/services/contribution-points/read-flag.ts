@@ -32,6 +32,30 @@ export function isContributionPointsReadEnabled(environment: FlagEnvironment = p
   return contributionPointsFlag.isEnabled(environment);
 }
 
+/**
+ * Whether the ledger may be read, from the override or the cached answer,
+ * without waiting (`referral-integration.md` 6.2). For code inside a
+ * transaction that holds row locks: Codex's `reconcile` in `claimReferral`,
+ * `refreshClaim` and `setExclusion`, and the referral push revalidation. A
+ * stale cache starts a refresh in the background and answers with what it
+ * has; a cold cache reads as off, so `contributors` is null for that call, no
+ * Community builder stage moves, and the next worker run catches up.
+ */
+export function isContributionPointsReadEnabledNow(environment: FlagEnvironment = process.env): boolean {
+  return contributionPointsFlag.enabledNow(environment);
+}
+
+/**
+ * Read the first answer (at most 1.5 s) and keep it fresh, so
+ * `isContributionPointsReadEnabledNow()` rarely reads a stale one. Boot awaits
+ * it before the server, the referral sweep and the push worker start: a cold
+ * cache reads as off, and the sweep marks an alert queued even when its
+ * revalidation drops it, so a cold read would lose a Community builder push.
+ */
+export function startContributionPointsFlagRefresh(): Promise<() => void> {
+  return contributionPointsFlag.startRefresh();
+}
+
 export function __resetContributionPointsFlagForTests(): void {
   contributionPointsFlag.resetForTests();
 }

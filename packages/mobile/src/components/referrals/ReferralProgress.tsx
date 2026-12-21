@@ -101,9 +101,12 @@ export function PersonalProgress({ dashboard }: { dashboard: ReferralDashboard }
         </Text>
       </ReferralCard>
       <ReferralCard title={t('achievements')}>
-        {referralAchievements.map(({ key, target, threshold }) => (
-          <Progress key={key} label={t(`achievement.${key}`)} current={counts[target]} goal={threshold} />
-        ))}
+        {referralAchievements
+          // Community builder counts invites earning contributor points: hidden while points are off.
+          .filter(({ target }) => target !== 'contributors' || dashboard.contributorPoints)
+          .map(({ key, target, threshold }) => (
+            <Progress key={key} label={t(`achievement.${key}`)} current={counts[target]} goal={threshold} />
+          ))}
         <Text variant="footnote" tone="secondary">
           {t('contribution')}
         </Text>

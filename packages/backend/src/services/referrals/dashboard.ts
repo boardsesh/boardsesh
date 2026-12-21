@@ -2,6 +2,7 @@ import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { referralAccounts, referralBonuses, referralDeals, referrals } from '@boardsesh/db/schema';
 import type { ReferralCounts, ReferralDashboard, ReferralDeal } from '@boardsesh/shared-schema/referrals';
 import { db } from '../../db/client';
+import { isContributionPointsReadEnabled } from '../contribution-points/read-flag';
 import { countContributors } from '../contribution-points/referral-contributors';
 import { ensureLink, lockAccount, type Reader } from './accounts';
 import { visibleCounts } from './logic';
@@ -103,14 +104,18 @@ export async function listDeals(reader: Reader, userId?: string): Promise<Referr
 }
 
 export async function dashboard(userId: string): Promise<ReferralDashboard> {
+  // Awaited before the transaction: the flag read can wait on PostHog, and
+  // nothing may wait while the account row is locked (referral-integration.md 6.2).
+  const contributorPoints = await isContributionPointsReadEnabled();
   return db.transaction(async (tx) => {
     const profile = await lockAccount(tx, userId);
     const name = await ensureLink(tx, profile);
-    const totals = await getCounts(tx, userId);
+    const totals = await getCounts(tx, userId, undefined, { contributors: contributorPoints });
     return {
       name,
       username: profile.username,
       counts: visibleCounts(totals),
+      contributorPoints,
       celebrations: profile.celebrations,
       reminders: profile.reminders,
       deals: await listDeals(tx, userId),

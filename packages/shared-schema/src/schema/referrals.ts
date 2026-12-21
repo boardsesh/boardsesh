@@ -67,6 +67,8 @@ export const referralTypeDefs = /* GraphQL */ `
     reminders: Boolean!
     celebrations: Boolean!
     deals: [ReferralDeal!]!
+    "Whether contributor points are on: show the Community builder bar and its footnote."
+    contributorPoints: Boolean!
   }
   type ReferralCreator {
     instagram: String!
