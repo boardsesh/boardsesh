@@ -71,8 +71,8 @@ function CategoryForm({
   const form = useCategoryForm(category, setup);
   const [saving, setSaving] = useState(false);
   const defaultStart = useMemo(() => (setup.startsAt ? new Date(setup.startsAt) : nextWholeHour()), [setup.startsAt]);
-  const { actions, router, stack, reportError, clearError, errorMessage, isHost } = screen;
-  const editable = isHost && (category === null || isCategoryEditable(category));
+  const { actions, router, stack, reportError, clearError, errorMessage, canHost } = screen;
+  const editable = canHost && (category === null || isCategoryEditable(category));
   const canSave = editable && form.valid && form.dirty && !saving;
 
   const save = useCallback(async () => {
@@ -122,7 +122,7 @@ function CategoryForm({
       ) : null}
       <CompFormScroll testID="comp-category-form">
         <InlineSheetError message={errorMessage} visible={errorMessage !== null} scope="comp-category" />
-        <CompCategoryFields form={form} editable={editable} defaultStart={defaultStart} />
+        <CompCategoryFields form={form} category={category} editable={editable} defaultStart={defaultStart} />
         {category ? <CompCategorySections screen={screen} category={category} /> : null}
       </CompFormScroll>
     </>

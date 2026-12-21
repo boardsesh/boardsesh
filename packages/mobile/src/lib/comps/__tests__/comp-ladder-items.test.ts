@@ -26,6 +26,21 @@ describe('buildLadderItems', () => {
     expect(items[2].spareOf?.uuid).toBe('b');
   });
 
+  it('offers Move up, Move down and Add spare only where the server takes them', () => {
+    const items = buildLadderItems({
+      rungs: [rung('a', 1), rung('b', 2), rung('b-1', 2, 'b'), rung('b-2', 2, 'b'), rung('b-3', 2, 'b'), rung('c', 3)],
+    });
+    const flags = items.map((item) => [item.key, item.canMoveUp, item.canMoveDown, item.canAddSpare]);
+    expect(flags).toEqual([
+      ['a', false, true, true],
+      ['b', true, true, false],
+      ['b-1', false, false, false],
+      ['b-2', false, false, false],
+      ['b-3', false, false, false],
+      ['c', true, false, true],
+    ]);
+  });
+
   it('draws the ladder as one grouped card', () => {
     expect(buildLadderItems({ rungs: [rung('a', 1)] }).map((item) => item.position)).toEqual(['only']);
     expect(

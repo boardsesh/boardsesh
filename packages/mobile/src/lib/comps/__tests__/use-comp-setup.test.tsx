@@ -3,7 +3,13 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { GET_COMP_SETUP, GET_GYM_COMPS, IMPORT_COMP_LADDER, SCHEDULE_COMP } from '@boardsesh/graphql/operations';
+import {
+  GET_COMP_SETUP,
+  GET_GYM_COMPS,
+  IMPORT_COMP_LADDER,
+  SCHEDULE_COMP,
+  SET_COMP_ENTRANT_STATUS,
+} from '@boardsesh/graphql/operations';
 import { STORY_COMP_SETUP, STORY_GYM_COMPS } from '../../../dev/fixtures/comps';
 import { compSetupQueryKey, gymCompsQueryKey } from '../comp-query-keys';
 
@@ -86,6 +92,50 @@ describe('useCompSetupActions', () => {
       await expect(result.current.run('scheduleComp', { compUuid: STORY_COMP_SETUP.uuid })).rejects.toBe(serverError);
     });
     expect(queryClient.getQueryData(compSetupQueryKey(STORY_COMP_SETUP.uuid))).toBe(STORY_COMP_SETUP);
+    // The refusal usually means another phone changed the comp: read it again.
+    expect(queryClient.getQueryState(compSetupQueryKey(STORY_COMP_SETUP.uuid))?.isInvalidated).toBe(true);
+  });
+
+  it('leaves the gym list alone after a check-in', async () => {
+    requestMock.mockResolvedValue({ setCompEntrantStatus: STORY_COMP_SETUP });
+    const { queryClient, wrapper } = createWrapper();
+    queryClient.setQueryData(gymCompsQueryKey(STORY_COMP_SETUP.gymUuid), STORY_GYM_COMPS);
+    const { result } = renderHook(() => useCompSetupActions(), { wrapper });
+
+    await act(async () => {
+      await result.current.run('setCompEntrantStatus', { entrantUuid: 'entrant-1', status: 'checked_in' });
+    });
+    expect(requestMock).toHaveBeenCalledWith(SET_COMP_ENTRANT_STATUS, {
+      entrantUuid: 'entrant-1',
+      status: 'checked_in',
+    });
+    expect(queryClient.getQueryState(gymCompsQueryKey(STORY_COMP_SETUP.gymUuid))?.isInvalidated).toBe(false);
+  });
+
+  it('sends one write at a time, so answers land in the order they were sent', async () => {
+    const first = { ...STORY_COMP_SETUP, name: 'First' };
+    const second = { ...STORY_COMP_SETUP, name: 'Second' };
+    let answerFirst: (value: unknown) => void = () => {};
+    requestMock
+      .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+      .mockResolvedValueOnce({ setCompEntrantStatus: second });
+    const { queryClient, wrapper } = createWrapper();
+    const { result } = renderHook(() => useCompSetupActions(), { wrapper });
+
+    let writes: Promise<unknown>[] = [];
+    act(() => {
+      writes = [
+        result.current.run('setCompEntrantStatus', { entrantUuid: 'a', status: 'checked_in' }),
+        result.current.run('setCompEntrantStatus', { entrantUuid: 'b', status: 'checked_in' }),
+      ];
+    });
+    await waitFor(() => expect(requestMock).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      answerFirst({ setCompEntrantStatus: first });
+      await Promise.all(writes);
+    });
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(queryClient.getQueryData(compSetupQueryKey(STORY_COMP_SETUP.uuid))).toMatchObject({ name: 'Second' });
   });
 });
 

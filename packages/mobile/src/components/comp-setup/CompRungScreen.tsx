@@ -53,14 +53,14 @@ export default function CompRungScreen() {
 
 function RungForm({ screen, rung }: { screen: ReturnType<typeof useCompSetupScreen>; rung: CompSetupRung }) {
   const { t } = useTranslation('comps');
-  const { actions, router, reportError, clearError, errorMessage, isHost, category, setup } = screen;
+  const { actions, router, reportError, clearError, errorMessage, canHost, category, setup } = screen;
   const board = useCompBoard(setup);
   const [gradeLabel, setGradeLabel] = useState(rung.gradeLabel ?? '');
   const [mirrored, setMirrored] = useState(rung.mirrored);
   const [saving, setSaving] = useState(false);
   const trimmed = gradeLabel.trim();
   const dirty = trimmed !== (rung.gradeLabel ?? '') || mirrored !== rung.mirrored;
-  const editable = isHost && category?.status === 'draft';
+  const editable = canHost && category?.status === 'draft';
   const canSave = editable && dirty && !saving;
   const showMirror = board ? boardSupportsMirroring(board.boardName, board.layoutId) : rung.mirrored;
 

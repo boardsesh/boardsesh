@@ -60,7 +60,7 @@ function EntrantForm({
   entrant: CompSetupEntrant | null;
 }) {
   const { t } = useTranslation('comps');
-  const { actions, router, reportError, clearError, errorMessage, isHost, params } = screen;
+  const { actions, router, reportError, clearError, errorMessage, canHost, params } = screen;
   const divisions = useMemo(
     () => [...category.divisions].sort((left, right) => left.position - right.position),
     [category.divisions],
@@ -82,7 +82,7 @@ function EntrantForm({
     trimmed !== entrant.screenName ||
     divisionUuid !== entrant.divisionUuid ||
     nameConsent !== entrant.nameConsent;
-  const canSave = isHost && problem === null && divisionUuid !== null && dirty && !saving;
+  const canSave = canHost && problem === null && divisionUuid !== null && dirty && !saving;
   let nameError: string | null = null;
   if (problem === 'too_long') {
     nameError = t('entrant.nameTooLong', { max: counter.max });

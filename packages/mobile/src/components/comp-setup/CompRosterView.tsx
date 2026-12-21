@@ -34,7 +34,7 @@ export type CompRosterViewProps = {
   header: ReactElement;
 };
 
-type RosterItem = { entrant: CompSetupEntrant; index: number; position: GroupedCellPosition };
+type RosterItem = { entrant: CompSetupEntrant; isFirst: boolean; isLast: boolean; position: GroupedCellPosition };
 
 const keyExtractor = (item: RosterItem) => item.entrant.uuid;
 
@@ -60,9 +60,13 @@ export function CompRosterView({ entrants, divisionNames, permissions, onAction,
   const bottomChrome = useBottomChromeMetrics();
   const items = useMemo(() => {
     const sorted = sortByRunningOrder(entrants);
-    return sorted.map((entrant, index) => ({ entrant, index, position: groupedCellPosition(index, sorted.length) }));
+    return sorted.map((entrant, index) => ({
+      entrant,
+      isFirst: index === 0,
+      isLast: index === sorted.length - 1,
+      position: groupedCellPosition(index, sorted.length),
+    }));
   }, [entrants]);
-  const count = items.length;
   const contentStyle = useMemo(
     () => ({ paddingTop: spacing[4], paddingBottom: bottomChrome.scrollBottomPadding + spacing[4] }),
     [bottomChrome.scrollBottomPadding],
@@ -73,14 +77,14 @@ export function CompRosterView({ entrants, divisionNames, permissions, onAction,
         <RosterRow
           entrant={item.entrant}
           divisionName={divisionNames.get(item.entrant.divisionUuid) ?? ''}
-          isFirst={item.index === 0}
-          isLast={item.index === count - 1}
+          isFirst={item.isFirst}
+          isLast={item.isLast}
           permissions={permissions}
           onAction={onAction}
         />
       </InsetGroupedCell>
     ),
-    [divisionNames, count, permissions, onAction],
+    [divisionNames, permissions, onAction],
   );
   const empty = useMemo(
     () => (

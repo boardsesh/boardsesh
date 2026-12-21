@@ -51,6 +51,10 @@ export function useCompSetupScreen() {
   const category: CompSetupCategory | null =
     setup?.categories.find((candidate) => candidate.uuid === params.categoryUuid) ?? null;
   const isHost = setup?.viewerRole === 'host';
+  // The server refuses every setup write once a comp is cancelled, so the
+  // screens offer none: `compOpen` gates judge writes, `canHost` host writes.
+  const compOpen = setup !== null && setup.status !== 'cancelled';
+  const canHost = isHost && compOpen;
 
   const router = useRouter();
   const stack = useGymRouteStack();
@@ -76,6 +80,8 @@ export function useCompSetupScreen() {
     setup,
     category,
     isHost,
+    compOpen,
+    canHost,
     router,
     stack,
     open,

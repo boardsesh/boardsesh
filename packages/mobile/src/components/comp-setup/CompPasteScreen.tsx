@@ -76,7 +76,7 @@ function PasteForm({
   category: CompSetupCategory;
 }) {
   const { t } = useTranslation('comps');
-  const { actions, router, reportError, clearError, errorMessage, isHost, params } = screen;
+  const { actions, router, reportError, clearError, errorMessage, canHost, params } = screen;
   const [text, setText] = useState('');
   const [nameConsent, setNameConsent] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -87,7 +87,7 @@ function PasteForm({
   );
   const parsed = useMemo(() => parseRosterPaste(text, divisions), [text, divisions]);
   const ready = parsed.entrants.length > 0 && parsed.problems.length === 0 && !parsed.tooManyLines;
-  const canSave = isHost && ready && !saving;
+  const canSave = canHost && ready && !saving;
 
   const save = useCallback(async () => {
     if (!canSave) {

@@ -14,16 +14,23 @@ import { EMPTY_COMP_SNAPSHOT_ENTRY, mergeSnapshotEntry, type CompSnapshotEntry }
 import { openCompSnapshotStream } from './comp-snapshot-stream';
 
 /**
- * Reads `boardComp` once and folds it into what the cache already holds, so a
- * refetch that answers after a newer stream snapshot never rolls it back.
+ * Reads `boardComp` once and folds it into what the cache holds when the answer
+ * lands, so an answer that arrives after a newer stream snapshot never rolls it
+ * back. A null answer clears the entry only if the stream wrote nothing while
+ * the request was out: anything the stream sent meanwhile is newer.
  */
 export async function fetchBoardComp(
   boardUuid: string,
-  current: CompSnapshotEntry | undefined,
+  readCurrent: () => CompSnapshotEntry | undefined,
 ): Promise<CompSnapshotEntry> {
   const variables: GetBoardCompQueryVariables = { boardUuid };
+  const before = readCurrent();
   const response = await getHttpClient().request<GetBoardCompQueryResponse>(GET_BOARD_COMP, variables);
-  return response.boardComp ? mergeSnapshotEntry(current, response.boardComp, Date.now()) : EMPTY_COMP_SNAPSHOT_ENTRY;
+  const current = readCurrent();
+  if (!response.boardComp) {
+    return current && current !== before ? current : EMPTY_COMP_SNAPSHOT_ENTRY;
+  }
+  return mergeSnapshotEntry(current, response.boardComp, Date.now());
 }
 
 function useSnapshotResult(entry: CompSnapshotEntry | undefined) {
@@ -45,7 +52,9 @@ export function useBoardComp(boardUuid: string | null | undefined, options: { en
   const query = useQuery({
     queryKey: boardCompQueryKey(boardUuid),
     queryFn: () =>
-      fetchBoardComp(boardUuid as string, queryClient.getQueryData<CompSnapshotEntry>(boardCompQueryKey(boardUuid))),
+      fetchBoardComp(boardUuid as string, () =>
+        queryClient.getQueryData<CompSnapshotEntry>(boardCompQueryKey(boardUuid)),
+      ),
     enabled,
   });
 

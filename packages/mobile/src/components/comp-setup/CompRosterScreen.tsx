@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -55,21 +55,28 @@ export default function CompRosterScreen() {
 
 function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupScreen>; category: CompSetupCategory }) {
   const { t } = useTranslation('comps');
-  const { isHost, open, actions, clearError, reportError, errorMessage } = screen;
-  const rosterOpen = isRosterOpen(category);
+  const { canHost, compOpen, open, actions, clearError, reportError, errorMessage } = screen;
+  const rosterOpen = compOpen && isRosterOpen(category);
   const permissions = useMemo<RosterPermissions>(
     () => ({
       canCheckIn: rosterOpen,
-      canEdit: isHost && rosterOpen,
-      canRemove: isHost && isRosterStructureEditable(category),
+      canEdit: canHost && rosterOpen,
+      canRemove: canHost && isRosterStructureEditable(category),
     }),
-    [rosterOpen, isHost, category],
+    [rosterOpen, canHost, category],
   );
   const divisionNames = useMemo(
     () => new Map(category.divisions.map((division) => [division.uuid, division.name])),
     [category.divisions],
   );
   const ordered = useMemo(() => sortByRunningOrder(category.entrants), [category.entrants]);
+  // Read through a ref so `onAction` keeps its identity across writes and the
+  // memoised rows don't all re-render on each check-in.
+  const orderedRef = useRef(ordered);
+  useLayoutEffect(() => {
+    orderedRef.current = ordered;
+  }, [ordered]);
+  const { run: runAction } = actions;
   const checkedIn = ordered.filter((entrant) => entrant.status === 'checked_in').length;
 
   const run = useCallback(
@@ -87,12 +94,12 @@ function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
   const setOrder = useCallback(
     (entrants: readonly CompSetupEntrant[]) =>
       run(() =>
-        actions.run('setCompRunningOrder', {
+        runAction('setCompRunningOrder', {
           categoryUuid: category.uuid,
           entrantUuids: entrants.map((entrant) => entrant.uuid),
         }),
       ),
-    [run, actions, category.uuid],
+    [run, runAction, category.uuid],
   );
 
   const onAction = useCallback(
@@ -100,12 +107,15 @@ function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
       const status = STATUS_FOR_ACTION[action];
       if (status) {
         hapticSelection();
-        void run(() => actions.run('setCompEntrantStatus', { entrantUuid: entrant.uuid, status }));
+        void run(() => runAction('setCompEntrantStatus', { entrantUuid: entrant.uuid, status }));
         return;
       }
       if (action === 'up' || action === 'down') {
-        const from = ordered.indexOf(entrant);
-        void setOrder(moveItem(ordered, from, from + (action === 'up' ? -1 : 1)));
+        const current = orderedRef.current;
+        const from = current.findIndex((candidate) => candidate.uuid === entrant.uuid);
+        if (from >= 0) {
+          void setOrder(moveItem(current, from, from + (action === 'up' ? -1 : 1)));
+        }
         return;
       }
       if (action === 'edit') {
@@ -121,11 +131,11 @@ function Roster({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
           destructive: true,
         });
         if (confirmed) {
-          await run(() => actions.run('removeCompEntrant', { entrantUuid: entrant.uuid }));
+          await run(() => runAction('removeCompEntrant', { entrantUuid: entrant.uuid }));
         }
       })();
     },
-    [run, actions, ordered, setOrder, open, category.uuid, t],
+    [run, runAction, setOrder, open, category.uuid, t],
   );
 
   const shuffle = useCallback(async () => {

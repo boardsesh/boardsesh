@@ -1,6 +1,9 @@
 import type { CompSetupCategory, CompSetupRung } from '@boardsesh/graphql/operations/comps';
 import { mainRungs, sparesByRung } from './comp-category-rules';
 
+/** The server refuses a fourth spare on one climb (`COMP_LIMITS.sparesPerRung`). */
+export const MAX_SPARES_PER_RUNG = 3;
+
 export type LadderCellPosition = 'only' | 'first' | 'middle' | 'last';
 
 export type LadderItem = {
@@ -10,6 +13,10 @@ export type LadderItem = {
   spareOf: CompSetupRung | null;
   /** Main rungs only: index among main rungs, for Move up and Move down. */
   mainIndex: number | null;
+  /** Main rungs only: what the row's menu offers. Spares are always false. */
+  canMoveUp: boolean;
+  canMoveDown: boolean;
+  canAddSpare: boolean;
   position: LadderCellPosition;
 };
 
@@ -32,9 +39,26 @@ export function buildLadderItems(category: Pick<CompSetupCategory, 'rungs'>): La
   const spares = sparesByRung(category);
   const rows: Omit<LadderItem, 'position'>[] = [];
   mains.forEach((rung, mainIndex) => {
-    rows.push({ key: rung.uuid, rung, spareOf: null, mainIndex });
-    for (const spare of spares.get(rung.uuid) ?? []) {
-      rows.push({ key: spare.uuid, rung: spare, spareOf: rung, mainIndex: null });
+    const rungSpares = spares.get(rung.uuid) ?? [];
+    rows.push({
+      key: rung.uuid,
+      rung,
+      spareOf: null,
+      mainIndex,
+      canMoveUp: mainIndex > 0,
+      canMoveDown: mainIndex < mains.length - 1,
+      canAddSpare: rungSpares.length < MAX_SPARES_PER_RUNG,
+    });
+    for (const spare of rungSpares) {
+      rows.push({
+        key: spare.uuid,
+        rung: spare,
+        spareOf: rung,
+        mainIndex: null,
+        canMoveUp: false,
+        canMoveDown: false,
+        canAddSpare: false,
+      });
     }
   });
   return rows.map((row, index) => ({ ...row, position: cellPosition(index, rows.length) }));

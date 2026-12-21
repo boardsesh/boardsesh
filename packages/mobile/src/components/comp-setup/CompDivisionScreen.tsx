@@ -61,7 +61,7 @@ function DivisionForm({
   division: CompDivision | null;
 }) {
   const { t } = useTranslation('comps');
-  const { actions, router, reportError, clearError, errorMessage, isHost } = screen;
+  const { actions, router, reportError, clearError, errorMessage, canHost } = screen;
   const rungs = useMemo(() => mainRungs(category), [category]);
   const [name, setName] = useState(division?.name ?? '');
   const [start, setStart] = useState(division?.startRungPosition ?? 1);
@@ -69,7 +69,8 @@ function DivisionForm({
   const trimmedName = name.trim();
   const hasClimbers = division !== null && category.entrants.some((entrant) => entrant.divisionUuid === division.uuid);
   const dirty = division === null || trimmedName !== division.name || start !== division.startRungPosition;
-  const canSave = isHost && category.status === 'draft' && trimmedName.length > 0 && dirty && !saving;
+  const editable = canHost && category.status === 'draft';
+  const canSave = editable && trimmedName.length > 0 && dirty && !saving;
 
   // Every climb on the ladder, or just climb 1 while the ladder is empty.
   const positions = useMemo(() => (rungs.length > 0 ? rungs.map((rung) => rung.position) : [1]), [rungs]);
@@ -163,7 +164,7 @@ function DivisionForm({
             testID="comp-division-start"
           />
         </CompGroup>
-        {division ? (
+        {division && editable ? (
           <CompGroup footnote={hasClimbers ? t('division.deleteBlocked') : undefined}>
             <InsetGroupedActionRow
               label={t('division.delete')}

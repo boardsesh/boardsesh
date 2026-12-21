@@ -58,10 +58,10 @@ export default function CompJudgesScreen() {
 
 function Judges({ screen, setup }: { screen: ReturnType<typeof useCompSetupScreen>; setup: CompSetup }) {
   const { t } = useTranslation('comps');
-  const { isHost, actions, clearError, reportError, errorMessage } = screen;
+  const { canHost, actions, clearError, reportError, errorMessage } = screen;
   const [searchQuery, setSearchQuery] = useState('');
   const { debouncedSearchQuery, canUseSearchQuery, searchIsDebouncing } = useDebouncedClimberSearch(searchQuery);
-  const canInvite = isHost && setup.status !== 'cancelled' && setup.judges.length < MAX_JUDGES;
+  const canInvite = canHost && setup.judges.length < MAX_JUDGES;
   const search = useSearchUsers(debouncedSearchQuery, canInvite && canUseSearchQuery);
   const judgeIds = useMemo(() => new Set(setup.judges.map((judge) => judge.userId)), [setup.judges]);
   const results = useMemo(
@@ -116,7 +116,7 @@ function Judges({ screen, setup }: { screen: ReturnType<typeof useCompSetupScree
       {setup.judges.length > 0 ? (
         <CompGroup footnote={t('judges.hint')}>
           {setup.judges.map((judge) => (
-            <JudgeRow key={judge.userId} judge={judge} canRemove={isHost} onRemove={remove} />
+            <JudgeRow key={judge.userId} judge={judge} canRemove={canHost} onRemove={remove} />
           ))}
         </CompGroup>
       ) : (
@@ -144,7 +144,7 @@ function Judges({ screen, setup }: { screen: ReturnType<typeof useCompSetupScree
           ) : null}
         </>
       ) : null}
-      {isHost && setup.judges.length >= MAX_JUDGES ? (
+      {canHost && setup.judges.length >= MAX_JUDGES ? (
         <CompFootnote>{t('judges.full', { max: MAX_JUDGES })}</CompFootnote>
       ) : null}
     </CompFormScroll>

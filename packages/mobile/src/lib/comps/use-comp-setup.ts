@@ -11,7 +11,7 @@ import {
   type ImportCompLadderMutationVariables,
 } from '@boardsesh/graphql/operations';
 import { getHttpClient } from '../graphql/client';
-import { compSetupQueryKey, gymCompsQueryKey } from './comp-query-keys';
+import { COMP_SETUP_QUERY_ROOT, compSetupQueryKey, gymCompsQueryKey } from './comp-query-keys';
 import {
   COMP_SETUP_ACTION_DOCUMENTS,
   type CompSetupAction,
@@ -37,10 +37,52 @@ export function useCompSetup(compUuid: string | null | undefined, options: { ena
   });
 }
 
-/** Writes a setup answer into the cache and refreshes the gym's list. */
-export function storeCompSetup(queryClient: QueryClient, setup: CompSetup): void {
+/**
+ * Setup writes run one at a time, in the order they were sent. Each answer is
+ * read after its own commit, so two writes in flight together could answer out
+ * of order and put an older roster back on screen.
+ */
+const COMP_SETUP_WRITE_SCOPE = { id: 'comp-setup-write' };
+
+/**
+ * The writes that change what the gym's comp list shows (name, start, status,
+ * category count). A check-in or a ladder edit leaves the list alone.
+ */
+const GYM_LIST_ACTIONS: ReadonlySet<CompSetupAction> = new Set([
+  'createComp',
+  'updateComp',
+  'scheduleComp',
+  'cancelComp',
+  'addCompCategory',
+  'deleteCompCategory',
+]);
+
+/**
+ * Writes a setup answer into the cache. Pass `refreshGymList: false` when the
+ * write cannot change the gym's comp list.
+ */
+export function storeCompSetup(
+  queryClient: QueryClient,
+  setup: CompSetup,
+  options: { refreshGymList?: boolean } = {},
+): void {
   queryClient.setQueryData(compSetupQueryKey(setup.uuid), setup);
-  void queryClient.invalidateQueries({ queryKey: gymCompsQueryKey(setup.gymUuid) });
+  if (options.refreshGymList ?? true) {
+    void queryClient.invalidateQueries({ queryKey: gymCompsQueryKey(setup.gymUuid) });
+  }
+}
+
+/**
+ * Before a write: drop any setup read still in flight, so it can't land after
+ * the write's answer. After a refused write: read the comp again, because the
+ * refusal usually means another phone changed it.
+ */
+function cancelSetupReads(queryClient: QueryClient) {
+  return queryClient.cancelQueries({ queryKey: [COMP_SETUP_QUERY_ROOT] });
+}
+
+function refreshSetupReads(queryClient: QueryClient) {
+  return queryClient.invalidateQueries({ queryKey: [COMP_SETUP_QUERY_ROOT] });
 }
 
 export async function runCompSetupAction(request: CompSetupActionRequest): Promise<CompSetup> {
@@ -60,13 +102,18 @@ export async function runCompSetupAction(request: CompSetupActionRequest): Promi
  * `run('scheduleComp', { compUuid })` resolves to the new comp and stores it.
  * `pendingAction` names the write in flight so a screen can show its spinner
  * on the right row. Rejections carry the server's message
- * (`extractGraphqlMessage`) for the screen to show inline.
+ * (`extractGraphqlMessage`) for the screen to show inline, and re-read the
+ * comp so the screen catches up with whatever made the server say no.
  */
 export function useCompSetupActions() {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: runCompSetupAction,
-    onSuccess: (setup) => storeCompSetup(queryClient, setup),
+    scope: COMP_SETUP_WRITE_SCOPE,
+    onMutate: () => cancelSetupReads(queryClient),
+    onSuccess: (setup, request) =>
+      storeCompSetup(queryClient, setup, { refreshGymList: GYM_LIST_ACTIONS.has(request.action) }),
+    onError: () => refreshSetupReads(queryClient),
   });
   const { mutateAsync } = mutation;
   const run = useCallback(
@@ -92,6 +139,9 @@ export function useImportCompLadder() {
       const response = await getHttpClient().request<ImportCompLadderMutationResponse>(IMPORT_COMP_LADDER, variables);
       return response.importCompLadder;
     },
-    onSuccess: (result) => storeCompSetup(queryClient, result.comp),
+    scope: COMP_SETUP_WRITE_SCOPE,
+    onMutate: () => cancelSetupReads(queryClient),
+    onSuccess: (result) => storeCompSetup(queryClient, result.comp, { refreshGymList: false }),
+    onError: () => refreshSetupReads(queryClient),
   });
 }

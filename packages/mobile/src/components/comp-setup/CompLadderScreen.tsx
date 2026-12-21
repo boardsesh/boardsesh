@@ -1,9 +1,9 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
-import type { CompSetupCategory } from '@boardsesh/graphql/operations/comps';
+import type { CompSetupCategory, CompSetupRung } from '@boardsesh/graphql/operations/comps';
 import { isCategoryEditable, mainRungs, moveItem } from '../../lib/comps/comp-category-rules';
 import { buildLadderItems, type LadderItem } from '../../lib/comps/comp-ladder-items';
 import { useStackScreenOptions } from '../../hooks/use-stack-screen-options';
@@ -51,11 +51,17 @@ export default function CompLadderScreen() {
 
 function Ladder({ screen, category }: { screen: ReturnType<typeof useCompSetupScreen>; category: CompSetupCategory }) {
   const { t } = useTranslation('comps');
-  const { setup, isHost, open, actions, clearError, reportError, errorMessage } = screen;
+  const { setup, isHost, canHost, open, actions, clearError, reportError, errorMessage } = screen;
   const board = useCompBoard(setup);
   const items = useMemo(() => buildLadderItems(category), [category]);
-  const mains = useMemo(() => mainRungs(category), [category]);
-  const editable = isHost && isCategoryEditable(category);
+  // Read through a ref so `onAction` keeps its identity across writes and the
+  // memoised rows don't all re-render on each one.
+  const mainsRef = useRef<CompSetupRung[]>([]);
+  useLayoutEffect(() => {
+    mainsRef.current = mainRungs(category);
+  }, [category]);
+  const { run: runAction } = actions;
+  const editable = canHost && isCategoryEditable(category);
   const supportsMirroring = board ? boardSupportsMirroring(board.boardName, board.layoutId) : false;
 
   const run = useCallback(
@@ -81,13 +87,13 @@ function Ladder({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
           open('playlists', { categoryUuid: category.uuid, rungUuid: rung.uuid, mode: 'spare' });
           return;
         case 'mirror':
-          void run(() => actions.run('updateCompRung', { input: { rungUuid: rung.uuid, mirrored: !rung.mirrored } }));
+          void run(() => runAction('updateCompRung', { input: { rungUuid: rung.uuid, mirrored: !rung.mirrored } }));
           return;
         case 'up':
         case 'down': {
           const from = item.mainIndex ?? 0;
-          const order = moveItem(mains, from, from + (action === 'up' ? -1 : 1)).map((main) => main.uuid);
-          void run(() => actions.run('reorderCompRungs', { categoryUuid: category.uuid, rungUuids: order }));
+          const order = moveItem(mainsRef.current, from, from + (action === 'up' ? -1 : 1)).map((main) => main.uuid);
+          void run(() => runAction('reorderCompRungs', { categoryUuid: category.uuid, rungUuids: order }));
           return;
         }
         case 'remove':
@@ -100,12 +106,12 @@ function Ladder({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
               destructive: true,
             });
             if (confirmed) {
-              await run(() => actions.run('removeCompRung', { rungUuid: rung.uuid }));
+              await run(() => runAction('removeCompRung', { rungUuid: rung.uuid }));
             }
           })();
       }
     },
-    [open, category.uuid, run, actions, mains, t],
+    [open, category.uuid, run, runAction, t],
   );
 
   const listHeader = useMemo(
@@ -135,7 +141,6 @@ function Ladder({ screen, category }: { screen: ReturnType<typeof useCompSetupSc
       board={board}
       editable={editable}
       supportsMirroring={supportsMirroring}
-      mainCount={mains.length}
       onAction={onAction}
       header={listHeader}
     />

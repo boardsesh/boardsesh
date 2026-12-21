@@ -1,4 +1,4 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { Stack } from 'expo-router';
@@ -25,6 +25,13 @@ import { useCompBoard, type CompBoard } from './use-comp-board';
 import { useCompSetupScreen } from './use-comp-setup-screen';
 
 const THUMBNAIL_SIZE = ART_SLOTS.large;
+
+/**
+ * Climbs already on the ladder are filtered out after each page loads, so a
+ * page can leave only a few rows and the list's end-reached never fires again.
+ * Below this many rows the next page loads by itself, one page per answer.
+ */
+const MIN_ROWS_BEFORE_SCROLL = 12;
 
 type SpareItem = { climb: Climb; position: GroupedCellPosition };
 
@@ -63,6 +70,7 @@ export default function CompSpareScreen() {
 function SparePicker({ screen }: { screen: ReturnType<typeof useCompSetupScreen> }) {
   const { t } = useTranslation('comps');
   const { setup, category, params, actions, router, reportError, clearError, errorMessage } = screen;
+  const { run: runAction } = actions;
   const board = useCompBoard(setup);
   const bottomChrome = useBottomChromeMetrics();
   const [adding, setAdding] = useState(false);
@@ -98,7 +106,7 @@ function SparePicker({ screen }: { screen: ReturnType<typeof useCompSetupScreen>
       setAdding(true);
       clearError();
       try {
-        await actions.run('addCompSpareRung', { input: { rungUuid: target.uuid, climbUuid: climb.uuid } });
+        await runAction('addCompSpareRung', { input: { rungUuid: target.uuid, climbUuid: climb.uuid } });
         // Back past the playlist list to the ladder.
         router.dismiss(2);
       } catch (error) {
@@ -106,7 +114,7 @@ function SparePicker({ screen }: { screen: ReturnType<typeof useCompSetupScreen>
         setAdding(false);
       }
     },
-    [target, adding, clearError, actions, router, reportError],
+    [target, adding, clearError, runAction, router, reportError],
   );
 
   const renderItem = useCallback(
@@ -123,6 +131,11 @@ function SparePicker({ screen }: { screen: ReturnType<typeof useCompSetupScreen>
       void fetchNextPage();
     }
   }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  useEffect(() => {
+    if (items.length < MIN_ROWS_BEFORE_SCROLL && hasNextPage && !isFetchingNextPage && !climbsQuery.isError) {
+      void fetchNextPage();
+    }
+  }, [items.length, hasNextPage, isFetchingNextPage, fetchNextPage, climbsQuery.isError]);
 
   const listHeader = (
     <View style={styles.header}>

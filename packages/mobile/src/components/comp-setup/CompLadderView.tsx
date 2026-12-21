@@ -27,8 +27,6 @@ export type CompLadderViewProps = {
   /** Host on a draft category: the ⋯ menus show. */
   editable: boolean;
   supportsMirroring: boolean;
-  /** How many main climbs, for Move down on the last one. */
-  mainCount: number;
   onAction: (item: LadderItem, action: LadderAction) => void;
   /** Above the list: the import row, errors. */
   header: ReactElement;
@@ -49,7 +47,6 @@ export function CompLadderView({
   board,
   editable,
   supportsMirroring,
-  mainCount,
   onAction,
   header,
   onArtDisplayed,
@@ -69,14 +66,13 @@ export function CompLadderView({
           board={board}
           editable={editable}
           supportsMirroring={supportsMirroring}
-          mainCount={mainCount}
           onAction={onAction}
           onArtDisplayed={onArtDisplayed}
           onArtError={onArtError}
         />
       </InsetGroupedCell>
     ),
-    [board, editable, supportsMirroring, mainCount, onAction, onArtDisplayed, onArtError],
+    [board, editable, supportsMirroring, onAction, onArtDisplayed, onArtError],
   );
   const empty = useMemo(
     () => (
@@ -105,7 +101,6 @@ const LadderRow = memo(function LadderRow({
   board,
   editable,
   supportsMirroring,
-  mainCount,
   onAction,
   onArtDisplayed,
   onArtError,
@@ -114,14 +109,13 @@ const LadderRow = memo(function LadderRow({
   board: CompBoard | null;
   editable: boolean;
   supportsMirroring: boolean;
-  mainCount: number;
   onAction: (item: LadderItem, action: LadderAction) => void;
   onArtDisplayed?: () => void;
   onArtError?: (error: unknown) => void;
 }) {
   const { t } = useTranslation('comps');
   const { systemColors } = useTheme();
-  const { rung, spareOf, mainIndex } = item;
+  const { rung, spareOf, canMoveUp, canMoveDown, canAddSpare } = item;
   const title = rung.climbName ?? t('ladder.missingClimb');
 
   const art = useMemo(
@@ -163,18 +157,18 @@ const LadderRow = memo(function LadderRow({
     if (supportsMirroring) {
       menu.push({ key: 'mirror', label: rung.mirrored ? t('ladder.unmirror') : t('ladder.mirror') });
     }
-    if (!spareOf) {
+    if (canAddSpare) {
       menu.push({ key: 'spare', label: t('ladder.addSpare') });
-      if (mainIndex !== null && mainIndex > 0) {
-        menu.push({ key: 'up', label: t('menu.moveUp'), dividerBefore: true });
-      }
-      if (mainIndex !== null && mainIndex < mainCount - 1) {
-        menu.push({ key: 'down', label: t('menu.moveDown'), dividerBefore: mainIndex === 0 });
-      }
+    }
+    if (canMoveUp) {
+      menu.push({ key: 'up', label: t('menu.moveUp'), dividerBefore: true });
+    }
+    if (canMoveDown) {
+      menu.push({ key: 'down', label: t('menu.moveDown'), dividerBefore: !canMoveUp });
     }
     menu.push({ key: 'remove', label: t('ladder.remove'), destructive: true, dividerBefore: true });
     return menu;
-  }, [editable, supportsMirroring, rung.mirrored, spareOf, mainIndex, mainCount, t]);
+  }, [editable, supportsMirroring, rung.mirrored, canAddSpare, canMoveUp, canMoveDown, t]);
   const select = useCallback((action: LadderAction) => onAction(item, action), [onAction, item]);
   const menu = useCompRowMenu(items, select, t('ladder.actions', { name: title }));
 

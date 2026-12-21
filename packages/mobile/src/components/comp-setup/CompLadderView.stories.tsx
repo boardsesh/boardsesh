@@ -5,7 +5,6 @@ import { STORY_BOARD } from '../../dev/fixtures/climbs';
 import { STORY_COMP_CATEGORY } from '../../dev/fixtures/comps';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { buildLadderItems } from '../../lib/comps/comp-ladder-items';
-import { mainRungs } from '../../lib/comps/comp-category-rules';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
@@ -64,7 +63,6 @@ function Ladder({
         board={STORY_COMP_BOARD}
         editable={editable}
         supportsMirroring={false}
-        mainCount={mainRungs(category).length}
         onAction={noop}
         header={header}
         onArtDisplayed={onArtDisplayed}

@@ -45,8 +45,8 @@ function useReadinessCopy() {
  */
 export function CompCategorySections({ screen, category }: { screen: Screen; category: CompSetupCategory }) {
   const { t } = useTranslation('comps');
-  const { isHost, open, actions, router, clearError, reportError, setErrorMessage } = screen;
-  const editable = isHost && isCategoryEditable(category);
+  const { canHost, open, actions, router, clearError, reportError, setErrorMessage } = screen;
+  const editable = canHost && isCategoryEditable(category);
   const problems = useMemo(() => categoryReadinessProblems(category), [category]);
   const readinessCopy = useReadinessCopy();
   const divisions = useMemo(
@@ -141,7 +141,7 @@ export function CompCategorySections({ screen, category }: { screen: Screen; cat
         </CompGroup>
       )}
 
-      {isHost && category.status === 'draft' ? (
+      {canHost && category.status === 'draft' ? (
         <View>
           <InsetGroupedList separatorInset="gutter">
             <InsetGroupedActionRow
@@ -161,7 +161,7 @@ export function CompCategorySections({ screen, category }: { screen: Screen; cat
           )}
         </View>
       ) : null}
-      {isHost && category.status === 'ready' ? (
+      {canHost && category.status === 'ready' ? (
         <CompGroup footnote={t('ready.backToDraftHint')}>
           <InsetGroupedActionRow
             label={t('ready.backToDraft')}

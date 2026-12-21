@@ -106,6 +106,30 @@ describe('useBoardComp', () => {
     expect(result.current.serverNow()).toBeGreaterThanOrEqual(now + 4_000);
   });
 
+  it('keeps a stream snapshot that lands while the first read is out', async () => {
+    let answer: (value: unknown) => void = () => {};
+    requestMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useBoardComp('board-1', { enabled: true }), { wrapper });
+
+    act(() => streams.opened[0].onSnapshot(snapshot(8, 3), Date.now()));
+    await act(async () => answer({ boardComp: snapshot(7, 9) }));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.snapshot?.revision).toBe(8);
+  });
+
+  it('keeps a stream snapshot over a null read that was already out', async () => {
+    let answer: (value: unknown) => void = () => {};
+    requestMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const { wrapper } = createWrapper();
+    const { result } = renderHook(() => useBoardComp('board-1', { enabled: true }), { wrapper });
+
+    act(() => streams.opened[0].onSnapshot(snapshot(1, null), Date.now()));
+    await act(async () => answer({ boardComp: null }));
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.snapshot?.revision).toBe(1);
+  });
+
   it('opens nothing while the flag is off and closes the stream on unmount', () => {
     const { wrapper } = createWrapper();
     const off = renderHook(() => useBoardComp('board-1', { enabled: false }), { wrapper });

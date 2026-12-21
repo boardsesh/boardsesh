@@ -18,14 +18,18 @@ export type CategoryFormValues = {
   plannedStartAt: Date | null;
 };
 
+function categoryValues(category: CompSetupCategory): CategoryFormValues {
+  return {
+    name: category.name,
+    angle: category.angle,
+    lives: category.lives,
+    plannedStartAt: category.plannedStartAt ? new Date(category.plannedStartAt) : null,
+  };
+}
+
 function initialValues(category: CompSetupCategory | null, setup: CompSetup, angles: number[]): CategoryFormValues {
   if (category) {
-    return {
-      name: category.name,
-      angle: category.angle,
-      lives: category.lives,
-      plannedStartAt: category.plannedStartAt ? new Date(category.plannedStartAt) : null,
-    };
+    return categoryValues(category);
   }
   // A new category starts at 40° when the board has it, the angle most comps set at.
   const angle = angles.includes(40) ? 40 : (angles[0] ?? null);
@@ -55,6 +59,8 @@ export function useCategoryForm(category: CompSetupCategory | null, setup: CompS
 
 type CompCategoryFieldsProps = {
   form: ReturnType<typeof useCategoryForm>;
+  /** The saved category; the read-only rows show it, so another phone's edit appears. */
+  category: CompSetupCategory | null;
   /** False once the category leaves draft, or for a judge: the values read, nothing opens. */
   editable: boolean;
   /** When the comp starts, for a new category's planned start. */
@@ -62,7 +68,7 @@ type CompCategoryFieldsProps = {
 };
 
 /** Name, angle, lives and planned start: the part of a category set before it is ready. */
-export function CompCategoryFields({ form, editable, defaultStart }: CompCategoryFieldsProps) {
+export function CompCategoryFields({ form, category, editable, defaultStart }: CompCategoryFieldsProps) {
   const { t, i18n } = useTranslation('comps');
   const { values, setValues, angles } = form;
   const angleActions = useMemo(
@@ -74,18 +80,19 @@ export function CompCategoryFields({ form, editable, defaultStart }: CompCategor
       LIVES_OPTIONS.map((lives) => ({ label: t('counts.lives', { count: lives }), selected: lives === values.lives })),
     [t, values.lives],
   );
-  const angleLabel = values.angle === null ? t('category.anglePick') : `${values.angle}°`;
-  const livesLabel = t('counts.lives', { count: values.lives });
+  const shown = !editable && category ? categoryValues(category) : values;
+  const angleLabel = shown.angle === null ? t('category.anglePick') : `${shown.angle}°`;
+  const livesLabel = t('counts.lives', { count: shown.lives });
 
   if (!editable) {
     return (
       <CompGroup>
-        <CompValueRow label={t('category.name')} value={values.name} />
+        <CompValueRow label={t('category.name')} value={shown.name} />
         <CompValueRow label={t('category.angle')} value={angleLabel} />
         <CompValueRow label={t('category.lives')} value={livesLabel} />
         <CompValueRow
           label={t('category.plannedStart')}
-          value={formatCompStart(form.plannedIso, i18n.language) ?? t('summary.noDate')}
+          value={formatCompStart(shown.plannedStartAt?.toISOString() ?? null, i18n.language) ?? t('summary.noDate')}
         />
       </CompGroup>
     );

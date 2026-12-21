@@ -4,8 +4,9 @@ import type { CompLiveSnapshot } from '@boardsesh/graphql/operations/comp-live';
  * Whether `incoming` replaces `current`. Snapshots arrive on two paths (the
  * first query and the stream, or a control answer and the stream), so an older
  * one can land after a newer one. Order by the comp's `revision`, then by the
- * last score event's `lastSeq` (null counts as before any event). An equal
- * snapshot replaces the current one, so a reconnect's fresh copy still lands.
+ * last score event's `lastSeq` (null counts as before any event), then by
+ * `serverTime`, because a category or roster write moves neither number. An
+ * equal snapshot replaces the current one, so a reconnect's fresh copy lands.
  */
 export function isNewerSnapshot(current: CompLiveSnapshot | null, incoming: CompLiveSnapshot): boolean {
   if (!current || current.comp.uuid !== incoming.comp.uuid) {
@@ -14,7 +15,15 @@ export function isNewerSnapshot(current: CompLiveSnapshot | null, incoming: Comp
   if (incoming.revision !== current.revision) {
     return incoming.revision > current.revision;
   }
-  return (incoming.lastSeq ?? -1) >= (current.lastSeq ?? -1);
+  const incomingSeq = incoming.lastSeq ?? -1;
+  const currentSeq = current.lastSeq ?? -1;
+  if (incomingSeq !== currentSeq) {
+    return incomingSeq > currentSeq;
+  }
+  const incomingMs = Date.parse(incoming.serverTime);
+  const currentMs = Date.parse(current.serverTime);
+  // A time that doesn't parse can't order anything; take the arriving copy.
+  return Number.isNaN(incomingMs) || Number.isNaN(currentMs) || incomingMs >= currentMs;
 }
 
 /**

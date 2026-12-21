@@ -44,6 +44,19 @@ describe('isNewerSnapshot', () => {
     ['same revision, later score event', snapshot(4, 10), snapshot(4, 11), true],
     ['same revision, earlier score event', snapshot(4, 11), snapshot(4, 10), false],
     ['same revision and seq: a fresh copy lands', snapshot(4, 11), snapshot(4, 11), true],
+    [
+      'same revision and seq, later server time',
+      snapshot(4, 11),
+      snapshot(4, 11, { serverTime: '2027-01-16T18:00:05.000Z' }),
+      true,
+    ],
+    [
+      'same revision and seq, earlier server time',
+      snapshot(4, 11, { serverTime: '2027-01-16T18:00:05.000Z' }),
+      snapshot(4, 11),
+      false,
+    ],
+    ['same revision and seq, unreadable time', snapshot(4, 11), snapshot(4, 11, { serverTime: 'garbage' }), true],
     ['no events yet counts before the first', snapshot(4, 0), snapshot(4, null), false],
     ['first event after none', snapshot(4, null), snapshot(4, 0), true],
   ])('%s', (_label, current, incoming, expected) => {

@@ -8,7 +8,11 @@ export const GYM_COMPS_QUERY_ROOT = 'gymComps';
 export const gymCompsQueryKey = (gymUuid: string | null | undefined) =>
   [GYM_COMPS_QUERY_ROOT, gymUuid ?? null] as const;
 
-export const compSetupQueryKey = (compUuid: string | null | undefined) => ['compSetup', compUuid ?? null] as const;
+/** Root of every comp's staff view. */
+export const COMP_SETUP_QUERY_ROOT = 'compSetup';
+
+export const compSetupQueryKey = (compUuid: string | null | undefined) =>
+  [COMP_SETUP_QUERY_ROOT, compUuid ?? null] as const;
 
 export const boardCompQueryKey = (boardUuid: string | null | undefined) => ['boardComp', boardUuid ?? null] as const;
 
