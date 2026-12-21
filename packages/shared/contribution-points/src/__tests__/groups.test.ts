@@ -271,6 +271,29 @@ describe('expansions', () => {
     );
   });
 
+  it('climb_angle counts only owned opinions, so a managed prefill never pushes a later rater out of reach', () => {
+    // 15 managed raters hold no opinion of their own: R is the first counted rater, and scarce.
+    const managed = Array.from({ length: 15 }, (_, index) =>
+      tick({
+        userId: `m${String(index).padStart(2, '0')}`,
+        quality: 3,
+        difficulty: 20,
+        opinionManaged: true,
+        createdAt: minutesAfter(NOON, index),
+      }),
+    );
+    const rater = tick({ userId: 'rater', quality: 4, difficulty: 20, createdAt: minutesAfter(NOON, 60) });
+    expect(scarcityRaterIds([...managed, rater], null)).toEqual(['rater']);
+
+    // Once 10 of them own their opinion, R sits at position 11: still reached, so its scarce row can be revoked.
+    const tenOwned = managed.map((managedTick, index) =>
+      index < 10 ? { ...managedTick, opinionManaged: false } : managedTick,
+    );
+    const raters = scarcityRaterIds([...tenOwned, rater], null);
+    expect(raters).toContain('rater');
+    expect(raters).not.toContain('m10');
+  });
+
   it('setter_climb covers ranks 1-51 and nothing on a catalog climb', () => {
     const ticks = Array.from({ length: 52 }, (_, index) =>
       tick({ userId: `s${String(index).padStart(2, '0')}`, createdAt: daysAfter(NOON, index < 51 ? 0 : 7) }),
