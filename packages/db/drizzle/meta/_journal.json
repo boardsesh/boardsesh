@@ -2637,15 +2637,22 @@
     {
       "idx": 376,
       "version": "7",
-      "when": 1797814731246,
-      "tag": "0376_gym_comps",
+      "when": 1797775664317,
+      "tag": "0376_public_share_links",
       "breakpoints": true
     },
     {
       "idx": 377,
       "version": "7",
-      "when": 1797824000209,
-      "tag": "0377_comp_logbook_ticks",
+      "when": 1797828756914,
+      "tag": "0377_gym_comps",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797829533535,
+      "tag": "0378_comp_logbook_ticks",
       "breakpoints": true
     }
   ]

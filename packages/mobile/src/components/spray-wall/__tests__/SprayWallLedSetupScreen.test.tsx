@@ -18,8 +18,8 @@ import {
   createWiring,
   createLedStripes,
   moveLedStripeEndpoint,
-  setLedStripeCount,
   DEFAULT_TNUT_CORNERS,
+  SPRAY_LED_RESET_REVIEW_KEY,
   generateLedPositions,
   generateTnutGrid,
   type Quad,
@@ -27,6 +27,14 @@ import {
   type TnutPoint,
 } from '@boardsesh/spray-wall-geometry';
 import type { SprayLookPreviewSource } from '../../../lib/spray/spray-look-preview';
+import {
+  editedStripedGrid,
+  photoKey,
+  photoSource,
+  savedLayout,
+  savedWithLeds,
+  wiredGrid,
+} from './spray-led-setup-fixtures';
 import type { SprayCornerMarker } from '../SprayCornerMarker';
 import type { SprayPhotoCanvasProps } from '../SprayPhotoCanvas';
 import type { LedPosition } from '@boardsesh/spray-wall-geometry';
@@ -304,27 +312,6 @@ import {
   notifySprayWallLedUploadOutcome,
 } from '../../../lib/spray/spray-wall-led-cache';
 
-const photoSource: SprayLookPreviewSource = {
-  layoutId: 12,
-  versionId: 34,
-  photoUrl: 'https://example.com/wall.jpg?signature=private-temporary-url',
-  photoExpiresAt: '2030-01-01T00:00:00Z',
-  photo: { width: 1000, height: 1400 },
-  frame: { width: 500, height: 700 },
-  homography: [0.5, 0, 0, 0, 0.5, 0, 0, 0, 1],
-  holds: [],
-};
-const photoKey = () => JSON.stringify([photoSource.frame.width, photoSource.frame.height, photoSource.homography]);
-const savedLayout = (): TnutLayout => ({
-  version: 1,
-  photoKey: photoKey(),
-  pattern: 'grid',
-  rows: 8,
-  columns: 8,
-  firstRowOffset: false,
-  corners: DEFAULT_TNUT_CORNERS,
-  holes: [{ x: 0.3, y: 0.4 }],
-});
 const button = (name: string) => screen.getByRole('button', { name: `sprayLedSetup.${name}` });
 const radio = (name: string) => screen.getByRole('radio', { name: `sprayLedSetup.${name}` });
 const field = (name: string) => screen.getByRole('textbox', { name: `sprayLedSetup.${name}` }) as HTMLInputElement;
@@ -360,10 +347,6 @@ async function respondToConfirm(confirmed: boolean) {
   resolveConfirm = undefined;
   await act(async () => resolve(confirmed));
 }
-const savedWithLeds = (): TnutLayout => {
-  const layout: TnutLayout = { ...savedLayout(), ledPlacement: 'center' };
-  return { ...layout, ledPositions: generateLedPositions(layout) };
-};
 const lastSaved = () => storage.save.mock.calls.at(-1)?.[1] as TnutLayout;
 async function openOnLedStep() {
   const view = await open();
@@ -1241,40 +1224,6 @@ describe('SprayWallLedSetupScreen', () => {
   });
 
   describe('continuous LED strips', () => {
-    function editedStripedGrid(orientation: 'horizontal' | 'vertical'): TnutLayout {
-      const grid = { ...savedLayout(), pattern: 'grid' as const, rows: 2, columns: 2 };
-      grid.holes = generateTnutGrid(grid);
-      const generated = createLedStripes(grid, orientation, 3);
-      if (generated === 'capacity') {
-        throw new Error('fixture capacity');
-      }
-      const [first, second] = generated.ledStripes!.stripes;
-      const moved = moveLedStripeEndpoint(generated, first.id, 'start', {
-        x: first.start.x + 0.03,
-        y: first.start.y + 0.04,
-      });
-      const resized = setLedStripeCount(moved, second.id, 5);
-      if (resized === 'capacity') {
-        throw new Error('fixture capacity');
-      }
-      const firstOrder = [...resized.ledStripes!.stripes[0].ledIds].reverse();
-      const secondOrder = resized.ledStripes!.stripes[1].ledIds;
-      const edited: TnutLayout = {
-        ...resized,
-        wiring: {
-          direction: 'custom',
-          startCorner: 'br',
-          initialSkip: 2,
-          paths: [[...firstOrder, ...secondOrder]],
-          skips: [{ from: firstOrder.at(-1)!, to: secondOrder[0], count: 3 }],
-        },
-        tnutLeds: [{ hole: grid.holes[0], ledIds: [firstOrder[0]], aboveLedIds: [secondOrder[0]] }],
-        holdLeds: [{ holdId: 17, ledIds: [firstOrder[0]] }],
-        holdAboveLeds: [{ holdId: 17, ledIds: [secondOrder[0]] }],
-      };
-      return { ...edited, ledPositions: bindLedPositionsToHoles(edited, photoSource.frame) };
-    }
-
     function expectStripWork(saved: TnutLayout, expected: TnutLayout) {
       expect(saved.ledStripes).toEqual(expected.ledStripes);
       expect(saved.ledPositions).toEqual(expected.ledPositions);
@@ -1332,6 +1281,31 @@ describe('SprayWallLedSetupScreen', () => {
         }
       },
     );
+
+    it('can undo a tighter reset alignment with Back without clipping the strip ends', async () => {
+      const saved = editedStripedGrid('vertical');
+      storage.load.mockResolvedValue({ ...saved, photoKey: SPRAY_LED_RESET_REVIEW_KEY });
+      await open();
+      next();
+      const original = controls.corner!.value!;
+      const closer: Quad = [
+        [25, 35],
+        [475, 35],
+        [475, 665],
+        [25, 665],
+      ];
+      act(() => controls.corner?.onChange(closer));
+      next();
+      back();
+      act(() => controls.corner?.onChange(original));
+      next();
+      next();
+      await screen.findByText('sprayLedSetup.ledHint');
+      next();
+      next();
+      expect(controls.confirm).not.toHaveBeenCalled();
+      expectStripWork(lastSaved(), saved);
+    });
 
     it.each(['horizontal', 'vertical'] as const)(
       'warns before rebuilding edited %s strips and cancellation preserves the saved work on reopen',
@@ -1907,22 +1881,6 @@ describe('SprayWallLedSetupScreen', () => {
   });
 
   describe('replacing LED and cable work', () => {
-    function wiredGrid(rows: number, columns: number): TnutLayout {
-      const grid = { ...savedLayout(), pattern: 'grid' as const, rows, columns };
-      const layout = { ...grid, holes: generateTnutGrid(grid), ledPlacement: 'center' as const };
-      const ledPositions = generateLedPositions(layout);
-      const wiring = createWiring(ledPositions, 'horizontal', 'tl', layout);
-      return {
-        ...layout,
-        ledPositions,
-        wiring: {
-          ...wiring,
-          initialSkip: 2,
-          skips: [{ from: wiring.paths[0][0], to: wiring.paths[0][1], count: 3 }],
-        },
-      };
-    }
-
     async function growGrid(saved: TnutLayout, size: number) {
       storage.load.mockResolvedValue(saved);
       await open();
@@ -2153,6 +2111,48 @@ describe('SprayWallLedSetupScreen', () => {
         }
       },
     );
+
+    const adjusted: Quad = [
+      [100, 140],
+      [400, 140],
+      [400, 560],
+      [100, 560],
+    ];
+    it.each([SPRAY_LED_RESET_REVIEW_KEY, photoKey()])('keeps edited holes before LED placement (%s)', async (key) => {
+      storage.load.mockResolvedValue({ ...savedLayout(), photoKey: key });
+      await open();
+      next();
+      act(() => controls.corner?.onChange(adjusted));
+      next();
+      expectHoles(1);
+      expect(controls.editor?.holes[0].x).toBeCloseTo(0.35);
+    });
+
+    it.each([
+      { photo: 'pending review', saved: { ...wiredGrid(3, 3), photoKey: SPRAY_LED_RESET_REVIEW_KEY } },
+      { photo: 'calibrated', saved: wiredGrid(24, 30, 'offset') },
+    ])('realigns a $photo photo without replacing the installed cable', async ({ saved }) => {
+      storage.load.mockResolvedValue(saved);
+      await open();
+      next();
+      if (saved.pattern === 'offset') {
+        next();
+      }
+      act(() => controls.corner?.onChange(adjusted));
+      next();
+      expect(storage.save).not.toHaveBeenCalled();
+      next();
+      await screen.findByText('sprayLedSetup.ledHint');
+      next();
+      expect(controls.confirm).not.toHaveBeenCalled();
+      expect(screen.getByText('sprayLedSetup.ledPositionsTitle')).toBeTruthy();
+      expect(lastSaved().photoKey).toBe(photoKey());
+      expect(lastSaved().ledPositions?.[0].x).toBeCloseTo(0.2);
+      expect(lastSaved().ledPositions?.[0].y).toBeCloseTo(0.2);
+      expect(lastSaved().ledPositions?.map(({ id }) => id)).toEqual(saved.ledPositions?.map(({ id }) => id));
+      advanceToWiring();
+      expect(lastSaved().wiring).toEqual(saved.wiring);
+    });
 
     it('adds the missing grid positions and preserves the original physical indices through cable setup', async () => {
       const saved = wiredGrid(2, 2);

@@ -3,7 +3,7 @@ import type { CompDivision } from '@boardsesh/shared-schema/generated';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { CompRow } from '@boardsesh/db/schema';
 import type { CompExecutor } from './access';
-import { resolveCanonicalGym } from '../social/gyms';
+import { resolveCompGym } from './comp-gym';
 
 /**
  * Reads both comp shapes share: the comp's board and gym, the categories and
@@ -49,14 +49,23 @@ export async function loadCompBoard(executor: CompExecutor, boardId: number): Pr
   return board;
 }
 
-/** The uuid of the gym that runs the comp now: the survivor when its gym was merged. */
-export async function loadCompGymUuid(executor: CompExecutor, comp: Pick<CompRow, 'gymId'>): Promise<string> {
+/**
+ * The uuid of the gym the comp belongs to (`resolveCompGym`). When no live gym
+ * is left, the comp's own gym row, so the shape still names one.
+ */
+export async function loadCompGymUuid(
+  executor: CompExecutor,
+  comp: Pick<CompRow, 'gymId' | 'boardId'>,
+): Promise<string> {
+  const compGym = await resolveCompGym(comp, executor);
+  if (compGym) {
+    return compGym.uuid;
+  }
   const [gym] = await executor.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, comp.gymId)).limit(1);
   if (!gym) {
     throw new Error(`Comp gym ${comp.gymId} is missing`);
   }
-  const canonicalGym = await resolveCanonicalGym(gym, executor);
-  return (canonicalGym ?? gym).uuid;
+  return gym.uuid;
 }
 
 export async function loadCategories(executor: CompExecutor, compId: number) {

@@ -1,6 +1,6 @@
 {
-  "id": "d740c68d-e95a-419b-8bff-257c951ba3c8",
-  "prevId": "cbee5bf8-c45b-4049-bef4-c37d71561c89",
+  "id": "7fba16d5-c732-4757-8d87-89eda0b5c0c3",
+  "prevId": "1a45a2db-f0a4-4d14-bad0-e3ca9a14aa89",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -24695,6 +24695,46 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.public_share_links": {
+      "name": "public_share_links",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "public_share_links_target_unique": {
+          "name": "public_share_links_target_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "target"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.user_activity_days": {
       "name": "user_activity_days",
       "schema": "",
@@ -29874,159 +29914,6 @@
       },
       "isRLSEnabled": false
     },
-    "public.comp_logbook_ticks": {
-      "name": "comp_logbook_ticks",
-      "schema": "",
-      "columns": {
-        "tick_uuid": {
-          "name": "tick_uuid",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entrant_id": {
-          "name": "entrant_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rung_id": {
-          "name": "rung_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recorded_by": {
-          "name": "recorded_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "content_stamp": {
-          "name": "content_stamp",
-          "type": "timestamp",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "comp_logbook_ticks_entrant_rung_idx": {
-          "name": "comp_logbook_ticks_entrant_rung_idx",
-          "columns": [
-            {
-              "expression": "entrant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "rung_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "comp_logbook_ticks_user_idx": {
-          "name": "comp_logbook_ticks_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "comp_logbook_ticks_entrant_id_comp_entrants_id_fk": {
-          "name": "comp_logbook_ticks_entrant_id_comp_entrants_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "comp_entrants",
-          "columnsFrom": [
-            "entrant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "comp_logbook_ticks_rung_id_comp_rungs_id_fk": {
-          "name": "comp_logbook_ticks_rung_id_comp_rungs_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "comp_rungs",
-          "columnsFrom": [
-            "rung_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "comp_logbook_ticks_user_id_users_id_fk": {
-          "name": "comp_logbook_ticks_user_id_users_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "comp_logbook_ticks_recorded_by_users_id_fk": {
-          "name": "comp_logbook_ticks_recorded_by_users_id_fk",
-          "tableFrom": "comp_logbook_ticks",
-          "tableTo": "users",
-          "columnsFrom": [
-            "recorded_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.comp_rungs": {
       "name": "comp_rungs",
       "schema": "",
@@ -30714,8 +30601,7 @@
         "aurora_pull",
         "kilter_pull",
         "json_import",
-        "moonboard_import",
-        "comp"
+        "moonboard_import"
       ]
     },
     "public.tick_status": {

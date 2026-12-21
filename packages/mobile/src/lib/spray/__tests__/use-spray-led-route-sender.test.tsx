@@ -40,7 +40,10 @@ vi.mock('react-native', () => ({
 vi.mock('../spray-led-driver', () => ({ loadSprayLedDriver: mocks.loadDriver }));
 vi.mock('../spray-led-ble-primer', () => ({ explainSprayBluetooth: async () => true }));
 vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => 'query-client' }));
-vi.mock('@boardsesh/spray-wall-geometry', () => ({ buildSprayLedMapping: mocks.mapping }));
+vi.mock('@boardsesh/spray-wall-geometry', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@boardsesh/spray-wall-geometry')>()),
+  buildSprayLedMapping: mocks.mapping,
+}));
 vi.mock('@boardsesh/led-controller', () => ({
   createLedPreviewSession: mocks.create,
   getLedControllerDriver: () => 'wled-driver',
@@ -85,22 +88,9 @@ vi.mock('../use-spray-wall-led-settings', () => ({ loadSprayWallLedSettings: moc
 vi.mock('../spray-wall-tnut-store', () => ({ loadSprayWallTnutLayout: mocks.layout }));
 
 import { useSprayLedRouteSender } from '../use-spray-led-route-sender';
-import { sprayLedPhotoKey } from '../spray-led-photo-key';
+import { SPRAY_LED_RESET_REVIEW_KEY } from '@boardsesh/spray-wall-geometry';
+import { layout, payload } from './spray-led-route-fixtures';
 
-const homography = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-const payload = {
-  frame: { width: 1000, height: 800 },
-  wall: { layoutId: 42, currentVersion: { id: 3 } },
-  boardWidth: 1000,
-  boardHeight: 800,
-  homography,
-  holds: [{ id: 7, cx: 500, cy: 400, r: 60 }],
-  photo: { url: 'https://private/photo', width: 1200, height: 900, expiresAt: 'later' },
-};
-const layout = {
-  photoKey: sprayLedPhotoKey({ frame: { width: 1000, height: 800 }, homography }),
-  wiring: { initialSkip: 2 },
-};
 const useSender = (boardName = 'spray', layoutId = 42) =>
   useSprayLedRouteSender({ boardName, layoutId, onInvalidated: mocks.invalidate, onFailure: mocks.failure });
 
@@ -691,13 +681,12 @@ describe('spray route transport', () => {
   });
 
   it.each([
-    ['a stale calibration', 'p7r1', true],
-    ['a missing hold', 'p8r1', false],
-    ['a malformed route', 'not-frames', false],
-  ])('refuses %s and says so', async (_refusal, frames, staleLayout) => {
-    if (staleLayout) {
-      mocks.layout.mockResolvedValueOnce({ ...layout, photoKey: 'old-version' });
-    }
+    ['a stale calibration', 'p7r1', 'old-version'],
+    ['an unconfirmed reset', 'p7r1', SPRAY_LED_RESET_REVIEW_KEY],
+    ['a missing hold', 'p8r1', layout.photoKey],
+    ['a malformed route', 'not-frames', layout.photoKey],
+  ])('refuses %s and says so', async (_refusal, frames, photoKey) => {
+    mocks.layout.mockResolvedValueOnce({ ...layout, photoKey });
     const { result } = renderHook(() => useSender());
     expect(await result.current.send(frames)).toBe(false);
     expect(mocks.show).not.toHaveBeenCalled();

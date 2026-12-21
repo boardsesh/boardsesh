@@ -7064,7 +7064,7 @@ export type Mutation = {
    * logbook. False when you had no entry.
    */
   leaveComp: Scalars['Boolean']['output'];
-  /** Leave the current session. */
+  /** Leave the current session. Pass its ID on confirmed Leave to finish your own guest workout. */
   leaveSession: Scalars['Boolean']['output'];
   /**
    * Link or unlink a board you own to/from a gym. Unlinking is always yours to
@@ -8242,6 +8242,11 @@ export type MutationKioskHeartbeatArgs = {
 /** Root mutation type for all write operations. */
 export type MutationLeaveCompArgs = {
   categoryUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationLeaveSessionArgs = {
+  finishGuestWorkoutIn?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -23446,7 +23451,7 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationLeaveCompArgs, 'categoryUuid'>
   >;
-  leaveSession?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  leaveSession?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, Partial<MutationLeaveSessionArgs>>;
   linkBoardToGym?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,

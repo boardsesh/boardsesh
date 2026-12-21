@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { expect, it, vi } from 'vite-plus/test';
 import { useProfileData } from '../use-profile-data';
 
-vi.mock('next-auth/react', () => ({ useSession: () => ({ data: null }) }));
+vi.mock('@/app/components/providers/session-provider', () => ({ useBrowserSession: () => ({ data: null }) }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: () => ({ token: undefined }) }));
 vi.mock('@/app/hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v-grade' }) }));
 vi.mock('@/app/components/providers/snackbar-provider', () => ({ useSnackbar: () => ({ showMessage: vi.fn() }) }));

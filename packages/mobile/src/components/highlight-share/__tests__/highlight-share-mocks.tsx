@@ -19,11 +19,12 @@ const calls = vi.hoisted(() => ({
   track: vi.fn(),
   finish: vi.fn(),
   current: true,
+  platform: { OS: 'ios' },
   authChanged: () => {},
 }));
 
 vi.mock('react-native', () => ({
-  Platform: { OS: 'ios' },
+  Platform: calls.platform,
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   ActivityIndicator: () => <div>loading</div>,
   Image: ({ source }: { source: { uri: string } }) => <span>{source.uri}</span>,

@@ -270,19 +270,15 @@ async function settleProvider(): Promise<void> {
 }
 
 describe('DeepLinkProvider — board and climb links', () => {
-  it('stashes the climb a signed-out cold start was launched with', async () => {
-    linkState.initialUrl = `https://www.boardsesh.com${CLIMB_PATH}`;
-
-    render(createElement(DeepLinkProvider, { children: null }));
-
-    await waitFor(() => expect(storedBoardLink()?.path).toBe(CLIMB_PATH));
-    expect(navigateMock).not.toHaveBeenCalled();
-  });
-
-  it('lands on the climb after sign-in, once', async () => {
-    linkState.initialUrl = `https://www.boardsesh.com${CLIMB_PATH}`;
+  it.each([
+    [`https://www.boardsesh.com${CLIMB_PATH}`, CLIMB_PATH],
+    ['https://bse.sh/b/7Kp3mQ2x', '/shared/b/7Kp3mQ2x'],
+    ['https://bse.sh/u/7Kp3mQ2x', '/shared/u/7Kp3mQ2x'],
+  ])('stashes a cold launch and lands on its destination after sign-in, once: %s', async (url, route) => {
+    linkState.initialUrl = url;
     const { unmount } = render(createElement(DeepLinkProvider, { children: null }));
-    await waitFor(() => expect(storedBoardLink()?.path).toBe(CLIMB_PATH));
+    await waitFor(() => expect(storedBoardLink()?.path).toBe(route));
+    expect(navigateMock).not.toHaveBeenCalled();
 
     // The auth gate swaps the tree on sign-in, so the provider mounts again
     // with the same launch URL and a session.
@@ -290,7 +286,7 @@ describe('DeepLinkProvider — board and climb links', () => {
     authState.isAuthenticated = true;
     const signedIn = render(createElement(DeepLinkProvider, { children: null }));
 
-    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(CLIMB_PATH));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalledWith(route));
     expect(navigateMock).toHaveBeenCalledTimes(1);
     expect(store.has(PENDING_BOARD_LINK_KEY)).toBe(false);
 
@@ -436,6 +432,7 @@ describe('DeepLinkProvider — board and climb links', () => {
 
   it.each([
     ['a path that is not a board route', JSON.stringify({ path: '/auth/login', stashedAt: Date.now() })],
+    ['a bad short code', JSON.stringify({ path: '/shared/b/foo', stashedAt: Date.now() })],
     ['a full URL', JSON.stringify({ path: 'https://evil.example/b/x', stashedAt: Date.now() })],
     ['a link stamped in the future', JSON.stringify({ path: '/b/the-garage', stashedAt: Date.now() + 60_000 })],
     ['a link with no timestamp', JSON.stringify({ path: '/b/the-garage' })],

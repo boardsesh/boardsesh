@@ -25,7 +25,7 @@ export const MOONBOARD_WIDE_ANGLES_FLAG = 'moonboard-wide-angles';
 // PostHog feature flag; values stay `undefined` (OFF) until that flag resolves.
 // Board launch flags come from the capability table's `launchFlag`
 // (@boardsesh/board-config), so a newly flagged board is read here without an edit.
-export const FEATURE_FLAG_KEYS = [MOONBOARD_WIDE_ANGLES_FLAG, ...getBoardLaunchFlags()] as const;
+export const FEATURE_FLAG_KEYS = [MOONBOARD_WIDE_ANGLES_FLAG, 'short-share-links', ...getBoardLaunchFlags()] as const;
 
 // Gates the developer console at /developers/apps, where a developer registers
 // partner OAuth apps (docs/integrations/integration-platform.md, milestone 1.6). Server-side

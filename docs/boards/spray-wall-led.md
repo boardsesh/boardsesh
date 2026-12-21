@@ -100,10 +100,9 @@ every signed-in climber who can open the wall lights it from their own phone. Se
    Confirming a full strip rebuild clears manual hold and T-nut assignments so
    the new strips use automatic mapping. Individual strip edits still prune
    only references that no longer exist.
-   Changing the calibrated grid also requires confirming a strip rebuild,
-   even when orientation and LED count stay the same. The new strips follow
-   the updated rows, columns and anchors. Cancelling keeps the saved setup;
-   an unchanged grid retains edited strips, cable and manual assignments.
+   Changing the row count, column count or grid pattern requires confirming
+   a strip rebuild. Cancelling keeps the saved setup. Moving only the grid
+   corners carries the edited strips, cable and manual assignments with them.
 8. Next opens **Holds and LEDs**. Switch between **Holds** and **T-nuts** to
    choose what to link, then tap LEDs to add or remove them from that selection.
    Several LEDs can belong to the same hold or T-nut. Dashed lines join the LEDs
@@ -437,8 +436,28 @@ four selected anchors, and updates on the UI thread while dragging. The saved
 identity is the canonical dimensions and homography. A hold edit publishes a new
 wall version on the same photo and mapping, so it keeps the LED setup; hole-to-hold
 mapping is recomputed on each send. A changed identity starts a new setup while
-preserving the previous saved setup until the user explicitly continues. Layout
-data is saved separately from the WLED connection settings, so neither editor can
+preserving the previous saved setup until the user explicitly continues. A wall
+reset is different: on the replacement's first publish, the server copies the
+source's controller settings, physical holes, LED positions, strips, pairs, cable
+and durable nut links. If both photos have matching wall-corner calibration,
+these normalized positions carry over directly. Otherwise LED setup opens with
+the previous layout ready to align to the new photo. Route lighting waits for
+the owner to save that alignment. Automatic transfer requires both photos to
+have corners in top-left, top-right, bottom-right, bottom-left order. The wall's
+horizontal axis must point mostly right and its vertical axis mostly down.
+If the saved transform misses the marked corners, the owner also reviews the
+alignment. Moving only the grid corners carries edited holes with them, even
+before LED placement. The same projection moves LED positions, strip endpoints
+and manual nut links together.
+The cable, skips, pairs and physical LED indices stay
+intact. Changing the grid dimensions or LED pattern still uses the normal
+grid expansion or rebuild flow. Hold IDs are new, so safely convertible legacy
+hold links become nut links and the remaining old hold links are not copied.
+LED saves and reset publication take the same wall lock. A save is either
+included in the copy or refused once the source has been archived. An
+explicitly configured replacement is never overwritten.
+
+Layout data is saved separately from the WLED connection settings, so neither editor can
 overwrite the other. LED and cable work is written as each step from LED positions
 onward closes, so a killed app keeps it. Earlier steps wait until the holes are confirmed, and unsaved changes are
 protected on leaving the flow. Rebuilding LEDs asks first when it would replace

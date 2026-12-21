@@ -7061,7 +7061,7 @@ export type Mutation = {
    * logbook. False when you had no entry.
    */
   leaveComp: Scalars['Boolean']['output'];
-  /** Leave the current session. */
+  /** Leave the current session. Pass its ID on confirmed Leave to finish your own guest workout. */
   leaveSession: Scalars['Boolean']['output'];
   /**
    * Link or unlink a board you own to/from a gym. Unlinking is always yours to
@@ -8239,6 +8239,11 @@ export type MutationKioskHeartbeatArgs = {
 /** Root mutation type for all write operations. */
 export type MutationLeaveCompArgs = {
   categoryUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationLeaveSessionArgs = {
+  finishGuestWorkoutIn?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -18316,6 +18321,12 @@ export type RecordAppWorkoutPlanMutationVariables = Exact<{
 
 export type RecordAppWorkoutPlanMutation = { __typename?: 'Mutation'; recordAppWorkoutPlan: boolean };
 
+export type LeaveSessionAndFinishGuestWorkoutMutationVariables = Exact<{
+  sessionId: Scalars['ID']['input'];
+}>;
+
+export type LeaveSessionAndFinishGuestWorkoutMutation = { __typename?: 'Mutation'; leaveSession: boolean };
+
 export type ExchangeAppleAdsAttributionMutationVariables = Exact<{
   token: Scalars['String']['input'];
   consent: AppleAdsConsentInput;
@@ -25063,6 +25074,42 @@ export const RecordAppWorkoutPlanDocument = {
     },
   ],
 } as unknown as DocumentNode<RecordAppWorkoutPlanMutation, RecordAppWorkoutPlanMutationVariables>;
+export const LeaveSessionAndFinishGuestWorkoutDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'LeaveSessionAndFinishGuestWorkout' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'leaveSession' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'finishGuestWorkoutIn' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<
+  LeaveSessionAndFinishGuestWorkoutMutation,
+  LeaveSessionAndFinishGuestWorkoutMutationVariables
+>;
 export const ExchangeAppleAdsAttributionDocument = {
   kind: 'Document',
   definitions: [

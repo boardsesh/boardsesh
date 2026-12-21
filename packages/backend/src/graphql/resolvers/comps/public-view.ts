@@ -5,8 +5,9 @@ import * as dbSchema from '@boardsesh/db/schema';
 import type { CompRow } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { canAccessResourceWithoutLink } from '../../../services/privacy';
-import { resolveCanonicalGym, viewerCanSeeGym } from '../social/gyms';
+import { viewerCanSeeGym } from '../social/gyms';
 import type { CompExecutor } from './access';
+import { resolveCompGym } from './comp-gym';
 import {
   groupBy,
   loadCategories,
@@ -45,7 +46,8 @@ export function isPubliclyVisibleComp(comp: Pick<CompRow, 'status'>): boolean {
 
 /**
  * Whether a viewer may read the comp's public shape: it is not a draft, they
- * can see the gym that runs it now, and they can see its board without a link.
+ * can see the comp's one gym (`resolveCompGym`), and they can see its board
+ * without a link.
  * The `comp` query and the climber's own entry reads and writes share it.
  */
 export async function viewerCanSeePublicComp(
@@ -56,9 +58,8 @@ export async function viewerCanSeePublicComp(
   if (!isPubliclyVisibleComp(comp)) {
     return false;
   }
-  const [gym] = await executor.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, comp.gymId)).limit(1);
-  const canonicalGym = gym ? await resolveCanonicalGym(gym, executor) : null;
-  if (!canonicalGym || !(await viewerCanSeeGym(canonicalGym, viewerId, executor))) {
+  const compGym = await resolveCompGym(comp, executor);
+  if (!compGym || !(await viewerCanSeeGym(compGym, viewerId, executor))) {
     return false;
   }
   const [board] = await executor

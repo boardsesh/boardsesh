@@ -93,6 +93,7 @@ vi.mock('../../../theme/tokens', () => ({
 }));
 
 import { BoardShareSheet } from '../BoardShareSheet';
+import { FeatureFlagsContext } from '../../../providers/feature-flag-context';
 import * as Clipboard from 'expo-clipboard';
 import { openExternalUrl } from '../../../lib/open-url';
 
@@ -106,6 +107,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(navigator, 'share');
+  vi.unstubAllGlobals();
 });
 
 describe('BoardShareSheet text', () => {
@@ -118,6 +120,29 @@ describe('BoardShareSheet text', () => {
       <BoardShareSheet visible onDismiss={onDismiss} shareUrl={URL} wallName="Garage" visibility="unlisted" />,
     );
   }
+
+  it('shares a ready public code but skips both lookup and cache for a plain unlisted link', async () => {
+    const original = 'https://www.boardsesh.com/b/garage';
+    const short = 'https://bse.sh/b/7Kp3mQ2x';
+    const issue = vi.fn(async () => Response.json({ url: short }));
+    vi.stubGlobal('fetch', issue);
+    const sheet = (visibility: 'public' | 'unlisted') => (
+      <FeatureFlagsContext.Provider value={{ 'short-share-links': true }}>
+        <BoardShareSheet visible onDismiss={vi.fn()} shareUrl={original} wallName="Garage" visibility={visibility} />
+      </FeatureFlagsContext.Provider>
+    );
+    const { getByText, findByText, rerender } = render(sheet('public'));
+    await findByText(short);
+    await act(async () => getByText('mobile.sprayShare.copyLink').click());
+    expect(Clipboard.setStringAsync).toHaveBeenCalledWith(short);
+    act(() => getByText('mobile.sprayShare.share').click());
+    expect(captures.share).toHaveBeenCalledWith({ message: short, url: short });
+    rerender(sheet('unlisted'));
+    expect(getByText(original)).toBeTruthy();
+    act(() => getByText('mobile.sprayShare.share').click());
+    expect(captures.share).toHaveBeenLastCalledWith({ message: original, url: original });
+    expect(issue).toHaveBeenCalledTimes(1);
+  });
 
   it('keeps the QR code and actions in a scroll body at the medium detent', () => {
     const { getByTestId, getByText } = renderSheet();

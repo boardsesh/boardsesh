@@ -55,6 +55,10 @@ export async function rememberPartnerWorkout(sessionId: string, workoutId: strin
   }
 }
 
+export function hasPartnerWorkout(sessionId: string): boolean {
+  return association?.sessionId === sessionId || active?.sessionId === sessionId;
+}
+
 export function getPartnerWorkoutTimer(sessionId: string, workoutId: string): PartnerWorkoutTimer | null {
   return association?.sessionId === sessionId && association.workoutId === workoutId
     ? (association.timer ?? null)
