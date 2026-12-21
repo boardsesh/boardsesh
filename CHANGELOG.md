@@ -12,6 +12,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Signed up at the desk? Scan the judge's code and your comp climbs land in your logbook. ([#8978](https://github.com/boardsesh/boardsesh/pull/8978))
+  Hosts and judges show the code from the comp's climber list, even after the comp.
 - Your gym's wall iPad follows the comp: who's up, who's out, then the podiums ([#8973](https://github.com/boardsesh/boardsesh/pull/8973))
 - See your gym's next comp a week out and join it with one tap ([#8945](https://github.com/boardsesh/boardsesh/pull/8945))
   Follow a comp live: who's up, lives left, standings and podiums

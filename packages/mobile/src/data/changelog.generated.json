@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-21T21:09:55.918Z",
+  "generatedAt": "2026-12-21T21:51:48.274Z",
   "entries": [
+    {
+      "prNumber": 8978,
+      "category": "new",
+      "title": "Signed up at the desk? Scan the judge's code and your comp climbs land in your logbook.",
+      "mergedAt": "2026-12-21T21:48:52Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8978",
+      "body": "Hosts and judges show the code from the comp's climber list, even after the comp."
+    },
     {
       "prNumber": 8973,
       "category": "new",
