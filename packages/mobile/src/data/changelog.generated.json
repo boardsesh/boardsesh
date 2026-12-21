@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-20T21:45:16.088Z",
+  "generatedAt": "2026-12-21T01:54:42.249Z",
   "entries": [
+    {
+      "prNumber": 8917,
+      "category": "fixed",
+      "title": "Choose your Reel video first, then copy your climbing caption.",
+      "mergedAt": "2026-12-21T01:50:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8917",
+      "body": "On iPhone, see how to switch back to Boardsesh for the caption."
+    },
     {
       "prNumber": 8907,
       "category": "fixed",

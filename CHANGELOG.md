@@ -4,6 +4,13 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-21
+
+### Fixed
+
+- Choose your Reel video first, then copy your climbing caption. ([#8917](https://github.com/boardsesh/boardsesh/pull/8917))
+  On iPhone, see how to switch back to Boardsesh for the caption.
+
 ## 2026-12-20
 
 ### New
