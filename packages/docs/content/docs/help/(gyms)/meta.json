@@ -1,5 +1,5 @@
 {
   "title": "Gyms",
   "defaultOpen": false,
-  "pages": ["../claim-your-gym", "../run-your-gym", "../gym-boards", "../gym-wall-displays"]
+  "pages": ["../claim-your-gym", "../run-your-gym", "../gym-boards", "../gym-wall-displays", "../run-a-comp"]
 }

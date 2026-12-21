@@ -20,6 +20,7 @@ const PAGE_SLUGS = [
   'help/run-your-gym',
   'help/gym-boards',
   'help/gym-wall-displays',
+  'help/run-a-comp',
   'help/build-plans',
   'help/wall-devices',
   'help/wall-device-holds',

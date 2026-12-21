@@ -76,6 +76,7 @@ const CURRENT_PATHS = [
   'help/run-your-gym',
   'help/gym-boards',
   'help/gym-wall-displays',
+  'help/run-a-comp',
   'help/build-plans',
   'help/wall-devices',
   'help/wall-device-holds',
@@ -179,7 +180,10 @@ describe('docs sidebar tabs', () => {
           'help/(your-wall)',
           ['help/add-a-board', 'help/spray-walls', 'help/build-plans', 'help/wall-devices', 'help/wall-device-holds'],
         ],
-        ['help/(gyms)', ['help/claim-your-gym', 'help/run-your-gym', 'help/gym-boards', 'help/gym-wall-displays']],
+        [
+          'help/(gyms)',
+          ['help/claim-your-gym', 'help/run-your-gym', 'help/gym-boards', 'help/gym-wall-displays', 'help/run-a-comp'],
+        ],
       ];
       for (const [group, pages] of groups) {
         const node = folder(help.children, group);
