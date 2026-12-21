@@ -1,0 +1,4 @@
+# Keep the Devvit CLI and its build dependencies out of the mobile dependency graph.
+allowBuilds:
+  esbuild: true
+  protobufjs: false

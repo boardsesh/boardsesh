@@ -6,6 +6,7 @@ Deployment, releases, hosting configuration, database operations, storage, disas
 
 ## Start here
 
+- [Deploy Boardsesh Links for Reddit](kilter-links.md)
 - [Production deploys: the concurrency group, and what to do when main stops shipping](production-deploy.md)
 - [Database portability and recovery requirements](database-portability.md)
 - [PostgreSQL disaster recovery architecture](postgres-dr-architecture.md)
