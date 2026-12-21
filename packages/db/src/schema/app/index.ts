@@ -87,3 +87,4 @@ export * from './climb-video-rules';
 export * from './climber-reports';
 export * from './beta-link-reports';
 export * from './referrals';
+export * from './contribution-points';

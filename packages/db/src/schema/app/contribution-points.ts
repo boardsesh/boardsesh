@@ -1,0 +1,195 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  bigserial,
+  check,
+  index,
+  integer,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { users } from '../auth/users';
+import { tickStatusEnum } from './ascents';
+
+/**
+ * Contribution points (#8409): points a climber earns when other climbers use
+ * their work, such as sends of their climbs, their beta and their ratings.
+ *
+ * One exclusive backend worker (`contribution-points` queue) is the only
+ * writer of every table here. It reads tick changes from `logbook_changes` and
+ * the keys other writers drop in `contribution_dirty`, replans the affected
+ * groups from facts and writes the difference. All six tables are backend-only:
+ * the web role can neither read nor write them (`BACKEND_ONLY_PARTNER_TABLES`).
+ */
+
+/**
+ * The ledger. A row is never repriced in place and never deleted: when its
+ * value or date changes, the live row is revoked as `superseded` and a new row
+ * is inserted. Rows only disappear when the earner's account is deleted.
+ *
+ * - `actor_id` is the climber whose action caused the row (the sender, rater
+ *   or invitee). No foreign key: when that account is deleted the worker
+ *   revokes the row and clears `actor_id`, `tick_uuid` and `source_id`, so the
+ *   earner keeps a "Send removed" row that points at nobody.
+ * - `board_type`, `layout_id`, `board_id` and `gym_id` place the row for the
+ *   per-board and per-gym standings. The two ids are copied from the causing
+ *   tick's `reporting_board_id` / `reporting_gym_id`, with no foreign key, like
+ *   the tick's own columns. Community rows have no place and never rank.
+ * - `earned_at` is server time (`boardsesh_ticks.created_at`), never the
+ *   client's `climbed_at`.
+ * - `config_version` is the price version that valued the row.
+ */
+export const contributionPoints = pgTable(
+  'contribution_points',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    actorId: text('actor_id'),
+    boardType: text('board_type'),
+    layoutId: integer('layout_id'),
+    boardId: bigint('board_id', { mode: 'number' }),
+    gymId: bigint('gym_id', { mode: 'number' }),
+    climbUuid: text('climb_uuid'),
+    tickUuid: text('tick_uuid'),
+    /** e.g. `setting_send`, `help_rating`, `community_referral`. */
+    kind: text('kind').notNull(),
+    /** `setting` | `help` | `community`. */
+    category: text('category').notNull(),
+    sourceType: text('source_type').notNull(),
+    /** What the row is for within its kind, e.g. `board:climb:sender`. */
+    sourceId: text('source_id').notNull(),
+    points: smallint('points').notNull(),
+    configVersion: integer('config_version').notNull(),
+    earnedAt: timestamp('earned_at', { withTimezone: true }).notNull(),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokeReason: text('revoke_reason'),
+  },
+  (table) => [
+    // One live row per earner, kind and source. Revoked rows stay as history.
+    uniqueIndex('contribution_points_live_source_idx')
+      .on(table.userId, table.kind, table.sourceId)
+      .where(sql`${table.revokedAt} IS NULL`),
+    // History and "points this month": a range read per earner, newest first.
+    index('contribution_points_user_earned_idx').on(table.userId, table.earnedAt.desc().nullsFirst()),
+    index('contribution_points_climb_idx').on(table.boardType, table.climbUuid),
+    index('contribution_points_actor_idx').on(table.actorId),
+    index('contribution_points_tick_idx').on(table.tickUuid),
+    check('contribution_points_points_check', sql`${table.points} > 0`),
+    check('contribution_points_category_check', sql`${table.category} IN ('setting', 'help', 'community')`),
+  ],
+);
+
+/**
+ * Each earner's live totals, written in the same transaction as the ledger
+ * rows that change them. `help_points` is karma. "Points this month" is not
+ * stored: it is a range read on `contribution_points (user_id, earned_at)`.
+ */
+export const contributionTotals = pgTable('contribution_totals', {
+  userId: text('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  lifetimePoints: integer('lifetime_points').default(0).notNull(),
+  helpPoints: integer('help_points').default(0).notNull(),
+  settingPoints: integer('setting_points').default(0).notNull(),
+  communityPoints: integer('community_points').default(0).notNull(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+});
+
+/**
+ * Every live native flash or send, copied narrow so the planners read one
+ * small table: `boardsesh_ticks` has no index for the `(user, server time)` and
+ * `(climb, angle, server time)` reads, and adding one would cost every tick
+ * write.
+ *
+ * No foreign keys, like `logbook_changes`: deleting an account cascades its
+ * ticks, and the worker still needs each deleted tick's climb to replan it.
+ * The worker deletes a fact once it has processed that tick's delete change.
+ *
+ * `created_at` and `climbed_at` keep the tick's own type (timestamp without
+ * time zone). `layout_id` comes from the climb; `board_id` and `gym_id` from
+ * the tick's `reporting_board_id` / `reporting_gym_id`; `time_precision` from
+ * its `reporting_time_precision`.
+ */
+export const contributionTickFacts = pgTable(
+  'contribution_tick_facts',
+  {
+    tickUuid: text('tick_uuid').primaryKey(),
+    userId: text('user_id').notNull(),
+    boardType: text('board_type').notNull(),
+    layoutId: integer('layout_id'),
+    boardId: bigint('board_id', { mode: 'number' }),
+    gymId: bigint('gym_id', { mode: 'number' }),
+    climbUuid: text('climb_uuid').notNull(),
+    angle: integer('angle').notNull(),
+    status: tickStatusEnum('status').notNull(),
+    quality: integer('quality'),
+    createdAt: timestamp('created_at', { mode: 'string' }).notNull(),
+    climbedAt: timestamp('climbed_at', { mode: 'string' }).notNull(),
+    timePrecision: text('time_precision').$type<'instant' | 'day'>(),
+  },
+  (table) => [
+    index('contribution_tick_facts_climb_angle_idx').on(table.boardType, table.climbUuid, table.angle, table.createdAt),
+    index('contribution_tick_facts_user_created_idx').on(table.userId, table.createdAt),
+    check('contribution_tick_facts_status_check', sql`${table.status} IN ('flash', 'send')`),
+  ],
+);
+
+/**
+ * The outbox for writers other than ticks (privacy, moderation, beta, account
+ * deletion). A writer upserts its group key in its own transaction:
+ * `INSERT … ON CONFLICT (group_key) DO UPDATE SET seq = nextval(…)`. The worker
+ * deletes a key only where `seq` still equals what it read, so a write that
+ * commits during a replan keeps its key for the next run.
+ */
+export const contributionDirty = pgTable('contribution_dirty', {
+  groupKey: text('group_key').primaryKey(),
+  seq: bigserial('seq', { mode: 'number' }).notNull(),
+  reason: text('reason').notNull(),
+});
+
+/**
+ * The worker's single cursor row over `logbook_changes`, in the same shape as
+ * `partner_webhook_feed_state`. A changed `feed_generation`, or a cursor behind
+ * the feed's 90-day prune, starts a full rebuild instead of skipping changes.
+ * `rebuild_cursor` is where a running rebuild resumes; null when none runs.
+ */
+export const contributionState = pgTable(
+  'contribution_state',
+  {
+    id: integer('id').default(1).primaryKey(),
+    feedGeneration: uuid('feed_generation').notNull(),
+    txid: text('txid').default('0').notNull(),
+    seq: text('seq').default('0').notNull(),
+    rebuildCursor: text('rebuild_cursor'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [check('contribution_state_single_row_check', sql`${table.id} = 1`)],
+);
+
+/**
+ * Admin vetoes. The planner treats a matching row as "never earns", so a
+ * rebuild keeps the veto. `admin_id` has no foreign key so a veto outlives the
+ * admin's account.
+ */
+export const contributionOverrides = pgTable(
+  'contribution_overrides',
+  {
+    kind: text('kind').notNull(),
+    sourceId: text('source_id').notNull(),
+    reason: text('reason').notNull(),
+    adminId: text('admin_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.kind, table.sourceId] })],
+);
+
+export type ContributionPoint = typeof contributionPoints.$inferSelect;
+export type ContributionTotals = typeof contributionTotals.$inferSelect;
+export type ContributionTickFact = typeof contributionTickFacts.$inferSelect;
