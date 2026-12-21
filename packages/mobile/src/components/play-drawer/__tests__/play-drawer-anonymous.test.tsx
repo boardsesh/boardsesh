@@ -254,13 +254,7 @@ vi.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   Gesture: { Simultaneous: (...gestures: unknown[]) => ({ gestures }) },
 }));
-vi.mock('react-native-reanimated', () => ({
-  default: { View: ({ children }: { children?: ReactNode }) => createElement('div', null, children) },
-  useAnimatedStyle: () => ({}),
-  useAnimatedReaction: () => undefined,
-  useSharedValue: (initial: unknown) => ({ value: initial }),
-  runOnJS: (fn: unknown) => fn,
-}));
+vi.mock('react-native-reanimated', () => import('../../../../test/play-drawer-reanimated-stub'));
 const routerMock = vi.hoisted(() => ({ dismiss: vi.fn(), push: vi.fn() }));
 vi.mock('expo-router', () => ({ router: routerMock }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'random-uuid' }));

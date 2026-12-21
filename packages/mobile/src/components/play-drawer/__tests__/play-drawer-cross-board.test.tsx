@@ -5,7 +5,7 @@ import { getPlaylistRenderBoardTarget } from '../../../lib/playlists/playlist-cl
 import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render as renderInitial, act, renderHook } from '@testing-library/react';
-import { Children, Fragment, createElement, isValidElement, useEffect, useRef, type ReactNode } from 'react';
+import { Children, Fragment, createElement, isValidElement, useEffect, type ReactNode } from 'react';
 import { DeferredBoard } from '../DeferredBoard';
 import type { Climb, UserBoard } from '@boardsesh/shared-schema';
 import type { ClimbQueueItem } from '@boardsesh/queue';
@@ -276,13 +276,7 @@ vi.mock('react-native-gesture-handler', () => ({
   // Native platforms compose the dismiss and scroll-intent gestures.
   Gesture: { Simultaneous: (...gestures: unknown[]) => ({ gestures }) },
 }));
-vi.mock('react-native-reanimated', () => ({
-  default: { View: ({ children }: { children?: ReactNode }) => createElement('div', null, children) },
-  useAnimatedStyle: () => ({}),
-  useAnimatedReaction: () => undefined,
-  useSharedValue: (initial: unknown) => useRef({ value: initial }).current,
-  runOnJS: (fn: unknown) => fn,
-}));
+vi.mock('react-native-reanimated', () => import('../../../../test/play-drawer-reanimated-stub'));
 vi.mock('expo-router', () => ({ router: { dismiss: vi.fn() } }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'random-uuid' }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }) }));
