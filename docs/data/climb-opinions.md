@@ -4,7 +4,7 @@ Each climber can have one star rating and one grade per board type, canonical cl
 
 ## Before rollout
 
-**Before merging the writer change**, have the deployment owner hold promotion of new worker images until the `opinion_managed` migration succeeds. Leave existing workers processing jobs. The owner release controller polls independently of the GitHub deployment receiver. Suppressing the receiver alone cannot prevent an early promotion. Drizzle can name the new column on inserts even with opinion writes off. If the owner cannot hold promotion, [ship the schema first](../backend/background-workers.md#a-new-worker-image-can-start-before-the-migrator-has-run).
+**[Ship the schema first](../backend/background-workers.md#a-new-worker-image-can-start-before-the-migrator-has-run).** Merge only the generated migration, its lock guard, journal and snapshot. Keep the previous TypeScript model and existing workers running. Verify the Production migration succeeded and the standby shows `boardsesh_ticks.opinion_managed` as a non-null boolean with default false before merging the writer. Drizzle can name the column on inserts even with opinions off. The owner controller promotes worker images independently of the GitHub receiver. Merge each layer separately and keep the migration unchanged in the writer PR.
 
 Apply the additive schema, including the per-field Kilter source IDs, lookup indexes and metadata check flag, and deploy the grade publication guard, tick mutations and all import workers with `BOARDSESH_CLIMB_OPINIONS` unset. Keep new reads off. The cursor index for offline pulls uses `board_climb_ratings (user_id, updated_at, id)`. Building this and the two provider lookup indexes in a transaction pauses existing Kilter writes. Schedule this migration before loading history. Measure the lock duration on a comparable copy first. If the pause is too long, hold deployment and follow the [concurrent index procedure](../operations/db-migrations.md#indexes-on-a-large-write-hot-table) including the matching migration adjustment.
 
@@ -28,7 +28,7 @@ Worker modes require a reviewed inventory change and a verified deployment on bo
 
 ### Brief worker downtime
 
-Keep the existing workers running while waiting for builds, approvals and database migrations. A worker stop cannot replace the pre-merge image hold. Once the compatible release is ready, allow a brief stop during the mode change. Let active imports finish where possible. Keep Railway serving ticks. A worker shutdown can take 120 seconds. The batch worker has taken over six minutes to start cold, so avoid an extra full-fleet restart.
+Keep the existing workers running while waiting for builds, approvals and database migrations. A worker stop cannot replace verification of the schema before the writer merges. Once the compatible release is ready, allow a brief stop during the mode change. Let active imports finish where possible. Keep Railway serving ticks. A worker shutdown can take 120 seconds. The batch worker has taken over six minutes to start cold, so avoid an extra full-fleet restart.
 
 Verify the expected digest, opinion mode and `WORKER_PAUSED=false` on every role. Paused workers can report healthy. Check that imports resume and investigate interrupted jobs before advancing. If startup fails, stop the rollout and recover compatible workers in the intended mode. Run both history passes and the stats rebuild with workers online.
 
