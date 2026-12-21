@@ -113,7 +113,8 @@ import {
   useClearActiveBoardIfCurrentGeneration,
   useSetActiveBoardIfCurrentGeneration,
 } from '../../src/lib/graphql/use-active-board';
-import { trackNudgeAccepted } from '../../src/lib/offline-nudges/nudge-analytics';
+import { offerBoardDownload } from '../../src/lib/offline-nudges/offer-board-download';
+import { NudgeViewport, useNudgeViewport } from '../../src/lib/offline-nudges/nudge-viewport';
 import { useFirstBoardPickerTracking } from '../../src/lib/onboarding/use-first-board-picker-tracking';
 import { openAppSettings } from '../../src/lib/open-app-settings';
 import { unfinishedSprayWallRoute } from '../../src/lib/spray/spray-import-progress';
@@ -130,7 +131,7 @@ import { useOfflineDownloadsEnabled } from '../../src/providers/feature-flags-pr
 import { useQueueActions } from '../../src/providers/queue-provider';
 import { useTheme } from '../../src/providers/theme-provider';
 import { useToast } from '../../src/providers/toast-provider';
-import { forgetOfflineBoard, offlineBoardKeyForBoard, useOfflineBoards } from '../../src/settings';
+import { forgetOfflineBoard, useOfflineBoards } from '../../src/settings';
 import { spacing } from '../../src/theme/tokens';
 import { openSignIn } from '../../src/lib/routing/open-sign-in';
 import { noteFirstBoardPickerShown } from '../../src/lib/onboarding/first-board-picker-session';
@@ -447,6 +448,7 @@ export default function BoardSelection() {
   // false claim whose only CTA also needs the network. Fall back to the boards this
   // device has actually downloaded.
   const { effectiveOffline, reason: connectivityReason } = useConnectivity();
+  const offlineViewport = useNudgeViewport();
   const { data: downloadedScopeKeys } = useDownloadedScopeKeys();
   const offlineDownloadsEnabled = useOfflineDownloadsEnabled();
   const { confirmAndDownload } = useConfirmBoardDownload();
@@ -1026,26 +1028,7 @@ export default function BoardSelection() {
       if (!board || unfinishedSprayWallRoute(board, unfinishedWallUuids)) {
         return;
       }
-      void confirmAndDownload(board).then((confirmed) => {
-        if (!confirmed) {
-          return;
-        }
-        // This surface deliberately has no impression event — a card scrolling
-        // past in a carousel is not a suggestion the way a prompt is — so the
-        // accept is what joins the menu row to the download funnel. Without it
-        // the widest-reach discovery surface ships blind, which is the failure
-        // epic #4319 exists to fix. Never arm-only: the row is online-only.
-        trackNudgeAccepted(
-          {
-            surface: 'board_card',
-            boardType: board.boardType,
-            layoutId: board.layoutId,
-            scopeKey: offlineBoardKeyForBoard(board),
-            downloadedBoardCount: (downloadedScopeKeys ?? []).length,
-          },
-          'download',
-        );
-      });
+      void offerBoardDownload('board_card', board, downloadedScopeKeys?.length ?? 0, confirmAndDownload);
     },
     [myBoards, confirmAndDownload, downloadedScopeKeys, unfinishedWallUuids],
   );
@@ -1820,6 +1803,7 @@ export default function BoardSelection() {
     };
     return (
       <ScrollView
+        onScroll={offlineViewport.onScroll}
         contentInsetAdjustmentBehavior="automatic"
         style={styles.flex}
         contentContainerStyle={[styles.container, { paddingBottom: scrollBottomPadding }]}
@@ -1872,7 +1856,9 @@ export default function BoardSelection() {
             {t('mobile.offline.pickerQueuedNotice', { name: activeBoard?.name ?? '' })}
           </Text>
         ) : (
-          <OfflineCatalogCta board={activeBoard} style={styles.emptyCta} />
+          <NudgeViewport.Provider value={offlineViewport}>
+            <OfflineCatalogCta board={activeBoard} style={styles.emptyCta} />
+          </NudgeViewport.Provider>
         )}
       </ScrollView>
     );

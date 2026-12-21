@@ -10,6 +10,7 @@ import {
   resolveThenFromListItems,
   type QueueFlatRow,
   type QueueWalkBoard,
+  type UpNextSkipReason,
 } from '@boardsesh/play-view';
 import { withSheetBottomInset } from '../sheet-content-inset';
 import type { QueueItemRowBoard, QueueItemRowProps } from '../QueueItemRowView';
@@ -73,6 +74,7 @@ export type QueueListProps = {
    * "Then from" rows walk past the queued climbs a swipe does. Absent: board-blind.
    */
   walkBoard?: QueueWalkBoard;
+  swipeSkips?: ReadonlyMap<number, UpNextSkipReason>;
   /** True while the queue sheet is presented. Gates the popular feed query and
    *  the "Then from" walk so they only run while the sheet is open — the sheet
    *  stays mounted (for the imperative present()), so without this the feed
@@ -118,6 +120,7 @@ function QueueListComponent({
   selectedItems,
   playlistSuggestionSource,
   walkBoard,
+  swipeSkips,
   active,
   autoScrollOnMount,
   onToggleSelect,
@@ -285,6 +288,7 @@ function QueueListComponent({
     return { rows: labelled, currentRowIndex: scrollIndex };
   }, [flatRows, currentItemFlatIndex, thenFromItems, popularClimbs]);
 
+  const hasSwipeSkips = !!swipeSkips?.size;
   const reorderRowHeight = useMemo(() => {
     const futureRows = [];
     for (const row of flatRows) {
@@ -304,11 +308,12 @@ function QueueListComponent({
     return climbRowReorderHeight({
       rows: futureRows,
       display: rowDisplay,
-      surface: DEFAULT_CLIMB_ROW_SURFACE,
+      // A skip label takes one detail line even when all optional fields are hidden.
+      surface: hasSwipeSkips ? { ...DEFAULT_CLIMB_ROW_SURFACE, detailLine: 'replaced' } : DEFAULT_CLIMB_ROW_SURFACE,
       fontScale,
       typeScale: textStyles,
     });
-  }, [flatRows, board, rowDisplay, fontScale, textStyles]);
+  }, [flatRows, board, rowDisplay, fontScale, textStyles, hasSwipeSkips]);
 
   // The contiguous draggable window: the `future-item` rows (upcoming queue).
   const { firstFutureRowIndex, lastFutureRowIndex, firstFutureQueueIndex } = useMemo(() => {
@@ -470,38 +475,21 @@ function QueueListComponent({
           return <View style={[styles.divider, { backgroundColor: systemColors.separator }]} />;
 
         case 'history-item':
-          return (
-            <RowComponent
-              item={row.item}
-              position={row.queueIndex + 1}
-              board={board}
-              isCurrentClimb={false}
-              isHistoryItem
-              isEditMode={isEditMode}
-              isSelected={selectedItems.has(row.item.uuid)}
-              onPress={onClimbPress}
-              onOpenActions={onOpenActions}
-              onRemove={onRemove}
-              onToggleSelect={onToggleSelect}
-              onTickHistory={onTickHistory}
-              showAddedBy={showAddedBy}
-              viewerUserId={viewerUserId}
-            />
-          );
-
         case 'current-item':
           return (
             <RowComponent
               item={row.item}
               position={row.queueIndex + 1}
               board={board}
-              isCurrentClimb
+              isCurrentClimb={row.type === 'current-item'}
+              isHistoryItem={row.type === 'history-item'}
               isEditMode={isEditMode}
               isSelected={selectedItems.has(row.item.uuid)}
               onPress={onClimbPress}
               onOpenActions={onOpenActions}
               onRemove={onRemove}
               onToggleSelect={onToggleSelect}
+              onTickHistory={row.type === 'history-item' ? onTickHistory : undefined}
               showAddedBy={showAddedBy}
               viewerUserId={viewerUserId}
             />
@@ -523,6 +511,7 @@ function QueueListComponent({
               drag={dragControls}
               rowIndex={index}
               queueIndex={row.queueIndex}
+              swipeSkip={swipeSkips?.get(row.queueIndex)}
               isDraggable={!isEditMode}
               minimumHeight={reorderRowHeight}
               showAddedBy={showAddedBy}
@@ -550,6 +539,7 @@ function QueueListComponent({
       board,
       dragControls,
       reorderRowHeight,
+      swipeSkips,
       firstFutureRowIndex,
       isEditMode,
       selectedItems,

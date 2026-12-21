@@ -30,4 +30,6 @@ export const recentMigrationsSQL = `
   ${withoutEnumChanges(migration('0372_year_recap_push'))};
   ${migration('0373_tick_edited_at')};
   ${migration('0374_tick_edited_at_trigger')};
+  DROP TABLE IF EXISTS public_share_links;
+  ${migration('0376_public_share_links')};
 `;

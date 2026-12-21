@@ -1,4 +1,7 @@
 import { once } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import { users, userProfiles } from '@boardsesh/db/schema';
+import { db } from '../db/client';
 import { request, type IncomingMessage, type ServerResponse } from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { WebSocket } from 'ws';
@@ -183,7 +186,7 @@ describe('rejectApiHostRequest', () => {
 
 // The dispatcher and the upgrade check live inside startServer, so these drive
 // the real server to prove both are actually wired to the filter.
-describe('the running server on the API host', () => {
+describe('the running server on restricted hosts', () => {
   let server: Awaited<ReturnType<typeof startServer>>;
   let port = 0;
 
@@ -207,21 +210,25 @@ describe('the running server on the API host', () => {
   });
 
   function send(method: string, path: string, host: string, body?: string) {
-    return new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
-      const outgoing = request(
-        { port, path, method, agent: false, headers: { Host: host, 'Content-Type': 'application/json' } },
-        (incoming) => {
-          let received = '';
-          incoming.setEncoding('utf8');
-          incoming.on('data', (chunk: string) => {
-            received += chunk;
-          });
-          incoming.on('end', () => resolve({ status: incoming.statusCode, body: received }));
-        },
-      );
-      outgoing.on('error', reject);
-      outgoing.end(body);
-    });
+    return new Promise<{ status: number | undefined; body: string; headers: IncomingMessage['headers'] }>(
+      (resolve, reject) => {
+        const outgoing = request(
+          { port, path, method, agent: false, headers: { Host: host, 'Content-Type': 'application/json' } },
+          (incoming) => {
+            let received = '';
+            incoming.setEncoding('utf8');
+            incoming.on('data', (chunk: string) => {
+              received += chunk;
+            });
+            incoming.on('end', () =>
+              resolve({ status: incoming.statusCode, body: received, headers: incoming.headers }),
+            );
+          },
+        );
+        outgoing.on('error', reject);
+        outgoing.end(body);
+      },
+    );
   }
 
   function openWebSocket(host: string) {
@@ -272,7 +279,7 @@ describe('the running server on the API host', () => {
     ['OPTIONS', '/v1/logbook/changes'],
     ['OPTIONS', '/v1/logbook/ticks/0d6c4a2e-8f1b-4b7e-9c3a-5e2f1d0a9b77'],
   ])('answers %s %s with 404', async (method, path) => {
-    expect(await send(method, path, API_HOSTNAME)).toEqual({
+    expect(await send(method, path, API_HOSTNAME)).toMatchObject({
       status: 404,
       body: JSON.stringify({ error: 'Not found' }),
     });
@@ -304,4 +311,72 @@ describe('the running server on the API host', () => {
   it('keeps robots.txt on ws.boardsesh.com', async () => {
     expect((await send('GET', '/robots.txt', 'ws.boardsesh.com')).status).toBe(200);
   });
+
+  it.each(['bse.sh', 'WWW.BSE.SH.:443', 'bse%2esh'])('isolates %s from API and subscription requests', async (host) => {
+    await expect(openWebSocket(host)).resolves.toBe(404);
+    for (const path of ['/graphql', '/health', '/auth/native/credentials', '/share-links', '/v1/me']) {
+      expect((await send('POST', path, host, '{}')).status).toBe(404);
+      expect((await send('GET', path, host)).status).toBe(404);
+    }
+  });
+
+  it('serves verified links without granting credentials or trusting a debug build', async () => {
+    const apple = await send('GET', '/.well-known/apple-app-site-association', 'bse.sh');
+    expect(apple.status).toBe(200);
+    expect(JSON.parse(apple.body).applinks.details).toEqual([
+      {
+        appID: '9L3HKPZBH3.com.boardsesh.app',
+        paths: ['/c/*', '/p/*', '/u/*', '/t/*', '/s/*', '/g/*', '/b/*'],
+      },
+    ]);
+    const android = await send('GET', '/.well-known/assetlinks.json', 'bse.sh');
+    expect(android.status).toBe(200);
+    expect(JSON.parse(android.body)).toEqual([
+      {
+        relation: ['delegate_permission/common.handle_all_urls'],
+        target: {
+          namespace: 'android_app',
+          package_name: 'com.boardsesh.app',
+          sha256_cert_fingerprints: expect.any(Array),
+        },
+      },
+    ]);
+    expect((await send('GET', '/?next=https://example.org', 'bse.sh')).headers.location).toBe(
+      'https://www.boardsesh.com/',
+    );
+  });
+
+  it('converges concurrent shares, rechecks visibility and preserves the public page for previews', async () => {
+    const id = randomUUID();
+    await db.insert(users).values({ id, email: `${id}@test.com` });
+    const path = `/profile/${id}`;
+    const issue = () => send('POST', '/share-links', 'ws.boardsesh.com', JSON.stringify({ path }));
+    const replies = await Promise.all(Array.from({ length: 6 }, issue));
+    expect(replies.map((reply) => reply.status)).toEqual(Array(6).fill(200));
+    expect(new Set(replies.map((reply) => reply.body)).size).toBe(1);
+    const short = new URL(JSON.parse(replies[0].body).url);
+    expect(short.origin).toBe('https://bse.sh');
+    expect(short.pathname).toMatch(/^\/u\/[a-zA-Z0-9]{8}$/);
+    const lookup = () => send('GET', '/share-links' + short.pathname, 'ws.boardsesh.com');
+    expect(JSON.parse((await lookup()).body)).toEqual({ path });
+    for (const method of ['GET', 'HEAD']) {
+      const result = await send(method, short.pathname + '?next=https://example.org', short.host);
+      expect(result.status).toBe(302);
+      expect(result.headers.location).toBe('https://www.boardsesh.com' + path);
+      expect(result.headers['cache-control']).toBe('no-store');
+      expect(result.body).toBe('');
+    }
+    expect((await send('GET', short.pathname.replace('/u/', '/p/'), short.host)).status).toBe(404);
+    await db.insert(userProfiles).values({ userId: id, isPrivate: true });
+    expect((await issue()).status).toBe(404);
+    expect((await lookup()).status).toBe(404);
+    expect((await send('GET', short.pathname, short.host)).status).toBe(404);
+  });
+
+  it.each(['https://example.org', '//example.org', '/join/123', '/b/home?invite=abc', '/profile/user-123?sig=abc'])(
+    'declines arbitrary or private target %s',
+    async (path) => {
+      expect((await send('POST', '/share-links', 'ws.boardsesh.com', JSON.stringify({ path }))).status).toBe(404);
+    },
+  );
 });

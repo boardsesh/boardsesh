@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte } from 'drizzle-orm';
 import { parseBoardPath, parseNamedBoardPath } from '@boardsesh/board-config';
 import {
   BoardTypeSchema,
@@ -371,7 +371,10 @@ export async function buildWorkoutResults(
     return undefined;
   }
   const [session] = await transaction.select().from(boardSessions).where(eq(boardSessions.id, sessionId));
-  if (!session?.startedAt || !session.endedAt) {
+  const ownsSession = session?.createdByUserId === workout.userId;
+  const guestEnd = !ownsSession && workout.status === 'completed' ? workout.completedAt : null;
+  const endedAt = guestEnd ?? session?.endedAt;
+  if (!session?.startedAt || !endedAt) {
     return undefined;
   }
   const spec = CreateWorkoutSchema.parse(workout.spec);
@@ -381,14 +384,21 @@ export async function buildWorkoutResults(
   // a new session keeps every tick, whatever the phone's clock said.
   const attachedToRunningSession =
     workout.startedAt !== null &&
-    workout.startedAt.getTime() - session.startedAt.getTime() > ATTACHED_TO_RUNNING_SESSION_MS;
+    (!ownsSession || workout.startedAt.getTime() - session.startedAt.getTime() > ATTACHED_TO_RUNNING_SESSION_MS);
   const workoutStartedAt = attachedToRunningSession && workout.startedAt ? workout.startedAt : session.startedAt;
   const loggedDuringWorkout = (tick: SessionTick) => !attachedToRunningSession || loggedSince(tick, workoutStartedAt);
   const sessionTicks = await transaction
     .select(logbookFeedTickColumns)
     .from(boardseshTicks)
     .leftJoin(boardClimbAliases, logbookFeedAliasJoin)
-    .where(and(eq(boardseshTicks.sessionId, sessionId), logbookVisibleTicksFilter(workout.userId)))
+    .where(
+      and(
+        eq(boardseshTicks.sessionId, sessionId),
+        logbookVisibleTicksFilter(workout.userId),
+        // Exclude a later rejoin before the size limit and even for pinned ticks.
+        guestEnd ? lte(boardseshTicks.climbedAt, guestEnd.toISOString()) : undefined,
+      ),
+    )
     .orderBy(asc(boardseshTicks.climbedAt), asc(boardseshTicks.uuid))
     .limit(WORKOUT_RESULT_MAX_TICKS + 1);
   if (sessionTicks.length > WORKOUT_RESULT_MAX_TICKS) {
@@ -449,13 +459,12 @@ export async function buildWorkoutResults(
     : [];
   const boardType = BoardTypeSchema.parse(pathType ?? board?.type ?? rows[0]?.boardType ?? 'kilter');
   const angle = pathAngle ?? board?.angle ?? null;
-  const ownsSession = session.createdByUserId === workout.userId;
   return WorkoutResultsSchema.parse({
     completion: workout.status === 'auto_closed' ? 'auto_closed' : 'ended',
     session: {
       startedAt: workoutStartedAt.toISOString(),
-      endedAt: session.endedAt.toISOString(),
-      durationSeconds: Math.max(0, Math.floor((session.endedAt.getTime() - workoutStartedAt.getTime()) / 1000)),
+      endedAt: endedAt.toISOString(),
+      durationSeconds: Math.max(0, Math.floor((endedAt.getTime() - workoutStartedAt.getTime()) / 1000)),
       timezone: ownsSession ? session.timezone : null,
       notes: ownsSession ? session.notes : null,
       board: {

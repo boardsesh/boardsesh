@@ -17,7 +17,8 @@ import {
   moveTnutLedLinks,
   pruneTnutLedLinks,
   migrateHoldLedLinksToTnuts,
-  migrateTnutLayoutColumns,
+  sprayLedLayoutForPhoto,
+  realignResetLedLayout,
   createWiring,
   ledPairs,
   rowMajorLedIndices,
@@ -56,6 +57,13 @@ import {
 import { loadSprayWallTnutLayout, saveSprayWallTnutLayout } from '../../lib/spray/spray-wall-tnut-store';
 import { subscribeSprayWallLedUploadOutcome } from '../../lib/spray/spray-wall-led-cache';
 import { sprayLedPhotoKey } from '../../lib/spray/spray-led-photo-key';
+import {
+  defaultLayout,
+  gridSignature,
+  ledSignature,
+  resetAlignmentSource,
+  wiringSignature,
+} from '../../lib/spray/spray-led-setup-grid';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { createTnutCalibrationSession, closeTnutCalibrationSession } from '../../lib/spray/tnut-calibration-session';
@@ -232,31 +240,6 @@ function SetupLoader({ wallUuid }: { wallUuid: string }) {
   );
 }
 
-function defaultLayout(photoKey: string): TnutLayout {
-  return {
-    version: 1,
-    columnConvention: 'all',
-    photoKey,
-    pattern: 'grid',
-    rows: 8,
-    columns: 8,
-    firstRowOffset: false,
-    corners: DEFAULT_TNUT_CORNERS,
-    holes: [],
-  };
-}
-
-function gridSignature(layout: TnutLayout): string {
-  return JSON.stringify([
-    layout.pattern,
-    layout.rows,
-    layout.columns,
-    layout.firstRowOffset,
-    layout.corners,
-    layout.columnConvention,
-  ]);
-}
-
 function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSetup }) {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors, spacing } = useTheme();
@@ -279,10 +262,10 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const scrollRef = useRef<ScrollViewInstance>(null);
   const keyboardScroll = useAndroidKeyboardScroll(scrollRef, keyboardHeight, headerHeight + spacing[4]);
   const matchingSaved = useMemo(
-    () => (loaded.saved?.photoKey === loaded.photoKey ? migrateTnutLayoutColumns(loaded.saved) : null),
+    () => sprayLedLayoutForPhoto(loaded.saved, loaded.photoKey),
     [loaded.saved, loaded.photoKey],
   );
-  const [photoChanged, setPhotoChanged] = useState(Boolean(loaded.saved && !matchingSaved));
+  const [photoChanged, setPhotoChanged] = useState(Boolean(loaded.saved && loaded.saved.photoKey !== loaded.photoKey));
   const [layout, setLayout] = useState<TnutLayout>(() => {
     const initial = matchingSaved ?? defaultLayout(loaded.photoKey);
     return initial.ledPositions
@@ -359,23 +342,11 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   );
   const stripeCount = Number(stripeCountText);
   const validStripeCount = /^\d+$/.test(stripeCountText) && stripeCount >= 1 && stripeCount <= MAX_LED_POSITIONS;
-  const ledSignature = (draft: TnutLayout) =>
-    JSON.stringify([
-      draft.holes,
-      draft.ledPlacement,
-      draft.corners,
-      draft.rows,
-      draft.columns,
-      draft.columnConvention,
-      draft.firstRowOffset,
-    ]);
   const [initialLedSignature] = useState(() =>
     layout.ledPositions && !hasStaleLedGrid(layout) ? ledSignature(layout) : null,
   );
   const generatedLeds = useRef(initialLedSignature);
   const ledBasis = useRef(layout.ledPositions ? layout : null);
-  const wiringSignature = (draft: TnutLayout, axis: CableDirection, corner: CableStartCorner) =>
-    JSON.stringify([draft.ledPositions?.map(({ id }) => id), axis, corner]);
   const generatedWiring = useRef(
     layout.wiring ? wiringSignature(layout, layout.wiring.direction, layout.wiring.startCorner) : null,
   );
@@ -397,7 +368,14 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
   const maxColumns = layout.pattern === 'offset' ? 99 : 50;
   const validCount = (text: string, maximum = 50) => /^\d+$/.test(text) && Number(text) >= 1 && Number(text) <= maximum;
   const validCounts = validCount(rowsText) && validCount(columnsText, maxColumns);
-  const validCorners = isValidTnutGrid({ ...layout, pattern: layout.pattern === 'offset' ? 'offset' : 'grid' });
+  const [rejectedAlignment, setRejectedAlignment] = useState<TnutLayout | null>(null);
+  const validCorners =
+    rejectedAlignment !== layout &&
+    isValidTnutGrid({ ...layout, pattern: layout.pattern === 'offset' ? 'offset' : 'grid' });
+  // A calibrated reset can already have edited holes before any LED positions are saved.
+  const canRealign = Boolean(matchingSaved?.holes.length);
+  const [resetGrid, setResetGrid] = useState(() => (canRealign ? { original: layout, projected: layout } : null));
+  const resetBasis = step === 'align' ? resetAlignmentSource(resetGrid, layout, generatedLeds.current) : null;
   const { source, photoUri } = loaded;
   const photo = useMemo(
     () => ({ uri: photoUri, width: source.frame.width, height: source.frame.height }),
@@ -619,7 +597,23 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       const signature = gridSignature(nextLayout);
       if (generatedSignature.current !== signature) {
         pendingPattern.current = null;
-        changeLayout({ ...nextLayout, holes: generateTnutGrid({ ...nextLayout, pattern: layout.pattern }) });
+        if (resetBasis) {
+          const aligned =
+            gridSignature(resetBasis) === signature
+              ? resetBasis
+              : realignResetLedLayout(resetBasis, nextLayout.corners);
+          if (!aligned) {
+            setRejectedAlignment(layout);
+            return;
+          }
+          setResetGrid({ original: resetBasis, projected: aligned });
+          ledBasis.current = aligned.ledPositions ? aligned : null;
+          generatedLeds.current = aligned.ledPositions ? ledSignature(aligned) : null;
+          setLayout(aligned);
+        } else {
+          setResetGrid(null);
+          changeLayout({ ...nextLayout, holes: generateTnutGrid({ ...nextLayout, pattern: layout.pattern }) });
+        }
         generatedSignature.current = signature;
         setHistory([]);
       }
@@ -897,7 +891,6 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
       const moved = pruneTnutLedLinks({ ...moveTnutLedLinks(layout, layout.holes[index], end), holes });
       updateHoles(holes, moved);
       // Moving one mounting marker does not rebuild physical LEDs or the cable.
-      // Base grid/calibration changes still use the explicit rebuild path.
       if (moved.ledPositions && generatedLeds.current === ledSignature(layout)) {
         generatedLeds.current = ledSignature(moved);
         ledBasis.current = moved;
@@ -1184,7 +1177,7 @@ function SetupWizard({ wallUuid, loaded }: { wallUuid: string; loaded: LoadedSet
               <Text color={brandColors.error}>{t('sprayLedSetup.countRange', { max: maxColumns })}</Text>
             ) : null}
             {layout.pattern === 'offset' ? <Text variant="footnote">{t('sprayLedSetup.countHint')}</Text> : null}
-            {layout.holes.length > 0 && gridSignature(layout) !== generatedSignature.current ? (
+            {!resetBasis && layout.holes.length > 0 && gridSignature(layout) !== generatedSignature.current ? (
               <Text variant="footnote">{t('sprayLedSetup.regenerateHint')}</Text>
             ) : null}
             <Button

@@ -465,7 +465,7 @@ describe('InSessionView session exit (#3502)', () => {
   });
 
   describe('leaving', () => {
-    it('emits LEAVE_SESSION rather than only tearing down locally', async () => {
+    it('scopes guest workout completion to the room the climber chose to leave', async () => {
       session.createdSessionId = null;
       await renderInSession();
       await act(async () => {
@@ -474,7 +474,7 @@ describe('InSessionView session exit (#3502)', () => {
       // EXACT argument. A bare clearSession() leaves peers waiting out the 60s
       // disconnect grace before they see the departure — the whole reason
       // notifyServer exists.
-      expect(queue.clearSession).toHaveBeenCalledWith({ notifyServer: true });
+      expect(queue.clearSession).toHaveBeenCalledWith({ notifyServer: true, finishGuestWorkoutIn: 'session-1' });
       expect(queue.endSession).not.toHaveBeenCalled();
     });
 

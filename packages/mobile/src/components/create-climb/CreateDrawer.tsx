@@ -49,8 +49,7 @@ import type { LostHoldGhostsState } from './use-lost-hold-ghosts';
 import { useTranslation } from 'react-i18next';
 import { useCreateClimbScreen, type CreateClimbBoard, type SaveTarget } from './use-create-climb-screen';
 import { HeatmapOverlay, useHeatLayer } from '../board/HeatmapOverlay';
-import { formatHeatmapClimbCount, HeatmapLegend } from '../board/HeatmapLegend';
-import { HeatmapDownloadLine } from '../board/HeatmapDownloadLine';
+import { useCreateHeatmapLine } from './use-create-heatmap-line';
 import { Text } from '../Text';
 import { PressableSurface } from '../PressableSurface';
 import type { CreateHeatmap } from './create-heatmap';
@@ -145,7 +144,7 @@ export function CreateDrawer({
     const height = event.nativeEvent.layout.height;
     setMissingHoldsHeight((previous) => (previous === height ? previous : height));
   }, []);
-  const { t, i18n } = useTranslation('climbs');
+  const { t } = useTranslation('climbs');
   // A SEPARATE hook, not `useTranslation(['climbs', 'session'])`: with an array,
   // `t('a.b.c')` resolves against the FIRST namespace only, so the wall-state
   // key — which lives in session.json — fell through and the chip rendered the
@@ -416,45 +415,12 @@ export function CreateDrawer({
     [ghostCount, systemColors.secondaryLabel, t],
   );
 
-  // While heat is on, the status line under the tools explains it (or offers the download)
-  // in place of the autosave note. Erase hides the heat, and the line with it.
-  const heatmapLine = useMemo(() => {
-    if (!heatmap?.active) {
-      return null;
-    }
-    if (heatmap.status === 'download') {
-      return <HeatmapDownloadLine board={heatmap.downloadBoard} numberOfLines={1} testID="create-heatmap-download" />;
-    }
-    if (heatmap.status === 'error') {
-      return (
-        <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1}>
-          {t('mobile.heatmap.loadFailed')}
-        </Text>
-      );
-    }
-    if (heatmap.status === 'unavailable') {
-      return (
-        <Text variant="caption1" color={systemColors.secondaryLabel} numberOfLines={1}>
-          {t('mobile.heatmap.unavailable')}
-        </Text>
-      );
-    }
-    if (heatmap.metric === null) {
-      return null;
-    }
-    const count = heatmap.climbCount;
-    return (
-      <HeatmapLegend
-        legend={heatLayer.legend}
-        lowLabel={t('mobile.heatmap.legend.fewClimbs')}
-        highLabel={t('mobile.heatmap.legend.manyClimbs')}
-        allEqualLabel={t('mobile.heatmap.legend.allEqual')}
-        scopeLabel={count === null ? null : formatHeatmapClimbCount(t, count, i18n?.language)}
-        wrap={false}
-        testID="create-heatmap-legend"
-      />
-    );
-  }, [heatmap, heatLayer.legend, systemColors.secondaryLabel, t, i18n?.language]);
+  // The board stays mounted behind Details, but its download offer is hidden.
+  const { heatmapLine, onOfferScroll } = useCreateHeatmapLine(
+    step === 'board' ? heatmap : undefined,
+    heatLayer.legend,
+    scrollRef,
+  );
 
   return (
     <View
@@ -491,6 +457,9 @@ export function CreateDrawer({
           ) : (
             <ScrollView
               ref={scrollRef}
+              onScroll={onOfferScroll}
+              onLayout={onOfferScroll}
+              scrollEventThrottle={64}
               style={styles.scroll}
               contentContainerStyle={{ paddingBottom: windowInsetBottom + spacing[4] + keyboardPad }}
               keyboardShouldPersistTaps="handled"
