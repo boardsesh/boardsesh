@@ -56,6 +56,12 @@ describe('resolveCompLeadUp', () => {
     expect(stageAt(iso(startMs))).toBe(expected);
   });
 
+  it('hides a late start once midnight passed: it is no longer "today"', () => {
+    const start = '2027-01-16T23:00:00.000Z';
+    expect(stageAt(start, Date.parse('2027-01-16T23:50:00.000Z'))).toBe('today');
+    expect(stageAt(start, Date.parse('2027-01-17T01:00:00.000Z'))).toBeNull();
+  });
+
   it('reads "today" on the calendar day of the given time zone', () => {
     // 02:00 UTC on the 17th is the next day in UTC, the same day in Auckland (UTC+13).
     const start = '2027-01-17T02:00:00.000Z';

@@ -12,13 +12,23 @@ import { compWatchHref } from './comp-watch-route';
 
 const NO_ENTRIES: never[] = [];
 
+type CompSheetHostProps = {
+  dismissPlayerAndWait?: DismissSurfaceAndWait;
+  /**
+   * Offer "See the comp". False in a modal route with no way to close itself
+   * first (New climb, the wall display): the Comp screen would land beneath it.
+   */
+  watchable?: boolean;
+};
+
 /**
- * Hosts the Comp sheet the wall button opens (`requestCompSheet`). Mounted in
- * the tab shell and inside `/play`, so the sheet presents over whichever is on
- * top. Inside the player, "See the comp" closes the player before pushing the
- * Comp screen, or the card would land beneath the modal.
+ * Hosts the Comp sheet every lighting path opens when a comp holds the board
+ * (`requestCompSheet`). Mounted at the root (over the tabs), in the iPad pane,
+ * inside `/play`, New climb and the wall display, so the sheet presents over
+ * whichever is on top. Inside the player, "See the comp" closes the player
+ * before pushing the Comp screen, or the card would land beneath the modal.
  */
-export function CompSheetHost({ dismissPlayerAndWait }: { dismissPlayerAndWait?: DismissSurfaceAndWait }) {
+export function CompSheetHost({ dismissPlayerAndWait, watchable = true }: CompSheetHostProps) {
   const { visible, close } = useCompSheetHost();
   const enabled = useGymCompsEnabled();
   const { data: activeBoard } = useActiveBoard();
@@ -41,5 +51,7 @@ export function CompSheetHost({ dismissPlayerAndWait }: { dismissPlayerAndWait?:
   if (!enabled) {
     return null;
   }
-  return <CompSheet visible={visible} onClose={close} model={model} onWatch={compUuid ? watch : undefined} />;
+  return (
+    <CompSheet visible={visible} onClose={close} model={model} onWatch={compUuid && watchable ? watch : undefined} />
+  );
 }

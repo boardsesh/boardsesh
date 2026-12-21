@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   GET_BOARD_UPCOMING_COMP,
@@ -30,11 +31,25 @@ export function useBoardUpcomingComp(
   boardUuid: string | null | undefined,
   options: { enabled: boolean },
 ): BoardUpcomingComp | null {
+  return useBoardUpcomingCompState(boardUuid, options).upcoming;
+}
+
+/**
+ * `useBoardUpcomingComp`, plus whether its answer is in: `settled` is true once
+ * the read answered, failed or is parked offline, and at once while it is off.
+ */
+export function useBoardUpcomingCompState(
+  boardUuid: string | null | undefined,
+  options: { enabled: boolean },
+): { upcoming: BoardUpcomingComp | null; settled: boolean } {
+  const enabled = options.enabled && Boolean(boardUuid);
   const query = useQuery({
     queryKey: boardUpcomingCompQueryKey(boardUuid),
     queryFn: () => fetchBoardUpcomingComp(boardUuid as string),
-    enabled: options.enabled && Boolean(boardUuid),
+    enabled,
     staleTime: BOARD_UPCOMING_COMP_STALE_TIME_MS,
   });
-  return options.enabled ? (query.data ?? null) : null;
+  const upcoming = options.enabled ? (query.data ?? null) : null;
+  const settled = !enabled || query.data !== undefined || query.error !== null || query.fetchStatus === 'paused';
+  return useMemo(() => ({ upcoming, settled }), [upcoming, settled]);
 }

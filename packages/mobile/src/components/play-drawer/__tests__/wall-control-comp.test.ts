@@ -60,6 +60,7 @@ function gateFor(
     boardUuid: BOARD,
     viewer: { kind: 'known', userId: 'user-climber', role: null },
     lightingDevice: false,
+    offline: false,
     ...overrides,
   });
 }
@@ -85,6 +86,11 @@ describe('resolveCompWallGate: role × phase × flag', () => {
     for (const [, viewer] of VIEWERS) {
       expect(gateFor({ snapshot: live, viewer, lightingDevice: true })).toBeNull();
     }
+  });
+
+  it('holds nothing while the phone cannot hear the stream: a stale live snapshot fails open', () => {
+    expect(gateFor({ snapshot: PHASES[1][1], offline: true })).toBeNull();
+    expect(gateFor({ snapshot: PHASES[1][1], offline: false })).not.toBeNull();
   });
 
   it('a break frees the board even with another category ready', () => {

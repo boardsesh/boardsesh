@@ -10,6 +10,7 @@ import {
   STORY_SERVER_NOW_MS,
 } from '../../../dev/fixtures/comp-live';
 import { buildCompViewerModel, COMP_CALL_VISIBLE_MS, viewerHasFinishedCategory } from '../comp-viewer-model';
+import { indexCategory, turnsBefore } from '../comp-viewer-rows';
 
 function build(snapshot: CompLiveSnapshot | null, myEntries: MyCompEntry[] = [], nowMs = STORY_SERVER_NOW_MS) {
   return buildCompViewerModel({ comp: snapshot?.comp ?? null, snapshot, myEntries, nowMs });
@@ -128,6 +129,26 @@ describe('the viewer’s own entry', () => {
       kind: 'turns_before',
       count: 2,
     });
+  });
+
+  it('counts in the server order: fewest goes on the live climb first, then running order', () => {
+    const live = STORY_COMP_LIVE.categories[0];
+    const goes: Record<string, number> = { 'story-entrant-1': 0, 'story-entrant-2': 2, 'story-entrant-5': 1 };
+    const reordered = {
+      ...live,
+      upNow: 'story-entrant-1',
+      upNext: ['story-entrant-5'],
+      entrants: live.entrants.map((entrant) => ({
+        ...entrant,
+        goesOnLiveRung: goes[entrant.entrantUuid] ?? entrant.goesOnLiveRung,
+      })),
+    };
+    const index = indexCategory(STORY_COMP_LIVE.comp.categories[0], reordered);
+    expect(turnsBefore(index, 'story-entrant-1')).toBe(0);
+    expect(turnsBefore(index, 'story-entrant-5')).toBe(1);
+    // Ana runs second but has had two goes, so she follows Sara (running order 5, one go).
+    expect(turnsBefore(index, 'story-entrant-2')).toBe(2);
+    expect(turnsBefore(index, 'story-entrant-3')).toBeNull();
   });
 
   it('marks their rows', () => {

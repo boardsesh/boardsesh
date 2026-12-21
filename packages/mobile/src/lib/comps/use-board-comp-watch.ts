@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { BoardUpcomingComp } from '@boardsesh/graphql/operations/comp-climber';
 import { nowMs } from '../clock';
 import { COMP_SLIPPED_START_MS } from './comp-lead-up';
-import { useBoardUpcomingComp } from './use-board-upcoming-comp';
+import { boardCompQueryKey } from './comp-query-keys';
+import type { CompSnapshotEntry } from './comp-live-snapshot';
+import { useBoardUpcomingCompState } from './use-board-upcoming-comp';
 import { useBoardComp } from './use-comp-snapshots';
 
 /** The board's live stream opens this long before a comp starts: the window `boardComp` shows a scheduled comp in. */
@@ -36,15 +39,30 @@ export function compNeedsLiveStream(upcoming: BoardUpcomingComp | null, nowMs: n
  * the Climbs header): the cheap `boardUpcomingComp` read always, and the live
  * `boardComp` stream only on comp day. `snapshot` is null until then.
  * `serverNow()` reads the server's clock once a snapshot has arrived, else the
- * phone's. Everything is off while `enabled` (the `gym-comps` flag) is false.
+ * phone's. `settled` is true once both reads have answered (or failed, or are
+ * parked offline), so a caller can tell "no comp" from "not known yet".
+ * Everything is off while `enabled` (the `gym-comps` flag) is false.
+ *
+ * `boardUpcomingComp` never answers with a finished comp, so once the board's
+ * snapshot reads `finished` the stream stays open on that alone: the podium
+ * stays up until the server says the board no longer shows the comp (12 hours
+ * after it ends) and the stream clears it.
  */
 export function useBoardCompWatch(boardUuid: string | null | undefined, options: { enabled: boolean }) {
-  const upcoming = useBoardUpcomingComp(boardUuid, options);
+  const { upcoming, settled: upcomingSettled } = useBoardUpcomingCompState(boardUuid, options);
+  const queryClient = useQueryClient();
+  // Re-read each render: the stream's writes to this entry re-render through `useBoardComp`.
+  const cachedPhase = queryClient.getQueryData<CompSnapshotEntry>(boardCompQueryKey(boardUuid))?.snapshot?.phase;
   // Day-level precision: a render's clock is plenty to decide whether to stream.
-  const streaming = options.enabled && compNeedsLiveStream(upcoming, nowMs());
-  const { snapshot, serverNow } = useBoardComp(boardUuid, { enabled: streaming });
+  const streaming =
+    options.enabled && Boolean(boardUuid) && (compNeedsLiveStream(upcoming, nowMs()) || cachedPhase === 'finished');
+  const { snapshot, serverNow, isLoading } = useBoardComp(boardUuid, { enabled: streaming });
   // A disabled query still hands back its cached copy; once the stream is shut
   // that copy can be hours old, so it is never read as the board's state.
   const liveSnapshot = streaming ? snapshot : null;
-  return useMemo(() => ({ upcoming, snapshot: liveSnapshot, serverNow }), [upcoming, liveSnapshot, serverNow]);
+  const settled = upcomingSettled && (!streaming || !isLoading);
+  return useMemo(
+    () => ({ upcoming, snapshot: liveSnapshot, serverNow, settled }),
+    [upcoming, liveSnapshot, serverNow, settled],
+  );
 }

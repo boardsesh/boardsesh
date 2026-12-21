@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useActiveBoard } from '../graphql/use-active-board';
 import { compLeadUpDismissKey, compLeadUpOf, resolveCompLeadUp, type CompLeadUp } from './comp-lead-up';
 import { useCompLeadUpHidden } from './comp-lead-up-dismissals';
-import { useBoardCompWatch } from './use-board-comp-watch';
+import { useBoardUpcomingComp } from './use-board-upcoming-comp';
+import { useBoardComp } from './use-comp-snapshots';
 import { useGymCompsEnabled } from './use-gym-comps-enabled';
 
 /** The lead-up is re-read this often, so "today" turns up on the day without a reload. */
@@ -18,14 +19,16 @@ export type ActiveBoardCompLeadUp = {
  * The Climbs header's comp capsule for the active board: from 7 days out, on
  * the day, and while the comp is on (`resolveCompLeadUp`), until the climber
  * hides that stage. Null with the `gym-comps` flag off, with no comp, or once
- * hidden. Reads the cached `boardUpcomingComp` only; the live stream opens on
- * comp day for the wall button anyway.
+ * hidden. Reads the cached `boardUpcomingComp`, and the server's clock from
+ * the board's cached snapshot without opening a stream of its own: the comp
+ * runtime keeps that snapshot live on comp day.
  */
 export function useActiveBoardCompLeadUp(): ActiveBoardCompLeadUp | null {
   const enabled = useGymCompsEnabled();
   const { data: activeBoard } = useActiveBoard();
   const boardUuid = enabled ? (activeBoard?.uuid ?? null) : null;
-  const { upcoming, serverNow } = useBoardCompWatch(boardUuid, { enabled });
+  const upcoming = useBoardUpcomingComp(boardUuid, { enabled });
+  const { serverNow } = useBoardComp(boardUuid, { enabled: false });
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
     setNow(serverNow());

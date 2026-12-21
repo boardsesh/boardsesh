@@ -22,7 +22,7 @@ export type CompJoinSheetProps = {
   onClose: () => void;
   /** Categories still taking entries, in order (`joinableCategories`). */
   categories: readonly CompCategory[];
-  /** A starting name, e.g. the climber's display name. */
+  /** A starting name: the climber's display name, cut to the limit (`suggestedScreenName`). */
   initialScreenName: string;
   onJoin: (input: JoinCompInput) => void;
   joining: boolean;
@@ -73,7 +73,8 @@ export const CompJoinSheet = memo(function CompJoinSheet({
   const canJoin = Boolean(category && division) && problem === null && !joining;
   const nameError = problem === 'too_long' ? t('climber.join.nameTooLong') : null;
   const join = () => {
-    if (!category || !division || problem !== null) {
+    // The keyboard's return key calls this too: never a second join while one is out.
+    if (!canJoin || !category || !division) {
       return;
     }
     onJoin({ categoryUuid: category.uuid, divisionUuid: division.uuid, screenName: screenName.trim(), nameConsent });

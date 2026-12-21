@@ -18,10 +18,17 @@ const state = vi.hoisted(() => ({
 vi.mock('../use-gym-comps-enabled', () => ({ useGymCompsEnabled: () => state.enabled }));
 vi.mock('../../graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: { uuid: 'board-1' } }) }));
 const serverNow = () => state.serverNowMs;
-vi.mock('../use-board-comp-watch', () => ({
-  useBoardCompWatch: (boardUuid: string | null) => {
+vi.mock('../use-board-upcoming-comp', () => ({
+  useBoardUpcomingComp: (boardUuid: string | null) => {
     state.watchedBoard = boardUuid;
-    return { upcoming: state.enabled ? state.upcoming : null, snapshot: null, serverNow };
+    return state.enabled ? state.upcoming : null;
+  },
+}));
+// Read for the server's clock only: never a stream of its own.
+vi.mock('../use-comp-snapshots', () => ({
+  useBoardComp: (_boardUuid: string | null, options: { enabled: boolean }) => {
+    expect(options.enabled).toBe(false);
+    return { snapshot: null, serverNow };
   },
 }));
 vi.mock('../comp-lead-up-dismissals', () => ({

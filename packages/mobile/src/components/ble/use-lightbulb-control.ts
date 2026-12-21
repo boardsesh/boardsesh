@@ -24,6 +24,7 @@ import type { ClimbBoardModel } from '../../lib/boards/gym-board-for-climb';
 import { drivesWithoutBluetooth } from '../../lib/boards/board-lighting';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useLightbulbLabels } from './use-lightbulb-labels';
+import { holdBoardForComp, holdBoardForCompOnArrival, useCompBoardHold } from '../../lib/comps/comp-board-hold';
 
 /** Which bulb was tapped, for Board Connect Tapped. */
 export type LightbulbSurface = Extract<
@@ -202,6 +203,8 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
   });
   const holderIsAuthoritative = holderConfirmed || crewHolderUnconfirmed;
   const climbBoardConnect = useClimbBoardConnect();
+  // A comp holds the active board for this climber (slice 7 of #8916).
+  const compHold = useCompBoardHold();
 
   const quantumPeer = quantumDriverStatus === 'peer';
   const quantumCanConnect = quantumDriverStatus === 'available';
@@ -250,17 +253,18 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
   // without it "tapped connect" couldn't be told apart from "never tried".
   // The connect after a move to another board at this gym (#7001, #7076).
   const connectAfterMove = useCallback(
-    (board: UserBoard, surfaceOverride?: ConnectSurface): Promise<boolean> => {
+    async (board: UserBoard, surfaceOverride?: ConnectSurface): Promise<boolean> => {
       if (!bluetooth) {
-        return Promise.resolve(false);
+        return false;
       }
       // A wall with no light kit, or one a wall device lights from the board
       // feed, has no radio to scan for. Stop at the move: on the new board the
       // bulb re-derives to taking the wall, the same tap a ledless board offers
       // everywhere else. Taking it here would bind the wall still in these
       // props, the board just left.
-      if (drivesWithoutBluetooth(board)) {
-        return Promise.resolve(false);
+      // Put on {board} onto a board a comp holds: the move stands, the connect waits for its answer.
+      if (drivesWithoutBluetooth(board) || (await holdBoardForCompOnArrival(board.uuid))) {
+        return false;
       }
       trackBoardConnectTapped({
         surface: surfaceOverride ?? surface,
@@ -282,6 +286,9 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
         if (!quantumActions || !quantumCanConnect || !controlAvailable || pending || localConnected) {
           return false;
         }
+        if (holdBoardForComp()) {
+          return false;
+        }
         const connected = await quantumActions.connect();
         if (connected) {
           onOpenControls?.({ surface, placement });
@@ -300,6 +307,9 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
       }
       if (move?.kind === 'switched') {
         return connectAfterMove(move.board, surfaceOverride);
+      }
+      if (holdBoardForComp()) {
+        return false;
       }
       const reconnectSerial = bluetooth.reconnectSerialForCurrentBoard ?? undefined;
       const reconnectDeviceId = bluetooth.reconnectDeviceIdForCurrentBoard ?? undefined;
@@ -366,7 +376,7 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
         } else {
           onOpenControls?.({ surface, placement });
         }
-      } else {
+      } else if (!holdBoardForComp()) {
         void quantumActions
           .connect()
           .then((connected) => {
@@ -400,6 +410,10 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
     // No haptic here. `takeVirtualWall` / `releaseVirtualWall` fire their own
     // `hapticLight` alongside the toast, so buzzing here too would stutter every
     // tap. Same reason WallScrubber and WallEmptyState call them bare.
+    // Taking the wall or relaying a climb reaches for the board like a connect does.
+    if ((pressAction === 'takeWall' || pressAction === 'relay') && holdBoardForComp()) {
+      return;
+    }
     if (pressAction === 'takeWall') {
       bluetooth.takeVirtualWall();
       return;
@@ -454,7 +468,9 @@ export function useLightbulbControl(options: UseLightbulbControlOptions): Lightb
   }, [localConnected, bluetooth, onOpenControls, surface, placement]);
 
   let accessibilityLabel = labels.accessibilityLabel;
-  if (quantumPeer) {
+  if (compHold && (pressAction === 'connect' || pressAction === 'takeWall' || pressAction === 'relay')) {
+    accessibilityLabel = t('session:playView.wallControl.compOnBoard');
+  } else if (quantumPeer) {
     accessibilityLabel = t('lightControl.quantum.sessionDriver');
   } else if (quantumDriving) {
     accessibilityLabel = t('settings:ble.barControl.stopDrivingLabel');

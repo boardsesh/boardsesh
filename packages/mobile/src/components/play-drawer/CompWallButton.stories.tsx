@@ -57,6 +57,7 @@ function withComp(
     snapshot,
     viewer,
     lightingDevice,
+    offline: false,
   });
   return withCompWallControl(model, gate);
 }

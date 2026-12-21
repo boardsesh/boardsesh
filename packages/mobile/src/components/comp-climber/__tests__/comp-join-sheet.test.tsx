@@ -46,16 +46,20 @@ vi.mock('../../AccessibleBottomSheetTextInput', () => ({
   AccessibleBottomSheetTextInput: ({
     value,
     onChangeText,
+    onSubmitEditing,
     testID,
   }: {
     value: string;
     onChangeText: (next: string) => void;
+    onSubmitEditing?: () => void;
     testID: string;
   }) =>
     createElement('input', {
       value,
       'data-testid': testID,
       onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
+      // The keyboard's return key.
+      onKeyDown: (event: { key: string }) => (event.key === 'Enter' ? onSubmitEditing?.() : undefined),
     }),
 }));
 vi.mock('../../SwitchRow', () => ({
@@ -142,6 +146,20 @@ describe('CompJoinSheet', () => {
     expect(screen.getByRole('alert').textContent).toBe('climber.errors.closed');
     fireEvent.click(screen.getByTestId('comp-join-submit'));
     expect(props.onJoin).not.toHaveBeenCalled();
+  });
+
+  it('joins from the return key, but not while a join is out or the name does not fit', () => {
+    const { props, rerender } = renderSheet({ joining: true });
+    const name = () => screen.getByTestId('comp-join-name');
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    expect(props.onJoin).not.toHaveBeenCalled();
+    rerender(<CompJoinSheet {...props} joining={false} />);
+    fireEvent.change(name(), { target: { value: 'A name far too long' } });
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    expect(props.onJoin).not.toHaveBeenCalled();
+    fireEvent.change(name(), { target: { value: 'Ana' } });
+    fireEvent.keyDown(name(), { key: 'Enter' });
+    expect(props.onJoin).toHaveBeenCalledTimes(1);
   });
 
   it('says so when no category takes entries', () => {

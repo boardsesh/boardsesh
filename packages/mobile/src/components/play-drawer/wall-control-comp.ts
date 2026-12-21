@@ -9,12 +9,18 @@ import { EMPTY_WALL_CONTROL, type WallControlModel, type WallControlState } from
 // and a tap opens the Comp sheet. A break, the time between categories and the
 // time before and after the comp leave the button alone.
 //
+// The same rule holds every other path that lights or takes the board (the
+// bulbs, Put on {board}, the swipe to drive, creating a climb, the lock screen's
+// reconnect, the wall display), through `comp-board-hold`; a link a climber
+// already held when the category went live is let go (`CompBoardHoldRuntime`).
+//
 // It is an app rule, said honestly: nothing here stops another app or an older
 // Boardsesh from connecting, and the copy never says "locked". Two people are
 // never held back: the comp's staff (hosts and judges, by a staff row or a gym
-// role) and the device lighting the board (this phone holds its link or its
-// wall). When the rule cannot tell whether the climber is staff yet (their role
-// is loading, or the read failed), the button stays as it was.
+// role) and the comp's lighting device (the phone the host marks, slice 6).
+// When the rule cannot tell whether the climber is staff yet (their role is
+// loading, parked offline, or the read failed), or the phone cannot hear the
+// comp's stream, nothing is held.
 
 /**
  * Who is looking, as far as the comp rule needs to know.
@@ -75,8 +81,14 @@ export type CompWallGateInput = {
   /** That board's comp snapshot (`boardComp`), or null. */
   snapshot: CompWallSnapshot | null;
   viewer: CompWallViewer;
-  /** This device lights the board: it holds the Bluetooth link, or holds a wall with no lights. */
+  /** This device is the comp's lighting device (marked by the host, slice 6). */
   lightingDevice: boolean;
+  /**
+   * The phone cannot hear the comp's stream (no signal, the backend
+   * unreachable, Offline mode): the snapshot may be hours old, so a pause or
+   * the end never arrived. The rule fails open.
+   */
+  offline: boolean;
 };
 
 /** The comp holding the board, for the Comp sheet the tap opens. */
@@ -94,8 +106,12 @@ export function resolveCompWallGate({
   snapshot,
   viewer,
   lightingDevice,
+  offline,
 }: CompWallGateInput): CompWallGate | null {
-  if (!flagEnabled || boardUuid === null || snapshot === null || lightingDevice || viewer.kind === 'pending') {
+  if (!flagEnabled || offline || boardUuid === null || snapshot === null) {
+    return null;
+  }
+  if (lightingDevice || viewer.kind === 'pending') {
     return null;
   }
   const { comp } = snapshot;

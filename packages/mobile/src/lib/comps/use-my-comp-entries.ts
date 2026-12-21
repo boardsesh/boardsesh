@@ -122,11 +122,18 @@ export function useClaimCompEntry() {
       const response = await getHttpClient().request<ClaimCompEntryMutationResponse>(CLAIM_COMP_ENTRY, variables);
       return response.claimCompEntry;
     },
+    // Folds the entry into a list already read, and only then: written into an
+    // empty cache, `[entry]` would pass for the whole list (fresh for minutes)
+    // and hide the climber's other entries. Either way the list is read again.
     onSuccess: (entry) => {
-      queryClient.setQueryData<MyCompEntry[]>(myCompEntriesQueryKey(entry.compUuid), (current) => [
-        ...(current ?? []).filter((existing) => existing.categoryUuid !== entry.categoryUuid),
-        entry,
-      ]);
+      const key = myCompEntriesQueryKey(entry.compUuid);
+      if (queryClient.getQueryData<MyCompEntry[]>(key) !== undefined) {
+        queryClient.setQueryData<MyCompEntry[]>(key, (current) => [
+          ...(current ?? []).filter((existing) => existing.categoryUuid !== entry.categoryUuid),
+          entry,
+        ]);
+      }
+      void queryClient.invalidateQueries({ queryKey: key });
     },
   });
 }

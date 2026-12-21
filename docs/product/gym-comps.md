@@ -50,23 +50,39 @@ Reordering uses each row's ⋯ menu (and the same actions for screen readers), n
 
 Slice 7 (`packages/mobile/src/components/comp-climber/`, rules in `packages/mobile/src/lib/comps/`). Everything here sits behind the mobile `gym-comps` flag: off, nothing reads the comp API and every screen is as it was.
 
-**Reads.** `boardUpcomingComp` is the cheap read for the climber's active board, cached a minute on the phone. It opens the `boardComp` stream only on comp day: from 12 hours before the start until the board stops showing the comp (`useBoardCompWatch`). The wall button, the Comp sheet, the Climbs capsule and the iPad wall display share that one stream.
+**Reads.** `boardUpcomingComp` is the cheap read for a board, cached a minute on the phone. The `boardComp` stream opens only on comp day: from 24 hours before the start until the board stops showing the comp, and it stays open on a `finished` snapshot until the server clears it (`useBoardCompWatch`). Each reader opens its own subscription over the app's one WebSocket, and all of them write one cache entry per board: the hold watcher for each watched board, the Comp sheet while it is open, the iPad wall display and the Comp screen. The Climbs capsule opens none; it reads the server clock from the cache.
 
-### The wall button
+### Holding the board
 
-While a category on the climber's board is `live`, the wall button reads "Comp on this board" and a tap opens the Comp sheet (`resolveCompWallGate`, then `withCompWallControl`, in `components/play-drawer/wall-control-comp.ts`). The rule is the shared lock rule (`isBoardLockedForViewer`), so a break (`paused`), the time between categories and the time before and after the comp leave the button alone.
+While a category on a board is `live`, a climber's phone does not light or take that board. A break (`paused`), the time between categories and the time before and after the comp leave the board alone. The rule is `resolveCompWallGate` in `components/play-drawer/wall-control-comp.ts`, built on the shared lock rule (`isBoardLockedForViewer`).
 
-It replaces only the states that would reach for the board from this phone: Connect, Put on board, re-light with no link, relay to a crewmate and take a wall with no lights. Two people are never held back:
+One answer per board. `CompBoardHoldRuntime` (mounted inside the Bluetooth provider) watches the active board, plus any board a screen asks about, and publishes the rule's answer to `lib/comps/comp-board-hold.ts`. Every path that lights or takes a board asks that store at the JS decision layer, above the Bluetooth code, and a held path opens the Comp sheet instead:
 
-- the comp's staff, read from the viewer's role on the gym's comp list. While that role is loading, or the read failed, the viewer counts as staff;
-- the device lighting the board: this phone holds the Bluetooth link, or holds a wall with no lights. A board this phone already lights keeps every control it had.
+| Path | What a held climber gets |
+| --- | --- |
+| Wall button in the player and its bar | "Comp on this board"; a tap opens the sheet (`withCompWallControl`) |
+| Bulb in the toolbar, the Climbs header, the app bar, the board control indicator and the first-connect card | Connect, take a wall with no lights and relay open the sheet (`useLightbulbControl`) |
+| Put on {board} (`move_to_board`) | The board moves; before connecting, the phone waits up to 3 s for the new board's answer (`holdBoardForCompOnArrival`) |
+| Create climb's light-up | Connect and take a wall open the sheet (`useAuthoringWallControl`) |
+| Swipe to drive | The swipe does nothing and opens the sheet (`drive-runner.ts`) |
+| Android notification Reconnect | Opens the sheet (`reconnectFromNotification`) |
+| iPad wall display: Connect, Take the wall, the empty state | Open the sheet |
+| A link or wall this phone already holds (auto-send on a climb change, a reconnect) | `CompBoardHoldRelease` lets go of the link and the wall once, and opens the sheet once |
 
-The sheet says what Boardsesh does ("won't light this board until the comp takes a break") and asks, rather than claims, that other apps stay off it. The copy never says "locked".
+Never held:
 
-What the rule does not cover, on purpose or for now:
+- the comp's staff (judges, hosts), read from the viewer's role on the gym's comp list. While that read is loading, parked offline or failed, the viewer counts as staff;
+- the comp's lighting device, the phone the host marks (slice 6, `useLightingCompUuid`);
+- a phone that is offline: the snapshot it has may be stale, so the rule fails open;
+- every flag-off phone;
+- the let-go actions (disconnect, release a wall, stop driving) and Switch board, which light nothing.
+
+A board the phone cannot answer for in 3 seconds is not held. The sheet says what Boardsesh does ("won't light this board until the comp takes a break") and asks, rather than claims, that other apps stay off it. The copy never says "locked".
+
+What the rule cannot stop:
 
 - Other apps and older Boardsesh builds can still connect and light the board. Nothing on the board enforces the rule.
-- The bulb buttons in the toolbar and the Climbs header, creating a climb, and another board's climb (`move_to_board`, `switch_board`) are not changed.
+- The iOS lock-screen Reconnect button connects in Swift before JS runs. The release then lets go of the link once JS sees it, but the board can light once.
 
 ### The lead-up
 
@@ -75,7 +91,7 @@ There is no push. A climber whose active board has a comp coming sees a capsule 
 | Stage | When | Capsule |
 | --- | --- | --- |
 | `week` | Starts on a later day, at most 7 days out | "Comp Sat 16 Jan, 6 pm" |
-| `today` | Starts today, or its start passed less than 12 hours ago and nobody started it | "Comp today, 6 pm" |
+| `today` | Starts today, or its start passed earlier today, less than 12 hours ago, and nobody started it | "Comp today, 6 pm" |
 | `live` | A category has started | "Comp on now" |
 
 "Today" is the calendar day in the phone's time zone (the API has no gym time zone yet), measured on the server's clock when the phone knows it. The stage is checked again every minute while the list shows. A left swipe, or the screen-reader action, hides one stage of one comp on this phone (`compLeadUpHidden.v1`, the newest 20 kept), so a climber sees each comp at most three times.

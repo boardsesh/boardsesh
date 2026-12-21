@@ -3,6 +3,8 @@ import { useQuantumBluetoothSelection } from './use-quantum-bluetooth-selection'
 import { BluetoothProvider } from './bluetooth-provider';
 import { QuantumBluetoothProvider } from './quantum-bluetooth-provider';
 import { useActiveBoard } from '../lib/graphql/use-active-board';
+import { CompBoardHoldRuntime } from '../components/comp-climber/CompBoardHoldRuntime';
+import { CompSheetHost } from '../components/comp-climber/CompSheetHost';
 import { useReachableBoardKeys } from './queue/use-reachable-board-keys';
 import { LiveActivityBridge } from '../lib/live-activity/live-activity-bridge';
 
@@ -50,6 +52,9 @@ export function BluetoothProviderWrapper({ children }: { children: ReactNode }) 
         hasLeds={legacyActiveBoard?.hasLeds}
         litByWallDevice={legacyActiveBoard?.litByWallDevice}
       >
+        {/* The comp rule for every lighting path, and the Comp sheet over the tabs (slice 7 of #8916). */}
+        <CompBoardHoldRuntime />
+        <CompSheetHost />
         {legacyActiveBoard ? (
           <LiveActivityBridge
             boardName={legacyActiveBoard.boardType}

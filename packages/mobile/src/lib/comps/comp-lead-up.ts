@@ -77,7 +77,12 @@ export function resolveCompLeadUp(
   if (untilStartMs > COMP_LEAD_UP_WINDOW_MS || untilStartMs < -COMP_SLIPPED_START_MS) {
     return null;
   }
-  if (untilStartMs <= 0 || calendarDayKey(startMs, timeZone) === calendarDayKey(nowMs, timeZone)) {
+  const sameDay = calendarDayKey(startMs, timeZone) === calendarDayKey(nowMs, timeZone);
+  // A start that slipped past midnight is yesterday's: "Comp today, 11 pm" would be wrong.
+  if (untilStartMs <= 0 && !sameDay) {
+    return null;
+  }
+  if (untilStartMs <= 0 || sameDay) {
     return compLeadUpOf(upcoming, 'today');
   }
   return compLeadUpOf(upcoming, 'week');

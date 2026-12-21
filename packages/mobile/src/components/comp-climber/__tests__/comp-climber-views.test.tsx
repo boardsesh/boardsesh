@@ -40,9 +40,15 @@ vi.mock('../../Text', () => ({
   Text: ({ children, accessibilityRole }: Labelled) => createElement('span', { role: accessibilityRole }, children),
 }));
 vi.mock('../../Card', () => ({ Card: ({ children }: Children) => createElement('section', null, children) }));
+type CardAction = { title: string; onPress: () => void };
 vi.mock('../../CardActionRow', () => ({
-  CardActionRow: ({ primary }: { primary: { title: string; onPress: () => void } }) =>
-    createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
+  CardActionRow: ({ primary, secondary }: { primary: CardAction; secondary?: CardAction }) =>
+    createElement(
+      'div',
+      { 'data-testid': 'card-actions' },
+      createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
+      secondary ? createElement('button', { type: 'button', onClick: secondary.onPress }, secondary.title) : null,
+    ),
 }));
 vi.mock('../../ClimbListThumbnail', () => ({
   ClimbListThumbnail: ({ climbUuid }: { climbUuid: string }) =>
@@ -142,6 +148,28 @@ describe('CompWatchHeader', () => {
     expect(screen.getByText('climber.you.logbook')).toBeTruthy();
     fireEvent.click(screen.getByText('climber.you.logbookAction'));
     expect(logbook.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps Leave beside I am in for an entrant who can still join another category', () => {
+    const join = { title: 'climber.join.action', onPress: vi.fn() };
+    const leave = { title: 'leave', onPress: vi.fn() };
+    render(
+      <CompWatchHeader model={model(STORY_COMP_UPCOMING, [STORY_MY_ENTRY])} board={BOARD} you={{ join, leave }} />,
+    );
+    expect(screen.getByTestId('card-actions').textContent).toBe('climber.join.actionleave');
+    fireEvent.click(screen.getByText('leave'));
+    expect(leave.onPress).toHaveBeenCalledTimes(1);
+  });
+
+  it('puts Leave beside the logbook, ahead of I am in', () => {
+    const logbook = { title: 'climber.you.logbookAction', onPress: vi.fn() };
+    const join = { title: 'climber.join.action', onPress: vi.fn() };
+    const leave = { title: 'leave', onPress: vi.fn() };
+    const finished = model(STORY_COMP_FINISHED, [STORY_MY_ENTRY]);
+    const { rerender } = render(<CompWatchHeader model={finished} board={BOARD} you={{ logbook, join, leave }} />);
+    expect(screen.getByTestId('card-actions').textContent).toBe('climber.you.logbookActionleave');
+    rerender(<CompWatchHeader model={finished} board={BOARD} you={{ logbook, join }} />);
+    expect(screen.getByTestId('card-actions').textContent).toBe('climber.you.logbookActionclimber.join.action');
   });
 
   it('draws no card for a spectator with nothing to do', () => {

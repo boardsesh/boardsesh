@@ -6,6 +6,9 @@ import type { JoinCompInput, MyCompEntry } from '@boardsesh/graphql/operations';
 import { useStackScreenOptions } from '../../hooks/use-stack-screen-options';
 import { useViewerUserId } from '../../hooks/use-viewer-user-id';
 import { joinFailure, leaveFailure } from '../../lib/comps/comp-entry-errors';
+import { suggestedScreenName } from '../../lib/comps/comp-screen-name';
+import { useGymCompsEnabled } from '../../lib/comps/use-gym-comps-enabled';
+import { useProfile } from '../../lib/graphql/hooks';
 import { canLeaveEntry, joinableCategories } from '../../lib/comps/comp-join-rules';
 import { viewerHasFinishedCategory } from '../../lib/comps/comp-viewer-model';
 import { useCompViewer } from '../../lib/comps/use-comp-viewer';
@@ -24,6 +27,8 @@ import { useGymRouteStack } from '../gym-page/use-gym-route-stack';
 import { CompJoinSheet } from './CompJoinSheet';
 import type { CompYouActions } from './CompWatchHeader';
 import { CompWatchView } from './CompWatchView';
+
+type JoinProblem = { kind: 'join'; error: unknown; categoryUuid: string } | { kind: 'text'; text: string };
 
 function firstParam(value: string | string[] | undefined): string | null {
   const first = Array.isArray(value) ? value[0] : value;
@@ -53,10 +58,24 @@ export default function CompWatchScreen() {
     [comp, myEntries],
   );
 
+  const enabled = useGymCompsEnabled();
+  const { data: profile } = useProfile({ enabled: enabled && isAuthenticated });
   const join = useJoinComp(compUuid ?? '');
   const leave = useLeaveComp(compUuid ?? '');
   const [joinOpen, setJoinOpen] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  // A failed join is kept as the error and its category, and put in words at
+  // render: a CONFLICT reads against the entries the refetch after it brings.
+  const [problem, setProblem] = useState<JoinProblem | null>(null);
+  const joinError = useMemo(() => {
+    if (problem === null || problem.kind === 'text') {
+      return problem?.text ?? null;
+    }
+    return t(`climber.errors.${joinFailure(problem.error, { categoryUuid: problem.categoryUuid, myEntries })}`);
+  }, [problem, myEntries, t]);
+  const setJoinError = useCallback(
+    (text: string | null) => setProblem(text === null ? null : { kind: 'text', text }),
+    [],
+  );
   const autoOpened = useRef(false);
   useEffect(() => {
     if (params.join === '1' && !autoOpened.current && isAuthenticated && joinable.length > 0) {
@@ -73,7 +92,7 @@ export default function CompWatchScreen() {
     }
     setJoinError(null);
     setJoinOpen(true);
-  }, [isAuthenticated, router, stack]);
+  }, [isAuthenticated, router, stack, setJoinError]);
   const closeJoin = useCallback(() => setJoinOpen(false), []);
   const submitJoin = useCallback(
     (input: JoinCompInput) => {
@@ -86,11 +105,10 @@ export default function CompWatchScreen() {
           const category = comp?.categories.find((candidate) => candidate.uuid === input.categoryUuid);
           AccessibilityInfo.announceForAccessibility(t('climber.join.joined', { category: category?.name ?? '' }));
         },
-        onError: (error) =>
-          setJoinError(t(`climber.errors.${joinFailure(error, { categoryUuid: input.categoryUuid, myEntries })}`)),
+        onError: (error) => setProblem({ kind: 'join', error, categoryUuid: input.categoryUuid }),
       });
     },
-    [comp, join, myEntries, t],
+    [comp, join, t, setJoinError],
   );
   const leaveCategoryName = comp?.categories.find((category) => category.uuid === leavable?.categoryUuid)?.name ?? '';
   const confirmLeave = useCallback(async () => {
@@ -117,7 +135,7 @@ export default function CompWatchScreen() {
         );
       },
     });
-  }, [leavable, leave, leaveCategoryName, t]);
+  }, [leavable, leave, leaveCategoryName, t, setJoinError]);
 
   const finishedEntry = viewerHasFinishedCategory(comp, myEntries);
   const openLogbook = useCallback(() => {
@@ -181,7 +199,7 @@ export default function CompWatchScreen() {
             visible={joinOpen}
             onClose={closeJoin}
             categories={joinable}
-            initialScreenName=""
+            initialScreenName={suggestedScreenName(profile?.displayName)}
             onJoin={submitJoin}
             joining={join.isPending}
             error={joinOpen ? joinError : null}
@@ -197,14 +215,17 @@ export default function CompWatchScreen() {
                 size="screen"
                 icon="error"
                 title={t('climber.screen.notFound')}
-                body={t('climber.screen.notFoundBody')}
+                body={enabled ? t('climber.screen.notFoundBody') : t('climber.errors.unavailable')}
               />
-              <Button
-                title={t('climber.screen.retry')}
-                variant="outlined"
-                onPress={viewer.refetch}
-                style={styles.retry}
-              />
+              {/* With the `gym-comps` flag off there is nothing to retry: a refetch would call the API anyway. */}
+              {enabled ? (
+                <Button
+                  title={t('climber.screen.retry')}
+                  variant="outlined"
+                  onPress={viewer.refetch}
+                  style={styles.retry}
+                />
+              ) : null}
             </>
           )}
         </View>

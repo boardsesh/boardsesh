@@ -8,6 +8,7 @@ import { readCompClaimToken } from '../../lib/comps/comp-claim-link';
 import { claimFailure, type CompEntryFailure } from '../../lib/comps/comp-entry-errors';
 import { myCompEntriesQueryKey, publicCompQueryKey } from '../../lib/comps/comp-query-keys';
 import { fetchMyCompEntries, fetchPublicComp, useClaimCompEntry } from '../../lib/comps/use-my-comp-entries';
+import { useGymCompsEnabled } from '../../lib/comps/use-gym-comps-enabled';
 import { hapticSuccess } from '../../lib/haptics';
 import { openSignIn } from '../../lib/routing/open-sign-in';
 import { useAuth } from '../../providers/auth-provider';
@@ -49,12 +50,14 @@ export default function CompClaimScreen() {
   const screenOptions = useStackScreenOptions();
   const queryClient = useQueryClient();
   const { isAuthenticated, isLoading: authLoading } = useAuth();
+  // With the `gym-comps` flag off a scanned link says comps are unavailable and calls nothing.
+  const enabled = useGymCompsEnabled();
   const claim = useClaimCompEntry();
   const [state, setState] = useState<ClaimState>(token ? { kind: 'working' } : { kind: 'failed', failure: 'missing' });
   const started = useRef(false);
 
   const run = useCallback(async () => {
-    if (!token) {
+    if (!token || !enabled) {
       return;
     }
     setState({ kind: 'working' });
@@ -81,15 +84,15 @@ export default function CompClaimScreen() {
       const entrantUuid = readCompClaimToken(token)?.entrantUuid ?? null;
       setState({ kind: 'failed', failure: claimFailure(error, { entrantUuid, comp, myEntries }) });
     }
-  }, [token, compParam, claim, queryClient]);
+  }, [token, enabled, compParam, claim, queryClient]);
 
   useEffect(() => {
-    if (started.current || !token || authLoading || !isAuthenticated) {
+    if (started.current || !token || !enabled || authLoading || !isAuthenticated) {
       return;
     }
     started.current = true;
     void run();
-  }, [token, authLoading, isAuthenticated, run]);
+  }, [token, enabled, authLoading, isAuthenticated, run]);
 
   const close = useCallback(() => {
     if (router.canGoBack()) {
@@ -101,7 +104,16 @@ export default function CompClaimScreen() {
   const openComp = useCallback((compUuid: string) => router.replace(compWatchHref(compUuid, 'root')), [router]);
 
   let body;
-  if (token && !authLoading && !isAuthenticated) {
+  if (!enabled) {
+    body = (
+      <>
+        <EmptyState size="screen" icon="error" title={t('climber.claim.title')} />
+        <Text variant="body" color={systemColors.secondaryLabel} style={styles.message} testID="comp-claim-error">
+          {t('climber.errors.unavailable')}
+        </Text>
+      </>
+    );
+  } else if (token && !authLoading && !isAuthenticated) {
     body = (
       <>
         <EmptyState

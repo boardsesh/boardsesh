@@ -1797,7 +1797,7 @@ export function PlayCore({
       lightWindow,
     ],
   );
-  const wallControl = useCompWallControl(playerWallControl, selfHoldsBoard);
+  const wallControl = useCompWallControl(playerWallControl, wallControlTarget?.uuid ?? null);
   const displayedClimbIsDraft = displayedClimb?.is_draft === true;
   const supportsMirroring = boardSupportsMirroring(boardName, layoutId);
   const displayedHoldsRevision = displayedClimb?.holdsRevisionNumber ?? null;

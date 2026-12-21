@@ -108,22 +108,32 @@ export function buildDivisions(index: CategoryIndex, viewerEntrants: ReadonlySet
 }
 
 /**
- * How many climbers still on the live climb go before this one. They go in
- * running order, rotating, starting from whoever is on the mat. Null when the
- * climber is not in the rotation.
+ * How many climbers still on the live climb go before this one, in the
+ * server's order (`rotation` in `@boardsesh/comp-scoring`): fewest goes on the
+ * live climb first, then running order. The server's `upNow` and `upNext` say
+ * it outright for the next three; past them the same order is worked out
+ * here. Null when the climber is not in the rotation.
  */
 export function turnsBefore(index: CategoryIndex, entrantUuid: string): number | null {
   const live = index.live;
   if (!live?.upNow) {
     return null;
   }
+  if (live.upNow === entrantUuid) {
+    return 0;
+  }
+  const nextIndex = live.upNext.indexOf(entrantUuid);
+  if (nextIndex >= 0) {
+    return nextIndex + 1;
+  }
   const rotation = live.entrants
     .filter((entrant) => entrant.status === 'in')
     .map((entrant) => ({
       uuid: entrant.entrantUuid,
+      goes: entrant.goesOnLiveRung,
       order: index.entrants.get(entrant.entrantUuid)?.runningOrder ?? 0,
     }))
-    .sort((a, b) => a.order - b.order);
+    .sort((a, b) => a.goes - b.goes || a.order - b.order || a.uuid.localeCompare(b.uuid));
   const start = rotation.findIndex((entry) => entry.uuid === live.upNow);
   const mine = rotation.findIndex((entry) => entry.uuid === entrantUuid);
   if (start < 0 || mine < 0) {

@@ -11,6 +11,7 @@ import { useToast } from '../../providers/toast-provider';
 import { trackBoardConnectTapped } from '../../lib/analytics-board-connect';
 import { useBleFrameWriter } from '../../lib/ble/use-ble-frame-writer';
 import type { PlayDrawerLightbulbPressAction } from '../play-drawer/lightbulb-control';
+import { holdBoardForComp } from '../../lib/comps/comp-board-hold';
 
 type AuthoringBoard = { boardName: BoardName; layoutId: number; sizeId: number };
 
@@ -144,7 +145,9 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
         return false;
       }
       if (!connected) {
-        void quantumActions.connect();
+        if (!holdBoardForComp()) {
+          void quantumActions.connect();
+        }
         return false;
       }
       if (!ensureCanSetActive()) {
@@ -175,9 +178,13 @@ export function useAuthoringWallControl(options: AuthoringWallControlOptions) {
     if (board.boardName === 'spray') {
       if (bluetooth.virtualWallHeld) {
         bluetooth.releaseVirtualWall();
-      } else {
+      } else if (!holdBoardForComp()) {
         bluetooth.takeVirtualWall();
       }
+      return false;
+    }
+    // A comp holds the board (slice 7 of #8916): the Comp sheet, and no connect.
+    if (holdBoardForComp()) {
       return false;
     }
     trackBoardConnectTapped({ surface: 'create_climb', boardName: bluetooth.boardName, reconnect: false });

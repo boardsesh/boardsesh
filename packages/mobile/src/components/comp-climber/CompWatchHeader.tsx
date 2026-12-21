@@ -81,6 +81,15 @@ function YouCard({ model, you }: { model: CompViewerModel; you: CompYouActions }
   const { t } = useTranslation('comps');
   const { systemColors } = useTheme();
   const primary = you.logbook ?? you.join ?? you.leave;
+  // Leave stays reachable beside "I'm in" or the logbook: an entrant in one
+  // category can still join the next. With all three, "I'm in" is the one left out.
+  const resolveSecondary = () => {
+    if (you.leave && primary !== you.leave) {
+      return you.leave;
+    }
+    return primary === you.logbook ? you.join : undefined;
+  };
+  const secondary = resolveSecondary();
   if (!model.you && !primary && !you.error) {
     return null;
   }
@@ -114,7 +123,7 @@ function YouCard({ model, you }: { model: CompViewerModel; you: CompYouActions }
             {you.error}
           </Text>
         ) : null}
-        {primary ? <CardActionRow primary={primary} /> : null}
+        {primary ? <CardActionRow primary={primary} secondary={secondary} /> : null}
       </View>
     </Card>
   );
