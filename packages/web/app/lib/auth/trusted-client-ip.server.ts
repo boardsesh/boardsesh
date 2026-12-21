@@ -57,11 +57,11 @@ let lastUnprovenWarningAt = Number.NEGATIVE_INFINITY;
 let unprovenSinceLastWarning = 0;
 
 /**
- * A Cloudflare last hop without our zone's proof is either a caller that skipped
- * our zone or a sign that the transform rule is missing or holds another value.
+ * A request carrying Cloudflare headers without our zone's proof can also
+ * arrive through another proxy. Only auth paths have the proof transform.
  * The owner's turn-on check is that this never appears for real sign-ins.
  */
-function warnUnprovenEdgeRequest(request: Request): void {
+function warnUnprovenEdgeRequest(): void {
   unprovenSinceLastWarning += 1;
   const now = Date.now();
   if (now - lastUnprovenWarningAt < UNPROVEN_WARNING_INTERVAL_MS) {
@@ -71,7 +71,6 @@ function warnUnprovenEdgeRequest(request: Request): void {
   console.warn(
     JSON.stringify({
       event: 'cloudflare_origin_proof_missing',
-      path: new URL(request.url).pathname,
       unprovenSinceLastWarning,
     }),
   );
@@ -81,15 +80,19 @@ function warnUnprovenEdgeRequest(request: Request): void {
 /**
  * Whether our zone added this request's proof. `unconfigured` while neither
  * secret is set to at least 32 bytes. Call once per helper call: an unproven
- * request with a Cloudflare last hop is counted toward the warning.
+ * auth request with Cloudflare headers is counted toward the warning.
  */
 function originProof(request: Request): OriginProof {
   const proof = verifyOriginProof(request.headers.get(CLOUDFLARE_ORIGIN_PROOF_HEADER) ?? undefined, [
     process.env[CLOUDFLARE_ORIGIN_PROOF_SECRET_ENV],
     process.env[CLOUDFLARE_ORIGIN_PROOF_NEXT_SECRET_ENV],
   ]);
-  if (proof === 'unproven' && isCloudflareEdgeAddress(lastForwardedHop(request))) {
-    warnUnprovenEdgeRequest(request);
+  if (
+    proof === 'unproven' &&
+    (request.headers.has('cf-connecting-ip') || isCloudflareEdgeAddress(lastForwardedHop(request))) &&
+    new URL(request.url).pathname.includes('/api/auth/')
+  ) {
+    warnUnprovenEdgeRequest();
   }
   return proof;
 }
@@ -99,102 +102,92 @@ function lastForwardedHop(request: Request): string | undefined {
 }
 
 function reportedVisitor(request: Request): string | undefined {
-  return normalizeIpAddress(request.headers.get('cf-connecting-ip') ?? undefined);
+  const address = normalizeIpAddress(request.headers.get('cf-connecting-ip') ?? undefined);
+  // The command protocol accepts bare addresses only, without an IPv6 zone identifier.
+  return address?.includes('%') ? undefined : address;
 }
 
 /**
- * Rate-limit key a caller cannot choose. See docs/operations/cloudflare.md and the staged
- * requirements in docs/auth/better-auth-web-password-delegation.md.
+ * Our zone overwrites the proof and supplies CF-Connecting-IP. Railway may
+ * append another proxy after Cloudflare. A valid proof identifies the zone
+ * independently of X-Forwarded-For. Never search earlier forwarded hops.
  *
- * A route handler cannot see its socket peer. Our ingress appends the peer it
- * observed to `X-Forwarded-For`, so only the LAST hop is out of the caller's
- * reach. When that hop is a Cloudflare edge, the visitor is `CF-Connecting-IP`.
- * Otherwise the request went straight to the origin and the last hop is the
- * caller itself, whatever `CF-Connecting-IP` it sent.
- *
- * Once the origin proof secret is set (#7766), a Cloudflare last hop without our
- * zone's proof is keyed on that hop, never on the `CF-Connecting-IP` a Worker
- * could have written. While it is unset this behaves exactly as before.
+ * With no configured secret, keep the legacy last-hop policy. With a
+ * configured secret, unproven callers always get a fallback limit.
  */
+function webLimitKey(request: Request, skipUnidentified: boolean, proof = originProof(request)): string | null {
+  const lastHop = lastForwardedHop(request);
+  if (proof === 'proven' || (proof === 'unconfigured' && isCloudflareEdgeAddress(lastHop))) {
+    const visitor = reportedVisitor(request);
+    if (visitor) {
+      return clientBucket(visitor);
+    }
+    return proof === 'unconfigured' && skipUnidentified ? null : EDGE_WITHOUT_VISITOR_KEY;
+  }
+  if (proof === 'unconfigured' && skipUnidentified) {
+    return null;
+  }
+  return lastHop ? clientBucket(lastHop) : 'unknown';
+}
+
 export function trustedClientRateLimitKey(request: Request): string {
-  const lastHop = lastForwardedHop(request);
-  if (!lastHop) {
-    return 'unknown';
-  }
-  if (!isCloudflareEdgeAddress(lastHop)) {
-    return clientBucket(lastHop);
-  }
-  if (originProof(request) === 'unproven') {
-    return clientBucket(lastHop);
-  }
-  const visitor = reportedVisitor(request);
-  return visitor ? clientBucket(visitor) : EDGE_WITHOUT_VISITOR_KEY;
+  return webLimitKey(request, false) ?? 'unknown';
 }
 
-/**
- * The visitor's address, exactly as Cloudflare reported it, when our own zone
- * vouches for it: the last `X-Forwarded-For` hop is a Cloudflare edge, the
- * request carries our zone's origin proof, and `CF-Connecting-IP` holds a usable
- * address. Otherwise null, including always while the proof secret is unset. Not
- * grouped: an IPv6 visitor keeps its whole address, for a caller that groups by
- * `/64` itself.
- *
- * Production reaches us as browser, Cloudflare (www is a proxied record in
- * infra/cloudflare/config.ts), the Railway edge, then this server. A caller can
- * also skip Cloudflare and hit the Railway domain directly, from anywhere,
- * including from a Worker inside Cloudflare's ranges that writes its own
- * `CF-Connecting-IP`. The proof is what tells our zone's traffic from that.
- * Railway's edge appends the peer it saw as the last hop; that was checked for the
- * backend service on 2026-11-10, not yet for this one
- * (docs/auth/better-auth-web-password-delegation.md). If it appends its own address
- * instead, no last hop is a Cloudflare edge and this is always null.
- */
-export function cloudflareVouchedVisitorAddress(request: Request): string | null {
-  if (originProof(request) !== 'proven') {
-    return null;
-  }
-  const lastHop = lastForwardedHop(request);
-  if (!lastHop || !isCloudflareEdgeAddress(lastHop)) {
-    return null;
-  }
-  return reportedVisitor(request) ?? null;
-}
-
-/**
- * The bucket of a visitor a Cloudflare edge reports, or null.
- *
- * `trustedClientRateLimitKey` falls back to values every caller can share: the
- * constant `unknown` with no forwarded hop, one fixed bucket for an edge request
- * with no visitor, and the last hop itself, which is our ingress's own address
- * if the web ingress appends that rather than the peer it observed. Nobody has
- * yet checked which one the web service sees in production (see
- * docs/auth/better-auth-web-password-delegation.md), so a limit that must never put
- * every visitor in one bucket keys on this instead and skips when it is null.
- *
- * While the origin proof secret is unset this behaves exactly as before: any
- * Cloudflare last hop is believed, which a Worker can exploit (#7766). Once it
- * is set, a request without our zone's proof is keyed on its last hop (or
- * `unknown`), never null, so the legacy sign-in limit cannot be skipped by
- * leaving the proof out or using a path the rule misses.
- */
+/** The legacy sign-in limit skips unidentified clients only before proof configuration. */
 export function cloudflareVisitorRateLimitKey(request: Request): string | null {
-  const lastHop = lastForwardedHop(request);
-  // Configured and unproven: not our zone's traffic, since real visitors carry
-  // the proof. Limit it on the hop our ingress saw; never skip it.
-  if (originProof(request) === 'unproven') {
-    return lastHop ? clientBucket(lastHop) : 'unknown';
-  }
-  if (!lastHop || !isCloudflareEdgeAddress(lastHop)) {
-    return null;
-  }
-  const visitor = reportedVisitor(request);
-  return visitor ? clientBucket(visitor) : null;
+  return webLimitKey(request, true);
 }
 
-/** Null unless staged email auth is on, so legacy routes keep their existing limiter input. */
+/** Only send a full visitor address to the backend when the zone has vouched for it. */
+export function cloudflareVouchedVisitorAddress(request: Request): string | null {
+  return originProof(request) === 'proven' ? (reportedVisitor(request) ?? null) : null;
+}
+
+/** Only an address vouched for by our zone may consume the public backend
+ * visitor's budget. Direct and unproven callers get separate per-hop limits. */
+export function verificationDeliveryKey(request: Request): string {
+  const visitor = cloudflareVouchedVisitorAddress(request);
+  if (visitor) {
+    return clientBucket(visitor);
+  }
+  const hop = lastForwardedHop(request);
+  return hop ? `web:${clientBucket(hop)}` : 'web:unknown';
+}
+
+// A rollout check on ordinary session reads. Retain at most one bucket in
+// memory per worker for ten minutes. Never log an address or an identifier.
+let firstBucket: string | undefined;
+let observedPair = false;
+
+export function observeSessionVisitor(request: Request): void {
+  const visitor = cloudflareVouchedVisitorAddress(request);
+  if (!visitor || observedPair) {
+    return;
+  }
+  const bucket = clientBucket(visitor);
+  if (firstBucket === undefined) {
+    firstBucket = bucket;
+    setTimeout(() => {
+      firstBucket = undefined;
+      observedPair = false;
+    }, 10 * 60_000).unref();
+  } else if (bucket !== firstBucket) {
+    observedPair = true;
+    firstBucket = undefined;
+    console.info(JSON.stringify({ event: 'auth_distinct_visitor_buckets', count: 2 }));
+  }
+}
+
+/** Registration, verification and recovery share the proven client key in both modes.
+ * Only fall back to the legacy route input before origin proof is configured. */
 export function stagedPasswordClientKey(request: Request): string | null {
+  const proof = originProof(request);
+  if (proof !== 'unconfigured') {
+    return webLimitKey(request, false, proof);
+  }
   try {
-    return webPasswordMode() === 'backend-staging' ? trustedClientRateLimitKey(request) : null;
+    return webPasswordMode() === 'backend-staging' ? webLimitKey(request, false, proof) : null;
   } catch {
     return null;
   }

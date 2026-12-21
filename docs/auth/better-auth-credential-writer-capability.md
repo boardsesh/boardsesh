@@ -2,7 +2,7 @@
 
 This is a dark prerequisite for #6975. It does not activate either identity authority or establish that every deployed writer has been retired. Track those rollout decisions and receipts in #7430.
 
-`@boardsesh/db/credential-writer-acl` exports the read-only `qualifyCredentialWriter(connection, { expectedRole: 'boardsesh_identity_writer', expectedDatabase, contract })` and the literal `CredentialWriterContract` type. The known contracts are `private-registration-v1`, `private-web-v1`, `private-browser-v1`, `private-provider-v1`, `private-first-password-v1`, `private-native-handoff-v1` and `private-browser-renewal-v1`; an unknown name is refused before catalog access. The authenticated connection must have both `current_user` and `session_user` equal to the dedicated LOGIN. A privileged connection followed by `SET ROLE` is refused. The receipt records the selected contract, authenticated/session role, database name/OID, server version and a digest of the observed grants and reviewed routine/trigger evidence. The digest is not a complete schema fingerprint, a physical-cluster identity, a migration epoch, or permission to activate.
+`@boardsesh/db/credential-writer-acl` exports the read-only `qualifyCredentialWriter(connection, { expectedRole: 'boardsesh_identity_writer', expectedDatabase, contract })` and the literal `CredentialWriterContract` type. The known contracts are `private-registration-v1`, `private-web-v1`, `private-browser-v1`, `private-provider-v1`, `private-first-password-v1`, `private-native-handoff-v1`, `private-browser-renewal-v1`, `private-registration-email-v1` and `private-account-email-v1`; an unknown name is refused before catalog access. The authenticated connection must have both `current_user` and `session_user` equal to the dedicated LOGIN. A privileged connection followed by `SET ROLE` is refused. The receipt records the selected contract, authenticated/session role, database name/OID, server version and a digest of the observed grants and reviewed routine/trigger evidence. The digest is not a complete schema fingerprint, a physical-cluster identity, a migration epoch, or permission to activate.
 
 ## Exact capability boundary
 
@@ -41,6 +41,24 @@ The new registration-family private paths require this profile explicitly. They
 work before enforcement under an absent/prepared context, never manufacture an
 enforced authority receipt, and return unavailable once enforcement requires a
 qualified staged command. See [the three deployment boundaries](better-auth-registration-family.md).
+
+## Account email proof profiles
+
+After canonical migration 0384, a private command deployment with
+`ACCOUNT_EMAIL_VERIFICATION=required` or `drain` must provision one matching
+`AUTH_IDENTITY_DATABASE_CONTRACT` before accepting traffic.
+
+- `private-registration-email-v1` extends `private-registration-v1` for pre-enforcement commands.
+- `private-account-email-v1` extends `private-browser-renewal-v1` for the staged provider and password commands.
+
+Both add only SELECT, INSERT and UPDATE on `account_email_proofs`, whose exact
+shape is pinned in `credential-writer-private-account-email-v1.ts`. No request
+hashes, proof DELETE, extra reservation privileges or grants to the fenced web
+role are needed. The public backend email handler owns issuance, cancellation
+and confirmation in the backend pool. The migration does not grant roles.
+Deploy the reviewed grants and profile together. Legacy mode requires the prior
+contract and its exact grants, including removal of the proof grants on rollback.
+The registration proof suite checks both profiles on its owned database copy.
 
 ## Browser profile through canonical0312
 

@@ -7,7 +7,7 @@ import {
   type AuthCommand,
 } from '@boardsesh/auth-protocol';
 import { verificationTokens } from '@boardsesh/db/schema/auth';
-import { and, inArray, like, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, like, lt, sql } from 'drizzle-orm';
 import {
   captureExpectedAuthority,
   lockEnforcedProjection,
@@ -126,6 +126,15 @@ export async function claimLegacyLink(
     readonly expires: Date;
   },
 ): Promise<boolean> {
+  // Address reassignment can retire the original row between lookup and
+  // taking the owner lock. A replay record alone cannot detect that race.
+  const [original] = await transaction
+    .select({ expires: verificationTokens.expires })
+    .from(verificationTokens)
+    .where(and(eq(verificationTokens.identifier, link.identifier), eq(verificationTokens.token, link.storedToken)));
+  if (original?.expires.getTime() !== link.expires.getTime()) {
+    return false;
+  }
   const linkHash = createHash('sha256')
     .update(`legacy-link-v1\0${link.purpose}\0${link.identifier}\0${link.storedToken}`)
     .digest('hex');

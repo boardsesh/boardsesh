@@ -5806,6 +5806,72 @@ export type GymOwnershipUserSummary = {
   userId: Scalars['ID']['output'];
 };
 
+/** One list a gym's staff picked for climbers new to the gym, tied to the gym board a tap binds. */
+export type GymPick = {
+  __typename?: 'GymPick';
+  /**
+   * The one angle the fitting climbs share. Null when they are at more than one
+   * angle, or none fit, and always null for a viewer who is not staff.
+   */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** The gym board a tap on this pick binds. */
+  board: UserBoard;
+  /**
+   * How many of the list's climbs light on this board: the same check as when it
+   * was picked. Staff only (gym edit access); null for everyone else, who rely on
+   * the check made when the pick was saved.
+   */
+  fitCount?: Maybe<Scalars['Int']['output']>;
+  /**
+   * Whether a signed-out climber could open the list and see the board. Climbers
+   * only ever receive picks where this is true; staff also get the others, to
+   * show them as "Private now".
+   */
+  isVisibleToClimbers: Scalars['Boolean']['output'];
+  playlist: Playlist;
+  /** 0-based place in the gym's order, counted over the picks this viewer receives. */
+  position: Scalars['Int']['output'];
+  /**
+   * Whether this viewer is new enough to the gym to get its picks, the same for
+   * every pick of the gym: true signed out, and for a climber with ticks on the
+   * gym's boards on fewer than 3 days. Climbers only ever receive picks where this
+   * is true; staff get every pick with their own value, to mark "Only climbers new
+   * to this gym see this".
+   */
+  shownToViewer: Scalars['Boolean']['output'];
+};
+
+export type GymPickInput = {
+  boardUuid: Scalars['ID']['input'];
+  playlistUuid: Scalars['ID']['input'];
+};
+
+/** A public list staff could pick for one board, with how much of it fits. */
+export type GymPickOption = {
+  __typename?: 'GymPickOption';
+  /** The one angle the fitting climbs share. Null when mixed or none fit. */
+  angle?: Maybe<Scalars['Int']['output']>;
+  /** How many of its climbs light on the board. 0 means it cannot be picked for that board. */
+  fitCount: Scalars['Int']['output'];
+  playlist: Playlist;
+};
+
+export type GymPickOptionPage = {
+  __typename?: 'GymPickOptionPage';
+  /** Pass back as cursor for the next page. Null on the last page. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  options: Array<GymPickOption>;
+};
+
+export type GymPickOptionsInput = {
+  /** The gym board the list is for. */
+  boardUuid: Scalars['ID']['input'];
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  gymUuid: Scalars['ID']['input'];
+  /** Matches the list name, case ignored. */
+  search?: InputMaybe<Scalars['String']['input']>;
+};
+
 export type GymReachCount = {
   __typename?: 'GymReachCount';
   /** Count of available eligible records or people. Consult coverage before displaying zero. */
@@ -7474,6 +7540,14 @@ export type Mutation = {
    */
   setCurrentClimb?: Maybe<ClimbQueueItem>;
   setGymGradeCollection: Scalars['Boolean']['output'];
+  /**
+   * Replace a gym's picks with this ordered list and return them as staff see
+   * them. Staff only, behind the gym-picks flag. At most 50 per gym. A newly
+   * added list must be public to a signed-out climber, match the
+   * board, and have at least one climb that lights on it; a list already picked
+   * stays even if it is private now.
+   */
+  setGymPicks: Array<GymPick>;
   setGymReportingBoardAlias: Scalars['Boolean']['output'];
   setGymReportingTimeZone: Scalars['Boolean']['output'];
   /**
@@ -8732,6 +8806,11 @@ export type MutationSetCurrentClimbArgs = {
 /** Root mutation type for all write operations. */
 export type MutationSetGymGradeCollectionArgs = {
   input: SetGymGradeCollectionInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetGymPicksArgs = {
+  input: SetGymPicksInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -11349,6 +11428,18 @@ export type Query = {
    */
   gymOwnershipLookup: GymOwnershipLookupResult;
   /**
+   * Public lists for one gym board, newest first, each with its fit count.
+   * Staff only, behind the gym-picks flag.
+   */
+  gymPickOptions: GymPickOptionPage;
+  /**
+   * A gym's picks in order. Open to everyone, signed out included. Climbers get
+   * only picks whose board they can see at the gym, whose list is public and
+   * visible to them, and that are meant for them (shownToViewer). Staff also get
+   * the others. Empty for a missing gym or one the viewer cannot see.
+   */
+  gymPicks: Array<GymPick>;
+  /**
    * Every spray wall attached to a gym that the caller may see, by wall name.
    *
    * NOT the same rule as `sprayWall`: a listing is enumerable, so the unlisted
@@ -12535,6 +12626,16 @@ export type QueryGymMembersArgs = {
 /** Root query type for all read operations. */
 export type QueryGymOwnershipLookupArgs = {
   input: GymOwnershipLookupInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymPickOptionsArgs = {
+  input: GymPickOptionsInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryGymPicksArgs = {
+  gymUuid: Scalars['ID']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -14921,6 +15022,12 @@ export type SetGymGradeCollectionInput = {
   boardUuid: Scalars['ID']['input'];
   gymUuid: Scalars['ID']['input'];
   playlistUuid?: InputMaybe<Scalars['ID']['input']>;
+};
+
+export type SetGymPicksInput = {
+  gymUuid: Scalars['ID']['input'];
+  /** The whole ordered list. It replaces what the gym had; an empty list removes every pick. */
+  picks: Array<GymPickInput>;
 };
 
 export type SetGymReportingBoardAliasInput = {
@@ -18057,6 +18164,11 @@ export type ResolversTypes = ResolversObject<{
   GymOwnershipLookupResult: ResolverTypeWrapper<GymOwnershipLookupResult>;
   GymOwnershipSummary: ResolverTypeWrapper<GymOwnershipSummary>;
   GymOwnershipUserSummary: ResolverTypeWrapper<GymOwnershipUserSummary>;
+  GymPick: ResolverTypeWrapper<GymPick>;
+  GymPickInput: GymPickInput;
+  GymPickOption: ResolverTypeWrapper<GymPickOption>;
+  GymPickOptionPage: ResolverTypeWrapper<GymPickOptionPage>;
+  GymPickOptionsInput: GymPickOptionsInput;
   GymReachCount: ResolverTypeWrapper<GymReachCount>;
   GymReachCoverage: GymReachCoverage;
   GymReachOverview: ResolverTypeWrapper<GymReachOverview>;
@@ -18371,6 +18483,7 @@ export type ResolversTypes = ResolversObject<{
   SetCommunitySettingInput: SetCommunitySettingInput;
   SetContentAudienceInput: SetContentAudienceInput;
   SetGymGradeCollectionInput: SetGymGradeCollectionInput;
+  SetGymPicksInput: SetGymPicksInput;
   SetGymReportingBoardAliasInput: SetGymReportingBoardAliasInput;
   SetGymReportingTimeZoneInput: SetGymReportingTimeZoneInput;
   SetSessionRestCadencePayload: ResolverTypeWrapper<SetSessionRestCadencePayload>;
@@ -18852,6 +18965,11 @@ export type ResolversParentTypes = ResolversObject<{
   GymOwnershipLookupResult: GymOwnershipLookupResult;
   GymOwnershipSummary: GymOwnershipSummary;
   GymOwnershipUserSummary: GymOwnershipUserSummary;
+  GymPick: GymPick;
+  GymPickInput: GymPickInput;
+  GymPickOption: GymPickOption;
+  GymPickOptionPage: GymPickOptionPage;
+  GymPickOptionsInput: GymPickOptionsInput;
   GymReachCount: GymReachCount;
   GymReachOverview: GymReachOverview;
   GymReachReturn: GymReachReturn;
@@ -19123,6 +19241,7 @@ export type ResolversParentTypes = ResolversObject<{
   SetCommunitySettingInput: SetCommunitySettingInput;
   SetContentAudienceInput: SetContentAudienceInput;
   SetGymGradeCollectionInput: SetGymGradeCollectionInput;
+  SetGymPicksInput: SetGymPicksInput;
   SetGymReportingBoardAliasInput: SetGymReportingBoardAliasInput;
   SetGymReportingTimeZoneInput: SetGymReportingTimeZoneInput;
   SetSessionRestCadencePayload: SetSessionRestCadencePayload;
@@ -22357,6 +22476,39 @@ export type GymOwnershipUserSummaryResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type GymPickResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymPick'] = ResolversParentTypes['GymPick'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  board?: Resolver<ResolversTypes['UserBoard'], ParentType, ContextType>;
+  fitCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  isVisibleToClimbers?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  playlist?: Resolver<ResolversTypes['Playlist'], ParentType, ContextType>;
+  position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shownToViewer?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymPickOptionResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymPickOption'] = ResolversParentTypes['GymPickOption'],
+> = ResolversObject<{
+  angle?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  fitCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  playlist?: Resolver<ResolversTypes['Playlist'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type GymPickOptionPageResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['GymPickOptionPage'] = ResolversParentTypes['GymPickOptionPage'],
+> = ResolversObject<{
+  nextCursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  options?: Resolver<Array<ResolversTypes['GymPickOption']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type GymReachCountResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['GymReachCount'] = ResolversParentTypes['GymReachCount'],
@@ -23977,6 +24129,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationSetGymGradeCollectionArgs, 'input'>
+  >;
+  setGymPicks?: Resolver<
+    Array<ResolversTypes['GymPick']>,
+    ParentType,
+    ContextType,
+    RequireFields<MutationSetGymPicksArgs, 'input'>
   >;
   setGymReportingBoardAlias?: Resolver<
     ResolversTypes['Boolean'],
@@ -26021,6 +26179,18 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryGymOwnershipLookupArgs, 'input'>
+  >;
+  gymPickOptions?: Resolver<
+    ResolversTypes['GymPickOptionPage'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymPickOptionsArgs, 'input'>
+  >;
+  gymPicks?: Resolver<
+    Array<ResolversTypes['GymPick']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryGymPicksArgs, 'gymUuid'>
   >;
   gymSprayWalls?: Resolver<
     Array<ResolversTypes['SprayWall']>,
@@ -28877,6 +29047,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymOwnershipLookupResult?: GymOwnershipLookupResultResolvers<ContextType>;
   GymOwnershipSummary?: GymOwnershipSummaryResolvers<ContextType>;
   GymOwnershipUserSummary?: GymOwnershipUserSummaryResolvers<ContextType>;
+  GymPick?: GymPickResolvers<ContextType>;
+  GymPickOption?: GymPickOptionResolvers<ContextType>;
+  GymPickOptionPage?: GymPickOptionPageResolvers<ContextType>;
   GymReachCount?: GymReachCountResolvers<ContextType>;
   GymReachOverview?: GymReachOverviewResolvers<ContextType>;
   GymReachReturn?: GymReachReturnResolvers<ContextType>;

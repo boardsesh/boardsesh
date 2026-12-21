@@ -11,6 +11,8 @@ import type {
   WebOAuthSessionRequest,
 } from '@boardsesh/auth-protocol';
 import { AuthBackendUnavailableError } from './auth-command-transport.server';
+import { accountEmailProofsEnabled } from '@boardsesh/db/queries/account-email';
+import { providerVerifiedAddress } from './provider-email-proof.server';
 import { createWebOAuthCommandClient, type WebOAuthCommandClient } from './web-oauth-command-client.server';
 
 type ResolvedIdentity = Extract<WebOAuthResolveReply, { outcome: 'resolved' }>;
@@ -203,6 +205,11 @@ export function createWebOAuthIdentityAuthRequest(
               actorCookie,
               subject: account.providerAccountId,
               email: parameters.user.email ?? null,
+              ...(accountEmailProofsEnabled()
+                ? {
+                    emailVerified: providerVerifiedAddress(parameters.profile, account, parameters.user.email) !== null,
+                  }
+                : {}),
               name: parameters.user.name ?? null,
               image: parameters.user.image ?? null,
             },

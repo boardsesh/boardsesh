@@ -7,6 +7,7 @@ import {
   type IdentityAuthorityReceipt,
 } from '../authority/router';
 import { randomUUID } from 'node:crypto';
+import { accountEmailProofsEnabled, recordAccountEmailProof } from '@boardsesh/db/queries/account-email';
 import {
   authEmailReservations,
   authEmailReservationMembers,
@@ -99,6 +100,22 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   const receipt = suppliedReceipt ?? (await captureIdentityAuthority(transaction, authority));
   await revalidateIdentityAuthority(transaction, receipt);
   const storage = bindIdentityAuthority(transaction, receipt);
+  const required = accountEmailProofsEnabled();
+  const provenEmail =
+    required && identity.emailVerified && identity.email ? normalizeAccountEmail(identity.email) : null;
+  async function verifyOwner(user: typeof users.$inferSelect, generation: number) {
+    if (!provenEmail || normalizeAccountEmail(user.email) !== provenEmail) {
+      return user;
+    }
+    const verifiedAt = user.emailVerified ?? new Date();
+    if (!user.emailVerified) {
+      await storage.verifyEmail(user.id, user.email, generation, verifiedAt);
+    }
+    if (!(await recordAccountEmailProof(transaction, user.id, provenEmail, provider))) {
+      throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+    }
+    return { ...user, emailVerified: verifiedAt };
+  }
   async function mirror(userId: string) {
     if (receipt.authority === 'better-auth') {
       await mirrorAuthorityToCurrentStore(transaction, userId);
@@ -171,14 +188,15 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
       throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
     }
     // Changed/missing provider email and name never rewrite a returning owner.
+    const owner = reservation.state === 'owned' ? await verifyOwner(user, link.generation) : user;
     await mirror(userId);
-    return { outcome: 'linked', user };
+    return { outcome: 'linked', user: owner };
   }
   if (policy.actorUserId !== null) {
     return { outcome: 'sensitive_link_unavailable' };
   }
   const parsedEmail = parseCurrentStoreRegistrationEmail(identity.email);
-  if (!parsedEmail.ok) {
+  if (!parsedEmail.ok || (required && !provenEmail)) {
     return { outcome: 'no_email' };
   }
   // Every new account stores the normalized form (BA-02), so the planned
@@ -186,6 +204,58 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   const key = parsedEmail.email;
   const email = key;
   await lockEmailKeyForCreation(transaction, key);
+  // Get the user lock BEFORE the reservation row. Deletion and address
+  // changes also lock the user first. An email match never moves a subject
+  // and requires one owner in both the live table and enforced projection.
+  if (provenEmail) {
+    const holders = await transaction
+      .select()
+      .from(users)
+      .where(sql`lower(${users.email}) = ${key}`)
+      .orderBy(users.id)
+      .limit(2)
+      .for('update');
+    if (holders.length > 1) {
+      return { outcome: 'conflict' };
+    }
+    const [owner] = holders;
+    if (owner) {
+      const [cutoff] = await transaction
+        .select()
+        .from(authSubjectCutoffs)
+        .where(eq(authSubjectCutoffs.userId, owner.id))
+        .for('update');
+      if (cutoff?.deletedAt || normalizeAccountEmail(owner.email) !== key) {
+        return { outcome: 'conflict' };
+      }
+      const owned = await lockKeyReservation(transaction, key);
+      if (
+        owned?.basisProjectionId !== manifest.projectionId ||
+        owned.state !== 'owned' ||
+        owned.ownerUserId !== owner.id ||
+        owned.normalizedEmail !== key
+      ) {
+        return { outcome: 'conflict' };
+      }
+      const members = await transaction
+        .select({ userId: authEmailReservationMembers.userId })
+        .from(authEmailReservationMembers)
+        .where(eq(authEmailReservationMembers.normalizedEmail, key))
+        .limit(2);
+      if (members.length !== 1 || members[0].userId !== owner.id) {
+        return { outcome: 'conflict' };
+      }
+      const generation = cutoff?.generation ?? 0;
+      await storage.insertProvider({ userId: owner.id, provider, subject: identity.sub }, generation);
+      const linked = await storage.findProvider(provider, identity.sub, 'update');
+      if (linked?.userId !== owner.id || linked.generation !== generation) {
+        throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
+      }
+      const user = await verifyOwner(owner, generation);
+      await mirror(user.id);
+      return { outcome: 'linked', user };
+    }
+  }
   // A deleted account's address conflicts like a taken one until its digest expires.
   const reservation = await lockKeyReservation(transaction, key);
   if (reservation) {
@@ -223,6 +293,7 @@ export async function resolveReservedCurrentStoreOAuthIdentity(
   if (!inserted || inserted.userId !== userId || inserted.generation !== 0) {
     throw new CurrentStoreFoundationError('RESERVATION_INCONSISTENT');
   }
+  const user = await verifyOwner(created, 0);
   await mirror(userId);
-  return { outcome: 'created', user: created };
+  return { outcome: 'created', user };
 }

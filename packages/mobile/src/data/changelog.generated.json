@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-21T03:59:34.328Z",
+  "generatedAt": "2026-12-21T10:42:13.675Z",
   "entries": [
+    {
+      "prNumber": 8888,
+      "category": "fixed",
+      "title": "Returning to your board on Android is more reliable after closing a climb.",
+      "mergedAt": "2026-12-21T05:49:30Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8888"
+    },
+    {
+      "prNumber": 8933,
+      "category": "fixed",
+      "title": "Keep your Spraywall’s edited holes, lights and wiring lined up when you adjust the grid after a reset.",
+      "mergedAt": "2026-12-21T04:38:05Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8933"
+    },
     {
       "prNumber": 8746,
       "category": "fixed",
@@ -11809,12 +11823,25 @@
   "nativeReleases": [
     {
       "kind": "native-release",
+      "date": "2026-12-21T16:49:30+11:00",
+      "sha": "02e7ba0dd57dc8978fff62f0f48ef052b972224b",
+      "platforms": [
+        "android"
+      ],
+      "fingerprints": {
+        "android": "076297b57055c1c932b68153f978e11349b5788e"
+      }
+    },
+    {
+      "kind": "native-release",
       "date": "2026-12-21T03:03:47Z",
       "sha": "2f3f060f76eccabc18b018c08123b326e5bdc899",
       "platforms": [
+        "android",
         "ios"
       ],
       "fingerprints": {
+        "android": "2415e49db79d93f1ae52562f48765086b72e335a",
         "ios": "173ec39575154e1e6989fe0b433998ce067c7419"
       }
     },

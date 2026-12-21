@@ -75,6 +75,11 @@ let credentialDatabase: Promise<CredentialDatabase> | undefined;
 let credentialConnectionIdentity: string | undefined;
 const reviewedCapabilities: Readonly<Record<CredentialWriterContract, readonly CredentialWriterContract[]>> =
   Object.freeze({
+    'private-registration-email-v1': Object.freeze([
+      'private-registration-v1',
+      'private-registration-email-v1',
+      'private-web-v1',
+    ] as const),
     'private-registration-v1': Object.freeze(['private-registration-v1', 'private-web-v1'] as const),
     'private-web-v1': Object.freeze(['private-web-v1'] as const),
     'private-browser-v1': Object.freeze(['private-web-v1', 'private-browser-v1'] as const),
@@ -99,6 +104,15 @@ const reviewedCapabilities: Readonly<Record<CredentialWriterContract, readonly C
       'private-first-password-v1',
       'private-native-handoff-v1',
       'private-browser-renewal-v1',
+    ] as const),
+    'private-account-email-v1': Object.freeze([
+      'private-web-v1',
+      'private-browser-v1',
+      'private-provider-v1',
+      'private-first-password-v1',
+      'private-native-handoff-v1',
+      'private-browser-renewal-v1',
+      'private-account-email-v1',
     ] as const),
   });
 

@@ -3,7 +3,7 @@ import { getTableName, is } from 'drizzle-orm';
 import { PgTable } from 'drizzle-orm/pg-core';
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  BACKEND_ONLY_PARTNER_TABLES,
+  BACKEND_ONLY_AUTH_TABLES,
   fencePlan,
   protectedIdentityTable,
   WEB_WRITABLE_AUTH_SCHEMA_TABLES,
@@ -15,21 +15,23 @@ import { ExplicitConnectionConfigurationError } from '../../../auth/email-audit/
 
 const FENCE_COMMANDS = ['plan', 'apply', 'verify'];
 
-describe('backend-owned partner state', () => {
+describe('backend-owned authentication state', () => {
   it('denies every direct web read/write, including sealed webhook credentials and proof hashes', () => {
     const plan = fencePlan({
       schemas: ['public'],
       owners: ['boardsesh_owner'],
       routines: [],
-      relations: BACKEND_ONLY_PARTNER_TABLES.map((name) => ({
+      relations: BACKEND_ONLY_AUTH_TABLES.map((name) => ({
         schema: 'public',
         name,
         kind: 'r',
         columns: ['id', 'secret'],
       })),
     });
-    expect(BACKEND_ONLY_PARTNER_TABLES).toEqual(
+    expect(BACKEND_ONLY_AUTH_TABLES).toEqual(
       expect.arrayContaining([
+        'account_email_requests',
+        'account_email_proofs',
         'partner_developer_emails',
         'app_workouts',
         'app_workout_requests',
@@ -38,7 +40,7 @@ describe('backend-owned partner state', () => {
         'webhook_deliveries',
       ]),
     );
-    for (const name of BACKEND_ONLY_PARTNER_TABLES) {
+    for (const name of BACKEND_ONLY_AUTH_TABLES) {
       expect(protectedIdentityTable(name)).toBe(true);
       expect(plan.sql).toContain(`REVOKE ALL ON TABLE "public"."${name}" FROM PUBLIC, "boardsesh_web";`);
       expect(plan.sql).not.toContain(`GRANT SELECT ON TABLE "public"."${name}"`);

@@ -7,6 +7,7 @@ import {
   canonicalClimbUuid,
   climbAliasJoin,
   dayPrecision,
+  tickDay,
   visibleClimbJoin,
 } from '../../graphql/resolvers/ticks/profile-summary/tick-facts';
 import { usualSendHourUtc, yearRecapCountWindow } from './schedule';
@@ -30,13 +31,6 @@ type Executor = Parameters<typeof withSerialPlan>[0];
 
 const ticks = boardseshTicks;
 const isSend = inArray(ticks.status, ['flash', 'send']);
-
-/**
- * The day a tick counts on, as the app's builders read it in UTC
- * (`tickLocalDate`): the reported day for a day-precision tick, else the
- * instant's UTC date.
- */
-const tickDay = sql`CASE WHEN ${dayPrecision} THEN COALESCE(${ticks.reportingDate}, ${ticks.climbedAt}::date) ELSE ${ticks.climbedAt}::date END`;
 
 /**
  * A tick whose time of day is real: logged in Boardsesh, not a day-precision

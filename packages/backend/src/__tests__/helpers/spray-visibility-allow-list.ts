@@ -155,6 +155,10 @@ export const NOT_APPLICABLE: Record<string, string> = {
     "the board's next comp: name, start time, status and category count, never a climb; same gate as boardComp",
   'Subscription.boardComp':
     "same as Query.boardComp; with the gym-comps flag off every viewer's stream sends null and closes, so the owner half cannot be told apart",
+  'Query.gymPicks':
+    'gym picks. setGymPicks ties a list only to a board selectableGymBoard accepts, which rejects spray, so a wall never carries a pick; the answer is board and playlist rows, never a climb. gym-picks.test.ts pins the read rules.',
+  'Query.gymPickOptions':
+    'staff picker for gym picks. selectableGymBoard rejects spray before the playlist lookup, and it lists only lists public to a signed-out climber, never a climb.',
   'Query.holdOutlines': 'community-admin only, and it reads the hold catalogue rather than climbs',
 
   // --- moderation queue -------------------------------------------------------

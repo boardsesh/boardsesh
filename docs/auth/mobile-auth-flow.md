@@ -2,6 +2,10 @@
 
 > Published for climbers as [help/account](https://docs.boardsesh.com/en/help/account) (`packages/docs/content/docs/help/account*.mdx`, six locales). Update that page when sign-in, password reset or account switching changes.
 
+See [Email verification and address changes](account-email-verification.md)
+for the required password gate, HTTP 403 prompt, Apple and Google handling,
+Settings changes and rollout. Existing sessions continue to sync.
+
 This guide describes the current authentication system. The accepted replacement
 and its compatibility requirements are in [Better Auth migration](better-auth-migration.md);
 that migration is planned, not yet deployed.

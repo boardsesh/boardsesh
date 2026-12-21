@@ -133,6 +133,7 @@ export default function SettingsLayout() {
         <Stack.Screen name="storage" options={{ title: t('mobile.settings.storage.title') }} />
         <Stack.Screen name="privacy-access" options={{ title: tSettings('privacy.manageAccess') }} />
         <Stack.Screen name="edit" options={{ title: tSettings('profile.editAction') }} />
+        <Stack.Screen name="change-email" options={{ title: t('auth:accountEmail.title') }} />
         <Stack.Screen name="export" options={{ title: tSettings('export.title') }} />
         <Stack.Screen name="watch-pair" options={{ title: tSettings('watchPairing.title') }} />
         {/* No title here: the page names itself after the app it shows. */}

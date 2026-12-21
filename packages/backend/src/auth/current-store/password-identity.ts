@@ -10,7 +10,8 @@ import { compare, hash } from 'bcryptjs';
 import { eq, sql } from 'drizzle-orm';
 import { ABSENT_PASSWORD_HASH, PASSWORD_HASH_COST } from '@boardsesh/auth-protocol/password-hash';
 import type { DbInstance } from '@boardsesh/db/client';
-import { accountEmailCandidates } from '@boardsesh/db/queries/account-email';
+import { accountEmailCandidates, accountEmailRequired } from '@boardsesh/db/queries/account-email';
+import { canVerifyAccountEmail } from '@boardsesh/email';
 import { authSubjectCutoffs, users, userCredentials, userProfiles } from '@boardsesh/db/schema/auth';
 import { normalizeAccountEmail } from '../normalize-email';
 
@@ -163,6 +164,9 @@ export function parseCurrentStorePasswordRegistration(
   const parsedEmail = parseCurrentStoreRegistrationEmail(email);
   if (!parsedEmail.ok) {
     return parsedEmail;
+  }
+  if (accountEmailRequired() && !canVerifyAccountEmail(parsedEmail.email)) {
+    return { ok: false, error: 'Invalid email address' };
   }
   if (typeof password !== 'string' || password.length === 0) {
     return { ok: false, error: 'email and password are required' };
