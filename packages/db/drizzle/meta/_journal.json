@@ -2710,6 +2710,13 @@
       "when": 1797853661275,
       "tag": "0386_gym_featured_playlists",
       "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1797853921357,
+      "tag": "0387_gym_comps",
+      "breakpoints": true
     }
   ]
 }
