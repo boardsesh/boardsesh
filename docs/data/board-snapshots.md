@@ -1146,12 +1146,47 @@ pre-import empty result set.
   size estimates database growth. The check also reserves space for pending grades and 32 MiB
   for SQLite side files and filesystem rounding. These estimates cannot guarantee peak capacity.
 
-- **Per-transfer telemetry**: every transfer that moved bytes emits `Offline Artifact Transfer` with
-  `strategy`, `wireBytes`, `wallMs`, `firstByteMs`, `wireKbps`, `backgroundedDuringTransfer` and friends
-  (full prop contract in `packages/shared/analytics/src/events.ts`). A reused artifact emits nothing, so
-  the denominator is always real network work. Read `wireKbps` only where
-  `backgroundedDuringTransfer = false`: a suspended transfer's `wallMs` includes wall-clock time nobody
-  was downloading.
+- **Per-transfer telemetry**. `Offline Artifact Transfer` records an attempt even if it fails or
+  is cancelled before the first byte. Reusing a retained file emits nothing. Use `transferId` to
+  count each physical attempt once across shared layout consumers. Keep failures and missing
+  measurements visible alongside any speed distribution.
+
+  | Property | Interval or calculation |
+  | --- | --- |
+  | `wallMs` | Operation through the transfer report, including preparation and verification |
+  | `firstByteMs` | From operation start to the first positive progress callback |
+  | `wireKbps` | Historical rate using the manifest's stored bytes × 8 / positive `wallMs` on completion |
+  | `taskMs` | JS invocation of `downloadAsync()` to observed settlement, in milliseconds |
+  | `taskFirstProgressMs` | From that invocation to the first positive progress callback |
+  | `taskKbps` | Stored bytes × 8 / positive `taskMs` on completion without observed backgrounding |
+
+  The task timer excludes local setup and subsequent checks. It includes work inside Expo, such
+  as moving the downloaded file, and any delay in JS handling the result. Expo 58.0.18 can even
+  synthesize the first positive progress callback at completion. Treat it as an observation of
+  progress, never proof of DNS, TLS or server latency. With no positive callback both progress
+  times are absent. Exclude `backgroundedDuringTransfer = true` from speed comparisons, since a
+  suspended app may receive callbacks long after the transfer. The rates estimate object delivery.
+  They cannot establish actual network traffic, retries or cellular cost.
+
+  **Paired iPhone check for #4394**
+
+  1. Use a dedicated test device with analytics consent. Record iOS, app version/build, native
+     runtime, embedded or OTA identity, Wi-Fi network conditions and Low Data Mode. Keep the screen
+     awake and use the same network for both apps. Avoid other downloads.
+  2. Select one fresh Kilter layout from the configured gzip manifest. Record its build stamp,
+     stored bytes and decoded size. Use Safari's network trace to time a full uncached GET of that
+     exact URL from request start to response end. Verify a 200 response with the expected bytes.
+  3. In My Boards, confirm a fresh download for that layout. Check the device trace for the same
+     URL and complete response. Match the app event by time, layout and byte counts. Require
+     `strategy = task-background`, `artifact = layout`, `outcome = completed`, `sizeMismatch = false`,
+     no backgrounding and a positive `taskMs`. Record failed, cached or unmatched trials separately.
+  4. Alternate order across repeated pairs. Repeat under each Low Data Mode setting separately.
+     Compare request-to-response times in both network traces and the app's `taskMs` and `wallMs`.
+     A long gap outside the network trace calls for investigating file handling and JS scheduling.
+     Keep import and time until the board is ready separate (#4310).
+  5. Save aggregate paired results in the private science repository. Keep raw traces private and
+     ignored. The original `File.downloadFileAsync` observation predates the current DownloadTask
+     transport. Without matching device evidence the cause and current speed gap remain unresolved.
 
 - **Native release required** — these move the native fingerprint, so land them on `main` only when
   the version, localized release notes, and prompt store rollout are ready:
