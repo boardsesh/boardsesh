@@ -23,7 +23,7 @@ import {
   gymFinderSearchUsed,
   type GymFinderSearchKind,
 } from '@boardsesh/analytics';
-import { placeSuggestionLabel } from '@boardsesh/gym-filters';
+import { boardFilterShowingGym, placeSuggestionLabel } from '@boardsesh/gym-filters';
 import { useIsBoardTypeVisible } from '../../hooks/use-board-visibility';
 import { useGym } from '../../lib/graphql/hooks';
 import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
@@ -384,8 +384,8 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     [searchLabel, leaveSelectedPlace],
   );
 
-  // A gym picked from the suggestions (or Enter on the first one): look around
-  // it with it open. One without a pin can't go on the map, so its page opens.
+  // A gym picked from the suggestions (or Enter on the first one): look around it,
+  // open, minus any chip that hides it. One without a pin opens its own page.
   const onSelectGym = useCallback(
     (gym: GymFinderGym) => {
       searchGenerationRef.current += 1;
@@ -396,7 +396,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
         return;
       }
       const coords = { latitude: gym.latitude as number, longitude: gym.longitude as number };
-      const filter = { ...appliedFilterRef.current, name: undefined };
+      const filter = boardFilterShowingGym({ ...appliedFilterRef.current, name: undefined }, gym.boardSummaries);
       setInputText(gym.name);
       setViewCenter(coords);
       setSearchLabel(gym.name);

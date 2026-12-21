@@ -755,15 +755,15 @@ describe('discovery search integration', () => {
     expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBe('Euston');
   });
 
-  it('opens a gym picked from the suggestions on the map, or its page without a pin', () => {
+  it('opens a picked gym on the map without the chip that hid it, or its page without a pin', () => {
     render(createElement(GymDiscovery));
+    act(() => captured.chips?.onToggle('kilter'));
     const euston = { uuid: 'gym-euston', name: 'EustonWall', latitude: 51.5265, longitude: -0.1387 };
-    act(() => captured.onSelectGym?.(euston as GymFinderGym));
-    act(() => {
-      vi.advanceTimersByTime(500);
-    });
+    act(() => captured.onSelectGym?.({ ...euston, boardSummaries: [{ boardType: 'tension' }] } as GymFinderGym));
+    act(() => void vi.advanceTimersByTime(500));
     expect(queryMocks.gyms.mock.lastCall?.[0]).toEqual({ latitude: 51.5265, longitude: -0.1387 });
-    expect(queryMocks.gyms.mock.lastCall?.[1]?.name).toBeUndefined();
+    expect(queryMocks.gyms.mock.lastCall?.[1]).toMatchObject({ name: undefined, boardTypes: undefined });
+    expect(captured.chips?.selected).toEqual([]);
     expect(captured.rowArgs?.expandedGymUuid).toBe('gym-euston');
     act(() => captured.onSelectGym?.({ uuid: 'gym-nopin', name: 'Garage' } as GymFinderGym));
     expect(routerMock.push).toHaveBeenCalledWith({ pathname: '/gyms/[gym]', params: { gym: 'gym-nopin' } });
