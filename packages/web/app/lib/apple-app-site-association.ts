@@ -69,6 +69,9 @@ export const WEB_ONLY_PATH_PREFIXES = [
 export const WEB_ONLY_EXACT_PATHS = [
   '/developers',
   '/auth/error',
+  // Explicit confirmation runs on the website, including links opened from iOS Mail.
+  '/auth/confirm-email',
+  '/auth/confirm-first-password',
   '/apps',
   '/compare/spray-wall-apps',
   '/compare/spray-wall-apps/',

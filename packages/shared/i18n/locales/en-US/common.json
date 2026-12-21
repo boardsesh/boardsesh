@@ -1377,6 +1377,7 @@
   "ascents": {
     "deleteTitle": "Delete ascent",
     "deleteDescription": "Are you sure? This cannot be undone.",
+    "deleteConfirmBoardApp": "This deletes the entry from Boardsesh. Any copy in {{boardName}} stays there.",
     "statusFlash": "flash",
     "statusSend": "send",
     "statusAttempt": "attempt",

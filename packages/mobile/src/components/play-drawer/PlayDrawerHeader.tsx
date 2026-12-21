@@ -11,7 +11,7 @@ import { type BoardName, type Climb } from '@boardsesh/shared-schema';
 import { useEffectiveClimbStats } from '@boardsesh/board-react';
 import { useDisplayGrade } from '../../hooks/use-display-grade';
 import { useGradeFormat } from '../../hooks/use-grade-format';
-import { useMyGrade } from '../../hooks/use-my-grade';
+import { useDrawerMyGrade } from '../../hooks/use-drawer-my-grade';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { useBoldText } from '../../hooks/use-bold-text';
 import { renderDifficulty } from '../../lib/boardsesh-grade-display';
@@ -68,10 +68,14 @@ export function useLivePlayDrawerHeaderModel({
 
   // Your grade wins over the crowd's. Resolved ABOVE `resolveGrade`, never
   // inside it — that resolver's contract is community-grades-only.
-  // Falls back to the device's own ticks table while the logbook is unresolved,
-  // so the drawer shows the climber's grade offline too — the same grade the
-  // on-device search placed this climb by.
-  const myGrade = useMyGrade(climb?.uuid ?? '', angle, { localFallback: climb !== null });
+  // A provider can supply a grade without any logbook entry. Only carry the
+  // search result on the angle it was filtered by.
+  const myGrade = useDrawerMyGrade(
+    boardName,
+    climb?.uuid ?? '',
+    angle,
+    climb?.angle === angle ? climb.myDifficulty : undefined,
+  );
   const mine = myGrade.status === 'set' ? renderDifficulty(myGrade.difficultyId, gradeFormat, boardName) : null;
   const personal = derivePersonalGradeDisplay(mine?.label ?? null, displayedGrade.label);
   const showsMine = personal.source === 'personal' && mine !== null;
@@ -100,6 +104,8 @@ export function useLivePlayDrawerHeaderModel({
       secondaryGrade,
       qualityAverage: liveStats.qualityAverage,
       ascensionistCount: liveStats.ascensionistCount,
+      // Tick and presence payloads carry a placeholder zero without a stats angle.
+      ascensionistCountKnown: liveStats.hasCanonical || climb.statsAngle !== undefined,
       setterUsername: climb.setter_username,
       benchmarkDifficulty: climb.benchmark_difficulty,
       characteristics: climb.characteristics,
@@ -133,6 +139,7 @@ export function useLivePlayDrawerHeaderModel({
     secondaryGrade,
     liveStats.qualityAverage,
     liveStats.ascensionistCount,
+    liveStats.hasCanonical,
     climb?.setter_username,
     climb?.benchmark_difficulty,
     characteristicsFingerprint,

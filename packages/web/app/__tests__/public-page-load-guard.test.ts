@@ -1,112 +1,19 @@
 // @vitest-environment node
-import { createRequire } from 'node:module';
-import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { request, type ServerResponse } from 'node:http';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-
-type Handler = (request: IncomingMessage, response: ServerResponse) => unknown;
-type GuardStats = {
-  active: number;
-  admitted: number;
-  completed: number;
-  capacity: number;
-  deadline: number;
-  pressure: boolean;
-};
-type Guard = { wrap: (handler: Handler) => Handler; getStats: () => GuardStats; report: () => void; close: () => void };
-type GuardOptions = {
-  maxConcurrency?: number;
-  timeoutMs?: number;
-  readHeap?: () => { used: number; limit: number };
-  reportIntervalMs?: number;
-  log?: (metrics: Record<string, unknown>) => void;
-  now?: () => number;
-  collect?: () => Promise<void>;
-};
-const { createPublicPageLoadGuard, isPublicCatalogueRequest } = createRequire(import.meta.url)(
-  '../../scripts/public-page-load-guard.cjs',
-) as {
-  createPublicPageLoadGuard: (options?: GuardOptions) => Guard;
-  isPublicCatalogueRequest: (method: string, requestUrl: string) => boolean;
-};
-const CLIMB_PATH = '/moonboard/mini-2020/full/all/40/view/climb-uuid';
-const servers: Server[] = [];
-const guards: Guard[] = [];
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((settle) => {
-    resolve = settle;
-  });
-  return { promise, resolve };
-}
-
-function guardWith(options: GuardOptions = {}): Guard {
-  const guard = createPublicPageLoadGuard({
-    reportIntervalMs: 0,
-    readHeap: () => ({ used: 10, limit: 100 }),
-    ...options,
-  });
-  guards.push(guard);
-  return guard;
-}
-
-async function listen(handler: Handler): Promise<number> {
-  const server = createServer(handler);
-  servers.push(server);
-  await new Promise<void>((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
-  });
-  const address = server.address();
-  if (!address || typeof address === 'string') {
-    throw new Error('Expected an HTTP port');
-  }
-  return address.port;
-}
-
-async function get(port: number, path = CLIMB_PATH, headers: Record<string, string> = {}) {
-  return new Promise<{ status: number; headers: IncomingMessage['headers']; body: string }>((resolve, reject) => {
-    const outgoing = request({ hostname: '127.0.0.1', port, path, headers }, (response) => {
-      const chunks: Buffer[] = [];
-      response.on('data', (chunk: Buffer) => chunks.push(chunk));
-      response.once('error', reject);
-      response.once('end', () =>
-        resolve({
-          status: response.statusCode ?? 0,
-          headers: response.headers,
-          body: Buffer.concat(chunks).toString(),
-        }),
-      );
-    });
-    outgoing.once('error', reject);
-    outgoing.end();
-  });
-}
-
-async function eventually(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2_000;
-  while (!predicate()) {
-    if (Date.now() > deadline) {
-      throw new Error('HTTP lifecycle did not settle');
-    }
-    await new Promise((resolve) => setTimeout(resolve, 5));
-  }
-}
-
-afterEach(async () => {
-  for (const guard of guards.splice(0)) {
-    guard.close();
-  }
-  await Promise.all(
-    servers.splice(0).map((server) => {
-      server.closeAllConnections();
-      return new Promise<void>((resolve) => server.close(() => resolve()));
-    }),
-  );
-});
+import { describe, expect, it, vi } from 'vite-plus/test';
+import {
+  CLIMB_PATH,
+  deferred,
+  eventually,
+  get,
+  guardWith,
+  isPublicCatalogueRequest,
+  listen,
+  type GuardStats,
+} from './fixtures/public-page-load-guard-http';
 
 describe('public catalogue request classification', () => {
   it.each([
@@ -244,14 +151,15 @@ describe('public catalogue HTTP budget', () => {
         await pending.promise;
       }),
     );
-    expect((await get(port)).status).toBe(503);
+    expect((await get(port, CLIMB_PATH, { 'user-agent': 'Applebot' })).status).toBe(503);
     await closed.promise;
-    expect(guard.getStats()).toMatchObject({ active: 1, deadline: 1 });
+    expect(guard.getStats()).toMatchObject({ active: 1, activeCrawlers: 1, deadline: 1 });
     expect((await get(port)).status).toBe(503);
     expect(capturedResponse.listeners('close').filter((listener) => listener.name === 'ended')).toHaveLength(0);
     expect(capturedResponse.listeners('finish').filter((listener) => listener.name === 'ended')).toHaveLength(0);
     pending.resolve();
     await eventually(() => guard.getStats().active === 0);
+    expect(guard.getStats().activeCrawlers).toBe(0);
   });
 
   it('destroys a timed-out stream so Next receives its response-close cancellation', async () => {
@@ -280,22 +188,25 @@ describe('public catalogue HTTP budget', () => {
       }),
     );
     await new Promise<void>((resolve, reject) => {
-      const outgoing = request({ hostname: '127.0.0.1', port, path: CLIMB_PATH }, (response) => {
-        response.once('data', () => {
-          response.destroy();
-          resolve();
-        });
-        response.on('error', () => {});
-      });
+      const outgoing = request(
+        { hostname: '127.0.0.1', port, path: CLIMB_PATH, headers: { 'user-agent': 'Bravebot' } },
+        (response) => {
+          response.once('data', () => {
+            response.destroy();
+            resolve();
+          });
+          response.on('error', () => {});
+        },
+      );
       outgoing.once('error', reject);
       outgoing.end();
     });
     await responseClosed.promise;
-    expect(guard.getStats().active).toBe(1);
+    expect(guard.getStats()).toMatchObject({ active: 1, activeCrawlers: 1 });
     expect((await get(port)).status).toBe(503);
     pending.resolve();
     await eventually(() => guard.getStats().active === 0);
-    expect(guard.getStats().completed).toBe(1);
+    expect(guard.getStats()).toMatchObject({ completed: 1, activeCrawlers: 0 });
   });
 
   it('preserves handler rejection for its owner and releases after the error response', async () => {
@@ -311,8 +222,9 @@ describe('public catalogue HTTP budget', () => {
         response.writeHead(500).end();
       });
     });
-    expect((await get(port)).status).toBe(500);
+    expect((await get(port, CLIMB_PATH, { 'user-agent': 'Googlebot' })).status).toBe(500);
     await eventually(() => guard.getStats().active === 0);
+    expect(guard.getStats()).toMatchObject({ activeCrawlers: 0, peakCrawlers: 1 });
     expect(observed).toHaveBeenCalledWith(failure);
   });
 

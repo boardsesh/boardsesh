@@ -24,10 +24,10 @@ vi.mock('@/app/lib/db/db', () => ({
     };
   },
 }));
-const lookup = vi.hoisted(() => ({ stored: [] as StoredAccount[] }));
+const lookup = vi.hoisted(() => ({ stored: [] as StoredAccount[], proof: vi.fn() }));
 vi.mock('@boardsesh/db/queries/account-email', async () => {
   const { fakeAccountEmailLookup } = await import('@/app/test-utils/account-email-lookup');
-  return fakeAccountEmailLookup(() => lookup.stored);
+  return { ...fakeAccountEmailLookup(() => lookup.stored), recordAccountEmailProof: lookup.proof };
 });
 import type { SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
@@ -106,7 +106,7 @@ beforeEach(() => {
   vi.stubEnv('NEXTAUTH_URL', '');
   vi.stubEnv('BASE_URL', '');
   mocks.rate.mockReturnValue({ limited: false, retryAfterSeconds: 0 });
-  mocks.deleteWhere.mockResolvedValue(undefined);
+  mocks.deleteWhere.mockReturnValue({ returning: async () => [{ expires: new Date() }] });
   mocks.updateWhere.mockResolvedValue(undefined);
   mocks.transaction.mockImplementation(async (callback: (transaction: unknown) => Promise<void>) =>
     callback({
@@ -304,6 +304,15 @@ describe('UID verification public reader', () => {
 
     beforeEach(() => {
       vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', 'legacy');
+    });
+
+    it.each([true, false])('requires the original live link under the account lock (%s)', async (valid) => {
+      vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+      live();
+      mocks.deleteWhere.mockReturnValueOnce({ returning: async () => (valid ? [{ expires: new Date() }] : []) });
+      const response = await GET(request(legacyToken, email));
+      expect(response.headers.get('Location')).toContain(valid ? 'verified=true' : 'InvalidToken');
+      expect(lookup.proof).toHaveBeenCalledTimes(valid ? 1 : 0);
     });
 
     it('verifies only the mixed-case account when the link carries its address exactly as stored', async () => {

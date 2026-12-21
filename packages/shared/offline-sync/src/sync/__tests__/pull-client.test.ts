@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { OfflineDatabase, QueryInvalidator } from '../../database';
 
+const writeCheckpoint = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock('../checkpoints', async () => ({
   ...(await vi.importActual<typeof import('../checkpoints')>('../checkpoints')),
   getCheckpoint: vi.fn().mockResolvedValue(null),
-  setCheckpoint: vi.fn().mockResolvedValue(undefined),
+  setCheckpoint: writeCheckpoint,
+  advancePageCheckpoint: writeCheckpoint,
   getCheckpointKey: vi.fn((tableName: string, boardType?: string) =>
     boardType ? `checkpoint:${tableName}:${boardType}` : `checkpoint:${tableName}`,
   ),
@@ -19,11 +21,6 @@ vi.mock('../checkpoints', async () => ({
   DELETIONS_CHECKPOINT_KEY: 'checkpoint:deletions',
   SCOPE_COMPLETE_PREFIX: 'scope-complete:',
 }));
-
-vi.mock('../table-config', async () => {
-  const actual = await vi.importActual<typeof import('../table-config')>('../table-config');
-  return actual;
-});
 
 import { pullSync, type SyncProgress, multiRowChunkSize } from '../pull-client';
 import { setSigningOut, setBackgrounded, beginGlobalPurge, beginScopePurge } from '../../mutation-queue/drainer';

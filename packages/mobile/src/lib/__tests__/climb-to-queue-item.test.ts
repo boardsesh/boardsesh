@@ -127,7 +127,7 @@ describe('climbToQueueItem ownership / draft state (#3927)', () => {
     const climb = makeClimb();
     const kept = new Set(Object.keys(climbToQueueItem(climb).climb));
     const sent = new Set(Object.keys(toClimbInput(climb)));
-    // The one named exception (#6023): the climb's version numbers stay on the
+    // The stats angle and holds version (#6023) stay on the
     // local item and are not sent, because no queue document can select them
     // while the screenshot fixtures pin those documents. Everything else must
     // still match, read live off both functions.
@@ -136,6 +136,16 @@ describe('climbToQueueItem ownership / draft state (#3927)', () => {
     }
 
     expect(kept).toEqual(sent);
+  });
+
+  it('keeps spray stats provenance locally without sending the private grade to peers', () => {
+    const climb = makeClimb({ boardType: 'spray', statsAngle: 40, ascensionist_count: 0, myDifficulty: 21 });
+    const item = climbToQueueItem(climb);
+    expect(item.climb).toMatchObject({ statsAngle: 40, ascensionist_count: 0 });
+    expect(item.climb).not.toHaveProperty('myDifficulty');
+    const wire = toQueueItemWireInput(item);
+    expect(wire.climb).not.toHaveProperty('statsAngle');
+    expect(wire.climb).not.toHaveProperty('myDifficulty');
   });
 
   it('keeps the holds version on the queued item and off the wire (#6023)', () => {

@@ -1353,6 +1353,7 @@
   "ascents": {
     "deleteTitle": "删除完攀记录",
     "deleteDescription": "确定吗？此操作无法撤销。",
+    "deleteConfirmBoardApp": "将从 Boardsesh 删除这条攀爬记录。如果你也在 {{boardName}} 中记录了这次攀爬，那里的记录会保留。",
     "statusFlash": "Flash",
     "statusSend": "完攀",
     "statusAttempt": "尝试",

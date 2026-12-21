@@ -51,6 +51,8 @@ export function extractGraphqlCode(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
+export { isSprayFirstSendGradeRequired } from '@boardsesh/offline-sync/error-classification';
+
 /** Read structured server backpressure without inspecting messages or request variables. */
 export function readGraphqlRateLimit(error: unknown): {
   operation: string | null;

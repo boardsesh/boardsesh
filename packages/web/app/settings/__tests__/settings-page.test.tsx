@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({ mode: vi.fn(), staged: vi.fn() }));
@@ -18,6 +18,25 @@ const { default: SettingsPage } = await import('@/app/(site)/settings/page');
 type Rendered = { props: { children: { props: Record<string, unknown> } } };
 
 describe('the www settings page', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    ['legacy', 'legacy', 'legacy', 'recovery'],
+    ['legacy', 'backend-staging', 'legacy', 'support'],
+    ['better-auth', 'backend-staging', 'backend-staging', 'challenge'],
+    ['better-auth', 'backend-staging', 'legacy', 'support'],
+    ['unavailable', 'legacy', 'legacy', 'support'],
+  ])('selects a safe first-password flow for %s / %s / %s', async (kind, store, challenge, expected) => {
+    vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', 'required');
+    vi.stubEnv('CURRENT_STORE_WEB_AUTH_MODE', store);
+    vi.stubEnv('CURRENT_STORE_FIRST_PASSWORD_MODE', challenge);
+    mocks.mode.mockReturnValue({ kind });
+    const page = (await SettingsPage()) as Rendered;
+    expect(page.props.children.props.passwordSetup).toBe(expected);
+  });
+
   it.each([
     ['legacy', true, false],
     ['unavailable', true, false],

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vite-plus/test';
+import { describe, it, expect, vi } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { rowsFromResult } from '@boardsesh/db/client';
 import type { ClimbStatsKey } from '@boardsesh/db/queries';
@@ -150,6 +150,24 @@ async function pullRating(tx: Tx, userId: string, ratingUuid: string, climbUuid:
 }
 
 describe('kilter-sync copies the climber’s Kilter grade onto pulled ticks (#6182, real Postgres)', () => {
+  it.each([
+    ['write', 22],
+    ['read', null],
+  ] as const)('copies the historical provider grade only for legacy readers in %s mode', async (mode, expected) => {
+    vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', mode);
+    try {
+      await inRolledBackTransaction(async (tx) => {
+        const tag = `grade-${Date.now()}-${mode}`;
+        const userId = await seed(tx, tag);
+        const climb = `${tag}-climb`;
+        await pullLog(tx, userId, `${tag}-log`, climb);
+        await pullRating(tx, userId, `${tag}-rating`, climb, 22);
+        expect((await tickState(tx, userId, climb)).difficulty).toBe(expected);
+      });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it('log first, then rating: the tick takes the climber’s grade without reading as a local edit', async () => {
     await inRolledBackTransaction(async (tx) => {
       const tag = `grade-${Date.now()}-a`;

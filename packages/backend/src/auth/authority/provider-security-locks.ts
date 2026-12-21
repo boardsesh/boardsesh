@@ -163,7 +163,7 @@ export async function lockProviderSecurityMutationContext(
   if (!proof) {
     throw new ProviderSecurityRefusal('reauthentication_required', 'invalid_proof');
   }
-  const password = await identity.readPassword(bound.session.userId, 'update');
+  const password = bound.passwordBlocked ? null : await identity.readPassword(bound.session.userId, 'update');
   if (proof.method === 'password') {
     if (
       !isUsableProviderPassword(password, bound.session.userId, bound.session.generation) ||

@@ -22,6 +22,7 @@ import { db } from '../db/client';
 import { logger } from '../utils/logger';
 import { enqueueBackgroundJobOn } from '../workers/jobs';
 import { enabledBatchFamiliesOrNone } from './batch-schedules';
+import { clearDeletedLogsForUnlink } from './deleted-upstream-ticks';
 import { requireJobQueue } from './job-queue';
 
 const KILTER_OAUTH_CLIENT_ID = process.env.KILTER_OAUTH_CLIENT_ID;
@@ -734,9 +735,8 @@ export async function deleteAuroraCredential(
   boardType: AuroraBoardName,
 ): Promise<DeleteAuroraCredentialResult> {
   const refreshTokenToRevoke = await db.transaction(async (tx) => {
-    // Unlinked, not deleted: the control row outlives the credential so a sync
-    // queued before the unlink still finds a generation to fail against. First,
-    // for the same lock-order reason as the link path.
+    await clearDeletedLogsForUnlink(tx, userId, boardType);
+    // Keep the control row to fence jobs queued before the unlink.
     await rotateLinkGeneration(tx, { userId, boardType, linked: false });
     const encryptedRefreshToken =
       boardType === KILTER_BOARD_TYPE ? await readKilterRefreshTokenForRevocation(userId, tx) : null;
@@ -746,9 +746,7 @@ export async function deleteAuroraCredential(
     await tx
       .delete(userBoardMappings)
       .where(and(eq(userBoardMappings.userId, userId), eq(userBoardMappings.boardType, boardType)));
-    // The circuits the climber deleted in Boardsesh stay skipped while the
-    // account is linked (#7240). Unlinking is the deliberate reset: a later
-    // re-link imports every circuit the account has, the deleted ones too.
+    // A later link can import previously deleted circuits again (#7240).
     await clearDeletedUpstreamPlaylists(tx, userId, boardType);
     return encryptedRefreshToken;
   });

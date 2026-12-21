@@ -95,4 +95,29 @@ describe('credential database target binding', () => {
       contentConnectionString: contentUrl,
     });
   });
+
+  it.each(['private-registration-email-v1', 'private-account-email-v1'])('requires proof mode for %s', (contract) => {
+    const configuration = {
+      DATABASE_URL: contentUrl,
+      AUTH_IDENTITY_DATABASE_URL: writerUrl,
+      AUTH_IDENTITY_DATABASE_CONTRACT: contract,
+    };
+    expect(() => credentialDatabaseConfiguration(configuration)).toThrow('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
+    expect(credentialDatabaseConfiguration({ ...configuration, ACCOUNT_EMAIL_VERIFICATION: 'required' }).contract).toBe(
+      contract,
+    );
+  });
+  it.each(['private-registration-v1', 'private-browser-renewal-v1', undefined])(
+    'refuses %s without proof access in required mode',
+    (contract) => {
+      expect(() =>
+        credentialDatabaseConfiguration({
+          DATABASE_URL: contentUrl,
+          AUTH_IDENTITY_DATABASE_URL: writerUrl,
+          AUTH_IDENTITY_DATABASE_CONTRACT: contract,
+          ACCOUNT_EMAIL_VERIFICATION: 'required',
+        }),
+      ).toThrow('CREDENTIAL_DATABASE_CONFIGURATION_REQUIRED');
+    },
+  );
 });

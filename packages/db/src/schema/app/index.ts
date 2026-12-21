@@ -16,6 +16,7 @@ export * from './playlists';
 export * from './playlist-grade-summaries';
 export * from './playlist-layout-summaries';
 export * from './deleted-upstream-playlists';
+export * from './deleted-upstream-ticks';
 export * from './hold-classifications';
 export * from './controllers';
 export * from './follows';
@@ -71,6 +72,7 @@ export * from './partner-webhooks';
 export * from './offline-write-delivery';
 
 export * from './gym-inventory';
+export * from './gym-featured-playlists';
 export * from './directory-reports';
 export * from './moonboard-sync';
 export * from './benchmark-marks';

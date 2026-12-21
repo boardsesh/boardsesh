@@ -292,8 +292,7 @@ describe('drainMutationQueue binding', () => {
     expect(options.maxCycleAttempts).toBe(2);
   });
 
-  // A 5xx is not a reason to burn a queued write's retry budget (#4862): the
-  // request was fine, the server was not.
+  // Confirm availability before charging a 5xx against the retry budget (#4862).
   it('attaches the store-backed server confirmation', async () => {
     await drainMutationQueue(db, queryClient, graphqlFetch);
 
@@ -373,6 +372,7 @@ describe('drainMutationQueue binding', () => {
       await drainMutationQueue(db, queryClient, graphqlFetch, { onMutationStatus: caller });
       const options = drainMutationQueueCore.mock.calls[0][3] as DrainOptions;
       authToken.generationCurrent = false;
+      expect(options.isAccountCurrent?.()).toBe(false);
       options.onMutationStatus?.({
         tableName: 'board_climbs',
         operation: 'create',

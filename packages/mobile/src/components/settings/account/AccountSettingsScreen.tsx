@@ -9,6 +9,7 @@ import { withSettingTracking } from '../../../lib/settings-analytics';
 import { useAuth } from '../../../providers/auth-provider';
 import { useSyncIssuesSection } from '../root/use-sync-issues';
 import { buildAccountModel } from './account-model';
+import { useAccountEmail } from './use-account-email';
 
 export function AccountSettingsScreen() {
   const { t } = useTranslation('common');
@@ -19,7 +20,11 @@ export function AccountSettingsScreen() {
   const confirmSignOut = useConfirmSignOut();
   // The Retry the sign-out dialog sends a climber with stuck writes to.
   const syncIssues = useSyncIssuesSection();
-  const email = profile?.email ?? null;
+  const { status } = useAccountEmail(isAuthenticated ? (profile ?? undefined) : undefined);
+  const email = status.data?.email ?? profile?.email ?? null;
+  const pendingEmail = status.data?.pendingEmail;
+  const resetRequired = status.data?.requiresPasswordReset;
+  const canChangeEmail = isAuthenticated && (status.data?.status === 'idle' || status.data?.status === 'pending');
 
   const model = useMemo(
     () =>
@@ -28,6 +33,14 @@ export function AccountSettingsScreen() {
           t,
           syncIssues,
           email,
+          pendingEmail,
+          resetRequired,
+          onChangeEmail: canChangeEmail
+            ? () => {
+                hapticLight();
+                router.push('/settings/change-email');
+              }
+            : undefined,
           onEditProfile: () => {
             hapticLight();
             router.push('/settings/edit');
@@ -46,7 +59,7 @@ export function AccountSettingsScreen() {
         }),
         'account',
       ),
-    [t, syncIssues, email, confirmSignOut],
+    [t, syncIssues, email, pendingEmail, resetRequired, canChangeEmail, confirmSignOut],
   );
 
   return <MoreForm model={model} />;

@@ -1377,6 +1377,7 @@
   "ascents": {
     "deleteTitle": "Supprimer l'ascension",
     "deleteDescription": "Vraiment ? Cette action est irréversible.",
+    "deleteConfirmBoardApp": "Cette entrée sera supprimée de Boardsesh. Si elle figure aussi dans {{boardName}}, elle y restera.",
     "statusFlash": "flash",
     "statusSend": "croix",
     "statusAttempt": "essai",

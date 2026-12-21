@@ -7,14 +7,7 @@ import { logbookClimbAngleKey, type LogbookEntry, type SaveTickOptions } from '@
 import type { WorkoutRun } from '@boardsesh/playlist-generator';
 import type { Climb } from '@boardsesh/shared-schema';
 
-// One-tap Fell / Sent in a timed workout block (#6231). The save runs through the
-// real useTickSaver, so these pin what the climber's tap writes: the tick, its
-// flash rule, and what the rest timer and the workout's tick log hear about it.
-// The mutation itself is a double that settles at once, except where a test
-// saves through React Query to pin what happens when the row is gone first.
-// While the row is up it says what a tap did (the notice); the toast is only for
-// a save that lands after the row is gone, since the player hides root toasts.
-
+// One-tap Fell / Sent runs through useTickSaver against a settled mutation double.
 const CLIMB_UUID = 'climb-1';
 const QUEUE_ITEM_UUID = 'item-1';
 const SESSION_ID = 'session-1';
@@ -31,8 +24,7 @@ const saveMock = vi.hoisted(() => {
   };
   return {
     state,
-    // Settles before it returns: `then` runs its handler at once, so a tap's side
-    // effects are done when the tap returns.
+    // Run the tap's side effects synchronously before returning.
     mutateAsync: vi.fn((_input: unknown) => ({
       // oxlint-disable-next-line unicorn/no-thenable -- a save double that settles before it returns
       then: (onSaved: (result: unknown) => void, onFailed: (error: unknown) => void) => {
@@ -75,6 +67,7 @@ vi.mock('@boardsesh/board-react', async (importOriginal) => {
   const { useMutation } = await import('@tanstack/react-query');
   return {
     ...actual,
+    useEffectiveClimbStats: (...args: unknown[]) => args[4],
     useOptionalBoardActions: () => boardState.current,
     useOptionalBoardLogbook: () => boardState.current,
     useSaveTick: () => {
@@ -88,6 +81,7 @@ vi.mock('@boardsesh/board-react', async (importOriginal) => {
   };
 });
 vi.mock('../../../providers/toast-provider', () => ({ useToast: () => toastMock }));
+vi.mock('../../../lib/graphql/hooks', () => ({ useClimb: () => ({}) }));
 vi.mock('../../../providers/board-presence-provider', () => ({
   useBoardPresenceControls: () => presenceState,
 }));
@@ -470,16 +464,17 @@ describe('useWorkoutOneTap: Sent', () => {
     expect(saveMock.mutateAsync).not.toHaveBeenCalled();
   });
 
-  it('logs a sent spray climb someone has already sent in one tap', () => {
-    const { result, openLogSheet } = renderOneTap(
-      target({ boardName: 'spray', climb: climb({ ascensionist_count: 3 }) }),
-    );
+  it.each([{ ascensionist_count: 3 }, { ascensionist_count: 0, difficulty: 'V6' }])(
+    'logs a graded or sent spray climb in one tap: %o',
+    (stats) => {
+      const { result, openLogSheet } = renderOneTap(target({ boardName: 'spray', climb: climb(stats) }));
 
-    act(() => result.current.onSent());
+      act(() => result.current.onSent());
 
-    expect(openLogSheet).not.toHaveBeenCalled();
-    expect(saveMock.mutateAsync).toHaveBeenCalledTimes(1);
-  });
+      expect(openLogSheet).not.toHaveBeenCalled();
+      expect(sentInput()).toMatchObject({ qualityEdited: false, difficultyEdited: false });
+    },
+  );
 
   it('marks a benchmark climb as one', () => {
     const { result } = renderOneTap(target({ climb: climb({ benchmark_difficulty: '22' }) }));
