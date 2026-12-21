@@ -6474,7 +6474,7 @@ export type Mutation = {
    * kiosk/gym pair doesn't resolve to a live kiosk. Rate-limited per client.
    */
   kioskHeartbeat: Scalars['Boolean']['output'];
-  /** Leave the current session. */
+  /** Leave the current session. Pass its ID on confirmed Leave to finish your own guest workout. */
   leaveSession: Scalars['Boolean']['output'];
   /**
    * Link or unlink a board you own to/from a gym. Unlinking is always yours to
@@ -7518,6 +7518,11 @@ export type MutationJoinSessionArgs = {
 /** Root mutation type for all write operations. */
 export type MutationKioskHeartbeatArgs = {
   input: KioskHeartbeatInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationLeaveSessionArgs = {
+  finishGuestWorkoutIn?: InputMaybe<Scalars['ID']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -21968,7 +21973,7 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationKioskHeartbeatArgs, 'input'>
   >;
-  leaveSession?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  leaveSession?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, Partial<MutationLeaveSessionArgs>>;
   linkBoardToGym?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,

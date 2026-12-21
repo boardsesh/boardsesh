@@ -1,3 +1,4 @@
+import type { ClearSessionOptions } from './notify-session-leave';
 import type { QueueContentSnapshot } from '../../lib/queue-undo';
 import type { WidgetMirrorEvent } from '../../../modules/live-activity/src/index';
 import { createContext, useContext } from 'react';
@@ -203,11 +204,10 @@ type QueueContextValue = {
   /** True when the source replaced the active one; false when it was stale and ignored. */
   refreshPlaylistSuggestionSource: (source: PlaylistSuggestionSource) => boolean;
   /**
-   * Reset the active session locally. Pass `{ notifyServer: true }` on an
-   * intentional leave (e.g. switching sessions) to emit LEAVE_SESSION so peers
-   * see the departure immediately instead of after the disconnect grace timer.
+   * Reset the session locally. On a switch, notifyServer releases presence
+   * immediately instead of waiting for disconnect grace.
    */
-  clearSession: (options?: { notifyServer?: boolean; isOperationCurrent?: () => boolean }) => Promise<void>;
+  clearSession: (options?: ClearSessionOptions) => Promise<void>;
   /**
    * End the active session. An optional recap (`notes`) is trimmed and sent only
    * when non-empty; the returned SessionSummary echoes it back for the summary
