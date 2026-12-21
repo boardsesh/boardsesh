@@ -1,5 +1,5 @@
 {
-  "id": "217daf2b-dee6-4fb5-887d-ea49634fcb94",
+  "id": "f6a3de16-35cc-4a83-b0da-497100bb859d",
   "prevId": "9b38fd44-086d-42bd-9de3-f8a601ded387",
   "version": "7",
   "dialect": "postgresql",
@@ -14598,6 +14598,13 @@
           "notNull": true,
           "default": "'native'"
         },
+        "opinion_managed": {
+          "name": "opinion_managed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "status": {
           "name": "status",
           "type": "tick_status",
@@ -28410,170 +28417,6 @@
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.gym_featured_playlists": {
-      "name": "gym_featured_playlists",
-      "schema": "",
-      "columns": {
-        "gym_id": {
-          "name": "gym_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "board_id": {
-          "name": "board_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "playlist_id": {
-          "name": "playlist_id",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "position": {
-          "name": "position",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "added_by_user_id": {
-          "name": "added_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "gym_featured_playlists_gym_position_idx": {
-          "name": "gym_featured_playlists_gym_position_idx",
-          "columns": [
-            {
-              "expression": "gym_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "position",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "gym_featured_playlists_playlist_idx": {
-          "name": "gym_featured_playlists_playlist_idx",
-          "columns": [
-            {
-              "expression": "playlist_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "gym_featured_playlists_board_idx": {
-          "name": "gym_featured_playlists_board_idx",
-          "columns": [
-            {
-              "expression": "board_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "gym_featured_playlists_gym_id_gyms_id_fk": {
-          "name": "gym_featured_playlists_gym_id_gyms_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "gyms",
-          "columnsFrom": [
-            "gym_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gym_featured_playlists_board_id_user_boards_id_fk": {
-          "name": "gym_featured_playlists_board_id_user_boards_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "user_boards",
-          "columnsFrom": [
-            "board_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gym_featured_playlists_playlist_id_playlists_id_fk": {
-          "name": "gym_featured_playlists_playlist_id_playlists_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "playlists",
-          "columnsFrom": [
-            "playlist_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "gym_featured_playlists_added_by_user_id_users_id_fk": {
-          "name": "gym_featured_playlists_added_by_user_id_users_id_fk",
-          "tableFrom": "gym_featured_playlists",
-          "tableTo": "users",
-          "columnsFrom": [
-            "added_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "gym_featured_playlists_gym_id_board_id_playlist_id_pk": {
-          "name": "gym_featured_playlists_gym_id_board_id_playlist_id_pk",
-          "columns": [
-            "gym_id",
-            "board_id",
-            "playlist_id"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
