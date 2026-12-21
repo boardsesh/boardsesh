@@ -43,6 +43,8 @@ export type EnqueueResult = {
 export type EnqueueOptions = {
   /** Frozen enqueue evidence, durably committed with this queue entry. */
   delivery?: OfflineWriteEnqueueContext;
+  /** Device-only recap evidence. Null means the ended workout could not be measured. */
+  endedWorkoutDigest?: string | null;
   /**
    * When a DEAD-LETTERED row already owns this idempotency key, reset it to
    * `pending` and overwrite it with this write instead of dropping the write.
@@ -113,7 +115,9 @@ export async function enqueue(
           ...dependencyParams,
           delivery.deliveryId,
           JSON.stringify(delivery),
-          JSON.stringify(offlineWriteReconciliationTarget(tableName, operation, payload, idempotencyKey)),
+          JSON.stringify(
+            offlineWriteReconciliationTarget(tableName, operation, payload, idempotencyKey, options.endedWorkoutDigest),
+          ),
         ],
       )
     : await db.runAsync(
