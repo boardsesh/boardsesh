@@ -683,6 +683,12 @@ reason, and each invite shows its audit (`adminReferralInviteEvents`).
 
 - A veto covers both invite kinds and frees the invite's position, so later
   invites in that month move up a tier.
+- A month veto covers only the invites that exist when it runs. Until the
+  month ends, plus the one day a new account has to claim an invite, a later
+  invite still joins that month and takes a freed top position. The panel says
+  so when an admin vetoes an open month; check the month again after it
+  closes. "Restore this month" shows whenever any invite of the month is
+  vetoed, and restores every vetoed invite in it.
 - It moves points only. `referrals.excluded`, bonuses and reviews stay as they
   are, so an admin can take points off a deal invite and leave the creator's
   bonus alone. Excluding a deal invite from its deal (`setExclusion`) still

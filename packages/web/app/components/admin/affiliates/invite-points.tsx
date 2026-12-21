@@ -79,6 +79,18 @@ function groupByMonth(invites: readonly AdminReferralInvite[]) {
   return [...months.entries()].sort(([left], [right]) => right.localeCompare(left));
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether invites can still join a cohort month: until it ends, plus the one
+ * day an account has to claim an invite after signing up. A month veto covers
+ * only the invites that exist when it runs, so a later one takes a freed position.
+ */
+function monthStillOpen(month: string, now: number) {
+  const start = new Date(`${month}-01T00:00:00Z`);
+  return now < Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1) + DAY_MS;
+}
+
 function InviteList({ token, inviterId }: { token: string; inviterId: string }) {
   const { t, i18n } = useTranslation('referralAdmin');
   const client = useQueryClient();
@@ -190,34 +202,48 @@ function InviteList({ token, inviterId }: { token: string; inviterId: string }) 
       {invites?.length === 0 && <Typography>{t('points.empty')}</Typography>}
       {invites &&
         groupByMonth(invites).map(([month, cohort]) => {
-          const restoreMonth = cohort.every((invite) => invite.vetoed);
+          const anyVetoed = cohort.some((invite) => invite.vetoed);
+          const allVetoed = cohort.every((invite) => invite.vetoed);
           const label = monthLabel(month);
           const points = cohort.reduce((total, invite) => total + invite.livePoints, 0);
-          const monthSelected = selection?.type === 'month' && selection.month === month;
+          const monthSelection = selection?.type === 'month' && selection.month === month ? selection : null;
+          const monthButton = (earnsPoints: boolean) => (
+            <Button
+              size="small"
+              color={earnsPoints ? 'primary' : 'error'}
+              disabled={pending || isFetching}
+              onClick={() => choose({ type: 'month', month, earnsPoints })}
+            >
+              {earnsPoints ? t('points.restoreMonth') : t('points.vetoMonth')}
+            </Button>
+          );
           return (
             <Stack key={month} spacing={1.5} component="section" aria-label={label}>
               <Stack direction="row" sx={{ gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                 <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 700 }}>
                   {t('points.month', { month: label, count: cohort.length, points })}
                 </Typography>
-                {!monthSelected && (
-                  <Button
-                    size="small"
-                    sx={{ ml: 'auto' }}
-                    color={restoreMonth ? 'primary' : 'error'}
-                    disabled={pending || isFetching}
-                    onClick={() => choose({ type: 'month', month, earnsPoints: restoreMonth })}
-                  >
-                    {restoreMonth ? t('points.restoreMonth') : t('points.vetoMonth')}
-                  </Button>
+                {!monthSelection && (
+                  <Stack direction="row" spacing={1} sx={{ ml: 'auto' }}>
+                    {!allVetoed && monthButton(false)}
+                    {anyVetoed && monthButton(true)}
+                  </Stack>
                 )}
               </Stack>
-              {monthSelected &&
+              {monthSelection &&
                 form(
-                  restoreMonth ? t('points.restoreMonth') : t('points.vetoMonth'),
-                  restoreMonth,
-                  selection?.earnsPoints !== restoreMonth,
-                  t('points.monthHint', { month: label }),
+                  monthSelection.earnsPoints ? t('points.restoreMonth') : t('points.vetoMonth'),
+                  monthSelection.earnsPoints,
+                  // Stale once a refetch leaves nothing for the chosen action to change.
+                  monthSelection.earnsPoints ? !anyVetoed : allVetoed,
+                  [
+                    t('points.monthHint', { month: label }),
+                    !monthSelection.earnsPoints && monthStillOpen(month, Date.now())
+                      ? t('points.monthOpenHint', { month: label })
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
                 )}
               {cohort.map((invite) => {
                 const selected = selection?.type === 'invite' && selection.referredUserId === invite.referredUserId;
@@ -289,7 +315,8 @@ function InviteRow({
       </Stack>
       <Typography variant="body2" color="text.secondary">
         {t('points.state', {
-          signup: new Date(invite.signedUpAt).toLocaleString(i18n.language, { dateStyle: 'medium' }),
+          // UTC, like the cohort month the invite is listed under.
+          signup: new Date(invite.signedUpAt).toLocaleString(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' }),
           activated: yesNo(invite.activated),
           retained: yesNo(invite.retained),
           points: invite.livePoints,

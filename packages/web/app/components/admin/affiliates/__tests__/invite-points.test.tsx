@@ -1,6 +1,6 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   ADMIN_REFERRAL_ACCOUNTS,
@@ -59,6 +59,8 @@ const EVENTS: AdminReferralInviteEvent[] = [
 ];
 
 let invites = INVITES;
+let invitePointsResult = true;
+let queryClient = new QueryClient();
 function respond(query: string) {
   switch (query) {
     case ADMIN_REFERRAL_ACCOUNTS:
@@ -68,7 +70,7 @@ function respond(query: string) {
     case ADMIN_REFERRAL_INVITE_EVENTS:
       return { adminReferralInviteEvents: EVENTS };
     case SET_REFERRAL_INVITE_POINTS:
-      return { setReferralInvitePoints: true };
+      return { setReferralInvitePoints: invitePointsResult };
     case SET_REFERRAL_COHORT_POINTS:
       return { setReferralCohortPoints: 2 };
     default:
@@ -78,7 +80,7 @@ function respond(query: string) {
 
 async function openInviter() {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <InvitePoints token="admin-token" />
     </QueryClientProvider>,
   );
@@ -98,8 +100,20 @@ function rowOf(scope: ReturnType<typeof within>, referredUserId: string) {
   return within(label.parentElement!.parentElement as HTMLElement);
 }
 
+/** Another admin's change, picked up by a refetch while a form is open. */
+async function refetchWith(next: AdminReferralInvite[]) {
+  invites = next;
+  await act(() => queryClient.invalidateQueries({ queryKey: ['admin-referral-invites'] }));
+}
+
+function inviteListCalls() {
+  return request.mock.calls.filter(([query]) => query === ADMIN_REFERRAL_INVITES).length;
+}
+
 beforeEach(() => {
   invites = INVITES;
+  invitePointsResult = true;
+  queryClient = new QueryClient();
   request.mockReset().mockImplementation((query: string) => Promise.resolve(respond(query)));
 });
 
@@ -190,5 +204,108 @@ describe('InvitePoints', () => {
     invites = [];
     await openInviter();
     expect(await screen.findByText('This account hasn’t invited anyone yet.')).toBeTruthy();
+  });
+
+  describe('when the state changed after the form opened', () => {
+    it('disables the invite confirm once a refetch shows the invite already vetoed', async () => {
+      await openInviter();
+      await screen.findByText('Account ID · march-deal');
+      const row = rowOf(month('March 2026'), 'march-deal');
+      fireEvent.click(row.getByRole('button', { name: 'Veto points' }));
+      fireEvent.change(row.getByLabelText(/Internal reason/), { target: { value: 'farmed signup' } });
+      expect((row.getByRole('button', { name: 'Veto points' }) as HTMLButtonElement).disabled).toBe(false);
+
+      await refetchWith(
+        INVITES.map((each) => (each.referredUserId === 'march-deal' ? { ...each, vetoed: true } : each)),
+      );
+      await waitFor(() => expect(inviteListCalls()).toBe(2));
+      const confirm = await row.findByRole('button', { name: 'Restore points' });
+      await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(true));
+      fireEvent.click(confirm);
+      expect(request).not.toHaveBeenCalledWith(SET_REFERRAL_INVITE_POINTS, expect.anything());
+    });
+
+    it('disables the month veto once a refetch shows every invite of the month vetoed', async () => {
+      await openInviter();
+      await screen.findByText('Account ID · march-deal');
+      const march = month('March 2026');
+      fireEvent.click(march.getByRole('button', { name: 'Veto this month' }));
+      fireEvent.change(march.getByLabelText(/Internal reason/), { target: { value: 'sybil farm' } });
+
+      await refetchWith(INVITES.map((each) => (each.cohortMonth === '2026-03' ? { ...each, vetoed: true } : each)));
+      await waitFor(() => expect(inviteListCalls()).toBe(2));
+      const confirm = march.getByRole('button', { name: 'Veto this month' });
+      await waitFor(() => expect((confirm as HTMLButtonElement).disabled).toBe(true));
+      fireEvent.click(confirm);
+      expect(request).not.toHaveBeenCalledWith(SET_REFERRAL_COHORT_POINTS, expect.anything());
+    });
+  });
+
+  it('says the change was not confirmed when the server changed nothing, and reloads the list', async () => {
+    invitePointsResult = false;
+    await openInviter();
+    await screen.findByText('Account ID · march-deal');
+    const row = rowOf(month('March 2026'), 'march-deal');
+    fireEvent.click(row.getByRole('button', { name: 'Veto points' }));
+    fireEvent.change(row.getByLabelText(/Internal reason/), { target: { value: 'farmed signup' } });
+    fireEvent.click(row.getByRole('button', { name: 'Veto points' }));
+    expect(
+      await row.findByText('Couldn’t confirm this change. Refresh and check the latest status before trying again.'),
+    ).toBeTruthy();
+    await waitFor(() => expect(inviteListCalls()).toBe(2));
+  });
+
+  describe('with the browser east of UTC', () => {
+    const zone = process.env.TZ;
+    beforeEach(() => {
+      process.env.TZ = 'Australia/Sydney';
+    });
+    afterEach(() => {
+      process.env.TZ = zone;
+    });
+
+    it('shows the signup date in UTC, matching the month the invite is listed under', async () => {
+      invites = [invite({ referredUserId: 'march-late', signedUpAt: '2026-03-31T20:00:00Z' })];
+      await openInviter();
+      await screen.findByText('Account ID · march-late');
+      const row = rowOf(month('March 2026'), 'march-late');
+      expect(row.getByText(/^Joined Mar 31, 2026 · /)).toBeTruthy();
+    });
+  });
+
+  describe('a month invites can still join', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('warns that a month veto misses later invites, and offers both month actions when some are vetoed', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-04-20T12:00:00Z'));
+      invites = [
+        invite({ referredUserId: 'april-one', signedUpAt: '2026-04-02T09:00:00Z', cohortMonth: '2026-04' }),
+        invite({
+          referredUserId: 'april-two',
+          signedUpAt: '2026-04-05T09:00:00Z',
+          cohortMonth: '2026-04',
+          vetoed: true,
+          livePoints: 0,
+        }),
+        invite({ referredUserId: 'march-one' }),
+      ];
+      await openInviter();
+      await screen.findByText('Account ID · april-one');
+      const april = month('April 2026');
+      expect(april.getByRole('button', { name: 'Restore this month' })).toBeTruthy();
+      fireEvent.click(april.getByRole('button', { name: 'Veto this month' }));
+      expect(
+        april.getByText(
+          'Applies to every invite this account made in April 2026 (UTC). This month is still open. Invites added to April 2026 after this veto are not covered and take the freed top positions.',
+        ),
+      ).toBeTruthy();
+
+      const march = month('March 2026');
+      fireEvent.click(march.getByRole('button', { name: 'Veto this month' }));
+      expect(march.getByText('Applies to every invite this account made in March 2026 (UTC).')).toBeTruthy();
+    });
   });
 });

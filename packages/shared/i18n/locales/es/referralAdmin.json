@@ -124,6 +124,7 @@
     "vetoMonth": "Vetar este mes",
     "restoreMonth": "Restaurar este mes",
     "monthHint": "Se aplica a todas las invitaciones de esta cuenta en {{month}} (UTC).",
+    "monthOpenHint": "Este mes sigue abierto. Las invitaciones que se sumen a {{month}} después de este veto no quedan incluidas y ocupan los primeros puestos liberados.",
     "monthChanged": "Invitaciones cambiadas: {{count}}",
     "veto": "Vetar puntos",
     "restore": "Restaurar puntos",

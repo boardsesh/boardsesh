@@ -124,6 +124,7 @@
     "vetoMonth": "Bloquer ce mois",
     "restoreMonth": "Rétablir ce mois",
     "monthHint": "S’applique à chaque parrainage de ce compte en {{month}} (UTC).",
+    "monthOpenHint": "Ce mois est encore ouvert. Les parrainages ajoutés en {{month}} après ce blocage ne sont pas couverts et prennent les premières places libérées.",
     "monthChanged": "Parrainages modifiés : {{count}}",
     "veto": "Bloquer les points",
     "restore": "Rétablir les points",

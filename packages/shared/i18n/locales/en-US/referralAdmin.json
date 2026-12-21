@@ -124,6 +124,7 @@
     "vetoMonth": "Veto this month",
     "restoreMonth": "Restore this month",
     "monthHint": "Applies to every invite this account made in {{month}} (UTC).",
+    "monthOpenHint": "This month is still open. Invites added to {{month}} after this veto are not covered and take the freed top positions.",
     "monthChanged": "Invites changed: {{count}}",
     "veto": "Veto points",
     "restore": "Restore points",

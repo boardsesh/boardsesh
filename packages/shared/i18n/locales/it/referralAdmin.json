@@ -124,6 +124,7 @@
     "vetoMonth": "Blocca questo mese",
     "restoreMonth": "Ripristina questo mese",
     "monthHint": "Vale per ogni invito di questo account in {{month}} (UTC).",
+    "monthOpenHint": "Questo mese è ancora aperto. Gli inviti aggiunti in {{month}} dopo questo blocco non sono inclusi e prendono i primi posti liberati.",
     "monthChanged": "Inviti modificati: {{count}}",
     "veto": "Blocca i punti",
     "restore": "Ripristina i punti",

@@ -124,6 +124,7 @@
     "vetoMonth": "撤回本月积分",
     "restoreMonth": "恢复本月积分",
     "monthHint": "适用于此账号在 {{month}}（UTC）发出的所有邀请。",
+    "monthOpenHint": "本月尚未结束。此后在 {{month}} 新增的邀请不受此操作影响，并会占据空出的靠前名次。",
     "monthChanged": "已更改的邀请：{{count}}",
     "veto": "撤回积分",
     "restore": "恢复积分",
