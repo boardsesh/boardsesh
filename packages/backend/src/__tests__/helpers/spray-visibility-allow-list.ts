@@ -147,6 +147,10 @@ export const NOT_APPLICABLE: Record<string, string> = {
   'Query.gymKiosks': 'kiosk configuration, and the seed creates none',
   'Query.gymGradeCollectionOptions':
     'staff LED playlist picker. selectorBoard rejects spray before the playlist lookup, and the response contains only collection UUIDs and names. gym-grade-comparison.test.ts proves the owner can find a compatible private Kilter collection.',
+  'Query.gymPicks':
+    'gym picks. setGymPicks ties a list only to a board selectableGymBoard accepts, which rejects spray, so a wall never carries a pick; the answer is board and playlist rows, never a climb. gym-picks.test.ts pins the read rules.',
+  'Query.gymPickOptions':
+    'staff picker for gym picks. selectableGymBoard rejects spray before the playlist lookup, and it lists only lists public to a signed-out climber, never a climb.',
   'Query.holdOutlines': 'community-admin only, and it reads the hold catalogue rather than climbs',
 
   // --- moderation queue -------------------------------------------------------

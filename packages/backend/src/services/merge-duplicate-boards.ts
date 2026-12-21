@@ -18,6 +18,7 @@ import { requireAdmin } from '../graphql/resolvers/social/roles';
 import { applyRateLimit } from '../graphql/resolvers/shared/helpers';
 import { resolveReportsForMergedBoard } from '../graphql/resolvers/social/directory-reports';
 import { recordBoardModerationEvent } from '../graphql/resolvers/social/board-moderation-events';
+import { moveGymPicksToMergedBoard } from '../graphql/resolvers/social/gym-picks-board-merge';
 import { republishBoardQueuePreviewsForSession, republishBoardQueuePreviewForBoard } from './board-queue-preview';
 import { notifyResourcePrivacyChanged } from './board-session-privacy';
 import { boardRepairStateHash, permitsPublicRepair } from './board-repair-state';
@@ -355,12 +356,11 @@ export async function mergeDuplicateBoards(input: MergeDuplicateBoardsInput, con
               set: { playlistId: selections[0] },
             });
         }
-        await transaction.delete(tables.gymBoardGradeCollections).where(
-          inArray(
-            tables.gymBoardGradeCollections.boardId,
-            boards.filter((board) => duplicateSet.has(board.uuid)).map((board) => board.id),
-          ),
-        );
+        const duplicateIds = boards.filter((board) => duplicateSet.has(board.uuid)).map((board) => board.id);
+        await transaction
+          .delete(tables.gymBoardGradeCollections)
+          .where(inArray(tables.gymBoardGradeCollections.boardId, duplicateIds));
+        await moveGymPicksToMergedBoard(transaction, gym.id, duplicateIds, canonical.id);
         for (const { kiosk, layout } of kioskUpdates) {
           await transaction
             .update(tables.gymKiosks)

@@ -26,6 +26,8 @@ The seventh, `year-recap-push`, is the switch for the once-a-year "Your {year} o
 
 `logbook-import-onboarding` is read per person, not per service: the backend asks PostHog for the climber's `users.id` (`createPersonServerFlag`, as `cnc-packs` does) before it queues a logbook arrival push, `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed. The app gates the screens with the same key; the backend leaves the offer, status and arrival reads ungated so a tester's in-app override works. Target it by `distinct_id` only. See [logbook-import-onboarding.md](../product/logbook-import-onboarding.md#the-flag).
 
+`gym-picks` is read per person too: before `gymPickOptions` and `setGymPicks` the backend asks PostHog for the staffer's `users.id` (`packages/backend/src/services/gym-picks-flag.ts`), `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed with `GYM_PICKS_CLOSED`. Reading a gym's picks (`gymPicks`) is never gated, so a gym keeps its picks while the flag is off. Target it by `distinct_id` only. See [gym-picks.md](../product/gym-picks.md#the-flag).
+
 ## Gym management is enabled by default
 
 The former `gym-kiosk` rollout flag has been retired from www. Gym editors see
