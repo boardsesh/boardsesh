@@ -2,92 +2,25 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { rowsFromResult } from '@boardsesh/db/client';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { gymPicksMutations, gymPicksQueries } from '../graphql/resolvers/social/gym-picks';
 import { moveGymPicksToMergedBoard } from '../graphql/resolvers/social/gym-picks-board-merge';
 import { resetGymPicksFlagForTests } from '../services/gym-picks-flag';
-
-const OWNER = 'gym-picks-owner';
-const AUTHOR = 'gym-picks-author';
-const STRANGER = 'gym-picks-stranger';
-const EDITOR = 'gym-picks-editor';
-const ctx = (userId: string | null = OWNER): ConnectionContext =>
-  (userId
-    ? { isAuthenticated: true, userId, connectionId: randomUUID() }
-    : { isAuthenticated: false, connectionId: randomUUID() }) as ConnectionContext;
-
-type Picked = { position: number; fitCount: number; angle: number | null; isVisibleToClimbers: boolean };
-type PickAnswer = Picked & { board: { uuid: string }; playlist: { uuid: string; name: string; climbCount: number } };
-
-async function gym() {
-  for (const user of [OWNER, AUTHOR, STRANGER, EDITOR]) {
-    await db.execute(sql`INSERT INTO users (id, email, name) VALUES (${user}, ${user + '@test.invalid'}, ${user})
-      ON CONFLICT (id) DO NOTHING`);
-  }
-  const uuid = randomUUID();
-  const [created] = rowsFromResult<{ id: string }>(
-    await db.execute(sql`
-    INSERT INTO gyms (uuid, name, slug, owner_id) VALUES (${uuid}, 'Picks gym', ${uuid}, ${OWNER}) RETURNING id`),
-  );
-  return { id: Number(created.id), uuid };
-}
-
-async function board(gymId: number, { type = 'kilter', layout = 1, angle = 40, adjustable = false } = {}) {
-  const uuid = randomUUID();
-  const [created] = rowsFromResult<{ id: string }>(
-    await db.execute(sql`
-    INSERT INTO user_boards (uuid, slug, owner_id, board_type, layout_id, size_id, set_ids, name, gym_id,
-      is_public, angle, is_angle_adjustable)
-    VALUES (${uuid}, ${uuid}, ${OWNER}, ${type}, ${layout}, ${type === 'spray' ? layout : 8},
-      '1,2', 'Picks board', ${gymId}, true, ${angle}, ${adjustable}) RETURNING id`),
-  );
-  return { id: Number(created.id), uuid };
-}
-
-async function climb(layout = 1, sizes = [8]) {
-  const uuid = randomUUID();
-  await db.execute(sql`
-    INSERT INTO board_climbs (uuid, board_type, layout_id, frames, is_listed, is_draft, compatible_size_ids, required_set_ids)
-    VALUES (${uuid}, 'kilter', ${layout}, 'p1r1', true, false, ${sql.raw(`ARRAY[${sizes.join(',')}]::int[]`)}, ARRAY[1])
-  `);
-  return uuid;
-}
-
-async function playlist(
-  climbs: { uuid: string; angle?: number }[],
-  { owner = AUTHOR, isPublic = true, layout = 1 as number | null, name = 'Intro list' } = {},
-) {
-  const uuid = randomUUID();
-  const [created] = rowsFromResult<{ id: string }>(
-    await db.execute(sql`
-    INSERT INTO playlists (uuid, name, board_type, layout_id, is_public)
-    VALUES (${uuid}, ${name}, 'kilter', ${layout}, ${isPublic}) RETURNING id
-  `),
-  );
-  await db.execute(sql`INSERT INTO playlist_ownership (playlist_id, user_id) VALUES (${created.id}, ${owner})`);
-  for (const entry of climbs) {
-    await db.execute(sql`INSERT INTO playlist_climbs (playlist_id, climb_uuid, angle)
-      VALUES (${created.id}, ${entry.uuid}, ${entry.angle ?? 40})`);
-  }
-  return { id: created.id, uuid };
-}
-
-/** A gym with one 40° Kilter board and a public list of two climbs that light on it. */
-async function world() {
-  const home = await gym();
-  const wall = await board(home.id);
-  const list = await playlist([{ uuid: await climb() }, { uuid: await climb() }]);
-  return { home, wall, list };
-}
-
-const save = (gymUuid: string, picks: { boardUuid: string; playlistUuid: string }[], userId: string = OWNER) =>
-  gymPicksMutations.setGymPicks(null, { input: { gymUuid, picks } }, ctx(userId)) as Promise<PickAnswer[]>;
-const read = (gymUuid: string, userId: string | null = STRANGER) =>
-  gymPicksQueries.gymPicks(null, { gymUuid }, ctx(userId)) as Promise<PickAnswer[]>;
-const options = (gymUuid: string, boardUuid: string, search?: string) =>
-  gymPicksQueries.gymPickOptions(null, { input: { gymUuid, boardUuid, search } }, ctx());
-const code = (code: string) => expect.objectContaining({ extensions: expect.objectContaining({ code }) });
+import {
+  board,
+  climb,
+  code,
+  ctx,
+  EDITOR,
+  gym,
+  OWNER,
+  options,
+  playlist,
+  read,
+  save,
+  STRANGER,
+  world,
+} from './helpers/gym-picks-world';
 
 beforeEach(() => {
   resetGymPicksFlagForTests();
@@ -163,7 +96,7 @@ describe('gym picks', () => {
     expect(await read(home.uuid)).toHaveLength(1);
   });
 
-  it('serializes concurrent saves: one whole list wins, never a mix over the caps', async () => {
+  it('serializes concurrent saves: one whole list wins, never a mix of both', async () => {
     const home = await gym();
     const walls = await Promise.all([0, 1, 2, 3, 4, 5].map(() => board(home.id)));
     const lists = await Promise.all([0, 1, 2, 3, 4, 5].map(async () => playlist([{ uuid: await climb() }])));
@@ -237,17 +170,17 @@ describe('gym picks', () => {
     ]);
   });
 
-  it('caps picks at 2 per board and 6 per gym, and refuses the same list twice on one board', async () => {
+  it('takes any number of picks up to 50 per gym, and refuses the same list twice on one board', async () => {
     const home = await gym();
-    const walls = await Promise.all([0, 1, 2, 3].map(() => board(home.id)));
-    const lists = await Promise.all([0, 1, 2, 3, 4, 5, 6].map(async () => playlist([{ uuid: await climb() }])));
-    const crowded = lists.slice(0, 3).map((list) => ({ boardUuid: walls[0].uuid, playlistUuid: list.uuid }));
-    await expect(save(home.uuid, crowded)).rejects.toEqual(code('GYM_PICKS_LIMIT'));
-    const seven = lists.map((list, index) => ({ boardUuid: walls[index % 4].uuid, playlistUuid: list.uuid }));
-    await expect(save(home.uuid, seven)).rejects.toEqual(code('GYM_PICKS_LIMIT'));
-    const twice = [crowded[0], crowded[0]];
-    await expect(save(home.uuid, twice)).rejects.toEqual(code('BAD_USER_INPUT'));
-    expect(await save(home.uuid, seven.slice(0, 6))).toHaveLength(6);
+    const walls = await Promise.all([0, 1].map(() => board(home.id)));
+    const lists = await Promise.all(Array.from({ length: 26 }, async () => playlist([{ uuid: await climb() }])));
+    const onBoth = walls.flatMap((wall) => lists.map((list) => ({ boardUuid: wall.uuid, playlistUuid: list.uuid })));
+    // Seven on one board was over the old caps (2 per board, 6 per gym); there are none now.
+    expect(await save(home.uuid, onBoth.slice(0, 7))).toHaveLength(7);
+    expect(await save(home.uuid, onBoth.slice(0, 50))).toHaveLength(50);
+    expect(await read(home.uuid)).toHaveLength(50);
+    await expect(save(home.uuid, onBoth.slice(0, 51))).rejects.toEqual(code('GYM_PICKS_LIMIT'));
+    await expect(save(home.uuid, [onBoth[0], onBoth[0]])).rejects.toEqual(code('BAD_USER_INPUT'));
   });
 
   it('refuses a spray wall and a board at another gym', async () => {

@@ -28,9 +28,8 @@ import { requireReportingUser, type GymReportingTransaction } from './gym-report
 import { lockGymSettings } from './gym-reporting-settings';
 import { requireGymEditAccess, resolveCanonicalGymByUuid, userCanEditGym } from './gyms';
 
-/** Caps from docs/product/gym-picks.md#rules. */
-export const GYM_PICKS_PER_GYM = 6;
-export const GYM_PICKS_PER_BOARD = 2;
+/** Abuse guard from docs/product/gym-picks.md#rules: a gym may pick any number of lists up to this. */
+export const GYM_PICKS_MAX = 50;
 const OPTIONS_PAGE = 20;
 
 const uuid = z.string().uuid();
@@ -45,7 +44,8 @@ const optionsInput = z.object({
 });
 const saveInput = z.object({
   gymUuid: uuid,
-  picks: z.array(z.object({ boardUuid: uuid, playlistUuid: z.string().trim().min(1).max(128) })).max(50),
+  // Payload bound only; assertCaps answers GYM_PICKS_LIMIT past GYM_PICKS_MAX.
+  picks: z.array(z.object({ boardUuid: uuid, playlistUuid: z.string().trim().min(1).max(128) })).max(GYM_PICKS_MAX * 4),
 });
 
 const pickError = (message: string, code: string, extensions: Record<string, string> = {}) =>
@@ -73,7 +73,9 @@ async function setTimeouts(tx: GymReportingTransaction): Promise<void> {
 }
 
 function assertCaps(picks: { boardUuid: string; playlistUuid: string }[]): void {
-  const perBoard = new Map<string, number>();
+  if (picks.length > GYM_PICKS_MAX) {
+    throw pickError(`A gym can pick up to ${GYM_PICKS_MAX} lists.`, 'GYM_PICKS_LIMIT');
+  }
   const pairs = new Set<string>();
   for (const { boardUuid, playlistUuid } of picks) {
     const pair = `${boardUuid}:${playlistUuid}`;
@@ -81,15 +83,6 @@ function assertCaps(picks: { boardUuid: string; playlistUuid: string }[]): void 
       throw pickError('That list is already picked for this board.', 'BAD_USER_INPUT', { boardUuid, playlistUuid });
     }
     pairs.add(pair);
-    perBoard.set(boardUuid, (perBoard.get(boardUuid) ?? 0) + 1);
-  }
-  const crowded = [...perBoard].find(([, count]) => count > GYM_PICKS_PER_BOARD);
-  if (picks.length > GYM_PICKS_PER_GYM || crowded) {
-    throw pickError(
-      `Pick up to ${GYM_PICKS_PER_GYM} lists, at most ${GYM_PICKS_PER_BOARD} per board.`,
-      'GYM_PICKS_LIMIT',
-      crowded ? { boardUuid: crowded[0] } : {},
-    );
   }
 }
 

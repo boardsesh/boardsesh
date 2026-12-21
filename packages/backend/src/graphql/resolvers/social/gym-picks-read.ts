@@ -14,6 +14,7 @@ import {
   type GradeCollectionHeader,
   type InventoryBoardRow,
 } from './gym-inventory';
+import { readFamiliarBoardTypes } from './gym-picks-newcomer';
 import type { GymReportingTransaction } from './gym-reporting';
 
 /** The board columns the fit check reads. */
@@ -140,7 +141,8 @@ function visibleToClimbersSql(): SQL<boolean> {
  * A gym's picks as this viewer sees them (docs/product/gym-picks.md#who-sees-what).
  * Every row needs a live board still on this gym that the viewer may see there,
  * and a list the viewer may see. Staff (`canEdit`) also get rows hidden from
- * climbers; climbers get neither those nor a pick none of whose climbs light.
+ * climbers and rows meant for climbers newer than them (`shownToViewer` false);
+ * climbers get none of those, nor a pick none of whose climbs light.
  */
 export async function readGymPicks(gymId: number, viewerId: string | null, canEdit: boolean) {
   const joins = viewerPlaylistJoins(viewerId);
@@ -172,19 +174,28 @@ export async function readGymPicks(gymId: number, viewerId: string | null, canEd
   if (rows.length === 0) {
     return [];
   }
-  const fits = await db.transaction(
+  const { fits, familiar } = await db.transaction(
     async (tx) => {
       await tx.execute(sql`SET LOCAL statement_timeout = '2000ms'`);
-      return readFits(
-        tx,
-        rows.map(({ board, playlist }) => ({ board: pickBoard(board), playlistId: playlist.id.toString() })),
-      );
+      return {
+        fits: await readFits(
+          tx,
+          rows.map(({ board, playlist }) => ({ board: pickBoard(board), playlistId: playlist.id.toString() })),
+        ),
+        // Signed out reads as new to every board.
+        familiar: viewerId
+          ? await readFamiliarBoardTypes(tx, viewerId, [...new Set(rows.map(({ board }) => board.boardType))])
+          : new Set<string>(),
+      };
     },
     { accessMode: 'read only' },
   );
-  const shown = rows.filter(
-    ({ board, playlist }) => canEdit || (fits.get(fitKey(board.id, playlist.id))?.fitCount ?? 0) > 0,
-  );
+  const shown = rows
+    .map((row) => ({ ...row, shownToViewer: !familiar.has(row.board.boardType) }))
+    .filter(
+      ({ board, playlist, shownToViewer }) =>
+        canEdit || (shownToViewer && (fits.get(fitKey(board.id, playlist.id))?.fitCount ?? 0) > 0),
+    );
   const [boards, playlists] = await Promise.all([
     enrichBoards(
       shown.map(({ board }) => ({ board })),
@@ -197,13 +208,13 @@ export async function readGymPicks(gymId: number, viewerId: string | null, canEd
   ]);
   const boardsByUuid = new Map(boards.map((board) => [board.uuid, board]));
   return shown
-    .flatMap(({ board, isVisibleToClimbers }, index) => {
+    .flatMap(({ board, isVisibleToClimbers, shownToViewer }, index) => {
       const enriched = boardsByUuid.get(board.uuid);
       if (!enriched) {
         return [];
       }
       const fit = fits.get(fitKey(board.id, playlists[index].id)) ?? { fitCount: 0, angle: null };
-      return [{ board: enriched, playlist: playlists[index], ...fit, isVisibleToClimbers }];
+      return [{ board: enriched, playlist: playlists[index], ...fit, isVisibleToClimbers, shownToViewer }];
     })
     .map((pick, position) => ({ position, ...pick }));
 }

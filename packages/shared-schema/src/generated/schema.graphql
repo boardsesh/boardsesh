@@ -15733,7 +15733,7 @@ extend type GroupedAscentFeedResult {
   sessions: [LogbookSession!]!
 }
 
-"One list a gym's staff picked, tied to the gym board a tap binds."
+"One list a gym's staff picked for climbers new to its boards, tied to the gym board a tap binds."
 type GymPick {
   "0-based place in the gym's order, counted over the picks this viewer receives."
   position: Int!
@@ -15750,6 +15750,13 @@ type GymPick {
   show them as "Private now".
   """
   isVisibleToClimbers: Boolean!
+  """
+  Whether this viewer is new enough to the pick's board type to get it: true
+  signed out, and for a climber with ticks on that board type on fewer than 3
+  days. Climbers only ever receive picks where this is true; staff get every
+  pick with their own value, to mark "Only climbers new to this board see this".
+  """
+  shownToViewer: Boolean!
 }
 
 "A public list staff could pick for one board, with how much of it fits."
@@ -15790,9 +15797,9 @@ input SetGymPicksInput {
 extend type Query {
   """
   A gym's picks in order. Open to everyone, signed out included. Climbers get
-  only picks whose board they can see at the gym and whose list is public and
-  visible to them. Staff also get picks hidden from climbers. Empty for a
-  missing gym or one the viewer cannot see.
+  only picks whose board they can see at the gym, whose list is public and
+  visible to them, and that are meant for them (shownToViewer). Staff also get
+  the others. Empty for a missing gym or one the viewer cannot see.
   """
   gymPicks(gymUuid: ID!): [GymPick!]!
   """
@@ -15805,8 +15812,8 @@ extend type Query {
 extend type Mutation {
   """
   Replace a gym's picks with this ordered list and return them as staff see
-  them. Staff only, behind the gym-picks flag. At most 2 per board and 6 per
-  gym. A newly added list must be public to a signed-out climber, match the
+  them. Staff only, behind the gym-picks flag. At most 50 per gym. A newly
+  added list must be public to a signed-out climber, match the
   board, and have at least one climb that lights on it; a list already picked
   stays even if it is private now.
   """

@@ -5275,7 +5275,7 @@ export type GymOwnershipUserSummary = {
   userId: Scalars['ID']['output'];
 };
 
-/** One list a gym's staff picked, tied to the gym board a tap binds. */
+/** One list a gym's staff picked for climbers new to its boards, tied to the gym board a tap binds. */
 export type GymPick = {
   __typename?: 'GymPick';
   /** The one angle the fitting climbs share. Null when they are at more than one angle, or none fit. */
@@ -5293,6 +5293,13 @@ export type GymPick = {
   playlist: Playlist;
   /** 0-based place in the gym's order, counted over the picks this viewer receives. */
   position: Scalars['Int']['output'];
+  /**
+   * Whether this viewer is new enough to the pick's board type to get it: true
+   * signed out, and for a climber with ticks on that board type on fewer than 3
+   * days. Climbers only ever receive picks where this is true; staff get every
+   * pick with their own value, to mark "Only climbers new to this board see this".
+   */
+  shownToViewer: Scalars['Boolean']['output'];
 };
 
 export type GymPickInput = {
@@ -6931,8 +6938,8 @@ export type Mutation = {
   setGymGradeCollection: Scalars['Boolean']['output'];
   /**
    * Replace a gym's picks with this ordered list and return them as staff see
-   * them. Staff only, behind the gym-picks flag. At most 2 per board and 6 per
-   * gym. A newly added list must be public to a signed-out climber, match the
+   * them. Staff only, behind the gym-picks flag. At most 50 per gym. A newly
+   * added list must be public to a signed-out climber, match the
    * board, and have at least one climb that lights on it; a list already picked
    * stays even if it is private now.
    */
@@ -10609,9 +10616,9 @@ export type Query = {
   gymPickOptions: GymPickOptionPage;
   /**
    * A gym's picks in order. Open to everyone, signed out included. Climbers get
-   * only picks whose board they can see at the gym and whose list is public and
-   * visible to them. Staff also get picks hidden from climbers. Empty for a
-   * missing gym or one the viewer cannot see.
+   * only picks whose board they can see at the gym, whose list is public and
+   * visible to them, and that are meant for them (shownToViewer). Staff also get
+   * the others. Empty for a missing gym or one the viewer cannot see.
    */
   gymPicks: Array<GymPick>;
   /**
@@ -21125,6 +21132,7 @@ export type GymPickResolvers<
   isVisibleToClimbers?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   playlist?: Resolver<ResolversTypes['Playlist'], ParentType, ContextType>;
   position?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  shownToViewer?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
