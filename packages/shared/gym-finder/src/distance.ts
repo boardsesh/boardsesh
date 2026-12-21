@@ -63,10 +63,17 @@ const SMALLEST_IMPERIAL_STEP_MILES = 0.1;
 /** At or above this many km / mi, whole numbers; below it, one decimal. */
 const WHOLE_UNITS_FROM = 10;
 
-/** Regions that give road distances in miles (expo-localization `regionCode`, web locale region). */
+/** Regions that give road distances in miles (expo-localization `regionCode`, a locale's region subtag). */
 const MILES_REGIONS = new Set(['us', 'gb', 'lr', 'mm']);
-/** expo-localization `measurementSystem` values that mean miles. */
-const MILES_MEASUREMENT_SYSTEMS = new Set(['us', 'uk', 'imperial']);
+/** expo-localization `measurementSystem` values, and BCP 47 `-u-ms-` values, by the units they mean. */
+const UNITS_BY_MEASUREMENT_SYSTEM: ReadonlyMap<string, DistanceUnits> = new Map([
+  ['metric', 'metric'],
+  ['us', 'imperial'],
+  ['uk', 'imperial'],
+  ['imperial', 'imperial'],
+  ['ussystem', 'imperial'],
+  ['uksystem', 'imperial'],
+]);
 
 const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
 
@@ -81,20 +88,56 @@ export function haversineMeters(from: LatLng, to: LatLng): number {
 }
 
 /**
- * Miles or kilometres. Accepts an expo-localization `measurementSystem`
- * (`metric` | `us` | `uk`), a region code (`US`, `GB`) or a BCP 47 tag
- * (`en-US`, `zh-Hans-CN`, `en_GB`). Anything unknown is metric.
+ * Where the reader's units come from. Separate fields, because one string
+ * would collide: `uk` is a measurement system (miles) and also the language
+ * tag for Ukrainian (kilometres).
  */
-export function unitsFor(measurementSystemOrRegion: string | null | undefined): DistanceUnits {
-  const normalized = measurementSystemOrRegion?.trim().toLowerCase() ?? '';
-  if (!normalized) {
-    return 'metric';
+export interface UnitsSource {
+  /** expo-localization `measurementSystem`: `metric`, `us` or `uk`. Wins when set. */
+  measurementSystem?: string | null;
+  /** A bare region code, e.g. expo-localization `regionCode` (`US`, `GB`). */
+  regionCode?: string | null;
+  /**
+   * A BCP 47 tag (`en-US`, `zh-Hans-CN`, `en_GB`, `en-US-u-ms-metric`). Only its
+   * `-u-ms-` keyword and its region subtag count; a bare language (`uk`, `my`)
+   * says nothing about units.
+   */
+  localeTag?: string | null;
+}
+
+/** The region subtag and `-u-ms-` value of a BCP 47 tag, lower case. */
+function parseLocaleTag(tag: string): { region: string | null; measurementSystem: string | null } {
+  const subtags = tag.trim().toLowerCase().split(/[-_]/).filter(Boolean);
+  let region: string | null = null;
+  let measurementSystem: string | null = null;
+  let singleton: string | null = null;
+  for (let index = 1; index < subtags.length; index += 1) {
+    const subtag = subtags[index];
+    if (subtag.length === 1) {
+      singleton = subtag;
+    } else if (singleton === null && region === null && /^([a-z]{2}|\d{3})$/.test(subtag)) {
+      region = subtag;
+    } else if (singleton === 'u' && subtag === 'ms') {
+      measurementSystem = subtags[index + 1] ?? null;
+    }
   }
-  if (MILES_MEASUREMENT_SYSTEMS.has(normalized) || MILES_REGIONS.has(normalized)) {
-    return 'imperial';
+  return { region, measurementSystem };
+}
+
+/**
+ * Miles or kilometres. Order: the device's measurement system, the locale's
+ * `-u-ms-` keyword, the region code, the locale's region. Anything unknown is
+ * metric. Miles for US, GB, LR and MM.
+ */
+export function unitsFor({ measurementSystem, regionCode, localeTag }: UnitsSource): DistanceUnits {
+  const parsedTag = localeTag ? parseLocaleTag(localeTag) : null;
+  for (const system of [measurementSystem?.trim().toLowerCase(), parsedTag?.measurementSystem]) {
+    const units = system ? UNITS_BY_MEASUREMENT_SYSTEM.get(system) : undefined;
+    if (units) {
+      return units;
+    }
   }
-  const subtags = normalized.split(/[-_]/).slice(1);
-  const region = subtags.find((subtag) => /^[a-z]{2}$/.test(subtag));
+  const region = regionCode?.trim().toLowerCase() || parsedTag?.region;
   return region && MILES_REGIONS.has(region) ? 'imperial' : 'metric';
 }
 
