@@ -337,8 +337,12 @@ patch in `packages/web/patches`: their fallback ref type must not use the mobile
 ambient React namespace. The compiler regression exercises both declaration
 variants against that mixed context before and after the import.
 
-`with-react-native-source-builds` forces React Native source builds on iOS so the
-scheduler lifetime fix in `patches/react-native@0.88.2.patch` actually compiles.
+`with-react-native-source-builds` forces React Native source builds on iOS so
+`patches/react-native@0.88.2.patch` takes effect. During a restart, React Native
+can return nil for `BlobModule`. Both text and data URL reads reject their
+promise if the module queue is unavailable (#8885). Keep this guard until
+upstream handles both cases before calling `dispatch_async`.
+
 React Native 0.88 removed the runtime flag used by our previous workaround for
 #5293 without retaining its delegate invalidation. The compile gate checks the
 source patch and rejects archives linked against prebuilt React. Expect a slower

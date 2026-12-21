@@ -113,3 +113,33 @@ diff --git a/ReactCommon/react/utils/SimpleThreadSafeCache.h b/ReactCommon/react
 +    // Copy while locked so a concurrent eviction cannot invalidate an iterator.
 +    return it->second->second;
    }
+diff --git a/Libraries/Blob/RCTFileReaderModule.mm b/Libraries/Blob/RCTFileReaderModule.mm
+--- a/Libraries/Blob/RCTFileReaderModule.mm
++++ b/Libraries/Blob/RCTFileReaderModule.mm
+@@ -18,4 +18,15 @@
+ @interface RCTFileReaderModule () <NativeFileReaderModuleSpec>
+ @end
+-
++
++// Boardsesh #8885: the module registry returns nil while React Native restarts.
++static void RCTDispatchBlobRead(RCTBlobManager *blobManager, RCTPromiseRejectBlock reject, dispatch_block_t read)
++{
++  dispatch_queue_t queue = blobManager.methodQueue;
++  if (queue == nil) {
++    reject(RCTErrorUnspecified, @"BlobModule is unavailable for this file read", nil);
++    return;
++  }
++  dispatch_async(queue, read);
++}
++
+ @implementation RCTFileReaderModule
+@@ -32,3 +43,3 @@
+   RCTBlobManager *blobManager = [_moduleRegistry moduleForName:"BlobModule"];
+-  dispatch_async(blobManager.methodQueue, ^{
++  RCTDispatchBlobRead(blobManager, reject, ^{
+     NSData *data = [blobManager resolve:blob];
+@@ -62,3 +73,3 @@
+   RCTBlobManager *blobManager = [_moduleRegistry moduleForName:"BlobModule"];
+-  dispatch_async(blobManager.methodQueue, ^{
++  RCTDispatchBlobRead(blobManager, reject, ^{
+     NSData *data = [blobManager resolve:blob];
