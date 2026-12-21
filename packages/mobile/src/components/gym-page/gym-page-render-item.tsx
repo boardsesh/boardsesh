@@ -3,6 +3,7 @@ import type { Gym } from '@boardsesh/shared-schema';
 import type { DiscoveryBoardItem } from '../board-discovery/BoardDiscoveryCardView';
 import type { GymPageItem, GymPageViewModel } from './gym-page-view-model';
 import { GymBoardRow } from './GymBoardRow';
+import { GymPagePicksSection, type GymPagePicksProps } from './GymPagePicks';
 import {
   GymBoardsEmpty,
   GymBoardsError,
@@ -28,6 +29,8 @@ interface GymPageRenderItemInputs {
   actions: GymPageActions;
   boardMenu: GymBoardRowProps['menu'];
   onPressBoard: GymBoardRowProps['onPress'];
+  /** "New here?" (`useGymPagePicks`). */
+  picks: GymPagePicksProps;
 }
 
 /** The gym page's list row renderer: one section component per item kind. */
@@ -38,12 +41,15 @@ export function useGymPageRenderItem({
   actions,
   boardMenu,
   onPressBoard,
+  picks,
 }: GymPageRenderItemInputs) {
   return useCallback(
     ({ item }: { item: GymPageListItem }) => {
       switch (item.kind) {
         case 'top':
           return <GymPageTopBlock gym={gym} model={model} canOpenAddress={canOpenAddress} actions={actions} />;
+        case 'gym-picks':
+          return <GymPagePicksSection section={item} {...picks} />;
         case 'start':
           return <GymStartHereSection rows={item.rows} actions={actions} />;
         case 'boardsHeader':
@@ -66,6 +72,6 @@ export function useGymPageRenderItem({
           return <GymReportSection actions={actions} />;
       }
     },
-    [gym, model, canOpenAddress, actions, boardMenu, onPressBoard],
+    [gym, model, canOpenAddress, actions, boardMenu, onPressBoard, picks],
   );
 }

@@ -69,7 +69,7 @@ async function postFirstPassword(page: Page, step: string, body: Record<string, 
 }
 
 const linkUrl = ({ token, operation }: FirstPasswordLink) =>
-  `${WWW_ORIGIN}/auth/confirm-first-password#${new URLSearchParams({ token, operation }).toString()}`;
+  `${WWW_ORIGIN}/api/links/auth/confirm-first-password#${new URLSearchParams({ token, operation }).toString()}`;
 
 test('first password on a bridged session: only the emailed link completes it, only in the session that asked', async ({
   context,

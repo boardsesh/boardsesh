@@ -1079,18 +1079,21 @@ vp run db:refresh-moonboard-wide-angle-estimates -- --publish
 
 Deploy the publication guard to the batch worker and the CLI before starting
 the opinion migration. The new opinion writers stay off while the schema and
-importers roll out. [Prepare the cutoff](climb-opinions.md#before-rollout)
-immediately before enabling `BOARDSESH_CLIMB_OPINIONS=write`. Preparation
-requires a successful publication by the guarded batch worker within 36 hours.
-A CLI run cannot supply this proof. Once history is loaded, switch every
-instance to `read`, drain legacy computations and rebuild public stats.
+importers roll out. [Hold publication](climb-opinions.md#live-cutover)
+before enabling `BOARDSESH_CLIMB_OPINIONS=write`. The hold requires a
+successful publication by the guarded batch worker within 36 hours.
+A CLI run cannot supply this proof. Keep saves and imports running. Seal the
+history cutoff only after all old writers and jobs finish. After both passes
+and the stats rehearsal, switch every instance to `read`, drain legacy
+computations and rebuild public stats.
 
 The proof only covers the worker that ran. During the hold, keep every worker
 on a guarded image and run manual refreshes only from guarded revisions.
 An earlier release cannot see the marker and would overwrite the baseline.
 
-The preparation command records the cutover in `board_shared_syncs` under
-`boardsesh / __local_climb_opinion_baseline__`. The existing rows in
+The hold creates a marker in `board_shared_syncs` under
+`boardsesh / __local_climb_opinion_baseline__`. Its timestamp stays null until
+the history cutoff is sealed. The existing rows in
 `board_climb_grades` retain their predictions, model and coefficient versions,
 and computation dates. Publication takes the same transaction lock as the
 cutover and checks again before writing. An overlapping old refresh either

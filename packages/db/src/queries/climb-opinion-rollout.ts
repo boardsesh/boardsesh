@@ -43,9 +43,25 @@ async function lockGradePublication(tx: Runner): Promise<void> {
  * The legacy job is the only producer we hold. Other models retain their rows.
  */
 export async function protectGradeBaseline(db: JobDatabase): Promise<void> {
+  await startBaseline(db, false);
+}
+
+/** Keep the legacy publisher fenced while old writers drain during a rolling deploy. */
+export async function holdGradePublication(db: JobDatabase): Promise<void> {
+  await startBaseline(db, true);
+}
+
+async function startBaseline(db: JobDatabase, rolling: boolean): Promise<void> {
   await db.transaction(async (tx) => {
     await lockGradePublication(tx);
-    if (await gradeBaselineProtected(tx)) {
+    const existing = await opinionBaseline(tx);
+    if (existing) {
+      if (rolling && existing.cutoff !== null) {
+        throw new RolloutError('History already has a cutoff. Do not restart the writer transition.');
+      }
+      if (rolling !== (existing.metadata?.awaitingWriters === true)) {
+        throw new RolloutError('A different preparation is in progress. Check the opinion rollout stage.');
+      }
       return;
     }
     const [proof] = await tx
@@ -59,30 +75,62 @@ export async function protectGradeBaseline(db: JobDatabase): Promise<void> {
       );
     if (!proof?.recent) {
       throw new RolloutError(
-        'Require a successful guarded grade publication by the batch worker within 36 hours before --prepare.',
+        'Require a successful guarded grade publication by the batch worker within 36 hours before freezing grades.',
       );
     }
     await tx
       .insert(boardSharedSyncs)
       .values({
         ...CLIMB_OPINION_BASELINE,
-        lastSynchronizedAt: utcNow,
+        lastSynchronizedAt: rolling ? null : utcNow,
+        metadata: rolling ? { awaitingWriters: true } : null,
       })
       .onConflictDoNothing();
   });
 }
 
-export async function gradeBaselineProtected(db: Runner): Promise<boolean> {
-  const markers = await db
-    .select({ tableName: boardSharedSyncs.tableName })
+const baselineKey = and(
+  eq(boardSharedSyncs.boardType, CLIMB_OPINION_BASELINE.boardType),
+  eq(boardSharedSyncs.tableName, CLIMB_OPINION_BASELINE.tableName),
+);
+
+export async function opinionBaseline(db: Runner) {
+  const [marker] = await db
+    .select({ cutoff: boardSharedSyncs.lastSynchronizedAt, metadata: boardSharedSyncs.metadata })
     .from(boardSharedSyncs)
-    .where(
-      and(
-        eq(boardSharedSyncs.boardType, CLIMB_OPINION_BASELINE.boardType),
-        eq(boardSharedSyncs.tableName, CLIMB_OPINION_BASELINE.tableName),
-      ),
-    );
-  return markers.length > 0;
+    .where(baselineKey);
+  return marker;
+}
+
+export async function gradeBaselineProtected(db: Runner): Promise<boolean> {
+  return Boolean(await opinionBaseline(db));
+}
+
+/** The operator has confirmed every live writer is recording opinions. */
+export async function sealOpinionHistory(db: JobDatabase): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockGradePublication(tx);
+    const marker = await opinionBaseline(tx);
+    if (!marker) {
+      throw new RolloutError('Hold grade publication before switching writers.');
+    }
+    if (marker.cutoff && marker.metadata?.liveCutover === true) {
+      return;
+    }
+    const state = marker.metadata;
+    if (
+      marker.cutoff !== null ||
+      state?.awaitingWriters !== true ||
+      'throughUser' in state ||
+      'historyLoaded' in state
+    ) {
+      throw new RolloutError('Cannot move a previous cutoff or seal partially processed history.');
+    }
+    await tx
+      .update(boardSharedSyncs)
+      .set({ lastSynchronizedAt: utcNow, metadata: { liveCutover: true } })
+      .where(baselineKey);
+  });
 }
 
 /** Serialize the last check with the cutover, inside the publication fence. */
