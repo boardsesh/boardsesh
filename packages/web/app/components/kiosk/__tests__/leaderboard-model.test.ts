@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { BoardLeaderboard, BoardLeaderboardEntry, BoardPresenceClimb } from '@boardsesh/shared-schema';
 import {
   buildSessionLeaderboardRows,
+  compLitClimbs,
   mergePeriodLeaderboards,
   mergeSettledPeriodLeaderboards,
 } from '../leaderboard-rail/leaderboard-model';
@@ -190,5 +191,48 @@ describe('mergeSettledPeriodLeaderboards', () => {
       fulfilled(makeLeaderboard('board-b', [makeEntry({ userId: 'user-1', totalSends: 3 })])),
     ]);
     expect(rows[0]).toMatchObject({ key: 'user:user-1', sendCount: 5, hardestGradeName: null });
+  });
+});
+
+describe('comp lit climbs', () => {
+  const compWindow = {
+    startMs: Date.parse('2026-07-15T18:00:00.000Z'),
+    endMs: Date.parse('2026-07-15T18:45:00.000Z'),
+  };
+
+  it('picks the climbs sent inside the comp window, ends included', () => {
+    const history = [
+      makeClimb({ climbUuid: 'before', sentAt: '2026-07-15T17:59:59.000Z' }),
+      makeClimb({ climbUuid: 'start', sentAt: '2026-07-15T18:00:00.000Z' }),
+      makeClimb({ climbUuid: 'end', sentAt: '2026-07-15T18:45:00.000Z' }),
+      makeClimb({ climbUuid: 'after', sentAt: '2026-07-15T18:50:00.000Z' }),
+      makeClimb({ climbUuid: 'bad', sentAt: 'not a date' }),
+    ];
+    expect(compLitClimbs(history, compWindow).map((climb) => climb.climbUuid)).toEqual(['start', 'end']);
+  });
+
+  it('keeps the comp lighting device off the session rail', () => {
+    const host = { sentByUserId: 'host', sentByDisplayName: 'Host' };
+    const history = [
+      makeClimb({ climbUuid: 'rung-1', sentAt: '2026-07-15T18:05:00.000Z', ...host }),
+      makeClimb({ climbUuid: 'rung-2', sentAt: '2026-07-15T18:20:00.000Z', ...host }),
+      makeClimb({ climbUuid: 'after-comp', sentAt: '2026-07-15T18:55:00.000Z', ...host }),
+      makeClimb({
+        climbUuid: 'climb-a',
+        sentAt: '2026-07-15T18:50:00.000Z',
+        sentByUserId: 'user-1',
+        sentByDisplayName: 'Ada',
+      }),
+    ];
+    const lit = new Set(compLitClimbs(history, compWindow));
+    const rows = buildSessionLeaderboardRows([history], {
+      windowMinutes: 180,
+      now: NOW,
+      excludeClimb: (climb) => lit.has(climb),
+    });
+    expect(rows.map((row) => [row.key, row.sendCount])).toEqual([
+      ['user:host', 1],
+      ['user:user-1', 1],
+    ]);
   });
 });

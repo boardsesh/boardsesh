@@ -39,6 +39,8 @@ export type KioskEditorState = {
   showInstallQr: boolean;
   /** Explicit appearance for this kiosk, independent of the editor's OS theme. */
   theme: KioskTheme;
+  /** Keeps this TV on its normal layout during gym comps. No editor control yet; carried so a save keeps it. */
+  hideComps: boolean;
 };
 
 /**
@@ -53,6 +55,7 @@ export function editorStateFromLayout(layout: unknown): KioskEditorState {
     leaderboard: parsed.leaderboard === null ? null : { ...parsed.leaderboard },
     showInstallQr: parsed.showInstallQr,
     theme: parsed.theme,
+    hideComps: parsed.hideComps,
   };
 }
 
@@ -174,6 +177,14 @@ export function setInstallQrEnabled(state: KioskEditorState, enabled: boolean): 
   return { ...state, showInstallQr: enabled };
 }
 
+/** Let a comp on one of the kiosk's boards take over the screen, or keep it off this kiosk. */
+export function setCompsShown(state: KioskEditorState, shown: boolean): KioskEditorState {
+  if (state.hideComps === !shown) {
+    return state;
+  }
+  return { ...state, hideComps: !shown };
+}
+
 /** Change this kiosk's appearance without touching its boards or leaderboard. */
 export function setKioskTheme(state: KioskEditorState, theme: KioskTheme): KioskEditorState {
   if (state.theme === theme) {
@@ -190,6 +201,7 @@ export function serializeKioskLayout(state: KioskEditorState): KioskLayout {
     leaderboard: state.leaderboard === null ? null : { ...state.leaderboard },
     showInstallQr: state.showInstallQr,
     theme: state.theme,
+    hideComps: state.hideComps,
   };
 }
 
@@ -204,7 +216,7 @@ export function editorStatesEqual(first: KioskEditorState, second: KioskEditorSt
   if (first.showInstallQr !== second.showInstallQr) {
     return false;
   }
-  if (first.theme !== second.theme) {
+  if (first.theme !== second.theme || first.hideComps !== second.hideComps) {
     return false;
   }
   if (first.leaderboard === null || second.leaderboard === null) {

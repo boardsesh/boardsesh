@@ -6,14 +6,22 @@
 // must age out without an event).
 
 import { useEffect, useMemo, useState } from 'react';
-import { KIOSK_SESSION_WINDOW_MINUTES } from '@boardsesh/kiosk';
+import { KIOSK_SESSION_WINDOW_MINUTES, type CompBoardWindow } from '@boardsesh/kiosk';
 import type { BoardPresenceClimb } from '@boardsesh/shared-schema';
 import { useKioskPresenceSnapshots } from '../presence/use-kiosk-board-presence';
-import { buildSessionLeaderboardRows, type KioskLeaderboardRowData } from './leaderboard-model';
+import { buildSessionLeaderboardRows, compLitClimbs, type KioskLeaderboardRowData } from './leaderboard-model';
 
 const WINDOW_TICK_MS = 60_000;
+const NO_COMP_WINDOWS: ReadonlyMap<number, CompBoardWindow> = new Map();
 
-export function useSessionLeaderboard(boardIds: number[]): KioskLeaderboardRowData[] {
+/**
+ * `compWindows`: per board id, when a comp held that board. Climbs lit inside
+ * it are the comp's lighting device and never rank.
+ */
+export function useSessionLeaderboard(
+  boardIds: number[],
+  compWindows: ReadonlyMap<number, CompBoardWindow> = NO_COMP_WINDOWS,
+): KioskLeaderboardRowData[] {
   const snapshots = useKioskPresenceSnapshots();
 
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -24,15 +32,23 @@ export function useSessionLeaderboard(boardIds: number[]): KioskLeaderboardRowDa
 
   return useMemo(() => {
     const histories: BoardPresenceClimb[][] = [];
+    const compClimbs = new Set<BoardPresenceClimb>();
     for (const boardId of boardIds) {
       const snapshot = snapshots.get(boardId);
       if (snapshot !== undefined && snapshot.history.length > 0) {
         histories.push(snapshot.history);
+        const compWindow = compWindows.get(boardId);
+        if (compWindow !== undefined) {
+          for (const climb of compLitClimbs(snapshot.history, compWindow)) {
+            compClimbs.add(climb);
+          }
+        }
       }
     }
     return buildSessionLeaderboardRows(histories, {
       windowMinutes: KIOSK_SESSION_WINDOW_MINUTES,
       now: new Date(nowMs),
+      excludeClimb: compClimbs.size === 0 ? undefined : (climb) => compClimbs.has(climb),
     });
-  }, [snapshots, boardIds, nowMs]);
+  }, [snapshots, boardIds, compWindows, nowMs]);
 }

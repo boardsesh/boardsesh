@@ -402,6 +402,9 @@
       "installQrHeading": "QR d'installation",
       "installQrSwitch": "Afficher le QR d'installation sur chaque board",
       "installQrHelper": "Chaque board affiche un code que les grimpeurs scannent pour installer Boardsesh et enregistrer leurs croix sur ce mur.",
+      "compsHeading": "Compétitions",
+      "compsSwitch": "Afficher les compétitions sur cet écran",
+      "compsHelper": "Pendant une compétition sur l'une de ces boards, cet écran affiche le tableau des scores. Avant le départ, une carte affiche le programme.",
       "discardTitle": "Abandonner les modifications ?",
       "discardBody": "Tes changements de disposition ne sont pas encore enregistrés.",
       "keepEditing": "Continuer à modifier",
@@ -524,6 +527,101 @@
       "confirm": "Rétablir",
       "cancel": "Annuler",
       "done": "Identité rétablie."
+    }
+  },
+  "comp": {
+    "climberStandIn": "Grimpeur {{number}}",
+    "place_ordinal_one": "{{count}}er",
+    "place_ordinal_two": "{{count}}e",
+    "place_ordinal_few": "{{count}}e",
+    "place_ordinal_other": "{{count}}e",
+    "livesLeft": "{{left}} vies sur {{total}} restantes",
+    "status": {
+      "boardOpen": "Board ouverte",
+      "startingSoon": "Début bientôt",
+      "climbLive": "Bloc {{number}} · en direct",
+      "climbDone": "Bloc {{number}} terminé",
+      "break": "Courte pause",
+      "finished": "Terminé",
+      "thanksForComing": "Merci d'être venus"
+    },
+    "heading": {
+      "results": "Résultats"
+    },
+    "leadUp": {
+      "title": "Compétition sur la {{board}}",
+      "doors": "{{date}} · ouverture {{time}}",
+      "scan": "Scanne pour la page de la compétition"
+    },
+    "schedule": {
+      "title": "Aujourd'hui",
+      "here": "{{checkedIn}} sur {{total}} présents",
+      "onNow": "En cours",
+      "done": "Terminé",
+      "timesMove": "Les horaires bougent : si une catégorie déborde, la suivante démarre plus tard. Cet écran suit."
+    },
+    "doors": {
+      "untilCalled": "Grimpe ce que tu veux jusqu'à l'appel de {{category}} (~{{time}})",
+      "untilCalledNoTime": "Grimpe ce que tu veux jusqu'à l'appel de {{category}}",
+      "untilNext": "Grimpe ce que tu veux jusqu'à l'appel de la catégorie suivante"
+    },
+    "starting": {
+      "label": "Grimpeurs à la board",
+      "firstUp": "Premier : {{name}}",
+      "rules_one": "{{angle}}° · {{count}} vie · un bloc raté, une vie en moins",
+      "rules_other": "{{angle}}° · {{count}} vies · un bloc raté, une vie en moins",
+      "startsAt": "{{division}} démarrent au bloc {{number}}",
+      "joinsAt": "{{division}} arrivent au bloc {{number}}",
+      "runningOrder": "Ordre de passage"
+    },
+    "climb": {
+      "meta": "{{angle}}° · bloc {{number}}",
+      "mirrored": "en miroir",
+      "unnamed": "Bloc sans nom",
+      "nextSoon": "Prochain bloc bientôt"
+    },
+    "field": {
+      "stillIn": "{{division}} · {{number}} en lice",
+      "joinsAt": "Arrive au bloc {{number}}",
+      "out": "Éliminé",
+      "more": "+ {{number}} de plus",
+      "onMat": "Sur le tapis",
+      "through": "Passent ce bloc"
+    },
+    "upNow": {
+      "label": "En piste",
+      "attempt": "Essai {{number}}",
+      "next": "Ensuite",
+      "then": "Puis"
+    },
+    "call": {
+      "sent": "Enchaîné",
+      "throughTo": "Passe au bloc {{number}}",
+      "toppedAll": "Tous les blocs enchaînés",
+      "lifeLost": "Vie perdue",
+      "livesLeft_one": "Il reste {{count}} vie",
+      "livesLeft_other": "Il reste {{count}} vies",
+      "out": "Éliminé",
+      "reached": "{{place}} · jusqu'à {{grade}}",
+      "winner": "Vainqueur",
+      "lastOneIn": "Dernier en lice",
+      "lastOneInTopped": "Dernier en lice · {{grade}} enchaîné"
+    },
+    "break": {
+      "backAt": "Retour au bloc {{number}}"
+    },
+    "finished": {
+      "next": "{{category}} ({{angle}}°) à ~{{time}}",
+      "nextNoTime": "{{category}} ({{angle}}°) est la suite",
+      "lastCategory": "C'était la dernière catégorie"
+    },
+    "results": {
+      "title": "Tous les résultats, bloc par bloc",
+      "scan": "Scanne pour voir toute la compétition"
+    },
+    "qr": {
+      "followLive": "Suis en direct",
+      "fullResults": "Résultats complets"
     }
   }
 }
