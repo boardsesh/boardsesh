@@ -275,4 +275,20 @@ describe('browser gym search on the gym map: gyms above towns', () => {
     expect(onSelect).toHaveBeenCalledWith(ATLANTA);
     expect(onSubmit).not.toHaveBeenCalled();
   });
+
+  it('lists three gyms and three towns at most, gyms first', async () => {
+    const gyms = ['A', 'B', 'C', 'D', 'E'].map((name) => ({ gym: { uuid: name, name } as GymFinderGym, detail: null }));
+    request.mockResolvedValue({ searchPlaces: [1, 2, 3, 4, 5].map((id) => ({ ...ATLANTA, id, name: `Town ${id}` })) });
+    const screen = render(<MapHarness gyms={gyms} />);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Atlanta' } });
+    await lookupCity();
+    expect(screen.getAllByRole('option').map((option) => option.textContent?.split(',')[0])).toEqual([
+      'A',
+      'B',
+      'C',
+      'Town 1',
+      'Town 2',
+      'Town 3',
+    ]);
+  });
 });

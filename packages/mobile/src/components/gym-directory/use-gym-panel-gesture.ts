@@ -11,6 +11,7 @@ import { useAnimatedStyle, useSharedValue, withSpring, runOnJS } from 'react-nat
 import { springs } from '../../theme/animations';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
+import { PANEL_HIGH_FRACTION, gymPanelHeight } from './panel-keyboard';
 
 // The "Wall Finder" panel is a NON-MODAL inline sheet over a full-screen map: a
 // bottom-anchored View whose top edge the user drags between three detents while
@@ -24,8 +25,6 @@ import { spacing } from '../../theme/tokens';
 
 export type GymPanelDetent = 'low' | 'medium' | 'high';
 
-/** Fraction of the screen the panel covers at the High detent (the tallest). */
-const HIGH_FRACTION = 0.9;
 /** Fraction at the Medium (default) detent — biased tall because the list is the point. */
 const MEDIUM_FRACTION = 0.55;
 /** Vertical travel (px) before the drag activates (lets taps focus the search field). */
@@ -94,11 +93,11 @@ export function useGymPanelGesture({
   // Detent positions as the panel's top-edge Y (px from the box's top). Lower Y =
   // taller panel. The panel View is `panelHeight` tall and translated DOWN from the
   // High position, so translateY == one of these top-Y values.
-  const highTopY = boxHeight * (1 - HIGH_FRACTION);
+  const highTopY = boxHeight * (1 - PANEL_HIGH_FRACTION);
   const mediumTopY = boxHeight * (1 - MEDIUM_FRACTION);
   const lowVisible = headerHeight + insets.bottom + spacing[2];
   const lowTopY = boxHeight - lowVisible;
-  const panelHeight = boxHeight - highTopY;
+  const panelHeight = gymPanelHeight(boxHeight);
 
   const defaultDetent: GymPanelDetent = mapAvailable ? 'medium' : 'high';
   const defaultTopY = mapAvailable ? mediumTopY : highTopY;
