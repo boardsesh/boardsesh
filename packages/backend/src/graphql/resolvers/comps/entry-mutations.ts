@@ -137,17 +137,14 @@ async function leaveComp(_: unknown, args: { categoryUuid: unknown }, ctx: Conne
     if (!entrant) {
       return null;
     }
-    if (SETUP_STATUSES.includes(locked.category.status)) {
-      await deleteEntrantBeforeStart(tx, locked.category, entrant);
-    } else if (FINISHED_STATUSES.includes(locked.category.status)) {
-      throw compConflict('This category is over, so your results stay. You can delete the ticks from your logbook.');
-    } else if (entrant.status !== 'withdrawn') {
-      // Running: scored entries are never deleted. The fold treats a withdrawn roster entry as out where they stopped.
-      await tx
-        .update(dbSchema.compEntrants)
-        .set({ status: 'withdrawn', updatedAt: new Date() })
-        .where(eq(dbSchema.compEntrants.id, entrant.id));
+    if (!SETUP_STATUSES.includes(locked.category.status)) {
+      // Once started, the judges' record is not the climber's to detach. A judge can withdraw them;
+      // after the category, the climber deletes the ticks from their logbook.
+      throw compConflict(
+        'This category has started, so your results stay. Once it is over you can delete the ticks from your logbook.',
+      );
     }
+    await deleteEntrantBeforeStart(tx, locked.category, entrant);
     return locked.comp.id;
   });
   if (outcome === null) {

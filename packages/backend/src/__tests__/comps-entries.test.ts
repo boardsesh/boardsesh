@@ -149,19 +149,25 @@ describe('leaveComp', () => {
     expect(await leave(world, COMP_CLIMBERS.ana)).toBe(false);
   });
 
-  it('marks a running entry withdrawn, keeps its goes, and refuses once the category is over', async () => {
+  it('refuses once the category has started, running, paused, finished or published', async () => {
     const world = await liveWorld(seed, { consenting: [] });
     const ana = await joinAs(COMP_CLIMBERS.ana, world, 'Ana');
     await control('startCompCategory', world.categoryUuid);
     await score(world.categoryUuid, [fall(ana.entrantUuid, world.rungs[0])]);
+    const refused = { extensions: { code: 'CONFLICT' } };
 
-    expect(await leave(world, COMP_CLIMBERS.ana)).toBe(true);
-    expect((await entrantRow(ana.entrantUuid)).status).toBe('withdrawn');
-    expect(await db.select().from(dbSchema.compScoreEvents)).toHaveLength(1);
-    expect(await leave(world, COMP_CLIMBERS.ana)).toBe(true);
-
+    await expect(leave(world, COMP_CLIMBERS.ana)).rejects.toMatchObject(refused);
+    await control('pauseCompCategory', world.categoryUuid);
+    await expect(leave(world, COMP_CLIMBERS.ana)).rejects.toMatchObject(refused);
     await control('endCompCategory', world.categoryUuid);
-    await expect(leave(world, COMP_CLIMBERS.ana)).rejects.toMatchObject({ extensions: { code: 'CONFLICT' } });
+    await expect(leave(world, COMP_CLIMBERS.ana)).rejects.toMatchObject(refused);
+    await control('publishCompCategory', world.categoryUuid);
+    await expect(leave(world, COMP_CLIMBERS.ana)).rejects.toMatchObject(refused);
+    // The judges' record stays as it was.
+    expect((await entrantRow(ana.entrantUuid)).status).toBe('registered');
+    expect(await db.select().from(dbSchema.compScoreEvents)).toHaveLength(1);
+    // Someone with no entry is simply told so.
+    expect(await leave(world, COMP_CLIMBERS.ben)).toBe(false);
   });
 });
 
@@ -208,6 +214,50 @@ describe('claim codes', () => {
       extensions: { code: 'CONFLICT' },
     });
     expect((await entrantRow(world.entrants.Gus)).userId).toBeNull();
+
+    setGymCompsFlag(false);
+    await expect(claim(token, COMP_CLIMBERS.ana)).rejects.toMatchObject({ extensions: { code: 'FEATURE_DISABLED' } });
+  });
+
+  it('answers CONFLICT, never a database error, when one climber claims and joins at once', async () => {
+    const world = await liveWorld(seed, { consenting: ['Fay', 'Gus'] });
+    const tokens = [await claimToken(world.entrants.Fay), await claimToken(world.entrants.Gus)];
+    const outcomes = await Promise.allSettled([
+      claim(tokens[0], COMP_CLIMBERS.ana),
+      claim(tokens[1], COMP_CLIMBERS.ana),
+      joinAs(COMP_CLIMBERS.ana, world, 'Ana'),
+    ]);
+    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    for (const outcome of outcomes.filter((result) => result.status === 'rejected')) {
+      expect((outcome as PromiseRejectedResult).reason).toMatchObject({ extensions: { code: 'CONFLICT' } });
+    }
+    const linked = await db
+      .select()
+      .from(dbSchema.compEntrants)
+      .where(eq(dbSchema.compEntrants.userId, COMP_CLIMBERS.ana));
+    expect(linked).toHaveLength(1);
+  });
+
+  it('tells staff which entries have an account, and nobody else', async () => {
+    const world = await liveWorld(seed, { consenting: ['Fay', 'Gus'] });
+    await claim(await claimToken(world.entrants.Fay), COMP_CLIMBERS.ana);
+    const ben = await joinAs(COMP_CLIMBERS.ben, world, 'Ben');
+
+    const setup = await compQueries.compSetup(null, { compUuid: world.compUuid }, judge());
+    const staffRows = categoryOf(setup!, world.categoryUuid).entrants;
+    const hasAccount = Object.fromEntries(staffRows.map((row) => [row.uuid, row.hasAccount]));
+    expect(hasAccount).toMatchObject({
+      [world.entrants.Fay]: true,
+      [world.entrants.Gus]: false,
+      [ben.entrantUuid]: true,
+    });
+
+    const publicComp = await compQueries.comp(null, { compUuid: world.compUuid }, authCtx(COMP_USERS.stranger));
+    const publicRows = publicComp!.categories.flatMap((category) => category.entrants);
+    expect(publicRows.length).toBeGreaterThan(0);
+    for (const row of publicRows) {
+      expect(Object.keys(row)).not.toContain('hasAccount');
+    }
   });
 
   it('refuses an expired, tampered or foreign code', async () => {

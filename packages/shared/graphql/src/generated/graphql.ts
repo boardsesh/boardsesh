@@ -2950,7 +2950,7 @@ export type CompEntrantStatus =
   | 'checked_in'
   | 'no_show'
   | 'registered'
-  /** Set by scoring (a withdraw event) or by the climber leaving a running category, never by setStatus. */
+  /** Set by scoring (a withdraw event), never by setStatus. */
   | 'withdrawn';
 
 /** A short-lived code a judge shows as a QR code, so the climber can claim the entry a host typed in for them. */
@@ -3248,6 +3248,8 @@ export type CompSetupCategory = {
 export type CompSetupEntrant = {
   __typename?: 'CompSetupEntrant';
   divisionUuid: Scalars['ID']['output'];
+  /** The entry is linked to a climber's account (they joined or claimed it), so a claim code would be refused. Staff only; never on a public shape. */
+  hasAccount: Scalars['Boolean']['output'];
   /** Whether the host confirmed the climber agreed to show this name on gym screens. */
   nameConsent: Scalars['Boolean']['output'];
   /** From 1, contiguous inside the category. */
@@ -7054,9 +7056,9 @@ export type Mutation = {
    */
   kioskHeartbeat: Scalars['Boolean']['output'];
   /**
-   * Leave a category. Before it starts your entry is removed; while it runs you
-   * are marked withdrawn and keep the goes you had. Refused once it is over.
-   * False when you had no entry.
+   * Leave a category before it starts: your entry is removed. Refused (CONFLICT)
+   * once it has started; after it is over you can delete its ticks from your
+   * logbook. False when you had no entry.
    */
   leaveComp: Scalars['Boolean']['output'];
   /** Leave the current session. */

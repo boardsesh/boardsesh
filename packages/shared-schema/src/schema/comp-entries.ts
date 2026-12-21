@@ -55,9 +55,9 @@ export const compEntriesTypeDefs = /* GraphQL */ `
     joinComp(input: JoinCompInput!): MyCompEntry!
 
     """
-    Leave a category. Before it starts your entry is removed; while it runs you
-    are marked withdrawn and keep the goes you had. Refused once it is over.
-    False when you had no entry.
+    Leave a category before it starts: your entry is removed. Refused (CONFLICT)
+    once it has started; after it is over you can delete its ticks from your
+    logbook. False when you had no entry.
     """
     leaveComp(categoryUuid: ID!): Boolean!
 

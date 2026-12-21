@@ -73,10 +73,10 @@ A host adds or removes a judge by user id (`addCompJudge`, `removeCompJudge`), u
 
 Two GraphQL shapes, kept apart so the staff one can never leak:
 
-- `compSetup(compUuid)` → `CompSetup`, for staff only. Every rung in every state with its climb and grade, every entrant with their screen name whatever their consent, the judges, and the caller's role. Null for anyone who is not staff.
+- `compSetup(compUuid)` → `CompSetup`, for staff only. Every rung in every state with its climb and grade, every entrant with their screen name whatever their consent and `hasAccount` (the entry is linked to an account, so it needs no claim code), the judges, and the caller's role. Null for anyone who is not staff.
 - `comp(compUuid)` → `Comp`, for everyone who can see the gym and read the board without a link. Null while the comp is a draft.
   - `revealedRungs` holds only rungs in state `live` or `done`. The filter is in the SQL query, so a pending climb never leaves the database for a non-staff reader. Before a category starts the list is empty.
-  - `entrants` carries `screenName` only when `nameConsent` is true; otherwise null. `user_id` is never sent.
+  - `entrants` carries `screenName` only when `nameConsent` is true; otherwise null. `user_id` is never sent, nor whether an entry has an account.
 - `gymComps(gymUuid)` → `[CompSummary]`. A host sees every comp at the gym. Anyone else sees comps that are scheduled, live or finished on a board they can read without a link, plus any comp they judge. Earliest start first; comps with no start time last. After a gym merge, the surviving gym lists the merged gym's comps too: the merge moves their boards, and a comp is listed where either it or its board points.
 
 ### Draft climbs on a ladder
@@ -148,7 +148,7 @@ A category's ladder, divisions, angle, lives and name change only while it is `d
 
 Every other status (`finished`, `published`) refuses these with `CONFLICT`. None of them moves the category's `revision`.
 
-A category holds up to 200 entrants. Names are trimmed, and names with control characters are refused. A judge withdraws a climber with a `withdraw` score event, not here; the entrant row keeps its status and the fold puts the climber out. A climber who leaves a running category themselves is marked `withdrawn` on the row instead (see "Joining a comp").
+A category holds up to 200 entrants. Names are trimmed, and names with control characters are refused. A judge withdraws a climber with a `withdraw` score event, not here; the entrant row keeps its status and the fold puts the climber out.
 
 Every setup write, check-ins, no-shows and late entries included, publishes the comp's live snapshots after it commits (see "Live snapshot").
 
@@ -275,13 +275,7 @@ The checks run in one transaction that locks the category row:
 4. The category takes the entry the way it takes a host's add (see "Entrants"): `draft` or `ready`, or `live` or `paused` into a division whose start rung has not been lit. A late join goes to the end of the running order.
 5. The screen name follows the host's rules: 1 to 16 characters, trimmed, no control characters. The climber chooses `nameConsent`; nothing sets it for them.
 
-`leaveComp(categoryUuid)` depends on where the category is:
-
-- `draft` or `ready`: the entry is deleted and the running order closes up.
-- `live` or `paused`: the entry is marked `withdrawn` and stays, so the goes already scored keep their place. The fold puts the climber out where they stopped.
-- `finished` or `published`: `CONFLICT`. The results stay; the climber can delete the ticks from their logbook instead.
-
-It answers `false` when the caller has no entry in the category.
+`leaveComp(categoryUuid)` works only before the category starts (`draft` or `ready`): the entry is deleted and the running order closes up. Once the category has started (`live`, `paused`, `finished`, `published`) it answers `CONFLICT` and changes nothing. The judges' record is not the climber's to detach mid-comp: a judge can withdraw them with a `withdraw` event, and once the category is over the climber's way out is deleting the ticks from their logbook. It answers `false` when the caller has no entry in the category.
 
 `myCompEntries(compUuid)` lists the caller's own entries in one comp, one per category, in category order, with the screen name whatever the consent. Signed out, or with the flag off, it answers an empty list. It reads only the caller's own rows, so it does not check the comp's visibility again: an entry stays listed after the board goes private.
 
@@ -300,13 +294,13 @@ The token:
 - lives 15 minutes;
 - names one entrant. It is not single-use, but an entry links only once, so a replay does nothing: the same climber claiming again gets their entry back, and anyone else gets `CONFLICT`.
 
-Minting answers `NOT_FOUND` to anyone who is not staff of the comp and `CONFLICT` for an entry that already has an account. It has its own rate limit of 60 a minute per caller (`compClaimToken`), for a judge handing out codes at the desk.
+Minting answers `NOT_FOUND` to anyone who is not staff of the comp and `CONFLICT` for an entry that already has an account; the staff view's `hasAccount` says which entries those are, so the app offers a code only where it can work. It has its own rate limit of 60 a minute per caller (`compClaimToken`), for a judge handing out codes at the desk.
 
 A claim works before, during and after the comp, unless the comp was cancelled. It refuses:
 
 - an expired, altered or forged token (`BAD_USER_INPUT`, "This code has expired or is not valid. Ask a judge for a new one.");
 - an entry already linked to another account (`CONFLICT`);
-- a caller who already has an entry in that category (`CONFLICT`).
+- a caller who already has an entry in that category (`CONFLICT`). A claim and a join run under the same category lock, so a climber claiming and joining at once gets one entry and `CONFLICT` for the rest, never a database error.
 
 The claimant does not need to be able to see the comp; a code a judge handed them is enough. A claim on a category that is already `finished` or `published` queues the logbook write in the same transaction, so the climber gets their ticks straight away.
 
@@ -412,4 +406,3 @@ The ticks belong to the climber like any other:
 ## Not built yet
 
 - Comp screens in the app and on the kiosk, and the wall button that keeps a board for the comp while a category is live.
-- A field on the staff entrant shape saying whether an entry is linked to an account, so the app knows when to offer a claim code. Until then `createCompEntryClaimToken` answers `CONFLICT` for a linked entry.

@@ -241,26 +241,33 @@ describe('writeCompCategoryLogbook', () => {
     const { world, events } = await runScript();
     await writeCompCategoryLogbook(world.categoryUuid);
     const [anaFlash] = await compTicksOf(COMP_CLIMBERS.ana);
+    const [benTick] = await compTicksOf(COMP_CLIMBERS.ben);
     const [calTick] = await compTicksOf(COMP_CLIMBERS.cal);
-    await tickMutations.updateTick(
-      null,
-      { uuid: anaFlash.uuid, input: { comment: 'Comp day!' } },
-      authCtx(COMP_CLIMBERS.ana),
-    );
+    for (const [tick, userId] of [
+      [anaFlash, COMP_CLIMBERS.ana],
+      [benTick, COMP_CLIMBERS.ben],
+    ] as const) {
+      await tickMutations.updateTick(null, { uuid: tick.uuid, input: { comment: 'Comp day!' } }, authCtx(userId));
+    }
     expect(await tickMutations.deleteTick(null, { uuid: calTick.uuid }, authCtx(COMP_CLIMBERS.cal))).toBe(true);
 
-    // A rewrite that no longer owes Ana's flash (nor, without it, her rung 2),
-    // and still owes Cal his attempt.
+    // The rewrite no longer owes Ana's flash (nor, without it, her rung 2): edited and unplanned.
+    // It still owes Ben a tick, now an attempt: edited and planned. And Cal his attempt: deleted and planned.
     await control('reopenCompCategory', world.categoryUuid);
-    await score(world.categoryUuid, [voidOf(events.anaFlash)]);
+    await score(world.categoryUuid, [voidOf(events.anaFlash), voidOf(events.benTop)]);
     await control('endCompCategory', world.categoryUuid);
     const rewrite = await writeCompCategoryLogbook(world.categoryUuid);
-    expect(rewrite).toMatchObject({ inserted: 0, updated: 0, removed: 1, keptByClimber: 2 });
+    // One count per ticked-off ledger row, however it was left out: never two for one row.
+    expect(rewrite).toMatchObject({ inserted: 0, updated: 0, removed: 1, keptByClimber: 3 });
+    expect(await writeCompCategoryLogbook(world.categoryUuid)).toMatchObject({ removed: 0, keptByClimber: 3 });
 
-    // Her untouched rung 2 tick went; the flash she edited stays as she left it.
+    // Her untouched rung 2 tick went; the ticks they edited stay as they left them.
     const anaAfter = await compTicksOf(COMP_CLIMBERS.ana);
     expect(anaAfter).toHaveLength(1);
     expect(anaAfter[0]).toMatchObject({ uuid: anaFlash.uuid, status: 'flash', comment: 'Comp day!' });
+    expect(await compTicksOf(COMP_CLIMBERS.ben)).toMatchObject([
+      { uuid: benTick.uuid, status: 'send', attemptCount: 2, comment: 'Comp day!' },
+    ]);
     expect(await compTicksOf(COMP_CLIMBERS.cal)).toEqual([]);
   });
 
