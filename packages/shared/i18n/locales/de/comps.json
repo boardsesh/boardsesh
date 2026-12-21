@@ -449,7 +449,7 @@
     "over": "Der Wettkampf ist vorbei.",
     "stopped": "Das Board wird nicht beleuchtet.",
     "lightIt": "Beleuchten",
-    "taken": "Board übernommen.",
+    "taken": "Ein anderes Handy hat das Board. Dieses Handy bleibt fürs Beleuchten eingestellt, hol es zurück, um weiterzumachen.",
     "takeBack": "Zurückholen"
   }
 }

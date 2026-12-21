@@ -449,7 +449,7 @@
     "over": "The comp is over.",
     "stopped": "Not lighting the board.",
     "lightIt": "Light it",
-    "taken": "Board taken.",
+    "taken": "Another phone has the board. This phone is still set to light it, so take it back to carry on.",
     "takeBack": "Take it back"
   }
 }

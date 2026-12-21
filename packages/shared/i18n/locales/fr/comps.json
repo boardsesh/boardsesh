@@ -449,7 +449,7 @@
     "over": "La compétition est terminée.",
     "stopped": "La board n'est pas allumée.",
     "lightIt": "L'allumer",
-    "taken": "Board reprise.",
+    "taken": "Un autre téléphone a la board. Ce téléphone reste celui qui l'allume : reprends-la pour continuer.",
     "takeBack": "La reprendre"
   }
 }

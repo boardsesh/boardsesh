@@ -148,6 +148,8 @@ function renderCard(overrides: Partial<CompFollowerCardProps>) {
 describe('CompFollowerCard', () => {
   it('says the board was taken and offers one button to take it back', () => {
     const props = renderCard({ phase: 'taken' });
+    // The switch stays on: this phone is still the lighting phone, and the line says so.
+    expect((screen.getByLabelText('follower.switch') as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText('follower.taken')).toBeTruthy();
     fireEvent.click(screen.getByText('follower.takeBack'));
     expect(props.onRetake).toHaveBeenCalledTimes(1);

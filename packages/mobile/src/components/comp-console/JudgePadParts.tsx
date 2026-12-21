@@ -191,7 +191,6 @@ export const TapRow = memo(function TapRow({ row, onUndo }: TapRowProps) {
   const undo = useCallback(() => onUndo(row), [onUndo, row]);
   return (
     <View style={styles.tapRow} testID={`judge-pad-tap-${row.id}`}>
-      {marked ? <Icon name="warning" size={18} color={brandColors.warning} /> : null}
       <View style={styles.tapText} accessible>
         <Text variant="body" style={row.state === 'undone' ? styles.struck : undefined}>
           {what}
@@ -200,6 +199,8 @@ export const TapRow = memo(function TapRow({ row, onUndo }: TapRowProps) {
           {detail}
         </Text>
       </View>
+      {/* Trailing, so every row's text starts at the gutter, where its separator does. */}
+      {marked ? <Icon name="warning" size={18} color={brandColors.warning} /> : null}
       {row.canUndo ? (
         <Button
           title={t('pad.undo')}
