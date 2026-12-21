@@ -4,12 +4,14 @@ import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../../providers/auth-provider';
 import { useProfile } from '../../../lib/graphql/hooks';
+import { scopedRouter as router } from '../../../lib/routing/scoped-navigation';
 import { spacing } from '../../../theme/tokens';
 import { Button } from '../../Button';
 import { Text } from '../../Text';
 import { ActivityIndicator } from '../../ActivityIndicator';
 import { AccountEmailError, EmailChangeForm, PasswordSetup, type EmailStatus } from '../../auth/EmailChangeForm';
 import { useAccountEmail } from './use-account-email';
+import { SETTINGS_ROOT_ROUTES } from '../root/settings-pages';
 
 export function ChangeEmailScreen() {
   const { isAuthenticated } = useAuth();
@@ -24,6 +26,21 @@ export function ChangeEmailScreen() {
       return <Text>{t('error.messages.SessionRequired')}</Text>;
     }
     const missingProfile = profile.isError || (!profile.isPending && !profile.data?.id);
+    // Before rollout the endpoint may be absent. A browser can only report
+    // a failed preflight, so don't promise that retrying this link will work.
+    if (!missingProfile && (status.data?.status === 'disabled' || status.data?.status === 'unavailable')) {
+      return (
+        <>
+          <Text tone="secondary" accessibilityLiveRegion="polite">
+            {t('accountEmail.changesUnavailable')}
+          </Text>
+          <Button
+            title={t('accountEmail.backToAccount')}
+            onPress={() => router.replace(SETTINGS_ROOT_ROUTES.account)}
+          />
+        </>
+      );
+    }
     if (missingProfile || status.isError || (!status.isPending && !status.data.email)) {
       return (
         <>
@@ -105,7 +122,7 @@ function ChangeEmailFields({
       </Text>
       {feedback === 'cancelled' ? <Text accessibilityLiveRegion="polite">{t('accountEmail.cancelled')}</Text> : null}
       {feedback && feedback !== 'sent' && feedback !== 'cancelled' ? <AccountEmailError status={feedback} /> : null}
-      {pendingEmail && !resending ? (
+      {pendingEmail && (!resending || !canResend) ? (
         <>
           <Text accessibilityLiveRegion="polite">
             {feedback === 'sent'

@@ -55,6 +55,14 @@ and verification messages to five per 15 minutes per address. A website request
 without our zone's proof uses a separate limit per ingress hop or a shared
 fallback when the hop is unknown. It cannot consume a proven visitor's budget.
 
+## Before activation
+
+Merging this change leaves verification and email changes off by default.
+The app preview talks to production. Sign in with an existing test account and
+check that Settings → Account shows the email under Edit profile without an
+error. An idle account has no Change email row in legacy or drain mode. A
+pending change can still be cancelled in drain mode.
+
 ## Rollout
 
 1. Apply the generated migration and deploy compatible backend, web and app
@@ -93,6 +101,28 @@ fallback when the hop is unknown. It cannot consume a proven visitor's budget.
    verdicts without the address policy. Check a password account, each provider,
    recovery, cancellation, concurrent changes, address reuse and the old-inbox
    alert. Verify an existing device can still sync without signing in.
+   Run the [activation checklist](#activation-checklist) before announcing the change.
+
+## Activation checklist
+
+Rehearse these steps in staging with `ACCOUNT_EMAIL_VERIFICATION=required`
+on both services and two controlled inboxes. After the first sign-in,
+log a climb so you can check the logbook after changing the address.
+
+1. Register with a password → check your inbox for verification.
+2. Tap Verify email → sign in to your logbook.
+3. Open Settings → Account → Change email → see your current address.
+4. Request a change → your new address appears as pending.
+5. Confirm the new address → your previous inbox gets an alert.
+
+Sign in with the new address and confirm the same logbook opens.
+Publish the following in What's New only when the feature is active.
+
+> Verify your email to protect your logbook. Signing in with Apple or Google verifies a matching address automatically.
+>
+> Change your email in Settings and keep your climbs.
+
+## Rollback
 
 For rollback switch www then the backend to `drain`. This stops new changes
 and restores the prior password policy while outstanding confirmations still work.

@@ -66,14 +66,21 @@ export function useAccountEmail(profile: Profile | undefined) {
 
   async function update(body: Extract<AccountEmailRequest, { action: 'change' }> | { action: 'cancel' }) {
     const reply = await request(body);
-    if (reply.status === 'sent' || reply.status === 'cancelled' || reply.status === 'pending') {
+    // Rollback can start while the screen is open. A refused resend can still
+    // be cancelled, and a successful cancellation needn't allow a new change.
+    if (reply.status === 'disabled' || reply.status === 'cancelled') {
+      if (isAuthCredentialGenerationCurrent(generation)) {
+        await status.refetch();
+      }
+      return reply;
+    }
+    if (body.action === 'change' && (reply.status === 'sent' || reply.status === 'pending')) {
       await client.cancelQueries({ queryKey });
       if (isAuthCredentialGenerationCurrent(generation)) {
-        const pendingEmail = body.action === 'change' ? (reply.pendingEmail ?? body.newEmail) : undefined;
         client.setQueryData<AccountEmailReply>(queryKey, {
           ...status.data,
-          status: pendingEmail ? 'pending' : 'idle',
-          pendingEmail,
+          status: 'pending',
+          pendingEmail: reply.pendingEmail ?? body.newEmail,
         });
       }
     }

@@ -13,6 +13,7 @@ const account = vi.hoisted(() => ({
   authenticated: true,
   foreground: true,
   fetch: vi.fn(),
+  replace: vi.fn(),
   open: vi.fn(),
   openBrowser: vi.fn(),
 }));
@@ -35,6 +36,7 @@ vi.mock('react-native', () => {
   };
 });
 vi.mock('expo-router', () => ({ useIsFocused: () => true }));
+vi.mock('../../../../lib/routing/scoped-navigation', () => ({ scopedRouter: { replace: account.replace } }));
 vi.mock('expo-web-browser', () => ({ openBrowserAsync: account.openBrowser }));
 vi.mock('expo-router/react-navigation', () => ({ useHeaderHeight: () => 0 }));
 vi.mock('react-i18next', () => ({
@@ -89,6 +91,7 @@ const pending = { ...current, status: 'pending', pendingEmail: 'next@example.com
 
 beforeEach(() => {
   account.fetch.mockReset();
+  account.replace.mockReset();
   account.open.mockReset();
   account.openBrowser.mockReset();
   account.authenticated = true;
@@ -120,11 +123,57 @@ function request(call: number) {
 }
 
 describe('Change email settings', () => {
+  it.each(['disabled', 'missing endpoint', 'blocked preflight'])(
+    'offers a way back to Account without retrying a stale link (%s)',
+    async (reason) => {
+      if (reason === 'blocked preflight') {
+        account.platform = 'web';
+        account.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      } else {
+        account.fetch.mockResolvedValueOnce(
+          reason === 'disabled' ? Response.json({ status: 'disabled' }) : new Response(null, { status: 404 }),
+        );
+      }
+      show();
+      expect(await screen.findByText('accountEmail.changesUnavailable')).toBeTruthy();
+      expect(screen.queryByText('accountEmail.unavailable')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'reauthenticate.retry' })).toBeNull();
+      expect(screen.queryByLabelText('accountEmail.newEmail')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'accountEmail.backToAccount' }));
+      expect(account.replace).toHaveBeenCalledWith('/settings/account');
+      expect(account.fetch).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('retires an open form when the backend turns off new changes', async () => {
+    account.fetch
+      .mockResolvedValueOnce(Response.json(current))
+      .mockResolvedValueOnce(Response.json({ status: 'disabled' }))
+      .mockResolvedValueOnce(Response.json({ status: 'disabled' }));
+    show();
+    fireEvent.change(await screen.findByLabelText('accountEmail.newEmail'), { target: { value: 'new@example.com' } });
+    fireEvent.change(screen.getByLabelText('accountEmail.password'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: 'accountEmail.submit' }));
+    expect(await screen.findByText('accountEmail.changesUnavailable')).toBeTruthy();
+    expect(screen.queryByLabelText('accountEmail.password')).toBeNull();
+    expect(request(2)).toEqual({ action: 'status' });
+  });
+
+  it('can retry a rate-limited status read', async () => {
+    account.fetch
+      .mockResolvedValueOnce(new Response(null, { status: 429 }))
+      .mockResolvedValueOnce(Response.json(current));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'reauthenticate.retry' }));
+    expect(await screen.findByLabelText('accountEmail.newEmail')).toBeTruthy();
+  });
+
   it('keeps the current address, requires a password and can cancel a pending change', async () => {
     account.fetch
       .mockResolvedValueOnce(Response.json(current))
       .mockResolvedValueOnce(Response.json({ status: 'sent' }))
-      .mockResolvedValueOnce(Response.json({ status: 'cancelled' }));
+      .mockResolvedValueOnce(Response.json({ status: 'cancelled' }))
+      .mockResolvedValueOnce(Response.json(current));
     const { client } = show();
     const field = await screen.findByLabelText('accountEmail.newEmail');
     fireEvent.change(field, { target: { value: 'next@example.com' } });
@@ -146,14 +195,41 @@ describe('Change email settings', () => {
     fireEvent.click(screen.getByRole('button', { name: 'accountEmail.cancelChange' }));
     expect(await screen.findByText('accountEmail.cancelled')).toBeTruthy();
     expect(request(2)).toEqual({ action: 'cancel' });
+    expect(request(3)).toEqual({ action: 'status' });
+    expect(screen.getByLabelText('accountEmail.newEmail')).toBeTruthy();
     expect(screen.queryByText('accountEmail.sent next@example.com')).toBeNull();
   });
 
-  it('offers cancellation alone when delivery is paused', async () => {
-    account.fetch.mockResolvedValueOnce(Response.json({ ...pending, canResend: false }));
+  it.each([false, true])(
+    'keeps the form closed after a rollback cancellation with initial canResend=%s',
+    async (canResend) => {
+      account.fetch
+        .mockResolvedValueOnce(Response.json({ ...pending, canResend }))
+        .mockResolvedValueOnce(Response.json({ status: 'cancelled' }))
+        .mockResolvedValueOnce(Response.json({ status: 'disabled' }));
+      show();
+      const cancel = await screen.findByRole('button', { name: 'accountEmail.cancelChange' });
+      expect(!!screen.queryByRole('button', { name: 'accountEmail.resend' })).toBe(canResend);
+      fireEvent.click(cancel);
+      expect(await screen.findByText('accountEmail.changesUnavailable')).toBeTruthy();
+      expect(screen.queryByLabelText('accountEmail.newEmail')).toBeNull();
+      expect(request(2)).toEqual({ action: 'status' });
+    },
+  );
+
+  it('keeps cancellation available when delivery stops during a resend', async () => {
+    account.fetch
+      .mockResolvedValueOnce(Response.json(pending))
+      .mockResolvedValueOnce(Response.json({ status: 'disabled' }))
+      .mockResolvedValueOnce(Response.json({ ...pending, canResend: false }));
     show();
+    fireEvent.click(await screen.findByRole('button', { name: 'accountEmail.resend' }));
+    fireEvent.change(screen.getByLabelText('accountEmail.password'), { target: { value: 'pw' } });
+    fireEvent.click(screen.getByRole('button', { name: 'accountEmail.submit' }));
     expect(await screen.findByRole('button', { name: 'accountEmail.cancelChange' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'accountEmail.resend' })).toBeNull();
+    expect(screen.queryByLabelText('accountEmail.password')).toBeNull();
+    expect(request(2)).toEqual({ action: 'status' });
   });
   it('requires the password again to resend and surfaces conflicts', async () => {
     account.fetch
