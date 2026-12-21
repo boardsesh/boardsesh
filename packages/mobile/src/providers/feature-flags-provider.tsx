@@ -41,15 +41,15 @@ import {
   type AuraGpuRollout,
 } from '../lib/board-render/gpu-rollout';
 
-export type FeatureFlags = Record<string, boolean | string | undefined>;
-
-const DEFAULT_FEATURE_FLAGS: FeatureFlags = {};
+import { DEFAULT_FEATURE_FLAGS, FeatureFlagsContext, useFeatureFlag, type FeatureFlags } from './feature-flags-context';
+export { useFeatureFlag, useFeatureFlags, type FeatureFlags } from './feature-flags-context';
 export type { FeatureFlagDefinition } from './feature-flag-definition';
 export {
   useOfflineDownloadsEnabled,
   useSnapshotBootstrapEnabled,
   useOfflineDownloadProgressEnabled,
 } from './offline-download-flags';
+export { useQueueNowSlotEnabled, useStaleCurrentHoldEnabled } from './queue-flags';
 
 // The catalog of flags the app knows about. It drives the live PostHog read and
 // the tester-only Feature Flags settings screen (which lists every entry here).
@@ -336,6 +336,19 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'gym-picks-kill',
+    label: 'Disable gym picks',
+    description:
+      'Kill switch for the "New here?" lists a gym\'s staff pick (#8915): on, the gym page shelf, its + card and Edit, and the restore row in the gym page menu all disappear, and the picks are not fetched. Off or unresolved shows them.',
+  },
+  {
+    key: 'gym-picks',
+    label: 'Gym picks editing',
+    description:
+      'Lets gym staff pick lists for "New here?" (#8915): the + card and Edit on the gym page. Mirrors the backend flag of the same name, which refuses the list options and the save while off. Off or unresolved: staff still see their gym\'s picks, with no + card and no Edit.',
+    defaultEnabled: false,
+  },
+  {
     key: 'wall-frost-motion',
     label: 'Moving frost on the driving wall button',
     description:
@@ -378,8 +391,6 @@ export function applyOverridePolicy(overrides: FeatureFlagOverrides): FeatureFla
   }
   return allowed ?? overrides;
 }
-
-const FeatureFlagsContext = createContext<FeatureFlags>(DEFAULT_FEATURE_FLAGS);
 
 /**
  * Whether the live flag values have had their chance to arrive.
@@ -552,13 +563,6 @@ export function useFeatureFlagsFresh(): boolean {
   return useContext(FeatureFlagsFreshContext);
 }
 
-export function useFeatureFlags(): FeatureFlags {
-  return useContext(FeatureFlagsContext);
-}
-
-export function useFeatureFlag<K extends keyof FeatureFlags>(key: K): FeatureFlags[K] {
-  return useFeatureFlags()[key];
-}
 /**
  * Kill switch for the signed-out read-only climb view on app.boardsesh.com.
  *
@@ -850,28 +854,6 @@ export function wallFrostMotionOffered(flag: boolean | string | undefined): bool
 /** The rule behind `useWallSwipeToDriveEnabled`, for tests. */
 export function wallSwipeToDriveOffered(flag: boolean | string | undefined): boolean {
   return __DEV__ ? flag !== false : flag === true;
-}
-
-/**
- * F3 now-slot mode (#6666, docs/product/current-climb-outside-queue.md section 8). A
- * POSITIVE flag read `=== true`: unresolved or off is legacy mode, with today's
- * GraphQL documents and today's reducer, so it is a kill switch for every
- * failure the Now slot can cause. In a session it is not enough on its own: the
- * per-connect server probe must also say the backend serves the fields.
- */
-export function useQueueNowSlotEnabled(): boolean {
-  return useFeatureFlag('queue-now-slot') === true;
-}
-
-/**
- * The #4979 hold (docs/product/current-climb-outside-queue.md, section 6): after 4 h
- * with the same climb on the wall, connecting a board does not light it. A KILL
- * switch read `!== true`, so unresolved means the hold is on: a positive flag
- * would read off for the first frames of a cold open, which is exactly when the
- * auto-sender lights the restored climb.
- */
-export function useStaleCurrentHoldEnabled(): boolean {
-  return useFeatureFlag('stale-current-hold-kill') !== true;
 }
 
 /** The "Get updates early" switch; the three-answer rule is in early-updates-flag-state.ts. */

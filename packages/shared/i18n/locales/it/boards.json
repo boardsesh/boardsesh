@@ -691,6 +691,17 @@
       "notFound": "Non abbiamo trovato questa palestra",
       "report": "Segnala un problema"
     },
+    "gymPicks": {
+      "title": "Prima volta qui?",
+      "captionClimber": "Scelte dal team di {{gym}}.",
+      "captionStaff": "Le vede solo chi è nuovo su questi pannelli.",
+      "edit": "Modifica",
+      "addCard": "Scegli una playlist",
+      "dismissAria": "Nascondi Prima volta qui?",
+      "hiddenToast": "Nascosto. Puoi ripristinarlo dal menu ⋯.",
+      "restore": "Mostra le playlist Prima volta qui?",
+      "switchedTo": "Ora sei su {{board}}"
+    },
     "myGyms": {
       "moreRowTitle": "Palestre che gestisci",
       "screenTitle": "Palestre che gestisci",

@@ -1,0 +1,43 @@
+// Whether the gym page shows "New here?" (epic #8915), and for whom. Pure, so
+// every viewer-by-state combination is a row in the tests.
+
+/**
+ * - `climber`: the gym's picks meant for this viewer, with a ✕ that hides the
+ *   shelf for this gym.
+ * - `staff`: anyone who can edit the gym. They see every pick under a caption
+ *   saying who else sees them; with `authoring`, also Edit and the + card.
+ */
+export type GymPicksSection = { mode: 'climber' } | { mode: 'staff'; authoring: boolean };
+
+export type GymPicksSectionInput = {
+  /** Picks the read returned (already filtered to what this viewer receives). */
+  pickCount: number;
+  /** Can edit the gym (`gym.canEdit`): the server's staff for picks. */
+  isStaff: boolean;
+  /** The `gym-picks` flag: the editor's options and save answer only while it is on. */
+  canAuthor: boolean;
+  /** Off while the `gym-picks-kill` switch is on. */
+  enabled: boolean;
+  /** This climber hid the shelf for this gym. Staff have no ✕, so it never applies to them. */
+  dismissed: boolean;
+};
+
+export function gymPicksSectionFor({
+  pickCount,
+  isStaff,
+  canAuthor,
+  enabled,
+  dismissed,
+}: GymPicksSectionInput): GymPicksSection | null {
+  if (!enabled) {
+    return null;
+  }
+  if (isStaff) {
+    // With nothing picked, the shelf is only the + card, so it needs authoring.
+    return pickCount > 0 || canAuthor ? { mode: 'staff', authoring: canAuthor } : null;
+  }
+  if (dismissed || pickCount === 0) {
+    return null;
+  }
+  return { mode: 'climber' };
+}

@@ -691,6 +691,17 @@
       "notFound": "No encontramos ese rocódromo",
       "report": "Informar de un problema"
     },
+    "gymPicks": {
+      "title": "¿Primera vez aquí?",
+      "captionClimber": "Elegidas por el equipo de {{gym}}.",
+      "captionStaff": "Solo lo ve quien aún no conoce estos plafones.",
+      "edit": "Editar",
+      "addCard": "Elige una playlist",
+      "dismissAria": "Ocultar ¿Primera vez aquí?",
+      "hiddenToast": "Oculto. Recupéralo desde el menú ⋯.",
+      "restore": "Mostrar las playlists de ¿Primera vez aquí?",
+      "switchedTo": "Cambiado a {{board}}"
+    },
     "myGyms": {
       "moreRowTitle": "Rocódromos que gestionas",
       "screenTitle": "Rocódromos que gestionas",
