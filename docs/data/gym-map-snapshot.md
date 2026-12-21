@@ -1,0 +1,142 @@
+# Gym map snapshot
+
+`GET https://ws.boardsesh.com/gyms/map/v1.json` is one cached JSON file with
+every pinned, public, listed gym and the boards a signed-out visitor may see
+there. The gym finder on www and in the app downloads it once and draws pins,
+list rows, filter counts and gym-name matches from it, so panning the map costs
+no query.
+
+The wire format is `GymSnapshotV1` in `packages/shared/gym-finder/src/snapshot-types.ts`.
+Both clients import those types. This page covers how the backend fills them.
+
+| Piece | File |
+|---|---|
+| Route | `packages/backend/src/handlers/gym-map-snapshot.ts` (wired through `handlers/public-data-routes.ts`) |
+| Database read | `packages/backend/src/lib/gym-map-snapshot/query.ts` |
+| Encoder (pure) | `packages/backend/src/lib/gym-map-snapshot/encode.ts` |
+| Locality and country | `packages/backend/src/lib/gym-map-snapshot/address-parts.ts` |
+| Anonymous board flags | `packages/backend/src/lib/gym-map-snapshot/anonymous-board-flags.ts` |
+| Build, memo, ETags | `packages/backend/src/lib/gym-map-snapshot/cache.ts` |
+| Setup source rule | `packages/backend/src/lib/board-setup-source.ts` |
+| Edge cache | the og rule in `infra/cloudflare/config.ts` |
+
+## Which gyms
+
+A gym is in the file when all of these hold:
+
+- `is_public` and `is_listed` are true;
+- `deleted_at` and `merged_into_gym_id` are null;
+- it has a slug;
+- it has a pin: latitude and longitude both set and in range (`gymLocationFilter`, the same filter www's directory uses).
+
+Unlisted, private, deleted, merged and pinless gyms are left out. A gym can carry
+an empty `boards` list when none of its boards is one a signed-out visitor is
+offered.
+
+## Which boards
+
+The board query joins `user_boards` to the gyms above and applies
+`gymBoardListingConditions()` with no viewer, the rule the gym directory uses
+for a signed-out visitor: not deleted, public, not unlisted, no non-public
+`resource_privacy` row, and the spray listing rule. The encoder then drops:
+
+- spray walls (the finder does not list them);
+- board types and setups a signed-out visitor is not offered (`isBoardConfigVisible` with the anonymous flags below);
+- board types the catalogue does not know.
+
+`boardTypes` lists the types left, in catalogue order. Each board's first tuple
+entry indexes it.
+
+### Anonymous flags
+
+Board launch flags (today only Quantum's) are evaluated the way www evaluates
+them for its gym directory: one PostHog `/flags` call for the fixed identity
+`anonymous-web-visitor`, with a 1.5 s timeout. `FEATURE_FLAG_OVERRIDES` wins
+when it names a flag. A variant counts as off.
+
+If any flag was not decided (no PostHog key, a timeout, an error, a missing or
+failed flag), the gated type is hidden and the snapshot is marked not
+shareable. The route then answers `Cache-Control: no-store`, and this process
+rebuilds after 60 seconds instead of 5 minutes, so a fallen-back answer is
+never kept by Cloudflare or a browser.
+
+## Fields
+
+| Field | Rule |
+|---|---|
+| `slug`, `name` | As stored. |
+| `lat`, `lng` | 5 dp. A home wall is rounded to 2 dp (about 1 km) on the server before encoding. |
+| `cc` | ISO 3166-1 alpha-2 from the address, or null. See below. |
+| `locality` | At most 40 characters from the address, or null. See below. |
+| `flags` | Bit set, see below. |
+| `boards` | `[typeIndex, layoutId, sizeId, src, angleState, angle]` per board. |
+
+### Flags
+
+| Bit | Name | Set when |
+|---|---|---|
+| 1 | `RUN_BY_GYM` | The listing state is `RUN_BY_GYM`: the owner holds an approved claim or a staff hand-over. |
+| 2 | `HOME_WALL` | Climber-listed (person owner, not run by the gym), no address, and exactly one listed board. Every listed board counts, spray and gated types included, so the flag describes the place rather than this file's filters. |
+| 4 | `APPROXIMATE` | Another gym in the file has the same coordinates rounded to 4 dp (about 11 m): pins the sync dropped on a city centre or on each other. |
+| 8 | `HAS_WEBSITE` | The gym has a non-empty website. |
+
+### Locality and country
+
+Synced gyms store `address1, city, country`; Kilter sends the country as a code
+("AU"), the Aurora boards as a name ("Australia"). Climber addresses are free
+text.
+
+- **`locality`**: split the address on commas, drop the first part of a multi-part address (it is the street line in every format we write), drop every part containing a digit (house and unit numbers, postcodes), and keep the last two parts left. Too long: the last part alone, cut to 40 characters. Nothing left: null. A two-part `city, country` therefore reads as just the country.
+- **`cc`**: read from the last address part, with digits removed. A US state code (`CO 80301`) or US state name inside the US bounding box gives `US`; the same for Canadian provinces and Australian states. Otherwise a two-letter ISO code, an English country name (CLDR, through `Intl.DisplayNames`) or a common alias (`USA`, `UK`, `England`, `Deutschland`, …). Georgia inside the US box is the state. Deprecated and reserved codes (`UK`, `EU`, `YU`, `ZZ`, …) give null. No reverse geocoding: a gym without an address, every home wall included, has `cc: null`.
+
+### Board entries and `src`
+
+`src` says where a board's setup came from, so a client knows how far to trust
+`layoutId`, `sizeId` and the angle. The same rule backs `UserBoard.setupSource`
+in GraphQL.
+
+| `src` | GraphQL | Rule, checked in this order |
+|---|---|---|
+| `k` | `KILTER_IMPORT` | A `kilter_wall_sources` row points at the board. |
+| `m` | `MOONBOARD_SYNC` | A MoonBoard owned by the system user (the public-locations sync). |
+| `o` | `OWNER` | A MoonBoard owned by a person. |
+| `a` | `AURORA_CRAWL` | A listed `aurora_wall_sources` row of the same board type points at the board. |
+| `o` | `OWNER` | Owned by a person (not the system user). |
+| `a` | `AURORA_CRAWL` | A system board of a crawled type (Aurora boards but Kilter) at a gym whose `location_sync_gym_sources` row for that type has `walls_crawled_at` set. |
+| `d` | `DEFAULT` | Anything else: an Aurora default nobody has read yet. |
+
+- `layoutId` and `sizeId` are sent for `k`, `a` and `o` only; `d` and `m` send 0.
+- `angleState` and `angle` are sent for `a` only: `FIXED` (2) when the crawl read a fixed wall, with its angle as whole degrees when that is 1–90 (otherwise 0, which clients read as no angle), and `ADJUSTABLE` (1) with angle 0 when it can tilt. Every other source sends `UNKNOWN` (0) and 0.
+- A `d` or `m` entry carries nothing but its type, so repeats of an identical one at the same gym collapse into one entry. Confirmed boards stay one entry each.
+
+Known gaps:
+
+- A crawl that found no listed wall still stamps `walls_crawled_at` and leaves the default board, which then reads as `a`. Its layout and size are the default's.
+- Quantum synced boards have no provenance table yet and read as `d`.
+
+## What it never holds
+
+No uuids, owner ids or names, member, follower or user counts, ticks or other
+activity, street addresses, board serials or set ids. Home-wall pins never
+leave the server at more than 2 dp.
+
+## Caching
+
+- **Process**: one build per 5 minutes per backend instance, shared by concurrent requests (`singleFlight`). A failed build is not kept; the request gets 503 with `Retry-After: 30` and `no-store`.
+- **ETag**: strong, a SHA-256 of the JSON, with a `-gz` suffix for the gzipped body. A rebuild with unchanged content keeps the old bytes, `generatedAt` and ETags, so revalidation keeps answering 304. `If-None-Match` uses the weak comparison, because Cloudflare weakens the tag when it recompresses.
+- **Response**: `Cache-Control: public, max-age=300, s-maxage=900, stale-while-revalidate=3600`, `Vary: Accept-Encoding`, gzip when the client accepts it (the backend has no compression middleware, so the handler compresses once per build). `Access-Control-Allow-Origin: *` and never credentials.
+- **Edge**: the og cache rule's expression also matches `/gyms/map/` on the ws host and honours the origin's headers. It shares the og rule's slot because the Free plan's ten cache rules are taken. CI applies it with `vp run cf:apply -- --apply` when the merge to main touches `infra/cloudflare/`.
+- **Rate limit**: 120 requests a minute per client IP and 600 per socket peer, the same as the board-geometry route.
+
+## Invalidation
+
+TTL only. Nothing purges the file when a gym or board changes. An edit shows
+within about 15 minutes (5 in the process plus up to 15 at the edge, which may
+serve the old copy for another hour while it refetches in the background).
+
+## Size
+
+The size test encodes a 3,500-gym synthetic fixture built to compress no better
+than real names, slugs and pins, and fails above 150 KB gzipped
+(`packages/backend/src/__tests__/gym-map-snapshot-size.test.ts`). It prints the
+measured raw and gzip sizes.

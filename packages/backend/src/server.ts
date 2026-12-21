@@ -50,7 +50,7 @@ import { handleRobotsTxt } from './handlers/robots';
 import { handleOgClimb } from './handlers/og-climb';
 import { ogFamilyRouteFor } from './handlers/og-family';
 import { handleBoardRender, isBoardRenderPath } from './handlers/board-render';
-import { handleBoardGeometry, isBoardGeometryPath } from './handlers/board-geometry';
+import { publicDataRouteFor } from './handlers/public-data-routes';
 import { initBoardRenderer } from './services/board-render';
 import { parseSizeParam } from './lib/image-resize';
 import { handleOcrTestDataUpload } from './handlers/ocr-test-data';
@@ -512,14 +512,10 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
         return;
       }
 
-      // The traced board art, for the browser's own WASM renderer. JSON, not
-      // pixels — the shards are too big to bundle, so web fetches the one board
-      // config it is drawing.
-      if (
-        isBoardGeometryPath(pathname) &&
-        (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS')
-      ) {
-        await handleBoardGeometry(req, res, url);
+      // Public cacheable JSON: the traced board art and the gym map snapshot.
+      const publicDataRoute = publicDataRouteFor(pathname);
+      if (publicDataRoute && ['GET', 'HEAD', 'OPTIONS'].includes(req.method || '')) {
+        await publicDataRoute(req, res, url);
         return;
       }
 

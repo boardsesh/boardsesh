@@ -60,6 +60,7 @@ import { newBenchmarksTypeDefs } from './new-benchmarks';
 import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
 import { compsTypeDefs } from './comps';
+import { boardSetupSourceTypeDefs } from './board-setup-source';
 import { gymPicksTypeDefs } from './gym-picks';
 
 export const typeDefs = [
@@ -128,4 +129,5 @@ export const typeDefs = [
   logbookSessionsTypeDefs,
   compsTypeDefs,
   gymPicksTypeDefs,
+  boardSetupSourceTypeDefs,
 ];

@@ -2,6 +2,7 @@ import { createInstagramArtwork, sessionArtworkScope } from './instagram-artwork
 import { adminBoardQueries, adminBoardMutations } from './social/admin-boards';
 import { offlineWriteDeliveryMutations } from './sync/offline-write-delivery';
 import { boardSessionPrivacyResolvers } from './shared/board-session-privacy';
+import { userBoardSetupSourceResolvers } from './social/board-setup-source';
 import {
   privacyQueries,
   privacyMutations,
@@ -320,6 +321,7 @@ export const resolvers = {
   },
 
   ...boardSessionPrivacyResolvers,
+  UserBoard: { ...boardSessionPrivacyResolvers.UserBoard, ...userBoardSetupSourceResolvers },
   PublicUserProfile: privacyProfileFields,
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,

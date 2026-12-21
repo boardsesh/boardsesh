@@ -1508,6 +1508,23 @@ export type BoardSetupReviewReason =
   | 'RECENT_CHANGE';
 
 /**
+ * Where a board's setup (layout, size, sets, angle) came from, so a screen can
+ * say how far to trust it. Decided from sync provenance with joins only. See
+ * docs/data/gym-map-snapshot.md.
+ */
+export type BoardSetupSource =
+  /** The Aurora wall crawl read this board: layout, size, sets and angle are confirmed. */
+  | 'AURORA_CRAWL'
+  /** Public board data put a default setup here and nobody has read the real one yet. */
+  | 'DEFAULT'
+  /** A Kilter wall import names this board: layout, size and sets are confirmed. */
+  | 'KILTER_IMPORT'
+  /** The MoonBoard location sync put it here: the layout and angle are unknown. */
+  | 'MOONBOARD_SYNC'
+  /** A person set this board up on Boardsesh: layout and size are theirs, the angle is not confirmed. */
+  | 'OWNER';
+
+/**
  * A home board's share link. A signed-in climber who opens it and chooses Join
  * becomes an approved member of the board; opening it alone grants nothing.
  */
@@ -16994,6 +17011,8 @@ export type UserBoard = {
   setIds: Scalars['String']['output'];
   /** Human-readable set names */
   setNames?: Maybe<Array<Scalars['String']['output']>>;
+  /** Where this board's setup came from. Null when the board can no longer be read. */
+  setupSource?: Maybe<BoardSetupSource>;
   /** Human-readable size description */
   sizeDescription?: Maybe<Scalars['String']['output']>;
   /** Size ID */
@@ -18908,6 +18927,15 @@ export type AppBugReportChangedSubscriptionVariables = Exact<{ [key: string]: ne
 export type AppBugReportChangedSubscription = {
   __typename?: 'Subscription';
   appBugReportChanged: { __typename?: 'AppBugReportChangedEvent'; reportId: string };
+};
+
+export type GymBoardSetupsQueryVariables = Exact<{
+  gymUuid: Scalars['ID']['input'];
+}>;
+
+export type GymBoardSetupsQuery = {
+  __typename?: 'Query';
+  gymBoards: Array<{ __typename?: 'UserBoard'; uuid: string; setupSource?: BoardSetupSource | null }>;
 };
 
 export type SearchGymsDirectoryCountsQueryVariables = Exact<{ [key: string]: never }>;
@@ -27054,6 +27082,46 @@ export const AppBugReportChangedDocument = {
     },
   ],
 } as unknown as DocumentNode<AppBugReportChangedSubscription, AppBugReportChangedSubscriptionVariables>;
+export const GymBoardSetupsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GymBoardSetups' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'gymUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'gymBoards' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'gymUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'gymUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'setupSource' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GymBoardSetupsQuery, GymBoardSetupsQueryVariables>;
 export const SearchGymsDirectoryCountsDocument = {
   kind: 'Document',
   definitions: [

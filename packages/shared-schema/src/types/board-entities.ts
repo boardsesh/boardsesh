@@ -95,7 +95,15 @@ export type UserBoard = {
    */
   isPinnedByMe?: boolean;
   sprayImport?: SprayWallImportProgress | null;
+  /**
+   * Where the setup came from (docs/data/gym-map-snapshot.md). Read only
+   * through GYM_BOARD_SETUPS, so an older backend fails that one document.
+   */
+  setupSource?: BoardSetupSource | null;
 };
+
+/** `UserBoard.setupSource`: the wire codes `k a o d m` in `@boardsesh/gym-finder`, spelled out. */
+export type BoardSetupSource = 'KILTER_IMPORT' | 'AURORA_CRAWL' | 'OWNER' | 'DEFAULT' | 'MOONBOARD_SYNC';
 
 export type UserBoardConnection = {
   boards: UserBoard[];
