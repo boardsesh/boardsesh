@@ -154,6 +154,7 @@ SELECT
   properties.state AS lifecycle_state,
   properties.batchId AS batch_id,
   properties.scopeKey AS scope_key,
+  properties.boardType AS board_type,
   properties.trigger AS trigger,
   properties.requestedAt AS requested_at,
   properties.requestedScopeCount AS requested_scope_count,
@@ -191,6 +192,8 @@ Normalize the returned stream **inside the controlled analysis environment** int
 For observed restarts, first map operational request IDs to bulk IDs using funnel rows carrying both `requestId` and `bulkRequestId`. Join `Offline Board Download Lifecycle` rows through that mapping, then count distinct `attemptId` values in `started` or `resumed` states after the first attempt. Repeated delivery of one attempt is not another restart. Retain the exact mapping/query receipt; unmapped or undelivered lifecycle observations cannot establish zero restarts and require independent device receipts before the evidence is complete.
 
 Replace person IDs with random study-scoped `personKey` pseudonyms before saving normalized inputs. Use a stable pseudonym for one person across all devices/releases in this study. Replace private spray-wall scope identifiers with study-scoped scope pseudonyms, preserving equal-scope matching, and supply only bounded `boardType` separately. Do not save raw person/account IDs, tick payloads or mutation IDs in aggregate artifacts. The report contains aggregate cohorts rather than request/person rows.
+
+New spray-wall Requested events carry `boardType: spray` and omit `scopeKey`. Keep each redacted request in the denominator. Use a study-scoped pseudonym only when independent, authorized evidence establishes which requests concern the same scope. A request ID identifies one request and cannot establish scope equality. If scope identity cannot be verified, record HOLD before generating the normalized report. Never drop these requests or invent distinct scopes to pass input validation.
 
 Normalized `requests` require `requestId`, `batchId`, `personKey`, receiving `releaseId`, the original positive `requestedScopeCount`, scope identity, board type, trigger, `requestedAt`, and `restartCount`. Every surviving request in a batch must preserve its declared scope count. The unique observed batch members must match it; missing members stay in the requested denominator and cause HOLD. Never replace the expected count with the number of delivered events.
 

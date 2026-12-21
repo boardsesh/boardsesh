@@ -46,6 +46,8 @@ export function OfflineSpotlightCard({ style }: OfflineSpotlightCardProps) {
 
   return (
     <OfflineNudgeCard
+      viewRef={nudge.viewRef}
+      onLayout={nudge.onLayout}
       testID="offline-spotlight-card"
       title={t('mobile.offline.nudge.spotlight.title')}
       body={t('mobile.offline.nudge.spotlight.body')}
