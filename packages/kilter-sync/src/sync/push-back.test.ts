@@ -55,6 +55,7 @@ describe('buildLogPushItem', () => {
       kilterSyncedAt: null,
       kilterSyncError: null,
       kilterDetachedAt: null,
+      kilterDetachedId: null,
       ...overrides,
     };
   }
