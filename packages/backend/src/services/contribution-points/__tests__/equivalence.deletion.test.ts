@@ -25,7 +25,7 @@ vi.mock('../apply', async (importOriginal) =>
 
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
 import { failureInjection, resetFailureInjection } from './failure-injection';
-import { createScriptRunner, seededScript, type ScriptAction } from './fixtures/actions';
+import { createScriptRunner, seededScript, type ScriptAction } from './scripted/actions';
 import {
   assertRebuildEquivalence,
   EQ_CLIMBS,

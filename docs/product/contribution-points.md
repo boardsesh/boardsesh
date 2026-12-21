@@ -146,6 +146,8 @@ The cursor never skips a change it has not read:
   feed's 90-day prune, the worker can't tell which ticks changed. It moves the
   cursor to the horizon and starts a rebuild at once (`facts:`), replacing any
   rebuild already in progress, because the missed changes may sit behind it.
+  A `requested` rebuild stays `requested`: the launch backfill still waits for
+  the dry run and an operator.
 
 While `rebuild_cursor` is `requested` or in the facts phase, runs keep the
 facts and the cursor current and close deleted accounts, but write no ledger
@@ -160,12 +162,15 @@ rebuild.
 The rebuild runs inside the worker job, one page per transaction after each
 tail page, so the ledger keeps one writer (`rebuild.ts`):
 
-1. **facts:** walk native flashes and sends in `boardsesh_ticks` by uuid,
-   2,000 a page, upsert their facts, and delete every fact in the page's uuid
-   range whose tick is gone or no longer a native send.
+1. **facts:** walk every tick in `boardsesh_ticks` by uuid, 2,000 a page,
+   upsert the facts of the native flashes and sends among them, and delete
+   every fact in the page's uuid range whose tick is gone or no longer a
+   native send. A page counts ticks walked, not sends found, so a stretch of
+   imported ticks can't make one page read without bound.
 2. **plan:** walk every climber who could hold or cause a row, 200 a page, and
    replan each whole with the same planners as the incremental path. Then
-   anonymise any row still naming a deleted account.
+   anonymise any row still naming a deleted account. Every actor any row
+   names, live or revoked, is on the walk, so no row keeps naming one.
 3. **totals:** recompute `contribution_totals` from the live rows, 1,000
    earners a page, and count the rows that had drifted.
 
@@ -211,7 +216,9 @@ The commands live in `packages/backend/src/scripts/contribution-points-rebuild.t
 
    This only sets `rebuild_cursor = 'facts:'`. The worker does the work from
    its next minute. After a planner or price change, add `--plan-only` to skip
-   the facts walk and start at the plan phase.
+   the facts walk and start at the plan phase. `--plan-only` is refused while
+   a rebuild is `requested` or in its facts phase, because the facts are not
+   complete then: it changes nothing and says to run `start` without it.
 4. **Watch it.**
 
    ```sh

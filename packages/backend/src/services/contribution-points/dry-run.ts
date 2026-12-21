@@ -11,7 +11,7 @@
  * gym, what a rebuild would change in today's ledger, how much of the ledger
  * so far is superseded history, and the adversarial profile.
  */
-import { count, sql } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { contributionPoints } from '@boardsesh/db/schema';
 import type { FeedTransaction } from '../logbook-feed';
 import { simulateAdversarialProfile, type AdversarialProfileReport } from './adversarial-profile';
@@ -43,16 +43,13 @@ export type DryRunOptions = {
 
 /** How much of the ledger is history left by supersedes (plan 5.8 "Cost"). */
 async function readLedgerHistory(transaction: FeedTransaction): Promise<LedgerHistory> {
-  const [totals] = await transaction
-    .select({
-      rows: count(),
-      supersededRows: sql<number>`count(*) filter (where ${contributionPoints.revokeReason} = 'superseded')`.mapWith(
-        Number,
-      ),
-    })
-    .from(contributionPoints);
-  const rows = totals?.rows ?? 0;
-  const supersededRows = totals?.supersededRows ?? 0;
+  const [ledgerCount] = await transaction.select({ rows: count() }).from(contributionPoints);
+  const [supersededCount] = await transaction
+    .select({ rows: count() })
+    .from(contributionPoints)
+    .where(eq(contributionPoints.revokeReason, 'superseded'));
+  const rows = ledgerCount?.rows ?? 0;
+  const supersededRows = supersededCount?.rows ?? 0;
   return { rows, supersededRows, supersededShare: rows === 0 ? null : supersededRows / rows };
 }
 

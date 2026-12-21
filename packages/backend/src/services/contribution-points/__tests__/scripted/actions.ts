@@ -16,10 +16,9 @@ import { and, eq } from 'drizzle-orm';
 import { db, type Database } from '../../../../db/client';
 import { climbMutations } from '../../../../graphql/resolvers/climbs/mutations';
 import { applyProposalEffect, revertProposalEffect } from '../../../../graphql/resolvers/social/proposals/effects';
-import { insertUserBetaLink } from '../../../../graphql/resolvers/ticks/insert-beta-link';
 import { tickMutations } from '../../../../graphql/resolvers/ticks/mutations';
 import { betaPrivacyEntityId, setContentPrivacy } from '../../../privacy';
-import { deleteAccountOf } from '../fixtures';
+import { deleteAccountOf, postUserBeta } from '../fixtures';
 import { advanceClock, EQ_BOARD, EQ_CLIMBS, EQ_SETTER_OF, EQ_USERS, runWorker, type DeletedSources } from '../harness';
 
 export const EQ_ANGLE = 40;
@@ -188,20 +187,18 @@ export function createScriptRunner(database: Database = db): ScriptRunner {
       }
       case 'beta': {
         const tick = tickOf(action.label);
-        const inserted = await db.transaction((tx) =>
-          insertUserBetaLink(tx, {
-            boardType: EQ_BOARD,
-            climbUuid: tick.climbUuid,
-            link: action.link,
-            tickUuid: tick.uuid,
-            boardId: null,
-            angle: EQ_ANGLE,
-            thumbnail: action.verified ? `https://example.com/${tick.uuid}.jpg` : null,
-            foreignUsername: null,
-            createdAt: new Date().toISOString(),
-            createdByUserId: tick.userId,
-          }),
-        );
+        const inserted = await postUserBeta({
+          boardType: EQ_BOARD,
+          climbUuid: tick.climbUuid,
+          link: action.link,
+          tickUuid: tick.uuid,
+          boardId: null,
+          angle: EQ_ANGLE,
+          thumbnail: action.verified ? `https://example.com/${tick.uuid}.jpg` : null,
+          foreignUsername: null,
+          createdAt: new Date().toISOString(),
+          createdByUserId: tick.userId,
+        });
         // A tick holds one video, and a link is one row: a script that repeats either is wrong.
         if (!inserted) {
           throw new Error(`Beta ${action.link} was not inserted`);

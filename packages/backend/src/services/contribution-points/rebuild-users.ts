@@ -7,7 +7,8 @@
  * a live row that may have to go:
  * - every climber with a native send (facts, or live ticks in a dry run);
  * - every poster of a beta row;
- * - every actor of a live setting row;
+ * - every actor any row still names, live or revoked, so the plan phase
+ *   sees each closed account a row names and anonymises it (plan 5.5);
  * - every earner of a live rating or first-beta row.
  * Each arm reads its own index past the position and stops after one page, so
  * a page costs four short index scans whatever the table sizes.
@@ -21,7 +22,6 @@ import {
   contributionTickFacts,
   contributionTotals,
 } from '@boardsesh/db/schema';
-import { SETTING_SEND_KINDS } from '@boardsesh/contribution-points';
 import type { FeedTransaction } from '../logbook-feed';
 import { RATING_KINDS } from './apply';
 import { nativeSendFilter, type TickSourceName } from './tick-sources';
@@ -61,13 +61,7 @@ export async function nextRebuildUserPage(
   const rows = await union(
     senders,
     idArm(transaction, boardBetaLinks.createdByUserId, after, limit, undefined),
-    idArm(
-      transaction,
-      ledger.actorId,
-      after,
-      limit,
-      and(inArray(ledger.kind, [...SETTING_SEND_KINDS]), isNull(ledger.revokedAt)),
-    ),
+    idArm(transaction, ledger.actorId, after, limit, undefined),
     idArm(
       transaction,
       ledger.userId,

@@ -10,7 +10,7 @@ import {
   type LiveContributionKind,
 } from '@boardsesh/contribution-points';
 import { ADVERSARIAL_TARGET_RUNG_BELOW, simulateAdversarialProfile } from '../adversarial-profile';
-import { CONCENTRATED_SHARE, createDryRunAccumulator, summarise } from '../dry-run-report';
+import { createDryRunAccumulator, summarise } from '../dry-run-report';
 import { formatRebuildCursor, holdsLedgerWrites, parseRebuildCursor } from '../rebuild-cursor';
 
 const EMPTY_DIFF = { insert: [], revoke: [], supersede: [], restore: [] };
@@ -77,7 +77,6 @@ describe('dry-run report', () => {
     expect(result.settersWithOutsideSends).toEqual({ count: 2, medianRung: 1, topPercentRung: 1 });
     // setter-a's top three senders hold 5 + 2 + 2 of 13 points.
     expect(result.topSenderShare).toMatchObject({ count: 1, p50: 9 / 13, settersWithFewSenders: 1 });
-    expect(9 / 13).toBeLessThan(CONCENTRATED_SHARE);
     expect(result.topSenderShare.concentratedSetters).toBe(0);
     expect(result.place).toEqual({ rowsWithPlace: 13, gymShare: 2 / 13, boardShare: 2 / 13 });
     expect(result.diff).toEqual({ insert: 6, revoke: 0, supersede: 1, restore: 1, supersededRate: 1 / 7 });
@@ -91,7 +90,7 @@ describe('dry-run report', () => {
 });
 
 describe('adversarial profile', () => {
-  it('plays the farming budget through the planners, inside every cap', () => {
+  it('plays the farming budget through the planners and reports the rung it reaches', () => {
     const report = simulateAdversarialProfile();
     expect([report.days, report.socks]).toEqual([90, 3]);
     // 10 rated sends a day at fresh climb-angles: a rating and a scarcity bonus each.
@@ -105,7 +104,10 @@ describe('adversarial profile', () => {
     expect(report.pointsByKind.setting_early).toBe(countedClimbs * 3);
     expect(report.pointsByKind.setting_star).toBe(countedClimbs * 2);
     expect(report.lifetime).toBe(Object.values(report.pointsByKind).reduce((sum, points) => sum + points, 0));
-    expect(report.meetsTarget).toBe((report.rung ?? 0) < ADVERSARIAL_TARGET_RUNG_BELOW);
+    // Pinned at today's prices: the profile clears decision 2's target (below Rung 4).
+    // The retune is an open owner decision; this flips when prices or guards change.
+    expect([report.lifetime, report.rung, ADVERSARIAL_TARGET_RUNG_BELOW]).toEqual([3915, 7, 4]);
+    expect(report.meetsTarget).toBe(false);
   });
 
   it('gains nothing from socks that never reach three setters or from a single day', () => {

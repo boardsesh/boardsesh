@@ -4,9 +4,10 @@
  * page per transaction after each tail page, so the ledger keeps one writer.
  * Its position is `contribution_state.rebuild_cursor` (rebuild-cursor.ts):
  *
- * 1. **facts**: walk native flashes and sends in `boardsesh_ticks` by uuid,
- *    2,000 a page, upserting `contribution_tick_facts`, and delete every fact
- *    in the page's uuid range whose tick is gone or no longer a native send.
+ * 1. **facts**: walk `boardsesh_ticks` by uuid, 2,000 ticks a page, upsert
+ *    `contribution_tick_facts` for the native flashes and sends among them,
+ *    and delete every fact in the page's uuid range whose tick is gone or no
+ *    longer a native send.
  *    Ticks that change behind the walk reach the facts through the tail.
  * 2. **plan**: walk every climber who could hold or cause a row
  *    (rebuild-users.ts), 200 a page, and replan each whole with the same
@@ -64,11 +65,17 @@ const NOTHING: Omit<RebuildPageResult, 'phase' | 'hasMore'> = {
 
 type PhaseStep = Omit<RebuildPageResult, 'phase' | 'hasMore'> & { next: string | null };
 
+/**
+ * A page is the next 2,000 ticks of any kind, a walk of the uuid index alone:
+ * filtering to native sends in the walk would read the heap of every imported
+ * tick and attempt until 2,000 matched, with no bound on a page's cost. The
+ * upsert picks the native sends among them.
+ */
 async function factsPage(transaction: FeedTransaction, after: string): Promise<PhaseStep> {
   const page = await transaction
     .select({ uuid: boardseshTicks.uuid })
     .from(boardseshTicks)
-    .where(and(gt(boardseshTicks.uuid, after), nativeSendFilter()))
+    .where(gt(boardseshTicks.uuid, after))
     .orderBy(boardseshTicks.uuid)
     .limit(REBUILD_TICK_PAGE_SIZE);
   const uuids = page.map((tick) => tick.uuid);
@@ -194,29 +201,51 @@ export async function runRebuildPage(database: Database = db): Promise<RebuildPa
   });
 }
 
-/** `cursor` is null before the worker's first run has created the cursor row. */
-export type RebuildStatus = { started: boolean; cursor: RebuildCursor | null };
+/**
+ * `cursor` is null before the worker's first run has created the cursor row.
+ * `factsIncomplete` marks a plan-only start refused because the facts are not
+ * whole yet; the cursor is left as it was.
+ */
+export type RebuildStatus = { started: boolean; cursor: RebuildCursor | null; factsIncomplete?: true };
+
+/** The facts are whole: no rebuild wants them, or one is already past its facts phase. */
+function factsAreComplete(cursor: RebuildCursor): boolean {
+  return cursor.state === 'idle' || (cursor.state === 'running' && cursor.phase !== 'facts');
+}
 
 /**
  * Start a full rebuild from its first phase, or from the plan phase when the
  * facts are known to be right (a planner change). The worker picks it up at
  * its next run, within a minute. Before the worker's first run there is no
  * cursor yet; that run asks for the rebuild itself, and this call starts
- * nothing.
+ * nothing. A plan-only start over a `requested` rebuild or a facts walk is
+ * refused: planning from partial facts would turn ledger writes back on with
+ * nothing left to finish the facts.
  */
 export async function startContributionRebuild(
   database: Database,
   options: { planOnly?: boolean } = {},
 ): Promise<RebuildStatus> {
-  const rebuildCursor = formatRebuildCursor(options.planOnly ? 'plan' : 'facts');
-  const updated = await database
-    .update(contributionState)
-    .set({ rebuildCursor, updatedAt: sql`now()` })
-    .where(eq(contributionState.id, 1))
-    .returning({ rebuildCursor: contributionState.rebuildCursor });
-  return updated.length > 0
-    ? { started: true, cursor: parseRebuildCursor(updated[0].rebuildCursor) }
-    : { started: false, cursor: null };
+  return database.transaction(async (transaction) => {
+    const [state] = await transaction
+      .select({ rebuildCursor: contributionState.rebuildCursor })
+      .from(contributionState)
+      .where(eq(contributionState.id, 1))
+      .for('update');
+    if (!state) {
+      return { started: false, cursor: null };
+    }
+    const current = parseRebuildCursor(state.rebuildCursor);
+    if (options.planOnly && !factsAreComplete(current)) {
+      return { started: false, cursor: current, factsIncomplete: true };
+    }
+    const rebuildCursor = formatRebuildCursor(options.planOnly ? 'plan' : 'facts');
+    await transaction
+      .update(contributionState)
+      .set({ rebuildCursor, updatedAt: sql`now()` })
+      .where(eq(contributionState.id, 1));
+    return { started: true, cursor: parseRebuildCursor(rebuildCursor) };
+  });
 }
 
 export async function readContributionRebuild(database: Database): Promise<RebuildCursor | null> {

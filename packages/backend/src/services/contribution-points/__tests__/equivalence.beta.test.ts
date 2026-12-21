@@ -19,7 +19,7 @@ vi.mock('../../../graphql/resolvers/sessions/debounced-stats-publisher', () => (
 vi.mock('../../../graphql/resolvers/board-presence/stats', () => ({ queueBoardStatsPublish: vi.fn() }));
 
 import { setupWorkerDatabase } from '../../../__tests__/worker-db';
-import { createScriptRunner, type ScriptRunner } from './fixtures/actions';
+import { createScriptRunner, type ScriptRunner } from './scripted/actions';
 import {
   assertRebuildEquivalence,
   EQ_BOARD,

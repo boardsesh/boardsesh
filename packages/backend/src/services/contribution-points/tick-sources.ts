@@ -102,6 +102,41 @@ export function nativeSendFilter(): SQL | undefined {
   return and(eq(boardseshTicks.origin, 'native'), inArray(boardseshTicks.status, ['flash', 'send']));
 }
 
+/**
+ * A tick projected onto the fact columns, keyed as `contribution_tick_facts`
+ * names them. The facts upsert (tick-facts.ts) inserts exactly this selection
+ * and `liveTicks` reads it, so the dry run and the facts can't drift apart.
+ * The naive UTC times are read `AT TIME ZONE 'UTC'`, and `layout_id` comes
+ * from the climb: join it with `tickClimbJoin`.
+ */
+export function tickFactSelection() {
+  const ticks = boardseshTicks;
+  return {
+    tickUuid: ticks.uuid,
+    userId: ticks.userId,
+    boardType: ticks.boardType,
+    layoutId: boardClimbs.layoutId,
+    boardId: ticks.reportingBoardId,
+    gymId: ticks.reportingGymId,
+    climbUuid: ticks.climbUuid,
+    angle: ticks.angle,
+    status: ticks.status,
+    quality: ticks.quality,
+    createdAt: sql<Date>`${ticks.createdAt} AT TIME ZONE 'UTC'`
+      .mapWith(contributionTickFacts.createdAt)
+      .as('created_at'),
+    climbedAt: sql<Date>`${ticks.climbedAt} AT TIME ZONE 'UTC'`
+      .mapWith(contributionTickFacts.climbedAt)
+      .as('climbed_at'),
+    timePrecision: ticks.reportingTimePrecision,
+  };
+}
+
+/** The left join that gives `tickFactSelection` its climb's layout. */
+export function tickClimbJoin(): SQL | undefined {
+  return and(eq(boardClimbs.uuid, boardseshTicks.climbUuid), eq(boardClimbs.boardType, boardseshTicks.boardType));
+}
+
 export function liveTicks(transaction: FeedTransaction): TickSource {
   const ticks = boardseshTicks;
   return {
@@ -114,26 +149,16 @@ export function liveTicks(transaction: FeedTransaction): TickSource {
       quality: ticks.quality,
     },
     async read(where) {
+      const { timePrecision, ...factColumns } = tickFactSelection();
       const rows = await transaction
         .select({
-          tickUuid: ticks.uuid,
-          userId: ticks.userId,
-          boardType: ticks.boardType,
-          climbUuid: ticks.climbUuid,
-          layoutId: boardClimbs.layoutId,
-          boardId: ticks.reportingBoardId,
-          gymId: ticks.reportingGymId,
-          angle: ticks.angle,
-          status: ticks.status,
-          quality: ticks.quality,
-          createdAt: sql<Date>`${ticks.createdAt} AT TIME ZONE 'UTC'`.mapWith(contributionTickFacts.createdAt),
-          climbedAt: sql<Date>`${ticks.climbedAt} AT TIME ZONE 'UTC'`.mapWith(contributionTickFacts.climbedAt),
-          precision: ticks.reportingTimePrecision,
+          ...factColumns,
+          precision: timePrecision,
           privacyOwnerId: tickPrivacy.ownerId,
           audience: tickPrivacy.audience,
         })
         .from(ticks)
-        .leftJoin(boardClimbs, and(eq(boardClimbs.uuid, ticks.climbUuid), eq(boardClimbs.boardType, ticks.boardType)))
+        .leftJoin(boardClimbs, tickClimbJoin())
         .leftJoin(tickPrivacy, and(eq(tickPrivacy.entityType, 'tick'), eq(tickPrivacy.entityId, ticks.uuid)))
         .where(and(nativeSendFilter(), where));
       return rows.map(toTickFact);

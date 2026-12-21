@@ -25,7 +25,8 @@
  *   starts a full rebuild at once, because pruned change rows can't say which
  *   ticks changed. Such a gap also restarts a rebuild already in progress: the
  *   changes in the gap may sit behind its position, where it would never read
- *   them again. Either way the tail carries on from the horizon.
+ *   them again. A `requested` rebuild stays requested, still waiting for its
+ *   operator. Either way the tail carries on from the horizon.
  *
  * While a rebuild waits or backfills facts (`holdsLedgerWrites`), a page keeps
  * the facts and the cursor up to date but replans nothing: the facts are
@@ -81,7 +82,7 @@ import {
   type ContributionPageSizes,
   type PagedEntry,
 } from './outbox-pages';
-import { REBUILD_REQUESTED, formatRebuildCursor, holdsLedgerWrites } from './rebuild-cursor';
+import { REBUILD_REQUESTED, formatRebuildCursor, holdsLedgerWrites, parseRebuildCursor } from './rebuild-cursor';
 import { isEmptyScopes, replanScopes, scopesForGroups } from './replan';
 import { expandSourceKeys } from './source-keys';
 import { syncTickFacts } from './tick-facts';
@@ -104,6 +105,8 @@ export type ContributionPageResult = AppliedCounts & {
 type CursorRead = {
   position: LogbookFeedPosition;
   generation: string;
+  /** The stored rebuild position this page starts with. */
+  rebuildCursor: string | null;
   horizon: string;
   restarted: boolean;
   rebuildPending: boolean;
@@ -117,6 +120,14 @@ function feedGapBehind(cursor: { feedGeneration: string } & LogbookFeedPosition,
     cursor.feedGeneration !== feed.generation ||
     positionIsBefore({ txid: cursor.txid, seq: cursor.seq }, feed.prunedThrough)
   );
+}
+
+/**
+ * A gap starts a rebuild at once, but a requested one stays requested: the
+ * launch backfill waits for the dry run and an operator.
+ */
+function gapRebuildCursor(stored: string | null): string {
+  return parseRebuildCursor(stored).state === 'requested' ? REBUILD_REQUESTED : formatRebuildCursor('facts');
 }
 
 /** Restart the cursor at the horizon with this rebuild position. */
@@ -138,6 +149,7 @@ async function requestRebuild(
   return {
     position: { txid: feed.horizon, seq: '0' },
     generation: feed.generation,
+    rebuildCursor,
     horizon: feed.horizon,
     restarted: true,
     rebuildPending: true,
@@ -153,12 +165,16 @@ async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
     .onConflictDoNothing()
     .returning({ id: contributionState.id });
   const [cursor] = await transaction.select().from(contributionState).where(eq(contributionState.id, 1)).for('update');
-  if (initialized.length > 0 || feedGapBehind(cursor, feed)) {
-    return requestRebuild(transaction, feed, initialized.length > 0 ? REBUILD_REQUESTED : formatRebuildCursor('facts'));
+  if (initialized.length > 0) {
+    return requestRebuild(transaction, feed, REBUILD_REQUESTED);
+  }
+  if (feedGapBehind(cursor, feed)) {
+    return requestRebuild(transaction, feed, gapRebuildCursor(cursor.rebuildCursor));
   }
   return {
     position: { txid: cursor.txid, seq: cursor.seq },
     generation: cursor.feedGeneration,
+    rebuildCursor: cursor.rebuildCursor,
     horizon: feed.horizon,
     restarted: false,
     rebuildPending: holdsLedgerWrites(cursor.rebuildCursor),
@@ -201,7 +217,7 @@ async function readChanges(transaction: FeedTransaction) {
   if (!feedGapBehind({ feedGeneration: cursor.generation, ...cursor.position }, feed)) {
     return { cursor, changes };
   }
-  return { cursor: await requestRebuild(transaction, feed, formatRebuildCursor('facts')), changes: [] };
+  return { cursor: await requestRebuild(transaction, feed, gapRebuildCursor(cursor.rebuildCursor)), changes: [] };
 }
 
 /** `canon:` and `climb_state:` keys, read on their own so a backlog of them never fills a page. */

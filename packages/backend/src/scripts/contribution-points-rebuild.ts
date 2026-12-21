@@ -15,7 +15,8 @@
  * `dry-run` reads in one REPEATABLE READ READ ONLY transaction and refuses a
  * primary unless `--allow-primary` says otherwise. `start` only moves the
  * worker's rebuild cursor: the worker job, the one writer of the ledger, does
- * the work. `--plan-only` skips the facts backfill, for a planner change.
+ * the work. `--plan-only` skips the facts backfill, for a planner change; it
+ * is refused while a rebuild is `requested` or still walking the facts.
  */
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -106,9 +107,11 @@ async function main(argv: readonly string[]): Promise<void> {
   }
   if (command.action === 'start') {
     const status = await startContributionRebuild(db, { planOnly: command.planOnly });
-    process.stdout.write(
-      `${LOG_PREFIX} ${status.started ? 'started' : 'not started'}: ${describeRebuildCursor(status.cursor)}\n`,
-    );
+    let outcome = status.started ? 'started' : 'not started';
+    if (status.factsIncomplete) {
+      outcome = 'not started, the facts are not complete; run `start` without --plan-only';
+    }
+    process.stdout.write(`${LOG_PREFIX} ${outcome}: ${describeRebuildCursor(status.cursor)}\n`);
     return;
   }
   process.stdout.write(`${LOG_PREFIX} ${describeRebuildCursor(await readContributionRebuild(db))}\n`);

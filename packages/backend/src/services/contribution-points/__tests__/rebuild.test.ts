@@ -3,11 +3,14 @@
  * first run leaves waits for an operator, a started rebuild backfills facts
  * from the ticks, replans everyone and recomputes the totals, a rebuild over a
  * correct ledger writes nothing, and a stale fact or a drifted total is put
- * right. The dry run reports the same rows without writing any.
+ * right. A plan-only start waits for complete facts, and a closed account
+ * that only revoked rows name is anonymised. The dry run reports the same
+ * rows without writing any.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
+  boardseshTicks,
   contributionPoints,
   contributionState,
   contributionTickFacts,
@@ -144,6 +147,38 @@ describe('contribution points rebuild', () => {
     for (const setterId of SETTERS) {
       expect((await totalsByUser()).get(setterId)?.lifetime).toBe(0);
     }
+  });
+
+  it('refuses a plan-only start while a rebuild waits or walks the facts', async () => {
+    for (const stored of ['requested', 'facts:cp-tick-midway']) {
+      await db.update(contributionState).set({ rebuildCursor: stored });
+      const status = await startContributionRebuild(db, { planOnly: true });
+      expect([status.started, status.factsIncomplete]).toEqual([false, true]);
+      expect((await db.select().from(contributionState))[0].rebuildCursor).toBe(stored);
+    }
+    await db.update(contributionState).set({ rebuildCursor: 'totals:' });
+    const restarted = await startContributionRebuild(db, { planOnly: true });
+    expect(restarted).toEqual({ started: true, cursor: { state: 'running', phase: 'plan', after: '' } });
+  });
+
+  it('anonymises a closed account that only revoked rows still name', async () => {
+    await sendFirstTwoSetters();
+    await insertPastSend({ climbUuid: CLIMBS[2], daysAgo: 1 });
+    await settleAndRun();
+    await db.delete(boardseshTicks).where(eq(boardseshTicks.userId, SENDER));
+    await settleAndRun();
+    expect((await ledgerRows()).map((row) => [row.actorId, row.revoked])).toEqual(
+      Array.from({ length: 6 }, () => [SENDER, true]),
+    );
+
+    // Gone by a path that leaves no outbox key and no fact for the tail to close it from.
+    await db.delete(users).where(eq(users.id, SENDER));
+    await startContributionRebuild(db, { planOnly: true });
+    const rebuilt = await settleAndRun();
+    expect(rebuilt.anonymised).toBe(6);
+    expect((await ledgerRows()).map((row) => [row.actorId, row.tickUuid, row.revoked])).toEqual(
+      Array.from({ length: 6 }, () => [null, null, true]),
+    );
   });
 
   it('reports what a rebuild would write from the ticks themselves, writing nothing', async () => {
