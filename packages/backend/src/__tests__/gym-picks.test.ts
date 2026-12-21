@@ -11,6 +11,7 @@ import { resetGymPicksFlagForTests } from '../services/gym-picks-flag';
 const OWNER = 'gym-picks-owner';
 const AUTHOR = 'gym-picks-author';
 const STRANGER = 'gym-picks-stranger';
+const EDITOR = 'gym-picks-editor';
 const ctx = (userId: string | null = OWNER): ConnectionContext =>
   (userId
     ? { isAuthenticated: true, userId, connectionId: randomUUID() }
@@ -20,7 +21,7 @@ type Picked = { position: number; fitCount: number; angle: number | null; isVisi
 type PickAnswer = Picked & { board: { uuid: string }; playlist: { uuid: string; name: string; climbCount: number } };
 
 async function gym() {
-  for (const user of [OWNER, AUTHOR, STRANGER]) {
+  for (const user of [OWNER, AUTHOR, STRANGER, EDITOR]) {
     await db.execute(sql`INSERT INTO users (id, email, name) VALUES (${user}, ${user + '@test.invalid'}, ${user})
       ON CONFLICT (id) DO NOTHING`);
   }
@@ -150,6 +151,37 @@ describe('gym picks', () => {
     vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'gym-picks=false');
     resetGymPicksFlagForTests();
     expect(await read(home.uuid)).toHaveLength(1);
+  });
+
+  it('lets a gym editor pick lists, and stops them once their access is removed', async () => {
+    const { home, wall, list } = await world();
+    const pick = [{ boardUuid: wall.uuid, playlistUuid: list.uuid }];
+    await db.execute(sql`INSERT INTO gym_members (gym_id, user_id, role) VALUES (${home.id}, ${EDITOR}, 'editor')`);
+    expect(await save(home.uuid, pick, EDITOR)).toHaveLength(1);
+    await db.execute(sql`DELETE FROM gym_members WHERE gym_id = ${home.id} AND user_id = ${EDITOR}`);
+    await expect(save(home.uuid, [], EDITOR)).rejects.toEqual(code('FORBIDDEN'));
+    expect(await read(home.uuid)).toHaveLength(1);
+  });
+
+  it('serializes concurrent saves: one whole list wins, never a mix over the caps', async () => {
+    const home = await gym();
+    const walls = await Promise.all([0, 1, 2, 3, 4, 5].map(() => board(home.id)));
+    const lists = await Promise.all([0, 1, 2, 3, 4, 5].map(async () => playlist([{ uuid: await climb() }])));
+    const first = lists.map((list, index) => ({ boardUuid: walls[index].uuid, playlistUuid: list.uuid }));
+    const second = [...first].reverse();
+    await db.execute(sql`INSERT INTO gym_members (gym_id, user_id, role) VALUES (${home.id}, ${EDITOR}, 'editor')`);
+    const results = await Promise.allSettled([save(home.uuid, first), save(home.uuid, second, EDITOR)]);
+    expect(results.some((result) => result.status === 'fulfilled')).toBe(true);
+    for (const result of results) {
+      if (result.status === 'rejected') {
+        expect(result.reason).toEqual(code('TEMPORARILY_UNAVAILABLE'));
+      }
+    }
+    const stored = (await read(home.uuid)).map(({ board, playlist }) => ({
+      boardUuid: board.uuid,
+      playlistUuid: playlist.uuid,
+    }));
+    expect([first, second]).toContainEqual(stored);
   });
 
   it('adds only lists public to a signed-out climber, and never reveals one the staffer cannot see', async () => {

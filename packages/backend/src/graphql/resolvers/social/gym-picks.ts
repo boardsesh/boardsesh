@@ -25,6 +25,7 @@ import {
   type PickBoard,
 } from './gym-picks-read';
 import { requireReportingUser, type GymReportingTransaction } from './gym-reporting';
+import { lockGymSettings } from './gym-reporting-settings';
 import { requireGymEditAccess, resolveCanonicalGymByUuid, userCanEditGym } from './gyms';
 
 /** Caps from docs/product/gym-picks.md#rules. */
@@ -163,13 +164,9 @@ async function assertNewPickFits(tx: GymReportingTransaction, board: PickBoard, 
 async function savePicks(viewerId: string, request: z.infer<typeof saveInput>): Promise<number> {
   return db.transaction(async (tx) => {
     await setTimeouts(tx);
-    const gym = await requireGymEditAccess(request.gymUuid, viewerId, tx);
     // One save at a time per gym: the second waits, then replaces what the first wrote.
-    await tx
-      .select({ id: dbSchema.gyms.id })
-      .from(dbSchema.gyms)
-      .where(eq(dbSchema.gyms.id, gym.id))
-      .for('no key update');
+    // Access is checked again under the lock, so a staffer removed meanwhile cannot save.
+    const gym = await lockGymSettings(tx, request.gymUuid, viewerId, requireGymEditAccess);
     const boards = new Map<string, PickBoard>();
     for (const boardUuid of new Set(request.picks.map((pick) => pick.boardUuid))) {
       boards.set(boardUuid, toPickBoard(await selectableGymBoard(tx, gym.id, boardUuid, viewerId, true)));
