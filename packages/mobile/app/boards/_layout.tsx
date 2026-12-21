@@ -156,6 +156,8 @@ function BoardsLayout() {
         <Stack.Screen name="gyms/comps/entrant" />
         <Stack.Screen name="gyms/comps/paste" />
         <Stack.Screen name="gyms/comps/judges" />
+        <Stack.Screen name="gyms/comps/console" />
+        <Stack.Screen name="gyms/comps/judge" />
         <Stack.Screen name="gyms/comps/watch" />
         {/* Edit board's "Manage access", the same screen as Settings' copy. */}
         <Stack.Screen name="privacy-access" options={{ title: tSettings('privacy.manageAccess') }} />

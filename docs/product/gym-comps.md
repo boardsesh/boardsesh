@@ -1,6 +1,6 @@
 # Gym comps
 
-A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3); the setup screens in the app (slice 5); climbers' own entries, claim codes and the logbook ticks a finished category writes (slice 8); and the climber's side of the app: the wall button during a comp, the lead-up, the Comp screen, joining and claiming, and the iPad wall display (slice 7). The judge pad and the host's console come in slice 6 and will be added here.
+A gym runs a competition on one of its boards: a ladder of climbs per category, climbers knocked out when their lives run out, a judge with a phone recording each go. Epic #8916 builds it in slices. This page covers what exists today: the tables, who may do what, the `gym-comps` flag, the setup API (slice 2), and running a category: the host's control moves, scoring, the live snapshot and the stale sweep (slice 3); the setup screens in the app (slice 5); running a comp in the app: the host's console, the judge pad with its score outbox, and the phone that lights the board (slice 6); climbers' own entries, claim codes and the logbook ticks a finished category writes (slice 8); and the climber's side of the app: holding the board during a comp, the lead-up, the Comp screen, joining and claiming, and the iPad wall display (slice 7).
 
 Code: `packages/db/src/schema/app/comps.ts` (tables), `packages/shared-schema/src/schema/comps.ts` and `comp-live.ts` (GraphQL), `packages/backend/src/graphql/resolvers/comps/` (resolvers), `packages/backend/src/validation/schemas/comps.ts` and `comp-live.ts` (input rules), `packages/backend/src/pubsub/comp-live-channel.ts` (live streams), `packages/backend/src/services/comp-stale-sweep.ts` (sweep), `packages/backend/src/services/gym-comps-flag.ts` (flag). Climbers' entries: `packages/shared-schema/src/schema/comp-entries.ts`, `resolvers/comps/entry-mutations.ts` and `entry-queries.ts`. Logbook ticks and claim codes: `packages/backend/src/services/comp-logbook/`.
 
@@ -45,6 +45,40 @@ Slice 5 gives gym staff the setup screens in the mobile app (`packages/mobile/sr
 - Judges are invited through the app's climber search.
 
 Reordering uses each row's ⋯ menu (and the same actions for screen readers), not drag handles. Times show in the phone's time zone, said under the pickers: the API has no gym time zone yet.
+
+## Running it in the app
+
+Slice 6 adds the console, the judge pad and the lighting follower (`packages/mobile/src/components/comp-console/`, logic in `packages/mobile/src/lib/comps/`). Both screens are pushed routes like the setup screens (`app/gyms/comps/console.tsx` and `judge.tsx`, copied into the board picker's stack). The comp's overview links to them once the comp is scheduled: "Run the comp" for hosts, "Judge the comp" for judges.
+
+### Console
+
+- One group per category, in order: its status, the live climb, how many are still climbing it and how many are through, and who is up.
+- A host gets the moves the status allows (`consoleControls`, the same checks the server makes), with the fold's suggestion first (`hostPrompt`: Next climb when everyone is done, End category when nobody is left). Swap climb shows only when the setup view has an unused spare for the live climb (`hasSpareLeft`).
+- Every move sends the category revision from the last snapshot. On `conflict` the console shows the snapshot that came back and one line: "Someone else moved the comp. Showing the latest." It never sends the move again by itself. A move the status refuses shows the server's message.
+- Swap, Skip, End and Publish ask first. Next climb asks first while anyone is still climbing the climb it closes, because they go out there and nothing undoes that.
+- Judges see the same groups without the moves, and open the pad from it.
+
+### Judge pad
+
+- Shows one category: the one running, unless the pad was opened for a category; with none running, the next to start. On it: the live climb, who is up with their lives as discs (filled for lives left, hollow for lives lost, "Last life" on the last one), the next two, and this phone's taps, newest first.
+- Close leads the top bar. A host also gets Next climb, trailing. It is held while this phone has taps waiting, because the server would refuse them once the climb moves on. Swipe-back is off, so a thumb at the screen edge never leaves the pad.
+- Fell and Sent sit in a `BottomActionBar`, allowlisted in `no-bottom-footers.test.ts`: a judge taps them for every go while watching the wall. Withdraw is in the up-now climber's ⋯ menu and asks first. Judges log every go; climbers never touch a phone.
+- After each tap, Undo shows for 5 seconds. It voids that tap only while the tap is still `lastUndoableEventId`; once a later tap, on this phone or another, moves past it, the Undo goes. Each counted or waiting go in the history has its own Undo while the category is live, paused or finished, the statuses the server takes a void in. A waiting tap the fold already refuses shows no Undo. An Undo is never offered on an Undo.
+
+### Score outbox
+
+- Each tap gets a uuid on the phone, which is the score event's id. Taps are written to a persisted outbox before they are sent (MMKV `boardsesh-comp-score-outbox-v1`, one key per account; not SecureStore) and go out in tap order, one category batch of up to 50 at a time, through `recordCompScoreEvents`. The server dedupes by id, so a resend after a lost answer counts nothing twice. Only the server's answer takes a tap off the waiting list.
+- A failed send retries after 1 second, doubling up to 30 seconds. Coming back online or back to the app sends at once. A refusal that resending cannot fix (no longer staff on the comp, the comp cancelled or gone, the flag off) holds that category's taps and offers Try again or Discard, which asks first. Order only matters inside a category, so the wait and the hold are per category: taps for another category keep going out. When some of the discarded taps were already sent, the confirm warns that they may count and asks the judge to check who is up and their lives first.
+- When the server turns a tap down, the pad says so in one line at the top, naming the climber, what was tapped and why ("Undo for Sam didn't apply: the server never got that go."). Each reason the server can give (`CompScoreRejection`) has its own sentence, with a generic one for a reason the app doesn't know yet. The screen reader reads each new line out once. The line stays until the judge dismisses it or the server counts a later tap for that climber. The refused tap's row in "Your taps" is marked too, and so is the row of a go whose Undo was refused. Refused taps live in the saved history with the dismissal (`dismissRefusal`), so a relaunch shows the same lines (`comp-pad-refusals.ts`).
+- The pad shows each tap at once. It folds the waiting taps onto the snapshot with `@boardsesh/comp-scoring`, the same fold the server runs, and applies the server's refusal rules, so a tap the server will refuse shows as refused. While a sent tap has no answer yet, the pad folds onto the snapshot read just before it was sent (`pinned`), because a newer snapshot may already hold it. Once the category has moved on (another status or another live climb), the pad uses the newest snapshot instead (`padBase`). Once the answer lands, the pad's fold equals the server's snapshot; the tests check this over random tap sequences.
+- "3 taps waiting to send" shows at the top of the pad. Signing out with taps waiting says how many in the sign-out confirm. The taps stay on the phone under that account and go out when it signs in again.
+
+### Lighting follower
+
+- On the console a host can turn on "This phone lights the board". It is kept on the phone per account (MMKV `boardsesh-comp-lighting-device-v1`); the server never hears of it.
+- While the comp's board is the board open on that phone, the follower (`comp-follower-machine.ts`, mounted at the app root by `CompRuntime`) puts the live climb in the queue and starts the player's own open-ended drive (`startDrive`, `startedBy: 'comp'`), so the existing auto-sender lights it. It follows Next climb and Swap climb, leaves the board as it is during a break, and stops its own drive at End. It never stops a drive the host started by hand.
+- If another phone takes the board (presence says another climber holds the wall, or the board answers that it is taken), the card says "Board taken." with one button, Take it back. That runs the board's usual connect path and starts the drive again. "Board taken." stays through a break and through the next climb until the host taps Take it back; End clears it. If the host stops the drive, the follower does not start it again by itself, not even on the next climb; Light it does. Turning the switch off, or the follower unmounting, stops only a drive it started.
+- It writes nothing to the Bluetooth layer.
 
 ## The climber's side in the app
 
@@ -513,4 +547,4 @@ The ticks belong to the climber like any other:
 
 ## Not built yet
 
-- The judge pad and the host's console in the app (slice 6), and the web kiosk (slice 4).
+- The web kiosk (slice 4).
