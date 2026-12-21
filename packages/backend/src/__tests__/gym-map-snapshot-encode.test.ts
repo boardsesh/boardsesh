@@ -170,7 +170,7 @@ describe('encodeGymMapSnapshot', () => {
   it('flags a climber-listed, addressless one-board listing as a home wall and rounds it to 2 dp', () => {
     const home = gym(1, { personListed: true, address: '  ', latitude: 51.507351, longitude: -0.127758 });
     const [row] = encode([home], [board(1, { ownerId: PERSON, hasKilterSource: false })]).gyms;
-    expect(hasGymFlag(row.flags, GymSnapshotFlag.HOME_WALL)).toBe(true);
+    expect(row.flags).toBe(GymSnapshotFlag.HOME_WALL | GymSnapshotFlag.APPROXIMATE);
     expect([row.lat, row.lng]).toEqual([51.51, -0.13]);
     expect([row.locality, row.cc]).toEqual([null, null]);
   });
@@ -184,22 +184,19 @@ describe('encodeGymMapSnapshot', () => {
     const boards = Array.from({ length: boardCount }, () => board(1, { ownerId: PERSON }));
     const [row] = encode([listing], boards).gyms;
     expect(hasGymFlag(row.flags, GymSnapshotFlag.HOME_WALL)).toBe(homeWall);
-    expect([row.lat, row.lng]).toEqual([51.12, -0.99]);
-  });
-
-  it('rounds a run-by-gym listing without an address but never labels it a home wall', () => {
-    const [row] = encode([gym(1, { personListed: true, runByGym: true, address: null })], [board(1)]).gyms;
-    expect(hasGymFlag(row.flags, GymSnapshotFlag.HOME_WALL)).toBe(false);
+    expect(hasGymFlag(row.flags, GymSnapshotFlag.APPROXIMATE)).toBe(true);
     expect([row.lat, row.lng]).toEqual([51.12, -0.99]);
   });
 
   it.each([
     ['an address', { personListed: true, address: 'Bristol, United Kingdom' }],
     ['a synced listing', { personListed: false, address: null }],
-  ])('keeps 5 dp and no home-wall label for %s', (_label, overrides) => {
+    ['a run-by-gym listing without an address', { personListed: true, runByGym: true, address: null }],
+  ])('keeps 5 dp, no home-wall label and no approximate flag for %s', (_label, overrides) => {
     const [row] = encode([gym(1, overrides)], [board(1)]).gyms;
     expect(hasGymFlag(row.flags, GymSnapshotFlag.HOME_WALL)).toBe(false);
-    expect(row.lat).toBe(51.12346);
+    expect(hasGymFlag(row.flags, GymSnapshotFlag.APPROXIMATE)).toBe(false);
+    expect([row.lat, row.lng]).toEqual([51.12346, -0.98765]);
   });
 
   it('counts spray and gated boards toward the home-wall rule even though it drops them', () => {
@@ -222,7 +219,7 @@ describe('encodeGymMapSnapshot', () => {
     expect(snapshot.gyms.map((row) => hasGymFlag(row.flags, GymSnapshotFlag.APPROXIMATE))).toEqual([true, true, false]);
   });
 
-  it('leaves rounded pins out of the shared-cell count, so a precise neighbour never points at them', () => {
+  it('flags rounded pins approximate but leaves them out of the count, so a precise neighbour is not flagged', () => {
     const point = { latitude: 51.45401, longitude: -2.58791 };
     const snapshot = encode(
       [
@@ -232,11 +229,7 @@ describe('encodeGymMapSnapshot', () => {
       ],
       [],
     );
-    expect(snapshot.gyms.map((row) => hasGymFlag(row.flags, GymSnapshotFlag.APPROXIMATE))).toEqual([
-      false,
-      false,
-      false,
-    ]);
+    expect(snapshot.gyms.map((row) => hasGymFlag(row.flags, GymSnapshotFlag.APPROXIMATE))).toEqual([true, false, true]);
   });
 
   it('sets run-by-gym and website flags and keeps 5 dp pins', () => {

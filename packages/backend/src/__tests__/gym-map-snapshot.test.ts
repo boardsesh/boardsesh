@@ -13,13 +13,7 @@ import {
   users,
 } from '@boardsesh/db/schema';
 import { QUANTUM_BOARD_FLAG } from '@boardsesh/board-config/capabilities';
-import {
-  AngleState,
-  GymSnapshotFlag,
-  hasGymFlag,
-  type GymSnapshotRow,
-  type GymSnapshotV1,
-} from '@boardsesh/gym-finder';
+import { AngleState, GymSnapshotFlag, type GymSnapshotRow, type GymSnapshotV1 } from '@boardsesh/gym-finder';
 import { SYSTEM_BOARD_OWNER_ID } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { GYM_MAP_SNAPSHOT_CACHE_CONTROL, handleGymMapSnapshot } from '../handlers/gym-map-snapshot';
@@ -337,7 +331,7 @@ describe('flags and privacy', () => {
     const home = await makeGym({ ownerId: person, address: null, ...point });
     await addBoard(home.id, { ownerId: person });
     const row = (await snapshotRows()).get(home.slug ?? '');
-    expect(hasGymFlag(row?.flags ?? 0, GymSnapshotFlag.HOME_WALL)).toBe(true);
+    expect(row?.flags).toBe(GymSnapshotFlag.HOME_WALL | GymSnapshotFlag.APPROXIMATE);
     expect(row?.lat).toBe(Math.round(point.latitude * 100) / 100);
     expect(row?.lng).toBe(Math.round(point.longitude * 100) / 100);
   });
@@ -349,10 +343,26 @@ describe('flags and privacy', () => {
     await addBoard(home.id, { ownerId: person, isPublic: false });
     const row = (await snapshotRows()).get(home.slug ?? '');
     expect(row?.boards).toEqual([]);
-    expect(hasGymFlag(row?.flags ?? 0, GymSnapshotFlag.HOME_WALL)).toBe(false);
+    expect(row?.flags).toBe(GymSnapshotFlag.APPROXIMATE);
     expect([row?.lat, row?.lng]).toEqual([
       Math.round(point.latitude * 100) / 100,
       Math.round(point.longitude * 100) / 100,
+    ]);
+  });
+
+  it('keeps a staff-run gym without an address exact, so it can be found', async () => {
+    const staff = await makePerson();
+    const point = randomPoint();
+    const runByGym = await makeGym({ ownerId: staff, address: null, ...point });
+    await db
+      .insert(gymClaims)
+      .values({ gymId: runByGym.id, claimantUserId: staff, method: 'admin', status: 'approved' });
+    await addBoard(runByGym.id, { ownerId: staff });
+    const row = (await snapshotRows()).get(runByGym.slug ?? '');
+    expect(row?.flags).toBe(GymSnapshotFlag.RUN_BY_GYM);
+    expect([row?.lat, row?.lng]).toEqual([
+      Math.round(point.latitude * 1e5) / 1e5,
+      Math.round(point.longitude * 1e5) / 1e5,
     ]);
   });
 

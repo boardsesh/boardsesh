@@ -65,7 +65,7 @@ never kept by Cloudflare or a browser.
 | Field | Rule |
 |---|---|
 | `slug`, `name` | As stored. |
-| `lat`, `lng` | 5 dp. A listing a person made (owner not the system user) with no address is rounded to 2 dp (about 1 km) on the server before encoding, whatever its boards. It may be someone's home, and making a board private or adding a second one must never sharpen the pin. |
+| `lat`, `lng` | 5 dp. A listing a person made (owner not the system user) with no address, and not run by the gym, is rounded to 2 dp (about 1 km) on the server before encoding, whatever its boards. It may be someone's home, and making a board private or adding a second one must never sharpen the pin. A `RUN_BY_GYM` listing keeps its exact pin even without an address: a staff-run gym wants to be found. |
 | `cc` | ISO 3166-1 alpha-2 from the address, or null. See below. |
 | `locality` | At most 40 characters from the address, or null. See below. |
 | `flags` | Bit set, see below. |
@@ -77,7 +77,7 @@ never kept by Cloudflare or a browser.
 |---|---|---|
 | 1 | `RUN_BY_GYM` | The listing state is `RUN_BY_GYM`: the owner holds an approved claim or a staff hand-over. |
 | 2 | `HOME_WALL` | Climber-listed (person owner, not run by the gym), no address, and exactly one listed board. Every listed board counts, spray and gated types included, so the flag describes the place rather than this file's filters. A label only: the 2 dp rounding above does not depend on it. |
-| 4 | `APPROXIMATE` | Another gym in the file has the same coordinates rounded to 4 dp (about 11 m): pins the sync dropped on a city centre or on each other. Rounded (2 dp) listings never carry it and are left out of the count, so a flag on a precise neighbour cannot point at one. |
+| 4 | `APPROXIMATE` | The pin is not exact, so clients hide directions and say the location is approximate. Set on every rounded (2 dp) listing, and on any other gym that shares its 4 dp cell (about 11 m) with another gym in the file: pins the sync dropped on a city centre or on each other. Rounded listings are left out of that cell count, so a flag on a precise neighbour cannot point at one. |
 | 8 | `HAS_WEBSITE` | The gym has a non-empty website. |
 
 ### Locality and country
@@ -131,7 +131,7 @@ Known gaps:
 
 No uuids, owner ids or names, member, follower or user counts, ticks or other
 activity, street addresses, board serials or set ids. This file never carries
-the pin of an addressless person listing at more than 2 dp.
+the pin of an addressless climber listing at more than 2 dp.
 
 ## Caching
 

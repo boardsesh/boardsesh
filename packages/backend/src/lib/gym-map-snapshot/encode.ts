@@ -100,17 +100,18 @@ function encodeGymBoards(boards: readonly GymMapBoardRow[], typeIndexByName: Rea
 }
 
 /**
- * A person listed it and gave no address, so it may be their home. Its pin
- * leaves at 2 dp (about a kilometre) whatever its boards: making a board
- * private, or adding a second one, must never sharpen it.
+ * A person listed it, gave no address and does not run it as a gym, so it may
+ * be their home. Its pin leaves at 2 dp (about a kilometre) whatever its
+ * boards: making a board private, or adding a second one, must never sharpen
+ * it. A staff-run gym wants to be found and keeps its exact pin.
  */
 function hasRoundedPin(gym: GymMapGymRow): boolean {
-  return gym.personListed && !gym.address?.trim();
+  return gym.personListed && !gym.runByGym && !gym.address?.trim();
 }
 
 function gymFlags(gym: GymMapGymRow, listedBoardCount: number, approximate: boolean): number {
   // The label keeps the narrower one-board rule; the rounding above does not depend on it.
-  const homeWall = hasRoundedPin(gym) && !gym.runByGym && listedBoardCount === 1;
+  const homeWall = hasRoundedPin(gym) && listedBoardCount === 1;
   return (
     (gym.runByGym ? GymSnapshotFlag.RUN_BY_GYM : 0) |
     (homeWall ? GymSnapshotFlag.HOME_WALL : 0) |
@@ -135,8 +136,9 @@ export function encodeGymMapSnapshot(input: {
 }): GymSnapshotV1 {
   const boardsByGym = groupBoardsByGym(input.boards);
 
-  // Rounded pins stay out of the count, and never carry APPROXIMATE: a flag on
-  // a precise neighbour would otherwise place the listing within about 11 m.
+  // Rounded pins stay out of the count: a flag on a precise neighbour would
+  // otherwise place the listing within about 11 m. They carry APPROXIMATE
+  // themselves, since a 2 dp pin is approximate by construction.
   const gymsPerCell = new Map<string, number>();
   for (const gym of input.gyms) {
     if (!hasRoundedPin(gym)) {
@@ -161,7 +163,7 @@ export function encodeGymMapSnapshot(input: {
     const flags = gymFlags(
       gym,
       boardsByGym.get(gym.id)?.length ?? 0,
-      !hasRoundedPin(gym) && (gymsPerCell.get(approximateCellKey(gym)) ?? 0) > 1,
+      hasRoundedPin(gym) || (gymsPerCell.get(approximateCellKey(gym)) ?? 0) > 1,
     );
     // Rounded here, before it leaves the server, so this file never says which house it is.
     const decimals = hasRoundedPin(gym) ? 2 : 5;
