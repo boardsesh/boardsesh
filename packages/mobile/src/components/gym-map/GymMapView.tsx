@@ -23,6 +23,8 @@ export type GymMapViewProps = {
   onDetentChange?: (detent: GymPanelDetent) => void;
   /** The search field at the top of the panel. */
   search: ReactNode;
+  /** The chip row under the field: Filters, the pinned board types, More. */
+  chips?: ReactNode;
   /** The state line and location prompt above the rows. */
   status: ReactNode;
   rows: readonly GymRowModel[];
@@ -36,8 +38,8 @@ export type GymMapViewProps = {
 
 /**
  * The full-screen gym map as props (picks A1, D1, E1): the map ends at the
- * peek line, ✕ and ⌖ float over it, and the panel holds search, the state
- * line, the rows or the place card. `GymMapScreen` feeds it live data;
+ * peek line, ✕ and ⌖ float over it, and the panel holds search, the chips,
+ * the state line, the rows or the place card. `GymMapScreen` feeds it live data;
  * stories feed it fixtures.
  */
 export const GymMapView = memo(function GymMapView({
@@ -50,6 +52,7 @@ export const GymMapView = memo(function GymMapView({
   panelRef,
   onDetentChange,
   search,
+  chips,
   status,
   rows,
   onPressRow,
@@ -85,7 +88,12 @@ export const GymMapView = memo(function GymMapView({
         copy={copy}
         mapAvailable={Boolean(map)}
         onDetentChange={onDetentChange}
-        header={search}
+        header={
+          <>
+            {search}
+            {chips}
+          </>
+        }
         listHeader={status}
         rows={rows}
         onPressRow={onPressRow}

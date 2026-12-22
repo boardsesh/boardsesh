@@ -96,6 +96,7 @@
   },
   "filters": {
     "title": "Filters",
+    "titleWithCount": "Filters · {{count}}",
     "subtitle_one": "{{count}} gym",
     "subtitle_other": "{{count}} gyms",
     "reset": "Reset",

@@ -96,6 +96,7 @@
   },
   "filters": {
     "title": "筛选",
+    "titleWithCount": "筛选 · {{count}}",
     "subtitle_one": "{{count}} 家岩馆",
     "subtitle_other": "{{count}} 家岩馆",
     "reset": "重置",

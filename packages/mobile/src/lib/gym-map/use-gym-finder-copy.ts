@@ -110,6 +110,7 @@ export function useGymFinderCopy(): GymFinderCopy {
 // i18n-keep gymFinder.map.cluster_one
 // i18n-keep gymFinder.map.cluster_other
 // i18n-keep gymFinder.filters.title
+// i18n-keep gymFinder.filters.titleWithCount
 // i18n-keep gymFinder.filters.subtitle_one
 // i18n-keep gymFinder.filters.subtitle_other
 // i18n-keep gymFinder.filters.reset

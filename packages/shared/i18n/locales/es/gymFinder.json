@@ -96,6 +96,7 @@
   },
   "filters": {
     "title": "Filtros",
+    "titleWithCount": "Filtros · {{count}}",
     "subtitle_one": "{{count}} rocódromo",
     "subtitle_other": "{{count}} rocódromos",
     "reset": "Restablecer",

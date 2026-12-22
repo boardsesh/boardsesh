@@ -96,6 +96,7 @@
   },
   "filters": {
     "title": "Filtres",
+    "titleWithCount": "Filtres · {{count}}",
     "subtitle_one": "{{count}} salle",
     "subtitle_other": "{{count}} salles",
     "reset": "Réinitialiser",

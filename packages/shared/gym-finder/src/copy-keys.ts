@@ -94,6 +94,7 @@ export const GYM_FINDER_COPY = {
   },
   filters: {
     title: 'filters.title', // "Filters"
+    titleWithCount: 'filters.titleWithCount', // the Filters chip with filters on: "Filters · {{count}}"
     subtitle: 'filters.subtitle', // plural: "{{count}} gyms"
     reset: 'filters.reset', // "Reset"
     board: 'filters.board', // "Board"

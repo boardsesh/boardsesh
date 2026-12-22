@@ -96,6 +96,7 @@
   },
   "filters": {
     "title": "Filtri",
+    "titleWithCount": "Filtri · {{count}}",
     "subtitle_one": "{{count}} palestra",
     "subtitle_other": "{{count}} palestre",
     "reset": "Reimposta",
