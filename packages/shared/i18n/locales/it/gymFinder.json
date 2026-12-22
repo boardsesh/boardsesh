@@ -68,6 +68,8 @@
     "emptyAreaTitle": "Nessuna palestra in questa zona",
     "emptyAreaClosest": "La più vicina: {{name}}, {{distance}}",
     "truncated": "Ecco le {{shown}} più vicine su {{total}}. Ingrandisci per vedere le altre.",
+    "sameSpot_one": "{{count}} palestra in questo punto",
+    "sameSpot_other": "{{count}} palestre nello stesso punto",
     "filteredEmptyTitle": "Nessuna palestra qui corrisponde ai tuoi filtri",
     "filteredEmptyBody_one": "{{count}} palestra senza filtri",
     "filteredEmptyBody_other": "{{count}} palestre senza filtri",

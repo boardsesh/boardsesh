@@ -83,6 +83,7 @@ export const GYM_FINDER_COPY = {
     townsOffline: 'state.townsOffline', // "No gym called "{{query}}" here. Searching towns needs a connection."
     townsFailed: 'state.townsFailed', // "No gym called "{{query}}". Couldn't search towns."
     truncated: 'state.truncated', // "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest."
+    sameSpot: 'state.sameSpot', // plural: a tapped cluster whose gyms share one spot, "{{count}} gyms share this spot"
   },
   search: {
     placeholder: 'search.placeholder', // "Search gyms or towns"
@@ -141,6 +142,7 @@ export const GYM_FINDER_PLURAL_KEYS: readonly GymFinderCopyKey[] = [
   GYM_FINDER_COPY.state.zoomedOutTitle,
   GYM_FINDER_COPY.state.area,
   GYM_FINDER_COPY.state.filteredEmptyBody,
+  GYM_FINDER_COPY.state.sameSpot,
   GYM_FINDER_COPY.filters.subtitle,
   GYM_FINDER_COPY.map.cluster,
 ];

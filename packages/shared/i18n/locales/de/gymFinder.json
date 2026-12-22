@@ -68,6 +68,8 @@
     "emptyAreaTitle": "Keine Hallen in diesem Gebiet",
     "emptyAreaClosest": "Am nächsten: {{name}}, {{distance}}",
     "truncated": "Die {{shown}} nächsten von {{total}}. Zoom hinein, um den Rest zu sehen.",
+    "sameSpot_one": "{{count}} Halle an dieser Stelle",
+    "sameSpot_other": "{{count}} Hallen an derselben Stelle",
     "filteredEmptyTitle": "Keine Halle hier passt zu deinen Filtern",
     "filteredEmptyBody_one": "{{count}} Halle ohne Filter",
     "filteredEmptyBody_other": "{{count}} Hallen ohne Filter",

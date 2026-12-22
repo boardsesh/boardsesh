@@ -68,6 +68,8 @@
     "emptyAreaTitle": "No hay rocódromos en esta zona",
     "emptyAreaClosest": "El más cercano: {{name}}, {{distance}}",
     "truncated": "Mostrando los {{shown}} más cercanos de {{total}}. Acerca el mapa para ver el resto.",
+    "sameSpot_one": "{{count}} rocódromo en este punto",
+    "sameSpot_other": "{{count}} rocódromos en este mismo punto",
     "filteredEmptyTitle": "Ningún rocódromo de esta zona coincide con tus filtros",
     "filteredEmptyBody_one": "{{count}} rocódromo sin filtros",
     "filteredEmptyBody_other": "{{count}} rocódromos sin filtros",

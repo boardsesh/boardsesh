@@ -68,6 +68,8 @@
     "emptyAreaTitle": "此区域没有岩馆",
     "emptyAreaClosest": "最近：{{name}}，{{distance}}",
     "truncated": "显示最近的 {{shown}} 家，共 {{total}} 家。放大地图查看其余岩馆。",
+    "sameSpot_one": "此处有 {{count}} 家岩馆",
+    "sameSpot_other": "此处有 {{count}} 家岩馆",
     "filteredEmptyTitle": "此处没有符合筛选条件的岩馆",
     "filteredEmptyBody_one": "不筛选时有 {{count}} 家",
     "filteredEmptyBody_other": "不筛选时有 {{count}} 家",

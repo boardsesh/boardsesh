@@ -88,6 +88,8 @@ export function useGymFinderCopy(): GymFinderCopy {
 // i18n-keep gymFinder.state.emptyAreaTitle
 // i18n-keep gymFinder.state.emptyAreaClosest
 // i18n-keep gymFinder.state.truncated
+// i18n-keep gymFinder.state.sameSpot_one
+// i18n-keep gymFinder.state.sameSpot_other
 // i18n-keep gymFinder.state.filteredEmptyTitle
 // i18n-keep gymFinder.state.filteredEmptyBody_one
 // i18n-keep gymFinder.state.filteredEmptyBody_other

@@ -68,6 +68,8 @@
     "emptyAreaTitle": "No gyms in this area",
     "emptyAreaClosest": "Closest: {{name}}, {{distance}}",
     "truncated": "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest.",
+    "sameSpot_one": "{{count}} gym at this spot",
+    "sameSpot_other": "{{count}} gyms share this spot",
     "filteredEmptyTitle": "No gyms here match your filters",
     "filteredEmptyBody_one": "{{count}} gym without filters",
     "filteredEmptyBody_other": "{{count}} gyms without filters",

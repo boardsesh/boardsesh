@@ -68,6 +68,8 @@
     "emptyAreaTitle": "Aucune salle dans cette zone",
     "emptyAreaClosest": "La plus proche : {{name}}, {{distance}}",
     "truncated": "Voici les {{shown}} plus proches sur {{total}}. Zoome pour voir les autres.",
+    "sameSpot_one": "{{count}} salle à cet endroit",
+    "sameSpot_other": "{{count}} salles au même endroit",
     "filteredEmptyTitle": "Aucune salle ici ne correspond à tes filtres",
     "filteredEmptyBody_one": "{{count}} salle sans filtres",
     "filteredEmptyBody_other": "{{count}} salles sans filtres",
