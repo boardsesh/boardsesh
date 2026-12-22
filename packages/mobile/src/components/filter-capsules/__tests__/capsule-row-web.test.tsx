@@ -238,4 +238,31 @@ describe('CapsuleRow.web', () => {
     expect(onClear).toHaveBeenCalledTimes(1);
     expect(menu().getAttribute('data-visible')).toBe('false');
   });
+
+  it('checks every value of a menu with several in force (Codex on #8995)', () => {
+    const { container } = render(
+      createElement(CapsuleRow, {
+        capsules: [
+          {
+            kind: 'menu',
+            key: 'more',
+            label: 'More',
+            active: true,
+            optionStyle: 'commands',
+            options: [
+              { value: 'a', label: 'Decoy' },
+              { value: 'b', label: 'Soill' },
+              { value: 'c', label: 'Aurora' },
+            ],
+            selected: undefined,
+            selectedValues: ['a', 'b'],
+            onSelect: vi.fn(),
+          },
+        ],
+      }),
+    );
+    fireEvent.click(chips(container)[0]);
+    const items = [...container.querySelectorAll<HTMLElement>('[data-menu-item]')];
+    expect(items.map((item) => item.getAttribute('data-leading-icon'))).toEqual(['check', 'check', null]);
+  });
 });

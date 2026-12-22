@@ -70,7 +70,9 @@ export function buildGymFinderCapsules({
       label: pickedInMore.length === 1 ? labels.boardName(pickedInMore[0]) : labels.more,
       active: pickedInMore.length > 0,
       options: unpinned.map((boardType) => ({ value: boardType, label: labels.boardName(boardType) })),
-      selected: pickedInMore[0],
+      // Several types can be picked from More: each one picked shows its check.
+      selected: undefined,
+      selectedValues: pickedInMore,
       // Each option toggles its type, the checked one too.
       optionStyle: 'commands',
       onSelect: (value) => {

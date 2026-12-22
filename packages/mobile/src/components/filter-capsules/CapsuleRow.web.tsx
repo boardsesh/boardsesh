@@ -10,7 +10,7 @@ import { ScrollView, StyleSheet } from 'react-native';
 import { Divider, Menu } from 'react-native-paper';
 import { spacing } from '../../theme/tokens';
 import { CapsuleChip, CapsuleMenuChip } from './CapsuleChips.web';
-import { isCapsuleActive } from './CapsuleRow.logic';
+import { isCapsuleActive, isMenuOptionChecked } from './CapsuleRow.logic';
 import type { Capsule, CapsuleIcon, CapsuleRowProps, MenuCapsule } from './CapsuleRow.types';
 
 // Semantic capsule icon → Paper (MaterialCommunityIcons) icon name. No lock
@@ -25,7 +25,7 @@ function paperIconFor(icon: CapsuleIcon | undefined): string | undefined {
 }
 
 function MenuCapsuleChip({ capsule }: { capsule: MenuCapsule }) {
-  const { options, selected, onSelect, actions } = capsule;
+  const { options, onSelect, actions } = capsule;
   return (
     <CapsuleMenuChip label={capsule.label} selected={capsule.active} icon={paperIconFor(capsule.icon)}>
       {(close) => (
@@ -34,7 +34,7 @@ function MenuCapsuleChip({ capsule }: { capsule: MenuCapsule }) {
             <Menu.Item
               key={option.value}
               title={option.label}
-              leadingIcon={option.value === selected ? 'check' : undefined}
+              leadingIcon={isMenuOptionChecked(capsule, option.value) ? 'check' : undefined}
               onPress={() => {
                 onSelect(option.value);
                 close();

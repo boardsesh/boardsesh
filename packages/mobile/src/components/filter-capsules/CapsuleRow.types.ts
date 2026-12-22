@@ -96,6 +96,12 @@ export type MenuCapsule = CapsuleBase & {
   options: readonly CapsuleOption[];
   /** The selected option's `value`; `undefined` checks nothing. */
   selected: string | undefined;
+  /**
+   * With `optionStyle: 'commands'`, a menu where several options can be in
+   * force at once (the gym map's More board types): every value listed here is
+   * checked and `selected` is not read. Leave it out for a single-select menu.
+   */
+  selectedValues?: readonly string[];
   /** Called with an option's `value`. Narrow it before committing. */
   onSelect: (value: string) => void;
   /**

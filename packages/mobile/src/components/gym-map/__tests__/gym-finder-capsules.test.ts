@@ -54,9 +54,15 @@ describe('buildGymFinderCapsules (verdict §3)', () => {
     expect(more(build({ filter: { boardTypes: ['decoy'] } }))).toMatchObject({
       label: 'brand:decoy',
       active: true,
-      selected: 'decoy',
+      selectedValues: ['decoy'],
     });
     expect(more(build({ filter: { boardTypes: ['kilter'] } }))).toMatchObject({ label: 'More', active: false });
+  });
+
+  it('checks every type picked from More, not only the first (Codex on #8995)', () => {
+    const [first, second] = FINDER_BOARD_TYPES.filter((boardType) => !DEFAULT_PINS.includes(boardType));
+    const menu = more(build({ filter: { boardTypes: ['kilter', first, second] } }));
+    expect(menu).toMatchObject({ label: 'More', active: true, selectedValues: [first, second] });
   });
 
   it('gives a pinned long-tail type its own chip and takes it out of More', () => {
