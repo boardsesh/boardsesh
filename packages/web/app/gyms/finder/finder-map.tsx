@@ -11,6 +11,7 @@ import type * as LeafletNamespace from 'leaflet';
 import { mapPinPalette } from '@boardsesh/velvet-tokens';
 import type { CameraTarget, ClusterMarker, FinderGym, LatLng, MapBounds, ViewportSize } from '@boardsesh/gym-finder';
 import { attachDirectoryBasemap } from '../gym-directory-basemap';
+import { createMapMoveSource } from './map-move-source';
 import { useFinderMarkers } from './use-finder-markers';
 import styles from './finder-map.module.css';
 
@@ -89,7 +90,7 @@ export default function FinderMap({
   );
   const [view, setView] = useState<MapView | null>(null);
   const [darkMap, setDarkMap] = useState(true);
-  const programmaticMove = useRef(false);
+  const [moveSource] = useState(createMapMoveSource);
   const initialCameraRef = useRef(initialCamera);
   const settledRef = useRef(onViewSettled);
   useEffect(() => {
@@ -133,8 +134,7 @@ export default function FinderMap({
         map.setView([center.lat, center.lng], zoom);
         disposeBasemap = attachDirectoryBasemap(map, leaflet, setDarkMap);
         map.on('moveend', () => {
-          const byUser = !programmaticMove.current;
-          programmaticMove.current = false;
+          const byUser = moveSource.takeMoveEnd();
           clearTimeout(settleTimer);
           settleTimer = setTimeout(() => {
             const settled = readView(map);
@@ -154,8 +154,10 @@ export default function FinderMap({
       if (!entries.some((entry) => entry.contentRect.width > 0 && entry.contentRect.height > 0)) {
         return;
       }
-      if (mapRef.current) {
-        mapRef.current.invalidateSize();
+      const map = mapRef.current;
+      if (map) {
+        // A rotation or resize is not the climber moving the map.
+        moveSource.during(() => map.invalidateSize());
         return;
       }
       initialise();
@@ -171,7 +173,7 @@ export default function FinderMap({
       mapRef.current = null;
       setMapState(null);
     };
-  }, []);
+  }, [moveSource]);
 
   useImperativeHandle(
     handleRef,
@@ -182,11 +184,11 @@ export default function FinderMap({
           initialCameraRef.current = { center, zoom };
           return;
         }
-        programmaticMove.current = true;
         if (animate) {
+          moveSource.startAnimated();
           map.flyTo([center.lat, center.lng], zoom, { duration: 0.6 });
         } else {
-          map.setView([center.lat, center.lng], zoom, { animate: false });
+          moveSource.during(() => map.setView([center.lat, center.lng], zoom, { animate: false }));
         }
       },
       size: () => {
@@ -195,7 +197,7 @@ export default function FinderMap({
       },
       view: () => (mapRef.current ? readView(mapRef.current) : null),
     }),
-    [],
+    [moveSource],
   );
 
   useFinderMarkers({
