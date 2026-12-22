@@ -9,6 +9,7 @@ import {
   type ClusterMarker,
   type FinderGym,
   type LatLng,
+  type MapMarker,
 } from '@boardsesh/gym-finder';
 import type { MapView } from './finder-map';
 import styles from './finder-map.module.css';
@@ -26,7 +27,10 @@ type MarkersInput = {
   onClusterSelect: (cluster: ClusterMarker<FinderGym>) => void;
 };
 
-type DrawnMarker = { marker: LeafletNamespace.Marker; html: string; slug: string | null };
+/** `entry` is this render's: a reused marker's click reads it, so a cluster opens the gyms it holds now. */
+type DrawnMarker = { marker: LeafletNamespace.Marker; html: string; entry: MapMarker<FinderGym> };
+
+const slugOf = (entry: MapMarker<FinderGym>): string | null => (entry.kind === 'pin' ? entry.pin.slug : null);
 
 const PIN_SIZE = 32;
 const CLUSTER_SIZE = 34;
@@ -112,6 +116,9 @@ export function useFinderMarkers({
       const html = entry.kind === 'pin' ? pinHtml(entry.pin) : clusterHtml(entry.count);
       const existing = drawn.get(entry.id);
       if (existing && existing.html === html) {
+        // Same id and count, maybe other members: selecting A then B in one
+        // spot keeps the cluster's id while it trades B for A.
+        existing.entry = entry;
         existing.marker.setLatLng([entry.lat, entry.lng]);
         continue;
       }
@@ -129,15 +136,17 @@ export function useFinderMarkers({
         title: entry.kind === 'pin' ? entry.pin.name : handlers.current.clusterLabel(entry.count),
         riseOnHover: true,
       });
+      const { id } = entry;
       marker.on('click', () => {
-        if (entry.kind === 'pin') {
-          handlers.current.onPinSelect(entry.pin);
-        } else {
-          handlers.current.onClusterSelect(entry);
+        const current = drawnRef.current.get(id)?.entry;
+        if (current?.kind === 'pin') {
+          handlers.current.onPinSelect(current.pin);
+        } else if (current) {
+          handlers.current.onClusterSelect(current);
         }
       });
       marker.addTo(layer);
-      drawn.set(entry.id, { marker, html, slug: entry.kind === 'pin' ? entry.pin.slug : null });
+      drawn.set(id, { marker, html, entry });
     }
     for (const [id, entry] of drawn) {
       if (!keep.has(id)) {
@@ -149,7 +158,8 @@ export function useFinderMarkers({
 
   // Selection and hover are attributes on the drawn element: no redraw.
   useEffect(() => {
-    for (const { marker, slug } of drawnRef.current.values()) {
+    for (const { marker, entry } of drawnRef.current.values()) {
+      const slug = slugOf(entry);
       const element = marker.getElement();
       const selected = slug !== null && slug === selectedSlug;
       element?.setAttribute('data-selected', String(selected));
