@@ -199,13 +199,17 @@ describe('public gym directory SQL', () => {
     submit.mockClear();
 
     expect(await search(SEARCH_GYMS_DIRECTORY, input, 'viewer')).toEqual(anonymous);
-    // Same four batched statements with the same parameters: nothing per gym,
-    // nothing about the viewer (no membership, follow, role or owner reads).
-    expect(submit.mock.calls).toEqual(anonymousStatements);
+    // Same four batched statements: nothing per gym and no viewer reads (no
+    // membership, follow, role or owner profile). The viewer id appears only
+    // where a proximity search measures the lister's own home wall from its
+    // exact point (gym-home-wall-pin.ts).
+    expect(submit).toHaveBeenCalledTimes(anonymousStatements.length);
     expect(submit).toHaveBeenCalledTimes(4);
     for (const [statement, params] of submit.mock.calls) {
       expect(statement).not.toMatch(/"(gym_members|gym_follows|community_roles|comments|users)"/);
-      expect(params).not.toContain('viewer');
+      if (params.includes('viewer')) {
+        expect(statement).toMatch(/"gyms"\."owner_id" <> \$\d+/);
+      }
     }
   });
 
