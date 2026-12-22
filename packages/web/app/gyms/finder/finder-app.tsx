@@ -350,6 +350,7 @@ export default function FinderApp({
         gymsInView={list.gymsInView}
         isVisibleType={isVisibleType}
         translate={translate}
+        locale={locale}
         closeLabel={t('finder.closeFilters')}
         onClose={() => {
           setFiltersOpen(false);

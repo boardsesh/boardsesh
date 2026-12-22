@@ -12,12 +12,14 @@ type FinderFacetRowProps = {
   label: string;
   /** Gyms in view this option would show. Zero dims the row; it stays clickable to undo a pick. */
   count: number;
+  /** Formats the count for the page's locale ("1,234", "1.234"). */
+  formatCount: (count: number) => string;
   selected: boolean;
   onToggle: () => void;
 };
 
 /** One option in the Filters view: its name, the gyms it would show, a ✓ when picked. */
-export function FinderFacetRow({ label, count, selected, onToggle }: FinderFacetRowProps) {
+export function FinderFacetRow({ label, count, formatCount, selected, onToggle }: FinderFacetRowProps) {
   return (
     <ButtonBase
       role="checkbox"
@@ -40,7 +42,7 @@ export function FinderFacetRow({ label, count, selected, onToggle }: FinderFacet
         {label}
       </Typography>
       <Typography component="span" color="text.secondary">
-        {count}
+        {formatCount(count)}
       </Typography>
       <Box component="span" sx={{ display: 'inline-flex', width: 20, color: 'primary.main' }}>
         {selected ? <CheckRounded aria-hidden="true" fontSize="small" /> : null}

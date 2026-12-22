@@ -36,6 +36,8 @@ type FinderFiltersProps = {
   /** Board types this visitor may see; a type still behind its launch flag is never named. */
   isVisibleType: (boardType: string) => boolean;
   translate: Translate;
+  /** The page's locale, for the counts. */
+  locale: string;
   closeLabel: string;
   /** ✕ or Escape. The caller puts focus back on the Filters chip. */
   onClose: () => void;
@@ -61,11 +63,16 @@ export default function FinderFilters({
   gymsInView,
   isVisibleType,
   translate,
+  locale,
   closeLabel,
   onClose,
 }: FinderFiltersProps) {
   const counts = useMemo(() => facetCounts(gymsInView, filter), [gymsInView, filter]);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const formatCount = useMemo(() => {
+    const numberFormat = new Intl.NumberFormat(locale);
+    return (count: number) => numberFormat.format(count);
+  }, [locale]);
   // Keyboard and screen-reader users land in the view they opened, on its way out.
   useEffect(() => {
     closeRef.current?.focus();
@@ -125,6 +132,7 @@ export default function FinderFilters({
             key={boardType}
             label={boardTypeLabel(boardType)}
             count={count}
+            formatCount={formatCount}
             selected={picked.includes(boardType)}
             onToggle={() => actions.toggleBoardType(boardType)}
           />
@@ -154,6 +162,7 @@ export default function FinderFilters({
               key={layout.id}
               label={layout.label}
               count={layout.count}
+              formatCount={formatCount}
               selected={filter.layoutIds?.includes(layout.id) ?? false}
               onToggle={() => actions.toggleLayout(layout.id)}
             />
@@ -164,6 +173,7 @@ export default function FinderFilters({
               key={size.label}
               label={size.label}
               count={size.count}
+              formatCount={formatCount}
               selected={size.sizeIds.every((sizeId) => filter.sizeIds?.includes(sizeId))}
               onToggle={() => actions.toggleSize(size.sizeIds)}
             />
@@ -175,6 +185,7 @@ export default function FinderFilters({
                   key={angleState}
                   label={say(ANGLE_LABELS[angleState])}
                   count={setup.angleStates?.[angleState] ?? 0}
+                  formatCount={formatCount}
                   selected={filter.angleStates?.includes(angleState) ?? false}
                   onToggle={() => actions.toggleAngle(angleState)}
                 />
