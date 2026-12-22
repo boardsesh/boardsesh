@@ -195,6 +195,23 @@ function compareTimed(left: TimedBeta, right: TimedBeta): number {
   );
 }
 
+/** Each video's winning copy by beta source id: the earliest competing copy in beta order, as the planner awards. */
+function winningCopies(betas: readonly BetaFact[]): Map<string, BetaFact> {
+  const winners = new Map<string, BetaFact>();
+  const competing = betas
+    .filter(isCompetingBeta)
+    .map((beta) => ({ beta, epochMicros: parseBetaTimestamp(beta.createdAt)?.epochMicros ?? null, at: null }))
+    .sort(compareTimed);
+  for (const { beta } of competing) {
+    const sourceId =
+      beta.videoIdentity === null ? null : betaSourceId(beta.boardType, beta.canonicalClimbUuid, beta.videoIdentity);
+    if (sourceId !== null && !winners.has(sourceId)) {
+      winners.set(sourceId, beta);
+    }
+  }
+  return winners;
+}
+
 /** The model's order: the stored text, then the link (`users.sql:154`). */
 function compareStoredText(left: BetaFact, right: BetaFact): number {
   return compareKeys(left.createdAt ?? '', right.createdAt ?? '') || compareKeys(left.link, right.link);
@@ -275,24 +292,12 @@ export function createDeviationAccumulator() {
       pushTo(ticksByClimb, tickClimbKey(tick), tick);
     }
     const scarceRows = new Set(page.desired.map((row) => `${row.userId}\u0000${row.kind}\u0000${row.sourceId}`));
-    const betaBySource = new Map(
-      page.betas.flatMap((beta) =>
-        beta.createdByUserId !== null && beta.videoIdentity !== null
-          ? [
-              [
-                `${beta.createdByUserId}\u0000${betaSourceId(beta.boardType, beta.canonicalClimbUuid, beta.videoIdentity)}`,
-                beta,
-              ] as const,
-            ]
-          : [],
-      ),
-    );
+    const betaBySource = winningCopies(page.betas);
 
     for (const row of page.desired) {
       const tick = row.tickUuid === null ? undefined : page.ticks.get(row.tickUuid);
-      const beta = row.kind.startsWith('help_beta_')
-        ? betaBySource.get(`${row.userId}\u0000${row.sourceId}`)
-        : undefined;
+      const winningCopy = row.kind.startsWith('help_beta_') ? betaBySource.get(row.sourceId) : undefined;
+      const beta = winningCopy?.createdByUserId === row.userId ? winningCopy : undefined;
       if (tick?.audience === 'followers' || beta?.audience === 'followers') {
         followersOnlyPoints[row.category] += row.points;
       }

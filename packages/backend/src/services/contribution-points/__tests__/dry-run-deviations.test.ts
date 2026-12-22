@@ -198,4 +198,39 @@ describe('dry-run deviation counts', () => {
     accumulator.addPage(page);
     expect(accumulator.finish().managedOpinionWithheld).toEqual({ ticks: 2, quality: 1, grade: 2 });
   });
+
+  it('reads a beta row from the copy that won its video, whatever order the betas arrive in', () => {
+    const alias = 'dev-alias-climb';
+    // The poster's own earlier public copy, on an alias of the climb, wins the video.
+    const winner = beta('first-copy', POSTER, { climbUuid: alias, videoIdentity: 'instagram:shared' });
+    // A later followers-only copy of the same video loses it and earns nothing.
+    const loser = beta('second-copy', POSTER, {
+      videoIdentity: 'instagram:shared',
+      audience: 'followers',
+      createdAt: new Date(MONDAY.getTime() + 30 * HOUR_MS).toISOString(),
+    });
+    const sentAt = new Date(MONDAY.getTime() + 10 * HOUR_MS);
+    // Five climbers sent between the two copies: wanted by the loser's time, not the winner's.
+    const crowd = Array.from({ length: 5 }, (_, index) =>
+      tick(`t${index + 20}`, `dev-crowd-${index}`, { createdAt: sentAt, climbedAt: sentAt }),
+    );
+    const desired = [row('help_beta_first', POSTER, betaSourceId(BOARD, CLIMB, 'instagram:shared'), null)];
+    for (const betas of [
+      [winner, loser],
+      [loser, winner],
+    ]) {
+      const accumulator = createDeviationAccumulator();
+      accumulator.addPage({
+        pageUserIds: [POSTER],
+        desired,
+        ticks: new Map(crowd.map((fact) => [fact.tickUuid, fact])),
+        climbs: new Map([[climbSourceId(BOARD, CLIMB), climb(CLIMB, SETTER)]]),
+        betas,
+        privateProfiles: new Set<string>(),
+      });
+      const report = accumulator.finish();
+      expect(report.followersOnlyPoints).toEqual({ climbing: 0, setting: 0, help: 0, community: 0 });
+      expect(report.wantedFlips).toEqual({ serverOnly: 0, climbedOnly: 0 });
+    }
+  });
 });
