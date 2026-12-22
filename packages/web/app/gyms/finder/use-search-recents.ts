@@ -14,7 +14,7 @@ const VIEWER_WAIT_MS = 5000;
 const NO_RECENTS: readonly GymFinderRecent[] = [];
 
 let recents: readonly GymFinderRecent[] = NO_RECENTS;
-/** The viewer the list on screen belongs to; null until a read has named one. */
+/** The viewer the list on screen belongs to; null while it shows nobody's. */
 let loadedFor: string | null = null;
 let loading: Promise<void> | null = null;
 const listeners = new Set<() => void>();
@@ -31,22 +31,56 @@ function currentViewer(): Promise<string | undefined> {
   return browserSessionGuard().whenViewerKnown(VIEWER_WAIT_MS);
 }
 
-/** Reads the stored list once per viewer; later calls share that read. */
+/** The login the page holds right now; undefined while unknown or while the page retires. */
+function viewerNow(): string | undefined {
+  const guard = browserSessionGuard();
+  return guard.isRetiring() ? undefined : guard.viewerKey();
+}
+
+/** Shows `list` only if `viewer` still holds the page: a read never lands on the next login's screen. */
+function showFor(viewer: string, list: readonly GymFinderRecent[]): boolean {
+  if (viewerNow() !== viewer) {
+    return false;
+  }
+  loadedFor = viewer;
+  publish(list);
+  return true;
+}
+
+/** Reads the stored list for the current viewer, again if the login changes mid-read; later calls share it. */
 function loadRecents(): Promise<void> {
   loading ??= currentViewer()
-    .then(async (viewer) => {
-      if (viewer === undefined) {
-        return;
+    .then(async (first) => {
+      let viewer = first;
+      while (viewer !== undefined) {
+        const stored = await readGymFinderRecents(viewer);
+        if (showFor(viewer, stored)) {
+          return;
+        }
+        viewer = viewerNow();
       }
-      const stored = await readGymFinderRecents(viewer);
-      loadedFor = viewer;
-      publish(stored);
     })
     .catch(() => undefined)
     .finally(() => {
       loading = null;
     });
   return loading;
+}
+
+/**
+ * The session guard moved: a sign-out, a sign-in, another account, or a page
+ * about to reload. The old login's list (its home-wall names included) leaves
+ * the screen before anything is read, then the new login's list loads.
+ */
+function followViewer(): void {
+  const viewer = viewerNow();
+  if (loadedFor !== null && loadedFor !== viewer) {
+    loadedFor = null;
+    publish(NO_RECENTS);
+  }
+  if (viewer !== undefined && loadedFor === null) {
+    void loadRecents();
+  }
 }
 
 /**
@@ -59,12 +93,13 @@ export async function recordSearchRecent(recent: GymFinderRecent): Promise<void>
   if (viewer === undefined) {
     return;
   }
-  if (loadedFor !== viewer) {
-    publish(await readGymFinderRecents(viewer));
-    loadedFor = viewer;
+  if (loadedFor !== viewer && !showFor(viewer, await readGymFinderRecents(viewer))) {
+    return;
   }
   const next = withRecent(recents, recent);
-  publish(next);
+  if (!showFor(viewer, next)) {
+    return;
+  }
   await writeGymFinderRecents(viewer, next).catch(() => undefined);
 }
 
@@ -81,7 +116,11 @@ const serverRecents = () => NO_RECENTS;
 /** The Recent rows, read from IndexedDB after hydration; the server render has none. */
 export function useSearchRecents(): readonly GymFinderRecent[] {
   useEffect(() => {
+    const unsubscribe = browserSessionGuard().subscribe(followViewer);
+    // A login that changed while no finder was mounted: drop its list first.
+    followViewer();
     void loadRecents();
+    return unsubscribe;
   }, []);
   return useSyncExternalStore(subscribe, currentRecents, serverRecents);
 }
