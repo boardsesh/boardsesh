@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { wrapViewBounds } from '../map-bounds';
+import { nearestWorldCopy, wrapViewBounds } from '../map-bounds';
 
 const ROW = { north: 10, south: -30 };
 
@@ -20,5 +20,17 @@ describe('wrapViewBounds', () => {
   it('spans −180…180 for a view a world wide or wider, so its edges never meet', () => {
     expect(wrapViewBounds({ ...ROW, west: -190, east: 170 })).toEqual({ ...ROW, west: -180, east: 180 });
     expect(wrapViewBounds({ ...ROW, west: -300, east: 300 })).toEqual({ ...ROW, west: -180, east: 180 });
+  });
+});
+
+describe('nearestWorldCopy', () => {
+  it('moves a longitude across the antimeridian to the camera’s side', () => {
+    expect(nearestWorldCopy(-171.76, 180)).toBeCloseTo(188.24);
+    expect(nearestWorldCopy(178.44, -175)).toBeCloseTo(-181.56);
+  });
+
+  it('leaves a longitude already in the camera’s copy alone', () => {
+    expect(nearestWorldCopy(-171.76, 0)).toBe(-171.76);
+    expect(nearestWorldCopy(178.44, 180)).toBe(178.44);
   });
 });

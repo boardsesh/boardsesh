@@ -12,6 +12,7 @@ import {
   type MapMarker,
 } from '@boardsesh/gym-finder';
 import type { MapView } from './finder-map';
+import { nearestWorldCopy } from './map-bounds';
 import styles from './finder-map.module.css';
 
 type MarkersInput = {
@@ -104,6 +105,10 @@ export function useFinderMarkers({
     [pins, view, selectedSlug],
   );
 
+  // Every marker sits in the world copy the camera is on, so a view across the
+  // antimeridian shows the gyms on both sides of it.
+  const centerLng = view?.center.lng ?? 0;
+
   useEffect(() => {
     const layer = layerRef.current;
     if (!leaflet || !layer) {
@@ -113,13 +118,14 @@ export function useFinderMarkers({
     const keep = new Set<string>();
     for (const entry of markers) {
       keep.add(entry.id);
+      const position: [number, number] = [entry.lat, nearestWorldCopy(entry.lng, centerLng)];
       const html = entry.kind === 'pin' ? pinHtml(entry.pin) : clusterHtml(entry.count);
       const existing = drawn.get(entry.id);
       if (existing && existing.html === html) {
         // Same id and count, maybe other members: selecting A then B in one
         // spot keeps the cluster's id while it trades B for A.
         existing.entry = entry;
-        existing.marker.setLatLng([entry.lat, entry.lng]);
+        existing.marker.setLatLng(position);
         continue;
       }
       // Off the group, not just the map: `marker.remove()` leaves the group
@@ -134,7 +140,7 @@ export function useFinderMarkers({
         iconSize: entry.kind === 'pin' ? [size, size] : undefined,
         iconAnchor: [size / 2, size / 2],
       });
-      const marker = leaflet.marker([entry.lat, entry.lng], {
+      const marker = leaflet.marker(position, {
         icon,
         keyboard: true,
         title: entry.kind === 'pin' ? entry.pin.name : handlers.current.clusterLabel(entry.count),
@@ -158,7 +164,7 @@ export function useFinderMarkers({
         drawn.delete(id);
       }
     }
-  }, [leaflet, markers]);
+  }, [leaflet, markers, centerLng]);
 
   // Selection and hover are attributes on the drawn element: no redraw.
   useEffect(() => {
@@ -172,6 +178,8 @@ export function useFinderMarkers({
     }
   }, [markers, selectedSlug, hoveredSlug]);
 
+  // Changes only when the camera moves to another world copy, not on every pan.
+  const userDotLng = userLocation ? nearestWorldCopy(userLocation.lng, centerLng) : null;
   useEffect(() => {
     const layer = layerRef.current;
     if (!leaflet || !layer) {
@@ -181,15 +189,15 @@ export function useFinderMarkers({
       layer.removeLayer(userDotRef.current);
     }
     userDotRef.current = null;
-    if (userLocation) {
+    if (userLocation && userDotLng !== null) {
       const icon = leaflet.divIcon({
         className: '',
         html: `<div class="${styles.userDot}"></div>`,
         iconSize: [16, 16],
       });
       userDotRef.current = leaflet
-        .marker([userLocation.lat, userLocation.lng], { icon, interactive: false, keyboard: false })
+        .marker([userLocation.lat, userDotLng], { icon, interactive: false, keyboard: false })
         .addTo(layer);
     }
-  }, [leaflet, map, userLocation]);
+  }, [leaflet, map, userLocation, userDotLng]);
 }
