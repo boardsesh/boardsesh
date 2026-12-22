@@ -3,9 +3,7 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
-import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
 import { isBoardTypeVisible, type BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import {
   FINDER_BOARD_TYPES,
@@ -28,7 +26,6 @@ import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 import { useLocaleRouter } from '@/app/lib/i18n/use-locale-router';
 import type { GymFinderRecent } from '@/app/lib/gym-finder-recents-db';
 import type { Locale } from '@/app/lib/i18n/config';
-import { themeTokens } from '@/app/theme/theme-config';
 import { cardClaimHref } from '../directory-card-model';
 import { FACET_BASE_PATHS, type DirectoryFacet } from '../directory-facets';
 import { useDistanceUnits } from '../use-distance-units';
@@ -40,6 +37,7 @@ import FinderFrame, { type FinderFrameControls } from './finder-frame';
 import { FinderMessageView, FinderRows, type FinderActionHandlers } from './finder-list';
 import FinderMap, { type FinderMapHandle, type FinderMapLabels } from './finder-map';
 import FinderPlaceCard from './finder-place-card';
+import FinderSpotList from './finder-spot-list';
 import { FinderSearchField, FinderSuggestions } from './finder-search';
 import { useEnterWait } from './use-enter-wait';
 import { useFinderCamera } from './use-finder-camera';
@@ -398,21 +396,14 @@ export default function FinderApp({
     );
   } else if (spotGyms) {
     body = (
-      <Box>
-        <Button startIcon={<ArrowBackOutlined />} onClick={() => setSpot(null)} sx={{ minHeight: 44, ml: -1 }}>
-          {t('finder.back')}
-        </Button>
-        <Typography component="h2" variant="subtitle1" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}>
-          {t('finder.spot.title', { count: spotGyms.length })}
-        </Typography>
-        <FinderRows
-          rows={spotGyms.map(list.rowFor)}
-          translate={translate}
-          selectedSlug={selectedSlug}
-          onOpen={(slug) => openSlug(slug)}
-          onHover={setHoveredSlug}
-        />
-      </Box>
+      <FinderSpotList
+        rows={spotGyms.map(list.rowFor)}
+        translate={translate}
+        selectedSlug={selectedSlug}
+        onBack={() => setSpot(null)}
+        onOpen={openSlug}
+        onHover={setHoveredSlug}
+      />
     );
   } else if (showingServerResults) {
     body = null;
