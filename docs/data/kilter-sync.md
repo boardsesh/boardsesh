@@ -204,7 +204,7 @@ The Kilter server scopes the `user_buckets` and `circuit_buckets` streams by the
 
 Implemented in [`packages/kilter-sync/src/sync/catalog-sync.ts`](../../packages/kilter-sync/src/sync/catalog-sync.ts). The public climb catalog is **not** a PowerSync bucket — it's REST, paged by product layout. A cycle:
 
-1. **Reference pull** (`sync/reference-pull.ts`) over PowerSync `global` + `global_gyms` → `products`, `product_layouts`, `holds`, `difficulty_grades`. The `product_layouts` list is the set of `productLayoutUuid`s to fetch; the others drive a reconcile/verify pass.
+1. **Reference pull** (`sync/reference-pull.ts`) over PowerSync `global` + `global_gyms`. When present, listed `product_layouts` determine which REST endpoints to fetch. In December 2026 the stream completed without layouts or walls. In that case both the catalog and weekly stats repair enumerate Kilter's saved `board_layout_aliases` instead. This keeps existing layouts current but cannot discover new ones. A fresh installation needs a layout mapping before this fallback can work.
 2. **Layout resolve** (`sync/layout-resolver.ts`): each Grips `productLayoutUuid` (a small int-string like `"27"`) → the integer `board_layouts.id`, by product name. Grips ships finer layout granularity than the legacy catalog, so many Grips layouts collapse onto one `board_layouts` row (six "Kilter Board Original" variants → `layout_id=1`). Resolutions persist to `board_layout_aliases`. Products with multiple board layouts (Tycho) or unknown to board\_\* ("UP Board") resolve to null → skipped and reported.
 3. **Catalog REST pull**, grouped by resolved `board_layouts.id` so the existing catalog loads once per board layout: `GET /api/climbs/all/{productLayoutUuid}` (full per-layout array, no pagination) + `GET /api/climb-stat/all/{productLayoutUuid}`. `--layouts` scopes which layouts are *pulled*, but not the hole→placement preload the reroute resolver needs: every listed layout still resolves, so a scoped run also persists those layout aliases and reports unmapped layouts from outside the filter.
 4. **Parse + remap** (`sync/catalog-parse.ts`): Grips `climb_concat` is `h{holeId}p{code}[s{start}][e{end}]`; the legacy catalog stores `frames` as `p{placementId}r{code}`. `board_placements(layout_id, hole_id) → id` (unique per layout) bridges the two, so `climb_concat` is rewritten to the canonical Aurora frames format and routed through the existing `convertLitUpHoldsStringToMap`. This guarantees byte-identical `board_climb_holds` / `hold_fingerprint` to the legacy data (verified 366/366 in Phase 0).
@@ -441,7 +441,7 @@ A newly-inserted canonical notifies followers of its setter only when the upstre
 
 ## Public board locations
 
-Kilter public locations come from the same PowerSync reference pull as the catalog. `global_gyms` carries `gyms`, `walls`, `products`, and `product_layouts`; `syncKilterLocations` maps each wall to a Boardsesh layout/size/set config and then delegates the actual `gyms` / `user_boards` upsert to `@boardsesh/location-sync`.
+Kilter public locations come from the same PowerSync reference pull as the catalog. When `global_gyms` supplies `gyms`, `walls`, `products`, and `product_layouts`, `syncKilterLocations` maps each wall to a Boardsesh layout/size/set config and delegates the `gyms` / `user_boards` upsert to `@boardsesh/location-sync`. The catalog skips this pass while layout edges are unavailable. Existing locations stay intact.
 
 The location writer creates deterministic system-owned public rows:
 
@@ -645,7 +645,10 @@ Production logs emit `[worker] catalog sync phase` at `info` level for the
 and elapsed milliseconds. A `catalog` finish confirms ingestion completed
 even if later maintenance fails. Maintenance completion means the phase returned; check its weekly cursor
 and warning logs to see whether work ran successfully.
-The final `catalog sync finished` line confirms the entire job completed.
+The final `catalog sync finished` line confirms the handler completed ingestion and returned from maintenance.
+The saved-layout fallback requires a complete, parseable reference stream. A full
+fallback run with no listed climbs fails before deletion reconciliation. An empty
+stats repair fails before applying counts or advancing the weekly cursor.
 Existing queued jobs retain their old lease; verify the change with a newly
 created run after deployment. The shared fan-out deadline grows automatically
 with the catalog lease so queued Aurora jobs and user cycles remain eligible.

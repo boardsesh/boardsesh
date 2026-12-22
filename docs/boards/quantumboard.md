@@ -196,9 +196,14 @@ The importer cannot overwrite a Boardsesh-authored climb or steal an existing
 alias/controller identity. Conflict checks run before writes and remain guarded
 at the database boundary so a concurrent insert cannot bypass them. A failed
 import rolls back catalog and checkpoint changes together.
-Published route UUIDs also bind their layout, controller identity, and holds.
-An incompatible geometry change under the same UUID refuses the batch rather
-than silently changing the meaning of an active controller layer.
+Published route UUIDs also bind their layout, controller identity and holds.
+If eWalls edits the holds under the same identity, a strictly newer source
+`updatedAt` withdraws that route across all overlapping models. Its original
+holds, aliases and logbook entries survive. The other routes and the checkpoint
+commit together. Each scope logs the count withdrawn for changed holds.
+Only a later revision with the original holds can restore the route. An edit
+without an unambiguous revision or a conflicting layout, controller ID or
+alias still fails the batch.
 
 API batches update only changed climb and stats rows. Missing source
 routes are unlisted once; immutable existing hold rows are retained. An unchanged

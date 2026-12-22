@@ -51,7 +51,7 @@ beforeEach(() => {
   quantumCatalogSyncFlag.resetForTests();
   mocks.load.mockResolvedValue(null);
   mocks.prepare.mockReturnValue({ catalog: { normalized: true }, diodes: [{ id: 'known-diode' }] });
-  mocks.apply.mockResolvedValue({ outcome: 'applied', climbsUpserted: 3 });
+  mocks.apply.mockResolvedValue({ outcome: 'applied', climbsUpserted: 3, geometryWithdrawals: 1 });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -197,6 +197,7 @@ describe('direct eWalls catalogue worker orchestration', () => {
     await syncQuantumCatalogOnce({ environment, client: client(), scopes: [scope], transaction, log });
     expect(mocks.apply).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ transaction }));
     expect(log).toHaveBeenCalledWith(expect.stringContaining('eWalls big: bootstrap'));
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('1 withdrawn for changed holds'));
     expect(JSON.stringify(log.mock.calls)).not.toContain(environment.QUANTUM_API_TOKEN);
   });
 });

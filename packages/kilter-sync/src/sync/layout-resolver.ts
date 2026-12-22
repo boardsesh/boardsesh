@@ -32,7 +32,11 @@ export type LayoutResolver = {
   unmapped(): Array<{ productLayoutUuid: string; productName: string }>;
 };
 
-export async function buildLayoutResolver(db: DrizzleDb): Promise<LayoutResolver> {
+export async function buildLayoutResolver(db: DrizzleDb): Promise<
+  LayoutResolver & {
+    persistedLayouts: ReadonlyMap<string, number>;
+  }
+> {
   const [layoutRows, productRows, aliasRows] = await Promise.all([
     db
       .select({ id: boardLayouts.id, productId: boardLayouts.productId })
@@ -105,6 +109,7 @@ export async function buildLayoutResolver(db: DrizzleDb): Promise<LayoutResolver
 
   return {
     resolve,
+    persistedLayouts: persisted,
     drainNewAliases: () => [...newAliases.values()],
     unmapped: () =>
       [...unmappedMap.entries()].map(([productLayoutUuid, productName]) => ({ productLayoutUuid, productName })),

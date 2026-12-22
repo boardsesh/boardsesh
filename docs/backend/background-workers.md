@@ -1099,6 +1099,22 @@ late board runs late instead of expiring at claim, and a test fails if the
 options ever outgrow the budget. Both catalogs and the routine cycle can wait
 behind the same runs, so they carry the same deadline.
 
+The homelab Loki rules in the `boardsesh-catalogs` group
+watch both six-hour jobs in the routine worker logs. A committed terminal
+`[worker] catalog sync failed` warns in Discord. The event includes the family,
+run ID and bounded ledger code. Pending retries and lost attempts do not emit it.
+Only `[worker] catalog sync finished` records a full refresh, after all Quantum
+models or the Kilter catalog and maintenance phases return. Skips, throttling
+and individual scope or phase logs cannot clear a failure. Ingestion can
+finish before queue settlement, so use `background_job_runs` for queue status.
+
+After 14 hours without a finish and two minutes of sustained silence, Loki
+alerts Discord and ntfy for that board. Check Alloy delivery, worker logs and
+the schedule. On the read-only replica,
+verify each Quantum model's `board_shared_syncs` checkpoint. Kilter's
+`__local_catalog_sync__` records cooldowns even on failure. Verify its catalog
+phase completion and imported climbs before concluding that it recovered.
+
 `quantum-catalog-sync` owns the Quantum refresh schedule; there is no separate
 Quantum daemon. The acquisition package reads the direct eWalls API through an
 explicitly configured shared-catalogue identity. Bounded bootstrap pagination

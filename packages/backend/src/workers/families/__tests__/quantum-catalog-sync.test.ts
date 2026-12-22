@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DbInstance } from '@boardsesh/db/client';
 import type { BackgroundJobContext } from '../types';
 import { quantumCatalogSyncFamily } from '../quantum-catalog-sync';
+import { logger } from '../../../utils/logger';
+import { RELEASED_EWALLS_BOARD_TYPES } from '../../../services/ewalls-catalog-scope';
 
 const syncCatalog = vi.hoisted(() => vi.fn());
 vi.mock('../../../services/ewalls-catalog-sync', () => ({ syncQuantumCatalogOnce: syncCatalog }));
@@ -10,9 +12,38 @@ beforeEach(() => {
   syncCatalog.mockReset();
   vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'quantum-catalog-sync');
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 describe('Quantum catalog shared-worker integration', () => {
+  it('only emits the completion event after every released model has synced', async () => {
+    const info = vi.spyOn(logger, 'info');
+    const context: BackgroundJobContext = {
+      runId: 'quantum-run',
+      family: 'quantum-catalog-sync',
+      signal: new AbortController().signal,
+      expiresAt: Date.now() + 600_000,
+      database: {} as DbInstance,
+      transaction: vi.fn(),
+      enqueue: vi.fn(),
+    };
+    const scopes = RELEASED_EWALLS_BOARD_TYPES.map((forcedType) => ({ scope: { forcedType } }));
+    for (const incomplete of [[], scopes.slice(1)]) {
+      syncCatalog.mockResolvedValueOnce({ scopes: incomplete });
+      await quantumCatalogSyncFamily.execute(context, {});
+      expect(info).not.toHaveBeenCalled();
+    }
+    syncCatalog.mockResolvedValueOnce({ scopes });
+    await quantumCatalogSyncFamily.execute(context, {});
+    expect(info).toHaveBeenCalledExactlyOnceWith('[worker] catalog sync finished', {
+      runId: context.runId,
+      family: context.family,
+      scopes: scopes.length,
+    });
+  });
+
   it('uses the existing routine worker and one six-hour schedule', async () => {
     expect(quantumCatalogSyncFamily.roles).toEqual(['routine-provider']);
     expect(quantumCatalogSyncFamily.singletonKey?.({})).toBe('quantum');

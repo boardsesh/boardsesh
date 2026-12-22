@@ -121,6 +121,41 @@ describe('repairKilterCatalogStats', () => {
     });
   });
 
+  it('uses the saved layout mappings for stats when PowerSync omits layouts', async () => {
+    mockBuildLayoutResolver.mockResolvedValueOnce({
+      persistedLayouts: new Map([
+        ['layout-a', 1],
+        ['layout-b', 1],
+      ]),
+    });
+    const { db } = createDbShim({
+      selectResults: [[{ uuid: 'canon' }], []],
+      executeResults: [],
+    });
+    const summary = await repairKilterCatalogStats({
+      db: db as never,
+      tokenProvider: async () => 'token',
+      reference: { ...reference(), productLayouts: [] },
+    });
+    expect(summary.gripsLayoutsProcessed).toBe(2);
+    expect(mockFetchLayoutClimbStats.mock.calls.map((call) => call[1])).toEqual(['layout-a', 'layout-b']);
+  });
+
+  it('does not apply an empty repair from obsolete layout aliases', async () => {
+    mockBuildLayoutResolver.mockResolvedValueOnce({ persistedLayouts: new Map([['layout-a', 1]]) });
+    mockFetchLayoutClimbStats.mockResolvedValueOnce([]);
+    const { db } = createDbShim({ selectResults: [[], []], executeResults: [] });
+    await expect(
+      repairKilterCatalogStats({
+        db: db as never,
+        tokenProvider: async () => 'token',
+        reference: { ...reference(), productLayouts: [] },
+        apply: true,
+      }),
+    ).rejects.toThrow(/no mapped stats/);
+    expect(db.transaction).not.toHaveBeenCalled();
+  });
+
   it('dry-runs deduped Kilter counts without writing', async () => {
     const { db, insertValues } = createDbShim({
       selectResults: [[{ uuid: 'canon' }], [{ aliasUuid: 'alias-b', canonicalUuid: 'canon' }]],

@@ -84,7 +84,8 @@ export async function syncQuantumCatalogOnce(
     );
     results.push({ scope, checkpoint: batch.checkpoint, importResult });
     options.log?.(
-      `[QuantumSync] eWalls ${scope.forcedType}: ${batch.kind}, ${importResult.climbsUpserted} route updates`,
+      `[QuantumSync] eWalls ${scope.forcedType}: ${batch.kind}, ${importResult.climbsUpserted} route updates, ` +
+        `${importResult.geometryWithdrawals} withdrawn for changed holds`,
     );
   }
   return Object.freeze({ source: 'ewalls-api', scopes: Object.freeze(results) });
