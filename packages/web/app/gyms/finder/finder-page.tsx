@@ -81,6 +81,7 @@ export async function renderGymFinderPage({
         searchedPlace={
           query.latitude !== null && query.longitude !== null ? { lat: query.latitude, lng: query.longitude } : null
         }
+        serverQuery={query.query}
         title={facetHeading(t, facet)}
         lead={
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>

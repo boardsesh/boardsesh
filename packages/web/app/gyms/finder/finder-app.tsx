@@ -39,6 +39,12 @@ type FinderAppProps = {
   viewerState: GymClaimViewerState;
   /** `?lat=&lng=` on the URL: distances count from there until you share your location. */
   searchedPlace: LatLng | null;
+  /**
+   * `?q=` on the URL ("Search all listings"): the server already rendered its
+   * results as `children`. They show first, with the query in the field, until
+   * the climber edits it.
+   */
+  serverQuery: string;
   title: string;
   lead: React.ReactNode;
   chips: React.ReactNode;
@@ -56,6 +62,7 @@ export default function FinderApp({
   locale,
   viewerState,
   searchedPlace,
+  serverQuery,
   title,
   lead,
   chips,
@@ -71,14 +78,17 @@ export default function FinderApp({
   const mapRef = useRef<FinderMapHandle>(null);
   const camera = useFinderCamera({ snapshot: snapshot.snapshot, searchedPlace, mapRef, frameRef });
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(serverQuery);
+  const showingServerResults = serverQuery.length > 0 && query === serverQuery;
+  // The snapshot search and the place lookup wait until the climber types.
+  const liveQuery = showingServerResults ? '' : query;
   const [placeAttempt, setPlaceAttempt] = useState(0);
   const [postcodeHint, setPostcodeHint] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [spot, setSpot] = useState<FinderGym[] | null>(null);
   const [searchedOrigin, setSearchedOrigin] = useState<LatLng | null>(searchedPlace);
-  const { places, status: placesStatus } = usePlaceSearch(query, online, placeAttempt);
+  const { places, status: placesStatus } = usePlaceSearch(liveQuery, online, placeAttempt);
   const backendOrigin = useMemo(() => getPublicBackendHttpUrl(), []);
 
   const list = useFinderList({
@@ -89,7 +99,7 @@ export default function FinderApp({
     view: camera.view,
     origin: camera.userLocation ?? searchedOrigin,
     permission: camera.permission,
-    query,
+    query: liveQuery,
     places,
     placesStatus,
     units,
@@ -104,11 +114,8 @@ export default function FinderApp({
     (gym: FinderGym, { move }: { move: boolean }) => {
       setSelectedSlug(gym.slug);
       frameRef.current?.expand();
-      if (move) {
-        frameRef.current?.settleAtHalf();
-      } else {
-        frameRef.current?.raiseToHalf();
-      }
+      // Raise only: a row tapped at full keeps the sheet at full.
+      frameRef.current?.raiseToHalf();
       frameRef.current?.scrollBodyTop();
       if (move) {
         camera.showGym(gym);
@@ -145,7 +152,7 @@ export default function FinderApp({
   );
 
   const onEnter = () => {
-    const action = enterAction(list.suggestions, query, { placesStatus, online });
+    const action = enterAction(list.suggestions, liveQuery, { placesStatus, online });
     if (action.kind === 'open') {
       if (action.suggestion.kind === 'gym') {
         changeQuery('');
@@ -193,7 +200,9 @@ export default function FinderApp({
   );
 
   const { state } = list;
-  const searching = query.trim().length > 0;
+  const searching = liveQuery.trim().length > 0;
+  // A card, search rows or a spot's gyms take the panel over from the server sections.
+  const coversServerSections = Boolean(selectedGym || searching || spot);
   const showPrompt = state.prompt && (state.prompt.key === 'locationAsk' || camera.locateTapped);
   let body: React.ReactNode;
   if (selectedGym) {
@@ -253,6 +262,8 @@ export default function FinderApp({
         />
       </Box>
     );
+  } else if (showingServerResults) {
+    body = null;
   } else {
     body = (
       <Box component="section" aria-label={state.title ? undefined : t('finder.map.region')}>
@@ -276,7 +287,7 @@ export default function FinderApp({
     <FinderFrame
       controlsRef={frameRef}
       title={title}
-      lead={selectedGym || searching || spot ? null : lead}
+      lead={coversServerSections || showingServerResults ? null : lead}
       chips={chips}
       search={
         <FinderSearchField
@@ -306,7 +317,7 @@ export default function FinderApp({
       }
       list={body}
     >
-      <Box hidden={Boolean(selectedGym || searching || spot)}>{children}</Box>
+      <Box hidden={coversServerSections}>{children}</Box>
     </FinderFrame>
   );
 }

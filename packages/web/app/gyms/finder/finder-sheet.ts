@@ -52,10 +52,11 @@ export type FinderSheet = {
   snap: SheetSnap;
   /** The handle: peek → half → full → peek. */
   step: () => void;
-  /** A pin tap at peek raises the sheet to half; it never pulls the sheet down. */
+  /**
+   * A pin or row tap at peek raises the sheet to half. It never pulls the sheet
+   * down: at half or full the climber chose that height (verdict §10.1).
+   */
   raiseToHalf: () => void;
-  /** A gym picked from the list: half from any snap, so its pin shows above the card. */
-  settleAtHalf: () => void;
   /** The search field's focus handler (fix 3 above). */
   jumpToFull: () => void;
   /** Map pixels the sheet covers from the bottom; 0 in the floating-panel layout. */
@@ -129,11 +130,6 @@ export function useFinderSheet(): FinderSheet {
       moveTo('half', 'smooth');
     }
   }, [moveTo]);
-  const settleAtHalf = useCallback(() => {
-    if (chosenSnap.current !== 'half') {
-      moveTo('half', 'smooth');
-    }
-  }, [moveTo]);
   const jumpToFull = useCallback(() => moveTo('full', 'instant'), [moveTo]);
   const coveredHeight = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -151,5 +147,5 @@ export function useFinderSheet(): FinderSheet {
     return Math.max(0, coveredNow + stillToScroll);
   }, []);
 
-  return { scrollerRef, snap, step, raiseToHalf, settleAtHalf, jumpToFull, coveredHeight };
+  return { scrollerRef, snap, step, raiseToHalf, jumpToFull, coveredHeight };
 }
