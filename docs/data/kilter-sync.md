@@ -452,6 +452,8 @@ The location writer creates deterministic system-owned public rows:
 
 ### Withdrawn walls
 
+The reference reader folds operations by bucket, table, object ID and subkey before resolving gym and wall IDs. A PowerSync `CLEAR` resets just its bucket. A `REMOVE` from one membership leaves a row visible while another membership survives. See [PowerSync bucket compaction](https://docs.powersync.com/maintenance-ops/compacting-buckets) and the [sync protocol](https://github.com/powersync-ja/powersync-service/blob/main/docs/specs/sync-protocol.md).
+
 The scheduled and standalone location paths apply the same checks before hiding a board.
 
 1. Require one complete PowerSync checkpoint with all three subscriptions, no stream errors and finished delivery for every nonempty bucket. Check all previously represented wall layouts are listed. At least 95% of previously listed source keys (gym UUID plus wall UUID) must still map to valid boards. A similar total row count alone cannot establish coverage.

@@ -1,3 +1,4 @@
+import { referenceOperations } from './reference-operations';
 import { KILTER_POWERSYNC_STREAM_URL } from './types';
 import { KilterApiError, responseRetryAfterMs } from './errors';
 
@@ -144,7 +145,7 @@ export type DataEnvelope = {
     after: string;
     has_more: boolean;
     next_after?: string;
-    data: PowerSyncOp[];
+    data: (PowerSyncOp | { op: 'CLEAR' | 'MOVE'; op_id?: string; checksum?: number })[];
   };
 };
 
@@ -192,8 +193,8 @@ function validateReferenceLine(line: unknown): void {
       if (!isRecord(operation)) {
         throw invalid();
       }
-      // A MOVE carries no row, only a change to the bucket checksum.
-      if (operation.op === 'MOVE') {
+      // Compaction can send checksum-only moves and bucket resets.
+      if (operation.op === 'MOVE' || operation.op === 'CLEAR') {
         continue;
       }
       if (
@@ -202,6 +203,7 @@ function validateReferenceLine(line: unknown): void {
         !operation.object_type ||
         typeof operation.object_id !== 'string' ||
         !operation.object_id ||
+        (operation.subkey != null && typeof operation.subkey !== 'string') ||
         (operation.op === 'PUT' && !isRecord(operation.data))
       ) {
         throw invalid();
@@ -234,6 +236,9 @@ export async function streamKilterPowerSync(args: {
   signal?: AbortSignal;
 }): Promise<void> {
   const { accessToken, streams, onOp, onCheckpoint, signal } = args;
+  // Only strict, single-snapshot reference pulls need to fold memberships.
+  // Keep the user logbook path streaming without retaining its operations.
+  const reference = args.requireCheckpointComplete ? referenceOperations() : null;
 
   // Fast-path: a pre-aborted caller signal must short-circuit to the
   // documented "cancelled by caller" error. addEventListener('abort', …)
@@ -358,6 +363,12 @@ export async function streamKilterPowerSync(args: {
       }
 
       if ('checkpoint_complete' in parsed) {
+        if (reference) {
+          for (const op of reference.resolved()) {
+            signal?.throwIfAborted();
+            await onOp(op);
+          }
+        }
         // Snapshot done. Return to release the connection — the `finally`
         // aborts the fetch, which the server would otherwise hold open
         // for live updates we don't want.
@@ -371,6 +382,10 @@ export async function streamKilterPowerSync(args: {
       }
 
       if ('data' in parsed && parsed.data && Array.isArray(parsed.data.data)) {
+        if (reference) {
+          reference.observe(parsed.data);
+          continue;
+        }
         for (const op of parsed.data.data) {
           if (op.op !== 'PUT' && op.op !== 'REMOVE') {
             continue;
