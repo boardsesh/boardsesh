@@ -1,0 +1,83 @@
+{
+  "row": {
+    "runByGym": "Lo gestiona el rocódromo",
+    "homeWall": "Plafón en casa",
+    "moreBoards_one": "+{{count}} plafón más",
+    "moreBoards_other": "+{{count}} plafones más"
+  },
+  "board": {
+    "adjustable": "ángulo ajustable",
+    "fixedAt": "fijo a {{angle}}°",
+    "fixed": "ángulo fijo",
+    "notConfirmed": "configuración sin confirmar",
+    "count_one": "{{count}} plafón",
+    "count_other": "{{count}} plafones"
+  },
+  "card": {
+    "runByGym": "Lo gestiona el rocódromo",
+    "climberListed": "Añadido por un escalador",
+    "unclaimed": "Sin reclamar",
+    "boards": "Plafones ({{count}})",
+    "sourceListing": "De la lista pública de plafones del rocódromo",
+    "sourceOwner": "Configurado en Boardsesh",
+    "sourceNotConfirmed": "Configuración sin confirmar",
+    "approximate": "La ubicación es aproximada",
+    "boardsNeedConnection": "La lista de plafones necesita conexión",
+    "website": "Web",
+    "claim": "¿Gestionas este rocódromo? Reclámalo",
+    "close": "Cerrar"
+  },
+  "action": {
+    "directions": "Cómo llegar",
+    "seeGym": "Ver rocódromo",
+    "use": "Usar",
+    "retry": "Intentar de nuevo",
+    "allow": "Permitir",
+    "openSettings": "Abrir Ajustes",
+    "goThere": "Ir allí",
+    "addGym": "Añade tu rocódromo"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "A menos de {{value}} m",
+    "underMi": "A menos de {{value}} mi",
+    "aboutKm": "A unos {{value}} km",
+    "aboutMi": "A unas {{value}} mi"
+  },
+  "state": {
+    "loading": "Cargando rocódromos",
+    "errorTitle": "No se pudieron cargar los rocódromos",
+    "errorBody": "Comprueba tu conexión e inténtalo de nuevo.",
+    "errorCached": "No se pudo actualizar · Intentar de nuevo",
+    "offlineCached": "Sin conexión · rocódromos a las {{time}}",
+    "offlineTitle": "Sin señal",
+    "offlineBody": "Los rocódromos se cargan cuando vuelvas a tener conexión.",
+    "locationAskTitle": "Mira los rocódromos cerca de ti",
+    "locationAskBody": "Ordena los rocódromos por distancia. La búsqueda funciona sin ella.",
+    "locationDeniedTitle": "Boardsesh no tiene acceso a tu ubicación",
+    "locationDeniedBody": "Busca una ciudad o actívala en Ajustes.",
+    "zoomedOutTitle_one": "{{count}} rocódromo en el mapa",
+    "zoomedOutTitle_other": "{{count}} rocódromos en el mapa",
+    "zoomedOutBody": "Acerca el mapa o busca una ciudad para verlos en la lista.",
+    "area_one": "{{count}} rocódromo en esta zona",
+    "area_other": "{{count}} rocódromos en esta zona",
+    "emptyAreaTitle": "No hay rocódromos en esta zona",
+    "emptyAreaClosest": "El más cercano: {{name}}, {{distance}}",
+    "truncated": "Mostrando los {{shown}} más cercanos de {{total}}. Acerca el mapa para ver el resto."
+  },
+  "search": {
+    "placeholder": "Busca rocódromos o ciudades"
+  },
+  "map": {
+    "close": "Cerrar mapa",
+    "locate": "Mostrar mi ubicación",
+    "panel": "Panel",
+    "panelLow": "bajada",
+    "panelHalf": "a media altura",
+    "panelFull": "a toda altura",
+    "cluster_one": "{{count}} rocódromo",
+    "cluster_other": "{{count}} rocódromos"
+  }
+}

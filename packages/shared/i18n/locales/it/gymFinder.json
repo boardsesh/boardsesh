@@ -1,0 +1,83 @@
+{
+  "row": {
+    "runByGym": "Gestita dalla palestra",
+    "homeWall": "Pannello di casa",
+    "moreBoards_one": "+{{count}} altro pannello",
+    "moreBoards_other": "+{{count}} altri pannelli"
+  },
+  "board": {
+    "adjustable": "inclinazione regolabile",
+    "fixedAt": "fisso a {{angle}}°",
+    "fixed": "inclinazione fissa",
+    "notConfirmed": "configurazione non confermata",
+    "count_one": "{{count}} pannello",
+    "count_other": "{{count}} pannelli"
+  },
+  "card": {
+    "runByGym": "Gestita dalla palestra",
+    "climberListed": "Aggiunta da un climber",
+    "unclaimed": "Non ancora rivendicata",
+    "boards": "Pannelli ({{count}})",
+    "sourceListing": "Dall'elenco pubblico dei pannelli della palestra",
+    "sourceOwner": "Configurato su Boardsesh",
+    "sourceNotConfirmed": "Configurazione non confermata",
+    "approximate": "La posizione è approssimativa",
+    "boardsNeedConnection": "L'elenco dei pannelli richiede una connessione",
+    "website": "Sito web",
+    "claim": "Gestisci questa palestra? Rivendicala",
+    "close": "Chiudi"
+  },
+  "action": {
+    "directions": "Indicazioni",
+    "seeGym": "Vedi palestra",
+    "use": "Usa",
+    "retry": "Riprova",
+    "allow": "Consenti",
+    "openSettings": "Apri Impostazioni",
+    "goThere": "Vai lì",
+    "addGym": "Aggiungi la tua palestra"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "Meno di {{value}} m",
+    "underMi": "Meno di {{value}} mi",
+    "aboutKm": "Circa {{value}} km",
+    "aboutMi": "Circa {{value}} mi"
+  },
+  "state": {
+    "loading": "Caricamento palestre",
+    "errorTitle": "Impossibile caricare le palestre",
+    "errorBody": "Controlla la connessione e riprova.",
+    "errorCached": "Aggiornamento non riuscito · Riprova",
+    "offlineCached": "Offline · palestre alle {{time}}",
+    "offlineTitle": "Nessun segnale",
+    "offlineBody": "Le palestre si caricano quando torni online.",
+    "locationAskTitle": "Vedi le palestre vicino a te",
+    "locationAskBody": "Ordina le palestre per distanza. La ricerca funziona anche senza.",
+    "locationDeniedTitle": "La posizione è disattivata per Boardsesh",
+    "locationDeniedBody": "Cerca una città o attivala nelle Impostazioni.",
+    "zoomedOutTitle_one": "{{count}} palestra sulla mappa",
+    "zoomedOutTitle_other": "{{count}} palestre sulla mappa",
+    "zoomedOutBody": "Ingrandisci o cerca una città per vederle in elenco.",
+    "area_one": "{{count}} palestra in questa zona",
+    "area_other": "{{count}} palestre in questa zona",
+    "emptyAreaTitle": "Nessuna palestra in questa zona",
+    "emptyAreaClosest": "La più vicina: {{name}}, {{distance}}",
+    "truncated": "Ecco le {{shown}} più vicine su {{total}}. Ingrandisci per vedere le altre."
+  },
+  "search": {
+    "placeholder": "Cerca palestre o città"
+  },
+  "map": {
+    "close": "Chiudi mappa",
+    "locate": "Mostra la mia posizione",
+    "panel": "Riquadro",
+    "panelLow": "abbassato",
+    "panelHalf": "a metà altezza",
+    "panelFull": "a tutta altezza",
+    "cluster_one": "{{count}} palestra",
+    "cluster_other": "{{count}} palestre"
+  }
+}

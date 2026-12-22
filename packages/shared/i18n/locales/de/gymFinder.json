@@ -1,0 +1,83 @@
+{
+  "row": {
+    "runByGym": "Von der Halle betreut",
+    "homeWall": "Board zu Hause",
+    "moreBoards_one": "+{{count}} weiteres Board",
+    "moreBoards_other": "+{{count}} weitere Boards"
+  },
+  "board": {
+    "adjustable": "Winkel verstellbar",
+    "fixedAt": "fest auf {{angle}}°",
+    "fixed": "fester Winkel",
+    "notConfirmed": "Setup nicht bestätigt",
+    "count_one": "{{count}} Board",
+    "count_other": "{{count}} Boards"
+  },
+  "card": {
+    "runByGym": "Von der Halle betreut",
+    "climberListed": "Von der Community eingetragen",
+    "unclaimed": "Noch nicht beansprucht",
+    "boards": "Boards ({{count}})",
+    "sourceListing": "Aus der öffentlichen Board-Liste der Halle",
+    "sourceOwner": "Auf Boardsesh eingerichtet",
+    "sourceNotConfirmed": "Setup nicht bestätigt",
+    "approximate": "Standort ist ungefähr",
+    "boardsNeedConnection": "Für die Board-Liste brauchst du eine Verbindung",
+    "website": "Website",
+    "claim": "Du betreibst diese Halle? Beanspruch sie",
+    "close": "Schließen"
+  },
+  "action": {
+    "directions": "Route",
+    "seeGym": "Halle ansehen",
+    "use": "Nutzen",
+    "retry": "Erneut versuchen",
+    "allow": "Erlauben",
+    "openSettings": "Einstellungen öffnen",
+    "goThere": "Dorthin",
+    "addGym": "Deine Halle eintragen"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "Unter {{value}} m",
+    "underMi": "Unter {{value}} mi",
+    "aboutKm": "Etwa {{value}} km",
+    "aboutMi": "Etwa {{value}} mi"
+  },
+  "state": {
+    "loading": "Hallen werden geladen",
+    "errorTitle": "Hallen konnten nicht geladen werden",
+    "errorBody": "Prüf deine Verbindung und versuch es noch einmal.",
+    "errorCached": "Aktualisieren fehlgeschlagen · Erneut versuchen",
+    "offlineCached": "Offline · Hallen von {{time}}",
+    "offlineTitle": "Kein Netz",
+    "offlineBody": "Die Hallen laden, sobald du wieder online bist.",
+    "locationAskTitle": "Hallen in deiner Nähe sehen",
+    "locationAskBody": "Sortiert Hallen nach Entfernung. Die Suche geht auch ohne.",
+    "locationDeniedTitle": "Standort ist für Boardsesh aus",
+    "locationDeniedBody": "Such eine Stadt oder schalt ihn in den Einstellungen ein.",
+    "zoomedOutTitle_one": "{{count}} Halle auf der Karte",
+    "zoomedOutTitle_other": "{{count}} Hallen auf der Karte",
+    "zoomedOutBody": "Zoom hinein oder such eine Stadt, um sie in der Liste zu sehen.",
+    "area_one": "{{count}} Halle in diesem Gebiet",
+    "area_other": "{{count}} Hallen in diesem Gebiet",
+    "emptyAreaTitle": "Keine Hallen in diesem Gebiet",
+    "emptyAreaClosest": "Am nächsten: {{name}}, {{distance}}",
+    "truncated": "Die {{shown}} nächsten von {{total}}. Zoom hinein, um den Rest zu sehen."
+  },
+  "search": {
+    "placeholder": "Hallen oder Städte suchen"
+  },
+  "map": {
+    "close": "Karte schließen",
+    "locate": "Meinen Standort zeigen",
+    "panel": "Bereich",
+    "panelLow": "eingeklappt",
+    "panelHalf": "halbe Höhe",
+    "panelFull": "volle Höhe",
+    "cluster_one": "{{count}} Halle",
+    "cluster_other": "{{count}} Hallen"
+  }
+}

@@ -1,0 +1,83 @@
+{
+  "row": {
+    "runByGym": "Gérée par la salle",
+    "homeWall": "Board à domicile",
+    "moreBoards_one": "+{{count}} autre board",
+    "moreBoards_other": "+{{count}} autres boards"
+  },
+  "board": {
+    "adjustable": "angle réglable",
+    "fixedAt": "fixe à {{angle}}°",
+    "fixed": "angle fixe",
+    "notConfirmed": "configuration non confirmée",
+    "count_one": "{{count}} board",
+    "count_other": "{{count}} boards"
+  },
+  "card": {
+    "runByGym": "Gérée par la salle",
+    "climberListed": "Ajoutée par un grimpeur",
+    "unclaimed": "Pas encore revendiquée",
+    "boards": "Boards ({{count}})",
+    "sourceListing": "D'après la liste publique des boards de la salle",
+    "sourceOwner": "Configurée sur Boardsesh",
+    "sourceNotConfirmed": "Configuration non confirmée",
+    "approximate": "L'emplacement est approximatif",
+    "boardsNeedConnection": "La liste des boards nécessite une connexion",
+    "website": "Site web",
+    "claim": "Tu gères cette salle ? Revendique-la",
+    "close": "Fermer"
+  },
+  "action": {
+    "directions": "Itinéraire",
+    "seeGym": "Voir la salle",
+    "use": "Utiliser",
+    "retry": "Réessayer",
+    "allow": "Autoriser",
+    "openSettings": "Ouvrir les Réglages",
+    "goThere": "Y aller",
+    "addGym": "Ajoute ta salle"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "À moins de {{value}} m",
+    "underMi": "À moins de {{value}} mi",
+    "aboutKm": "Environ {{value}} km",
+    "aboutMi": "Environ {{value}} mi"
+  },
+  "state": {
+    "loading": "Chargement des salles",
+    "errorTitle": "Impossible de charger les salles",
+    "errorBody": "Vérifie ta connexion et réessaie.",
+    "errorCached": "Mise à jour impossible · Réessayer",
+    "offlineCached": "Hors ligne · salles à {{time}}",
+    "offlineTitle": "Pas de réseau",
+    "offlineBody": "Les salles se chargeront quand tu seras de nouveau en ligne.",
+    "locationAskTitle": "Voir les salles près de toi",
+    "locationAskBody": "Trie les salles par distance. La recherche fonctionne sans.",
+    "locationDeniedTitle": "La localisation est désactivée pour Boardsesh",
+    "locationDeniedBody": "Cherche une ville, ou active-la dans les Réglages.",
+    "zoomedOutTitle_one": "{{count}} salle sur la carte",
+    "zoomedOutTitle_other": "{{count}} salles sur la carte",
+    "zoomedOutBody": "Zoome ou cherche une ville pour les voir dans la liste.",
+    "area_one": "{{count}} salle dans cette zone",
+    "area_other": "{{count}} salles dans cette zone",
+    "emptyAreaTitle": "Aucune salle dans cette zone",
+    "emptyAreaClosest": "La plus proche : {{name}}, {{distance}}",
+    "truncated": "Voici les {{shown}} plus proches sur {{total}}. Zoome pour voir les autres."
+  },
+  "search": {
+    "placeholder": "Rechercher une salle ou une ville"
+  },
+  "map": {
+    "close": "Fermer la carte",
+    "locate": "Afficher ma position",
+    "panel": "Panneau",
+    "panelLow": "abaissée",
+    "panelHalf": "à mi-hauteur",
+    "panelFull": "en pleine hauteur",
+    "cluster_one": "{{count}} salle",
+    "cluster_other": "{{count}} salles"
+  }
+}

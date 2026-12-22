@@ -84,6 +84,12 @@ import compsFr from '@boardsesh/i18n/locales/fr/comps.json';
 import compsDe from '@boardsesh/i18n/locales/de/comps.json';
 import compsIt from '@boardsesh/i18n/locales/it/comps.json';
 
+import gymFinderEn from '@boardsesh/i18n/locales/en-US/gymFinder.json';
+import gymFinderEs from '@boardsesh/i18n/locales/es/gymFinder.json';
+import gymFinderFr from '@boardsesh/i18n/locales/fr/gymFinder.json';
+import gymFinderDe from '@boardsesh/i18n/locales/de/gymFinder.json';
+import gymFinderIt from '@boardsesh/i18n/locales/it/gymFinder.json';
+
 import commonZh from '@boardsesh/i18n/locales/zh-CN/common.json';
 import consentZh from '@boardsesh/i18n/locales/zh-CN/consent.json';
 import authZh from '@boardsesh/i18n/locales/zh-CN/auth.json';
@@ -98,6 +104,7 @@ import youZh from '@boardsesh/i18n/locales/zh-CN/you.json';
 import boardsZh from '@boardsesh/i18n/locales/zh-CN/boards.json';
 import auroraZh from '@boardsesh/i18n/locales/zh-CN/aurora.json';
 import compsZh from '@boardsesh/i18n/locales/zh-CN/comps.json';
+import gymFinderZh from '@boardsesh/i18n/locales/zh-CN/gymFinder.json';
 
 export const resources = {
   'zh-CN': {
@@ -115,6 +122,7 @@ export const resources = {
     boards: boardsZh,
     aurora: auroraZh,
     comps: compsZh,
+    gymFinder: gymFinderZh,
   },
   'en-US': {
     common: commonEn,
@@ -131,6 +139,7 @@ export const resources = {
     boards: boardsEn,
     aurora: auroraEn,
     comps: compsEn,
+    gymFinder: gymFinderEn,
   },
   es: {
     common: commonEs,
@@ -147,6 +156,7 @@ export const resources = {
     boards: boardsEs,
     aurora: auroraEs,
     comps: compsEs,
+    gymFinder: gymFinderEs,
   },
   fr: {
     common: commonFr,
@@ -163,6 +173,7 @@ export const resources = {
     boards: boardsFr,
     aurora: auroraFr,
     comps: compsFr,
+    gymFinder: gymFinderFr,
   },
   de: {
     common: commonDe,
@@ -179,6 +190,7 @@ export const resources = {
     boards: boardsDe,
     aurora: auroraDe,
     comps: compsDe,
+    gymFinder: gymFinderDe,
   },
   it: {
     common: commonIt,
@@ -195,5 +207,6 @@ export const resources = {
     boards: boardsIt,
     aurora: auroraIt,
     comps: compsIt,
+    gymFinder: gymFinderIt,
   },
 } as const;

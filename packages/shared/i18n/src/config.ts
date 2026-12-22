@@ -55,6 +55,7 @@ export const ALL_NAMESPACES = [
   'boards',
   'kiosk',
   'gyms',
+  'gymFinder',
   'devTools',
   'oauth',
   'developers',
@@ -83,6 +84,7 @@ export const MOBILE_NAMESPACES = [
   'boards',
   'aurora',
   'comps',
+  'gymFinder',
 ] as const;
 export type MobileNamespace = (typeof MOBILE_NAMESPACES)[number];
 

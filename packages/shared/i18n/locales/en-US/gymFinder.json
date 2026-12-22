@@ -1,0 +1,83 @@
+{
+  "row": {
+    "runByGym": "Run by the gym",
+    "homeWall": "Home wall",
+    "moreBoards_one": "+{{count}} more board",
+    "moreBoards_other": "+{{count}} more boards"
+  },
+  "board": {
+    "adjustable": "adjustable",
+    "fixedAt": "fixed at {{angle}}°",
+    "fixed": "fixed angle",
+    "notConfirmed": "setup not confirmed",
+    "count_one": "{{count}} board",
+    "count_other": "{{count}} boards"
+  },
+  "card": {
+    "runByGym": "Run by the gym",
+    "climberListed": "Added by a climber",
+    "unclaimed": "Not claimed yet",
+    "boards": "Boards ({{count}})",
+    "sourceListing": "From the gym's public board listing",
+    "sourceOwner": "Set up on Boardsesh",
+    "sourceNotConfirmed": "Setup not confirmed",
+    "approximate": "Location is approximate",
+    "boardsNeedConnection": "Board list needs a connection",
+    "website": "Website",
+    "claim": "Run this gym? Claim it",
+    "close": "Close"
+  },
+  "action": {
+    "directions": "Directions",
+    "seeGym": "See gym",
+    "use": "Use",
+    "retry": "Try again",
+    "allow": "Allow",
+    "openSettings": "Open Settings",
+    "goThere": "Go there",
+    "addGym": "Add your gym"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "Under {{value}} m",
+    "underMi": "Under {{value}} mi",
+    "aboutKm": "About {{value}} km",
+    "aboutMi": "About {{value}} mi"
+  },
+  "state": {
+    "loading": "Loading gyms",
+    "errorTitle": "Couldn't load gyms",
+    "errorBody": "Check your connection and try again.",
+    "errorCached": "Couldn't refresh · Try again",
+    "offlineCached": "Offline · gyms as of {{time}}",
+    "offlineTitle": "No signal",
+    "offlineBody": "Gyms load when you're back online.",
+    "locationAskTitle": "See gyms near you",
+    "locationAskBody": "Sorts gyms by distance. Search works without it.",
+    "locationDeniedTitle": "Location is off for Boardsesh",
+    "locationDeniedBody": "Search a town, or turn it on in Settings.",
+    "zoomedOutTitle_one": "{{count}} gym on the map",
+    "zoomedOutTitle_other": "{{count}} gyms on the map",
+    "zoomedOutBody": "Zoom in or search a town to see them listed.",
+    "area_one": "{{count}} gym in this area",
+    "area_other": "{{count}} gyms in this area",
+    "emptyAreaTitle": "No gyms in this area",
+    "emptyAreaClosest": "Closest: {{name}}, {{distance}}",
+    "truncated": "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest."
+  },
+  "search": {
+    "placeholder": "Search gyms or towns"
+  },
+  "map": {
+    "close": "Close map",
+    "locate": "Show my location",
+    "panel": "Panel",
+    "panelLow": "lowered",
+    "panelHalf": "half height",
+    "panelFull": "full height",
+    "cluster_one": "{{count}} gym",
+    "cluster_other": "{{count}} gyms"
+  }
+}
