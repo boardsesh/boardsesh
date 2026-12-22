@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 // The Profile's Points shelf (#8409): one rung row drawn from the Your points
 // fixtures under the "Points" title and a caption saying who sees it (none on a
-// public account until visitors can see the rung), nothing until the first
-// answer, nothing when the flag is off or the read failed, and every way in
-// opening Your points.
+// public account until visitors can see the rung), a placeholder before the
+// first answer only for a climber whose last answer had points, nothing when
+// the flag is off or the read failed, and every way in opening Your points.
 import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
@@ -22,6 +22,8 @@ const state = vi.hoisted(() => ({
   pushed: [] as unknown[],
   isPrivate: undefined as boolean | undefined,
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
+  hadStanding: false,
+  remembered: [] as boolean[],
 }));
 // The mocked reads re-render their component when the test changes `state`, as a query answering would.
 const subscribers = vi.hoisted(() => new Set<() => void>());
@@ -106,6 +108,10 @@ vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({
     return { data: state.isPrivate === undefined ? undefined : { isPrivate: state.isPrivate } };
   },
 }));
+vi.mock('../../../../lib/profile-summary/points-shelf-memory', () => ({
+  readPointsShelfHadStanding: () => state.hadStanding,
+  rememberPointsShelfHadStanding: (hadStanding: boolean) => state.remembered.push(hadStanding),
+}));
 vi.mock('../../../../lib/routing/scoped-navigation', () => ({
   useScopedRouter: () => ({ push: (href: unknown) => state.pushed.push(href) }),
 }));
@@ -140,6 +146,8 @@ afterEach(() => {
   state.pushed = [];
   state.tracked = [];
   state.isPrivate = undefined;
+  state.hadStanding = false;
+  state.remembered = [];
 });
 
 function renderView(
@@ -212,6 +220,13 @@ describe('ProfilePointsShelfView', () => {
     rerender(createElement(ProfilePointsShelfView, { standing: null, onOpen: vi.fn() }));
     expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
   });
+
+  it('holds its place under the title with a still, busy placeholder while loading', () => {
+    render(createElement(ProfilePointsShelfView, { standing: undefined, loading: true, onOpen: vi.fn() }));
+    expect(screen.getByRole('heading').textContent).toBe('Points');
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    expect(screen.queryByTestId('profile-points-rung-row')).toBeNull();
+  });
 });
 
 describe('ProfilePointsShelf', () => {
@@ -253,6 +268,30 @@ describe('ProfilePointsShelf', () => {
       state.isFetching = false;
       state.standing = null;
     });
+    expect(container.innerHTML).toBe('');
+    expect(state.remembered).toEqual([false]);
+  });
+
+  // A climber whose last answer had points keeps the shelf's place, so the late answer moves nothing below it.
+  it('holds the place while the first read runs when the last answer had points', () => {
+    state.hadStanding = true;
+    state.isFetching = true;
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    expect(state.remembered).toEqual([]);
+    answer(() => {
+      state.isFetching = false;
+      state.standing = STORY_STANDING;
+    });
+    expect(screen.queryByTestId('profile-points-placeholder')).toBeNull();
+    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('Rung 4');
+    expect(state.remembered).toEqual([true]);
+  });
+
+  // Offline the read waits without fetching: a missing card is quieter than a placeholder that never fills.
+  it('draws nothing offline even when the last answer had points', () => {
+    state.hadStanding = true;
+    const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(container.innerHTML).toBe('');
   });
 

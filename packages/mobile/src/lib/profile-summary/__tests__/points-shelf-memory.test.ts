@@ -1,0 +1,57 @@
+// What the Points shelf keeps between launches (#8409): only whether the last
+// standing had points, false when nothing was kept or storage is missing, and
+// forgotten at an account boundary.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('react-native-mmkv', () => ({
+  createMMKV: () => {
+    throw new Error('no native storage in tests');
+  },
+}));
+
+import {
+  clearPointsShelfMemory,
+  readPointsShelfHadStanding,
+  rememberPointsShelfHadStanding,
+  resetPointsShelfMemoryForTests,
+} from '../points-shelf-memory';
+
+function createFakeStorage() {
+  const booleansByKey = new Map<string, boolean>();
+  return {
+    getBoolean: (key: string) => booleansByKey.get(key),
+    set: (key: string, value: boolean | string | number | ArrayBuffer) => {
+      booleansByKey.set(key, value === true);
+    },
+    remove: (key: string) => booleansByKey.delete(key),
+  };
+}
+
+afterEach(() => {
+  resetPointsShelfMemoryForTests(undefined);
+});
+
+describe('points shelf memory', () => {
+  it('reads false until an answer is kept, then the kept answer', () => {
+    resetPointsShelfMemoryForTests(createFakeStorage());
+    expect(readPointsShelfHadStanding()).toBe(false);
+    rememberPointsShelfHadStanding(true);
+    expect(readPointsShelfHadStanding()).toBe(true);
+    rememberPointsShelfHadStanding(false);
+    expect(readPointsShelfHadStanding()).toBe(false);
+  });
+
+  it('forgets the kept answer at an account boundary', () => {
+    resetPointsShelfMemoryForTests(createFakeStorage());
+    rememberPointsShelfHadStanding(true);
+    clearPointsShelfMemory();
+    expect(readPointsShelfHadStanding()).toBe(false);
+  });
+
+  it('reads false and keeps nothing without native storage', () => {
+    resetPointsShelfMemoryForTests(undefined);
+    rememberPointsShelfHadStanding(true);
+    clearPointsShelfMemory();
+    expect(readPointsShelfHadStanding()).toBe(false);
+  });
+});

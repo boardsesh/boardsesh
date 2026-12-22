@@ -14,8 +14,8 @@ import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { PointsShelfModel } from './points-shelf-model';
 
-/** The rung row's least height: two lines and the track. Larger text grows it. */
-const POINTS_RUNG_ROW_HEIGHT = 88;
+/** The rung row's least height: two lines and the track, so the placeholder before it holds the same space. Larger text grows it. */
+export const POINTS_RUNG_ROW_HEIGHT = 88;
 
 export type PointsShelfCompactProps = { model: PointsShelfModel; onOpen: () => void };
 
