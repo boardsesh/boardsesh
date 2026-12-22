@@ -10,15 +10,24 @@ import { usePlaceSearch } from './use-place-search';
  *
  * `?q=` on the URL ("Search all listings") arrives as `serverQuery`: the server
  * already rendered its results, so they show, with the query in the field,
- * until the climber edits it. Only then do the snapshot search and the place
- * lookup start.
+ * until the climber edits it or `serverResultsCurrent` goes false (a filter
+ * the server's rows weren't read with). Then the snapshot search and the place
+ * lookup take the query over.
  */
-export function useFinderSearch({ serverQuery, online }: { serverQuery: string; online: boolean }) {
+export function useFinderSearch({
+  serverQuery,
+  serverResultsCurrent,
+  online,
+}: {
+  serverQuery: string;
+  serverResultsCurrent: boolean;
+  online: boolean;
+}) {
   const [query, setQuery] = useState(serverQuery);
   const [placeAttempt, setPlaceAttempt] = useState(0);
   const [postcodeHint, setPostcodeHint] = useState(false);
   const [focused, setFocused] = useState(false);
-  const showingServerResults = serverQuery.length > 0 && query === serverQuery;
+  const showingServerResults = serverResultsCurrent && serverQuery.length > 0 && query === serverQuery;
   const liveQuery = showingServerResults ? '' : query;
   const { places, status: placesStatus } = usePlaceSearch(liveQuery, online, placeAttempt);
 

@@ -111,6 +111,32 @@ describe('FinderApp Filters view and the keyboard', () => {
   });
 });
 
+describe('FinderApp server search results and the filter', () => {
+  const serverRowsShown = () => serverSections().closest('[hidden]') === null;
+
+  it('searches the map’s own gyms once a filter differs from the server’s', () => {
+    renderApp({ facet: 'kilter', serverQuery: 'wall' });
+    expect(serverRowsShown()).toBe(true);
+    expect(screen.queryByText('Tension Wall')).toBeNull();
+
+    fireEvent.click(chip('Tension'));
+
+    expect(serverRowsShown()).toBe(false);
+    expect(screen.getByText('Tension Wall')).toBeTruthy();
+  });
+
+  it('shows the server’s rows again when the filter is back to the server’s', () => {
+    renderApp({ facet: 'kilter', serverQuery: 'wall' });
+    fireEvent.click(chip('Tension'));
+    expect(serverRowsShown()).toBe(false);
+
+    fireEvent.click(chip('Tension'));
+
+    expect(serverRowsShown()).toBe(true);
+    expect(screen.queryByText('Tension Wall')).toBeNull();
+  });
+});
+
 describe('FinderApp same-spot list', () => {
   const openSpot = (members: FinderGym[]) => {
     mocks.spotMembers = members;

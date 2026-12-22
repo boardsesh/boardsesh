@@ -28,6 +28,30 @@ export type FinderFilterActions = {
 
 const NO_FILTER: GymFinderFilter = {};
 
+/** The same values in any order: `[kilter, tension]` is `[tension, kilter]`, and unset is empty. */
+function sameMembers<Value>(left: readonly Value[] | undefined, right: readonly Value[] | undefined): boolean {
+  const leftSet = new Set(left ?? []);
+  const rightSet = new Set(right ?? []);
+  return leftSet.size === rightSet.size && [...leftSet].every((value) => rightSet.has(value));
+}
+
+/**
+ * Two filters pick the same gyms: the same boards, setup facets and switches.
+ * The server's `?q=` rows were filtered with the page's filter, so they stand
+ * only while the live filter is still that one.
+ */
+export function sameFinderFilter(left: GymFinderFilter, right: GymFinderFilter): boolean {
+  return (
+    sameMembers(left.boardTypes, right.boardTypes) &&
+    sameMembers(left.layoutIds, right.layoutIds) &&
+    sameMembers(left.sizeIds, right.sizeIds) &&
+    sameMembers(left.angleStates, right.angleStates) &&
+    (left.multiBoardTypeOnly === true) === (right.multiBoardTypeOnly === true) &&
+    (left.includeUnconfirmed === true) === (right.includeUnconfirmed === true) &&
+    (left.showHomeWalls === true) === (right.showHomeWalls === true)
+  );
+}
+
 /**
  * The facet page a filter is, if any: no filter is all gyms, and one of the
  * three chip boards on its own is that board's page. Several boards, another

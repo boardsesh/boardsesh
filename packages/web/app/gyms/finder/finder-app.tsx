@@ -43,7 +43,7 @@ import FinderPlaceCard from './finder-place-card';
 import { FinderSearchField, FinderSuggestions } from './finder-search';
 import { useEnterWait } from './use-enter-wait';
 import { useFinderCamera } from './use-finder-camera';
-import { useFinderFilter, useFinderUrlFacet } from './use-finder-filter';
+import { sameFinderFilter, useFinderFilter, useFinderUrlFacet } from './use-finder-filter';
 import { useFinderList } from './use-finder-list';
 import { useFinderSearch } from './use-finder-search';
 import { useFinderSource } from './use-finder-source';
@@ -112,7 +112,9 @@ export default function FinderApp({
   const urlFacet = useFinderUrlFacet({ facet, filter, changed: filterChanged, locale });
   // The server's sections (Newly listed and friends) describe the page it rendered; after a switch they wait for the next load.
   const serverSectionsCurrent = urlFacet === facet;
-  const search = useFinderSearch({ serverQuery, online });
+  // The server's `?q=` rows hold for the filter it read them with; any other filter searches the map's gyms.
+  const serverResultsCurrent = serverSectionsCurrent && sameFinderFilter(filter, initialFilter);
+  const search = useFinderSearch({ serverQuery, serverResultsCurrent, online });
   const recents = useSearchRecents();
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
@@ -325,8 +327,7 @@ export default function FinderApp({
   };
 
   const { state } = list;
-  const { searching, emptyFocus } = search;
-  const showingServerResults = search.showingServerResults && serverSectionsCurrent;
+  const { searching, emptyFocus, showingServerResults } = search;
   // A card, the filters, search rows or a spot's gyms take the panel over from the server sections.
   const coversServerSections = Boolean(selectedGym || filtersOpen || searching || emptyFocus || spotGyms);
   const showPrompt = state.prompt && (state.prompt.key === 'locationAsk' || camera.locateTapped);
