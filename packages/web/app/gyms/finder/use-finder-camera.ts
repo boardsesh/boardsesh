@@ -23,7 +23,13 @@ const NEAR_ME_ZOOM = 12;
 const GYM_ZOOM = 13;
 const SEARCHED_PLACE_ZOOM = 10;
 
-type Owner = 'default' | 'url' | 'user';
+/**
+ * Who placed the camera. `country` and `location` are the page's own opening
+ * views; only a gesture or a pick of the visitor's makes it `user`. A fix may
+ * still replace `country`: the permission check is async, so the country view
+ * can open before it reports a grant.
+ */
+type Owner = 'default' | 'country' | 'location' | 'url' | 'user';
 export type FinderPermission = 'undetermined' | 'granted' | 'denied' | 'unavailable';
 
 /** The browser's region ("GB" from "en-GB"), for where the map opens without location. */
@@ -125,14 +131,15 @@ export function useFinderCamera({
     }
   }, [permissionState, refresh]);
 
-  // A fix moves the camera if you asked for it, or if nothing else placed it yet.
+  // A fix moves the camera if you asked for it, or if only the page placed it
+  // yet: nothing, or your country while the permission check was still out.
   useEffect(() => {
     if (!userLocation) {
       return;
     }
-    if (pendingLocate.current || owner.current === 'default') {
+    if (pendingLocate.current || owner.current === 'default' || owner.current === 'country') {
+      owner.current = pendingLocate.current ? 'user' : 'location';
       pendingLocate.current = false;
-      owner.current = owner.current === 'default' ? 'user' : owner.current;
       moveTo({ center: userLocation, zoom: NEAR_ME_ZOOM });
     }
   }, [userLocation, moveTo]);
@@ -150,7 +157,7 @@ export function useFinderCamera({
       return;
     }
     const fitted = fitBounds(bounds, size, { insets: insets(), padding: 32, maxZoom: 12 });
-    owner.current = 'user';
+    owner.current = 'country';
     mapRef.current?.moveTo(fitted, false);
   }, [snapshot, mapReady, permissionState, insets, mapRef]);
 
