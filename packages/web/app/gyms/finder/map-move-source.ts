@@ -28,6 +28,8 @@ export type MapMoveSource = {
   startAnimated: () => void;
   /** At `moveend`: true when the climber moved the map. Uses up the gesture. */
   takeMoveEnd: (now: number) => boolean;
+  /** A page move is under way: a zoom that starts now is the page's, not the climber's. */
+  pageMoving: () => boolean;
 };
 
 export function createMapMoveSource(): MapMoveSource {
@@ -67,5 +69,6 @@ export function createMapMoveSource(): MapMoveSource {
       gestureAt = null;
       return byUser;
     },
+    pageMoving: () => pageMovesRunning > 0 || animatedPageMove,
   };
 }

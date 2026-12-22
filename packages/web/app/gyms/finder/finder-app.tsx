@@ -340,6 +340,7 @@ export default function FinderApp({
           initialCamera={camera.initialCamera}
           labels={mapLabels}
           onViewSettled={camera.onViewSettled}
+          onUserMoveStart={camera.claimView}
           onPinSelect={(gym) => openGym(gym, { move: false })}
           onClusterSelect={onClusterSelect}
           onLocate={camera.locate}

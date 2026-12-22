@@ -183,9 +183,10 @@ export function useFinderCamera({
   }, [userLocation, moveTo, view, requestPermission]);
 
   /**
-   * The visitor picked a gym where the map already shows it (a pin). Like any
-   * pick it makes the view theirs, hash or not, so a fix that lands later
-   * cannot fly the map away from the card it opened.
+   * The view is the visitor's from now on, hash or not: they picked a gym
+   * where the map already shows it (a pin), or started a pan or zoom. A fix
+   * that lands later cannot fly the map away from it. Ownership claimed at the
+   * settle would be 300 ms too late for a fix that lands mid-gesture.
    */
   const claimView = useCallback(() => {
     owner.current = 'user';

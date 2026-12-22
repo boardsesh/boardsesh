@@ -47,6 +47,12 @@ type FinderMapProps = {
    * `view` is then where that move ended, read at its end.
    */
   onViewSettled: (view: MapView, byUser: boolean) => void;
+  /**
+   * The climber started moving the map: a drag, or a zoom the page did not
+   * start (wheel, pinch, zoom buttons, keys). Fires at once, not at the
+   * settle, so a location fix landing mid-gesture cannot fly the map away.
+   */
+  onUserMoveStart?: () => void;
   onPinSelect: (gym: FinderGym) => void;
   onClusterSelect: (cluster: ClusterMarker<FinderGym>) => void;
   onLocate: () => void;
@@ -91,6 +97,7 @@ export default function FinderMap({
   initialCamera,
   labels,
   onViewSettled,
+  onUserMoveStart,
   onPinSelect,
   onClusterSelect,
   onLocate,
@@ -110,9 +117,11 @@ export default function FinderMap({
   // settle, and dropped when one does: that settle is the page's.
   const userMoveEndRef = useRef<MapView | null>(null);
   const settledRef = useRef(onViewSettled);
+  const userMoveStartRef = useRef(onUserMoveStart);
   useEffect(() => {
     settledRef.current = onViewSettled;
-  }, [onViewSettled]);
+    userMoveStartRef.current = onUserMoveStart;
+  }, [onViewSettled, onUserMoveStart]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -154,7 +163,15 @@ export default function FinderMap({
         });
         map.setView([center.lat, center.lng], zoom);
         disposeBasemap = attachDirectoryBasemap(map, leaflet, setDarkMap);
-        map.on('dragstart', moveSource.dragStarted);
+        map.on('dragstart', () => {
+          moveSource.dragStarted();
+          userMoveStartRef.current?.();
+        });
+        map.on('zoomstart', () => {
+          if (!moveSource.pageMoving()) {
+            userMoveStartRef.current?.();
+          }
+        });
         map.on('moveend', () => {
           // Leaflet's own follow-up inside one settle keeps the pan's view.
           if (moveSource.takeMoveEnd(performance.now())) {
