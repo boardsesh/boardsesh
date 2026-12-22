@@ -139,6 +139,24 @@ export default function FinderApp({
     setPostcodeHint(false);
   }, []);
 
+  // A new search closes the open card. The card outranks the suggestions, so
+  // they would stay hidden and Enter would open one the visitor cannot see.
+  // Focus covers a click or tab into the field; typing covers a field that
+  // kept focus while Enter opened a card.
+  const startSearch = useCallback(() => {
+    setSelectedSlug(null);
+    frameRef.current?.focusSearch();
+  }, []);
+  const typeQuery = useCallback(
+    (next: string) => {
+      changeQuery(next);
+      if (next.trim()) {
+        setSelectedSlug(null);
+      }
+    },
+    [changeQuery],
+  );
+
   const pickPlace = useCallback(
     (place: PlaceSuggestion) => {
       const target = { lat: place.latitude, lng: place.longitude };
@@ -294,8 +312,8 @@ export default function FinderApp({
           value={query}
           placeholder={finderT('search.placeholder')}
           clearLabel={t('finder.clearSearch')}
-          onChange={changeQuery}
-          onFocus={() => frameRef.current?.focusSearch()}
+          onChange={typeQuery}
+          onFocus={startSearch}
           onEnter={onEnter}
         />
       }
