@@ -139,6 +139,7 @@ describe('board slug list metadata', () => {
 
     expect(metadata.robots).toEqual({ index: false, follow: true });
     expect(canonicalOf(metadata)).toContain('/40/list?page=2');
+    expect(metadata.openGraph?.url).toBe('/b/my-board/40/list?page=2');
   });
 
   it('noindexes past the last indexable page but keeps that page self-canonical', async () => {
@@ -233,12 +234,21 @@ describe('board slug list share preview', () => {
     const metadata = await generateMetadata();
 
     expect(imageUrlOf(metadata)).toMatch(
-      /^https:\/\/ws\.boardsesh\.com\/og\/place\?kind=board&slug=my-board&v=[0-9a-f]{12}-[0-9a-z]+$/,
+      /^https:\/\/ws\.boardsesh\.com\/og\/place\?kind=board&slug=my-board&angle=40&v=[0-9a-f]{12}-[0-9a-z]+$/,
     );
     expect(metadata.openGraph?.title).toBe('metadata.list.ogTitle(name=Backspace,angle=40)');
     expect(metadata.openGraph?.description).toBe('metadata.list.ogDescription');
+    expect(metadata.openGraph?.url).toBe('/b/my-board/40/list');
     // The search title still leads with the board type.
     expect(JSON.stringify(metadata.title)).toContain('metadata.list.title');
+  });
+
+  it('requests the list angle when it differs from the board default', async () => {
+    resolveBoardBySlug.mockResolvedValue(board({ angle: 30 }));
+    const metadata = await generateMetadata({ invite: 'secret', minGrade: '20', page: '2' });
+    expect(metadata.openGraph?.url).toBe('/b/my-board/40/list');
+    expect(imageUrlOf(metadata)).toContain('&angle=40&v=');
+    expect(JSON.stringify(metadata)).not.toContain('secret');
   });
 
   it('gives an Unlisted home board a card: its slug is its link', async () => {
@@ -247,6 +257,7 @@ describe('board slug list share preview', () => {
     const metadata = await generateMetadata();
 
     expect(imageUrlOf(metadata)).toContain('/og/place?kind=board&slug=my-board');
+    expect(metadata.openGraph?.url).toBeUndefined();
   });
 
   it('keeps the generic card for a board a stranger cannot open, which the backend would 404', async () => {

@@ -172,6 +172,14 @@ for 30 minutes, asserting channel counts return to zero and sampling memory
 each minute. Forced GC is diagnostic-only; it is never used in production.
 This test covers subscription retention, not a full backend traffic workload.
 
+## Short links
+
+Each active replica emits `public_share.usage` per operation and status, and
+`public_share.allocations` for created and reused codes. The reporter flushes
+once a minute and on HTTP shutdown. It records counts and latency buckets
+without codes, URLs, user identifiers or IPs. See the [share-link runbook](../operations/public-share-links.md#monitoring-and-recovery)
+for aggregation, growth checks and the restore drill.
+
 ## Client identity and the per-minute usage summary
 
 Every Boardsesh client says which app it is. The contract lives in

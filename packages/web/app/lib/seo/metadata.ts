@@ -185,8 +185,8 @@ export function createPageMetadata({
  *    both ships a contradiction it resolves by ignoring the cluster.
  *
  * `og:locale` deliberately still names the SERVED locale — the page really is in
- * German — while `og:url` follows the canonical, so sharing the German URL
- * unfurls as the one page we want indexed.
+ * German. Social URLs use the default locale too. A share may identify a
+ * specific wall or angle even when search consolidates those variants.
  *
  * This is the exact behaviour `hreflang-return-metadata.test.ts` exists to
  * prevent everywhere else, and that remains right everywhere else: `/about`,
@@ -197,7 +197,7 @@ export function createPageMetadata({
  * notFound and redirect paths); a flag is one missed argument away from silently
  * self-canonicalising again, while a missing import is not.
  */
-export function createBoardContentPageMetadata(options: PageMetadataOptions): Metadata {
+export function createBoardContentPageMetadata(options: PageMetadataOptions & { ogPath?: string }): Metadata {
   const metadata = createPageMetadata(options);
   const basePath = normalizePath(options.path);
   if (!basePath) {
@@ -207,11 +207,12 @@ export function createBoardContentPageMetadata(options: PageMetadataOptions): Me
   // Via `localeHref` rather than `basePath` directly: same value today, and it
   // stays correct if DEFAULT_LOCALE ever stops being the unprefixed one.
   const canonical = localeHref(basePath, DEFAULT_LOCALE);
+  const socialUrl = localeHref(normalizePath(options.ogPath) ?? basePath, DEFAULT_LOCALE);
 
   return {
     ...metadata,
     alternates: { canonical },
-    openGraph: metadata.openGraph ? { ...metadata.openGraph, url: canonical } : metadata.openGraph,
+    openGraph: metadata.openGraph ? { ...metadata.openGraph, url: socialUrl } : metadata.openGraph,
   };
 }
 

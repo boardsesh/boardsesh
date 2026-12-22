@@ -11,7 +11,7 @@ import {
 import StaticListFrontDoor from '@/app/components/climb-front-door/static-list-front-door';
 import { getBoardImageDetailsForBoard } from '@/app/lib/board-image-details';
 import { fetchFrontDoorListPage } from '@/app/lib/data/list-page-data.server';
-import { buildCanonicalClimbListUrl } from '@/app/lib/url-utils';
+import { buildCanonicalClimbListUrl, constructBoardSlugListUrl } from '@/app/lib/url-utils';
 import { boardConfigForSearch } from '@/app/lib/seo/climb-display';
 import { createBoardContentPageMetadata } from '@/app/lib/seo/metadata';
 import { buildOgContentVersion, buildOgFamilyImageUrl } from '@/app/lib/seo/og-family';
@@ -44,11 +44,10 @@ const SPRAY_BOARD_TYPE = 'spray';
 /**
  * The board's share card, or null when a stranger could not open the board and
  * so the backend card would answer 404: private, followers-only, invite-only and
- * admin-hidden boards. The URL carries the slug and nothing else, so no invite
- * token or wall capability can ever reach it. A lookup that fails costs the
- * card, never the page's metadata.
+ * admin-hidden boards. Only the public slug and selected angle reach the
+ * renderer. If the lookup fails, the page retains its other metadata.
  */
-async function resolveBoardShareImage(board: ResolvedBoard): Promise<string | null> {
+async function resolveBoardShareImage(board: ResolvedBoard, angle: number): Promise<string | null> {
   let strangerView: ResolvedBoard | null;
   try {
     strangerView = await resolveBoardBySlugAsStranger(board.slug);
@@ -60,14 +59,14 @@ async function resolveBoardShareImage(board: ResolvedBoard): Promise<string | nu
   }
   return buildOgFamilyImageUrl(
     'place',
-    { kind: 'board', slug: strangerView.slug },
+    { kind: 'board', slug: strangerView.slug, angle: String(angle) },
     buildOgContentVersion(
       strangerView.name,
       strangerView.boardType,
       strangerView.layoutId,
       strangerView.sizeId,
       strangerView.setIds,
-      strangerView.angle,
+      angle,
       strangerView.locationName ?? null,
     ),
   );
@@ -134,14 +133,15 @@ export async function generateMetadata(props: BoardSlugListPageProps): Promise<M
     // Unlisted is link-only by design, and a private board is readable to a
     // slug holder until #4087 masks it — neither belongs in the index. This is
     // indexation only; it is not the access control, which #4087 owns.
-    const { path } = resolveListPageIndexation({
-      cleanPath: buildCanonicalClimbListUrl(boardDetails, angle),
-      page,
-      searchParams: searchParams as unknown as ListPageSearchParams,
-      boardIsHidden: board.isUnlisted || !board.isPublic || board.gymIsListed === false,
-    });
+    const listPath = (cleanPath: string) =>
+      resolveListPageIndexation({
+        cleanPath,
+        page,
+        searchParams: searchParams as unknown as ListPageSearchParams,
+        boardIsHidden: board.isUnlisted || !board.isPublic || board.gymIsListed === false,
+      }).path;
 
-    const imageUrl = await resolveBoardShareImage(board);
+    const imageUrl = await resolveBoardShareImage(board, angle);
 
     return createBoardContentPageMetadata({
       title:
@@ -151,7 +151,8 @@ export async function generateMetadata(props: BoardSlugListPageProps): Promise<M
       description: t('metadata.list.description', { boardName, angle: params.angle }),
       ogTitle: t('metadata.list.ogTitle', { name: board.name, angle: params.angle }),
       ogDescription: t('metadata.list.ogDescription'),
-      path,
+      path: listPath(buildCanonicalClimbListUrl(boardDetails, angle)),
+      ogPath: listPath(constructBoardSlugListUrl(board.slug, angle)),
       locale,
       // Catalogue list aliases stay out of search results and let crawlers
       // follow links to the catalogue. Keep the canonical policy above.

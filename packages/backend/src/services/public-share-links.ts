@@ -4,6 +4,7 @@ import { publicShareLinks } from '@boardsesh/db/schema';
 import { parseSharePath, sharePrefix, SHORT_LINK_HOST, type ShareTarget } from '@boardsesh/play-view/short-links';
 import { db } from '../db/client';
 import { getPublicShareTarget } from './public-share-target';
+import { recordShareAllocation } from './public-share-usage';
 
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
@@ -36,6 +37,7 @@ async function existingCode(target: ShareTarget): Promise<string | undefined> {
 async function findOrCreateCode(target: ShareTarget): Promise<string> {
   const previous = await existingCode(target);
   if (previous) {
+    recordShareAllocation('reused');
     return previous;
   }
   for (let attempt = 0; attempt < 5; attempt++) {
@@ -46,6 +48,7 @@ async function findOrCreateCode(target: ShareTarget): Promise<string> {
       .onConflictDoNothing()
       .returning({ code: publicShareLinks.code });
     if (created) {
+      recordShareAllocation('created');
       return created.code;
     }
 
@@ -53,6 +56,7 @@ async function findOrCreateCode(target: ShareTarget): Promise<string> {
     // gets another draw. Never update the destination of an existing code.
     const winner = await existingCode(target);
     if (winner) {
+      recordShareAllocation('reused');
       return winner;
     }
   }

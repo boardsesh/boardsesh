@@ -33,6 +33,16 @@ Measured on 2026-09-25: a write on the primary was replayed on the standby in
 about 1 s. A Proxmox live migration caused 26 ms of downtime. After a reboot
 the standby was streaming again within 20 s.
 
+## Short-link recovery
+
+The [Gitea restore playbook](https://git.mdj.ac/household/blackheathdc-ansible/src/branch/main/docs/BOARDSESH_POSTGRES_DR.md)
+checks the stored destination for the public `20sZUbSw` climb code in both
+isolated restores from 22 December 2026 UTC onward. It checks the mapping
+inside the restored database so a healthy live redirect cannot mask lost
+data. Install the updated helpers through the DR configuration play before
+the next drill. See [monitoring and recovery](public-share-links.md#monitoring-and-recovery)
+for the storage gauge and application counters.
+
 ## Failover
 
 ![Failover: fence Railway, promote read-only, route clients, enable writes; failback via a fresh Railway volume](diagrams/postgres-dr-failover.svg)

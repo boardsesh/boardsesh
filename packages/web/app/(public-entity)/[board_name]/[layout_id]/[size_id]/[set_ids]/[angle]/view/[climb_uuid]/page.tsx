@@ -110,14 +110,13 @@ export async function generateMetadata(props: { params: Promise<BoardRouteParame
       isHiddenClimb ? undefined : currentClimb,
     );
 
-    // The same name, grade and setter the title and description already use, so
-    // the card and the snippet can never disagree about the climb they describe.
-    // The canonical angle, not the requested one: the card is cached for a year
-    // under its own URL, and every angle of a climb should share one card.
+    // A share identifies the setup in view. Only search picks a representative
+    // angle and compatible size. getClimb already read this angle's grade.
+    const ogPath = buildCanonicalClimbViewUrl(boardDetails, parsedParams.angle, currentClimb.uuid, climbName);
     const ogImagePath = buildOgBoardRenderUrl(
       boardDetails,
       currentClimb.frames,
-      buildOgClimbCardIdentity(currentClimb, boardDetails.board_name, canonicalAngle, angleStats),
+      buildOgClimbCardIdentity(currentClimb, boardDetails.board_name, parsedParams.angle),
     );
 
     return createBoardContentPageMetadata({
@@ -140,6 +139,7 @@ export async function generateMetadata(props: { params: Promise<BoardRouteParame
       }),
       path: climbUrl,
       locale,
+      ogPath,
       imagePath: ogImagePath,
       imageAlt: t(climbGrade ? 'metadata.view.imageAlt' : 'metadata.view.imageAltUngraded', {
         climbName,

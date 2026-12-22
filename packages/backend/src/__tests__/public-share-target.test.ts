@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { eq } from 'drizzle-orm';
 import {
   PUBLIC_CLIMB_LINK_BOARD_NAMES,
@@ -8,9 +8,12 @@ import {
   getBoardSizesForLayoutId,
 } from '@boardsesh/board-config';
 import * as schema from '@boardsesh/db/schema';
-import { parseSharePath, type ShareTarget } from '@boardsesh/play-view/short-links';
+import { parseSharePath, parseShortLink, type ShareTarget } from '@boardsesh/play-view/short-links';
 import { db } from '../db/client';
+import { issuePublicShare, resolvePublicShare } from '../services/public-share-links';
 import { getPublicShareTarget } from '../services/public-share-target';
+import { flushPublicShareUsage } from '../services/public-share-usage';
+import { logger } from '../utils/logger';
 
 const ownerId = randomUUID();
 const setup = { boardType: 'kilter', sizeId: 7, layoutId: 1, setIds: '1,20', angle: 40 };
@@ -41,6 +44,94 @@ async function expectDestination(target: ShareTarget, path: string) {
   expect(parseSharePath(path)?.kind).toBe(target.kind);
   return destination!.target;
 }
+
+describe('catalogue climb short codes', () => {
+  const commercial = '/kilter/original/12x14-commercial/screw_bolt';
+
+  function climbTarget(path: string) {
+    const target = parseSharePath(path);
+    if (target?.kind !== 'climb') {
+      throw new Error(`Expected a valid climb path: ${path}`);
+    }
+    return target;
+  }
+
+  async function issue(path: string) {
+    const url = await issuePublicShare(climbTarget(path));
+    const shortPath = url && parseShortLink(url);
+    if (!shortPath?.startsWith('/c/')) {
+      throw new Error(`Expected a short climb link for ${path}, received ${url}`);
+    }
+    return shortPath;
+  }
+
+  it('reuses one code across concurrent shares, reordered sets and a rename', async () => {
+    const uuid = await addClimb();
+    const original = `${commercial}/40/view/blue-traverse-${uuid}`;
+    flushPublicShareUsage();
+    const [shortPath, reordered, numeric] = await Promise.all([
+      issue(original),
+      issue(`/kilter/1/7/20,1/40/view/${uuid}`),
+      issue(`/kilter/1/7/1,20/40/view/${uuid}`),
+    ]);
+    expect(reordered).toBe(shortPath);
+    expect(numeric).toBe(shortPath);
+
+    const usageLog = vi.spyOn(logger, 'info').mockImplementation(() => logger);
+    try {
+      flushPublicShareUsage();
+      expect(usageLog).toHaveBeenCalledWith('[public-share] code allocations', {
+        event: 'public_share.allocations',
+        created: 1,
+        reused: 2,
+      });
+    } finally {
+      usageLog.mockRestore();
+    }
+
+    await db.update(schema.boardClimbs).set({ name: 'Green Traverse' }).where(eq(schema.boardClimbs.uuid, uuid));
+    const renamed = `${commercial}/40/view/green-traverse-${uuid}`;
+    expect(await issue(renamed)).toBe(shortPath);
+    expect(await resolvePublicShare(shortPath)).toEqual({ path: renamed });
+  });
+
+  it('preserves each angle, compatible board size and installed set in its own link', async () => {
+    const uuid = await addClimb({ compatibleSizeIds: [10, 27], requiredSetIds: [1] });
+    const paths = [
+      `/kilter/original/12x12-square/screw_bolt/40/view/blue-traverse-${uuid}`,
+      `/kilter/original/12x12-square/screw_bolt/30/view/blue-traverse-${uuid}`,
+      `/kilter/original/12x12-square-without-kickboard/screw_bolt/40/view/blue-traverse-${uuid}`,
+      `/kilter/original/12x12-square/bolt/40/view/blue-traverse-${uuid}`,
+    ];
+    const shortPaths = await Promise.all(paths.map(issue));
+    expect(new Set(shortPaths).size).toBe(paths.length);
+    expect(await Promise.all(shortPaths.map(resolvePublicShare))).toEqual(paths.map((path) => ({ path })));
+    expect(await issuePublicShare(climbTarget(`${commercial}/40/view/${uuid}`))).toBeNull();
+    expect(await issuePublicShare(climbTarget(`/kilter/1/10/20/40/view/${uuid}`))).toBeNull();
+  });
+
+  it('rejects a Homewall setup for an Original climb even without size or set restrictions', async () => {
+    const uuid = await addClimb();
+    expect(await issuePublicShare(climbTarget(`/kilter/8/25/26,27,28,29/40/view/${uuid}`))).toBeNull();
+  });
+
+  it('keeps both pre-merge codes working and reuses the surviving climb’s code for new shares', async () => {
+    const aliasUuid = await addClimb({ name: 'Duplicate' });
+    const canonicalUuid = await addClimb();
+    const duplicate = `${commercial}/30/view/duplicate-${aliasUuid}`;
+    const survivor = `${commercial}/30/view/blue-traverse-${canonicalUuid}`;
+    const oldCode = await issue(duplicate);
+    const survivingCode = await issue(survivor);
+    expect(oldCode).not.toBe(survivingCode);
+    expect(await resolvePublicShare(oldCode)).toEqual({ path: duplicate });
+
+    await db.insert(schema.boardClimbAliases).values({ boardType: 'kilter', aliasUuid, canonicalUuid, source: 'test' });
+    expect(await resolvePublicShare(oldCode)).toEqual({ path: survivor });
+    expect(await resolvePublicShare(survivingCode)).toEqual({ path: survivor });
+    expect(await issue(duplicate)).toBe(survivingCode);
+    expect(await issue(survivor)).toBe(survivingCode);
+  });
+});
 
 describe('public share links recheck current access without the sender’s privileges', () => {
   it.each(PUBLIC_CLIMB_LINK_BOARD_NAMES.filter((boardName) => boardName !== 'spray'))(

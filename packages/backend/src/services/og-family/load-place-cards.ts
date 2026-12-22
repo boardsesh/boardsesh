@@ -1,3 +1,4 @@
+import { parseBoardAngleSegment, toBoardName } from '@boardsesh/board-config';
 import { isValidFramesString } from '@boardsesh/board-render';
 import { toFlatFrames, type BoardName } from '@boardsesh/board-constants';
 import type { OgFamilyArtSpec, OgFamilyPhotoArt } from '../board-render';
@@ -222,8 +223,12 @@ async function loadSprayPlaceCard(board: BoardForCard, fontFamily: string): Prom
  * link already reads this name and config. An Unlisted spray wall does not, because
  * a wall's slug comes from its name and `boardBySlug` refuses it.
  */
-export function loadBoardPlaceCard(slug: string, fontFamily: string): Promise<LoadedOgFamilyCard | null> {
-  return coalesceCardLoad(`place-board:${slug}`, async () => {
+export function loadBoardPlaceCard(
+  slug: string,
+  fontFamily: string,
+  angleSegment?: string,
+): Promise<LoadedOgFamilyCard | null> {
+  return coalesceCardLoad(`place-board:${slug}:${angleSegment ?? 'default'}`, async () => {
     const context = createAnonymousOgContext();
     const { boardBySlug: board } = await runOgDocument<{ boardBySlug: BoardForCard | null }>(
       OG_PLACE_BOARD,
@@ -234,7 +239,14 @@ export function loadBoardPlaceCard(slug: string, fontFamily: string): Promise<Lo
       return null;
     }
     if (board.boardType === 'spray') {
-      return loadSprayPlaceCard(board, fontFamily);
+      return angleSegment === undefined ? loadSprayPlaceCard(board, fontFamily) : null;
+    }
+
+    const boardName = toBoardName(board.boardType);
+    const angle =
+      angleSegment === undefined ? board.angle : boardName && parseBoardAngleSegment(boardName, angleSegment);
+    if (angle === null || angle === undefined) {
+      return null;
     }
 
     const config: BoardConfig = {
@@ -244,8 +256,8 @@ export function loadBoardPlaceCard(slug: string, fontFamily: string): Promise<Lo
       setIds: board.setIds,
     };
     // A stale config drops the art, not the card: the name is still true.
-    const art = isRenderableConfig(config) ? await buildBoardArt(config, board.angle) : null;
-    const content = buildBoardCardContent({ board, config, hasArt: !!art, fontFamily });
+    const art = isRenderableConfig(config) ? await buildBoardArt(config, angle) : null;
+    const content = buildBoardCardContent({ board: { ...board, angle }, config, hasArt: !!art, fontFamily });
     return { digest: digestPlaceCard(art, null, content), art, photo: null, content };
   });
 }
