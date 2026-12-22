@@ -1,15 +1,12 @@
 import { setTimeout as pause } from 'node:timers/promises';
-import { and, eq, gt, sql, type SQL } from 'drizzle-orm';
+import { gt, sql, type SQL } from 'drizzle-orm';
 import type { JobDatabase } from '../../jobs/types';
 import { users } from '../../schema/auth/users';
 import { boardseshTicks } from '../../schema/app/ascents';
-import { boardClimbRatings, boardSharedSyncs } from '../../schema/boards/unified';
-import {
-  CLIMB_OPINION_BASELINE,
-  climbOpinionWritesEnabled,
-  opinionBaseline,
-  RolloutError,
-} from '../climb-opinion-rollout';
+import { boardClimbRatings } from '../../schema/boards/unified';
+import { CLIMB_OPINION_BASELINE, RolloutError } from '../climb-opinion-rollout';
+import { advanceHistory, checkHistoryStart } from './history-progress';
+import type { LiveCheckpoint } from './live-checkpoint';
 import type { LiveOpinionPace } from './live-pace';
 import { retryOpinionBatch, BusyTickBatch } from './retry-batch';
 import { USER_TICK_MUTATION_LOCK_SEED } from '../ticks/user-tick-mutation-lock';
@@ -38,6 +35,7 @@ export type BackfillOptions = {
   batchSize?: number;
   pauseMs?: number;
   livePace?: LiveOpinionPace;
+  replay?: LiveCheckpoint<string>;
   afterUserId?: string;
   /** Called only after the batch commits. The cursor is private, never print it. */
   checkpoint?: (lastUserId: string, counts: BackfillCounts) => void;
@@ -327,11 +325,6 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
     FROM projection`;
 }
 
-const baseline = and(
-  eq(boardSharedSyncs.boardType, CLIMB_OPINION_BASELINE.boardType),
-  eq(boardSharedSyncs.tableName, CLIMB_OPINION_BASELINE.tableName),
-);
-
 async function limitBatch(tx: JobDatabase) {
   await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
   await tx.execute(sql`SET LOCAL lock_timeout = '1s'`);
@@ -368,28 +361,6 @@ async function planPage(db: JobDatabase, after: string | undefined, batchSize: n
   return batches;
 }
 
-// Advance in the same commit as the votes. The private file can lag a commit,
-// but cannot skip an unprocessed account or make an edited tick eligible again.
-async function advanceHistory(tx: JobDatabase, throughUser?: string) {
-  await tx
-    .update(boardSharedSyncs)
-    .set({
-      metadata:
-        throughUser === undefined
-          ? sql`(coalesce(metadata, '{}'::jsonb) - 'throughUser') || '{"historyLoaded":true}'::jsonb`
-          : sql`coalesce(metadata, '{}'::jsonb) || jsonb_build_object('throughUser', ${throughUser}::text)`,
-    })
-    .where(
-      and(
-        baseline,
-        sql`metadata->>'historyLoaded' IS DISTINCT FROM 'true'`,
-        throughUser === undefined
-          ? undefined
-          : sql`(metadata->>'throughUser' IS NULL OR metadata->>'throughUser' < ${throughUser})`,
-      ),
-    );
-}
-
 export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOptions): Promise<BackfillCounts> {
   const { apply, batchSize = 25, checkpoint, pauseMs = 0 } = options;
   if (!Number.isSafeInteger(pauseMs) || pauseMs < 0 || pauseMs > 60000) {
@@ -399,28 +370,10 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
     throw new Error('Batch size must be an integer from 1 to 100.');
   }
   if (apply) {
-    if (!climbOpinionWritesEnabled()) {
-      throw new Error('Deploy and enable all opinion writers before applying.');
-    }
-    if (!(await opinionBaseline(db))?.cutoff) {
-      throw new RolloutError('Seal the live cutoff or run --prepare before applying history.');
-    }
-    if (options.afterUserId !== undefined) {
-      const [safe] = await db
-        .select({ id: boardSharedSyncs.tableName })
-        .from(boardSharedSyncs)
-        .where(
-          and(
-            baseline,
-            sql`(metadata->>'historyLoaded' = 'true' OR metadata->>'throughUser' >= ${options.afterUserId})`,
-          ),
-        );
-      if (!safe) {
-        throw new RolloutError('Checkpoint ahead of committed history. Restart without --resume.');
-      }
-    }
+    await checkHistoryStart(db, !!options.replay, options.afterUserId);
   }
-  let after = options.afterUserId;
+  const replay = apply ? options.replay : undefined;
+  let after = replay ? replay.after : options.afterUserId;
   const counts: BackfillCounts = {
     accounts: 0,
     keys: 0,
@@ -438,7 +391,9 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
     const batches = await planPage(db, after, batchSize);
     options.livePace?.check();
     if (!batches.length) {
-      if (apply) {
+      if (replay) {
+        await replay.finish(db, after);
+      } else if (apply) {
         await db.transaction(async (tx) => {
           await limitBatch(tx);
           await advanceHistory(tx);
@@ -473,12 +428,20 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
             }
           }
           const result = await tx.execute(batchStatement(accounts, apply));
-          if (apply) {
+          const counts = rowsOf<Omit<BackfillCounts, 'accounts'>>(result)[0];
+          if (replay) {
+            // A committed repair invalidates the entire clean prefix, even if
+            // the runner loses its connection while receiving COMMIT.
+            await replay.save(tx, after, counts.changes || counts.restoredMoonAttempts ? undefined : last);
+          } else if (apply) {
             await advanceHistory(tx, last);
           }
-          return rowsOf<Omit<BackfillCounts, 'accounts'>>(result)[0];
+          return counts;
         }),
       );
+      if (replay && (batch.changes || batch.restoredMoonAttempts)) {
+        throw new RolloutError('Replay made additional repairs. Check sync and repeat backfill before enabling reads.');
+      }
       counts.accounts += accounts.length;
       counts.keys += batch.keys;
       counts.historicalStars += batch.historicalStars;

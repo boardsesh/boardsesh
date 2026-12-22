@@ -44,7 +44,14 @@ The protected workflow waits one second after each committed history, replay, re
 
 Allow for the pauses in each 300-minute job. For example, one million stats keys require 4,000 batches and about 67 minutes of pauses alone. Check the rehearsal timings and allow time for setup, queries and retries before switching modes.
 
-A fresh `backfill` dispatch uses committed first-pass progress and repeats verification from the start. If replay repairs more rows, investigate and dispatch again in `write`. A verified run is a no-op. A fresh stats dispatch starts from the first key. Never use GitHub's re-run button. A failed send or manufacturer comparison requires investigation before continuing.
+### Resume an interrupted stage
+
+Never use GitHub's re-run button. Check the failure and service health before a fresh dispatch. Reconfirm the required modes and current reviewed commit. Keep identifiers and checkpoint contents private.
+
+- A fresh `backfill` uses the existing cutoff and committed first-pass progress. During verification, each clean batch saves the last account in the same transaction as its checks. A fresh dispatch continues after that account. A repair commits, clears verification progress and stops. Investigate, then dispatch `backfill` in `write` to verify from the beginning. Only a clean pass through the final page enables reads. A verified backfill is a no-op.
+- During `rebuild` and `rollback`, each batch saves the last board, climb and angle only after the send and manufacturer comparisons pass. The update and checkpoint commit together. A failed comparison rolls back the batch and requires investigation.
+- First-pass progress survives a new commit. Replay, rebuild and rollback checkpoints belong to one stage, cutoff and GitHub commit. Even an unrelated merge to `main` restarts that pass because a fresh dispatch requires the current commit. Finishing a pass clears its cursor. Earlier releases left no resumable verification or stats cursor, so the first run after upgrading starts those passes from the beginning. Never edit the marker to advance a job.
+- Keep service modes stable throughout an interrupted stats pass. If a mode changed and changed back, complete the opposite repair before switching back or restart on a new reviewed commit. The rehearsal CLIs refuse to apply over a live checkpoint.
 
 ## Counts and recovery
 

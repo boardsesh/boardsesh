@@ -8,10 +8,11 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import type { JobDatabase } from '../../../jobs/types';
 import { rowsOf } from '../../util/rows';
-import { protectGradeBaseline, recordGradeGuardSeen } from '../../climb-opinion-rollout';
+import { opinionBaseline, protectGradeBaseline, recordGradeGuardSeen, RolloutError } from '../../climb-opinion-rollout';
 import { inOpinionFixture, key } from '../../climb-opinions/__tests__/opinion-fixture';
 import { upsertClimbOpinion } from '../../climb-opinions';
 import { backfillClimbOpinions } from '../../climb-opinions/backfill';
+import { runOpinionStage } from '../../climb-opinions/live-rollout';
 import { buildPersonalGradeSubquery, createClimbFilters } from '../../climbs/create-climb-filters';
 import { rebuildOpinionStats } from '../opinion-rebuild';
 import { recomputeClimbStats, type ClimbStatsKey } from '../recompute';
@@ -322,5 +323,140 @@ void test('a stats page that exhausts the budget cannot repair or checkpoint its
       await tx.execute(sql`SELECT ascensionist_count::int AS sends FROM board_climb_stats`),
     );
     assert.equal(stats.sends, 1);
+  });
+});
+
+type StatsStage = 'rebuild' | 'rollback';
+const liveRevision = 'a'.repeat(40);
+
+async function runLiveStats(tx: JobDatabase, stage: StatsStage, revision: string, afterCommit: () => Promise<void>) {
+  process.env.BOARDSESH_CLIMB_OPINIONS = stage === 'rebuild' ? 'read' : 'write';
+  await runOpinionStage(tx, stage, () => {}, { revision, pace: { check() {}, afterCommit } });
+}
+
+async function seedLiveStats(tx: JobDatabase) {
+  await tx.execute(sql`UPDATE board_shared_syncs SET metadata=metadata || '{"liveCutover":true,"historyVerified":true}'
+    WHERE table_name='__local_climb_opinion_baseline__'`);
+  // The same climb straddles the page boundary. Resuming by UUID alone loses its second angle.
+  await tx.execute(sql`INSERT INTO board_climb_stats(board_type,climb_uuid,angle,ascensionist_count)
+    SELECT 'kilter','a'||lpad(least(n,250)::text,3,'0'),CASE WHEN n=251 THEN 45 ELSE 40 END,1
+    FROM generate_series(1,251) n`);
+  return opinionBaseline(tx);
+}
+
+async function staleKeys(tx: JobDatabase) {
+  const rows = rowsOf(
+    await tx.execute(sql`SELECT climb_uuid AS climb, angle FROM board_climb_stats
+      WHERE ascensionist_count<>0 ORDER BY climb_uuid, angle`),
+  );
+  return Array.from(rows);
+}
+
+async function interruptLiveStats(tx: JobDatabase, stage: StatsStage) {
+  const baseline = await seedLiveStats(tx);
+  const stop = new Error('Stop after first live stats commit');
+  await assert.rejects(
+    runLiveStats(tx, stage, liveRevision, async () => {
+      throw stop;
+    }),
+    (error) => error === stop,
+  );
+  assert.deepEqual(await staleKeys(tx), [{ climb: 'a250', angle: 45 }]);
+  assert.deepEqual((await opinionBaseline(tx)).metadata?.liveProgress, {
+    stage,
+    revision: liveRevision,
+    cutoff: baseline.cutoff,
+    after: { boardType: 'kilter', climbUuid: 'a250', angle: 40 },
+  });
+  // A fresh repair would clear both sentinels. A resume must leave the entire committed page alone.
+  await tx.execute(sql`UPDATE board_climb_stats SET ascensionist_count=1
+    WHERE climb_uuid IN ('a001','a250') AND angle=40`);
+  return baseline;
+}
+
+for (const stage of ['rebuild', 'rollback'] as const) {
+  void test(`live ${stage} resumes strictly after the committed angle and clears its cursor`, local, async () => {
+    await withStats(async (tx) => {
+      const baseline = await interruptLiveStats(tx, stage);
+      let commits = 0;
+      await runLiveStats(tx, stage, liveRevision, async () => {
+        commits++;
+      });
+      assert.equal(commits, 1);
+      assert.deepEqual(await staleKeys(tx), [
+        { climb: 'a001', angle: 40 },
+        { climb: 'a250', angle: 40 },
+      ]);
+      assert.deepEqual(await opinionBaseline(tx), baseline);
+    });
+  });
+}
+
+for (const [first, next, revision] of [
+  ['rebuild', 'rollback', liveRevision],
+  ['rollback', 'rebuild', liveRevision],
+  ['rebuild', 'rebuild', 'b'.repeat(40)],
+] as const) {
+  const change = first === next ? 'a new revision' : `switching from ${first} to ${next}`;
+  void test(`${change} restarts live stats from the first key`, local, async () => {
+    await withStats(async (tx) => {
+      const baseline = await interruptLiveStats(tx, first);
+      let commits = 0;
+      await runLiveStats(tx, next, revision, async () => {
+        commits++;
+      });
+      assert.equal(commits, 2);
+      assert.deepEqual(await staleKeys(tx), []);
+      assert.deepEqual(await opinionBaseline(tx), baseline);
+    });
+  });
+}
+
+void test('a malformed live stats cursor blocks writes and remains available for investigation', local, async () => {
+  await withStats(async (tx) => {
+    await interruptLiveStats(tx, 'rebuild');
+    await tx.execute(sql`UPDATE board_shared_syncs SET metadata=jsonb_set(metadata,'{liveProgress,after,angle}','"40"')
+      WHERE table_name='__local_climb_opinion_baseline__'`);
+    const before = await opinionBaseline(tx);
+    const stale = await staleKeys(tx);
+    await assert.rejects(
+      runLiveStats(tx, 'rebuild', liveRevision, async () => {
+        assert.fail('A malformed cursor must not commit');
+      }),
+      RolloutError,
+    );
+    assert.deepEqual(await staleKeys(tx), stale);
+    assert.deepEqual(await opinionBaseline(tx), before);
+  });
+});
+
+void test('a failed live cursor write rolls back the stats repairs in its batch', local, async () => {
+  await withStats(async (tx) => {
+    const baseline = await seedLiveStats(tx);
+    const stale = await staleKeys(tx);
+    await tx.execute(sql`ALTER TABLE board_shared_syncs ADD CONSTRAINT reject_stats_checkpoint
+      CHECK (metadata #> '{liveProgress,after}' IS NULL)`);
+    await assert.rejects(
+      runLiveStats(tx, 'rebuild', liveRevision, async () => {
+        assert.fail('A rejected checkpoint must not commit');
+      }),
+      (error: unknown) => {
+        const cause = error instanceof Error ? (error.cause ?? error) : error;
+        return cause instanceof Error && cause.message.includes('reject_stats_checkpoint');
+      },
+    );
+    assert.deepEqual(await staleKeys(tx), stale);
+    assert.deepEqual(await opinionBaseline(tx), baseline);
+  });
+});
+
+void test('the rehearsal CLI cannot overwrite an interrupted live stats pass', local, async () => {
+  await withStats(async (tx) => {
+    await interruptLiveStats(tx, 'rebuild');
+    const before = await opinionBaseline(tx);
+    const stale = await staleKeys(tx);
+    await assert.rejects(rebuildOpinionStats(tx, true), /protected checkpoint/i);
+    assert.deepEqual(await opinionBaseline(tx), before);
+    assert.deepEqual(await staleKeys(tx), stale);
   });
 });

@@ -3,6 +3,7 @@ import { boardSharedSyncs } from '../../schema/boards/unified';
 import type { JobDatabase } from '../../jobs/types';
 import { rowsOf } from '../util/rows';
 import { setSerialPlan } from '../util/serial-plan';
+import type { LiveCheckpoint } from '../climb-opinions/live-checkpoint';
 import type { LiveOpinionPace } from '../climb-opinions/live-pace';
 import { retryOpinionBatch } from '../climb-opinions/retry-batch';
 import {
@@ -29,6 +30,7 @@ type Change = {
 };
 
 type Progress = {
+  liveCheckpoint?: LiveCheckpoint<ClimbStatsKey>;
   livePace?: LiveOpinionPace;
   after?: ClimbStatsKey;
   checkpoint?: (key: ClimbStatsKey) => void;
@@ -143,8 +145,15 @@ function report(totals: Map<string, Change>, batch: Batch) {
   }
 }
 
-async function runBatch(db: JobDatabase, keys: ClimbStatsKey[], read: boolean, apply: boolean, pace?: LiveOpinionPace) {
-  return retryOpinionBatch(pace, () =>
+async function runBatch(
+  db: JobDatabase,
+  keys: ClimbStatsKey[],
+  read: boolean,
+  apply: boolean,
+  progress: Progress,
+  after?: ClimbStatsKey,
+) {
+  return retryOpinionBatch(progress.livePace, () =>
     db.transaction(
       async (tx) => {
         await setSerialPlan(tx);
@@ -161,6 +170,7 @@ async function runBatch(db: JobDatabase, keys: ClimbStatsKey[], read: boolean, a
             'Unexpected send count or manufacturer grade change. Batch rolled back. Stop and investigate.',
           );
         }
+        await progress.liveCheckpoint?.save(tx, after, keys[keys.length - 1]);
         return batch;
       },
       { isolationLevel: 'repeatable read' },
@@ -182,6 +192,9 @@ export async function rebuildOpinionStats(db: JobDatabase, apply = false, progre
   if (!climbOpinionWritesEnabled() || !baseline) {
     throw new Error('Prepare the opinion rollout and select read or write mode first.');
   }
+  if (apply && !progress.liveCheckpoint && baseline.metadata?.liveProgress !== undefined) {
+    throw new RolloutError('Resume the protected checkpoint through the live rollout workflow.');
+  }
   // The repair cursor follows climbs, whereas backfill progresses by account.
   // A batch committed early would skip votes filled in later, even on resume.
   if (apply && read && baseline.metadata?.historyLoaded !== true) {
@@ -191,15 +204,17 @@ export async function rebuildOpinionStats(db: JobDatabase, apply = false, progre
     throw new RolloutError('Finish the live replay before applying read-mode stats.');
   }
   const totals = new Map<string, Change>();
-  let after = progress.after;
+  const checkpoint = apply ? progress.liveCheckpoint : undefined;
+  let after = checkpoint ? checkpoint.after : progress.after;
   for (;;) {
     const keys = await page(db, after, progress.livePace ? 250 : 500);
     progress.livePace?.check();
     if (!keys.length) {
+      await checkpoint?.finish(db, after);
       break;
     }
     // A serialization failure at COMMIT must not advance the cursor or double count.
-    const batch = await runBatch(db, keys, read, apply, progress.livePace);
+    const batch = await runBatch(db, keys, read, apply, progress, after);
     report(totals, batch);
     after = keys[keys.length - 1];
     if (apply) {
