@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { cleanup, fireEvent, renderHook } from '@testing-library/react';
 import * as leaflet from 'leaflet';
-import type { ClusterMarker, FinderGym } from '@boardsesh/gym-finder';
+import type { ClusterMarker, FinderGym, LatLng } from '@boardsesh/gym-finder';
 import type { MapView } from '../finder-map';
 import { useFinderMarkers } from '../use-finder-markers';
 import { finderGym } from './finder-fixtures';
@@ -21,6 +21,47 @@ function londonMap() {
   const map = leaflet.map(container, { zoomAnimation: false, fadeAnimation: false });
   map.setView([VIEW.center.lat, VIEW.center.lng], VIEW.zoom);
   return { map, container };
+}
+
+const PARIS = finderGym('paris-wall', { lat: 48.86, lng: 2.35 });
+const PARIS_VIEW: MapView = {
+  center: { lat: 48.86, lng: 2.35 },
+  zoom: 12,
+  bounds: { north: 48.95, south: 48.75, east: 2.5, west: 2.2 },
+};
+
+type Drawn = { view: MapView; pins: FinderGym[]; userLocation: LatLng | null };
+
+/** Draws through a Leaflet whose layer group the test can read. */
+function drawWithGroupSpy(initialProps: Drawn) {
+  const { map } = londonMap();
+  const groups: leaflet.LayerGroup[] = [];
+  const spied: typeof leaflet = {
+    ...leaflet,
+    layerGroup: (...args: Parameters<typeof leaflet.layerGroup>) => {
+      const group = leaflet.layerGroup(...args);
+      groups.push(group);
+      return group;
+    },
+  };
+  const { rerender } = renderHook(
+    ({ view, pins, userLocation }: Drawn) =>
+      useFinderMarkers({
+        map,
+        leaflet: spied,
+        view,
+        pins,
+        selectedSlug: null,
+        hoveredSlug: null,
+        userLocation,
+        clusterLabel: (count) => `${count} gyms`,
+        onPinSelect: () => {},
+        onClusterSelect: () => {},
+      }),
+    { initialProps },
+  );
+  expect(groups).toHaveLength(1);
+  return { group: groups[0], rerender };
 }
 
 afterEach(() => {
@@ -62,5 +103,37 @@ describe('useFinderMarkers', () => {
     rerender({ selectedSlug: 'arch-south' });
 
     expect(tapCluster()).toEqual(['arch-north', 'arch-west']);
+  });
+
+  describe('lets go of every marker it drops', () => {
+    it('a pin panned out of view', () => {
+      const { group, rerender } = drawWithGroupSpy({ view: VIEW, pins: [SPOT[0], PARIS], userLocation: null });
+      const [london] = group.getLayers();
+
+      rerender({ view: PARIS_VIEW, pins: [SPOT[0], PARIS], userLocation: null });
+
+      expect(group.hasLayer(london)).toBe(false);
+      expect(group.getLayers()).toHaveLength(1);
+    });
+
+    it('a cluster redrawn for a new count', () => {
+      const { group, rerender } = drawWithGroupSpy({ view: VIEW, pins: SPOT.slice(0, 2), userLocation: null });
+      const [twoGyms] = group.getLayers();
+
+      rerender({ view: VIEW, pins: SPOT, userLocation: null });
+
+      expect(group.hasLayer(twoGyms)).toBe(false);
+      expect(group.getLayers()).toHaveLength(1);
+    });
+
+    it('your old location dot', () => {
+      const { group, rerender } = drawWithGroupSpy({ view: VIEW, pins: [], userLocation: { lat: 51.5, lng: -0.12 } });
+      const [oldDot] = group.getLayers();
+
+      rerender({ view: VIEW, pins: [], userLocation: { lat: 51.52, lng: -0.1 } });
+
+      expect(group.hasLayer(oldDot)).toBe(false);
+      expect(group.getLayers()).toHaveLength(1);
+    });
   });
 });

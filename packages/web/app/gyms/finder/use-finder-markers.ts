@@ -122,7 +122,11 @@ export function useFinderMarkers({
         existing.marker.setLatLng([entry.lat, entry.lng]);
         continue;
       }
-      existing?.marker.remove();
+      // Off the group, not just the map: `marker.remove()` leaves the group
+      // holding it, so every marker a pan drops would pile up there.
+      if (existing) {
+        layer.removeLayer(existing.marker);
+      }
       const size = entry.kind === 'pin' ? PIN_SIZE : CLUSTER_SIZE;
       const icon = leaflet.divIcon({
         className: '',
@@ -150,7 +154,7 @@ export function useFinderMarkers({
     }
     for (const [id, entry] of drawn) {
       if (!keep.has(id)) {
-        entry.marker.remove();
+        layer.removeLayer(entry.marker);
         drawn.delete(id);
       }
     }
@@ -173,7 +177,9 @@ export function useFinderMarkers({
     if (!leaflet || !layer) {
       return;
     }
-    userDotRef.current?.remove();
+    if (userDotRef.current) {
+      layer.removeLayer(userDotRef.current);
+    }
     userDotRef.current = null;
     if (userLocation) {
       const icon = leaflet.divIcon({
