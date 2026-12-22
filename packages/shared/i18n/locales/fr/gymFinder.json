@@ -35,7 +35,9 @@
     "allow": "Autoriser",
     "openSettings": "Ouvrir les Réglages",
     "goThere": "Y aller",
-    "addGym": "Ajoute ta salle"
+    "addGym": "Ajoute ta salle",
+    "clearFilters": "Effacer les filtres",
+    "searchAllListings": "Chercher dans toutes les fiches"
   },
   "distance": {
     "m": "{{value}} m",
@@ -65,19 +67,48 @@
     "area_other": "{{count}} salles dans cette zone",
     "emptyAreaTitle": "Aucune salle dans cette zone",
     "emptyAreaClosest": "La plus proche : {{name}}, {{distance}}",
-    "truncated": "Voici les {{shown}} plus proches sur {{total}}. Zoome pour voir les autres."
+    "truncated": "Voici les {{shown}} plus proches sur {{total}}. Zoome pour voir les autres.",
+    "filteredEmptyTitle": "Aucune salle ici ne correspond à tes filtres",
+    "filteredEmptyBody_one": "{{count}} salle sans filtres",
+    "filteredEmptyBody_other": "{{count}} salles sans filtres",
+    "noMatch": "Aucune salle ni ville nommée « {{query}} »",
+    "townsOffline": "Aucune salle nommée « {{query}} » ici. La recherche de villes nécessite une connexion.",
+    "townsFailed": "Aucune salle nommée « {{query}} ». Impossible de chercher les villes."
   },
   "search": {
-    "placeholder": "Rechercher une salle ou une ville"
+    "placeholder": "Rechercher une salle ou une ville",
+    "nearMe": "Salles près de moi",
+    "recent": "Récents",
+    "yourGyms": "Tes salles",
+    "postcodeOnWeb": "Les codes postaux marchent dans l'app. Essaie le nom de la ville."
   },
   "map": {
     "close": "Fermer la carte",
     "locate": "Afficher ma position",
     "panel": "Panneau",
-    "panelLow": "abaissée",
+    "panelLow": "abaissé",
     "panelHalf": "à mi-hauteur",
     "panelFull": "en pleine hauteur",
     "cluster_one": "{{count}} salle",
     "cluster_other": "{{count}} salles"
+  },
+  "filters": {
+    "title": "Filtres",
+    "subtitle_one": "{{count}} salle",
+    "subtitle_other": "{{count}} salles",
+    "reset": "Réinitialiser",
+    "board": "Board",
+    "setup": "Configuration {{brand}}",
+    "layout": "Layout",
+    "size": "Taille",
+    "angle": "Angle",
+    "adjustable": "Réglable",
+    "fixed": "Fixe",
+    "confirmedCaption": "Ne compte que les boards à la configuration confirmée : {{confirmed}} salles {{brand}} sur {{total}} ici.",
+    "includeUnconfirmed": "Inclure les salles qui n'ont pas confirmé leur configuration",
+    "moonboardNotice": "Les salles MoonBoard n'indiquent pas encore leur set ni leur angle.",
+    "more": "Plus",
+    "multiBoardType": "Deux types de board ou plus",
+    "showHomeWalls": "Afficher les boards à domicile"
   }
 }

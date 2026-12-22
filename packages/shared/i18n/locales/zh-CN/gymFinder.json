@@ -35,7 +35,9 @@
     "allow": "允许",
     "openSettings": "打开设置",
     "goThere": "前往",
-    "addGym": "添加你的岩馆"
+    "addGym": "添加你的岩馆",
+    "clearFilters": "清除筛选",
+    "searchAllListings": "搜索全部条目"
   },
   "distance": {
     "m": "{{value}} 米",
@@ -65,10 +67,20 @@
     "area_other": "此区域有 {{count}} 家岩馆",
     "emptyAreaTitle": "此区域没有岩馆",
     "emptyAreaClosest": "最近：{{name}}，{{distance}}",
-    "truncated": "显示最近的 {{shown}} 家，共 {{total}} 家。放大地图查看其余岩馆。"
+    "truncated": "显示最近的 {{shown}} 家，共 {{total}} 家。放大地图查看其余岩馆。",
+    "filteredEmptyTitle": "此处没有符合筛选条件的岩馆",
+    "filteredEmptyBody_one": "不筛选时有 {{count}} 家",
+    "filteredEmptyBody_other": "不筛选时有 {{count}} 家",
+    "noMatch": "没有名为“{{query}}”的岩馆或城市",
+    "townsOffline": "此处没有名为“{{query}}”的岩馆。搜索城市需要联网。",
+    "townsFailed": "没有名为“{{query}}”的岩馆。无法搜索城市。"
   },
   "search": {
-    "placeholder": "搜索岩馆或城市"
+    "placeholder": "搜索岩馆或城市",
+    "nearMe": "我附近的岩馆",
+    "recent": "最近",
+    "yourGyms": "你的岩馆",
+    "postcodeOnWeb": "邮政编码可在 App 中使用。请尝试输入城市名称。"
   },
   "map": {
     "close": "关闭地图",
@@ -79,5 +91,24 @@
     "panelFull": "全屏",
     "cluster_one": "{{count}} 家岩馆",
     "cluster_other": "{{count}} 家岩馆"
+  },
+  "filters": {
+    "title": "筛选",
+    "subtitle_one": "{{count}} 家岩馆",
+    "subtitle_other": "{{count}} 家岩馆",
+    "reset": "重置",
+    "board": "训练板",
+    "setup": "{{brand}} 配置",
+    "layout": "布局",
+    "size": "尺寸",
+    "angle": "角度",
+    "adjustable": "可调",
+    "fixed": "固定",
+    "confirmedCaption": "只统计配置已确认的训练板：此处 {{total}} 家 {{brand}} 岩馆中有 {{confirmed}} 家。",
+    "includeUnconfirmed": "包括尚未确认配置的岩馆",
+    "moonboardNotice": "MoonBoard 岩馆暂未列出其 set 和角度。",
+    "more": "更多",
+    "multiBoardType": "两种或以上训练板类型",
+    "showHomeWalls": "显示家庭训练板"
   }
 }

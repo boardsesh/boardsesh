@@ -35,7 +35,9 @@
     "allow": "Consenti",
     "openSettings": "Apri Impostazioni",
     "goThere": "Vai lì",
-    "addGym": "Aggiungi la tua palestra"
+    "addGym": "Aggiungi la tua palestra",
+    "clearFilters": "Rimuovi filtri",
+    "searchAllListings": "Cerca in tutte le schede"
   },
   "distance": {
     "m": "{{value}} m",
@@ -65,10 +67,20 @@
     "area_other": "{{count}} palestre in questa zona",
     "emptyAreaTitle": "Nessuna palestra in questa zona",
     "emptyAreaClosest": "La più vicina: {{name}}, {{distance}}",
-    "truncated": "Ecco le {{shown}} più vicine su {{total}}. Ingrandisci per vedere le altre."
+    "truncated": "Ecco le {{shown}} più vicine su {{total}}. Ingrandisci per vedere le altre.",
+    "filteredEmptyTitle": "Nessuna palestra qui corrisponde ai tuoi filtri",
+    "filteredEmptyBody_one": "{{count}} palestra senza filtri",
+    "filteredEmptyBody_other": "{{count}} palestre senza filtri",
+    "noMatch": "Nessuna palestra o città chiamata «{{query}}»",
+    "townsOffline": "Nessuna palestra chiamata «{{query}}» qui. Per cercare le città serve una connessione.",
+    "townsFailed": "Nessuna palestra chiamata «{{query}}». Impossibile cercare le città."
   },
   "search": {
-    "placeholder": "Cerca palestre o città"
+    "placeholder": "Cerca palestre o città",
+    "nearMe": "Palestre vicino a me",
+    "recent": "Recenti",
+    "yourGyms": "Le tue palestre",
+    "postcodeOnWeb": "I CAP funzionano nell'app. Prova con il nome della città."
   },
   "map": {
     "close": "Chiudi mappa",
@@ -79,5 +91,24 @@
     "panelFull": "a tutta altezza",
     "cluster_one": "{{count}} palestra",
     "cluster_other": "{{count}} palestre"
+  },
+  "filters": {
+    "title": "Filtri",
+    "subtitle_one": "{{count}} palestra",
+    "subtitle_other": "{{count}} palestre",
+    "reset": "Reimposta",
+    "board": "Pannello",
+    "setup": "Configurazione {{brand}}",
+    "layout": "Layout",
+    "size": "Dimensione",
+    "angle": "Inclinazione",
+    "adjustable": "Regolabile",
+    "fixed": "Fissa",
+    "confirmedCaption": "Conta solo i pannelli con configurazione confermata: {{confirmed}} palestre {{brand}} su {{total}} qui.",
+    "includeUnconfirmed": "Includi le palestre che non hanno confermato la configurazione",
+    "moonboardNotice": "Le palestre MoonBoard non indicano ancora set e inclinazione.",
+    "more": "Altro",
+    "multiBoardType": "Due o più tipi di pannello",
+    "showHomeWalls": "Mostra pannelli di casa"
   }
 }

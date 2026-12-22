@@ -35,7 +35,9 @@
     "allow": "Erlauben",
     "openSettings": "Einstellungen öffnen",
     "goThere": "Dorthin",
-    "addGym": "Deine Halle eintragen"
+    "addGym": "Deine Halle eintragen",
+    "clearFilters": "Filter zurücksetzen",
+    "searchAllListings": "Alle Einträge durchsuchen"
   },
   "distance": {
     "m": "{{value}} m",
@@ -65,10 +67,20 @@
     "area_other": "{{count}} Hallen in diesem Gebiet",
     "emptyAreaTitle": "Keine Hallen in diesem Gebiet",
     "emptyAreaClosest": "Am nächsten: {{name}}, {{distance}}",
-    "truncated": "Die {{shown}} nächsten von {{total}}. Zoom hinein, um den Rest zu sehen."
+    "truncated": "Die {{shown}} nächsten von {{total}}. Zoom hinein, um den Rest zu sehen.",
+    "filteredEmptyTitle": "Keine Halle hier passt zu deinen Filtern",
+    "filteredEmptyBody_one": "{{count}} Halle ohne Filter",
+    "filteredEmptyBody_other": "{{count}} Hallen ohne Filter",
+    "noMatch": "Keine Halle und keine Stadt namens „{{query}}“",
+    "townsOffline": "Keine Halle namens „{{query}}“ hier. Für die Städtesuche brauchst du eine Verbindung.",
+    "townsFailed": "Keine Halle namens „{{query}}“. Städte konnten nicht gesucht werden."
   },
   "search": {
-    "placeholder": "Hallen oder Städte suchen"
+    "placeholder": "Hallen oder Städte suchen",
+    "nearMe": "Hallen in meiner Nähe",
+    "recent": "Zuletzt",
+    "yourGyms": "Deine Hallen",
+    "postcodeOnWeb": "Postleitzahlen funktionieren in der App. Versuch es mit dem Ortsnamen."
   },
   "map": {
     "close": "Karte schließen",
@@ -79,5 +91,24 @@
     "panelFull": "volle Höhe",
     "cluster_one": "{{count}} Halle",
     "cluster_other": "{{count}} Hallen"
+  },
+  "filters": {
+    "title": "Filter",
+    "subtitle_one": "{{count}} Halle",
+    "subtitle_other": "{{count}} Hallen",
+    "reset": "Zurücksetzen",
+    "board": "Board",
+    "setup": "{{brand}}-Setup",
+    "layout": "Layout",
+    "size": "Größe",
+    "angle": "Winkel",
+    "adjustable": "Verstellbar",
+    "fixed": "Fest",
+    "confirmedCaption": "Zählt nur Boards mit bestätigtem Setup: {{confirmed}} von {{total}} {{brand}}-Hallen hier.",
+    "includeUnconfirmed": "Hallen ohne bestätigtes Setup einbeziehen",
+    "moonboardNotice": "MoonBoard-Hallen geben ihr Set und ihren Winkel noch nicht an.",
+    "more": "Mehr",
+    "multiBoardType": "Zwei oder mehr Board-Typen",
+    "showHomeWalls": "Boards zu Hause zeigen"
   }
 }

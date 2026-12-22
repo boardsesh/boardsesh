@@ -35,7 +35,9 @@
     "allow": "Allow",
     "openSettings": "Open Settings",
     "goThere": "Go there",
-    "addGym": "Add your gym"
+    "addGym": "Add your gym",
+    "clearFilters": "Clear filters",
+    "searchAllListings": "Search all listings"
   },
   "distance": {
     "m": "{{value}} m",
@@ -65,10 +67,20 @@
     "area_other": "{{count}} gyms in this area",
     "emptyAreaTitle": "No gyms in this area",
     "emptyAreaClosest": "Closest: {{name}}, {{distance}}",
-    "truncated": "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest."
+    "truncated": "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest.",
+    "filteredEmptyTitle": "No gyms here match your filters",
+    "filteredEmptyBody_one": "{{count}} gym without filters",
+    "filteredEmptyBody_other": "{{count}} gyms without filters",
+    "noMatch": "No gym or town called “{{query}}”",
+    "townsOffline": "No gym called “{{query}}” here. Searching towns needs a connection.",
+    "townsFailed": "No gym called “{{query}}”. Couldn't search towns."
   },
   "search": {
-    "placeholder": "Search gyms or towns"
+    "placeholder": "Search gyms or towns",
+    "nearMe": "Gyms near me",
+    "recent": "Recent",
+    "yourGyms": "Your gyms",
+    "postcodeOnWeb": "Postcodes work in the app. Try the town name."
   },
   "map": {
     "close": "Close map",
@@ -79,5 +91,24 @@
     "panelFull": "full height",
     "cluster_one": "{{count}} gym",
     "cluster_other": "{{count}} gyms"
+  },
+  "filters": {
+    "title": "Filters",
+    "subtitle_one": "{{count}} gym",
+    "subtitle_other": "{{count}} gyms",
+    "reset": "Reset",
+    "board": "Board",
+    "setup": "{{brand}} setup",
+    "layout": "Layout",
+    "size": "Size",
+    "angle": "Angle",
+    "adjustable": "Adjustable",
+    "fixed": "Fixed",
+    "confirmedCaption": "Counts only boards with a confirmed setup: {{confirmed}} of {{total}} {{brand}} gyms here.",
+    "includeUnconfirmed": "Include gyms that haven't confirmed their setup",
+    "moonboardNotice": "MoonBoard gyms don't list their set or angle yet.",
+    "more": "More",
+    "multiBoardType": "Two or more board types",
+    "showHomeWalls": "Show home walls"
   }
 }

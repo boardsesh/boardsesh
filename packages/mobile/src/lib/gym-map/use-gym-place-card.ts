@@ -34,6 +34,11 @@ export function prefetchGymCard(queryClient: QueryClient, slug: string): void {
   });
 }
 
+/** Hoisted so the query keeps one `select` and memoizes the map across renders. */
+function setupSourceByBoard(data: GymBoardSetupsQueryResponse) {
+  return new Map(data.gymBoards.map((board) => [board.uuid, board.setupSource]));
+}
+
 /** Where each board's setup came from (#8961): the place card's sub-line per board. */
 function useGymBoardSetups(gymUuid: string | null) {
   return useQuery({
@@ -42,7 +47,7 @@ function useGymBoardSetups(gymUuid: string | null) {
       getHttpClient().request<GymBoardSetupsQueryResponse>(GYM_BOARD_SETUPS, {
         gymUuid: gymUuid ?? '',
       } satisfies GymBoardSetupsQueryVariables),
-    select: (data) => new Map(data.gymBoards.map((board) => [board.uuid, board.setupSource])),
+    select: setupSourceByBoard,
     enabled: gymUuid !== null,
     staleTime: 5 * 60_000,
   });

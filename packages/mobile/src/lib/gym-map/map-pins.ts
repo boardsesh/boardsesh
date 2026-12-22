@@ -65,12 +65,13 @@ export function nativeMapPins(
       };
     }
     const selected = marker.pin.slug === selectedSlug;
+    const family = pinFamily(marker.pin.boardTypes);
     return {
       id: marker.id,
       coordinates,
       text: pinLetters(marker.pin.boardTypes),
-      backgroundColor: selected ? selectedPinFill(scheme) : mapPinPalette.fills[pinFamily(marker.pin.boardTypes)],
-      textColor: mapPinPalette.letters,
+      backgroundColor: selected ? selectedPinFill(scheme) : mapPinPalette.fills[family],
+      textColor: selected ? mapPinPalette.selectedLetters : mapPinPalette.letters[family],
       title: marker.pin.name,
       zIndex: selected ? SELECTED_Z : PIN_Z,
     };

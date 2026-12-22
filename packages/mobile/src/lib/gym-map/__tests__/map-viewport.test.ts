@@ -1,3 +1,4 @@
+import { mapPinPalette } from '@boardsesh/velvet-tokens';
 import { describe, expect, it } from 'vitest';
 import { type FinderGym } from '@boardsesh/gym-finder';
 import {
@@ -141,7 +142,13 @@ describe('nativeMapPins', () => {
     });
     const selected = pins.find((pin) => pin.id === 'p:b');
     expect(selected?.backgroundColor).toBe(selectedPinFill('darkMap'));
-    expect(pins.find((pin) => pin.id === 'p:a')?.text).toBe('KT');
+    expect(selected?.textColor).toBe(mapPinPalette.selectedLetters);
+    const kilter = pins.find((pin) => pin.id === 'p:a');
+    expect(kilter?.text).toBe('KT');
+    expect(kilter?.backgroundColor).toBe(mapPinPalette.fills.kilter);
+    // White is 3.87:1 on vermillion; Kilter letters take the palette's dark ink.
+    expect(kilter?.textColor).toBe(mapPinPalette.letters.kilter);
+    expect(kilter?.textColor).not.toBe('#FFFFFF');
     expect(slugFromMarkerId('p:a')).toBe('a');
     expect(slugFromMarkerId('c:9:1:1')).toBeNull();
   });

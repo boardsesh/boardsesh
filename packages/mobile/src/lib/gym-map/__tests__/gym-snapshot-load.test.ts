@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GYM_SNAPSHOT_VERSION } from '@boardsesh/gym-finder';
 
 vi.mock('react-native-mmkv', () => ({
   createMMKV: () => {
@@ -10,52 +9,16 @@ vi.mock('../../env', () => ({ BACKEND_URL: 'https://backend.test' }));
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: false }) }));
 vi.mock('../../graphql/hooks', () => ({ useMyGyms: () => ({ data: undefined }) }));
 
+import { GYM_SNAPSHOT_VERSION } from '@boardsesh/gym-finder';
 import { GymSnapshotHttpError, GYM_SNAPSHOT_URL } from '../fetch-gym-snapshot';
 import { readStoredGymSnapshot, setGymSnapshotStorageForTests } from '../snapshot-store';
+import { memoryStorage, SNAPSHOT_FILE as FILE } from './snapshot-test-kit';
 import {
   GymSnapshotUnsupportedError,
   isPermanentSnapshotError,
   loadGymSnapshot,
   storedGymSnapshot,
 } from '../use-gym-snapshot';
-
-function memoryStorage() {
-  const values = new Map<string, string | number>();
-  return {
-    getString: (key: string) => {
-      const value = values.get(key);
-      return typeof value === 'string' ? value : undefined;
-    },
-    getNumber: (key: string) => {
-      const value = values.get(key);
-      return typeof value === 'number' ? value : undefined;
-    },
-    set: (key: string, value: string | number | boolean | ArrayBuffer) => {
-      if (typeof value === 'string' || typeof value === 'number') {
-        values.set(key, value);
-      }
-    },
-    remove: (key: string) => values.delete(key),
-  };
-}
-
-const FILE = JSON.stringify({
-  v: GYM_SNAPSHOT_VERSION,
-  generatedAt: '2026-12-22T10:00:00Z',
-  boardTypes: ['kilter'],
-  gyms: [
-    {
-      slug: 'eustonwall',
-      name: 'EustonWall',
-      lat: 51.527,
-      lng: -0.139,
-      cc: 'GB',
-      locality: 'London',
-      flags: 1,
-      boards: [[0, 1, 10, 'k', 0, 0]],
-    },
-  ],
-});
 
 function respond(status: number, body = '', etag: string | null = null): typeof fetch {
   return vi.fn(async () => new Response(status === 304 ? null : body, { status, headers: etag ? { etag } : {} }));

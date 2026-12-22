@@ -112,7 +112,7 @@ export const GYM_FINDER_COPY = {
   map: {
     close: 'map.close', // accessibility label of the map's ✕: "Close map"
     locate: 'map.locate', // accessibility label of ⌖: "Show my location"
-    panel: 'map.panel', // the panel handle, an adjustable control: "Gym list"
+    panel: 'map.panel', // the panel handle, an adjustable control: "Panel"
     panelLow: 'map.panelLow', // its value at the lowest height: "lowered"
     panelHalf: 'map.panelHalf', // "half height"
     panelFull: 'map.panelFull', // "full height"

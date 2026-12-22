@@ -43,9 +43,21 @@ describe('mapPinPalette', () => {
     }
   });
 
-  it.each(fills)('white letters clear 3:1 on the %s fill', (_family, fill) => {
-    expect(mapPinPalette.letters).toBe('#FFFFFF');
-    expect(contrastRatio(mapPinPalette.letters, fill)).toBeGreaterThanOrEqual(3);
+  // Pin letters are 12–13 px bold: small text, so 4.5:1 (WCAG 1.4.3), not 3:1.
+  it.each(fills)('the letters on the %s fill clear 4.5:1', (family, fill) => {
+    const letters = mapPinPalette.letters[family as keyof typeof mapPinPalette.letters];
+    expect(contrastRatio(letters, fill)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('puts dark ink on the vermillion Kilter fill, where white is only 3.87:1', () => {
+    expect(contrastRatio('#FFFFFF', mapPinPalette.fills.kilter)).toBeLessThan(4.5);
+    expect(mapPinPalette.letters.kilter).not.toBe('#FFFFFF');
+  });
+
+  it('keeps the selected pin letters at 4.5:1 on both violets', () => {
+    for (const violet of [brandColors.primaryFill, brandColorsDark.primaryFill]) {
+      expect(contrastRatio(mapPinPalette.selectedLetters, violet), violet).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('uses the D1 values for the three named families', () => {
