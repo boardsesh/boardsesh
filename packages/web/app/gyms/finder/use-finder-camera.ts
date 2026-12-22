@@ -179,9 +179,22 @@ export function useFinderCamera({
     void requestPermission();
   }, [userLocation, moveTo, view, requestPermission]);
 
+  /**
+   * The visitor picked a gym where the map already shows it (a pin). Like any
+   * pick it makes the view theirs, hash or not, so a fix that lands later
+   * cannot fly the map away from the card it opened.
+   */
+  const claimView = useCallback(() => {
+    owner.current = 'user';
+  }, []);
+
+  /** The visitor picked a gym from search or the list: claim the view and go there. */
   const showGym = useCallback(
-    (gym: FinderGym) => moveTo({ center: gym, zoom: Math.max(GYM_ZOOM, Math.round(view?.zoom ?? 0)) }),
-    [moveTo, view],
+    (gym: FinderGym) => {
+      claimView();
+      moveTo({ center: gym, zoom: Math.max(GYM_ZOOM, Math.round(view?.zoom ?? 0)) });
+    },
+    [claimView, moveTo, view],
   );
 
   const showPlace = useCallback(
@@ -219,6 +232,7 @@ export function useFinderCamera({
     locateTapped,
     locate,
     allowLocation: locate,
+    claimView,
     showGym,
     showPlace,
     expandCluster,

@@ -50,7 +50,7 @@ function renderCamera() {
   };
   const nearYou = () =>
     moveTo.mock.calls.filter(([camera]) => Math.abs(camera.center.lat - HERE.latitude) < 0.01 && camera.zoom === 12);
-  return { moveTo, settle, browserSays, nearYou };
+  return { moveTo, settle, browserSays, nearYou, camera: () => hook.result.current };
 }
 
 beforeEach(() => {
@@ -97,5 +97,20 @@ describe('useFinderCamera opening view', () => {
     browserSays({ coordinates: HERE });
 
     expect(nearYou()).toHaveLength(0);
+  });
+
+  it.each([
+    ['from search or the list', 'list'],
+    ['from its pin', 'pin'],
+  ])('keeps the camera on a gym picked %s while the first fix is out', (_where, how) => {
+    geo.permissionState = 'granted';
+    const { moveTo, settle, browserSays, nearYou, camera } = renderCamera();
+    settle();
+
+    act(() => (how === 'pin' ? camera().claimView() : camera().showGym(SNAPSHOT.gyms[1])));
+    browserSays({ coordinates: HERE });
+
+    expect(nearYou()).toHaveLength(0);
+    expect(moveTo).toHaveBeenCalledTimes(how === 'pin' ? 0 : 1);
   });
 });

@@ -53,6 +53,7 @@ vi.mock('../use-finder-camera', () => ({
     allowLocation: () => {},
     showGym: () => {},
     showPlace: () => {},
+    claimView: () => {},
     expandCluster: () => null,
   }),
 }));

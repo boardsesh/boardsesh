@@ -124,6 +124,8 @@ export default function FinderApp({
       frameRef.current?.scrollBodyTop();
       if (move) {
         camera.showGym(gym);
+      } else {
+        camera.claimView();
       }
     },
     [camera],
