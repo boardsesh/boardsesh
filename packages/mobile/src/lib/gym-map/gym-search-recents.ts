@@ -1,9 +1,11 @@
 // The gym map's Recent rows: the last gyms and towns picked from its search
 // field, newest first. Kept on this device only (AsyncStorage through the
-// preference store, like the playlist recents), never sent anywhere.
+// preference store, like the playlist recents), never sent anywhere, and
+// forgotten at sign-out (`clearAccountScopedCaches`): a recent can be your own
+// home wall's name.
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { getPreference, setPreference } from '../preference-store';
+import { getPreference, removePreference, setPreference } from '../preference-store';
 
 export type GymSearchRecent =
   | { kind: 'gym'; slug: string; name: string }
@@ -38,6 +40,8 @@ function isGymSearchRecent(value: unknown): value is GymSearchRecent {
 
 let recents: readonly GymSearchRecent[] = NO_RECENTS;
 let loading: Promise<void> | null = null;
+// Bumped by a clear, so a read or write that started before it lands nowhere.
+let accountEpoch = 0;
 const listeners = new Set<() => void>();
 
 function publish(next: readonly GymSearchRecent[]): void {
@@ -49,9 +53,10 @@ function publish(next: readonly GymSearchRecent[]): void {
 
 /** Reads the stored list once per launch; later calls share that read. */
 export function loadGymSearchRecents(): Promise<void> {
+  const epoch = accountEpoch;
   loading ??= getPreference<unknown>(GYM_SEARCH_RECENTS_KEY)
     .then((stored) => {
-      if (Array.isArray(stored)) {
+      if (epoch === accountEpoch && Array.isArray(stored)) {
         publish(stored.filter(isGymSearchRecent).slice(0, MAX_GYM_SEARCH_RECENTS));
       }
     })
@@ -61,7 +66,11 @@ export function loadGymSearchRecents(): Promise<void> {
 
 /** Puts a pick first, dropping its older copy and anything past five. Best effort, like the playlist recents. */
 export async function recordGymSearchRecent(recent: GymSearchRecent): Promise<void> {
+  const epoch = accountEpoch;
   await loadGymSearchRecents();
+  if (epoch !== accountEpoch) {
+    return;
+  }
   const key = gymSearchRecentKey(recent);
   const next = [recent, ...recents.filter((entry) => gymSearchRecentKey(entry) !== key)].slice(
     0,
@@ -73,6 +82,14 @@ export async function recordGymSearchRecent(recent: GymSearchRecent): Promise<vo
   } catch {
     // The list still shows for this launch.
   }
+}
+
+/** Forgets every recent, on screen and on the device. */
+export function clearGymSearchRecents(): void {
+  accountEpoch += 1;
+  loading = Promise.resolve();
+  publish(NO_RECENTS);
+  removePreference(GYM_SEARCH_RECENTS_KEY).catch(() => undefined);
 }
 
 function subscribe(listener: () => void): () => void {

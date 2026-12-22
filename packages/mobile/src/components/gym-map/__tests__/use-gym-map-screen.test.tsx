@@ -313,6 +313,25 @@ describe('useGymMapScreen opening (QA on #8991)', () => {
   });
 });
 
+describe('useGymMapScreen search state', () => {
+  it('keeps "No gym or town" after Enter closes the keyboard', () => {
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot([finderGym('summit', 51.505, -0.12)]), status: 'ready' };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    act(() => {
+      result.current.search.setFocused(true);
+      result.current.search.onChangeText('xyzzy');
+    });
+    expect(result.current.state.key).toBe('noMatch');
+    // Search on the keyboard submits and blurs the field.
+    act(() => {
+      result.current.search.onSubmit();
+      result.current.search.setFocused(false);
+    });
+    expect(result.current.state.key).toBe('noMatch');
+    expect(result.current.rows).toEqual([]);
+  });
+});
+
 describe('useGymMapScreen picks (verdict §10.1)', () => {
   const gyms = [finderGym('summit', 51.505, -0.12), finderGym('crag', 51.49, -0.1)];
 

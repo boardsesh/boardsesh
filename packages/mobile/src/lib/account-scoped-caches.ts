@@ -1,6 +1,7 @@
 import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
 import { clearSprayWallArchives } from '../settings';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
+import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
 
@@ -19,6 +20,8 @@ export function clearAccountScopedCaches(): void {
   // Discover's recent playlist searches (#8387) can be climbers' names; a
   // shared phone never shows the next climber what the last one looked up.
   clearRecentPlaylistSearches();
+  // The gym map's recent searches: one can be your own home wall's name.
+  clearGymSearchRecents();
   // The owner's Profile summary kept for opening offline (#8682).
   clearProfileSummaryCache();
   // Which Profile it drew last (`profile-summary`): flags are per account.

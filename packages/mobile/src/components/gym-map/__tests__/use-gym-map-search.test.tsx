@@ -5,7 +5,7 @@
 // does with them. The four worked examples run end to end here.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import type { FinderGym, LatLng } from '@boardsesh/gym-finder';
+import type { DecodedGymSnapshot, FinderGym, LatLng } from '@boardsesh/gym-finder';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import type { Coords } from '../../../lib/use-device-location';
 
@@ -95,11 +95,16 @@ const onOpenGym = vi.fn<(gym: FinderGym) => void>();
 const onOpenPlace = vi.fn<(place: LatLng) => void>();
 const onClearPlace = vi.fn();
 
-function renderSearch({ includeHomeWalls = false, online = true } = {}) {
+function renderSearch({
+  includeHomeWalls = false,
+  online = true,
+  snapshot = null as DecodedGymSnapshot | null,
+  gyms = GYMS as readonly FinderGym[],
+} = {}) {
   return renderHook(() =>
     useGymMapSearch({
-      snapshot: null,
-      gyms: GYMS,
+      snapshot,
+      gyms,
       origin: LONDON,
       online,
       includeHomeWalls,
@@ -191,6 +196,20 @@ describe('Enter while towns are on their way', () => {
     expect(onOpenGym.mock.calls.map(([picked]) => picked.slug)).toEqual(['bristol-cc']);
   });
 
+  it(`still hands a postcode to the geocoder when towns take over ${ENTER_WAIT_MS} ms`, async () => {
+    vi.useFakeTimers();
+    geocodeMock.mockResolvedValue({ latitude: 51.52, longitude: -0.13 });
+    const { result } = renderSearch();
+    type(result, 'NW1 2DB');
+    act(() => result.current.onSubmit());
+    expect(geocodeMock).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(ENTER_WAIT_MS);
+    });
+    expect(geocodeMock).toHaveBeenCalledWith('NW1 2DB');
+    expect(onOpenPlace.mock.calls).toEqual([[{ lat: 51.52, lng: -0.13 }]]);
+  });
+
   it('hands a postcode to the OS geocoder', async () => {
     geocodeMock.mockResolvedValue({ latitude: 51.52, longitude: -0.13 });
     towns.answers.set('NW1 2DB', []);
@@ -200,6 +219,32 @@ describe('Enter while towns are on their way', () => {
     expect(geocodeMock).toHaveBeenCalledWith('NW1 2DB');
     expect(onOpenPlace.mock.calls).toEqual([[{ lat: 51.52, lng: -0.13 }]]);
     expect(recordMock).toHaveBeenCalledWith({ kind: 'place', label: 'NW1 2DB', lat: 51.52, lng: -0.13 });
+  });
+});
+
+describe('the snapshot', () => {
+  const SNAPSHOT_GYMS = [gym('summit-boulder', 'Summit Boulder', 'Camden, London', 51.54, -0.14)];
+  const snapshot: DecodedGymSnapshot = {
+    generatedAt: '2026-12-22T10:00:00Z',
+    gyms: SNAPSHOT_GYMS,
+    bySlug: new Map(SNAPSHOT_GYMS.map((entry) => [entry.slug, entry])),
+    dropped: { rows: 0, boards: 0 },
+  };
+
+  it("matches names from the snapshot's index, not the gyms on the map", () => {
+    // The map shows only what is in view; search covers the whole snapshot.
+    towns.answers.set('Summit', []);
+    const { result } = renderSearch({ snapshot, gyms: [] });
+    type(result, 'Summit');
+    expect(result.current.suggestions.map((suggestion) => suggestion.key)).toEqual(['gym:summit-boulder']);
+    act(() => result.current.onSubmit());
+    expect(onOpenGym.mock.calls.map(([picked]) => picked.slug)).toEqual(['summit-boulder']);
+  });
+
+  it('reopens a recent gym from the snapshot', () => {
+    const { result } = renderSearch({ snapshot, gyms: [] });
+    act(() => result.current.openRecent({ kind: 'gym', slug: 'summit-boulder', name: 'Summit Boulder' }));
+    expect(onOpenGym.mock.calls.map(([picked]) => picked.slug)).toEqual(['summit-boulder']);
   });
 });
 

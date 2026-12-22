@@ -24,6 +24,13 @@ vi.mock('@react-native-async-storage/async-storage', () => {
   };
 });
 
+// The other account-scoped caches, so the sign-out test runs only this store's clear.
+vi.mock('../../../offline/download-request-telemetry', () => ({ clearDownloadRequestAttribution: vi.fn() }));
+vi.mock('../../../settings', () => ({ clearSprayWallArchives: vi.fn() }));
+vi.mock('../../discover/playlist-search', () => ({ clearRecentPlaylistSearches: vi.fn() }));
+vi.mock('../../profile-summary/cache', () => ({ clearProfileSummaryCache: vi.fn() }));
+vi.mock('../../profile-summary/choice-store', () => ({ clearRememberedProfileSummary: vi.fn() }));
+
 async function getMockStorage() {
   return (await import('@react-native-async-storage/async-storage')).default as unknown as {
     __reset: () => void;
@@ -75,5 +82,22 @@ describe('gym search recents', () => {
     await recordGymSearchRecent({ kind: 'place', label: 'bristol, england', lat: 51.45, lng: -2.59 });
     const stored = JSON.parse((await getMockStorage()).__raw('boardsesh:gym-finder-recents') ?? '[]');
     expect(stored.map(gymSearchRecentKey)).toEqual(['place:bristol, england', 'gym:eustonwall']);
+  });
+
+  it('forgets everything at sign-out, even a read already on its way', async () => {
+    (await getMockStorage()).__setRaw(
+      'boardsesh:gym-finder-recents',
+      JSON.stringify([{ kind: 'gym', slug: 'my-shed', name: "Sam's shed" }]),
+    );
+    const { loadGymSearchRecents, recordGymSearchRecent } = await import('../gym-search-recents');
+    const { clearAccountScopedCaches } = await import('../../account-scoped-caches');
+    const reading = loadGymSearchRecents();
+    clearAccountScopedCaches();
+    await reading;
+    expect((await getMockStorage()).__raw('boardsesh:gym-finder-recents')).toBeUndefined();
+    // The stale read never came back: the next pick starts a fresh list.
+    await recordGymSearchRecent({ kind: 'gym', slug: 'eustonwall', name: 'EustonWall' });
+    const stored = JSON.parse((await getMockStorage()).__raw('boardsesh:gym-finder-recents') ?? '[]');
+    expect(stored).toEqual([{ kind: 'gym', slug: 'eustonwall', name: 'EustonWall' }]);
   });
 });

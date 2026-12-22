@@ -164,17 +164,21 @@ export function useGymMapSearch({
     [geocode, openPlace],
   );
 
-  // Enter. "No gym or town" and offline need no handling here: the list says them.
-  const runEnter = useCallback(() => {
-    const action = enterAction(suggestions, query, { placesStatus, online });
-    if (action.kind === 'open') {
-      pick(action.suggestion);
-    } else if (action.kind === 'postcode') {
-      void lookUpPostcode(action.query);
-    } else if (action.kind === 'wait') {
-      setEnterPending(true);
-    }
-  }, [suggestions, query, placesStatus, online, pick, lookUpPostcode]);
+  // Enter. "No gym or town" and offline need no handling here: the panel says them.
+  const applyEnter = useCallback(
+    (status: PlacesStatus) => {
+      const action = enterAction(suggestions, query, { placesStatus: status, online });
+      if (action.kind === 'open') {
+        pick(action.suggestion);
+      } else if (action.kind === 'postcode') {
+        void lookUpPostcode(action.query);
+      } else if (action.kind === 'wait') {
+        setEnterPending(true);
+      }
+    },
+    [suggestions, query, online, pick, lookUpPostcode],
+  );
+  const runEnter = useCallback(() => applyEnter(placesStatus), [applyEnter, placesStatus]);
   useEffect(() => {
     if (!enterPending) {
       return;
@@ -184,16 +188,14 @@ export function useGymMapSearch({
       runEnter();
       return;
     }
-    // Towns are slow: open row 1 as it stands rather than leave Enter hanging.
+    // Towns are slow: run the rule as if they failed, so Enter opens row 1 as
+    // it stands, or hands a postcode to the geocoder, rather than hang.
     const timer = setTimeout(() => {
       setEnterPending(false);
-      const [first] = suggestions;
-      if (first) {
-        pick(first);
-      }
+      applyEnter('error');
     }, ENTER_WAIT_MS);
     return () => clearTimeout(timer);
-  }, [enterPending, placesStatus, runEnter, suggestions, pick]);
+  }, [enterPending, placesStatus, runEnter, applyEnter]);
 
   const onChangeText = useCallback((next: string) => {
     generation.current += 1;
@@ -211,7 +213,11 @@ export function useGymMapSearch({
     /** The typed search while the list is open; empty once a pick stands in the field. */
     query,
     picked: pickedLabel !== null,
-    /** The list under the field shows: the field has focus and no pick stands in it. */
+    /**
+     * The list under the field shows: the field has focus and no pick stands
+     * in it. The panel's search state follows `query` instead, so Enter (which
+     * closes the keyboard) leaves "No gym or town" and its Retry in place.
+     */
     listOpen: focused && pickedLabel === null,
     setFocused,
     isGeocoding,

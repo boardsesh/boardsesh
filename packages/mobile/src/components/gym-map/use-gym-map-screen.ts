@@ -328,9 +328,10 @@ export function useGymMapScreen() {
     zoom: viewport.zoom,
     inView: listed.length,
     matched: listed.length,
-    query: search.listOpen ? search.query : '',
+    // The typed search, focused or not: empty once a pick stands in the field.
+    query: search.query,
     suggestions: search.suggestions.length,
-    placesStatus: search.listOpen ? search.placesStatus : 'idle',
+    placesStatus: search.query ? search.placesStatus : 'idle',
     nearest: nearest
       ? {
           name: nearest.name,
