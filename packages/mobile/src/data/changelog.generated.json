@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-22T02:09:02.214Z",
+  "generatedAt": "2026-12-22T03:51:46.687Z",
   "entries": [
+    {
+      "prNumber": 8998,
+      "category": "fixed",
+      "title": "Kilter portal previews show the smallest board and hold sets you need. Boardsesh links keep the setup you shared.",
+      "mergedAt": "2026-12-22T03:48:16Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8998"
+    },
     {
       "prNumber": 8984,
       "category": "fixed",

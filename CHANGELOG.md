@@ -8,6 +8,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Kilter portal previews show the smallest board and hold sets you need. Boardsesh links keep the setup you shared. ([#8998](https://github.com/boardsesh/boardsesh/pull/8998))
 - Find new Kilter and Quantum climbs again. Your logged sends keep their original holds. ([#8984](https://github.com/boardsesh/boardsesh/pull/8984))
 - Share a climb and your crew sees the angle, grade and board setup you picked. ([#8986](https://github.com/boardsesh/boardsesh/pull/8986))
 - Gym staff now see every list that fits a board when adding gym picks ([#8988](https://github.com/boardsesh/boardsesh/pull/8988))
