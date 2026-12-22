@@ -11,6 +11,7 @@ import {
   TYPICAL,
 } from '../../dev/fixtures/profile-summary-data';
 import { ProfileSummaryStory, type ProfileStoryBody } from '../../dev/fixtures/profile-summary-story';
+import { OwnRungLineStory, PUBLIC_POINTS_MOVED_UP, PublicPointsStory } from '../../dev/fixtures/public-points-story';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { PROFILE_SECTION_IDS } from '../../lib/profile-sections';
@@ -232,6 +233,57 @@ const stories: StoryModule = {
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <PointsShelfStory standing={STORY_STANDING} isPrivate {...controls} />,
+    },
+    publicD1ShelfOnly: {
+      name: 'Another climber, D1 A: Points shelf after Logbook, no rung on the follower line',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory placement="shelfOnly" {...controls} />,
+    },
+    publicD1Line: {
+      name: 'Another climber, D1 B: "38 followers · 12 following · Rung 6"',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory placement="shelfAndLine" {...controls} />,
+    },
+    publicD1OwnLine: {
+      name: 'Your own Profile, D1 C: "· Rung 4" on your own follower line',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <OwnRungLineStory {...controls} />,
+    },
+    publicShelf: {
+      name: 'Another climber, D2 A: Points shelf, Rung 6 · 1,240 points (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} {...controls} />,
+    },
+    publicShelfMonth: {
+      name: 'Another climber, D2 B: Points shelf with 310 this month (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} detail="lifetimeAndMonth" {...controls} />
+      ),
+    },
+    publicCompareSheet: {
+      name: 'Another climber, Points sheet open: Priya Rung 6 · 1,240 beside You Rung 4 · 260',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory sheet="onARung" {...controls} />,
+    },
+    publicCompareSheetNewViewer: {
+      name: 'Another climber, Points sheet open: You at 12 points, first rung at 25',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PublicPointsStory sheet="new" {...controls} />,
     },
     editSections: {
       name: 'Edit sections: the Points row and what hiding changes',

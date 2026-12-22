@@ -13,6 +13,11 @@ import { EditSectionsRow } from './EditSectionsRow';
 import { GradePyramidCard } from './GradePyramidCard';
 import { LogbookPreviewCard, type LogbookPreviewEntry } from './LogbookPreviewCard';
 import { MonthBarsCard } from './MonthBarsCard';
+import {
+  followerLineRung,
+  type PublicContributionStanding,
+  type PublicRungPlacement,
+} from './points/public-points-model';
 import { ProfileHeroView, type HeroIdentity, type HeroSocialList } from './ProfileHeroView';
 import { ProfileSummaryView, type ProfileSummarySection } from './ProfileSummaryView';
 import { heroRecapEntryOf, type RecapEntry } from './recap/recap-entry';
@@ -48,6 +53,7 @@ export type ProfileImportHint = { boardType: string; board: BoardThumbnailBoard 
 /**
  * Sections drawn by a connected shelf the screen supplies: they load their own data and hide when empty.
  * `points` is drawn on your own profile only, whatever the screen hands in: it reads your own standing.
+ * Another climber's profile draws `publicPoints` in that slot instead.
  */
 export type ProfileSummaryShelves = Partial<Record<'points' | 'benchmarks' | 'playlists' | 'betaVideos', ReactNode>>;
 
@@ -83,6 +89,15 @@ export type ProfileSummaryContentProps = {
   /** The board a thin year's logbook import opens on, for the hero's link; null for none. */
   recapImportBoard?: string | null;
   shelves?: ProfileSummaryShelves;
+  /** Another climber's Points shelf (`PublicPointsSection`), in the `points` slot; never on your own. */
+  publicPoints?: ReactNode;
+  /**
+   * The owner's rung and points (the planned `PublicUserProfile.contributionStanding`), for the
+   * follower line's "· Rung 6". Null or left out draws no run.
+   */
+  contributionStanding?: PublicContributionStanding | null;
+  /** TEMPORARY (D1): which follower lines carry the rung. */
+  rungPlacement?: PublicRungPlacement;
   /**
    * Someone else's profile: the quiet link to the climbs they set, where your own has Edit sections.
    * A connected row that hides itself when they set none.
@@ -125,6 +140,9 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   yearRecapPromo = null,
   recapImportBoard = null,
   shelves,
+  publicPoints,
+  contributionStanding = null,
+  rungPlacement,
   createdClimbs,
   actions,
   topInset,
@@ -221,7 +239,7 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         case 'benchmarks':
         case 'playlists':
         case 'betaVideos': {
-          const shelf = sectionId === 'points' && !isOwn ? null : shelves?.[sectionId];
+          const shelf = sectionId === 'points' && !isOwn ? publicPoints : shelves?.[sectionId];
           return shelf ? { key: sectionId, node: shelf, rhythm: 'bare' } : null;
         }
       }
@@ -281,7 +299,10 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
     logbook,
     sessions,
     shelves,
+    publicPoints,
   ]);
+
+  const lineRung = followerLineRung(contributionStanding, perspective, rungPlacement);
 
   const hero = useMemo(
     () => (
@@ -301,6 +322,7 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
         topBleed={topBleed}
         stale={stale}
         today={today}
+        rung={lineRung}
       />
     ),
     [
@@ -315,6 +337,7 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
       today,
       recapImportBoard,
       topBleed,
+      lineRung,
     ],
   );
 

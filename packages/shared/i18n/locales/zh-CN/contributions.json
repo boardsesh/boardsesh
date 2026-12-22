@@ -21,6 +21,22 @@
     "firstRungA11y_other": "{{first}} 积分达到第一阶，{{points}} 积分，还差 {{remaining}}。打开我的积分。",
     "firstRungEmptyA11y": "{{first}} 积分达到第一阶。完攀、评分和 Beta 视频都能获得积分。打开我的积分。"
   },
+  "public": {
+    "you": "你",
+    "thisMonth": "本月 {{month}}",
+    "rowA11y_one": "第 {{rung}} 阶，{{points}} 积分。查看你们的对比。",
+    "rowA11y_other": "第 {{rung}} 阶，{{points}} 积分。查看你们的对比。",
+    "rowMonthA11y_one": "第 {{rung}} 阶，{{points}} 积分，本月 {{month}}。查看你们的对比。",
+    "rowMonthA11y_other": "第 {{rung}} 阶，{{points}} 积分，本月 {{month}}。查看你们的对比。",
+    "summary_one": "{{name}} 在所有训练板上共有 {{points}} 积分。",
+    "summary_other": "{{name}} 在所有训练板上共有 {{points}} 积分。",
+    "ownerA11y_one": "{{name}}，第 {{rung}} 阶，{{points}} 积分",
+    "ownerA11y_other": "{{name}}，第 {{rung}} 阶，{{points}} 积分",
+    "youA11y_one": "你，第 {{rung}} 阶，{{points}} 积分。打开我的积分。",
+    "youA11y_other": "你，第 {{rung}} 阶，{{points}} 积分。打开我的积分。",
+    "youFirstRungA11y_one": "你，{{points}} 积分，{{first}} 积分达到第一阶。打开我的积分。",
+    "youFirstRungA11y_other": "你，{{points}} 积分，{{first}} 积分达到第一阶。打开我的积分。"
+  },
   "standing": {
     "rung": "第 {{rung}} 阶",
     "firstRung": "{{points}} 积分达到第一阶",

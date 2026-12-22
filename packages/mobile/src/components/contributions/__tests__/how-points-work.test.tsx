@@ -24,7 +24,7 @@ vi.mock('../../SheetTopBar', () => ({ SheetTopBar: () => null }));
 vi.mock('../../sheet-snap-points', () => ({ MEDIUM_LARGE_SNAP_POINTS: [] }));
 vi.mock('../../../theme/tokens', () => ({ spacing: {} }));
 
-import { HowPointsWorkBody } from '../HowPointsWorkSheet';
+import { HowPointsWorkBody } from '../HowPointsWorkBody';
 
 beforeAll(async () => {
   const instance = i18next.createInstance();

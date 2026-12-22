@@ -21,6 +21,22 @@
     "firstRungA11y_other": "Primo piolo a {{first}} punti, {{points}} punti, ancora {{remaining}}. Apre i tuoi punti.",
     "firstRungEmptyA11y": "Primo piolo a {{first}} punti. Blocchi chiusi, valutazioni e video della beta ti danno punti. Apre i tuoi punti."
   },
+  "public": {
+    "you": "Tu",
+    "thisMonth": "{{month}} questo mese",
+    "rowA11y_one": "Piolo {{rung}}, {{points}} punto. Mostra il confronto con te.",
+    "rowA11y_other": "Piolo {{rung}}, {{points}} punti. Mostra il confronto con te.",
+    "rowMonthA11y_one": "Piolo {{rung}}, {{points}} punto, {{month}} questo mese. Mostra il confronto con te.",
+    "rowMonthA11y_other": "Piolo {{rung}}, {{points}} punti, {{month}} questo mese. Mostra il confronto con te.",
+    "summary_one": "{{name}} ha {{points}} punto su tutti i pannelli.",
+    "summary_other": "{{name}} ha {{points}} punti su tutti i pannelli.",
+    "ownerA11y_one": "{{name}}, piolo {{rung}}, {{points}} punto",
+    "ownerA11y_other": "{{name}}, piolo {{rung}}, {{points}} punti",
+    "youA11y_one": "Tu, piolo {{rung}}, {{points}} punto. Apre i tuoi punti.",
+    "youA11y_other": "Tu, piolo {{rung}}, {{points}} punti. Apre i tuoi punti.",
+    "youFirstRungA11y_one": "Tu, {{points}} punto, primo piolo a {{first}} punti. Apre i tuoi punti.",
+    "youFirstRungA11y_other": "Tu, {{points}} punti, primo piolo a {{first}} punti. Apre i tuoi punti."
+  },
   "standing": {
     "rung": "Piolo {{rung}}",
     "firstRung": "Primo piolo a {{points}} punti",
