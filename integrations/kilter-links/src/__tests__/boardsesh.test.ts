@@ -170,6 +170,55 @@ describe('Reddit delivery', () => {
     expect(share).toEqual({ path: '/playlists/training' });
     expect(await resolveShare(share!, async () => Response.json({ ...row, url }))).toBeUndefined();
   });
+  it.each(['c', 'b', 'p', 's', 'u', 'g', 't'])(
+    'previews a pasted short %s code as an image alone without fetching bse.sh',
+    async (prefix) => {
+      const code = '/' + prefix + '/Qjbsiqmx';
+      const short = 'https://bse.sh' + code;
+      const query = new URLSearchParams({ path: '/share-links' + code });
+      const base = 'https://api.boardsesh.com/v1/previews/share';
+      const image = base + '.jpg?' + query;
+      const current = { ...comment, body: short };
+      sdk.getCommentById.mockResolvedValue(current);
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ url: short, image, title: 'Test', description: 'Test' }));
+      await trigger({ ...event, comment: current });
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        base + '?' + query,
+        expect.objectContaining({ method: 'GET', redirect: 'error' }),
+      );
+      expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
+      expect(JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build())).toEqual({
+        document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
+      });
+    },
+  );
+  it.each([
+    'https://bse.sh/c/invalid',
+    'https://bse.sh/c/Qjbsiqmx?invite=private',
+    'https://bse.sh/c/Qjbsiqmx#secret',
+    'https://bse.sh.invalid/c/Qjbsiqmx',
+    'https://bse.sh/z/Qjbsiqmx',
+    'https://bse.sh/c/Qjbsiqmx ' + home,
+  ])('skips %s', (title) => {
+    expect(matchShare({ title })).toBeUndefined();
+  });
+  it('links a Kilter portal reply to the issued bse.sh climb', async () => {
+    const uuid = '12345678-1234-4abc-baaa-123456789012';
+    const shortUrl = 'https://bse.sh/c/Qjbsiqmx';
+    const portal = { ...post, body: 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=' + uuid };
+    sdk.getPostById.mockResolvedValue(portal);
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ ...row, uuid, shortUrl, url: home.replace(compact, uuid), image: image.replace(compact, uuid) }),
+    );
+    await trigger({ type: 'PostCreate', post: portal });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('/previews/kilter?uuid=' + uuid),
+      expect.objectContaining({ method: 'POST' }),
+    );
+    const text = sdk.submitComment.mock.calls[0][0].richtext.build();
+    expect(text).toContain(shortUrl);
+    expect(text).not.toContain('www.boardsesh.com');
+  });
   it('does not route unknown events to the parent post', async () => {
     await trigger({ post });
     await trigger({ ...event, type: 'CommentUpdate' });

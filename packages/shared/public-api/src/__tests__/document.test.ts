@@ -92,6 +92,7 @@ describe('the OpenAPI routes', () => {
       'get /v1/workouts/{id}',
       'delete /v1/workouts/{id}',
       'get /v1/previews/kilter',
+      'post /v1/previews/kilter',
       'get /v1/previews/kilter.jpg',
       'get /v1/previews/share',
       'get /v1/previews/share.jpg',
@@ -121,6 +122,10 @@ describe('the OpenAPI routes', () => {
     expect(paths[path][method].security).toEqual([{ boardseshOAuth: scopes }]);
   });
 
+  it('keeps short link creation public and scoped to the same two query parameters', () => {
+    const { get, post } = paths['/v1/previews/kilter'];
+    expect(post).toMatchObject({ security: [], parameters: (get as Operation & { parameters: unknown[] }).parameters });
+  });
   it.each(PREVIEW_PATHS)('documents the public preview %s', (path) => {
     const operation = paths[path].get;
     expect(operation.security).toEqual([]);

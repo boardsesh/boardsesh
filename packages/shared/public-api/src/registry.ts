@@ -414,6 +414,23 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
   });
   registry.registerPath({
     ...previewRequest,
+    method: 'post',
+    path: '/v1/previews/kilter',
+    operationId: 'createKilterPreviewLink',
+    summary: 'Preview a public Kilter climb and issue a short link',
+    description:
+      'Send uuid and angle in the query with an empty body. Reuses the public bse.sh code for this climb and setup. Use url when shortUrl is missing or null. Shares the preview rate limit.',
+    responses: {
+      200: {
+        description: 'Climb preview with a full permalink and optional short link.',
+        headers: PublicHeadersSchema,
+        content: jsonContent(KilterPreviewSchema),
+      },
+      ...previewErrors,
+    },
+  });
+  registry.registerPath({
+    ...previewRequest,
     path: '/v1/previews/kilter.jpg',
     operationId: 'getKilterPreviewImage',
     summary: 'Show a shared Kilter climb as an Aura card',

@@ -20,7 +20,11 @@ function safeText(s: unknown): s is string {
   return typeof s === 'string' && s.trim().length > 0 && s.length <= 100 && !/[\p{C}@/]|www\.|\w\.\w{2,}/iu.test(s);
 }
 
-export async function resolveShare(share: Share, request = fetch): Promise<Card | undefined> {
+export async function resolveShare(
+  share: Share,
+  request = fetch,
+  options: { issueShortLink?: boolean } = {},
+): Promise<Card | undefined> {
   if ('path' in share) {
     return resolvePublicCard(share.path, request);
   }
@@ -36,11 +40,19 @@ export async function resolveShare(share: Share, request = fetch): Promise<Card 
   }
   // Never forward the shared URL, Reddit text or identity.
   const query = new URLSearchParams({ uuid, angle: String(angle) });
-  const response = await request(`${preview}?${query}`, {
-    method: 'GET',
-    redirect: 'error',
-    signal: AbortSignal.timeout(4500),
-  });
+  const shorten = options.issueShortLink === true && !boardseshLayout;
+  const endpoint = preview + '?' + query;
+  const read = () =>
+    request(endpoint, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(shorten ? 2500 : 4500) });
+  // Older deployments and a failing shortener can still serve the full link.
+  // Do not retry a withheld preview or a rate limit.
+  const issued = shorten
+    ? await request(endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(2000) }).catch(
+        () => null,
+      )
+    : null;
+  const useReadOnly = !issued || issued.status === 405 || (issued.status >= 500 && !issued.headers.has('retry-after'));
+  const response = useReadOnly ? await read() : issued;
   if (response.status === 404) {
     return;
   }
@@ -75,5 +87,9 @@ export async function resolveShare(share: Share, request = fetch): Promise<Card 
     return;
   }
   const label = `${row.name} by ${row.setter} · ${board.label} · ${angle}°`;
-  return row.image ? { label, url: row.url, image: row.image } : { label, url: row.url };
+  // A short URL is optional and can only replace the verified permalink in a portal reply.
+  const shortUrl = shorten && response === issued ? row.shortUrl : undefined;
+  const url =
+    typeof shortUrl === 'string' && /^https:\/\/bse\.sh\/c\/[A-Za-z0-9]{8}$/.test(shortUrl) ? shortUrl : row.url;
+  return row.image ? { label, url, image: row.image } : { label, url };
 }

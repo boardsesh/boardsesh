@@ -1,9 +1,10 @@
 import { parseDaily, type DailyTarget } from './preview-daily';
-import { parseSharePath, type ShareTarget } from '@boardsesh/play-view/short-links';
+import { parseShortLink, SHORT_LINK_HOST, parseSharePath, type ShareTarget } from '@boardsesh/play-view/short-links';
 import { parseProfileRecapRequest } from './profile-recap-request';
 import type { ProfileRecapCardRequest } from './load-profile-recap';
 
 export type PreviewTarget =
+  | { kind: 'short'; shortPath: string }
   | ShareTarget
   | DailyTarget
   | { kind: 'join'; id: string }
@@ -13,6 +14,10 @@ export type PreviewTarget =
 export function parsePreviewPath(path: string): PreviewTarget | null {
   if (path.length > 2048 || /[\\#\p{Cc}]/u.test(path) || path.includes('//')) {
     return null;
+  }
+  if (path.startsWith('/share-links/')) {
+    const shortPath = parseShortLink('https://' + SHORT_LINK_HOST + path.slice('/share-links'.length));
+    return shortPath ? { kind: 'short', shortPath } : null;
   }
   const join = /^\/join\/([a-zA-Z0-9-]{1,100})$/.exec(path);
   if (join) {

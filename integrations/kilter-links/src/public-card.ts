@@ -68,6 +68,9 @@ export function publicPath(url: URL): string | undefined {
 
 export async function resolvePublicCard(path: string, request: typeof fetch) {
   const base = 'https://api.boardsesh.com/v1/previews/share';
+  const expectedUrl = path.startsWith('/share-links/')
+    ? 'https://bse.sh' + path.slice('/share-links'.length)
+    : 'https://www.boardsesh.com' + path;
   const query = new URLSearchParams({ path });
   const response = await request(base + '?' + query, {
     method: 'GET',
@@ -84,7 +87,7 @@ export async function resolvePublicCard(path: string, request: typeof fetch) {
   if (
     !row ||
     row.image !== base + '.jpg?' + query ||
-    row.url !== 'https://www.boardsesh.com' + path ||
+    row.url !== expectedUrl ||
     typeof row.title !== 'string' ||
     typeof row.description !== 'string'
   ) {

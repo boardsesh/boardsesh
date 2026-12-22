@@ -3361,6 +3361,14 @@
             "format": "uri",
             "description": "Boardsesh climb permalink (og:url)."
           },
+          "shortUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^https:\\/\\/bse\\.sh\\/c\\/[A-Za-z0-9]{8}$",
+            "description": "Optional short link from POST. Use url if absent or null."
+          },
           "image": {
             "type": [
               "string",
@@ -3410,8 +3418,16 @@
             "minLength": 1
           },
           "url": {
-            "type": "string",
-            "format": "uri"
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "string",
+                "pattern": "^https:\\/\\/bse\\.sh\\/[cputsgb]\\/[A-Za-z0-9]{8}$"
+              }
+            ]
           },
           "image": {
             "type": [
@@ -7681,6 +7697,242 @@
             }
           }
         }
+      },
+      "post": {
+        "security": [],
+        "description": "Send uuid and angle in the query with an empty body. Reuses the public bse.sh code for this climb and setup. Use url when shortUrl is missing or null. Shares the preview rate limit.",
+        "operationId": "createKilterPreviewLink",
+        "summary": "Preview a public Kilter climb and issue a short link",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$",
+              "description": "Public Kilter climb ID from the shared link, in lowercase. Preserve its hyphens if present.",
+              "example": "9c148ce710184d489401fc7c17caee4c"
+            },
+            "required": true,
+            "description": "Public Kilter climb ID from the shared link, in lowercase. Preserve its hyphens if present.",
+            "name": "uuid",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:0|5|[1-6][05]|70)$",
+              "description": "Board angle in degrees from 0 through 70 in steps of 5, without leading zeroes.",
+              "example": "35"
+            },
+            "required": true,
+            "description": "Board angle in degrees from 0 through 70 in steps of 5, without leading zeroes.",
+            "name": "angle",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Climb preview with a full permalink and optional short link.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KilterPreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Supply only the parameters defined for this preview route, once each.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No suitable public preview. The JPEG also returns 404 when image is null.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited. Wait for Retry-After before retrying.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying."
+                },
+                "required": true,
+                "description": "Seconds to wait before retrying."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected error. Retry with backoff.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Preview service unavailable. Retry later.",
+            "headers": {
+              "Boardsesh-Request-Id": {
+                "schema": {
+                  "type": "string",
+                  "description": "Quote this when something looks wrong."
+                },
+                "required": true,
+                "description": "Quote this when something looks wrong."
+              },
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "*"
+                  ],
+                  "description": "Any site may read this response."
+                },
+                "required": true,
+                "description": "Any site may read this response."
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "description": "Seconds to wait before retrying, when known."
+                },
+                "required": false,
+                "description": "Seconds to wait before retrying, when known."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/previews/kilter.jpg": {
@@ -7934,11 +8186,11 @@
               "type": "string",
               "minLength": 2,
               "maxLength": 2048,
-              "description": "Public Boardsesh share path. No host, private link or credentials.",
+              "description": "Public Boardsesh path or /share-links/{prefix}/{code} for a bse.sh link. No host, private link or credentials.",
               "example": "/setter/Matthiashas"
             },
             "required": true,
-            "description": "Public Boardsesh share path. No host, private link or credentials.",
+            "description": "Public Boardsesh path or /share-links/{prefix}/{code} for a bse.sh link. No host, private link or credentials.",
             "name": "path",
             "in": "query"
           }
@@ -8161,11 +8413,11 @@
               "type": "string",
               "minLength": 2,
               "maxLength": 2048,
-              "description": "Public Boardsesh share path. No host, private link or credentials.",
+              "description": "Public Boardsesh path or /share-links/{prefix}/{code} for a bse.sh link. No host, private link or credentials.",
               "example": "/setter/Matthiashas"
             },
             "required": true,
-            "description": "Public Boardsesh share path. No host, private link or credentials.",
+            "description": "Public Boardsesh path or /share-links/{prefix}/{code} for a bse.sh link. No host, private link or credentials.",
             "name": "path",
             "in": "query"
           }

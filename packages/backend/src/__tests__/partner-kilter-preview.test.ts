@@ -1,3 +1,4 @@
+import * as links from '../services/public-share-links';
 import { randomUUID } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -129,6 +130,55 @@ describe('public Kilter preview metadata and image', () => {
     expect(other.json().title).toBe('A good day, Kilter climb at 40°');
     expect(other.json().description).not.toMatch(/sends|rated/);
   });
+  it('issues a stable short link on POST, rechecks it and keeps GET read-only', async () => {
+    const id = randomUUID();
+    await db.insert(boardClimbs).values({ ...original, uuid: id });
+    const target = path + query.replace(uuid, id);
+    expect((await get(target)).json()).not.toHaveProperty('shortUrl');
+    const response = await get(target, {}, 'POST');
+    expect(response.status).toBe(200);
+    const { shortUrl, url } = KilterPreviewSchema.parse(response.json());
+    expect(shortUrl).toMatch(/^https:\/\/bse\.sh\/c\/[a-zA-Z0-9]{8}$/);
+    expect((await get(target, {}, 'POST')).json().shortUrl).toBe(shortUrl);
+    const code = new URL(shortUrl!).pathname;
+    expect((await links.resolvePublicShare(code))?.path).toBe(new URL(url).pathname);
+    const lookup = '/v1/previews/share';
+    const search = '?' + new URLSearchParams({ path: '/share-links' + code });
+    const share = await get(lookup + search);
+    expect(share.json()).toMatchObject({
+      url: shortUrl,
+      image: 'https://api.boardsesh.com' + lookup + '.jpg' + search,
+    });
+    expect((await get(lookup + '.jpg' + search)).status).toBe(200);
+    await db.update(boardClimbs).set({ isHidden: true }).where(eq(boardClimbs.uuid, id));
+    expect((await get(lookup + search)).status).toBe(404);
+    expect((await get(lookup + '.jpg' + search)).status).toBe(404);
+    expect((await get(target, {}, 'POST')).status).toBe(404);
+  });
+  it('returns the permalink when short code issuance stalls', async () => {
+    const issue = vi.spyOn(links, 'issuePublicShare').mockReturnValueOnce(new Promise(() => {}));
+    try {
+      const response = await get(path + query, {}, 'POST');
+      expect(response.status).toBe(200);
+      expect(response.json().url).toContain('/35/view/a-good-day-' + uuid);
+      expect(response.json().shortUrl).toBeNull();
+      expect(issue).toHaveBeenCalledTimes(1);
+    } finally {
+      issue.mockRestore();
+    }
+  }, 5000);
+  it('preserves the full link if short code issuance fails', async () => {
+    const issue = vi.spyOn(links, 'issuePublicShare').mockRejectedValueOnce(new Error('unavailable'));
+    try {
+      const response = await get(path + query, {}, 'POST');
+      expect(response.status).toBe(200);
+      expect(response.json().url).toContain('/35/view/a-good-day-' + uuid);
+      expect(response.json().shortUrl).toBeFalsy();
+      expect(issue).toHaveBeenCalledTimes(1);
+    } finally {
+      issue.mockRestore();
+    }
+  });
   it('resolves a compact Homewall ID with the readable board URL', async () => {
     const response = await get(path + query.replace(uuid, home));
     expect(response.json().url).toBe(
@@ -208,7 +258,7 @@ describe('public Kilter preview metadata and image', () => {
     }
     expect((await get(path + query, { mode: 'hold', loadRuntime })).status).toBe(503);
     expect((await get(path + query, { mode: 'off', loadRuntime })).handled).toBe(false);
-    expect((await get(path + query, { loadRuntime }, 'POST')).handled).toBe(false);
+    expect((await get(path + '.jpg' + query, { loadRuntime }, 'POST')).handled).toBe(false);
     expect((await get(path + query, { loadRuntime }, 'GET', 'ws.boardsesh.com')).handled).toBe(false);
     expect(loadRuntime).not.toHaveBeenCalled();
   });

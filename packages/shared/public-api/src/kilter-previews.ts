@@ -41,6 +41,12 @@ export const KilterPreviewSchema = z
       .url()
       .startsWith('https://www.boardsesh.com/kilter/')
       .openapi({ description: 'Boardsesh climb permalink (og:url).' }),
+    shortUrl: z
+      .string()
+      .regex(/^https:\/\/bse\.sh\/c\/[A-Za-z0-9]{8}$/)
+      .nullable()
+      .optional()
+      .openapi({ description: 'Optional short link from POST. Use url if absent or null.' }),
     image: z.string().url().startsWith('https://api.boardsesh.com/v1/previews/kilter.jpg?').nullable().openapi({
       description: 'Aura card (og:image), or null when images are disabled or the climb cannot be drawn.',
     }),
@@ -64,7 +70,8 @@ export type KilterPreview = z.infer<typeof KilterPreviewSchema>;
 
 export const PublicShareQuerySchema = z.strictObject({
   path: z.string().min(2).max(2048).startsWith('/').openapi({
-    description: 'Public Boardsesh share path. No host, private link or credentials.',
+    description:
+      'Public Boardsesh path or /share-links/{prefix}/{code} for a bse.sh link. No host, private link or credentials.',
     example: '/setter/Matthiashas',
   }),
 });
@@ -73,7 +80,10 @@ export const PublicSharePreviewSchema = z
     name: z.string().min(1),
     title: z.string().min(1),
     description: z.string().min(1),
-    url: z.string().url().startsWith('https://www.boardsesh.com/'),
+    url: z.union([
+      z.string().url().startsWith('https://www.boardsesh.com/'),
+      z.string().regex(/^https:\/\/bse\.sh\/[cputsgb]\/[A-Za-z0-9]{8}$/),
+    ]),
     image: z.string().url().startsWith('https://api.boardsesh.com/v1/previews/share.jpg?').nullable(),
   })
   .openapi('PublicSharePreview', {

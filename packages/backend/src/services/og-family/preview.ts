@@ -1,3 +1,5 @@
+import { parseSharePath, SHORT_LINK_HOST } from '@boardsesh/play-view/short-links';
+import { resolvePublicShare } from '../public-share-links';
 import { getResourcePrivacy } from '../privacy';
 import { readDailyCard } from './preview-daily';
 import { getPublicShareTarget } from '../public-share-target';
@@ -65,7 +67,7 @@ function family(surface: string, card: LoadedOgFamilyCard | null, publicName?: s
 }
 
 async function load(
-  target: Exclude<PreviewTarget, { kind: 'join' | 'daily' }>,
+  target: Exclude<PreviewTarget, { kind: 'short' | 'join' | 'daily' }>,
   playlistName?: string,
 ): Promise<Card | null> {
   switch (target.kind) {
@@ -90,6 +92,12 @@ async function load(
 }
 
 async function loadListed(target: PreviewTarget): Promise<Card | null> {
+  if (target.kind === 'short') {
+    // Resolve in storage, never by following a URL supplied in a post.
+    const resolved = await resolvePublicShare(target.shortPath);
+    const destination = resolved && parseSharePath(resolved.path);
+    return destination ? loadListed(destination) : null;
+  }
   if (target.kind === 'daily') {
     return readDailyCard(target);
   }
@@ -132,7 +140,10 @@ export async function readSharePreview(target: PreviewTarget, path: string, imag
         name,
         title,
         description,
-        url: 'https://www.boardsesh.com' + path,
+        url:
+          target.kind === 'short'
+            ? 'https://' + SHORT_LINK_HOST + target.shortPath
+            : 'https://www.boardsesh.com' + path,
         image: images ? 'https://api.boardsesh.com/v1/previews/share.jpg?' + new URLSearchParams({ path }) : null,
       },
       draw: images ? draw : null,

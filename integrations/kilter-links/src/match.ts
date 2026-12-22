@@ -4,6 +4,12 @@ export type Submission = { title: string; body?: string; url?: string };
 export type Share = { path: string } | { uuid: string; angle: number; boardseshLayout?: 1 | 8 };
 function parseShare(href: string): Share | undefined {
   const { hostname, pathname, searchParams } = new URL(href);
+  if (hostname === 'bse.sh' || hostname === 'www.bse.sh') {
+    if (!/^https:\/\/(?:www\.)?bse\.sh\/[cputsgb]\/[A-Za-z0-9]{8}$/.test(href)) {
+      return;
+    }
+    return { path: '/share-links' + pathname };
+  }
   if (hostname === 'portal.kiltergrips.com') {
     const [uuid, ...rest] = searchParams.getAll('climbUuid');
     const [angle, ...more] = searchParams.getAll('angle');
@@ -57,11 +63,11 @@ export function matchShare({ title, body = '', url = '' }: Submission): Share | 
   if (optedOut(text) || /^\s*>|>!|\x60/im.test(text)) {
     return;
   }
-  const mentions = text.match(/climbUuid|boardsesh\.com/gi)?.length ?? 0;
+  const mentions = text.match(/climbUuid|boardsesh\.com|bse\.sh/gi)?.length ?? 0;
   let share: Share | undefined;
   let count = 0;
   for (const [, href] of text.matchAll(
-    /(?:^|[\s(<])(https:\/\/(?:portal\.kiltergrips\.com|(?:www\.)?boardsesh\.com)\/[^\s<>()[\]]+)/gi,
+    /(?:^|[\s(<])(https:\/\/(?:portal\.kiltergrips\.com|(?:www\.)?(?:boardsesh\.com|bse\.sh))\/[^\s<>()[\]]+)/gi,
   )) {
     let next: Share | undefined;
     try {

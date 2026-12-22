@@ -13,7 +13,9 @@ node src/preview.ts 'https://portal.kiltergrips.com/search/climbs?angle=35&climb
 
 Replay a public playlist or setter link too. Verify that `/v1/previews/share?path=%2Fsetter%2FMatthiashas` returns a matching public graphic and that signed or unlisted links are skipped. Check a public invitation and a daily activity card, then confirm an unlisted session and a private tick both return 404.
 
-The preview reads public Boardsesh data without using Reddit credentials. Pass a Boardsesh Kilter `/view/` URL to see the image-only payload. Original and Homewall links accept compact and dashed UUIDs. The app never fetches a user-supplied URL. The [public preview API](../integrations/partner-api.md#public-kilter-link-previews) returns Open Graph metadata at the shared angle, even when the webpage uses a different canonical angle.
+The CLI uses GET and never creates short codes. The preview reads public Boardsesh data without using Reddit credentials. Pass a Boardsesh Kilter `/view/` URL to see the image-only payload. Original and Homewall links accept compact and dashed UUIDs. The app never fetches a user-supplied URL. The [public preview API](../integrations/partner-api.md#public-kilter-link-previews) returns Open Graph metadata at the shared angle, even when the webpage uses a different canonical angle.
+
+After deployment, send an empty `POST /v1/previews/kilter?uuid=9c148ce710184d489401fc7c17caee4c&angle=35` on the partner API. Confirm the returned `shortUrl` redirects to the same public climb and angle as `url`. Replay the short link in the CLI and verify the image-only payload. If issuance fails, the app uses the validated full permalink. Only the API host needs Reddit fetch approval.
 
 ## Before requesting a domain review
 

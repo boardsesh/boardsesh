@@ -46,6 +46,8 @@ GET /v1/previews/share.jpg?path=%2Fsetter%2FMatthiashas
 
 Supported public paths include catalogue and spray climbs, playlists, profiles, setters, unsigned monthly profile recaps, session recaps, gyms, boards and spray walls. Use only `tz` and optional `board` on a monthly recap. Never include origins, tracking data, invitation tokens, signatures or other access parameters. A plain `/join/{sessionId}` needs an explicitly public session. An ended public session may show a public recap. Personal `/session/daily:{userId}:{YYYY-MM-DD}` and board `/session/daily:board:{boardUuid}:{tickUuid}` paths require public activity. A board group also requires a publicly listed board and a visible tick on that board. The daily graphic uses the existing anonymous web renderer and is converted from PNG to JPEG. Possession of a URL grants no access. Both routes recheck public visibility. Skip a 400 or 404 and do not reuse cached images after access changes.
 
+For a short link like `https://bse.sh/c/Qjbsiqmx`, pass `path=%2Fshare-links%2Fc%2FQjbsiqmx`. Preserve the code’s case. Both routes resolve the destination and check its public visibility again.
+
 ## Public Kilter link previews
 
 Boardsesh Links uses two public requests to preview a single shared climb.
@@ -59,6 +61,8 @@ of a connected climber's ticks still apply to partner apps.
 GET /v1/previews/kilter?uuid=9c148ce710184d489401fc7c17caee4c&angle=35
 GET /v1/previews/kilter.jpg?uuid=9c148ce710184d489401fc7c17caee4c&angle=35
 ```
+
+To issue or reuse a short climb link, send an empty `POST /v1/previews/kilter` with the same query. Use `shortUrl` if present and `url` if it is absent or null. GET requests never create short codes.
 
 Send exactly one `uuid` (32 lowercase hex digits or a lowercase UUID with
 hyphens in 8-4-4-4-12 form, preserving the link's format) and one `angle`

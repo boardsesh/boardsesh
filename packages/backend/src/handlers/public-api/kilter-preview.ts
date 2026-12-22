@@ -1,3 +1,5 @@
+import { parseSharePath } from '@boardsesh/play-view/short-links';
+import { issuePublicShare } from '../../services/public-share-links';
 import { parsePreviewPath } from '../../services/og-family/preview-path';
 import { readSharePreview } from '../../services/og-family/preview';
 import { RenderQueueSaturatedError } from '../../services/board-render';
@@ -40,11 +42,12 @@ export async function handleKilterPreview(
   res: ServerResponse,
   options: Options,
 ): Promise<boolean> {
-  if (req.method !== 'GET') {
-    return false;
-  }
   const target = req.url ?? '';
   const [pathname] = target.split('?', 1);
+  const shorten = req.method === 'POST' && pathname === path;
+  if (req.method !== 'GET' && !shorten) {
+    return false;
+  }
   const share = pathname === '/v1/previews/share' || pathname === '/v1/previews/share.jpg';
   const image = pathname === '/v1/previews/share.jpg' || pathname === path + '.jpg';
   if (!share && !image && pathname !== path) {
@@ -97,6 +100,27 @@ export async function handleKilterPreview(
         const card = await readKilterPreview(runtime.database, climb.uuid, Number(climb.angle), images);
         const render = card?.render;
         if (card) {
+          // Only an explicit POST issues a durable code. Use the existing public
+          // share service and never accept a client-provided redirect destination.
+          if (shorten) {
+            const destination = parseSharePath(new URL(card.preview.url).pathname);
+            if (destination?.kind === 'climb') {
+              let timer: ReturnType<typeof setTimeout> | undefined;
+              try {
+                // Leave time to deliver the permalink even when the write stalls.
+                card.preview.shortUrl = await Promise.race([
+                  issuePublicShare(destination),
+                  new Promise<null>((resolveTimeout) => {
+                    timer = setTimeout(() => resolveTimeout(null), 1200);
+                  }),
+                ]);
+              } catch {
+                logger.warn('Short link unavailable for Kilter preview', { requestId });
+              } finally {
+                clearTimeout(timer);
+              }
+            }
+          }
           result = {
             preview: card.preview,
             draw: render ? async () => (await renderPartnerImage(render)).image.bytes : null,

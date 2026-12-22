@@ -90,6 +90,50 @@ describe('catalogue', () => {
       signal: expect.any(AbortSignal),
     });
   });
+  it('prefers a bse.sh climb code only after validating the full permalink', async () => {
+    const shortUrl = 'https://bse.sh/c/Qjbsiqmx';
+    expect((await resolveShare(share, request({ ...home, shortUrl }), { issueShortLink: true }))?.url).toBe(shortUrl);
+    expect(
+      await resolveShare(share, request({ ...home, shortUrl, url: home.url.replace('/35/', '/40/') }), {
+        issueShortLink: true,
+      }),
+    ).toBeUndefined();
+  });
+  it.each([
+    null,
+    42,
+    'https://bse.sh/p/Qjbsiqmx',
+    'https://bse.sh/c/Qjbsiqmx?x=1',
+    'https://bse.sh.invalid/c/Qjbsiqmx',
+    'https://bse.sh/c/tooShort1',
+    'http://bse.sh/c/Qjbsiqmx',
+  ])('uses the full permalink when the short link is unavailable or malformed %s', async (shortUrl) => {
+    expect((await resolveShare(share, request({ ...home, shortUrl }), { issueShortLink: true }))?.url).toBe(home.url);
+  });
+  it('uses a read-only full link when issuance times out', async () => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockResolvedValueOnce(Response.json(home));
+    expect((await resolveShare(share, send, { issueShortLink: true }))?.url).toBe(home.url);
+    expect(send.mock.calls.map(([, options]) => options?.method)).toEqual(['POST', 'GET']);
+  });
+  it('respects a service retry delay without falling back to GET', async () => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 503, headers: { 'Retry-After': '60' } }));
+    await expect(resolveShare(share, send, { issueShortLink: true })).rejects.toThrow();
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+  it('never retries a hidden climb or a rate limit', async () => {
+    const send = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(new Response(null, { status: 429 }));
+    expect(await resolveShare(share, send, { issueShortLink: true })).toBeUndefined();
+    await expect(resolveShare(share, send, { issueShortLink: true })).rejects.toThrow();
+    expect(send.mock.calls.map(([, options]) => options?.method)).toEqual(['POST', 'POST']);
+  });
   it('retains the portal text reply when there is no image', async () => {
     const url = 'https://www.boardsesh.com/kilter/original/12x14-commercial/screw_bolt/35/view/' + uuid;
     const card = await resolveShare(share, request({ ...home, layoutId: 1, image: null, url }));
