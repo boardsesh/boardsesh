@@ -36,6 +36,7 @@
  *       "cc": "GB",                                      // ISO 3166-1 alpha-2, or null
  *       "locality": "Regents Place, London",             // ≤ 40 chars, or null
  *       "flags": 9,                                      // RUN_BY_GYM | HAS_WEBSITE
+ *       "lg": "/static/gym-logos/<uuid>.<uuid>.png",     // optional: the gym's logo, backend-relative
  *       "boards": [
  *         [0, 1, 10, "k", 0, 0],                         // Kilter, layout 1, size 10, Kilter import
  *         [1, 0, 0, "d", 0, 0],                          // Tension, Aurora default nobody read yet
@@ -47,9 +48,9 @@
  * ```
  *
  * Left out on purpose (privacy and size): uuids, owner identity, any count of
- * people, activity, street addresses, spray boards, unlisted/private/merged/
- * deleted gyms and gyms without a pin. Data-honesty rules for reading a board
- * entry are on {@link GymSnapshotBoard}.
+ * people, activity, street addresses, external logo URLs, spray boards,
+ * unlisted/private/merged/deleted gyms and gyms without a pin. Data-honesty
+ * rules for reading a board entry are on {@link GymSnapshotBoard}.
  */
 
 /** Served path, relative to the backend origin. */
@@ -82,6 +83,14 @@ export interface GymSnapshotRow {
   locality: string | null;
   /** Bit set of {@link GymSnapshotFlag} values. */
   flags: number;
+  /**
+   * The gym's logo: a backend-relative `/static/gym-logos/` path, resolved
+   * against the backend origin (`finderLogoUrl`). The key is left out when the
+   * gym has no logo or only an external one, so a gym without one costs no
+   * bytes. The upload's file name starts with the gym's uuid; the public gym
+   * page serves the same URL. Added within v1: older readers ignore it.
+   */
+  lg?: string;
   /** Listed boards, spray excluded. May be empty. */
   boards: GymSnapshotBoard[];
 }

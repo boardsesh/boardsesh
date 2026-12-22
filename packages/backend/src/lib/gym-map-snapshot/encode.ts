@@ -2,6 +2,7 @@ import {
   AngleState,
   GYM_SNAPSHOT_VERSION,
   GymSnapshotFlag,
+  gymLogoPath,
   isConfirmedSetup,
   type AngleStateCode,
   type GymSnapshotBoard,
@@ -128,6 +129,16 @@ function hasRoundedPin(gym: GymMapGymRow): boolean {
   return gym.personListed && !gym.runByGym && !hasPlaceableAddress(gym.address);
 }
 
+/**
+ * `lg` when the gym's logo is a file this backend serves. An external URL is
+ * left out: shipped in this file, it would have every visitor's device fetch a
+ * third party's server.
+ */
+function logoField(gym: GymMapGymRow): Pick<GymSnapshotRow, 'lg'> {
+  const logoPath = gymLogoPath(gym.logoUrl);
+  return logoPath ? { lg: logoPath } : {};
+}
+
 function gymFlags(gym: GymMapGymRow, listedBoardCount: number, approximate: boolean): number {
   // The label keeps the narrower one-board rule; the rounding above does not depend on it.
   const homeWall = hasRoundedPin(gym) && listedBoardCount === 1;
@@ -199,6 +210,8 @@ export function encodeGymMapSnapshot(input: {
       cc: countryCodeFromAddress(gym.address, point),
       locality: localityFromAddress(gym.address),
       flags,
+      // Only a logo this backend serves, and no key at all without one: most gyms have none.
+      ...logoField(gym),
       boards: encodeGymBoards(finderBoardsByGym.get(gym.id) ?? [], typeIndexByName),
     };
   });

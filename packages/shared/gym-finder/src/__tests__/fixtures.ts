@@ -34,6 +34,7 @@ export function gym(slug: string, overrides: Partial<FinderGym> = {}): FinderGym
     homeWall: false,
     approximate: false,
     hasWebsite: false,
+    logoPath: null,
     boardTypes: [...new Set(boards.map((entry) => entry.boardType))],
     origin: 'snapshot',
     ...overrides,

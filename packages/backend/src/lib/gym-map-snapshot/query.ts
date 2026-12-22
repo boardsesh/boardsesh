@@ -19,6 +19,8 @@ export type GymMapGymRow = {
   /** Listing state RUN_BY_GYM (`gymListingState`). */
   runByGym: boolean;
   hasWebsite: boolean;
+  /** `gyms.logo_url` as stored; the encoder keeps only a `/static/gym-logos/` path. */
+  logoUrl: string | null;
 };
 
 /** One board an anonymous visitor may see listed at a gym in scope, spray and flag-gated types included. */
@@ -59,6 +61,7 @@ export async function loadGymMapRows(): Promise<{ gyms: GymMapGymRow[]; boards: 
         personListed: sql<boolean>`${ne(gyms.ownerId, SYSTEM_BOARD_OWNER_ID)}`,
         runByGym: sql<boolean>`(${ne(gyms.ownerId, SYSTEM_BOARD_OWNER_ID)} AND ${ownerHoldsClaimOrHandoverColumn()})`,
         hasWebsite: sql<boolean>`(coalesce(btrim(${gyms.website}), '') <> '')`,
+        logoUrl: gyms.logoUrl,
       })
       .from(gyms)
       .where(gymScope())

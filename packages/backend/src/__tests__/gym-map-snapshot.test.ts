@@ -395,6 +395,19 @@ describe('flags and privacy', () => {
     const row = (await snapshotRows()).get(gym.slug ?? '');
     expect(row && [row.locality, row.cc]).toEqual(['Leeds, United Kingdom', 'GB']);
   });
+
+  it('sends a logo this backend serves as lg, and no key for an external or missing one', async () => {
+    const uuid = randomUUID();
+    // The upload's own file name: the gym's uuid, then the version's.
+    const logoUrl = `/static/gym-logos/${uuid}.${randomUUID()}.png`;
+    const served = await makeGym({ uuid, logoUrl });
+    const external = await makeGym({ logoUrl: 'https://cdn.example.com/logo.png' });
+    const none = await makeGym();
+    const rows = await snapshotRows();
+    expect(rows.get(served.slug ?? '')?.lg).toBe(logoUrl);
+    expect(rows.get(external.slug ?? '')).not.toHaveProperty('lg');
+    expect(rows.get(none.slug ?? '')).not.toHaveProperty('lg');
+  });
 });
 
 describe('GET /gyms/map/v1.json', () => {

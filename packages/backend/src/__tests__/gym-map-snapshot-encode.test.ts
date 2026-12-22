@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { AngleState, GymSnapshotFlag, decodeSnapshotBoard, hasGymFlag, isGymSnapshotV1 } from '@boardsesh/gym-finder';
+import {
+  AngleState,
+  GymSnapshotFlag,
+  decodeGymSnapshot,
+  decodeSnapshotBoard,
+  hasGymFlag,
+  isGymSnapshotV1,
+} from '@boardsesh/gym-finder';
 import { QUANTUM_BOARD_FLAG } from '@boardsesh/board-config/capabilities';
 import { classifyBoardSetupSource, type BoardSetupSourceFacts } from '../lib/board-setup-source';
 import { encodeGymMapSnapshot } from '../lib/gym-map-snapshot/encode';
@@ -19,6 +26,7 @@ function gym(id: number, overrides: Partial<GymMapGymRow> = {}): GymMapGymRow {
     personListed: false,
     runByGym: false,
     hasWebsite: false,
+    logoUrl: null,
     ...overrides,
   };
 }
@@ -278,5 +286,36 @@ describe('encodeGymMapSnapshot', () => {
     expect(Object.keys(row).sort()).toEqual(['boards', 'cc', 'flags', 'lat', 'lng', 'locality', 'name', 'slug']);
     expect(JSON.stringify(row)).not.toContain('Climb Street');
     expect(JSON.stringify(row)).not.toContain(PERSON);
+  });
+});
+
+describe('encodeGymMapSnapshot logos', () => {
+  const LOGO = '/static/gym-logos/0f8c2d1e-5b6a-4c3d-9e8f-7a6b5c4d3e2f.1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d.png';
+  const LEGACY_LOGO = '/static/gym-logos/0f8c2d1e-5b6a-4c3d-9e8f-7a6b5c4d3e2f.webp?v=1734567890';
+
+  it.each<[string, string | null, string | undefined]>([
+    ['keeps a logo this backend serves', LOGO, LOGO],
+    ['keeps the older ?v= upload path', LEGACY_LOGO, LEGACY_LOGO],
+    ['drops an external https logo', 'https://cdn.example.com/logo.png', undefined],
+    ['drops our own backend written as an absolute URL', `https://ws.boardsesh.com${LOGO}`, undefined],
+    ['drops a gym photo path', '/static/gym-photos/abc.jpg', undefined],
+    ['drops a path that climbs out of the logo folder', '/static/gym-logos/../gym-photos/abc.jpg', undefined],
+    ['drops an empty string', '', undefined],
+    ['drops null', null, undefined],
+  ])('%s', (_label, logoUrl, expected) => {
+    const [row] = encode([gym(1, { logoUrl })], [board(1)]).gyms;
+    expect(row.lg).toBe(expected);
+    // No logo, no key: a gym without one costs no bytes.
+    expect('lg' in row).toBe(expected !== undefined);
+  });
+
+  it('round-trips lg through the shared decoder', () => {
+    const snapshot = encode([gym(1, { logoUrl: LOGO }), gym(2, { logoUrl: 'https://cdn.example.com/logo.png' })], []);
+    const result = decodeGymSnapshot(JSON.stringify(snapshot));
+    if (!result.ok) {
+      throw new Error(result.reason);
+    }
+    expect(result.snapshot.bySlug.get('gym-1')?.logoPath).toBe(LOGO);
+    expect(result.snapshot.bySlug.get('gym-2')?.logoPath).toBeNull();
   });
 });

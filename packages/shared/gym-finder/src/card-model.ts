@@ -11,6 +11,9 @@
  * Card:  name, "2.3 km · Regents Place, London", who runs the listing, each board
  *        with where its setup came from, Directions (not for an approximate pin),
  *        the website when there is one, and "Run this gym? Claim it".
+ *
+ * The badge on both is the gym's logo when it has one (`logoUrl`), else the
+ * board letters (verdict §10.2). Map pins always keep the letters.
  */
 import { isCatalogueBoardType } from '@boardsesh/board-constants';
 import type { GymListingState } from '@boardsesh/shared-schema';
@@ -19,6 +22,7 @@ import { formatBoardLine, formatBoardLines, pinFamily, pinLetters, type BoardLin
 import { GYM_FINDER_COPY, copy, distanceCopy, type CopyRef, type CopySegment } from './copy-keys';
 import { formatDistance, haversineMeters, type DistanceUnits, type LatLng } from './distance';
 import { usableFixedAngle, type FinderBoard, type FinderGym } from './finder-gym';
+import { finderLogoUrl } from './gym-images';
 import type { BoardSetupSource, BoardSetupSourceCode } from './snapshot-types';
 
 export * from './board-lines';
@@ -31,9 +35,17 @@ export interface DistanceContext {
   locale: string;
 }
 
+/** What a row or card reads besides the gym: distances, and where gym logos are served from. */
+export interface GymModelContext extends DistanceContext {
+  /** The backend HTTP origin (`https://ws.boardsesh.com`) logos resolve against; null shows no logos. */
+  backendOrigin: string | null;
+}
+
 export interface GymRowModel {
   key: string;
   name: string;
+  /** The gym's logo, absolute; null shows the board-letters badge, as does a logo that fails to load. */
+  logoUrl: string | null;
   letters: string;
   family: MapPinFamily;
   distance: CopyRef | null;
@@ -53,7 +65,7 @@ function distanceOf(gym: FinderGym, context: DistanceContext): { meters: number 
   return { meters, copy: formatted ? distanceCopy(formatted) : null };
 }
 
-export function deriveGymRowModel(gym: FinderGym, context: DistanceContext): GymRowModel {
+export function deriveGymRowModel(gym: FinderGym, context: GymModelContext): GymRowModel {
   const distance = distanceOf(gym, context);
   const { lines, more } = formatBoardLines(gym.boards);
   const footer: CopySegment[] = [];
@@ -70,6 +82,7 @@ export function deriveGymRowModel(gym: FinderGym, context: DistanceContext): Gym
   return {
     key: gym.slug,
     name: gym.name,
+    logoUrl: finderLogoUrl(gym.logoPath, context.backendOrigin),
     letters: pinLetters(gym.boardTypes),
     family: pinFamily(gym.boardTypes),
     distance: distance.copy,
@@ -113,6 +126,8 @@ export interface CardBoardModel {
 export interface GymCardModel {
   key: string;
   name: string;
+  /** The gym's logo, absolute; null shows the board-letters badge, as does a logo that fails to load. */
+  logoUrl: string | null;
   letters: string;
   family: MapPinFamily;
   /** "2.3 km · Regents Place, London". */
@@ -201,7 +216,7 @@ export function websiteLink(website: string | null | undefined): { url: string; 
 
 export interface GymCardInput {
   gym: FinderGym;
-  context: DistanceContext;
+  context: GymModelContext;
   detail?: GymCardDetail | null;
   boards?: readonly CardBoardInput[] | null;
   boardsStatus: CardBoardsStatus;
@@ -231,6 +246,7 @@ export function deriveGymCardModel({ gym, context, detail, boards, boardsStatus 
   return {
     key: gym.slug,
     name: gym.name,
+    logoUrl: finderLogoUrl(gym.logoPath, context.backendOrigin),
     letters: pinLetters(gym.boardTypes),
     family: pinFamily(gym.boardTypes),
     subtitle: [...(distance.copy ? [distance.copy] : []), ...(gym.locality ? [{ text: gym.locality }] : [])],

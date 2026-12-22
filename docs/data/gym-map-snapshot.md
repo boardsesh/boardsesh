@@ -69,6 +69,7 @@ never kept by Cloudflare or a browser.
 | `cc` | ISO 3166-1 alpha-2 from the address, or null. See below. |
 | `locality` | At most 40 characters from the address, or null. See below. |
 | `flags` | Bit set, see below. |
+| `lg` | Optional. The gym's logo (`gyms.logo_url`), only when it is a file this backend serves: `/static/gym-logos/` followed by one file name, optionally `?v=…` (`gymLogoPath` in `packages/shared/gym-finder/src/gym-images.ts`). An external URL is left out, because shipping it would have every visitor's device fetch a third party's server. No logo, no key. See below. |
 | `boards` | `[typeIndex, layoutId, sizeId, src, angleState, angle]` per board. |
 
 ### Flags
@@ -79,6 +80,21 @@ never kept by Cloudflare or a browser.
 | 2 | `HOME_WALL` | Climber-listed (person owner, not run by the gym), no address that places it, and exactly one listed board. Every listed board counts, spray and gated types included, so the flag describes the place rather than this file's filters. A label only: the 2 dp rounding above does not depend on it. |
 | 4 | `APPROXIMATE` | The pin is not exact, so clients hide directions and say the location is approximate. Set on every rounded (2 dp) listing, and on any other gym that shares its 4 dp cell (about 11 m) with another gym in the file: pins the sync dropped on a city centre or on each other. Rounded listings are left out of that cell count, so a flag on a precise neighbour cannot point at one. |
 | 8 | `HAS_WEBSITE` | The gym has a non-empty website. |
+
+### Logos
+
+`lg` is the stored path, relative to the backend origin, never a full URL, so
+the file names no deploy domain. Clients resolve it with `finderLogoUrl` from
+`@boardsesh/gym-finder` (the same rule as `resolveGymLogoDisplayUrl`, which
+www's gym page, kiosk and poster import from `@boardsesh/gym-finder/gym-images`)
+and show the board-letters badge when there is no logo or it fails to load.
+Map pins keep the letters.
+
+- The decoder applies the same path rule again, so a bad `lg` reads as no logo and the gym stays.
+- `mergeOwnGyms` takes `logoUrl` from the signed-in climber's `GET_MY_GYMS` read, which already selects it, so a logo you just uploaded or removed shows before the file catches up. An external logo is dropped there too.
+- The upload names the file `<gym uuid>.<version uuid>.<ext>`, so a gym with a logo carries its uuid in `lg`. The public gym page already serves the same URL. Gyms without a logo carry no uuid.
+- About 60 bytes gzipped per gym with a logo. The key is left out entirely without one.
+- `lg` was added within v1: older bundles ignore unknown row keys.
 
 ### Locality and country
 
@@ -150,8 +166,9 @@ Known gaps:
 
 ## What it never holds
 
-No uuids, owner ids or names, member, follower or user counts, ticks or other
-activity, street addresses, board serials or set ids. This file never carries
+No uuids (beyond the file name in a logo path, above), owner ids or names,
+member, follower or user counts, ticks or other activity, street addresses,
+board serials, set ids or external logo URLs. This file never carries
 the pin of a climber listing without a placeable address at more than 2 dp.
 
 ## Caching
@@ -174,6 +191,7 @@ it, so a viewer who comes back after a quiet hour sees the old file once.
 ## Size
 
 The size test encodes a 3,500-gym synthetic fixture built to compress no better
-than real names, slugs and pins, and fails above 150 KB gzipped
+than real names, slugs and pins, one gym in fifty with a logo path, and fails
+above 150 KB gzipped
 (`packages/backend/src/__tests__/gym-map-snapshot-size.test.ts`). It prints the
 measured raw and gzip sizes.

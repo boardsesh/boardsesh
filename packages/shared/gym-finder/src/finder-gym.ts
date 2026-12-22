@@ -51,6 +51,12 @@ export interface FinderGym {
   /** Shares its spot with another gym: no directions, distance reads "About". */
   approximate: boolean;
   hasWebsite: boolean;
+  /**
+   * The gym's logo as a backend-relative `/static/gym-logos/` path, never an
+   * external URL; null without one. The row and card models resolve it
+   * (`finderLogoUrl`).
+   */
+  logoPath: string | null;
   boards: FinderBoard[];
   /** Distinct board types, catalogue order (Kilter, Tension, MoonBoard, then the rest). */
   boardTypes: string[];

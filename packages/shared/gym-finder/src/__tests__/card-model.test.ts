@@ -5,13 +5,13 @@ import {
   directionsUrl,
   websiteLink,
   type CardBoardInput,
-  type DistanceContext,
+  type GymModelContext,
 } from '../card-model';
 import { GYM_FINDER_COPY } from '../copy-keys';
 import { LONDON, board, gym } from './fixtures';
 
-const near: DistanceContext = { origin: LONDON, units: 'metric', locale: 'en-GB' };
-const nowhere: DistanceContext = { origin: null, units: 'metric', locale: 'en-GB' };
+const near: GymModelContext = { origin: LONDON, units: 'metric', locale: 'en-GB', backendOrigin: null };
+const nowhere: GymModelContext = { origin: null, units: 'metric', locale: 'en-GB', backendOrigin: null };
 
 const euston = gym('eustonwall', {
   name: 'EustonWall Climbing Centre',
