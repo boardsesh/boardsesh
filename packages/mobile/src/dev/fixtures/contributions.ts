@@ -65,6 +65,7 @@ export const STORY_STANDING: ContributionStanding = {
   rung: STORY_RUNG.rung,
   rungFloor: STORY_RUNG.floor,
   nextRungAt: STORY_RUNG.next,
+  shownOnProfile: true,
 };
 
 const DECEMBER: ContributionHistoryGroup[] = [
@@ -188,6 +189,7 @@ export const STORY_EMPTY_STANDING: ContributionStanding = {
   rung: null,
   rungFloor: null,
   nextRungAt: FIRST_RUNG_AT,
+  shownOnProfile: false,
 };
 
 /** Below the first rung with a few points: "12 points · 13 to go". */

@@ -200,19 +200,9 @@ afterEach(() => {
   state.rememberedPrivate = [];
 });
 
-function renderView(
-  standing = STORY_STANDING,
-  { isPrivate, visibleToOthers }: { isPrivate?: boolean; visibleToOthers?: boolean } = {},
-) {
+function renderView(standing = STORY_STANDING, { isPrivate }: { isPrivate?: boolean } = {}) {
   const onOpen = vi.fn();
-  render(
-    createElement(ProfilePointsShelfView, {
-      standing,
-      isPrivate,
-      visibleToOthers,
-      onOpen,
-    }),
-  );
+  render(createElement(ProfilePointsShelfView, { standing, isPrivate, onOpen }));
   return onOpen;
 }
 
@@ -237,15 +227,15 @@ describe('ProfilePointsShelfView', () => {
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
   });
 
-  // No visitor can see the rung until the public read ships, so a public account is not told it is shown.
-  it('captions a public account only once visitors can see the rung', () => {
-    renderView();
+  // A public account is told its rung is shown only when the server says visitors see it.
+  it('captions a public account only when the standing says it is shown on the profile', () => {
+    renderView({ ...STORY_STANDING, shownOnProfile: false });
     expect(screen.queryByTestId('shelf-caption')).toBeNull();
     cleanup();
-    renderView(STORY_STANDING, { visibleToOthers: true });
+    renderView(STORY_STANDING);
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
     cleanup();
-    renderView(STORY_STANDING, { isPrivate: true, visibleToOthers: true });
+    renderView(STORY_STANDING, { isPrivate: true });
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
   });
 
@@ -287,13 +277,17 @@ describe('ProfilePointsShelfView', () => {
 });
 
 describe('ProfilePointsShelf', () => {
-  it('captions the shelf from your privacy settings, with no public caption until visitors see it', () => {
+  it('captions the shelf from your privacy settings, and as shown only when the standing says so', () => {
     state.standing = STORY_STANDING;
     state.isPrivate = true;
     render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
     cleanup();
     state.isPrivate = false;
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
+    cleanup();
+    state.standing = { ...STORY_STANDING, shownOnProfile: false };
     render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(screen.queryByTestId('shelf-caption')).toBeNull();
   });
@@ -349,7 +343,7 @@ describe('ProfilePointsShelf', () => {
   it('draws the row as a public account once a settings read fails', () => {
     state.standing = STORY_STANDING;
     state.privacyFetching = true;
-    const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1', visibleToOthers: true }));
+    const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(container.innerHTML).toBe('');
     answer(() => {
       state.privacyFetching = false;
@@ -377,7 +371,7 @@ describe('ProfilePointsShelf', () => {
     state.wasPrivate = true;
     state.standing = STORY_STANDING;
     state.privacyFailed = true;
-    render(createElement(ProfilePointsShelf, { userId: 'climber-1', visibleToOthers: true }));
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
     expect(state.rememberedPrivate).toEqual([]);
   });

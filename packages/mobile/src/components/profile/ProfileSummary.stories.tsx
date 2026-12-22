@@ -39,22 +39,13 @@ const noop = () => {};
 function PointsShelfStory({
   standing,
   isPrivate = false,
-  visibleToOthers = false,
   ...controls
 }: StoryRenderControls & {
   standing: ContributionStanding;
   isPrivate?: boolean;
-  visibleToOthers?: boolean;
 }) {
   const shelves = {
-    points: (
-      <ProfilePointsShelfView
-        standing={standing}
-        isPrivate={isPrivate}
-        visibleToOthers={visibleToOthers}
-        onOpen={noop}
-      />
-    ),
+    points: <ProfilePointsShelfView standing={standing} isPrivate={isPrivate} onOpen={noop} />,
   };
   return (
     <ProfileSummaryStory
@@ -192,7 +183,7 @@ const stories: StoryModule = {
       ),
     },
     points: {
-      name: 'Points shelf, Rung 4 at 260 points (moved up for the shot)',
+      name: 'Points shelf, Rung 4 at 260 points: Shown on your profile (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
@@ -211,13 +202,6 @@ const stories: StoryModule = {
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} {...controls} />,
-    },
-    pointsVisibleToOthers: {
-      name: 'Points shelf, once visitors see your rung: Shown on your profile (moved up for the shot)',
-      layout: 'fullscreen',
-      tab: 'profile',
-      readiness: 'explicit',
-      render: (controls) => <PointsShelfStory standing={STORY_STANDING} visibleToOthers {...controls} />,
     },
     pointsLargeText: {
       name: 'Points shelf at every progress line: shoot at the largest text size (AX5)',

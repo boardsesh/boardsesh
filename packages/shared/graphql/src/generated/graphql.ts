@@ -21117,6 +21117,7 @@ export type GetMyContributionStandingQuery = {
     rung?: number | null;
     rungFloor?: number | null;
     nextRungAt: number;
+    shownOnProfile: boolean;
   } | null;
 };
 
@@ -30713,6 +30714,7 @@ export const GetMyContributionStandingDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'rung' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'rungFloor' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'nextRungAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'shownOnProfile' } },
               ],
             },
           },

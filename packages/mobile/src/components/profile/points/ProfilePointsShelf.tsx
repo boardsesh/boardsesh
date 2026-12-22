@@ -17,9 +17,8 @@
 // that answers before the settings waits for them only until that first answer
 // or failure; a later refetch never hides a drawn row again. A failed or
 // offline read draws the caption this phone kept, public when none was. A
-// public account's shelf says "Shown on your profile" only with
-// `visibleToOthers`, which the Profile passes once other climbers' profiles
-// read your rung.
+// public account's shelf says "Shown on your profile" when the standing says
+// other climbers' profiles show your rung (`shownOnProfile`).
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import { selectEffectiveOffline, useConnectivityField } from '../../../lib/connectivity/use-connectivity';
@@ -38,14 +37,9 @@ import { ProfilePointsShelfView } from './ProfilePointsShelfView';
 export type ProfilePointsShelfProps = {
   /** The signed-in climber: this shelf reads your own standing. */
   userId: string;
-  /** Visitors can see your rung. Off until the public rung read ships. */
-  visibleToOthers?: boolean;
 };
 
-export const ProfilePointsShelf = memo(function ProfilePointsShelf({
-  userId,
-  visibleToOthers = false,
-}: ProfilePointsShelfProps) {
+export const ProfilePointsShelf = memo(function ProfilePointsShelf({ userId }: ProfilePointsShelfProps) {
   const router = useScopedRouter();
   const { data: standing, status, fetchStatus, failureCount } = useContributionStanding(userId);
   const effectiveOffline = useConnectivityField(selectEffectiveOffline);
@@ -104,7 +98,6 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
       standing={heldForPrivacy ? undefined : standing}
       loading={loading}
       isPrivate={isPrivate}
-      visibleToOthers={visibleToOthers}
       onOpen={openPoints}
     />
   );

@@ -84,7 +84,7 @@ type Documents = {
   '\n  query GetMyConnectedApps {\n    myConnectedApps {\n      apps {\n        connectionId\n        name\n        publisherName\n        scopes\n        connectedAt\n        lastUsedAt\n        suspended\n      }\n      partnerAppsEnabled\n    }\n  }\n': typeof types.GetMyConnectedAppsDocument;
   '\n  query GetPartnerAppsEnabled {\n    partnerAppsEnabled\n  }\n': typeof types.GetPartnerAppsEnabledDocument;
   '\n  mutation DisconnectApp($connectionId: ID!) {\n    disconnectApp(connectionId: $connectionId)\n  }\n': typeof types.DisconnectAppDocument;
-  '\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n    }\n  }\n': typeof types.GetMyContributionStandingDocument;
+  '\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n      shownOnProfile\n    }\n  }\n': typeof types.GetMyContributionStandingDocument;
   '\n  query GetMyContributionHistory($first: Int, $after: String) {\n    myContributionHistory(first: $first, after: $after) {\n      groups {\n        period\n        periodKind\n        kind\n        climb {\n          uuid\n          boardType\n          name\n          frames\n          layoutId\n        }\n        unreadableClimb\n        boardType\n        angle\n        count\n        points\n        revoked\n        revokeReason\n      }\n      cursor\n      hasMore\n    }\n  }\n': typeof types.GetMyContributionHistoryDocument;
   '\n  mutation CreateSession($input: CreateSessionInput!) {\n    createSession(input: $input) {\n      id\n      name\n      boardPath\n      goal\n      isPublic\n      isPermanent\n      color\n      startedAt\n    }\n  }\n': typeof types.CreateSessionDocument;
   '\n  query Favorites($boardName: String!, $climbUuids: [String!]!, $angle: Int!) {\n    favorites(boardName: $boardName, climbUuids: $climbUuids, angle: $angle)\n  }\n': typeof types.FavoritesDocument;
@@ -417,7 +417,7 @@ const documents: Documents = {
   '\n  query GetPartnerAppsEnabled {\n    partnerAppsEnabled\n  }\n': types.GetPartnerAppsEnabledDocument,
   '\n  mutation DisconnectApp($connectionId: ID!) {\n    disconnectApp(connectionId: $connectionId)\n  }\n':
     types.DisconnectAppDocument,
-  '\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n    }\n  }\n':
+  '\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n      shownOnProfile\n    }\n  }\n':
     types.GetMyContributionStandingDocument,
   '\n  query GetMyContributionHistory($first: Int, $after: String) {\n    myContributionHistory(first: $first, after: $after) {\n      groups {\n        period\n        periodKind\n        kind\n        climb {\n          uuid\n          boardType\n          name\n          frames\n          layoutId\n        }\n        unreadableClimb\n        boardType\n        angle\n        count\n        points\n        revoked\n        revokeReason\n      }\n      cursor\n      hasMore\n    }\n  }\n':
     types.GetMyContributionHistoryDocument,
@@ -1237,8 +1237,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n    }\n  }\n',
-): (typeof documents)['\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n    }\n  }\n'];
+  source: '\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n      shownOnProfile\n    }\n  }\n',
+): (typeof documents)['\n  query GetMyContributionStanding {\n    myContributionStanding {\n      lifetimePoints\n      climbingPoints\n      settingPoints\n      helpPoints\n      communityPoints\n      pointsThisMonth\n      rung\n      rungFloor\n      nextRungAt\n      shownOnProfile\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

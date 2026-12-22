@@ -266,9 +266,9 @@ The app shows the standing in two places: the "Your points" row in the avatar
 drawer, and the Points section of your own Profile (section id `points`,
 after Logbook by default, left out of Edit sections while the standing is
 null). Both open the Your points screen. On a private account the section's
-caption reads "Only you see this". A public account's section has no caption
-until the app reads `shownOnProfile` (below) and passes `visibleToOthers`; the
-caption then reads "Shown on your profile".
+caption reads "Only you see this". A public account's section reads "Shown on
+your profile" when the standing's `shownOnProfile` (below) is true, and has no
+caption otherwise.
 
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
