@@ -164,6 +164,38 @@ export function hasPlaceableAddress(address: string | null | undefined): boolean
   return /\p{Nd}/u.test(visible);
 }
 
+/**
+ * A person listed it, does not run it as a gym and gave no address that
+ * places it, so it may be their home: its pin never leaves at better than
+ * {@link HOME_WALL_COORDINATE_DECIMALS} dp (about a kilometre), whatever its
+ * boards. A staff-run or system listing wants to be found and keeps its exact
+ * pin. The snapshot encoder's rule, and the app's for gyms read from elsewhere.
+ */
+export function hasRoundedPin(gym: {
+  personListed: boolean;
+  runByGym: boolean;
+  address: string | null | undefined;
+}): boolean {
+  return gym.personListed && !gym.runByGym && !hasPlaceableAddress(gym.address);
+}
+
+/**
+ * {@link hasRoundedPin} on a listing state (`UNCLAIMED`, `CLIMBER_LISTED`,
+ * `RUN_BY_GYM`). A missing or unknown state reads as a person's listing:
+ * rounding a pin that didn't need it costs a kilometre, the other way costs
+ * someone's address.
+ */
+export function listingHasRoundedPin(
+  listingState: string | null | undefined,
+  address: string | null | undefined,
+): boolean {
+  return hasRoundedPin({
+    personListed: listingState !== 'UNCLAIMED',
+    runByGym: listingState === 'RUN_BY_GYM',
+    address,
+  });
+}
+
 /** The last two comma-separated parts of an address, at most 40 characters. */
 export function localityFromAddress(address: string | null | undefined): string | null {
   const parts = (address ?? '')

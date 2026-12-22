@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { decodeGymSnapshot, mergeOwnGyms, type DecodedGymSnapshot } from '@boardsesh/gym-finder';
+import { decodeGymSnapshot, mergeOwnGyms, type DecodedGymSnapshot, type OwnGym } from '@boardsesh/gym-finder';
 import { useAuth } from '../../providers/auth-provider';
 import { useMyGyms } from '../graphql/hooks';
 import { fetchGymSnapshot, GymSnapshotHttpError } from './fetch-gym-snapshot';
@@ -79,6 +79,8 @@ export type GymSnapshotState = {
   refreshFailed: boolean;
   /** When the copy showing was last confirmed current, ms since the epoch; 0 without one. */
   updatedAt: number;
+  /** Your own gyms (signed in), for the `searchGyms` fallback to merge as the snapshot does. */
+  ownGyms: readonly OwnGym[] | undefined;
   retry: () => void;
 };
 
@@ -124,8 +126,18 @@ export function useGymSnapshot(): GymSnapshotState {
       isRefreshing: snapshot !== null && query.isFetching,
       refreshFailed: snapshot !== null && query.isRefetchError,
       updatedAt: snapshot ? query.dataUpdatedAt : 0,
+      ownGyms,
       retry: () => void refetch(),
     }),
-    [snapshot, query.isError, query.fetchStatus, query.isFetching, query.isRefetchError, query.dataUpdatedAt, refetch],
+    [
+      snapshot,
+      query.isError,
+      query.fetchStatus,
+      query.isFetching,
+      query.isRefetchError,
+      query.dataUpdatedAt,
+      ownGyms,
+      refetch,
+    ],
   );
 }
