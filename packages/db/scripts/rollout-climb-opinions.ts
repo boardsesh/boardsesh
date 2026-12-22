@@ -19,15 +19,19 @@ async function main() {
 
   // A lost connection can hide the server timeout from this dedicated process.
   // Refresh on query dispatch without retaining SQL or parameters.
-  const watchdog = setTimeout(() => {
-    console.error('No database progress for 90 seconds. Check deployment health before resuming.');
-    process.exit(1);
-  }, 90_000).unref();
+  let watchdog: ReturnType<typeof setTimeout> | undefined;
+  const resetWatchdog = () => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      console.error('No database progress for 90 seconds. Check deployment health before resuming.');
+      process.exit(1);
+    }, 90_000);
+  };
   const client = postgres(url, {
     ...scriptDatabaseConnectionOptions(url),
     prepare: false,
     onnotice: () => {},
-    debug: () => watchdog.refresh(),
+    debug: resetWatchdog,
     connection: {
       application_name: 'climb-opinion-rollout',
       lock_timeout: 1_000,
@@ -37,6 +41,7 @@ async function main() {
     },
   });
   try {
+    resetWatchdog();
     const [target] = await client`
       SELECT current_database() = 'railway' AND session_user = 'boardsesh_runtime'
         AND current_user = session_user AND NOT pg_is_in_recovery()
