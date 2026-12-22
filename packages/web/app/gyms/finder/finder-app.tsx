@@ -27,6 +27,7 @@ import { FinderMessageView, FinderRows, type FinderActionHandlers } from './find
 import FinderMap, { type FinderMapHandle, type FinderMapLabels } from './finder-map';
 import FinderPlaceCard from './finder-place-card';
 import { FinderSearchField, FinderSuggestions } from './finder-search';
+import { useEnterWait } from './use-enter-wait';
 import { useFinderCamera } from './use-finder-camera';
 import { useFinderList } from './use-finder-list';
 import { useGymCard } from './use-gym-card';
@@ -169,19 +170,24 @@ export default function FinderApp({
     [camera, changeQuery],
   );
 
-  const onEnter = () => {
-    const action = enterAction(list.suggestions, liveQuery, { placesStatus, online });
-    if (action.kind === 'open') {
-      if (action.suggestion.kind === 'gym') {
-        changeQuery('');
-        openGym(action.suggestion.gym, { move: true });
-      } else {
-        pickPlace(action.suggestion.place);
+  const onEnter = useEnterWait({
+    query: liveQuery,
+    placesStatus,
+    run: (status) => {
+      const action = enterAction(list.suggestions, liveQuery, { placesStatus: status, online });
+      if (action.kind === 'open') {
+        if (action.suggestion.kind === 'gym') {
+          changeQuery('');
+          openGym(action.suggestion.gym, { move: true });
+        } else {
+          pickPlace(action.suggestion.place);
+        }
+      } else if (action.kind === 'postcode') {
+        setPostcodeHint(true);
       }
-    } else if (action.kind === 'postcode') {
-      setPostcodeHint(true);
-    }
-  };
+      return action;
+    },
+  });
 
   const onClusterSelect = useCallback(
     (cluster: ClusterMarker<FinderGym>) => {

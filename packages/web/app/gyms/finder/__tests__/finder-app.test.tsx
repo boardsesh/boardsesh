@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import type { DecodedGymSnapshot } from '@boardsesh/gym-finder';
+import type { DecodedGymSnapshot, PlacesStatus } from '@boardsesh/gym-finder';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import type { MapView } from '../finder-map';
 import { finderGym } from './finder-fixtures';
@@ -14,6 +14,8 @@ const SNAPSHOT: DecodedGymSnapshot = {
   bySlug: new Map([NEAR, FAR].map((gym) => [gym.slug, gym])),
   dropped: { rows: 0, boards: 0 },
 };
+/** The town lookup for whatever is typed: answered (`ready`) unless a test holds it. */
+const towns: { status: PlacesStatus } = { status: 'ready' };
 const LONDON_VIEW: MapView = {
   center: { lat: 51.51, lng: -0.12 },
   zoom: 11,
@@ -34,7 +36,7 @@ vi.mock('../use-gym-snapshot', () => ({
   useOnline: () => true,
 }));
 vi.mock('../use-place-search', () => ({
-  usePlaceSearch: (query: string) => ({ places: [], status: query.trim() ? 'ready' : 'idle' }),
+  usePlaceSearch: (query: string) => ({ places: [], status: query.trim() ? towns.status : 'idle' }),
 }));
 vi.mock('../use-gym-card', () => ({
   useGymCard: () => ({ detail: null, boards: null, boardsStatus: 'loading' }),
@@ -63,23 +65,32 @@ vi.stubGlobal(
 );
 
 const { default: FinderApp } = await import('../finder-app');
+const { ENTER_WAIT_MS } = await import('../use-enter-wait');
+
+const app = () => (
+  <FinderApp
+    facet="all"
+    locale="en-US"
+    viewerState="signed-out"
+    searchedPlace={null}
+    serverQuery=""
+    title="Climbing gyms"
+    lead={null}
+    chips={null}
+  >
+    {null}
+  </FinderApp>
+);
 
 function renderApp() {
-  render(
-    <FinderApp
-      facet="all"
-      locale="en-US"
-      viewerState="signed-out"
-      searchedPlace={null}
-      serverQuery=""
-      title="Climbing gyms"
-      lead={null}
-      chips={null}
-    >
-      {null}
-    </FinderApp>,
-  );
+  render(app());
   return screen.getByRole('searchbox', { name: 'Search gyms or towns' });
+}
+
+/** The town lookup answers: the app renders again with its new status. */
+function townsAnswer(status: PlacesStatus, rerender: (ui: React.ReactElement) => void) {
+  towns.status = status;
+  rerender(app());
 }
 
 const cardFor = (name: string) => screen.queryByRole('heading', { level: 2, name });
@@ -92,6 +103,8 @@ function openWithEnter(field: HTMLElement, query: string) {
 
 afterEach(() => {
   cleanup();
+  towns.status = 'ready';
+  vi.useRealTimers();
 });
 
 describe('FinderApp search over an open card', () => {
@@ -119,5 +132,61 @@ describe('FinderApp search over an open card', () => {
     fireEvent.focus(field);
 
     expect(cardFor('Near Wall')).toBeNull();
+  });
+});
+
+describe('FinderApp Enter before the towns arrive', () => {
+  function enterWhileTownsLoad(query: string) {
+    towns.status = 'loading';
+    const view = render(app());
+    const field = screen.getByRole('searchbox', { name: 'Search gyms or towns' });
+    openWithEnter(field, query);
+    expect(cardFor('Far Wall')).toBeNull();
+    return { field, rerender: view.rerender };
+  }
+
+  it('opens row 1 once the towns arrive', () => {
+    const { rerender } = enterWhileTownsLoad('far');
+
+    townsAnswer('ready', rerender);
+
+    expect(cardFor('Far Wall')).not.toBeNull();
+  });
+
+  it('opens row 1 when the town lookup fails', () => {
+    const { rerender } = enterWhileTownsLoad('far');
+
+    townsAnswer('error', rerender);
+
+    expect(cardFor('Far Wall')).not.toBeNull();
+  });
+
+  it('acts on the rows as they stand when the towns take too long', () => {
+    vi.useFakeTimers();
+    enterWhileTownsLoad('far');
+
+    act(() => {
+      vi.advanceTimersByTime(ENTER_WAIT_MS - 100);
+    });
+    expect(cardFor('Far Wall')).toBeNull();
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+
+    expect(cardFor('Far Wall')).not.toBeNull();
+  });
+
+  it('drops the waiting Enter when the query changes, even back to the same text', () => {
+    vi.useFakeTimers();
+    const { field, rerender } = enterWhileTownsLoad('far');
+
+    fireEvent.change(field, { target: { value: 'fa' } });
+    fireEvent.change(field, { target: { value: 'far' } });
+    townsAnswer('ready', rerender);
+    act(() => {
+      vi.advanceTimersByTime(ENTER_WAIT_MS * 2);
+    });
+
+    expect(cardFor('Far Wall')).toBeNull();
   });
 });
