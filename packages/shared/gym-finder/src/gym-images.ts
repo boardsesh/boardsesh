@@ -46,11 +46,11 @@ export function resolveGymPhotoDisplayUrl(imageUrl: string | null, backendHttpBa
 export const GYM_LOGO_PATH_PREFIX = '/static/gym-logos/';
 
 /**
- * One file name under {@link GYM_LOGO_PATH_PREFIX}, optionally versioned. No
- * slash, so nothing climbs out of the folder, and no `%`, so nothing is
- * smuggled in encoded. Both forms the upload has written match.
+ * What may follow {@link GYM_LOGO_PATH_PREFIX}: one file name, optionally
+ * versioned. No slash, so nothing climbs out of the folder, and no `%`, so
+ * nothing is smuggled in encoded. Both forms the upload has written match.
  */
-const GYM_LOGO_PATH = /^\/static\/gym-logos\/[A-Za-z0-9][\w.-]{0,199}(?:\?v=[\w-]{1,64})?$/;
+const GYM_LOGO_FILE_NAME = /^[A-Za-z0-9][\w.-]{0,199}(?:\?v=[\w-]{1,64})?$/;
 
 /**
  * The stored logo when it is a file this backend serves, else null. The gym
@@ -61,7 +61,11 @@ const GYM_LOGO_PATH = /^\/static\/gym-logos\/[A-Za-z0-9][\w.-]{0,199}(?:\?v=[\w-
  * again on read.
  */
 export function gymLogoPath(stored: unknown): string | null {
-  return typeof stored === 'string' && GYM_LOGO_PATH.test(stored) ? stored : null;
+  const isServedLogo =
+    typeof stored === 'string' &&
+    stored.startsWith(GYM_LOGO_PATH_PREFIX) &&
+    GYM_LOGO_FILE_NAME.test(stored.slice(GYM_LOGO_PATH_PREFIX.length));
+  return isServedLogo ? stored : null;
 }
 
 /**

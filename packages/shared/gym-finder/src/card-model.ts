@@ -22,7 +22,7 @@ import { formatBoardLine, formatBoardLines, pinFamily, pinLetters, type BoardLin
 import { GYM_FINDER_COPY, copy, distanceCopy, type CopyRef, type CopySegment } from './copy-keys';
 import { formatDistance, haversineMeters, type DistanceUnits, type LatLng } from './distance';
 import { usableFixedAngle, type FinderBoard, type FinderGym } from './finder-gym';
-import { finderLogoUrl } from './gym-images';
+import { finderLogoUrl, gymLogoPath } from './gym-images';
 import type { BoardSetupSource, BoardSetupSourceCode } from './snapshot-types';
 
 export * from './board-lines';
@@ -109,6 +109,12 @@ export interface GymCardDetail {
   listingState?: GymListingState | null;
   website?: string | null;
   canClaim?: boolean | null;
+  /**
+   * The gym's logo as stored, newer than the snapshot's: a replaced logo's old
+   * file is deleted, so the snapshot path can 404 until the snapshot refreshes.
+   * Null clears it; missing keeps the snapshot's.
+   */
+  logoUrl?: string | null;
 }
 
 /** The card's board list: fetched, still loading, or out of reach (falls back to the snapshot's boards). */
@@ -243,10 +249,11 @@ export function deriveGymCardModel({ gym, context, detail, boards, boardsStatus 
         provenance: provenance(board),
       }));
   const listingState = detail?.listingState ?? (gym.runByGym ? 'RUN_BY_GYM' : null);
+  const logoPath = detail?.logoUrl !== undefined ? gymLogoPath(detail.logoUrl) : gym.logoPath;
   return {
     key: gym.slug,
     name: gym.name,
-    logoUrl: finderLogoUrl(gym.logoPath, context.backendOrigin),
+    logoUrl: finderLogoUrl(logoPath, context.backendOrigin),
     letters: pinLetters(gym.boardTypes),
     family: pinFamily(gym.boardTypes),
     subtitle: [...(distance.copy ? [distance.copy] : []), ...(gym.locality ? [{ text: gym.locality }] : [])],

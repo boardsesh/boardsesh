@@ -94,6 +94,16 @@ describe('row and card logoUrl', () => {
     expect(deriveGymCardModel({ gym: withLogo, context, boardsStatus: 'loading' }).logoUrl).toBe(`${BACKEND}${LOGO}`);
   });
 
+  it.each<[string, { logoUrl?: string | null } | null, string | null]>([
+    ['takes a logo the gym read has replaced', { logoUrl: NEW_LOGO }, `${BACKEND}${NEW_LOGO}`],
+    ['clears a logo the gym read has removed', { logoUrl: null }, null],
+    ['drops an external logo from the gym read', { logoUrl: 'https://cdn.example.com/logo.png' }, null],
+    ['keeps the snapshot logo when the gym read has no logo field', {}, `${BACKEND}${LOGO}`],
+    ['keeps the snapshot logo before the gym read arrives', null, `${BACKEND}${LOGO}`],
+  ])('card %s', (_label, detail, expected) => {
+    expect(deriveGymCardModel({ gym: withLogo, context, detail, boardsStatus: 'loading' }).logoUrl).toBe(expected);
+  });
+
   it('keeps the board letters as the fallback beside the logo', () => {
     expect(deriveGymRowModel(withLogo, context)).toMatchObject({ letters: 'K', family: 'kilter' });
   });
