@@ -2082,14 +2082,9 @@ export type ReplayDefaultResponse = {
 };
 
 /**
- * Queries replay answers with a fixed body when the recorded set holds NO
- * fixture for them.
- *
- * A new query on a screen the capture visits is a replay miss on every run
- * until the set is re-recorded, and a re-record is an operational task against
- * PROD (see docs/qa/mobile-screenshot-fixtures.md). For a query whose honest
- * answer for the screenshots account never depends on what was recorded, that
- * cost buys nothing, so its answer is declared here instead.
+ * Fixed replies for queries missing from the recording. These avoid a new
+ * production capture for answers independent of the recorded data.
+ * See docs/qa/mobile-screenshot-fixtures.md for the recording rules.
  *
  * Only add a query when BOTH of these hold:
  *  - the answer is the same for the recording account on every screen (a
@@ -2158,6 +2153,10 @@ export const REPLAY_DEFAULT_RESPONSES: Readonly<Record<string, ReplayDefaultResp
   GetUserPublicPlaylists: {
     response: { data: { userPublicPlaylists: { playlists: [], totalCount: 0, hasMore: false } } },
     reason: 'the profile Playlists shelf is newer than the recorded set and hides when empty',
+  },
+  GetGymPicks: {
+    response: { data: { gymPicks: [] } },
+    reason: 'the recorded gyms predate staff picks and Climbs hides the New here? shelf when empty',
   },
   GetNewBenchmarksForMe: {
     response: { data: { newBenchmarksForMe: [] } },
