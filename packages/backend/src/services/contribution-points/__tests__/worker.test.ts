@@ -8,11 +8,13 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { eq, inArray, sql } from 'drizzle-orm';
+import postgres from 'postgres';
 import {
   boardBetaLinks,
   contributionDirty,
   contributionState,
   contributionTickFacts,
+  logbookChangeWatermark,
   users,
 } from '@boardsesh/db/schema';
 import {
@@ -36,7 +38,8 @@ vi.mock('../../../graphql/resolvers/sessions/debounced-stats-publisher', () => (
 vi.mock('../../../graphql/resolvers/board-presence/stats', () => ({ queueBoardStatsPublish: vi.fn() }));
 
 import { db } from '../../../db/client';
-import { setupWorkerDatabase } from '../../../__tests__/worker-db';
+import { getWorkerDatabaseUrl, setupWorkerDatabase } from '../../../__tests__/worker-db';
+import { waitForLogbookFeedHorizon } from '../../../__tests__/logbook-feed-horizon';
 import { tickMutations } from '../../../graphql/resolvers/ticks/mutations';
 import {
   ALL_USERS,
@@ -58,6 +61,7 @@ import {
   settleAndRun,
   totalsByUser,
 } from './fixtures';
+import { runContributionPage } from '../tail';
 
 beforeAll(async () => {
   await setupWorkerDatabase();
@@ -73,6 +77,24 @@ afterAll(async () => {
   await resetLedger();
   await db.delete(users).where(inArray(users.id, ALL_USERS));
 });
+
+/** Wait until a session in this database waits on a row lock: the page blocked on the cursor row. */
+async function waitForLockWaiter(): Promise<void> {
+  const deadline = Date.now() + 4_000;
+  for (;;) {
+    const [{ waiting }] = (await db.execute(sql`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock' AND query ILIKE '%contribution_state%'
+    `)) as unknown as Array<{ waiting: number }>;
+    if (waiting > 0) {
+      return;
+    }
+    if (Date.now() > deadline) {
+      throw new Error('The contribution page never waited on the cursor row');
+    }
+    await new Promise((settle) => setTimeout(settle, 20));
+  }
+}
 
 /** The sender's rows for three first sends and a grade opinion on the third climb. */
 function senderRowCount(weeks: readonly string[], ratingRows: number) {
@@ -253,6 +275,37 @@ describe('contribution points worker', () => {
     expect(summary.changes).toBe(0);
     const [state] = await db.select().from(contributionState);
     expect(state.rebuildCursor).toBe('requested');
+  });
+
+  it('asks for a full rebuild when the 90-day prune deletes changes between its feed check and its change read', async () => {
+    await sendFirstTwoSetters();
+    await settleAndRun();
+    const tickUuid = await saveThirdSetterSend(null);
+    await waitForLogbookFeedHorizon();
+    const holder = postgres(getWorkerDatabaseUrl(), { max: 1, onnotice: () => {} });
+    try {
+      let page: ReturnType<typeof runContributionPage> | undefined;
+      await holder.begin(async (transaction) => {
+        // Hold the cursor row so the page stops after its feed check, before its change read.
+        await transaction`SELECT id FROM contribution_state WHERE id = 1 FOR UPDATE`;
+        page = runContributionPage(db);
+        await waitForLockWaiter();
+        // What one prune batch commits: the third send's change rows, and the watermark raised over them.
+        await transaction`
+          WITH deleted AS (DELETE FROM logbook_changes WHERE tick_uuid = ${tickUuid} RETURNING txid, seq)
+          UPDATE logbook_change_watermark SET pruned_through_txid = last.txid, pruned_through_seq = last.seq
+          FROM (SELECT txid, seq FROM deleted ORDER BY txid DESC, seq DESC LIMIT 1) last`;
+      });
+      const summary = await page;
+
+      expect(summary?.rebuildRequested).toBe(true);
+      expect(summary?.changes).toBe(0);
+      const [state] = await db.select().from(contributionState);
+      expect(state.rebuildCursor).toBe('requested');
+    } finally {
+      await holder.end({ timeout: 2 });
+      await db.update(logbookChangeWatermark).set({ prunedThroughTxid: '0', prunedThroughSeq: 0n });
+    }
   });
 
   it('keeps the facts current but writes no ledger rows while a rebuild is pending', async () => {

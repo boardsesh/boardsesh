@@ -33,9 +33,12 @@
  * READ COMMITTED, not the walker's REPEATABLE READ: rows below the horizon are
  * committed and stay visible to every later statement, and the outbox delete
  * must see a key a writer bumped mid-page (`seq` moved), which would be a
- * serialization failure under REPEATABLE READ. The worker is the only writer
- * of every table it changes but the outbox, and `contribution_state` is
- * locked for the page, so a second worker waits instead of writing beside it.
+ * serialization failure under REPEATABLE READ. The one exception is the
+ * prune, which can delete rows between the feed check and the change read, so
+ * the watermark is checked again after the read (`readChanges`). The worker
+ * is the only writer of every table it changes but the outbox, and
+ * `contribution_state` is locked for the page, so a second worker waits
+ * instead of writing beside it.
  */
 import { and, asc, eq, like, notLike, or, sql, type SQL } from 'drizzle-orm';
 import { contributionDirty, contributionState, logbookChanges } from '@boardsesh/db/schema';
@@ -47,6 +50,7 @@ import {
   readLogbookFeedState,
   type FeedTransaction,
   type LogbookFeedPosition,
+  type LogbookFeedState,
 } from '../logbook-feed';
 import { applyLedgerPlan, type AppliedCounts } from './apply';
 import { anonymiseClosedAccounts, removeClosedAccountFacts, splitClosedAccountKeys } from './closed-accounts';
@@ -88,12 +92,42 @@ export type ContributionPageResult = AppliedCounts & {
 
 type CursorRead = {
   position: LogbookFeedPosition;
+  generation: string;
   horizon: string;
   restarted: boolean;
   rebuildPending: boolean;
 };
 
 const NOTHING_APPLIED: AppliedCounts = { inserted: 0, revoked: 0, superseded: 0, restored: 0 };
+
+/** A cursor the feed can no longer serve in full: another generation, or behind the prune. */
+function feedGapBehind(cursor: { feedGeneration: string } & LogbookFeedPosition, feed: LogbookFeedState): boolean {
+  return (
+    cursor.feedGeneration !== feed.generation ||
+    positionIsBefore({ txid: cursor.txid, seq: cursor.seq }, feed.prunedThrough)
+  );
+}
+
+/** Restart the cursor at the horizon and ask for a full rebuild. */
+async function requestRebuild(transaction: FeedTransaction, feed: LogbookFeedState): Promise<CursorRead> {
+  await transaction
+    .update(contributionState)
+    .set({
+      feedGeneration: feed.generation,
+      txid: feed.horizon,
+      seq: '0',
+      rebuildCursor: CONTRIBUTION_REBUILD_REQUESTED,
+      updatedAt: sql`now()`,
+    })
+    .where(eq(contributionState.id, 1));
+  return {
+    position: { txid: feed.horizon, seq: '0' },
+    generation: feed.generation,
+    horizon: feed.horizon,
+    restarted: true,
+    rebuildPending: true,
+  };
+}
 
 /** Lock the cursor row (creating it on the first run) and decide where this page starts. */
 async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
@@ -104,25 +138,12 @@ async function readCursor(transaction: FeedTransaction): Promise<CursorRead> {
     .onConflictDoNothing()
     .returning({ id: contributionState.id });
   const [cursor] = await transaction.select().from(contributionState).where(eq(contributionState.id, 1)).for('update');
-  const stale =
-    initialized.length > 0 ||
-    cursor.feedGeneration !== feed.generation ||
-    positionIsBefore({ txid: cursor.txid, seq: cursor.seq }, feed.prunedThrough);
-  if (stale) {
-    await transaction
-      .update(contributionState)
-      .set({
-        feedGeneration: feed.generation,
-        txid: feed.horizon,
-        seq: '0',
-        rebuildCursor: CONTRIBUTION_REBUILD_REQUESTED,
-        updatedAt: sql`now()`,
-      })
-      .where(eq(contributionState.id, 1));
-    return { position: { txid: feed.horizon, seq: '0' }, horizon: feed.horizon, restarted: true, rebuildPending: true };
+  if (initialized.length > 0 || feedGapBehind(cursor, feed)) {
+    return requestRebuild(transaction, feed);
   }
   return {
     position: { txid: cursor.txid, seq: cursor.seq },
+    generation: cursor.feedGeneration,
     horizon: feed.horizon,
     restarted: false,
     rebuildPending: cursor.rebuildCursor !== null,
@@ -145,6 +166,27 @@ async function readChangePage(transaction: FeedTransaction, cursor: CursorRead) 
     )
     .orderBy(asc(logbookChanges.txid), asc(logbookChanges.seq))
     .limit(CONTRIBUTION_CHANGE_PAGE_SIZE);
+}
+
+/**
+ * The cursor and its page of changes, with no change missing. Each READ
+ * COMMITTED statement takes its own snapshot, so a prune batch that commits
+ * after `readCursor` checked the watermark can delete rows past the cursor
+ * before the change read runs. A batch raises the watermark in the transaction
+ * that deletes, so a watermark read after the change read sees every delete
+ * the change read missed; if the cursor is now behind it, the page is a gap.
+ */
+async function readChanges(transaction: FeedTransaction) {
+  const cursor = await readCursor(transaction);
+  const changes = await readChangePage(transaction, cursor);
+  if (cursor.restarted) {
+    return { cursor, changes };
+  }
+  const feed = await readLogbookFeedState(transaction);
+  if (!feedGapBehind({ feedGeneration: cursor.generation, ...cursor.position }, feed)) {
+    return { cursor, changes };
+  }
+  return { cursor: await requestRebuild(transaction, feed), changes: [] };
 }
 
 /** `canon:` and `climb_state:` keys, read on their own so a backlog of them never fills a page. */
@@ -297,8 +339,7 @@ export async function runContributionPage(
     await transaction.execute(
       sql`select set_config('statement_timeout', '60s', true), set_config('lock_timeout', '5s', true), set_config('idle_in_transaction_session_timeout', '60s', true)`,
     );
-    const cursor = await readCursor(transaction);
-    const changes = await readChangePage(transaction, cursor);
+    const { cursor, changes } = await readChanges(transaction);
     const dirty = await readDirtyPage(transaction, pageSizes.pagedKeys);
     const outbox = sortOutbox(dirty, pageSizes.pagedKeys);
     if (outbox.leftKeys.length > 0) {
