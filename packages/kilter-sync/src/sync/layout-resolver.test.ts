@@ -76,6 +76,15 @@ void describe('buildLayoutResolver', () => {
     expect(resolver.resolve('16', 'Tycho')).toBe(6); // would be ambiguous, but persisted wins
   });
 
+  it('rejects an ID reused for a different product, including after caching', async () => {
+    const resolver = await buildLayoutResolver(
+      mockDb({ layouts: LAYOUTS, products: PRODUCTS, aliases: [{ layoutUuid: '27', layoutId: 1 }] }),
+    );
+    expect(() => resolver.resolve('27', 'Kilter Board Homewall')).toThrow(/product changed/);
+    expect(resolver.resolve('27', 'Kilter Board Original')).toBe(1);
+    expect(() => resolver.resolve('27', 'UP Board')).toThrow(/product changed/);
+  });
+
   it('accumulates new aliases for persistence', async () => {
     const resolver = await buildLayoutResolver(mockDb({ layouts: LAYOUTS, products: PRODUCTS, aliases: [] }));
     resolver.resolve('27', 'Kilter Board Original');

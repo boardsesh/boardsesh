@@ -160,6 +160,43 @@ describe('streamKilterPowerSync', () => {
     ).resolves.toBeUndefined();
   });
 
+  it.each([
+    { checkpoint_complete: null },
+    { data: { data: 'truncated' } },
+    { data: { data: [null] } },
+    { data: { data: [{ op: 'PUT', object_type: 'walls', object_id: 'wall' }] } },
+    { data: { data: [{ op: 'REMOVE', object_type: 'gyms' }] } },
+    { data: { data: [{ op: 'UNKNOWN' }] } },
+  ])('rejects malformed reference envelopes before accepting completion ($data)', async (envelope) => {
+    mockFetch(ndjsonResponse([JSON.stringify(envelope) + '\n', '{"checkpoint_complete":{}}\n']));
+    await expect(
+      streamKilterPowerSync({
+        accessToken: 'tok',
+        streams: ['accessible_layouts'],
+        onOp: vi.fn(),
+        requireCheckpointComplete: true,
+      }),
+    ).rejects.toMatchObject({ code: 'powersync' });
+  });
+
+  it('accepts reference rows and skips checksum-only moves', async () => {
+    const wall = { op: 'PUT', object_type: 'walls', object_id: 'wall', data: { wall_uuid: 'wall' } };
+    const batch = { data: { data: [{ op: 'MOVE' }, wall] } };
+    const lines = [{ checkpoint: {} }, batch, { checkpoint_diff: {} }, { checkpoint_complete: {} }];
+    mockFetch(ndjsonResponse(lines.map((line) => JSON.stringify(line) + '\n')));
+    const onOp = vi.fn();
+    const onReferenceLine = vi.fn();
+    await streamKilterPowerSync({
+      accessToken: 'tok',
+      streams: ['accessible_layouts'],
+      onOp,
+      onReferenceLine,
+      requireCheckpointComplete: true,
+    });
+    expect(onOp).toHaveBeenCalledExactlyOnceWith(wall);
+    expect(onReferenceLine.mock.calls.map(([line]) => line)).toEqual(lines);
+  });
+
   it('tolerates token_expires_in keepalive after checkpoint_complete', async () => {
     // Build a stream where checkpoint_complete happens first, then we
     // would-be-receive a keepalive. The function aborts on

@@ -17,11 +17,12 @@
 //     vp test run --reporter=agent packages/kilter-sync/src/sync/skip-noop-writes.integration.test.ts
 
 import { describe, it, expect } from 'vitest';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { rowsFromResult } from '@boardsesh/db/client';
-import { boardClimbs } from '@boardsesh/db/schema';
+import { boardClimbs, kilterWallSources } from '@boardsesh/db/schema';
+import { boardUuidForSource } from '@boardsesh/location-sync';
 
 import { flushKilterLayoutBatch, loadKilterSelfAliasLower } from './catalog-sync';
 import { upsertKilterWallSources, type WallSourceMapping } from './locations-sync';
@@ -298,26 +299,21 @@ describeIntegration('kilter-sync skips no-op writes (real Postgres)', () => {
     });
   }, 30_000);
 
-  it('kilter_wall_sources: an unchanged wall is not rewritten; unlisting and re-listing still work', async (testContext) => {
+  it('kilter_wall_sources: a partial upsert leaves unseen walls alone and can re-list a returning wall', async (testContext) => {
     await inRolledBackTransaction(async (tx) => {
       if (!(await tableExists(tx, 'public.kilter_wall_sources'))) {
         testContext.skip();
         return;
       }
-      const [board] = await queryRows<{ uuid: string }>(tx, sql`SELECT uuid FROM user_boards LIMIT 1`);
-      if (!board) {
-        testContext.skip();
-        return;
-      }
-      const tag = `noop-${Date.now()}`;
+      await tx.execute(sql`CREATE TEMP TABLE kilter_wall_sources (LIKE public.kilter_wall_sources INCLUDING ALL)`);
       const mapping = (suffix: string): WallSourceMapping => ({
-        sourceKey: `kilter:${tag}:${suffix}`,
-        sourceBoardUuid: board.uuid,
-        gymUuid: `${tag}-gym`,
+        sourceKey: `kilter:noop:${suffix}`,
+        sourceBoardUuid: boardUuidForSource(`kilter:noop:${suffix}`),
+        gymUuid: 'noop',
         productLayoutUuid: '27',
-        wallUuid: `${tag}-${suffix}`,
+        wallUuid: suffix,
         layoutId: 1,
-        sizeId: 10,
+        sizeId: 27,
         setIds: '1,20',
       });
       const wallOne = mapping('one');
@@ -342,14 +338,19 @@ describeIntegration('kilter-sync skips no-op writes (real Postgres)', () => {
       expect(await wallState(wallOne.sourceKey)).toEqual(firstOne);
       expect(await wallState(wallTwo.sourceKey)).toEqual(firstTwo);
 
-      // Wall two drops out of the reference: unlisted, wall one untouched.
+      // The mappings alone cannot prove that the provider removed wall two.
       await upsertKilterWallSources(tx, [wallOne]);
-      expect((await wallState(wallTwo.sourceKey)).is_listed).toBe(false);
+      expect(await wallState(wallTwo.sourceKey)).toEqual(firstTwo);
       expect(await wallState(wallOne.sourceKey)).toEqual(firstOne);
 
-      // It comes back: is_listed is part of the change guard, so it re-lists.
-      await upsertKilterWallSources(tx, [wallOne, { ...wallTwo, setIds: '1,20,21' }]);
+      // A returning source re-lists even when its configuration is unchanged.
+      await tx
+        .update(kilterWallSources)
+        .set({ isListed: false })
+        .where(eq(kilterWallSources.sourceKey, wallTwo.sourceKey));
+      await upsertKilterWallSources(tx, [wallOne, wallTwo]);
       expect((await wallState(wallTwo.sourceKey)).is_listed).toBe(true);
+      await upsertKilterWallSources(tx, [wallOne, { ...wallTwo, setIds: '1,20,21' }]);
       const [changed] = await queryRows<{ set_ids: string }>(
         tx,
         sql`SELECT set_ids FROM kilter_wall_sources WHERE source_key = ${wallTwo.sourceKey}`,

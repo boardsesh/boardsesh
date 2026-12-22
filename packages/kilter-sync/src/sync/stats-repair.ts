@@ -324,7 +324,7 @@ async function recomputeMaterializedTotals(db: DrizzleDb): Promise<number> {
 export async function repairKilterCatalogStats(args: KilterStatsRepairArgs): Promise<KilterStatsRepairSummary> {
   const log = args.log ?? (() => {});
   const state: TokenState = { provider: args.tokenProvider, token: await args.tokenProvider() };
-  const { byBoardLayout, layoutsUnmapped, reference } = await loadCatalogLayouts({
+  const { byBoardLayout, layoutsUnmapped } = await loadCatalogLayouts({
     db: args.db,
     accessToken: state.token,
     log,
@@ -366,8 +366,8 @@ export async function repairKilterCatalogStats(args: KilterStatsRepairArgs): Pro
     }
   }
 
-  if (!reference && !args.layoutUuids && statsByCanonicalAngle.size === 0) {
-    throw new KilterApiError('powersync', 'Stored Kilter layouts returned no mapped stats');
+  if (!args.layoutUuids && statsByCanonicalAngle.size === 0) {
+    throw new KilterApiError('powersync', 'Kilter layouts returned no mapped stats');
   }
   // Grips emits empty rows for unclimbed layout angles. Do not create new
   // phantom board_climb_stats rows for them, but retain an empty row when its

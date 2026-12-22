@@ -1,3 +1,4 @@
+import { referenceOperations } from './reference-operations';
 import { KILTER_POWERSYNC_STREAM_URL } from './types';
 import { KilterApiError, responseRetryAfterMs } from './errors';
 
@@ -24,7 +25,13 @@ import { KilterApiError, responseRetryAfterMs } from './errors';
  * pass null) and `parameters` (we pass {}).
  */
 
-export type KilterStream = 'global' | 'global_gyms' | 'global_climbs' | 'user_buckets' | 'circuit_buckets';
+export type KilterStream =
+  | 'global'
+  | 'global_gyms'
+  | 'accessible_layouts'
+  | 'global_climbs'
+  | 'user_buckets'
+  | 'circuit_buckets';
 
 export type PowerSyncOp = {
   op_id: string;
@@ -138,7 +145,7 @@ export type DataEnvelope = {
     after: string;
     has_more: boolean;
     next_after?: string;
-    data: PowerSyncOp[];
+    data: (PowerSyncOp | { op: 'CLEAR' | 'MOVE'; op_id?: string; checksum?: number })[];
   };
 };
 
@@ -164,6 +171,47 @@ export type TokenExpiresInEnvelope = {
 
 export type StreamLine = CheckpointEnvelope | DataEnvelope | CheckpointCompleteEnvelope | TokenExpiresInEnvelope;
 
+function isRecord(input: unknown): input is Record<string, unknown> {
+  return typeof input === 'object' && input !== null && !Array.isArray(input);
+}
+
+// Dropping a damaged batch or row from a reference snapshot would turn a
+// decoding error into evidence that a previously listed wall disappeared.
+function validateReferenceLine(line: unknown): void {
+  const invalid = () => new KilterApiError('powersync', 'Invalid PowerSync reference snapshot');
+  if (!isRecord(line)) {
+    throw invalid();
+  }
+  if ('checkpoint_complete' in line && !isRecord(line.checkpoint_complete)) {
+    throw invalid();
+  }
+  if ('data' in line) {
+    if (!isRecord(line.data) || !Array.isArray(line.data.data)) {
+      throw invalid();
+    }
+    for (const operation of line.data.data) {
+      if (!isRecord(operation)) {
+        throw invalid();
+      }
+      // Compaction can send checksum-only moves and bucket resets.
+      if (operation.op === 'MOVE' || operation.op === 'CLEAR') {
+        continue;
+      }
+      if (
+        (operation.op !== 'PUT' && operation.op !== 'REMOVE') ||
+        typeof operation.object_type !== 'string' ||
+        !operation.object_type ||
+        typeof operation.object_id !== 'string' ||
+        !operation.object_id ||
+        (operation.subkey != null && typeof operation.subkey !== 'string') ||
+        (operation.op === 'PUT' && !isRecord(operation.data))
+      ) {
+        throw invalid();
+      }
+    }
+  }
+}
+
 /**
  * Open a PowerSync stream with the given subscriptions and consume every
  * row. The connection stays open until Kilter completes the snapshot —
@@ -181,11 +229,16 @@ export async function streamKilterPowerSync(args: {
   streams: KilterStream[];
   onOp: (op: PowerSyncOp) => void | Promise<void>;
   onCheckpoint?: (checkpoint: CheckpointEnvelope['checkpoint']) => void;
+  /** Observe reference delivery, including pagination and checkpoint changes. */
+  onReferenceLine?: (line: StreamLine) => void;
   /** A truncated reference snapshot is not evidence that a table was removed. */
   requireCheckpointComplete?: boolean;
   signal?: AbortSignal;
 }): Promise<void> {
   const { accessToken, streams, onOp, onCheckpoint, signal } = args;
+  // Only strict, single-snapshot reference pulls need to fold memberships.
+  // Keep the user logbook path streaming without retaining its operations.
+  const reference = args.requireCheckpointComplete ? referenceOperations() : null;
 
   // Fast-path: a pre-aborted caller signal must short-circuit to the
   // documented "cancelled by caller" error. addEventListener('abort', …)
@@ -299,12 +352,23 @@ export async function streamKilterPowerSync(args: {
         continue;
       }
 
+      if (args.requireCheckpointComplete) {
+        validateReferenceLine(parsed);
+        args.onReferenceLine?.(parsed);
+      }
+
       if ('checkpoint' in parsed && parsed.checkpoint) {
         onCheckpoint?.(parsed.checkpoint);
         continue;
       }
 
       if ('checkpoint_complete' in parsed) {
+        if (reference) {
+          for (const op of reference.resolved()) {
+            signal?.throwIfAborted();
+            await onOp(op);
+          }
+        }
         // Snapshot done. Return to release the connection — the `finally`
         // aborts the fetch, which the server would otherwise hold open
         // for live updates we don't want.
@@ -318,6 +382,10 @@ export async function streamKilterPowerSync(args: {
       }
 
       if ('data' in parsed && parsed.data && Array.isArray(parsed.data.data)) {
+        if (reference) {
+          reference.observe(parsed.data);
+          continue;
+        }
         for (const op of parsed.data.data) {
           if (op.op !== 'PUT' && op.op !== 'REMOVE') {
             continue;

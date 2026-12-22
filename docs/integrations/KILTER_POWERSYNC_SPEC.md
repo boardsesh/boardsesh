@@ -51,7 +51,7 @@ PowerSync sits between a Postgres database and SQLite clients. The shape:
 Key concepts:
 
 - **Sync rules** define named streams and the bucket instances delivered for a subscription. A client requests streams; the server returns bucket identifiers and oplog rows.
-- **Parameters** can come from the auth JWT or from client-supplied stream subscriptions. In this deployment, Boardsesh requests named streams such as `global`, `global_gyms`, `global_climbs`, `user_buckets`, and `circuit_buckets`; the service returns parameterized bucket instances.
+- **Parameters** can come from the auth JWT or from client-supplied stream subscriptions. In this deployment, Boardsesh requests named streams such as `global`, `global_gyms`, `accessible_layouts`, `global_climbs`, `user_buckets`, and `circuit_buckets`; the service returns parameterized bucket instances.
 - **Client schema**: clients register a SQLite schema declaring which tables/columns/indexes they want. The PowerSync SQLite extension creates the tables and maintains them as oplog rows arrive.
 - **CRUD upstream**: the SDK can queue local mutations in `ps_crud` and hand them to an app callback. The packaged client includes REST mutation routes and a `write-checkpoint2.json` string; the precise callback and checkpoint sequence has not been checked with a write request.
 - **Transport**: an authenticated long-poll-style streaming HTTP request (BSON-stream or NDJSON), with WebSocket as an alternative on newer protocol versions. Reconnects with a checkpoint cursor.
@@ -273,7 +273,8 @@ The service distinguishes **stream names** in a request from the parameterized *
 | Requested stream | Observed bucket content | Boardsesh use |
 | --- | --- | --- |
 | `global` | Holds, hold sets, grades, placement types | Reference catalog |
-| `global_gyms` | Gyms, walls, products, layouts | Reference catalog and board mapping |
+| `global_gyms` | Gyms, products | Reference catalog and public gym identities |
+| `accessible_layouts` | Layouts, walls, hold placements | Layout discovery and public wall mapping (December 2026) |
 | `global_climbs` | Beta links, hold placements, mounting holes | Reference catalog; no public `climbs` rows |
 | `user_buckets` | User, homewall, `logs`, ratings, analytics | Per-user import; `logs` covers sends and attempts |
 | `circuit_buckets` | Circuits and circuit climbs | Playlist import; must accompany `user_buckets` |
