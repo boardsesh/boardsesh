@@ -1,28 +1,47 @@
 /**
- * Tells the climber's own map moves from the ones the page makes, so only a
- * pan or zoom by the climber reaches the `#map=` hash. The page's moves are a
- * camera move (a pin, a cluster, the visitor's location) and a resize: a
- * rotation or window resize makes Leaflet's `invalidateSize()` fire `moveend`
- * as if the map had been dragged, and the view it settles on is usually the
- * visitor's own location, which must never be written to the URL.
+ * Tells the climber's own map moves from every other one, so only a pan or a
+ * zoom by the climber reaches the `#map=` hash. A move counts as theirs only
+ * when a gesture of theirs started it; anything else is the page's or
+ * Leaflet's own. Those include a camera move (a pin, a cluster, the visitor's
+ * location), a resize (`invalidateSize()` fires `moveend` as if the map had
+ * been dragged, and Leaflet's window-resize handler does so again 200 ms
+ * later), and the pan back inside `maxBounds` that can follow either. Their
+ * views are usually the visitor's own location, which must never reach the URL.
  *
- * Leaflet fires `moveend` synchronously inside `setView` without animation and
- * inside `invalidateSize`, so those run inside `during`. An animated move
- * (`flyTo`) ends later and is marked with `startAnimated`.
+ * - A drag is theirs from `dragstart` to the `moveend` after its inertia.
+ * - A zoom or keyboard gesture (wheel, double-click, pinch, arrow keys, the
+ *   zoom buttons) owns a `moveend` that follows within `GESTURE_MOVE_MS`;
+ *   one that moved nothing (zoom at its limit) expires.
+ * - A page move overrides both: a synchronous one runs inside `during`, an
+ *   animated one (`flyTo`) is marked with `startAnimated`.
  */
+export const GESTURE_MOVE_MS = 500;
+
 export type MapMoveSource = {
+  /** The climber started dragging the map. */
+  dragStarted: () => void;
+  /** A wheel, double-click, pinch, key or zoom button gesture ended at `now` (ms). */
+  gestured: (now: number) => void;
   /** Run a page move whose `moveend`, if any, fires before it returns. */
   during: (move: () => void) => void;
   /** A page move whose `moveend` arrives later. */
   startAnimated: () => void;
-  /** At `moveend`: true when the climber moved the map. Uses up an animated page move. */
-  takeMoveEnd: () => boolean;
+  /** At `moveend`: true when the climber moved the map. Uses up the gesture. */
+  takeMoveEnd: (now: number) => boolean;
 };
 
 export function createMapMoveSource(): MapMoveSource {
   let pageMovesRunning = 0;
   let animatedPageMove = false;
+  let dragging = false;
+  let gestureAt: number | null = null;
   return {
+    dragStarted: () => {
+      dragging = true;
+    },
+    gestured: (now) => {
+      gestureAt = now;
+    },
     during: (move) => {
       pageMovesRunning += 1;
       try {
@@ -34,15 +53,19 @@ export function createMapMoveSource(): MapMoveSource {
     startAnimated: () => {
       animatedPageMove = true;
     },
-    takeMoveEnd: () => {
+    takeMoveEnd: (now) => {
       if (pageMovesRunning > 0) {
         return false;
       }
       if (animatedPageMove) {
         animatedPageMove = false;
+        gestureAt = null;
         return false;
       }
-      return true;
+      const byUser = dragging || (gestureAt !== null && now - gestureAt <= GESTURE_MOVE_MS);
+      dragging = false;
+      gestureAt = null;
+      return byUser;
     },
   };
 }

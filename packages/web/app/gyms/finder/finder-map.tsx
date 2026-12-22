@@ -69,6 +69,9 @@ function readView(map: LeafletNamespace.Map): MapView {
  * (see `gym-directory-map.tsx` for why). Scroll-wheel zoom is on: the map is
  * the page. No popups: a pin opens the place card in the panel.
  */
+/** The end of a climber's gesture on the map that is not a drag (see `map-move-source.ts`). */
+const GESTURE_EVENTS = ['wheel', 'dblclick', 'keydown', 'touchend'] as const;
+
 export default function FinderMap({
   pins,
   selectedSlug,
@@ -106,6 +109,11 @@ export default function FinderMap({
     let initialising = false;
     let disposeBasemap: (() => void) | undefined;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    let settleByUser = false;
+    const markGesture = () => moveSource.gestured(performance.now());
+    for (const type of GESTURE_EVENTS) {
+      container.addEventListener(type, markGesture, { passive: true });
+    }
 
     const initialise = () => {
       if (initialising || mapRef.current) {
@@ -133,11 +141,15 @@ export default function FinderMap({
         });
         map.setView([center.lat, center.lng], zoom);
         disposeBasemap = attachDirectoryBasemap(map, leaflet, setDarkMap);
+        map.on('dragstart', moveSource.dragStarted);
         map.on('moveend', () => {
-          const byUser = moveSource.takeMoveEnd();
+          // A pan and Leaflet's own follow-up inside one settle still count as the pan.
+          settleByUser = moveSource.takeMoveEnd(performance.now()) || settleByUser;
           clearTimeout(settleTimer);
           settleTimer = setTimeout(() => {
             const settled = readView(map);
+            const byUser = settleByUser;
+            settleByUser = false;
             setView(settled);
             settledRef.current(settled, byUser);
           }, SETTLE_MS);
@@ -167,6 +179,9 @@ export default function FinderMap({
     return () => {
       disposed = true;
       clearTimeout(settleTimer);
+      for (const type of GESTURE_EVENTS) {
+        container.removeEventListener(type, markGesture);
+      }
       observer.disconnect();
       disposeBasemap?.();
       mapRef.current?.remove();
@@ -227,7 +242,10 @@ export default function FinderMap({
     };
   }, [darkMap]);
 
-  const zoomBy = (delta: number) => mapRef.current?.setZoom(mapRef.current.getZoom() + delta);
+  const zoomBy = (delta: number) => {
+    moveSource.gestured(performance.now());
+    mapRef.current?.setZoom(mapRef.current.getZoom() + delta);
+  };
 
   return (
     <Box className={styles.map} sx={palette}>
