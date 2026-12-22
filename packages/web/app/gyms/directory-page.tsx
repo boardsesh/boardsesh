@@ -47,6 +47,8 @@ import GymDirectoryNearMe from './gym-directory-near-me';
 import GymDirectoryPagination from './gym-directory-pagination';
 import GymDirectorySearchTracker from './gym-directory-search-tracker';
 import { toMapPins } from './near-me-model';
+import { resolveGymFinderV2Web } from './finder/finder-flag';
+import { renderGymFinderPage } from './finder/finder-page';
 
 export type DirectoryRouteProps = {
   searchParams: Promise<DirectorySearchParams>;
@@ -101,6 +103,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
   const edgeFill = Object.keys(searchParams).length === 0 && isMarketingDirectoryCandidate();
   const viewerPromise = getPosthogDistinctId();
   const visibilityPromise = viewerPromise.then(getBoardDirectoryVisibility);
+  const finderPromise = viewerPromise.then(resolveGymFinderV2Web);
   const requestedTypes = Array.isArray(searchParams.boardType) ? searchParams.boardType : [searchParams.boardType];
   const hasGatedFilter = requestedTypes.some(
     (boardType) => boardType !== undefined && !isBoardTypeVisible(boardType.trim().toLowerCase()),
@@ -114,6 +117,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     storeButtonLabels,
     facetCountsResult,
     ordinaryPage,
+    finder,
   ] = await Promise.all([
     getServerTranslation('gyms'),
     viewerPromise,
@@ -121,6 +125,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     getStoreButtonLabels(),
     fetchFacetCounts(edgeFill),
     hasGatedFilter ? Promise.resolve(null) : fetchDirectoryPage(queryWithoutRollout, { fresh: edgeFill }),
+    finderPromise,
   ]);
   const query = parseDirectoryQuery(facet, searchParams, visibilityFlags);
   const pageResult = ordinaryPage ?? (await fetchDirectoryPage(query));
@@ -182,7 +187,8 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     notFound();
   }
 
-  if (edgeFill && distinctId === null && shareable) {
+  // A flag answer PostHog did not give (an outage) must not become the shared page.
+  if (edgeFill && distinctId === null && shareable && finder.shareable) {
     approveMarketingDirectory(FACET_BASE_PATHS[facet]);
   }
   const numberFormat = new Intl.NumberFormat(locale);
@@ -202,6 +208,19 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
   // `getPosthogDistinctId` is the session read: it returns `users.id` or null,
   // which is both "is anyone signed in" and the person the funnel events land on.
   const viewerState: GymClaimViewerState = distinctId !== null ? 'signed-in' : 'signed-out';
+  if (finder.enabled) {
+    return renderGymFinderPage({
+      facet,
+      query,
+      locale,
+      gyms: visibleGyms,
+      totalCount: pageResult.totalCount,
+      facetCounts,
+      storeButtonLabels,
+      claimSearchHref,
+      viewerState,
+    });
+  }
   const crossLinks: DirectoryFacet[] = DIRECTORY_FACETS.filter((candidate) => candidate !== facet);
 
   return (

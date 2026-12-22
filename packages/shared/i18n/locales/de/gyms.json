@@ -194,5 +194,18 @@
   "install": {
     "heading": "Hol dir die App",
     "body": "Beleuchte die Boards in deiner Halle vom Handy aus und logg jede Begehung."
+  },
+  "finder": {
+    "chipsLabel": "Board",
+    "newlyListed": "Neu eingetragene Hallen",
+    "panel": {
+      "collapse": "Hallenliste ausblenden",
+      "expand": "Hallenliste einblenden"
+    },
+    "sheet": {
+      "peek": "Hallenliste, klein. Mehr zeigen",
+      "half": "Hallenliste, halbe Höhe. Mehr zeigen",
+      "full": "Hallenliste, volle Höhe. Weniger zeigen"
+    }
   }
 }

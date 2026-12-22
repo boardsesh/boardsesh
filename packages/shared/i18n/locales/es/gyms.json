@@ -194,5 +194,18 @@
   "install": {
     "heading": "Consigue la app",
     "body": "Enciende los plafones de tu rocódromo desde el móvil y registra cada encadene."
+  },
+  "finder": {
+    "chipsLabel": "Plafón",
+    "newlyListed": "Rocódromos recién añadidos",
+    "panel": {
+      "collapse": "Ocultar la lista de rocódromos",
+      "expand": "Mostrar la lista de rocódromos"
+    },
+    "sheet": {
+      "peek": "Lista de rocódromos, pequeña. Mostrar más",
+      "half": "Lista de rocódromos, media altura. Mostrar más",
+      "full": "Lista de rocódromos, altura completa. Mostrar menos"
+    }
   }
 }

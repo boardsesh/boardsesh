@@ -194,5 +194,18 @@
     "moveBody": "Spostare {{board}} da {{source}} a questa palestra? Se la sua vecchia scheda importata resta vuota, verrà unita a questa palestra e i suoi link porteranno qui.",
     "moveConfirm": "Sposta il pannello",
     "notListed": "Non c’è? Aggiungi la tua palestra"
+  },
+  "finder": {
+    "chipsLabel": "Pannello",
+    "newlyListed": "Palestre aggiunte di recente",
+    "panel": {
+      "collapse": "Nascondi l'elenco delle palestre",
+      "expand": "Mostra l'elenco delle palestre"
+    },
+    "sheet": {
+      "peek": "Elenco palestre, piccolo. Mostra di più",
+      "half": "Elenco palestre, mezza altezza. Mostra di più",
+      "full": "Elenco palestre, altezza piena. Mostra meno"
+    }
   }
 }
