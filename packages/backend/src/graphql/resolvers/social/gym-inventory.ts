@@ -211,14 +211,24 @@ const offeringColumns = (boardId: number, physicalBoardUuid: string) =>
   sql`${boardId}::bigint AS board_id, ${physicalBoardUuid}::text AS physical_board_uuid,
     board_climbs.board_type, board_climbs.layout_id, board_climbs.uuid AS climb_uuid`;
 
+type LedInventoryBoard = Pick<
+  InventoryBoardRow,
+  'id' | 'uuid' | 'boardType' | 'layoutId' | 'sizeId' | 'setIds' | 'angle' | 'isAngleAdjustable'
+>;
+
 export function ledInventoryVariantsSql(
-  board: Pick<
-    InventoryBoardRow,
-    'id' | 'uuid' | 'boardType' | 'layoutId' | 'sizeId' | 'setIds' | 'angle' | 'isAngleAdjustable'
-  >,
+  board: LedInventoryBoard,
   collection: GradeCollectionHeader,
   physicalBoardUuid = board.uuid,
 ): SQL {
+  return ledPlaylistVariantsSql(board, sql`${collection.id}::bigint`, physicalBoardUuid);
+}
+
+/**
+ * The climbs of one list that light on one LED board, at the angle each lights at.
+ * `playlistId` may be a column, so a caller can correlate it with an outer `playlists` row.
+ */
+export function ledPlaylistVariantsSql(board: LedInventoryBoard, playlistId: SQL, physicalBoardUuid = board.uuid): SQL {
   const angle = sql`coalesce(ref.angle, ${board.angle}::int)`;
   const supportedAngles = getRoutableBoardAngles(board.boardType as BoardName);
   const setIds = parseSetIds(board.setIds);
@@ -234,7 +244,7 @@ export function ledInventoryVariantsSql(
     LEFT JOIN board_climb_aliases alias ON alias.board_type = ${board.boardType} AND alias.alias_uuid = ref.climb_uuid
     JOIN board_climbs ON board_climbs.board_type = ${board.boardType}
       AND board_climbs.uuid = coalesce(alias.canonical_uuid, ref.climb_uuid)
-    WHERE ref.playlist_id = ${collection.id}::bigint
+    WHERE ref.playlist_id = ${playlistId}
       AND ${publicClimbCondition(boardClimbs)} AND NOT board_climbs.is_hidden
       AND NULLIF(board_climbs.frames, '') IS NOT NULL
       AND ${angle} = ANY(ARRAY[${sql.join(

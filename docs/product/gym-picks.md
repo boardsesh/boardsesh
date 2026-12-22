@@ -26,7 +26,7 @@ The cascades rarely fire. Boards and gyms are soft-deleted, and a board that lea
 All three live outside the `Gym` type, so an older backend without them only hides the section.
 
 - `gymPicks(gymUuid)`: the gym's picks in order. Open to everyone, signed out included, and not behind the flag, so a gym keeps its picks while the flag is off. Empty for a gym that does not exist or that the viewer cannot see (a private gym is visible only to its staff). 30 reads a minute.
-- `gymPickOptions(input: { gymUuid, boardUuid, search, cursor })`: lists staff can pick for one board, 20 a page, newest first. Staff and the flag only. 30 a minute.
+- `gymPickOptions(input: { gymUuid, boardUuid, search, cursor })`: lists staff can pick for one board, newest first, up to 20 a page. It returns only lists a save would take: public, the board's type and layout (or none), at most 4,096 rows, and at least one climb that lights on the board (`pickableOnBoardSql`). Staff and the flag only. 30 a minute. See "Reading options".
 - `setGymPicks(input: { gymUuid, picks: [{ boardUuid, playlistUuid }] })`: replaces the gym's whole ordered list and returns it as staff see it. An empty list removes every pick. Staff and the flag only. 10 saves a minute.
 
 A `GymPick` carries `position`, `board` (a regular `UserBoard`), `playlist` (a regular `Playlist`, so the grade band, creator and climb count come with it), `fitCount`, `angle`, `isVisibleToClimbers` and `shownToViewer`. `fitCount` and `angle` are filled only for staff; everyone else gets null (see Fit). A `GymPickOption` carries `playlist`, `fitCount` and `angle`, always filled.
@@ -38,6 +38,16 @@ A `GymPick` carries `position`, `board` (a regular `UserBoard`), `playlist` (a r
 `angle` is the one angle all fitting climbs share, or null when they are at more than one angle or none fit. It is there because an adjustable board accepts any routable angle: a list built at 20° "fits" a board the gym keeps at 40°, and the row tells staff which angle the list is for.
 
 Only staff pay for this check. `gymPicks` runs on every gym page view, and with 50 picks the count could read 50 × 4,096 rows per request. So `gymPicks` computes `fitCount` and `angle` only for a viewer with gym edit access, and `gymPickOptions` always computes them; climbers get null for both. Climbers rely on the check `setGymPicks` makes when a pick is added (rule 4). A pick that stops fitting later (the board's sets or fixed angle change, or the list's climbs are swapped) keeps showing to climbers; staff see its `fitCount` drop to 0 in the editor and can remove it. The app's cards show the board, the grade band and the climb count, none of which needs the fit.
+
+## Reading options
+
+Most public lists miss most boards. A list with no layout often holds climbs from another layout, and a list that misses has to be read to its last climb to prove it. So `gymPickOptions` (`gym-pick-options.ts`) reads a bounded slice per request:
+
+1. A cheap read takes the next 100 lists by the header rules (type, layout, public, the staffer can see it, the search) and counts each one's rows from the index, stopping at 4,097.
+2. It keeps lists, newest first, while their rows add up to 4,096 or less (`scanFloor`). The newest always counts. A list over 4,096 rows adds no climb probe, since its size check refuses it first; it still costs two index reads of 4,097 entries (the count and the size check).
+3. The page read runs the fit probe only on those lists and stops at 20 that fit. The probe stops at the first climb that lights. `OFFSET 0` keeps it per list: without it Postgres can hash every list's climbs in the table before returning a row.
+
+So one request probes at most 4,096 list rows for lit climbs, the same bound as one save's fit check, plus the index counts and `fitCount` for the lists it returns. A page can come back short, even empty, with a `nextCursor`. The editor keeps reading on its own while fewer than 8 lists fit, for up to 3 pages, then shows "Show older" for one more page per tap.
 
 ## Rules
 
@@ -91,7 +101,7 @@ Handled the way the grade comparison collection is:
 
 `gym-picks` is read per person: the backend asks PostHog for the staffer's `users.id` (`createPersonServerFlag`, as `logbook-import-onboarding` and `cnc-packs` do), `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed. It gates `gymPickOptions` and `setGymPicks` with the error `GYM_PICKS_CLOSED` ("Gym picks aren't open to your gym yet."). `gymPicks` never reads it. Target it by `distinct_id` only.
 
-To let a gym set picks, add its owner's (and editors') `users.id` to the flag's `distinct_id` condition. With the flag off for everyone, gyms keep and show the picks they already have; nobody can change them.
+The flag is on at 100%, so all gym staff can set picks. Turning it off stops changes without hiding picks: gyms keep and show the picks they already have, and nobody can change them.
 
 The app has its own kill switch, `gym-picks-kill`, that hides every surface, and reads `gym-picks` itself to decide whether staff get the + card and Edit (see "The app").
 

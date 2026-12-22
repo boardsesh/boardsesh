@@ -11,6 +11,7 @@ import { gymBoardListingConditions } from './gym-discovery-filters';
 import {
   GYM_INVENTORY_MAX_REFS,
   ledInventoryVariantsSql,
+  ledPlaylistVariantsSql,
   type GradeCollectionHeader,
   type InventoryBoardRow,
 } from './gym-inventory';
@@ -42,6 +43,27 @@ function fitSql(board: PickBoard, playlistId: string): SQL {
       LIMIT ${GYM_INVENTORY_MAX_REFS}
     ) bounded
   `;
+}
+
+/**
+ * True when a save could add this list to this board, as `assertNewPickFits`
+ * checks it: at most GYM_INVENTORY_MAX_REFS climbs, and at least one lights on
+ * the board. The caller checks visibility and the list's type and layout.
+ *
+ * CASE fixes the order: the size probe reads at most GYM_INVENTORY_MAX_REFS + 1
+ * index entries, so the climb probe after it never walks a longer list, and it
+ * stops at the first climb that lights.
+ *
+ * `OFFSET 0` keeps the climb probe per list. Without it Postgres may turn the
+ * EXISTS into a hashed subplan that joins every list's climbs in the table
+ * before the first row comes back (seen in EXPLAIN on a seeded dev database).
+ */
+export function pickableOnBoardSql(board: PickBoard, playlistId: SQL): SQL<boolean> {
+  return sql<boolean>`(CASE
+    WHEN EXISTS (SELECT 1 FROM playlist_climbs oversized WHERE oversized.playlist_id = ${playlistId}
+      OFFSET ${GYM_INVENTORY_MAX_REFS}) THEN false
+    ELSE EXISTS (SELECT 1 FROM (${ledPlaylistVariantsSql(board, playlistId)}) lit OFFSET 0)
+  END)`;
 }
 
 /** Fit of each (board, list) pair in one statement, keyed `${boardId}:${playlistId}`. */

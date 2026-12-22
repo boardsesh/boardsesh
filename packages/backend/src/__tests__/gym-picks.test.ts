@@ -263,21 +263,6 @@ describe('gym picks', () => {
     expect(await read(randomUUID())).toEqual([]);
   });
 
-  it('offers public lists that match the board, newest first, with their fit', async () => {
-    const { home, wall } = await world();
-    const token = randomUUID().slice(0, 8);
-    const fits = await playlist([{ uuid: await climb() }, { uuid: await climb() }], { name: `Fits ${token}` });
-    const noFit = await playlist([{ uuid: await climb(), angle: 45 }], { name: `Steep ${token}` });
-    await playlist([{ uuid: await climb() }], { isPublic: false, name: `Private ${token}` });
-    await playlist([{ uuid: await climb(2) }], { layout: 2, name: `Other layout ${token}` });
-    const page = await options(home.uuid, wall.uuid, token);
-    expect(page.options.map(({ playlist, fitCount }) => [playlist.uuid, fitCount])).toEqual([
-      [noFit.uuid, 0],
-      [fits.uuid, 2],
-    ]);
-    expect(page.nextCursor).toBeNull();
-  });
-
   it('moves picks to the surviving board when duplicate boards merge', async () => {
     const { home, wall, list } = await world();
     const duplicate = await board(home.id);

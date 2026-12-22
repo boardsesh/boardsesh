@@ -82,7 +82,9 @@ export const gymPicksTypeDefs = /* GraphQL */ `
     """
     gymPicks(gymUuid: ID!): [GymPick!]!
     """
-    Public lists for one gym board, newest first, each with its fit count.
+    Public lists for one gym board with at least one climb that lights on it,
+    newest first, each with its fit count. Each request reads a bounded number
+    of lists, so a page can be short or empty while nextCursor is set.
     Staff only, behind the gym-picks flag.
     """
     gymPickOptions(input: GymPickOptionsInput!): GymPickOptionPage!

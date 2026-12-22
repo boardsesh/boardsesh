@@ -23,15 +23,17 @@ type GymPickListStepProps = {
 };
 
 const optionKey = (option: GymPickOptionForEditor) => option.playlist.uuid;
-/** Pages read on their own while none of their lists light on the board. */
+/** Pages read on their own while the lists that light on the board don't fill a screen. */
 export const AUTO_EMPTY_PAGES = 3;
+/** About one screen of rows: below this the list can't scroll, so no end is ever reached. */
+export const AUTO_FILL_OPTIONS = 8;
 const OptionList = BottomSheetFlatList as ComponentType<FlatListProps<GymPickOptionForEditor>>;
 
 /**
  * The add sheet's second step: public lists that light on the chosen board,
- * newest first, 20 a page. A list the gym already has on this board reads
- * "✓ Picked" and can't be tapped. A list with no climb that lights on the board
- * is left out: the save would refuse it.
+ * newest first, up to 20 a page. A list the gym already has on this board reads
+ * "✓ Picked" and can't be tapped. The server sends only lists with a climb that
+ * lights on the board; one with none is still left out here, as the save would refuse it.
  */
 export const GymPickListStep = memo(function GymPickListStep({
   gymUuid,
@@ -49,11 +51,14 @@ export const GymPickListStep = memo(function GymPickListStep({
   const fittingOptions = useMemo(() => options.filter((option) => option.fitCount > 0), [options]);
   const pageCount = data?.pages.length ?? 0;
 
-  // A page whose lists all miss the board leaves nothing to scroll, so no end is
-  // ever reached: read up to AUTO_EMPTY_PAGES while the list is still empty, then
-  // stop and offer one more page per tap. Never after an error, which would retry forever.
+  // A page can come back short, even empty, while older lists remain, and too few
+  // rows to scroll may never reach the end: read up to AUTO_EMPTY_PAGES while
+  // fewer than AUTO_FILL_OPTIONS lists fit, then stop and offer one more page per
+  // tap. Never after an error, which would retry forever.
   const keepLooking =
-    !isLoading && !isError && fittingOptions.length === 0 && hasNextPage && pageCount < AUTO_EMPTY_PAGES;
+    !isLoading && !isError && fittingOptions.length < AUTO_FILL_OPTIONS && hasNextPage && pageCount < AUTO_EMPTY_PAGES;
+  // Past the budget with a short list: the tap that reads one more page sits under the rows.
+  const offerOlder = !isError && hasNextPage && !keepLooking && !isFetchingNextPage;
   useEffect(() => {
     if (keepLooking && !isFetchingNextPage) {
       void fetchNextPage();
@@ -109,6 +114,51 @@ export const GymPickListStep = memo(function GymPickListStep({
     [t, gradeBand, picked, boardUuid, pickedLabel, handlePressUuid],
   );
 
+  const showOlderButton = (
+    <Button
+      title={t('mobile.gymPicksEditor.sheet.showOlder')}
+      variant="outlined"
+      size="small"
+      onPress={handleEndReached}
+      testID="gym-pick-options-show-older"
+    />
+  );
+
+  const resolveFooter = () => {
+    if (fittingOptions.length === 0) {
+      return undefined;
+    }
+    // An older page failed: React Query keeps the rows, so the error and its retry go under them.
+    if (isError && !isFetchingNextPage) {
+      return (
+        <View style={styles.state}>
+          <Text variant="subheadline" tone="secondary" style={styles.stateText}>
+            {errorCopy(error)}
+          </Text>
+          <Button
+            title={t('mobile.gymPicksEditor.retry')}
+            variant="outlined"
+            size="small"
+            onPress={handleEndReached}
+            testID="gym-pick-options-retry-older"
+          />
+        </View>
+      );
+    }
+    if (keepLooking || isFetchingNextPage) {
+      return (
+        <View style={styles.footer}>
+          <ActivityIndicator />
+        </View>
+      );
+    }
+    // A long list reaches its end by scrolling; a short one may need the tap.
+    if (offerOlder && fittingOptions.length < AUTO_FILL_OPTIONS) {
+      return <View style={styles.state}>{showOlderButton}</View>;
+    }
+    return undefined;
+  };
+
   const resolveEmpty = () => {
     if (isLoading) {
       return (
@@ -135,21 +185,7 @@ export const GymPickListStep = memo(function GymPickListStep({
     // More pages to read: the effect above is asking for the next one, or, past
     // its budget, a tap reads one more page.
     if (hasNextPage) {
-      return (
-        <View style={styles.state}>
-          {keepLooking || isFetchingNextPage ? (
-            <ActivityIndicator />
-          ) : (
-            <Button
-              title={t('mobile.gymPicksEditor.sheet.showOlder')}
-              variant="outlined"
-              size="small"
-              onPress={handleEndReached}
-              testID="gym-pick-options-show-older"
-            />
-          )}
-        </View>
-      );
+      return <View style={styles.state}>{offerOlder ? showOlderButton : <ActivityIndicator />}</View>;
     }
     return (
       <View style={styles.state}>
@@ -171,13 +207,7 @@ export const GymPickListStep = memo(function GymPickListStep({
       renderItem={renderItem}
       ItemSeparatorComponent={PlaylistListRowSeparator}
       ListEmptyComponent={resolveEmpty()}
-      ListFooterComponent={
-        isFetchingNextPage && fittingOptions.length > 0 ? (
-          <View style={styles.footer}>
-            <ActivityIndicator />
-          </View>
-        ) : undefined
-      }
+      ListFooterComponent={resolveFooter()}
       onEndReached={handleEndReached}
       onEndReachedThreshold={0.5}
       keyboardShouldPersistTaps="handled"
