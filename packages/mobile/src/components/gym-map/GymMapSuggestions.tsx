@@ -1,5 +1,6 @@
-import { memo, useCallback } from 'react';
-import { ScrollView, View } from 'react-native';
+import { memo, useCallback, useMemo, useState } from 'react';
+import { View } from 'react-native';
+import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import {
   distanceCopy,
@@ -15,10 +16,15 @@ import { Text } from '../Text';
 import { useTheme } from '../../providers/theme-provider';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { gymSearchRecentKey, type GymSearchRecent } from '../../lib/gym-map/gym-search-recents';
+import {
+  estimatedSuggestionsHeight,
+  gymMapSuggestionItems,
+  type GymMapSuggestionItem,
+} from '../../lib/gym-map/gym-map-suggestion-items';
 import { SearchSuggestionRow, searchSuggestionStyles } from '../gym-directory/SearchSuggestionRow';
 
-/** Your gyms listed under an empty field at most, like the recents. */
-export const MAX_YOUR_GYMS = 5;
+/** The cap without a measured one (a story, or before the field has laid out): about six rows. */
+const DEFAULT_MAX_HEIGHT = 300;
 
 export type GymMapSuggestionsProps = {
   /** The typed search; empty shows Gyms near me, Recent and Your gyms. */
@@ -42,11 +48,14 @@ function distanceDetail(meters: number | null, gym: FinderGym, units: DistanceUn
   return [gym.locality, formatted ? copy.render(distanceCopy(formatted)) : null].filter(Boolean).join(' · ') || null;
 }
 
+const itemKey = (item: GymMapSuggestionItem) => item.key;
+const itemType = (item: GymMapSuggestionItem) => item.kind;
+
 /**
- * The list under the gym map's search field (verdict §2.3). Typing: gyms and
- * towns in one ranked list, row 1 first (Enter opens it). An empty field:
- * Gyms near me, then Recent, then Your gyms. Nothing at all when a typed
- * search matched nothing: the panel's state line says why.
+ * The list under the gym map's search field (verdict §2.3), rows from
+ * `gymMapSuggestionItems`. It sizes to its rows up to `maxHeight`, then
+ * scrolls. Nothing at all when a typed search matched nothing: the panel's
+ * state line says why.
  */
 export const GymMapSuggestions = memo(function GymMapSuggestions({
   query,
@@ -55,7 +64,7 @@ export const GymMapSuggestions = memo(function GymMapSuggestions({
   yourGyms,
   units,
   copy,
-  maxHeight,
+  maxHeight = DEFAULT_MAX_HEIGHT,
   onPick,
   onPickRecent,
   onPickGym,
@@ -63,88 +72,110 @@ export const GymMapSuggestions = memo(function GymMapSuggestions({
 }: GymMapSuggestionsProps) {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
-  const typing = query.length > 0;
-  if (typing && suggestions.length === 0) {
-    return null;
-  }
-  const hasPlaces = suggestions.some((suggestion) => suggestion.kind === 'place');
-  const sectionTitle = (key: typeof GYM_FINDER_COPY.search.recent | typeof GYM_FINDER_COPY.search.yourGyms) => (
-    <Text variant="footnote" tone="secondary" style={searchSuggestionStyles.sectionTitle}>
-      {copy.render(copyRef(key))}
-    </Text>
+  const items = useMemo(
+    () => gymMapSuggestionItems({ query, suggestions, recents, yourGyms }),
+    [query, suggestions, recents, yourGyms],
   );
-  return (
-    <View
-      style={[
-        searchSuggestionStyles.panel,
-        { backgroundColor: systemColors.background, borderColor: systemColors.separator },
-      ]}
-      testID="gym-map-suggestions"
-    >
-      {/* A tap on a row lands while the keyboard is up. */}
-      <ScrollView style={{ maxHeight }} keyboardShouldPersistTaps="handled">
-        {typing ? (
-          suggestions.map((suggestion) =>
-            suggestion.kind === 'gym' ? (
-              <PickRow
-                key={suggestion.key}
-                value={suggestion}
-                onPick={onPick}
-                icon="gym"
-                title={suggestion.gym.name}
-                testID={`gym-map-suggestion-${suggestion.key}`}
-                detail={distanceDetail(suggestion.distanceMeters, suggestion.gym, units, copy)}
-              />
-            ) : (
-              <PickRow
-                key={suggestion.key}
-                value={suggestion}
-                onPick={onPick}
-                icon="location"
-                title={placeSuggestionLabel(suggestion.place)}
-                testID={`gym-map-suggestion-${suggestion.key}`}
-              />
-            ),
-          )
-        ) : (
-          <>
+  const hasPlaces = suggestions.some((suggestion) => suggestion.kind === 'place');
+  // The rows' real height once the list has laid them out; an estimate until then.
+  const [contentHeight, setContentHeight] = useState<number | null>(null);
+  const onContentSizeChange = useCallback((_width: number, height: number) => setContentHeight(height), []);
+
+  const renderItem = useCallback(
+    ({ item }: ListRenderItemInfo<GymMapSuggestionItem>) => {
+      switch (item.kind) {
+        case 'suggestion': {
+          const { suggestion } = item;
+          return suggestion.kind === 'gym' ? (
+            <PickRow
+              value={suggestion}
+              onPick={onPick}
+              icon="gym"
+              title={suggestion.gym.name}
+              testID={`gym-map-suggestion-${suggestion.key}`}
+              detail={distanceDetail(suggestion.distanceMeters, suggestion.gym, units, copy)}
+            />
+          ) : (
+            <PickRow
+              value={suggestion}
+              onPick={onPick}
+              icon="location"
+              title={placeSuggestionLabel(suggestion.place)}
+              testID={`gym-map-suggestion-${suggestion.key}`}
+            />
+          );
+        }
+        case 'nearMe':
+          return (
             <SearchSuggestionRow
               icon="location.fill"
               title={copy.render(copyRef(GYM_FINDER_COPY.search.nearMe))}
               onPress={onNearMe}
               testID="gym-map-search-near-me"
             />
-            {recents.length > 0 ? sectionTitle(GYM_FINDER_COPY.search.recent) : null}
-            {recents.map((recent) => (
-              <PickRow
-                key={gymSearchRecentKey(recent)}
-                value={recent}
-                onPick={onPickRecent}
-                icon="clock"
-                title={recent.kind === 'gym' ? recent.name : recent.label}
-                testID={`gym-map-recent-${gymSearchRecentKey(recent)}`}
-              />
-            ))}
-            {yourGyms.length > 0 ? sectionTitle(GYM_FINDER_COPY.search.yourGyms) : null}
-            {yourGyms.slice(0, MAX_YOUR_GYMS).map((gym) => (
-              <PickRow
-                key={gym.slug}
-                value={gym}
-                onPick={onPickGym}
-                icon="gym"
-                title={gym.name}
-                detail={gym.locality}
-                testID={`gym-map-your-gym-${gym.slug}`}
-              />
-            ))}
-          </>
-        )}
-        {hasPlaces ? (
-          <Text variant="caption2" tone="secondary" style={searchSuggestionStyles.attribution}>
-            {t('mobile.gyms.placesAttribution')}
-          </Text>
-        ) : null}
-      </ScrollView>
+          );
+        case 'section':
+          return (
+            <Text variant="footnote" tone="secondary" style={searchSuggestionStyles.sectionTitle}>
+              {copy.render(
+                copyRef(item.section === 'recent' ? GYM_FINDER_COPY.search.recent : GYM_FINDER_COPY.search.yourGyms),
+              )}
+            </Text>
+          );
+        case 'recent':
+          return (
+            <PickRow
+              value={item.recent}
+              onPick={onPickRecent}
+              icon="clock"
+              title={item.recent.kind === 'gym' ? item.recent.name : item.recent.label}
+              testID={`gym-map-recent-${gymSearchRecentKey(item.recent)}`}
+            />
+          );
+        case 'yourGym':
+          return (
+            <PickRow
+              value={item.gym}
+              onPick={onPickGym}
+              icon="gym"
+              title={item.gym.name}
+              detail={item.gym.locality}
+              testID={`gym-map-your-gym-${item.gym.slug}`}
+            />
+          );
+      }
+    },
+    [onPick, onPickRecent, onPickGym, onNearMe, units, copy],
+  );
+
+  if (items.length === 0) {
+    return null;
+  }
+  const height = Math.min(maxHeight, contentHeight ?? estimatedSuggestionsHeight(items, hasPlaces));
+  return (
+    <View
+      style={[
+        searchSuggestionStyles.panel,
+        { height, backgroundColor: systemColors.background, borderColor: systemColors.separator },
+      ]}
+      testID="gym-map-suggestions"
+    >
+      <FlashList
+        data={items}
+        renderItem={renderItem}
+        keyExtractor={itemKey}
+        getItemType={itemType}
+        // A tap on a row lands while the keyboard is up.
+        keyboardShouldPersistTaps="handled"
+        onContentSizeChange={onContentSizeChange}
+        ListFooterComponent={
+          hasPlaces ? (
+            <Text variant="caption2" tone="secondary" style={searchSuggestionStyles.attribution}>
+              {t('mobile.gyms.placesAttribution')}
+            </Text>
+          ) : null
+        }
+      />
     </View>
   );
 });
