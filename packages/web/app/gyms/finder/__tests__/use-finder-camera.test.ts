@@ -30,6 +30,8 @@ const SNAPSHOT: DecodedGymSnapshot = {
   dropped: { rows: 0, boards: 0 },
 };
 const HERE: GeolocationCoordinates = { latitude: 39.75, longitude: -105, accuracy: 20 };
+// What `getCurrentPosition` rejects with when no fix comes in time.
+const TIMEOUT = Object.assign(new Error('Timeout expired'), { code: 3 }) as unknown as GeolocationPositionError;
 const WORLD_VIEW: MapView = {
   center: { lat: 25, lng: 0 },
   zoom: 2,
@@ -58,8 +60,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  Object.assign(geo, { coordinates: null, permissionState: null });
+  Object.assign(geo, { coordinates: null, permissionState: null, error: null });
   window.history.replaceState(null, '', '/');
+  vi.clearAllMocks();
   vi.restoreAllMocks();
 });
 
@@ -112,5 +115,27 @@ describe('useFinderCamera opening view', () => {
 
     expect(nearYou()).toHaveLength(0);
     expect(moveTo).toHaveBeenCalledTimes(how === 'pin' ? 0 : 1);
+  });
+
+  it.each([
+    ['before', true],
+    ['after', false],
+  ])('opens on your country when allowed location finds no fix, the map ready %s', (_when, mapFirst) => {
+    geo.permissionState = 'granted';
+    const { moveTo, settle, browserSays, nearYou } = renderCamera();
+    expect(geo.refresh).toHaveBeenCalled();
+
+    if (mapFirst) {
+      settle();
+      expect(moveTo).not.toHaveBeenCalled(); // still waiting for the fix
+    }
+    browserSays({ error: TIMEOUT });
+    if (!mapFirst) {
+      settle();
+    }
+
+    expect(moveTo).toHaveBeenCalledTimes(1);
+    expect(moveTo.mock.calls[0][1]).toBe(false); // the country view jumps; near you flies
+    expect(nearYou()).toHaveLength(0);
   });
 });

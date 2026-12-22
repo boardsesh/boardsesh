@@ -146,9 +146,12 @@ export function useFinderCamera({
 
   // No location and no URL view: open on the gyms in your country, once both
   // the gyms and the map (which loads Leaflet on its own clock) are there.
+  // Allowed location waits for its fix, unless that fix failed (a timeout, no
+  // position): `askedOnce` asks only once, so the map would stay on the world.
   const mapReady = view !== null;
+  const fixFailed = geo.error !== null && geo.coordinates === null;
   useEffect(() => {
-    if (!snapshot || !mapReady || owner.current !== 'default' || permissionState === 'granted') {
+    if (!snapshot || !mapReady || owner.current !== 'default' || (permissionState === 'granted' && !fixFailed)) {
       return;
     }
     const bounds = regionViewport(snapshot, browserRegion());
@@ -159,7 +162,7 @@ export function useFinderCamera({
     const fitted = fitBounds(bounds, size, { insets: insets(), padding: 32, maxZoom: 12 });
     owner.current = 'country';
     mapRef.current?.moveTo(fitted, false);
-  }, [snapshot, mapReady, permissionState, insets, mapRef]);
+  }, [snapshot, mapReady, permissionState, fixFailed, insets, mapRef]);
 
   const onViewSettled = useCallback((settled: MapView, byUser: boolean) => {
     setView(settled);
