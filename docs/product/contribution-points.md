@@ -281,8 +281,10 @@ caption then reads "Shown on your profile".
   groups (below), and a month total that moved when an invitee activated would
   date them. There is no age gate, so
   there is no "points start on" date. `shownOnProfile` says whether another
-  climber's profile shows this rung: the public read below, asked as a
-  signed-out visitor would ask it, so no one viewer's flag changes it.
+  climber's profile shows this rung by the public rules below, leaving out any
+  one viewer's flag: `contribution-points-public` on, a public account and a
+  rung. It is a field resolver, so the standing reads it only when a query
+  selects it.
 - `myContributionHistory(first, after)` groups the climber's rows in SQL by the
   same rules as `buildHistoryGroups` (`history-model.ts`): the period (UTC day;
   the ISO week's Monday for active weeks; `all` for invites), climb, kind
@@ -336,12 +338,15 @@ the next rung stay private to you; the type has no field for them.
 
 The field is null unless all of these hold:
 
-- the flags (`isContributionStandingPublic` in `read-flag.ts`):
-  `contribution-points` on for the service, `contribution-points-public` on
-  (it holds public rungs back until the ladder is calibrated,
-  [feature-flags.md](../operations/feature-flags.md)), `contribution-points`
-  on for the owner, and for the viewer when signed in (a signed-out visitor
-  passes);
+- the flags (`read-flag.ts`): `contribution-points` on for the service,
+  `contribution-points-public` on (it holds public rungs back until the ladder
+  is calibrated, [feature-flags.md](../operations/feature-flags.md)), and
+  `contribution-points` on for the viewer and for the owner. A signed-out
+  viewer is asked under the fixed id `anonymous:contribution-points`, which no
+  tester condition lists, so signed-out visitors see no rung until the flag is
+  a plain 100% condition. The owner's answer is read from the cache without
+  waiting (`isContributionStandingOwnerShownNow`): a cold one reads as off and
+  starts a refresh, so during QA a tester's rung shows from the next read on;
 - the owner's account is public. A private account shows no rung to anyone,
   approved followers and the owner included, as leaderboards will leave it
   out (#8415). There is no separate "hide my rung" switch: going private is it;
@@ -353,11 +358,15 @@ The field is null unless all of these hold:
 
 The totals go through the referral display floor as above, so below 5
 counted signups the public total and rung leave community points out too.
-The field is read only when a query selects it, in one batch per viewer for
-a whole list (`batchedLookup`): one totals query and one counted-signups
-query (`countedReferralSignupsByUser`) whatever the list's length, then the
-owners' person answers for those on a rung. It adds no query and no rate
-limit of its own: it rides the query that returned the profile.
+The field is read only when a query selects it, in one batch per request for
+a whole list (`batchedLookup`): one totals query, read while the viewer's flag
+is asked, and one counted-signups query (`countedReferralSignupsByUser`, the
+dashboard's own condition and counter) whatever the list's length. It waits
+on PostHog for the viewer only, never per owner. Each batch costs one token of
+its own rate limit (`publicContributionStanding`, 60 a minute), because
+`publicProfile` and the follower lists have none. A rate limit or a failed
+read answers null and is logged, so the profile or list that selected the
+field still loads.
 
 ### Community builder and the flag
 

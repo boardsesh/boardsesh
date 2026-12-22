@@ -20,11 +20,7 @@ import {
 import { contributionTotals } from '@boardsesh/db/schema';
 
 const referrals = vi.hoisted(() => ({ countedSignups: 0 }));
-vi.mock('../referral-floor', () => ({
-  countedReferralSignups: async () => referrals.countedSignups,
-  countedReferralSignupsByUser: async (userIds: readonly string[]) =>
-    new Map(userIds.map((userId) => [userId, referrals.countedSignups])),
-}));
+vi.mock('../referral-floor', () => ({ countedReferralSignups: async () => referrals.countedSignups }));
 
 import { db } from '../../../../db/client';
 import { setupWorkerDatabase } from '../../../../__tests__/worker-db';
@@ -113,7 +109,6 @@ describe('myContributionStanding', () => {
       communityPoints: 0,
       pointsThisMonth: livePointsThisMonth,
       ...rungFields(withoutCommunity),
-      shownOnProfile: false,
     });
 
     referrals.countedSignups = REFERRAL_DISPLAY_FLOOR;
@@ -122,7 +117,6 @@ describe('myContributionStanding', () => {
       ...STORED_TOTALS,
       pointsThisMonth: livePointsThisMonth,
       ...rungFields(STORED_TOTALS.lifetimePoints),
-      shownOnProfile: false,
     });
     // The app titles this month with `pointsThisMonth` over this month's
     // groups and the invites under All time: the heading adds up to its rows.
@@ -198,7 +192,6 @@ describe('myContributionStanding', () => {
       rung: null,
       rungFloor: null,
       nextRungAt: RUNG_FLOORS[0],
-      shownOnProfile: false,
     });
   });
 });

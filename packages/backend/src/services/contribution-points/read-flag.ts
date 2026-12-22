@@ -73,8 +73,11 @@ const contributionPointsPublicFlag = createSystemServerFlag({
   booleanOnly: true,
 });
 
-/** Both whole-service answers public standings need. Asks PostHog about no person. */
-async function isPublicStandingServiceOn(): Promise<boolean> {
+/**
+ * Both whole-service answers public standings need: `contribution-points` and
+ * `contribution-points-public`. Asks PostHog about no person. Never throws.
+ */
+export async function isPublicStandingServiceOn(): Promise<boolean> {
   const [service, publicStandings] = await Promise.all([
     contributionPointsFlag.isEnabled(),
     contributionPointsPublicFlag.isEnabled(),
@@ -83,37 +86,38 @@ async function isPublicStandingServiceOn(): Promise<boolean> {
 }
 
 /**
- * Whether a viewer may be shown public standings at all: the service answer
- * and `contribution-points-public`, then the viewer's own `contribution-points`
- * answer. A signed-out viewer (null) has no person answer and passes. While
- * either whole-service answer is off PostHog is asked about nobody. Never throws.
+ * The distinct id a signed-out viewer is asked under. No tester condition
+ * lists it, so it is on only once `contribution-points` is a plain 100%
+ * condition: until launch a signed-out visitor sees no rung
+ * (profile-integration.md 3, "Backend change" rule 3).
+ */
+export const SIGNED_OUT_VIEWER_DISTINCT_ID = 'anonymous:contribution-points';
+
+/**
+ * Whether a viewer may be shown public standings at all: both whole-service
+ * answers, then the viewer's own `contribution-points` answer. A signed-out
+ * viewer (null) is asked under `SIGNED_OUT_VIEWER_DISTINCT_ID`, so during QA
+ * signed-out visitors get nothing, as signed-in non-testers do. While either
+ * whole-service answer is off PostHog is asked about nobody. Awaits PostHog
+ * (at most 1.5 s per question). Never throws.
  */
 export async function isContributionStandingPublicTo(viewerUserId: string | null): Promise<boolean> {
   if (!(await isPublicStandingServiceOn())) {
     return false;
   }
-  return viewerUserId === null || contributionPointsPersonFlag.isEnabledFor(viewerUserId);
+  return contributionPointsPersonFlag.isEnabledFor(viewerUserId ?? SIGNED_OUT_VIEWER_DISTINCT_ID);
 }
 
 /**
- * Whether `ownerUserId`'s rung may be shown to `viewerUserId` (null when
- * signed out) as far as the flags go: both whole-service answers, the
- * viewer's own `contribution-points` answer (signed out passes) AND the
- * owner's, so during QA only testers' rungs show, and only to testers or
- * signed-out visitors. The rest of the rule (a public account, a profile the
- * viewer may see, a rung of 1 or more) is the resolver's
- * (`contributions/public-standing.ts`). With a null viewer it is also the
- * owner-side answer behind `ContributionStanding.shownOnProfile`. Never throws.
+ * The owner's side of a public standing, without waiting: their
+ * `contribution-points` answer from the cache, so during QA only testers'
+ * rungs show. A list of 50 profiles would otherwise wait on 50 PostHog
+ * requests. A cold cache reads as off and starts a refresh in the background,
+ * so a tester's rung shows from the next read on. Call it only after
+ * `isContributionStandingPublicTo` passed for the viewer. Never throws.
  */
-export async function isContributionStandingPublic(viewerUserId: string | null, ownerUserId: string): Promise<boolean> {
-  if (!(await isPublicStandingServiceOn())) {
-    return false;
-  }
-  const [viewerShown, ownerShown] = await Promise.all([
-    viewerUserId === null || contributionPointsPersonFlag.isEnabledFor(viewerUserId),
-    contributionPointsPersonFlag.isEnabledFor(ownerUserId),
-  ]);
-  return viewerShown && ownerShown;
+export function isContributionStandingOwnerShownNow(ownerUserId: string): boolean {
+  return contributionPointsPersonFlag.answerNow(ownerUserId) === true;
 }
 
 /**

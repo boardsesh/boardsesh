@@ -4,11 +4,13 @@ import { contributionPoints, contributionTotals } from '@boardsesh/db/schema';
 import type { ContributionStanding } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { historyPeriodStart, MONTH_KINDS } from './history-groups';
-import { loadPublicContributionStanding } from './public-standing';
 import { countedReferralSignups } from './referral-floor';
 
 /** The current UTC month's first instant, in database server time. */
 const monthStart = sql`date_trunc('month', now(), 'UTC')`;
+
+/** The standing before its `shownOnProfile` field resolver runs. */
+export type OwnContributionStanding = Omit<ContributionStanding, 'shownOnProfile'>;
 
 const NO_TOTALS = { lifetimePoints: 0, climbingPoints: 0, settingPoints: 0, helpPoints: 0, communityPoints: 0 };
 
@@ -26,11 +28,11 @@ const NO_TOTALS = { lifetimePoints: 0, climbingPoints: 0, settingPoints: 0, help
  * science-alignment 4.4): below 5 counted signups community points are left
  * out of the total, the split and so the rung, because a visible +10 would
  * reveal one invitee's activity. The ledger still holds them.
- * `shownOnProfile` says whether another climber's profile shows this rung
- * (`public-standing.ts`, read as a signed-out visitor would).
+ * `shownOnProfile` is a field resolver (`contributionStandingFields` in
+ * `public-standing.ts`), read only when a query selects it.
  */
-export async function readContributionStanding(userId: string): Promise<ContributionStanding> {
-  const [countedSignups, [stored], [month], shownOnProfile] = await Promise.all([
+export async function readContributionStanding(userId: string): Promise<OwnContributionStanding> {
+  const [countedSignups, [stored], [month]] = await Promise.all([
     countedReferralSignups(userId),
     db
       .select({
@@ -57,9 +59,6 @@ export async function readContributionStanding(userId: string): Promise<Contribu
           inArray(contributionPoints.kind, MONTH_KINDS),
         ),
       ),
-    // Read as a signed-out visitor would: the same public rules, leaving out
-    // any one viewer's own flag.
-    loadPublicContributionStanding(null, userId).then((standing) => standing !== null),
   ]);
 
   const totals = displayedTotals(stored ?? NO_TOTALS, countedSignups);
@@ -70,6 +69,5 @@ export async function readContributionStanding(userId: string): Promise<Contribu
     rung: rung.rung,
     rungFloor: rung.floor,
     nextRungAt: rung.next,
-    shownOnProfile,
   };
 }

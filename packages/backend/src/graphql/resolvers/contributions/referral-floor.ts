@@ -1,7 +1,7 @@
-import { and, count, eq, inArray } from 'drizzle-orm';
+import { and, inArray } from 'drizzle-orm';
 import { referrals } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
-import { getCounts } from '../../../services/referrals/dashboard';
+import { countedReferral, counters, getCounts } from '../../../services/referrals/dashboard';
 
 /**
  * The inviter's counted signups, the input of the referral display floor
@@ -25,17 +25,18 @@ export async function countedReferralSignups(userId: string): Promise<number> {
 /**
  * `countedReferralSignups` for many inviters in one query, for the public
  * standings a list of profiles reads. The same rows `getCounts` counts
- * (non-excluded, by `referrer_id`, on `referrals_by_owner`); an inviter with
- * none is left out of the map and reads as 0.
+ * (non-excluded, by `referrer_id`, on `referrals_by_owner`) with its own
+ * condition and `signup` counter, so the two cannot count differently; an inviter with none
+ * is left out of the map and reads as 0.
  */
 export async function countedReferralSignupsByUser(userIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
   if (userIds.length === 0) {
     return new Map();
   }
   const rows = await db
-    .select({ referrerId: referrals.referrerId, signups: count() })
+    .select({ referrerId: referrals.referrerId, signups: counters.signup })
     .from(referrals)
-    .where(and(eq(referrals.excluded, false), inArray(referrals.referrerId, [...userIds])))
+    .where(and(countedReferral, inArray(referrals.referrerId, [...userIds])))
     .groupBy(referrals.referrerId);
   return new Map(rows.map((row) => [row.referrerId, row.signups]));
 }

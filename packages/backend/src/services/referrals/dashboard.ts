@@ -7,6 +7,9 @@ import { countContributors } from '../contribution-points/referral-contributors'
 import { ensureLink, lockAccount, type Reader } from './accounts';
 import { visibleCounts } from './logic';
 
+/** The referrals every count reads: those an admin has not excluded. */
+export const countedReferral = eq(referrals.excluded, false);
+
 export const counters = {
   signup: count(),
   activation: count(referrals.activatedAt),
@@ -27,13 +30,7 @@ export async function getCounts(
   const [totals] = await reader
     .select(counters)
     .from(referrals)
-    .where(
-      and(
-        eq(referrals.excluded, false),
-        eq(referrals.referrerId, userId),
-        dealId ? eq(referrals.dealId, dealId) : undefined,
-      ),
-    );
+    .where(and(countedReferral, eq(referrals.referrerId, userId), dealId ? eq(referrals.dealId, dealId) : undefined));
   const contributors = dealId || !options.contributors ? null : await countContributors(reader, userId);
   return { ...totals, contributors };
 }
