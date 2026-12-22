@@ -238,7 +238,8 @@ describe('LogbookImportCard', () => {
     it('counts the card as shown for its board, and a tap as tapped', async () => {
       const { container, getByTestId } = renderCard();
       await waitFor(() => expect(card(container)).not.toBeNull());
-      expect(mocks.shown).toHaveBeenCalledWith('progress', 'kilter', null);
+      // The shown event comes from an effect that can land after the card's first paint under CI load.
+      await waitFor(() => expect(mocks.shown).toHaveBeenCalledWith('progress', 'kilter', null));
       fireEvent.click(getByTestId('card'));
       expect(mocks.tapped).toHaveBeenCalledExactlyOnceWith('progress', 'kilter');
       expect(mocks.hidden).not.toHaveBeenCalled();
