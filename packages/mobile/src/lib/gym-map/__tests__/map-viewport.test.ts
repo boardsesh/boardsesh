@@ -62,6 +62,18 @@ describe('viewportFromCamera', () => {
     expect(pacific.bounds.east).toBeCloseTo(-178);
     expect(pacific.bounds.west).toBeCloseTo(176);
   });
+
+  it.each([360, 400])('keeps every gym in a world view %i degrees wide, off-centre', (longitudeDelta) => {
+    const world = viewportFromCamera({
+      coordinates: { latitude: 20, longitude: 30 },
+      zoom: 0.5,
+      latitudeDelta: 140,
+      longitudeDelta,
+    })!;
+    expect([world.bounds.west, world.bounds.east]).toEqual([-180, 180]);
+    const gyms = [gym('london', LONDON.lat, LONDON.lng), gym('denver', 39.74, -104.99), gym('tokyo', 35.68, 139.69)];
+    expect(gymsForList(gyms, world, null).map((row) => row.gym.slug)).toEqual(['london', 'tokyo', 'denver']);
+  });
 });
 
 describe('viewportForCamera', () => {

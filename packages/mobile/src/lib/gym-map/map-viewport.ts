@@ -42,9 +42,12 @@ export function viewportFromCamera(event: CameraMove): MapViewport | null {
     return null;
   }
   const halfLat = latitudeDelta / 2;
-  const halfLng = Math.min(longitudeDelta, 360) / 2;
-  let west = longitude - halfLng;
-  let east = longitude + halfLng;
+  // A view a whole world wide shows every longitude. Wrapping its edges would
+  // make west equal east and empty the list, so it spans -180..180 instead.
+  const wholeWorld = longitudeDelta >= 360;
+  const halfLng = longitudeDelta / 2;
+  let west = wholeWorld ? -180 : longitude - halfLng;
+  let east = wholeWorld ? 180 : longitude + halfLng;
   if (west < -180) {
     west += 360;
   }
