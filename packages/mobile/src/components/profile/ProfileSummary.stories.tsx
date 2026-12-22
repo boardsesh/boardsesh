@@ -1,6 +1,7 @@
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
 import {
   STORY_EMPTY_STANDING,
+  STORY_NEW_CLIMBER_STANDING,
   STORY_POPULATED_GROUPS,
   STORY_STANDING,
   type TempPointsShelfLook,
@@ -19,6 +20,7 @@ import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { PROFILE_SECTION_IDS } from '../../lib/profile-sections';
 import { GradePyramidCard } from './GradePyramidCard';
 import { ProfilePointsShelfView } from './points/ProfilePointsShelfView';
+import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
 // The same climber once the card is closed anywhere, or with `logbook-import-onboarding` off.
@@ -42,17 +44,27 @@ const noop = () => {};
 
 /** The typical Profile with the Points shelf in one of the shot round's looks, from the Your points fixtures. */
 function PointsShelfStory({
-  look,
+  look = 'compact',
   standing,
-  groups,
+  groups = STORY_POPULATED_GROUPS,
+  isPrivate = false,
   ...controls
 }: StoryRenderControls & {
-  look: TempPointsShelfLook;
+  look?: TempPointsShelfLook;
   standing: ContributionStanding;
-  groups: readonly ContributionHistoryGroup[];
+  groups?: readonly ContributionHistoryGroup[];
+  isPrivate?: boolean;
 }) {
   const shelves = {
-    points: <ProfilePointsShelfView look={look} standing={standing} recentGroups={groups} onOpen={noop} />,
+    points: (
+      <ProfilePointsShelfView
+        look={look}
+        standing={standing}
+        recentGroups={groups}
+        isPrivate={isPrivate}
+        onOpen={noop}
+      />
+    ),
   };
   return (
     <ProfileSummaryStory
@@ -176,40 +188,52 @@ const stories: StoryModule = {
       ),
     },
     pointsA: {
-      name: 'Points shelf A, rung row (moved up for the shot)',
+      name: 'Points shelf A, Rung 4 at 260 points (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => (
-        <PointsShelfStory look="compact" standing={STORY_STANDING} groups={STORY_POPULATED_GROUPS} {...controls} />
-      ),
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} {...controls} />,
+    },
+    pointsNewClimber: {
+      name: 'Points shelf A, 12 points: first rung line (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_NEW_CLIMBER_STANDING} groups={[]} {...controls} />,
+    },
+    pointsEmpty: {
+      name: 'Points shelf A, no points yet: what earns points (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} groups={[]} {...controls} />,
+    },
+    pointsPrivate: {
+      name: 'Points shelf A, private account: only you see it (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} isPrivate {...controls} />,
     },
     pointsB: {
       name: 'Points shelf B, rung row and two newest rows (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => (
-        <PointsShelfStory look="recent" standing={STORY_STANDING} groups={STORY_POPULATED_GROUPS} {...controls} />
-      ),
+      render: (controls) => <PointsShelfStory look="recent" standing={STORY_STANDING} {...controls} />,
     },
     pointsC: {
       name: 'Points shelf C, three figures (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => (
-        <PointsShelfStory look="figures" standing={STORY_STANDING} groups={STORY_POPULATED_GROUPS} {...controls} />
-      ),
+      render: (controls) => <PointsShelfStory look="figures" standing={STORY_STANDING} {...controls} />,
     },
-    pointsEmpty: {
-      name: 'Points shelf A, no points yet: first rung line (moved up for the shot)',
+    editSections: {
+      name: 'Edit sections: the Points row and what hiding changes',
       layout: 'fullscreen',
-      tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => (
-        <PointsShelfStory look="compact" standing={STORY_EMPTY_STANDING} groups={[]} {...controls} />
-      ),
+      render: ({ onReady }) => <ProfileSectionsSheet visible onClose={noop} pointsAvailable onPresented={onReady} />,
     },
     charts: {
       name: 'Grade pyramid and weekly bars at the extremes',

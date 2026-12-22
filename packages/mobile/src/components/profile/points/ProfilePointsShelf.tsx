@@ -4,9 +4,12 @@
 // `contribution-points` flag is off for this climber the standing comes back
 // null and the shelf draws nothing. Until the first answer it draws nothing
 // either, as the other late shelves do. Mounted only while the section is shown,
-// so a hidden section reads nothing.
+// so a hidden section reads nothing. Whether your account is private comes from
+// your privacy settings, the read the Profile's top chrome already makes; until
+// it answers the caption reads as a public account's.
 
 import { memo, useCallback } from 'react';
+import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import { trackProfileSectionTapped } from '../../../lib/profile-summary/profile-summary-analytics';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
 import { useContributionHistory, useContributionStanding } from '../../contributions/use-contribution-points';
@@ -27,11 +30,20 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
   const { data: standing } = useContributionStanding(userId);
   // Only the `recent` look shows history rows, so only it reads the first page.
   const { groups } = useContributionHistory(userId, look === 'recent');
+  const isPrivate = usePrivacySettings().data?.isPrivate === true;
   const openPoints = useCallback(() => {
     trackProfileSectionTapped('points', 'self');
     router.push('/contributions');
   }, [router]);
   // A kept standing shows through a refetch; no answer yet, offline, failed or
   // flag off draws nothing.
-  return <ProfilePointsShelfView look={look} standing={standing} recentGroups={groups} onOpen={openPoints} />;
+  return (
+    <ProfilePointsShelfView
+      look={look}
+      standing={standing}
+      recentGroups={groups}
+      isPrivate={isPrivate}
+      onOpen={openPoints}
+    />
+  );
 });

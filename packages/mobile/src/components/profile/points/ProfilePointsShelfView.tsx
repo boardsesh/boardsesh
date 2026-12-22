@@ -1,5 +1,6 @@
-// "Your points" on your own Profile (#8409), as drawn: props only, so the
-// connected shelf and the stories both render it. A shelf that spaces itself
+// "Points" on your own Profile (#8409), as drawn: props only, so the
+// connected shelf and the stories both render it. The caption says who sees
+// it: visitors see your rung, unless your account is private. A shelf that spaces itself
 // (the `bare` rhythm), so drawing nothing leaves no gap. No placeholder while
 // the first read runs: most climbers get null (the flag is off for them), and a
 // placeholder that then vanishes would name a feature they don't have and pull
@@ -34,6 +35,8 @@ export type ProfilePointsShelfViewProps = {
   standing: ContributionStanding | null | undefined;
   /** The first history page, for the `recent` look. */
   recentGroups?: readonly ContributionHistoryGroup[];
+  /** Your account is private: the caption reads "Only you see this" instead of "Shown on your profile". */
+  isPrivate?: boolean;
   onOpen: () => void;
 };
 
@@ -43,6 +46,7 @@ export const ProfilePointsShelfView = memo(function ProfilePointsShelfView({
   look = 'compact',
   standing,
   recentGroups = NO_GROUPS,
+  isPrivate = false,
   onOpen,
 }: ProfilePointsShelfViewProps) {
   const { t, i18n } = useTranslation('contributions');
@@ -62,7 +66,11 @@ export const ProfilePointsShelfView = memo(function ProfilePointsShelfView({
   const Look = LOOKS[look];
   return (
     <View style={styles.shelf} testID="profile-points-shelf">
-      <ShelfHeader title={t('screen.title')} action={action} />
+      <ShelfHeader
+        title={t('shelf.title')}
+        caption={isPrivate ? t('shelf.captionPrivate') : t('shelf.captionPublic')}
+        action={action}
+      />
       <View style={styles.body}>
         <Look model={model} onOpen={onOpen} />
       </View>

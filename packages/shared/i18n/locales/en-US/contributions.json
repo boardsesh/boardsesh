@@ -13,7 +13,18 @@
     "points": "Points",
     "thisMonth": "This month",
     "thisMonthA11y_one": "{{points}} point this month",
-    "thisMonthA11y_other": "{{points}} points this month"
+    "thisMonthA11y_other": "{{points}} points this month",
+    "title": "Points",
+    "captionPublic": "Shown on your profile",
+    "captionPrivate": "Only you see this",
+    "earnPoints": "Sends, ratings and beta videos earn points",
+    "firstRungProgress_one": "{{points}} point · {{remaining}} to go",
+    "firstRungProgress_other": "{{points}} points · {{remaining}} to go",
+    "rungA11y_one": "Rung {{rung}}, {{points}} point, {{remaining}} to Rung {{next}}. Opens your points.",
+    "rungA11y_other": "Rung {{rung}}, {{points}} points, {{remaining}} to Rung {{next}}. Opens your points.",
+    "firstRungA11y_one": "First rung at {{first}} points, {{points}} point, {{remaining}} to go. Opens your points.",
+    "firstRungA11y_other": "First rung at {{first}} points, {{points}} points, {{remaining}} to go. Opens your points.",
+    "firstRungEmptyA11y": "First rung at {{first}} points. Sends, ratings and beta videos earn points. Opens your points."
   },
   "standing": {
     "rung": "Rung {{rung}}",

@@ -13,7 +13,18 @@
     "points": "Punkte",
     "thisMonth": "Diesen Monat",
     "thisMonthA11y_one": "{{points}} Punkt diesen Monat",
-    "thisMonthA11y_other": "{{points}} Punkte diesen Monat"
+    "thisMonthA11y_other": "{{points}} Punkte diesen Monat",
+    "title": "Punkte",
+    "captionPublic": "Auf deinem Profil sichtbar",
+    "captionPrivate": "Nur du siehst das",
+    "earnPoints": "Begehungen, Bewertungen und Beta-Videos bringen Punkte",
+    "firstRungProgress_one": "{{points}} Punkt · noch {{remaining}}",
+    "firstRungProgress_other": "{{points}} Punkte · noch {{remaining}}",
+    "rungA11y_one": "Sprosse {{rung}}, {{points}} Punkt, noch {{remaining}} bis Sprosse {{next}}. Öffnet deine Punkte.",
+    "rungA11y_other": "Sprosse {{rung}}, {{points}} Punkte, noch {{remaining}} bis Sprosse {{next}}. Öffnet deine Punkte.",
+    "firstRungA11y_one": "Erste Sprosse ab {{first}} Punkten, {{points}} Punkt, noch {{remaining}}. Öffnet deine Punkte.",
+    "firstRungA11y_other": "Erste Sprosse ab {{first}} Punkten, {{points}} Punkte, noch {{remaining}}. Öffnet deine Punkte.",
+    "firstRungEmptyA11y": "Erste Sprosse ab {{first}} Punkten. Begehungen, Bewertungen und Beta-Videos bringen Punkte. Öffnet deine Punkte."
   },
   "standing": {
     "rung": "Sprosse {{rung}}",

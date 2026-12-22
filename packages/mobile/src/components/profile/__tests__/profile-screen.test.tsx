@@ -11,6 +11,7 @@ import { establishedFacts, PROFILE_STORY_NOW } from '../../../dev/fixtures/profi
 import type { OfflineQueryInput } from '../../../hooks/use-offline-query-state';
 import type { ProfileScreenBody } from '../ProfileScreenView';
 import type { UseProfileScopeMenuInput } from '../use-profile-scope-menu';
+import { graphqlOperationName } from '../../../lib/graphql/__tests__/operation-name';
 
 const net = vi.hoisted(() => ({ offline: false }));
 const flags = vi.hoisted(() => ({ logbookImport: true }));
@@ -38,14 +39,6 @@ const screen = vi.hoisted(() => ({
   },
 }));
 
-function operationName(document: unknown): string {
-  if (typeof document === 'string') {
-    return /(?:query|mutation)\s+(\w+)/.exec(document)?.[1] ?? 'unknown';
-  }
-  const definitions = (document as { definitions?: Array<{ name?: { value: string } }> }).definitions;
-  return definitions?.[0]?.name?.value ?? 'unknown';
-}
-
 function summaryData(): ProfileSummaryData {
   const data = buildProfileSummary({
     facts: establishedFacts(),
@@ -60,7 +53,7 @@ function summaryData(): ProfileSummaryData {
 vi.mock('../../../lib/graphql/client', () => ({
   getHttpClient: () => ({
     request: async (document: unknown) => {
-      const name = operationName(document);
+      const name = graphqlOperationName(document);
       server.calls.push(name);
       switch (name) {
         case 'GetProfileSummary':
@@ -312,6 +305,13 @@ describe('ProfileScreen', () => {
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     expect([...server.calls].sort()).toEqual(['GetProfileSummary', 'GetPublicProfile']);
+  });
+
+  it("never reads your points standing, or hands over a Points shelf, on someone else's profile", async () => {
+    renderScreen('other');
+    await waitFor(() => expect(readyContent().shelves?.points).toBeUndefined());
+    await waitFor(() => expect(server.calls).toHaveLength(4));
+    expect(server.calls).not.toContain('GetMyContributionStanding');
   });
 
   it.each<[string, ProfileScopeRequest]>([

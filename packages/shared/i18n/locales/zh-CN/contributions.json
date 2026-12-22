@@ -13,7 +13,18 @@
     "points": "积分",
     "thisMonth": "本月",
     "thisMonthA11y_one": "本月 {{points}} 积分",
-    "thisMonthA11y_other": "本月 {{points}} 积分"
+    "thisMonthA11y_other": "本月 {{points}} 积分",
+    "title": "积分",
+    "captionPublic": "显示在你的个人主页上",
+    "captionPrivate": "仅你可见",
+    "earnPoints": "完攀、评分和 Beta 视频都能获得积分",
+    "firstRungProgress_one": "{{points}} 积分 · 还差 {{remaining}}",
+    "firstRungProgress_other": "{{points}} 积分 · 还差 {{remaining}}",
+    "rungA11y_one": "第 {{rung}} 阶，{{points}} 积分，还差 {{remaining}} 到第 {{next}} 阶。打开我的积分。",
+    "rungA11y_other": "第 {{rung}} 阶，{{points}} 积分，还差 {{remaining}} 到第 {{next}} 阶。打开我的积分。",
+    "firstRungA11y_one": "{{first}} 积分达到第一阶，{{points}} 积分，还差 {{remaining}}。打开我的积分。",
+    "firstRungA11y_other": "{{first}} 积分达到第一阶，{{points}} 积分，还差 {{remaining}}。打开我的积分。",
+    "firstRungEmptyA11y": "{{first}} 积分达到第一阶。完攀、评分和 Beta 视频都能获得积分。打开我的积分。"
   },
   "standing": {
     "rung": "第 {{rung}} 阶",

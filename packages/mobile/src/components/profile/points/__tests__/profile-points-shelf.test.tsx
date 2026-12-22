@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // The Profile's Points shelf (#8409): each look drawn from the Your points
-// fixtures, nothing until the first answer, nothing when the flag is off or
-// the read failed, and every way in opening Your points.
+// fixtures under the "Points" title and a caption saying who sees it, nothing
+// until the first answer, nothing when the flag is off or the read failed, and
+// every way in opening Your points.
+import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -18,6 +20,7 @@ const state = vi.hoisted(() => ({
   standingUserIds: [] as Array<string | undefined>,
   historyEnabled: [] as boolean[],
   pushed: [] as unknown[],
+  isPrivate: undefined as boolean | undefined,
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
 }));
 
@@ -36,11 +39,20 @@ vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ syst
 vi.mock('../../../ShelfHeader', () => ({
   SHELF_SECTION_GAP: 28,
   SHELF_HEADER_CONTENT_GAP: 8,
-  ShelfHeader: ({ title, action }: { title: string; action?: { label: string; onPress: () => void } }) =>
+  ShelfHeader: ({
+    title,
+    caption,
+    action,
+  }: {
+    title: string;
+    caption?: string;
+    action?: { label: string; onPress: () => void };
+  }) =>
     createElement(
       'header',
       null,
-      title,
+      createElement('h2', null, title),
+      caption ? createElement('p', { 'data-testid': 'shelf-caption' }, caption) : null,
       action ? createElement('button', { 'data-testid': 'see-all', onClick: action.onPress }, action.label) : null,
     ),
 }));
@@ -79,6 +91,9 @@ vi.mock('../../../contributions/use-contribution-points', () => ({
     return { groups: enabled ? STORY_POPULATED_GROUPS : [] };
   },
 }));
+vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({
+  usePrivacySettings: () => ({ data: state.isPrivate === undefined ? undefined : { isPrivate: state.isPrivate } }),
+}));
 vi.mock('../../../../lib/routing/scoped-navigation', () => ({
   useScopedRouter: () => ({ push: (href: unknown) => state.pushed.push(href) }),
 }));
@@ -88,6 +103,7 @@ vi.mock('../../../../lib/analytics', () => ({
 
 import {
   STORY_EMPTY_STANDING,
+  STORY_NEW_CLIMBER_STANDING,
   STORY_POPULATED_GROUPS,
   STORY_STANDING,
   TEMP_POINTS_SHELF_LOOK_OPTIONS,
@@ -114,15 +130,21 @@ afterEach(() => {
   state.historyEnabled = [];
   state.pushed = [];
   state.tracked = [];
+  state.isPrivate = undefined;
 });
 
-function renderView(look: (typeof TEMP_POINTS_SHELF_LOOK_OPTIONS)[number], standing = STORY_STANDING) {
+function renderView(
+  look: (typeof TEMP_POINTS_SHELF_LOOK_OPTIONS)[number],
+  standing = STORY_STANDING,
+  isPrivate?: boolean,
+) {
   const onOpen = vi.fn();
   render(
     createElement(ProfilePointsShelfView, {
       look,
       standing,
       recentGroups: STORY_POPULATED_GROUPS,
+      isPrivate,
       onOpen,
     }),
   );
@@ -130,13 +152,15 @@ function renderView(look: (typeof TEMP_POINTS_SHELF_LOOK_OPTIONS)[number], stand
 }
 
 describe('ProfilePointsShelfView', () => {
-  it('A: one row with the rung, the points to the next one and the track, opening Your points', () => {
+  it('A: "Points", then one row with the rung, the points to the next one and the track, opening Your points', () => {
     const onOpen = renderView('compact');
-    const shelf = screen.getByTestId('profile-points-shelf');
-    expect(shelf.textContent).toContain('Your points');
+    expect(screen.getByRole('heading').textContent).toBe('Points');
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
     const row = screen.getByTestId('profile-points-rung-row');
     expect(row.textContent).toContain('Rung 4');
     expect(row.textContent).toContain('260 points · 240 to Rung 5');
+    expect(row.getAttribute('aria-label')).toBe('Rung 4, 260 points, 240 to Rung 5. Opens your points.');
+    expect(row.querySelector('[data-icon="chevron.right"]')).not.toBeNull();
     expect(screen.getByTestId('track').getAttribute('data-fraction')).toBe(String(10 / 250));
     expect(screen.queryByTestId('profile-points-recent')).toBeNull();
     fireEvent.click(row);
@@ -162,9 +186,28 @@ describe('ProfilePointsShelfView', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the first-rung line to a climber with no points yet', () => {
+  it('says only you see it on a private account, in every look', () => {
+    for (const look of TEMP_POINTS_SHELF_LOOK_OPTIONS) {
+      renderView(look, STORY_STANDING, true);
+      expect(screen.getByRole('heading').textContent).toBe('Points');
+      expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
+      cleanup();
+    }
+  });
+
+  it('says what earns points to a climber with none yet, over an empty track', () => {
     renderView('compact', STORY_EMPTY_STANDING);
-    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('First rung at 25 points');
+    const row = screen.getByTestId('profile-points-rung-row');
+    expect(row.textContent).toContain(`First rung at ${FIRST_RUNG_AT} points`);
+    expect(row.textContent).toContain('Sends, ratings and beta videos earn points');
+    expect(screen.getByTestId('track').getAttribute('data-fraction')).toBe('0');
+  });
+
+  it('counts what is left to the first rung below it', () => {
+    renderView('compact', STORY_NEW_CLIMBER_STANDING);
+    const row = screen.getByTestId('profile-points-rung-row');
+    expect(row.textContent).toContain(`First rung at ${FIRST_RUNG_AT} points`);
+    expect(row.textContent).toContain(`12 points · ${FIRST_RUNG_AT - 12} to go`);
   });
 
   it('draws nothing without a standing: no answer yet, flag off or a failed read', () => {
@@ -176,6 +219,15 @@ describe('ProfilePointsShelfView', () => {
 });
 
 describe('ProfilePointsShelf', () => {
+  it('captions the shelf from your privacy settings, as public until they answer', () => {
+    state.standing = STORY_STANDING;
+    const { rerender } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
+    state.isPrivate = true;
+    rerender(createElement(ProfilePointsShelf, { userId: 'climber-1', look: 'compact' }));
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
+  });
+
   it('opens Your points from See all and reports the tap as the points section', () => {
     state.standing = STORY_STANDING;
     render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));

@@ -41,7 +41,7 @@ function useSectionLabels(benchmarkTerm: BenchmarkTerm): Record<ProfileSectionId
       months: t('mobile.profileSummary.months.title'),
       sessions: t('mobile.profileSummary.sessions.title'),
       logbook: t('mobile.profileSummary.logbook.title'),
-      points: tContributions('screen.title'),
+      points: tContributions('shelf.title'),
       playlists: tPlaylists('save.profile.title'),
       betaVideos: t('mobile.profile.betaShelf.title'),
     }),
@@ -59,6 +59,7 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   onClose,
   benchmarkTerm = 'benchmark',
   pointsAvailable = false,
+  onPresented,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -66,6 +67,8 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   benchmarkTerm?: BenchmarkTerm;
   /** The server shows this climber points. Without it the Points row is left out: it would draw nothing. */
   pointsAvailable?: boolean;
+  /** Once the sheet has presented, for a story capture. */
+  onPresented?: () => void;
 }) {
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
@@ -153,12 +156,20 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
     [description, actions],
   );
   const guidance = tCommon('mobile.settings.homeSections.footer');
+  // Only your own Profile has this sheet, and someone else's profile always draws the default layout,
+  // so hiding a section here never hides it from a visitor.
+  const footnote = t('mobile.profileSummary.edit.footnote');
   const listFooter = useMemo(
-    () => <SectionLayoutSheetFooter guidance={guidance} restoreDefaults={restoreAction} />,
-    [guidance, restoreAction],
+    () => <SectionLayoutSheetFooter guidance={guidance} note={footnote} restoreDefaults={restoreAction} />,
+    [guidance, footnote, restoreAction],
   );
   return (
-    <SectionLayoutSheetFrame visible={visible} onClose={onClose} title={t('mobile.profileSummary.edit.sections')}>
+    <SectionLayoutSheetFrame
+      visible={visible}
+      onClose={onClose}
+      onPresented={onPresented}
+      title={t('mobile.profileSummary.edit.sections')}
+    >
       <SectionLayoutSheetList
         rows={rows}
         onVisibleChange={onVisibleChange}

@@ -9,8 +9,6 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 
 const TRACK_HEIGHT = 6;
-/** The track's height with its margins, for a placeholder that keeps its place. */
-export const POINTS_PROGRESS_TRACK_SPACE = TRACK_HEIGHT + spacing[1] * 2;
 
 export const PointsProgressTrack = memo(function PointsProgressTrack({ fraction }: { fraction: number }) {
   const { systemColors } = useTheme();

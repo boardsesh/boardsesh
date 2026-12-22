@@ -276,7 +276,7 @@ export const ProfileScreen = memo(function ProfileScreen({
     () =>
       userId
         ? {
-            // Points are private: only your own Profile gets the shelf.
+            // Your own standing only. Someone else's rung needs the public read, a separate shelf.
             points: isSelf ? <ProfilePointsShelf userId={userId} /> : undefined,
             benchmarks: (
               <ProfileBenchmarksShelf

@@ -47,7 +47,7 @@ export type ProfileImportHint = { boardType: string; board: BoardThumbnailBoard 
 
 /**
  * Sections drawn by a connected shelf the screen supplies: they load their own data and hide when empty.
- * `points` is drawn on your own profile only, whatever the screen hands in: points are private.
+ * `points` is drawn on your own profile only, whatever the screen hands in: it reads your own standing.
  */
 export type ProfileSummaryShelves = Partial<Record<'points' | 'benchmarks' | 'playlists' | 'betaVideos', ReactNode>>;
 
