@@ -212,6 +212,7 @@
       "zoomIn": "Hineinzoomen",
       "zoomOut": "Herauszoomen",
       "locate": "Meinen Standort zeigen",
+      "credits": "Kartenquellen",
       "cluster_one": "{{count}} Halle hier. Zoom rein",
       "cluster_other": "{{count}} Hallen hier. Zoom rein"
     },

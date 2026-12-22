@@ -212,6 +212,7 @@
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "locate": "Show where I am",
+      "credits": "Map credits",
       "cluster_one": "{{count}} gym here. Zoom in",
       "cluster_other": "{{count}} gyms here. Zoom in"
     },

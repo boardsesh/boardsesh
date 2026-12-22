@@ -212,6 +212,7 @@
       "zoomIn": "Ingrandisci",
       "zoomOut": "Riduci",
       "locate": "Mostra dove sono",
+      "credits": "Crediti della mappa",
       "cluster_one": "{{count}} palestra qui. Ingrandisci",
       "cluster_other": "{{count}} palestre qui. Ingrandisci"
     },

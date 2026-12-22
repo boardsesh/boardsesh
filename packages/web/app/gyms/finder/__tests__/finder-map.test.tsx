@@ -30,6 +30,7 @@ const LABELS = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   locate: 'Show my location',
+  credits: 'Map credits',
   cluster: (count: number) => `${count} gyms`,
 };
 
@@ -41,7 +42,11 @@ function sharedCenters(onViewSettled: ReturnType<typeof vi.fn>): LatLng[] {
 const near = (left: LatLng, right: LatLng) =>
   Math.abs(left.lat - right.lat) < 0.01 && Math.abs(left.lng - right.lng) < 0.01;
 
-async function renderMap() {
+/** `clockFirst`: fake the clock before the map loads, so timers it starts on load are the test's. */
+async function renderMap({ clockFirst = false } = {}) {
+  if (clockFirst) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  }
   const handle: { current: FinderMapHandle | null } = { current: null };
   const onViewSettled = vi.fn();
   render(
@@ -63,9 +68,13 @@ async function renderMap() {
   // Leaflet loads once the container has a size.
   act(() => resized?.([{ contentRect: { width: 1440, height: 900 } } as ResizeObserverEntry], {} as ResizeObserver));
   await vi.waitFor(() => expect(handle.current?.view()).not.toBeNull());
+  // The map is on the ref before React has run the effects that follow it.
+  await act(async () => {});
   onViewSettled.mockClear();
   // Settles run on a clock the test moves; gestures keep the real one.
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  if (!clockFirst) {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  }
   return { handle, onViewSettled };
 }
 
@@ -144,5 +153,43 @@ describe('FinderMap view bounds', () => {
 
     expect(view.bounds).toMatchObject({ west: -180, east: 180 });
     expect(gymsInBounds([SUVA, APIA], view.bounds)).toEqual([SUVA, APIA]);
+  });
+});
+
+describe('FinderMap credits on a phone', () => {
+  const credits = () => screen.getByRole('button', { name: 'Map credits' });
+  const frame = () => document.querySelector('[data-credits]');
+
+  it('opens with the map and folds into the ⓘ after five seconds', async () => {
+    await renderMap({ clockFirst: true });
+    expect(credits().getAttribute('aria-expanded')).toBe('true');
+    expect(frame()?.getAttribute('data-credits')).toBe('open');
+
+    act(() => vi.advanceTimersByTime(5_000));
+
+    expect(credits().getAttribute('aria-expanded')).toBe('false');
+    expect(frame()?.getAttribute('data-credits')).toBe('closed');
+    // Folded, not removed: every credit is still on the page for the ⓘ to show.
+    expect(document.querySelector('.leaflet-control-attribution')).not.toBeNull();
+  });
+
+  it('folds on the first touch of the map and opens again from the ⓘ', async () => {
+    await renderMap();
+    fireEvent.pointerDown(screen.getByRole('region', { name: 'Gym map' }));
+    expect(credits().getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(credits());
+
+    expect(credits().getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('stays open for a tap on one of its links', async () => {
+    await renderMap();
+    const attribution = document.querySelector('.leaflet-control-attribution');
+    expect(attribution).not.toBeNull();
+
+    fireEvent.pointerDown(attribution as Element);
+
+    expect(credits().getAttribute('aria-expanded')).toBe('true');
   });
 });

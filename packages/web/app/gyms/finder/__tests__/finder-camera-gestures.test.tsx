@@ -54,6 +54,7 @@ const LABELS = {
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   locate: 'Show my location',
+  credits: 'Map credits',
   cluster: (count: number) => `${count} gyms`,
 };
 const noop = () => {};

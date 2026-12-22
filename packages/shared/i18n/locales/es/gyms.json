@@ -212,6 +212,7 @@
       "zoomIn": "Acercar",
       "zoomOut": "Alejar",
       "locate": "Mostrar dónde estoy",
+      "credits": "Créditos del mapa",
       "cluster_one": "{{count}} rocódromo aquí. Acércate",
       "cluster_other": "{{count}} rocódromos aquí. Acércate"
     },

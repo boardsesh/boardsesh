@@ -30,13 +30,36 @@
   text-decoration: underline;
 }
 
-/* On a phone the sheet covers the map's bottom edge, so the credits move up. */
+/* The phone's ⓘ for the credits. Two classes: MUI's IconButton sets its own display at one. */
+.map .creditsToggle {
+  display: none;
+}
+
+/* On a phone the sheet covers the map's bottom edge, so the credits move up,
+ * beside an ⓘ they fold into once the climber touches the map (`finder-map.tsx`). */
 @media (max-width: 899.98px) and (not ((orientation: landscape) and (max-height: 520px))) {
+  .map .creditsToggle {
+    display: inline-flex;
+    position: absolute;
+    z-index: 1000;
+    top: 0;
+    left: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 0 0 var(--border-radius-md) 0;
+    background-color: var(--semantic-surface-overlay);
+    color: var(--neutral-900);
+  }
+
   .map :global(.leaflet-bottom.leaflet-right) {
     top: 0;
     bottom: auto;
-    left: 0;
+    left: 44px;
     right: auto;
+  }
+
+  .map[data-credits='closed'] :global(.leaflet-bottom.leaflet-right) {
+    display: none;
   }
 
   .map :global(.leaflet-container .leaflet-control-attribution) {

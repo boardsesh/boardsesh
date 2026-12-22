@@ -212,6 +212,7 @@
       "zoomIn": "放大",
       "zoomOut": "缩小",
       "locate": "显示我的位置",
+      "credits": "地图版权信息",
       "cluster_one": "这里有 {{count}} 家岩馆。放大查看",
       "cluster_other": "这里有 {{count}} 家岩馆。放大查看"
     },

@@ -212,6 +212,7 @@
       "zoomIn": "Zoomer",
       "zoomOut": "Dézoomer",
       "locate": "Me localiser",
+      "credits": "Crédits de la carte",
       "cluster_one": "{{count}} salle ici. Zoome",
       "cluster_other": "{{count}} salles ici. Zoome"
     },

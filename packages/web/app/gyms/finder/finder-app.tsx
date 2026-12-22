@@ -313,6 +313,7 @@ export default function FinderApp({
       zoomIn: t('finder.map.zoomIn'),
       zoomOut: t('finder.map.zoomOut'),
       locate: t('finder.map.locate'),
+      credits: t('finder.map.credits'),
       cluster: (count: number) => t('finder.map.cluster', { count }),
     }),
     [t],
