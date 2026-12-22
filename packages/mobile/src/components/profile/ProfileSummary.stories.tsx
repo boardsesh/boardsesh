@@ -52,9 +52,7 @@ function PointsShelfStory({
   groups: readonly ContributionHistoryGroup[];
 }) {
   const shelves = {
-    points: (
-      <ProfilePointsShelfView look={look} standing={standing} loading={false} recentGroups={groups} onOpen={noop} />
-    ),
+    points: <ProfilePointsShelfView look={look} standing={standing} recentGroups={groups} onOpen={noop} />,
   };
   return (
     <ProfileSummaryStory

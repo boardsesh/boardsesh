@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The Profile's Points shelf (#8409): each look drawn from the Your points
-// fixtures, the placeholder while the first read runs, nothing when the flag
-// is off or the read failed, and every way in opening Your points.
+// fixtures, nothing until the first answer, nothing when the flag is off or
+// the read failed, and every way in opening Your points.
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -122,7 +122,6 @@ function renderView(look: (typeof TEMP_POINTS_SHELF_LOOK_OPTIONS)[number], stand
     createElement(ProfilePointsShelfView, {
       look,
       standing,
-      loading: false,
       recentGroups: STORY_POPULATED_GROUPS,
       onOpen,
     }),
@@ -168,12 +167,10 @@ describe('ProfilePointsShelfView', () => {
     expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('First rung at 25 points');
   });
 
-  it('holds its place with a placeholder while the first read runs, and draws nothing without a standing', () => {
-    const { rerender } = render(
-      createElement(ProfilePointsShelfView, { standing: undefined, loading: true, onOpen: vi.fn() }),
-    );
-    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
-    rerender(createElement(ProfilePointsShelfView, { standing: null, loading: false, onOpen: vi.fn() }));
+  it('draws nothing without a standing: no answer yet, flag off or a failed read', () => {
+    const { rerender } = render(createElement(ProfilePointsShelfView, { standing: undefined, onOpen: vi.fn() }));
+    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
+    rerender(createElement(ProfilePointsShelfView, { standing: null, onOpen: vi.fn() }));
     expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
   });
 });
@@ -199,16 +196,26 @@ describe('ProfilePointsShelf', () => {
     expect(screen.getByTestId('profile-points-recent').textContent).toContain('Crimpy Boi');
   });
 
-  it('shows the placeholder while loading, nothing with the flag off, nothing after a failed read', () => {
+  // A flag-off climber's first read answers null: no header or placeholder at any point, so nothing below moves.
+  it('draws nothing while the first read runs and nothing when it answers null', () => {
     state.isFetching = true;
-    const { rerender } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
-    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    const { container, rerender } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(container.innerHTML).toBe('');
     state.isFetching = false;
     state.standing = null;
     rerender(createElement(ProfilePointsShelf, { userId: 'climber-1', look: 'compact' }));
-    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
-    state.standing = undefined;
-    rerender(createElement(ProfilePointsShelf, { userId: 'climber-2' }));
-    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('draws nothing after a failed first read, and shows a kept standing through a refetch', () => {
+    state.isFetching = true;
+    const { container, rerender } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    state.isFetching = false;
+    rerender(createElement(ProfilePointsShelf, { userId: 'climber-1', look: 'compact' }));
+    expect(container.innerHTML).toBe('');
+    state.standing = STORY_STANDING;
+    state.isFetching = true;
+    rerender(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('Rung 4');
   });
 });

@@ -13,8 +13,8 @@ import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { PointsShelfModel } from './points-shelf-model';
 
-/** The rung row's least height: two lines and the track, so the placeholder before it holds the same space. */
-export const POINTS_RUNG_ROW_HEIGHT = 88;
+/** The rung row's least height: two lines and the track. */
+const POINTS_RUNG_ROW_HEIGHT = 88;
 
 export type PointsShelfLookProps = { model: PointsShelfModel; onOpen: () => void };
 

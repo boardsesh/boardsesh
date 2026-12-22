@@ -12,8 +12,8 @@ import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { PointsShelfLookProps } from './PointsShelfCompact';
 
-/** Two lines of figures and captions with the row's padding, so the placeholder before it holds the same space. */
-export const POINTS_FIGURES_ROW_HEIGHT = 76;
+/** Two lines of figures and captions with the row's padding. */
+const POINTS_FIGURES_ROW_HEIGHT = 76;
 
 export const PointsShelfFigures = memo(function PointsShelfFigures({ model, onOpen }: PointsShelfLookProps) {
   const { systemColors } = useTheme();
