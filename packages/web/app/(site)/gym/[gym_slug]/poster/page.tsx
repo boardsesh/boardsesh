@@ -17,7 +17,7 @@ import { getServerAuthToken } from '@/app/lib/auth/server-auth';
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import { createNoIndexMetadata } from '@/app/lib/seo/metadata';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
-import { resolveGymLogoDisplayUrl } from '@/app/lib/gym-logo-display-url';
+import { resolveGymLogoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 import { fetchGymBySlug, isGymViewable } from '@/app/gym/[gym_slug]/fetch-gym-by-slug';
 import PosterPrintBar from '@/app/components/poster/poster-print-bar';
 import { posterTypedUrl } from '@/app/components/poster/poster-typed-url';

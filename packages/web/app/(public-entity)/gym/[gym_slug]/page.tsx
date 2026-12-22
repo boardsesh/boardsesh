@@ -93,7 +93,7 @@ import GymQrLandingTracker from '@/app/gym/[gym_slug]/gym-qr-landing-tracker';
 import styles from '@/app/gym/[gym_slug]/gym-page.module.css';
 import { fetchGymBySlug, isGymViewable } from '@/app/gym/[gym_slug]/fetch-gym-by-slug';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
-import { resolveGymLogoDisplayUrl, resolveGymPhotoDisplayUrl } from '@/app/lib/gym-logo-display-url';
+import { resolveGymLogoDisplayUrl, resolveGymPhotoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 
 type GymRouteProps = {
   params: Promise<{ gym_slug: string }>;

@@ -4,6 +4,7 @@ export * from './match-names';
 export * from './postcode';
 export * from './copy-keys';
 export * from './finder-gym';
+export * from './gym-images';
 export * from './snapshot';
 export * from './viewport';
 export * from './cluster';

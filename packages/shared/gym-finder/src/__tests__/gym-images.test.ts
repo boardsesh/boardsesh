@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveGymLogoDisplayUrl, resolveGymPhotoDisplayUrl } from '../gym-logo-display-url';
+import { resolveGymLogoDisplayUrl, resolveGymPhotoDisplayUrl } from '../gym-images';
 
 describe('resolveGymLogoDisplayUrl', () => {
   const storedPath = '/static/gym-logos/abc.png?v=123';

@@ -30,7 +30,7 @@ import BoardSlot from '../../kiosk/board-slot/board-slot';
 import LeaderboardRail from '../../kiosk/leaderboard-rail/leaderboard-rail';
 import { buildKioskViewModel } from '../../kiosk/kiosk-view-model';
 import layoutStyles from '../../kiosk/kiosk-layout.module.css';
-import { resolveGymLogoDisplayUrl } from '@/app/lib/gym-logo-display-url';
+import { resolveGymLogoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 import { resolveKioskPalette } from '@/app/lib/kiosk/brand-contrast';
 import { serializeKioskLayout, type KioskEditorState } from './kiosk-editor-state';
 import styles from './kiosk-preview.module.css';

@@ -24,7 +24,7 @@ import { useSnackbar } from '@/app/components/providers/snackbar-provider';
 import { getBackendHttpUrl } from '@/app/lib/backend-url';
 import { KIOSK_DARK_SURFACE, KIOSK_DEFAULT_ACCENT, KIOSK_MIN_ACCENT_CONTRAST } from '@/app/lib/kiosk/brand-contrast';
 import { themeTokens } from '@/app/theme/theme-config';
-import { resolveGymLogoDisplayUrl } from '@/app/lib/gym-logo-display-url';
+import { resolveGymLogoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 import ColorField, { isValidHexColor } from './color-field';
 import GymLogoUploader from './gym-logo-uploader';
 import BrandingPreview from './branding-preview';
