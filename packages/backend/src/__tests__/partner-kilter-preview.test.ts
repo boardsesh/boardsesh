@@ -15,6 +15,7 @@ import {
   boardClimbs,
   boardClimbStats,
 } from '@boardsesh/db/schema';
+import { parseSharePath } from '@boardsesh/play-view/short-links';
 import { KilterPreviewSchema, ApiErrorResponseSchema } from '@boardsesh/public-api';
 import { createPartnerAuthorityRuntime, type PartnerAuthorityRuntime } from '../auth/partner/authority';
 import {
@@ -347,6 +348,33 @@ describe('public Kilter preview metadata and image', () => {
 
 describe('public smartlink previews', () => {
   const endpoint = '/v1/previews/share';
+  it('keeps the shared full board and its short code identical while the portal chooses the smallest setup', async () => {
+    const id = randomUUID();
+    await db.insert(boardClimbs).values({ ...original, uuid: id, compatibleSizeIds: [7, 8, 10, 28] });
+    const full = '/kilter/original/12x14-commercial/screw_bolt/35/view/a-good-day-' + id;
+    const target = parseSharePath(full);
+    if (!target) {
+      throw Error('Expected a public climb');
+    }
+    const short = await links.issuePublicShare(target);
+    if (!short) {
+      throw Error('Expected a public short link');
+    }
+    const imageFor = async (sharedPath: string) => {
+      const response = await get(endpoint + '.jpg?' + new URLSearchParams({ path: sharedPath }));
+      expect(response.status).toBe(200);
+      return response.bytes;
+    };
+    const shared = await imageFor(full);
+    expect(shared.equals(await imageFor('/share-links' + new URL(short).pathname))).toBe(true);
+    const q = query.replace(uuid, id);
+    const minimum = (await get(path + q)).json();
+    expect(minimum).toMatchObject({ sizeId: 8, setIds: [1], angle: 35 });
+    const portal = await get(path + '.jpg' + q);
+    expect(portal.status).toBe(200);
+    expect(portal.bytes.equals(await imageFor(new URL(minimum.url).pathname))).toBe(true);
+    expect(shared.equals(portal.bytes)).toBe(false);
+  });
   it('renders a playlist and withdraws both responses after a privacy change', async () => {
     const owner = randomUUID();
     const id = randomUUID();

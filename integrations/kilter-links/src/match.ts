@@ -1,9 +1,10 @@
 import { publicPath, validAngle, uuidPattern } from './public-card.ts';
 export { validAngle, uuidPattern };
 export type Submission = { title: string; body?: string; url?: string };
-export type Share = { path: string } | { uuid: string; angle: number; boardseshLayout?: 1 | 8 };
+export type Share = { path: string } | { uuid: string; angle: number };
 function parseShare(href: string): Share | undefined {
-  const { hostname, pathname, searchParams } = new URL(href);
+  const url = new URL(href);
+  const { hostname, pathname, searchParams } = url;
   if (hostname === 'bse.sh' || hostname === 'www.bse.sh') {
     if (!/^https:\/\/(?:www\.)?bse\.sh\/[cputsgb]\/[A-Za-z0-9]{8}$/.test(href)) {
       return;
@@ -25,26 +26,10 @@ function parseShare(href: string): Share | undefined {
     }
     return { uuid: uuid.toLowerCase(), angle: Number(angle) };
   }
-  const clean = publicPath(new URL(href));
-  if (!clean) {
-    return;
-  }
-  const path =
-    /^\/kilter\/(?:(original)\/12x14-commercial\/screw_bolt|(homewall)\/10x12-full-ride\/main-kicker_main_aux-kicker_aux)\/(\d+)\/view\/([^/]+)$/i.exec(
-      clean,
-    );
-  if (!path) {
-    return { path: clean };
-  }
-  const uuid = /^(?:[a-z0-9_-]+-)?([a-f0-9-]{36}|[a-f0-9]{32})$/i.exec(path[4])?.[1];
-  if (!uuid || !uuidPattern.test(uuid)) {
-    return;
-  }
-  return {
-    uuid: uuid.toLowerCase(),
-    angle: Number(path[3]),
-    boardseshLayout: path[1] ? 1 : 8,
-  };
+  // Even a full-size Boardsesh link is an explicit choice of board and sets.
+  // Only Kilter portal links lack a setup and need a catalogue lookup by UUID.
+  const path = publicPath(url);
+  return path ? { path } : undefined;
 }
 
 export function optedOut(text: string) {

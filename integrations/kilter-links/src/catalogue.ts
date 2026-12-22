@@ -34,7 +34,7 @@ export async function resolveShare(
   if ('path' in share) {
     return resolvePublicCard(share.path, request);
   }
-  const { uuid, angle, boardseshLayout } = share;
+  const { uuid, angle } = share;
   if (
     typeof uuid !== 'string' ||
     !uuidPattern.test(uuid) ||
@@ -46,7 +46,7 @@ export async function resolveShare(
   }
   // Never forward the shared URL, Reddit text or identity.
   const query = new URLSearchParams({ uuid, angle: String(angle) });
-  const shorten = options.issueShortLink === true && !boardseshLayout;
+  const shorten = options.issueShortLink === true;
   const endpoint = preview + '?' + query;
   const read = () =>
     request(endpoint, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(shorten ? 2500 : 4500) });
@@ -72,7 +72,6 @@ export async function resolveShare(
     row.uuid !== uuid ||
     row.angle !== angle ||
     (row.layoutId !== 1 && row.layoutId !== 8) ||
-    (boardseshLayout !== undefined && boardseshLayout !== row.layoutId) ||
     !safeText(row.name) ||
     !safeText(row.setter) ||
     typeof row.title !== 'string' ||
