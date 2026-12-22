@@ -181,8 +181,12 @@ export const ProfileScreen = memo(function ProfileScreen({
   useImperativeHandle(ref, () => ({ openLogbook }), [openLogbook]);
   const [editOpen, setEditOpen] = useState(false);
   const mountEditSheet = useMountedOnFirstOpen(editOpen);
-  // Edit sections lists Points only when the server shows this climber points; read once the sheet first opens.
-  const pointsAvailable = useContributionStanding(userId, isSelf && mountEditSheet).data != null;
+  // Read alongside the summary while Points is shown, so the shelf draws from a
+  // warm cache and does not push later shelves down a round trip after first
+  // paint. A hidden section reads nothing until Edit sections first opens, which
+  // lists Points only when the server shows this climber points.
+  const pointsAvailable =
+    useContributionStanding(userId, isSelf && (sections.includes('points') || mountEditSheet)).data != null;
   const closeEdit = useCallback(() => setEditOpen(false), []);
   const { onImport, onDismiss } = importHint;
   const { onPlayYear, onImport: onImportLogbook, onDismissPromo } = yearRecap;

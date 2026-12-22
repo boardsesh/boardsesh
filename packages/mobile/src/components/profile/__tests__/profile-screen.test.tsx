@@ -86,6 +86,8 @@ vi.mock('../../../lib/graphql/client', () => ({
           return { userAscentsFeed: { items: [], hasMore: false, totalCount: 0 } };
         case 'GetSessionGroupedFeed':
           return { sessionGroupedFeed: { sessions: [], hasMore: false, cursor: null } };
+        case 'GetMyContributionStanding':
+          return { myContributionStanding: null };
         default:
           throw new Error(`unexpected request ${name}`);
       }
@@ -208,14 +210,16 @@ const readyContent = () => {
   return body.content;
 };
 const menuInput = () => screen.menu as UseProfileScopeMenuInput;
+const queryWrapper = (client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
+  function QueryWrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
 
 function renderScreen(
   mode: 'self' | 'other' = 'self',
   client = new QueryClient({ defaultOptions: { queries: { retry: false, networkMode: 'offlineFirst' } } }),
 ) {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+  const wrapper = queryWrapper(client);
   return { ...render(<ProfileScreen userId="climber-1" mode={mode} topInset={0} />, { wrapper }), wrapper };
 }
 
@@ -244,14 +248,15 @@ afterEach(() => {
 });
 
 describe('ProfileScreen', () => {
-  it('asks for the summary, the follow counts and one page of each feed on open, and nothing else', async () => {
+  it('asks for the summary, the follow counts, your points and one page of each feed on open, and nothing else', async () => {
     renderScreen();
     expect(lastBody().kind).toBe('loading');
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    await waitFor(() => expect(server.calls).toHaveLength(4));
+    await waitFor(() => expect(server.calls).toHaveLength(5));
 
     expect([...server.calls].sort()).toEqual([
+      'GetMyContributionStanding',
       'GetProfileSummary',
       'GetPublicProfile',
       'GetSessionGroupedFeed',
@@ -299,9 +304,10 @@ describe('ProfileScreen', () => {
     expect(createdClimbs).toBeUndefined();
   });
 
-  it('asks nothing for hidden Logbook and Sessions cards', async () => {
+  it('asks nothing for hidden Logbook, Sessions and Points cards', async () => {
     profileSectionsStore.setVisible('logbook', false);
     profileSectionsStore.setVisible('sessions', false);
+    profileSectionsStore.setVisible('points', false);
     renderScreen();
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
@@ -351,11 +357,7 @@ describe('ProfileScreen', () => {
 
   it('opens the Logbook screen on the scope on screen from the card and the bar button, counting nothing itself', async () => {
     const handle = createRef<ProfileScreenHandle>();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        {children}
-      </QueryClientProvider>
-    );
+    const wrapper = queryWrapper();
     render(<ProfileScreen ref={handle} userId="climber-1" mode="self" topInset={0} />, { wrapper });
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     readyContent().actions.onSeeAllLogbook?.();
@@ -384,11 +386,7 @@ describe('ProfileScreen', () => {
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
     expect(readyContent().identity).toBeUndefined();
     unmount();
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        {children}
-      </QueryClientProvider>
-    );
+    const wrapper = queryWrapper();
     render(<ProfileScreen userId="climber-1" mode="self" identityInHero currentUserId="climber-1" topInset={0} />, {
       wrapper,
     });
@@ -412,7 +410,7 @@ describe('ProfileScreen', () => {
     renderScreen();
 
     await waitFor(() => expect(lastBody().kind).toBe('ready'));
-    await waitFor(() => expect(server.calls).toHaveLength(4));
+    await waitFor(() => expect(server.calls).toHaveLength(5));
     expect(readyContent().importHint).toBeNull();
     expect(screen.auroraAsked).toBe(0);
     expect(screen.tracked.filter(([name]) => name === 'Import Hint')).toEqual([]);
