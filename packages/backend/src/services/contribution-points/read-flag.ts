@@ -117,7 +117,7 @@ const contributionPointsPublicSignedOutFlag = createSystemServerFlag({
  * whole-service answer is off PostHog is asked about nobody. Awaits PostHog
  * (at most 1.5 s per question). Never throws.
  */
-export async function isContributionStandingPublicTo(viewerUserId: string | null): Promise<boolean> {
+async function isContributionStandingPublicTo(viewerUserId: string | null): Promise<boolean> {
   if (!(await isPublicStandingServiceOn())) {
     return false;
   }
@@ -127,30 +127,63 @@ export async function isContributionStandingPublicTo(viewerUserId: string | null
 }
 
 /**
- * At most this many owners on a rung are asked PostHog with a wait. A
- * profile (one owner) waits for its owner's answer, so a cold cache does not
- * hide the rung on first open; a follower list of 50 reads the cache instead
- * of waiting on 50 requests.
+ * A batch of at most this many owners (a profile) waits for its owners'
+ * answers, so a cold cache does not hide the rung on first open; a follower
+ * list of 50 reads the cache instead of waiting on 50 requests.
  */
 const OWNER_ANSWERS_AWAITED_UP_TO = 5;
 
+/** The flag answers one batch of public standings needs, started together. */
+export interface PublicStandingAnswers {
+  /** `isContributionStandingPublicTo` for the batch's viewer. */
+  viewerShown: Promise<boolean>;
+  /**
+   * The owners, of those given (the batch's owners on a rung), whose own
+   * `contribution-points` answer is on, so during QA only testers' rungs show.
+   * Await it only after `viewerShown` answered true. Never rejects.
+   */
+  ownersShown: (ownersOnRung: readonly string[]) => Promise<ReadonlySet<string>>;
+}
+
 /**
- * The owners, of those given, whose own `contribution-points` answer is on,
- * so during QA only testers' rungs show. Up to `OWNER_ANSWERS_AWAITED_UP_TO`
- * owners are asked with a wait (in parallel, at most 1.5 s, deduplicated);
- * a longer list reads the cache without waiting, where a cold answer reads as
- * off and starts a refresh in the background, so that rung shows from the
- * next read on. Call it only after `isContributionStandingPublicTo` passed for
- * the viewer, and only with owners on a rung. Never throws.
+ * Start the flag answers for one batch of public standings, so no answer waits
+ * behind another or behind the batch's queries. The whole-service answers come
+ * first: while either is off PostHog is asked about no person. Then, in
+ * parallel, the viewer's answer and, for a batch of up to
+ * `OWNER_ANSWERS_AWAITED_UP_TO` owners, every owner's answer (at most 1.5 s,
+ * deduplicated). That asks about at most 5 owners, on a rung or not. A longer
+ * list asks nothing up front: `ownersShown` reads the cache for the owners on a
+ * rung, where a cold answer reads as off and starts a refresh in the
+ * background, so that rung shows from the next read on. Never throws.
  */
-export async function contributionStandingOwnersShown(ownerUserIds: readonly string[]): Promise<ReadonlySet<string>> {
+export function startPublicStandingAnswers(
+  viewerUserId: string | null,
+  ownerUserIds: readonly string[],
+): PublicStandingAnswers {
+  const viewerShown = isContributionStandingPublicTo(viewerUserId);
   if (ownerUserIds.length > OWNER_ANSWERS_AWAITED_UP_TO) {
-    return new Set(ownerUserIds.filter((ownerUserId) => contributionPointsPersonFlag.answerNow(ownerUserId) === true));
+    return {
+      viewerShown,
+      ownersShown: async (ownersOnRung) =>
+        new Set(ownersOnRung.filter((ownerUserId) => contributionPointsPersonFlag.answerNow(ownerUserId) === true)),
+    };
   }
-  const answers = await Promise.all(
-    ownerUserIds.map((ownerUserId) => contributionPointsPersonFlag.isEnabledFor(ownerUserId)),
-  );
-  return new Set(ownerUserIds.filter((_ownerUserId, index) => answers[index]));
+  const awaitedOwnersShown = isPublicStandingServiceOn().then(async (serviceOn) => {
+    if (!serviceOn) {
+      return new Set<string>();
+    }
+    const answers = await Promise.all(
+      ownerUserIds.map((ownerUserId) => contributionPointsPersonFlag.isEnabledFor(ownerUserId)),
+    );
+    return new Set(ownerUserIds.filter((_ownerUserId, index) => answers[index]));
+  });
+  return {
+    viewerShown,
+    ownersShown: async (ownersOnRung) => {
+      const shown = await awaitedOwnersShown;
+      return new Set(ownersOnRung.filter((ownerUserId) => shown.has(ownerUserId)));
+    },
+  };
 }
 
 /**

@@ -6,11 +6,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { ContributionStanding, PublicContributionStanding } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { batchedLookup, type PendingLookups } from '../../../services/batched-lookup';
-import {
-  contributionStandingOwnersShown,
-  isContributionStandingPublicTo,
-  isPublicStandingServiceOn,
-} from '../../../services/contribution-points/read-flag';
+import { isPublicStandingServiceOn, startPublicStandingAnswers } from '../../../services/contribution-points/read-flag';
 import { userActivityVisibilityCondition } from '../../../services/privacy';
 import { logger } from '../../../utils/logger';
 import { applyRateLimit } from '../shared/helpers';
@@ -23,9 +19,9 @@ import { countedReferralSignupsByUser } from './referral-floor';
  *
  * - the flags: `contribution-points` and `contribution-points-public` on for
  *   the service, `contribution-points` on for the viewer
- *   (`isContributionStandingPublicTo`; a signed-out viewer needs
- *   `contribution-points-public-signed-out` instead, turned on at launch) and
- *   for the owner (`contributionStandingOwnersShown`);
+ *   (a signed-out viewer needs `contribution-points-public-signed-out`
+ *   instead, turned on at launch) and for the owner
+ *   (`startPublicStandingAnswers`);
  * - the owner's account is public. A private account shows no rung even to an
  *   approved follower, as leaderboards will leave it out (#8415);
  * - the viewer may see the owner's activity (`userActivityVisibilityCondition`,
@@ -40,11 +36,11 @@ import { countedReferralSignupsByUser } from './referral-floor';
  *
  * Batched: every profile of a list resolving in the same pass for the same
  * request is read with one totals query and one referral count query
- * (`batchedLookup`). The viewer's flag is asked while the totals are read. A
- * profile waits for its owner's answer, so the rung is there on first open; a
- * list of more than 5 owners on a rung reads their answers from the cache, so
- * it never waits on PostHog per owner. Your own profile read through this type
- * follows the same rules.
+ * (`batchedLookup`). The viewer's flag and, for a batch of up to 5 owners (a
+ * profile), the owners' flags are asked while the queries run, so the rung is
+ * there on first open; a longer list reads its owners' answers from the cache,
+ * so it never waits on PostHog per owner. Your own profile read through this
+ * type follows the same rules.
  */
 export async function readPublicContributionStandings(
   viewerUserId: string | null,
@@ -54,8 +50,9 @@ export async function readPublicContributionStandings(
   if (ownerUserIds.length === 0) {
     return standings;
   }
+  const flagAnswers = startPublicStandingAnswers(viewerUserId, ownerUserIds);
   const [viewerShown, storedTotals] = await Promise.all([
-    isContributionStandingPublicTo(viewerUserId),
+    flagAnswers.viewerShown,
     db
       .select({
         userId: contributionTotals.userId,
@@ -91,8 +88,7 @@ export async function readPublicContributionStandings(
       onRung.set(userId, { rung, lifetimePoints: shown.lifetimePoints });
     }
   }
-  // The owners' flags last, so PostHog is asked only about owners on a rung.
-  const ownersShown = await contributionStandingOwnersShown([...onRung.keys()]);
+  const ownersShown = await flagAnswers.ownersShown([...onRung.keys()]);
   for (const [userId, standing] of onRung) {
     if (ownersShown.has(userId)) {
       standings.set(userId, standing);

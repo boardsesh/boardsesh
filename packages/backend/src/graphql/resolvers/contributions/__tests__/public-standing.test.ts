@@ -14,6 +14,8 @@
  *   person answer: `contribution-points-public-signed-out` decides for them.
  * - A profile waits for a cold owner answer; a list of more than 5 owners
  *   reads the cache, where a cold one reads as off.
+ * - A profile asks its owner's answer alongside the viewer's, and nobody's
+ *   person answer while the service is off.
  * - A list of owners is read with the same number of queries as one owner,
  *   and once the answers are cached asks PostHog nothing.
  * - A failed read or a rate limit answers null instead of failing the profile.
@@ -252,6 +254,46 @@ describe('PublicUserProfile.contributionStanding', () => {
       rung: rungFor(ON_RUNG_TOTALS.lifetimePoints).rung,
       lifetimePoints: ON_RUNG_TOTALS.lifetimePoints,
     });
+  });
+
+  it("asks a profile's owner answer alongside the viewer's, not after it", async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    // Warm the whole-service answers, so only the two person answers are cold.
+    await readField(SECOND_OWNER, null);
+    let ownerAsked: () => void = () => undefined;
+    const ownerAskedPromise = new Promise<void>((resolve) => {
+      ownerAsked = resolve;
+    });
+    let ownerAskedWhileViewerPending = false;
+    const answerFor = (distinctId: string, flagKey: string) =>
+      new Response(JSON.stringify({ flags: { [flagKey]: { enabled: flagsOnFor.has(distinctId) } } }));
+    vi.mocked(fetch).mockImplementation(async (_url, init) => {
+      const body = JSON.parse(String(init?.body)) as { distinct_id: string; flag_keys_to_evaluate: string[] };
+      const [flagKey] = body.flag_keys_to_evaluate;
+      if (body.distinct_id === OWNER) {
+        ownerAsked();
+      }
+      if (body.distinct_id === VIEWER) {
+        // Hold the viewer's answer until the owner is asked; a serial read would only time out here.
+        ownerAskedWhileViewerPending = await Promise.race([
+          ownerAskedPromise.then(() => true),
+          new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 500)),
+        ]);
+      }
+      return answerFor(body.distinct_id, flagKey);
+    });
+    expect(await readField(OWNER, VIEWER)).not.toBeNull();
+    expect(ownerAskedWhileViewerPending).toBe(true);
+  });
+
+  it('asks PostHog about no person while the service is off', async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    flagsOnFor.delete(PUBLIC);
+    expect(await readField(OWNER, VIEWER)).toBeNull();
+    const askedIds = vi
+      .mocked(fetch)
+      .mock.calls.map(([, init]) => (JSON.parse(String(init?.body)) as { distinct_id: string }).distinct_id);
+    expect(askedIds.every((distinctId) => distinctId.startsWith('system:'))).toBe(true);
   });
 
   it('reads cold owner answers in a long list as off, and shows the rungs once cached', async () => {
