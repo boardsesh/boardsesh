@@ -8,6 +8,8 @@ const route = vi.hoisted(() => ({
   listeners: new Set<() => void>(),
   orientation: undefined as string | undefined,
   barsHidden: false,
+  statusBarStyle: undefined as string | undefined,
+  colorScheme: 'light' as 'light' | 'dark',
   headerBlurEffect: undefined as string | undefined,
   glassCapable: false,
   platformOS: 'android',
@@ -49,18 +51,21 @@ vi.mock('expo-router', () => ({
       orientation?: string;
       statusBarHidden?: boolean;
       navigationBarHidden?: boolean;
+      statusBarStyle?: string;
       headerBlurEffect?: string;
     };
     children: ReactNode;
   }) => {
     route.orientation = screenOptions.orientation;
     route.barsHidden = Boolean(screenOptions.statusBarHidden && screenOptions.navigationBarHidden);
+    route.statusBarStyle = screenOptions.statusBarStyle;
     route.headerBlurEffect = screenOptions.headerBlurEffect;
     return createElement('div', null, children);
   },
 }));
 vi.mock('../../../theme/navigation', () => ({ glassStackScreenOptions: {} }));
 vi.mock('../../../hooks/use-glass-capability', () => ({ useGlassCapability: () => route.glassCapable }));
+vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ colorScheme: route.colorScheme }) }));
 import { RootNavigationStack } from '../RootNavigationStack';
 const FrozenProvider = memo(
   ({ children }: { children: ReactNode }) => children,
@@ -76,6 +81,7 @@ afterEach(() => {
   cleanup();
   route.pathname = '/boards';
   route.platformOS = 'android';
+  route.colorScheme = 'light';
   route.isPad = false;
   route.width = 400;
   route.height = 800;
@@ -93,6 +99,23 @@ describe('root header blur', () => {
     route.glassCapable = false;
     render(createElement(RootNavigationStack, null, 'screen'));
     expect(route.headerBlurEffect).toBe('systemMaterial');
+  });
+});
+describe('Android status bar icons', () => {
+  it('contrasts with the theme and follows a switch while the app is open', () => {
+    const { rerender } = render(createElement(RootNavigationStack, null, 'screen'));
+    expect(route.statusBarStyle).toBe('dark');
+    route.colorScheme = 'dark';
+    rerender(createElement(RootNavigationStack, null, 'screen'));
+    expect(route.statusBarStyle).toBe('light');
+    route.colorScheme = 'light';
+    rerender(createElement(RootNavigationStack, null, 'screen'));
+    expect(route.statusBarStyle).toBe('dark');
+  });
+  it('leaves the iOS status bar to SystemBars', () => {
+    route.platformOS = 'ios';
+    render(createElement(RootNavigationStack, null, 'screen'));
+    expect(route.statusBarStyle).toBeUndefined();
   });
 });
 describe('fullscreen native orientation', () => {
