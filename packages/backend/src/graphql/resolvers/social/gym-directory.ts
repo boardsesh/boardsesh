@@ -120,9 +120,14 @@ function gymIdsNeedingStaffCheck(rows: readonly (typeof gyms.$inferSelect)[], fi
 
 /**
  * Work only on the already filtered, ordered page. No owner profiles or viewer
- * reads, so a home wall shows its 2 dp pin to everyone here, its editors too.
+ * reads: a home wall shows its 2 dp pin to everyone here but its lister, read
+ * from the row's owner, as on the full directory path.
  */
-export async function projectGymDirectory(rows: readonly (typeof gyms.$inferSelect)[], fields: ReadonlySet<string>) {
+export async function projectGymDirectory(
+  rows: readonly (typeof gyms.$inferSelect)[],
+  fields: ReadonlySet<string>,
+  viewerId?: string,
+) {
   const [staffGymIds, boards] = await Promise.all([
     gymIdsRunByStaff(gymIdsNeedingStaffCheck(rows, fields)),
     boardVariantsByGym(fields.has('boardSummaries') || fields.has('boardCount') ? rows.map((gym) => gym.id) : []),
@@ -135,7 +140,7 @@ export async function projectGymDirectory(rows: readonly (typeof gyms.$inferSele
       slug: gym.slug,
       name: gym.name,
       address: gym.address,
-      ...gymPinShownTo(gym, listingState, false),
+      ...gymPinShownTo(gym, listingState, viewerId !== undefined && gym.ownerId === viewerId),
       isClaimed: gym.ownerId !== SYSTEM_BOARD_OWNER_ID,
       listingState,
       logoUrl: gym.logoUrl,

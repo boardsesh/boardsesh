@@ -1197,7 +1197,7 @@ export const socialGymQueries = {
     const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
     const projectGyms = (rows: GymRow[]) =>
       directoryFields
-        ? projectGymDirectory(rows, directoryFields)
+        ? projectGymDirectory(rows, directoryFields, viewerId)
         : Promise.all(rows.map((gym) => enrichGym(gym, viewerId, 'directory')));
 
     // A board-level match: the gym must own ONE board satisfying every active
