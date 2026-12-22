@@ -42,6 +42,24 @@ describe('FinderApp search over an open card', () => {
   });
 });
 
+describe('FinderApp place card claim line', () => {
+  const openNearWall = (viewerState: 'signed-in' | 'signed-out') => {
+    mocks.cardDetail = { listingState: 'UNCLAIMED', website: null, canClaim: true };
+    openWithEnter(renderApp({ viewerState }), 'near');
+    expect(cardFor('Near Wall')).not.toBeNull();
+  };
+
+  it('offers the claim to a signed-in visitor', () => {
+    openNearWall('signed-in');
+    expect(screen.getByRole('link', { name: /Claim it/ })).toBeTruthy();
+  });
+
+  it('hides it from a signed-out visitor, as the app does', () => {
+    openNearWall('signed-out');
+    expect(screen.queryByRole('link', { name: /Claim it/ })).toBeNull();
+  });
+});
+
 describe('FinderApp Enter before the towns arrive', () => {
   function enterWhileTownsLoad(query: string) {
     towns.status = 'loading';

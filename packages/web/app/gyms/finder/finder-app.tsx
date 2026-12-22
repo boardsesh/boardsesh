@@ -337,7 +337,8 @@ export default function FinderApp({
         model={deriveGymCardModel({
           gym: selectedGym,
           context: { origin: camera.userLocation ?? searchedOrigin, units, locale, backendOrigin },
-          detail: card.detail,
+          // As in the app, signed-out visitors get no claim line; the anonymous read can't tell, the page can.
+          detail: card.detail && viewerState !== 'signed-in' ? { ...card.detail, canClaim: false } : card.detail,
           boards: card.boards,
           boardsStatus: card.boardsStatus,
         })}

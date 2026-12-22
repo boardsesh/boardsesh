@@ -10,6 +10,7 @@ import type {
   ClusterMarker,
   DecodedGymSnapshot,
   FinderGym,
+  GymCardDetail,
   GymFinderFilter,
   OwnGym,
   PlacesStatus,
@@ -75,6 +76,8 @@ const mocks = vi.hoisted(() => ({
   showPlace: vi.fn(),
   /** A gym pick from a row: the camera hook claims the view and flies there. */
   showGym: vi.fn(),
+  /** What the place card's gym read returned, or null while it loads. */
+  cardDetail: null as GymCardDetail | null,
 }));
 const LONDON_VIEW: MapView = {
   center: { lat: 51.51, lng: -0.12 },
@@ -114,7 +117,7 @@ vi.mock('../use-search-recents', () => ({
   recordSearchRecent: mocks.recordSearchRecent,
 }));
 vi.mock('../use-gym-card', () => ({
-  useGymCard: () => ({ detail: null, boards: null, boardsStatus: 'loading' }),
+  useGymCard: () => ({ detail: mocks.cardDetail, boards: null, boardsStatus: 'loading' }),
 }));
 vi.mock('../use-finder-camera', () => ({
   useFinderCamera: () => ({
@@ -158,14 +161,20 @@ type AppOptions = {
   serverQuery?: string;
   /** The URL's filter; the facet's own board when unset (`?boardType=` on `/gyms` sets it apart). */
   initialFilter?: GymFinderFilter;
+  viewerState?: 'signed-in' | 'signed-out';
 };
 
-export const app = ({ facet = 'all', serverQuery = '', initialFilter }: AppOptions = {}) => (
+export const app = ({
+  facet = 'all',
+  serverQuery = '',
+  initialFilter,
+  viewerState = 'signed-out',
+}: AppOptions = {}) => (
   <QueryClientProvider client={queryClient}>
     <FinderApp
       facet={facet}
       locale="en-US"
-      viewerState="signed-out"
+      viewerState={viewerState}
       searchedPlace={null}
       serverQuery={serverQuery}
       initialFilter={initialFilter ?? (facet === 'all' ? {} : { boardTypes: [facet] })}
@@ -221,6 +230,7 @@ afterEach(() => {
   mocks.view = null;
   mocks.showPlace.mockReset();
   mocks.showGym.mockReset();
+  mocks.cardDetail = null;
   vi.useRealTimers();
 });
 
