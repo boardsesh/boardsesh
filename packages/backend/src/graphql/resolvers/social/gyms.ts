@@ -1198,7 +1198,7 @@ export const socialGymQueries = {
     const offset = validatedInput.offset ?? 0;
     const useProximity = latitude !== undefined && longitude !== undefined;
     const includeGyms = isFieldSelected(selectedFieldNames(info), 'gyms');
-    const directoryFields = ctx.isAuthenticated ? null : selectedDirectoryFields(info);
+    const directoryFields = selectedDirectoryFields(info);
     const projectGyms = (rows: GymRow[]) =>
       directoryFields
         ? projectGymDirectory(rows, directoryFields)

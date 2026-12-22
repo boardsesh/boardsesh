@@ -185,14 +185,17 @@ the page **and** its lookahead, the search discards the sample and runs the
 full query. Each attempt draws on the [same request deadline](db-connectivity.md).
 Check sparse layouts separately when comparing database timings.
 
-The anonymous gym directory batches board angles and staff status across
-one page. Its four facet counts use a separate GraphQL request that selects
-only totals. Ordinary page and count entries retain separate five-minute and
-15-minute lifetimes. Requests that populate the edge read both live. Counts,
-filters and chips only include publicly listed boards. Gym editors see their
-accessible private boards on the gym detail page. A board visibility or setup
-change expires the gym listings. A spray wall change also expires filtered gym
-results because a linked wall can affect a multi-board search.
+A gym search that selects only directory fields batches board angles and
+staff status across one page, signed in or not. Those fields read the same
+for every viewer. Selecting a viewer field such as `canClaim` reads each gym
+on its own. The public directory's four facet counts use a separate GraphQL
+request that selects only totals. Ordinary page and count entries retain
+separate five-minute and 15-minute lifetimes. Requests that populate the
+edge read both live. Counts, filters and chips only include publicly listed
+boards. Gym editors see their accessible private boards on the gym detail
+page. A board visibility or setup change expires the gym listings. A spray
+wall change also expires filtered gym results because a linked wall can
+affect a multi-board search.
 
 Profile queries use the browser's persistence lifetime only in the browser.
 The server uses infinite query GC time to avoid scheduling timers that keep
