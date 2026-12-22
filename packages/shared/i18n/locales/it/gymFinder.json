@@ -76,6 +76,7 @@
     "noMatch": "Nessuna palestra o città chiamata «{{query}}»",
     "allListings": "Tutte le schede: «{{query}}»",
     "allListingsEmpty": "Nessuna scheda per «{{query}}»",
+    "allListingsTruncated": "Ecco {{shown}} schede su {{total}}. Scrivi più lettere del nome per restringere la ricerca.",
     "townsOffline": "Nessuna palestra chiamata «{{query}}» qui. Per cercare le città serve una connessione.",
     "townsFailed": "Nessuna palestra chiamata «{{query}}». Impossibile cercare le città."
   },

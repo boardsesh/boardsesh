@@ -49,6 +49,7 @@ import { useAllListings } from './use-all-listings';
 const SURFACE = 'gyms_map';
 type FallbackAnswer = SearchGymsFinderQueryResponse['searchGyms'];
 const NO_FILTER = {};
+const NO_PREFETCH = () => undefined;
 
 function finderPermission(location: DeviceLocation): FinderStateInput['permission'] {
   if (location.status === 'unavailable' || !location.permissionChecked) {
@@ -410,6 +411,8 @@ export function useGymMapScreen() {
     return listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : [];
   }, [sameSpotShown, origin, listsRows, listed, context]);
   const yourGyms = useMemo(() => gyms.filter((gym) => gym.origin === 'mine'), [gyms]);
+  const { refetch: refetchFallback } = fallbackQuery;
+  const retryFallback = useCallback(() => void refetchFallback(), [refetchFallback]);
   // "Search all listings": the server's answers take the rows' place, and a row opens the gym's page.
   const allListings = useAllListings({ query: search.query, snapshot, context, openGymPage: picks.openGymPage });
   const listingsShown = allListings.status !== 'off';
@@ -445,12 +448,13 @@ export function useGymMapScreen() {
     mapAvailable,
     onMapUnavailable: useCallback(() => setMapAvailable(false), []),
     onPressRow: listingsShown ? allListings.openRow : onPressRow,
-    onPressInRow,
+    // A listing row may have no pin and opens the gym's page: nothing to prefetch for the card.
+    onPressInRow: listingsShown ? NO_PREFETCH : onPressInRow,
     onPinPress,
     closeCard,
     onLocate,
     goToNearest,
-    retry: snapshotState.status === 'failed' ? () => void fallbackQuery.refetch() : snapshotState.retry,
+    retry: snapshotState.status === 'failed' ? retryFallback : snapshotState.retry,
   };
 }
 

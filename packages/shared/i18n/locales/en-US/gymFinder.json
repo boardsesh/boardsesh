@@ -76,6 +76,7 @@
     "noMatch": "No gym or town called “{{query}}”",
     "allListings": "All listings: “{{query}}”",
     "allListingsEmpty": "Nothing listed as “{{query}}”",
+    "allListingsTruncated": "Showing {{shown}} of {{total}}. Type more of the name to narrow it down.",
     "townsOffline": "No gym called “{{query}}” here. Searching towns needs a connection.",
     "townsFailed": "No gym called “{{query}}”. Couldn't search towns."
   },

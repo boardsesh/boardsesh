@@ -7,8 +7,13 @@ import { act, renderHook } from '@testing-library/react';
 import type { GymModelContext } from '@boardsesh/gym-finder';
 import type { GymFinderGym } from '@boardsesh/graphql/operations';
 
+type Answer = { gyms: GymFinderGym[]; totalCount: number };
+
+// Stands in for react-query with `keepPreviousData`: a name it has no answer
+// for yet still hands back the last answer, flagged as a placeholder.
 const read = vi.hoisted(() => ({
-  data: undefined as { gyms: GymFinderGym[]; totalCount: number } | undefined,
+  answers: new Map<string, Answer>(),
+  last: undefined as Answer | undefined,
   isError: false,
   names: [] as (string | undefined)[],
   refetch: vi.fn(),
@@ -16,10 +21,15 @@ const read = vi.hoisted(() => ({
 vi.mock('../../../lib/graphql/hooks/gym-finder', () => ({
   useGymFinderGyms: (_coords: null, filter: { name?: string }) => {
     read.names.push(filter.name);
+    const answer = filter.name ? read.answers.get(filter.name) : undefined;
+    if (answer) {
+      read.last = answer;
+    }
+    const enabled = Boolean(filter.name);
     return {
-      data: filter.name ? read.data : undefined,
-      isError: Boolean(filter.name) && read.isError,
-      isPlaceholderData: false,
+      data: answer ?? (enabled ? read.last : undefined),
+      isError: enabled && read.isError,
+      isPlaceholderData: enabled && !answer && read.last !== undefined,
       refetch: read.refetch,
     };
   },
@@ -49,7 +59,8 @@ function renderListings(query: string) {
 }
 
 beforeEach(() => {
-  read.data = undefined;
+  read.answers = new Map();
+  read.last = undefined;
   read.isError = false;
   read.names = [];
   read.refetch.mockClear();
@@ -62,14 +73,35 @@ describe('useAllListings', () => {
     expect(result.current.status).toBe('off');
     act(() => result.current.open());
     expect(result.current.status).toBe('loading');
-    read.data = { gyms: [SHED], totalCount: 1 };
+    read.answers.set('shed', { gyms: [SHED], totalCount: 1 });
     rerender({ text: 'shed' });
     expect(result.current.status).toBe('ready');
     expect(result.current.rows.map((row) => row.name)).toEqual(['The Shed']);
   });
 
+  it("never shows the last search's answer under a new one", () => {
+    read.answers.set('shed', { gyms: [SHED], totalCount: 1 });
+    const { result, rerender } = renderListings('shed');
+    act(() => result.current.open());
+    expect(result.current.rows.map((row) => row.name)).toEqual(['The Shed']);
+    rerender({ text: 'shedd' });
+    act(() => result.current.open());
+    expect(result.current.query).toBe('shedd');
+    expect(result.current.status).toBe('loading');
+    expect(result.current.rows).toEqual([]);
+  });
+
+  it('keeps open the same between keystrokes, and opens on the latest text', () => {
+    const { result, rerender } = renderListings('she');
+    const { open } = result.current;
+    rerender({ text: 'shed' });
+    expect(result.current.open).toBe(open);
+    act(() => open());
+    expect(result.current.query).toBe('shed');
+  });
+
   it("opens a row's gym page and ignores a key it does not hold", () => {
-    read.data = { gyms: [SHED], totalCount: 1 };
+    read.answers.set('shed', { gyms: [SHED], totalCount: 1 });
     const { result, openGymPage } = renderListings('shed');
     act(() => result.current.open());
     act(() => result.current.openRow('nowhere'));
@@ -88,7 +120,7 @@ describe('useAllListings', () => {
   });
 
   it('leaves on ✕ or a new search, and never opens for an empty field', () => {
-    read.data = { gyms: [SHED], totalCount: 1 };
+    read.answers.set('shed', { gyms: [SHED], totalCount: 1 });
     const { result, rerender } = renderListings('shed');
     act(() => result.current.open());
     act(() => result.current.close());

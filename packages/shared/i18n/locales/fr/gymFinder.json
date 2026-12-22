@@ -76,6 +76,7 @@
     "noMatch": "Aucune salle ni ville nommée « {{query}} »",
     "allListings": "Toutes les fiches : « {{query}} »",
     "allListingsEmpty": "Aucune fiche pour « {{query}} »",
+    "allListingsTruncated": "Voici {{shown}} fiches sur {{total}}. Tape la suite du nom pour affiner.",
     "townsOffline": "Aucune salle nommée « {{query}} » ici. La recherche de villes nécessite une connexion.",
     "townsFailed": "Aucune salle nommée « {{query}} ». Impossible de chercher les villes."
   },

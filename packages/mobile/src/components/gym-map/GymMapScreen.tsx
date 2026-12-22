@@ -1,15 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Keyboard, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { gymFinderAddMyGymTapped } from '@boardsesh/analytics';
 import { GYM_FINDER_COPY, copy as copyRef } from '@boardsesh/gym-finder';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useTheme } from '../../providers/theme-provider';
-import { track } from '../../lib/analytics';
-import { openAppSettings } from '../../lib/open-app-settings';
-import { wizardWhereHref } from '../../lib/boards/add-board-wizard';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
 import { nativeMapPins } from '../../lib/gym-map/map-pins';
 import { useGymFinderPinnedChips } from '../../lib/gym-map/gym-finder-pinned-chips';
@@ -23,9 +19,10 @@ import { GymMapCanvas } from './GymMapCanvas';
 import { GymMapAllListingsStatus } from './GymMapAllListingsStatus';
 import { GymMapSameSpotHeader } from './GymMapSameSpotHeader';
 import { GymMapSearch } from './GymMapSearch';
-import { GymMapStatus, type GymMapActions } from './GymMapStatus';
+import { GymMapStatus } from './GymMapStatus';
 import { GymMapView, type LocateIcon } from './GymMapView';
 import { GymPlaceCard } from './GymPlaceCard';
+import { useGymMapActions } from './use-gym-map-actions';
 import { useGymMapScreen } from './use-gym-map-screen';
 
 /**
@@ -37,7 +34,6 @@ import { useGymMapScreen } from './use-gym-map-screen';
 export function GymMapScreen() {
   const model = useGymMapScreen();
   const { copy, picks, camera, location, state } = model;
-  const router = useRouter();
   const { t } = useTranslation('boards');
   const { colorScheme } = useTheme();
   const units = useMemo(deviceDistanceUnits, []);
@@ -52,30 +48,15 @@ export function GymMapScreen() {
     [model.markers, scheme, model.selectedSlug, clusterTitle],
   );
 
-  const { request } = location;
   const { retry, goToNearest, filterActions, search, allListings } = model;
-  const openAllListings = allListings.open;
-  const handlers = useMemo<GymMapActions>(
-    () => ({
-      retry,
-      allowLocation: () => void request(),
-      openSettings: () => void openAppSettings(),
-      goToNearest,
-      addGym: () => {
-        const event = gymFinderAddMyGymTapped('gyms_map');
-        track(event.name, event.properties);
-        router.push(wizardWhereHref({ entry: 'empty_state' }));
-      },
-      clearFilters: filterActions.reset,
-      // The server's text search: home walls and gyms without a pin too.
-      searchAllListings: () => {
-        Keyboard.dismiss();
-        openAllListings();
-      },
-      retrySearch: search.retryPlaces,
-    }),
-    [retry, request, goToNearest, router, filterActions, search.retryPlaces, openAllListings],
-  );
+  const handlers = useGymMapActions({
+    retry,
+    requestLocation: location.request,
+    goToNearest,
+    clearFilters: filterActions.reset,
+    retryPlaces: search.retryPlaces,
+    openAllListings: allListings.open,
+  });
 
   // Above the rows: every listing for a search, a same-spot cluster, or the area's state.
   let status = <GymMapStatus state={state} handlers={handlers} copy={copy} />;

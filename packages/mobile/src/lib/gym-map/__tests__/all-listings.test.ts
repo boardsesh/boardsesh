@@ -1,16 +1,18 @@
 // "Search all listings" (verdict §4.1): the server's text search reaches other
 // climbers' home walls, labelled "Home wall", and gyms without a pin.
 import { describe, expect, it } from 'vitest';
-import { GYM_FINDER_COPY, type DecodedGymSnapshot, type FinderGym, type GymModelContext } from '@boardsesh/gym-finder';
+import {
+  GYM_FINDER_COPY,
+  haversineMeters,
+  type DecodedGymSnapshot,
+  type FinderGym,
+  type GymModelContext,
+} from '@boardsesh/gym-finder';
 import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import { allListingsMessage, allListingsResult } from '../all-listings';
 
-const CONTEXT: GymModelContext = {
-  origin: { lat: 51.5, lng: -0.12 },
-  units: 'metric',
-  locale: 'en-GB',
-  backendOrigin: null,
-};
+const ORIGIN = { lat: 51.5, lng: -0.12 };
+const CONTEXT: GymModelContext = { origin: ORIGIN, units: 'metric', locale: 'en-GB', backendOrigin: null };
 
 function result(slug: string, name: string, pin: { latitude: number; longitude: number } | null): GymFinderGym {
   return {
@@ -25,6 +27,7 @@ function result(slug: string, name: string, pin: { latitude: number; longitude: 
   } as GymFinderGym;
 }
 
+// The snapshot's copy of a home wall: rounded to 2 dp and flagged (§4.1 rule 4).
 const SHED: FinderGym = {
   slug: 'sams-shed',
   name: "Sam's shed",
@@ -48,29 +51,49 @@ const SNAPSHOT: DecodedGymSnapshot = {
   dropped: { rows: 0, boards: 0 },
 };
 
+// The server answers with the exact point the snapshot rounded.
+const EXACT_SHED = result('sams-shed', "Sam's shed", { latitude: 51.5234, longitude: -0.1012 });
+const FAR = result('far-wall', 'Far Wall', { latitude: 51.6, longitude: -0.12 });
+const PINLESS = result('pinless', 'Pinless Boulders', null);
+
 describe('allListingsResult', () => {
-  const results = [
-    result('sams-shed', "Sam's shed", { latitude: 51.52, longitude: -0.1 }),
-    result('pinless', 'Pinless Boulders', null),
-    result('sams-shed', "Sam's shed", { latitude: 51.52, longitude: -0.1 }),
-  ];
+  const answer = { gyms: [PINLESS, FAR, EXACT_SHED, EXACT_SHED], totalCount: 4 };
 
   it('labels a home wall from the snapshot and keeps each listing once', () => {
-    const { rows } = allListingsResult(results, SNAPSHOT, CONTEXT);
-    expect(rows.map((row) => row.key)).toEqual(['sams-shed', 'pinless']);
-    expect(rows[0].footer).toEqual([expect.objectContaining({ key: GYM_FINDER_COPY.row.homeWall })]);
+    const { rows } = allListingsResult(answer, SNAPSHOT, CONTEXT);
+    const shed = rows.find((row) => row.key === 'sams-shed');
+    expect(rows).toHaveLength(3);
+    expect(shed?.footer).toEqual([expect.objectContaining({ key: GYM_FINDER_COPY.row.homeWall })]);
   });
 
-  it('lists a gym without a pin, with no distance', () => {
-    const { rows } = allListingsResult(results, SNAPSHOT, CONTEXT);
-    expect(rows[1].distanceMeters).toBeNull();
-    expect(rows[0].distanceMeters).not.toBeNull();
+  it("measures a home wall from the snapshot's rounded point, never the server's exact one", () => {
+    const shed = allListingsResult(answer, SNAPSHOT, CONTEXT).rows.find((row) => row.key === 'sams-shed');
+    const rounded = haversineMeters(ORIGIN, { lat: 51.52, lng: -0.1 });
+    const exact = haversineMeters(ORIGIN, { lat: 51.5234, lng: -0.1012 });
+    expect(Math.abs(rounded - exact)).toBeGreaterThan(100);
+    expect(shed?.distanceMeters).toBe(rounded);
+  });
+
+  it('lists nearest first and gyms without a pin last, with no distance', () => {
+    const { rows } = allListingsResult(answer, SNAPSHOT, CONTEXT);
+    expect(rows.map((row) => row.key)).toEqual(['sams-shed', 'far-wall', 'pinless']);
+    expect(rows[2].distanceMeters).toBeNull();
+  });
+
+  it("keeps the server's order without a location", () => {
+    const { rows } = allListingsResult(answer, SNAPSHOT, { ...CONTEXT, origin: null });
+    expect(rows.map((row) => row.key)).toEqual(['pinless', 'far-wall', 'sams-shed']);
   });
 
   it("opens each row's gym page by its uuid", () => {
-    const { uuidByKey } = allListingsResult(results, null, CONTEXT);
+    const { uuidByKey } = allListingsResult(answer, null, CONTEXT);
     expect(uuidByKey.get('pinless')).toBe('uuid-pinless');
     expect(uuidByKey.get('sams-shed')).toBe('uuid-sams-shed');
+  });
+
+  it('says how many the server matched only when it sent fewer', () => {
+    expect(allListingsResult(answer, null, CONTEXT).total).toBeNull();
+    expect(allListingsResult({ gyms: [FAR], totalCount: 72 }, null, CONTEXT).total).toBe(72);
   });
 });
 
@@ -82,5 +105,14 @@ describe('allListingsMessage', () => {
     expect(none?.title).toEqual({ key: GYM_FINDER_COPY.state.allListingsEmpty, params: { query: 'xyzzy' } });
     expect(none?.actions).toEqual(['addGym']);
     expect(allListingsMessage('ready', 2, 'xyzzy')).toBeNull();
+  });
+
+  it('says "Showing 50 of 72" when the server matched more than it sent', () => {
+    const capped = allListingsMessage('ready', 50, 'boulder', 72);
+    expect(capped?.title).toEqual({
+      key: GYM_FINDER_COPY.state.allListingsTruncated,
+      params: { shown: 50, total: 72 },
+    });
+    expect(capped?.actions).toEqual([]);
   });
 });

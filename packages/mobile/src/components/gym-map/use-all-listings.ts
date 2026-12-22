@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DecodedGymSnapshot, GymModelContext, GymRowModel } from '@boardsesh/gym-finder';
 import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
 import { allListingsResult } from '../../lib/gym-map/all-listings';
@@ -34,7 +34,7 @@ export function useAllListings({
   const read = useGymFinderGyms(null, { name: active ?? undefined });
   const answered = active !== null && read.data !== undefined && !read.isPlaceholderData;
   const result = useMemo(
-    () => (answered && read.data ? allListingsResult(read.data.gyms, snapshot, context) : null),
+    () => (answered && read.data ? allListingsResult(read.data, snapshot, context) : null),
     [answered, read.data, snapshot, context],
   );
   let status: AllListingsStatus = 'off';
@@ -43,7 +43,12 @@ export function useAllListings({
   } else if (active !== null) {
     status = read.isError ? 'error' : 'loading';
   }
-  const open = useCallback(() => setAsked(query || null), [query]);
+  // `open` reads the text at the tap, so the state line's buttons stay put while typing.
+  const latestQuery = useRef(query);
+  useEffect(() => {
+    latestQuery.current = query;
+  }, [query]);
+  const open = useCallback(() => setAsked(latestQuery.current || null), []);
   const close = useCallback(() => setAsked(null), []);
   const openRow = useCallback(
     (key: string) => {
@@ -56,7 +61,12 @@ export function useAllListings({
   );
   const { refetch } = read;
   const retry = useCallback(() => void refetch(), [refetch]);
-  return { status, query: active, rows: result?.rows ?? NO_ROWS, open, close, openRow, retry };
+  const rows = result?.rows ?? NO_ROWS;
+  const total = result?.total ?? null;
+  return useMemo(
+    () => ({ status, query: active, rows, total, open, close, openRow, retry }),
+    [status, active, rows, total, open, close, openRow, retry],
+  );
 }
 
 export type AllListingsModel = ReturnType<typeof useAllListings>;

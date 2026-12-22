@@ -16,19 +16,29 @@ import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import { finderGymFromSearch } from './fallback-gyms';
 
 export type AllListingsResult = {
+  /** Nearest first, gyms without a pin last. */
   rows: GymRowModel[];
   /** The gym page a row opens: its uuid, by row key (the slug). */
   uuidByKey: ReadonlyMap<string, string>;
+  /** How many the server matched, when that is more than it sent; null otherwise. */
+  total: number | null;
 };
 
+/**
+ * Rows for the server's answer. A gym the snapshot holds reads as the snapshot
+ * has it; any other goes through `finderGymFromSearch`, which owns the home
+ * wall label and the rounded point for those. Either way the row says what
+ * the gym says (`homeWall`, `approximate`) and measures from the point it
+ * carries, never a more precise one.
+ */
 export function allListingsResult(
-  results: readonly GymFinderGym[],
+  answer: { gyms: readonly GymFinderGym[]; totalCount: number },
   snapshot: DecodedGymSnapshot | null,
   context: GymModelContext,
 ): AllListingsResult {
   const rows: GymRowModel[] = [];
   const uuidByKey = new Map<string, string>();
-  for (const result of results) {
+  for (const result of answer.gyms) {
     if (!result.slug || uuidByKey.has(result.slug)) {
       continue;
     }
@@ -41,18 +51,21 @@ export function allListingsResult(
     rows.push(deriveGymRowModel(gym, pinned ? context : { ...context, origin: null }));
     uuidByKey.set(result.slug, result.uuid);
   }
-  return { rows, uuidByKey };
+  // Stable: without a location every row keeps the server's order.
+  rows.sort((left, right) => (left.distanceMeters ?? Infinity) - (right.distanceMeters ?? Infinity));
+  return { rows, uuidByKey, total: answer.totalCount > answer.gyms.length ? answer.totalCount : null };
 }
 
 /**
  * What the panel says under the listings' header: loading, a failed read with
- * Retry, or that the server has nothing by that name either (with Add your
- * gym). Null once there are rows to show.
+ * Retry, that the server has nothing by that name either (with Add your gym),
+ * or that it matched more than it sent. Null otherwise.
  */
 export function allListingsMessage(
   status: 'loading' | 'error' | 'ready',
   rowCount: number,
   query: string,
+  total: number | null = null,
 ): FinderState | null {
   const state = GYM_FINDER_COPY.state;
   const quiet = { notice: null, prompt: null };
@@ -61,6 +74,10 @@ export function allListingsMessage(
   }
   if (status === 'error') {
     return { key: 'error', title: copy(state.errorTitle), body: copy(state.errorBody), actions: ['retry'], ...quiet };
+  }
+  if (rowCount > 0 && total !== null) {
+    const shown = copy(state.allListingsTruncated, { shown: rowCount, total });
+    return { key: 'truncated', title: shown, body: null, actions: [], ...quiet };
   }
   if (rowCount > 0) {
     return null;

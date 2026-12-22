@@ -16,8 +16,8 @@ export const GymMapAllListingsStatus = memo(function GymMapAllListingsStatus({
   handlers: GymMapActions;
   copy: GymFinderCopy;
 }) {
-  const { status, query, rows, retry, close } = listings;
-  const message = status === 'off' ? null : allListingsMessage(status, rows.length, query ?? '');
+  const { status, query, rows, total, retry, close } = listings;
+  const message = status === 'off' ? null : allListingsMessage(status, rows.length, query ?? '', total);
   const withRetry = useMemo(() => ({ ...handlers, retry }), [handlers, retry]);
   return (
     <>

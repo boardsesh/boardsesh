@@ -7,6 +7,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ClusterMarker, FinderGym } from '@boardsesh/gym-finder';
 // The stand-ins first: they mock the hook's I/O before it loads.
 import { env, SAFE_TOP, WINDOW, wrapper, finderGym, readySnapshot, searchGym } from './gym-map-screen-harness';
+import { prefetchGymCard } from '../../../lib/gym-map/use-gym-place-card';
 import { mapInsetsForPanel } from '../use-gym-map-camera';
 import { cameraCenterFor } from '../../../lib/gym-map/map-viewport';
 import { useGymMapScreen } from '../use-gym-map-screen';
@@ -56,6 +57,10 @@ describe('useGymMapScreen search state', () => {
     expect(env.listings.names.at(-1)).toBe('xyzzy');
     expect(result.current.allListings.status).toBe('ready');
     expect(result.current.rows.map((row) => row.name)).toEqual(['Xyzzy Boulders']);
+    // No card to warm up: the row opens the gym's page.
+    vi.mocked(prefetchGymCard).mockClear();
+    result.current.onPressInRow(result.current.rows[0].key);
+    expect(prefetchGymCard).not.toHaveBeenCalled();
     act(() => result.current.onPressRow(result.current.rows[0].key));
     expect(env.openGymPage).toHaveBeenCalledWith('uuid-7');
     // Typing something else goes back to the map's own search.
