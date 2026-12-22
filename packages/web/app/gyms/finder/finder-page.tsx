@@ -5,7 +5,8 @@ import MuiLink from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import type { GymClaimViewerState } from '@boardsesh/analytics';
 import type { GymDirectoryCard } from '@boardsesh/graphql/operations';
-import { GYM_FINDER_COPY, copy, renderCopy } from '@boardsesh/gym-finder';
+import { deriveGymRowModel, isHiddenHomeWall, type GymModelContext } from '@boardsesh/gym-finder';
+import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import type { Locale } from '@/app/lib/i18n/config';
 import I18nProvider from '@/app/components/providers/i18n-provider';
@@ -20,7 +21,8 @@ import FinderChips from './finder-chips';
 import { gymFinderTranslate } from './finder-copy';
 import FinderFrame from './finder-frame';
 import FinderRowView from './finder-row';
-import { isHomeWallListing, newlyListedRow } from './newly-listed-model';
+import { rowViewProps } from './finder-render';
+import { directoryFinderGym } from './newly-listed-model';
 
 export type GymFinderPageInput = {
   facet: DirectoryFacet;
@@ -62,8 +64,13 @@ export async function renderGymFinderPage({
   const numberFormat = new Intl.NumberFormat(locale);
   const formatNumber = (value: number) => numberFormat.format(value);
   const searched = query.query.length > 0 || query.latitude !== null;
-  const rows = gyms.filter((gym) => !isHomeWallListing(gym));
-  const rowCopy = { runByGym: renderCopy(copy(GYM_FINDER_COPY.row.runByGym), gymFinderTranslate(finderT)) };
+  // The panel's row model and format; no origin, so no distance (the HTML is shared).
+  const translate = gymFinderTranslate(finderT);
+  const context: GymModelContext = { origin: null, units: 'metric', locale, backendOrigin: getPublicBackendHttpUrl() };
+  const rows = gyms
+    .map((gym) => ({ uuid: gym.uuid, finderGym: directoryFinderGym(gym) }))
+    .filter(({ finderGym }) => !isHiddenHomeWall(finderGym))
+    .map(({ uuid, finderGym }) => ({ uuid, props: rowViewProps(deriveGymRowModel(finderGym, context), translate) }));
 
   return (
     <I18nProvider locale={locale} namespaces={['common', 'gyms', 'gymFinder']}>
@@ -88,9 +95,9 @@ export async function renderGymFinderPage({
             </Typography>
           ) : (
             <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-              {rows.map((gym) => (
-                <li key={gym.uuid}>
-                  <FinderRowView {...newlyListedRow(gym, rowCopy)} />
+              {rows.map(({ uuid, props }) => (
+                <li key={uuid}>
+                  <FinderRowView {...props} />
                 </li>
               ))}
             </Box>

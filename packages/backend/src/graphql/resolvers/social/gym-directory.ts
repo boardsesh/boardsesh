@@ -1,4 +1,4 @@
-import { and, inArray } from 'drizzle-orm';
+import { and, count, inArray } from 'drizzle-orm';
 import type { GraphQLResolveInfo } from 'graphql';
 import { gyms, userBoards } from '@boardsesh/db/schema';
 import type { GymBoardSummary, GymListingState } from '@boardsesh/shared-schema';
@@ -53,7 +53,9 @@ const DIRECTORY_FIELDS = new Set([
   'longitude',
   'isClaimed',
   'listingState',
+  'logoUrl',
   'boardSummaries',
+  'boardCount',
   '__typename',
 ]);
 
@@ -63,28 +65,39 @@ export function selectedDirectoryFields(info: GraphQLResolveInfo | undefined) {
   return fields && [...fields].every((field) => DIRECTORY_FIELDS.has(field)) ? fields : null;
 }
 
+type GymBoardVariants = { variants: GymBoardSummary[]; listedCount: number };
+
+/**
+ * One row per listed type and angle, with how many boards share it, so the
+ * same read gives the summaries and the listed board count (the gym finder's
+ * home-wall rule needs the count: two Kilters at 40° are one summary).
+ */
 async function boardVariantsByGym(gymIds: number[]) {
-  const byGym = new Map<number, GymBoardSummary[]>();
+  const byGym = new Map<number, GymBoardVariants>();
   if (!gymIds.length) {
     return byGym;
   }
 
   const variants = await db
-    .selectDistinct({ gymId: userBoards.gymId, boardType: userBoards.boardType, angle: userBoards.angle })
+    .select({
+      gymId: userBoards.gymId,
+      boardType: userBoards.boardType,
+      angle: userBoards.angle,
+      boards: count(),
+    })
     .from(userBoards)
     .where(and(inArray(userBoards.gymId, gymIds), ...gymBoardListingConditions()))
+    .groupBy(userBoards.gymId, userBoards.boardType, userBoards.angle)
     .orderBy(userBoards.gymId, userBoards.boardType, userBoards.angle);
 
-  for (const variant of variants) {
-    if (variant.gymId === null) {
+  for (const { gymId, boardType, angle, boards } of variants) {
+    if (gymId === null) {
       continue;
     }
-    const grouped = byGym.get(variant.gymId);
-    if (grouped) {
-      grouped.push(variant);
-    } else {
-      byGym.set(variant.gymId, [variant]);
-    }
+    const grouped = byGym.get(gymId) ?? { variants: [], listedCount: 0 };
+    grouped.variants.push({ boardType, angle });
+    grouped.listedCount += Number(boards);
+    byGym.set(gymId, grouped);
   }
   return byGym;
 }
@@ -97,7 +110,7 @@ export async function projectGymDirectory(rows: readonly (typeof gyms.$inferSele
         ? rows.filter((gym) => gym.ownerId !== SYSTEM_BOARD_OWNER_ID).map((gym) => gym.id)
         : [],
     ),
-    boardVariantsByGym(fields.has('boardSummaries') ? rows.map((gym) => gym.id) : []),
+    boardVariantsByGym(fields.has('boardSummaries') || fields.has('boardCount') ? rows.map((gym) => gym.id) : []),
   ]);
 
   return rows.map((gym) => ({
@@ -109,6 +122,8 @@ export async function projectGymDirectory(rows: readonly (typeof gyms.$inferSele
     longitude: gym.longitude,
     isClaimed: gym.ownerId !== SYSTEM_BOARD_OWNER_ID,
     listingState: gymListingState(gym.ownerId, staffGymIds.has(gym.id)),
-    boardSummaries: summarizeGymBoards(boards.get(gym.id) ?? []).boardSummaries,
+    logoUrl: gym.logoUrl,
+    boardSummaries: summarizeGymBoards(boards.get(gym.id)?.variants ?? []).boardSummaries,
+    boardCount: boards.get(gym.id)?.listedCount ?? 0,
   }));
 }
