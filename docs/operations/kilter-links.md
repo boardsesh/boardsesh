@@ -11,7 +11,17 @@ vp exec vitest run --reporter=agent
 node src/preview.ts 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=e5de1310-b226-42f8-a2e0-96c32454f2f4'
 ```
 
-The preview reads public Boardsesh data without using Reddit credentials. Pass a Boardsesh Kilter `/view/` URL to see the image-only payload. Original and Homewall links accept compact and dashed UUIDs. The app never fetches a user-supplied URL. The [smartlink renderer](../web/og-climb.md) receives the shared angle, even when the webpage uses a different canonical angle.
+Replay a public playlist or setter link too. Verify that `/v1/previews/share?path=%2Fsetter%2FMatthiashas` returns a matching public graphic and that signed or unlisted links are skipped. Check a public invitation and a daily activity card, then confirm an unlisted session and a private tick both return 404.
+
+The CLI uses GET and never creates short codes. The preview reads public Boardsesh data without using Reddit credentials. Pass a Boardsesh Kilter `/view/` URL to see the image-only payload. Original and Homewall links accept compact and dashed UUIDs. The app never fetches a user-supplied URL. The [public preview API](../integrations/partner-api.md#public-kilter-link-previews) returns Open Graph metadata at the shared angle, even when the webpage uses a different canonical angle.
+
+After deployment, send an empty `POST /v1/previews/kilter?uuid=9c148ce710184d489401fc7c17caee4c&angle=35` on the partner API. Confirm the returned `shortUrl` redirects to the same public climb and angle as `url`. Replay the short link in the CLI and verify the image-only payload. If issuance fails, the app uses the validated full permalink. Only the API host needs Reddit fetch approval.
+
+## Before requesting a domain review
+
+1. Deploy the partner API and [developer guide](https://docs.boardsesh.com/en/developers#kilter-previews) first. Check that the [OpenAPI document](https://api.boardsesh.com/v1/openapi.json) lists the four preview routes. Run the preview above and check that the returned image opens as a 1200 × 630 JPEG. The `partner-climb-images` flag controls the graphic. When off, metadata has a null image and the JPEG returns 404.
+2. Check the app details on Reddit for the [terms](../../integrations/kilter-links/TERMS.md) and [privacy policy](../../integrations/kilter-links/PRIVACY.md). Link the exact reviewed revision on GitHub. Update these links when the policy changes.
+3. Confirm that the app README’s **Fetch Domains** section and the single domain in `devvit.json` match. The [HTTP Fetch policy](https://developers.reddit.com/docs/capabilities/server/http-fetch-policy) applies to private uploads too.
 
 ## Private builds
 
@@ -22,7 +32,7 @@ The preview reads public Boardsesh data without using Reddit credentials. Pass a
 
 ## Verify the live integration
 
-Uploading requests [HTTP Fetch approval](https://developers.reddit.com/docs/capabilities/server/http-fetch) for `ws.boardsesh.com`. Check **Domain exceptions** in [Developer Settings](https://developers.reddit.com/apps/boardsesh-links/developer-settings). Even a private install cannot look up climbs while the request is pending. Wait for approval before testing live links.
+Uploading requests [HTTP Fetch approval](https://developers.reddit.com/docs/capabilities/server/http-fetch) for `api.boardsesh.com`. Check **Domain exceptions** in [Developer Settings](https://developers.reddit.com/apps/boardsesh-links/developer-settings). Even a private install cannot look up climbs while the request is pending. Wait for approval before testing live links.
 
 The [demo thread](https://www.reddit.com/r/boardsesh_links_dev/comments/1ynpmhe/whiteshirt_at_35_kilter_link_preview_test/) in r/boardsesh_links_dev is public. It shows two saved examples. A private Devvit upload does not make the subreddit private. Check visibility and obtain permission for the intended audience before enabling replies or posting. Leave replies paused between tests.
 

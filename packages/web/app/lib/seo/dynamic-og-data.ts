@@ -7,7 +7,7 @@ import { executeGraphQLInternal, getAnonymousProfileStats } from '@/app/lib/grap
 import { getWebProfile } from '@/app/lib/graphql/profile-request.server';
 import { formatBoardDisplayName } from '@/app/lib/string-utils';
 import { buildOgVersionToken } from './og';
-import { buildOgContentVersion } from './og-family';
+import { isDailySessionId, buildOgContentVersion } from './og-family';
 
 // Public previews use the same anonymous backend authorization as public reads,
 // and the same documents the backend's share cards read, so a page's words and
@@ -278,6 +278,7 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
     hardestSend: null,
     hardestAttempt: null,
   };
+  // A daily feed group has sessionDetail only. The live roster rejects daily IDs.
   const { sessionDetail, session } = await executeGraphQLInternal<{
     sessionDetail: {
       sessionName: string | null;
@@ -290,23 +291,23 @@ export const getSessionOgSummary = cache(async (sessionId: string): Promise<Sess
       participants: Array<{ displayName: string | null }>;
       ticks: SessionTickRead[];
     } | null;
-    session: {
+    session?: {
       name: string | null;
       startedAt: string | null;
       boardPath: string | null;
       users: Array<{ userId: string | null; username: string; isLeader: boolean }>;
     } | null;
   }>(
-    `query SessionPreview($sessionId: ID!) {
+    `query SessionPreview($sessionId: ID!, $daily: Boolean!) {
     sessionDetail(sessionId: $sessionId) {
       sessionName totalSends totalFlashes durationMinutes lastTickAt boardTypes
       gradeDistribution { grade flash send }
       participants { displayName }
       ticks { boardType angle status difficulty difficultyName }
     }
-    session(sessionId: $sessionId) { name startedAt boardPath users { userId username isLeader } }
+    session(sessionId: $sessionId) @skip(if: $daily) { name startedAt boardPath users { userId username isLeader } }
   }`,
-    { sessionId },
+    { sessionId, daily: isDailySessionId(sessionId) },
   );
   if (!sessionDetail && !session) {
     return empty;

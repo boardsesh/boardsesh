@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "date": "2026-12-21",
+      "documentSha256": "e2ea1209a3693ba9991b586d094dfe54c30d1f4a2b5ae0474770e6beae6eb8e5",
+      "changes": [
+        "Boardsesh Links can preview a shared public Kilter climb with GET /v1/previews/kilter and GET /v1/previews/kilter.jpg. Both take only uuid and angle, without OAuth, and share a limit of 60 requests per minute per client address. The JSON response includes Open Graph metadata. When images are disabled or unavailable, image is null and the JPEG route returns 404. These routes do not grant access to logbooks or change how partner apps may use tick images.",
+        "POST /v1/previews/kilter returns the full permalink and an optional bse.sh shortUrl for the same climb and angle. Use the full URL if shortening fails. Short links can be previewed as /share-links/{prefix}/{code}.",
+        "Use GET /v1/previews/share with a public Boardsesh path for playlists, setters, profiles, unsigned monthly recaps, public invitations and daily activity, sessions, gyms, walls and climbs. GET /v1/previews/share.jpg repeats the public visibility checks. All preview routes share the same rate limit."
+      ]
+    },
+    {
       "date": "2026-12-07",
       "documentSha256": "1d05b3108d8b7b54bad5ce9f98fe47b2a69dcf97b985ba9c99088d2b92f702c4",
       "changes": [

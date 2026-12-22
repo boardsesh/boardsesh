@@ -156,6 +156,20 @@ describe('public share links recheck current access without the sender’s privi
       const destination = await getPublicShareTarget(target);
       expect(destination).not.toBeNull();
       expect(parseSharePath(destination!.path)).toEqual(target);
+      if (boardName === 'moonboard') {
+        const retired = randomUUID();
+        const intermediate = await addClimb({
+          boardType: boardName,
+          layoutId: layout.id,
+          isListed: false,
+          frames: null,
+        });
+        await db.insert(schema.boardClimbAliases).values([
+          { boardType: boardName, aliasUuid: retired, canonicalUuid: intermediate, source: 'test' },
+          { boardType: boardName, aliasUuid: intermediate, canonicalUuid: climbUuid, source: 'test' },
+        ]);
+        expect((await getPublicShareTarget({ ...target, climbUuid: retired }))?.target).toEqual(target);
+      }
     },
   );
 

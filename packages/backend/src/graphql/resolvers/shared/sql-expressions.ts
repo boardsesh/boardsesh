@@ -143,6 +143,15 @@ export function canonicalClimbUuidSql(boardType: string, climbUuid: string): SQL
   )`;
 }
 
+/** Shared links follow the website. A listed climb wins over a stale alias
+ * even when hidden, so withholding it cannot reveal a previous fold target. */
+export function sharedClimbUuidSql(boardType: string, uuid: string): SQL<string> {
+  return sql<string>`CASE WHEN EXISTS (
+    SELECT 1 FROM ${dbSchema.boardClimbs} requested
+    WHERE requested.uuid = ${uuid} AND requested.board_type = ${boardType} AND requested.is_listed
+  ) THEN ${uuid} ELSE ${canonicalClimbUuidSql(boardType, uuid)} END`;
+}
+
 /**
  * Boardsesh grade for the joined `board_climb_grades` row, flattened to a single
  * value on the shared difficulty scale: the cross-board universal grade when

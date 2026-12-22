@@ -1,3 +1,4 @@
+import { PublicSharePreviewSchema, KilterPreviewSchema } from '../kilter-previews';
 import { describe, expect, it } from 'vite-plus/test';
 import type { z } from 'zod';
 import committedDocument from '../generated/openapi.json';
@@ -53,7 +54,15 @@ const everyOperation = Object.entries(paths).flatMap(([path, methods]) =>
 );
 /** Served with no token and cached at the edge, so it names no per-app limit. */
 const IMAGE_BYTES_PATH = '/v1/images/{token}.{ext}';
-const authenticatedOperations = everyOperation.filter(({ path }) => path !== IMAGE_BYTES_PATH);
+const PREVIEW_PATHS = [
+  '/v1/previews/kilter',
+  '/v1/previews/kilter.jpg',
+  '/v1/previews/share',
+  '/v1/previews/share.jpg',
+];
+const authenticatedOperations = everyOperation.filter(
+  ({ path }) => path !== IMAGE_BYTES_PATH && !PREVIEW_PATHS.includes(path),
+);
 
 describe('the committed OpenAPI document', () => {
   it('matches what the schemas generate', () => {
@@ -82,6 +91,11 @@ describe('the OpenAPI routes', () => {
       'get /v1/workouts',
       'get /v1/workouts/{id}',
       'delete /v1/workouts/{id}',
+      'get /v1/previews/kilter',
+      'post /v1/previews/kilter',
+      'get /v1/previews/kilter.jpg',
+      'get /v1/previews/share',
+      'get /v1/previews/share.jpg',
     ]);
   });
 
@@ -106,6 +120,28 @@ describe('the OpenAPI routes', () => {
     ['/v1/logbook/images', 'get', ['logbook:read']],
   ])('requires the right scope on %s %s', (path, method, scopes) => {
     expect(paths[path][method].security).toEqual([{ boardseshOAuth: scopes }]);
+  });
+
+  it('keeps short link creation public and scoped to the same two query parameters', () => {
+    const { get, post } = paths['/v1/previews/kilter'];
+    expect(post).toMatchObject({ security: [], parameters: (get as Operation & { parameters: unknown[] }).parameters });
+  });
+  it.each(PREVIEW_PATHS)('documents the public preview %s', (path) => {
+    const operation = paths[path].get;
+    expect(operation.security).toEqual([]);
+    expect(Object.keys(operation.responses)).toEqual(['200', '400', '404', '429', '500', '503']);
+    expect(Object.keys(operation.responses['200'].content as Record<string, unknown>)).toEqual([
+      path.endsWith('.jpg') ? 'image/jpeg' : 'application/json',
+    ]);
+    expect(operation.responses['429'].headers?.['Retry-After']?.required).toBe(true);
+    expect(operation).toMatchObject({
+      parameters: path.startsWith('/v1/previews/share')
+        ? [{ name: 'path', in: 'query', required: true }]
+        : [
+            { name: 'uuid', in: 'query', required: true },
+            { name: 'angle', in: 'query', required: true },
+          ],
+    });
   });
 
   it('serves image bytes with no token, in each format', () => {
@@ -171,6 +207,8 @@ describe('the OpenAPI schemas', () => {
     ClimbImage: ClimbImageSchema,
     ClimbImagesResponse: ClimbImagesResponseSchema,
     Grade: GradeSchema,
+    KilterPreview: KilterPreviewSchema,
+    PublicSharePreview: PublicSharePreviewSchema,
     LogbookChangesResponse: LogbookChangesResponseSchema,
     MeResponse: MeResponseSchema,
     Tick: TickSchema,

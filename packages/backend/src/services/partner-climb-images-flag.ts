@@ -3,11 +3,11 @@ import { createSystemServerFlag, type FlagEnvironment } from './system-server-fl
 
 /**
  * The `partner-climb-images` server flag (docs/operations/feature-flags.md,
- * docs/integrations/partner-api.md "Climb images"). While it is off, both
+ * docs/integrations/partner-api.md "Climb images"). While it is off, both tick
  * image routes on the partner API answer `404 not_found`, as if they did not
  * exist: `GET /v1/logbook/images`, which mints image URLs, and
- * `GET /v1/images/{token}.{ext}`, which serves them. Every other `/v1` route
- * ignores it.
+ * `GET /v1/images/{token}.{ext}`, which serves them. The public Kilter preview
+ * also omits its image and its JPEG route returns 404.
  *
  * One switch for the whole service, built like `developer-registration`:
  * PostHog evaluates it for the fixed id `system:partner-climb-images`, so turn

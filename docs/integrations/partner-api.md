@@ -35,6 +35,49 @@ Everything is HTTPS.
 | `https://www.boardsesh.com` | App registration (`/developers/apps`), sign-in and the consent screen (the authorize step sends the climber there), and workout launch links (`/w/…`) |
 | `https://docs.boardsesh.com` | Help, FAQ and developer guides, plus the REST and internal GraphQL references |
 
+## Public Boardsesh smartlinks
+
+Send one URL-encoded public path to get the card’s `name`, `title`, `description`, `url` and nullable `image`. The card text comes from the anonymous preview and can differ from the web page title. Pass the image URL through unchanged. All four preview routes share a limit of 60 requests per minute per address. They require no credentials.
+
+```http
+GET /v1/previews/share?path=%2Fsetter%2FMatthiashas
+GET /v1/previews/share.jpg?path=%2Fsetter%2FMatthiashas
+```
+
+Supported public paths include catalogue and spray climbs, playlists, profiles, setters, unsigned monthly profile recaps, session recaps, gyms, boards and spray walls. Use only `tz` and optional `board` on a monthly recap. Never include origins, tracking data, invitation tokens, signatures or other access parameters. A plain `/join/{sessionId}` needs an explicitly public session. An ended public session may show a public recap. Personal `/session/daily:{userId}:{YYYY-MM-DD}` and board `/session/daily:board:{boardUuid}:{tickUuid}` paths require public activity. A board group also requires a publicly listed board and a visible tick on that board. The daily graphic uses the existing anonymous web renderer and is converted from PNG to JPEG. Possession of a URL grants no access. Both routes recheck public visibility. Skip a 400 or 404 and do not reuse cached images after access changes.
+
+For a short link like `https://bse.sh/c/Qjbsiqmx`, pass `path=%2Fshare-links%2Fc%2FQjbsiqmx`. Preserve the code’s case. Both routes resolve the destination and check its public visibility again.
+
+## Public Kilter link previews
+
+Boardsesh Links uses two public requests to preview a single shared climb.
+Neither needs registration, OAuth or a user account. The only inputs are the
+climb UUID and angle from the link. Never send the full link, thread text or
+Reddit account details. This API does not search the catalogue, return raw
+hold positions or grant access to logbooks. The existing terms for images
+of a connected climber's ticks still apply to partner apps.
+
+```http
+GET /v1/previews/kilter?uuid=9c148ce710184d489401fc7c17caee4c&angle=35
+GET /v1/previews/kilter.jpg?uuid=9c148ce710184d489401fc7c17caee4c&angle=35
+```
+
+To issue or reuse a short climb link, send an empty `POST /v1/previews/kilter` with the same query. Use `shortUrl` if present and `url` if it is absent or null. GET requests never create short codes.
+
+Send exactly one `uuid` (32 lowercase hex digits or a lowercase UUID with
+hyphens in 8-4-4-4-12 form, preserving the link's format) and one `angle`
+(0 through 70 in steps of 5, no leading zeroes). The JSON response contains
+`uuid`, `angle`, `layoutId` (1 for Original, 8 for Homewall), `name`, `setter`
+and the Open Graph fields `title`, `description`, `url` and `image`. Use `url`
+as the climb permalink and `image` for the Aura smartlink graphic at that
+angle. When images are disabled or unavailable, `image` is null and the
+JPEG route returns 404. Both routes share a limit of 60 requests per minute
+per client address.
+
+Malformed, repeated, missing or extra parameters return 400. Skip a 404,
+including a missing image. Wait for `Retry-After` on 429 and back off on
+500 or 503. See the [public examples](https://docs.boardsesh.com/en/developers#kilter-previews).
+
 ## How it fits together
 
 ```
@@ -1487,7 +1530,8 @@ every Worker reaches us from the same address; on the OAuth routes all Worker
 zones together share 10 times each per-IP limit. Failed token lookups on the API
 count per zone only.
 
-Every response carries `RateLimit-Limit`, `RateLimit-Remaining` and
+Public Kilter previews carry no per-app limit headers. Every other response
+carries `RateLimit-Limit`, `RateLimit-Remaining` and
 `RateLimit-Reset` for the tightest limit that applies, except an image from an
 image URL: anyone may cache it, so it names no app's limit. An image URL's
 `429` does name its limit. Over the limit returns

@@ -1313,9 +1313,9 @@ describe('the logbook routes', () => {
         '/v1/images/{token}.{ext}',
         '/v1/workouts',
         '/v1/workouts/{id}',
+        ...['/v1/previews/kilter', '/v1/previews/share'].flatMap((path) => [path, path + '.jpg']),
       ]);
     });
-
     it('answers 503 with the rest of the API while the mode is hold', async () => {
       const loadRuntime = vi.fn(async () => runtime);
       const held = await startApiHost({ mode: 'hold', loadRuntime });
@@ -1328,7 +1328,6 @@ describe('the logbook routes', () => {
       expect(loadRuntime).not.toHaveBeenCalled();
     });
   });
-
   it('bounds every page read: 5 s statements, 2 s lock waits, 10 s idle, read-only REPEATABLE READ', async () => {
     const { climber, token } = await connectedApp();
     const [tickId] = await insertTicks(climber.userId, 1);

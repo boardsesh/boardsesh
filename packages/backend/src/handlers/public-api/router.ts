@@ -22,6 +22,7 @@ import {
   presentMe,
   type PublicApiRequestRoute,
 } from './http';
+import { handleKilterPreview } from './kilter-preview';
 import { serveClimbImageRequest, serveClimbImages } from './images';
 import { serveLogbookChanges, serveLogbookTick } from './logbook';
 import { serveLogbookSession } from './sessions';
@@ -442,6 +443,9 @@ export function createPublicApiHandler({
   return async function handlePublicApi(req, res): Promise<boolean> {
     if (!isApiHost(req.headers.host)) {
       return false;
+    }
+    if (await handleKilterPreview(req, res, { mode, loadRuntimeForRequest, climbImagesEnabled })) {
+      return true;
     }
     // Image URLs carry no bearer: they have their own checks, limits and caching.
     const imageRequest = matchClimbImageRequest(req.method, req.url);

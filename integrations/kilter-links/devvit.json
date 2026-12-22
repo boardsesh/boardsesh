@@ -13,19 +13,19 @@
     "media": true,
     "http": {
       "enable": true,
-      "domains": ["ws.boardsesh.com"]
+      "domains": ["api.boardsesh.com"]
     }
   },
   "settings": {
     "subreddit": {
       "reply": {
         "type": "boolean",
-        "label": "Reply to Kilter posts and preview Boardsesh climbs in posts and comments",
+        "label": "Reply to Kilter posts and preview public Boardsesh links in posts and comments",
         "defaultValue": false
       },
       "diagram": {
         "type": "boolean",
-        "label": "Attach the Boardsesh smartlink graphic when images are allowed",
+        "label": "Attach the Boardsesh smartlink image when images are allowed",
         "defaultValue": true
       }
     }

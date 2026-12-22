@@ -6,6 +6,8 @@
 
 export const API_HOST = 'https://api.boardsesh.com';
 export const OPENAPI_URL = `${API_HOST}/v1/openapi.json`;
+export const KILTER_PREVIEW_SAMPLE = `curl '${API_HOST}/v1/previews/kilter?uuid=9c148ce710184d489401fc7c17caee4c&angle=35'
+curl '${API_HOST}/v1/previews/kilter.jpg?uuid=9c148ce710184d489401fc7c17caee4c&angle=35' -o climb.jpg`;
 export const SUPPORT_EMAIL = 'support@boardsesh.com';
 
 /**

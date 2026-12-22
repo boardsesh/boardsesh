@@ -10,26 +10,24 @@ const home =
   compact;
 const body = 'About this climb [' + home + '](' + home + ') is verified.';
 const expected = { uuid: compact, angle: 35, boardseshLayout: 8 } as const;
+const image = 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + compact + '&angle=35';
 const row = {
-  ...expected,
+  uuid: compact,
+  angle: 35,
   name: 'Test problem',
-  setter_username: 'Example',
+  setter: 'Example',
   layoutId: 8,
-  is_draft: false,
-  is_hidden: false,
-  frames: 'p4151r45p4182r45',
-  difficulty: '6c+/V5',
-  statsAngle: 35,
-  compatibleSizeIds: [25],
+  title: 'Test problem · 35°',
+  description: 'Test problem by Example',
+  url: home,
+  image,
 };
 
 describe('Boardsesh climb URLs', () => {
   it('preserves the shared angle and returns only the image', async () => {
     expect(matchShare({ title: '', body })).toEqual(expected);
-    const card = await resolveShare(expected, async () => Response.json({ data: { home: row, original: null } }));
-    expect(contentFor(expected, card!)).toEqual({ image: card!.image });
-    expect(new URL(card!.image!).searchParams.get('angle')).toBe('35');
-    expect(new URL(card!.image!).searchParams.get('g')).toBe('6c+/V5');
+    const card = await resolveShare(expected, async () => Response.json(row));
+    expect(contentFor(expected, card!)).toEqual({ image });
     expect(contentFor(expected, { label: 'x', url: home })).toBeUndefined();
   });
   it('also matches dashed IDs and bare domains with a query', () => {
@@ -39,11 +37,7 @@ describe('Boardsesh climb URLs', () => {
     expect(matchShare({ title: '', url })).toEqual({ angle: 40, uuid, boardseshLayout: 1 });
   });
   it('checks the actual layout', async () => {
-    expect(
-      await resolveShare({ ...expected, boardseshLayout: 1 }, async () =>
-        Response.json({ data: { home: row, original: null } }),
-      ),
-    ).toBeUndefined();
+    expect(await resolveShare({ ...expected, boardseshLayout: 1 }, async () => Response.json(row))).toBeUndefined();
   });
   it.each([
     home + ' ' + home.replace('/35/', '/40/'),
@@ -118,8 +112,112 @@ describe('Reddit delivery', () => {
     sdk.upload.mockResolvedValue({ mediaUrl: 'https://i.redd.it/test.jpg' });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ data: { home: row, original: null } })),
+      vi.fn(async () => Response.json(row)),
     );
+  });
+  it.each([
+    '/playlists/abc',
+    '/setter/Some%20Setter',
+    '/profile/climber_1',
+    '/profile/climber_1/recap/2026-08?tz=Europe%2FBerlin&board=kilter',
+    '/gym/downtown',
+    '/b/home',
+    '/join/123',
+    '/session/daily:abc:2026-01-01',
+    '/session/daily:board:abc:def',
+    '/b/play/35/list',
+    '/profile/play/recap/2026-08',
+    '/b/home/35/list',
+    '/session/abc',
+    '/moonboard/layout/size/sets/40/view/' + compact,
+    '/b/wall/35/view/' + compact,
+  ])('replies to %s with only the matching graphic', async (path) => {
+    const url = 'https://www.boardsesh.com' + path;
+    const query = new URLSearchParams({ path });
+    const base = 'https://api.boardsesh.com/v1/previews/share';
+    const image = base + '.jpg?' + query;
+    const current = { ...comment, body: 'Try this! ' + url };
+    sdk.getCommentById.mockResolvedValue(current);
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ url, image, title: 'Test', description: 'Test' }));
+    await trigger({ ...event, comment: current });
+    expect(fetch).toHaveBeenCalledWith(base + '?' + query, expect.objectContaining({ redirect: 'error' }));
+    expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
+    expect(JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build())).toEqual({
+      document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
+    });
+  });
+  it.each([
+    '/profile/a/recap/2025',
+    '/join/123?invite=secret',
+    '/setter/%zz',
+    '/setter/a%2Fb',
+    '/b/home?wall=x',
+    '/session/daily:abc:2026-01-01?wall=secret',
+    '/playlists/a?invite=abc',
+    '/profile/u/recap/2026-08?tz=UTC&exp=123&sig=abc',
+    '/settings',
+    '/playlists/abc ' + home,
+  ])('does not request %s', async (path) => {
+    const current = { ...comment, body: 'https://boardsesh.com' + path };
+    sdk.getCommentById.mockResolvedValue(current);
+    await trigger({ ...event, comment: current });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(sdk.submitComment).not.toHaveBeenCalled();
+  });
+  it('strips tracking and rejects a substituted image', async () => {
+    const url = 'https://www.boardsesh.com/playlists/training';
+    const share = matchShare({ title: '', url: url + '?utm_source=email' });
+    expect(share).toEqual({ path: '/playlists/training' });
+    expect(await resolveShare(share!, async () => Response.json({ ...row, url }))).toBeUndefined();
+  });
+  it.each(['c', 'b', 'p', 's', 'u', 'g', 't'])(
+    'previews a pasted short %s code as an image alone without fetching bse.sh',
+    async (prefix) => {
+      const code = '/' + prefix + '/Qjbsiqmx';
+      const short = 'https://bse.sh' + code;
+      const query = new URLSearchParams({ path: '/share-links' + code });
+      const base = 'https://api.boardsesh.com/v1/previews/share';
+      const image = base + '.jpg?' + query;
+      const current = { ...comment, body: short };
+      sdk.getCommentById.mockResolvedValue(current);
+      vi.mocked(fetch).mockResolvedValueOnce(Response.json({ url: short, image, title: 'Test', description: 'Test' }));
+      await trigger({ ...event, comment: current });
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(
+        base + '?' + query,
+        expect.objectContaining({ method: 'GET', redirect: 'error' }),
+      );
+      expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
+      expect(JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build())).toEqual({
+        document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
+      });
+    },
+  );
+  it.each([
+    'https://bse.sh/c/invalid',
+    'https://bse.sh/c/Qjbsiqmx?invite=private',
+    'https://bse.sh/c/Qjbsiqmx#secret',
+    'https://bse.sh.invalid/c/Qjbsiqmx',
+    'https://bse.sh/z/Qjbsiqmx',
+    'https://bse.sh/c/Qjbsiqmx ' + home,
+  ])('skips %s', (title) => {
+    expect(matchShare({ title })).toBeUndefined();
+  });
+  it('links a Kilter portal reply to the issued bse.sh climb', async () => {
+    const uuid = '12345678-1234-4abc-baaa-123456789012';
+    const shortUrl = 'https://bse.sh/c/Qjbsiqmx';
+    const portal = { ...post, body: 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=' + uuid };
+    sdk.getPostById.mockResolvedValue(portal);
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ ...row, uuid, shortUrl, url: home.replace(compact, uuid), image: image.replace(compact, uuid) }),
+    );
+    await trigger({ type: 'PostCreate', post: portal });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining('/previews/kilter?uuid=' + uuid),
+      expect.objectContaining({ method: 'POST' }),
+    );
+    const text = sdk.submitComment.mock.calls[0][0].richtext.build();
+    expect(text).toContain(shortUrl);
+    expect(text).not.toContain('www.boardsesh.com');
   });
   it('does not route unknown events to the parent post', async () => {
     await trigger({ post });
@@ -135,11 +233,29 @@ describe('Reddit delivery', () => {
     const id = type === 'PostCreate' ? post.id : comment.id;
     expect(sdk.set).toHaveBeenCalledWith('reply:' + id, '1', expect.objectContaining({ nx: true }));
     expect(sdk.submitComment).toHaveBeenCalledTimes(1);
+    expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
     const submitted = sdk.submitComment.mock.calls[0][0];
     expect(submitted.id).toBe(id);
     expect(JSON.parse(submitted.richtext.build())).toEqual({
       document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
     });
+  });
+  it.each([new Response(null, { status: 404 }), Response.json({ ...row, image: null })])(
+    'skips a missing climb or missing image without claiming a reply',
+    async (response) => {
+      vi.mocked(fetch).mockResolvedValueOnce(response);
+      await trigger(event);
+      expect(sdk.set).not.toHaveBeenCalled();
+      expect(sdk.upload).not.toHaveBeenCalled();
+      expect(sdk.submitComment).not.toHaveBeenCalled();
+    },
+  );
+  it('never uploads a URL from an untrusted origin', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ...row, image: image.replace('api.', 'other.') }));
+    await trigger(event);
+    expect(sdk.set).not.toHaveBeenCalled();
+    expect(sdk.upload).not.toHaveBeenCalled();
+    expect(sdk.submitComment).not.toHaveBeenCalled();
   });
   it('never posts a fallback when uploads fail, images are disabled or disallowed', async () => {
     sdk.upload.mockRejectedValueOnce(Error('test failure'));

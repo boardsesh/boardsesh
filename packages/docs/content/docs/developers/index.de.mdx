@@ -6,6 +6,7 @@ description: "Lass einen Trainingsplaner, ein Routenbuch oder dein eigenes Skrip
 
 import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { KILTER_PREVIEWS_PER_ADDRESS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -20,6 +21,22 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Workouts für die Kletterer*in anlegen und die Ergebnisse der von deiner App angelegten lesen. Die [Workouts-Anleitung](/de/developers/workouts) zeigt, wie.
 - Optionale Webhooks sagen dir, wann du synchronisieren sollst oder wenn jemand die Verbindung trennt. Die [Webhook-Anleitung](/de/developers/webhooks) behandelt Einrichtung und Signaturen. Die [Partner-API-Referenz](/de/developers/reference) listet nur die REST-Routen: Boardsesh sendet Webhooks an dich, deshalb stehen sie nicht im OpenAPI-Dokument.
 - Die vollständige Synchronisierung von Sessions und Workouts benötigt sessions:read. Beta-Videos und Board-Steuerung sind ausgeschlossen.
+
+## Vorschau einer geteilten Kilter-Route [#kilter-previews]
+
+Boardsesh Links sendet nur die UUID und den Winkel aus dem öffentlichen Link. Dafür brauchst du weder eine Registrierung noch ein OAuth-Token. Die Vorschau bietet keinen Zugriff auf Logbücher, Griffkoordinaten oder die Katalogsuche.
+
+Gib jeden Parameter einmal an. Verwende für `uuid` Kleinbuchstaben und behalte vorhandene Bindestriche bei. Wähle für `angle` einen Wert von 0 bis 70 in Fünferschritten.
+
+Die [JSON-Antwort](/de/api/partner/operations/get-v1-previews-kilter) enthält Name, Schrauber, Layout und Winkel sowie die Open-Graph-Felder `title`, `description`, `url` und `image`. Öffne die Route über `url` und lade das [Aura-JPEG](/de/api/partner/operations/get-v1-previews-kilter-jpg) über `image`. Bei deaktivierten oder fehlenden Bildern ist `image` gleich `null` und das JPEG liefert 404. Beide Endpunkte erlauben zusammen {KILTER_PREVIEWS_PER_ADDRESS} Anfragen pro Minute und Client-Adresse. Beachte bei 429 die Wartezeit in `Retry-After`.
+
+<CodeSample id="kilterPreview" title={"Vorschau einer geteilten Kilter-Route"} />
+
+Um einen Kurzlink zu erstellen oder wiederzuverwenden, sende `POST /v1/previews/kilter` mit denselben Abfrageparametern und ohne Body. Verwende `shortUrl`, falls verfügbar, sonst `url`. Für die Vorschau eines `bse.sh`-Links übergib den kodierten Pfad `/share-links/{prefix}/{code}` an `GET /v1/previews/share`.
+
+Für weitere öffentliche Boardsesh-Karten übergib den kodierten Seitenpfad an die [Vorschau-API](/de/api/partner/operations/get-v1-previews-share). Sie unterstützt Boulder, Playlists, Routenschrauber, Profile, Monats- und Sessionrückblicke, Hallen und Boards. `image` liefert die JPEG-URL. Das Limit gilt für alle Vorschauen zusammen. Öffentliche Session-Einladungen und Tagesaktivitäten sind möglich. Zugriff nur per Link, Einladungstoken und signierte Links sind ausgeschlossen.
+
+`GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
 
 ## So läuft es ab [#steps]
 

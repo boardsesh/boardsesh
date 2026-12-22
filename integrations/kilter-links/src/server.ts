@@ -58,7 +58,7 @@ async function handle(event: OnPostCreateRequest | OnCommentCreateRequest) {
       input.deleted ||
       input.spam ||
       input.collapsedBecauseCrowdControl ||
-      !/boardsesh\.com/i.test(input.body) ||
+      !/(?:boardsesh\.com|bse\.sh)/i.test(input.body) ||
       event.author?.name?.toLowerCase() === context.appSlug?.toLowerCase())
   ) {
     return;
@@ -89,7 +89,7 @@ async function handle(event: OnPostCreateRequest | OnCommentCreateRequest) {
           return current;
         }
       : undefined,
-    resolve: resolveShare,
+    resolve: (share) => resolveShare(share, fetch, { issueShortLink: true }),
     claim: async () =>
       (await redis.set('reply:' + id, '1', { nx: true, expiration: new Date(Date.now() + 86400000) })) === 'OK',
     submit: async (card) => {

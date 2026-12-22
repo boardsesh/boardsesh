@@ -6,6 +6,7 @@ description: "Let a training planner, a logbook or your own script read a climbe
 
 import { API_PER_APP, API_PER_CLIMBER, APP_REGISTRATION_WINDOW_DAYS, APP_REGISTRATIONS_PER_WINDOW, APPS_PER_DEVELOPER, CODE_SECONDS, EARLY_ACCESS_LIVE_CLIMBERS, EARLY_ACCESS_NEW_PER_DAY, EXAMPLE_URL, OPENAPI_URL, REDIRECT_URIS_PER_APP, REFRESH_PER_CLIMBER, REFRESH_TOKEN_DAYS, TOKEN_EXCHANGE_PER_APP_AND_IP } from '@boardsesh/developer-docs';
 import { PARTNER_APP_CHANGE_SIGN_IN_MAX_AGE_SECONDS } from '@boardsesh/auth-protocol/auth-time';
+import { KILTER_PREVIEWS_PER_ADDRESS } from '@boardsesh/public-api';
 import { CodeSample } from '@/components/code-sample';
 import { DeveloperAccess } from '@/components/developer-access';
 
@@ -20,6 +21,22 @@ import { DeveloperAccess } from '@/components/developer-access';
 - Create workouts for the climber and read the results of the ones your app made. The [workouts guide](/en/developers/workouts) shows how.
 - Optional webhooks tell you when to sync or when a climber disconnects. The [webhooks guide](/en/developers/webhooks) covers setup and signatures. The [partner API reference](/en/developers/reference) lists the REST routes only: Boardsesh sends webhooks to you, so they are not in the OpenAPI document.
 - Full session and workout sync needs sessions:read. Beta videos and board control are not included.
+
+## Preview a shared Kilter climb [#kilter-previews]
+
+Boardsesh Links sends only the UUID and angle from a shared public climb link. No registration or OAuth token is needed. These routes have no access to logbooks, raw hold positions or catalogue search.
+
+Send each parameter once. Use lowercase for `uuid` and keep any hyphens. Use `angle` from 0 to 70 in steps of 5.
+
+The [JSON response](/en/api/partner/operations/get-v1-previews-kilter) includes the climb name, setter, layout and angle, plus the Open Graph fields `title`, `description`, `url` and `image`. Open `url` to view the climb. Fetch the [Aura JPEG](/en/api/partner/operations/get-v1-previews-kilter-jpg) from `image` unless it is `null`. When images are disabled or unavailable, the JPEG returns 404. The routes share a limit of {KILTER_PREVIEWS_PER_ADDRESS} requests per minute per client address. Wait for `Retry-After` on 429.
+
+<CodeSample id="kilterPreview" title={"Preview a shared Kilter climb"} />
+
+To create or reuse a short climb link, send an empty `POST /v1/previews/kilter` with the same query. Use `shortUrl` when available and fall back to `url`. To preview a `bse.sh` link, pass the encoded path `/share-links/{prefix}/{code}` to `GET /v1/previews/share`.
+
+For other public Boardsesh cards, pass the encoded page path to [the smartlink API](/en/api/partner/operations/get-v1-previews-share). It supports climbs, playlists, setters, profiles, monthly recaps, session recaps, gyms and boards. Use the returned `image` for the JPEG. All preview requests share the same limit. Public session invitations and daily activity also qualify. Link-only access, invitation tokens and signed links never qualify.
+
+`GET /v1/previews/share?path=%2Fsetter%2FMatthiashas`
 
 ## How it works [#steps]
 

@@ -1,9 +1,5 @@
-import {
-  commentPrivacyCondition,
-  listedSessionCondition,
-  sessionTickVisibleCondition,
-  tickPrivacyCondition,
-} from '../shared/activity-privacy';
+import { dailyCardTickSql, openableSessionSql } from '../shared/daily-card-visibility';
+import { commentPrivacyCondition, sessionTickVisibleCondition, tickPrivacyCondition } from '../shared/activity-privacy';
 import { alias } from 'drizzle-orm/pg-core';
 import {
   anonymousOnBoardUserIdsByBoard,
@@ -59,27 +55,6 @@ type SessionFeedFilterOptions = {
 
 function tickSnapshotFilter(snapshotAt?: string): SQL {
   return snapshotAt ? sql`AND t.climbed_at <= ${snapshotAt}::timestamptz AT TIME ZONE 'UTC'` : sql``;
-}
-
-/**
- * Whether the viewer may open the session that tick `tickAlias` was logged in
- * as a session card: the session's own policy without the unlisted link, plus
- * its host and anyone who joined it (`listedSessionCondition`). A feed is a
- * listing, so an unlisted session's link alone never puts it there.
- */
-function openableSessionSql(tickAlias: string, viewerUserId: string | null | undefined): SQL {
-  const sessionId = sql`${sql.identifier(tickAlias)}.session_id`;
-  return sql`(${sessionId} IS NOT NULL AND ${listedSessionCondition(sessionId, viewerUserId)})`;
-}
-
-/**
- * A tick that belongs on its climber's daily card: the viewer may read it (its
- * author decides), and no session card the viewer can open holds it. A tick in
- * a session the viewer cannot open still shows, without that session.
- */
-function dailyCardTickSql(tickAlias: string, viewerUserId: string | null | undefined): SQL {
-  return sql`(NOT ${openableSessionSql(tickAlias, viewerUserId)}
-    AND ${tickPrivacyCondition(viewerUserId, alias(dbSchema.boardseshTicks, tickAlias))})`;
 }
 
 function tickScopeFilter(boardIdFilter: number | null, snapshotAt?: string): SQL {
@@ -777,7 +752,9 @@ export const sessionFeedQueries = {
       : eq(dbSchema.boardseshTicks.sessionId, sessionId);
 
     // Fetch ticks for this session
-    const detailReadDb = dailySession?.boardId != null ? db : dbRead;
+    // Public daily graphics can be copied to third parties. Read their counts
+    // and identities on the primary so a withdrawn tick cannot survive replica lag.
+    const detailReadDb = dailySession && (dailySession.boardId != null || !viewerUserId) ? db : dbRead;
     const tickRows = await detailReadDb
       .select({
         tick: dbSchema.boardseshTicks,
@@ -1127,7 +1104,7 @@ export const sessionFeedQueries = {
     const { totalSends, totalFlashes, totalAttempts } = computeSessionAggregates(tickRows);
 
     const participants = dailySession
-      ? await fetchDailyDetailParticipants(dailySession.userId, totalSends, totalFlashes, totalAttempts)
+      ? await fetchDailyDetailParticipants(dailySession.userId, totalSends, totalFlashes, totalAttempts, detailReadDb)
       : await fetchParticipants(sessionId, userIds, viewerUserId);
     const gradeDistribution = buildGradeDistributionFromTicks(tickRows);
 
@@ -1356,8 +1333,9 @@ async function fetchDailyDetailParticipants(
   sends: number,
   flashes: number,
   attempts: number,
+  executor: typeof dbRead,
 ): Promise<SessionFeedParticipant[]> {
-  const [participant] = await dbRead
+  const [participant] = await executor
     .select({
       displayName: sql<string | null>`COALESCE(${dbSchema.userProfiles.displayName}, ${dbSchema.users.name})`,
       avatarUrl: sql<string | null>`COALESCE(${dbSchema.userProfiles.avatarUrl}, ${dbSchema.users.image})`,

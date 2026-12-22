@@ -5,6 +5,13 @@
 import { OpenAPIRegistry, type ResponseConfig } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
+  PublicShareQuerySchema,
+  PublicSharePreviewSchema,
+  KILTER_PREVIEWS_PER_ADDRESS,
+  KilterPreviewQuerySchema,
+  KilterPreviewSchema,
+} from './kilter-previews';
+import {
   CreateWorkoutSchema,
   WorkoutCreatedSchema,
   WorkoutResponseSchema,
@@ -116,18 +123,18 @@ const ImageHeadersSchema = z.object({
   }),
   'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may show the image.' }),
 });
-const ImageErrorHeadersSchema = z.object({
+const PublicHeadersSchema = z.object({
   'Boardsesh-Request-Id': z.string().openapi({ description: 'Quote this when something looks wrong.' }),
-  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may read the error.' }),
+  'Access-Control-Allow-Origin': z.literal('*').openapi({ description: 'Any site may read this response.' }),
 });
-const ImageRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend(RetryAfterHeadersSchema.shape);
-const ImageMaybeRetryAfterHeadersSchema = ImageErrorHeadersSchema.extend({
+const ImageRetryAfterHeadersSchema = PublicHeadersSchema.extend(RetryAfterHeadersSchema.shape);
+const PublicMaybeRetryAfterHeadersSchema = PublicHeadersSchema.extend({
   'Retry-After': z.number().int().optional().openapi({ description: 'Seconds to wait before retrying, when known.' }),
 });
 const BINARY_SCHEMA = z.string().openapi({ type: 'string', format: 'binary' });
 
-function imageErrorResponse(description: string): ResponseConfig {
-  return { description, headers: ImageErrorHeadersSchema, content: jsonContent(ApiErrorResponseSchema) };
+function publicErrorResponse(description: string): ResponseConfig {
+  return { description, headers: PublicHeadersSchema, content: jsonContent(ApiErrorResponseSchema) };
 }
 
 export function createPublicApiRegistry(): OpenAPIRegistry {
@@ -286,10 +293,10 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
           'image/jpeg': { schema: BINARY_SCHEMA },
         },
       },
-      404: imageErrorResponse(
+      404: publicErrorResponse(
         '`not_found`: no such image, or it can no longer be shown (the climb was removed or became a draft, or your app was suspended). Stop showing it.',
       ),
-      410: imageErrorResponse(
+      410: publicErrorResponse(
         '`url_expired`: the URL is past `expiresAt`, or was signed with a key Boardsesh has since retired. Mint a new one with `GET /v1/logbook/images`.',
       ),
       429: {
@@ -299,7 +306,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
       },
       '5XX': {
         description: '`server_error`: our fault, or images are busy (`503` with `Retry-After`). Retry with backoff.',
-        headers: ImageMaybeRetryAfterHeadersSchema,
+        headers: PublicMaybeRetryAfterHeadersSchema,
         content: jsonContent(ApiErrorResponseSchema),
       },
     },
@@ -371,6 +378,105 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
     security: requireScope('workouts:write'),
     request: { params: z.object({ id: z.string().min(1) }) },
     responses: { 204: { description: 'Cancelled.', headers: RateLimitHeadersSchema }, ...workoutErrors },
+  });
+  const previewErrors = {
+    400: publicErrorResponse('Supply only the parameters defined for this preview route, once each.'),
+    404: publicErrorResponse('No suitable public preview. The JPEG also returns 404 when image is null.'),
+    429: {
+      ...publicErrorResponse('Rate limited. Wait for Retry-After before retrying.'),
+      headers: PublicHeadersSchema.extend({ 'Retry-After': RetryAfterHeadersSchema.shape['Retry-After'] }),
+    },
+    500: publicErrorResponse('Unexpected error. Retry with backoff.'),
+    503: {
+      ...publicErrorResponse('Preview service unavailable. Retry later.'),
+      headers: PublicMaybeRetryAfterHeadersSchema,
+    },
+  };
+  const previewRequest = {
+    method: 'get' as const,
+    security: [],
+    description: `Boardsesh Links previews one shared public climb without OAuth. Send only the UUID and angle from the link. There is no search, logbook access or raw hold data. All preview routes share a limit of ${KILTER_PREVIEWS_PER_ADDRESS} requests per minute per client address.`,
+    request: { query: KilterPreviewQuerySchema },
+  };
+  registry.registerPath({
+    ...previewRequest,
+    path: '/v1/previews/kilter',
+    operationId: 'getKilterPreview',
+    summary: 'Preview a shared Kilter climb',
+    responses: {
+      200: {
+        description: 'Public climb details and Open Graph metadata for the shared angle.',
+        headers: PublicHeadersSchema,
+        content: jsonContent(KilterPreviewSchema),
+      },
+      ...previewErrors,
+    },
+  });
+  registry.registerPath({
+    ...previewRequest,
+    method: 'post',
+    path: '/v1/previews/kilter',
+    operationId: 'createKilterPreviewLink',
+    summary: 'Preview a public Kilter climb and issue a short link',
+    description:
+      'Send uuid and angle in the query with an empty body. Reuses the public bse.sh code for this climb and setup. Use url when shortUrl is missing or null. Shares the preview rate limit.',
+    responses: {
+      200: {
+        description: 'Climb preview with a full permalink and optional short link.',
+        headers: PublicHeadersSchema,
+        content: jsonContent(KilterPreviewSchema),
+      },
+      ...previewErrors,
+    },
+  });
+  registry.registerPath({
+    ...previewRequest,
+    path: '/v1/previews/kilter.jpg',
+    operationId: 'getKilterPreviewImage',
+    summary: 'Show a shared Kilter climb as an Aura card',
+    responses: {
+      200: {
+        description: 'The Boardsesh smartlink graphic at the requested angle.',
+        headers: PublicHeadersSchema,
+        content: { 'image/jpeg': { schema: BINARY_SCHEMA } },
+      },
+      ...previewErrors,
+    },
+  });
+  const publicRequest = {
+    method: 'get' as const,
+    security: [],
+    description:
+      'Supply one public Boardsesh path for a climb, playlist, setter, profile, unsigned monthly recap, session recap, public session invitation, public daily activity, gym or board. The session, activity and board must be visible without the link. Signed and unlisted content is excluded. No OAuth. All preview routes share a limit of 60 requests per minute per address.',
+    request: { query: PublicShareQuerySchema },
+  };
+  registry.registerPath({
+    ...publicRequest,
+    path: '/v1/previews/share',
+    operationId: 'getPublicSharePreview',
+    summary: 'Preview a public Boardsesh link',
+    responses: {
+      200: {
+        description: 'Public card text, page URL and optional JPEG URL.',
+        headers: PublicHeadersSchema,
+        content: jsonContent(PublicSharePreviewSchema),
+      },
+      ...previewErrors,
+    },
+  });
+  registry.registerPath({
+    ...publicRequest,
+    path: '/v1/previews/share.jpg',
+    operationId: 'getPublicSharePreviewImage',
+    summary: 'Show a public Boardsesh smartlink graphic',
+    responses: {
+      200: {
+        description: 'The public smartlink card, with visibility rechecked.',
+        headers: PublicHeadersSchema,
+        content: { 'image/jpeg': { schema: BINARY_SCHEMA } },
+      },
+      ...previewErrors,
+    },
   });
   return registry;
 }

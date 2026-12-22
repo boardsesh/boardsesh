@@ -1,126 +1,95 @@
+import { resolvePublicCard } from './public-card.ts';
 import { type Share, uuidPattern, validAngle } from './match.ts';
 
+const preview = 'https://api.boardsesh.com/v1/previews/kilter';
 const boards = {
-  original: {
-    layoutId: 1,
-    sizeId: 7,
-    sets: '1,20',
+  1: {
     path: 'original/12x14-commercial/screw_bolt',
     label: 'Kilter Original',
   },
-  home: {
-    layoutId: 8,
-    sizeId: 25,
-    sets: '26,27,28,29',
+  8: {
     path: 'homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux',
     label: 'Kilter Homewall',
   },
 } as const;
 
-type Board = (typeof boards)[keyof typeof boards];
-type Row = Share & {
-  name: string;
-  setter_username: string;
-  difficulty: string;
-  statsAngle: number | null;
-  layoutId: number;
-  is_draft: boolean;
-  is_hidden: boolean;
-  frames: string;
-  compatibleSizeIds: number[] | null;
-};
 export type Card = { label: string; url: string; image?: string };
 
-const fields =
-  'uuid name setter_username layoutId angle difficulty statsAngle is_draft is_hidden frames compatibleSizeIds';
-const query = `query KilterLink($id: ID!, $angle: Int!) {
-  ${Object.entries(boards)
-    .map(
-      ([key, b]) =>
-        `${key}: climb(boardName:"kilter", layoutId:${b.layoutId}, sizeId:${b.sizeId}, setIds:"${b.sets}", angle:$angle, climbUuid:$id) { ${fields} }`,
-    )
-    .join('\n')}
-}`;
+// Render catalogue strings as literal text. Reject control characters, links and mentions.
+function safeText(s: unknown): s is string {
+  return typeof s === 'string' && s.trim().length > 0 && s.length <= 100 && !/[\p{C}@/]|www\.|\w\.\w{2,}/iu.test(s);
+}
 
-export async function resolveShare(share: Share, request = fetch): Promise<Card | undefined> {
-  if (!uuidPattern.test(share.uuid) || !validAngle(String(share.angle))) {
-    return;
+export async function resolveShare(
+  share: Share,
+  request = fetch,
+  options: { issueShortLink?: boolean } = {},
+): Promise<Card | undefined> {
+  if ('path' in share) {
+    return resolvePublicCard(share.path, request);
   }
-  const response = await request('https://ws.boardsesh.com/graphql', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    redirect: 'error',
-    signal: AbortSignal.timeout(4500),
-    body: JSON.stringify({
-      query,
-      variables: { id: share.uuid, angle: share.angle },
-    }),
-  });
-  if (!response.ok) {
-    throw new Error('Catalogue unavailable');
-  }
-  const { data, errors } = (await response.json()) as {
-    data?: Record<keyof typeof boards, Row | null>;
-    errors?: unknown;
-  };
-  if (errors || !data || data.original === undefined || data.home === undefined) {
-    throw new Error('Incomplete catalogue response');
-  }
-  if (!!data.original === !!data.home) {
-    return;
-  }
-  const row = data.original ?? data.home;
-  const board = data.original ? boards.original : boards.home;
+  const { uuid, angle, boardseshLayout } = share;
   if (
-    !row ||
-    row.uuid !== share.uuid ||
-    row.angle !== share.angle ||
-    row.layoutId !== board.layoutId ||
-    (share.boardseshLayout !== undefined && share.boardseshLayout !== row.layoutId) ||
-    row.is_hidden !== false ||
-    row.is_draft !== false ||
-    (row.compatibleSizeIds && !row.compatibleSizeIds.includes(board.sizeId))
+    typeof uuid !== 'string' ||
+    !uuidPattern.test(uuid) ||
+    uuid !== uuid.toLowerCase() ||
+    !Number.isInteger(angle) ||
+    !validAngle(String(angle))
   ) {
     return;
   }
-  return card(row, board);
-}
-
-function card(row: Row, b: Board): Card | undefined {
-  // Render catalogue strings as literal text. Reject control characters, links and mentions.
-  const safe = (s: string) =>
-    typeof s === 'string' && s.trim().length > 0 && s.length <= 100 && !/[\p{C}@/]|www\.|\w\.\w{2,}/iu.test(s);
-  if (!safe(row.name) || !safe(row.setter_username)) {
+  // Never forward the shared URL, Reddit text or identity.
+  const query = new URLSearchParams({ uuid, angle: String(angle) });
+  const shorten = options.issueShortLink === true && !boardseshLayout;
+  const endpoint = preview + '?' + query;
+  const read = () =>
+    request(endpoint, { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(shorten ? 2500 : 4500) });
+  // Older deployments and a failing shortener can still serve the full link.
+  // Do not retry a withheld preview or a rate limit.
+  const issued = shorten
+    ? await request(endpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(2000) }).catch(
+        () => null,
+      )
+    : null;
+  const useReadOnly = !issued || issued.status === 405 || (issued.status >= 500 && !issued.headers.has('retry-after'));
+  const response = useReadOnly ? await read() : issued;
+  if (response.status === 404) {
     return;
   }
-  const slug = row.name
-    .toLowerCase()
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s-]+/g, '-')
-    .replace(/^-|-$/g, '');
-  const url = `https://www.boardsesh.com/kilter/${b.path}/${row.angle}/view/${slug ? slug + '-' : ''}${row.uuid}`;
-  const label = `${row.name} by ${row.setter_username} · ${b.label} · ${row.angle}°`;
-  // Use the shared angle directly. The page's og:image can use a different canonical angle.
-  if (!/^(?:p\d+r\d+){1,100}$/.test(row.frames)) {
-    return { label, url };
+  if (response.status !== 200) {
+    throw new Error('Catalogue unavailable');
   }
-  // Match the web smartlink renderer's grade validation. Never borrow a grade
-  // from a different angle or from the author's Reddit text.
-  const grade = row.difficulty?.trim();
-  const params = new URLSearchParams({
-    board_name: 'kilter',
-    layout_id: String(b.layoutId),
-    size_id: String(b.sizeId),
-    set_ids: b.sets,
-    frames: row.frames,
-    format: 'jpeg',
-    render_mode: 'aura',
-    field_color: '#181225',
-    n: row.name,
-    ...(row.statsAngle === row.angle && grade && /^[A-Za-z0-9+/. -]{1,16}$/.test(grade) ? { g: grade } : {}),
-    s: row.setter_username,
-    angle: String(row.angle),
-  });
-  return { label, url, image: 'https://ws.boardsesh.com/og/climb?' + params };
+
+  const row = (await response.json()) as Record<string, unknown> | null;
+  if (
+    !row ||
+    row.uuid !== uuid ||
+    row.angle !== angle ||
+    (row.layoutId !== 1 && row.layoutId !== 8) ||
+    (boardseshLayout !== undefined && boardseshLayout !== row.layoutId) ||
+    !safeText(row.name) ||
+    !safeText(row.setter) ||
+    typeof row.title !== 'string' ||
+    typeof row.description !== 'string' ||
+    typeof row.url !== 'string' ||
+    (row.image !== null && row.image !== `${preview}.jpg?${query}`)
+  ) {
+    return;
+  }
+  const board = boards[row.layoutId];
+  // The partner API owns the slug. Only accept the expected board, angle and exact climb ID.
+  const prefix = `https://www.boardsesh.com/kilter/${board.path}/${angle}/view/`;
+  if (!row.url.startsWith(prefix) || !row.url.endsWith(uuid)) {
+    return;
+  }
+  const slug = row.url.slice(prefix.length, -uuid.length);
+  if (slug && !/^[a-z0-9_-]+-$/.test(slug)) {
+    return;
+  }
+  const label = `${row.name} by ${row.setter} · ${board.label} · ${angle}°`;
+  // A short URL is optional and can only replace the verified permalink in a portal reply.
+  const shortUrl = shorten && response === issued ? row.shortUrl : undefined;
+  const url =
+    typeof shortUrl === 'string' && /^https:\/\/bse\.sh\/c\/[A-Za-z0-9]{8}$/.test(shortUrl) ? shortUrl : row.url;
+  return row.image ? { label, url, image: row.image } : { label, url };
 }
