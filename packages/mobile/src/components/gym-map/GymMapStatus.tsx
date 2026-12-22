@@ -17,6 +17,7 @@ const ACTION_COPY = {
   openSettings: GYM_FINDER_COPY.action.openSettings,
   goToNearest: GYM_FINDER_COPY.action.goThere,
   addGym: GYM_FINDER_COPY.action.addGym,
+  retrySearch: GYM_FINDER_COPY.action.retry,
 } as const;
 
 function ActionButtons({

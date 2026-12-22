@@ -3,7 +3,7 @@
 // town" works for a climber who said no to location. Shared by the browser and
 // native search fields.
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { SEARCH_PLACES, type SearchPlacesQueryResponse } from '@boardsesh/graphql/operations';
 import { isPlaceSearchQuery, PLACE_SEARCH_DEBOUNCE_MS } from '@boardsesh/gym-filters';
@@ -24,6 +24,8 @@ export type PlaceSuggestions = {
   /** The answer for the current text, or null while it is on its way (or there is none to wait for). */
   lookup: PlaceLookup | null;
   suggestions: readonly PlaceSuggestion[];
+  /** Asks again for the same text, after an error. */
+  retry: () => void;
 };
 
 const NO_SUGGESTIONS: readonly PlaceSuggestion[] = [];
@@ -35,6 +37,7 @@ const NO_SUGGESTIONS: readonly PlaceSuggestion[] = [];
  */
 export function usePlaceSuggestions(text: string, hasSelectedPlace: boolean): PlaceSuggestions {
   const [lookup, setLookup] = useState<PlaceLookup | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const query = text.trim();
   const canSearch = !hasSelectedPlace && isPlaceSearchQuery(query);
 
@@ -63,8 +66,12 @@ export function usePlaceSuggestions(text: string, hasSelectedPlace: boolean): Pl
       clearTimeout(timer);
       controller.abort();
     };
-  }, [canSearch, query]);
+  }, [canSearch, query, attempt]);
+  const retry = useCallback(() => {
+    setLookup(null);
+    setAttempt((count) => count + 1);
+  }, []);
 
   const current = canSearch && lookup?.query === query ? lookup : null;
-  return { canSearch, lookup: current, suggestions: current?.suggestions ?? NO_SUGGESTIONS };
+  return { canSearch, lookup: current, suggestions: current?.suggestions ?? NO_SUGGESTIONS, retry };
 }

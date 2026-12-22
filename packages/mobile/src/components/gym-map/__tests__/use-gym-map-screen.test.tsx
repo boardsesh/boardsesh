@@ -78,6 +78,15 @@ vi.mock('../../../lib/gym-map/use-gym-finder-copy', () => ({
 vi.mock('../../../lib/gym-map/use-gym-snapshot', () => ({ useGymSnapshot: () => env.snapshot }));
 vi.mock('../../gym-directory/use-gym-finder-picks', () => ({ useGymFinderPicks: () => ({}) }));
 vi.mock('../../../lib/gym-map/use-last-known-origin', () => ({ useLastKnownOrigin: () => env.lastKnown }));
+// The search's own I/O (use-gym-map-search.test.tsx covers it): no towns, no geocoder, no storage.
+vi.mock('../../../lib/use-place-search', () => ({
+  useGeocodePlace: () => ({ geocode: vi.fn(), isGeocoding: false }),
+}));
+vi.mock('../../../lib/use-place-suggestions', () => ({
+  usePlaceSuggestions: () => ({ canSearch: false, lookup: null, suggestions: [], retry: vi.fn() }),
+}));
+vi.mock('../../../lib/gym-map/gym-search-recents', () => ({ recordGymSearchRecent: vi.fn() }));
+vi.mock('../../gym-directory/use-gym-name-suggestions', () => ({ GYM_SUGGESTION_LIMIT: 3, PLACE_SUGGESTION_LIMIT: 3 }));
 
 import { mapInsetsForPanel, NEAR_ZOOM } from '../use-gym-map-camera';
 import { cameraCenterFor } from '../../../lib/gym-map/map-viewport';
@@ -312,10 +321,11 @@ describe('useGymMapScreen picks (verdict §10.1)', () => {
     const { result } = renderHook(() => useGymMapScreen(), { wrapper });
     const setCamera = vi.fn();
     const ensureVisible = vi.fn();
+    const snapTo = vi.fn();
     result.current.camera.canvasRef.current = { setCamera };
-    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible };
+    result.current.panelRef.current = { snapTo, ensureVisible, scrollToTop: vi.fn() };
     act(() => result.current.setDetent('low'));
-    return { result, setCamera, ensureVisible };
+    return { result, setCamera, ensureVisible, snapTo };
   }
 
   it('raises the panel on a pin tap at peek and aims above the half panel', () => {
@@ -337,6 +347,20 @@ describe('useGymMapScreen picks (verdict §10.1)', () => {
     );
     expect(setCamera).toHaveBeenCalledWith({ latitude: half.lat, longitude: half.lng, zoom });
     expect(half.lat).not.toBeCloseTo(peek.lat, 4);
+  });
+
+  it('drops to half on a search pick and aims above the half panel', () => {
+    const { result, setCamera, snapTo } = openAtPeek();
+    act(() => result.current.setDetent('high'));
+    act(() => result.current.search.openGym(gyms[0]));
+    expect(snapTo).toHaveBeenCalledWith('medium');
+    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
+    const half = cameraCenterFor(
+      gyms[0],
+      zoom,
+      mapInsetsForPanel('medium', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
+    );
+    expect(setCamera).toHaveBeenCalledWith({ latitude: half.lat, longitude: half.lng, zoom });
   });
 
   it('never moves the panel on a row tap, and aims for the height it has', () => {
@@ -363,7 +387,7 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
     const setCamera = vi.fn();
     const ensureVisible = vi.fn();
     result.current.camera.canvasRef.current = { setCamera };
-    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible };
+    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible, scrollToTop: vi.fn() };
     const cluster = result.current.markers.find(
       (marker): marker is ClusterMarker<FinderGym> => marker.kind === 'cluster',
     );
@@ -400,6 +424,18 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
     act(() => result.current.closeSameSpot());
     expect(result.current.sameSpotCount).toBeNull();
     expect(result.current.rows).toEqual(areaRows);
+  });
+
+  it('leaves a same-spot list for a search pick', () => {
+    const shared = [finderGym('upstairs', 51.51, -0.1), finderGym('downstairs', 51.51, -0.1)];
+    const madrid = finderGym('madrid', 40.42, -3.7);
+    const europe = { center: { lat: 48, lng: 2 }, zoom: 4, bounds: { north: 62, south: 32, east: 25, west: -20 } };
+    const { result, cluster } = open([...shared, madrid], europe);
+    act(() => result.current.onPinPress(cluster.id));
+    expect(result.current.sameSpotCount).toBe(2);
+    act(() => result.current.search.openGym(madrid));
+    expect(result.current.sameSpotCount).toBeNull();
+    expect(result.current.selectedSlug).toBe('madrid');
   });
 });
 

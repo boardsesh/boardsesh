@@ -40,6 +40,7 @@ import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
 import type { GymMapPanelHandle } from './GymMapPanel';
 import { panelAfterPick } from './gym-map-panel-steps';
 import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
+import { useGymMapSearch } from './use-gym-map-search';
 
 const SURFACE = 'gyms_map';
 type FallbackAnswer = SearchGymsFinderQueryResponse['searchGyms'];
@@ -187,46 +188,19 @@ export function useGymMapScreen() {
     return closest ? closest.gym : null;
   }, [listed.length, gyms, origin, viewport.center]);
 
-  // Only while the read stands in for the snapshot: "zoom in" where it never looked.
-  const reach = !snapshot && fallbackActive ? fallbackCoverage(viewport, lastRead) : null;
-  const resolved = resolveFinderState({
-    snapshotStatus: snapshotStatusOf(snapshotState, {
-      hasData: fallbackData !== undefined || (reach?.zoomedOut === true && online),
-      failed: fallbackQuery.isError,
-    }),
-    online,
-    cachedAt: snapshot ? cachedAtOf(snapshotState.updatedAt, snapshot.generatedAt) : null,
-    permission: finderPermission(location),
-    zoom: viewport.zoom,
-    inView: listed.length,
-    matched: listed.length,
-    query: '',
-    placesStatus: 'idle',
-    nearest: nearest
-      ? {
-          name: nearest.name,
-          distance: deriveGymRowModel(nearest, { ...context, origin: origin ?? viewport.center }).distance,
-        }
-      : null,
-    fallbackTotal: reach?.total,
-    locale: copy.locale,
-  });
-  const state = reach ? stateWithinFallbackReach(resolved, reach) : resolved;
-  const listsRows = state.key === 'area' || state.key === 'truncated';
-  const rows = useMemo(() => {
-    if (sameSpot) {
-      return sortByDistance(sameSpot, origin ?? sameSpot[0]).map(({ gym }) => deriveGymRowModel(gym, context));
-    }
-    return listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : [];
-  }, [sameSpot, origin, listsRows, listed, context]);
-
+  // `searchPick`: a pick from the search list, which leaves the full-height
+  // panel for half so the pin and the card both show (a row tap never moves it).
   const select = useCallback(
-    (gym: FinderGym, section: 'list' | 'map_pin') => {
+    (gym: FinderGym, section: 'list' | 'map_pin', searchPick = false) => {
       const event = gymFinderGymPicked({ surface: SURFACE, section });
       track(event.name, event.properties);
       setSelectedSlug(gym.slug);
-      const next = panelAfterPick(section, detent);
-      if (next.nudge) {
+      const next: { detent: GymPanelDetent; nudge: boolean } = searchPick
+        ? { detent: 'medium', nudge: false }
+        : panelAfterPick(section, detent);
+      if (searchPick) {
+        panelRef.current?.snapTo('medium');
+      } else if (next.nudge) {
         panelRef.current?.ensureVisible();
       }
       flyTo(gym, Math.max(viewport.zoom, NEAR_ZOOM), next.detent);
@@ -309,15 +283,72 @@ export function useGymMapScreen() {
     }
   }, [nearest, flyTo]);
 
-  const flyToPlace = useCallback(
+  // A search pick leaves the full-height panel for half, so the pin and the card both show.
+  // It also leaves a same-spot list: the pick is somewhere else.
+  const openSearchGym = useCallback(
+    (gym: FinderGym) => {
+      setSameSpot(null);
+      select(gym, 'list', true);
+    },
+    [select],
+  );
+  const openSearchPlace = useCallback(
     (place: LatLng) => {
       setPlaceOrigin(place);
       setSelectedSlug(null);
       setSameSpot(null);
-      flyTo(place, NEAR_ZOOM);
+      panelRef.current?.snapTo('medium');
+      panelRef.current?.scrollToTop();
+      flyTo(place, NEAR_ZOOM, 'medium');
     },
     [flyTo],
   );
+  const clearPlace = useCallback(() => setPlaceOrigin(null), []);
+  const search = useGymMapSearch({
+    snapshot,
+    gyms,
+    origin: origin ?? viewport.center,
+    online,
+    includeHomeWalls: false,
+    onOpenGym: openSearchGym,
+    onOpenPlace: openSearchPlace,
+    onClearPlace: clearPlace,
+  });
+
+  // Only while the read stands in for the snapshot: "zoom in" where it never looked.
+  const reach = !snapshot && fallbackActive ? fallbackCoverage(viewport, lastRead) : null;
+  const resolved = resolveFinderState({
+    snapshotStatus: snapshotStatusOf(snapshotState, {
+      hasData: fallbackData !== undefined || (reach?.zoomedOut === true && online),
+      failed: fallbackQuery.isError,
+    }),
+    online,
+    cachedAt: snapshot ? cachedAtOf(snapshotState.updatedAt, snapshot.generatedAt) : null,
+    permission: finderPermission(location),
+    zoom: viewport.zoom,
+    inView: listed.length,
+    matched: listed.length,
+    query: search.listOpen ? search.query : '',
+    suggestions: search.suggestions.length,
+    placesStatus: search.listOpen ? search.placesStatus : 'idle',
+    nearest: nearest
+      ? {
+          name: nearest.name,
+          distance: deriveGymRowModel(nearest, { ...context, origin: origin ?? viewport.center }).distance,
+        }
+      : null,
+    fallbackTotal: reach?.total,
+    locale: copy.locale,
+  });
+  const state = reach ? stateWithinFallbackReach(resolved, reach) : resolved;
+  const listsRows = state.key === 'area' || state.key === 'truncated';
+  const rows = useMemo(() => {
+    if (sameSpot) {
+      return sortByDistance(sameSpot, origin ?? sameSpot[0]).map(({ gym }) => deriveGymRowModel(gym, context));
+    }
+    return listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : [];
+  }, [sameSpot, origin, listsRows, listed, context]);
+  const yourGyms = useMemo(() => gyms.filter((gym) => gym.origin === 'mine'), [gyms]);
 
   return {
     picks,
@@ -336,8 +367,8 @@ export function useGymMapScreen() {
     selectedGym: selectedSlug ? (bySlug.get(selectedSlug) ?? null) : null,
     selectedSlug,
     context,
-    gymsForSearch: gyms,
-    searchOrigin: origin ?? viewport.center,
+    search,
+    yourGyms,
     userLocation: useMemo(
       () => (deviceOrigin ? { latitude: deviceOrigin.lat, longitude: deviceOrigin.lng } : null),
       [deviceOrigin],
@@ -350,9 +381,6 @@ export function useGymMapScreen() {
     closeCard,
     onLocate,
     goToNearest,
-    flyToPlace,
-    selectGym: select,
-    clearPlace: useCallback(() => setPlaceOrigin(null), []),
     retry: snapshotState.status === 'failed' ? () => void fallbackQuery.refetch() : snapshotState.retry,
   };
 }

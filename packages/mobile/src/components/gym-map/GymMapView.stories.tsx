@@ -2,16 +2,19 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  buildGymNameIndex,
   deriveGymCardModel,
   deriveGymRowModel,
   GYM_FINDER_COPY,
   copy as copyRef,
   MAX_LISTED_IN_VIEW,
+  rankSearchSuggestions,
   resolveFinderState,
   type FinderGym,
   type GymModelContext,
   type LatLng,
 } from '@boardsesh/gym-finder';
+import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import type { StoryModule } from '../../dev/stories/types';
 import {
   STORY_EUSTON_BOARDS,
@@ -25,13 +28,19 @@ import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
 import { nativeMapPins } from '../../lib/gym-map/map-pins';
 import { cameraCenterFor, gymsForList, mapMarkers, viewportForCamera } from '../../lib/gym-map/map-viewport';
 import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
+import type { GymSearchRecent } from '../../lib/gym-map/gym-search-recents';
 import { GymMapCanvas } from './GymMapCanvas';
 import { GymMapSameSpotHeader } from './GymMapSameSpotHeader';
 import { GymMapSearch } from './GymMapSearch';
 import { GymMapStatus, type GymMapActions } from './GymMapStatus';
 import { GymMapView } from './GymMapView';
 import type { GymMapPanelHandle } from './GymMapPanel';
-import { GYM_MAP_PANEL_GEOMETRY, MAP_CONTROLS_HEIGHT, type GymPanelDetent } from './gym-map-panel-steps';
+import {
+  GYM_MAP_PANEL_GEOMETRY,
+  MAP_CONTROLS_HEIGHT,
+  gymMapSuggestionsBottom,
+  type GymPanelDetent,
+} from './gym-map-panel-steps';
 import { GymPlaceCardView } from './GymPlaceCardView';
 
 const STORY_USER = { latitude: STORY_LONDON.lat, longitude: STORY_LONDON.lng };
@@ -47,6 +56,26 @@ const NO_ACTIONS: GymMapActions = {
   retrySearch: undefined,
 };
 const EUSTON_USABLE = new Set(STORY_EUSTON_BOARDS.map((board) => board.uuid));
+const STORY_INDEX = buildGymNameIndex(STORY_GYMS);
+// What the town search really answers for "Euston": the town in New South
+// Wales (the first Enter example in the gym finder spec), which the nearby
+// gym outranks.
+const EUSTON_TOWN: PlaceSuggestion = {
+  id: 2167426,
+  name: 'Euston',
+  region: 'New South Wales',
+  country: 'Australia',
+  countryCode: 'AU',
+  latitude: -34.58,
+  longitude: 142.75,
+};
+const STORY_RECENTS: readonly GymSearchRecent[] = [
+  { kind: 'gym', slug: 'arch-street-boulders', name: 'Arch Street Boulders' },
+  { kind: 'place', label: 'Sheffield, England, United Kingdom', lat: 53.3811, lng: -1.4701 },
+];
+
+/** The search field as a story shows it: typed text, an open list, or a pick standing in it. */
+type StorySearch = { text: string; listOpen?: boolean; picked?: boolean; places?: readonly PlaceSuggestion[] };
 
 type GymMapStoryProps = {
   detent: GymPanelDetent;
@@ -56,10 +85,11 @@ type GymMapStoryProps = {
   selected?: FinderGym;
   /** A tapped cluster's gyms that share one spot: the panel lists only them. */
   sameSpot?: readonly FinderGym[];
+  search?: StorySearch;
 };
 
 /** The live screen's frame and panel over fixture gyms, at one height. */
-function GymMapStory({ detent, target, zoom, selected, sameSpot }: GymMapStoryProps) {
+function GymMapStory({ detent, target, zoom, selected, sameSpot, search = { text: '' } }: GymMapStoryProps) {
   const copy = useGymFinderCopy();
   const { colorScheme } = useTheme();
   const window = useWindowDimensions();
@@ -81,6 +111,10 @@ function GymMapStory({ detent, target, zoom, selected, sameSpot }: GymMapStoryPr
     [copy.locale],
   );
   const listed = gymsForList(STORY_GYMS, viewport, STORY_LONDON);
+  const query = search.picked ? '' : search.text.trim();
+  const suggestions = query
+    ? rankSearchSuggestions(query, STORY_INDEX, search.places ?? [], STORY_LONDON, { maxGyms: 3, maxPlaces: 3 })
+    : [];
   const state = resolveFinderState({
     snapshotStatus: 'ready',
     online: true,
@@ -131,13 +165,24 @@ function GymMapStory({ detent, target, zoom, selected, sameSpot }: GymMapStoryPr
       panelRef={panelRef}
       search={
         <GymMapSearch
-          gyms={STORY_GYMS}
-          origin={STORY_LONDON}
+          text={search.text}
+          query={query}
+          picked={search.picked ?? false}
+          listOpen={search.listOpen ?? false}
+          isGeocoding={false}
+          suggestions={suggestions}
+          onChangeText={noop}
+          onSubmit={noop}
+          clear={noop}
+          recents={STORY_RECENTS}
+          yourGyms={[STORY_EUSTON_WALL]}
           units={context.units}
           copy={copy}
-          onSelectGym={noop}
-          onSelectPlace={noop}
-          onClearPlace={noop}
+          suggestionsBottom={gymMapSuggestionsBottom(window.height, insets.top)}
+          onPick={noop}
+          onPickRecent={noop}
+          onPickGym={noop}
+          onNearMe={noop}
           onFocusChange={noop}
         />
       }
@@ -220,6 +265,36 @@ const stories: StoryModule = {
       name: 'Peek at zoom 5',
       layout: 'fullscreen',
       render: () => <GymMapStory detent="low" target={{ lat: 53.5, lng: -2.2 }} zoom={5} />,
+    },
+    'search-euston': {
+      name: '"Euston" typed: EustonWall is row 1, Enter opens it',
+      layout: 'fullscreen',
+      render: () => (
+        <GymMapStory
+          detent="high"
+          target={STORY_LONDON}
+          zoom={11}
+          search={{ text: 'Euston', listOpen: true, places: [EUSTON_TOWN] }}
+        />
+      ),
+    },
+    'enter-euston': {
+      name: 'After Enter on "Euston": EustonWall open',
+      layout: 'fullscreen',
+      render: () => (
+        <GymMapStory
+          detent="medium"
+          target={{ lat: STORY_EUSTON_WALL.lat, lng: STORY_EUSTON_WALL.lng }}
+          zoom={14}
+          selected={STORY_EUSTON_WALL}
+          search={{ text: 'EustonWall', picked: true }}
+        />
+      ),
+    },
+    'empty-focus': {
+      name: 'Empty field focused: near me, recents, your gyms',
+      layout: 'fullscreen',
+      render: () => <GymMapStory detent="high" target={STORY_LONDON} zoom={11} search={{ text: '', listOpen: true }} />,
     },
   },
 };
