@@ -73,7 +73,7 @@ export function accountEmailMessage(notice: AccountEmailNotice, baseUrl: string)
     to: notice.recipient,
     subject,
     text: [subject, body, ...(change ? [] : [href])].join('\n\n'),
-    html: `<div style="font-family:${emailTheme.fontFamily};max-width:560px;margin:auto;padding:24px"><h1>${escapeHtml(subject)}</h1><p>${escapeHtml(body)}</p><a href="${escapeHtml(href)}" style="color:${emailTheme.primary}">${change ? 'support@boardsesh.com' : escapeHtml(action)}</a></div>`,
+    html: `<div style="font-family:${escapeHtml(emailTheme.fontFamily)};max-width:560px;margin:auto;padding:24px"><h1>${escapeHtml(subject)}</h1><p>${escapeHtml(body)}</p><a href="${escapeHtml(href)}" style="color:${emailTheme.primary}">${change ? 'support@boardsesh.com' : escapeHtml(action)}</a></div>`,
   };
 }
 

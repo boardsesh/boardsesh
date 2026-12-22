@@ -486,6 +486,9 @@ describe('account email ownership', () => {
     );
     expect(message.text).toContain('https://www.boardsesh.com/api/links/auth/confirm-email#token=' + token);
     expect(message.subject).toContain('Confirme');
+    expect(message.html).toMatch(
+      /style="font-family:[^"]*&quot;Segoe UI&quot;[^"]*;max-width:560px;margin:auto;padding:24px">/,
+    );
     expect(message.html).not.toContain('?token');
   });
 });
