@@ -66,6 +66,8 @@ const mocks = vi.hoisted(() => ({
   /** The map's settled view, if a test moves it. */
   view: null as MapView | null,
   showPlace: vi.fn(),
+  /** A gym pick from a row: the camera hook claims the view and flies there. */
+  showGym: vi.fn(),
 }));
 const LONDON_VIEW: MapView = {
   center: { lat: 51.51, lng: -0.12 },
@@ -117,7 +119,7 @@ vi.mock('../use-finder-camera', () => ({
     locateTapped: false,
     locate: mocks.locate,
     allowLocation: () => {},
-    showGym: () => {},
+    showGym: mocks.showGym,
     showPlace: mocks.showPlace,
     claimView: () => {},
     expandCluster: () => mocks.spotMembers,
@@ -206,6 +208,7 @@ afterEach(() => {
   mocks.snapshotFailed = false;
   mocks.view = null;
   mocks.showPlace.mockReset();
+  mocks.showGym.mockReset();
   vi.useRealTimers();
 });
 

@@ -160,6 +160,15 @@ describe('FinderApp same-spot list', () => {
     expect(screen.getByText('Near Wall')).toBeTruthy();
   });
 
+  it('opens a gym from the list through the pick path, which claims the camera', () => {
+    renderApp();
+    openSpot([NEAR, FAR]);
+
+    fireEvent.click(screen.getByRole('link', { name: /Far Wall/ }));
+
+    expect(mocks.showGym).toHaveBeenCalledWith(expect.objectContaining({ slug: 'far-wall' }));
+  });
+
   it('closes when the filter leaves none of its gyms', () => {
     renderApp();
     openSpot([NEAR, FAR]);

@@ -147,6 +147,8 @@ describe('FinderApp with an empty search field', () => {
 
     expect(cardFor('Far Wall')).not.toBeNull();
     expect(mocks.recordSearchRecent).toHaveBeenCalledWith({ kind: 'gym', slug: 'far-wall', name: 'Far Wall' });
+    // The pick path: the camera claims the view, so a late location fix cannot fly away from the card.
+    expect(mocks.showGym).toHaveBeenCalledWith(expect.objectContaining({ slug: 'far-wall' }));
   });
 
   it('opens the page of a recent gym the map no longer shows', () => {
@@ -181,5 +183,16 @@ describe('FinderApp with an empty search field', () => {
     mocks.ownGyms = [MY_GARAGE];
     renderApp();
     expect(screen.getByText('My Garage')).toBeTruthy();
+  });
+
+  it('opens one of your gyms through the pick path, which claims the camera', () => {
+    mocks.ownGyms = [MY_GARAGE];
+    const field = renderApp();
+    fireEvent.focus(field);
+
+    fireEvent.click(screen.getByRole('button', { name: /My Garage/ }));
+
+    expect(cardFor('My Garage')).not.toBeNull();
+    expect(mocks.showGym).toHaveBeenCalledWith(expect.objectContaining({ slug: 'my-garage' }));
   });
 });
