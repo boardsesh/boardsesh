@@ -6,9 +6,9 @@ import type { BenchmarkTerm } from '../../lib/profile-benchmarks/benchmark-model
 import {
   describeProfileSectionsEdit,
   isDefaultProfileLayout,
-  profileSectionMoveSteps,
   profileSectionsStore,
   useProfileSectionLayout,
+  withProfileSectionMoved,
   type ProfileSectionId,
 } from '../../lib/profile-sections';
 import { trackProfileSectionsEdited } from '../../lib/profile-summary/profile-summary-analytics';
@@ -75,6 +75,15 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   const layout = useProfileSectionLayout();
   const labels = useSectionLabels(benchmarkTerm);
 
+  // A row left out stays as it is through every edit here, switch and slot.
+  const isListed = useCallback(
+    (sectionId: ProfileSectionId) => sectionId !== 'points' || pointsAvailable,
+    [pointsAvailable],
+  );
+  // Read on close, so the report counts the rows the sheet listed then.
+  const isListedOnClose = useRef(isListed);
+  isListedOnClose.current = isListed;
+
   // What the page looked like when the sheet opened, to report one edit on close.
   const openedWith = useRef<SectionLayout<ProfileSectionId> | null>(null);
   useEffect(() => {
@@ -86,14 +95,9 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
     openedWith.current = null;
     const after = profileSectionsStore.getLayout();
     if (before && !isSameSectionLayout(before, after)) {
-      trackProfileSectionsEdited(describeProfileSectionsEdit(before, after));
+      trackProfileSectionsEdited(describeProfileSectionsEdit(before, after, isListedOnClose.current));
     }
   }, [visible]);
-
-  const isListed = useCallback(
-    (sectionId: ProfileSectionId) => sectionId !== 'points' || pointsAvailable,
-    [pointsAvailable],
-  );
   const rows = useMemo<SectionLayoutRowModel<ProfileSectionId>[]>(
     () =>
       layout.order
@@ -106,11 +110,13 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   }, []);
   const onMove = useCallback(
     (sectionId: ProfileSectionId, direction: SectionMoveDirection): boolean => {
-      const steps = profileSectionMoveSteps(profileSectionsStore.getLayout(), sectionId, direction, isListed);
-      for (let step = 0; step < steps; step += 1) {
-        profileSectionsStore.move(sectionId, direction);
+      const current = profileSectionsStore.getLayout();
+      const moved = withProfileSectionMoved(current, sectionId, direction, isListed);
+      if (moved === current) {
+        return false;
       }
-      return steps > 0;
+      profileSectionsStore.apply(moved);
+      return true;
     },
     [isListed],
   );
@@ -118,10 +124,13 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   const canShowAll = rows.some((row) => !row.visible);
   const canHideAll = rows.some((row) => row.visible);
   const canRestoreDefaults = !isDefaultProfileLayout(layout);
-  const setAll = useCallback((nextVisible: boolean) => {
-    hapticSelection();
-    profileSectionsStore.setAllVisible(nextVisible);
-  }, []);
+  const setAll = useCallback(
+    (nextVisible: boolean) => {
+      hapticSelection();
+      profileSectionsStore.setAllVisible(nextVisible, isListed);
+    },
+    [isListed],
+  );
   const showAllLabel = tCommon('mobile.settings.climbDrawer.showAll');
   const hideAllLabel = tCommon('mobile.settings.climbDrawer.hideAll');
   const actions = useMemo<[SectionLayoutSheetAction, SectionLayoutSheetAction]>(

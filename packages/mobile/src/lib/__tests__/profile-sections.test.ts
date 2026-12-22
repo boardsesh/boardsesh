@@ -154,19 +154,71 @@ describe('Profile sections', () => {
     expect(settings.values.get('profileSectionsV1')).toMatchObject({ order: expect.not.arrayContaining(['points']) });
   });
 
-  it('steps a move over a Points row the sheet leaves out, or refuses one that would move nothing', async () => {
-    const { PROFILE_SECTIONS, profileSectionMoveSteps } = await loadProfileSections();
+  it('swaps a moved section with the nearest listed row, leaving an unlisted Points row in its slot', async () => {
+    const { PROFILE_SECTIONS, withProfileSectionMoved } = await loadProfileSections();
     const defaults = PROFILE_SECTIONS.defaults;
     const pointsUnlisted = (sectionId: string) => sectionId !== 'points';
     const everyRowListed = () => true;
-    expect(profileSectionMoveSteps(defaults, 'logbook', 1, pointsUnlisted)).toBe(2);
-    expect(profileSectionMoveSteps(defaults, 'benchmarks', -1, pointsUnlisted)).toBe(2);
-    expect(profileSectionMoveSteps(defaults, 'logbook', 1, everyRowListed)).toBe(1);
-    expect(profileSectionMoveSteps(defaults, 'logbook', -1, pointsUnlisted)).toBe(1);
-    expect(profileSectionMoveSteps(defaults, 'topSends', -1, pointsUnlisted)).toBe(0);
-    // Points last: the row above it has nowhere listed to go.
+    expect(withProfileSectionMoved(defaults, 'benchmarks', -1, pointsUnlisted).order.slice(5, 8)).toEqual([
+      'benchmarks',
+      'points',
+      'logbook',
+    ]);
+    expect(withProfileSectionMoved(defaults, 'logbook', 1, pointsUnlisted).order.slice(5, 8)).toEqual([
+      'benchmarks',
+      'points',
+      'logbook',
+    ]);
+    expect(withProfileSectionMoved(defaults, 'logbook', 1, everyRowListed).order.slice(5, 8)).toEqual([
+      'points',
+      'logbook',
+      'benchmarks',
+    ]);
+    // Nothing listed to swap with: the same layout back, so the sheet's arrow reports no move.
+    expect(withProfileSectionMoved(defaults, 'topSends', -1, pointsUnlisted)).toBe(defaults);
     const pointsLast = { ...defaults, order: [...defaults.order.filter((id) => id !== 'points'), 'points' as const] };
-    expect(profileSectionMoveSteps(pointsLast, 'betaVideos', 1, pointsUnlisted)).toBe(0);
+    expect(withProfileSectionMoved(pointsLast, 'betaVideos', 1, pointsUnlisted)).toBe(pointsLast);
+  });
+
+  // A move and its undo leave the stored order as it was, so Restore defaults has nothing left to restore.
+  it('puts the defaults back after a move up and back down past an unlisted Points row', async () => {
+    const { PROFILE_SECTIONS, isDefaultProfileLayout, profileSectionsStore, withProfileSectionMoved } =
+      await loadProfileSections();
+    const pointsUnlisted = (sectionId: string) => sectionId !== 'points';
+    for (const [sectionId, direction] of [
+      ['benchmarks', -1],
+      ['logbook', 1],
+    ] as const) {
+      const moved = withProfileSectionMoved(PROFILE_SECTIONS.defaults, sectionId, direction, pointsUnlisted);
+      const undone = withProfileSectionMoved(moved, sectionId, direction === -1 ? 1 : -1, pointsUnlisted);
+      expect(undone.order).toEqual(PROFILE_SECTIONS.defaults.order);
+      profileSectionsStore.apply(moved);
+      profileSectionsStore.apply(undone);
+      expect(isDefaultProfileLayout(profileSectionsStore.getLayout())).toBe(true);
+      expect(settings.values.get('profileSectionsV1')).toBeNull();
+    }
+  });
+
+  it('leaves an unlisted Points row switched on through Hide all and Show all', async () => {
+    const { describeProfileSectionsEdit, profileSectionsStore } = await loadProfileSections();
+    const pointsUnlisted = (sectionId: string) => sectionId !== 'points';
+    const before = profileSectionsStore.getLayout();
+    profileSectionsStore.setAllVisible(false, pointsUnlisted);
+    const hidden = profileSectionsStore.getLayout();
+    expect(hidden.visible.points).toBe(true);
+    expect(hidden.order.filter((sectionId) => !hidden.visible[sectionId])).toHaveLength(9);
+    expect(describeProfileSectionsEdit(before, hidden, pointsUnlisted)).toEqual({ hiddenCount: 9, reordered: false });
+    profileSectionsStore.setAllVisible(true, pointsUnlisted);
+    expect(settings.values.get('profileSectionsV1')).toBeNull();
+  });
+
+  it('counts only listed rows as hidden', async () => {
+    const { PROFILE_SECTIONS, describeProfileSectionsEdit } = await loadProfileSections();
+    const before = PROFILE_SECTIONS.defaults;
+    const pointsHidden = { order: before.order, visible: { ...before.visible, points: false, grades: false } };
+    const pointsUnlisted = (sectionId: string) => sectionId !== 'points';
+    expect(describeProfileSectionsEdit(before, pointsHidden, pointsUnlisted).hiddenCount).toBe(1);
+    expect(describeProfileSectionsEdit(before, pointsHidden).hiddenCount).toBe(2);
   });
 
   it('describes an edit by hidden count and whether the order moved', async () => {

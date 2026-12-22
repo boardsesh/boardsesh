@@ -1,7 +1,5 @@
 import {
-  canMoveSection,
   isSameSectionLayout,
-  withSectionMoved,
   type SectionLayout,
   type SectionLayoutSpec,
   type SectionMoveDirection,
@@ -70,39 +68,52 @@ export function isDefaultProfileLayout(layout: SectionLayout<ProfileSectionId>):
   return isSameSectionLayout(layout, PROFILE_SECTIONS.defaults);
 }
 
-/** What one edit did, for `Profile Sections Edited`: how many sections are hidden now, and whether the order moved. */
+/**
+ * What one edit did, for `Profile Sections Edited`: how many sections are hidden now, and whether the order moved.
+ * Only the rows the sheet listed count as hidden: a row it left out was never the climber's to switch.
+ */
 export type ProfileSectionsEdit = { hiddenCount: number; reordered: boolean };
 
 export function describeProfileSectionsEdit(
   before: SectionLayout<ProfileSectionId>,
   after: SectionLayout<ProfileSectionId>,
+  isListed: (sectionId: ProfileSectionId) => boolean = () => true,
 ): ProfileSectionsEdit {
-  const hiddenCount = after.order.filter((sectionId) => !after.visible[sectionId]).length;
+  const hiddenCount = after.order.filter((sectionId) => isListed(sectionId) && !after.visible[sectionId]).length;
   const reordered = before.order.some((sectionId, index) => after.order[index] !== sectionId);
   return { hiddenCount, reordered };
 }
 
 /**
- * How many single steps move a section one listed place in Edit sections. The
- * sheet leaves out a row that would draw nothing (Points while the server flag
- * is off), so a move past it takes two steps, or none when the second cannot
- * happen: an arrow that moves nothing on screen would read as broken.
+ * Moves a section one listed place in Edit sections. The sheet leaves out a
+ * row that would draw nothing (Points while the server flag is off), so the
+ * section swaps with its nearest listed neighbour and an unlisted row keeps its
+ * slot: a move and its undo then put the order back exactly, and the row the
+ * sheet left out comes back where the defaults put it. Returns the same layout
+ * when no listed row is there to swap with: an arrow that moves nothing on
+ * screen would read as broken.
  */
-export function profileSectionMoveSteps(
+export function withProfileSectionMoved(
   layout: SectionLayout<ProfileSectionId>,
   sectionId: ProfileSectionId,
   direction: SectionMoveDirection,
   isListed: (sectionId: ProfileSectionId) => boolean,
-): 0 | 1 | 2 {
-  if (!canMoveSection(PROFILE_SECTIONS, layout, sectionId, direction)) {
-    return 0;
+): SectionLayout<ProfileSectionId> {
+  const from = layout.order.indexOf(sectionId);
+  if (from < 0) {
+    return layout;
   }
-  const neighbour = layout.order[layout.order.indexOf(sectionId) + direction];
-  if (isListed(neighbour)) {
-    return 1;
+  let to = from + direction;
+  while (to >= 0 && to < layout.order.length && !isListed(layout.order[to])) {
+    to += direction;
   }
-  const stepped = withSectionMoved(PROFILE_SECTIONS, layout, sectionId, direction);
-  return canMoveSection(PROFILE_SECTIONS, stepped, sectionId, direction) ? 2 : 0;
+  if (to < 0 || to >= layout.order.length) {
+    return layout;
+  }
+  const order = [...layout.order];
+  order[from] = order[to];
+  order[to] = sectionId;
+  return { ...layout, order };
 }
 
 export const profileSectionsStore = createSectionLayoutStore({
