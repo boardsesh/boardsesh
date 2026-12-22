@@ -24,3 +24,6 @@ export function detentAfterAdjust(detent: GymPanelDetent, action: 'increment' | 
   }
   return detent === 'high' ? 'medium' : 'low';
 }
+
+/** Room under the safe area for ✕ and ⌖. */
+export const MAP_CONTROLS_HEIGHT = 60;

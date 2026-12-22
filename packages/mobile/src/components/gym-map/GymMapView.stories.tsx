@@ -1,0 +1,209 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  deriveGymCardModel,
+  deriveGymRowModel,
+  GYM_FINDER_COPY,
+  copy as copyRef,
+  MAX_LISTED_IN_VIEW,
+  resolveFinderState,
+  type FinderGym,
+  type GymModelContext,
+  type LatLng,
+} from '@boardsesh/gym-finder';
+import type { StoryModule } from '../../dev/stories/types';
+import {
+  STORY_EUSTON_BOARDS,
+  STORY_EUSTON_DETAIL,
+  STORY_EUSTON_WALL,
+  STORY_GYMS,
+  STORY_LONDON,
+} from '../../dev/fixtures/gym-map';
+import { useTheme } from '../../providers/theme-provider';
+import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
+import { nativeMapPins } from '../../lib/gym-map/map-pins';
+import { cameraCenterFor, gymsForList, mapMarkers, viewportForCamera } from '../../lib/gym-map/map-viewport';
+import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
+import { GymMapCanvas } from './GymMapCanvas';
+import { GymMapSearch } from './GymMapSearch';
+import { GymMapStatus, type GymMapActions } from './GymMapStatus';
+import { GymMapView } from './GymMapView';
+import type { GymMapPanelHandle } from './GymMapPanel';
+import { GYM_MAP_PANEL_GEOMETRY, MAP_CONTROLS_HEIGHT, type GymPanelDetent } from './gym-map-panel-steps';
+import { GymPlaceCardView } from './GymPlaceCardView';
+
+const noop = () => {};
+const NO_ACTIONS: GymMapActions = {
+  retry: noop,
+  allowLocation: noop,
+  openSettings: noop,
+  goToNearest: noop,
+  addGym: noop,
+  clearFilters: undefined,
+  searchAllListings: undefined,
+  retrySearch: undefined,
+};
+const EUSTON_USABLE = new Set(STORY_EUSTON_BOARDS.map((board) => board.uuid));
+
+type GymMapStoryProps = {
+  detent: GymPanelDetent;
+  /** Where the camera aims: above the panel, as the live screen does. */
+  target: LatLng;
+  zoom: number;
+  selected?: FinderGym;
+};
+
+/** The live screen's frame and panel over fixture gyms, at one height. */
+function GymMapStory({ detent, target, zoom, selected }: GymMapStoryProps) {
+  const copy = useGymFinderCopy();
+  const { colorScheme } = useTheme();
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const panelRef = useRef<GymMapPanelHandle>(null);
+  const mapSize = useMemo(
+    () => ({ width: window.width, height: window.height - GYM_MAP_PANEL_GEOMETRY.lowVisible }),
+    [window.width, window.height],
+  );
+  const coveredBottom =
+    detent === 'low' ? 0 : window.height * GYM_MAP_PANEL_GEOMETRY.mediumFraction - GYM_MAP_PANEL_GEOMETRY.lowVisible;
+  const center = cameraCenterFor(target, zoom, {
+    top: insets.top + MAP_CONTROLS_HEIGHT,
+    bottom: Math.max(0, coveredBottom),
+  });
+  const viewport = viewportForCamera(center, zoom, mapSize);
+  const context = useMemo<GymModelContext>(
+    () => ({ origin: STORY_LONDON, units: deviceDistanceUnits(), locale: copy.locale, backendOrigin: null }),
+    [copy.locale],
+  );
+  const listed = gymsForList(STORY_GYMS, viewport, STORY_LONDON);
+  const state = resolveFinderState({
+    snapshotStatus: 'ready',
+    online: true,
+    cachedAt: '2026-12-22T12:00:00Z',
+    permission: 'granted',
+    zoom,
+    inView: listed.length,
+    matched: listed.length,
+    query: '',
+    placesStatus: 'idle',
+    locale: copy.locale,
+  });
+  const rows =
+    state.key === 'area' || state.key === 'truncated'
+      ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context))
+      : [];
+  const pins = nativeMapPins(
+    mapMarkers(STORY_GYMS, viewport, { selectedSlug: selected?.slug ?? null, coarsened: false }),
+    {
+      scheme: colorScheme === 'light' ? 'lightMap' : 'darkMap',
+      selectedSlug: selected?.slug ?? null,
+      clusterTitle: (count) => copy.render(copyRef(GYM_FINDER_COPY.map.cluster, { count })),
+    },
+  );
+
+  useEffect(() => {
+    panelRef.current?.snapTo(detent);
+  }, [detent]);
+
+  return (
+    <GymMapView
+      copy={copy}
+      map={
+        <GymMapCanvas
+          initialCamera={{ latitude: center.lat, longitude: center.lng, zoom }}
+          pins={pins}
+          showsUserLocation
+          onSettle={noop}
+          onPinPress={noop}
+          onUnavailable={noop}
+        />
+      }
+      mapHeight={mapSize.height}
+      locateIcon="location.fill"
+      onClose={noop}
+      onLocate={noop}
+      panelRef={panelRef}
+      search={
+        <GymMapSearch
+          gyms={STORY_GYMS}
+          origin={STORY_LONDON}
+          units={context.units}
+          copy={copy}
+          onSelectGym={noop}
+          onSelectPlace={noop}
+          onClearPlace={noop}
+          onFocusChange={noop}
+        />
+      }
+      status={<GymMapStatus state={state} handlers={NO_ACTIONS} copy={copy} />}
+      rows={rows}
+      onPressRow={noop}
+      onPressInRow={noop}
+      card={
+        selected ? (
+          <GymPlaceCardView
+            model={deriveGymCardModel({
+              gym: selected,
+              context,
+              detail: STORY_EUSTON_DETAIL,
+              boards: STORY_EUSTON_BOARDS,
+              boardsStatus: 'ready',
+            })}
+            copy={copy}
+            usableBoards={EUSTON_USABLE}
+            onClose={noop}
+            onUse={noop}
+            onSeeGym={noop}
+            onClaim={noop}
+          />
+        ) : null
+      }
+    />
+  );
+}
+
+const stories: StoryModule = {
+  title: 'Gym map',
+  stories: {
+    half: {
+      name: 'Half height over London (mock 1)',
+      layout: 'fullscreen',
+      render: () => <GymMapStory detent="medium" target={STORY_LONDON} zoom={11} />,
+    },
+    peek: {
+      name: 'Peek over London',
+      layout: 'fullscreen',
+      render: () => <GymMapStory detent="low" target={STORY_LONDON} zoom={11} />,
+    },
+    full: {
+      name: 'Full height list',
+      layout: 'fullscreen',
+      render: () => <GymMapStory detent="high" target={STORY_LONDON} zoom={11} />,
+    },
+    'place-card': {
+      name: 'EustonWall place card (mock 3)',
+      layout: 'fullscreen',
+      render: () => (
+        <GymMapStory
+          detent="medium"
+          target={{ lat: STORY_EUSTON_WALL.lat, lng: STORY_EUSTON_WALL.lng }}
+          zoom={14}
+          selected={STORY_EUSTON_WALL}
+        />
+      ),
+    },
+    'zoomed-out': {
+      name: 'Peek zoomed out past the list (mock 5)',
+      layout: 'fullscreen',
+      render: () => <GymMapStory detent="low" target={{ lat: 53.5, lng: -2.2 }} zoom={4} />,
+    },
+    country: {
+      name: 'Peek at zoom 5',
+      layout: 'fullscreen',
+      render: () => <GymMapStory detent="low" target={{ lat: 53.5, lng: -2.2 }} zoom={5} />,
+    },
+  },
+};
+
+export default stories;

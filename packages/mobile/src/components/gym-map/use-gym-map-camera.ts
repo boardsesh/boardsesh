@@ -12,7 +12,7 @@ import {
 import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
 import { cameraCenterFor, viewportForCamera, type MapViewport } from '../../lib/gym-map/map-viewport';
 import type { GymMapCanvasHandle, MapCamera } from './GymMapCanvas';
-import { GYM_MAP_PANEL_GEOMETRY } from './gym-map-panel-steps';
+import { GYM_MAP_PANEL_GEOMETRY, MAP_CONTROLS_HEIGHT } from './gym-map-panel-steps';
 
 /** The whole world, until there is somewhere better to open. */
 const WORLD: MapCamera = { latitude: 25, longitude: 0, zoom: 2 };
@@ -20,8 +20,6 @@ const WORLD: MapCamera = { latitude: 25, longitude: 0, zoom: 2 };
 export const NEAR_ZOOM = 12;
 /** A settle this soon after our own fly is that fly landing (Android adds its 300 ms wait). */
 const FLY_SETTLE_MS = 1500;
-/** Room under the safe area for ✕ and ⌖. */
-export const MAP_CONTROLS_HEIGHT = 60;
 
 /**
  * The camera of the full-screen map: where it opens, and flying so a target
