@@ -21,6 +21,7 @@ import {
   type FinderState,
   type FinderStateInput,
   type GymFinderFilter,
+  type GymNameIndex,
   type GymModelContext,
   type GymRowModel,
   type LatLng,
@@ -69,6 +70,9 @@ export type FinderList = {
   rowFor: (gym: FinderGym) => GymRowModel;
 };
 
+/** The name index while there is no gym data: search still ranks the town lookup's places. */
+const NO_GYM_NAMES: GymNameIndex<FinderGym> = { entries: [] };
+
 /** Bodies that list the gyms in the view. */
 const LISTING_KEYS: ReadonlySet<FinderState['key']> = new Set(['area', 'truncated']);
 /** Bodies whose words count or describe the gyms in the view. */
@@ -98,7 +102,8 @@ export function useFinderList(input: FinderListInput): FinderList {
     return selected && !gymMatchesFilter(selected, filter) ? [...matching, selected] : matching;
   }, [matching, selectedSlug, gyms, filter]);
   const yourGyms = useMemo(() => all.filter((gym) => gym.origin === 'mine'), [all]);
-  const nameIndex = useMemo(() => (gyms ? snapshotNameIndex(gyms) : null), [gyms]);
+  // No gym data yet (the snapshot failed and no fallback read has run): towns still rank, against no gyms.
+  const nameIndex = useMemo(() => (gyms ? snapshotNameIndex(gyms) : NO_GYM_NAMES), [gyms]);
 
   const context = useMemo<GymModelContext>(
     () => ({ origin, units, locale, backendOrigin }),
@@ -123,7 +128,7 @@ export function useFinderList(input: FinderListInput): FinderList {
 
   const suggestions = useMemo(
     () =>
-      nameIndex && query.trim()
+      query.trim()
         ? rankSearchSuggestions(query, nameIndex, places, origin ?? view?.center ?? null, {
             includeHomeWalls: filter.showHomeWalls === true,
           })
