@@ -39,6 +39,7 @@ import { userDataExportQueries, userDataExportMutations } from './users/data-exp
 import { analyticsConsentQueries, analyticsConsentMutations } from './users/analytics-consent';
 import { logbookImportQueries, logbookImportMutations } from './users/logbook-import';
 import { contributionQueries } from './contributions/queries';
+import { publicContributionStandingFields } from './contributions/public-standing';
 import { appleAdsAttributionMutations } from './users/apple-ads-attribution';
 import { activeUsersMutations } from './users/active-users';
 import { climbQueries } from './climbs/queries';
@@ -347,7 +348,7 @@ export const resolvers = {
 
   ...boardSessionPrivacyResolvers,
   UserBoard: { ...boardSessionPrivacyResolvers.UserBoard, ...userBoardSetupSourceResolvers },
-  PublicUserProfile: { ...privacyProfileFields, ...userBlockProfileFields },
+  PublicUserProfile: { ...privacyProfileFields, ...userBlockProfileFields, ...publicContributionStandingFields },
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,
   DiscoverablePlaylist: discoverablePlaylistFieldResolvers,

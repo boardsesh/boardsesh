@@ -1,3 +1,5 @@
+import { and, count, eq, inArray } from 'drizzle-orm';
+import { referrals } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { getCounts } from '../../../services/referrals/dashboard';
 
@@ -13,9 +15,27 @@ import { getCounts } from '../../../services/referrals/dashboard';
  * Counted signups are non-excluded `referrals` rows by `referrer_id`: the
  * referral dashboard's own `signup` count (`getCounts`), so this floor and the
  * dashboard's (`visibleCounts`) always agree. Any public read of a climber's
- * rung must go through this too.
+ * rung must go through this too (`countedReferralSignupsByUser` for many).
  */
 export async function countedReferralSignups(userId: string): Promise<number> {
   const counts = await getCounts(db, userId);
   return counts.signup;
+}
+
+/**
+ * `countedReferralSignups` for many inviters in one query, for the public
+ * standings a list of profiles reads. The same rows `getCounts` counts
+ * (non-excluded, by `referrer_id`, on `referrals_by_owner`); an inviter with
+ * none is left out of the map and reads as 0.
+ */
+export async function countedReferralSignupsByUser(userIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+  if (userIds.length === 0) {
+    return new Map();
+  }
+  const rows = await db
+    .select({ referrerId: referrals.referrerId, signups: count() })
+    .from(referrals)
+    .where(and(eq(referrals.excluded, false), inArray(referrals.referrerId, [...userIds])))
+    .groupBy(referrals.referrerId);
+  return new Map(rows.map((row) => [row.referrerId, row.signups]));
 }

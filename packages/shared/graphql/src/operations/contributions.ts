@@ -1,5 +1,5 @@
 import { gql } from 'graphql-request';
-import type { ContributionHistoryPage, ContributionStanding } from '../generated/graphql';
+import type { ContributionHistoryPage, ContributionStanding as ContributionStandingFields } from '../generated/graphql';
 
 export type {
   ContributionClimbSummary,
@@ -7,8 +7,14 @@ export type {
   ContributionHistoryPage,
   ContributionHistoryReason,
   ContributionKindGroup,
-  ContributionStanding,
 } from '../generated/graphql';
+
+/**
+ * What GET_MY_CONTRIBUTION_STANDING selects. `shownOnProfile` is left out
+ * until the app reads it: an installed bundle asking for it would fail against
+ * a server from before the field.
+ */
+export type ContributionStanding = Omit<ContributionStandingFields, 'shownOnProfile'>;
 
 /**
  * The signed-in climber's contribution points and rung (#8409,

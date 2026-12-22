@@ -54,6 +54,69 @@ export async function isContributionPointsShownTo(userId: string): Promise<boole
 }
 
 /**
+ * The `contribution-points-public` server flag (#8409;
+ * docs/operations/feature-flags.md): the switch for showing a climber's rung
+ * and lifetime points to other climbers (`PublicUserProfile.contributionStanding`).
+ * It holds public rungs back until the ladder is calibrated, so a rung nobody
+ * else has seen can still move. A system flag like `contribution-points`: one
+ * answer for the whole service (`system:contribution-points-public`), decided
+ * by `FEATURE_FLAG_OVERRIDES` when it names it, failing closed, and only a
+ * boolean `true` opens it. It opens nothing by itself: the service answer and
+ * the per-person answers of `contribution-points` still apply.
+ */
+export const CONTRIBUTION_POINTS_PUBLIC_FLAG = 'contribution-points-public';
+
+const contributionPointsPublicFlag = createSystemServerFlag({
+  flagKey: CONTRIBUTION_POINTS_PUBLIC_FLAG,
+  logLabel: 'ContributionPointsPublic',
+  outageConsequence: 'other climbers see no rung on a profile until it answers',
+  booleanOnly: true,
+});
+
+/** Both whole-service answers public standings need. Asks PostHog about no person. */
+async function isPublicStandingServiceOn(): Promise<boolean> {
+  const [service, publicStandings] = await Promise.all([
+    contributionPointsFlag.isEnabled(),
+    contributionPointsPublicFlag.isEnabled(),
+  ]);
+  return service && publicStandings;
+}
+
+/**
+ * Whether a viewer may be shown public standings at all: the service answer
+ * and `contribution-points-public`, then the viewer's own `contribution-points`
+ * answer. A signed-out viewer (null) has no person answer and passes. While
+ * either whole-service answer is off PostHog is asked about nobody. Never throws.
+ */
+export async function isContributionStandingPublicTo(viewerUserId: string | null): Promise<boolean> {
+  if (!(await isPublicStandingServiceOn())) {
+    return false;
+  }
+  return viewerUserId === null || contributionPointsPersonFlag.isEnabledFor(viewerUserId);
+}
+
+/**
+ * Whether `ownerUserId`'s rung may be shown to `viewerUserId` (null when
+ * signed out) as far as the flags go: both whole-service answers, the
+ * viewer's own `contribution-points` answer (signed out passes) AND the
+ * owner's, so during QA only testers' rungs show, and only to testers or
+ * signed-out visitors. The rest of the rule (a public account, a profile the
+ * viewer may see, a rung of 1 or more) is the resolver's
+ * (`contributions/public-standing.ts`). With a null viewer it is also the
+ * owner-side answer behind `ContributionStanding.shownOnProfile`. Never throws.
+ */
+export async function isContributionStandingPublic(viewerUserId: string | null, ownerUserId: string): Promise<boolean> {
+  if (!(await isPublicStandingServiceOn())) {
+    return false;
+  }
+  const [viewerShown, ownerShown] = await Promise.all([
+    viewerUserId === null || contributionPointsPersonFlag.isEnabledFor(viewerUserId),
+    contributionPointsPersonFlag.isEnabledFor(ownerUserId),
+  ]);
+  return viewerShown && ownerShown;
+}
+
+/**
  * Whether the ledger may be read, from the override or the cached answer,
  * without waiting (`referral-integration.md` 6.2). For code inside a
  * transaction that holds row locks: Codex's `reconcile` in `claimReferral`,
@@ -106,5 +169,6 @@ export function startContributionPointsFlagRefresh(): Promise<() => void> {
 
 export function __resetContributionPointsFlagForTests(): void {
   contributionPointsFlag.resetForTests();
+  contributionPointsPublicFlag.resetForTests();
   contributionPointsPersonFlag.resetForTests();
 }
