@@ -103,6 +103,7 @@ export default function FinderApp({
   const frameRef = useRef<FinderFrameControls>(null);
   const mapRef = useRef<FinderMapHandle>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const filtersChipRef = useRef<HTMLDivElement>(null);
   const camera = useFinderCamera({ snapshot: snapshot.snapshot, searchedPlace, mapRef, frameRef });
   const source = useFinderSource({ snapshot, view: camera.view, online, visibilityFlags });
   const { filter, actions: filterActions, changed: filterChanged } = useFinderFilter(initialFilter);
@@ -350,7 +351,10 @@ export default function FinderApp({
         isVisibleType={isVisibleType}
         translate={translate}
         closeLabel={t('finder.closeFilters')}
-        onClose={() => setFiltersOpen(false)}
+        onClose={() => {
+          setFiltersOpen(false);
+          filtersChipRef.current?.focus();
+        }}
       />
     );
   } else if (searching) {
@@ -450,6 +454,7 @@ export default function FinderApp({
           moreLabel={finderT('filters.more')}
           onOpenFilters={openFilters}
           onToggleBoardType={filterActions.toggleBoardType}
+          filtersChipRef={filtersChipRef}
         />
       }
       search={

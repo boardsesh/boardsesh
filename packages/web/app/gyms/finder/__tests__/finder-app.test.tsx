@@ -326,6 +326,42 @@ describe('FinderApp chips and the Filters view', () => {
   });
 });
 
+describe('FinderApp Filters view and the keyboard', () => {
+  const filtersView = () => screen.queryByRole('region', { name: 'Filters' });
+
+  it('moves focus into the view on open and back to the chip on Escape', () => {
+    renderApp();
+    const filtersChip = screen.getByRole('button', { name: 'Filters' });
+
+    fireEvent.click(filtersChip);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Close filters' }));
+
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+
+    expect(filtersView()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filters' }));
+  });
+
+  it('closes on Escape from a row inside the view', () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+
+    fireEvent.keyDown(screen.getByRole('checkbox', { name: /^Kilter/ }), { key: 'Escape' });
+
+    expect(filtersView()).toBeNull();
+  });
+
+  it('puts focus back on the Filters chip when ✕ closes the view', () => {
+    renderApp();
+    fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }));
+
+    expect(filtersView()).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filters' }));
+  });
+});
+
 describe('FinderApp with an empty search field', () => {
   it('offers near me, your recent picks and your own gyms, in that order', () => {
     mocks.recents = [{ kind: 'gym', slug: 'far-wall', name: 'Far Wall' }];

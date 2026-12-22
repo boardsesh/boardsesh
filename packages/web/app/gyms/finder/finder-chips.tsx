@@ -34,6 +34,8 @@ type FinderChipsProps = {
   moreLabel: string;
   onOpenFilters: () => void;
   onToggleBoardType: (boardType: BoardName) => void;
+  /** The Filters chip, where focus goes back when the view closes. */
+  filtersChipRef?: React.Ref<HTMLDivElement>;
 };
 
 /**
@@ -55,6 +57,7 @@ export default function FinderChips({
   moreLabel,
   onOpenFilters,
   onToggleBoardType,
+  filtersChipRef,
 }: FinderChipsProps) {
   const [moreAnchor, setMoreAnchor] = useState<HTMLElement | null>(null);
   const pickedInMore = moreTypes.filter((boardType) => boardTypes.includes(boardType));
@@ -63,6 +66,7 @@ export default function FinderChips({
   return (
     <Box component="nav" aria-label={label} sx={{ display: 'flex', gap: 1, overflowX: 'auto', pb: 0.5 }}>
       <Chip
+        ref={filtersChipRef}
         clickable
         onClick={onOpenFilters}
         aria-expanded={filtersOpen}

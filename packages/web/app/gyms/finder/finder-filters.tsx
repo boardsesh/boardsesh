@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import IconButton from '@mui/material/IconButton';
@@ -37,6 +37,7 @@ type FinderFiltersProps = {
   isVisibleType: (boardType: string) => boolean;
   translate: Translate;
   closeLabel: string;
+  /** ✕ or Escape. The caller puts focus back on the Filters chip. */
   onClose: () => void;
 };
 
@@ -64,15 +65,36 @@ export default function FinderFilters({
   onClose,
 }: FinderFiltersProps) {
   const counts = useMemo(() => facetCounts(gymsInView, filter), [gymsInView, filter]);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  // Keyboard and screen-reader users land in the view they opened, on its way out.
+  useEffect(() => {
+    closeRef.current?.focus();
+  }, []);
   const say = (key: GymFinderCopyKey, params?: Record<string, CopyParam>) => renderCopy(copy(key, params), translate);
   const picked = filter.boardTypes ?? [];
   const sole = picked.length === 1 ? picked[0] : null;
   const { setup } = counts;
 
   return (
-    <Box component="section" aria-labelledby="gym-finder-filters-title" data-finder-filters="">
+    <Box
+      component="section"
+      aria-labelledby="gym-finder-filters-title"
+      data-finder-filters=""
+      onKeyDown={(event: React.KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+    >
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 0.5 }}>
-        <IconButton aria-label={closeLabel} onClick={onClose} edge="start" sx={{ width: 44, height: 44 }}>
+        <IconButton
+          ref={closeRef}
+          aria-label={closeLabel}
+          onClick={onClose}
+          edge="start"
+          sx={{ width: 44, height: 44 }}
+        >
           <CloseOutlined />
         </IconButton>
         <Box sx={{ flex: 1, minWidth: 0 }}>
