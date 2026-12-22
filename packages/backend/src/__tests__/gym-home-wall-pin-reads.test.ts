@@ -2,12 +2,12 @@ import { describe, it, expect, beforeEach } from 'vite-plus/test';
 import { createRequire } from 'node:module';
 import type * as GraphQLModule from 'graphql';
 import { v4 as uuidv4 } from 'uuid';
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { schema as executableSchema } from '../graphql/index';
-import { socialGymQueries } from '../graphql/resolvers/social/gyms';
+import { socialGymMutations, socialGymQueries } from '../graphql/resolvers/social/gyms';
 import { socialBoardQueries } from '../graphql/resolvers/social/boards';
 import { socialGymMatchQueries } from '../graphql/resolvers/social/gym-matching';
 import { socialBoardWallCandidateQueries } from '../graphql/resolvers/social/board-wall-candidates';
@@ -18,8 +18,9 @@ import { resetAllRateLimits } from '../utils/rate-limiter';
  * person listed it, nobody runs it as a gym and its address holds no number,
  * so its pin may be someone's house: anyone who can't edit it gets 2 dp, and
  * every distance is measured from that 2 dp point. Its editors get the exact
- * pin on a detail read, which the gym form loads and saves back. A gym its
- * staff run, or one with a house number in its address, stays exact.
+ * pin on a detail read, which the gym form loads and saves back, and its lister
+ * gets it on a directory page too. A gym its staff run, or one with a house
+ * number in its address, stays exact.
  */
 
 const { execute, parse } = createRequire(import.meta.url)('graphql') as typeof GraphQLModule;
@@ -99,6 +100,19 @@ describe('gym detail reads', () => {
     expect(pinOf(mine.gyms.find((gym) => gym.uuid === seeded.home.uuid))).toEqual(HOME);
   });
 
+  it("answer an editor's save with the exact pin, which the gym form re-seeds from", async () => {
+    for (const editor of [LISTER, GYM_EDITOR]) {
+      const updated = (await socialGymMutations.updateGym(
+        null,
+        { input: { gymUuid: seeded.home.uuid, description: `Saved by ${editor}` } },
+        authCtx(editor),
+      )) as Pin;
+      expect(pinOf(updated)).toEqual(HOME);
+    }
+    const [stored] = await db.select().from(dbSchema.gyms).where(eq(dbSchema.gyms.id, seeded.home.id));
+    expect(pinOf(stored)).toEqual(HOME);
+  });
+
   it('keep an addressed gym and a staff-run gym exact for everyone', async () => {
     expect(pinOf(await gymByUuid(seeded.addressedUuid, anonCtx()))).toEqual(ADDRESSED);
     expect(pinOf(await gymByUuid(seeded.runByGymUuid, anonCtx()))).toEqual(RUN_BY_GYM);
@@ -126,13 +140,20 @@ describe('searchGyms directory pages', () => {
     return new Map(gyms.map((gym) => [gym.uuid, pinOf(gym)]));
   }
 
-  it('round a home wall for every viewer, its lister included, and leave the others exact', async () => {
-    for (const ctx of [anonCtx(), authCtx(STRANGER), authCtx(LISTER)]) {
+  it('round a home wall for everyone but its lister, and leave the others exact', async () => {
+    // A gym editor who did not list it reads the directory like anyone else.
+    for (const ctx of [anonCtx(), authCtx(STRANGER), authCtx(GYM_EDITOR)]) {
       const pins = await searchPins(ctx);
       expect(pins.get(seeded.home.uuid)).toEqual(HOME_PIN);
       expect(pins.get(seeded.addressedUuid)).toEqual(ADDRESSED);
       expect(pins.get(seeded.runByGymUuid)).toEqual(RUN_BY_GYM);
     }
+  });
+
+  it('give the lister their own listing exact on the same query', async () => {
+    const pins = await searchPins(authCtx(LISTER));
+    expect(pins.get(seeded.home.uuid)).toEqual(HOME);
+    expect(pins.get(seeded.addressedUuid)).toEqual(ADDRESSED);
   });
 });
 
@@ -162,6 +183,16 @@ describe('a board at a home wall', () => {
 describe('findSimilarGyms', () => {
   const near = (userId: string) =>
     socialGymMatchQueries.findSimilarGyms(null, { input: { name: 'Garage Wall', ...HOME } }, authCtx(userId));
+
+  it("matches a stranger's home wall of any name within 150 m plus the rounding", async () => {
+    // 590 m from its 2 dp pin: createGym's duplicate check must still name it.
+    const other = await socialGymMatchQueries.findSimilarGyms(
+      null,
+      { input: { name: 'Something Else', ...HOME } },
+      authCtx(STRANGER),
+    );
+    expect(other.map((gym) => gym.uuid)).toContain(seeded.home.uuid);
+  });
 
   it("measures a stranger's distance to the 2 dp pin, and the lister's to the exact one", async () => {
     const fromStranger = (await near(STRANGER)).find((gym) => gym.uuid === seeded.home.uuid);

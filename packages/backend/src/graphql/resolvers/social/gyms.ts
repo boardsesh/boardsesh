@@ -485,8 +485,8 @@ export async function enrichGym(
     website: gym.website,
     contactEmail: gym.contactEmail,
     contactPhone: gym.contactPhone,
-    // A home wall's exact pin goes to its editors on a detail read only (gym-home-wall-pin.ts).
-    ...gymPinShownTo(gym, listingState, scope === 'detail' && canEdit),
+    // A home wall's exact pin: its editors on a detail read, its lister on a directory page (gym-home-wall-pin.ts).
+    ...gymPinShownTo(gym, listingState, scope === 'detail' ? canEdit : isOwner),
     isPublic: gym.isPublic,
     isListed: gym.isListed !== false,
     imageUrl: gym.imageUrl,
@@ -1194,10 +1194,11 @@ export const socialGymQueries = {
     const useProximity = latitude !== undefined && longitude !== undefined;
     const includeGyms = isFieldSelected(selectedFieldNames(info), 'gyms');
     const directoryFields = selectedDirectoryFields(info);
+    const viewerId = ctx.isAuthenticated ? ctx.userId : undefined;
     const projectGyms = (rows: GymRow[]) =>
       directoryFields
         ? projectGymDirectory(rows, directoryFields)
-        : Promise.all(rows.map((gym) => enrichGym(gym, ctx.isAuthenticated ? ctx.userId : undefined, 'directory')));
+        : Promise.all(rows.map((gym) => enrichGym(gym, viewerId, 'directory')));
 
     // A board-level match: the gym must own ONE board satisfying every active
     // board filter (type AND layout AND size AND angle), so they're ANDed inside a
@@ -1232,8 +1233,7 @@ export const socialGymQueries = {
     };
 
     if (useProximity) {
-      // Radius, distance and order all use the shown pin, the same for every viewer:
-      // a radius search on a home wall's exact point would let a few calls find it.
+      // Radius, distance and order use the pin this viewer is shown, so a few searches can't find a home wall.
       const radiusMeters = (radiusKm ?? 50) * 1000;
       const lon = Number(longitude);
       const lat = Number(latitude);
@@ -1265,8 +1265,8 @@ export const socialGymQueries = {
 
       const countRows = await db.execute(
         likePattern
-          ? sql`SELECT count(*)::int as count FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters)} AND (name ILIKE ${likePattern} OR address ILIKE ${likePattern})${proximityFilterClause}`
-          : sql`SELECT count(*)::int as count FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters)}${proximityFilterClause}`,
+          ? sql`SELECT count(*)::int as count FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters, viewerId)} AND (name ILIKE ${likePattern} OR address ILIKE ${likePattern})${proximityFilterClause}`
+          : sql`SELECT count(*)::int as count FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters, viewerId)}${proximityFilterClause}`,
       );
       const totalCount = Number(rowsFromResult<Record<string, unknown>>(countRows)[0]?.count || 0);
       if (!includeGyms) {
@@ -1280,8 +1280,8 @@ export const socialGymQueries = {
       // page, duplicating one row and skipping another across the boundary.
       const gymRows = await db.execute(
         likePattern
-          ? sql`SELECT *, ${shownPinDistanceSql(lon, lat)} as distance_meters FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters)} AND (name ILIKE ${likePattern} OR address ILIKE ${likePattern})${proximityFilterClause} ORDER BY ${proximityOrder} LIMIT ${limit} OFFSET ${offset}`
-          : sql`SELECT *, ${shownPinDistanceSql(lon, lat)} as distance_meters FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters)}${proximityFilterClause} ORDER BY ${proximityOrder} LIMIT ${limit} OFFSET ${offset}`,
+          ? sql`SELECT *, ${shownPinDistanceSql(lon, lat, viewerId)} as distance_meters FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters, viewerId)} AND (name ILIKE ${likePattern} OR address ILIKE ${likePattern})${proximityFilterClause} ORDER BY ${proximityOrder} LIMIT ${limit} OFFSET ${offset}`
+          : sql`SELECT *, ${shownPinDistanceSql(lon, lat, viewerId)} as distance_meters FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownPinWithinSql(lon, lat, radiusMeters, viewerId)}${proximityFilterClause} ORDER BY ${proximityOrder} LIMIT ${limit} OFFSET ${offset}`,
       );
       const rows = rowsFromResult<Record<string, unknown>>(gymRows);
 

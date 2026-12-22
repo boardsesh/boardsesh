@@ -971,7 +971,7 @@
       "updateError": "Impossibile cambiare chi può vedere questa Spraywall. Riprova."
     },
     "publicGymWarning": {
-      "message": "La tua palestra {{name}} è pubblica, quindi la sua posizione è visibile a tutti. Se è casa tua, rendi privata la palestra.",
+      "message": "La tua palestra {{name}} è pubblica, quindi tutti vedono più o meno dove si trova, e il punto esatto se ha un indirizzo. Se è casa tua, rendi privata la palestra.",
       "openSettings": "Apri le impostazioni della palestra"
     },
     "sprayTraining": {

@@ -971,7 +971,7 @@
       "updateError": "Couldn't change who can see this Spraywall. Try again."
     },
     "publicGymWarning": {
-      "message": "Your gym {{name}} is public, so its location is visible to everyone. If it's your home, make the gym private.",
+      "message": "Your gym {{name}} is public, so everyone can see roughly where it is, and the exact spot if it has a street address. If it's your home, make the gym private.",
       "openSettings": "Open gym settings"
     },
     "sprayTraining": {

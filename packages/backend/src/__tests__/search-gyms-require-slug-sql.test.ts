@@ -207,6 +207,23 @@ describe('searchGyms requireSlug — rendered SQL', () => {
     expect(rowsQuery.params).toEqual([...SHOWN_LOCATION_PARAMS, 4.89, 52.37, ...within, 20, 0]);
   });
 
+  it('shows a signed-in viewer their own home wall exact, bound to their id in each pin', async () => {
+    const viewer = { connectionId: 'conn-sql-viewer', isAuthenticated: true, userId: 'sql-viewer' };
+    await socialGymQueries.searchGyms(null, { input: PROXIMITY_INPUT }, viewer as ConnectionContext);
+    const [countQuery, rowsQuery] = mockDb.execute.mock.calls.map(([statement]) =>
+      dialect.sqlToQuery(statement as unknown as SQL),
+    );
+
+    // One shown pin in the count (the radius), two in the rows (distance and radius).
+    for (const [query, pins] of [
+      [countQuery, 1],
+      [rowsQuery, 2],
+    ] as const) {
+      expect(query.sql.match(/ AND "gyms"\."owner_id" <> \$\d+\) THEN/g)).toHaveLength(pins);
+      expect(query.params.filter((param) => param === 'sql-viewer')).toHaveLength(pins);
+    }
+  });
+
   it('emits byte-identical SQL to the pre-flag resolver when requireSlug is omitted', async () => {
     const [countSql, rowsSql] = await searchWith(PROXIMITY_INPUT);
 

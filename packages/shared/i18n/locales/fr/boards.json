@@ -971,7 +971,7 @@
       "updateError": "Impossible de changer qui voit ce Spraywall. Réessaie."
     },
     "publicGymWarning": {
-      "message": "Ta salle {{name}} est publique : son emplacement est visible par tout le monde. Si c'est chez toi, rends la salle privée.",
+      "message": "Ta salle {{name}} est publique : tout le monde voit à peu près où elle se trouve, et l'endroit exact si elle a une adresse postale. Si c'est chez toi, rends la salle privée.",
       "openSettings": "Ouvrir les réglages de la salle"
     },
     "sprayTraining": {

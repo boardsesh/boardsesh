@@ -1,8 +1,9 @@
-import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, isNull, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { distanceMeters } from '@boardsesh/db/queries';
 import { SYSTEM_BOARD_OWNER_ID } from '@boardsesh/db/queries/constants';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { GymListingState } from '@boardsesh/shared-schema';
+import { db } from '../../../db/client';
 import { gymIdsRunByStaff, ownerHoldsClaimOrHandoverColumn } from './gym-run-by-staff';
 
 // ============================================
@@ -12,8 +13,10 @@ import { gymIdsRunByStaff, ownerHoldsClaimOrHandoverColumn } from './gym-run-by-
 // A home wall is a listing a person made, that its staff do not run, with no
 // address that places it on its own. Its pin is the only thing that locates
 // it, and it may be someone's house, so it leaves at 2 dp (about a kilometre)
-// for every viewer who cannot edit the gym. Its editors get the exact pin:
-// the gym form loads it and saves it back.
+// for every viewer who cannot edit the gym. Its editors get the exact pin on
+// a gym read: the gym form loads it and saves it back. On a directory page
+// only its lister (the gym's owner) does, the one exemption the search's SQL
+// applies to its radius and order too.
 //
 // The rule is the cached gym map snapshot's (#8967): `hasRoundedPin` and
 // `hasPlaceableAddress` in @boardsesh/gym-finder's finder-gym.ts. That package
@@ -100,16 +103,17 @@ export async function gymHasRoundedPin(
 }
 
 /**
- * The pin one viewer sees on a gym read: exact for its editors, 2 dp for
- * everyone else when it is a home wall. `viewerCanEdit` must be false on any
- * read that is the same for every viewer, such as a directory page.
+ * The pin one viewer sees on a gym read: exact when `viewerSeesExact`, 2 dp
+ * otherwise when it is a home wall. A gym read passes whether the viewer can
+ * edit the gym; a directory page passes whether they listed it, and false for
+ * a page that is the same for every viewer.
  */
 export function gymPinShownTo(
   gym: GymPin & { address: string | null },
   listingState: GymListingState,
-  viewerCanEdit: boolean,
+  viewerSeesExact: boolean,
 ): GymPin {
-  return shownGymPin(gym, !viewerCanEdit && listingHasRoundedPin(listingState, gym.address));
+  return shownGymPin(gym, !viewerSeesExact && listingHasRoundedPin(listingState, gym.address));
 }
 
 /**
@@ -139,9 +143,8 @@ export async function selfLinkDistance(
   return distance <= radiusMeters + (roundedPin ? ROUNDED_PIN_MAX_OFFSET_METERS : 0) ? distance : null;
 }
 
-/** Who a proximity match answers to. Undefined: matching whose results stay on the server. */
 /**
- * Who a match list is for. `fromRoundedPin`: the centre is itself a home
+ * Who a match list is for. Undefined: matching whose results stay on the server. `fromRoundedPin`: the centre is itself a home
  * wall's 2 dp pin, so every match allows for its rounding as well.
  */
 export type PinAudience = { viewerUserId: string | undefined; fromRoundedPin?: boolean } | undefined;
@@ -181,6 +184,50 @@ export function measureFromShownPins<Row extends GymPin & { ownerId: string; rou
     const distance = distanceMeters(center, { latitude, longitude });
     return [{ ...row, latitude, longitude, pinRounded, distanceMeters: distance }];
   });
+}
+
+/** Nearest shown pin first, then gym id, so gyms at the same distance keep one order. */
+export function byShownDistance(
+  first: { id: number; distanceMeters: number },
+  second: { id: number; distanceMeters: number },
+): number {
+  return first.distanceMeters - second.distanceMeters || first.id - second.id;
+}
+
+/**
+ * The coordinates to store for a caller's board at a gym, or nothing to change.
+ * The app stamps the pin it showed for the gym onto the board, and search shows
+ * even a home wall's lister its 2 dp pin. When the caller owns the gym and the
+ * point is exactly that pin, the board gets the gym's exact point back. Anyone
+ * else keeps what they sent: no board of theirs carries a home wall's exact
+ * point. Reads the gym only for a point that sits on the 2 dp grid. createBoard
+ * and updateBoard apply it before their duplicate guard, so the guard compares
+ * the point that will be stored.
+ */
+export async function exactPointAtOwnGym(
+  callerId: string,
+  gymRef: { uuid?: string | null; id?: number | null },
+  point: { latitude?: number | null; longitude?: number | null },
+): Promise<{ latitude?: number; longitude?: number }> {
+  const { latitude, longitude } = point;
+  const onGrid = (value: number) => roundCoordinate(value, HOME_WALL_COORDINATE_DECIMALS) === value;
+  const { gyms } = dbSchema;
+  const byRef = gymRef.id != null ? eq(gyms.id, gymRef.id) : gymRef.uuid && eq(gyms.uuid, gymRef.uuid);
+  if (latitude == null || longitude == null || !onGrid(latitude) || !onGrid(longitude) || !byRef) {
+    return {};
+  }
+  const [gym] = await db
+    .select({ latitude: gyms.latitude, longitude: gyms.longitude, address: gyms.address })
+    .from(gyms)
+    .where(and(byRef, eq(gyms.ownerId, callerId), isNull(gyms.deletedAt)))
+    .limit(1);
+  if (!gym || gym.latitude == null || gym.longitude == null || hasPlaceableAddress(gym.address)) {
+    return {};
+  }
+  const pin = shownGymPin(gym, true);
+  return pin.latitude === latitude && pin.longitude === longitude
+    ? { latitude: gym.latitude, longitude: gym.longitude }
+    : {};
 }
 
 // ---- SQL twins, for queries that filter or order on the pin ----
@@ -225,23 +272,35 @@ export function roundedCoordinateSql(column: SQLWrapper): SQL<number> {
   return sql<number>`(floor(${column} * ${factor} + 0.5::float8) / ${factor})`;
 }
 
-/** `gyms.location` as viewers are shown it: a home wall's 2 dp point, every other gym's own. PostGIS. */
-function shownLocationSql(): SQL {
+/**
+ * `gyms.location` as `viewerUserId` is shown it: a home wall's 2 dp point
+ * unless they listed it, every other gym's own. PostGIS.
+ */
+function shownLocationSql(viewerUserId: string | undefined): SQL {
   const { gyms } = dbSchema;
-  return sql`(CASE WHEN ${roundedPinSql()} THEN ST_MakePoint(${roundedCoordinateSql(gyms.longitude)}, ${roundedCoordinateSql(gyms.latitude)})::geography ELSE ${gyms}.location END)`;
+  // Without a viewer the exemption is left out: `owner_id <> NULL` is never
+  // true, so it would send every home wall to the exact branch.
+  const rounded =
+    viewerUserId === undefined ? roundedPinSql() : sql`(${roundedPinSql()} AND ${gyms.ownerId} <> ${viewerUserId})`;
+  return sql`(CASE WHEN ${rounded} THEN ST_MakePoint(${roundedCoordinateSql(gyms.longitude)}, ${roundedCoordinateSql(gyms.latitude)})::geography ELSE ${gyms}.location END)`;
 }
 
 /**
- * The gym's shown pin is within `radiusMeters` of the point. The first test is
- * the exact location widened by the rounding, so the spatial index still
- * narrows the scan; the second decides on the shown pin alone.
+ * The pin `viewerUserId` is shown for the gym is within `radiusMeters` of the
+ * point. The first test is the exact location widened by the rounding, so the
+ * spatial index still narrows the scan; the second decides on the shown pin.
  */
-export function shownPinWithinSql(longitude: number, latitude: number, radiusMeters: number): SQL {
+export function shownPinWithinSql(
+  longitude: number,
+  latitude: number,
+  radiusMeters: number,
+  viewerUserId: string | undefined,
+): SQL {
   const point = sql`ST_MakePoint(${longitude}, ${latitude})::geography`;
-  return sql`ST_DWithin(${dbSchema.gyms}.location, ${point}, ${radiusMeters + ROUNDED_PIN_MAX_OFFSET_METERS}) AND ST_DWithin(${shownLocationSql()}, ${point}, ${radiusMeters})`;
+  return sql`ST_DWithin(${dbSchema.gyms}.location, ${point}, ${radiusMeters + ROUNDED_PIN_MAX_OFFSET_METERS}) AND ST_DWithin(${shownLocationSql(viewerUserId)}, ${point}, ${radiusMeters})`;
 }
 
-/** Metres from the point to the gym's shown pin. */
-export function shownPinDistanceSql(longitude: number, latitude: number): SQL {
-  return sql`ST_Distance(${shownLocationSql()}, ST_MakePoint(${longitude}, ${latitude})::geography)`;
+/** Metres from the point to the pin `viewerUserId` is shown for the gym. */
+export function shownPinDistanceSql(longitude: number, latitude: number, viewerUserId: string | undefined): SQL {
+  return sql`ST_Distance(${shownLocationSql(viewerUserId)}, ST_MakePoint(${longitude}, ${latitude})::geography)`;
 }

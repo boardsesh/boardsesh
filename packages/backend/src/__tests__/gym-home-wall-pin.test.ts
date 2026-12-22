@@ -91,11 +91,13 @@ describe('shownGymPin', () => {
 describe('decimalDigitPattern', () => {
   it('holds every decimal digit there is', () => {
     // The class is built from code points up to U+1FFFF; nothing past it is a digit.
+    const digitsPastTheClass: number[] = [];
     for (let codePoint = 0x20000; codePoint <= 0x10ffff; codePoint += 1) {
-      if (codePoint < 0xd800 || codePoint > 0xdfff) {
-        expect(/\p{Nd}/u.test(String.fromCodePoint(codePoint))).toBe(false);
+      if (/\p{Nd}/u.test(String.fromCodePoint(codePoint))) {
+        digitsPastTheClass.push(codePoint);
       }
     }
+    expect(digitsPastTheClass).toEqual([]);
     expect(new RegExp(decimalDigitPattern(), 'u').test('١')).toBe(true);
     expect(new RegExp(decimalDigitPattern(), 'u').test('x')).toBe(false);
   });
