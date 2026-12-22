@@ -94,8 +94,16 @@ export const save = (gymUuid: string, picks: { boardUuid: string; playlistUuid: 
   gymPicksMutations.setGymPicks(null, { input: { gymUuid, picks } }, ctx(userId)) as Promise<PickAnswer[]>;
 export const read = (gymUuid: string, userId: string | null = STRANGER) =>
   gymPicksQueries.gymPicks(null, { gymUuid }, ctx(userId)) as Promise<PickAnswer[]>;
-export const options = (gymUuid: string, boardUuid: string, search?: string) =>
-  gymPicksQueries.gymPickOptions(null, { input: { gymUuid, boardUuid, search } }, ctx());
+export type OptionsPage = {
+  options: { playlist: { uuid: string }; fitCount: number; angle: number | null }[];
+  nextCursor: string | null;
+};
+export const options = (gymUuid: string, boardUuid: string, search?: string, cursor?: string | null) =>
+  gymPicksQueries.gymPickOptions(
+    null,
+    { input: { gymUuid, boardUuid, search, cursor } },
+    ctx(),
+  ) as Promise<OptionsPage>;
 export const code = (code: string) => expect.objectContaining({ extensions: expect.objectContaining({ code }) });
 
 /** A new climber with no ticks yet, so each test starts from an empty logbook. */

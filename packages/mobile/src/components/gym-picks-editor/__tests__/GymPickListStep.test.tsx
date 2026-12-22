@@ -24,10 +24,12 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
     data,
     renderItem,
     ListEmptyComponent,
+    ListFooterComponent,
   }: {
     data: unknown[];
     renderItem: (entry: { item: unknown; index: number }) => ReactNode;
     ListEmptyComponent?: ReactNode;
+    ListFooterComponent?: ReactNode;
   }) =>
     createElement(
       'div',
@@ -35,6 +37,7 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
       data.length === 0
         ? ListEmptyComponent
         : data.map((item, index) => createElement('div', { key: index }, renderItem({ item, index }))),
+      ListFooterComponent,
     ),
 }));
 vi.mock('../../../hooks/use-playlist-grade-band', () => ({ usePlaylistGradeBand: () => () => null }));
@@ -69,7 +72,7 @@ vi.mock('../use-gym-picks-editor-data', () => ({
   }),
 }));
 
-import { AUTO_EMPTY_PAGES, GymPickListStep } from '../GymPickListStep';
+import { AUTO_EMPTY_PAGES, AUTO_FILL_OPTIONS, GymPickListStep } from '../GymPickListStep';
 
 function option(uuid: string, fitCount: number): GymPickOptionForEditor {
   return {
@@ -124,11 +127,43 @@ describe('GymPickListStep', () => {
     expect(screen.getByText('error')).toBeTruthy();
   });
 
-  it('lists only the lists that light on the board, without reading further', () => {
+  it('lists only the lists that light on the board', () => {
     state.pages = [[option('miss', 0), option('fits', 3)]];
+    state.hasNextPage = false;
     renderStep();
     expect(screen.getByText('fits')).toBeTruthy();
     expect(screen.queryByText('miss')).toBeNull();
+    expect(state.fetchNextPage).not.toHaveBeenCalled();
+  });
+
+  it('keeps reading on its own while too few lists fit to fill a screen', () => {
+    state.pages = [[option('fits', 3)]];
+    renderStep();
+    expect(screen.getByText('fits')).toBeTruthy();
+    expect(state.fetchNextPage).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('busy')).toBeTruthy();
+  });
+
+  it('stops reading on its own once a screen of lists fits', () => {
+    state.pages = [Array.from({ length: AUTO_FILL_OPTIONS }, (_, index) => option(`fits-${index}`, 1))];
+    renderStep();
+    expect(state.fetchNextPage).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('gym-pick-options-show-older')).toBeNull();
+  });
+
+  it('offers one more page per tap under a short list once its page budget is spent', () => {
+    state.pages = Array.from({ length: AUTO_EMPTY_PAGES }, (_, page) => [option(`fits-${page}`, 1)]);
+    renderStep();
+    expect(state.fetchNextPage).not.toHaveBeenCalled();
+    expect(screen.getByText('fits-0')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('gym-pick-options-show-older'));
+    expect(state.fetchNextPage).toHaveBeenCalledTimes(1);
+  });
+
+  it('never reads on its own after a failed page, even with a short list', () => {
+    state.pages = [[option('fits', 1)]];
+    state.isError = true;
+    renderStep();
     expect(state.fetchNextPage).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, lt, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import { playlistVisibilityCondition } from '@boardsesh/db/queries';
@@ -6,7 +6,6 @@ import * as dbSchema from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { requireGymPicksAccess } from '../../../services/gym-picks-flag';
-import { escapeLikePattern } from '../../../utils/like-pattern';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { selectableGymBoard } from './gym-grade-comparison';
 import {
@@ -15,22 +14,14 @@ import {
   inventoryScopeTooLarge,
   validCollectionHeader,
 } from './gym-inventory';
-import {
-  fitKey,
-  playlistColumns,
-  playlistObjects,
-  readFits,
-  readGymPicks,
-  viewerPlaylistJoins,
-  type PickBoard,
-} from './gym-picks-read';
+import { fitKey, playlistObjects, readFits, readGymPicks, type PickBoard } from './gym-picks-read';
+import { readOptionsPage } from './gym-pick-options';
 import { requireReportingUser, type GymReportingTransaction } from './gym-reporting';
 import { lockGymSettings } from './gym-reporting-settings';
 import { requireGymEditAccess, resolveCanonicalGymByUuid, userCanEditGym } from './gyms';
 
 /** Abuse guard from docs/product/gym-picks.md#rules: a gym may pick any number of lists up to this. */
 export const GYM_PICKS_MAX = 50;
-const OPTIONS_PAGE = 20;
 
 const uuid = z.string().uuid();
 const optionsInput = z.object({
@@ -223,38 +214,19 @@ export const gymPicksQueries = {
     await applyRateLimit(ctx, 30, 'gym-pick-options');
     const request = validateInput(optionsInput, input, 'input');
     await requireGymPicksAccess(viewerId);
-    const joins = viewerPlaylistJoins(viewerId);
     try {
-      const { board, choices, hasMore, fits } = await db.transaction(
+      const { board, choices, nextCursor, fits } = await db.transaction(
         async (tx) => {
           await setTimeouts(tx);
           const gym = await requireGymEditAccess(request.gymUuid, viewerId, tx);
           const selected = toPickBoard(await selectableGymBoard(tx, gym.id, request.boardUuid, viewerId, false));
-          const page = await tx
-            .select(playlistColumns())
-            .from(dbSchema.playlists)
-            .leftJoin(dbSchema.playlistOwnership, joins.ownership)
-            .leftJoin(dbSchema.userPlaylistPins, joins.pin)
-            .where(
-              and(
-                eq(dbSchema.playlists.boardType, selected.boardType),
-                sql`(${dbSchema.playlists.layoutId} = ${selected.layoutId} OR ${dbSchema.playlists.layoutId} IS NULL)`,
-                playlistVisibilityCondition(null),
-                playlistVisibilityCondition(viewerId),
-                request.cursor ? lt(dbSchema.playlists.id, BigInt(request.cursor)) : undefined,
-                request.search ? ilike(dbSchema.playlists.name, `%${escapeLikePattern(request.search)}%`) : undefined,
-              ),
-            )
-            .orderBy(desc(dbSchema.playlists.id))
-            .limit(OPTIONS_PAGE + 1);
-          const pageChoices = page.slice(0, OPTIONS_PAGE);
+          const page = await readOptionsPage(tx, selected, viewerId, request);
           return {
+            ...page,
             board: selected,
-            choices: pageChoices,
-            hasMore: page.length > OPTIONS_PAGE,
             fits: await readFits(
               tx,
-              pageChoices.map((choice) => ({ board: selected, playlistId: choice.id.toString() })),
+              page.choices.map((choice) => ({ board: selected, playlistId: choice.id.toString() })),
             ),
           };
         },
@@ -266,7 +238,7 @@ export const gymPicksQueries = {
           playlist,
           ...(fits.get(fitKey(board.id, playlist.id)) ?? { fitCount: 0, angle: null }),
         })),
-        nextCursor: hasMore ? choices.at(-1)!.id.toString() : null,
+        nextCursor,
       };
     } catch (error) {
       return boundedError(error);
