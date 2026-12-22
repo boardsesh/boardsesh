@@ -36,6 +36,7 @@ const env = vi.hoisted(() => ({
   },
   fallbackCoords: [] as ({ latitude: number; longitude: number } | null)[],
   lastKnown: { origin: null as { lat: number; lng: number } | null, settled: true },
+  places: { canSearch: false, lookup: null as { status: 'error' } | null },
 }));
 
 vi.mock('react-native', () => ({ useWindowDimensions: () => WINDOW, Platform: { OS: 'ios' } }));
@@ -83,7 +84,7 @@ vi.mock('../../../lib/use-place-search', () => ({
   useGeocodePlace: () => ({ geocode: vi.fn(), isGeocoding: false }),
 }));
 vi.mock('../../../lib/use-place-suggestions', () => ({
-  usePlaceSuggestions: () => ({ canSearch: false, lookup: null, suggestions: [], retry: vi.fn() }),
+  usePlaceSuggestions: () => ({ ...env.places, suggestions: [], retry: () => undefined }),
 }));
 vi.mock('../../../lib/gym-map/gym-search-recents', () => ({ recordGymSearchRecent: vi.fn() }));
 vi.mock('../../gym-directory/use-gym-name-suggestions', () => ({ GYM_SUGGESTION_LIMIT: 3, PLACE_SUGGESTION_LIMIT: 3 }));
@@ -153,6 +154,7 @@ beforeEach(() => {
   env.fallback = { data: undefined, isError: false };
   env.fallbackCoords = [];
   env.lastKnown = { origin: null, settled: true };
+  env.places = { canSearch: false, lookup: null };
 });
 
 describe('useGymMapScreen without the snapshot', () => {
@@ -330,6 +332,23 @@ describe('useGymMapScreen search state', () => {
     expect(result.current.state.key).toBe('noMatch');
     expect(result.current.rows).toEqual([]);
   });
+
+  it('keeps "Couldn\'t search towns" and its Retry after Enter closes the keyboard', () => {
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot([finderGym('summit', 51.505, -0.12)]), status: 'ready' };
+    env.places = { canSearch: true, lookup: { status: 'error' } };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    act(() => {
+      result.current.search.setFocused(true);
+      result.current.search.onChangeText('xyzzy');
+    });
+    expect(result.current.state.key).toBe('townsUnavailable');
+    act(() => {
+      result.current.search.onSubmit();
+      result.current.search.setFocused(false);
+    });
+    expect(result.current.state.key).toBe('townsUnavailable');
+    expect(result.current.state.actions).toEqual(['retrySearch']);
+  });
 });
 
 describe('useGymMapScreen picks (verdict §10.1)', () => {
@@ -469,6 +488,18 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
     act(() => result.current.search.openGym(madrid));
     expect(result.current.sameSpotCount).toBeNull();
     expect(result.current.selectedSlug).toBe('madrid');
+  });
+
+  it('leaves a same-spot list for a town pick', () => {
+    const shared = [finderGym('upstairs', 51.51, -0.1), finderGym('downstairs', 51.51, -0.1)];
+    const europe = { center: { lat: 48, lng: 2 }, zoom: 4, bounds: { north: 62, south: 32, east: 25, west: -20 } };
+    const { result, cluster, setCamera } = open([...shared, finderGym('madrid', 40.42, -3.7)], europe);
+    act(() => result.current.onPinPress(cluster.id));
+    expect(result.current.sameSpotCount).toBe(2);
+    act(() => result.current.search.openRecent({ kind: 'place', label: 'Madrid', lat: 40.42, lng: -3.7 }));
+    expect(result.current.sameSpotCount).toBeNull();
+    expect(result.current.selectedSlug).toBeNull();
+    expect(setCamera).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: NEAR_ZOOM }));
   });
 });
 
