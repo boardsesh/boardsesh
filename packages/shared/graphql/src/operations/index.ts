@@ -5,6 +5,7 @@ export * from './logbook-session-feeds';
 export * from './playlists';
 export * from './social';
 export * from './climb-logs';
+export * from './public-profile';
 export * from './comments-votes';
 export * from './boards';
 export * from './board-presence';

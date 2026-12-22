@@ -336,6 +336,14 @@ as the nullable `PublicUserProfile.contributionStanding { rung, lifetimePoints }
 help / invites split, invite counts, points this month and the distance to
 the next rung stay private to you; the type has no field for them.
 
+The app reads the field in `GetPublicProfile` and draws it on another
+climber's profile only: "· Rung 6" at the end of their follower line (not a
+button), and a Points shelf after Logbook with their rung and lifetime points.
+The shelf's row opens a sheet that sets their rung beside yours (your own
+`myContributionStanding`; no "You" row when that is null or you are signed
+out) above "How points work". Your own follower line never carries a rung.
+A null field draws neither.
+
 The field is null unless all of these hold:
 
 - the flags (`read-flag.ts`): `contribution-points` on for the service,

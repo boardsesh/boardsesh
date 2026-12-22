@@ -23,6 +23,8 @@ export type PublicPointsSectionProps = {
   viewer: CompareViewer | null;
   /** Opens Your points (`/contributions`). */
   onOpenYourPoints: () => void;
+  /** The shelf's row was tapped and the sheet is opening. */
+  onSheetOpen?: () => void;
   /** Stories only: the sheet starts open, so a screenshot needs no tap. */
   initialSheetOpen?: boolean;
   onSheetPresented?: () => void;
@@ -33,12 +35,16 @@ export const PublicPointsSection = memo(function PublicPointsSection({
   owner,
   viewer,
   onOpenYourPoints,
+  onSheetOpen,
   initialSheetOpen = false,
   onSheetPresented,
 }: PublicPointsSectionProps) {
   const [sheetOpen, setSheetOpen] = useState(initialSheetOpen);
   const openYourPointsAfterClose = useRef(false);
-  const openSheet = useCallback(() => setSheetOpen(true), []);
+  const openSheet = useCallback(() => {
+    onSheetOpen?.();
+    setSheetOpen(true);
+  }, [onSheetOpen]);
   const closeSheet = useCallback(() => setSheetOpen(false), []);
   const chooseYourPoints = useCallback(() => {
     openYourPointsAfterClose.current = true;
