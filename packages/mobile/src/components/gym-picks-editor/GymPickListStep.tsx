@@ -51,8 +51,8 @@ export const GymPickListStep = memo(function GymPickListStep({
   const fittingOptions = useMemo(() => options.filter((option) => option.fitCount > 0), [options]);
   const pageCount = data?.pages.length ?? 0;
 
-  // A page can come back short, even empty, while older lists remain. Too few rows
-  // to scroll means no end is ever reached: read up to AUTO_EMPTY_PAGES while
+  // A page can come back short, even empty, while older lists remain, and too few
+  // rows to scroll may never reach the end: read up to AUTO_EMPTY_PAGES while
   // fewer than AUTO_FILL_OPTIONS lists fit, then stop and offer one more page per
   // tap. Never after an error, which would retry forever.
   const keepLooking =
@@ -128,6 +128,23 @@ export const GymPickListStep = memo(function GymPickListStep({
     if (fittingOptions.length === 0) {
       return undefined;
     }
+    // An older page failed: React Query keeps the rows, so the error and its retry go under them.
+    if (isError && !isFetchingNextPage) {
+      return (
+        <View style={styles.state}>
+          <Text variant="subheadline" tone="secondary" style={styles.stateText}>
+            {errorCopy(error)}
+          </Text>
+          <Button
+            title={t('mobile.gymPicksEditor.retry')}
+            variant="outlined"
+            size="small"
+            onPress={handleEndReached}
+            testID="gym-pick-options-retry-older"
+          />
+        </View>
+      );
+    }
     if (keepLooking || isFetchingNextPage) {
       return (
         <View style={styles.footer}>
@@ -135,7 +152,7 @@ export const GymPickListStep = memo(function GymPickListStep({
         </View>
       );
     }
-    // A long list reaches its end by scrolling; a short one needs the tap.
+    // A long list reaches its end by scrolling; a short one may need the tap.
     if (offerOlder && fittingOptions.length < AUTO_FILL_OPTIONS) {
       return <View style={styles.state}>{showOlderButton}</View>;
     }

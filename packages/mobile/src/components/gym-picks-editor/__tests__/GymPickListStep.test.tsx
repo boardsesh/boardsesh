@@ -160,10 +160,14 @@ describe('GymPickListStep', () => {
     expect(state.fetchNextPage).toHaveBeenCalledTimes(1);
   });
 
-  it('never reads on its own after a failed page, even with a short list', () => {
+  it('never reads on its own after a failed page, and offers a retry under the rows', () => {
     state.pages = [[option('fits', 1)]];
     state.isError = true;
     renderStep();
     expect(state.fetchNextPage).not.toHaveBeenCalled();
+    expect(screen.getByText('fits')).toBeTruthy();
+    expect(screen.getByText('error')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('gym-pick-options-retry-older'));
+    expect(state.fetchNextPage).toHaveBeenCalledTimes(1);
   });
 });

@@ -22,7 +22,8 @@ type ScannedList = { id: bigint; refs: number };
  * The oldest list this request may probe, or null when it may read to the end:
  * lists newest first while their climbs fit GYM_PICK_OPTIONS_SCAN_REFS. The
  * newest always counts, so every page moves the cursor. A list over the save's
- * cap costs no probe: its size check refuses it first.
+ * cap costs no climb probe (its size check refuses it first), only two index
+ * reads of GYM_INVENTORY_MAX_REFS + 1 entries: the count here and the size check.
  */
 export function scanFloor(scanned: ScannedList[]): bigint | null {
   let refs = 0;

@@ -44,10 +44,10 @@ Only staff pay for this check. `gymPicks` runs on every gym page view, and with 
 Most public lists miss most boards. A list with no layout often holds climbs from another layout, and a list that misses has to be read to its last climb to prove it. So `gymPickOptions` (`gym-pick-options.ts`) reads a bounded slice per request:
 
 1. A cheap read takes the next 100 lists by the header rules (type, layout, public, the staffer can see it, the search) and counts each one's rows from the index, stopping at 4,097.
-2. It keeps lists, newest first, while their rows add up to 4,096 or less (`scanFloor`). The newest always counts, and a list over 4,096 rows costs nothing, since its size check refuses it first.
+2. It keeps lists, newest first, while their rows add up to 4,096 or less (`scanFloor`). The newest always counts. A list over 4,096 rows adds no climb probe, since its size check refuses it first; it still costs two index reads of 4,097 entries (the count and the size check).
 3. The page read runs the fit probe only on those lists and stops at 20 that fit. The probe stops at the first climb that lights. `OFFSET 0` keeps it per list: without it Postgres can hash every list's climbs in the table before returning a row.
 
-So one request probes at most 4,096 list rows, the same bound as one save's fit check, plus `fitCount` for the lists it returns. A page can come back short, even empty, with a `nextCursor`. The editor keeps reading on its own while fewer than 8 lists fit, for up to 3 pages, then shows "Show older" for one more page per tap.
+So one request probes at most 4,096 list rows for lit climbs, the same bound as one save's fit check, plus the index counts and `fitCount` for the lists it returns. A page can come back short, even empty, with a `nextCursor`. The editor keeps reading on its own while fewer than 8 lists fit, for up to 3 pages, then shows "Show older" for one more page per tap.
 
 ## Rules
 
