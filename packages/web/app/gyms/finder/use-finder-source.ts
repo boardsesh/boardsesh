@@ -51,7 +51,8 @@ export function useFinderSource({
     status = snapshot.status;
   } else if (!fallbackActive) {
     status = 'loading';
-  } else if (fallback.gyms || fallback.zoomedOut) {
+  } else if (fallback.gyms || (fallback.zoomedOut && online)) {
+    // Zoomed out with nothing read yet is "zoom in" only online; offline reads as offline.
     status = 'fallback';
   } else {
     status = fallback.failed ? 'error' : 'loading';

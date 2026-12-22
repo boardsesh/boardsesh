@@ -6,6 +6,7 @@ import { SEARCH_GYMS_DIRECTORY, type GymDirectoryCard } from '@boardsesh/graphql
 import type { DecodedGymSnapshot, OwnGym } from '@boardsesh/gym-finder';
 import type { MapView } from '../finder-map';
 import type { SnapshotState } from '../use-gym-snapshot';
+import { useFinderList } from '../use-finder-list';
 import { useFinderSource } from '../use-finder-source';
 import { finderGym } from './finder-fixtures';
 
@@ -35,13 +36,13 @@ const LONDON: MapView = {
   bounds: { north: 51.7, south: 51.3, east: 0.2, west: -0.5 },
 };
 
-const row = (slug: string): GymDirectoryCard =>
+const row = (slug: string, latitude = 51.51): GymDirectoryCard =>
   ({
     uuid: slug,
     slug,
     name: slug,
     address: 'London',
-    latitude: 51.51,
+    latitude,
     longitude: -0.12,
     isClaimed: false,
     listingState: 'RUN_BY_GYM',
@@ -50,17 +51,59 @@ const row = (slug: string): GymDirectoryCard =>
     boardSummaries: [{ boardType: 'kilter', angle: 40 }],
   }) as unknown as GymDirectoryCard;
 
-function renderSource(snapshot: SnapshotState, view: MapView | null = LONDON) {
-  const client = new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } });
-  const wrapper = ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+function wrapper({ children }: { children: React.ReactNode }) {
+  const [client] = React.useState(() => new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } }));
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+function renderSource(snapshot: SnapshotState, view: MapView | null = LONDON, online = true) {
   return renderHook(
     ({ current }: { current: MapView | null }) =>
-      useFinderSource({ snapshot: { ...snapshot, retry: () => {} }, view: current, online: true, visibilityFlags: {} }),
+      useFinderSource({ snapshot: { ...snapshot, retry: () => {} }, view: current, online, visibilityFlags: {} }),
     { wrapper, initialProps: { current: view } },
   );
 }
+
+/** The source feeding the list, as the finder wires them: what the panel would say. */
+function renderPanel(view: MapView, online = true) {
+  return renderHook(
+    ({ current }: { current: MapView }) => {
+      const source = useFinderSource({
+        snapshot: { ...FAILED, retry: () => {} },
+        view: current,
+        online,
+        visibilityFlags: {},
+      });
+      return useFinderList({
+        gyms: source.gyms,
+        status: source.status,
+        cachedAt: source.cachedAt,
+        fallbackTotal: source.fallbackTotal,
+        fallbackZoomedOut: source.fallbackZoomedOut,
+        online,
+        filter: {},
+        selectedSlug: null,
+        view: current,
+        origin: null,
+        permission: 'granted',
+        query: '',
+        places: [],
+        placesStatus: 'idle',
+        units: 'metric',
+        locale: 'en-GB',
+        backendOrigin: null,
+      }).state;
+    },
+    { wrapper, initialProps: { current: view } },
+  );
+}
+
+/** Zoom 6 around the North Sea: the view runs hundreds of kilometres past a London read. */
+const WIDE: MapView = {
+  center: { lat: 53.5, lng: 2.5 },
+  zoom: 6,
+  bounds: { north: 56, south: 50.5, east: 8, west: -3 },
+};
 
 beforeEach(() => {
   mocks.request.mockReset();
@@ -149,5 +192,33 @@ describe('useFinderSource', () => {
     const { result } = renderSource(FAILED);
     await waitFor(() => expect(result.current.status).toBe('fallback'));
     expect(result.current.gyms?.bySlug.get('my-gym')?.origin).toBe('mine');
+  });
+
+  it('says nothing about a cap when the read returned every gym it found', async () => {
+    // 20 in the view and 10 just north of it, all within the 50 km read.
+    const thirty = Array.from({ length: 30 }, (_, index) => row(`wall-${index}`, index < 20 ? 51.51 : 51.75));
+    mocks.request.mockResolvedValue({ searchGyms: { gyms: thirty, totalCount: 30, hasMore: false } });
+    const { result } = renderPanel(LONDON);
+
+    await waitFor(() => expect(result.current.key).toBe('area'));
+    expect(result.current.title).toMatchObject({ params: { count: 20 } });
+  });
+
+  it('asks to zoom in, not "no gyms here", when the view runs past the read', async () => {
+    mocks.request.mockResolvedValue({ searchGyms: { gyms: [row('fallback-wall')], totalCount: 1, hasMore: false } });
+    const { result, rerender } = renderPanel(LONDON);
+    await waitFor(() => expect(result.current.key).toBe('area'));
+
+    rerender({ current: WIDE });
+
+    await waitFor(() => expect(result.current.key).toBe('zoomedOut'));
+    expect(result.current.title).toBeNull();
+    expect(result.current.actions).toEqual([]);
+  });
+
+  it('reads offline as offline when zoomed out with nothing read yet', () => {
+    const { result } = renderPanel({ ...LONDON, zoom: 3 }, false);
+    expect(result.current.key).toBe('offline');
+    expect(mocks.request).not.toHaveBeenCalled();
   });
 });

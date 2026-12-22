@@ -29,13 +29,29 @@ export const FALLBACK_REREAD_METERS = 20_000;
 export type FinderFallback = {
   /** The read as snapshot-shaped gyms, or null before the first answer. */
   gyms: DecodedGymSnapshot | null;
-  /** Gyms within the radius, for "Showing the 50 closest of {{total}}". */
+  /** Gyms within the radius when the 50 left some out, for "Showing the 50 closest of {{total}}". */
   total: number | undefined;
   failed: boolean;
-  /** On, but zoomed out too far for a 50 km read around the centre to mean anything. */
+  /**
+   * On, but the view reaches past the circle the read covers (or the map is
+   * too far out to read at all), so counts and "no gyms here" would describe
+   * the circle, not the view: the list asks you to zoom in.
+   */
   zoomedOut: boolean;
   retry: () => void;
 };
+
+/** Every corner of the view lies inside the read's circle, so what it found is the whole view. */
+export function viewInsideRead(view: MapView, centre: LatLng): boolean {
+  const { north, south, east, west } = view.bounds;
+  const corners: LatLng[] = [
+    { lat: north, lng: west },
+    { lat: north, lng: east },
+    { lat: south, lng: west },
+    { lat: south, lng: east },
+  ];
+  return corners.every((corner) => haversineMeters(centre, corner) <= FALLBACK_RADIUS_KM * 1000);
+}
 
 /**
  * The capped `searchGyms` proximity read that stands in when the snapshot
@@ -58,7 +74,6 @@ export function useFinderFallback({
   online: boolean;
   visibilityFlags: BoardVisibilityFlags;
 }): FinderFallback {
-  const zoomedOut = active && view !== null && view.zoom < ZOOMED_OUT_BELOW_ZOOM;
   const [readAt, setReadAt] = useState<LatLng | null>(null);
 
   useEffect(() => {
@@ -92,7 +107,8 @@ export function useFinderFallback({
         },
         signal,
       });
-      return response.searchGyms;
+      // The centre travels with the answer: a pan keeps showing the last read until the next lands.
+      return { ...response.searchGyms, centre: readAt };
     },
     enabled: active && online && readAt !== null,
     staleTime: 5 * 60 * 1000,
@@ -104,9 +120,16 @@ export function useFinderFallback({
   const { data, refetch } = query;
   const gyms = useMemo(() => (data ? fallbackSnapshot(data.gyms, visibilityFlags) : null), [data, visibilityFlags]);
 
+  const zoomedOut =
+    active &&
+    view !== null &&
+    (view.zoom < ZOOMED_OUT_BELOW_ZOOM || (data !== undefined && !viewInsideRead(view, data.centre)));
+  // "Of N" only when the 50 left gyms out: 30 found and 30 shown is the whole circle.
+  const cut = data !== undefined && data.totalCount > data.gyms.length;
+
   return {
     gyms: active ? gyms : null,
-    total: active ? data?.totalCount : undefined,
+    total: active && cut ? data.totalCount : undefined,
     failed: active && query.isError && !data,
     zoomedOut,
     retry: () => void refetch(),

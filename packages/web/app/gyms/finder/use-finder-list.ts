@@ -71,6 +71,14 @@ export type FinderList = {
 
 /** Bodies that list the gyms in the view. */
 const LISTING_KEYS: ReadonlySet<FinderState['key']> = new Set(['area', 'truncated']);
+/** Bodies whose words count or describe the gyms in the view. */
+const VIEW_COUNT_KEYS: ReadonlySet<FinderState['key']> = new Set([
+  'area',
+  'truncated',
+  'emptyArea',
+  'filteredEmpty',
+  'zoomedOut',
+]);
 
 /**
  * The finder's list, from its gyms, the filter and the settled view: which
@@ -141,10 +149,18 @@ export function useFinderList(input: FinderListInput): FinderList {
       fallbackTotal: input.fallbackTotal,
       locale,
     });
-    // The fallback reads 50 gyms around the centre, so far out it has no count
-    // worth saying: never "0 gyms on the map" over thousands, only "zoom in".
-    if (input.fallbackZoomedOut && resolved.key === 'zoomedOut') {
-      return { ...resolved, title: null, body: copy(GYM_FINDER_COPY.state.zoomedOutBody) };
+    // The fallback reads 50 gyms within 50 km of a centre. A view reaching past
+    // that circle has no count worth saying ("0 gyms here" over a city the read
+    // never covered), so every list body becomes "zoom in", with no count.
+    if (input.fallbackZoomedOut && VIEW_COUNT_KEYS.has(resolved.key)) {
+      const zoomIn: FinderState = {
+        ...resolved,
+        key: 'zoomedOut',
+        title: null,
+        body: copy(GYM_FINDER_COPY.state.zoomedOutBody),
+        actions: [],
+      };
+      return zoomIn;
     }
     return resolved;
   }, [
