@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useWindowDimensions } from 'react-native';
+import { Keyboard, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -20,6 +20,7 @@ import { GymFinderChipRow } from './GymFinderChipRow';
 import { GymFinderFiltersSheet } from './GymFinderFiltersSheet';
 import { gymMapSuggestionsBottom } from './gym-map-panel-steps';
 import { GymMapCanvas } from './GymMapCanvas';
+import { GymMapAllListingsStatus } from './GymMapAllListingsStatus';
 import { GymMapSameSpotHeader } from './GymMapSameSpotHeader';
 import { GymMapSearch } from './GymMapSearch';
 import { GymMapStatus, type GymMapActions } from './GymMapStatus';
@@ -52,7 +53,8 @@ export function GymMapScreen() {
   );
 
   const { request } = location;
-  const { retry, goToNearest, filterActions, search } = model;
+  const { retry, goToNearest, filterActions, search, allListings } = model;
+  const openAllListings = allListings.open;
   const handlers = useMemo<GymMapActions>(
     () => ({
       retry,
@@ -65,12 +67,23 @@ export function GymMapScreen() {
         router.push(wizardWhereHref({ entry: 'empty_state' }));
       },
       clearFilters: filterActions.reset,
-      // Hidden-listing search comes with the gym page's full search: a follow-up.
-      searchAllListings: undefined,
+      // The server's text search: home walls and gyms without a pin too.
+      searchAllListings: () => {
+        Keyboard.dismiss();
+        openAllListings();
+      },
       retrySearch: search.retryPlaces,
     }),
-    [retry, request, goToNearest, router, filterActions, search.retryPlaces],
+    [retry, request, goToNearest, router, filterActions, search.retryPlaces, openAllListings],
   );
+
+  // Above the rows: every listing for a search, a same-spot cluster, or the area's state.
+  let status = <GymMapStatus state={state} handlers={handlers} copy={copy} />;
+  if (allListings.status !== 'off') {
+    status = <GymMapAllListingsStatus listings={allListings} handlers={handlers} copy={copy} />;
+  } else if (model.sameSpotCount !== null) {
+    status = <GymMapSameSpotHeader count={model.sameSpotCount} copy={copy} onClose={model.closeSameSpot} />;
+  }
 
   // The panel ends at the keyboard's top; the suggestions scroll above it.
   const insets = useSafeAreaInsets();
@@ -141,13 +154,7 @@ export function GymMapScreen() {
           onToggleBoardType={filterActions.toggleBoardType}
         />
       }
-      status={
-        model.sameSpotCount !== null ? (
-          <GymMapSameSpotHeader count={model.sameSpotCount} copy={copy} onClose={model.closeSameSpot} />
-        ) : (
-          <GymMapStatus state={state} handlers={handlers} copy={copy} />
-        )
-      }
+      status={status}
       rows={model.rows}
       onPressRow={model.onPressRow}
       onPressInRow={model.onPressInRow}

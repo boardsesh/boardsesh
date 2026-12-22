@@ -74,6 +74,8 @@
     "filteredEmptyBody_one": "{{count}} gym without filters",
     "filteredEmptyBody_other": "{{count}} gyms without filters",
     "noMatch": "No gym or town called “{{query}}”",
+    "allListings": "All listings: “{{query}}”",
+    "allListingsEmpty": "Nothing listed as “{{query}}”",
     "townsOffline": "No gym called “{{query}}” here. Searching towns needs a connection.",
     "townsFailed": "No gym called “{{query}}”. Couldn't search towns."
   },

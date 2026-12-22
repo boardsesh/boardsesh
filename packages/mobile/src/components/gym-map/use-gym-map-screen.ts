@@ -44,6 +44,7 @@ import { panelAfterPick, panelAfterSearchPick } from './gym-map-panel-steps';
 import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
 import { useGymFinderFilter } from './use-gym-finder-filter';
 import { useGymMapSearch } from './use-gym-map-search';
+import { useAllListings } from './use-all-listings';
 
 const SURFACE = 'gyms_map';
 type FallbackAnswer = SearchGymsFinderQueryResponse['searchGyms'];
@@ -409,6 +410,9 @@ export function useGymMapScreen() {
     return listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : [];
   }, [sameSpotShown, origin, listsRows, listed, context]);
   const yourGyms = useMemo(() => gyms.filter((gym) => gym.origin === 'mine'), [gyms]);
+  // "Search all listings": the server's answers take the rows' place, and a row opens the gym's page.
+  const allListings = useAllListings({ query: search.query, snapshot, context, openGymPage: picks.openGymPage });
+  const listingsShown = allListings.status !== 'off';
 
   return {
     picks,
@@ -419,7 +423,8 @@ export function useGymMapScreen() {
     location,
     snapshotState,
     state,
-    rows,
+    rows: listingsShown ? allListings.rows : rows,
+    allListings,
     /** Set while the panel lists a same-spot cluster's gyms instead of the area's. */
     sameSpotCount: sameSpotShown ? sameSpotShown.length : null,
     closeSameSpot,
@@ -439,7 +444,7 @@ export function useGymMapScreen() {
     ),
     mapAvailable,
     onMapUnavailable: useCallback(() => setMapAvailable(false), []),
-    onPressRow,
+    onPressRow: listingsShown ? allListings.openRow : onPressRow,
     onPressInRow,
     onPinPress,
     closeCard,

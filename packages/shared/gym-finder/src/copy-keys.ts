@@ -80,6 +80,8 @@ export const GYM_FINDER_COPY = {
     filteredEmptyTitle: 'state.filteredEmptyTitle', // "No gyms here match your filters"
     filteredEmptyBody: 'state.filteredEmptyBody', // plural: "{{count}} without filters"
     noMatch: 'state.noMatch', // "No gym or town called "{{query}}""
+    allListings: 'state.allListings', // over every listing for a search: "All listings: “{{query}}”"
+    allListingsEmpty: 'state.allListingsEmpty', // none there either: "Nothing listed as “{{query}}”"
     townsOffline: 'state.townsOffline', // "No gym called "{{query}}" here. Searching towns needs a connection."
     townsFailed: 'state.townsFailed', // "No gym called "{{query}}". Couldn't search towns."
     truncated: 'state.truncated', // "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest."

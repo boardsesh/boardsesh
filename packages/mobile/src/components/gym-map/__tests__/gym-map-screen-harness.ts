@@ -34,6 +34,8 @@ export const env = {
   lastKnown: { origin: null as { lat: number; lng: number } | null, settled: true },
   places: { canSearch: false, lookup: null as { status: 'error' } | null },
   route: {} as Record<string, string | string[]>,
+  listings: { data: undefined as { gyms: GymFinderGym[]; totalCount: number } | undefined, names: [] as string[] },
+  openGymPage: vi.fn(),
 };
 
 vi.mock('react-native', () => ({ useWindowDimensions: () => WINDOW, Platform: { OS: 'ios' } }));
@@ -59,7 +61,15 @@ vi.mock('../../../lib/connectivity/use-connectivity', () => ({
 }));
 vi.mock('../../../lib/graphql/hooks/gym-finder', () => ({
   GYM_FINDER_RADIUS_KM: 50,
-  useGymFinderGyms: (coords: { latitude: number; longitude: number } | null) => {
+  useGymFinderGyms: (coords: { latitude: number; longitude: number } | null, filter?: { name?: string }) => {
+    // "Search all listings" asks by name, and only once it is open.
+    if (filter && 'name' in filter) {
+      if (filter.name) {
+        env.listings.names.push(filter.name);
+      }
+      const data = filter.name ? env.listings.data : undefined;
+      return { data, isError: false, isPlaceholderData: false, refetch: vi.fn() };
+    }
     env.fallbackCoords.push(coords);
     return {
       data: coords ? env.fallback.data : undefined,
@@ -74,7 +84,9 @@ vi.mock('../../../lib/gym-map/use-gym-finder-copy', () => ({
   useGymFinderCopy: () => ({ render: (ref: { key: string }) => ref.key, renderLine: () => '', locale: 'en-GB' }),
 }));
 vi.mock('../../../lib/gym-map/use-gym-snapshot', () => ({ useGymSnapshot: () => env.snapshot }));
-vi.mock('../../gym-directory/use-gym-finder-picks', () => ({ useGymFinderPicks: () => ({}) }));
+vi.mock('../../gym-directory/use-gym-finder-picks', () => ({
+  useGymFinderPicks: () => ({ openGymPage: env.openGymPage }),
+}));
 vi.mock('../../../lib/gym-map/use-last-known-origin', () => ({ useLastKnownOrigin: () => env.lastKnown }));
 // The search's own I/O (use-gym-map-search.test.tsx covers it): no towns, no geocoder, no storage.
 vi.mock('../../../lib/use-place-search', () => ({
@@ -140,4 +152,6 @@ beforeEach(() => {
   env.lastKnown = { origin: null, settled: true };
   env.places = { canSearch: false, lookup: null };
   env.route = {};
+  env.listings = { data: undefined, names: [] };
+  env.openGymPage.mockClear();
 });

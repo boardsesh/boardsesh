@@ -74,6 +74,8 @@
     "filteredEmptyBody_one": "{{count}} rocódromo sin filtros",
     "filteredEmptyBody_other": "{{count}} rocódromos sin filtros",
     "noMatch": "Ningún rocódromo ni ciudad se llama «{{query}}»",
+    "allListings": "Todo el listado: «{{query}}»",
+    "allListingsEmpty": "Nada en el listado con «{{query}}»",
     "townsOffline": "Ningún rocódromo de aquí se llama «{{query}}». Para buscar ciudades necesitas conexión.",
     "townsFailed": "Ningún rocódromo se llama «{{query}}». No se pudieron buscar ciudades."
   },

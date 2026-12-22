@@ -74,6 +74,8 @@
     "filteredEmptyBody_one": "不筛选时有 {{count}} 家",
     "filteredEmptyBody_other": "不筛选时有 {{count}} 家",
     "noMatch": "没有名为“{{query}}”的岩馆或城市",
+    "allListings": "全部条目：“{{query}}”",
+    "allListingsEmpty": "没有与“{{query}}”匹配的条目",
     "townsOffline": "此处没有名为“{{query}}”的岩馆。搜索城市需要联网。",
     "townsFailed": "没有名为“{{query}}”的岩馆。无法搜索城市。"
   },

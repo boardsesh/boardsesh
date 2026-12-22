@@ -94,6 +94,8 @@ export function useGymFinderCopy(): GymFinderCopy {
 // i18n-keep gymFinder.state.filteredEmptyBody_one
 // i18n-keep gymFinder.state.filteredEmptyBody_other
 // i18n-keep gymFinder.state.noMatch
+// i18n-keep gymFinder.state.allListings
+// i18n-keep gymFinder.state.allListingsEmpty
 // i18n-keep gymFinder.state.townsOffline
 // i18n-keep gymFinder.state.townsFailed
 // i18n-keep gymFinder.search.placeholder
