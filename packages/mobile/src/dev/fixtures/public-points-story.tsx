@@ -30,11 +30,10 @@ const VIEWER_NEW: CompareViewer = { name: VIEWER_NAME, standing: STORY_NEW_CLIMB
 /** Sam's own rung and points, as the planned public field would serve them. */
 const OWN_PUBLIC_STANDING = { rung: STORY_STANDING.rung ?? 0, lifetimePoints: STORY_STANDING.lifetimePoints };
 
-/** Story only: Points right under Top sends, so the shot shows it on the first screen. It ships after Logbook. */
+/** Story only: Points first, so the shot shows it on the first screen. It ships after Logbook. */
 export const PUBLIC_POINTS_MOVED_UP: readonly ProfileSectionId[] = [
-  'topSends',
   'points',
-  ...PROFILE_SECTION_IDS.filter((sectionId) => sectionId !== 'topSends' && sectionId !== 'points'),
+  ...PROFILE_SECTION_IDS.filter((sectionId) => sectionId !== 'points'),
 ];
 
 /** Calls `onReady` once each named part has reported, so a capture waits for the sheet as well as the art. */

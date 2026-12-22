@@ -31,12 +31,8 @@ const OFFLINE_ON_A_YEAR: ProfileStoryBody = {
   scope: { period: 'year', month: null, year: 2025, boardType: null },
 };
 
-// Story only: Points sits right under Top sends so the shot shows it on the first screen. It ships after Logbook.
-const POINTS_MOVED_UP = [
-  'topSends',
-  'points',
-  ...PROFILE_SECTION_IDS.filter((sectionId) => sectionId !== 'topSends' && sectionId !== 'points'),
-] as const;
+// Story only: Points comes first so the shot shows it on the first screen. It ships after Logbook.
+const POINTS_MOVED_UP = ['points', ...PROFILE_SECTION_IDS.filter((sectionId) => sectionId !== 'points')] as const;
 const noop = () => {};
 
 /** The typical Profile with the Points shelf, from the Your points fixtures. */
@@ -276,14 +272,14 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => <PublicPointsStory sheet="onARung" {...controls} />,
+      render: (controls) => <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} sheet="onARung" {...controls} />,
     },
     publicCompareSheetNewViewer: {
       name: 'Another climber, Points sheet open: You at 12 points, first rung at 25',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => <PublicPointsStory sheet="new" {...controls} />,
+      render: (controls) => <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} sheet="new" {...controls} />,
     },
     editSections: {
       name: 'Edit sections: the Points row and what hiding changes',
