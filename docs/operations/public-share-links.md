@@ -50,6 +50,43 @@ curl -sSi https://bse.sh/graphql
 
 The last request must return 404. Also verify a real code with GET and HEAD. Expect the same www Location and `Cache-Control: no-store` on both, and confirm the final page advertises its usual public preview.
 
+## Preview verification
+
+1. After both services deploy, open [Pizza Diavola](https://bse.sh/c/20sZUbSw).
+   Compare the final `/40/view/` URL with its `/30/view/` variant. The title,
+   `og:url` and image query should name the viewed angle. Check `size_id`,
+   `set_ids` and the grade too. An ungraded angle has no `g` parameter.
+   Both pages should still declare the same search canonical.
+2. If a cached page advertises an old card, use the [climb revalidation procedure](cloudflare.md#public-catalogue-climb-html)
+   for the affected climb UUID. A deploy alone can leave cached HTML for
+   30 days. After the fill pause, verify the corrected HTML on a MISS and a
+   subsequent HIT for eligible pages. Uncached pages can report BYPASS.
+3. Check the short link and both full URLs in [Meta’s Sharing Debugger](https://developers.facebook.com/tools/debug/).
+   Request a fresh scrape if its copy predates the release. Verify in Messenger
+   before enabling the rollout.
+
+## Monitoring and recovery
+
+Filter structured backend logs by `event` over the same time window across
+all replicas. Quiet minutes emit nothing. Shutdown attempts a final flush.
+An abrupt restart can lose part of a minute.
+
+| Question | How to measure it |
+| --- | --- |
+| How long do redirects take? | Select `public_share.usage`, `operation=redirect`, `status=302`. Sum `latencyMs` by bucket across instances. The buckets are disjoint. Add them from lowest to highest until reaching 95% of `requests`. Report that upper bound or over 60 seconds for overflow. Individual `p95Ms` values apply only to that line. |
+| Which requests fail? | Group `requests` by operation and status. A redirect succeeds at 302, native `lookup` and `issue` at 200. For 404s subtract `invalid` to isolate well-formed misses or withdrawn links. Inspect 429 for throttling, 503 for service failures and 0 for an early disconnect. |
+| How fast does the table grow? | Sum `created` in `public_share.allocations` for approximate new rows. Track `reused` separately. Browser prewarming can issue links before anyone shares them. In Prometheus, `delta(boardsesh_dr_public_share_links_bytes[24h])` estimates the change in standby storage including indexes. Check replay health and treat missing samples as unknown. |
+
+Handler timing excludes client DNS, TLS, the www page and image download.
+For rising 5xx or sustained latency, compare service health and database
+timing with the same interval. Check known public codes before attributing
+404s to an outage. Keep redirects online during a rollback.
+
+The [isolated recovery drill](postgres-dr-architecture.md) checks a known
+40° mapping, schema and application privileges on both restored databases.
+Keep existing codes after renames and merges. Two historic codes may resolve
+to one surviving climb. Never recycle them.
+
 ## Rollback
 
 Return the rollout to 0%. Keep serving previously issued codes, active DNS, the database table and the app association files. If reverting backend code, retain the restricted host dispatcher and visibility checks. Detaching the domain or restoring parking after launch breaks links already sent to climbers.

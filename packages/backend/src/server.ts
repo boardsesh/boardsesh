@@ -125,6 +125,7 @@ import { logger, setInstanceIdProvider } from './utils/logger';
 import { startBackendMemoryMonitoring } from './services/memory-monitor';
 import { startClientUsageReporter, stopClientUsageReporter } from './services/client-usage';
 import { startPublicApiUsageReporter, stopPublicApiUsageReporter } from './services/public-api-usage';
+import { flushPublicShareUsage, startPublicShareUsageReporter } from './services/public-share-usage';
 import { readPartnerOAuthMode } from './auth/partner/mode';
 import { isClientAbortError } from './utils/http-errors';
 import { setDbConnectObserver } from '@boardsesh/db/client';
@@ -1088,9 +1089,7 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
     logger.error('HTTP server error:', error);
   });
 
-  /**
-   * Clean up intervals and timers on shutdown
-   */
+  /** Clean up intervals and timers on shutdown. */
   function cleanupIntervals(): void {
     logger.info(`[Server] Cleaning up ${intervals.length} intervals`);
     intervals.forEach((interval) => clearInterval(interval));
@@ -1161,7 +1160,8 @@ export async function startServer(options: { host?: string } = {}): Promise<Serv
     }
   }
 
-  intervals.push(startBackendMemoryMonitoring());
+  intervals.push(startBackendMemoryMonitoring(), startPublicShareUsageReporter());
+  httpServer.once('close', flushPublicShareUsage);
 
   // Periodic flush as backup (every 60 seconds)
   const flushInterval = setInterval(async () => {

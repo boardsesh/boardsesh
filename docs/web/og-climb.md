@@ -243,21 +243,20 @@ repeats, ~700ms worst-case first render of a never-seen board config.
 
 ## Cache prewarming (why the endpoint sees browser-initiated hits)
 
-Crawlers scrape seconds after a share, so clients prime the caches ahead of
-them: climb view SSR fire-and-forgets one OG render per page view (via
-`scheduleOgImageWarming`), and the Share button fetches ahead of the unfurler
-before opening the share sheet. All best-effort — failures are swallowed and
-never delay sharing.
+The Share button starts fetching the page and image before it opens the
+share sheet. These requests run in the background so failures never delay
+sharing.
 
-**Mobile warms the card the page advertises, not one it builds.** The app cannot
-reproduce the URL www puts in `og:image`: that angle is `selectCanonicalClimbAngle`,
-chosen from every angle's ascent counts, so the same climb served at `/25/`,
-`/40/` and `/50/` all advertise `angle=40`. A URL without the identity params is
-a different key at Cloudflare *and* in `byteCache` — measured against production,
-the app-shaped URL came back `MISS` while www's came back `HIT`, so the old
-prewarm was heating something nobody requests.
+**Mobile reads the advertised card.** Catalogue climbs use the shared
+angle, size and hold sets for `og:url` and the image. Both the title and the
+card take the grade from the climb at that angle. An ungraded angle stays
+ungraded. The search canonical, sitemap and structured data keep their
+representative angle and setup. A shared 30° climb can therefore link to a
+40° search canonical and still show a 30° preview. The image cache already
+keys on angle, grade, board configuration and frames. The first request at
+another angle can require a render.
 
-So `prewarmShareCaches` (`packages/mobile/src/lib/share-prewarm.ts`) does two
+`prewarmShareCaches` (`packages/mobile/src/lib/share-prewarm.ts`) does two
 things at once. It issues the identity-free URL immediately, which shares the
 per-board `ogBase` with the real card and turns its render from `miss` into
 `base-hit`. In parallel it fetches the share page, reads `og:image` out of the
@@ -688,6 +687,12 @@ and config. An Unlisted spray wall does not, because a wall's slug is derived fr
 its name and is not its link (see `docs/product/spray-walls.md`). Nothing on the URL is a
 capability, so no invite token can appear in one.
 
+A public catalogue board list uses its own `/b/{slug}/{angle}/list` as
+`og:url`, including pagination on unfiltered pages. The card accepts one
+optional `angle` from that board's supported route angles. The board label,
+climb selection and in-flight request key all use that angle. Older URLs omit
+it and use the saved setting. Spraywalls keep their fixed angle.
+
 A gym prints its own name and the boards a stranger can see on its page, read with
 `gymBoards`' own visibility rule and held for 60 s. `Gym.boardTypes` is not used
 here: it counts every linked board, Only-me ones included. Its public photo takes the
@@ -731,7 +736,7 @@ default card.
 | `/session/{id}` | `/og/session?sessionId=` | a stranger can see at least one tick |
 | `/join/{id}` | `/og/session?sessionId=&variant=join` | the session is live, or has a tick to recap |
 | `/gym/{slug}` | `/og/place?kind=gym&slug=` (canonical slug) | the gym is public |
-| `/b/{slug}/{angle}/list` | `/og/place?kind=board&slug=` | a stranger holding only the slug can open the board |
+| `/b/{slug}/{angle}/list` | `/og/place?kind=board&slug={slug}&angle={angle}` | a stranger holding only the slug can open the board |
 | same, on a spray wall | `/og/place?kind=board&slug=` | the wall is public and has a public photo copy |
 
 Each rule is the backend card's own gate, so a page never advertises an image that

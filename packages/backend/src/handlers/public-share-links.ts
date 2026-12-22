@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { APPLE_APP_ID, getCertFingerprints } from '@boardsesh/shared-schema/app-links';
 import { parseSharePath, parseShortLink, SHORT_LINK_HOST, SHORT_LINK_PREFIXES } from '@boardsesh/play-view/short-links';
 import { issuePublicShare, resolvePublicShare } from '../services/public-share-links';
+import { observePublicShare } from '../services/public-share-usage';
 import { getTrustedClientIp } from '../utils/client-ip';
 import { logger } from '../utils/logger';
 import { RateLimitError } from '../utils/rate-limiter';
@@ -58,10 +59,12 @@ export async function handleShareLinksApi(req: IncomingMessage, res: ServerRespo
   if (!applyCorsHeaders(req, res)) {
     return;
   }
+  const observation = observePublicShare(res, req.method === 'POST' ? 'issue' : 'lookup');
   if (url.pathname === API && req.method === 'POST') {
     return limited(req, res, async () => {
       const target = await readTarget(req);
       if (!target) {
+        observation.invalid = true;
         return unavailable(res);
       }
       const shortUrl = await issuePublicShare(target);
@@ -73,6 +76,7 @@ export async function handleShareLinksApi(req: IncomingMessage, res: ServerRespo
   }
   const path = parseShortLink(SHARE_ORIGIN + url.pathname.slice(API.length));
   if (req.method !== 'GET' || !path) {
+    observation.invalid = true;
     return unavailable(res);
   }
   return limited(req, res, async () => {
@@ -91,18 +95,16 @@ function redirect(res: ServerResponse, path: string): void {
 
 /** A separate, exhaustive dispatcher. Never delegate an unknown route to the application. */
 export async function handleShareHost(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    return unavailable(res);
-  }
-  if (url.pathname === '/') {
+  const readable = req.method === 'GET' || req.method === 'HEAD';
+  if (readable && url.pathname === '/') {
     return redirect(res, '/');
   }
   const cache = { 'Cache-Control': 'public, max-age=3600' };
-  if (url.pathname === '/.well-known/apple-app-site-association') {
+  if (readable && url.pathname === '/.well-known/apple-app-site-association') {
     const paths = SHORT_LINK_PREFIXES.map((prefix) => `/${prefix}/*`);
     return sendJson(res, 200, { applinks: { apps: [], details: [{ appID: APPLE_APP_ID, paths }] } }, cache);
   }
-  if (url.pathname === '/.well-known/assetlinks.json') {
+  if (readable && url.pathname === '/.well-known/assetlinks.json') {
     return sendJson(
       res,
       200,
@@ -119,8 +121,10 @@ export async function handleShareHost(req: IncomingMessage, res: ServerResponse,
       cache,
     );
   }
+  const observation = observePublicShare(res, 'redirect');
   const path = parseShortLink(SHARE_ORIGIN + url.pathname);
-  if (!path) {
+  if (!readable || !path) {
+    observation.invalid = true;
     return unavailable(res);
   }
   return limited(req, res, async () => {

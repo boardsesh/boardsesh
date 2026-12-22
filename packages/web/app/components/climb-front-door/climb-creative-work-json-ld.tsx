@@ -54,10 +54,8 @@ export default function ClimbCreativeWorkJsonLd({
 }: ClimbCreativeWorkJsonLdProps) {
   const setter = climb.setter_username?.trim();
   const dateCreated = validDate(climb.published_at ?? climb.created_at);
-  // The share card `generateMetadata` puts in `og:image`, built from the same
-  // identity at the same canonical angle: one stable URL per climb, cached for
-  // a year, where the bare holds render changed with every renderer version. A
-  // climb with no frames gets no image, because the card endpoint rejects it.
+  // CreativeWork describes the search canonical. Shares at other angles
+  // advertise their own cards. Images require frames on both surfaces.
   const imageUrl = climb.frames
     ? buildOgBoardRenderUrl(
         boardDetails,

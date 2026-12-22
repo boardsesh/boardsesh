@@ -6,43 +6,13 @@ import type { ClimbConfigCompatibility } from '@/app/lib/canonical-climb-config'
 /**
  * Reposition invariant — A1 (canonical consolidation), LANDED in W-15 (#4369).
  *
- * The two climb route trees used to self-canonicalize into DIFFERENT URLs for
- * the same climb: the legacy `[board_name]/…/view` page emitted the config-tuple
- * form, while `/b/[slug]/…/view` passed a `/b/…` canonical straight through.
- * Two self-canonicalizing trees for one climb permanently split PageRank. The
- * `/list` pair had the same shape, one level up.
+ * Both trees use a single catalogue canonical for search. The social card
+ * keeps the requested angle, size and installed sets for each share.
  *
- * A1 points both trees at the config-tuple tree (route segments
- * `/[board_name]/[layout_id]/[size_id]/[set_ids]/[angle]/…`, served in its
- * named-slug form — `/kilter/original/12x12/screw_bolt/40/…`), not at `/b`.
- * `/b/{slug}` resolves through `boardBySlug`
- * (`packages/backend/src/graphql/resolvers/social/boards.ts`), which reads
- * `user_boards` scoped only by `slug` and `deletedAt` — a board a specific user
- * owns, not a climb config. Most climbs have no `/b` URL at all, because no
- * `user_boards` row exists for their layout/size/set/angle combination; popular
- * configs have many `/b` URLs, one per user who owns a board with that config.
- * The config-tuple tree is the only one that names a climb config uniquely, so
- * it is the consolidation target.
- *
- * All four pages call `buildCanonicalClimbViewUrl` / `buildCanonicalClimbListUrl`
- * — ONE function per surface, which is why the parity assertions can be
- * equalities rather than shape checks.
- *
- * `getBoardImageDetailsForBoard` is mocked as a FUNCTION OF ITS ARGUMENT rather than
- * a shared constant: with one frozen object both trees would agree no matter
- * how they derived their board details, and the parity assertion would hold by
- * construction. Deriving from the ids each tree actually passes is what makes
- * these equalities load-bearing.
- *
- * Two sharp edges are pinned alongside parity:
- *  - An unlisted or private `/b` board is `noindex`, and a canonical pointing
- *    from a noindex URL at an *indexable* twin is a conflicting signal Google
- *    can resolve by propagating the noindex — deindexing a public config-tuple
- *    page because one private board shares its configuration. So a hidden-board
- *    page passes no `path` and emits no `alternates` at all.
- *  - The shadowed size: Kilter layout 1 sizes 10 and 27 share the bare `12x12`
- *    slug, so only the id-aware builder can tell them apart. Both trees must
- *    emit the same qualified slug for 27, and it must differ from 10's.
+ * The mock derives board details from the caller's IDs so a wrong size
+ * or set cannot accidentally give both trees the same result.
+ * Hidden boards omit the public canonical to keep their noindex local.
+ * Kilter layout 1 sizes 10 and 27 share a bare slug and need distinct URLs.
  */
 
 vi.mock('server-only', () => ({}));
@@ -56,18 +26,16 @@ vi.mock('@/app/lib/i18n/server', () => ({
 
 const CLIMB_UUID = 'abcdef1234567890abcdef1234567890';
 
-/**
- * The board config both trees resolve to. Mutable so a case can swap in the
- * shadowed size (27) and watch both trees follow it.
- */
+// Both routes must follow changes to this configuration.
 const boardConfig = { layoutId: 1, sizeId: 10, setIds: [1, 20] as number[], angle: 40 };
 let storedCompatibility: ClimbConfigCompatibility;
+let viewedGrade: string;
 
 vi.mock('@/app/lib/data/queries', () => ({
   getClimb: vi.fn(async () => ({
     uuid: CLIMB_UUID,
     name: 'My Test Climb',
-    difficulty: 'V5',
+    difficulty: viewedGrade,
     setter_username: 'setter',
     quality_average: 4,
     ascensionist_count: 12,
@@ -156,8 +124,9 @@ vi.mock('@/app/lib/board-slug-utils', () => ({
   })),
 }));
 
-vi.mock('@/app/components/board-renderer/util', () => ({
-  buildOgBoardRenderUrl: vi.fn(() => 'https://ws.boardsesh.com/og/climb'),
+vi.mock('@/app/lib/backend-url', () => ({ getPublicBackendHttpUrl: () => 'https://ws.boardsesh.com' }));
+vi.mock('@/app/components/board-renderer/util', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/components/board-renderer/util')>()),
   buildOverlayPreloadUrls: vi.fn((_bd: unknown, frames: string | null | undefined) =>
     frames ? ['/api/internal/board-render'] : [],
   ),
@@ -261,6 +230,7 @@ beforeEach(() => {
   boardConfig.setIds = [1, 20];
   boardConfig.angle = 40;
   storedCompatibility = {};
+  viewedGrade = 'V5';
   vi.mocked(getClimbStatsForAllAngles).mockReset();
   vi.mocked(getClimbStatsForAllAngles).mockResolvedValue([]);
 });
@@ -309,10 +279,10 @@ describe('climb-view canonical parity (A1 landed in W-15)', () => {
     expect(path).toContain(CLIMB_UUID);
   });
 
-  it('canonicalizes valid angle variants to the most-ascended angle in both trees', async () => {
+  it('keeps the requested angle and grade on both cards with one search canonical', async () => {
     boardConfig.angle = 45;
     vi.mocked(getClimbStatsForAllAngles).mockResolvedValue([
-      { angle: 40, ascensionist_count: '20' },
+      { angle: 40, ascensionist_count: '20', display_difficulty: 24 },
       { angle: 45, ascensionist_count: '12' },
     ] as never);
 
@@ -321,12 +291,33 @@ describe('climb-view canonical parity (A1 landed in W-15)', () => {
 
     expect(legacyCanonical).toMatch(/\/40\/view\//);
     expect(canonicalPath(slug.alternates?.canonical)).toBe(legacyCanonical);
+    for (const metadata of [legacy, slug]) {
+      expect(metadata.openGraph?.url).toContain('/45/view/');
+      const images = metadata.openGraph?.images as { url: string }[];
+      const query = new URL(images[0].url).searchParams;
+      expect(query.get('angle')).toBe('45');
+      expect(query.get('g')).toBe('V5');
+      expect(metadata.twitter?.images).toEqual([images[0].url]);
+    }
   });
 
-  it('aliases share resolved canonical and OG URLs across both trees and alternate angles', async () => {
+  it('leaves an ungraded angle blank even when the search canonical has a grade', async () => {
+    boardConfig.angle = 30;
+    viewedGrade = '';
+    vi.mocked(getClimbStatsForAllAngles).mockResolvedValue([
+      { angle: 40, ascensionist_count: '20', display_difficulty: 24 },
+    ] as never);
+    const { openGraph } = await legacyViewMetadata();
+    const images = openGraph?.images as { url: string }[];
+    const query = new URL(images[0].url).searchParams;
+    expect(query.get('angle')).toBe('30');
+    expect(query.has('g')).toBe(false);
+  });
+
+  it('resolves aliases to the surviving climb at the shared angle in both trees', async () => {
     boardConfig.angle = 45;
     vi.mocked(getClimbStatsForAllAngles).mockResolvedValue([
-      { angle: 40, ascensionist_count: '20' },
+      { angle: 40, ascensionist_count: '20', display_difficulty: 24 },
       { angle: 45, ascensionist_count: '12' },
     ] as never);
     const aliasUuid = '11112222333344445555666677778888';
@@ -338,8 +329,9 @@ describe('climb-view canonical parity (A1 landed in W-15)', () => {
     const expected = canonical.alternates?.canonical;
     expect(legacy.alternates?.canonical).toBe(expected);
     expect(slug.alternates?.canonical).toBe(expected);
-    expect(legacy.openGraph?.url).toBe(expected);
-    expect(slug.openGraph?.url).toBe(expected);
+    expect(legacy.openGraph?.url).toBe(canonical.openGraph?.url);
+    expect(slug.openGraph?.url).toBe(canonical.openGraph?.url);
+    expect(legacy.openGraph?.url).toContain(`/45/view/my-test-climb-${CLIMB_UUID}`);
     expect(canonicalPath(expected)).toContain(`/40/view/my-test-climb-${CLIMB_UUID}`);
     expect(canonicalPath(expected)).not.toContain(aliasUuid);
     expect(legacy.alternates?.languages).toBeUndefined();
@@ -444,7 +436,12 @@ describe('sitemap ↔ canonical parity (W-23)', () => {
     expect(canonicalPath(superWide.alternates?.canonical)).toBe(expected);
     expect(canonicalPath(slug.alternates?.canonical)).toBe(expected);
     expect(sitemapPath(28)).toBe(expected);
-    expect(superWide.openGraph?.url).toBe(superWide.alternates?.canonical);
+    expect(superWide.openGraph?.url).not.toBe(commercial.openGraph?.url);
+    expect(superWide.openGraph?.url).toBe(slug.openGraph?.url);
+    expect(superWide.openGraph?.url).toContain('/16x12');
+    const images = superWide.openGraph?.images as { url: string }[];
+    expect(new URL(images[0].url).searchParams.get('size_id')).toBe('28');
+    expect(new URL(images[0].url).searchParams.get('set_ids')).toBe('1');
   });
 
   it('the emitted <loc> is the absolute form of that same canonical', () => {

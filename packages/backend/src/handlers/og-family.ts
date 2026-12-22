@@ -320,8 +320,8 @@ export async function handleOgSetter(req: IncomingMessage, res: ServerResponse, 
 /**
  * GET/HEAD/OPTIONS /og/place?kind=gym|board&slug=…
  *
- * A place is reached by its public slug and nothing else: no token or uuid is
- * accepted, so a share link never carries an invite and nothing here can log one.
+ * Only the slug identifies a place. Board lists can select an angle for the
+ * artwork. A bare board link retains its saved angle.
  */
 export async function handleOgPlace(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
   if (!applyCorsHeaders(req, res)) {
@@ -342,7 +342,12 @@ export async function handleOgPlace(req: IncomingMessage, res: ServerResponse, u
     await serveOgFamilyCard(req, res, 'place-gym', () => loadGymPlaceCard(slug, OG_FAMILY_FONT_FAMILY));
     return;
   }
-  await serveOgFamilyCard(req, res, 'place-board', () => loadBoardPlaceCard(slug, OG_FAMILY_FONT_FAMILY));
+  const angles = url.searchParams.getAll('angle');
+  if (angles.length > 1 || (angles.length === 1 && !/^-?\d{1,2}$/.test(angles[0]))) {
+    sendNotFound(req, res);
+    return;
+  }
+  await serveOgFamilyCard(req, res, 'place-board', () => loadBoardPlaceCard(slug, OG_FAMILY_FONT_FAMILY, angles[0]));
 }
 
 /**

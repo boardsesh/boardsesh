@@ -89,9 +89,7 @@ function makeRes(): MockRes {
     headers: {},
     writeHead(status, headers) {
       this.statusCode = status;
-      if (headers) {
-        Object.assign(this.headers, headers);
-      }
+      Object.assign(this.headers, headers);
     },
     end(body) {
       if (body !== undefined) {
@@ -110,11 +108,8 @@ function makeReq(headers: Record<string, string> = {}): IncomingMessage {
 
 async function requestPlace(query: string, headers: Record<string, string> = {}) {
   const res = makeRes();
-  await handleOgPlace(
-    makeReq(headers),
-    res as unknown as ServerResponse,
-    new URL(`http://localhost/og/place?${query}`),
-  );
+  const url = new URL(`http://localhost/og/place?${query}`);
+  await handleOgPlace(makeReq(headers), res as unknown as ServerResponse, url);
   return res;
 }
 
@@ -611,8 +606,10 @@ describe('gym card', () => {
 });
 
 describe('board gate', () => {
-  it('answers the one 404 for a missing board', async () => {
+  it('returns the same 404 for a missing board and an unsupported angle', async () => {
     expectRefused(await requestBoard('og-no-such-board'));
+    await createBoard('og-angle');
+    expectRefused(await requestPlace('kind=board&slug=og-angle&angle=-5'));
   });
 
   it('answers the one 404 for a private board', async () => {
@@ -672,6 +669,9 @@ describe('board card', () => {
     expect(text).toContain('Kilter 45°');
     expect(text).toContain('Backspace');
     expect(text).toContain('Golden, Colorado');
+    const alternate = await requestPlace('kind=board&slug=og-b-home&angle=0');
+    expect(alternate.statusCode).toBe(200);
+    expect(drawnText(renderedCard().content)).toContain('Kilter 0°');
   });
 
   it('draws no location for a hideLocation board', async () => {
