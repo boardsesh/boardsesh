@@ -1,3 +1,4 @@
+import { KilterApiError } from '../api/errors';
 import { eq } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardLayouts, boardProducts, boardLayoutAliases, type NewBoardLayoutAlias } from '@boardsesh/db/schema';
@@ -6,7 +7,7 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 const KILTER = 'kilter';
 
-function normalizeName(name: string): string {
+export function normalizeKilterProductName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }
 
@@ -60,7 +61,7 @@ export async function buildLayoutResolver(db: DrizzleDb): Promise<
   const layoutsByProductName = new Map<string, number[]>();
   for (const layout of layoutRows) {
     const productName = layout.productId != null ? (productNameById.get(layout.productId) ?? '') : '';
-    const key = normalizeName(productName);
+    const key = normalizeKilterProductName(productName);
     const list = layoutsByProductName.get(key) ?? [];
     list.push(layout.id);
     layoutsByProductName.set(key, list);
@@ -76,18 +77,22 @@ export async function buildLayoutResolver(db: DrizzleDb): Promise<
   const unmappedMap = new Map<string, string>();
 
   function resolve(productLayoutUuid: string, productName: string): number | null {
+    const candidates = layoutsByProductName.get(normalizeKilterProductName(productName)) ?? [];
     const cached = cache.get(productLayoutUuid);
+    const persistedId = persisted.get(productLayoutUuid);
+    const expected = cached ?? persistedId;
+    if (expected !== undefined && !candidates.includes(expected)) {
+      throw new KilterApiError('powersync', `Kilter product changed for layout ${productLayoutUuid}`);
+    }
     if (cached !== undefined) {
       return cached;
     }
 
-    const persistedId = persisted.get(productLayoutUuid);
     if (persistedId !== undefined) {
       cache.set(productLayoutUuid, persistedId);
       return persistedId;
     }
 
-    const candidates = layoutsByProductName.get(normalizeName(productName)) ?? [];
     if (candidates.length === 1) {
       const layoutId = candidates[0];
       cache.set(productLayoutUuid, layoutId);

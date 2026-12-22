@@ -263,7 +263,19 @@ describe('catalogue layout discovery', () => {
     expect(restMocks.fetchDeletedClimbUuids).not.toHaveBeenCalled();
   });
 
-  it('stops before deletion reconciliation if none of the stored layouts return listed climbs', async () => {
+  it('uses saved endpoints for a partial feed and leaves locations alone', async () => {
+    const { db } = createFakeDb(baseQueues());
+    const reference = referencePull();
+    reference.productLayouts.pop();
+    restMocks.fetchLayoutClimbs
+      .mockResolvedValueOnce([catalogClimb({ climbConcat: SOURCE_CONCAT })])
+      .mockResolvedValue([]);
+    await syncKilterCatalog({ db, tokenProvider: async () => 'token', reference });
+    expect(restMocks.fetchLayoutClimbs.mock.calls.map((call) => call[1])).toEqual(['27', '17']);
+    expect(locationMocks.syncKilterLocations).not.toHaveBeenCalled();
+  });
+
+  it.each(['live', 'stored'])('stops before cleanup if %s layouts return no listed climbs', async (source) => {
     const { db } = createFakeDb(baseQueues());
     restMocks.fetchLayoutClimbs.mockResolvedValue([]);
     restMocks.fetchDeletedClimbUuids.mockResolvedValue(['removed']);
@@ -271,9 +283,10 @@ describe('catalogue layout discovery', () => {
       syncKilterCatalog({
         db,
         tokenProvider: async () => 'token',
-        reference: { ...referencePull(), productLayouts: [] },
+        reference: source === 'live' ? referencePull() : { ...referencePull(), productLayouts: [] },
       }),
     ).rejects.toThrow(/no listed climbs/);
+    expect(locationMocks.syncKilterLocations).not.toHaveBeenCalled();
     expect(deletionMocks.reconcileDeletions).not.toHaveBeenCalled();
   });
 });

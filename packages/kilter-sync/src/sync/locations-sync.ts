@@ -1,5 +1,5 @@
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { kilterWallSources, userBoards } from '@boardsesh/db/schema';
 import {
   resolveKilterInstallConfig,
@@ -10,10 +10,12 @@ import {
   upsertPublicBoardLocations,
   upsertPublicBoardLocationsInBatches,
   boardUuidForSource,
+  collectValidLocationRecords,
   type LocationWriteBatchRunner,
 } from '@boardsesh/location-sync';
 import type { KilterReferencePull, KilterRefGym, KilterRefProductLayout, KilterRefWall } from './reference-pull';
-import type { LayoutResolver } from './layout-resolver';
+import { planWallCleanup, unlistWithdrawnWalls } from './wall-cleanup';
+import { normalizeKilterProductName, type LayoutResolver } from './layout-resolver';
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
@@ -130,7 +132,15 @@ export function buildKilterLocationRecords(
         continue;
       }
 
-      const layoutId = resolver.resolve(wall.productLayoutUuid, wall.productName);
+      const layout = layoutByUuid.get(wall.productLayoutUuid);
+      if (
+        !layout?.isListed ||
+        normalizeKilterProductName(layout.productName) !== normalizeKilterProductName(wall.productName)
+      ) {
+        skipped.push({ sourceKey, reason: 'missing or inconsistent listed product layout' });
+        continue;
+      }
+      const layoutId = resolver.resolve(wall.productLayoutUuid, layout.productName);
       if (layoutId == null) {
         skipped.push({ sourceKey, reason: `unmapped product layout ${wall.productLayoutUuid}` });
         continue;
@@ -139,7 +149,7 @@ export function buildKilterLocationRecords(
       const config = resolveKilterInstallConfig({
         layoutId,
         productLayoutUuid: wall.productLayoutUuid,
-        productLayoutEdges: productLayoutEdges(layoutByUuid.get(wall.productLayoutUuid)),
+        productLayoutEdges: productLayoutEdges(layout),
         accumulatedHoldSetValue: wall.accumulatedHoldSetValue,
         angle: wall.angle,
         isAngleAdjustable: wall.isAdjustable === true,
@@ -183,7 +193,7 @@ export type WallSourceMapping = {
 const WALL_SOURCE_BATCH = 1000;
 
 /**
- * Write this run's wall sources as listed and unlist every other one, in one
+ * List the incoming sources and retire confirmed withdrawals in the same
  * transaction. Rows that already hold the same values are left alone: the old
  * code unlisted all ~1.2k rows and re-upserted each one per run, so every row
  * got two new versions per pass although almost none changed. is_listed is in
@@ -191,8 +201,24 @@ const WALL_SOURCE_BATCH = 1000;
  * updated_at only moves on a real change; the one reader
  * (kilter-live-import.ts) filters on is_listed and never reads it.
  */
-export async function upsertKilterWallSources(db: DrizzleDb, mappings: WallSourceMapping[]): Promise<void> {
+export async function upsertKilterWallSources(
+  db: DrizzleDb,
+  mappings: WallSourceMapping[],
+  reference?: KilterReferencePull,
+  log?: (message: string) => void,
+): Promise<void> {
   await db.transaction(async (transaction) => {
+    const previous = reference?.locationSnapshot
+      ? await transaction
+          .select({
+            sourceKey: kilterWallSources.sourceKey,
+            gymUuid: kilterWallSources.gymUuid,
+            wallUuid: kilterWallSources.wallUuid,
+            productLayoutUuid: kilterWallSources.productLayoutUuid,
+          })
+          .from(kilterWallSources)
+          .where(eq(kilterWallSources.isListed, true))
+      : [];
     for (let start = 0; start < mappings.length; start += WALL_SOURCE_BATCH) {
       const chunk = mappings.slice(start, start + WALL_SOURCE_BATCH);
       await transaction
@@ -218,16 +244,15 @@ export async function upsertKilterWallSources(db: DrizzleDb, mappings: WallSourc
               excluded.wall_uuid, excluded.layout_id, excluded.size_id, excluded.set_ids, excluded.is_listed)`,
         });
     }
-    const listedKeys = mappings.map((mapping) => mapping.sourceKey);
-    await transaction
-      .update(kilterWallSources)
-      .set({ isListed: false, updatedAt: new Date() })
-      .where(
-        and(
-          eq(kilterWallSources.isListed, true),
-          sql`${kilterWallSources.sourceKey} <> ALL(${sql.param(listedKeys)}::text[])`,
-        ),
-      );
+    if (reference) {
+      const { candidates, skipped } = planWallCleanup(previous, mappings, reference);
+      if (skipped) {
+        log?.(`[kilter-locations] cleanup skipped: ${skipped}`);
+        return;
+      }
+      const hidden = await unlistWithdrawnWalls(transaction, candidates);
+      log?.(`[kilter-locations] unlisted ${hidden} of ${candidates.length} withdrawn walls`);
+    }
   });
 }
 
@@ -275,9 +300,7 @@ export async function syncKilterLocations(args: {
       });
   // Persist selectors from the reference snapshot, never reconstruct a wall
   // from layout/serial alone. Keep source rows so merge tombstones still resolve.
-  const validRecords = records.filter(
-    (record) => Number.isFinite(record.latitude) && Number.isFinite(record.longitude),
-  );
+  const { validRecords } = collectValidLocationRecords(records);
   const boardUuids = validRecords.map((record) => boardUuidForSource(record.sourceKey));
   const existingBoards = boardUuids.length
     ? await args.db.select({ uuid: userBoards.uuid }).from(userBoards).where(inArray(userBoards.uuid, boardUuids))
@@ -311,9 +334,9 @@ export async function syncKilterLocations(args: {
   }
   const mappings = [...mappingsByKey.values()];
   if (args.transaction) {
-    await args.transaction((transaction) => upsertKilterWallSources(transaction, mappings));
+    await args.transaction((transaction) => upsertKilterWallSources(transaction, mappings, args.reference, args.log));
   } else {
-    await upsertKilterWallSources(args.db, mappings);
+    await upsertKilterWallSources(args.db, mappings, args.reference, args.log);
   }
   // Merge the upsert-side skips (e.g. invalid coordinates) with the kilter-side
   // skips (unlisted / unmapped / unsupported) and dedupe — boardsSkipped tracks

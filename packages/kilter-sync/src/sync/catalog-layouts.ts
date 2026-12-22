@@ -4,9 +4,9 @@ import { pullKilterReference, type KilterReferencePull } from './reference-pull'
 
 /**
  * Both catalogue ingestion and weekly stats repair read the same per-layout
- * REST arrays. PowerSync stopped including product_layouts in December 2026.
- * Only a complete snapshot with that table absent may use previous mappings.
- * A present table remains authoritative, including its unlisted rows.
+ * REST arrays. An account-scoped snapshot may omit known layouts. Keep
+ * pulling those endpoints unless explicitly unlisted, and withhold the
+ * incomplete reference from location reconciliation.
  */
 export async function loadCatalogLayouts(args: {
   db: Parameters<typeof buildLayoutResolver>[0];
@@ -43,21 +43,26 @@ export async function loadCatalogLayouts(args: {
     byBoardLayout.set(layoutId, group);
   }
 
-  const missingLayouts = reference.productLayouts.length === 0;
-  if (missingLayouts) {
-    for (const [layoutUuid, layoutId] of resolver.persistedLayouts) {
-      include(layoutUuid, layoutId);
-    }
-    log(
-      `[kilter-catalog] no product_layouts in snapshot; using ${resolver.persistedLayouts.size} stored layout aliases`,
-    );
-  } else {
-    for (const layout of reference.productLayouts) {
-      if (layout.isListed) {
-        include(layout.productLayoutUuid, resolver.resolve(layout.productLayoutUuid, layout.productName));
-      }
+  const received = new Set<string>();
+  for (const layout of reference.productLayouts) {
+    received.add(layout.productLayoutUuid);
+    if (layout.isListed) {
+      include(layout.productLayoutUuid, resolver.resolve(layout.productLayoutUuid, layout.productName));
     }
   }
+  let restored = 0;
+  for (const [layoutUuid, layoutId] of resolver.persistedLayouts) {
+    if (!received.has(layoutUuid)) {
+      include(layoutUuid, layoutId);
+      restored++;
+    }
+  }
+  if (restored > 0) {
+    log(
+      `[kilter-catalog] incomplete product_layouts snapshot; using ${restored} stored layout aliases, skipping locations`,
+    );
+  }
+  const missingLayouts = received.size === 0 || restored > 0;
   if (byBoardLayout.size === 0 && (missingLayouts || !wanted)) {
     throw new KilterApiError('powersync', 'No mapped Kilter layouts available for catalog sync');
   }

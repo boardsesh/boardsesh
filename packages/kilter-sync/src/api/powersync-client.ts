@@ -24,7 +24,13 @@ import { KilterApiError, responseRetryAfterMs } from './errors';
  * pass null) and `parameters` (we pass {}).
  */
 
-export type KilterStream = 'global' | 'global_gyms' | 'global_climbs' | 'user_buckets' | 'circuit_buckets';
+export type KilterStream =
+  | 'global'
+  | 'global_gyms'
+  | 'accessible_layouts'
+  | 'global_climbs'
+  | 'user_buckets'
+  | 'circuit_buckets';
 
 export type PowerSyncOp = {
   op_id: string;
@@ -164,6 +170,46 @@ export type TokenExpiresInEnvelope = {
 
 export type StreamLine = CheckpointEnvelope | DataEnvelope | CheckpointCompleteEnvelope | TokenExpiresInEnvelope;
 
+function isRecord(input: unknown): input is Record<string, unknown> {
+  return typeof input === 'object' && input !== null && !Array.isArray(input);
+}
+
+// Dropping a damaged batch or row from a reference snapshot would turn a
+// decoding error into evidence that a previously listed wall disappeared.
+function validateReferenceLine(line: unknown): void {
+  const invalid = () => new KilterApiError('powersync', 'Invalid PowerSync reference snapshot');
+  if (!isRecord(line)) {
+    throw invalid();
+  }
+  if ('checkpoint_complete' in line && !isRecord(line.checkpoint_complete)) {
+    throw invalid();
+  }
+  if ('data' in line) {
+    if (!isRecord(line.data) || !Array.isArray(line.data.data)) {
+      throw invalid();
+    }
+    for (const operation of line.data.data) {
+      if (!isRecord(operation)) {
+        throw invalid();
+      }
+      // A MOVE carries no row, only a change to the bucket checksum.
+      if (operation.op === 'MOVE') {
+        continue;
+      }
+      if (
+        (operation.op !== 'PUT' && operation.op !== 'REMOVE') ||
+        typeof operation.object_type !== 'string' ||
+        !operation.object_type ||
+        typeof operation.object_id !== 'string' ||
+        !operation.object_id ||
+        (operation.op === 'PUT' && !isRecord(operation.data))
+      ) {
+        throw invalid();
+      }
+    }
+  }
+}
+
 /**
  * Open a PowerSync stream with the given subscriptions and consume every
  * row. The connection stays open until Kilter completes the snapshot —
@@ -181,6 +227,8 @@ export async function streamKilterPowerSync(args: {
   streams: KilterStream[];
   onOp: (op: PowerSyncOp) => void | Promise<void>;
   onCheckpoint?: (checkpoint: CheckpointEnvelope['checkpoint']) => void;
+  /** Observe reference delivery, including pagination and checkpoint changes. */
+  onReferenceLine?: (line: StreamLine) => void;
   /** A truncated reference snapshot is not evidence that a table was removed. */
   requireCheckpointComplete?: boolean;
   signal?: AbortSignal;
@@ -297,6 +345,11 @@ export async function streamKilterPowerSync(args: {
         // Skip un-parseable lines instead of aborting; they're rare and
         // usually an empty keepalive in well-formed PowerSync streams.
         continue;
+      }
+
+      if (args.requireCheckpointComplete) {
+        validateReferenceLine(parsed);
+        args.onReferenceLine?.(parsed);
       }
 
       if ('checkpoint' in parsed && parsed.checkpoint) {

@@ -108,6 +108,7 @@ describe('repairKilterCatalogStats', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockBuildLayoutResolver.mockResolvedValue({
+      persistedLayouts: new Map(),
       resolve: vi.fn(() => 1),
     });
     mockFetchLayoutClimbStats.mockImplementation((_token: string, layoutUuid: string) => {
@@ -141,15 +142,15 @@ describe('repairKilterCatalogStats', () => {
     expect(mockFetchLayoutClimbStats.mock.calls.map((call) => call[1])).toEqual(['layout-a', 'layout-b']);
   });
 
-  it('does not apply an empty repair from obsolete layout aliases', async () => {
-    mockBuildLayoutResolver.mockResolvedValueOnce({ persistedLayouts: new Map([['layout-a', 1]]) });
-    mockFetchLayoutClimbStats.mockResolvedValueOnce([]);
+  it.each(['live', 'stored'])('does not apply an empty repair from %s layouts', async (source) => {
+    mockBuildLayoutResolver.mockResolvedValueOnce({ persistedLayouts: new Map([['layout-a', 1]]), resolve: () => 1 });
+    mockFetchLayoutClimbStats.mockResolvedValue([]);
     const { db } = createDbShim({ selectResults: [[], []], executeResults: [] });
     await expect(
       repairKilterCatalogStats({
         db: db as never,
         tokenProvider: async () => 'token',
-        reference: { ...reference(), productLayouts: [] },
+        reference: source === 'live' ? reference() : { ...reference(), productLayouts: [] },
         apply: true,
       }),
     ).rejects.toThrow(/no mapped stats/);
@@ -299,6 +300,7 @@ describe('repairKilterCatalogStats', () => {
 
   it('does not let an existing mixed-case key authorize an absent casing variant', async () => {
     mockBuildLayoutResolver.mockResolvedValue({
+      persistedLayouts: new Map(),
       resolve: vi.fn((layoutUuid: string) => (layoutUuid === 'layout-a' ? 1 : 2)),
     });
     mockFetchLayoutClimbStats.mockImplementation((_token: string, layoutUuid: string) =>

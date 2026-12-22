@@ -1713,13 +1713,12 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   }
 
   args.signal?.throwIfAborted();
-  if (!reference && !args.layoutUuids && summary.climbsSeen === 0) {
-    throw new KilterApiError('powersync', 'Stored Kilter layouts returned no listed climbs');
+  if (!args.layoutUuids && summary.climbsSeen === 0) {
+    throw new KilterApiError('powersync', 'Kilter layouts returned no listed climbs');
   }
-  // Reroute pass: climbs Kilter tagged with the wrong layout, ingested onto the
-  // layout their holds actually place on. It runs after every group, so a climb
-  // seen under several Grips layouts is rerouted once, and before the backlog
-  // write below, so a successful reroute never leaves a skip row behind.
+  // Reroute mis-tagged climbs after all groups, so a climb seen under several
+  // layouts is rerouted once. Run before writing the backlog so successful
+  // reroutes leave no skip rows behind.
   const rerouteResult = await ingestRerouteCandidates({
     db: args.db,
     write,
@@ -1790,6 +1789,7 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
       if (mustStop(error, args.signal)) {
         throw error;
       }
+      args.onStepError?.(error);
       log(`[kilter-locations] failed: ${error instanceof Error ? error.message : String(error)}`);
     }
   }

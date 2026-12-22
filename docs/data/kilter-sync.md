@@ -72,7 +72,8 @@ PowerSync groups rows into named buckets. We subscribe with `include_defaults: f
 | Bucket                            | Object types it carries                                                                 |
 | --------------------------------- | --------------------------------------------------------------------------------------- |
 | `global`                          | `holds`, `hold_sets`, `difficulty_grades`, `grade_systems`, `placement_types`, `videos` |
-| `global_gyms`                     | `gyms`, `walls`, `products`, `product_layouts`                                          |
+| `global_gyms`                     | `gyms`, `products`                                                                       |
+| `accessible_layouts`              | `product_layouts`, `walls`, `hold_placements`                                             |
 | `global_climbs`                   | `climb_beta_links`, `hold_placements`, `mounting_holes`                                 |
 | `user_buckets[<sub>]`             | `users`, `walls` (homewall), `logs`, `climb_ratings`, `gym_users`, `user_analytics`     |
 | `circuit_buckets[<circuit_uuid>]` | `circuits`, `circuit_climbs`                                                            |
@@ -204,7 +205,7 @@ The Kilter server scopes the `user_buckets` and `circuit_buckets` streams by the
 
 Implemented in [`packages/kilter-sync/src/sync/catalog-sync.ts`](../../packages/kilter-sync/src/sync/catalog-sync.ts). The public climb catalog is **not** a PowerSync bucket — it's REST, paged by product layout. A cycle:
 
-1. **Reference pull** (`sync/reference-pull.ts`) over PowerSync `global` + `global_gyms`. When present, listed `product_layouts` determine which REST endpoints to fetch. In December 2026 the stream completed without layouts or walls. In that case both the catalog and weekly stats repair enumerate Kilter's saved `board_layout_aliases` instead. This keeps existing layouts current but cannot discover new ones. A fresh installation needs a layout mapping before this fallback can work.
+1. **Reference pull** (`sync/reference-pull.ts`) over PowerSync `global`, `global_gyms` and `accessible_layouts` with default subscriptions disabled. The last stream supplies layouts and walls as of December 2026. Both catalog and weekly stats repair read listed layouts and use saved `board_layout_aliases` for IDs absent from a completed snapshot. An explicit unlisting excludes that endpoint. A conflicting product, a truncated stream, a subscription error or an empty full refresh fails the run. Using any saved endpoints suppresses the catalog's location pass.
 2. **Layout resolve** (`sync/layout-resolver.ts`): each Grips `productLayoutUuid` (a small int-string like `"27"`) → the integer `board_layouts.id`, by product name. Grips ships finer layout granularity than the legacy catalog, so many Grips layouts collapse onto one `board_layouts` row (six "Kilter Board Original" variants → `layout_id=1`). Resolutions persist to `board_layout_aliases`. Products with multiple board layouts (Tycho) or unknown to board\_\* ("UP Board") resolve to null → skipped and reported.
 3. **Catalog REST pull**, grouped by resolved `board_layouts.id` so the existing catalog loads once per board layout: `GET /api/climbs/all/{productLayoutUuid}` (full per-layout array, no pagination) + `GET /api/climb-stat/all/{productLayoutUuid}`. `--layouts` scopes which layouts are *pulled*, but not the hole→placement preload the reroute resolver needs: every listed layout still resolves, so a scoped run also persists those layout aliases and reports unmapped layouts from outside the filter.
 4. **Parse + remap** (`sync/catalog-parse.ts`): Grips `climb_concat` is `h{holeId}p{code}[s{start}][e{end}]`; the legacy catalog stores `frames` as `p{placementId}r{code}`. `board_placements(layout_id, hole_id) → id` (unique per layout) bridges the two, so `climb_concat` is rewritten to the canonical Aurora frames format and routed through the existing `convertLitUpHoldsStringToMap`. This guarantees byte-identical `board_climb_holds` / `hold_fingerprint` to the legacy data (verified 366/366 in Phase 0).
@@ -222,7 +223,7 @@ The endpoint paths read off the APK were partly wrong; verified live against a r
 | Stats     | `GET /api/climb-stat/all/{productLayoutUuid}` | `{climbUuid, angle, ascentCount, currentDifficultyId, difficultyAverage, qualityAverage, faUsername, faAt}`                           |
 | Deletions | `GET /api/climbs/delteduuids`                 | `string[]` (mixed casing)                                                                                                             |
 | Verified  | `GET /api/climbs/curated`                     | `{ climbs, climbStats }`, no paging. `climbStats` is per (climb, angle); see [Verified climbs](#verified-climbs). Checked 2026-11-09.  |
-| Reference | PowerSync `global` / `global_gyms`            | `product_layouts` carries `product_layout_uuid` + `product_name` + edges                                                              |
+| Reference | PowerSync `accessible_layouts`                | `product_layouts` carries `product_layout_uuid` + `product_name` + edges                                                              |
 
 Wire JSON is **camelCase**. Across 19 listed layouts the catalog is ~424k climbs (all distinct; each climb has exactly one layout); ~80% already exist in `board_climbs` by UUID (case-insensitive).
 
@@ -441,7 +442,7 @@ A newly-inserted canonical notifies followers of its setter only when the upstre
 
 ## Public board locations
 
-Kilter public locations come from the same PowerSync reference pull as the catalog. When `global_gyms` supplies `gyms`, `walls`, `products`, and `product_layouts`, `syncKilterLocations` maps each wall to a Boardsesh layout/size/set config and delegates the `gyms` / `user_boards` upsert to `@boardsesh/location-sync`. The catalog skips this pass while layout edges are unavailable. Existing locations stay intact.
+Kilter public locations come from the same PowerSync reference pull as the catalog. When the gym and layout streams supply `gyms`, `walls`, `products`, and `product_layouts`, `syncKilterLocations` maps each wall to a Boardsesh layout/size/set config and delegates the `gyms` / `user_boards` upsert to `@boardsesh/location-sync`. The catalog skips this pass while layout edges are unavailable. Existing locations stay intact.
 
 The location writer creates deterministic system-owned public rows:
 
@@ -449,7 +450,15 @@ The location writer creates deterministic system-owned public rows:
 - one public, unowned `user_boards` row per upstream wall
 - stable UUIDs and slugs derived from the upstream source key
 
-It never deletes rows that disappear upstream. Rows with missing layout mappings, unsupported product/size data, or invalid coordinates are reported as skipped.
+### Withdrawn walls
+
+The scheduled and standalone location paths apply the same checks before hiding a board.
+
+1. Require one complete PowerSync checkpoint with all three subscriptions, no stream errors and finished delivery for every nonempty bucket. Check all previously represented wall layouts are listed. At least 95% of previously listed source keys (gym UUID plus wall UUID) must still map to valid boards. A similar total row count alone cannot establish coverage.
+2. Accept an explicit gym or wall removal or unlisting. Infer a missing wall only when its gym remains listed and another wall there mapped successfully. Keep listed walls that failed to map, including those whose gym is missing without a removal event.
+3. Lock and verify the exact system-owned board, gym and alias. Skip busy, detached, merged, private or curated rows. A pending or approved claim, an admin or editor, or a human-owned or edited board protects the gym. Older moderator edits can predate the freeze marker (migration 0186). Human-supplied fields such as a website, hours or branding also block cleanup. Older changes limited to provider fields like name or address can leave no detectable marker.
+
+Eligible withdrawals set `user_boards.is_unlisted` and clear `kilter_wall_sources.is_listed` in the same transaction. The gym stays listed. Links, history and source rows survive. A returning wall follows the normal board and source upserts. Look for `[kilter-locations] cleanup skipped` or the counts of unlisted and withdrawn walls in worker logs.
 
 A human edit or deletion freezes that row by setting `sync_frozen_at`, so later source pulls cannot overwrite it. A global admin can release the freeze from `/admin/location-sync`; the action clears only the marker, requires a recorded reason, and writes `location_sync_unfreeze_audit`. It does not launch a sync. The next successful catalog/location pull may refresh or resurrect the row, while the separate gym-owner/approved-claim guard still prevents an upstream takeover of an owner-curated gym.
 

@@ -12,8 +12,8 @@ function resolver(): LayoutResolver {
 }
 
 describe('buildKilterLocationRecords', () => {
-  it('maps Kilter gyms and walls into public board location records', () => {
-    const reference: KilterReferencePull = {
+  function sampleReference(): KilterReferencePull {
+    return {
       products: [],
       holds: [],
       difficultyGrades: [],
@@ -66,8 +66,28 @@ describe('buildKilterLocationRecords', () => {
         },
       ],
     };
+  }
 
-    const { records, skipped } = buildKilterLocationRecords(reference, resolver());
+  it('skips stale product names before resolving and still maps the valid sibling', () => {
+    const reference = sampleReference();
+    const valid = reference.walls[0];
+    reference.walls = [
+      { ...valid, wallUuid: 'stale', productName: 'Kilter Board Homewall' },
+      { ...valid, productName: '  kilter  board original ' },
+    ];
+    const { records, skipped } = buildKilterLocationRecords(reference, {
+      ...resolver(),
+      resolve: (_uuid, name) => {
+        expect(name).toBe('Kilter Board Original');
+        return 1;
+      },
+    });
+    expect(records.map((row) => row.sourceKey)).toEqual(['kilter:gym-uuid:wall-uuid']);
+    expect(skipped.map((row) => row.sourceKey)).toEqual(['kilter:gym-uuid:stale']);
+  });
+
+  it('maps Kilter gyms and walls into public board location records', () => {
+    const { records, skipped } = buildKilterLocationRecords(sampleReference(), resolver());
 
     expect(skipped).toEqual([]);
     expect(records).toHaveLength(1);
@@ -186,6 +206,8 @@ describe('buildKilterLocationRecords', () => {
 
     const { records, skipped } = buildKilterLocationRecords(reference, resolver());
     expect(records).toEqual([]);
-    expect(skipped).toEqual([{ sourceKey: 'kilter:gym-uuid:wall-uuid', reason: 'unmapped product layout 99' }]);
+    expect(skipped).toEqual([
+      { sourceKey: 'kilter:gym-uuid:wall-uuid', reason: 'missing or inconsistent listed product layout' },
+    ]);
   });
 });
