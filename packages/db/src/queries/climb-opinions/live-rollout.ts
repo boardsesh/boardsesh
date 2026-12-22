@@ -10,6 +10,7 @@ import {
 } from '../climb-opinion-rollout';
 import { rebuildOpinionStats } from '../climb-stats/opinion-rebuild';
 import { backfillClimbOpinions } from './backfill';
+import { createLiveOpinionPace } from './live-pace';
 
 export type OpinionStage = 'hold' | 'backfill' | 'rebuild' | 'rollback';
 
@@ -48,7 +49,7 @@ export async function runOpinionStage(db: JobDatabase, stage: OpinionStage, log:
       throw new RolloutError('Backfill requires write mode.');
     }
     await sealOpinionHistory(db);
-    const options = { apply: true, pauseMs: 100 };
+    const options = { apply: true, livePace: createLiveOpinionPace(log) };
     if (marker?.metadata?.historyLoaded !== true) {
       log('History cutoff sealed. Applying history.');
       const throughUser = marker?.metadata?.throughUser;
@@ -56,9 +57,11 @@ export async function runOpinionStage(db: JobDatabase, stage: OpinionStage, log:
         ...options,
         afterUserId: typeof throughUser === 'string' ? throughUser : undefined,
       });
+      options.livePace.check();
     }
     log('Replaying history from the beginning.');
     const replay = await backfillClimbOpinions(db, options);
+    options.livePace.check();
     if (replay.changes || replay.restoredMoonAttempts) {
       throw new RolloutError('Replay made additional repairs. Check sync and repeat backfill before enabling reads.');
     }
@@ -86,6 +89,6 @@ export async function runOpinionStage(db: JobDatabase, stage: OpinionStage, log:
   if (process.env.BOARDSESH_CLIMB_OPINIONS !== (stage === 'rebuild' ? 'read' : 'write')) {
     throw new RolloutError('Stats mode does not match the selected stage.');
   }
-  await rebuildOpinionStats(db, true);
+  await rebuildOpinionStats(db, true, { livePace: createLiveOpinionPace(log) });
   log('Stats rebuild complete. Check personal and public reads.');
 }
