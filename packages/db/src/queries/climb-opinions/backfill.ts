@@ -46,9 +46,15 @@ export type BackfillOptions = {
 function historyAlias(board: SQL, climb: SQL): SQL {
   const target = climbAliasTarget(sql`direct.board_type`, sql`direct.alias_uuid`, sql`direct.canonical_uuid`);
   return sql`
-    LEFT JOIN board_climb_aliases direct ON direct.board_type = ${board} AND direct.alias_uuid = ${climb}
-    JOIN LATERAL (SELECT CASE WHEN direct.alias_uuid IS NULL THEN ${climb} ELSE ${target} END AS canonical_uuid) a
-      ON direct.alias_uuid IS NULL OR a.canonical_uuid IS NOT NULL`;
+    -- Each key is unique. LIMIT prevents a hash join scanning the entire
+    -- alias catalogue for one logbook. Resolve any chain just once per row.
+    LEFT JOIN LATERAL (
+      SELECT board_type, alias_uuid, canonical_uuid FROM board_climb_aliases
+      WHERE board_type = ${board} AND alias_uuid = ${climb} LIMIT 1
+    ) direct ON true
+    JOIN LATERAL (
+      SELECT CASE WHEN direct.alias_uuid IS NULL THEN ${climb} ELSE ${target} END AS canonical_uuid LIMIT 1
+    ) a ON direct.alias_uuid IS NULL OR a.canonical_uuid IS NOT NULL`;
 }
 
 // Rank each field independently. An attempt, send and flash are equally
@@ -72,8 +78,9 @@ function candidates(userIds: SQL): SQL {
     -- An inferred-session or note edit advances updated_at even though no vote
     -- changed. Only filter such rows once this account was actually processed.
     rated_ticks AS (
-      SELECT t.*, (c.loaded OR t.user_id <= c.through_user) IS TRUE AS processed,
-        t.updated_at > c.date AS touched_after_cutoff
+      SELECT t.user_id, t.uuid, t.board_type, t.climb_uuid, t.angle, t.quality, t.difficulty, t.status,
+        t.board_id, t.origin, t.climbed_at, t.kilter_id, t.kilter_synced_at,
+        (c.loaded OR t.user_id <= c.through_user) IS TRUE AS processed, t.updated_at > c.date AS touched_after_cutoff
       FROM boardsesh_ticks AS t CROSS JOIN cutoff c
       -- New native writes and moves already applied only explicitly edited
       -- fields. Their tick copies may contain stale prefills during handover.
@@ -116,9 +123,12 @@ function candidates(userIds: SQL): SQL {
               ELSE t.climbed_at END) AT TIME ZONE 'UTC' AS decided_at, t.uuid, NULL::text AS provider_id
       FROM eligible_ticks AS t
       ${historyAlias(sql`t.board_type`, sql`t.climb_uuid`)}
-      LEFT JOIN board_climb_ratings AS r
-        ON r.user_id = t.user_id AND r.board_type = t.board_type
-        AND r.climb_uuid = a.canonical_uuid AND r.angle = t.angle
+      -- Keep this unique lookup local to each tick, even for a large account.
+      LEFT JOIN LATERAL (
+        SELECT difficulty_grade_id, kilter_source_checked FROM board_climb_ratings
+        WHERE user_id = t.user_id AND board_type = t.board_type
+          AND climb_uuid = a.canonical_uuid AND angle = t.angle LIMIT 1
+      ) r ON true
     ),
     legacy_moon AS (
       SELECT id, user_id, board_climb_ratings.board_type, a.canonical_uuid AS climb_uuid,
@@ -221,7 +231,10 @@ function candidates(userIds: SQL): SQL {
         CASE WHEN difficulty_updated_at IS NULL THEN difficulty_grade_id END,
         NULL, NULL, 'kilter_pull', created_at AT TIME ZONE 'UTC', kilter_id, kilter_id, NULL
       FROM board_climb_ratings
-      LEFT JOIN board_climb_aliases AS a ON a.board_type = board_climb_ratings.board_type AND a.alias_uuid = climb_uuid
+      LEFT JOIN LATERAL (
+        SELECT canonical_uuid FROM board_climb_aliases
+        WHERE board_type = board_climb_ratings.board_type AND alias_uuid = board_climb_ratings.climb_uuid LIMIT 1
+      ) a ON true
       WHERE user_id IN (${userIds}) AND ${hasLegacySourceTime}
         AND created_at <= (SELECT date FROM cutoff)
     ),
@@ -268,7 +281,8 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
   // can therefore win without erasing the stars attached to the old attempt.
   const restored = apply
     ? sql`UPDATE boardsesh_ticks t SET quality = m.rating, updated_at = clock_timestamp() AT TIME ZONE 'UTC'
-        FROM missing_attempt_stars m WHERE t.id = m.tick_id AND t.quality IS NULL RETURNING 1`
+        FROM missing_attempt_stars m WHERE t.id = m.tick_id AND t.quality IS NULL
+          AND t.user_id IN (${userIds}) AND t.board_type = 'moonboard' RETURNING 1`
     : sql`SELECT 1 FROM missing_attempt_stars`;
   const changed = apply
     ? sql`INSERT INTO board_climb_ratings (
@@ -291,7 +305,11 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
         CASE WHEN ${set.ratingUpdatedAt} IS NOT NULL THEN ${set.rating} END AS next_stars,
         CASE WHEN ${set.difficultyUpdatedAt} IS NOT NULL THEN ${set.difficulty} END AS next_grade
       FROM candidates AS excluded
-      LEFT JOIN board_climb_ratings USING (user_id, board_type, climb_uuid, angle)
+      LEFT JOIN LATERAL (
+        SELECT * FROM board_climb_ratings
+        WHERE user_id = excluded.user_id AND board_type = excluded.board_type
+          AND climb_uuid = excluded.climb_uuid AND angle = excluded.angle LIMIT 1
+      ) AS board_climb_ratings ON true
     ),
     restored AS (${restored}),
     changes AS (${changed})
