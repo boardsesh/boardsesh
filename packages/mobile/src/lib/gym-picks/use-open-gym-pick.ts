@@ -25,7 +25,7 @@ export type OpenableGymPick = {
 export type UseOpenGymPickOptions = {
   surface: GymPickSurface;
   /** The stack the calling screen stands in (`useGymRouteStack`). */
-  stack: 'root' | 'boards';
+  stack: 'root' | 'boards' | 'gym-map';
 };
 
 /** Returns `open(pick, position)`, where `position` is the card's 0-based place as drawn. */

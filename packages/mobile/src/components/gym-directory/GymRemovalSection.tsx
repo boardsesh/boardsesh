@@ -60,10 +60,12 @@ export function GymRemovalSection({ gym }: { gym: Gym }) {
       await deleteGym.mutateAsync(gym.uuid);
       showToast(t('gymDelete.deleted', { gym: gym.name }), 'success');
       // The gym page under this screen is gone too. In the board picker's stack,
-      // land on the picker; anywhere else, close the stack back to the tabs
-      // rather than open a picker the climber never asked for.
+      // land on the picker, and in the gym map's on the map; anywhere else, close
+      // the stack back to the tabs rather than open a picker the climber never asked for.
       if (stack === 'boards') {
         router.dismissTo('/boards');
+      } else if (stack === 'gym-map') {
+        router.dismissTo('/gym-map');
       } else {
         router.dismissAll();
       }

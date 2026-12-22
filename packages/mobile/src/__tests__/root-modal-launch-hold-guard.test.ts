@@ -103,6 +103,7 @@ describe('root modal routes and the launch update gate', () => {
       'account',
       'boards',
       'create-climb',
+      'gym-map',
       'import-logbook',
       'join/[sessionId]',
       'logbook-arrival',

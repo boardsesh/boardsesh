@@ -83,7 +83,10 @@ const MAP_LOAD_TIMEOUT_MS = 15_000;
  * the whole gym screen down with a red box. Reports the loss via `onUnavailable`
  * so the screen can lay out as a list-only surface.
  */
-class MapErrorBoundary extends Component<{ children: ReactNode; onUnavailable?: () => void }, { failed: boolean }> {
+export class MapErrorBoundary extends Component<
+  { children: ReactNode; onUnavailable?: () => void },
+  { failed: boolean }
+> {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };

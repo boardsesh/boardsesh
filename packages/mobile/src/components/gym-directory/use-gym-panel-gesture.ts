@@ -43,6 +43,20 @@ function clampWorklet(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+/**
+ * Fixed heights for a panel that isn't sized from its header: the full-screen
+ * gym map (#8961, pick A1) peeks a set height, halves the screen, and at full
+ * stops just under its top controls.
+ */
+export type GymPanelGeometry = {
+  /** How much of the panel shows at Low, from the box's bottom edge. */
+  lowVisible: number;
+  /** The share of the box the panel takes at Medium. */
+  mediumFraction: number;
+  /** The gap between the safe area's top and the panel at High. */
+  highGapBelowSafeTop: number;
+};
+
 type UseGymPanelGestureOptions = {
   /** When the native map can't render, the Low ("reveal the map") detent is dropped
    *  from the snap set and the panel opens High — a peek over a dead map is worse. */
@@ -54,6 +68,8 @@ type UseGymPanelGestureOptions = {
    * that height changes.
    */
   availableHeight?: number;
+  /** Fixed heights; unset, the panel sizes from its header and the window (today's /gyms). */
+  geometry?: GymPanelGeometry;
 };
 
 type UseGymPanelGestureReturn = {
@@ -83,6 +99,7 @@ type UseGymPanelGestureReturn = {
 export function useGymPanelGesture({
   mapAvailable,
   availableHeight,
+  geometry,
 }: UseGymPanelGestureOptions): UseGymPanelGestureReturn {
   const { height: screenHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -93,11 +110,11 @@ export function useGymPanelGesture({
   // Detent positions as the panel's top-edge Y (px from the box's top). Lower Y =
   // taller panel. The panel View is `panelHeight` tall and translated DOWN from the
   // High position, so translateY == one of these top-Y values.
-  const highTopY = boxHeight * (1 - PANEL_HIGH_FRACTION);
-  const mediumTopY = boxHeight * (1 - MEDIUM_FRACTION);
-  const lowVisible = headerHeight + insets.bottom + spacing[2];
+  const highTopY = geometry ? insets.top + geometry.highGapBelowSafeTop : boxHeight * (1 - PANEL_HIGH_FRACTION);
+  const mediumTopY = boxHeight * (1 - (geometry?.mediumFraction ?? MEDIUM_FRACTION));
+  const lowVisible = geometry ? geometry.lowVisible : headerHeight + insets.bottom + spacing[2];
   const lowTopY = boxHeight - lowVisible;
-  const panelHeight = gymPanelHeight(boxHeight);
+  const panelHeight = geometry ? boxHeight - highTopY : gymPanelHeight(boxHeight);
 
   const defaultDetent: GymPanelDetent = mapAvailable ? 'medium' : 'high';
   const defaultTopY = mapAvailable ? mediumTopY : highTopY;

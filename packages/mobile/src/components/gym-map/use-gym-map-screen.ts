@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { gymFinderGymPicked, gymFinderLocateTapped } from '@boardsesh/analytics';
+import {
+  clusterExpansion,
+  deriveGymRowModel,
+  isHiddenHomeWall,
+  MAX_LISTED_IN_VIEW,
+  resolveFinderState,
+  sortByDistance,
+  type FinderGym,
+  type FinderStateInput,
+  type GymModelContext,
+  type LatLng,
+} from '@boardsesh/gym-finder';
+import { track } from '../../lib/analytics';
+import { BACKEND_URL } from '../../lib/env';
+import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
+import { useDeviceLocation, type DeviceLocation } from '../../lib/use-device-location';
+import { selectEffectiveOffline, useConnectivityField } from '../../lib/connectivity/use-connectivity';
+import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
+import { finderGymsFromSearch } from '../../lib/gym-map/fallback-gyms';
+import { gymsForList, mapMarkers, markersCoarsened } from '../../lib/gym-map/map-viewport';
+import { slugFromMarkerId } from '../../lib/gym-map/map-pins';
+import { prefetchGymCard } from '../../lib/gym-map/use-gym-place-card';
+import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
+import { useGymSnapshot, type GymSnapshotState } from '../../lib/gym-map/use-gym-snapshot';
+import { useGymFinderPicks, type GymFinderRoute } from '../gym-directory/use-gym-finder-picks';
+import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
+import type { GymMapPanelHandle } from './GymMapPanel';
+import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
+
+const SURFACE = 'gyms_map';
+const NO_FILTER = {};
+
+function finderPermission(location: DeviceLocation): FinderStateInput['permission'] {
+  if (location.status === 'unavailable' || !location.permissionChecked) {
+    return 'unavailable';
+  }
+  if (location.permission === 'granted') {
+    return 'granted';
+  }
+  return location.permission === 'blocked' ? 'denied' : 'undetermined';
+}
+
+function snapshotStatusOf(
+  state: GymSnapshotState,
+  fallback: { hasData: boolean; failed: boolean },
+): FinderStateInput['snapshotStatus'] {
+  if (state.snapshot) {
+    return state.refreshFailed ? 'error' : 'ready';
+  }
+  if (state.status !== 'failed') {
+    return 'loading';
+  }
+  if (fallback.hasData) {
+    return 'fallback';
+  }
+  return fallback.failed ? 'error' : 'loading';
+}
+
+/**
+ * Everything the full-screen gym map shows (epic #8961): gyms from the cached
+ * snapshot (or the capped `searchGyms` read when it can't be had), the list
+ * and pins for the settled view, the selected gym, and the state line. Pans
+ * cost no queries.
+ */
+export function useGymMapScreen() {
+  const route = useLocalSearchParams<GymFinderRoute>();
+  const picks = useGymFinderPicks(route);
+  const copy = useGymFinderCopy();
+  const queryClient = useQueryClient();
+  const snapshotState = useGymSnapshot();
+  const location = useDeviceLocation({ retryAfterDenial: true, rereadWhenActive: true });
+  const online = !useConnectivityField(selectEffectiveOffline);
+  const panelRef = useRef<GymMapPanelHandle>(null);
+  const [detent, setDetent] = useState<GymPanelDetent>('medium');
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [placeOrigin, setPlaceOrigin] = useState<LatLng | null>(null);
+  const [mapAvailable, setMapAvailable] = useState(true);
+
+  const { coords, requestIfAllowed } = location;
+  useEffect(() => {
+    void requestIfAllowed();
+  }, [requestIfAllowed]);
+  const deviceOrigin = useMemo(() => (coords ? { lat: coords.latitude, lng: coords.longitude } : null), [coords]);
+  const { snapshot } = snapshotState;
+  const camera = useGymMapCamera({ snapshot, deviceOrigin, detent });
+  const { viewport, flyTo } = camera;
+
+  // The fallback reads 50 gyms around the view's centre, only once the snapshot has failed.
+  const fallbackCenter = snapshotState.status === 'failed' ? viewport.center : null;
+  const fallbackCoords = useMemo(
+    () => (fallbackCenter ? { latitude: fallbackCenter.lat, longitude: fallbackCenter.lng } : null),
+    [fallbackCenter],
+  );
+  const fallbackQuery = useGymFinderGyms(fallbackCoords, NO_FILTER);
+  const fallbackData = fallbackQuery.data;
+  const fallbackGyms = useMemo(() => finderGymsFromSearch(fallbackData?.gyms ?? []), [fallbackData]);
+  const gyms = snapshot?.gyms ?? fallbackGyms;
+  const bySlug = useMemo(
+    () => snapshot?.bySlug ?? new Map(fallbackGyms.map((gym) => [gym.slug, gym])),
+    [snapshot, fallbackGyms],
+  );
+
+  const origin = deviceOrigin ?? placeOrigin;
+  const units = useMemo(deviceDistanceUnits, []);
+  const context = useMemo<GymModelContext>(
+    () => ({ origin, units, locale: copy.locale, backendOrigin: BACKEND_URL }),
+    [origin, units, copy.locale],
+  );
+
+  const listed = useMemo(() => gymsForList(gyms, viewport, origin), [gyms, viewport, origin]);
+  const coarsenedRef = useRef(false);
+  const markers = useMemo(() => {
+    const next = mapMarkers(gyms, viewport, { selectedSlug, coarsened: coarsenedRef.current });
+    coarsenedRef.current = markersCoarsened(next, viewport.zoom);
+    return next;
+  }, [gyms, viewport, selectedSlug]);
+
+  const nearest = useMemo(() => {
+    if (listed.length > 0 || gyms.length === 0) {
+      return null;
+    }
+    const from = origin ?? viewport.center;
+    const [closest] = sortByDistance(
+      gyms.filter((gym) => !isHiddenHomeWall(gym)),
+      from,
+    );
+    return closest ? closest.gym : null;
+  }, [listed.length, gyms, origin, viewport.center]);
+
+  const state = resolveFinderState({
+    snapshotStatus: snapshotStatusOf(snapshotState, {
+      hasData: fallbackData !== undefined,
+      failed: fallbackQuery.isError,
+    }),
+    online,
+    cachedAt: snapshot?.generatedAt ?? null,
+    permission: finderPermission(location),
+    zoom: viewport.zoom,
+    inView: listed.length,
+    matched: listed.length,
+    query: '',
+    placesStatus: 'idle',
+    nearest: nearest
+      ? {
+          name: nearest.name,
+          distance: deriveGymRowModel(nearest, { ...context, origin: origin ?? viewport.center }).distance,
+        }
+      : null,
+    fallbackTotal: fallbackData?.totalCount,
+    locale: copy.locale,
+  });
+  const listsRows = state.key === 'area' || state.key === 'truncated';
+  const rows = useMemo(
+    () => (listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : []),
+    [listsRows, listed, context],
+  );
+
+  const select = useCallback(
+    (gym: FinderGym, section: 'list' | 'map_pin') => {
+      const event = gymFinderGymPicked({ surface: SURFACE, section });
+      track(event.name, event.properties);
+      setSelectedSlug(gym.slug);
+      panelRef.current?.ensureVisible();
+      flyTo(gym, Math.max(viewport.zoom, NEAR_ZOOM));
+    },
+    [flyTo, viewport.zoom],
+  );
+  const onPressRow = useCallback(
+    (slug: string) => {
+      const gym = bySlug.get(slug);
+      if (gym) {
+        select(gym, 'list');
+      }
+    },
+    [bySlug, select],
+  );
+  const onPressInRow = useCallback((slug: string) => prefetchGymCard(queryClient, slug), [queryClient]);
+  const onPinPress = useCallback(
+    (id: string) => {
+      const slug = slugFromMarkerId(id);
+      const gym = slug ? bySlug.get(slug) : undefined;
+      if (gym) {
+        prefetchGymCard(queryClient, gym.slug);
+        select(gym, 'map_pin');
+        return;
+      }
+      const cluster = markers.find((marker) => marker.id === id);
+      if (cluster?.kind !== 'cluster') {
+        return;
+      }
+      const expansion = clusterExpansion(cluster, {
+        zoom: viewport.zoom,
+        viewport: camera.mapSize,
+        insets: camera.insetsForTarget,
+      });
+      if (expansion.kind === 'zoom') {
+        flyTo(expansion.camera.center, expansion.camera.zoom);
+      } else {
+        // They share one spot: the list shows them.
+        setSelectedSlug(null);
+        panelRef.current?.ensureVisible();
+      }
+    },
+    [bySlug, markers, queryClient, select, viewport.zoom, camera.mapSize, camera.insetsForTarget, flyTo],
+  );
+  const closeCard = useCallback(() => setSelectedSlug(null), []);
+
+  // ⌖: fly to you; ask first when we may; when location is off the prompt in the list says how to turn it on.
+  const pendingLocate = useRef(false);
+  const onLocate = useCallback(() => {
+    const event = gymFinderLocateTapped(SURFACE);
+    track(event.name, event.properties);
+    if (deviceOrigin) {
+      flyTo(deviceOrigin, Math.max(viewport.zoom, NEAR_ZOOM));
+      return;
+    }
+    setSelectedSlug(null);
+    panelRef.current?.ensureVisible();
+    if (location.permission !== 'blocked') {
+      pendingLocate.current = true;
+      void location.request();
+    }
+  }, [deviceOrigin, flyTo, viewport.zoom, location]);
+  useEffect(() => {
+    if (pendingLocate.current && deviceOrigin) {
+      pendingLocate.current = false;
+      flyTo(deviceOrigin, NEAR_ZOOM);
+    }
+  }, [deviceOrigin, flyTo]);
+
+  const goToNearest = useCallback(() => {
+    if (nearest) {
+      flyTo(nearest, NEAR_ZOOM);
+    }
+  }, [nearest, flyTo]);
+
+  const flyToPlace = useCallback(
+    (place: LatLng) => {
+      setPlaceOrigin(place);
+      setSelectedSlug(null);
+      flyTo(place, NEAR_ZOOM);
+    },
+    [flyTo],
+  );
+
+  return {
+    picks,
+    copy,
+    camera,
+    panelRef,
+    setDetent,
+    location,
+    snapshotState,
+    state,
+    rows,
+    markers,
+    selectedGym: selectedSlug ? (bySlug.get(selectedSlug) ?? null) : null,
+    selectedSlug,
+    context,
+    gymsForSearch: gyms,
+    searchOrigin: origin ?? viewport.center,
+    mapAvailable,
+    onMapUnavailable: useCallback(() => setMapAvailable(false), []),
+    onPressRow,
+    onPressInRow,
+    onPinPress,
+    closeCard,
+    onLocate,
+    goToNearest,
+    flyToPlace,
+    selectGym: select,
+    clearPlace: useCallback(() => setPlaceOrigin(null), []),
+    retry: snapshotState.status === 'failed' ? () => void fallbackQuery.refetch() : snapshotState.retry,
+  };
+}
+
+export type GymMapScreenModel = ReturnType<typeof useGymMapScreen>;

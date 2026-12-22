@@ -1,0 +1,179 @@
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
+import { GYM_FINDER_COPY, copy as copyRef, type GymRowModel } from '@boardsesh/gym-finder';
+import { useTheme } from '../../providers/theme-provider';
+import { borderRadius, shadows, spacing } from '../../theme/tokens';
+import { useGymPanelGesture } from '../gym-directory/use-gym-panel-gesture';
+import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
+import { GymMapRow } from './GymMapRow';
+import { detentAfterAdjust, GYM_MAP_PANEL_GEOMETRY, nextDetentOnTap, type GymPanelDetent } from './gym-map-panel-steps';
+
+const DETENT_COPY = {
+  low: GYM_FINDER_COPY.map.panelLow,
+  medium: GYM_FINDER_COPY.map.panelHalf,
+  high: GYM_FINDER_COPY.map.panelFull,
+} as const;
+
+const HANDLE_ACTIONS = [{ name: 'increment' }, { name: 'decrement' }, { name: 'activate' }] as const;
+
+const keyExtractor = (row: GymRowModel) => row.key;
+
+export type GymMapPanelHandle = {
+  snapTo: (detent: GymPanelDetent) => void;
+  /** Peek → half, never down (a pin tap). */
+  ensureVisible: () => void;
+};
+
+export type GymMapPanelProps = {
+  copy: GymFinderCopy;
+  /** The search field: visible at every height. */
+  header: ReactNode;
+  /** The state line and location prompt above the rows. */
+  listHeader: ReactNode;
+  rows: readonly GymRowModel[];
+  onPressRow: (slug: string) => void;
+  onPressInRow: (slug: string) => void;
+  /** The place card replaces the rows while a gym is selected. */
+  card: ReactNode;
+  onDetentChange?: (detent: GymPanelDetent) => void;
+};
+
+/**
+ * The map's one panel (pick A1). Drag the handle or header between three
+ * heights, or tap the handle to step them. Map pans and zooms never move it.
+ */
+export const GymMapPanel = memo(
+  forwardRef<GymMapPanelHandle, GymMapPanelProps>(function GymMapPanel(
+    { copy, header, listHeader, rows, onPressRow, onPressInRow, card, onDetentChange },
+    ref,
+  ) {
+    const theme = useTheme();
+    const { systemColors } = theme;
+    const panel = useGymPanelGesture({ mapAvailable: true, geometry: GYM_MAP_PANEL_GEOMETRY });
+    const { snapTo, ensureVisible, settledDetent } = panel;
+    useImperativeHandle(ref, () => ({ snapTo, ensureVisible }), [snapTo, ensureVisible]);
+    // The camera aims above the panel, so the screen hears where it settled.
+    useEffect(() => onDetentChange?.(settledDetent), [onDetentChange, settledDetent]);
+
+    const onHandlePress = useCallback(() => snapTo(nextDetentOnTap(settledDetent)), [snapTo, settledDetent]);
+    const onHandleAction = useCallback(
+      (event: AccessibilityActionEvent) => {
+        const action = event.nativeEvent.actionName;
+        if (action === 'increment' || action === 'decrement') {
+          snapTo(detentAfterAdjust(settledDetent, action));
+        } else if (action === 'activate') {
+          snapTo(nextDetentOnTap(settledDetent));
+        }
+      },
+      [snapTo, settledDetent],
+    );
+    const renderItem = useCallback(
+      ({ item }: ListRenderItemInfo<GymRowModel>) => (
+        <GymMapRow model={item} copy={copy} onPress={onPressRow} onPressIn={onPressInRow} />
+      ),
+      [copy, onPressRow, onPressInRow],
+    );
+
+    return (
+      <Animated.View style={[styles.panel, { height: panel.panelHeight }, panel.panelAnimatedStyle]}>
+        <View
+          style={[
+            styles.surface,
+            theme.sheet.corners ?? styles.defaultCorners,
+            shadows.lg,
+            { backgroundColor: systemColors.secondaryBackground, borderTopColor: systemColors.separator },
+          ]}
+        >
+          <GestureDetector gesture={panel.gesture}>
+            <View style={styles.fill}>
+              <View style={styles.header} onLayout={panel.onHeaderLayout}>
+                <Pressable
+                  onPress={onHandlePress}
+                  accessibilityRole="adjustable"
+                  accessibilityLabel={copy.render(copyRef(GYM_FINDER_COPY.map.panel))}
+                  accessibilityValue={{ text: copy.render(copyRef(DETENT_COPY[settledDetent])) }}
+                  accessibilityActions={HANDLE_ACTIONS}
+                  onAccessibilityAction={onHandleAction}
+                  hitSlop={{ top: 8, bottom: 8, left: 48, right: 48 }}
+                  style={styles.handleHit}
+                  testID="gym-map-panel-handle"
+                >
+                  <View style={[styles.handle, theme.sheet.handleStyle]} />
+                </Pressable>
+                {header}
+              </View>
+              <GestureDetector gesture={panel.nativeGesture}>
+                {card ? (
+                  <ScrollView
+                    scrollEnabled={panel.scrollEnabled}
+                    onScroll={panel.onListScroll}
+                    scrollEventThrottle={16}
+                    bounces={false}
+                    contentContainerStyle={styles.cardContent}
+                  >
+                    {card}
+                  </ScrollView>
+                ) : (
+                  <FlashList
+                    data={rows}
+                    renderItem={renderItem}
+                    keyExtractor={keyExtractor}
+                    ListHeaderComponent={<>{listHeader}</>}
+                    scrollEnabled={panel.scrollEnabled}
+                    onScroll={panel.onListScroll}
+                    scrollEventThrottle={16}
+                    bounces={false}
+                    overScrollMode="never"
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                  />
+                )}
+              </GestureDetector>
+            </View>
+          </GestureDetector>
+        </View>
+      </Animated.View>
+    );
+  }),
+);
+
+const styles = StyleSheet.create({
+  panel: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
+  surface: {
+    flex: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  defaultCorners: {
+    borderTopLeftRadius: borderRadius.xl,
+    borderTopRightRadius: borderRadius.xl,
+  },
+  fill: {
+    flex: 1,
+  },
+  header: {
+    paddingHorizontal: spacing[4],
+    gap: spacing[2],
+    paddingBottom: spacing[2],
+    // Above the list, so the search field's floating town suggestions draw over it.
+    zIndex: 1,
+  },
+  handleHit: {
+    alignSelf: 'center',
+    paddingVertical: spacing[2],
+    paddingHorizontal: spacing[6],
+  },
+  handle: {
+    alignSelf: 'center',
+  },
+  cardContent: {
+    paddingTop: spacing[2],
+  },
+});

@@ -10,9 +10,22 @@
 // it lands in a different navigator from the one the climber is looking at, and
 // expo-router presents a root route with no `presentation` as a modal whenever
 // a modal sits under it, so on iOS it stacks a second sheet on the picker.
+//
+// The full-screen gym map (`app/gym-map/`, #8961) is a third stack: a root
+// transparentModal with its own copies, so the gym page pushes inside it.
 
 /** Which stack the opener is standing in. */
-export type GymPageStack = 'root' | 'boards';
+export type GymPageStack = 'root' | 'boards' | 'gym-map';
+
+function inStack<Root extends string, Boards extends string, GymMap extends string>(
+  stack: GymPageStack,
+  paths: { root: Root; boards: Boards; gymMap: GymMap },
+): Root | Boards | GymMap {
+  if (stack === 'boards') {
+    return paths.boards;
+  }
+  return stack === 'gym-map' ? paths.gymMap : paths.root;
+}
 
 /** The gym route accepts a UUID from the app or a slug from a pasted link. */
 export function isGymUuid(value: string): boolean {
@@ -23,7 +36,7 @@ export function isGymUuid(value: string): boolean {
 export const GYM_PAGE_CLAIM_DENIED = 'denied';
 
 export type GymPageHref = {
-  pathname: '/gyms/[gym]' | '/boards/gym/[gym]';
+  pathname: '/gyms/[gym]' | '/boards/gym/[gym]' | '/gym-map/gym/[gym]';
   params: { gym: string; returnTo?: string; claim?: typeof GYM_PAGE_CLAIM_DENIED };
 };
 
@@ -40,7 +53,7 @@ export function gymPageHref(
   options: { claimDenied?: boolean } = {},
 ): GymPageHref {
   return {
-    pathname: stack === 'boards' ? '/boards/gym/[gym]' : '/gyms/[gym]',
+    pathname: inStack(stack, { root: '/gyms/[gym]', boards: '/boards/gym/[gym]', gymMap: '/gym-map/gym/[gym]' }),
     params: {
       gym: gymUuid,
       ...(returnTo ? { returnTo } : {}),
@@ -50,7 +63,7 @@ export function gymPageHref(
 }
 
 export type GymMapHref = {
-  pathname: '/gyms' | '/boards/gyms';
+  pathname: '/gyms' | '/boards/gyms' | '/gym-map';
   params: Record<string, string>;
 };
 
@@ -60,41 +73,51 @@ export type GymMapHref = {
  * full-screen map with its panel.
  */
 export function gymMapHref(stack: GymPageStack, params: Record<string, string> = {}): GymMapHref {
-  return { pathname: stack === 'boards' ? '/boards/gyms' : '/gyms', params };
+  return { pathname: inStack(stack, { root: '/gyms', boards: '/boards/gyms', gymMap: '/gym-map' }), params };
 }
 
 export type GymEditHref = {
-  pathname: '/gyms/edit' | '/boards/gyms/edit';
+  pathname: '/gyms/edit' | '/boards/gyms/edit' | '/gym-map/edit';
   params: { gymUuid: string };
 };
 
 /** The gym editor (details, hours, who can edit), in the opener's stack. */
 export function gymEditHref(gymUuid: string, stack: GymPageStack): GymEditHref {
-  return { pathname: stack === 'boards' ? '/boards/gyms/edit' : '/gyms/edit', params: { gymUuid } };
+  return {
+    pathname: inStack(stack, { root: '/gyms/edit', boards: '/boards/gyms/edit', gymMap: '/gym-map/edit' }),
+    params: { gymUuid },
+  };
 }
 
 export type GymAnalyticsHref = {
-  pathname: '/gyms/analytics' | '/boards/gyms/analytics';
+  pathname: '/gyms/analytics' | '/boards/gyms/analytics' | '/gym-map/analytics';
   params: { gymUuid: string };
 };
 
 /** The gym's insights for its staff, in the opener's stack. */
 export function gymAnalyticsHref(gymUuid: string, stack: GymPageStack): GymAnalyticsHref {
-  return { pathname: stack === 'boards' ? '/boards/gyms/analytics' : '/gyms/analytics', params: { gymUuid } };
+  return {
+    pathname: inStack(stack, {
+      root: '/gyms/analytics',
+      boards: '/boards/gyms/analytics',
+      gymMap: '/gym-map/analytics',
+    }),
+    params: { gymUuid },
+  };
 }
 
 /** `?add=1` on the gym picks editor: open the add sheet on arrival. */
 export const GYM_PICKS_ADD_PARAM = '1';
 
 export type GymPicksHref = {
-  pathname: '/gyms/picks' | '/boards/gyms/picks';
+  pathname: '/gyms/picks' | '/boards/gyms/picks' | '/gym-map/picks';
   params: { gymUuid: string; add?: typeof GYM_PICKS_ADD_PARAM };
 };
 
 /** The staff editor for the gym's picks, in the opener's stack. `add` opens its add sheet straight away. */
 export function gymPicksHref(gymUuid: string, stack: GymPageStack, options: { add?: boolean } = {}): GymPicksHref {
   return {
-    pathname: stack === 'boards' ? '/boards/gyms/picks' : '/gyms/picks',
+    pathname: inStack(stack, { root: '/gyms/picks', boards: '/boards/gyms/picks', gymMap: '/gym-map/picks' }),
     params: { gymUuid, ...(options.add ? { add: GYM_PICKS_ADD_PARAM } : {}) },
   };
 }

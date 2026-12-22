@@ -21,6 +21,9 @@ const WALL_DISPLAY_ROUTE = 'wall-display';
 // The monthly recap story, opened from the Profile tab. Another transparentModal
 // over the live tabs.
 const PROFILE_RECAP_ROUTE = 'profile-recap';
+// The full-screen gym map (#8961). Another transparentModal, opened from Home
+// straight over the live tabs (and over the board picker's sheet).
+const GYM_MAP_ROUTE = 'gym-map';
 
 /** True when the focused route lives inside the bottom-tab navigator. */
 export function isTabsRoute(segments: Segments): boolean {
@@ -40,7 +43,8 @@ export function isTabsRoute(segments: Segments): boolean {
  * accessory under a transparent cover would detach it while the bar is still up, which
  * is the #5055 failure below.
  * The Wall display joined for the same reason: it opens straight over the live tabs,
- * and so did the monthly recap story (`/profile-recap`), opened from the Profile tab.
+ * and so did the monthly recap story (`/profile-recap`), opened from the Profile tab,
+ * and the full-screen gym map (`/gym-map`), opened from Home.
  *
  * The walkthrough's clause is now deliberately WIDER than the truth. Since Settings
  * became a root destination, its replay rows push `/onboarding` over `/settings` —
@@ -72,6 +76,7 @@ export function isTabsChromeRoute(segments: Segments): boolean {
     segments[0] === ONBOARDING_ROUTE ||
     segments[0] === WALL_DISPLAY_ROUTE ||
     segments[0] === PROFILE_RECAP_ROUTE ||
+    segments[0] === GYM_MAP_ROUTE ||
     segments[0] === 'privacy-consent'
   );
 }
