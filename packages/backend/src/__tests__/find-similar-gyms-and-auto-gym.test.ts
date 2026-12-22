@@ -25,8 +25,8 @@ import { seedAuroraCatalogFixtures } from './helpers/board-catalog-fixture';
  *   - the createBoard MUTATION end-to-end through the auto-gym guard: attach to a
  *     SYSTEM gym vs. refuse a generic-named match.
  *
- * Seeds via raw SQL and calls the resolvers directly against the per-worker test
- * DB (plain postgres — no PostGIS), mirroring gym-branding-and-boards.test.ts.
+ * Seeds via raw SQL, every gym with a house number so its pin is exact (home walls:
+ * gym-home-wall-pin-reads.test.ts), against the per-worker DB (plain postgres, no PostGIS).
  */
 
 const SYSTEM_OWNER = '00000000-0000-0000-0000-000000000000';
@@ -77,8 +77,8 @@ const insertGym = async (opts: {
   } = opts;
   const uuid = uuidv4();
   const result = await db.execute(sql`
-    INSERT INTO gyms (uuid, name, slug, owner_id, is_public, latitude, longitude, website, website_vouched_by_owner, deleted_at, created_at, updated_at)
-    VALUES (${uuid}, ${name}, ${uuid}, ${ownerId}, ${isPublic}, ${latitude}, ${longitude}, ${website}, ${websiteVouchedByOwner}, ${deleted ? sql`now()` : null}, now(), now())
+    INSERT INTO gyms (uuid, name, slug, owner_id, address, is_public, latitude, longitude, website, website_vouched_by_owner, deleted_at, created_at, updated_at)
+    VALUES (${uuid}, ${name}, ${uuid}, ${ownerId}, '1 Test Street', ${isPublic}, ${latitude}, ${longitude}, ${website}, ${websiteVouchedByOwner}, ${deleted ? sql`now()` : null}, now(), now())
     RETURNING id
   `);
   return { id: Number(Array.from(result as Iterable<{ id: number }>)[0].id), uuid };

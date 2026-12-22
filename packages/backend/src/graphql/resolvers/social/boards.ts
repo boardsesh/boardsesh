@@ -3092,7 +3092,7 @@ export const socialBoardMutations = {
         // this check answering differently for it.
         const requestedGym = await resolveCanonicalGymByUuid(validatedInput.gymUuid);
         if (requestedGym && (requestedGym.isPublic || (await userCanEditGym(requestedGym, userId)))) {
-          wallCheckScope = await collectWallScope({ kind: 'gym', gym: requestedGym });
+          wallCheckScope = await collectWallScope({ kind: 'gym', gym: requestedGym }, userId);
           await checkExistingWalls(wallCheckScope);
         }
       }
@@ -3109,7 +3109,7 @@ export const socialBoardMutations = {
       // It is only missing when the early run was skipped for a gym the caller
       // can't see, which the gate has just let through for its owner or admin.
       if (wallCheckMode != null && (wallCheckScope == null || wallCheckScope.selectedGymId !== gym.id)) {
-        wallCheckScope = await collectWallScope({ kind: 'gym', gym });
+        wallCheckScope = await collectWallScope({ kind: 'gym', gym }, userId);
       }
     } else {
       const resolution = await resolveAutoGymForBoard({
@@ -3132,7 +3132,7 @@ export const socialBoardMutations = {
           if (!attachedGym) {
             throw new Error('The gym for this board changed while it was being added. Try again.');
           }
-          wallCheckScope = await collectWallScope({ kind: 'gym', gym: attachedGym });
+          wallCheckScope = await collectWallScope({ kind: 'gym', gym: attachedGym }, userId);
         }
       } else if (resolution.action === 'mint') {
         mintGymNamed = resolution.name;
@@ -3140,11 +3140,8 @@ export const socialBoardMutations = {
         // within 150 m of the typed location. Without coordinates there is no
         // "nearby" to search.
         if (wallCheckMode != null && incomingLocation.latitude != null && incomingLocation.longitude != null) {
-          wallCheckScope = await collectWallScope({
-            kind: 'point',
-            latitude: incomingLocation.latitude,
-            longitude: incomingLocation.longitude,
-          });
+          const point = { latitude: incomingLocation.latitude, longitude: incomingLocation.longitude };
+          wallCheckScope = await collectWallScope({ kind: 'point', ...point }, userId);
         }
       }
     }

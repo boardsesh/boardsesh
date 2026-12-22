@@ -10,10 +10,9 @@ import { findGymsWithin } from '../graphql/resolvers/social/gym-matching';
 import { resetAllRateLimits } from '../utils/rate-limiter';
 
 /**
- * Real-DB coverage for the existing-wall check (#8151): the
- * `existingWallCandidates` query and createBoard's opt-in recheck. Seeds
- * gyms and boards directly and calls the resolvers against the per-worker test
- * DB (plain postgres, no PostGIS), like create-board-duplicate-guard.test.ts.
+ * Real-DB coverage for the existing-wall check (#8151): `existingWallCandidates` and
+ * createBoard's opt-in recheck, on the per-worker DB (plain postgres, no PostGIS). Gyms
+ * get a house number, so pins are exact; home walls: gym-home-wall-pin-reads.test.ts.
  *
  * MoonBoard configs keep the catalogue static: Masters 2019 is layout 5 with
  * sets 17-20 (20 = Screw-on Feet), MoonBoard 2016 is layout 2.
@@ -66,6 +65,7 @@ async function insertGym(opts: {
       slug: uuid,
       ownerId: opts.ownerId ?? SETTER,
       name: opts.name,
+      address: '1 Test Street',
       latitude: opts.latitude === undefined ? BASE.latitude : opts.latitude,
       longitude: opts.longitude === undefined ? BASE.longitude : opts.longitude,
       isPublic: opts.isPublic ?? true,

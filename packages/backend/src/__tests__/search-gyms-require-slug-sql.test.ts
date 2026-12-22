@@ -68,6 +68,8 @@ const { mockDb, textSelectCaptures } = vi.hoisted(() => {
 vi.mock('../db/client', () => ({ db: mockDb }));
 
 import { socialGymQueries, slugPresentFilter } from '../graphql/resolvers/social/gyms';
+import { decimalDigitPattern } from '../graphql/resolvers/social/gym-home-wall-pin';
+import { SYSTEM_BOARD_OWNER_ID } from '../graphql/resolvers/board-presence/shared';
 
 const dialect = new PgDialect();
 
@@ -99,14 +101,27 @@ async function textSearchWith(input: Record<string, unknown>): Promise<{ wheres:
 const PROXIMITY_INPUT = { latitude: 52.37, longitude: 4.89, radiusKm: 25, limit: 20, offset: 0 };
 const TEXT_INPUT = { limit: 24, offset: 0 };
 
-// The pre-`requireSlug` output, verbatim, with `gyms.id` added to the rows
-// ORDER BY as the deliberate pagination tiebreaker (see the resolver comment).
-// Parameters are placeholders ($1…), so these strings capture query shape —
-// exactly what a no-regression guard needs.
-const BASELINE_PROXIMITY_COUNT_SQL =
-  'SELECT count(*)::int as count FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ST_DWithin(location, ST_MakePoint($1, $2)::geography, $3)';
-const BASELINE_PROXIMITY_ROWS_SQL =
-  'SELECT *, ST_Distance(location, ST_MakePoint($1, $2)::geography) as distance_meters FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ST_DWithin(location, ST_MakePoint($3, $4)::geography, $5) ORDER BY distance_meters ASC, gyms.id ASC LIMIT $6 OFFSET $7';
+/** `$n` for a placeholder number. */
+const param = (index: number) => `$${index}`;
+
+// A gym's location as the search sees it (gym-home-wall-pin.ts): a home wall's
+// 2 dp point, every other gym's own. Its three parameters (the system owner, the
+// digit class, 'approved') are numbered from `first`.
+const shownLocation = (first: number) =>
+  `(CASE WHEN ("gyms"."owner_id" <> ${param(first)} AND NOT coalesce("gyms"."address" ~ ${param(first + 1)}, false) AND NOT (exists (select 1 from "gym_claims" where ("gym_claims"."gym_id" = "gyms"."id" and "gym_claims"."claimant_user_id" = "gyms"."owner_id" and "gym_claims"."status" = ${param(first + 2)})) OR exists (select 1 from "gym_owner_reassignments" where ("gym_owner_reassignments"."gym_uuid" = "gyms"."uuid" and "gym_owner_reassignments"."new_owner_id" = "gyms"."owner_id")))) THEN ST_MakePoint((floor("gyms"."longitude" * 100 + 0.5::float8) / 100), (floor("gyms"."latitude" * 100 + 0.5::float8) / 100))::geography ELSE "gyms".location END)`;
+// The radius test: the exact location widened by 800 m for the index, then the shown pin. Nine parameters.
+const shownWithin = (first: number) =>
+  `ST_DWithin("gyms".location, ST_MakePoint(${param(first)}, ${param(first + 1)})::geography, ${param(first + 2)}) AND ST_DWithin(${shownLocation(first + 3)}, ST_MakePoint(${param(first + 6)}, ${param(first + 7)})::geography, ${param(first + 8)})`;
+/** The bound values of {@link shownLocation}, in order. */
+const SHOWN_LOCATION_PARAMS = [SYSTEM_BOARD_OWNER_ID, decimalDigitPattern(), 'approved'];
+
+// The pre-`requireSlug` output with `gyms.id` added to the rows ORDER BY as the
+// deliberate pagination tiebreaker (see the resolver comment), and radius,
+// distance and order measured on the shown pin. Parameters are placeholders
+// ($1…), so these strings capture query shape — exactly what a no-regression
+// guard needs.
+const BASELINE_PROXIMITY_COUNT_SQL = `SELECT count(*)::int as count FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownWithin(1)}`;
+const BASELINE_PROXIMITY_ROWS_SQL = `SELECT *, ST_Distance(${shownLocation(1)}, ST_MakePoint($4, $5)::geography) as distance_meters FROM gyms WHERE is_public = true AND is_listed = true AND deleted_at IS NULL AND location IS NOT NULL AND ${shownWithin(6)} ORDER BY distance_meters ASC, gyms.id ASC LIMIT $15 OFFSET $16`;
 
 // The empty string is a SQL literal, not a bound parameter — it's a constant of
 // the predicate, never caller input.
@@ -154,7 +169,7 @@ describe('searchGyms requireSlug — rendered SQL', () => {
   it('keeps distance and stable ID ordering within claimed proximity groups', async () => {
     const [countSql, rowsSql] = await searchWith({ ...PROXIMITY_INPUT, prioritizeClaimed: true });
     expect(countSql).toBe(BASELINE_PROXIMITY_COUNT_SQL);
-    expect(rowsSql).toContain('ORDER BY "gyms"."owner_id" <> $6 desc, distance_meters ASC, gyms.id ASC');
+    expect(rowsSql).toContain('ORDER BY "gyms"."owner_id" <> $15 desc, distance_meters ASC, gyms.id ASC');
   });
 
   it('combines claimed priority with proximity, escaped text, and pagination', async () => {
@@ -170,7 +185,7 @@ describe('searchGyms requireSlug — rendered SQL', () => {
       expect(statement).toContain(SLUG_PREDICATE);
     }
     expect(rowsSql).toContain(
-      'ORDER BY "gyms"."owner_id" <> $8 desc, distance_meters ASC, gyms.id ASC LIMIT $9 OFFSET $10',
+      'ORDER BY "gyms"."owner_id" <> $17 desc, distance_meters ASC, gyms.id ASC LIMIT $18 OFFSET $19',
     );
     const rowsQuery = dialect.sqlToQuery(mockDb.execute.mock.calls[1][0] as unknown as SQL);
     expect(rowsQuery.params).toContain('%50\\% gym%');
@@ -187,8 +202,9 @@ describe('searchGyms requireSlug — rendered SQL', () => {
     expect(countQuery.sql).toContain("gyms.slug <> ''");
     expect(rowsQuery.sql).toContain("gyms.slug <> ''");
     // The predicate binds nothing, so it can't shift the caller's placeholders.
-    expect(countQuery.params).toEqual([4.89, 52.37, 25000]);
-    expect(rowsQuery.params).toEqual([4.89, 52.37, 4.89, 52.37, 25000, 20, 0]);
+    const within = [4.89, 52.37, 25800, ...SHOWN_LOCATION_PARAMS, 4.89, 52.37, 25000];
+    expect(countQuery.params).toEqual(within);
+    expect(rowsQuery.params).toEqual([...SHOWN_LOCATION_PARAMS, 4.89, 52.37, ...within, 20, 0]);
   });
 
   it('emits byte-identical SQL to the pre-flag resolver when requireSlug is omitted', async () => {
@@ -390,7 +406,7 @@ describe('searchGyms angles — rendered SQL', () => {
 
   it('carries several angles as an OR within the one predicate', async () => {
     const [countSql] = await searchWith({ ...PROXIMITY_INPUT, angles: [40, 45] });
-    expect(countSql).toContain('"user_boards"."angle" in ($4, $5)');
+    expect(countSql).toContain('"user_boards"."angle" in ($10, $11)');
   });
 
   it('applies on the text path too — the one /gyms actually runs', async () => {

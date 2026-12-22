@@ -41,7 +41,7 @@ export const socialBoardWallCandidateQueries = {
           }
         : null;
 
-    const scope = await collectWallScope({ kind: 'gym', gym });
+    const scope = await collectWallScope({ kind: 'gym', gym }, viewerId);
     const { candidates, rowCapReached } = await readWallCandidates({
       scope,
       boardType: validatedInput.boardType,

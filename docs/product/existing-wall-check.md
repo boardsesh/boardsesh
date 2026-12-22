@@ -35,7 +35,7 @@ For a chosen gym:
 
 1. The gym itself. A merged listing's uuid resolves to the gym it merged into.
 2. Listings an admin merged into it (`collectMergedTwinGymIds`). Boards can be left behind on a merged twin. Their walls show under the chosen gym's name, never the old listing's own name.
-3. Public, listed gyms within 150 m of the gym, nearest first, at most 10 (`findGymsWithin` with `publicListedOnly`). A private or unlisted gym nearby is never searched, whoever owns it. A gym with no coordinates has no "nearby".
+3. Public, listed gyms within 150 m of the gym, nearest first, at most 10 (`findGymsWithin` with `publicListedOnly`). A private or unlisted gym nearby is never searched, whoever owns it. A gym with no coordinates has no "nearby". Distances are measured from the pins the caller is shown, so a home wall they don't own counts from its 2 dp pin, as the chosen gym or as a neighbour, and matches within 150 m plus 800 m for the rounding (see [Home-wall pins](privacy.md#home-wall-pins)).
 
 Only boards of the requested type, not deleted, that the caller can see count:
 

@@ -1,4 +1,5 @@
 import { and, eq, exists, inArray, ne, sql } from 'drizzle-orm';
+import { QueryBuilder } from 'drizzle-orm/pg-core';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
@@ -11,6 +12,9 @@ import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 // all need it, and gyms.ts already imports gym-matching.ts, so it can't live in
 // either of those without an import cycle.
 
+/** Builds subqueries without a connection, so the fragment renders the same wherever it is used. */
+const subqueries = new QueryBuilder();
+
 /**
  * Correlated twin of `ownerHoldsClaimOrHandoverSql` in gyms.ts, for a query
  * over `gyms`: the gym's current owner holds an approved claim on it, or
@@ -18,7 +22,7 @@ import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
  */
 export function ownerHoldsClaimOrHandoverColumn() {
   return sql<boolean>`(${exists(
-    db
+    subqueries
       .select({ one: sql`1` })
       .from(dbSchema.gymClaims)
       .where(
@@ -29,7 +33,7 @@ export function ownerHoldsClaimOrHandoverColumn() {
         ),
       ),
   )} OR ${exists(
-    db
+    subqueries
       .select({ one: sql`1` })
       .from(dbSchema.gymOwnerReassignments)
       .where(

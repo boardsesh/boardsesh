@@ -16,6 +16,7 @@ import { logger } from '../../../utils/logger';
 import { listableSprayWallCondition } from '../board/spray-wall-listing';
 import { collectMergedTwinGymIds } from './gym-stray-boards';
 import { findGymsWithin, PROXIMITY_MATCH_RADIUS_METERS } from './gym-matching';
+import { gymHasRoundedPin, shownGymPin } from './gym-home-wall-pin';
 
 // ============================================
 // Existing-wall check (#8151)
@@ -66,7 +67,7 @@ export type WallScopeGym = {
 
 /** Where the search is centred: the gym the board lands on, or a typed location when a gym is being minted. */
 export type WallSearchAnchor =
-  | { kind: 'gym'; gym: Pick<GymRow, 'id' | 'name' | 'latitude' | 'longitude'> }
+  | { kind: 'gym'; gym: Pick<GymRow, 'id' | 'name' | 'latitude' | 'longitude' | 'ownerId' | 'address'> }
   | { kind: 'point'; latitude: number; longitude: number };
 
 /** The gyms one check searches, and the point "nearby" was measured from. */
@@ -74,8 +75,14 @@ export type WallScope = {
   gyms: WallScopeGym[];
   /** The chosen gym's id, whose walls rank (and are read) first; null on the mint path. */
   selectedGymId: number | null;
-  /** Null when there is nothing to measure "nearby" from (a gym without coordinates). */
-  center: { latitude: number; longitude: number } | null;
+  /**
+   * Null when there is nothing to measure "nearby" from (a gym without
+   * coordinates). For a chosen home wall the viewer doesn't own: its 2 dp pin,
+   * `rounded`, so neighbours match within 150 m plus the rounding.
+   */
+  center: { latitude: number; longitude: number; rounded: boolean } | null;
+  /** Whose search it is: home walls they don't own are measured from their 2 dp pin. */
+  viewerId: string | undefined;
 };
 
 export type WallCandidate = {
@@ -90,16 +97,17 @@ export type WallCandidate = {
 
 /** Public, listed gyms within the search radius that aren't in the scope yet, nearest first. */
 async function nearbyScopeGyms(
-  center: { latitude: number; longitude: number },
+  scope: Pick<WallScope, 'viewerId'> & { center: NonNullable<WallScope['center']> },
   excludeGymIds: ReadonlySet<number>,
   limit: number,
   executor?: WallReadExecutor,
 ): Promise<WallScopeGym[]> {
   const nearby = await findGymsWithin({
-    latitude: center.latitude,
-    longitude: center.longitude,
+    latitude: scope.center.latitude,
+    longitude: scope.center.longitude,
     radiusMeters: WALL_SEARCH_RADIUS_METERS,
     publicListedOnly: true,
+    shownTo: { viewerUserId: scope.viewerId, fromRoundedPin: scope.center.rounded },
     executor,
   });
   return nearby
@@ -120,11 +128,16 @@ async function nearbyScopeGyms(
  * within 150 m, nearest first and at most ten. A private gym nearby is never
  * searched, whoever owns it. A gym without coordinates has no "nearby".
  *
+ * A home wall the viewer doesn't own is placed at its 2 dp pin, as the chosen
+ * gym or as a neighbour, and a neighbour matches within 150 m plus the rounding
+ * (gym-home-wall-pin.ts). The check never misses one, and nothing it returns or
+ * refuses over depends on the exact point.
+ *
  * Reads on the pool. createBoard calls it BEFORE opening its transaction: a
  * transaction that waited on a second pool connection would hold its own while
  * it waited, and a handful of concurrent creates could take every connection.
  */
-export async function collectWallScope(anchor: WallSearchAnchor): Promise<WallScope> {
+export async function collectWallScope(anchor: WallSearchAnchor, viewerId: string | undefined): Promise<WallScope> {
   const gyms: WallScopeGym[] = [];
   let center: WallScope['center'] = null;
   let selectedGymId: number | null = null;
@@ -139,17 +152,20 @@ export async function collectWallScope(anchor: WallSearchAnchor): Promise<WallSc
     for (const twinGymId of await collectMergedTwinGymIds(gym.id)) {
       gyms.push({ id: twinGymId, name: gym.name, source: 'MERGED_LISTING', distanceMeters: null, isLive: false });
     }
-    if (gym.latitude != null && gym.longitude != null) {
-      center = { latitude: gym.latitude, longitude: gym.longitude };
+    const rounded = gym.ownerId !== viewerId && (await gymHasRoundedPin(gym));
+    const pin = shownGymPin(gym, rounded);
+    if (pin.latitude != null && pin.longitude != null) {
+      center = { latitude: pin.latitude, longitude: pin.longitude, rounded };
     }
   } else {
-    center = { latitude: anchor.latitude, longitude: anchor.longitude };
+    center = { latitude: anchor.latitude, longitude: anchor.longitude, rounded: false };
   }
 
   if (center) {
-    gyms.push(...(await nearbyScopeGyms(center, new Set(gyms.map((gym) => gym.id)), MAX_NEARBY_WALL_GYMS)));
+    const excluded = new Set(gyms.map((gym) => gym.id));
+    gyms.push(...(await nearbyScopeGyms({ center, viewerId }, excluded, MAX_NEARBY_WALL_GYMS)));
   }
-  return { gyms, selectedGymId, center };
+  return { gyms, selectedGymId, center, viewerId };
 }
 
 /**
@@ -358,7 +374,7 @@ export async function assertNoExistingWalls(opts: {
       // fails one create, which the climber retries. Never a silent duplicate.
       const fixedGyms = scope.gyms.filter((scopeGym) => scopeGym.source !== 'NEARBY_LISTING');
       const nearby = await nearbyScopeGyms(
-        scope.center,
+        { center: scope.center, viewerId: scope.viewerId },
         new Set(fixedGyms.map((scopeGym) => scopeGym.id)),
         MAX_NEARBY_WALL_GYMS,
         transaction,

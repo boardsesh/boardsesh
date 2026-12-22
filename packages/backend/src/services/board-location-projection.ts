@@ -1,6 +1,7 @@
 import { and, eq, inArray, isNull } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../db/client';
+import { roundedPinSql, shownGymPin } from '../graphql/resolvers/social/gym-home-wall-pin';
 
 /** The location fields a viewer reads for a board. */
 export type ProjectedBoardLocation = {
@@ -19,6 +20,10 @@ export type ProjectionGym = {
   id: number;
   uuid: string;
   name: string;
+  /**
+   * From `loadProjectionGym(s)`, the pin viewers are shown: 2 dp for a home
+   * wall. The serial candidate list reads the exact pin but returns no coordinates.
+   */
   latitude: number | null;
   longitude: number | null;
   isPublic: boolean;
@@ -69,6 +74,7 @@ export function projectBoardLocation(
       source: 'own',
     };
   }
+  // The gym's pin is already the shown one: the loaders round a home wall's.
   if (liveGym?.isPublic) {
     return {
       locationName: liveGym.name,
@@ -81,6 +87,15 @@ export function projectBoardLocation(
     };
   }
   return HIDDEN;
+}
+
+/**
+ * A gym's coordinates as every viewer of a board is shown them: a home wall's
+ * pin at 2 dp. A board read has no gym edit context, so its editors get the
+ * rounded pin here too; their own gym reads carry the exact one.
+ */
+function withShownPin({ roundedPin, ...gym }: ProjectionGym & { roundedPin: boolean }): ProjectionGym {
+  return { ...gym, ...shownGymPin(gym, roundedPin) };
 }
 
 /** The gyms behind a batch of boards, by id, live or not (the projection checks). */
@@ -99,13 +114,14 @@ export async function loadProjectionGyms(
       name: dbSchema.gyms.name,
       latitude: dbSchema.gyms.latitude,
       longitude: dbSchema.gyms.longitude,
+      roundedPin: roundedPinSql(),
       isPublic: dbSchema.gyms.isPublic,
       isListed: dbSchema.gyms.isListed,
       deletedAt: dbSchema.gyms.deletedAt,
     })
     .from(dbSchema.gyms)
     .where(inArray(dbSchema.gyms.id, ids));
-  return new Map(rows.map((row) => [row.id, row]));
+  return new Map(rows.map((row) => [row.id, withShownPin(row)]));
 }
 
 /** One board's gym, for single-board surfaces. */
@@ -120,6 +136,7 @@ export async function loadProjectionGym(gymId: number | null | undefined): Promi
       name: dbSchema.gyms.name,
       latitude: dbSchema.gyms.latitude,
       longitude: dbSchema.gyms.longitude,
+      roundedPin: roundedPinSql(),
       isPublic: dbSchema.gyms.isPublic,
       isListed: dbSchema.gyms.isListed,
       deletedAt: dbSchema.gyms.deletedAt,
@@ -127,7 +144,7 @@ export async function loadProjectionGym(gymId: number | null | undefined): Promi
     .from(dbSchema.gyms)
     .where(and(eq(dbSchema.gyms.id, gymId), isNull(dbSchema.gyms.deletedAt)))
     .limit(1);
-  return gym ?? null;
+  return gym ? withShownPin(gym) : null;
 }
 
 /** A live board's gym id, read from the row (never from a client-facing object). */
