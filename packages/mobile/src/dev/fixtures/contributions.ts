@@ -4,7 +4,6 @@
 
 import { FIRST_RUNG_AT, LIFETIME_PERIOD, rungFor } from '@boardsesh/contribution-points';
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
-import type { PointsShelfLook } from '../../components/profile/points/ProfilePointsShelfView';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 
 /**
@@ -16,21 +15,6 @@ import { STORY_BOARD, STORY_CLIMBS } from './climbs';
  */
 export const TEMP_REVOKED_ROW_STYLE_OPTIONS = ['dash', 'strikethrough'] as const;
 export type TempRevokedRowStyle = (typeof TEMP_REVOKED_ROW_STYLE_OPTIONS)[number];
-
-/**
- * TEMPORARY, for the shot round: how the Profile's Points shelf reads.
- * `compact` is look A, the shipped default (the rung row with its track).
- * `recent` is look B (the rung row and the two newest history rows).
- * `figures` is look C (rung, points and this month as three large figures).
- * Delete this, the `pointsB` and `pointsC` stories and the losing look
- * components once Marco picks.
- */
-export const TEMP_POINTS_SHELF_LOOK_OPTIONS = [
-  'compact',
-  'recent',
-  'figures',
-] as const satisfies readonly PointsShelfLook[];
-export type TempPointsShelfLook = (typeof TEMP_POINTS_SHELF_LOOK_OPTIONS)[number];
 
 function storyClimb(index: number, name: string): NonNullable<ContributionHistoryGroup['climb']> {
   const climb = STORY_CLIMBS[index % STORY_CLIMBS.length]!;

@@ -9,11 +9,6 @@
   },
   "shelf": {
     "seeAllA11y": "Alle deine Punkte ansehen",
-    "rung": "Sprosse",
-    "points": "Punkte",
-    "thisMonth": "Diesen Monat",
-    "thisMonthA11y_one": "{{points}} Punkt diesen Monat",
-    "thisMonthA11y_other": "{{points}} Punkte diesen Monat",
     "title": "Punkte",
     "captionPublic": "Auf deinem Profil sichtbar",
     "captionPrivate": "Nur du siehst das",

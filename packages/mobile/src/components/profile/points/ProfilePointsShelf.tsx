@@ -14,27 +14,22 @@ import { memo, useCallback } from 'react';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import { trackProfileSectionTapped } from '../../../lib/profile-summary/profile-summary-analytics';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
-import { useContributionHistory, useContributionStanding } from '../../contributions/use-contribution-points';
-import { ProfilePointsShelfView, type PointsShelfLook } from './ProfilePointsShelfView';
+import { useContributionStanding } from '../../contributions/use-contribution-points';
+import { ProfilePointsShelfView } from './ProfilePointsShelfView';
 
 export type ProfilePointsShelfProps = {
-  /** The signed-in climber: points are only ever their own. */
+  /** The signed-in climber: this shelf reads your own standing. */
   userId: string;
-  /** Stories pick the look; the Profile always ships `compact`. */
-  look?: PointsShelfLook;
   /** Visitors can see your rung. Off until the public rung read ships. */
   visibleToOthers?: boolean;
 };
 
 export const ProfilePointsShelf = memo(function ProfilePointsShelf({
   userId,
-  look = 'compact',
   visibleToOthers = false,
 }: ProfilePointsShelfProps) {
   const router = useScopedRouter();
   const { data: standing } = useContributionStanding(userId);
-  // Only the `recent` look shows history rows, so only it reads the first page.
-  const { groups } = useContributionHistory(userId, look === 'recent');
   const isPrivate = usePrivacySettings().data?.isPrivate === true;
   const openPoints = useCallback(() => {
     trackProfileSectionTapped('points', 'self');
@@ -44,9 +39,7 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
   // flag off draws nothing.
   return (
     <ProfilePointsShelfView
-      look={look}
       standing={standing}
-      recentGroups={groups}
       isPrivate={isPrivate}
       visibleToOthers={visibleToOthers}
       onOpen={openPoints}

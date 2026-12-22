@@ -9,11 +9,6 @@
   },
   "shelf": {
     "seeAllA11y": "Ver todos tus puntos",
-    "rung": "Peldaño",
-    "points": "Puntos",
-    "thisMonth": "Este mes",
-    "thisMonthA11y_one": "{{points}} punto este mes",
-    "thisMonthA11y_other": "{{points}} puntos este mes",
     "title": "Puntos",
     "captionPublic": "Se muestra en tu perfil",
     "captionPrivate": "Solo lo ves tú",

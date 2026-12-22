@@ -9,11 +9,6 @@
   },
   "shelf": {
     "seeAllA11y": "Voir tous tes points",
-    "rung": "Échelon",
-    "points": "Points",
-    "thisMonth": "Ce mois-ci",
-    "thisMonthA11y_one": "{{points}} point ce mois-ci",
-    "thisMonthA11y_other": "{{points}} points ce mois-ci",
     "title": "Points",
     "captionPublic": "Visible sur ton profil",
     "captionPrivate": "Visible par toi seulement",

@@ -9,11 +9,6 @@
   },
   "shelf": {
     "seeAllA11y": "See all your points",
-    "rung": "Rung",
-    "points": "Points",
-    "thisMonth": "This month",
-    "thisMonthA11y_one": "{{points}} point this month",
-    "thisMonthA11y_other": "{{points}} points this month",
     "title": "Points",
     "captionPublic": "Shown on your profile",
     "captionPrivate": "Only you see this",

@@ -1,13 +1,7 @@
 // The Profile summary over fixtures. For the largest text sizes, capture `points-large-text` with the
 // simulator's text size at its accessibility maximum (AX5): the Points rows wrap, never cut off.
-import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
-import {
-  STORY_EMPTY_STANDING,
-  STORY_NEW_CLIMBER_STANDING,
-  STORY_POPULATED_GROUPS,
-  STORY_STANDING,
-  type TempPointsShelfLook,
-} from '../../dev/fixtures/contributions';
+import type { ContributionStanding } from '@boardsesh/graphql/operations';
+import { STORY_EMPTY_STANDING, STORY_NEW_CLIMBER_STANDING, STORY_STANDING } from '../../dev/fixtures/contributions';
 import {
   EMPTY,
   ESTABLISHED,
@@ -44,27 +38,21 @@ const POINTS_MOVED_UP = [
 ] as const;
 const noop = () => {};
 
-/** The typical Profile with the Points shelf in one of the shot round's looks, from the Your points fixtures. */
+/** The typical Profile with the Points shelf, from the Your points fixtures. */
 function PointsShelfStory({
-  look = 'compact',
   standing,
-  groups = STORY_POPULATED_GROUPS,
   isPrivate = false,
   visibleToOthers = false,
   ...controls
 }: StoryRenderControls & {
-  look?: TempPointsShelfLook;
   standing: ContributionStanding;
-  groups?: readonly ContributionHistoryGroup[];
   isPrivate?: boolean;
   visibleToOthers?: boolean;
 }) {
   const shelves = {
     points: (
       <ProfilePointsShelfView
-        look={look}
         standing={standing}
-        recentGroups={groups}
         isPrivate={isPrivate}
         visibleToOthers={visibleToOthers}
         onOpen={noop}
@@ -80,7 +68,7 @@ function PointsShelfStory({
   );
 }
 
-/** Shelf A at each progress line, for the largest text sizes: every row wraps instead of cutting off. */
+/** The shelf at each progress line, for the largest text sizes: every row wraps instead of cutting off. */
 function PointsShelfSizes() {
   return (
     <StoryPage ground="plain">
@@ -206,58 +194,44 @@ const stories: StoryModule = {
         />
       ),
     },
-    pointsA: {
-      name: 'Points shelf A, Rung 4 at 260 points (moved up for the shot)',
+    points: {
+      name: 'Points shelf, Rung 4 at 260 points (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <PointsShelfStory standing={STORY_STANDING} {...controls} />,
     },
     pointsNewClimber: {
-      name: 'Points shelf A, 12 points: first rung line (moved up for the shot)',
+      name: 'Points shelf, 12 points: first rung line (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => <PointsShelfStory standing={STORY_NEW_CLIMBER_STANDING} groups={[]} {...controls} />,
+      render: (controls) => <PointsShelfStory standing={STORY_NEW_CLIMBER_STANDING} {...controls} />,
     },
     pointsEmpty: {
-      name: 'Points shelf A, no points yet: what earns points (moved up for the shot)',
+      name: 'Points shelf, no points yet: what earns points (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
-      render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} groups={[]} {...controls} />,
+      render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} {...controls} />,
     },
     pointsVisibleToOthers: {
-      name: 'Points shelf A, once visitors see your rung: Shown on your profile (moved up for the shot)',
+      name: 'Points shelf, once visitors see your rung: Shown on your profile (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <PointsShelfStory standing={STORY_STANDING} visibleToOthers {...controls} />,
     },
     pointsLargeText: {
-      name: 'Points shelf A at every progress line: shoot at the largest text size (AX5)',
+      name: 'Points shelf at every progress line: shoot at the largest text size (AX5)',
       render: () => <PointsShelfSizes />,
     },
     pointsPrivate: {
-      name: 'Points shelf A, private account: only you see it (moved up for the shot)',
+      name: 'Points shelf, private account: only you see it (moved up for the shot)',
       layout: 'fullscreen',
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <PointsShelfStory standing={STORY_STANDING} isPrivate {...controls} />,
-    },
-    pointsB: {
-      name: 'Points shelf B, rung row and two newest rows (moved up for the shot)',
-      layout: 'fullscreen',
-      tab: 'profile',
-      readiness: 'explicit',
-      render: (controls) => <PointsShelfStory look="recent" standing={STORY_STANDING} {...controls} />,
-    },
-    pointsC: {
-      name: 'Points shelf C, three figures (moved up for the shot)',
-      layout: 'fullscreen',
-      tab: 'profile',
-      readiness: 'explicit',
-      render: (controls) => <PointsShelfStory look="figures" standing={STORY_STANDING} {...controls} />,
     },
     editSections: {
       name: 'Edit sections: the Points row and what hiding changes',

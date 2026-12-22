@@ -9,11 +9,6 @@
   },
   "shelf": {
     "seeAllA11y": "查看我的全部积分",
-    "rung": "阶",
-    "points": "积分",
-    "thisMonth": "本月",
-    "thisMonthA11y_one": "本月 {{points}} 积分",
-    "thisMonthA11y_other": "本月 {{points}} 积分",
     "title": "积分",
     "captionPublic": "显示在你的个人主页上",
     "captionPrivate": "仅你可见",
