@@ -33,6 +33,11 @@ describe('fallbackFinderGym', () => {
     expect(gym).toMatchObject({ lat: 51.52, lng: -0.14, approximate: true, homeWall: true });
   });
 
+  it('rounds a two-board climber listing too, but does not call it a home wall', () => {
+    const gym = fallbackFinderGym(card({ listingState: 'CLIMBER_LISTED', address: null, boardCount: 2 }), {});
+    expect(gym).toMatchObject({ lat: 51.52, lng: -0.14, approximate: true, homeWall: false });
+  });
+
   it('keeps a gym’s exact pin', () => {
     expect(fallbackFinderGym(card(), {})).toMatchObject({ lat: 51.523456, lng: -0.143219, approximate: false });
   });

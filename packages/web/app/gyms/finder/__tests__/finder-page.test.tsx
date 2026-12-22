@@ -31,8 +31,19 @@ vi.mock('@/app/components/providers/i18n-provider', () => ({
 vi.mock('next/dynamic', async () => ({ ...(await import('next/dist/shared/lib/app-dynamic')) }));
 // The footer has its own SSR test and needs the consent provider the layout mounts.
 vi.mock('@/app/components/site-chrome/site-footer', () => ({ default: () => null }));
-// Your own gyms are read in the browser only; the session hook has no provider here.
-vi.mock('../use-own-gyms', () => ({ useOwnGyms: () => [] }));
+// A signed-in visitor with a token, and a backend that would answer with their
+// gyms: the real `useOwnGyms` runs, so the HTML shows what reaches the edge.
+const viewer = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock('next-auth/react', () => ({
+  useSession: () => ({ status: 'authenticated', data: { user: { id: 'user-1' } } }),
+}));
+vi.mock('@/app/hooks/use-ws-auth-token', () => ({
+  useWsAuthToken: () => ({ token: 'token-1', isLoading: false, error: null }),
+}));
+vi.mock('@/app/lib/graphql/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/lib/graphql/client')>()),
+  createGraphQLHttpClient: () => ({ request: viewer.request }),
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/gyms',
@@ -140,6 +151,33 @@ describe('renderGymFinderPage', () => {
     expect(html).toMatch(
       /<a[^>]+aria-pressed="false"[^>]+href="\/gyms\/kilter"|<a[^>]+href="\/gyms\/kilter"[^>]+aria-pressed="false"/,
     );
+  });
+
+  it('never puts a signed-in visitor’s own gyms in the shared HTML', async () => {
+    viewer.request.mockResolvedValue({
+      myGyms: {
+        gyms: [
+          {
+            slug: 'secret-garage',
+            name: 'Secret Garage Wall',
+            latitude: 51.5,
+            longitude: -0.1,
+            isPublic: true,
+            isListed: true,
+            boardTypes: ['kilter'],
+          },
+        ],
+        totalCount: 1,
+        hasMore: false,
+      },
+    });
+
+    const html = await renderHtml(await renderGymFinderPage(input()));
+
+    expect(html).not.toContain('Secret Garage Wall');
+    expect(html).not.toContain('secret-garage');
+    // The read waits for the browser: the server render never asks.
+    expect(viewer.request).not.toHaveBeenCalled();
   });
 
   it('marks the page’s own board chip as picked, linking back to all gyms', async () => {
