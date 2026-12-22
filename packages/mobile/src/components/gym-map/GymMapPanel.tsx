@@ -9,7 +9,13 @@ import { borderRadius, shadows, spacing } from '../../theme/tokens';
 import { useGymPanelGesture } from '../gym-directory/use-gym-panel-gesture';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { GymMapRow } from './GymMapRow';
-import { detentAfterAdjust, GYM_MAP_PANEL_GEOMETRY, nextDetentOnTap, type GymPanelDetent } from './gym-map-panel-steps';
+import {
+  detentAfterAdjust,
+  GYM_MAP_HANDLE_TARGET,
+  GYM_MAP_PANEL_GEOMETRY,
+  nextDetentOnTap,
+  type GymPanelDetent,
+} from './gym-map-panel-steps';
 
 const DETENT_COPY = {
   low: GYM_FINDER_COPY.map.panelLow,
@@ -110,7 +116,6 @@ export const GymMapPanel = memo(
                   accessibilityValue={{ text: copy.render(copyRef(DETENT_COPY[settledDetent])) }}
                   accessibilityActions={HANDLE_ACTIONS}
                   onAccessibilityAction={onHandleAction}
-                  hitSlop={{ top: 8, bottom: 8, left: 48, right: 48 }}
                   style={styles.handleHit}
                   testID="gym-map-panel-handle"
                 >
@@ -178,10 +183,14 @@ const styles = StyleSheet.create({
     // Above the list, so the search field's floating town suggestions draw over it.
     zIndex: 1,
   },
+  // The bar sits where it always did (8 pt under the panel's top); the box
+  // reaches down to the search field, which follows it without the header gap.
   handleHit: {
     alignSelf: 'center',
-    paddingVertical: spacing[2],
-    paddingHorizontal: spacing[6],
+    width: GYM_MAP_HANDLE_TARGET.width,
+    height: GYM_MAP_HANDLE_TARGET.height,
+    paddingTop: spacing[2],
+    marginBottom: -spacing[2],
   },
   handle: {
     alignSelf: 'center',

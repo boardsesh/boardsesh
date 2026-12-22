@@ -203,3 +203,76 @@ export function clusterExpansion<Pin extends LatLng>(
   const fitted = fitBounds(cluster.bounds, viewport, { insets, padding, maxZoom });
   return { kind: 'zoom', camera: { center: fitted.center, zoom: Math.min(maxZoom, Math.max(fitted.zoom, zoom + 1)) } };
 }
+
+/** A lone pin closer than this to a cluster, on screen, would sit under it. */
+export const ABSORB_WITHIN_PX = 32;
+
+/**
+ * Grid cells can split one town: at zoom 4 a cell edge runs along the
+ * Greenwich meridian, and a lone pin east of it sits half under the cluster
+ * west of it. This folds each lone pin drawn within `withinPx` of a cluster,
+ * at the camera's zoom, into the nearest such cluster: its id stays, its count
+ * and bounds grow. Pins in `keepKeys` (the selected gym) are never folded.
+ */
+export function absorbNearbyPins<Pin extends LatLng>(
+  markers: readonly MapMarker<Pin>[],
+  {
+    zoom,
+    keyOf,
+    keepKeys = [],
+    withinPx = ABSORB_WITHIN_PX,
+  }: { zoom: number; keyOf: (pin: Pin) => string; keepKeys?: readonly string[]; withinPx?: number },
+): MapMarker<Pin>[] {
+  const clusters = markers.filter((marker): marker is ClusterMarker<Pin> => marker.kind === 'cluster');
+  if (clusters.length === 0) {
+    return [...markers];
+  }
+  const keep = new Set(keepKeys);
+  const clusterPoints = clusters.map((cluster) => projectToWorld(cluster, zoom));
+  const absorbed = new Map<string, Pin[]>();
+  const kept: MapMarker<Pin>[] = [];
+  for (const marker of markers) {
+    if (marker.kind === 'cluster' || keep.has(keyOf(marker.pin))) {
+      if (marker.kind === 'pin') {
+        kept.push(marker);
+      }
+      continue;
+    }
+    const point = projectToWorld(marker, zoom);
+    let nearest = -1;
+    let nearestDistance = withinPx;
+    clusterPoints.forEach((clusterPoint, index) => {
+      const distance = Math.hypot(clusterPoint.x - point.x, clusterPoint.y - point.y);
+      if (distance < nearestDistance) {
+        nearest = index;
+        nearestDistance = distance;
+      }
+    });
+    if (nearest < 0) {
+      kept.push(marker);
+      continue;
+    }
+    const id = clusters[nearest].id;
+    absorbed.set(id, [...(absorbed.get(id) ?? []), marker.pin]);
+  }
+  for (const cluster of clusters) {
+    const extra = absorbed.get(cluster.id);
+    kept.push(extra ? grownCluster(cluster, extra) : cluster);
+  }
+  return kept.sort(byId);
+}
+
+function grownCluster<Pin extends LatLng>(cluster: ClusterMarker<Pin>, extra: readonly Pin[]): ClusterMarker<Pin> {
+  const members = [...cluster.members, ...extra];
+  const [first] = members;
+  const firstSpot = spotKey(first.lat, first.lng);
+  return {
+    ...cluster,
+    lat: members.reduce((sum, member) => sum + member.lat, 0) / members.length,
+    lng: members.reduce((sum, member) => sum + member.lng, 0) / members.length,
+    count: members.length,
+    members,
+    bounds: boundsOf(members) ?? cluster.bounds,
+    sameSpot: members.every((member) => spotKey(member.lat, member.lng) === firstSpot),
+  };
+}

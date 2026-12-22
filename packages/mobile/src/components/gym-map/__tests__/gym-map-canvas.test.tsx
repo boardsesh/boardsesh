@@ -18,6 +18,7 @@ vi.mock('react-native', () => ({
   },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
+vi.mock('expo-image', () => ({ useImage: () => ({ kind: 'user-dot' }) }));
 vi.mock('../../gym-directory/GymMap', () => ({
   MapErrorBoundary: ({ children }: { children: unknown }) => children,
 }));
@@ -30,7 +31,7 @@ vi.mock('../../gym-directory/native-maps', () => {
   return { nativeMaps: { AppleMaps: { View: NativeView }, GoogleMaps: { View: NativeView } } };
 });
 
-import { GymMapCanvas, type GymMapCanvasHandle } from '../GymMapCanvas';
+import { GymMapCanvas, USER_LOCATION_ID, type GymMapCanvasHandle } from '../GymMapCanvas';
 import { MAP_LOAD_TIMEOUT_MS } from '../../../lib/gym-map/native-camera';
 import type { MapViewport } from '../../../lib/gym-map/map-viewport';
 
@@ -38,23 +39,31 @@ const WIDTH = 402;
 // log2(402 / 256): how far Apple Maps' zoom sits below the 256-pt tile maths.
 const IOS_OFFSET = Math.log2(WIDTH / 256);
 
-function renderCanvas(overrides: { onSettle?: (viewport: MapViewport) => void; onUnavailable?: () => void } = {}) {
+function renderCanvas(
+  overrides: {
+    onSettle?: (viewport: MapViewport) => void;
+    onUnavailable?: () => void;
+    userLocation?: { latitude: number; longitude: number };
+  } = {},
+) {
   const ref = createRef<GymMapCanvasHandle>();
   const onSettle = overrides.onSettle ?? vi.fn();
   const onUnavailable = overrides.onUnavailable ?? vi.fn();
+  const onPinPress = vi.fn();
   render(
     <GymMapCanvas
       ref={ref}
       initialCamera={{ latitude: 51.5, longitude: -0.12, zoom: 12 }}
       mapWidth={WIDTH}
       pins={[]}
-      showsUserLocation={false}
+      showsUserLocation={overrides.userLocation !== undefined}
+      userLocation={overrides.userLocation ?? null}
       onSettle={onSettle}
-      onPinPress={vi.fn()}
+      onPinPress={onPinPress}
       onUnavailable={onUnavailable}
     />,
   );
-  return { ref, onSettle, onUnavailable };
+  return { ref, onSettle, onUnavailable, onPinPress };
 }
 
 function moveEvent(zoom: number) {
@@ -91,6 +100,33 @@ describe('GymMapCanvas on iOS: Apple Maps zoom is across the view width', () => 
   });
 });
 
+describe('GymMapCanvas on iOS: the blue dot', () => {
+  beforeEach(() => {
+    native.platform = 'ios';
+  });
+
+  it("draws its own system-blue dot instead of Apple's accent-tinted one", () => {
+    const { onPinPress } = renderCanvas({ userLocation: { latitude: 51.51, longitude: -0.13 } });
+    expect(native.props?.properties).toEqual({ isMyLocationEnabled: false });
+    const annotations = native.props?.annotations as { id: string; coordinates: unknown; icon?: unknown }[];
+    expect(annotations).toContainEqual(
+      expect.objectContaining({
+        id: USER_LOCATION_ID,
+        coordinates: { latitude: 51.51, longitude: -0.13 },
+        icon: { kind: 'user-dot' },
+      }),
+    );
+    const onAnnotationClick = native.props?.onAnnotationClick as (event: { id: string }) => void;
+    act(() => onAnnotationClick({ id: USER_LOCATION_ID }));
+    expect(onPinPress).not.toHaveBeenCalled();
+  });
+
+  it('draws no dot without a position', () => {
+    renderCanvas();
+    expect(native.props?.annotations).toEqual([]);
+  });
+});
+
 describe('GymMapCanvas on Android: Google Maps loads late', () => {
   beforeEach(() => {
     native.platform = 'android';
@@ -118,7 +154,8 @@ describe('GymMapCanvas on Android: Google Maps loads late', () => {
     ref.current?.setCamera({ latitude: 1, longitude: 2, zoom: 5 });
     ref.current?.setCamera({ latitude: 51.52, longitude: -0.13, zoom: 14 });
     native.setCameraPosition.mockClear();
-    act(() => (native.props?.onMapLoaded as () => void)());
+    const onMapLoaded = native.props?.onMapLoaded as () => void;
+    act(() => onMapLoaded());
     expect(native.setCameraPosition).toHaveBeenCalledTimes(1);
     expect(native.setCameraPosition).toHaveBeenCalledWith({
       coordinates: { latitude: 51.52, longitude: -0.13 },
@@ -128,16 +165,23 @@ describe('GymMapCanvas on Android: Google Maps loads late', () => {
 
   it('gives up on a map that never loads and shows the list only', () => {
     const { onUnavailable } = renderCanvas();
-    act(() => vi.advanceTimersByTime(MAP_LOAD_TIMEOUT_MS - 1));
+    act(() => {
+      vi.advanceTimersByTime(MAP_LOAD_TIMEOUT_MS - 1);
+    });
     expect(onUnavailable).not.toHaveBeenCalled();
-    act(() => vi.advanceTimersByTime(1));
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
     expect(onUnavailable).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the map when it loads in time', () => {
     const { onUnavailable } = renderCanvas();
-    act(() => (native.props?.onMapLoaded as () => void)());
-    act(() => vi.advanceTimersByTime(MAP_LOAD_TIMEOUT_MS * 2));
+    const onMapLoaded = native.props?.onMapLoaded as () => void;
+    act(() => onMapLoaded());
+    act(() => {
+      vi.advanceTimersByTime(MAP_LOAD_TIMEOUT_MS * 2);
+    });
     expect(onUnavailable).not.toHaveBeenCalled();
   });
 });

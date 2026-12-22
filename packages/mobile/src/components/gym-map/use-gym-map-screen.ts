@@ -27,6 +27,7 @@ import { slugFromMarkerId } from '../../lib/gym-map/map-pins';
 import { prefetchGymCard } from '../../lib/gym-map/use-gym-place-card';
 import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { useGymSnapshot, type GymSnapshotState } from '../../lib/gym-map/use-gym-snapshot';
+import { useLastKnownOrigin } from '../../lib/gym-map/use-last-known-origin';
 import { useGymFinderPicks, type GymFinderRoute } from '../gym-directory/use-gym-finder-picks';
 import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
 import type { GymMapPanelHandle } from './GymMapPanel';
@@ -63,6 +64,14 @@ function snapshotStatusOf(
 }
 
 /**
+ * The offline pill's "gyms as of": when the copy on screen was fetched or last
+ * confirmed current, not when the server built it (QA on #8991).
+ */
+function cachedAtOf(updatedAt: number, generatedAt: string): string {
+  return updatedAt > 0 ? new Date(updatedAt).toISOString() : generatedAt;
+}
+
+/**
  * Everything the full-screen gym map shows (epic #8961): gyms from the cached
  * snapshot (or the capped `searchGyms` read when it can't be had), the list
  * and pins for the settled view, the selected gym, and the state line. Pans
@@ -86,9 +95,19 @@ export function useGymMapScreen() {
   useEffect(() => {
     void requestIfAllowed();
   }, [requestIfAllowed]);
-  const deviceOrigin = useMemo(() => (coords ? { lat: coords.latitude, lng: coords.longitude } : null), [coords]);
+  // The phone's last position answers at once; a fresh fix can take seconds.
+  const lastKnown = useLastKnownOrigin();
+  const deviceOrigin = useMemo(
+    () => (coords ? { lat: coords.latitude, lng: coords.longitude } : lastKnown.origin),
+    [coords, lastKnown.origin],
+  );
   const { snapshot } = snapshotState;
-  const camera = useGymMapCamera({ snapshot, deviceOrigin, detent });
+  const camera = useGymMapCamera({
+    snapshot,
+    deviceOrigin,
+    detent,
+    ready: coords !== null || lastKnown.settled,
+  });
   const { viewport, flyTo } = camera;
 
   // The fallback reads 50 gyms around the view's centre, only once the snapshot
@@ -144,7 +163,7 @@ export function useGymMapScreen() {
       failed: fallbackQuery.isError,
     }),
     online,
-    cachedAt: snapshot?.generatedAt ?? null,
+    cachedAt: snapshot ? cachedAtOf(snapshotState.updatedAt, snapshot.generatedAt) : null,
     permission: finderPermission(location),
     zoom: viewport.zoom,
     inView: listed.length,
@@ -273,6 +292,10 @@ export function useGymMapScreen() {
     context,
     gymsForSearch: gyms,
     searchOrigin: origin ?? viewport.center,
+    userLocation: useMemo(
+      () => (deviceOrigin ? { latitude: deviceOrigin.lat, longitude: deviceOrigin.lng } : null),
+      [deviceOrigin],
+    ),
     mapAvailable,
     onMapUnavailable: useCallback(() => setMapAvailable(false), []),
     onPressRow,

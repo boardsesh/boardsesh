@@ -1,5 +1,6 @@
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { useImage } from 'expo-image';
 import { nativeMaps as Maps } from '../gym-directory/native-maps';
 import { MapErrorBoundary } from '../gym-directory/GymMap';
 import type { NativeMapPin } from '../../lib/gym-map/map-pins';
@@ -24,13 +25,22 @@ export type GymMapCanvasHandle = {
 };
 
 export type GymMapCanvasProps = {
-  /** In our zoom units (256-pt tiles); the canvas converts for Apple Maps. */
-  initialCamera: MapCamera;
+  /**
+   * In our zoom units (256-pt tiles); the canvas converts for Apple Maps.
+   * Null while the opening view is still being decided: nothing mounts yet.
+   */
+  initialCamera: MapCamera | null;
   /** The map's width in points: Apple Maps' zoom depends on it. */
   mapWidth: number;
   pins: readonly NativeMapPin[];
   /** The blue dot, once location is allowed. The system locate button stays off: ⌖ is ours. */
   showsUserLocation: boolean;
+  /**
+   * Where the dot goes on iOS. Apple Maps tints its own dot with the app's
+   * violet accent, and violet marks only the selected pin (verdict §1), so iOS
+   * draws a system-blue dot here instead, moved on each location read.
+   */
+  userLocation?: { latitude: number; longitude: number } | null;
   /** Where the camera settled: on iOS when it stops, on Android 300 ms after the last move. */
   onSettle: (viewport: MapViewport) => void;
   onPinPress: (id: string) => void;
@@ -38,14 +48,20 @@ export type GymMapCanvasProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+/** The annotation id of the iOS blue dot; a tap on it is not a pin tap. */
+export const USER_LOCATION_ID = 'user-location';
+const USER_LOCATION_DOT = require('../../../assets/gym-map/user-location.png') as number;
+
 type NativeCameraPosition = { coordinates: { latitude: number; longitude: number }; zoom: number };
 
 type NativeMapHandle = {
   setCameraPosition?: (config: NativeCameraPosition) => void;
 };
 
-const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function NativeCanvas(
-  { initialCamera, mapWidth, pins, showsUserLocation, onSettle, onPinPress, onUnavailable, style },
+type NativeCanvasProps = GymMapCanvasProps & { initialCamera: MapCamera };
+
+const NativeCanvas = forwardRef<GymMapCanvasHandle, NativeCanvasProps>(function NativeCanvas(
+  { initialCamera, mapWidth, pins, showsUserLocation, userLocation, onSettle, onPinPress, onUnavailable, style },
   ref,
 ) {
   const nativeRef = useRef<NativeMapHandle | null>(null);
@@ -94,26 +110,31 @@ const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function 
   }, []);
   const handlePinPress = useCallback(
     (event: { id?: string }) => {
-      if (event.id) {
+      if (event.id && event.id !== USER_LOCATION_ID) {
         onPinPress(event.id);
       }
     },
     [onPinPress],
   );
 
-  const appleAnnotations = useMemo(
-    () =>
-      Platform.OS === 'ios'
-        ? pins.map((pin) => ({
-            id: pin.id,
-            coordinates: pin.coordinates,
-            text: pin.text,
-            backgroundColor: pin.backgroundColor,
-            textColor: pin.textColor,
-          }))
-        : [],
-    [pins],
-  );
+  const userDot = useImage(USER_LOCATION_DOT);
+  const dotAt = showsUserLocation ? (userLocation ?? null) : null;
+  const appleAnnotations = useMemo(() => {
+    if (Platform.OS !== 'ios') {
+      return [];
+    }
+    const annotations = pins.map((pin) => ({
+      id: pin.id,
+      coordinates: pin.coordinates,
+      text: pin.text,
+      backgroundColor: pin.backgroundColor,
+      textColor: pin.textColor,
+    }));
+    if (!dotAt || !userDot) {
+      return annotations;
+    }
+    return [...annotations, { id: USER_LOCATION_ID, coordinates: dotAt, icon: userDot, text: '' }];
+  }, [pins, dotAt, userDot]);
   // Android: default markers titled with the gym's name or "9 gyms" until the
   // board-letter icons are checked on a Pixel (ANDROID_PIN_LABELS in map-pins.ts).
   const googleMarkers = useMemo(
@@ -183,7 +204,7 @@ const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function 
         style={[styles.map, style]}
         cameraPosition={cameraPosition}
         annotations={appleAnnotations}
-        properties={{ isMyLocationEnabled: showsUserLocation }}
+        properties={{ isMyLocationEnabled: false }}
         uiSettings={{ myLocationButtonEnabled: false }}
         onCameraMove={handleCameraMove}
         onAnnotationClick={handlePinPress}
@@ -216,9 +237,13 @@ const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function 
  */
 export const GymMapCanvas = memo(
   forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function GymMapCanvas(props, ref) {
+    const { initialCamera } = props;
+    if (!initialCamera) {
+      return null;
+    }
     return (
       <MapErrorBoundary onUnavailable={props.onUnavailable}>
-        <NativeCanvas ref={ref} {...props} />
+        <NativeCanvas ref={ref} {...props} initialCamera={initialCamera} />
       </MapErrorBoundary>
     );
   }),

@@ -33,6 +33,7 @@ import type { GymMapPanelHandle } from './GymMapPanel';
 import { GYM_MAP_PANEL_GEOMETRY, MAP_CONTROLS_HEIGHT, type GymPanelDetent } from './gym-map-panel-steps';
 import { GymPlaceCardView } from './GymPlaceCardView';
 
+const STORY_USER = { latitude: STORY_LONDON.lat, longitude: STORY_LONDON.lng };
 const noop = () => {};
 const NO_ACTIONS: GymMapActions = {
   retry: noop,
@@ -115,6 +116,7 @@ function GymMapStory({ detent, target, zoom, selected }: GymMapStoryProps) {
           mapWidth={mapSize.width}
           pins={pins}
           showsUserLocation
+          userLocation={STORY_USER}
           onSettle={noop}
           onPinPress={noop}
           onUnavailable={noop}

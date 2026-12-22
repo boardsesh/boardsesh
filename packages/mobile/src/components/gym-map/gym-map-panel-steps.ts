@@ -51,5 +51,12 @@ export function panelAfterPick(
   return { detent: nudge ? 'medium' : detent, nudge };
 }
 
+/**
+ * The handle's touch target, around a bar that keeps its size (the sheet
+ * grabber). 44 pt tall from the panel's top edge, since a touch above the
+ * panel never reaches it, and wide enough to hit without aiming.
+ */
+export const GYM_MAP_HANDLE_TARGET = { width: 160, height: 44 } as const;
+
 /** Room under the safe area for ✕ and ⌖. */
 export const MAP_CONTROLS_HEIGHT = 60;

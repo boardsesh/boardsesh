@@ -86,6 +86,7 @@ export function GymMapScreen() {
             mapWidth={camera.mapSize.width}
             pins={pins}
             showsUserLocation={location.permission === 'granted'}
+            userLocation={model.userLocation}
             onSettle={camera.onSettle}
             onPinPress={model.onPinPress}
             onUnavailable={model.onMapUnavailable}

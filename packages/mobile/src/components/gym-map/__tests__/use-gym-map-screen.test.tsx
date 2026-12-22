@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { DecodedGymSnapshot, FinderGym } from '@boardsesh/gym-finder';
+import { formatCachedAt, type DecodedGymSnapshot, type FinderGym } from '@boardsesh/gym-finder';
 import type { GymFinderGym } from '@boardsesh/graphql/operations';
 
 const WINDOW = { width: 402, height: 874 };
@@ -24,6 +24,7 @@ const env = vi.hoisted(() => ({
   },
   fallback: { data: undefined as { gyms: GymFinderGym[]; totalCount: number } | undefined, isError: false },
   fallbackCoords: [] as ({ latitude: number; longitude: number } | null)[],
+  lastKnown: { origin: null as { lat: number; lng: number } | null, settled: true },
 }));
 
 vi.mock('react-native', () => ({ useWindowDimensions: () => WINDOW, Platform: { OS: 'ios' } }));
@@ -59,8 +60,9 @@ vi.mock('../../../lib/gym-map/use-gym-finder-copy', () => ({
 }));
 vi.mock('../../../lib/gym-map/use-gym-snapshot', () => ({ useGymSnapshot: () => env.snapshot }));
 vi.mock('../../gym-directory/use-gym-finder-picks', () => ({ useGymFinderPicks: () => ({}) }));
+vi.mock('../../../lib/gym-map/use-last-known-origin', () => ({ useLastKnownOrigin: () => env.lastKnown }));
 
-import { mapInsetsForPanel } from '../use-gym-map-camera';
+import { mapInsetsForPanel, NEAR_ZOOM } from '../use-gym-map-camera';
 import { cameraCenterFor } from '../../../lib/gym-map/map-viewport';
 import { useGymMapScreen } from '../use-gym-map-screen';
 
@@ -115,6 +117,7 @@ beforeEach(() => {
   env.snapshot = { ...env.snapshot, snapshot: null, status: 'pending', refreshFailed: false };
   env.fallback = { data: undefined, isError: false };
   env.fallbackCoords = [];
+  env.lastKnown = { origin: null, settled: true };
 });
 
 describe('useGymMapScreen without the snapshot', () => {
@@ -161,6 +164,46 @@ describe('useGymMapScreen without the snapshot', () => {
     env.offline = true;
     const { result } = renderHook(() => useGymMapScreen(), { wrapper });
     expect(result.current.state.key).toBe('offline');
+  });
+});
+
+describe('useGymMapScreen opening (QA on #8991)', () => {
+  const gyms = [finderGym('summit', 51.505, -0.12), finderGym('edinburgh', 55.95, -3.19)];
+
+  it('opens straight at the last-known position instead of fitting the country first', () => {
+    env.coords = null;
+    env.lastKnown = { origin: { lat: 51.51, lng: -0.13 }, settled: true };
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(result.current.camera.initialCamera).toEqual({ latitude: 51.51, longitude: -0.13, zoom: NEAR_ZOOM });
+    expect(result.current.userLocation).toEqual({ latitude: 51.51, longitude: -0.13 });
+  });
+
+  it('holds the map until the last-known read answers', () => {
+    env.coords = null;
+    env.lastKnown = { origin: null, settled: false };
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    const { result, rerender } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(result.current.camera.initialCamera).toBeNull();
+    env.lastKnown = { origin: null, settled: true };
+    rerender();
+    expect(result.current.camera.initialCamera?.zoom).toBeLessThan(NEAR_ZOOM);
+  });
+
+  it('dates the offline pill from when the copy on screen was fetched, not built', () => {
+    env.offline = true;
+    const fetchedAt = Date.now() - 60_000;
+    const generatedAt = new Date(fetchedAt - 10 * 60_000).toISOString();
+    env.snapshot = {
+      ...env.snapshot,
+      snapshot: { ...readySnapshot(gyms), generatedAt },
+      status: 'ready',
+      updatedAt: fetchedAt,
+    };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    const time = formatCachedAt(new Date(fetchedAt).toISOString(), 'en-GB');
+    expect(time).not.toBe(formatCachedAt(generatedAt, 'en-GB'));
+    expect(result.current.state.notice?.title).toEqual({ key: 'state.offlineCached', params: { time } });
   });
 });
 

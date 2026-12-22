@@ -10,6 +10,7 @@ import {
   type ViewportInsets,
 } from '@boardsesh/gym-finder';
 import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
+import { movedEnough } from '../../lib/coords-moved-enough';
 import { cameraCenterFor, viewportForCamera, type MapViewport } from '../../lib/gym-map/map-viewport';
 import type { GymMapCanvasHandle, MapCamera } from './GymMapCanvas';
 import { GYM_MAP_PANEL_GEOMETRY, MAP_CONTROLS_HEIGHT } from './gym-map-panel-steps';
@@ -31,10 +32,13 @@ export function useGymMapCamera({
   snapshot,
   deviceOrigin,
   detent,
+  ready = true,
 }: {
   snapshot: DecodedGymSnapshot | null;
   deviceOrigin: LatLng | null;
   detent: GymPanelDetent;
+  /** False while the device's last position may still arrive: the map opens once, where it should. */
+  ready?: boolean;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -46,19 +50,37 @@ export function useGymMapCamera({
   );
   const insetsForTarget = useMemo(() => insetsFor(detent), [insetsFor, detent]);
 
-  const [initialCamera] = useState<MapCamera>(() => openingCamera(snapshot, deviceOrigin, mapSize));
-  const [viewport, setViewport] = useState<MapViewport>(() =>
-    viewportForCamera({ lat: initialCamera.latitude, lng: initialCamera.longitude }, initialCamera.zoom, mapSize),
+  // Null until `ready`: the canvas mounts with it, so the map never shows a view it then leaves.
+  const [initialCamera, setInitialCamera] = useState<MapCamera | null>(() =>
+    ready ? openingCamera(snapshot, deviceOrigin, mapSize) : null,
   );
-  const openedNear = useRef(deviceOrigin !== null);
-  const openedOnData = useRef(snapshot !== null || deviceOrigin !== null);
+  const [viewport, setViewport] = useState<MapViewport>(() => {
+    const camera = initialCamera ?? openingCamera(snapshot, null, mapSize);
+    return viewportForCamera({ lat: camera.latitude, lng: camera.longitude }, camera.zoom, mapSize);
+  });
+  const opened = useRef(false);
+  const openedOnData = useRef(false);
+  /** Where a near view was centred on you, or null while the map hasn't been near you. */
+  const nearFrom = useRef<LatLng | null>(null);
   const userMoved = useRef(false);
   // The settle our own fly causes is not the climber moving the map.
   const flewAt = useRef(0);
-  // The map's own first report, as it lays out the opening camera, counts too.
+
   useEffect(() => {
+    if (!ready || opened.current) {
+      return;
+    }
+    opened.current = true;
+    openedOnData.current = snapshot !== null || deviceOrigin !== null;
+    nearFrom.current = deviceOrigin;
+    // The map's own first report, as it lays out the opening camera, counts as our fly.
     flewAt.current = Date.now();
-  }, []);
+    if (!initialCamera) {
+      const camera = openingCamera(snapshot, deviceOrigin, mapSize);
+      setInitialCamera(camera);
+      setViewport(viewportForCamera({ lat: camera.latitude, lng: camera.longitude }, camera.zoom, mapSize));
+    }
+  }, [ready, initialCamera, snapshot, deviceOrigin, mapSize]);
 
   /**
    * Fly so `target` sits in the visible middle; the list and pins follow at
@@ -75,14 +97,16 @@ export function useGymMapCamera({
     [insetsFor, insetsForTarget, mapSize],
   );
 
-  // A location fix or the first snapshot after an open on the world: go there
-  // once, unless the climber has already moved the map.
+  // A location fix, a fresh fix far from the last-known one the map opened on,
+  // or the first snapshot after an open on the world: go there, unless the
+  // climber has already moved the map.
   useEffect(() => {
-    if (userMoved.current) {
+    if (!opened.current || userMoved.current) {
       return;
     }
-    if (deviceOrigin && !openedNear.current) {
-      openedNear.current = true;
+    const near = nearFrom.current;
+    if (deviceOrigin && (!near || movedEnough(coordsOf(deviceOrigin), coordsOf(near)))) {
+      nearFrom.current = deviceOrigin;
       openedOnData.current = true;
       flyTo(deviceOrigin, NEAR_ZOOM);
       return;
@@ -105,6 +129,8 @@ export function useGymMapCamera({
 
   return { canvasRef, initialCamera, viewport, onSettle, flyTo, mapSize, insetsForTarget };
 }
+
+const coordsOf = ({ lat, lng }: LatLng) => ({ latitude: lat, longitude: lng });
 
 /**
  * What covers the map frame: ✕ and ⌖ under the safe area, and the panel above
