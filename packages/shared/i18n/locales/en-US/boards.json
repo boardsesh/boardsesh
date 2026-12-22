@@ -222,7 +222,15 @@
       "websitePlaceholder": "https://yourgym.com",
       "websiteHint": "We use this to verify ownership when someone claims the gym",
       "hours": "Opening hours",
-      "hoursPlaceholder": "Mon-Fri 10-22, Sat-Sun 9-20"
+      "hoursPlaceholder": "Mon-Fri 10-22, Sat-Sun 9-20",
+      "logo": "Logo",
+      "logoChoose": "Choose a logo",
+      "logoReplace": "Replace logo",
+      "logoRemove": "Remove logo",
+      "logoHint": "Shown in the gym list and on your gym page",
+      "logoUploadFailed": "Couldn't upload the logo. Try again.",
+      "logoTooLarge": "This image is too large. Pick a smaller one.",
+      "logoRemoveFailed": "Couldn't remove the logo. Try again."
     },
     "gymPicksEditor": {
       "screenTitle": "New here?",

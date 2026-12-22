@@ -50,6 +50,7 @@ import {
 import { getDatabaseHandle } from '../../../db';
 import { offlineAwareRequest } from '../offline-request';
 import { searchClimbsCountQueryKey } from './search-climbs-count-query';
+import { invalidateGymListingQueries } from './gym-listing-invalidation';
 import { useOfflineDownloadsEnabled } from '../../../providers/feature-flags-provider';
 import { favoritesStore } from '@boardsesh/climb-actions';
 import { FavoriteToggleOrder, favoriteToggleOrder, ownsFavoriteWrite } from './favorite-toggle-order';
@@ -733,12 +734,7 @@ export function useUpdateGym() {
       return response.updateGym;
     },
     onSuccess: (updated) => {
-      void queryClient.invalidateQueries({ queryKey: ['gym', updated.uuid] });
-      void queryClient.invalidateQueries({ queryKey: ['gymBySlug'] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
+      void invalidateGymListingQueries(queryClient, updated.uuid);
     },
   });
 }

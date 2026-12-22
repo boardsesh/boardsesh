@@ -222,7 +222,15 @@
       "websitePlaceholder": "https://turocodromo.com",
       "websiteHint": "Lo usamos para verificar la propiedad cuando alguien reclama el rocódromo",
       "hours": "Horario",
-      "hoursPlaceholder": "Lun-Vie 10-22, Sáb-Dom 9-20"
+      "hoursPlaceholder": "Lun-Vie 10-22, Sáb-Dom 9-20",
+      "logo": "Logo",
+      "logoChoose": "Elegir un logo",
+      "logoReplace": "Cambiar logo",
+      "logoRemove": "Quitar logo",
+      "logoHint": "Aparece en la lista de rocódromos y en la página de tu rocódromo",
+      "logoUploadFailed": "No se pudo subir el logo. Inténtalo de nuevo.",
+      "logoTooLarge": "Esta imagen es demasiado grande. Elige una más pequeña.",
+      "logoRemoveFailed": "No se pudo quitar el logo. Inténtalo de nuevo."
     },
     "gymPicksEditor": {
       "screenTitle": "¿Primera vez aquí?",

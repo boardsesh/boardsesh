@@ -373,7 +373,15 @@
       "websitePlaceholder": "https://yourgym.com",
       "websiteHint": "有人认领岩馆时，我们会用此网站验证所有权",
       "hours": "营业时间",
-      "hoursPlaceholder": "周一至周五 10:00-22:00，周末 9:00-20:00"
+      "hoursPlaceholder": "周一至周五 10:00-22:00，周末 9:00-20:00",
+      "logo": "标志",
+      "logoChoose": "选择标志",
+      "logoReplace": "替换标志",
+      "logoRemove": "移除标志",
+      "logoHint": "显示在岩馆列表和你的岩馆页面上",
+      "logoUploadFailed": "无法上传标志，请重试。",
+      "logoTooLarge": "这张图片太大了，请换一张小一点的。",
+      "logoRemoveFailed": "无法移除标志，请重试。"
     },
     "gymPicksEditor": {
       "screenTitle": "初来乍到？",

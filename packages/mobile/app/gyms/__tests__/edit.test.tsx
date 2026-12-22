@@ -54,7 +54,15 @@ vi.mock('../../../src/components/Button', () => ({
 }));
 vi.mock('../../../src/components/ActivityIndicator', () => ({ ActivityIndicator: () => createElement('div') }));
 vi.mock('../../../src/components/gym-directory/GymForm', () => ({
-  GymForm: ({ extraSections }: { extraSections?: ReactNode }) => createElement('div', null, extraSections),
+  GymForm: ({ logoSection, extraSections }: { logoSection?: ReactNode; extraSections?: ReactNode }) =>
+    createElement('div', null, logoSection, extraSections),
+}));
+vi.mock('../../../src/components/gym-directory/GymLogoSection', () => ({
+  GymLogoSection: ({ logoUrl }: { logoUrl: string | null }) =>
+    createElement('div', { 'data-testid': 'gym-logo-section' }, logoUrl ?? 'no-logo'),
+}));
+vi.mock('../../../src/components/gym-directory/use-gym-logo-editor', () => ({
+  useGymLogoEditor: () => ({ status: 'idle', chooseLogo: vi.fn(), removeLogo: vi.fn() }),
 }));
 vi.mock('../../../src/components/report-problem/WhoCanEdit', () => ({
   WhoCanEditGym: ({ gym }: { gym: Gym }) => createElement('div', { 'data-testid': 'who-can-edit-gym' }, gym.name),
@@ -104,5 +112,12 @@ describe('EditGym', () => {
     render(<EditGym />);
     expect(screen.getByTestId('who-can-edit-gym').textContent).toBe('Bonsist');
     expect(screen.queryByTestId('write-access')).toBeNull();
+    expect(screen.queryByTestId('gym-logo-section')).toBeNull();
+  });
+
+  it("gives an editor the Logo group, on the gym's current logo", () => {
+    state.gym = makeGym({ logoUrl: '/static/gym-logos/gym-uuid-1.v1.png' });
+    render(<EditGym />);
+    expect(screen.getByTestId('gym-logo-section').textContent).toBe('/static/gym-logos/gym-uuid-1.v1.png');
   });
 });

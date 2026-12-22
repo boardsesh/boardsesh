@@ -32,6 +32,7 @@ vi.mock('../../Button', () => ({
 }));
 vi.mock('../../Card', () => ({ Card: ({ children }: Children) => createElement('div', null, children) }));
 vi.mock('../../EmptyState', () => ({ EmptyState: () => null }));
+vi.mock('../../GymLogo', () => ({ GymLogo: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../InsetGroupedList', () => ({ InsetGroupedList: () => null, insetGroupedRowStyles: {} }));
 vi.mock('../../PressableSurface', () => ({ PressableSurface: () => null }));

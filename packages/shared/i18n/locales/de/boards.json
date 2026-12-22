@@ -222,7 +222,15 @@
       "websitePlaceholder": "https://deinehalle.de",
       "websiteHint": "Damit prüfen wir die Inhaberschaft, wenn jemand die Halle beansprucht",
       "hours": "Öffnungszeiten",
-      "hoursPlaceholder": "Mo-Fr 10-22, Sa-So 9-20"
+      "hoursPlaceholder": "Mo-Fr 10-22, Sa-So 9-20",
+      "logo": "Logo",
+      "logoChoose": "Logo auswählen",
+      "logoReplace": "Logo ersetzen",
+      "logoRemove": "Logo entfernen",
+      "logoHint": "Erscheint in der Hallenliste und auf der Seite deiner Halle",
+      "logoUploadFailed": "Das Logo ließ sich nicht hochladen. Versuch es nochmal.",
+      "logoTooLarge": "Dieses Bild ist zu groß. Wähl ein kleineres aus.",
+      "logoRemoveFailed": "Das Logo ließ sich nicht entfernen. Versuch es nochmal."
     },
     "gymPicksEditor": {
       "screenTitle": "Neu hier?",

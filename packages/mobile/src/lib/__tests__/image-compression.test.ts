@@ -30,7 +30,7 @@ vi.mock('expo-image-manipulator', () => {
     return ref;
   }
   return {
-    SaveFormat: { JPEG: 'jpeg' },
+    SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
     ImageManipulator: {
       manipulate(source: string | FakeImageRef) {
         const context: FakeContext = { source, resizes: [] };
@@ -113,6 +113,31 @@ describe('compressPickedImageWithSize', () => {
     expect(manipulator.contexts[1].resizes).toEqual([{ height: 5712 }]);
   });
 
+  it('decodes first to learn the size when the picker reports 0x0, then resizes', async () => {
+    platform.OS = 'ios';
+    manipulator.decodedSize = { width: 2048, height: 1536 };
+    const result = await compressPickedImageWithSize('file:///in.png', 0, 0, {
+      maxDimension: 512,
+      quality: 1,
+      format: 'png',
+    });
+    expect(manipulator.contexts).toHaveLength(2);
+    expect(manipulator.contexts[1].resizes).toEqual([{ width: 512 }]);
+    expect(result).toMatchObject({ width: 512, height: 384 });
+    for (const ref of manipulator.refs) {
+      expect(ref.release).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('saves the decode as it is when a 0x0 picture turns out to be inside the cap', async () => {
+    manipulator.decodedSize = { width: 300, height: 200 };
+    const result = await compressPickedImageWithSize('file:///in.jpg', 0, 0, { maxDimension: 512, quality: 0.85 });
+    expect(manipulator.contexts).toHaveLength(1);
+    expect(manipulator.refs).toHaveLength(1);
+    expect(manipulator.refs[0].release).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ uri: 'file:///out-300x200.jpg', width: 300, height: 200 });
+  });
+
   it('keeps iOS to one pass sized by the picker, which reports the upright size there', async () => {
     // A second iOS pass would redraw the full upright bitmap (ImageFixOrientationTransformer).
     platform.OS = 'ios';
@@ -124,5 +149,24 @@ describe('compressPickedImageWithSize', () => {
     expect(manipulator.contexts).toHaveLength(1);
     expect(manipulator.contexts[0].resizes).toEqual([{ height: 5712 }]);
     expect(result).toMatchObject({ width: 4284, height: 5712 });
+  });
+
+  it('saves a JPEG at the asked quality by default', async () => {
+    manipulator.decodedSize = { width: 400, height: 300 };
+    await compressPickedImageWithSize('file:///in.jpg', 400, 300, { maxDimension: 512, quality: 0.85 });
+    expect(manipulator.refs[0].saveAsync).toHaveBeenCalledWith({ compress: 0.85, format: 'jpeg' });
+  });
+
+  it('saves a PNG when asked, so a transparent logo keeps its alpha', async () => {
+    platform.OS = 'ios';
+    manipulator.decodedSize = { width: 1024, height: 1024 };
+    const result = await compressPickedImageWithSize('file:///in.png', 1024, 1024, {
+      maxDimension: 512,
+      quality: 1,
+      format: 'png',
+    });
+    expect(manipulator.contexts[0].resizes).toEqual([{ width: 512 }]);
+    expect(manipulator.refs[0].saveAsync).toHaveBeenCalledWith({ compress: 1, format: 'png' });
+    expect(result).toMatchObject({ width: 512, height: 512 });
   });
 });
