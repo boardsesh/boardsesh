@@ -432,12 +432,11 @@ export default function FinderApp({
       controlsRef={frameRef}
       title={titles[urlFacet]}
       lead={
-        coversServerSections || showingServerResults ? null : (
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {leads[urlFacet]}
-          </Typography>
-        )
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+          {leads[urlFacet]}
+        </Typography>
       }
+      takeover={coversServerSections || showingServerResults}
       chips={
         <FinderChips
           label={chipsLabel}

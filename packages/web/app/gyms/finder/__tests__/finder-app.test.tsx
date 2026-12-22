@@ -5,6 +5,7 @@ import {
   BRISTOL,
   ENTER_WAIT_MS,
   MY_GARAGE,
+  TITLES,
   app,
   cardFor,
   mocks,
@@ -39,6 +40,32 @@ describe('FinderApp search over an open card', () => {
     fireEvent.focus(field);
 
     expect(cardFor('Near Wall')).toBeNull();
+  });
+});
+
+describe('FinderApp h1 and lead under a takeover', () => {
+  const panel = () => document.querySelector('[data-finder-panel]');
+
+  it('keeps both in the document while a card owns the sheet', () => {
+    const field = renderApp();
+    expect(panel()?.getAttribute('data-takeover')).toBe('false');
+
+    openWithEnter(field, 'near');
+
+    expect(cardFor('Near Wall')).not.toBeNull();
+    expect(panel()?.getAttribute('data-takeover')).toBe('true');
+    expect(screen.getByRole('heading', { level: 1, name: TITLES.all })).toBeTruthy();
+    expect(screen.getByText('All gyms.')).toBeTruthy();
+  });
+
+  it('marks the panel while suggestions list', () => {
+    const field = renderApp();
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: 'far' } });
+
+    expect(screen.getByText('Far Wall')).toBeTruthy();
+    expect(panel()?.getAttribute('data-takeover')).toBe('true');
+    expect(screen.getByText('All gyms.')).toBeTruthy();
   });
 });
 
