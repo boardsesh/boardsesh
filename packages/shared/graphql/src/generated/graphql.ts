@@ -19471,6 +19471,32 @@ export type SearchGymsDirectoryCountsQuery = {
   tension: { __typename?: 'GymConnection'; totalCount: number };
 };
 
+export type SearchGymsDirectoryQueryVariables = Exact<{
+  input: SearchGymsInput;
+}>;
+
+export type SearchGymsDirectoryQuery = {
+  __typename?: 'Query';
+  searchGyms: {
+    __typename?: 'GymConnection';
+    totalCount: number;
+    gyms: Array<{
+      __typename?: 'Gym';
+      uuid: string;
+      slug?: string | null;
+      name: string;
+      address?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
+      isClaimed: boolean;
+      listingState: GymListingState;
+      logoUrl?: string | null;
+      boardCount: number;
+      boardSummaries: Array<{ __typename?: 'GymBoardSummary'; boardType: string; angle: number }>;
+    }>;
+  };
+};
+
 export type SearchGymsFinderQueryVariables = Exact<{
   input: SearchGymsInput;
 }>;
@@ -27992,6 +28018,75 @@ export const SearchGymsDirectoryCountsDocument = {
     },
   ],
 } as unknown as DocumentNode<SearchGymsDirectoryCountsQuery, SearchGymsDirectoryCountsQueryVariables>;
+export const SearchGymsDirectoryDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'SearchGymsDirectory' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'SearchGymsInput' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'searchGyms' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'gyms' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'slug' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'name' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'address' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'latitude' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'longitude' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isClaimed' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'listingState' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'logoUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'boardCount' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'boardSummaries' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'boardType' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                          ],
+                        },
+                      },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SearchGymsDirectoryQuery, SearchGymsDirectoryQueryVariables>;
 export const SearchGymsFinderDocument = {
   kind: 'Document',
   definitions: [
