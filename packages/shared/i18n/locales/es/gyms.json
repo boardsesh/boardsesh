@@ -25,19 +25,19 @@
   "metadata": {
     "all": {
       "title": "Rocódromos con plafones de entrenamiento",
-      "description": "Explora los rocódromos que tienen un plafón Kilter, un MoonBoard o un plafón Tension en la pared, con el ángulo al que está montado cada uno."
+      "description": "Explora los rocódromos que tienen un plafón Kilter, un MoonBoard o un plafón Tension en la pared y encuentra uno cerca de ti."
     },
     "kilter": {
       "title": "Rocódromos con un plafón Kilter",
-      "description": "¿Buscas un plafón Kilter cerca de ti? Explora los rocódromos que tienen un plafón Kilter en la pared y el ángulo al que está montado cada uno."
+      "description": "¿Buscas un plafón Kilter cerca de ti? Explora los rocódromos que tienen un plafón Kilter en la pared y encuentra el más cercano."
     },
     "moonboard": {
       "title": "Rocódromos con un MoonBoard",
-      "description": "¿Buscas un MoonBoard cerca de ti? Explora los rocódromos que tienen un MoonBoard en la pared y el ángulo al que está montado cada uno."
+      "description": "¿Buscas un MoonBoard cerca de ti? Explora los rocódromos que tienen un MoonBoard en la pared y encuentra el más cercano."
     },
     "tension": {
       "title": "Rocódromos con un plafón Tension",
-      "description": "¿Buscas un plafón Tension cerca de ti? Explora los rocódromos que tienen un plafón Tension en la pared y el ángulo al que está montado cada uno."
+      "description": "¿Buscas un plafón Tension cerca de ti? Explora los rocódromos que tienen un plafón Tension en la pared y encuentra el más cercano."
     }
   },
   "breadcrumb": {
@@ -53,20 +53,20 @@
     },
     "kilter": {
       "h1": "Rocódromos con un plafón Kilter",
-      "lead_one": "{{formattedCount}} rocódromo de Boardsesh tiene un plafón Kilter en la pared. La ficha muestra el ángulo al que está montado, así ves si encaja con tu proyecto.",
-      "lead_other": "{{formattedCount}} rocódromos de Boardsesh tienen un plafón Kilter en la pared. Cada ficha muestra el ángulo al que está montado, así ves cuál encaja con tu proyecto.",
+      "lead_one": "{{formattedCount}} rocódromo de Boardsesh tiene un plafón Kilter en la pared. Busca cerca de ti o por nombre para encontrarlo.",
+      "lead_other": "{{formattedCount}} rocódromos de Boardsesh tienen un plafón Kilter en la pared. Busca cerca de ti o por nombre para encontrar el más cercano.",
       "detail": "Son los propios escaladores quienes listan estos rocódromos, y Boardsesh no tiene relación con quienes fabrican los plafones. ¿Llevas uno de estos muros? Reclama la ficha y mantén los datos al día."
     },
     "moonboard": {
       "h1": "Rocódromos con un MoonBoard",
-      "lead_one": "{{formattedCount}} rocódromo de Boardsesh tiene un MoonBoard en la pared. La ficha muestra el ángulo al que está montado, así ves si encaja con tu proyecto.",
-      "lead_other": "{{formattedCount}} rocódromos de Boardsesh tienen un MoonBoard en la pared. Cada ficha muestra el ángulo al que está montado, así ves cuál encaja con tu proyecto.",
+      "lead_one": "{{formattedCount}} rocódromo de Boardsesh tiene un MoonBoard en la pared. Busca cerca de ti o por nombre para encontrarlo.",
+      "lead_other": "{{formattedCount}} rocódromos de Boardsesh tienen un MoonBoard en la pared. Busca cerca de ti o por nombre para encontrar el más cercano.",
       "detail": "Son los propios escaladores quienes listan estos rocódromos, y Boardsesh no tiene relación con quienes fabrican los plafones. ¿Llevas uno de estos muros? Reclama la ficha y mantén los datos al día."
     },
     "tension": {
       "h1": "Rocódromos con un plafón Tension",
-      "lead_one": "{{formattedCount}} rocódromo de Boardsesh tiene un plafón Tension en la pared. La ficha muestra el ángulo al que está montado, así ves si encaja con tu proyecto.",
-      "lead_other": "{{formattedCount}} rocódromos de Boardsesh tienen un plafón Tension en la pared. Cada ficha muestra el ángulo al que está montado, así ves cuál encaja con tu proyecto.",
+      "lead_one": "{{formattedCount}} rocódromo de Boardsesh tiene un plafón Tension en la pared. Busca cerca de ti o por nombre para encontrarlo.",
+      "lead_other": "{{formattedCount}} rocódromos de Boardsesh tienen un plafón Tension en la pared. Busca cerca de ti o por nombre para encontrar el más cercano.",
       "detail": "Son los propios escaladores quienes listan estos rocódromos, y Boardsesh no tiene relación con quienes fabrican los plafones. ¿Llevas uno de estos muros? Reclama la ficha y mantén los datos al día."
     },
     "source": "Las fichas proceden de datos públicos de ubicaciones de plafones y de escaladores."

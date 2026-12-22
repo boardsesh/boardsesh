@@ -2,19 +2,19 @@
   "metadata": {
     "all": {
       "title": "Palestre di arrampicata con pannelli da allenamento",
-      "description": "Sfoglia le palestre di arrampicata con un Kilter Board, una MoonBoard o un Tension Board in parete, con l'inclinazione di ogni pannello."
+      "description": "Sfoglia le palestre di arrampicata con un Kilter Board, una MoonBoard o un Tension Board in parete e trovane una vicino a te."
     },
     "kilter": {
       "title": "Palestre con un Kilter Board",
-      "description": "Cerchi un Kilter Board vicino a te? Sfoglia le palestre di arrampicata con un Kilter Board in parete e l'inclinazione di ciascuno."
+      "description": "Cerchi un Kilter Board vicino a te? Sfoglia le palestre di arrampicata con un Kilter Board in parete e trova la più vicina."
     },
     "moonboard": {
       "title": "Palestre con una MoonBoard",
-      "description": "Cerchi una MoonBoard vicino a te? Sfoglia le palestre di arrampicata con una MoonBoard in parete e l'inclinazione di ciascuna."
+      "description": "Cerchi una MoonBoard vicino a te? Sfoglia le palestre di arrampicata con una MoonBoard in parete e trova la più vicina."
     },
     "tension": {
       "title": "Palestre con un Tension Board",
-      "description": "Cerchi un Tension Board vicino a te? Sfoglia le palestre di arrampicata con un Tension Board in parete e l'inclinazione di ciascuno."
+      "description": "Cerchi un Tension Board vicino a te? Sfoglia le palestre di arrampicata con un Tension Board in parete e trova la più vicina."
     }
   },
   "breadcrumb": {
@@ -30,20 +30,20 @@
     },
     "kilter": {
       "h1": "Palestre con un Kilter Board",
-      "lead_one": "{{formattedCount}} palestra su Boardsesh ha un Kilter Board in parete. La scheda mostra l'inclinazione a cui è impostato, così capisci se va bene per il progetto a cui stai lavorando.",
-      "lead_other": "{{formattedCount}} palestre su Boardsesh hanno un Kilter Board in parete. Ogni scheda mostra l'inclinazione a cui è impostato, così capisci quale va bene per il progetto a cui stai lavorando.",
+      "lead_one": "{{formattedCount}} palestra su Boardsesh ha un Kilter Board in parete. Cerca vicino a te o per nome per trovarla.",
+      "lead_other": "{{formattedCount}} palestre su Boardsesh hanno un Kilter Board in parete. Cerca vicino a te o per nome per trovare la più vicina.",
       "detail": "Sono i climber stessi a elencare queste palestre, e Boardsesh non è affiliato a chi produce i pannelli. Gestisci una di queste palestre? Rivendica la scheda e tieni i dettagli in ordine."
     },
     "moonboard": {
       "h1": "Palestre con una MoonBoard",
-      "lead_one": "{{formattedCount}} palestra su Boardsesh ha una MoonBoard in parete. La scheda mostra l'inclinazione a cui è impostata, così capisci se va bene per il progetto a cui stai lavorando.",
-      "lead_other": "{{formattedCount}} palestre su Boardsesh hanno una MoonBoard in parete. Ogni scheda mostra l'inclinazione a cui è impostata, così capisci quale va bene per il progetto a cui stai lavorando.",
+      "lead_one": "{{formattedCount}} palestra su Boardsesh ha una MoonBoard in parete. Cerca vicino a te o per nome per trovarla.",
+      "lead_other": "{{formattedCount}} palestre su Boardsesh hanno una MoonBoard in parete. Cerca vicino a te o per nome per trovare la più vicina.",
       "detail": "Sono i climber stessi a elencare queste palestre, e Boardsesh non è affiliato a chi produce i pannelli. Gestisci una di queste palestre? Rivendica la scheda e tieni i dettagli in ordine."
     },
     "tension": {
       "h1": "Palestre con un Tension Board",
-      "lead_one": "{{formattedCount}} palestra su Boardsesh ha un Tension Board in parete. La scheda mostra l'inclinazione a cui è impostato, così capisci se va bene per il progetto a cui stai lavorando.",
-      "lead_other": "{{formattedCount}} palestre su Boardsesh hanno un Tension Board in parete. Ogni scheda mostra l'inclinazione a cui è impostato, così capisci quale va bene per il progetto a cui stai lavorando.",
+      "lead_one": "{{formattedCount}} palestra su Boardsesh ha un Tension Board in parete. Cerca vicino a te o per nome per trovarla.",
+      "lead_other": "{{formattedCount}} palestre su Boardsesh hanno un Tension Board in parete. Cerca vicino a te o per nome per trovare la più vicina.",
       "detail": "Sono i climber stessi a elencare queste palestre, e Boardsesh non è affiliato a chi produce i pannelli. Gestisci una di queste palestre? Rivendica la scheda e tieni i dettagli in ordine."
     },
     "source": "Le schede provengono da dati pubblici sulle posizioni dei pannelli e dagli scalatori."

@@ -2,19 +2,19 @@
   "metadata": {
     "all": {
       "title": "设有训练板的攀岩馆",
-      "description": "浏览设有 Kilter、MoonBoard 或 Tension 训练板的攀岩馆，了解每块训练板的设置角度。"
+      "description": "浏览设有 Kilter、MoonBoard 或 Tension 训练板的攀岩馆，找到离你最近的一家。"
     },
     "kilter": {
       "title": "设有 Kilter 训练板的攀岩馆",
-      "description": "想找附近的 Kilter 训练板？浏览配有 Kilter 训练板的攀岩馆及各块板的设置角度。"
+      "description": "想找附近的 Kilter 训练板？浏览配有 Kilter 训练板的攀岩馆，找到离你最近的一家。"
     },
     "moonboard": {
       "title": "设有 MoonBoard 的攀岩馆",
-      "description": "想找附近的 MoonBoard？浏览配有 MoonBoard 的攀岩馆及各块板的设置角度。"
+      "description": "想找附近的 MoonBoard？浏览配有 MoonBoard 的攀岩馆，找到离你最近的一家。"
     },
     "tension": {
       "title": "设有 Tension 训练板的攀岩馆",
-      "description": "想找附近的 Tension 训练板？浏览配有 Tension 训练板的攀岩馆及各块板的设置角度。"
+      "description": "想找附近的 Tension 训练板？浏览配有 Tension 训练板的攀岩馆，找到离你最近的一家。"
     }
   },
   "breadcrumb": {
@@ -30,20 +30,20 @@
     },
     "kilter": {
       "h1": "设有 Kilter 训练板的攀岩馆",
-      "lead_one": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Kilter 训练板。岩馆资料中标有训练板的角度，方便你判断它是否适合你正在攻克的线路。",
-      "lead_other": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Kilter 训练板。每家岩馆的资料中都标有训练板的角度，方便你找到适合当前攻克线路的训练板。",
+      "lead_one": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Kilter 训练板。按附近位置或名称搜索即可找到。",
+      "lead_other": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Kilter 训练板。按附近位置或名称搜索，找到离你最近的一家。",
       "detail": "这些岩馆由攀岩者自行收录，Boardsesh 与训练板制造商没有关联。你负责其中一家岩馆吗？认领该馆的资料，就能及时更新信息。"
     },
     "moonboard": {
       "h1": "设有 MoonBoard 的攀岩馆",
-      "lead_one": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 MoonBoard。岩馆资料中标有训练板的角度，方便你判断它是否适合你正在攻克的线路。",
-      "lead_other": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 MoonBoard。每家岩馆的资料中都标有训练板的角度，方便你找到适合当前攻克线路的训练板。",
+      "lead_one": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 MoonBoard。按附近位置或名称搜索即可找到。",
+      "lead_other": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 MoonBoard。按附近位置或名称搜索，找到离你最近的一家。",
       "detail": "这些岩馆由攀岩者自行收录，Boardsesh 与训练板制造商没有关联。你负责其中一家岩馆吗？认领该馆的资料，就能及时更新信息。"
     },
     "tension": {
       "h1": "设有 Tension 训练板的攀岩馆",
-      "lead_one": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Tension 训练板。岩馆资料中标有训练板的角度，方便你判断它是否适合你正在攻克的线路。",
-      "lead_other": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Tension 训练板。每家岩馆的资料中都标有训练板的角度，方便你找到适合当前攻克线路的训练板。",
+      "lead_one": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Tension 训练板。按附近位置或名称搜索即可找到。",
+      "lead_other": "Boardsesh 上有 {{formattedCount}} 家岩馆设有 Tension 训练板。按附近位置或名称搜索，找到离你最近的一家。",
       "detail": "这些岩馆由攀岩者自行收录，Boardsesh 与训练板制造商没有关联。你负责其中一家岩馆吗？认领该馆的资料，就能及时更新信息。"
     },
     "source": "岩馆资料来自公开的训练板位置数据和攀岩者提供的信息。"

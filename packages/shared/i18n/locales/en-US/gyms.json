@@ -2,19 +2,19 @@
   "metadata": {
     "all": {
       "title": "Climbing gyms with training boards",
-      "description": "Browse climbing gyms that have a Kilter, MoonBoard or Tension board on the wall, with the angle each board is set at."
+      "description": "Browse climbing gyms that have a Kilter, MoonBoard or Tension board on the wall, and find one near you."
     },
     "kilter": {
       "title": "Gyms with a Kilter board",
-      "description": "Looking for a Kilter board near you? Browse the climbing gyms with a Kilter board on the wall and the angle each one is set at."
+      "description": "Looking for a Kilter board near you? Browse the climbing gyms with a Kilter board on the wall and find the closest one."
     },
     "moonboard": {
       "title": "Gyms with a MoonBoard",
-      "description": "Looking for a MoonBoard near you? Browse the climbing gyms with a MoonBoard on the wall and the angle each one is set at."
+      "description": "Looking for a MoonBoard near you? Browse the climbing gyms with a MoonBoard on the wall and find the closest one."
     },
     "tension": {
       "title": "Gyms with a Tension board",
-      "description": "Looking for a Tension board near you? Browse the climbing gyms with a Tension board on the wall and the angle each one is set at."
+      "description": "Looking for a Tension board near you? Browse the climbing gyms with a Tension board on the wall and find the closest one."
     }
   },
   "breadcrumb": {
@@ -30,20 +30,20 @@
     },
     "kilter": {
       "h1": "Gyms with a Kilter board",
-      "lead_one": "{{formattedCount}} gym on Boardsesh has a Kilter board on the wall. The listing shows the angle it is set at, so you can tell whether it matches the project you are on.",
-      "lead_other": "{{formattedCount}} gyms on Boardsesh have a Kilter board on the wall. Every listing shows the angle it is set at, so you can tell which one matches the project you are on.",
+      "lead_one": "{{formattedCount}} gym on Boardsesh has a Kilter board on the wall. Search near you or by name to find it.",
+      "lead_other": "{{formattedCount}} gyms on Boardsesh have a Kilter board on the wall. Search near you or by name to find the closest one.",
       "detail": "Climbers list these gyms themselves, and Boardsesh is not affiliated with the people who make the boards. Run one of these walls? Claim the listing and keep the details straight."
     },
     "moonboard": {
       "h1": "Gyms with a MoonBoard",
-      "lead_one": "{{formattedCount}} gym on Boardsesh has a MoonBoard on the wall. The listing shows the angle it is set at, so you can tell whether it matches the project you are on.",
-      "lead_other": "{{formattedCount}} gyms on Boardsesh have a MoonBoard on the wall. Every listing shows the angle it is set at, so you can tell which one matches the project you are on.",
+      "lead_one": "{{formattedCount}} gym on Boardsesh has a MoonBoard on the wall. Search near you or by name to find it.",
+      "lead_other": "{{formattedCount}} gyms on Boardsesh have a MoonBoard on the wall. Search near you or by name to find the closest one.",
       "detail": "Climbers list these gyms themselves, and Boardsesh is not affiliated with the people who make the boards. Run one of these walls? Claim the listing and keep the details straight."
     },
     "tension": {
       "h1": "Gyms with a Tension board",
-      "lead_one": "{{formattedCount}} gym on Boardsesh has a Tension board on the wall. The listing shows the angle it is set at, so you can tell whether it matches the project you are on.",
-      "lead_other": "{{formattedCount}} gyms on Boardsesh have a Tension board on the wall. Every listing shows the angle it is set at, so you can tell which one matches the project you are on.",
+      "lead_one": "{{formattedCount}} gym on Boardsesh has a Tension board on the wall. Search near you or by name to find it.",
+      "lead_other": "{{formattedCount}} gyms on Boardsesh have a Tension board on the wall. Search near you or by name to find the closest one.",
       "detail": "Climbers list these gyms themselves, and Boardsesh is not affiliated with the people who make the boards. Run one of these walls? Claim the listing and keep the details straight."
     },
     "source": "Listings come from public board-location data and climbers."
