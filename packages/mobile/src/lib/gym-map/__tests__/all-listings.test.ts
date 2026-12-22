@@ -74,6 +74,17 @@ describe('allListingsResult', () => {
     expect(shed?.distanceMeters).toBe(rounded);
   });
 
+  it('rounds and labels a home wall the snapshot lacks, and measures from the rounded point', () => {
+    const garage = { ...result('garage', 'Garage wall', { latitude: 51.5234, longitude: -0.1012 }), address: null };
+    const { rows } = allListingsResult(
+      { gyms: [{ ...garage, listingState: 'CLIMBER_LISTED' }], totalCount: 1 },
+      null,
+      CONTEXT,
+    );
+    expect(rows[0].footer).toEqual([expect.objectContaining({ key: GYM_FINDER_COPY.row.homeWall })]);
+    expect(rows[0].distanceMeters).toBe(haversineMeters(ORIGIN, { lat: 51.52, lng: -0.1 }));
+  });
+
   it('lists nearest first and gyms without a pin last, with no distance', () => {
     const { rows } = allListingsResult(answer, SNAPSHOT, CONTEXT);
     expect(rows.map((row) => row.key)).toEqual(['sams-shed', 'far-wall', 'pinless']);
