@@ -134,6 +134,28 @@ describe('catalogue', () => {
     await expect(resolveShare(share, send, { issueShortLink: true })).rejects.toThrow();
     expect(send.mock.calls.map(([, options]) => options?.method)).toEqual(['POST', 'POST']);
   });
+  it.each([
+    [1, 'original/16x12-super-wide/screw_bolt', 'Original · 16×12 · Bolt-ons + Screw-ons'],
+    [1, 'original/7x10-small/bolt', 'Original · 7×10 · Bolt-ons'],
+    [1, 'original/12x12-square-without-kickboard/screw', 'Original · 12×12 no kicker · Screw-ons'],
+    [8, 'homewall/7x10-auxiliary/aux', 'Homewall · 7×10 · Auxiliary'],
+    [8, 'homewall/10x12-mainline/main-kicker_main_aux-kicker', 'Homewall · 10×12 · Mainline + both kickers'],
+  ] as const)('accepts layout %s on %s and labels the required kit', async (layoutId, path, setup) => {
+    const url = 'https://www.boardsesh.com/kilter/' + path + '/35/view/example-' + uuid;
+    const card = await resolveShare(share, request({ ...home, layoutId, url, setup }));
+    expect(card?.label).toContain('Kilter ' + setup + ' · 35°');
+    expect(card?.url).toBe(url);
+  });
+  it.each([
+    'other/main',
+    '10x12-mainline/bolt',
+    '10x12-full-ride/main_main',
+    '10x12-full-ride/main/extra',
+    '10x12-mainline/../main',
+  ])('rejects a malformed setup %s', async (path) => {
+    const url = 'https://www.boardsesh.com/kilter/homewall/' + path + '/35/view/' + uuid;
+    expect(await resolveShare(share, request({ ...home, url }))).toBeUndefined();
+  });
   it('retains the portal text reply when there is no image', async () => {
     const url = 'https://www.boardsesh.com/kilter/original/12x14-commercial/screw_bolt/35/view/' + uuid;
     const card = await resolveShare(share, request({ ...home, layoutId: 1, image: null, url }));

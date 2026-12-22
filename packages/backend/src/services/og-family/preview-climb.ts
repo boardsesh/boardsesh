@@ -5,6 +5,7 @@ import { toBoardName } from '@boardsesh/board-config';
 import { isValidFramesString } from '@boardsesh/board-render';
 import type { ShareTarget } from '@boardsesh/play-view/short-links';
 import { db } from '../../db/client';
+import { kilterSetupLabel } from '../public-api/kilter-setup';
 import { listedClimb } from '../public-share-target';
 import { renderPartnerImage, PARTNER_CARD_THEME } from '../partner-render';
 import { createSprayOgCardDeps, renderSprayOgCard } from '../spray-og-card';
@@ -62,6 +63,8 @@ export async function readClimbCard(target: Extract<ShareTarget, { kind: 'climb'
       );
       return result.kind === 'card' ? result.buffer : null;
     }
+    const setIds = target.setIds.split(',').map(Number);
+    const setup = boardName === 'kilter' ? kilterSetupLabel(row.layoutId, target.sizeId, setIds) : undefined;
     const rendered = await renderPartnerImage({
       preset: 'card',
       format: 'jpeg',
@@ -70,11 +73,11 @@ export async function readClimbCard(target: Extract<ShareTarget, { kind: 'climb'
         boardName,
         layoutId: row.layoutId,
         sizeId: target.sizeId,
-        setIds: target.setIds.split(',').map(Number),
+        setIds,
         frames,
         mirrored: false,
       },
-      card: { name: show ? name : null, grade, setter, angle },
+      card: { name: show ? name : null, grade, setter, angle, boardLine: setup?.boardLine },
     });
     return rendered.image.bytes;
   };

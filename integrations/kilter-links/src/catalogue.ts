@@ -2,16 +2,22 @@ import { resolvePublicCard } from './public-card.ts';
 import { type Share, uuidPattern, validAngle } from './match.ts';
 
 const preview = 'https://api.boardsesh.com/v1/previews/kilter';
+// The isolated Devvit package can't import the board catalogue. Accept only
+// readable setup segments for the expected layout. The API checks physical fit.
 const boards = {
   1: {
-    path: 'original/12x14-commercial/screw_bolt',
-    label: 'Kilter Original',
+    layout: 'original',
+    size: /^(?:7x10-small|8x12-home|12x12-square(?:-without-kickboard)?|12x14-commercial|16x12-super-wide)$/,
+    sets: ['screw', 'bolt'],
+    label: 'Original',
   },
   8: {
-    path: 'homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux',
-    label: 'Kilter Homewall',
+    layout: 'homewall',
+    size: /^(?:(?:7x10|10x10)-(?:mainline|auxiliary|full-ride)|(?:8x12|10x12)-(?:mainline|full-ride))$/,
+    sets: ['main-kicker', 'main', 'aux-kicker', 'aux'],
+    label: 'Homewall',
   },
-} as const;
+};
 
 export type Card = { label: string; url: string; image?: string };
 
@@ -78,15 +84,31 @@ export async function resolveShare(
   }
   const board = boards[row.layoutId];
   // The partner API owns the slug. Only accept the expected board, angle and exact climb ID.
-  const prefix = `https://www.boardsesh.com/kilter/${board.path}/${angle}/view/`;
-  if (!row.url.startsWith(prefix) || !row.url.endsWith(uuid)) {
+  const prefix = `https://www.boardsesh.com/kilter/${board.layout}/`;
+  if (!row.url.startsWith(prefix)) {
     return;
   }
-  const slug = row.url.slice(prefix.length, -uuid.length);
+  const [size, sets, wallAngle, view, climb, ...rest] = row.url.slice(prefix.length).split('/');
+  if (
+    !board.size.test(size) ||
+    !sets ||
+    wallAngle !== String(angle) ||
+    view !== 'view' ||
+    !climb?.endsWith(uuid) ||
+    rest.length
+  ) {
+    return;
+  }
+  const requested = sets.split('_');
+  if (board.sets.filter((set) => requested.includes(set)).join('_') !== sets) {
+    return;
+  }
+  const slug = climb.slice(0, -uuid.length);
   if (slug && !/^[a-z0-9_-]+-$/.test(slug)) {
     return;
   }
-  const label = `${row.name} by ${row.setter} · ${board.label} · ${angle}°`;
+  const setup = safeText(row.setup) && row.setup.startsWith(board.label + ' · ') ? row.setup : board.label;
+  const label = `${row.name} by ${row.setter} · Kilter ${setup} · ${angle}°`;
   // A short URL is optional and can only replace the verified permalink in a portal reply.
   const shortUrl = shorten && response === issued ? row.shortUrl : undefined;
   const url =

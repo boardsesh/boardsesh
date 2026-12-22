@@ -126,6 +126,9 @@ describe('catalogue climb short codes', () => {
     expect(await resolvePublicShare(oldCode)).toEqual({ path: duplicate });
 
     await db.insert(schema.boardClimbAliases).values({ boardType: 'kilter', aliasUuid, canonicalUuid, source: 'test' });
+    // A listed ID still wins over a stale alias. The merge retires it.
+    expect(await resolvePublicShare(oldCode)).toEqual({ path: duplicate });
+    await db.update(schema.boardClimbs).set({ isListed: false }).where(eq(schema.boardClimbs.uuid, aliasUuid));
     expect(await resolvePublicShare(oldCode)).toEqual({ path: survivor });
     expect(await resolvePublicShare(survivingCode)).toEqual({ path: survivor });
     expect(await issue(duplicate)).toBe(survivingCode);

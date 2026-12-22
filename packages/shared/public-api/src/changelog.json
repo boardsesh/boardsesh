@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "date": "2026-12-22",
+      "documentSha256": "d19a9474a41595139ca847b2ce7c3517469eb1af49f93db077c4538b841888d8",
+      "changes": [
+        "Kilter previews now include sizeId, setIds and a readable setup label. The diagram and climb link use the smallest compatible size and only the required hold sets, including support for 16×12 Super Wide."
+      ]
+    },
+    {
       "date": "2026-12-21",
       "documentSha256": "e2ea1209a3693ba9991b586d094dfe54c30d1f4a2b5ae0474770e6beae6eb8e5",
       "changes": [

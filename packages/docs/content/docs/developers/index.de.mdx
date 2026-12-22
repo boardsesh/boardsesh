@@ -30,6 +30,8 @@ Gib jeden Parameter einmal an. Verwende für `uuid` Kleinbuchstaben und behalte 
 
 Die [JSON-Antwort](/de/api/partner/operations/get-v1-previews-kilter) enthält Name, Schrauber, Layout und Winkel sowie die Open-Graph-Felder `title`, `description`, `url` und `image`. Öffne die Route über `url` und lade das [Aura-JPEG](/de/api/partner/operations/get-v1-previews-kilter-jpg) über `image`. Bei deaktivierten oder fehlenden Bildern ist `image` gleich `null` und das JPEG liefert 404. Beide Endpunkte erlauben zusammen {KILTER_PREVIEWS_PER_ADDRESS} Anfragen pro Minute und Client-Adresse. Beachte bei 429 die Wartezeit in `Retry-After`.
 
+Grafik und Link verwenden die kleinste passende Größe (`sizeId`, zuerst nach Höhe, dann nach Breite) und nur die benötigten Griffsets (`setIds`). `setup` zeigt Layout, Maße und Griffsets.
+
 <CodeSample id="kilterPreview" title={"Vorschau einer geteilten Kilter-Route"} />
 
 Um einen Kurzlink zu erstellen oder wiederzuverwenden, sende `POST /v1/previews/kilter` mit denselben Abfrageparametern und ohne Body. Verwende `shortUrl`, falls verfügbar, sonst `url`. Für die Vorschau eines `bse.sh`-Links übergib den kodierten Pfad `/share-links/{prefix}/{code}` an `GET /v1/previews/share`.

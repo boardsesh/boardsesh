@@ -85,6 +85,8 @@ export type PartnerClimbArt = {
 
 /** A card's words, read from the database. */
 export type PartnerCardText = {
+  /** Catalogue-derived size and hold sets for a public Kilter preview. */
+  boardLine?: string;
   /** Only public share cards include the catalogue setter. */
   setter?: string;
   name: string | null;
@@ -182,8 +184,8 @@ function cardGrade(card: PartnerCardText): string {
 /**
  * Digest of the words drawn on a card, or `none`. Hashed rather than joined
  * into the key because a climb name may hold a colon; the font is in it because
- * it changes the pixels. The board line is not: the key already carries the
- * board, layout and size it is derived from.
+ * it changes the pixels. Include any custom board line so a public preview cannot
+ * reuse a logbook card with the same name and setup.
  */
 function cardDigest(request: PartnerRenderRequest): string {
   if (request.preset !== 'card') {
@@ -191,7 +193,16 @@ function cardDigest(request: PartnerRenderRequest): string {
   }
   const { card } = request;
   return createHash('sha256')
-    .update(JSON.stringify([cardName(card), cardGrade(card), card.angle, PARTNER_CARD_FONT_FAMILY, cardSetter(card)]))
+    .update(
+      JSON.stringify([
+        cardName(card),
+        cardGrade(card),
+        card.angle,
+        PARTNER_CARD_FONT_FAMILY,
+        cardSetter(card),
+        card.boardLine,
+      ]),
+    )
     .digest('base64url')
     .slice(0, 16);
 }
@@ -310,7 +321,7 @@ async function drawPartnerImage(request: PartnerRenderRequest): Promise<Watermar
       setter: cardSetter(request.card),
       grade: cardGrade(request.card),
       angle: request.card.angle,
-      boardLine: describeBoardConfig(climb.boardName, climb.layoutId, climb.sizeId),
+      boardLine: request.card.boardLine ?? describeBoardConfig(climb.boardName, climb.layoutId, climb.sizeId),
       fontFamily: PARTNER_CARD_FONT_FAMILY,
     });
     // The angle is always there, so the card always has something to say.
