@@ -53,7 +53,7 @@ export default function FinderBadge({ letters, family, logoUrl, size = 32 }: Fin
         height: size,
         borderRadius: `${badgeRadius(size)}px`,
         backgroundColor: mapPinPalette.fills[family],
-        color: mapPinPalette.letters,
+        color: mapPinPalette.letters[family],
         fontSize: letters.length > 2 ? themeTokens.typography.fontSize.xs : themeTokens.typography.fontSize.sm,
         fontWeight: themeTokens.typography.fontWeight.bold,
         letterSpacing: '0.02em',
