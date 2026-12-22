@@ -781,6 +781,7 @@ answers. The ones a reader is most likely to meet:
 | Operation          | Answer                            | Why it is honest                                                                        |
 | ------------------ | --------------------------------- | --------------------------------------------------------------------------------------- |
 | `GetMyClimbOpinion` | null | The captured tick form predates opinion prefills. |
+| `GetGymPicks` | an empty list | Climbs reads picks for the selected board's gym. The recordings predate staff picks, so the shelf stays hidden. |
 | `SyncClimbOpinions` | disabled, empty first page | The recording predates opinion sync. No opinion cursor exists. |
 | `ProfileAdminFlag` | `{ "data": { "profile": null } }` | The screenshots account is not an admin, and `useIsAdmin` reads a null profile as "no". |
 | `GetSessionWorkouts`, `GetSessionWorkoutHeadlines` | an empty list | The pinned set's sessions were recorded before workouts were stored on the server (#6903), so the server answers an empty list for each, and session detail and the feed cards draw them as before. |

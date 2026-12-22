@@ -15,7 +15,7 @@
 // time out; serial lets the first test absorb the compile and the rest run
 // against a warm bundle.
 
-import { devices, expect, test, type Page } from '@playwright/test';
+import { devices, expect, test, type Locator, type Page } from '@playwright/test';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { getAuroraBluetoothPacket } from '@boardsesh/ble-protocol/aurora';
 import { getLedPlacements } from '@boardsesh/board-constants/led-placements';
@@ -499,18 +499,23 @@ test.describe('expo-web smoke', () => {
     }).toPass({ timeout: 20_000 });
   }
 
+  // The log sheet can fill the viewport, leaving no backdrop to tap. Scope
+  // Close to the dialog containing the save row so we never close the player.
+  async function checkLogSheet(page: Page, logAscentButton: Locator): Promise<void> {
+    await tapThroughGestureLayer(logAscentButton);
+    const save = page.getByRole('button', { name: /^Log (flash|send|attempt)$/i });
+    const sheet = page.getByRole('dialog').filter({ has: save });
+    await expect(save.first()).toBeVisible({ timeout: 15_000 });
+    await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(save.first()).toBeHidden();
+    await expect(logAscentButton).toBeVisible();
+  }
+
   test('opens the play drawer from the feed and reaches the log-ascent sheet', async ({ page }) => {
     const fatalErrors = collectFatalConsoleErrors(page);
     await ensureSignedIn(page);
     await openPlayDrawerFromClimbsList(page);
-    await tapThroughGestureLayer(page.getByRole('button', { name: 'Log ascent' }));
-
-    // Log-ascent sheet: the save row ("Log attempt" outlined + "Log flash"/
-    // "Log send" filled) proves the sheet presented; dismiss restores the
-    // drawer.
-    const saveTickButton = page.getByRole('button', { name: /Log (flash|send|attempt)/i }).first();
-    await expect(saveTickButton).toBeVisible({ timeout: 15_000 });
-    await dismissSheet(page, saveTickButton);
+    await checkLogSheet(page, page.getByRole('button', { name: 'Log ascent', exact: true }));
     expect(fatalErrors).toEqual([]);
   });
 
@@ -670,10 +675,7 @@ test.describe('expo-web smoke', () => {
         await expect(queueButton).toBeVisible();
 
         const logAscentButton = playPane.getByRole('button', { name: 'Log ascent', exact: true });
-        await tapThroughGestureLayer(logAscentButton);
-        const saveTickButton = page.getByRole('button', { name: /Log (flash|send|attempt)/i }).first();
-        await expect(saveTickButton).toBeVisible({ timeout: 15_000 });
-        await dismissSheet(page, saveTickButton);
+        await checkLogSheet(page, logAscentButton);
 
         await tapThroughGestureLayer(queueButton);
         const historyToggle = page.getByRole('button', { name: 'Toggle history', exact: true });
@@ -822,12 +824,13 @@ test.describe('expo-web smoke', () => {
       const fatalErrors = collectFatalConsoleErrors(page);
       await ensureSignedIn(page);
 
-      await page.goto(`/app/${BOARD_SLUG_PATH}/list`, { timeout: COLD_LOAD_TIMEOUT_MS });
-
-      await expect(tabButton(page, 'Climbs')).toBeVisible({ timeout: COLD_LOAD_TIMEOUT_MS });
-      // The board resolved and was adopted: its climbs render. A not-found
-      // (the failure mode when resolution races the session) never gets here.
-      await expect(climbThumbnails(page).first()).toBeVisible({ timeout: 60_000 });
+      // Reopen the original list URL. Resolving before the session settles
+      // can try to create a duplicate owned board and show "not found".
+      for (let visit = 0; visit < 2; visit++) {
+        await page.goto(`/app/${BOARD_SLUG_PATH}/list`, { timeout: COLD_LOAD_TIMEOUT_MS });
+        await expect(tabButton(page, 'Climbs')).toBeVisible({ timeout: COLD_LOAD_TIMEOUT_MS });
+        await expect(climbThumbnails(page).first()).toBeVisible({ timeout: 60_000 });
+      }
       expect(fatalErrors).toEqual([]);
     });
 
@@ -835,23 +838,17 @@ test.describe('expo-web smoke', () => {
       const fatalErrors = collectFatalConsoleErrors(page);
       await ensureSignedIn(page);
 
+      // This fresh browser has no selected board. A shared climb leaves the
+      // switch to Kilter up to the reader on both visits. Reopen the original
+      // URL because the handoff replaces it with the drawer route.
       const climbUrl = `/app/${BOARD_TUPLE_PATH}/view/${seededClimbUuid}`;
-      await page.goto(climbUrl, { timeout: COLD_LOAD_TIMEOUT_MS });
-
-      // preview:true — a deep link must not take over the queue's current climb,
-      // which in a party session is everyone's climb.
-      await expect(page.getByRole('button', { name: 'Log ascent' })).toBeVisible({ timeout: COLD_LOAD_TIMEOUT_MS });
-      await expect(page.getByRole('button', { name: 'Put on board', exact: true })).toBeVisible({
-        timeout: WARM_TIMEOUT_MS,
-      });
-
-      // Second cold load of the same URL — a `reload()` would not do it, since
-      // handing off rewrites the address bar to the drawer's own route. This is
-      // the run that matters: the board is owned by now, so a resolve that
-      // starts before the session settles mints a duplicate instead of reusing
-      // it, and the create is rejected → "not found" on a URL that just worked.
-      await page.goto(climbUrl, { timeout: COLD_LOAD_TIMEOUT_MS });
-      await expect(page.getByRole('button', { name: 'Log ascent' })).toBeVisible({ timeout: COLD_LOAD_TIMEOUT_MS });
+      for (let visit = 0; visit < 2; visit++) {
+        await page.goto(climbUrl, { timeout: COLD_LOAD_TIMEOUT_MS });
+        await expect(page.getByRole('button', { name: 'Log ascent' })).toBeVisible({ timeout: COLD_LOAD_TIMEOUT_MS });
+        await expect(page.getByRole('button', { name: 'Switch to Kilter', exact: true })).toBeVisible({
+          timeout: WARM_TIMEOUT_MS,
+        });
+      }
       expect(fatalErrors).toEqual([]);
     });
 
