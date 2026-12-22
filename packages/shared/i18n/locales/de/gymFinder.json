@@ -112,6 +112,8 @@
     "moonboardNotice": "MoonBoard-Hallen geben ihr Set und ihren Winkel noch nicht an.",
     "more": "Mehr",
     "multiBoardType": "Zwei oder mehr Board-Typen",
-    "showHomeWalls": "Boards zu Hause zeigen"
+    "showHomeWalls": "Boards zu Hause zeigen",
+    "homeWallCount_one": "{{count}} Board zu Hause",
+    "homeWallCount_other": "{{count}} Boards zu Hause"
   }
 }

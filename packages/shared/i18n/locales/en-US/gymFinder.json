@@ -112,6 +112,8 @@
     "moonboardNotice": "MoonBoard gyms don't list their set or angle yet.",
     "more": "More",
     "multiBoardType": "Two or more board types",
-    "showHomeWalls": "Show home walls"
+    "showHomeWalls": "Show home walls",
+    "homeWallCount_one": "{{count}} home wall",
+    "homeWallCount_other": "{{count}} home walls"
   }
 }

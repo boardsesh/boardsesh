@@ -11,6 +11,12 @@ import type { GymFinderFilterActions } from '../use-gym-finder-filter';
 
 type Children = { children?: ReactNode };
 
+// The real counts, watched: a closed sheet must not work them out at all.
+vi.mock('@boardsesh/gym-finder', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@boardsesh/gym-finder')>();
+  return { ...actual, facetCounts: vi.fn(actual.facetCounts) };
+});
+
 vi.mock('react-native', () => ({
   View: ({ children, testID }: Children & { testID?: string }) =>
     createElement('div', { 'data-testid': testID }, children),
@@ -190,7 +196,7 @@ describe('GymFinderFiltersSheet', () => {
     );
     const counts = facetCounts(IN_VIEW, {});
     expect(screen.getByText(`filters.multiBoardType|filters.subtitle{"count":${counts.multiBoardType}}`)).toBeTruthy();
-    expect(screen.getByText(`filters.showHomeWalls|filters.subtitle{"count":${counts.homeWalls}}`)).toBeTruthy();
+    expect(screen.getByText(`filters.showHomeWalls|filters.homeWallCount{"count":${counts.homeWalls}}`)).toBeTruthy();
     fireEvent.click(screen.getByTestId('gym-finder-filter-tension'));
     expect(actions.toggleBoardType).toHaveBeenCalledWith('tension');
     fireEvent.click(screen.getByLabelText('pin Tension'));
@@ -198,7 +204,9 @@ describe('GymFinderFiltersSheet', () => {
   });
 
   it('works nothing out while closed', () => {
+    vi.mocked(facetCounts).mockClear();
     const { container } = renderSheet({}, false);
     expect(container.textContent).toBe('');
+    expect(facetCounts).not.toHaveBeenCalled();
   });
 });

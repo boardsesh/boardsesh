@@ -112,6 +112,8 @@
     "moonboardNotice": "MoonBoard 岩馆暂未列出其 set 和角度。",
     "more": "更多",
     "multiBoardType": "两种或以上训练板类型",
-    "showHomeWalls": "显示家庭训练板"
+    "showHomeWalls": "显示家庭训练板",
+    "homeWallCount_one": "{{count}} 块家庭训练板",
+    "homeWallCount_other": "{{count}} 块家庭训练板"
   }
 }

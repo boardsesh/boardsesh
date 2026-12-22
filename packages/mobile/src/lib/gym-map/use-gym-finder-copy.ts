@@ -127,3 +127,5 @@ export function useGymFinderCopy(): GymFinderCopy {
 // i18n-keep gymFinder.filters.more
 // i18n-keep gymFinder.filters.multiBoardType
 // i18n-keep gymFinder.filters.showHomeWalls
+// i18n-keep gymFinder.filters.homeWallCount_one
+// i18n-keep gymFinder.filters.homeWallCount_other

@@ -167,7 +167,7 @@ export const GymFinderFiltersSheet = memo(function GymFinderFiltersSheet({
             />
             <SwitchRow
               label={say(GYM_FINDER_COPY.filters.showHomeWalls)}
-              description={say(GYM_FINDER_COPY.filters.subtitle, { count: counts.homeWalls })}
+              description={say(GYM_FINDER_COPY.filters.homeWallCount, { count: counts.homeWalls })}
               value={filter.showHomeWalls === true}
               onValueChange={actions.setShowHomeWalls}
             />

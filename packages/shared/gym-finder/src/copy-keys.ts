@@ -110,6 +110,7 @@ export const GYM_FINDER_COPY = {
     more: 'filters.more', // "More"
     multiBoardType: 'filters.multiBoardType', // "Two or more board types"
     showHomeWalls: 'filters.showHomeWalls', // "Show home walls"
+    homeWallCount: 'filters.homeWallCount', // plural: under "Show home walls", "{{count}} home walls"
   },
   map: {
     close: 'map.close', // accessibility label of the map's ✕: "Close map"
@@ -145,6 +146,7 @@ export const GYM_FINDER_PLURAL_KEYS: readonly GymFinderCopyKey[] = [
   GYM_FINDER_COPY.state.filteredEmptyBody,
   GYM_FINDER_COPY.state.sameSpot,
   GYM_FINDER_COPY.filters.subtitle,
+  GYM_FINDER_COPY.filters.homeWallCount,
   GYM_FINDER_COPY.map.cluster,
 ];
 

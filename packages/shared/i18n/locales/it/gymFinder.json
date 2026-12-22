@@ -112,6 +112,8 @@
     "moonboardNotice": "Le palestre MoonBoard non indicano ancora set e inclinazione.",
     "more": "Altro",
     "multiBoardType": "Due o più tipi di pannello",
-    "showHomeWalls": "Mostra pannelli di casa"
+    "showHomeWalls": "Mostra pannelli di casa",
+    "homeWallCount_one": "{{count}} pannello di casa",
+    "homeWallCount_other": "{{count}} pannelli di casa"
   }
 }
