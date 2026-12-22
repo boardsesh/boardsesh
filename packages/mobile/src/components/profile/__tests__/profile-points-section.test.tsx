@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
-// The Points section (#8409) is private: the page draws it on your own Profile
-// only, whatever shelf it is handed, and a section that is switched off mounts
-// nothing, so its data hook never runs.
+// The Points section (#8409) reads your own standing, so the page draws it on
+// your own Profile only, whatever shelf it is handed (another climber's rung
+// comes from the public read, in a shelf of its own). A section that is
+// switched off mounts nothing, so its data hook never runs.
 import { cleanup, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -101,7 +102,7 @@ describe('Profile Points section', () => {
     expect(recorded.pointsHookCalls).toBeGreaterThan(0);
   });
 
-  it("never draws on another climber's profile, even when handed a shelf", () => {
+  it("does not draw your shelf on another climber's profile, even when handed one", () => {
     const { container } = renderContent('other', ['logbook', 'points', 'benchmarks']);
     expect(recorded.keys).toEqual([]);
     expect(container.textContent).toBe('');

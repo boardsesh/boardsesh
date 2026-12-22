@@ -11,7 +11,6 @@ import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { nowMs } from '../../lib/clock';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
-import { PROFILE_BENCHMARKS_QUERY_KEY } from '../../lib/profile-benchmarks/use-profile-benchmarks';
 import { PROFILE_SECTIONS, useProfileSectionLayout, visibleProfileSections } from '../../lib/profile-sections';
 import {
   isSameProfileScope,
@@ -29,7 +28,7 @@ import { logbookScopeOnScreen, profileLogbookHref } from '../../lib/profile-summ
 import { useProfileSummary } from '../../lib/profile-summary/use-profile-summary';
 import { useScopedRouter } from '../../lib/routing/scoped-navigation';
 import { ProfileBetaShelf } from '../you/ProfileBetaShelf';
-import { contributionQueryKeys, useContributionStanding } from '../contributions/use-contribution-points';
+import { useContributionStanding } from '../contributions/use-contribution-points';
 import { ProfileBenchmarksShelf } from './benchmarks/ProfileBenchmarksShelf';
 import { benchmarkTermOfScope } from './benchmarks/use-benchmark-text';
 import { ProfilePlaylistsShelf } from '../you/ProfilePlaylistsShelf';
@@ -39,6 +38,7 @@ import { ProfilePointsShelf } from './points/ProfilePointsShelf';
 import { ProfileCreatedClimbsRow } from './ProfileCreatedClimbsRow';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
+import { invalidateProfileShelves } from './refresh-profile-shelves';
 import type { ProfileSummaryActions, ProfileSummaryShelves } from './ProfileSummaryContent';
 import type { RecapEntry } from './recap/recap-entry';
 import { useOpenProfileDetail } from './use-open-profile-detail';
@@ -330,12 +330,8 @@ export const ProfileScreen = memo(function ProfileScreen({
     void refetchSummary();
     void refetchProfile();
     refetchPreviews();
-    // The Benchmarks and Points shelves own their queries; a send logged since must move them with the rest.
     if (userId) {
-      void queryClient.invalidateQueries({ queryKey: [PROFILE_BENCHMARKS_QUERY_KEY, userId] });
-      if (isSelf) {
-        void queryClient.invalidateQueries({ queryKey: contributionQueryKeys.standing(userId), exact: true });
-      }
+      void invalidateProfileShelves(queryClient, userId, isSelf);
     }
   }, [refetchSummary, refetchProfile, refetchPreviews, queryClient, userId, isSelf]);
 

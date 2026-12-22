@@ -307,7 +307,7 @@ describe('ProfileScreen', () => {
     expect([...server.calls].sort()).toEqual(['GetProfileSummary', 'GetPublicProfile']);
   });
 
-  it("never reads your points standing, or hands over a Points shelf, on someone else's profile", async () => {
+  it("does not read your points standing, or hand over your Points shelf, on someone else's profile", async () => {
     renderScreen('other');
     await waitFor(() => expect(readyContent().shelves?.points).toBeUndefined());
     await waitFor(() => expect(server.calls).toHaveLength(4));
