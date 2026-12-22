@@ -390,12 +390,24 @@ export function useGymMapScreen() {
   });
   const state = reach ? stateWithinFallbackReach(resolved, reach) : resolved;
   const listsRows = state.key === 'area' || state.key === 'truncated';
+  // A same-spot list shows the gyms the filters let through, like the pins;
+  // it closes once a filter leaves none of them.
+  const sameSpotMatching = useMemo(
+    () => (sameSpot ? sameSpot.filter((gym) => gymMatchesFilter(gym, filter)) : null),
+    [sameSpot, filter],
+  );
+  const sameSpotShown = sameSpotMatching && sameSpotMatching.length > 0 ? sameSpotMatching : null;
+  if (sameSpot && !sameSpotShown) {
+    setSameSpot(null);
+  }
   const rows = useMemo(() => {
-    if (sameSpot) {
-      return sortByDistance(sameSpot, origin ?? sameSpot[0]).map(({ gym }) => deriveGymRowModel(gym, context));
+    if (sameSpotShown) {
+      return sortByDistance(sameSpotShown, origin ?? sameSpotShown[0]).map(({ gym }) =>
+        deriveGymRowModel(gym, context),
+      );
     }
     return listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : [];
-  }, [sameSpot, origin, listsRows, listed, context]);
+  }, [sameSpotShown, origin, listsRows, listed, context]);
   const yourGyms = useMemo(() => gyms.filter((gym) => gym.origin === 'mine'), [gyms]);
 
   return {
@@ -409,7 +421,7 @@ export function useGymMapScreen() {
     state,
     rows,
     /** Set while the panel lists a same-spot cluster's gyms instead of the area's. */
-    sameSpotCount: sameSpot ? sameSpot.length : null,
+    sameSpotCount: sameSpotShown ? sameSpotShown.length : null,
     closeSameSpot,
     markers,
     selectedGym: selectedSlug ? (bySlug.get(selectedSlug) ?? null) : null,
