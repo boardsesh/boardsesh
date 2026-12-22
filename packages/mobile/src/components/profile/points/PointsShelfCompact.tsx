@@ -1,6 +1,7 @@
 // Look A, the shipped default (#8409): one inset row with the rung, the points
 // to the next one and the progress track, and a chevron. The whole row opens
-// Your points.
+// Your points. Neither line has a line limit: at the largest text sizes they
+// wrap and the row grows, so "Rung 4" and the numbers are never cut off.
 
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -13,7 +14,7 @@ import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { PointsShelfModel } from './points-shelf-model';
 
-/** The rung row's least height: two lines and the track. */
+/** The rung row's least height: two lines and the track. Larger text grows it. */
 const POINTS_RUNG_ROW_HEIGHT = 88;
 
 export type PointsShelfLookProps = { model: PointsShelfModel; onOpen: () => void };
@@ -30,10 +31,8 @@ export const PointsRungRow = memo(function PointsRungRow({ model, onOpen }: Poin
       testID="profile-points-rung-row"
     >
       <View style={insetGroupedRowStyles.text}>
-        <Text variant="headline" numberOfLines={1}>
-          {model.title}
-        </Text>
-        <Text variant="subheadline" tone="secondary" numberOfLines={1}>
+        <Text variant="headline">{model.title}</Text>
+        <Text variant="subheadline" tone="secondary">
           {model.progress}
         </Text>
         <PointsProgressTrack fraction={model.progressFraction} />

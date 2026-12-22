@@ -1,3 +1,5 @@
+// The Profile summary over fixtures. For the largest text sizes, capture `points-large-text` with the
+// simulator's text size at its accessibility maximum (AX5): the Points rows wrap, never cut off.
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
 import {
   STORY_EMPTY_STANDING,
@@ -75,6 +77,20 @@ function PointsShelfStory({
       body={{ kind: 'ready', sections: POINTS_MOVED_UP, shelves }}
       {...controls}
     />
+  );
+}
+
+/** Shelf A at each progress line, for the largest text sizes: every row wraps instead of cutting off. */
+function PointsShelfSizes() {
+  return (
+    <StoryPage ground="plain">
+      <StoryPageLabel>Rung 4 at 260 points</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_STANDING} onOpen={noop} />
+      <StoryPageLabel>12 points, below the first rung</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_NEW_CLIMBER_STANDING} onOpen={noop} />
+      <StoryPageLabel>No points yet</StoryPageLabel>
+      <ProfilePointsShelfView standing={STORY_EMPTY_STANDING} onOpen={noop} />
+    </StoryPage>
   );
 }
 
@@ -217,6 +233,10 @@ const stories: StoryModule = {
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <PointsShelfStory standing={STORY_STANDING} visibleToOthers {...controls} />,
+    },
+    pointsLargeText: {
+      name: 'Points shelf A at every progress line: shoot at the largest text size (AX5)',
+      render: () => <PointsShelfSizes />,
     },
     pointsPrivate: {
       name: 'Points shelf A, private account: only you see it (moved up for the shot)',
