@@ -229,6 +229,7 @@
       "logoRemove": "Logo entfernen",
       "logoHint": "Erscheint in der Hallenliste und auf der Seite deiner Halle",
       "logoUploadFailed": "Das Logo ließ sich nicht hochladen. Versuch es nochmal.",
+      "logoTooLarge": "Dieses Bild ist zu groß. Wähl ein kleineres aus.",
       "logoRemoveFailed": "Das Logo ließ sich nicht entfernen. Versuch es nochmal."
     },
     "gymPicksEditor": {

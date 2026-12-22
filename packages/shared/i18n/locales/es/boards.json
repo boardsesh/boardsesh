@@ -229,6 +229,7 @@
       "logoRemove": "Quitar logo",
       "logoHint": "Aparece en la lista de rocódromos y en la página de tu rocódromo",
       "logoUploadFailed": "No se pudo subir el logo. Inténtalo de nuevo.",
+      "logoTooLarge": "Esta imagen es demasiado grande. Elige una más pequeña.",
       "logoRemoveFailed": "No se pudo quitar el logo. Inténtalo de nuevo."
     },
     "gymPicksEditor": {

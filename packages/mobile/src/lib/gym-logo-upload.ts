@@ -1,3 +1,4 @@
+import { createTimeoutSignal } from './abort-timeout';
 import { authenticatedFetch } from './auth-interceptor';
 import { BACKEND_URL } from './env';
 import { compressPickedImage } from './image-compression';
@@ -13,6 +14,12 @@ const GYM_LOGO_ENDPOINT = `${BACKEND_URL}/api/gym-logos`;
 
 /** Longest side of the uploaded logo, the web uploader's number. */
 export const GYM_LOGO_MAX_DIMENSION = 512;
+
+/**
+ * How long the upload may take before the app gives up. Android's fetch has no
+ * timeout of its own, so without this a dead connection spins the row forever.
+ */
+export const GYM_LOGO_UPLOAD_TIMEOUT_MS = 60_000;
 
 /** JPEG quality for a logo with no transparency to keep (the web uploader's 0.85). */
 const GYM_LOGO_JPEG_QUALITY = 0.85;
@@ -85,18 +92,44 @@ export async function encodeGymLogo(picked: PickedGymLogo): Promise<UploadImage>
   return { uri, name: encoding.fileName, type: encoding.mimeType };
 }
 
-/** A refused or unreadable upload. `status` is null when the server said yes but the answer didn't add up. */
+/**
+ * Why an upload failed: `timeout` (no answer in time), `too_large` (over the
+ * server's size cap), `refused` (another 4xx), `server` (a 5xx) or
+ * `unexpected_answer` (the server said yes but the answer didn't add up).
+ */
+export type GymLogoUploadFailure = 'timeout' | 'too_large' | 'refused' | 'server' | 'unexpected_answer';
+
+/** A refused, unanswered or unreadable upload. `status` is the HTTP status when there was one. */
 export class GymLogoUploadError extends Error {
+  readonly reason: GymLogoUploadFailure;
   readonly status: number | null;
 
-  constructor(message: string, status: number | null) {
+  constructor(message: string, reason: GymLogoUploadFailure, status: number | null = null) {
     super(message);
     this.name = 'GymLogoUploadError';
+    this.reason = reason;
     this.status = status;
   }
 }
 
+/**
+ * The size refusal. The handler answers 400 with "File size must be less than
+ * 2MB" and no code, so the sentence is all there is; a proxy in front of it
+ * answers 413.
+ */
+function isTooLarge(status: number, serverMessage: string): boolean {
+  return status === 413 || (status === 400 && serverMessage.startsWith('File size must be less than'));
+}
+
+function failureForStatus(status: number, serverMessage: string): GymLogoUploadFailure {
+  if (isTooLarge(status, serverMessage)) {
+    return 'too_large';
+  }
+  return status >= 500 ? 'server' : 'refused';
+}
+
 const GENERIC_FAILURE = 'Gym logo upload failed';
+const TIMED_OUT = 'Gym logo upload timed out';
 
 type UploadResponseBody = {
   success?: unknown;
@@ -118,18 +151,31 @@ async function readBody(response: Response): Promise<UploadResponseBody | null> 
  * bearer token, its refresh and the one retry on a 401 come from
  * `authenticatedFetch`; no Content-Type is set, so the fetch layer adds the
  * multipart boundary. Like the web uploader, only this gym's matching saved
- * result counts as success.
+ * result counts as success. No answer within {@link GYM_LOGO_UPLOAD_TIMEOUT_MS}
+ * aborts it as a `timeout`.
  */
 export async function uploadGymLogo(image: UploadImage, gymUuid: string): Promise<string> {
   const formData = new FormData();
   await appendUploadImage(formData, 'logo', image);
   formData.append('gymUuid', gymUuid);
 
-  const response = await authenticatedFetch(GYM_LOGO_ENDPOINT, { method: 'POST', body: formData });
+  const signal = createTimeoutSignal(GYM_LOGO_UPLOAD_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await authenticatedFetch(GYM_LOGO_ENDPOINT, { method: 'POST', body: formData, signal });
+  } catch (error) {
+    if (signal.aborted) {
+      throw new GymLogoUploadError(TIMED_OUT, 'timeout');
+    }
+    throw error;
+  }
   const body = await readBody(response);
+  if (body === null && signal.aborted) {
+    throw new GymLogoUploadError(TIMED_OUT, 'timeout');
+  }
   if (!response.ok) {
     const serverMessage = typeof body?.error === 'string' && body.error ? body.error : GENERIC_FAILURE;
-    throw new GymLogoUploadError(serverMessage, response.status);
+    throw new GymLogoUploadError(serverMessage, failureForStatus(response.status, serverMessage), response.status);
   }
   const savedGym = body?.gym;
   if (
@@ -139,7 +185,7 @@ export async function uploadGymLogo(image: UploadImage, gymUuid: string): Promis
     savedGym.uuid !== gymUuid ||
     savedGym.logoUrl !== body.logoUrl
   ) {
-    throw new GymLogoUploadError(GENERIC_FAILURE, null);
+    throw new GymLogoUploadError(GENERIC_FAILURE, 'unexpected_answer');
   }
   return body.logoUrl;
 }

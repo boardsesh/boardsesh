@@ -1,5 +1,5 @@
 import { Platform } from 'react-native';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator';
 
 export type ImageCompressionOptions = {
   /** Longest side, in pixels, the result is allowed to keep. */
@@ -17,7 +17,8 @@ export type ImageCompressionOptions = {
  * Resize (if needed) and re-encode a picked image to a small JPEG (or PNG when
  * asked), returning the local file URI. Resizing a single dimension preserves the aspect ratio; we
  * constrain whichever side is longer. A 0 dimension (the picker couldn't report
- * size) skips the resize but still re-encodes to shrink the file.
+ * size) decodes the picture first to learn its real size, then resizes it if it
+ * is over the cap.
  */
 export async function compressPickedImage(
   uri: string,
@@ -53,33 +54,35 @@ export async function compressPickedImageWithSize(
   // landscape numbers, and the resize runs on the already-upright bitmap. Sized
   // by the picker, an 8064x6048 report of a portrait photo would come out
   // 5712x7616, 43.5 MP, past the pixel cap the caller asked for.
+  const pickerKnowsSize = width > 0 && height > 0;
   const longestSide = Math.max(width, height);
-  if (longestSide <= options.maxDimension) {
+  if (pickerKnowsSize && longestSide <= options.maxDimension) {
     return renderAndSave(ImageManipulator.manipulate(uri), options);
   }
   // iOS reports the upright size, so one pass sized by the picker is right
   // there. It must stay one pass: every iOS `manipulate` redraws its source
   // through `ImageFixOrientationTransformer`, so a second pass over an upright
   // 48 MP bitmap would hold another ~195 MB.
-  if (Platform.OS !== 'android') {
+  if (pickerKnowsSize && Platform.OS !== 'android') {
     const context = ImageManipulator.manipulate(uri);
     context.resize(width >= height ? { width: options.maxDimension } : { height: options.maxDimension });
     return renderAndSave(context, options);
   }
-  // Android: decode it upright first and pick the side from what was decoded.
-  // `manipulate` over a bitmap ref wraps it without a copy, and the full bitmap
-  // is decoded either way; this only keeps it one step longer.
+  // Android, or a picker that gave no size: decode it upright first and pick
+  // the side from what was decoded. `manipulate` over a bitmap ref wraps it
+  // without a copy on Android, and the full bitmap is decoded either way; this
+  // only keeps it one step longer.
   const upright = await ImageManipulator.manipulate(uri).renderAsync();
+  // An unknown decoded size falls back to the picker's, as before.
+  const uprightWidth = upright.width || width;
+  const uprightHeight = upright.height || height;
+  if (Math.max(uprightWidth, uprightHeight) <= options.maxDimension) {
+    // Inside the cap after all: save this decode as it is, with no second pass.
+    return saveRendered(upright, options);
+  }
   try {
     const context = ImageManipulator.manipulate(upright);
-    // An unknown decoded size falls back to the picker's, as before.
-    const uprightWidth = upright.width || width;
-    const uprightHeight = upright.height || height;
-    if (Math.max(uprightWidth, uprightHeight) > options.maxDimension) {
-      context.resize(
-        uprightWidth >= uprightHeight ? { width: options.maxDimension } : { height: options.maxDimension },
-      );
-    }
+    context.resize(uprightWidth >= uprightHeight ? { width: options.maxDimension } : { height: options.maxDimension });
     return await renderAndSave(context, options);
   } finally {
     upright.release();
@@ -91,7 +94,11 @@ async function renderAndSave(
   context: ReturnType<typeof ImageManipulator.manipulate>,
   options: ImageCompressionOptions,
 ): Promise<CompressedImage> {
-  const image = await context.renderAsync();
+  return saveRendered(await context.renderAsync(), options);
+}
+
+/** Save a rendered image in the asked format, with its size, then release it. */
+async function saveRendered(image: ImageRef, options: ImageCompressionOptions): Promise<CompressedImage> {
   try {
     const format = options.format === 'png' ? SaveFormat.PNG : SaveFormat.JPEG;
     const result = await image.saveAsync({ compress: options.quality, format });

@@ -5,6 +5,7 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { Gym } from '@boardsesh/shared-schema';
+import { resolveGymLogoUri } from '../../lib/gym-logo-url';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { GymLogo } from '../GymLogo';
@@ -74,6 +75,8 @@ export const GymPageTopBlock = memo(function GymPageTopBlock({
   const pillLabel = usePillLabel(model.pill);
   const line = useRunByLine(model.runByLine, gym.name);
   const address = gym.address?.trim() || null;
+  // A stored value the app would not load (an external URL) leaves the name alone.
+  const hasLogo = resolveGymLogoUri(gym.logoUrl) !== null;
   const resolveGymPageTopBlock = () => {
     if (address) {
       if (canOpenAddress) {
@@ -101,13 +104,13 @@ export const GymPageTopBlock = memo(function GymPageTopBlock({
     return null;
   };
   const name = (
-    <Text variant="title1" emphasized accessibilityRole="header" style={gym.logoUrl ? styles.name : undefined}>
+    <Text variant="title1" emphasized accessibilityRole="header" style={hasLogo ? styles.name : undefined}>
       {gym.name}
     </Text>
   );
   return (
     <View style={styles.top}>
-      {gym.logoUrl ? (
+      {hasLogo ? (
         <View style={styles.identity}>
           <GymLogo logoUrl={gym.logoUrl} size={GYM_PAGE_LOGO_SIZE} testID="gym-page-logo" />
           {name}

@@ -9,15 +9,25 @@ describe('resolveGymLogoUri', () => {
     expect(resolveGymLogoUri('/static/gym-logos/a.b.png')).toBe('https://ws.example.com/static/gym-logos/a.b.png');
   });
 
-  it('takes an explicit origin and drops its trailing slash', () => {
+  it('keeps the older ?v= form and drops a trailing slash on an explicit origin', () => {
     expect(resolveGymLogoUri('/static/gym-logos/a.png?v=1', 'http://localhost:8080/')).toBe(
       'http://localhost:8080/static/gym-logos/a.png?v=1',
     );
   });
 
-  it('passes absolute and protocol-relative URLs through', () => {
-    expect(resolveGymLogoUri('https://cdn.example.com/logo.png')).toBe('https://cdn.example.com/logo.png');
-    expect(resolveGymLogoUri('//cdn.example.com/logo.png')).toBe('//cdn.example.com/logo.png');
+  it('renders nothing for an external, protocol-relative or other-folder URL', () => {
+    expect(resolveGymLogoUri('https://cdn.example.com/logo.png')).toBeNull();
+    expect(resolveGymLogoUri('//cdn.example.com/static/gym-logos/a.png')).toBeNull();
+    expect(resolveGymLogoUri('/static/gym-photos/a.png')).toBeNull();
+    expect(resolveGymLogoUri('/static/avatars/a.png')).toBeNull();
+  });
+
+  it('renders nothing for a path that leaves the folder or hides behind encoding', () => {
+    expect(resolveGymLogoUri('/static/gym-logos/../avatars/a.png')).toBeNull();
+    expect(resolveGymLogoUri('/static/gym-logos/sub/a.png')).toBeNull();
+    expect(resolveGymLogoUri('/static/gym-logos/%2e%2e/a.png')).toBeNull();
+    expect(resolveGymLogoUri('/static/gym-logos/a.png?x=1')).toBeNull();
+    expect(resolveGymLogoUri('/static/gym-logos/')).toBeNull();
   });
 
   it('answers null with no logo', () => {

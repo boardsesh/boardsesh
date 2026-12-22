@@ -229,6 +229,7 @@
       "logoRemove": "Rimuovi logo",
       "logoHint": "Compare nell'elenco delle palestre e nella pagina della tua palestra",
       "logoUploadFailed": "Impossibile caricare il logo. Riprova.",
+      "logoTooLarge": "Questa immagine è troppo grande. Scegline una più piccola.",
       "logoRemoveFailed": "Impossibile rimuovere il logo. Riprova."
     },
     "gymPicksEditor": {

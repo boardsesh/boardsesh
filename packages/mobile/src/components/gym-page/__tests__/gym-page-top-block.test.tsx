@@ -102,6 +102,12 @@ describe('GymPageTopBlock: the gym logo', () => {
     expect(screen.getByRole('heading').textContent).toBe('Crux Climbing');
   });
 
+  it('loads no third-party logo and keeps the name alone', () => {
+    renderTop('https://cdn.example.com/logo.png');
+    expect(screen.queryByTestId('gym-page-logo')).toBeNull();
+    expect(screen.getByRole('heading').textContent).toBe('Crux Climbing');
+  });
+
   it('drops the logo when it fails to load, leaving the name alone', () => {
     renderTop(STORED_LOGO);
     act(() => {

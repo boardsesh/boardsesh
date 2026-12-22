@@ -31,6 +31,7 @@ import {
   encodeGymLogo,
   GymLogoUploadError,
   GYM_LOGO_MAX_DIMENSION,
+  GYM_LOGO_UPLOAD_TIMEOUT_MS,
   resolveGymLogoEncoding,
   uploadGymLogo,
 } from '../gym-logo-upload';
@@ -56,7 +57,10 @@ beforeEach(() => {
   vi.stubGlobal('FormData', NativeFormData);
   vi.clearAllMocks();
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 describe('resolveGymLogoEncoding', () => {
   it.each(['image/png', 'image/webp', 'image/gif', 'IMAGE/PNG'])('keeps transparency for %s with a PNG', (mimeType) => {
@@ -137,19 +141,57 @@ describe('uploadGymLogo', () => {
     expect(body.getParts()[0].uri).toBe(pngImage.uri);
     expect(logoPart.name).toBe('logo.png');
     expect(logoPart.type).toBe('image/png');
+    expect(options.signal).toBeInstanceOf(AbortSignal);
+    expect(options.signal?.aborted).toBe(false);
+  });
+
+  it('gives up after a minute with no answer, as a timeout', async () => {
+    vi.useFakeTimers();
+    // Never answers on its own; rejects only when the signal fires, like fetch.
+    mockAuthenticatedFetch.mockImplementation(
+      (_url: string, options: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          options.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        }),
+    );
+    const failure = uploadGymLogo(pngImage, GYM_UUID).catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(GYM_LOGO_UPLOAD_TIMEOUT_MS - 1);
+    expect(mockAuthenticatedFetch).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await failure).toMatchObject({ name: 'GymLogoUploadError', reason: 'timeout', status: null });
+    expect(GYM_LOGO_UPLOAD_TIMEOUT_MS).toBe(60_000);
+  });
+
+  it('passes a transport failure through untouched, for the network-error filter', async () => {
+    const offline = new TypeError('Network request failed');
+    mockAuthenticatedFetch.mockRejectedValue(offline);
+    await expect(uploadGymLogo(pngImage, GYM_UUID)).rejects.toBe(offline);
+  });
+
+  it.each([
+    [400, { error: 'File size must be less than 2MB' }],
+    [413, null],
+  ])('names a %i size refusal as too large', async (status, body) => {
+    mockAuthenticatedFetch.mockResolvedValue(response(body, status));
+    await expect(uploadGymLogo(pngImage, GYM_UUID)).rejects.toMatchObject({ reason: 'too_large', status });
   });
 
   it("throws the server's reason and status on a refusal", async () => {
     mockAuthenticatedFetch.mockResolvedValue(response({ error: 'You do not have permission to edit this gym' }, 403));
     const failure = await uploadGymLogo(pngImage, GYM_UUID).catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(GymLogoUploadError);
-    expect(failure).toMatchObject({ message: 'You do not have permission to edit this gym', status: 403 });
+    expect(failure).toMatchObject({
+      message: 'You do not have permission to edit this gym',
+      reason: 'refused',
+      status: 403,
+    });
   });
 
   it('falls back to a generic message when the error body is not JSON', async () => {
     mockAuthenticatedFetch.mockResolvedValue(response(new SyntaxError('Unexpected token <'), 502));
     await expect(uploadGymLogo(pngImage, GYM_UUID)).rejects.toMatchObject({
       message: 'Gym logo upload failed',
+      reason: 'server',
       status: 502,
     });
   });
@@ -164,6 +206,7 @@ describe('uploadGymLogo', () => {
     mockAuthenticatedFetch.mockResolvedValue(response(body));
     await expect(uploadGymLogo(pngImage, GYM_UUID)).rejects.toMatchObject({
       name: 'GymLogoUploadError',
+      reason: 'unexpected_answer',
       status: null,
     });
   });

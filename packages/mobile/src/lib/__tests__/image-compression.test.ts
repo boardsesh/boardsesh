@@ -113,6 +113,31 @@ describe('compressPickedImageWithSize', () => {
     expect(manipulator.contexts[1].resizes).toEqual([{ height: 5712 }]);
   });
 
+  it('decodes first to learn the size when the picker reports 0x0, then resizes', async () => {
+    platform.OS = 'ios';
+    manipulator.decodedSize = { width: 2048, height: 1536 };
+    const result = await compressPickedImageWithSize('file:///in.png', 0, 0, {
+      maxDimension: 512,
+      quality: 1,
+      format: 'png',
+    });
+    expect(manipulator.contexts).toHaveLength(2);
+    expect(manipulator.contexts[1].resizes).toEqual([{ width: 512 }]);
+    expect(result).toMatchObject({ width: 512, height: 384 });
+    for (const ref of manipulator.refs) {
+      expect(ref.release).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('saves the decode as it is when a 0x0 picture turns out to be inside the cap', async () => {
+    manipulator.decodedSize = { width: 300, height: 200 };
+    const result = await compressPickedImageWithSize('file:///in.jpg', 0, 0, { maxDimension: 512, quality: 0.85 });
+    expect(manipulator.contexts).toHaveLength(1);
+    expect(manipulator.refs).toHaveLength(1);
+    expect(manipulator.refs[0].release).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ uri: 'file:///out-300x200.jpg', width: 300, height: 200 });
+  });
+
   it('keeps iOS to one pass sized by the picker, which reports the upright size there', async () => {
     // A second iOS pass would redraw the full upright bitmap (ImageFixOrientationTransformer).
     platform.OS = 'ios';

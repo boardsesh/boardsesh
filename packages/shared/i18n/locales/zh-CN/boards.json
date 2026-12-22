@@ -380,6 +380,7 @@
       "logoRemove": "移除标志",
       "logoHint": "显示在岩馆列表和你的岩馆页面上",
       "logoUploadFailed": "无法上传标志，请重试。",
+      "logoTooLarge": "这张图片太大了，请换一张小一点的。",
       "logoRemoveFailed": "无法移除标志，请重试。"
     },
     "gymPicksEditor": {

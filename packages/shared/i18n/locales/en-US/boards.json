@@ -229,6 +229,7 @@
       "logoRemove": "Remove logo",
       "logoHint": "Shown in the gym list and on your gym page",
       "logoUploadFailed": "Couldn't upload the logo. Try again.",
+      "logoTooLarge": "This image is too large. Pick a smaller one.",
       "logoRemoveFailed": "Couldn't remove the logo. Try again."
     },
     "gymPicksEditor": {
