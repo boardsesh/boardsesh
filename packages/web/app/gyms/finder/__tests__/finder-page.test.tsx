@@ -102,6 +102,7 @@ const input = (overrides: Partial<GymFinderPageInput> = {}): GymFinderPageInput 
   },
   claimSearchHref: '/gyms?claim=1#gym-directory-search',
   viewerState: 'signed-out',
+  visibilityFlags: {},
   ...overrides,
 });
 

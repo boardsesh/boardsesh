@@ -223,6 +223,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
       storeButtonLabels,
       claimSearchHref,
       viewerState,
+      visibilityFlags,
     });
   }
   const crossLinks: DirectoryFacet[] = DIRECTORY_FACETS.filter((candidate) => candidate !== facet);

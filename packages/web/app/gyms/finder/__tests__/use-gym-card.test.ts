@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { renderHook, waitFor } from '@testing-library/react';
+import { QUANTUM_BOARD_FLAG } from '@boardsesh/board-config';
+import { QUANTUM_MODELS, QUANTUM_SET_ID } from '@boardsesh/board-constants/quantum';
 import { GET_GYM_BOARDS, GET_GYM_BY_SLUG, GYM_BOARD_SETUPS } from '@boardsesh/graphql/operations';
 
 const request = vi.fn();
@@ -9,15 +11,25 @@ const { useGymCard } = await import('../use-gym-card');
 
 type GymRead = { uuid: string; listingState: string; website: string | null; logoUrl?: string | null };
 
-function answer(gym: GymRead, { setupsFail = false } = {}) {
+const KILTER_BOARD = { uuid: 'b1', boardType: 'kilter', layoutId: 1, sizeId: 10, angle: 40, isAngleAdjustable: true };
+// A released Quantum model, behind its launch flag.
+const QUANTUM_BOARD = {
+  uuid: 'b2',
+  boardType: 'quantum',
+  layoutId: QUANTUM_MODELS.xl.layoutId,
+  sizeId: QUANTUM_MODELS.xl.sizeId,
+  setIds: String(QUANTUM_SET_ID),
+  angle: 40,
+  isAngleAdjustable: false,
+};
+
+function answer(gym: GymRead, { setupsFail = false, gymBoards = [KILTER_BOARD] } = {}) {
   request.mockImplementation(async ({ document }: { document: unknown }) => {
     if (document === GET_GYM_BY_SLUG) {
       return { gymBySlug: gym };
     }
     if (document === GET_GYM_BOARDS) {
-      return {
-        gymBoards: [{ uuid: 'b1', boardType: 'kilter', layoutId: 1, sizeId: 10, angle: 40, isAngleAdjustable: true }],
-      };
+      return { gymBoards };
     }
     if (document === GYM_BOARD_SETUPS) {
       if (setupsFail) {
@@ -94,5 +106,19 @@ describe('useGymCard', () => {
     const { result } = renderHook(() => useGymCard('the-arch', true));
     await waitFor(() => expect(result.current.boardsStatus).toBe('ready'));
     expect(result.current.detail?.canClaim).toBe(false);
+  });
+
+  it('keeps a board behind an off launch flag off the card, as the snapshot does', async () => {
+    answer(GYM, { gymBoards: [KILTER_BOARD, QUANTUM_BOARD] });
+    const { result } = renderHook(() => useGymCard('the-arch', true, {}));
+    await waitFor(() => expect(result.current.boardsStatus).toBe('ready'));
+    expect(result.current.boards?.map((board) => board.boardType)).toEqual(['kilter']);
+  });
+
+  it('shows that board once the page rendered with its flag on', async () => {
+    answer(GYM, { gymBoards: [KILTER_BOARD, QUANTUM_BOARD] });
+    const { result } = renderHook(() => useGymCard('the-arch', true, { [QUANTUM_BOARD_FLAG]: true }));
+    await waitFor(() => expect(result.current.boardsStatus).toBe('ready'));
+    expect(result.current.boards?.map((board) => board.boardType)).toEqual(['kilter', 'quantum']);
   });
 });

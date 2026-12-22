@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isBoardConfigVisible, type BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import {
   GET_GYM_BOARDS,
   GET_GYM_BY_SLUG,
@@ -29,9 +30,23 @@ const LOADING: GymCardData = { detail: null, boards: null, boardsStatus: 'loadin
  * The read is anonymous (the page is shared at the edge), so `canClaim`, which
  * needs a viewer, is false here; the claim line keys off the listing state and
  * the gym page makes the real check.
+ *
+ * `gymBoards` checks listing permission, not rollouts, so its boards pass the
+ * rule the snapshot encoder applies (`isBoardConfigVisible`) with the launch
+ * flags the page rendered with: a board behind an off flag stays off the card.
  */
-export function useGymCard(slug: string | null, online: boolean): GymCardData {
+export function useGymCard(
+  slug: string | null,
+  online: boolean,
+  boardVisibility: BoardVisibilityFlags = {},
+): GymCardData {
   const [data, setData] = useState<{ slug: string; card: GymCardData } | null>(null);
+  // Read at fetch time: the page's flags never change under it, and a new
+  // object for the same flags must not read the gym again.
+  const visibilityRef = useRef(boardVisibility);
+  useEffect(() => {
+    visibilityRef.current = boardVisibility;
+  }, [boardVisibility]);
 
   useEffect(() => {
     if (!slug) {
@@ -80,7 +95,10 @@ export function useGymCard(slug: string | null, online: boolean): GymCardData {
           ? setupsResult.value.gymBoards.map((board) => [board.uuid, board.setupSource] as const)
           : [],
       );
-      const boards: CardBoardInput[] = boardsResult.value.gymBoards.map((board) => ({
+      const visibleBoards = boardsResult.value.gymBoards.filter((board) =>
+        isBoardConfigVisible(board, visibilityRef.current),
+      );
+      const boards: CardBoardInput[] = visibleBoards.map((board) => ({
         uuid: board.uuid,
         boardType: board.boardType,
         layoutId: board.layoutId,

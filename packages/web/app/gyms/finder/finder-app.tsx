@@ -14,6 +14,7 @@ import {
   type LatLng,
 } from '@boardsesh/gym-finder';
 import type { GymClaimViewerState } from '@boardsesh/analytics';
+import type { BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 import type { Locale } from '@/app/lib/i18n/config';
@@ -51,6 +52,8 @@ type FinderAppProps = {
   chips: React.ReactNode;
   /** The server-rendered sections (Newly listed gyms and friends), under the area list. */
   children: React.ReactNode;
+  /** The board launch flags the page rendered with. Without them a gated board stays off the card. */
+  boardVisibility?: BoardVisibilityFlags;
 };
 
 /**
@@ -68,6 +71,7 @@ export default function FinderApp({
   lead,
   chips,
   children,
+  boardVisibility,
 }: FinderAppProps) {
   const { t } = useTranslation('gyms');
   const { t: finderT } = useTranslation('gymFinder');
@@ -109,7 +113,7 @@ export default function FinderApp({
   });
 
   const selectedGym = selectedSlug ? (snapshot.snapshot?.bySlug.get(selectedSlug) ?? null) : null;
-  const card = useGymCard(selectedGym ? selectedGym.slug : null, online);
+  const card = useGymCard(selectedGym ? selectedGym.slug : null, online, boardVisibility);
 
   const openGym = useCallback(
     (gym: FinderGym, { move }: { move: boolean }) => {

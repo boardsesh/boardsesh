@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import MuiLink from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import type { GymClaimViewerState } from '@boardsesh/analytics';
+import type { BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import type { GymDirectoryCard } from '@boardsesh/graphql/operations';
 import { deriveGymRowModel, isHiddenHomeWall, type GymModelContext } from '@boardsesh/gym-finder';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
@@ -35,6 +36,8 @@ export type GymFinderPageInput = {
   storeButtonLabels: StoreButtonLabels;
   claimSearchHref: string;
   viewerState: GymClaimViewerState;
+  /** The board launch flags this render resolved; the place card hides what they hide. */
+  visibilityFlags: BoardVisibilityFlags;
 };
 
 const sectionHeadingSx = { fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1 } as const;
@@ -59,6 +62,7 @@ export async function renderGymFinderPage({
   storeButtonLabels,
   claimSearchHref,
   viewerState,
+  visibilityFlags,
 }: GymFinderPageInput) {
   const [{ t }, { t: finderT }] = await Promise.all([getServerTranslation('gyms'), getServerTranslation('gymFinder')]);
   const numberFormat = new Intl.NumberFormat(locale);
@@ -82,6 +86,7 @@ export async function renderGymFinderPage({
           query.latitude !== null && query.longitude !== null ? { lat: query.latitude, lng: query.longitude } : null
         }
         serverQuery={query.query}
+        boardVisibility={visibilityFlags}
         title={facetHeading(t, facet)}
         lead={
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
