@@ -264,6 +264,12 @@ export function useGymMapScreen() {
   );
   const closeCard = useCallback(() => setSelectedSlug(null), []);
   const closeSameSpot = useCallback(() => setSameSpot(null), []);
+  // A new search leaves the open card and a same-spot list, so the panel can
+  // show what the search found or why it found nothing (as on the web, #8993).
+  const startSearch = useCallback(() => {
+    setSelectedSlug(null);
+    setSameSpot(null);
+  }, []);
 
   // ⌖: fly to you; ask first when we may; when location is off the prompt in the list says how to turn it on.
   const pendingLocate = useRef(false);
@@ -327,6 +333,7 @@ export function useGymMapScreen() {
     onOpenGym: openSearchGym,
     onOpenPlace: openSearchPlace,
     onClearPlace: clearPlace,
+    onType: startSearch,
   });
   const { setFocused } = search;
   const onSearchFocus = useCallback(

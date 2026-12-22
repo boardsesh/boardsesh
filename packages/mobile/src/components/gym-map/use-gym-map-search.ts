@@ -49,6 +49,8 @@ export type GymMapSearchOptions = {
   onOpenGym: (gym: FinderGym) => void;
   onOpenPlace: (place: LatLng) => void;
   onClearPlace: () => void;
+  /** Typed text, not a pick or a clear: a new search is under way. */
+  onType?: () => void;
 };
 
 export function useGymMapSearch({
@@ -60,6 +62,7 @@ export function useGymMapSearch({
   onOpenGym,
   onOpenPlace,
   onClearPlace,
+  onType,
 }: GymMapSearchOptions) {
   const [text, setText] = useState('');
   // The label a pick left in the field; the list is closed while it stands.
@@ -197,12 +200,18 @@ export function useGymMapSearch({
     return () => clearTimeout(timer);
   }, [enterPending, placesStatus, runEnter, applyEnter]);
 
-  const onChangeText = useCallback((next: string) => {
-    generation.current += 1;
-    setText(next);
-    setPickedLabel(null);
-    setEnterPending(false);
-  }, []);
+  const onChangeText = useCallback(
+    (next: string) => {
+      generation.current += 1;
+      setText(next);
+      setPickedLabel(null);
+      setEnterPending(false);
+      if (next.trim().length > 0) {
+        onType?.();
+      }
+    },
+    [onType],
+  );
   const clear = useCallback(() => {
     onChangeText('');
     onClearPlace();

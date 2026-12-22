@@ -4,6 +4,7 @@
 // search leaves, and where a pick from the field, a row or a pin puts the panel.
 import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
+import type { ClusterMarker, FinderGym } from '@boardsesh/gym-finder';
 // The stand-ins first: they mock the hook's I/O before it loads.
 import { env, SAFE_TOP, WINDOW, wrapper, finderGym, readySnapshot } from './gym-map-screen-harness';
 import { mapInsetsForPanel } from '../use-gym-map-camera';
@@ -43,6 +44,75 @@ describe('useGymMapScreen search state', () => {
     });
     expect(result.current.state.key).toBe('townsUnavailable');
     expect(result.current.state.actions).toEqual(['retrySearch']);
+  });
+});
+
+describe('useGymMapScreen: a new search replaces the card or a same-spot list (Codex on #8994)', () => {
+  // Far from the shared spot, so a zoomed-out cluster holds only the two that share it.
+  const summit = finderGym('summit', 40.42, -3.7);
+  const shared = [finderGym('upstairs', 51.51, -0.1), finderGym('downstairs', 51.51, -0.1)];
+  const europe = { center: { lat: 48, lng: 2 }, zoom: 4, bounds: { north: 62, south: 32, east: 25, west: -20 } };
+
+  function renderScreen() {
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot([summit, ...shared]), status: 'ready' };
+    return renderHook(() => useGymMapScreen(), { wrapper }).result;
+  }
+
+  function type(result: ReturnType<typeof renderScreen>, text: string) {
+    act(() => {
+      result.current.search.setFocused(true);
+      result.current.search.onChangeText(text);
+    });
+  }
+
+  function submitAndBlur(result: ReturnType<typeof renderScreen>) {
+    act(() => {
+      result.current.search.onSubmit();
+      result.current.search.setFocused(false);
+    });
+  }
+
+  it('closes the place card and says "No gym or town", also after Enter', () => {
+    const result = renderScreen();
+    act(() => result.current.onPressRow('summit'));
+    expect(result.current.selectedSlug).toBe('summit');
+    type(result, 'xyzzy');
+    expect(result.current.selectedSlug).toBeNull();
+    expect(result.current.state.key).toBe('noMatch');
+    submitAndBlur(result);
+    expect(result.current.selectedSlug).toBeNull();
+    expect(result.current.state.key).toBe('noMatch');
+  });
+
+  it('leaves a same-spot list and says "No gym or town"', () => {
+    const result = renderScreen();
+    act(() => result.current.camera.onSettle(europe));
+    const cluster = result.current.markers.find(
+      (marker): marker is ClusterMarker<FinderGym> => marker.kind === 'cluster' && marker.sameSpot,
+    );
+    act(() => result.current.onPinPress(cluster?.id ?? ''));
+    expect(result.current.sameSpotCount).toBe(2);
+    type(result, 'xyzzy');
+    expect(result.current.sameSpotCount).toBeNull();
+    expect(result.current.state.key).toBe('noMatch');
+  });
+
+  it("closes the card when towns can't be searched, and keeps the Retry after Enter", () => {
+    env.places = { canSearch: true, lookup: { status: 'error' } };
+    const result = renderScreen();
+    act(() => result.current.onPressRow('summit'));
+    type(result, 'xyzzy');
+    expect(result.current.selectedSlug).toBeNull();
+    submitAndBlur(result);
+    expect(result.current.state.key).toBe('townsUnavailable');
+    expect(result.current.state.actions).toEqual(['retrySearch']);
+  });
+
+  it('keeps the card for a clear of the field', () => {
+    const result = renderScreen();
+    act(() => result.current.onPressRow('summit'));
+    act(() => result.current.search.onChangeText(''));
+    expect(result.current.selectedSlug).toBe('summit');
   });
 });
 
