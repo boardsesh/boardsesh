@@ -1,0 +1,179 @@
+'use client';
+
+import { useEffect, useMemo, useRef } from 'react';
+import type * as LeafletNamespace from 'leaflet';
+import {
+  clusterPins,
+  pinFamily,
+  pinLetters,
+  type ClusterMarker,
+  type FinderGym,
+  type LatLng,
+} from '@boardsesh/gym-finder';
+import type { MapView } from './finder-map';
+import styles from './finder-map.module.css';
+
+type MarkersInput = {
+  map: LeafletNamespace.Map | null;
+  leaflet: typeof LeafletNamespace | null;
+  view: MapView | null;
+  pins: readonly FinderGym[];
+  selectedSlug: string | null;
+  hoveredSlug: string | null;
+  userLocation: LatLng | null;
+  clusterLabel: (count: number) => string;
+  onPinSelect: (gym: FinderGym) => void;
+  onClusterSelect: (cluster: ClusterMarker<FinderGym>) => void;
+};
+
+type DrawnMarker = { marker: LeafletNamespace.Marker; html: string; slug: string | null };
+
+const PIN_SIZE = 30;
+const CLUSTER_SIZE = 34;
+const SELECTED_Z_OFFSET = 1000;
+
+/**
+ * Leaflet takes a divIcon as an HTML string, so the markup here is built by
+ * hand. Nothing user-written goes into it: letters come from a fixed table and
+ * a count is a number. The gym name rides `title`, which Leaflet sets as an
+ * attribute, and is the marker's accessible name with `keyboard: true`.
+ */
+function pinHtml(gym: FinderGym): string {
+  const letters = pinLetters(gym.boardTypes);
+  return `<div class="${styles.pin}" data-family="${pinFamily(gym.boardTypes)}" data-letters="${letters.length}">${letters}</div>`;
+}
+
+function clusterHtml(count: number): string {
+  return `<div class="${styles.cluster}">${count}</div>`;
+}
+
+/**
+ * Draws the clusters for the settled view, diffed by marker id so a pan only
+ * adds and removes the markers at the edges. Clusters are recomputed when the
+ * camera settles, never per frame (verdict §1).
+ */
+export function useFinderMarkers({
+  map,
+  leaflet,
+  view,
+  pins,
+  selectedSlug,
+  hoveredSlug,
+  userLocation,
+  clusterLabel,
+  onPinSelect,
+  onClusterSelect,
+}: MarkersInput): void {
+  const layerRef = useRef<LeafletNamespace.LayerGroup | null>(null);
+  const drawnRef = useRef(new Map<string, DrawnMarker>());
+  const userDotRef = useRef<LeafletNamespace.Marker | null>(null);
+  const handlers = useRef({ onPinSelect, onClusterSelect, clusterLabel });
+  useEffect(() => {
+    handlers.current = { onPinSelect, onClusterSelect, clusterLabel };
+  }, [onPinSelect, onClusterSelect, clusterLabel]);
+
+  useEffect(() => {
+    if (!map || !leaflet) {
+      return;
+    }
+    const layer = leaflet.layerGroup().addTo(map);
+    const drawn = drawnRef.current;
+    layerRef.current = layer;
+    return () => {
+      layer.remove();
+      drawn.clear();
+      layerRef.current = null;
+    };
+  }, [map, leaflet]);
+
+  const markers = useMemo(
+    () =>
+      view
+        ? clusterPins({
+            pins,
+            keyOf: (gym) => gym.slug,
+            zoom: Math.round(view.zoom),
+            bounds: view.bounds,
+            unclusteredKeys: selectedSlug ? [selectedSlug] : [],
+          })
+        : [],
+    [pins, view, selectedSlug],
+  );
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!leaflet || !layer) {
+      return;
+    }
+    const drawn = drawnRef.current;
+    const keep = new Set<string>();
+    for (const entry of markers) {
+      keep.add(entry.id);
+      const html = entry.kind === 'pin' ? pinHtml(entry.pin) : clusterHtml(entry.count);
+      const existing = drawn.get(entry.id);
+      if (existing && existing.html === html) {
+        existing.marker.setLatLng([entry.lat, entry.lng]);
+        continue;
+      }
+      existing?.marker.remove();
+      const size = entry.kind === 'pin' ? PIN_SIZE : CLUSTER_SIZE;
+      const icon = leaflet.divIcon({
+        className: '',
+        html,
+        iconSize: entry.kind === 'pin' ? [size, size] : undefined,
+        iconAnchor: [size / 2, size / 2],
+      });
+      const marker = leaflet.marker([entry.lat, entry.lng], {
+        icon,
+        keyboard: true,
+        title: entry.kind === 'pin' ? entry.pin.name : handlers.current.clusterLabel(entry.count),
+        riseOnHover: true,
+      });
+      marker.on('click', () => {
+        if (entry.kind === 'pin') {
+          handlers.current.onPinSelect(entry.pin);
+        } else {
+          handlers.current.onClusterSelect(entry);
+        }
+      });
+      marker.addTo(layer);
+      drawn.set(entry.id, { marker, html, slug: entry.kind === 'pin' ? entry.pin.slug : null });
+    }
+    for (const [id, entry] of drawn) {
+      if (!keep.has(id)) {
+        entry.marker.remove();
+        drawn.delete(id);
+      }
+    }
+  }, [leaflet, markers]);
+
+  // Selection and hover are attributes on the drawn element: no redraw.
+  useEffect(() => {
+    for (const { marker, slug } of drawnRef.current.values()) {
+      const element = marker.getElement();
+      const selected = slug !== null && slug === selectedSlug;
+      element?.setAttribute('data-selected', String(selected));
+      element?.setAttribute('data-hovered', String(slug !== null && slug === hoveredSlug));
+      marker.setZIndexOffset(selected ? SELECTED_Z_OFFSET : 0);
+    }
+  }, [markers, selectedSlug, hoveredSlug]);
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!leaflet || !layer) {
+      return;
+    }
+    userDotRef.current?.remove();
+    userDotRef.current = null;
+    if (userLocation) {
+      const icon = leaflet.divIcon({
+        className: '',
+        html: `<div class="${styles.userDot}"></div>`,
+        iconSize: [16, 16],
+      });
+      userDotRef.current = leaflet
+        .marker([userLocation.lat, userLocation.lng], { icon, interactive: false, keyboard: false })
+        .addTo(layer);
+    }
+  }, [leaflet, map, userLocation]);
+}

@@ -19,10 +19,13 @@ export type FinderFrameControls = {
   expand: () => void;
   /** A pin tap at peek raises the phone sheet to half. */
   raiseToHalf: () => void;
+  settleAtHalf: () => void;
   /** The search field took focus: the phone sheet jumps to full first. */
   focusSearch: () => void;
   /** Map edges the panel or the sheet covers, so the camera centres in what is left. */
   coveredInsets: () => ViewportInsets;
+  /** A place card opened: show it from its top. */
+  scrollBodyTop: () => void;
 };
 
 type FinderFrameProps = {
@@ -84,7 +87,9 @@ export default function FinderFrame({
     () => ({
       expand: () => setPanelCollapsed(false),
       raiseToHalf: sheet.raiseToHalf,
+      settleAtHalf: sheet.settleAtHalf,
       focusSearch: sheet.jumpToFull,
+      scrollBodyTop: () => bodyRef.current?.scrollTo({ top: 0 }),
       coveredInsets: () => {
         const covered = sheet.coveredHeight();
         if (covered > 0) {

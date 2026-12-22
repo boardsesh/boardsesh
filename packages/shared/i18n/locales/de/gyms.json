@@ -206,6 +206,21 @@
       "peek": "Hallenliste, klein. Mehr zeigen",
       "half": "Hallenliste, halbe Höhe. Mehr zeigen",
       "full": "Hallenliste, volle Höhe. Weniger zeigen"
-    }
+    },
+    "map": {
+      "region": "Karte der Kletterhallen",
+      "zoomIn": "Hineinzoomen",
+      "zoomOut": "Herauszoomen",
+      "locate": "Meinen Standort zeigen",
+      "cluster_one": "{{count}} Halle hier. Zoom rein",
+      "cluster_other": "{{count}} Hallen hier. Zoom rein"
+    },
+    "spot": {
+      "title_one": "{{count}} Halle teilt sich diesen Ort",
+      "title_other": "{{count}} Hallen teilen sich diesen Ort"
+    },
+    "back": "Zurück zur Liste",
+    "closeCard": "Schließen",
+    "clearSearch": "Suche löschen"
   }
 }

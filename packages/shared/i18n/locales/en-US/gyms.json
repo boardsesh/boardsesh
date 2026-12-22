@@ -206,6 +206,21 @@
       "peek": "Gym list, small. Show more",
       "half": "Gym list, half height. Show more",
       "full": "Gym list, full height. Show less"
-    }
+    },
+    "map": {
+      "region": "Map of climbing gyms",
+      "zoomIn": "Zoom in",
+      "zoomOut": "Zoom out",
+      "locate": "Show where I am",
+      "cluster_one": "{{count}} gym here. Zoom in",
+      "cluster_other": "{{count}} gyms here. Zoom in"
+    },
+    "spot": {
+      "title_one": "{{count}} gym shares this spot",
+      "title_other": "{{count}} gyms share this spot"
+    },
+    "back": "Back to the list",
+    "closeCard": "Close",
+    "clearSearch": "Clear the search"
   }
 }

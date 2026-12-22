@@ -17,9 +17,9 @@ import { facetHeading, facetLead, facetLinkLabel, type FacetGymCounts } from '..
 import { DIRECTORY_FACETS, FACET_BASE_PATHS, type DirectoryFacet, type DirectoryQuery } from '../directory-facets';
 import GymDirectoryClaimLink from '../gym-directory-claim-link';
 import GymDirectoryPagination from '../gym-directory-pagination';
+import FinderAppLoader from './finder-app-loader';
 import FinderChips from './finder-chips';
 import { gymFinderTranslate } from './finder-copy';
-import FinderFrame from './finder-frame';
 import FinderRowView from './finder-row';
 import { rowViewProps } from './finder-render';
 import { directoryFinderGym } from './newly-listed-model';
@@ -74,7 +74,13 @@ export async function renderGymFinderPage({
 
   return (
     <I18nProvider locale={locale} namespaces={['common', 'gyms', 'gymFinder']}>
-      <FinderFrame
+      <FinderAppLoader
+        facet={facet}
+        locale={locale}
+        viewerState={viewerState}
+        searchedPlace={
+          query.latitude !== null && query.longitude !== null ? { lat: query.latitude, lng: query.longitude } : null
+        }
         title={facetHeading(t, facet)}
         lead={
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -146,7 +152,7 @@ export async function renderGymFinderPage({
             ))}
           </Box>
         </Box>
-      </FinderFrame>
+      </FinderAppLoader>
     </I18nProvider>
   );
 }
