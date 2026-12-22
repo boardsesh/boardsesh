@@ -62,7 +62,13 @@ export function useGymMapCamera({
   const openedOnData = useRef(false);
   /** Where a near view was centred on you, or null while the map hasn't been near you. */
   const nearFrom = useRef<LatLng | null>(null);
+  /**
+   * The climber has panned, or asked for somewhere (a pick, a tap, ⌖, a
+   * search): the map no longer recentres itself on a late fix or snapshot.
+   */
   const userMoved = useRef(false);
+  /** Where the climber's last request sent the camera, for an opening that comes after it. */
+  const requested = useRef<MapCamera | null>(null);
   // The settle our own fly causes is not the climber moving the map.
   const flewAt = useRef(0);
 
@@ -76,30 +82,46 @@ export function useGymMapCamera({
     // The map's own first report, as it lays out the opening camera, counts as our fly.
     flewAt.current = Date.now();
     if (!initialCamera) {
-      const camera = openingCamera(snapshot, deviceOrigin, mapSize);
+      const camera = requested.current ?? openingCamera(snapshot, deviceOrigin, mapSize);
       setInitialCamera(camera);
       setViewport(viewportForCamera({ lat: camera.latitude, lng: camera.longitude }, camera.zoom, mapSize));
     }
   }, [ready, initialCamera, snapshot, deviceOrigin, mapSize]);
 
   /**
-   * Fly so `target` sits in the visible middle; the list and pins follow at
+   * Aim so `target` sits in the visible middle; the list and pins follow at
    * once. `panel` is the height the panel will have when the fly lands (a pin
    * tap at peek raises it to half), the current one by default.
    */
-  const flyTo = useCallback(
-    (target: LatLng, zoom: number, panel?: GymPanelDetent) => {
+  const aim = useCallback(
+    (target: LatLng, zoom: number, panel?: GymPanelDetent): MapCamera => {
       const center = cameraCenterFor(target, zoom, panel ? insetsFor(panel) : insetsForTarget);
+      const camera = { latitude: center.lat, longitude: center.lng, zoom };
       flewAt.current = Date.now();
-      canvasRef.current?.setCamera({ latitude: center.lat, longitude: center.lng, zoom });
+      canvasRef.current?.setCamera(camera);
       setViewport(viewportForCamera(center, zoom, mapSize));
+      return camera;
     },
     [insetsFor, insetsForTarget, mapSize],
   );
 
-  // A location fix, a fresh fix far from the last-known one the map opened on,
-  // or the first snapshot after an open on the world: go there, unless the
-  // climber has already moved the map.
+  /**
+   * The climber's flight: a search pick, a pin, row or cluster tap, ⌖, Go
+   * there. Same as `aim`, and from then on the map stops recentring itself:
+   * a location fix or first snapshot that lands later never takes the view
+   * back from what they asked for. Only the opening flights below use `aim`.
+   */
+  const flyTo = useCallback(
+    (target: LatLng, zoom: number, panel?: GymPanelDetent) => {
+      userMoved.current = true;
+      requested.current = aim(target, zoom, panel);
+    },
+    [aim],
+  );
+
+  // The opening flights: a location fix, a fresh fix far from the last-known
+  // one the map opened on, or the first snapshot after an open on the world.
+  // Go there, unless the climber has already moved the map or asked for a place.
   useEffect(() => {
     if (!opened.current || userMoved.current) {
       return;
@@ -108,17 +130,17 @@ export function useGymMapCamera({
     if (deviceOrigin && (!near || movedEnough(coordsOf(deviceOrigin), coordsOf(near)))) {
       nearFrom.current = deviceOrigin;
       openedOnData.current = true;
-      flyTo(deviceOrigin, NEAR_ZOOM);
+      aim(deviceOrigin, NEAR_ZOOM);
       return;
     }
     if (snapshot && !openedOnData.current) {
       openedOnData.current = true;
       const camera = openingCamera(snapshot, null, mapSize);
       if (camera !== WORLD) {
-        flyTo({ lat: camera.latitude, lng: camera.longitude }, camera.zoom);
+        aim({ lat: camera.latitude, lng: camera.longitude }, camera.zoom);
       }
     }
-  }, [deviceOrigin, snapshot, flyTo, mapSize]);
+  }, [deviceOrigin, snapshot, aim, mapSize]);
 
   const onSettle = useCallback((next: MapViewport) => {
     if (Date.now() - flewAt.current > FLY_SETTLE_MS) {

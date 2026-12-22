@@ -311,3 +311,71 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
     expect(result.current.rows).toEqual(areaRows);
   });
 });
+
+describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)', () => {
+  const gyms = [finderGym('summit', 51.505, -0.12), finderGym('edinburgh', 55.95, -3.19)];
+  const MANCHESTER = { lat: 53.48, lng: -2.24 };
+
+  function openWithoutLocation(snapshot: DecodedGymSnapshot | null) {
+    env.coords = null;
+    env.snapshot = { ...env.snapshot, snapshot, status: snapshot ? 'ready' : 'pending' };
+    const hook = renderHook(() => useGymMapScreen(), { wrapper });
+    const setCamera = vi.fn();
+    hook.result.current.camera.canvasRef.current = { setCamera };
+    return { ...hook, setCamera };
+  }
+
+  it('stays on a searched town when the first location fix lands after it', () => {
+    const { result, rerender, setCamera } = openWithoutLocation(readySnapshot(gyms));
+    act(() => result.current.flyToPlace(MANCHESTER));
+    const picked = result.current.camera.viewport.center;
+    setCamera.mockClear();
+    env.coords = LONDON;
+    rerender();
+    expect(setCamera).not.toHaveBeenCalled();
+    expect(result.current.camera.viewport.center).toEqual(picked);
+  });
+
+  it('stays on a searched town when the first snapshot lands after it', () => {
+    const { result, rerender, setCamera } = openWithoutLocation(null);
+    act(() => result.current.flyToPlace(MANCHESTER));
+    const picked = result.current.camera.viewport.center;
+    setCamera.mockClear();
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    rerender();
+    expect(setCamera).not.toHaveBeenCalled();
+    expect(result.current.camera.viewport.center).toEqual(picked);
+  });
+
+  it('opens on a town picked before the map could open', () => {
+    env.lastKnown = { origin: null, settled: false };
+    const { result, rerender } = openWithoutLocation(readySnapshot(gyms));
+    expect(result.current.camera.initialCamera).toBeNull();
+    act(() => result.current.flyToPlace(MANCHESTER));
+    const picked = result.current.camera.viewport;
+    env.lastKnown = { origin: null, settled: true };
+    rerender();
+    expect(result.current.camera.initialCamera).toEqual({
+      latitude: picked.center.lat,
+      longitude: picked.center.lng,
+      zoom: picked.zoom,
+    });
+  });
+
+  it('still flies to you on ⌖ after a pick', () => {
+    const { result, rerender, setCamera } = openWithoutLocation(readySnapshot(gyms));
+    act(() => result.current.flyToPlace(MANCHESTER));
+    env.coords = LONDON;
+    rerender();
+    setCamera.mockClear();
+    act(() => result.current.onLocate());
+    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
+    const you = cameraCenterFor(
+      { lat: LONDON.latitude, lng: LONDON.longitude },
+      zoom,
+      mapInsetsForPanel('medium', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
+    );
+    expect(zoom).toBeGreaterThanOrEqual(NEAR_ZOOM);
+    expect(setCamera).toHaveBeenCalledWith({ latitude: you.lat, longitude: you.lng, zoom });
+  });
+});
