@@ -16,6 +16,8 @@ export function RootNavigationStack({ children }: { children: ReactNode }) {
   // Root-level pushed screens inherit the same blur gate as every glass stack.
   const headerBlurEffect = useHeaderBlurEffect();
   const isSprayFullscreen = pathname === '/spray-led-fullscreen';
+  // The recap story paints a fixed dark page whatever the app's theme.
+  const hasDarkGround = colorScheme === 'dark' || pathname === '/profile-recap';
   const resolveOrientation = () => {
     if (isSprayFullscreen) {
       return 'all' as const;
@@ -41,7 +43,7 @@ export function RootNavigationStack({ children }: { children: ReactNode }) {
               navigationBarHidden: isSprayFullscreen,
               // Setting statusBarHidden makes react-native-screens own the status bar,
               // and without a style it forces light icons over <SystemBars>.
-              statusBarStyle: colorScheme === 'dark' ? ('light' as const) : ('dark' as const),
+              statusBarStyle: hasDarkGround ? ('light' as const) : ('dark' as const),
             }
           : {}),
       }}
