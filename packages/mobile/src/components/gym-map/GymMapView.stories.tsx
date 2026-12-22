@@ -112,6 +112,7 @@ function GymMapStory({ detent, target, zoom, selected }: GymMapStoryProps) {
       map={
         <GymMapCanvas
           initialCamera={{ latitude: center.lat, longitude: center.lng, zoom }}
+          mapWidth={mapSize.width}
           pins={pins}
           showsUserLocation
           onSettle={noop}

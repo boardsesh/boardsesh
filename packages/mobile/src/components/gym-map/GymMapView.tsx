@@ -83,6 +83,7 @@ export const GymMapView = memo(function GymMapView({
       <GymMapPanel
         ref={panelRef}
         copy={copy}
+        mapAvailable={Boolean(map)}
         onDetentChange={onDetentChange}
         header={search}
         listHeader={status}

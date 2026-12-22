@@ -33,7 +33,7 @@ export const GymBadge = memo(function GymBadge({ letters, family, logoUrl, size 
     >
       <Text
         variant={size === 48 ? 'headline' : 'caption1'}
-        color={mapPinPalette.letters}
+        color={mapPinPalette.letters[family]}
         emphasized
         numberOfLines={1}
         allowFontScaling={false}

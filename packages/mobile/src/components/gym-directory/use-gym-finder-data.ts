@@ -12,6 +12,7 @@ import type { BoardName } from '@boardsesh/shared-schema';
 import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import { useIsBoardTypeVisible } from '../../hooks/use-board-visibility';
 import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
+import { movedEnough } from '../../lib/coords-moved-enough';
 import type { Coords } from '../../lib/use-device-location';
 import { useDiscoverySearch } from '../../lib/use-discovery-search';
 import { useRetainedQueryData } from '../../lib/use-retained-query-data';
@@ -30,18 +31,7 @@ import {
 import { zoomedInToSearch } from './map-search-zoom';
 import { boardTypesFromSummaries, gymMapMarkers, type FinderGym } from './gym-list-rows';
 
-// How far the camera must have moved before a settled pan is worth a new read.
-// The radius queried is 50km, so a sub-~4km nudge isn't worth a refetch, and
-// the threshold also absorbs the camera settling after a flight we asked for,
-// so it doesn't read as a user pan.
-const MIN_MOVE_DEG = 0.04;
 const NO_GYMS: readonly GymFinderGym[] = [];
-
-function movedEnough(first: Coords, second: Coords): boolean {
-  const latitudeDelta = first.latitude - second.latitude;
-  const longitudeDelta = first.longitude - second.longitude;
-  return latitudeDelta * latitudeDelta + longitudeDelta * longitudeDelta >= MIN_MOVE_DEG * MIN_MOVE_DEG;
-}
 
 export type UseGymFinderDataOptions = {
   /** The device fix: the centre until a search or a pan chooses one. */

@@ -40,13 +40,11 @@ export function useGymMapCamera({
   const { width, height } = useWindowDimensions();
   const canvasRef = useRef<GymMapCanvasHandle>(null);
   const mapSize = useMemo(() => ({ width, height: height - GYM_MAP_PANEL_GEOMETRY.lowVisible }), [width, height]);
-  // At full the panel covers nearly all of the map: aim as if at half.
-  const coveredBottom =
-    detent === 'low' ? 0 : height * GYM_MAP_PANEL_GEOMETRY.mediumFraction - GYM_MAP_PANEL_GEOMETRY.lowVisible;
-  const insetsForTarget = useMemo<ViewportInsets>(
-    () => ({ top: insets.top + MAP_CONTROLS_HEIGHT, bottom: Math.max(0, coveredBottom) }),
-    [insets.top, coveredBottom],
+  const insetsFor = useCallback(
+    (panel: GymPanelDetent) => mapInsetsForPanel(panel, { safeTop: insets.top, windowHeight: height }),
+    [insets.top, height],
   );
+  const insetsForTarget = useMemo(() => insetsFor(detent), [insetsFor, detent]);
 
   const [initialCamera] = useState<MapCamera>(() => openingCamera(snapshot, deviceOrigin, mapSize));
   const [viewport, setViewport] = useState<MapViewport>(() =>
@@ -62,15 +60,19 @@ export function useGymMapCamera({
     flewAt.current = Date.now();
   }, []);
 
-  /** Fly so `target` sits in the visible middle; the list and pins follow at once. */
+  /**
+   * Fly so `target` sits in the visible middle; the list and pins follow at
+   * once. `panel` is the height the panel will have when the fly lands (a pin
+   * tap at peek raises it to half), the current one by default.
+   */
   const flyTo = useCallback(
-    (target: LatLng, zoom: number) => {
-      const center = cameraCenterFor(target, zoom, insetsForTarget);
+    (target: LatLng, zoom: number, panel?: GymPanelDetent) => {
+      const center = cameraCenterFor(target, zoom, panel ? insetsFor(panel) : insetsForTarget);
       flewAt.current = Date.now();
       canvasRef.current?.setCamera({ latitude: center.lat, longitude: center.lng, zoom });
       setViewport(viewportForCamera(center, zoom, mapSize));
     },
-    [insetsForTarget, mapSize],
+    [insetsFor, insetsForTarget, mapSize],
   );
 
   // A location fix or the first snapshot after an open on the world: go there
@@ -102,6 +104,20 @@ export function useGymMapCamera({
   }, []);
 
   return { canvasRef, initialCamera, viewport, onSettle, flyTo, mapSize, insetsForTarget };
+}
+
+/**
+ * What covers the map frame: ✕ and ⌖ under the safe area, and the panel above
+ * its peek line (the frame already ends there). At full the panel covers
+ * nearly all of the map, so the camera aims as if at half.
+ */
+export function mapInsetsForPanel(
+  panel: GymPanelDetent,
+  { safeTop, windowHeight }: { safeTop: number; windowHeight: number },
+): ViewportInsets {
+  const coveredBottom =
+    panel === 'low' ? 0 : windowHeight * GYM_MAP_PANEL_GEOMETRY.mediumFraction - GYM_MAP_PANEL_GEOMETRY.lowVisible;
+  return { top: safeTop + MAP_CONTROLS_HEIGHT, bottom: Math.max(0, coveredBottom) };
 }
 
 /**

@@ -73,7 +73,7 @@ export function GymMapScreen() {
   );
   const onSearchGym = useCallback((gym: FinderGym) => selectGym(gym, 'list'), [selectGym]);
   const { activate } = picks;
-  const onUseBoard = useCallback((board: UserBoard) => activate(board), [activate]);
+  const onUseBoard = useCallback((board: UserBoard) => activate(board, 'place_card'), [activate]);
 
   return (
     <GymMapView
@@ -83,6 +83,7 @@ export function GymMapScreen() {
           <GymMapCanvas
             ref={camera.canvasRef}
             initialCamera={camera.initialCamera}
+            mapWidth={camera.mapSize.width}
             pins={pins}
             showsUserLocation={location.permission === 'granted'}
             onSettle={camera.onSettle}

@@ -45,7 +45,8 @@ export type BoardPickSource =
  * The picker section the board sat in, as drawn: At {gym}, the one board
  * heard somewhere else ('hero'), Your boards, Near you, the offline list, or
  * the gym map. Analytics only, beside `pickSource`, which names the list the
- * board came from rather than where it was drawn.
+ * board came from rather than where it was drawn. 'place_card' is the
+ * full-screen gym map's card for one gym (#8961).
  */
 export type BoardPickSection =
   | 'at_gym'
@@ -54,6 +55,7 @@ export type BoardPickSection =
   | 'near_you'
   | 'offline'
   | 'map'
+  | 'place_card'
   | 'friends_boards'
   | 'friend_step';
 

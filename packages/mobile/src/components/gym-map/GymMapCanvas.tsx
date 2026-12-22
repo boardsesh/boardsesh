@@ -4,6 +4,12 @@ import { nativeMaps as Maps } from '../gym-directory/native-maps';
 import { MapErrorBoundary } from '../gym-directory/GymMap';
 import type { NativeMapPin } from '../../lib/gym-map/map-pins';
 import {
+  cameraMoveInOurZoom,
+  MAP_LOAD_TIMEOUT_MS,
+  nativeZoomOffset,
+  toNativeZoom,
+} from '../../lib/gym-map/native-camera';
+import {
   CAMERA_SETTLE_MS,
   viewportFromCamera,
   type CameraMove,
@@ -18,7 +24,10 @@ export type GymMapCanvasHandle = {
 };
 
 export type GymMapCanvasProps = {
+  /** In our zoom units (256-pt tiles); the canvas converts for Apple Maps. */
   initialCamera: MapCamera;
+  /** The map's width in points: Apple Maps' zoom depends on it. */
+  mapWidth: number;
   pins: readonly NativeMapPin[];
   /** The blue dot, once location is allowed. The system locate button stays off: ⌖ is ours. */
   showsUserLocation: boolean;
@@ -29,21 +38,31 @@ export type GymMapCanvasProps = {
   style?: StyleProp<ViewStyle>;
 };
 
+type NativeCameraPosition = { coordinates: { latitude: number; longitude: number }; zoom: number };
+
 type NativeMapHandle = {
-  setCameraPosition?: (config: { coordinates: { latitude: number; longitude: number }; zoom?: number }) => void;
+  setCameraPosition?: (config: NativeCameraPosition) => void;
 };
 
 const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function NativeCanvas(
-  { initialCamera, pins, showsUserLocation, onSettle, onPinPress, onUnavailable, style },
+  { initialCamera, mapWidth, pins, showsUserLocation, onSettle, onPinPress, onUnavailable, style },
   ref,
 ) {
   const nativeRef = useRef<NativeMapHandle | null>(null);
   const assignNativeRef = useCallback((instance: unknown) => {
     nativeRef.current = (instance as NativeMapHandle | null) ?? null;
   }, []);
+  const zoomOffset = nativeZoomOffset(Platform.OS, mapWidth);
+  const zoomOffsetRef = useRef(zoomOffset);
+  zoomOffsetRef.current = zoomOffset;
+  // Google Maps can drop a move sent before it has loaded: the load replays the last one.
+  const requestedCamera = useRef<NativeCameraPosition | null>(null);
   useImperativeHandle(ref, () => ({
-    setCamera: ({ latitude, longitude, zoom }) =>
-      nativeRef.current?.setCameraPosition?.({ coordinates: { latitude, longitude }, zoom }),
+    setCamera: ({ latitude, longitude, zoom }) => {
+      const position = { coordinates: { latitude, longitude }, zoom: toNativeZoom(zoom, zoomOffsetRef.current) };
+      requestedCamera.current = position;
+      nativeRef.current?.setCameraPosition?.(position);
+    },
   }));
 
   const onSettleRef = useRef(onSettle);
@@ -60,7 +79,7 @@ const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function 
   // iOS reports once the camera stops; Google Maps reports every frame of a
   // pan, so the list and clusters wait for it to be still (never per frame).
   const handleCameraMove = useCallback((event: CameraMove) => {
-    const viewport = viewportFromCamera(event);
+    const viewport = viewportFromCamera(cameraMoveInOurZoom(event, zoomOffsetRef.current));
     if (!viewport) {
       return;
     }
@@ -111,16 +130,50 @@ const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function 
     [pins],
   );
   // The opening camera only: later moves go through `setCamera`.
-  const [cameraPosition] = useState(() => ({
+  const [cameraPosition] = useState<NativeCameraPosition>(() => ({
     coordinates: { latitude: initialCamera.latitude, longitude: initialCamera.longitude },
-    zoom: initialCamera.zoom,
+    zoom: toNativeZoom(initialCamera.zoom, zoomOffset),
   }));
 
+  const onUnavailableRef = useRef(onUnavailable);
+  onUnavailableRef.current = onUnavailable;
+  const loaded = useRef(false);
+  const loadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hasGoogleView = Platform.OS === 'android' && Boolean(Maps?.GoogleMaps?.View);
   useEffect(() => {
     if (!Maps) {
-      onUnavailable();
+      onUnavailableRef.current();
+      return;
     }
-  }, [onUnavailable]);
+    // Apple Maps has no load event; only Google Maps gets the watchdog.
+    if (!hasGoogleView || loaded.current) {
+      return;
+    }
+    loadTimer.current = setTimeout(() => {
+      loadTimer.current = null;
+      console.warn('[gym-map] Google Maps did not finish loading; showing the list only');
+      onUnavailableRef.current();
+    }, MAP_LOAD_TIMEOUT_MS);
+    return () => {
+      if (loadTimer.current) {
+        clearTimeout(loadTimer.current);
+        loadTimer.current = null;
+      }
+    };
+  }, [hasGoogleView]);
+  const handleMapLoaded = useCallback(() => {
+    if (loaded.current) {
+      return;
+    }
+    loaded.current = true;
+    if (loadTimer.current) {
+      clearTimeout(loadTimer.current);
+      loadTimer.current = null;
+    }
+    if (requestedCamera.current) {
+      nativeRef.current?.setCameraPosition?.(requestedCamera.current);
+    }
+  }, []);
 
   if (Platform.OS === 'ios' && Maps?.AppleMaps?.View) {
     const AppleView = Maps.AppleMaps.View;
@@ -149,6 +202,7 @@ const NativeCanvas = forwardRef<GymMapCanvasHandle, GymMapCanvasProps>(function 
         uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false }}
         onCameraMove={handleCameraMove}
         onMarkerClick={handlePinPress}
+        onMapLoaded={handleMapLoaded}
       />
     );
   }

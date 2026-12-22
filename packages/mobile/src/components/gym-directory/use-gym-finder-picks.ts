@@ -15,7 +15,7 @@ import type { ManagedSheetHandle } from '../../providers/sheet-presentation-prov
 import { hapticSelection } from '../../lib/haptics';
 import { track } from '../../lib/analytics';
 import { resolveBoardReturnTo } from '../../lib/boards/board-return-to';
-import { useActivateBoard } from '../../lib/boards/use-activate-board';
+import { useActivateBoard, type BoardPickSection } from '../../lib/boards/use-activate-board';
 import { useBoardPickerAnalytics } from '../../lib/boards/use-board-picker-analytics';
 import { isNoBoardEntry } from '../../lib/boards/first-board-mode';
 import { gymEditHref, gymPageHref } from '../gym-page/gym-page-route';
@@ -61,9 +61,10 @@ export function useGymFinderPicks({ returnTo, source, from }: GymFinderRoute) {
     onBound: trackBoardSelection,
   });
   const activate = useCallback(
-    (board: UserBoard) => {
-      // The map's section; a wall on it has no place in a list to report.
-      void activateBoard(board, { pickSource: 'gym_finder', section: 'map' });
+    (board: UserBoard, section: Extract<BoardPickSection, 'map' | 'place_card'> = 'map') => {
+      // The old map's expanded row, or the full-screen map's place card; a
+      // wall there has no place in a list to report.
+      void activateBoard(board, { pickSource: 'gym_finder', section });
     },
     [activateBoard],
   );

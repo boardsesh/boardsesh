@@ -13,8 +13,8 @@ vi.mock('expo-router', () => ({
 vi.mock('../../../src/components/gym-directory/GymFinderMapScreen', () => ({
   GymFinderMapScreen: () => createElement('main', null, 'old map'),
 }));
-vi.mock('../../../src/providers/feature-flags-provider', () => ({
-  useFeatureFlag: () => flags.gymFinderV2,
+vi.mock('../../../src/lib/gym-map/use-gym-finder-v2', () => ({
+  useGymFinderV2: () => flags.gymFinderV2 === true,
 }));
 
 import GymDiscovery from '../index';

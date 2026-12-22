@@ -46,6 +46,7 @@ import {
   SESSION_SUMMARY_QUERY_KEY,
 } from '../../../src/lib/graphql/query-keys';
 import { hapticLight } from '../../../src/lib/haptics';
+import { useOpenGymFinder } from '../../../src/lib/gym-map/use-gym-finder-v2';
 import { useHomeSectionLayout, visibleTopHomeSections } from '../../../src/lib/home-sections';
 import { useTickListActivation } from '../../../src/lib/playlists/use-tick-list-activation';
 import { useScopedRouter as useRouter } from '../../../src/lib/routing/scoped-navigation';
@@ -394,9 +395,7 @@ export default function HomeTab() {
     setMode('gym');
   }, []);
 
-  const handleFindGym = useCallback(() => {
-    router.push('/gyms');
-  }, [router]);
+  const handleFindGym = useOpenGymFinder(router);
 
   const handleBrowseEveryone = useCallback(() => {
     setHasChosenScope(true);

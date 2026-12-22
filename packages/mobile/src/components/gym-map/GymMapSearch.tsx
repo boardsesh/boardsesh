@@ -1,12 +1,10 @@
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
-  buildGymNameIndex,
   formatDistance,
   GYM_FINDER_COPY,
   haversineMeters,
   copy as copyRef,
   distanceCopy,
-  matchGymNames,
   type DistanceUnits,
   type FinderGym,
   type GymNameIndex,
@@ -16,6 +14,7 @@ import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { GymSearchField } from '../gym-directory/GymSearchField';
 import { GYM_SUGGESTION_LIMIT, type GymSuggestion } from '../gym-directory/use-gym-name-suggestions';
+import { mapSearchIndex, mapSearchMatches } from '../../lib/gym-map/map-search';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 
 /**
@@ -70,11 +69,9 @@ export const GymMapSearch = memo(function GymMapSearch({
       return [];
     }
     if (indexRef.current?.gyms !== gyms) {
-      indexRef.current = { gyms, index: buildGymNameIndex(gyms) };
+      indexRef.current = { gyms, index: mapSearchIndex(gyms) };
     }
-    return matchGymNames(query, indexRef.current.index, origin)
-      .slice(0, GYM_SUGGESTION_LIMIT)
-      .map((match) => match.gym);
+    return mapSearchMatches(query, indexRef.current.index, origin, GYM_SUGGESTION_LIMIT);
   }, [query, placeName, gyms, origin]);
   const suggestions = useMemo<readonly GymSuggestion[]>(
     () =>

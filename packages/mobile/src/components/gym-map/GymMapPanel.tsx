@@ -1,4 +1,4 @@
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, type ReactNode } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -29,6 +29,8 @@ export type GymMapPanelHandle = {
 
 export type GymMapPanelProps = {
   copy: GymFinderCopy;
+  /** False when the map can't draw: the panel takes the screen and has no peek. */
+  mapAvailable: boolean;
   /** The search field: visible at every height. */
   header: ReactNode;
   /** The state line and location prompt above the rows. */
@@ -47,28 +49,39 @@ export type GymMapPanelProps = {
  */
 export const GymMapPanel = memo(
   forwardRef<GymMapPanelHandle, GymMapPanelProps>(function GymMapPanel(
-    { copy, header, listHeader, rows, onPressRow, onPressInRow, card, onDetentChange },
+    { copy, mapAvailable, header, listHeader, rows, onPressRow, onPressInRow, card, onDetentChange },
     ref,
   ) {
     const theme = useTheme();
     const { systemColors } = theme;
-    const panel = useGymPanelGesture({ mapAvailable: true, geometry: GYM_MAP_PANEL_GEOMETRY });
+    const panel = useGymPanelGesture({ mapAvailable, geometry: GYM_MAP_PANEL_GEOMETRY });
     const { snapTo, ensureVisible, settledDetent } = panel;
     useImperativeHandle(ref, () => ({ snapTo, ensureVisible }), [snapTo, ensureVisible]);
     // The camera aims above the panel, so the screen hears where it settled.
     useEffect(() => onDetentChange?.(settledDetent), [onDetentChange, settledDetent]);
+    // A map that gives up after opening (it threw, or never loaded) leaves the panel at full.
+    const hadMap = useRef(mapAvailable);
+    useEffect(() => {
+      if (hadMap.current && !mapAvailable) {
+        snapTo('high');
+      }
+      hadMap.current = mapAvailable;
+    }, [mapAvailable, snapTo]);
 
-    const onHandlePress = useCallback(() => snapTo(nextDetentOnTap(settledDetent)), [snapTo, settledDetent]);
+    const onHandlePress = useCallback(
+      () => snapTo(nextDetentOnTap(settledDetent, mapAvailable)),
+      [snapTo, settledDetent, mapAvailable],
+    );
     const onHandleAction = useCallback(
       (event: AccessibilityActionEvent) => {
         const action = event.nativeEvent.actionName;
         if (action === 'increment' || action === 'decrement') {
-          snapTo(detentAfterAdjust(settledDetent, action));
+          snapTo(detentAfterAdjust(settledDetent, action, mapAvailable));
         } else if (action === 'activate') {
-          snapTo(nextDetentOnTap(settledDetent));
+          snapTo(nextDetentOnTap(settledDetent, mapAvailable));
         }
       },
-      [snapTo, settledDetent],
+      [snapTo, settledDetent, mapAvailable],
     );
     const renderItem = useCallback(
       ({ item }: ListRenderItemInfo<GymRowModel>) => (

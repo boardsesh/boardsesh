@@ -1,0 +1,214 @@
+// @vitest-environment jsdom
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createElement, type ReactNode } from 'react';
+import { act, renderHook } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { DecodedGymSnapshot, FinderGym } from '@boardsesh/gym-finder';
+import type { GymFinderGym } from '@boardsesh/graphql/operations';
+
+const WINDOW = { width: 402, height: 874 };
+const SAFE_TOP = 62;
+const LONDON = { latitude: 51.5, longitude: -0.12 };
+
+const env = vi.hoisted(() => ({
+  offline: false,
+  coords: null as { latitude: number; longitude: number } | null,
+  snapshot: {
+    snapshot: null as DecodedGymSnapshot | null,
+    status: 'pending' as 'pending' | 'ready' | 'failed',
+    waitingForNetwork: false,
+    isRefreshing: false,
+    refreshFailed: false,
+    updatedAt: 0,
+    retry: () => undefined,
+  },
+  fallback: { data: undefined as { gyms: GymFinderGym[]; totalCount: number } | undefined, isError: false },
+  fallbackCoords: [] as ({ latitude: number; longitude: number } | null)[],
+}));
+
+vi.mock('react-native', () => ({ useWindowDimensions: () => WINDOW, Platform: { OS: 'ios' } }));
+vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: SAFE_TOP, bottom: 34 }) }));
+vi.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'GB' }] }));
+vi.mock('expo-router', () => ({ useLocalSearchParams: () => ({}) }));
+vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
+vi.mock('../../../lib/env', () => ({ BACKEND_URL: 'https://backend.test' }));
+vi.mock('../../../lib/gym-finder-distance', () => ({ deviceDistanceUnits: () => 'metric' }));
+vi.mock('../../../lib/use-device-location', () => ({
+  useDeviceLocation: () => ({
+    status: 'ready',
+    permissionChecked: true,
+    permission: env.coords ? 'granted' : 'undetermined',
+    coords: env.coords,
+    requestIfAllowed: async () => undefined,
+    request: async () => undefined,
+  }),
+}));
+vi.mock('../../../lib/connectivity/use-connectivity', () => ({
+  selectEffectiveOffline: () => false,
+  useConnectivityField: () => env.offline,
+}));
+vi.mock('../../../lib/graphql/hooks/gym-finder', () => ({
+  useGymFinderGyms: (coords: { latitude: number; longitude: number } | null) => {
+    env.fallbackCoords.push(coords);
+    return { data: coords ? env.fallback.data : undefined, isError: env.fallback.isError, refetch: vi.fn() };
+  },
+}));
+vi.mock('../../../lib/gym-map/use-gym-place-card', () => ({ prefetchGymCard: vi.fn() }));
+vi.mock('../../../lib/gym-map/use-gym-finder-copy', () => ({
+  useGymFinderCopy: () => ({ render: (ref: { key: string }) => ref.key, renderLine: () => '', locale: 'en-GB' }),
+}));
+vi.mock('../../../lib/gym-map/use-gym-snapshot', () => ({ useGymSnapshot: () => env.snapshot }));
+vi.mock('../../gym-directory/use-gym-finder-picks', () => ({ useGymFinderPicks: () => ({}) }));
+
+import { mapInsetsForPanel } from '../use-gym-map-camera';
+import { cameraCenterFor } from '../../../lib/gym-map/map-viewport';
+import { useGymMapScreen } from '../use-gym-map-screen';
+
+function wrapper({ children }: { children: ReactNode }) {
+  return createElement(QueryClientProvider, { client: new QueryClient() }, children);
+}
+
+function searchGym(index: number): GymFinderGym {
+  return {
+    uuid: `uuid-${index}`,
+    slug: `wall-${index}`,
+    name: `Wall ${index}`,
+    address: 'London',
+    latitude: LONDON.latitude + ((index % 10) - 5) * 0.002,
+    longitude: LONDON.longitude + (Math.floor(index / 10) - 2) * 0.004,
+    listingState: 'UNCLAIMED',
+    boardSummaries: [{ boardType: 'kilter' } as GymFinderGym['boardSummaries'][number]],
+  };
+}
+
+function finderGym(slug: string, lat: number, lng: number): FinderGym {
+  return {
+    slug,
+    name: slug,
+    lat,
+    lng,
+    countryCode: 'GB',
+    locality: 'London',
+    runByGym: false,
+    homeWall: false,
+    approximate: false,
+    hasWebsite: false,
+    logoPath: null,
+    boards: [],
+    boardTypes: ['kilter'],
+    origin: 'snapshot',
+  };
+}
+
+function readySnapshot(gyms: FinderGym[]): DecodedGymSnapshot {
+  return {
+    generatedAt: '2026-12-22T10:00:00Z',
+    gyms,
+    bySlug: new Map(gyms.map((gym) => [gym.slug, gym])),
+    dropped: { rows: 0, boards: 0 },
+  };
+}
+
+beforeEach(() => {
+  env.offline = false;
+  env.coords = LONDON;
+  env.snapshot = { ...env.snapshot, snapshot: null, status: 'pending', refreshFailed: false };
+  env.fallback = { data: undefined, isError: false };
+  env.fallbackCoords = [];
+});
+
+describe('useGymMapScreen without the snapshot', () => {
+  it('falls back to searchGyms and says it shows the closest 50 of the total', () => {
+    env.snapshot = { ...env.snapshot, status: 'failed' };
+    env.fallback = {
+      data: { gyms: Array.from({ length: 50 }, (_, index) => searchGym(index)), totalCount: 180 },
+      isError: false,
+    };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(env.fallbackCoords.at(-1)).toEqual(LONDON);
+    expect(result.current.state.key).toBe('truncated');
+    expect(result.current.state.title).toEqual({ key: 'state.truncated', params: { shown: 50, total: 180 } });
+    expect(result.current.rows).toHaveLength(50);
+  });
+
+  it('reads the fallback again only after a pan that moved far enough', () => {
+    env.snapshot = { ...env.snapshot, status: 'failed' };
+    env.fallback = { data: { gyms: [searchGym(0)], totalCount: 1 }, isError: false };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    const settleAt = (lat: number, lng: number) =>
+      act(() =>
+        result.current.camera.onSettle({
+          center: { lat, lng },
+          zoom: 12,
+          bounds: { north: lat + 0.03, south: lat - 0.03, east: lng + 0.07, west: lng - 0.07 },
+        }),
+      );
+    settleAt(LONDON.latitude + 0.01, LONDON.longitude);
+    expect(env.fallbackCoords.at(-1)).toEqual(LONDON);
+    settleAt(LONDON.latitude + 0.5, LONDON.longitude);
+    expect(env.fallbackCoords.at(-1)).toEqual({ latitude: LONDON.latitude + 0.5, longitude: LONDON.longitude });
+  });
+
+  it('shows an error, never an empty area, when the fallback fails too', () => {
+    env.snapshot = { ...env.snapshot, status: 'failed' };
+    env.fallback = { data: undefined, isError: true };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(result.current.state.key).toBe('error');
+    expect(result.current.rows).toEqual([]);
+  });
+
+  it('says offline, never an empty area, with no copy and no signal', () => {
+    env.offline = true;
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(result.current.state.key).toBe('offline');
+  });
+});
+
+describe('useGymMapScreen picks (verdict §10.1)', () => {
+  const gyms = [finderGym('summit', 51.505, -0.12), finderGym('crag', 51.49, -0.1)];
+
+  function openAtPeek() {
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    const setCamera = vi.fn();
+    const ensureVisible = vi.fn();
+    result.current.camera.canvasRef.current = { setCamera };
+    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible };
+    act(() => result.current.setDetent('low'));
+    return { result, setCamera, ensureVisible };
+  }
+
+  it('raises the panel on a pin tap at peek and aims above the half panel', () => {
+    const { result, setCamera, ensureVisible } = openAtPeek();
+    const pin = result.current.markers.find((marker) => marker.kind !== 'cluster' && marker.id.includes('summit'));
+    expect(pin).toBeDefined();
+    act(() => result.current.onPinPress(pin?.id ?? ''));
+    expect(ensureVisible).toHaveBeenCalledTimes(1);
+    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
+    const half = cameraCenterFor(
+      gyms[0],
+      zoom,
+      mapInsetsForPanel('medium', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
+    );
+    const peek = cameraCenterFor(
+      gyms[0],
+      zoom,
+      mapInsetsForPanel('low', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
+    );
+    expect(setCamera).toHaveBeenCalledWith({ latitude: half.lat, longitude: half.lng, zoom });
+    expect(half.lat).not.toBeCloseTo(peek.lat, 4);
+  });
+
+  it('never moves the panel on a row tap, and aims for the height it has', () => {
+    const { result, setCamera, ensureVisible } = openAtPeek();
+    act(() => result.current.onPressRow('summit'));
+    expect(ensureVisible).not.toHaveBeenCalled();
+    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
+    const peek = cameraCenterFor(
+      gyms[0],
+      zoom,
+      mapInsetsForPanel('low', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
+    );
+    expect(setCamera).toHaveBeenCalledWith({ latitude: peek.lat, longitude: peek.lng, zoom });
+  });
+});

@@ -17,7 +17,8 @@ import {
 import { track } from '../../lib/analytics';
 import { BACKEND_URL } from '../../lib/env';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
-import { useDeviceLocation, type DeviceLocation } from '../../lib/use-device-location';
+import { movedEnough } from '../../lib/coords-moved-enough';
+import { useDeviceLocation, type Coords, type DeviceLocation } from '../../lib/use-device-location';
 import { selectEffectiveOffline, useConnectivityField } from '../../lib/connectivity/use-connectivity';
 import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
 import { finderGymsFromSearch } from '../../lib/gym-map/fallback-gyms';
@@ -29,6 +30,7 @@ import { useGymSnapshot, type GymSnapshotState } from '../../lib/gym-map/use-gym
 import { useGymFinderPicks, type GymFinderRoute } from '../gym-directory/use-gym-finder-picks';
 import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
 import type { GymMapPanelHandle } from './GymMapPanel';
+import { panelAfterPick } from './gym-map-panel-steps';
 import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
 
 const SURFACE = 'gyms_map';
@@ -89,13 +91,18 @@ export function useGymMapScreen() {
   const camera = useGymMapCamera({ snapshot, deviceOrigin, detent });
   const { viewport, flyTo } = camera;
 
-  // The fallback reads 50 gyms around the view's centre, only once the snapshot has failed.
-  const fallbackCenter = snapshotState.status === 'failed' ? viewport.center : null;
-  const fallbackCoords = useMemo(
-    () => (fallbackCenter ? { latitude: fallbackCenter.lat, longitude: fallbackCenter.lng } : null),
-    [fallbackCenter],
-  );
-  const fallbackQuery = useGymFinderGyms(fallbackCoords, NO_FILTER);
+  // The fallback reads 50 gyms around the view's centre, only once the snapshot
+  // has failed, and reads again only after a pan that moved far enough.
+  const fallbackActive = snapshotState.status === 'failed';
+  const [fallbackCoords, setFallbackCoords] = useState<Coords | null>(null);
+  useEffect(() => {
+    if (!fallbackActive) {
+      return;
+    }
+    const next = { latitude: viewport.center.lat, longitude: viewport.center.lng };
+    setFallbackCoords((current) => (current && !movedEnough(next, current) ? current : next));
+  }, [fallbackActive, viewport.center]);
+  const fallbackQuery = useGymFinderGyms(fallbackActive ? fallbackCoords : null, NO_FILTER);
   const fallbackData = fallbackQuery.data;
   const fallbackGyms = useMemo(() => finderGymsFromSearch(fallbackData?.gyms ?? []), [fallbackData]);
   const gyms = snapshot?.gyms ?? fallbackGyms;
@@ -164,10 +171,13 @@ export function useGymMapScreen() {
       const event = gymFinderGymPicked({ surface: SURFACE, section });
       track(event.name, event.properties);
       setSelectedSlug(gym.slug);
-      panelRef.current?.ensureVisible();
-      flyTo(gym, Math.max(viewport.zoom, NEAR_ZOOM));
+      const next = panelAfterPick(section, detent);
+      if (next.nudge) {
+        panelRef.current?.ensureVisible();
+      }
+      flyTo(gym, Math.max(viewport.zoom, NEAR_ZOOM), next.detent);
     },
-    [flyTo, viewport.zoom],
+    [flyTo, viewport.zoom, detent],
   );
   const onPressRow = useCallback(
     (slug: string) => {
