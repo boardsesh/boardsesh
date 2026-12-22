@@ -342,11 +342,14 @@ The field is null unless all of these hold:
   `contribution-points-public` on (it holds public rungs back until the ladder
   is calibrated, [feature-flags.md](../operations/feature-flags.md)), and
   `contribution-points` on for the viewer and for the owner. A signed-out
-  viewer is asked under the fixed id `anonymous:contribution-points`, which no
-  tester condition lists, so signed-out visitors see no rung until the flag is
-  a plain 100% condition. The owner's answer is read from the cache without
-  waiting (`isContributionStandingOwnerShownNow`): a cold one reads as off and
-  starts a refresh, so during QA a tester's rung shows from the next read on;
+  viewer has no person answer, so `contribution-points-public-signed-out`
+  decides for them: signed-out visitors see no rung until it is turned on at
+  launch, whatever percentage `contribution-points` is rolled out to. A
+  profile waits for its owner's answer (`contributionStandingOwnersShown`), so
+  the rung is there on first open. A list of more than 5 owners on a rung
+  reads their answers from the cache instead of waiting on PostHog per owner:
+  a cold one reads as off and starts a refresh, so that rung shows from the
+  next read on;
 - the owner's account is public. A private account shows no rung to anyone,
   approved followers and the owner included, as leaderboards will leave it
   out (#8415). There is no separate "hide my rung" switch: going private is it;

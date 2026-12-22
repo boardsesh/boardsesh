@@ -10,11 +10,12 @@
  * - Below 5 counted signups community points are left out of the total and the rung.
  * - Excluded referrals are not counted signups.
  * - Every flag in the rule closes it: the service, `contribution-points-public`,
- *   the owner's and the viewer's person answers. Signed out is asked under a
- *   fixed id, so it opens only with a 100% rollout.
- * - The owner's answer is read from the cache: a cold one reads as off.
+ *   the owner's and the viewer's person answers. A signed-out viewer has no
+ *   person answer: `contribution-points-public-signed-out` decides for them.
+ * - A profile waits for a cold owner answer; a list of more than 5 owners
+ *   reads the cache, where a cold one reads as off.
  * - A list of owners is read with the same number of queries as one owner,
- *   and asks PostHog only about the viewer.
+ *   and once the answers are cached asks PostHog nothing.
  * - A failed read or a rate limit answers null instead of failing the profile.
  * - The type has the rung and the lifetime total, nothing else.
  */
@@ -30,7 +31,6 @@ import { setupWorkerDatabase } from '../../../../__tests__/worker-db';
 import {
   __resetContributionPointsFlagForTests,
   isContributionPointsShownTo,
-  SIGNED_OUT_VIEWER_DISTINCT_ID,
 } from '../../../../services/contribution-points/read-flag';
 import { contributionStandingFields, publicContributionStandingFields } from '../public-standing';
 import { contributionQueries } from '../queries';
@@ -41,15 +41,18 @@ const SECOND_OWNER = 'cp-public-second';
 const THIRD_OWNER = 'cp-public-third';
 const VIEWER = 'cp-public-viewer';
 const OWNERS = [OWNER, SECOND_OWNER, THIRD_OWNER];
+/** With `OWNERS`, one more owner than a batch waits for. */
+const LONG_LIST_OWNERS = [...OWNERS, 'cp-public-fourth', 'cp-public-fifth', 'cp-public-sixth'];
 const RATE_LIMITED_VIEWER = 'cp-public-rate-limited';
 const INVITEES = Array.from({ length: REFERRAL_DISPLAY_FLOOR + 1 }, (_, index) => `cp-public-invitee-${index + 1}`);
-const ACCOUNTS = [...OWNERS, VIEWER, RATE_LIMITED_VIEWER, ...INVITEES];
+const ACCOUNTS = [...LONG_LIST_OWNERS, VIEWER, RATE_LIMITED_VIEWER, ...INVITEES];
 
 const SERVICE = 'system:contribution-points';
 const PUBLIC = 'system:contribution-points-public';
+const SIGNED_OUT = 'system:contribution-points-public-signed-out';
 /** Distinct ids PostHog answers on for; every flag key reads from the same set. */
 const flagsOnFor = new Set<string>();
-const ALL_ON = [SERVICE, PUBLIC, ...OWNERS, VIEWER, RATE_LIMITED_VIEWER, SIGNED_OUT_VIEWER_DISTINCT_ID];
+const ALL_ON = [SERVICE, PUBLIC, SIGNED_OUT, ...LONG_LIST_OWNERS, VIEWER, RATE_LIMITED_VIEWER];
 
 /** The community points straddle this rung floor, whatever the ladder is retuned to. */
 const CROSSED_FLOOR = RUNG_FLOORS[3];
@@ -105,9 +108,9 @@ async function invite(referrerId: string, count: number, excludedCount = 0): Pro
 }
 
 async function clearFixtures(): Promise<void> {
-  await db.delete(referrals).where(inArray(referrals.referrerId, OWNERS));
-  await db.delete(contributionTotals).where(inArray(contributionTotals.userId, OWNERS));
-  await db.delete(userFollows).where(inArray(userFollows.followingId, OWNERS));
+  await db.delete(referrals).where(inArray(referrals.referrerId, LONG_LIST_OWNERS));
+  await db.delete(contributionTotals).where(inArray(contributionTotals.userId, LONG_LIST_OWNERS));
+  await db.delete(userFollows).where(inArray(userFollows.followingId, LONG_LIST_OWNERS));
   await db.delete(userProfiles).where(inArray(userProfiles.userId, ACCOUNTS));
 }
 
@@ -212,34 +215,54 @@ describe('PublicUserProfile.contributionStanding', () => {
     ['the service flag, signed out', SERVICE, null],
     ['contribution-points-public, signed out', PUBLIC, null],
     ["the owner's person answer, signed out", OWNER, null],
+    ['contribution-points-public-signed-out, signed out', SIGNED_OUT, null],
   ])('shows nothing while %s is off', async (_label, offFor, viewerUserId) => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
     flagsOnFor.delete(offFor);
     expect(await publicStandingOf(OWNER, viewerUserId)).toBeNull();
   });
 
-  it('shows a signed-out visitor nothing while the rollout lists only testers', async () => {
+  it('shows a signed-out visitor nothing while contribution-points-public-signed-out is off', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
-    flagsOnFor.delete(SIGNED_OUT_VIEWER_DISTINCT_ID);
+    flagsOnFor.delete(SIGNED_OUT);
     expect(await publicStandingOf(OWNER, null)).toBeNull();
-    // A signed-in tester still sees it.
+    // A signed-in climber shown points still sees it.
     expect(await publicStandingOf(OWNER, VIEWER)).not.toBeNull();
   });
 
-  it('shows a signed-out visitor the rung once the signed-out id is on (a 100% rollout)', async () => {
+  it('asks no person answer for a signed-out visitor, so no rollout percentage opens it', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
-    flagsOnFor.delete(VIEWER);
-    expect(await publicStandingOf(OWNER, null)).toEqual({
+    await warmOwnerAnswers();
+    const flagRequests = vi.mocked(fetch);
+    flagRequests.mockClear();
+    expect(await readField(OWNER, null)).toEqual({
+      rung: rungFor(ON_RUNG_TOTALS.lifetimePoints).rung,
+      lifetimePoints: ON_RUNG_TOTALS.lifetimePoints,
+    });
+    const askedIds = flagRequests.mock.calls.map(([, init]) =>
+      typeof init?.body === 'string' ? (JSON.parse(init.body) as { distinct_id: string }).distinct_id : '',
+    );
+    expect(askedIds.length).toBeGreaterThan(0);
+    expect(askedIds.every((distinctId) => distinctId.startsWith('system:'))).toBe(true);
+  });
+
+  it('waits for a cold owner answer on a profile, so the rung is there on first open', async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    expect(await readField(OWNER, VIEWER)).toEqual({
       rung: rungFor(ON_RUNG_TOTALS.lifetimePoints).rung,
       lifetimePoints: ON_RUNG_TOTALS.lifetimePoints,
     });
   });
 
-  it('reads a cold owner answer as off, and shows the rung once it is cached', async () => {
-    await setTotals(OWNER, ON_RUNG_TOTALS);
-    expect(await readField(OWNER, VIEWER)).toBeNull();
-    // The cold read started the owner's refresh in the background.
-    await vi.waitFor(async () => expect(await readField(OWNER, VIEWER)).not.toBeNull());
+  it('reads cold owner answers in a long list as off, and shows the rungs once cached', async () => {
+    await Promise.all(LONG_LIST_OWNERS.map((ownerUserId) => setTotals(ownerUserId, ON_RUNG_TOTALS)));
+    const readList = () => {
+      const request = contextFor(VIEWER);
+      return Promise.all(LONG_LIST_OWNERS.map((ownerUserId) => readField(ownerUserId, VIEWER, request)));
+    };
+    expect(await readList()).toEqual(LONG_LIST_OWNERS.map(() => null));
+    // The cold read started the owners' refreshes in the background.
+    await vi.waitFor(async () => expect((await readList()).every((standing) => standing !== null)).toBe(true));
   });
 
   it('reads a list of owners with as many queries as one owner', async () => {
@@ -328,7 +351,7 @@ describe('ContributionStanding.shownOnProfile', () => {
   it('ignores whether any one viewer, or a signed-out visitor, is shown points', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
     flagsOnFor.delete(VIEWER);
-    flagsOnFor.delete(SIGNED_OUT_VIEWER_DISTINCT_ID);
+    flagsOnFor.delete(SIGNED_OUT);
     expect(await ownStandingOf(OWNER)).toMatchObject({ shownOnProfile: true });
   });
 

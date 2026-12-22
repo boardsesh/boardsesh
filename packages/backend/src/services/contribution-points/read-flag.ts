@@ -62,7 +62,8 @@ export async function isContributionPointsShownTo(userId: string): Promise<boole
  * answer for the whole service (`system:contribution-points-public`), decided
  * by `FEATURE_FLAG_OVERRIDES` when it names it, failing closed, and only a
  * boolean `true` opens it. It opens nothing by itself: the service answer and
- * the per-person answers of `contribution-points` still apply.
+ * the per-person answers of `contribution-points` still apply, and
+ * `contribution-points-public-signed-out` for a signed-out viewer.
  */
 export const CONTRIBUTION_POINTS_PUBLIC_FLAG = 'contribution-points-public';
 
@@ -86,18 +87,33 @@ export async function isPublicStandingServiceOn(): Promise<boolean> {
 }
 
 /**
- * The distinct id a signed-out viewer is asked under. No tester condition
- * lists it, so it is on only once `contribution-points` is a plain 100%
- * condition: until launch a signed-out visitor sees no rung
- * (profile-integration.md 3, "Backend change" rule 3).
+ * The `contribution-points-public-signed-out` server flag (#8409;
+ * docs/operations/feature-flags.md): whether a signed-out visitor sees public
+ * rungs. Rule 3 of profile-integration.md keeps them from signed-out visitors
+ * until launch. A signed-out visitor has no person answer, and asking
+ * `contribution-points` under one fixed anonymous id would not wait for
+ * launch: PostHog buckets that one id by hash, so a percentage rollout of
+ * about 24% or more would open every public rung to every signed-out visitor
+ * while most signed-in climbers still saw none. So signed-out access is its
+ * own whole-service switch (`system:contribution-points-public-signed-out`),
+ * turned on on purpose at launch with a plain 100% condition. Decided by
+ * `FEATURE_FLAG_OVERRIDES` when it names it, failing closed, and only a
+ * boolean `true` opens it.
  */
-export const SIGNED_OUT_VIEWER_DISTINCT_ID = 'anonymous:contribution-points';
+export const CONTRIBUTION_POINTS_PUBLIC_SIGNED_OUT_FLAG = 'contribution-points-public-signed-out';
+
+const contributionPointsPublicSignedOutFlag = createSystemServerFlag({
+  flagKey: CONTRIBUTION_POINTS_PUBLIC_SIGNED_OUT_FLAG,
+  logLabel: 'ContributionPointsPublicSignedOut',
+  outageConsequence: 'signed-out visitors see no rung on a profile until it answers',
+  booleanOnly: true,
+});
 
 /**
  * Whether a viewer may be shown public standings at all: both whole-service
  * answers, then the viewer's own `contribution-points` answer. A signed-out
- * viewer (null) is asked under `SIGNED_OUT_VIEWER_DISTINCT_ID`, so during QA
- * signed-out visitors get nothing, as signed-in non-testers do. While either
+ * viewer (null) has no person answer: `contribution-points-public-signed-out`
+ * decides for them, so no percentage rollout opens it. While either
  * whole-service answer is off PostHog is asked about nobody. Awaits PostHog
  * (at most 1.5 s per question). Never throws.
  */
@@ -105,19 +121,36 @@ export async function isContributionStandingPublicTo(viewerUserId: string | null
   if (!(await isPublicStandingServiceOn())) {
     return false;
   }
-  return contributionPointsPersonFlag.isEnabledFor(viewerUserId ?? SIGNED_OUT_VIEWER_DISTINCT_ID);
+  return viewerUserId === null
+    ? contributionPointsPublicSignedOutFlag.isEnabled()
+    : contributionPointsPersonFlag.isEnabledFor(viewerUserId);
 }
 
 /**
- * The owner's side of a public standing, without waiting: their
- * `contribution-points` answer from the cache, so during QA only testers'
- * rungs show. A list of 50 profiles would otherwise wait on 50 PostHog
- * requests. A cold cache reads as off and starts a refresh in the background,
- * so a tester's rung shows from the next read on. Call it only after
- * `isContributionStandingPublicTo` passed for the viewer. Never throws.
+ * At most this many owners on a rung are asked PostHog with a wait. A
+ * profile (one owner) waits for its owner's answer, so a cold cache does not
+ * hide the rung on first open; a follower list of 50 reads the cache instead
+ * of waiting on 50 requests.
  */
-export function isContributionStandingOwnerShownNow(ownerUserId: string): boolean {
-  return contributionPointsPersonFlag.answerNow(ownerUserId) === true;
+const OWNER_ANSWERS_AWAITED_UP_TO = 5;
+
+/**
+ * The owners, of those given, whose own `contribution-points` answer is on,
+ * so during QA only testers' rungs show. Up to `OWNER_ANSWERS_AWAITED_UP_TO`
+ * owners are asked with a wait (in parallel, at most 1.5 s, deduplicated);
+ * a longer list reads the cache without waiting, where a cold answer reads as
+ * off and starts a refresh in the background, so that rung shows from the
+ * next read on. Call it only after `isContributionStandingPublicTo` passed for
+ * the viewer, and only with owners on a rung. Never throws.
+ */
+export async function contributionStandingOwnersShown(ownerUserIds: readonly string[]): Promise<ReadonlySet<string>> {
+  if (ownerUserIds.length > OWNER_ANSWERS_AWAITED_UP_TO) {
+    return new Set(ownerUserIds.filter((ownerUserId) => contributionPointsPersonFlag.answerNow(ownerUserId) === true));
+  }
+  const answers = await Promise.all(
+    ownerUserIds.map((ownerUserId) => contributionPointsPersonFlag.isEnabledFor(ownerUserId)),
+  );
+  return new Set(ownerUserIds.filter((_ownerUserId, index) => answers[index]));
 }
 
 /**
@@ -174,5 +207,6 @@ export function startContributionPointsFlagRefresh(): Promise<() => void> {
 export function __resetContributionPointsFlagForTests(): void {
   contributionPointsFlag.resetForTests();
   contributionPointsPublicFlag.resetForTests();
+  contributionPointsPublicSignedOutFlag.resetForTests();
   contributionPointsPersonFlag.resetForTests();
 }

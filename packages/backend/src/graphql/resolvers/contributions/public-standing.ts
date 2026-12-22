@@ -7,7 +7,7 @@ import type { ContributionStanding, PublicContributionStanding } from '@boardses
 import { db } from '../../../db/client';
 import { batchedLookup, type PendingLookups } from '../../../services/batched-lookup';
 import {
-  isContributionStandingOwnerShownNow,
+  contributionStandingOwnersShown,
   isContributionStandingPublicTo,
   isPublicStandingServiceOn,
 } from '../../../services/contribution-points/read-flag';
@@ -23,9 +23,9 @@ import { countedReferralSignupsByUser } from './referral-floor';
  *
  * - the flags: `contribution-points` and `contribution-points-public` on for
  *   the service, `contribution-points` on for the viewer
- *   (`isContributionStandingPublicTo`; signed out is asked under a fixed id no
- *   tester condition lists, so it opens only at 100%) and for the owner
- *   (`isContributionStandingOwnerShownNow`, read from the cache without waiting);
+ *   (`isContributionStandingPublicTo`; a signed-out viewer needs
+ *   `contribution-points-public-signed-out` instead, turned on at launch) and
+ *   for the owner (`contributionStandingOwnersShown`);
  * - the owner's account is public. A private account shows no rung even to an
  *   approved follower, as leaderboards will leave it out (#8415);
  * - the viewer may see the owner's activity (`userActivityVisibilityCondition`,
@@ -40,9 +40,11 @@ import { countedReferralSignupsByUser } from './referral-floor';
  *
  * Batched: every profile of a list resolving in the same pass for the same
  * request is read with one totals query and one referral count query
- * (`batchedLookup`). The viewer's flag is asked while the totals are read, and
- * the owners' answers come from the cache, so a list never waits on PostHog
- * per owner. Your own profile read through this type follows the same rules.
+ * (`batchedLookup`). The viewer's flag is asked while the totals are read. A
+ * profile waits for its owner's answer, so the rung is there on first open; a
+ * list of more than 5 owners on a rung reads their answers from the cache, so
+ * it never waits on PostHog per owner. Your own profile read through this type
+ * follows the same rules.
  */
 export async function readPublicContributionStandings(
   viewerUserId: string | null,
@@ -81,12 +83,19 @@ export async function readPublicContributionStandings(
     return standings;
   }
   const countedSignups = await countedReferralSignupsByUser(storedTotals.map((totals) => totals.userId));
+  const onRung = new Map<string, PublicContributionStanding>();
   for (const { userId, ...totals } of storedTotals) {
     const shown = displayedTotals(totals, countedSignups.get(userId) ?? 0);
     const { rung } = rungFor(shown.lifetimePoints);
-    // The owner's flag last, so only owners on a rung start a background refresh.
-    if (rung !== null && isContributionStandingOwnerShownNow(userId)) {
-      standings.set(userId, { rung, lifetimePoints: shown.lifetimePoints });
+    if (rung !== null) {
+      onRung.set(userId, { rung, lifetimePoints: shown.lifetimePoints });
+    }
+  }
+  // The owners' flags last, so PostHog is asked only about owners on a rung.
+  const ownersShown = await contributionStandingOwnersShown([...onRung.keys()]);
+  for (const [userId, standing] of onRung) {
+    if (ownersShown.has(userId)) {
+      standings.set(userId, standing);
     }
   }
   return standings;
