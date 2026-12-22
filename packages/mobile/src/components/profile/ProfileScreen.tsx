@@ -190,7 +190,7 @@ export const ProfileScreen = memo(function ProfileScreen({
     useContributionStanding(userId, isSelf && (sections.includes('points') || mountEditSheet)).data != null;
   // The Points shelf waits for your privacy settings to caption itself, so the
   // read starts here with the standing's instead of when the shelf mounts.
-  usePrivacySettings({ enabled: isSelf && sections.includes('points') });
+  usePrivacySettings({ userId, enabled: isSelf && sections.includes('points') });
   const closeEdit = useCallback(() => setEditOpen(false), []);
   const { onImport, onDismiss } = importHint;
   const { onPlayYear, onImport: onImportLogbook, onDismissPromo } = yearRecap;

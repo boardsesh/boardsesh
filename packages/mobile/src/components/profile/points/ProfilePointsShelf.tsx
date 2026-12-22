@@ -8,18 +8,24 @@
 // it down; anyone else gets nothing until a standing arrives, as the other late
 // shelves do. Mounted only while the section is shown, so a hidden section
 // reads nothing. Whether your account is private comes from your privacy
-// settings, which the Profile starts reading alongside the standing. The shelf
-// waits for that answer too, so "Only you see this" never arrives a moment
-// after the row and pushes the shelves below it down; a failed or offline read
-// draws the row as a public account's. A public account's shelf says "Shown on
-// your profile" only with `visibleToOthers`, which the Profile passes once
-// other climbers' profiles read your rung.
+// settings, read by your id from mount (the Profile starts the same read
+// alongside the standing). Until those settings first answer, the caption
+// follows the last answer this phone kept, so the placeholder already carries
+// "Only you see this" and the caption never arrives a line late. A standing
+// that answers before the settings waits for them only until that first answer
+// or failure; a later refetch never hides a drawn row again. A failed or
+// offline read draws the caption this phone kept, public when none was. A
+// public account's shelf says "Shown on your profile" only with
+// `visibleToOthers`, which the Profile passes once other climbers' profiles
+// read your rung.
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import {
   readPointsShelfHadStanding,
+  readPointsShelfWasPrivate,
   rememberPointsShelfHadStanding,
+  rememberPointsShelfWasPrivate,
 } from '../../../lib/profile-summary/points-shelf-memory';
 import { trackProfileSectionTapped } from '../../../lib/profile-summary/profile-summary-analytics';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
@@ -48,10 +54,19 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
       rememberPointsShelfHadStanding(answeredWithStanding);
     }
   }, [answeredWithStanding]);
-  const privacy = usePrivacySettings();
-  const isPrivate = privacy.data?.isPrivate === true;
-  // No settings yet and a read under way: the caption is not known.
-  const awaitingPrivacy = privacy.data === undefined && privacy.isFetching;
+  const privacy = usePrivacySettings({ userId });
+  // Read once on mount: it captions the shelf until your settings answer.
+  const [wasPrivate] = useState(readPointsShelfWasPrivate);
+  const answeredPrivate = privacy.data?.isPrivate;
+  useEffect(() => {
+    if (answeredPrivate !== undefined) {
+      rememberPointsShelfWasPrivate(answeredPrivate);
+    }
+  }, [answeredPrivate]);
+  const isPrivate = answeredPrivate ?? wasPrivate;
+  // Only before the first answer or failure: a failed read stays failed through
+  // its refetches, so a row once drawn is never held back again.
+  const awaitingPrivacy = privacy.isPending && privacy.fetchStatus === 'fetching';
   const openPoints = useCallback(() => {
     trackProfileSectionTapped('points', 'self');
     router.push('/contributions');

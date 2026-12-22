@@ -1,6 +1,7 @@
 // What the Points shelf keeps between launches (#8409): only whether the last
-// standing had points, false when nothing was kept or storage is missing, and
-// forgotten at an account boundary.
+// standing had points and whether the account was private, each false when
+// nothing was kept or storage is missing, and both forgotten at an account
+// boundary.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native-mmkv', () => ({
@@ -12,7 +13,9 @@ vi.mock('react-native-mmkv', () => ({
 import {
   clearPointsShelfMemory,
   readPointsShelfHadStanding,
+  readPointsShelfWasPrivate,
   rememberPointsShelfHadStanding,
+  rememberPointsShelfWasPrivate,
   resetPointsShelfMemoryForTests,
 } from '../points-shelf-memory';
 
@@ -41,17 +44,31 @@ describe('points shelf memory', () => {
     expect(readPointsShelfHadStanding()).toBe(false);
   });
 
-  it('forgets the kept answer at an account boundary', () => {
+  it('keeps whether the account was private apart from whether it had points', () => {
+    resetPointsShelfMemoryForTests(createFakeStorage());
+    expect(readPointsShelfWasPrivate()).toBe(false);
+    rememberPointsShelfWasPrivate(true);
+    expect(readPointsShelfWasPrivate()).toBe(true);
+    expect(readPointsShelfHadStanding()).toBe(false);
+    rememberPointsShelfWasPrivate(false);
+    expect(readPointsShelfWasPrivate()).toBe(false);
+  });
+
+  it('forgets both kept answers at an account boundary', () => {
     resetPointsShelfMemoryForTests(createFakeStorage());
     rememberPointsShelfHadStanding(true);
+    rememberPointsShelfWasPrivate(true);
     clearPointsShelfMemory();
     expect(readPointsShelfHadStanding()).toBe(false);
+    expect(readPointsShelfWasPrivate()).toBe(false);
   });
 
   it('reads false and keeps nothing without native storage', () => {
     resetPointsShelfMemoryForTests(undefined);
     rememberPointsShelfHadStanding(true);
+    rememberPointsShelfWasPrivate(true);
     clearPointsShelfMemory();
     expect(readPointsShelfHadStanding()).toBe(false);
+    expect(readPointsShelfWasPrivate()).toBe(false);
   });
 });

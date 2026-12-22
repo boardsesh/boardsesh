@@ -29,11 +29,14 @@ import { refreshAfterOwnPrivacyChange } from '../../privacy/privacy-cache';
 /**
  * Feature discovery fails closed against backends that predate privacy enforcement.
  * `enabled: false` reads nothing, so a screen can warm the read only when a part that uses it is shown.
+ * A caller that already holds the signed-in climber's id passes it as `userId`, so the read starts on
+ * mount instead of after the profile query answers; it shares the cache entry keyed by the profile's id.
  */
-export function usePrivacySettings({ enabled = true }: { enabled?: boolean } = {}) {
+export function usePrivacySettings({ enabled = true, userId }: { enabled?: boolean; userId?: string } = {}) {
   const { data: profile } = useProfile();
+  const viewerId = userId ?? profile?.id;
   return useQuery({
-    queryKey: ['privacySettings', profile?.id],
+    queryKey: ['privacySettings', viewerId],
     queryFn: async ({ signal }) => {
       const response = await getHttpClient().request<{ privacySettings: PrivacySettings }>({
         document: GET_PRIVACY_SETTINGS,
@@ -41,7 +44,7 @@ export function usePrivacySettings({ enabled = true }: { enabled?: boolean } = {
       });
       return response.privacySettings;
     },
-    enabled: enabled && !!profile?.id,
+    enabled: enabled && !!viewerId,
     retry: false,
     staleTime: 30_000,
   });
