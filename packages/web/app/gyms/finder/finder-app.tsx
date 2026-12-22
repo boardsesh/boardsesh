@@ -11,6 +11,7 @@ import {
   FINDER_BOARD_TYPES,
   GYM_FINDER_COPY,
   activeFinderFilterCount,
+  applyFinderFilter,
   copy,
   deriveGymCardModel,
   enterAction,
@@ -117,6 +118,11 @@ export default function FinderApp({
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [spot, setSpot] = useState<FinderGym[] | null>(null);
+  // A spot lists only the gyms the filter still pins, as the map does; a filter that leaves none closes it.
+  const spotGyms = useMemo(() => (spot ? applyFinderFilter(spot, filter) : null), [spot, filter]);
+  if (spotGyms?.length === 0) {
+    setSpot(null);
+  }
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchedOrigin, setSearchedOrigin] = useState<LatLng | null>(searchedPlace);
   const backendOrigin = useMemo(() => getPublicBackendHttpUrl(), []);
@@ -322,7 +328,7 @@ export default function FinderApp({
   const { searching, emptyFocus } = search;
   const showingServerResults = search.showingServerResults && serverSectionsCurrent;
   // A card, the filters, search rows or a spot's gyms take the panel over from the server sections.
-  const coversServerSections = Boolean(selectedGym || filtersOpen || searching || emptyFocus || spot);
+  const coversServerSections = Boolean(selectedGym || filtersOpen || searching || emptyFocus || spotGyms);
   const showPrompt = state.prompt && (state.prompt.key === 'locationAsk' || camera.locateTapped);
   const activeFilters = activeFinderFilterCount(filter);
   let body: React.ReactNode;
@@ -389,17 +395,17 @@ export default function FinderApp({
         onGym={(gym) => afterEmptyFocus(() => pickGym(gym))()}
       />
     );
-  } else if (spot) {
+  } else if (spotGyms) {
     body = (
       <Box>
         <Button startIcon={<ArrowBackOutlined />} onClick={() => setSpot(null)} sx={{ minHeight: 44, ml: -1 }}>
           {t('finder.back')}
         </Button>
         <Typography component="h2" variant="subtitle1" sx={{ fontWeight: themeTokens.typography.fontWeight.semibold }}>
-          {t('finder.spot.title', { count: spot.length })}
+          {t('finder.spot.title', { count: spotGyms.length })}
         </Typography>
         <FinderRows
-          rows={spot.map(list.rowFor)}
+          rows={spotGyms.map(list.rowFor)}
           translate={translate}
           selectedSlug={selectedSlug}
           onOpen={(slug) => openSlug(slug)}

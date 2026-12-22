@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { DecodedGymSnapshot, OwnGym, PlacesStatus } from '@boardsesh/gym-finder';
+import type { ClusterMarker, DecodedGymSnapshot, FinderGym, OwnGym, PlacesStatus } from '@boardsesh/gym-finder';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import type { GymFinderRecent } from '@/app/lib/gym-finder-recents-db';
 import type { MapView } from '../finder-map';
@@ -43,6 +43,10 @@ const mocks = vi.hoisted(() => ({
   recordSearchRecent: vi.fn(),
   locate: vi.fn(),
   push: vi.fn(),
+  /** What the map was last handed, so a test can tap a cluster. */
+  onClusterSelect: null as ((cluster: ClusterMarker<FinderGym>) => void) | null,
+  /** The gyms a tapped cluster turns out to share one spot, or null to zoom into it. */
+  spotMembers: null as FinderGym[] | null,
 }));
 const LONDON_VIEW: MapView = {
   center: { lat: 51.51, lng: -0.12 },
@@ -59,7 +63,12 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/app/components/site-chrome/site-footer', () => ({ default: () => null }));
 vi.mock('@/app/lib/i18n/use-locale-router', () => ({ useLocaleRouter: () => ({ push: mocks.push }) }));
 // Leaflet, the network and geolocation stay out: this is the panel's logic.
-vi.mock('../finder-map', () => ({ default: () => null }));
+vi.mock('../finder-map', () => ({
+  default: ({ onClusterSelect }: { onClusterSelect: (cluster: ClusterMarker<FinderGym>) => void }) => {
+    mocks.onClusterSelect = onClusterSelect;
+    return null;
+  },
+}));
 vi.mock('../use-gym-snapshot', () => ({
   useGymSnapshot: () => ({ status: 'ready', snapshot: SNAPSHOT, retry: () => {} }),
   useOnline: () => true,
@@ -88,7 +97,7 @@ vi.mock('../use-finder-camera', () => ({
     showGym: () => {},
     showPlace: () => {},
     claimView: () => {},
-    expandCluster: () => null,
+    expandCluster: () => mocks.spotMembers,
   }),
 }));
 vi.stubGlobal(
@@ -359,6 +368,43 @@ describe('FinderApp Filters view and the keyboard', () => {
 
     expect(filtersView()).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Filters' }));
+  });
+});
+
+describe('FinderApp same-spot list', () => {
+  const openSpot = (members: FinderGym[]) => {
+    mocks.spotMembers = members;
+    act(() => mocks.onClusterSelect?.({} as ClusterMarker<FinderGym>));
+  };
+  const spotHeading = () => screen.queryByRole('heading', { level: 2, name: /share(s)? this spot/ });
+
+  afterEach(() => {
+    mocks.spotMembers = null;
+  });
+
+  it('drops the gyms a chip filters out, count included', () => {
+    renderApp();
+    openSpot([NEAR, TENSION]);
+    expect(spotHeading()?.textContent).toBe('2 gyms share this spot');
+
+    fireEvent.click(chip('Kilter'));
+
+    expect(spotHeading()?.textContent).toBe('1 gym shares this spot');
+    expect(screen.queryByText('Tension Wall')).toBeNull();
+    expect(screen.getByText('Near Wall')).toBeTruthy();
+  });
+
+  it('closes when the filter leaves none of its gyms', () => {
+    renderApp();
+    openSpot([NEAR, FAR]);
+
+    fireEvent.click(chip('Tension'));
+
+    expect(spotHeading()).toBeNull();
+    expect(screen.getByText('Tension Wall')).toBeTruthy();
+    // Turning the chip back off does not bring the closed list back.
+    fireEvent.click(chip('Tension'));
+    expect(spotHeading()).toBeNull();
   });
 });
 
