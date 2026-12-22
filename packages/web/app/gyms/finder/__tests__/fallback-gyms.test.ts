@@ -42,6 +42,18 @@ describe('fallbackFinderGym', () => {
     expect(fallbackFinderGym(card(), {})).toMatchObject({ lat: 51.523456, lng: -0.143219, approximate: false });
   });
 
+  it('keeps an unclaimed listing’s exact pin', () => {
+    const gym = fallbackFinderGym(card({ listingState: 'UNCLAIMED', address: null }), {});
+    expect(gym).toMatchObject({ lat: 51.523456, lng: -0.143219, approximate: false });
+  });
+
+  it('rounds a listing whose state it does not know', () => {
+    for (const listingState of [null, 'SOMETHING_NEW']) {
+      const gym = fallbackFinderGym(card({ listingState, address: null } as unknown as Partial<GymDirectoryCard>), {});
+      expect(gym).toMatchObject({ lat: 51.52, lng: -0.14, approximate: true });
+    }
+  });
+
   it('drops spray walls and board types this visitor may not see', () => {
     const gym = fallbackFinderGym(
       card({

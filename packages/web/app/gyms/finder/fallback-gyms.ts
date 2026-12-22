@@ -2,8 +2,8 @@ import { isBoardTypeVisible, type BoardVisibilityFlags } from '@boardsesh/board-
 import type { GymDirectoryCard } from '@boardsesh/graphql/operations';
 import {
   HOME_WALL_COORDINATE_DECIMALS,
-  hasPlaceableAddress,
   isFinderBoardType,
+  listingHasRoundedPin,
   roundCoordinate,
   type DecodedGymSnapshot,
   type FinderGym,
@@ -15,8 +15,9 @@ import { directoryFinderGym } from './newly-listed-model';
  * backend from before it, an unreadable version, a failed download). The read
  * says nothing about setup sources, so every board reads "setup not confirmed".
  *
- * The snapshot encoder's pin rule holds here too: a climber listing no address
- * places sits on a 2 dp pin (about 1 km) and reads as approximate, so the
+ * The snapshot encoder's pin rule holds here too (`listingHasRoundedPin`): a
+ * person's listing no address places, or one whose listing state is missing
+ * or unknown, sits on a 2 dp pin (about 1 km) and reads as approximate, so the
  * fallback never draws a home more precisely than the snapshot would; the
  * home-wall label is the directory rows' (`isHomeWallListing`). Spray walls
  * and board types this visitor may not see are dropped, as on the server
@@ -34,8 +35,7 @@ export function fallbackFinderGym(card: GymDirectoryCard, visibilityFlags: Board
     ),
   };
   const gym = directoryFinderGym(visible);
-  const rounded = card.listingState === 'CLIMBER_LISTED' && !hasPlaceableAddress(card.address);
-  if (!rounded) {
+  if (!listingHasRoundedPin(card.listingState, card.address)) {
     return gym;
   }
   return {
