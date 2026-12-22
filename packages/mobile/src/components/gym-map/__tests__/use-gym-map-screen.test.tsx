@@ -254,7 +254,9 @@ describe('useGymMapScreen without the snapshot', () => {
     } as typeof env.fallback;
     const { result } = renderHook(() => useGymMapScreen(), { wrapper });
     expect(result.current.rows.map((row) => row.key)).toEqual(['wall-0']);
-    expect(result.current.gymsForSearch.find((gym) => gym.slug === 'garage')).toMatchObject({
+    // Reopened from Recent, the hidden listing reads as the fallback holds it.
+    act(() => result.current.search.openRecent({ kind: 'gym', slug: 'garage', name: 'Garage' }));
+    expect(result.current.selectedGym).toMatchObject({
       homeWall: true,
       lat: Math.round((garage.latitude ?? 0) * 100) / 100,
     });
@@ -505,7 +507,7 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
 
 describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)', () => {
   const gyms = [finderGym('summit', 51.505, -0.12), finderGym('edinburgh', 55.95, -3.19)];
-  const MANCHESTER = { lat: 53.48, lng: -2.24 };
+  const MANCHESTER_RECENT = { kind: 'place', label: 'Manchester', lat: 53.48, lng: -2.24 } as const;
 
   function openWithoutLocation(snapshot: DecodedGymSnapshot | null) {
     env.coords = null;
@@ -518,7 +520,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
 
   it('stays on a searched town when the first location fix lands after it', () => {
     const { result, rerender, setCamera } = openWithoutLocation(readySnapshot(gyms));
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     const picked = result.current.camera.viewport.center;
     setCamera.mockClear();
     env.coords = LONDON;
@@ -529,7 +531,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
 
   it('stays on a searched town when the first snapshot lands after it', () => {
     const { result, rerender, setCamera } = openWithoutLocation(null);
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     const picked = result.current.camera.viewport.center;
     setCamera.mockClear();
     env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
@@ -542,7 +544,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
     env.lastKnown = { origin: null, settled: false };
     const { result, rerender } = openWithoutLocation(readySnapshot(gyms));
     expect(result.current.camera.initialCamera).toBeNull();
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     const picked = result.current.camera.viewport;
     env.lastKnown = { origin: null, settled: true };
     rerender();
@@ -555,7 +557,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
 
   it('still flies to you on ⌖ after a pick', () => {
     const { result, rerender, setCamera } = openWithoutLocation(readySnapshot(gyms));
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     env.coords = LONDON;
     rerender();
     setCamera.mockClear();
