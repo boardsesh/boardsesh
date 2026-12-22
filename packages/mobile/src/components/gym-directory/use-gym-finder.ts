@@ -129,6 +129,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     markers: data.markers,
     selectedId: selection.selectedId,
     handleRegionChange: data.handleRegionChange,
+    readCamera: data.readCamera,
     onMarkerPress: selection.onMarkerPress,
     handleMapUnavailable: selection.handleMapUnavailable,
     handleMapReady: selection.handleMapReady,

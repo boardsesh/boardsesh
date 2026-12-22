@@ -7,7 +7,6 @@ import {
   deriveGymRowModel,
   gymMatchesFilter,
   gymsInBounds,
-  isFinderBoardType,
   MAX_LISTED_IN_VIEW,
   resolveFinderState,
   sortByDistance,
@@ -17,7 +16,6 @@ import {
   type LatLng,
 } from '@boardsesh/gym-finder';
 import type { SearchGymsFinderQueryResponse } from '@boardsesh/graphql/operations';
-import type { BoardName } from '@boardsesh/shared-schema';
 import { track } from '../../lib/analytics';
 import { BACKEND_URL } from '../../lib/env';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
@@ -32,6 +30,7 @@ import {
   type FallbackRead,
 } from '../../lib/gym-map/fallback-reach';
 import { fallbackWithOwnGyms, finderGymsFromSearch } from '../../lib/gym-map/fallback-gyms';
+import { gymMapStartBoardTypes, gymMapStartCamera, type GymMapStartParams } from '../../lib/gym-map/gym-map-start';
 import { gymsForList, mapMarkers, markersCoarsened } from '../../lib/gym-map/map-viewport';
 import { slugFromMarkerId } from '../../lib/gym-map/map-pins';
 import { prefetchGymCard } from '../../lib/gym-map/use-gym-place-card';
@@ -91,8 +90,10 @@ function cachedAtOf(updatedAt: number, generatedAt: string): string {
  * cost no queries.
  */
 export function useGymMapScreen() {
-  // `boardType`: opened from a board row's "Search gyms", that type starts picked.
-  const route = useLocalSearchParams<GymFinderRoute & { boardType?: string }>();
+  // `boardType`: opened from a board row's "Search gyms", that type starts
+  // picked. The picker card's Expand also hands over its view (gym-map-start.ts).
+  const route = useLocalSearchParams<GymFinderRoute & GymMapStartParams>();
+  const [start] = useState(() => gymMapStartCamera(route, NEAR_ZOOM));
   const picks = useGymFinderPicks(route);
   const copy = useGymFinderCopy();
   const queryClient = useQueryClient();
@@ -106,9 +107,7 @@ export function useGymMapScreen() {
   const [sameSpot, setSameSpot] = useState<readonly FinderGym[] | null>(null);
   const [placeOrigin, setPlaceOrigin] = useState<LatLng | null>(null);
   const [mapAvailable, setMapAvailable] = useState(true);
-  const { filter, actions: filterActions } = useGymFinderFilter(
-    route.boardType && isFinderBoardType(route.boardType) ? (route.boardType as BoardName) : undefined,
-  );
+  const { filter, actions: filterActions } = useGymFinderFilter(gymMapStartBoardTypes(route.boardType));
 
   const { coords, requestIfAllowed } = location;
   useEffect(() => {
@@ -126,6 +125,7 @@ export function useGymMapScreen() {
     deviceOrigin,
     detent,
     ready: coords !== null || lastKnown.settled,
+    start,
   });
   const { viewport, flyTo } = camera;
 

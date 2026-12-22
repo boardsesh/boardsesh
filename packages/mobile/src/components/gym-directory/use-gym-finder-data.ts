@@ -96,12 +96,20 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
   const { search, isDebouncing, cameraMoved, resetSearch } = useDiscoverySearch(center, appliedFilter, {
     resolveCameraCenter,
   });
+  // The camera as the map last reported it: Expand hands it to the full-screen map.
+  const lastCameraRef = useRef<{ center: Coords; zoom?: number } | null>(null);
   const handleRegionChange = useCallback(
     (coords: Coords, zoom?: number) => {
       cameraZoomRef.current = zoom;
+      lastCameraRef.current = { center: coords, zoom };
       cameraMoved(coords);
     },
     [cameraMoved],
+  );
+  const readCamera = useCallback(
+    (): { center: Coords | null; zoom?: number } =>
+      lastCameraRef.current ?? { center: viewCenterRef.current ?? deviceCoordsRef.current ?? null },
+    [],
   );
   /** The camera is flying to `coords` (null: somewhere untracked, the world view). */
   const expectCameraSettle = useCallback((coords: Coords | null) => {
@@ -239,6 +247,7 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
       onToggleMultiBoardType,
       onClearFilters,
       handleRegionChange,
+      readCamera,
       expectCameraSettle,
       lookAt,
       filterByName,
@@ -266,6 +275,7 @@ export function useGymFinderData({ deviceCoords, initialBoardType }: UseGymFinde
       onToggleMultiBoardType,
       onClearFilters,
       handleRegionChange,
+      readCamera,
       expectCameraSettle,
       lookAt,
       filterByName,

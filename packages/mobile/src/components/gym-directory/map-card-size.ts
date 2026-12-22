@@ -3,6 +3,7 @@
 // full-screen map one tap away, takes the large one (epic #8961, pick B1).
 
 import { spacing } from '../../theme/tokens';
+import { READABLE_CONTENT_WIDTH } from '../ReadableColumn';
 
 export type MapCardSize = 'regular' | 'large';
 
@@ -20,6 +21,13 @@ export function mapCardHeight(pageHeight: number, size: MapCardSize = 'regular')
 
 /** The card's gap above and below, inside the space the list leaves for it. */
 export const MAP_CARD_INSET = spacing[2];
+/** The card's gap at each side. */
+export const MAP_CARD_SIDE_INSET = spacing[4];
+
+/** The card's width on a page `pageWidth` wide: the readable column less its side gaps. */
+export function mapCardWidth(pageWidth: number): number {
+  return Math.max(0, Math.min(pageWidth, READABLE_CONTENT_WIDTH) - MAP_CARD_SIDE_INSET * 2);
+}
 
 /** The room (pt) a compact pinned card leaves the rows above the keyboard. */
 export const PINNED_CARD_ROWS_ROOM = 120;

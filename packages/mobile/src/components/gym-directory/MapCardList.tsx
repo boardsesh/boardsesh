@@ -59,7 +59,13 @@ import { ChromeIconButton } from '../ChromeIconButton';
 import { READABLE_CONTENT_WIDTH } from '../ReadableColumn';
 import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, shadows, spacing } from '../../theme/tokens';
-import { MAP_CARD_INSET, mapCardHeight, pinnedMapBandHeight, type MapCardSize } from './map-card-size';
+import {
+  MAP_CARD_INSET,
+  MAP_CARD_SIDE_INSET,
+  mapCardHeight,
+  pinnedMapBandHeight,
+  type MapCardSize,
+} from './map-card-size';
 import { useKeyboardOverlap } from './panel-keyboard';
 
 export { mapCardHeight, pinnedMapBandHeight, PINNED_CARD_MIN_BAND, PINNED_CARD_ROWS_ROOM } from './map-card-size';
@@ -452,7 +458,7 @@ const styles = StyleSheet.create({
   },
   cardBox: {
     overflow: 'hidden',
-    paddingHorizontal: spacing[4],
+    paddingHorizontal: MAP_CARD_SIDE_INSET,
     paddingTop: MAP_CARD_INSET,
   },
   cardBoxFloating: {

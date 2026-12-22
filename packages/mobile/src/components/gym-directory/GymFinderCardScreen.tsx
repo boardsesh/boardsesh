@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { GYM_FINDER_COPY, copy as copyRef } from '@boardsesh/gym-finder';
 import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { useGymFinderV2 } from '../../lib/gym-map/use-gym-finder-v2';
+import { gymMapStartParams } from '../../lib/gym-map/gym-map-start';
 import { addBoardRoute } from '../board-discovery/add-board-route';
 import { useKeyboardOverlap } from './panel-keyboard';
 import { useTransparentHeaderInset } from '../../hooks/use-transparent-header-inset';
@@ -13,6 +14,7 @@ import { spacing } from '../../theme/tokens';
 import { READABLE_CONTENT_WIDTH } from '../ReadableColumn';
 import { GymMap } from './GymMap';
 import { MapCardList, type MapCardListHandle } from './MapCardList';
+import { mapCardWidth } from './map-card-size';
 import { GymBrowseRow } from './GymBrowseRow';
 import type { GymListRow } from './gym-list-rows';
 import { useGymFinder } from './use-gym-finder';
@@ -59,19 +61,16 @@ export function GymFinderCardScreen() {
   const router = useRouter();
   const finderCopy = useGymFinderCopy();
   const { returnTo, source } = useLocalSearchParams<{ returnTo?: string; source?: string }>();
-  // Expand: the full-screen map over the picker, with its return and source. This
-  // screen already counted the opening, so the cover says `from=picker`.
-  const openFullMap = useCallback(() => {
-    router.push(addBoardRoute('gym_map', { returnTo, source, fromPicker: true, fullScreenMap: true }));
-  }, [router, returnTo, source]);
   // v2: the field's list stops at the keyboard. In the header block's frame,
   // that is the page's height less the bar's inset above it and the keyboard.
   // The page is the sheet, which the large map card takes 42% of.
   const keyboardOverlap = useKeyboardOverlap();
-  const [pageHeight, setPageHeight] = useState(0);
+  const [pageSize, setPageSize] = useState({ width: 0, height: 0 });
+  const pageHeight = pageSize.height;
   const onPageLayout = useCallback((event: LayoutChangeEvent) => {
-    const measured = Math.round(event.nativeEvent.layout.height);
-    setPageHeight((previous) => (previous === measured ? previous : measured));
+    const width = Math.round(event.nativeEvent.layout.width);
+    const height = Math.round(event.nativeEvent.layout.height);
+    setPageSize((previous) => (previous.width === width && previous.height === height ? previous : { width, height }));
   }, []);
   const suggestionsBottom = mapV2 && pageHeight > 0 ? pageHeight - headerInset - keyboardOverlap : undefined;
   const listRef = useRef<MapCardListHandle>(null);
@@ -80,6 +79,24 @@ export function GymFinderCardScreen() {
   // folded there, so no empty card flashes before the list.
   const finder = useGymFinder({ revealRow, mapAvailableOnOpen: Platform.OS !== 'web' });
   const { onPressGym, activate, onEditGym, onEditBoard, onClaimGym, onOpenGym } = finder;
+
+  // Expand: the full-screen map over the picker, with its return and source, on
+  // this card's view and board types. This screen already counted the opening,
+  // so the cover says `from=picker`.
+  const { readCamera } = finder;
+  const expandBoardTypes = finder.appliedFilter.boardTypes;
+  const openFullMap = useCallback(() => {
+    const camera = readCamera();
+    const route = addBoardRoute('gym_map', { returnTo, source, fromPicker: true, fullScreenMap: true });
+    const view = gymMapStartParams({
+      center: camera.center,
+      nativeZoom: camera.zoom,
+      mapWidth: mapCardWidth(pageSize.width),
+      platform: Platform.OS,
+      boardTypes: expandBoardTypes,
+    });
+    router.push({ pathname: route.pathname, params: { ...route.params, ...view } });
+  }, [router, returnTo, source, readCamera, expandBoardTypes, pageSize.width]);
 
   // Focusing the field folds the map card away and goes back to the top, so
   // the keyboard never covers the results. Letting go keeps it folded while
