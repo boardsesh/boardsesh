@@ -126,7 +126,7 @@ const app = ({ facet = 'all' }: { facet?: 'all' | 'kilter' } = {}) => (
       chipsLabel="Board"
       visibilityFlags={{}}
     >
-      {null}
+      <p>Server sections</p>
     </FinderApp>
   </QueryClientProvider>
 );
@@ -143,6 +143,7 @@ function townsAnswer(status: PlacesStatus, rerender: (ui: React.ReactElement) =>
 }
 
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+const serverSections = () => screen.getByText('Server sections');
 const chip = (name: string) => screen.getByRole('button', { name });
 
 const cardFor = (name: string) => screen.queryByRole('heading', { level: 2, name });
@@ -164,6 +165,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
   towns.status = 'ready';
   vi.useRealTimers();
 });
@@ -253,7 +256,9 @@ describe('FinderApp Enter before the towns arrive', () => {
 });
 
 describe('FinderApp chips and the Filters view', () => {
-  it('toggles a board chip in place, and the h1 follows the filter', () => {
+  it('toggles a board chip in place, and the h1 and the URL follow the filter', () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    window.location.hash = '#map=11/51.51/-0.12';
     renderApp();
     expect(screen.getByText('Tension Wall')).toBeTruthy();
 
@@ -263,6 +268,32 @@ describe('FinderApp chips and the Filters view', () => {
     expect(heading()).toBe(TITLES.kilter);
     expect(screen.queryByText('Tension Wall')).toBeNull();
     expect(screen.getByText('Near Wall')).toBeTruthy();
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/gyms/kilter#map=11/51.51/-0.12');
+    // The server's Newly listed list is all gyms: it waits for the next page load.
+    expect(serverSections().closest('[hidden]')).not.toBeNull();
+  });
+
+  it('keeps the URL and the h1 while the filter is no facet page', () => {
+    const replaceState = vi.spyOn(window.history, 'replaceState');
+    renderApp({ facet: 'kilter' });
+
+    // Two boards: no page says that.
+    fireEvent.click(chip('Tension'));
+    expect(heading()).toBe(TITLES.kilter);
+    expect(replaceState).not.toHaveBeenCalled();
+    expect(serverSections().closest('[hidden]')).toBeNull();
+
+    // Tension alone is its page.
+    fireEvent.click(chip('Kilter'));
+    expect(heading()).toBe(TITLES.tension);
+    expect(replaceState).toHaveBeenLastCalledWith(null, '', '/gyms/tension');
+
+    // A board plus another filter is no page: both stay on Tension.
+    fireEvent.click(screen.getByRole('button', { name: 'Filters · 1' }));
+    fireEvent.click(screen.getByLabelText(/Show home walls/));
+    expect(screen.getByRole('button', { name: 'Filters · 2' })).toBeTruthy();
+    expect(heading()).toBe(TITLES.tension);
+    expect(replaceState).toHaveBeenCalledTimes(1);
   });
 
   it('starts from the page’s board and lets you turn it off', () => {

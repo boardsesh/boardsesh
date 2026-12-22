@@ -1,16 +1,19 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toggleLayoutFilter, toggleSizeFilter } from '@boardsesh/gym-filters';
 import {
+  activeFinderFilterCount,
   setFinderBoardTypes,
   toggleAngleState,
   type AngleStateFilter,
   type GymFinderFilter,
 } from '@boardsesh/gym-finder';
 import type { BoardName } from '@boardsesh/shared-schema';
+import { applyLocale } from '@/app/lib/i18n/locale-href';
+import type { Locale } from '@/app/lib/i18n/config';
 import { FINDER_CHIP_FACETS } from './finder-chips';
-import type { DirectoryFacet } from '../directory-facets';
+import { FACET_BASE_PATHS, type DirectoryFacet } from '../directory-facets';
 
 export type FinderFilterActions = {
   toggleBoardType: (boardType: BoardName) => void;
@@ -26,14 +29,55 @@ export type FinderFilterActions = {
 const NO_FILTER: GymFinderFilter = {};
 
 /**
- * The facet whose heading and lead describe a filter: one of the three chip
- * boards on its own, else all gyms. The h1 follows the filter, so deselecting
- * Kilter on `/gyms/kilter` never leaves "Kilter board gyms" over every gym.
+ * The facet page a filter is, if any: no filter is all gyms, and one of the
+ * three chip boards on its own is that board's page. Several boards, another
+ * type, or a board plus any other filter is no page: null.
  */
-export function facetForFilter(filter: GymFinderFilter): DirectoryFacet {
-  const [only, ...others] = filter.boardTypes ?? [];
-  const chipFacet = FINDER_CHIP_FACETS.find((facet) => facet === only);
-  return chipFacet && others.length === 0 ? chipFacet : 'all';
+export function facetForFilter(filter: GymFinderFilter): DirectoryFacet | null {
+  const boardTypes = filter.boardTypes ?? [];
+  if (activeFinderFilterCount(filter) > boardTypes.length) {
+    return null;
+  }
+  if (boardTypes.length === 0) {
+    return 'all';
+  }
+  const [only] = boardTypes;
+  return boardTypes.length === 1 ? (FINDER_CHIP_FACETS.find((facet) => facet === only) ?? null) : null;
+}
+
+/**
+ * The facet page the address bar names. It starts as the page the server
+ * rendered; when the climber's filter becomes another facet page, the URL
+ * follows (`history.replaceState`, the `#map=` hash kept), so a reload or a
+ * shared link opens what they picked. A filter that is no facet page leaves
+ * the URL, and the h1 that goes with it, where they were.
+ */
+export function useFinderUrlFacet({
+  facet,
+  filter,
+  changed,
+  locale,
+}: {
+  facet: DirectoryFacet;
+  filter: GymFinderFilter;
+  changed: boolean;
+  locale: Locale;
+}): DirectoryFacet {
+  const [urlFacet, setUrlFacet] = useState(facet);
+  const filterFacet = changed ? facetForFilter(filter) : null;
+  if (filterFacet !== null && filterFacet !== urlFacet) {
+    setUrlFacet(filterFacet);
+  }
+  const written = useRef(facet);
+  useEffect(() => {
+    if (written.current === urlFacet) {
+      return;
+    }
+    written.current = urlFacet;
+    // No search params: they belong to the page the server rendered (its search, its page number).
+    window.history.replaceState(null, '', `${applyLocale(FACET_BASE_PATHS[urlFacet], locale)}${window.location.hash}`);
+  }, [urlFacet, locale]);
+  return urlFacet;
 }
 
 /**

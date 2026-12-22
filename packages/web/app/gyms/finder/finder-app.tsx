@@ -42,7 +42,7 @@ import FinderPlaceCard from './finder-place-card';
 import { FinderSearchField, FinderSuggestions } from './finder-search';
 import { useEnterWait } from './use-enter-wait';
 import { useFinderCamera } from './use-finder-camera';
-import { facetForFilter, useFinderFilter } from './use-finder-filter';
+import { useFinderFilter, useFinderUrlFacet } from './use-finder-filter';
 import { useFinderList } from './use-finder-list';
 import { useFinderSearch } from './use-finder-search';
 import { useFinderSource } from './use-finder-source';
@@ -106,6 +106,10 @@ export default function FinderApp({
   const camera = useFinderCamera({ snapshot: snapshot.snapshot, searchedPlace, mapRef, frameRef });
   const source = useFinderSource({ snapshot, view: camera.view, online, visibilityFlags });
   const { filter, actions: filterActions, changed: filterChanged } = useFinderFilter(initialFilter);
+  // The h1, the lead and the address bar follow the filter while it is a facet page.
+  const urlFacet = useFinderUrlFacet({ facet, filter, changed: filterChanged, locale });
+  // The server's sections (Newly listed and friends) describe the page it rendered; after a switch they wait for the next load.
+  const serverSectionsCurrent = urlFacet === facet;
   const search = useFinderSearch({ serverQuery, online });
   const recents = useSearchRecents();
 
@@ -314,12 +318,11 @@ export default function FinderApp({
   };
 
   const { state } = list;
-  const { searching, emptyFocus, showingServerResults } = search;
+  const { searching, emptyFocus } = search;
+  const showingServerResults = search.showingServerResults && serverSectionsCurrent;
   // A card, the filters, search rows or a spot's gyms take the panel over from the server sections.
   const coversServerSections = Boolean(selectedGym || filtersOpen || searching || emptyFocus || spot);
   const showPrompt = state.prompt && (state.prompt.key === 'locationAsk' || camera.locateTapped);
-  // The h1 says what the map shows: the page's own until the climber changes the filter.
-  const shownFacet = filterChanged ? facetForFilter(filter) : facet;
   const activeFilters = activeFinderFilterCount(filter);
   let body: React.ReactNode;
   if (selectedGym) {
@@ -423,11 +426,11 @@ export default function FinderApp({
   return (
     <FinderFrame
       controlsRef={frameRef}
-      title={titles[shownFacet]}
+      title={titles[urlFacet]}
       lead={
         coversServerSections || showingServerResults ? null : (
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {leads[shownFacet]}
+            {leads[urlFacet]}
           </Typography>
         )
       }
@@ -480,7 +483,7 @@ export default function FinderApp({
       }
       list={body}
     >
-      <Box hidden={coversServerSections}>{children}</Box>
+      <Box hidden={coversServerSections || !serverSectionsCurrent}>{children}</Box>
     </FinderFrame>
   );
 }
