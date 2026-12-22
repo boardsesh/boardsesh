@@ -30,6 +30,8 @@ Boardsesh Links 只发送公开线路链接中的 UUID 和角度，无需注册�
 
 [JSON 响应](/zh-CN/api/partner/operations/get-v1-previews-kilter)包含线路名称、定线员、布局、角度和 Open Graph 字段 `title`、`description`、`url` 和 `image`。通过 `url` 打开线路，通过 `image` 获取 [Aura JPEG 图片](/zh-CN/api/partner/operations/get-v1-previews-kilter-jpg)。图片功能关闭或图片不可用时，`image` 为 `null`，JPEG 接口返回 404。每个客户端地址每分钟合计最多可向这两个接口发送 {KILTER_PREVIEWS_PER_ADDRESS} 次请求。遇到 429 时按照 `Retry-After` 指定的时间等待。
 
+图示和链接使用兼容的最小尺寸（`sizeId`，先按高度再按宽度排序），并且仅包含所需的岩点套装（`setIds`）。显示 `setup` 即可查看布局、尺寸和岩点套装。
+
 <CodeSample id="kilterPreview" title={"预览分享的 Kilter 线路"} />
 
 要创建或复用线路短链接，请使用相同的查询参数发送不带请求体的 `POST /v1/previews/kilter` 请求。优先使用 `shortUrl`，不可用时使用 `url`。要预览 `bse.sh` 链接，请将编码后的路径 `/share-links/{prefix}/{code}` 传给 `GET /v1/previews/share`。

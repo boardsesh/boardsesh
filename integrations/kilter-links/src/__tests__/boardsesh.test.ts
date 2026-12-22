@@ -9,14 +9,10 @@ const home =
   'https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/gfo-scheune-a-tribute-to-thringen-' +
   compact;
 const body = 'About this climb [' + home + '](' + home + ') is verified.';
-const expected = { uuid: compact, angle: 35, boardseshLayout: 8 } as const;
-const image = 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + compact + '&angle=35';
+const expected = { path: new URL(home).pathname };
+const shareEndpoint = 'https://api.boardsesh.com/v1/previews/share';
+const image = shareEndpoint + '.jpg?' + new URLSearchParams(expected);
 const row = {
-  uuid: compact,
-  angle: 35,
-  name: 'Test problem',
-  setter: 'Example',
-  layoutId: 8,
   title: 'Test problem · 35°',
   description: 'Test problem by Example',
   url: home,
@@ -34,10 +30,18 @@ describe('Boardsesh climb URLs', () => {
     const uuid = '12345678-1234-4abc-baaa-123456789012';
     const url =
       'https://boardsesh.com/kilter/original/12x14-commercial/screw_bolt/40/view/my-example-' + uuid + '?from=share';
-    expect(matchShare({ title: '', url })).toEqual({ angle: 40, uuid, boardseshLayout: 1 });
+    expect(matchShare({ title: '', url })).toEqual({ path: new URL(url).pathname });
   });
-  it('checks the actual layout', async () => {
-    expect(await resolveShare({ ...expected, boardseshLayout: 1 }, async () => Response.json(row))).toBeUndefined();
+  it.each([compact, '12345678-1234-4abc-baaa-123456789012'])('normalizes only the final Kilter ID %s', (uuid) => {
+    const path = '/kilter/original/12x14-commercial/screw_bolt/40/view/My-Example-' + uuid;
+    const url = 'https://www.boardsesh.com' + path.replace(uuid, uuid.toUpperCase());
+    expect(matchShare({ title: '', url })).toEqual({ path });
+  });
+  it('rejects a different setup for the same climb and angle', async () => {
+    const url = home.replace('10x12-full-ride/main-kicker_main_aux-kicker_aux', '10x12-mainline/main');
+    expect(await resolveShare(expected, async () => Response.json({ ...row, url }))).toBeUndefined();
+    const alternate = shareEndpoint + '.jpg?' + new URLSearchParams({ path: new URL(url).pathname });
+    expect(await resolveShare(expected, async () => Response.json({ ...row, image: alternate }))).toBeUndefined();
   });
   it.each([
     home + ' ' + home.replace('/35/', '/40/'),
@@ -130,6 +134,9 @@ describe('Reddit delivery', () => {
     '/b/home/35/list',
     '/session/abc',
     '/moonboard/layout/size/sets/40/view/' + compact,
+    '/kilter/original/12x14-commercial/screw_bolt/40/view/example-' + compact,
+    '/kilter/original/16x12-super-wide/bolt/35/view/example-' + compact,
+    '/kilter/homewall/7x10-mainline/main/35/view/example-' + compact,
     '/b/wall/35/view/' + compact,
   ])('replies to %s with only the matching graphic', async (path) => {
     const url = 'https://www.boardsesh.com' + path;
@@ -140,7 +147,10 @@ describe('Reddit delivery', () => {
     sdk.getCommentById.mockResolvedValue(current);
     vi.mocked(fetch).mockResolvedValueOnce(Response.json({ url, image, title: 'Test', description: 'Test' }));
     await trigger({ ...event, comment: current });
-    expect(fetch).toHaveBeenCalledWith(base + '?' + query, expect.objectContaining({ redirect: 'error' }));
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      base + '?' + query,
+      expect.objectContaining({ method: 'GET', redirect: 'error' }),
+    );
     expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
     expect(JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build())).toEqual({
       document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
@@ -208,7 +218,18 @@ describe('Reddit delivery', () => {
     const portal = { ...post, body: 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=' + uuid };
     sdk.getPostById.mockResolvedValue(portal);
     vi.mocked(fetch).mockResolvedValueOnce(
-      Response.json({ ...row, uuid, shortUrl, url: home.replace(compact, uuid), image: image.replace(compact, uuid) }),
+      Response.json({
+        ...row,
+        uuid,
+        shortUrl,
+        angle: 35,
+        layoutId: 8,
+        name: 'Test problem',
+        setter: 'Example',
+        setup: 'Homewall · 7×10 · Mainline',
+        url: 'https://www.boardsesh.com/kilter/homewall/7x10-mainline/main/35/view/example-' + uuid,
+        image: 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + uuid + '&angle=35',
+      }),
     );
     await trigger({ type: 'PostCreate', post: portal });
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
@@ -217,6 +238,7 @@ describe('Reddit delivery', () => {
     );
     const text = sdk.submitComment.mock.calls[0][0].richtext.build();
     expect(text).toContain(shortUrl);
+    expect(text).toContain('Homewall · 7×10 · Mainline');
     expect(text).not.toContain('www.boardsesh.com');
   });
   it('does not route unknown events to the parent post', async () => {
@@ -230,6 +252,10 @@ describe('Reddit delivery', () => {
       sdk.getPostById.mockResolvedValue(post);
     }
     await trigger({ ...event, type });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      shareEndpoint + '?' + new URLSearchParams(expected),
+      expect.objectContaining({ method: 'GET' }),
+    );
     const id = type === 'PostCreate' ? post.id : comment.id;
     expect(sdk.set).toHaveBeenCalledWith('reply:' + id, '1', expect.objectContaining({ nx: true }));
     expect(sdk.submitComment).toHaveBeenCalledTimes(1);

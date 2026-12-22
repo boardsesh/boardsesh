@@ -32,6 +32,16 @@ export const KilterPreviewSchema = z
     layoutId: z
       .union([z.literal(1), z.literal(8)])
       .openapi({ description: '1 for Kilter Original, 8 for Kilter Homewall.' }),
+    sizeId: z
+      .number()
+      .int()
+      .positive()
+      .openapi({ description: 'Smallest compatible product size on this layout, ranked by height then width.' }),
+    setIds: z
+      .array(z.number().int().positive())
+      .min(1)
+      .openapi({ description: 'Required hold sets on the selected size, in catalogue order.' }),
+    setup: z.string().min(1).openapi({ description: 'Readable layout, size and hold sets shown in the diagram.' }),
     name: z.string().min(1).max(100),
     setter: z.string().min(1).max(100).openapi({ description: 'Public setter name as it appears on the climb.' }),
     title: z.string().min(1).openapi({ description: 'Open Graph title for the shared angle.' }),
@@ -57,12 +67,15 @@ export const KilterPreviewSchema = z
       uuid: '9c148ce710184d489401fc7c17caee4c',
       angle: 35,
       layoutId: 8,
+      sizeId: 26,
+      setIds: [26, 28, 29],
+      setup: 'Homewall · 10×12 · Mainline + both kickers',
       name: '#GFO Scheune - A tribute to Thüringen',
       setter: 'Matthiashas',
       title: '#GFO Scheune - A tribute to Thüringen, V5 (6c+) Kilter climb at 35°',
       description:
-        '#GFO Scheune - A tribute to Thüringen is V5 (6c+) on Kilter Board Homewall at 35°, set by Matthiashas. 4 sends, rated 3 of 5. Light it on your board with Boardsesh.',
-      url: 'https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/gfo-scheune-a-tribute-to-thringen-9c148ce710184d489401fc7c17caee4c',
+        '#GFO Scheune - A tribute to Thüringen is V5 (6c+) on Kilter Board Homewall · 10×12 · Mainline + both kickers at 35°, set by Matthiashas. 4 sends, rated 3 of 5. Light it on your board with Boardsesh.',
+      url: 'https://www.boardsesh.com/kilter/homewall/10x12-mainline/main-kicker_main_aux-kicker/35/view/gfo-scheune-a-tribute-to-thringen-9c148ce710184d489401fc7c17caee4c',
       image: 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=9c148ce710184d489401fc7c17caee4c&angle=35',
     },
   });

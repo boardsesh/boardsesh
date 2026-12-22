@@ -30,6 +30,8 @@ Send each parameter once. Use lowercase for `uuid` and keep any hyphens. Use `an
 
 The [JSON response](/en/api/partner/operations/get-v1-previews-kilter) includes the climb name, setter, layout and angle, plus the Open Graph fields `title`, `description`, `url` and `image`. Open `url` to view the climb. Fetch the [Aura JPEG](/en/api/partner/operations/get-v1-previews-kilter-jpg) from `image` unless it is `null`. When images are disabled or unavailable, the JPEG returns 404. The routes share a limit of {KILTER_PREVIEWS_PER_ADDRESS} requests per minute per client address. Wait for `Retry-After` on 429.
 
+The diagram and link use the smallest compatible size (`sizeId`, by height then width) with only the required hold sets (`setIds`). Display `setup` to show the layout, dimensions and sets.
+
 <CodeSample id="kilterPreview" title={"Preview a shared Kilter climb"} />
 
 To create or reuse a short climb link, send an empty `POST /v1/previews/kilter` with the same query. Use `shortUrl` when available and fall back to `url`. To preview a `bse.sh` link, pass the encoded path `/share-links/{prefix}/{code}` to `GET /v1/previews/share`.

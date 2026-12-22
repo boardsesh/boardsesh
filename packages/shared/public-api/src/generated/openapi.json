@@ -3335,6 +3335,25 @@
             ],
             "description": "1 for Kilter Original, 8 for Kilter Homewall."
           },
+          "sizeId": {
+            "type": "integer",
+            "exclusiveMinimum": 0,
+            "description": "Smallest compatible product size on this layout, ranked by height then width."
+          },
+          "setIds": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0
+            },
+            "minItems": 1,
+            "description": "Required hold sets on the selected size, in catalogue order."
+          },
+          "setup": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Readable layout, size and hold sets shown in the diagram."
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -3382,6 +3401,9 @@
           "uuid",
           "angle",
           "layoutId",
+          "sizeId",
+          "setIds",
+          "setup",
           "name",
           "setter",
           "title",
@@ -3394,11 +3416,18 @@
           "uuid": "9c148ce710184d489401fc7c17caee4c",
           "angle": 35,
           "layoutId": 8,
+          "sizeId": 26,
+          "setIds": [
+            26,
+            28,
+            29
+          ],
+          "setup": "Homewall · 10×12 · Mainline + both kickers",
           "name": "#GFO Scheune - A tribute to Thüringen",
           "setter": "Matthiashas",
           "title": "#GFO Scheune - A tribute to Thüringen, V5 (6c+) Kilter climb at 35°",
-          "description": "#GFO Scheune - A tribute to Thüringen is V5 (6c+) on Kilter Board Homewall at 35°, set by Matthiashas. 4 sends, rated 3 of 5. Light it on your board with Boardsesh.",
-          "url": "https://www.boardsesh.com/kilter/homewall/10x12-full-ride/main-kicker_main_aux-kicker_aux/35/view/gfo-scheune-a-tribute-to-thringen-9c148ce710184d489401fc7c17caee4c",
+          "description": "#GFO Scheune - A tribute to Thüringen is V5 (6c+) on Kilter Board Homewall · 10×12 · Mainline + both kickers at 35°, set by Matthiashas. 4 sends, rated 3 of 5. Light it on your board with Boardsesh.",
+          "url": "https://www.boardsesh.com/kilter/homewall/10x12-mainline/main-kicker_main_aux-kicker/35/view/gfo-scheune-a-tribute-to-thringen-9c148ce710184d489401fc7c17caee4c",
           "image": "https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=9c148ce710184d489401fc7c17caee4c&angle=35"
         }
       },

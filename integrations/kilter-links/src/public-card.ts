@@ -61,9 +61,17 @@ export function publicPath(url: URL): string | undefined {
     /^\/(?:b\/[a-z0-9-]{1,120}|[a-z0-9_-]+\/[\w-]+\/[\w-]+\/[\w,-]+)\/(-?\d{1,2})\/view\/(?:[\w-]+-)?([a-f0-9-]{36}|[a-f0-9]{32})$/i.exec(
       path,
     );
-  if (climb && uuidPattern.test(climb[2]) && (!path.startsWith('/kilter/') || validAngle(climb[1]))) {
+  if (!climb || !uuidPattern.test(climb[2])) {
+    return;
+  }
+  if (!path.startsWith('/kilter/')) {
     return path;
   }
+  if (!validAngle(climb[1])) {
+    return;
+  }
+  // Kilter catalogue IDs are lowercase. Keep the exact setup and readable slug.
+  return path.slice(0, -climb[2].length) + climb[2].toLowerCase();
 }
 
 export async function resolvePublicCard(path: string, request: typeof fetch) {

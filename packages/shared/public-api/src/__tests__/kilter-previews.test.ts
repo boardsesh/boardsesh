@@ -7,6 +7,9 @@ const preview = {
   uuid,
   angle: 35,
   layoutId: 8,
+  sizeId: 25,
+  setIds: [26, 27, 28, 29],
+  setup: 'Homewall · 10×12 · Main + Aux + both kickers',
   name: 'Example',
   setter: 'Alex',
   title: 'Example at 35°',
@@ -48,6 +51,9 @@ describe('Kilter preview contract', () => {
       { setter: '' },
       { angle: 7 },
       { layoutId: 2 },
+      { sizeId: 0 },
+      { setIds: [] },
+      { setup: '' },
     ]) {
       expect(KilterPreviewSchema.safeParse({ ...preview, ...invalid }).success).toBe(false);
     }

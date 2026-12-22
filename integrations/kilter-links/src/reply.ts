@@ -32,7 +32,7 @@ type Services = {
 };
 export type Content = Card | { image: string };
 export function contentFor(share: Share, card: Card): Content | undefined {
-  if (!('path' in share) && !share.boardseshLayout) {
+  if (!('path' in share)) {
     return card;
   }
   return card.image ? { image: card.image } : undefined;
@@ -79,7 +79,7 @@ export async function reply(enabled: unknown, services: Services) {
   }
   const share = matchShare(comment ? { title: '', body: comment.body } : post);
   // Existing Kilter portal replies remain limited to new posts.
-  if (!share || (comment && !('path' in share) && !share.boardseshLayout)) {
+  if (!share || (comment && !('path' in share))) {
     return;
   }
   const card = await services.resolve(share);

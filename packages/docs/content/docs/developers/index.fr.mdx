@@ -30,6 +30,8 @@ Envoie chaque paramètre une seule fois. Écris `uuid` en minuscules et conserve
 
 La [réponse JSON](/fr/api/partner/operations/get-v1-previews-kilter) indique le nom, l’ouvreur, la configuration, l’angle et les champs Open Graph `title`, `description`, `url` et `image`. Ouvre le bloc via `url` et récupère le [JPEG Aura](/fr/api/partner/operations/get-v1-previews-kilter-jpg) via `image`. Si les images sont désactivées ou indisponibles, `image` vaut `null` et le JPEG renvoie 404. Les deux routes partagent une limite de {KILTER_PREVIEWS_PER_ADDRESS} requêtes par minute par adresse client. Respecte le délai `Retry-After` en cas de 429.
 
+Le schéma et le lien utilisent la plus petite taille compatible (`sizeId`, par hauteur puis largeur) et seulement les jeux de prises nécessaires (`setIds`). Affiche `setup` pour indiquer la configuration, les dimensions et les jeux de prises.
+
 <CodeSample id="kilterPreview" title={"Voir un bloc Kilter partagé"} />
 
 Pour créer ou réutiliser un lien court, envoie une requête `POST /v1/previews/kilter` sans corps avec les mêmes paramètres. Utilise `shortUrl` si disponible, sinon `url`. Pour prévisualiser un lien `bse.sh`, transmets le chemin encodé `/share-links/{prefix}/{code}` à `GET /v1/previews/share`.

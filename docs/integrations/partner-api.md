@@ -70,7 +70,12 @@ hyphens in 8-4-4-4-12 form, preserving the link's format) and one `angle`
 `uuid`, `angle`, `layoutId` (1 for Original, 8 for Homewall), `name`, `setter`
 and the Open Graph fields `title`, `description`, `url` and `image`. Use `url`
 as the climb permalink and `image` for the Aura smartlink graphic at that
-angle. When images are disabled or unavailable, `image` is null and the
+angle. Both use the same setup. `sizeId` is the smallest compatible size on
+the climb's layout, ranked by usable height then width. For equal dimensions,
+the kit with fewer installed sets wins if it covers all required holds.
+`setIds` lists just the required sets in catalogue order. `setup` names the
+layout, size and sets for display. A 16×12 Super Wide can fit a climb that
+the 12×14 Commercial cannot. Compare both dimensions and the kickboard. When images are disabled or unavailable, `image` is null and the
 JPEG route returns 404. Both routes share a limit of 60 requests per minute
 per client address.
 

@@ -9,12 +9,7 @@ import { runInPartnerTransaction } from '../../auth/partner/transaction';
 import { sharedClimbUuidSql } from '../../graphql/resolvers/shared/sql-expressions';
 import { resolveCardGrade } from '../og-family/card-model';
 import { PARTNER_CARD_THEME, type PartnerRenderRequest } from '../partner-render';
-
-// Full layouts matching the links in integrations/kilter-links.
-const boards = {
-  1: { sizeId: 7, setIds: [1, 20], label: 'Original' },
-  8: { sizeId: 25, setIds: [26, 27, 28, 29], label: 'Homewall' },
-};
+import { minimumKilterSetup, kilterSetupLabel } from './kilter-setup';
 
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 
@@ -84,17 +79,16 @@ export async function readKilterPreview(database: PartnerDatabase, uuid: string,
   const { layoutId, frames, difficulty } = row;
   const name = row.name?.trim();
   const setter = row.setter?.trim();
-  const { sizeId, setIds, label } = boards[layoutId];
-  if (
-    !name ||
-    !setter ||
-    name.length > 100 ||
-    setter.length > 100 ||
-    (row.compatibleSizes && !row.compatibleSizes.includes(sizeId)) ||
-    row.requiredSets?.some((id) => !setIds.includes(id))
-  ) {
+  const config = minimumKilterSetup(layoutId, row);
+  if (!config || !name || !setter || name.length > 100 || setter.length > 100) {
     return null;
   }
+  const { sizeId, setIds } = config;
+  const labels = kilterSetupLabel(layoutId, sizeId, setIds);
+  if (!labels) {
+    return null;
+  }
+  const { setup, boardLine } = labels;
 
   const grade =
     difficulty !== null && Number.isFinite(difficulty)
@@ -102,7 +96,7 @@ export async function readKilterPreview(database: PartnerDatabase, uuid: string,
       : null;
   const display = grade?.replace(/^(.+)\/(V\d+[-+]?)$/i, '$2 ($1)');
   const title = `${name}, ${display ? display + ' ' : ''}Kilter climb at ${angle}°`;
-  const description = `${name} is ${display || 'a climb'} on Kilter Board ${label} at ${angle}°, set by ${setter}. ${statsSentence(row)}Light it on your board with Boardsesh.`;
+  const description = `${name} is ${display || 'a climb'} on Kilter Board ${setup} at ${angle}°, set by ${setter}. ${statsSentence(row)}Light it on your board with Boardsesh.`;
   const url =
     'https://www.boardsesh.com' +
     buildReadableClimbViewPath({
@@ -124,10 +118,29 @@ export async function readKilterPreview(database: PartnerDatabase, uuid: string,
       format: 'jpeg',
       theme: PARTNER_CARD_THEME,
       climb: { boardName: 'kilter', layoutId, sizeId, setIds, frames, mirrored: false },
-      card: { angle, grade, name: showText ? name : null, setter: showText ? setter : undefined },
+      card: {
+        boardLine,
+        angle,
+        grade,
+        name: showText ? name : null,
+        setter: showText ? setter : undefined,
+      },
     };
   }
   const image = render ? 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + uuid + '&angle=' + angle : null;
-  const preview = KilterPreviewSchema.parse({ uuid, angle, layoutId, name, setter, title, description, url, image });
+  const preview = KilterPreviewSchema.parse({
+    uuid,
+    angle,
+    layoutId,
+    sizeId,
+    setIds,
+    setup,
+    name,
+    setter,
+    title,
+    description,
+    url,
+    image,
+  });
   return { preview, render };
 }
