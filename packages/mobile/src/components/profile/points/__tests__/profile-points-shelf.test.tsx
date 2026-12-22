@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // The Profile's Points shelf (#8409): each look drawn from the Your points
-// fixtures under the "Points" title and a caption saying who sees it, nothing
+// fixtures under the "Points" title and a caption saying who sees it (none on a
+// public account until visitors can see the rung), nothing
 // until the first answer, nothing when the flag is off or the read failed, and
 // every way in opening Your points.
 import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
@@ -136,7 +137,7 @@ afterEach(() => {
 function renderView(
   look: (typeof TEMP_POINTS_SHELF_LOOK_OPTIONS)[number],
   standing = STORY_STANDING,
-  isPrivate?: boolean,
+  { isPrivate, visibleToOthers }: { isPrivate?: boolean; visibleToOthers?: boolean } = {},
 ) {
   const onOpen = vi.fn();
   render(
@@ -145,6 +146,7 @@ function renderView(
       standing,
       recentGroups: STORY_POPULATED_GROUPS,
       isPrivate,
+      visibleToOthers,
       onOpen,
     }),
   );
@@ -155,7 +157,6 @@ describe('ProfilePointsShelfView', () => {
   it('A: "Points", then one row with the rung, the points to the next one and the track, opening Your points', () => {
     const onOpen = renderView('compact');
     expect(screen.getByRole('heading').textContent).toBe('Points');
-    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
     const row = screen.getByTestId('profile-points-rung-row');
     expect(row.textContent).toContain('Rung 4');
     expect(row.textContent).toContain('260 points · 240 to Rung 5');
@@ -188,11 +189,23 @@ describe('ProfilePointsShelfView', () => {
 
   it('says only you see it on a private account, in every look', () => {
     for (const look of TEMP_POINTS_SHELF_LOOK_OPTIONS) {
-      renderView(look, STORY_STANDING, true);
+      renderView(look, STORY_STANDING, { isPrivate: true });
       expect(screen.getByRole('heading').textContent).toBe('Points');
       expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
       cleanup();
     }
+  });
+
+  // No visitor can see the rung until the public read ships, so a public account is not told it is shown.
+  it('captions a public account only once visitors can see the rung', () => {
+    renderView('compact');
+    expect(screen.queryByTestId('shelf-caption')).toBeNull();
+    cleanup();
+    renderView('compact', STORY_STANDING, { visibleToOthers: true });
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
+    cleanup();
+    renderView('compact', STORY_STANDING, { isPrivate: true, visibleToOthers: true });
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
   });
 
   it('says what earns points to a climber with none yet, over an empty track', () => {
@@ -219,12 +232,21 @@ describe('ProfilePointsShelfView', () => {
 });
 
 describe('ProfilePointsShelf', () => {
-  it('captions the shelf from your privacy settings, as public until they answer', () => {
+  it('captions the shelf from your privacy settings, with no public caption until visitors see it', () => {
     state.standing = STORY_STANDING;
     const { rerender } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
-    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
+    expect(screen.queryByTestId('shelf-caption')).toBeNull();
     state.isPrivate = true;
     rerender(createElement(ProfilePointsShelf, { userId: 'climber-1', look: 'compact' }));
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
+  });
+
+  it('reads as public until your settings answer once visitors can see the rung', () => {
+    state.standing = STORY_STANDING;
+    const { rerender } = render(createElement(ProfilePointsShelf, { userId: 'climber-1', visibleToOthers: true }));
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
+    state.isPrivate = true;
+    rerender(createElement(ProfilePointsShelf, { userId: 'climber-1', visibleToOthers: true, look: 'compact' }));
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
   });
 

@@ -5,8 +5,10 @@
 // null and the shelf draws nothing. Until the first answer it draws nothing
 // either, as the other late shelves do. Mounted only while the section is shown,
 // so a hidden section reads nothing. Whether your account is private comes from
-// your privacy settings, the read the Profile's top chrome already makes; until
-// it answers the caption reads as a public account's.
+// your privacy settings, the read the Profile's top chrome already makes. A
+// public account's shelf says "Shown on your profile" only with
+// `visibleToOthers`, which the Profile passes once other climbers' profiles
+// read your rung; until your settings answer it reads as a public account's.
 
 import { memo, useCallback } from 'react';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
@@ -20,11 +22,14 @@ export type ProfilePointsShelfProps = {
   userId: string;
   /** Stories pick the look; the Profile always ships `compact`. */
   look?: PointsShelfLook;
+  /** Visitors can see your rung. Off until the public rung read ships. */
+  visibleToOthers?: boolean;
 };
 
 export const ProfilePointsShelf = memo(function ProfilePointsShelf({
   userId,
   look = 'compact',
+  visibleToOthers = false,
 }: ProfilePointsShelfProps) {
   const router = useScopedRouter();
   const { data: standing } = useContributionStanding(userId);
@@ -43,6 +48,7 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
       standing={standing}
       recentGroups={groups}
       isPrivate={isPrivate}
+      visibleToOthers={visibleToOthers}
       onOpen={openPoints}
     />
   );

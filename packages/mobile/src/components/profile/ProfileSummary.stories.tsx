@@ -48,12 +48,14 @@ function PointsShelfStory({
   standing,
   groups = STORY_POPULATED_GROUPS,
   isPrivate = false,
+  visibleToOthers = false,
   ...controls
 }: StoryRenderControls & {
   look?: TempPointsShelfLook;
   standing: ContributionStanding;
   groups?: readonly ContributionHistoryGroup[];
   isPrivate?: boolean;
+  visibleToOthers?: boolean;
 }) {
   const shelves = {
     points: (
@@ -62,6 +64,7 @@ function PointsShelfStory({
         standing={standing}
         recentGroups={groups}
         isPrivate={isPrivate}
+        visibleToOthers={visibleToOthers}
         onOpen={noop}
       />
     ),
@@ -207,6 +210,13 @@ const stories: StoryModule = {
       tab: 'profile',
       readiness: 'explicit',
       render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} groups={[]} {...controls} />,
+    },
+    pointsVisibleToOthers: {
+      name: 'Points shelf A, once visitors see your rung: Shown on your profile (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => <PointsShelfStory standing={STORY_STANDING} visibleToOthers {...controls} />,
     },
     pointsPrivate: {
       name: 'Points shelf A, private account: only you see it (moved up for the shot)',

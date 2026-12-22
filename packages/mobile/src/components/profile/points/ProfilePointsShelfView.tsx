@@ -1,6 +1,9 @@
 // "Points" on your own Profile (#8409), as drawn: props only, so the
 // connected shelf and the stories both render it. The caption says who sees
-// it: visitors see your rung, unless your account is private. A shelf that spaces itself
+// it: "Only you see this" on a private account, and "Shown on your profile"
+// only once visitors can see your rung (`visibleToOthers`). Until other
+// climbers' profiles draw it, a public account's shelf has no caption, since
+// saying it is shown would not be true. A shelf that spaces itself
 // (the `bare` rhythm), so drawing nothing leaves no gap. No placeholder while
 // the first read runs: most climbers get null (the flag is off for them), and a
 // placeholder that then vanishes would name a feature they don't have and pull
@@ -35,8 +38,13 @@ export type ProfilePointsShelfViewProps = {
   standing: ContributionStanding | null | undefined;
   /** The first history page, for the `recent` look. */
   recentGroups?: readonly ContributionHistoryGroup[];
-  /** Your account is private: the caption reads "Only you see this" instead of "Shown on your profile". */
+  /** Your account is private: the caption reads "Only you see this". */
   isPrivate?: boolean;
+  /**
+   * Visitors can see your rung on your profile: a public account's caption reads
+   * "Shown on your profile". Off until other climbers' profiles read it.
+   */
+  visibleToOthers?: boolean;
   onOpen: () => void;
 };
 
@@ -47,6 +55,7 @@ export const ProfilePointsShelfView = memo(function ProfilePointsShelfView({
   standing,
   recentGroups = NO_GROUPS,
   isPrivate = false,
+  visibleToOthers = false,
   onOpen,
 }: ProfilePointsShelfViewProps) {
   const { t, i18n } = useTranslation('contributions');
@@ -64,13 +73,15 @@ export const ProfilePointsShelfView = memo(function ProfilePointsShelfView({
     return null;
   }
   const Look = LOOKS[look];
+  let caption: string | undefined;
+  if (isPrivate) {
+    caption = t('shelf.captionPrivate');
+  } else if (visibleToOthers) {
+    caption = t('shelf.captionPublic');
+  }
   return (
     <View style={styles.shelf} testID="profile-points-shelf">
-      <ShelfHeader
-        title={t('shelf.title')}
-        caption={isPrivate ? t('shelf.captionPrivate') : t('shelf.captionPublic')}
-        action={action}
-      />
+      <ShelfHeader title={t('shelf.title')} caption={caption} action={action} />
       <View style={styles.body}>
         <Look model={model} onOpen={onOpen} />
       </View>

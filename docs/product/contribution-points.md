@@ -265,9 +265,11 @@ outside the tester list gets no "Your points" row.
 The app shows the standing in two places: the "Your points" row in the avatar
 drawer, and the Points section of your own Profile (section id `points`,
 after Logbook by default, left out of Edit sections while the standing is
-null). Both open the Your points screen. The section's caption reads "Shown on
-your profile", or "Only you see this" on a private account; someone else's
-profile does not draw it until the public rung read ships.
+null). Both open the Your points screen. On a private account the section's
+caption reads "Only you see this". Someone else's profile does not draw your
+rung until the public rung read ships, so until then a public account's section
+has no caption; the Profile passes `visibleToOthers` once visitors can see it,
+and the caption then reads "Shown on your profile".
 
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
