@@ -173,3 +173,102 @@ void test('a managed MoonBoard move cannot receive old attempt stars from its ne
     assert.equal(vote.ratingTickUuid, null);
   });
 });
+
+void test(
+  'stopping after the first paced batch preserves the cutoff and resumes at the next account',
+  local,
+  async () => {
+    await withHistory(async (tx) => {
+      await tx.execute(sql`INSERT INTO users VALUES ('friend')`);
+      await tx.execute(sql`INSERT INTO boardsesh_ticks(user_id, quality, climbed_at)
+      VALUES ('climber', 4, '2025-02-01'), ('friend', 2, '2025-02-02')`);
+      await holdGradePublication(tx);
+      await sealOpinionHistory(tx);
+      const { cutoff } = await opinionBaseline(tx);
+      assert.ok(cutoff);
+      const checkpoints: string[] = [];
+      const stop = new Error('Stop after the first commit');
+      await assert.rejects(
+        backfillClimbOpinions(tx, {
+          apply: true,
+          batchSize: 1,
+          checkpoint: (last) => checkpoints.push(last),
+          livePace: {
+            check: silent,
+            async afterCommit() {
+              assert.deepEqual(checkpoints, ['climber']);
+              throw stop;
+            },
+          },
+        }),
+        (error) => error === stop,
+      );
+      const votes = () =>
+        tx
+          .select({ userId: boardClimbRatings.userId, rating: boardClimbRatings.rating })
+          .from(boardClimbRatings)
+          .orderBy(boardClimbRatings.userId);
+      const interrupted = await opinionBaseline(tx);
+      assert.equal(interrupted.cutoff, cutoff);
+      assert.equal(interrupted.metadata?.throughUser, 'climber');
+      assert.equal(interrupted.metadata?.historyLoaded, undefined);
+      assert.equal(interrupted.metadata?.historyVerified, undefined);
+      assert.deepEqual(await votes(), [{ userId: 'climber', rating: 4 }]);
+      await assert.rejects(runOpinionStage(tx, 'rebuild', silent), /both history passes/);
+
+      await runOpinionStage(tx, 'backfill', silent);
+      const finished = await opinionBaseline(tx);
+      assert.equal(finished.cutoff, cutoff);
+      assert.equal(finished.metadata?.throughUser, undefined);
+      assert.equal(finished.metadata?.historyLoaded, true);
+      assert.equal(finished.metadata?.historyVerified, true);
+      assert.deepEqual(await votes(), [
+        { userId: 'climber', rating: 4 },
+        { userId: 'friend', rating: 2 },
+      ]);
+    });
+  },
+);
+
+void test('a history page that consumes the remaining time never starts a write batch', local, async () => {
+  await withHistory(async (tx) => {
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (quality, climbed_at) VALUES (4, '2025-02-01')`);
+    await holdGradePublication(tx);
+    await sealOpinionHistory(tx);
+    const before = await opinionBaseline(tx);
+    // Expire the budget when the planning transaction returns, without sleeping.
+    let pageReady = false;
+    const slowPage = new Proxy(tx, {
+      get(target, property, receiver) {
+        if (property !== 'transaction') {
+          return Reflect.get(target, property, receiver);
+        }
+        return async (run: (batch: JobDatabase) => Promise<unknown>) => {
+          assert.equal(pageReady, false, 'Started another transaction after planning exhausted the budget');
+          const page = await target.transaction(run);
+          pageReady = true;
+          return page;
+        };
+      },
+    });
+    const expired = new Error('History page exhausted the budget');
+    await assert.rejects(
+      backfillClimbOpinions(slowPage, {
+        apply: true,
+        livePace: {
+          check() {
+            if (pageReady) {
+              throw expired;
+            }
+          },
+          async afterCommit() {
+            assert.fail('A slow page must not commit');
+          },
+        },
+      }),
+      (error) => error === expired,
+    );
+    assert.deepEqual(await opinionBaseline(tx), before);
+    assert.deepEqual(await tx.select().from(boardClimbRatings), []);
+  });
+});

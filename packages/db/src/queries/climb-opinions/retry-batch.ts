@@ -1,4 +1,5 @@
 import { setTimeout as pause } from 'node:timers/promises';
+import type { LiveOpinionPace } from './live-pace';
 
 export class BusyTickBatch extends Error {}
 
@@ -17,8 +18,13 @@ function retryable(error: unknown): boolean {
 }
 
 /** Only retry whole transactions. A checkpoint or a count must never advance on a failed attempt. */
-export async function retryOpinionBatch<Result>(run: () => Promise<Result>): Promise<Result> {
+export async function retryOpinionBatch<Result>(
+  pace: LiveOpinionPace | undefined,
+  run: () => Promise<Result>,
+): Promise<Result> {
   for (let attempt = 0; ; attempt++) {
+    // A failed transaction and its backoff consume the same budget as the retry.
+    pace?.check();
     try {
       return await run();
     } catch (error) {

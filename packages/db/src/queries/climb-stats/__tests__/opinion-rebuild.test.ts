@@ -256,3 +256,71 @@ void test('grade and star filters can seek the viewer, board and angle on the pe
     }
   });
 });
+
+void test('live stats pause after each 250-key checkpoint and the final partial batch', local, async () => {
+  await withStats(async (tx) => {
+    await tx.execute(sql`INSERT INTO board_climb_stats(board_type,climb_uuid,angle,ascensionist_count)
+      SELECT 'kilter','a'||lpad(n::text,3,'0'),40,1 FROM generate_series(1,500) n`);
+    // The final key comes only from the ratings stream.
+    await tx.execute(sql`INSERT INTO board_climbs VALUES ('kilter','a501','setter')`);
+    await upsertClimbOpinion(tx, { ...key, climbUuid: 'a501', rating: 5 });
+    const events: string[] = [];
+    const [report] = await rebuildOpinionStats(tx, true, {
+      checkpoint: (last) => events.push(last.climbUuid),
+      livePace: {
+        check() {},
+        async afterCommit() {
+          const [progress] = rowsOf<{ repaired: number }>(
+            await tx.execute(sql`SELECT count(*)::int AS repaired FROM board_climb_stats WHERE ascensionist_count=0`),
+          );
+          events.push(`pause after ${progress.repaired}`);
+        },
+      },
+    });
+    assert.deepEqual(events, ['a250', 'pause after 250', 'a500', 'pause after 500', 'a501', 'pause after 501']);
+    assert.equal(report.keys, 501);
+    assert.equal(report.staleSends, 500);
+    assert.equal(report.changedStars, 1);
+  });
+});
+
+void test('a stats page that exhausts the budget cannot repair or checkpoint its keys', local, async () => {
+  await withStats(async (tx) => {
+    await tx.execute(sql`INSERT INTO board_climb_stats(board_type,climb_uuid,angle,ascensionist_count)
+      VALUES ('kilter','problem',40,1)`);
+    let pageReady = false;
+    const slowPage = new Proxy(tx, {
+      get(target, property, receiver) {
+        if (property !== 'execute') {
+          return Reflect.get(target, property, receiver);
+        }
+        return async (...args: Parameters<JobDatabase['execute']>) => {
+          const page = await target.execute(...args);
+          pageReady = true;
+          return page;
+        };
+      },
+    });
+    const expired = new Error('Stats page exhausted the budget');
+    await assert.rejects(
+      rebuildOpinionStats(slowPage, true, {
+        checkpoint: () => assert.fail('A slow page must not checkpoint'),
+        livePace: {
+          check() {
+            if (pageReady) {
+              throw expired;
+            }
+          },
+          async afterCommit() {
+            assert.fail('A slow page must not commit');
+          },
+        },
+      }),
+      (error) => error === expired,
+    );
+    const [stats] = rowsOf<{ sends: number }>(
+      await tx.execute(sql`SELECT ascensionist_count::int AS sends FROM board_climb_stats`),
+    );
+    assert.equal(stats.sends, 1);
+  });
+});

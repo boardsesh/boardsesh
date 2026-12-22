@@ -3,6 +3,7 @@ import { boardSharedSyncs } from '../../schema/boards/unified';
 import type { JobDatabase } from '../../jobs/types';
 import { rowsOf } from '../util/rows';
 import { setSerialPlan } from '../util/serial-plan';
+import type { LiveOpinionPace } from '../climb-opinions/live-pace';
 import { retryOpinionBatch } from '../climb-opinions/retry-batch';
 import {
   RolloutError,
@@ -28,11 +29,12 @@ type Change = {
 };
 
 type Progress = {
+  livePace?: LiveOpinionPace;
   after?: ClimbStatsKey;
   checkpoint?: (key: ClimbStatsKey) => void;
 };
 
-async function page(db: JobDatabase, after?: ClimbStatsKey) {
+async function page(db: JobDatabase, after: ClimbStatsKey | undefined, limit: number) {
   const next = after
     ? sql`WHERE (board_type,climb_uuid,angle) > (${after.boardType},${after.climbUuid},${after.angle})`
     : sql``;
@@ -43,11 +45,11 @@ async function page(db: JobDatabase, after?: ClimbStatsKey) {
     await db.execute(sql`
       SELECT board_type AS "boardType", climb_uuid AS "climbUuid", angle FROM (
         (SELECT DISTINCT board_type, climb_uuid, angle FROM board_climb_ratings
-         ${next} ORDER BY 1,2,3 LIMIT 500)
+         ${next} ORDER BY 1,2,3 LIMIT ${limit})
         UNION
         (SELECT board_type, climb_uuid, angle FROM board_climb_stats
-         ${next} ORDER BY 1,2,3 LIMIT 500)
-      ) batch ORDER BY 1,2,3 LIMIT 500`),
+         ${next} ORDER BY 1,2,3 LIMIT ${limit})
+      ) batch ORDER BY 1,2,3 LIMIT ${limit}`),
   );
 }
 
@@ -141,8 +143,8 @@ function report(totals: Map<string, Change>, batch: Batch) {
   }
 }
 
-async function runBatch(db: JobDatabase, keys: ClimbStatsKey[], read: boolean, apply: boolean) {
-  return retryOpinionBatch(() =>
+async function runBatch(db: JobDatabase, keys: ClimbStatsKey[], read: boolean, apply: boolean, pace?: LiveOpinionPace) {
+  return retryOpinionBatch(pace, () =>
     db.transaction(
       async (tx) => {
         await setSerialPlan(tx);
@@ -191,16 +193,18 @@ export async function rebuildOpinionStats(db: JobDatabase, apply = false, progre
   const totals = new Map<string, Change>();
   let after = progress.after;
   for (;;) {
-    const keys = await page(db, after);
+    const keys = await page(db, after, progress.livePace ? 250 : 500);
+    progress.livePace?.check();
     if (!keys.length) {
       break;
     }
     // A serialization failure at COMMIT must not advance the cursor or double count.
-    const batch = await runBatch(db, keys, read, apply);
+    const batch = await runBatch(db, keys, read, apply, progress.livePace);
     report(totals, batch);
     after = keys[keys.length - 1];
     if (apply) {
       progress.checkpoint?.(after);
+      await progress.livePace?.afterCommit();
     }
   }
   return [...totals.values()];

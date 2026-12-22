@@ -10,6 +10,7 @@ import {
   opinionBaseline,
   RolloutError,
 } from '../climb-opinion-rollout';
+import type { LiveOpinionPace } from './live-pace';
 import { retryOpinionBatch, BusyTickBatch } from './retry-batch';
 import { USER_TICK_MUTATION_LOCK_SEED } from '../ticks/user-tick-mutation-lock';
 import { conflictSetEntries } from '../util/conflict-guard';
@@ -36,6 +37,7 @@ export type BackfillOptions = {
   apply: boolean;
   batchSize?: number;
   pauseMs?: number;
+  livePace?: LiveOpinionPace;
   afterUserId?: string;
   /** Called only after the batch commits. The cursor is private, never print it. */
   checkpoint?: (lastUserId: string, counts: BackfillCounts) => void;
@@ -434,6 +436,7 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
   };
   for (;;) {
     const batches = await planPage(db, after, batchSize);
+    options.livePace?.check();
     if (!batches.length) {
       if (apply) {
         await db.transaction(async (tx) => {
@@ -448,7 +451,7 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
         await pause(pauseMs);
       }
       const last = accounts[accounts.length - 1];
-      const batch = await retryOpinionBatch(() =>
+      const batch = await retryOpinionBatch(options.livePace, () =>
         db.transaction(async (tx) => {
           await limitBatch(tx);
           // Recursive alias lookups inflate the estimated cost even when no aliases
@@ -490,6 +493,7 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
       after = last;
       if (apply) {
         checkpoint?.(after, { ...counts });
+        await options.livePace?.afterCommit();
       }
     }
   }
