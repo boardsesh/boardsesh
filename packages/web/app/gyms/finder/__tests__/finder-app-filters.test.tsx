@@ -22,6 +22,52 @@ describe('FinderApp chips and the Filters view', () => {
     expect(serverSections().closest('[hidden]')).not.toBeNull();
   });
 
+  describe('a filter that clears the URL’s board', () => {
+    const address = () => `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const fromBoardTypeParam = () => {
+      window.history.replaceState(null, '', '/gyms?boardType=kilter#map=11/51.51/-0.12');
+      renderApp({ initialFilter: { boardTypes: ['kilter'] } });
+    };
+
+    it('drops ?boardType= on Reset, keeping the map hash', () => {
+      fromBoardTypeParam();
+      fireEvent.click(screen.getByRole('button', { name: 'Filters · 1' }));
+
+      fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+
+      expect(address()).toBe('/gyms#map=11/51.51/-0.12');
+    });
+
+    it('drops ?boardType= when the board’s chip turns off', () => {
+      fromBoardTypeParam();
+
+      fireEvent.click(chip('Kilter'));
+
+      expect(address()).toBe('/gyms#map=11/51.51/-0.12');
+      expect(heading()).toBe(TITLES.all);
+    });
+
+    it('gives the server’s URL back when the filter returns to it', () => {
+      fromBoardTypeParam();
+      fireEvent.click(chip('Kilter'));
+
+      fireEvent.click(chip('Kilter'));
+
+      expect(address()).toBe('/gyms?boardType=kilter#map=11/51.51/-0.12');
+      expect(serverSections().closest('[hidden]')).toBeNull();
+    });
+
+    it('leaves a facet page’s URL alone while nothing changes', () => {
+      window.history.replaceState(null, '', '/gyms/kilter');
+      const replaceState = vi.spyOn(window.history, 'replaceState');
+
+      renderApp({ facet: 'kilter' });
+
+      expect(replaceState).not.toHaveBeenCalled();
+      expect(address()).toBe('/gyms/kilter');
+    });
+  });
+
   it('keeps the URL and the h1 while the filter is no facet page', () => {
     const replaceState = vi.spyOn(window.history, 'replaceState');
     renderApp({ facet: 'kilter' });

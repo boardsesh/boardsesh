@@ -6,7 +6,14 @@ import { afterEach, beforeEach, vi } from 'vite-plus/test';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ClusterMarker, DecodedGymSnapshot, FinderGym, OwnGym, PlacesStatus } from '@boardsesh/gym-finder';
+import type {
+  ClusterMarker,
+  DecodedGymSnapshot,
+  FinderGym,
+  GymFinderFilter,
+  OwnGym,
+  PlacesStatus,
+} from '@boardsesh/gym-finder';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import type { GymFinderRecent } from '@/app/lib/gym-finder-recents-db';
@@ -146,9 +153,14 @@ const LEADS = { all: 'All gyms.', kilter: 'Kilter gyms.', moonboard: 'MoonBoard 
 
 let queryClient = new QueryClient();
 
-type AppOptions = { facet?: 'all' | 'kilter'; serverQuery?: string };
+type AppOptions = {
+  facet?: 'all' | 'kilter';
+  serverQuery?: string;
+  /** The URL's filter; the facet's own board when unset (`?boardType=` on `/gyms` sets it apart). */
+  initialFilter?: GymFinderFilter;
+};
 
-export const app = ({ facet = 'all', serverQuery = '' }: AppOptions = {}) => (
+export const app = ({ facet = 'all', serverQuery = '', initialFilter }: AppOptions = {}) => (
   <QueryClientProvider client={queryClient}>
     <FinderApp
       facet={facet}
@@ -156,7 +168,7 @@ export const app = ({ facet = 'all', serverQuery = '' }: AppOptions = {}) => (
       viewerState="signed-out"
       searchedPlace={null}
       serverQuery={serverQuery}
-      initialFilter={facet === 'all' ? {} : { boardTypes: [facet] }}
+      initialFilter={initialFilter ?? (facet === 'all' ? {} : { boardTypes: [facet] })}
       titles={TITLES}
       leads={LEADS}
       chipsLabel="Board"

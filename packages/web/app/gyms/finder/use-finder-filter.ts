@@ -71,36 +71,47 @@ export function facetForFilter(filter: GymFinderFilter): DirectoryFacet | null {
 
 /**
  * The facet page the address bar names. It starts as the page the server
- * rendered; when the climber's filter becomes another facet page, the URL
- * follows (`history.replaceState`, the `#map=` hash kept), so a reload or a
- * shared link opens what they picked. A filter that is no facet page leaves
- * the URL, and the h1 that goes with it, where they were.
+ * rendered. When the climber's filter becomes a facet page, the URL becomes
+ * that page's clean path (`history.replaceState`, the `#map=` hash kept, the
+ * server's query params dropped), even when it is the facet the page already
+ * was: `/gyms?boardType=kilter` with Kilter turned off is `/gyms`. A filter
+ * back at the server's own is the server's URL and facet again; a filter that
+ * is no facet page leaves the URL, and the h1 that goes with it, where they were.
  */
 export function useFinderUrlFacet({
   facet,
+  initial,
   filter,
   changed,
   locale,
 }: {
   facet: DirectoryFacet;
+  /** The filter the server rendered the page with. */
+  initial: GymFinderFilter;
   filter: GymFinderFilter;
   changed: boolean;
   locale: Locale;
 }): DirectoryFacet {
+  const atServer = !changed || sameFinderFilter(filter, initial);
+  const filterFacet = atServer ? facet : facetForFilter(filter);
   const [urlFacet, setUrlFacet] = useState(facet);
-  const filterFacet = changed ? facetForFilter(filter) : null;
   if (filterFacet !== null && filterFacet !== urlFacet) {
     setUrlFacet(filterFacet);
   }
-  const written = useRef(facet);
+  // The address the server rendered, before any filter moved it.
+  const serverHref = useRef<string | null>(null);
   useEffect(() => {
-    if (written.current === urlFacet) {
+    serverHref.current ??= `${window.location.pathname}${window.location.search}`;
+  }, []);
+  useEffect(() => {
+    if (!changed) {
       return;
     }
-    written.current = urlFacet;
-    // No search params: they belong to the page the server rendered (its search, its page number).
-    window.history.replaceState(null, '', `${applyLocale(FACET_BASE_PATHS[urlFacet], locale)}${window.location.hash}`);
-  }, [urlFacet, locale]);
+    const target = atServer ? serverHref.current : filterFacet && applyLocale(FACET_BASE_PATHS[filterFacet], locale);
+    if (target && target !== `${window.location.pathname}${window.location.search}`) {
+      window.history.replaceState(null, '', `${target}${window.location.hash}`);
+    }
+  }, [changed, atServer, filterFacet, locale]);
   return urlFacet;
 }
 

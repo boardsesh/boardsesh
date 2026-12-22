@@ -107,7 +107,7 @@ export default function FinderApp({
   const source = useFinderSource({ snapshot, view: camera.view, online, visibilityFlags });
   const { filter, actions: filterActions, changed: filterChanged } = useFinderFilter(initialFilter);
   // The h1, the lead and the address bar follow the filter while it is a facet page.
-  const urlFacet = useFinderUrlFacet({ facet, filter, changed: filterChanged, locale });
+  const urlFacet = useFinderUrlFacet({ facet, initial: initialFilter, filter, changed: filterChanged, locale });
   // The server's sections (Newly listed and friends) describe the page it rendered; after a switch they wait for the next load.
   const serverSectionsCurrent = urlFacet === facet;
   // The server's `?q=` rows hold for the filter it read them with; any other filter searches the map's gyms.
