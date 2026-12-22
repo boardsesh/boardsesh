@@ -26,8 +26,11 @@ import { useProfile } from './index';
 import { getConnectivitySnapshot } from '../../connectivity/connectivity-store';
 import { refreshAfterOwnPrivacyChange } from '../../privacy/privacy-cache';
 
-/** Feature discovery fails closed against backends that predate privacy enforcement. */
-export function usePrivacySettings() {
+/**
+ * Feature discovery fails closed against backends that predate privacy enforcement.
+ * `enabled: false` reads nothing, so a screen can warm the read only when a part that uses it is shown.
+ */
+export function usePrivacySettings({ enabled = true }: { enabled?: boolean } = {}) {
   const { data: profile } = useProfile();
   return useQuery({
     queryKey: ['privacySettings', profile?.id],
@@ -38,7 +41,7 @@ export function usePrivacySettings() {
       });
       return response.privacySettings;
     },
-    enabled: !!profile?.id,
+    enabled: enabled && !!profile?.id,
     retry: false,
     staleTime: 30_000,
   });

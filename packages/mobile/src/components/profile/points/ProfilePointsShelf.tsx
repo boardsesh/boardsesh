@@ -7,11 +7,13 @@
 // (`points-shelf-memory`), so the late answer does not push the shelves below
 // it down; anyone else gets nothing until a standing arrives, as the other late
 // shelves do. Mounted only while the section is shown, so a hidden section
-// reads nothing. Whether your account is private comes from
-// your privacy settings, the read the Profile's top chrome already makes. A
-// public account's shelf says "Shown on your profile" only with
-// `visibleToOthers`, which the Profile passes once other climbers' profiles
-// read your rung; until your settings answer it reads as a public account's.
+// reads nothing. Whether your account is private comes from your privacy
+// settings, which the Profile starts reading alongside the standing. The shelf
+// waits for that answer too, so "Only you see this" never arrives a moment
+// after the row and pushes the shelves below it down; a failed or offline read
+// draws the row as a public account's. A public account's shelf says "Shown on
+// your profile" only with `visibleToOthers`, which the Profile passes once
+// other climbers' profiles read your rung.
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
@@ -46,18 +48,24 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
       rememberPointsShelfHadStanding(answeredWithStanding);
     }
   }, [answeredWithStanding]);
-  const isPrivate = usePrivacySettings().data?.isPrivate === true;
+  const privacy = usePrivacySettings();
+  const isPrivate = privacy.data?.isPrivate === true;
+  // No settings yet and a read under way: the caption is not known.
+  const awaitingPrivacy = privacy.data === undefined && privacy.isFetching;
   const openPoints = useCallback(() => {
     trackProfileSectionTapped('points', 'self');
     router.push('/contributions');
   }, [router]);
   // A kept standing shows through a refetch. Before the first answer only a
   // climber who had points last time sees the placeholder; offline (the read
-  // waits, not fetching), failed or flag off draws nothing.
-  const loading = standing === undefined && isFetching && hadStanding;
+  // waits, not fetching), failed or flag off draws nothing. A standing that
+  // answered before the settings is held back the same way until they do.
+  const standingPending = standing === undefined && isFetching;
+  const heldForPrivacy = standing != null && awaitingPrivacy;
+  const loading = (standingPending || heldForPrivacy) && hadStanding;
   return (
     <ProfilePointsShelfView
-      standing={standing}
+      standing={heldForPrivacy ? undefined : standing}
       loading={loading}
       isPrivate={isPrivate}
       visibleToOthers={visibleToOthers}

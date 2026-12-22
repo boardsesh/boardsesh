@@ -151,6 +151,7 @@ vi.mock('../../you/ProfileBetaShelf', () => ({ ProfileBetaShelf: () => null }));
 vi.mock('../../you/ProfilePlaylistsShelf', () => ({ ProfilePlaylistsShelf: () => null }));
 vi.mock('../benchmarks/ProfileBenchmarksShelf', () => ({ ProfileBenchmarksShelf: () => null }));
 vi.mock('../points/ProfilePointsShelf', () => ({ ProfilePointsShelf: () => null }));
+vi.mock('../../../lib/graphql/hooks/use-privacy', () => ({ usePrivacySettings: () => ({ data: undefined }) }));
 vi.mock('../../you/PublicProfileHeaderBlock', () => ({ FollowButton: () => null }));
 vi.mock('../ProfileCreatedClimbsRow', () => ({ ProfileCreatedClimbsRow: () => null }));
 vi.mock('../ProfileSectionsSheet', () => ({ ProfileSectionsSheet: () => null }));

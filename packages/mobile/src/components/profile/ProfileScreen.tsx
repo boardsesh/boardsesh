@@ -10,6 +10,7 @@ import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import type { ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
 import { nowMs } from '../../lib/clock';
+import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
 import { usePublicProfile } from '../../lib/graphql/hooks/use-social';
 import { PROFILE_SECTIONS, useProfileSectionLayout, visibleProfileSections } from '../../lib/profile-sections';
 import {
@@ -187,6 +188,9 @@ export const ProfileScreen = memo(function ProfileScreen({
   // lists Points only when the server shows this climber points.
   const pointsAvailable =
     useContributionStanding(userId, isSelf && (sections.includes('points') || mountEditSheet)).data != null;
+  // The Points shelf waits for your privacy settings to caption itself, so the
+  // read starts here with the standing's instead of when the shelf mounts.
+  usePrivacySettings({ enabled: isSelf && sections.includes('points') });
   const closeEdit = useCallback(() => setEditOpen(false), []);
   const { onImport, onDismiss } = importHint;
   const { onPlayYear, onImport: onImportLogbook, onDismissPromo } = yearRecap;

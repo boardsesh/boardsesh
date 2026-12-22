@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 // The Profile's Points shelf (#8409): one rung row drawn from the Your points
 // fixtures under the "Points" title and a caption saying who sees it (none on a
-// public account until visitors can see the rung), a placeholder before the
-// first answer only for a climber whose last answer had points, nothing when
-// the flag is off or the read failed, and every way in opening Your points.
+// public account until visitors can see the rung), drawn together with the row
+// once your privacy settings answer, a placeholder before the first answer only
+// for a climber whose last answer had points, nothing when the flag is off or
+// the read failed, and every way in opening Your points.
 import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
@@ -21,6 +22,7 @@ const state = vi.hoisted(() => ({
   standingUserIds: [] as Array<string | undefined>,
   pushed: [] as unknown[],
   isPrivate: undefined as boolean | undefined,
+  privacyFetching: false,
   tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
   hadStanding: false,
   remembered: [] as boolean[],
@@ -105,7 +107,10 @@ vi.mock('../../../contributions/use-contribution-points', () => ({
 vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({
   usePrivacySettings: () => {
     useStateSubscription();
-    return { data: state.isPrivate === undefined ? undefined : { isPrivate: state.isPrivate } };
+    return {
+      data: state.isPrivate === undefined ? undefined : { isPrivate: state.isPrivate },
+      isFetching: state.privacyFetching,
+    };
   },
 }));
 vi.mock('../../../../lib/profile-summary/points-shelf-memory', () => ({
@@ -146,6 +151,7 @@ afterEach(() => {
   state.pushed = [];
   state.tracked = [];
   state.isPrivate = undefined;
+  state.privacyFetching = false;
   state.hadStanding = false;
   state.remembered = [];
 });
@@ -232,22 +238,54 @@ describe('ProfilePointsShelfView', () => {
 describe('ProfilePointsShelf', () => {
   it('captions the shelf from your privacy settings, with no public caption until visitors see it', () => {
     state.standing = STORY_STANDING;
+    state.isPrivate = true;
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
+    cleanup();
+    state.isPrivate = false;
     render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(screen.queryByTestId('shelf-caption')).toBeNull();
+  });
+
+  // A caption arriving after the row would push every shelf below it down a line.
+  it('waits for your settings before drawing a standing that answered first, then draws row and caption together', () => {
+    state.standing = STORY_STANDING;
+    state.privacyFetching = true;
+    const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(container.innerHTML).toBe('');
     answer(() => {
+      state.privacyFetching = false;
       state.isPrivate = true;
     });
+    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('Rung 4');
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
   });
 
-  it('reads as public until your settings answer once visitors can see the rung', () => {
+  it('keeps the placeholder while your settings load when the last answer had points', () => {
+    state.hadStanding = true;
     state.standing = STORY_STANDING;
-    render(createElement(ProfilePointsShelf, { userId: 'climber-1', visibleToOthers: true }));
-    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
+    state.privacyFetching = true;
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    expect(screen.queryByTestId('shelf-caption')).toBeNull();
     answer(() => {
+      state.privacyFetching = false;
       state.isPrivate = true;
     });
+    expect(screen.queryByTestId('profile-points-placeholder')).toBeNull();
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
+  });
+
+  it('draws the row as a public account once a settings read fails', () => {
+    state.standing = STORY_STANDING;
+    state.privacyFetching = true;
+    const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1', visibleToOthers: true }));
+    expect(container.innerHTML).toBe('');
+    answer(() => {
+      state.privacyFetching = false;
+    });
+    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('Rung 4');
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
   });
 
   it('opens Your points from See all and reports the tap as the points section', () => {
