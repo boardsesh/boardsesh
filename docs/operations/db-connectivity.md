@@ -107,6 +107,15 @@ disconnect, then verifies dense results on the reused or replacement connection
 through both entry points. The climb stats reader also removes nullish entries
 after its cache boundary so previously stored results remain readable.
 
+A deadline can cancel the first query while its socket is still connecting or
+fetching array types. The driver rejects the caller locally with `57014` and
+never sends that statement. Waiting for its response would strand the socket
+and shrink the usable pool. The patch finishes startup checks, then handles
+the existing `ReadyForQuery` as an idle connection. This lets a waiting
+transaction use the same socket or lets a closing pool finish shutdown.
+`postgres-disconnect.test.ts` covers both startup stages and shutdown with a
+single connection, through both Node entry points.
+
 The existing connect retry policy is unchanged. An interrupted transaction
 fails; its statements are never replayed. Ordinary application errors still
 roll back normally, including savepoints. Sentry retains its normal fatal-error

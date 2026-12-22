@@ -1,5 +1,5 @@
 diff --git a/cjs/src/connection.js b/cjs/src/connection.js
-index 07f6716702ac888215c86ad6e0071aaf55ae519c..7991d3ab4b7d0fa50397333cd1c9b0ca9aa6ab7e 100644
+index 07f6716702ac888215c86ad6e0071aaf55ae519c..922fb8daee33ef4e0c3dee84b053855feb276aaf 100644
 --- a/cjs/src/connection.js
 +++ b/cjs/src/connection.js
 @@ -252,7 +252,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
@@ -64,7 +64,7 @@ index 07f6716702ac888215c86ad6e0071aaf55ae519c..7991d3ab4b7d0fa50397333cd1c9b0ca
      result = new Result()
      connectTimer.cancel()
  
-@@ -561,7 +580,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -561,11 +580,16 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
  
        if (needsTypes) {
          initial.reserve && (initial = null)
@@ -73,7 +73,17 @@ index 07f6716702ac888215c86ad6e0071aaf55ae519c..7991d3ab4b7d0fa50397333cd1c9b0ca
 +        return fetchArrayTypes().catch(() => {})
        }
  
-       initial && !initial.reserve && execute(initial)
+-      initial && !initial.reserve && execute(initial)
++      // A cancelled first query sends no SQL. No second ReadyForQuery
++      // will arrive, so release the socket through the idle path below.
++      const cancelled = initial.cancelled
++      !cancelled && !initial.reserve && execute(initial)
+       options.shared.retries = retries = 0
+       initial = null
+-      return
++      if (!cancelled)
++        return
+     }
 diff --git a/cjs/src/index.js b/cjs/src/index.js
 index f09c61c7e998f411560b95c9a8e1ed6a97972c11..3e7b9980855f66f612447567ea7bf88c1c3b1b1c 100644
 --- a/cjs/src/index.js
@@ -112,7 +122,7 @@ index f09c61c7e998f411560b95c9a8e1ed6a97972c11..3e7b9980855f66f612447567ea7bf88c
            ? queries.push(q)
            : c.execute(q) || move(c, full)
 diff --git a/src/connection.js b/src/connection.js
-index 1b1cccde43b4570d5d071d6ffaab2669b3c2065a..a73ec14737713567a158eee57fe349d9dd7f2a81 100644
+index 1b1cccde43b4570d5d071d6ffaab2669b3c2065a..86b5a2c65b24f72fe16627075004e6893dd2b8e0 100644
 --- a/src/connection.js
 +++ b/src/connection.js
 @@ -252,7 +252,7 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
@@ -177,7 +187,7 @@ index 1b1cccde43b4570d5d071d6ffaab2669b3c2065a..a73ec14737713567a158eee57fe349d9
      result = new Result()
      connectTimer.cancel()
  
-@@ -561,7 +580,8 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
+@@ -561,11 +580,16 @@ function Connection(options, queues = {}, { onopen = noop, onend = noop, onclose
  
        if (needsTypes) {
          initial.reserve && (initial = null)
@@ -186,7 +196,17 @@ index 1b1cccde43b4570d5d071d6ffaab2669b3c2065a..a73ec14737713567a158eee57fe349d9
 +        return fetchArrayTypes().catch(() => {})
        }
  
-       initial && !initial.reserve && execute(initial)
+-      initial && !initial.reserve && execute(initial)
++      // A cancelled first query sends no SQL. No second ReadyForQuery
++      // will arrive, so release the socket through the idle path below.
++      const cancelled = initial.cancelled
++      !cancelled && !initial.reserve && execute(initial)
+       options.shared.retries = retries = 0
+       initial = null
+-      return
++      if (!cancelled)
++        return
+     }
 diff --git a/src/index.js b/src/index.js
 index c7fba3dace20173f4cb13f3f138bb6d213b43683..52b2f2cab652a888e82ddf404df739efcc24c20b 100644
 --- a/src/index.js
