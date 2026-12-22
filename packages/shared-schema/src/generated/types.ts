@@ -12005,9 +12005,10 @@ export type PublicUserProfile = {
   /**
    * Their rung and lifetime contribution points (#8409). Null unless the
    * contribution-points and contribution-points-public flags are on for the
-   * service, the contribution-points flag is on for them and for you (signed
-   * out passes), their account is public (even to approved followers) and they
-   * are on a rung. Read in one batch for a whole list.
+   * service, the contribution-points flag is on for them and for you (a
+   * signed-out visitor sees it only once contribution-points-public-signed-out
+   * is on, at launch), their account is public (even to approved followers)
+   * and they are on a rung. Read in one batch for a whole list.
    */
   contributionStanding?: Maybe<PublicContributionStanding>;
   /** Display name */
