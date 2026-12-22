@@ -158,6 +158,21 @@ describe('useGymMapScreen without the snapshot', () => {
     expect(env.fallbackCoords.at(-1)).toEqual({ latitude: LONDON.latitude + 0.5, longitude: LONDON.longitude });
   });
 
+  it('hides home walls from the fallback, at 2 dp, unless they are yours', () => {
+    env.snapshot = { ...env.snapshot, status: 'failed' };
+    const garage = { ...searchGym(1), slug: 'garage', address: 'Islington, London', listingState: 'CLIMBER_LISTED' };
+    env.fallback = {
+      data: { gyms: [{ ...searchGym(0), listingState: 'RUN_BY_GYM' }, garage], totalCount: 2 },
+      isError: false,
+    } as typeof env.fallback;
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(result.current.rows.map((row) => row.key)).toEqual(['wall-0']);
+    expect(result.current.gymsForSearch.find((gym) => gym.slug === 'garage')).toMatchObject({
+      homeWall: true,
+      lat: Math.round((garage.latitude ?? 0) * 100) / 100,
+    });
+  });
+
   it('shows an error, never an empty area, when the fallback fails too', () => {
     env.snapshot = { ...env.snapshot, status: 'failed' };
     env.fallback = { data: undefined, isError: true };

@@ -21,7 +21,7 @@ import { movedEnough } from '../../lib/coords-moved-enough';
 import { useDeviceLocation, type Coords, type DeviceLocation } from '../../lib/use-device-location';
 import { selectEffectiveOffline, useConnectivityField } from '../../lib/connectivity/use-connectivity';
 import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
-import { finderGymsFromSearch } from '../../lib/gym-map/fallback-gyms';
+import { fallbackWithOwnGyms, finderGymsFromSearch } from '../../lib/gym-map/fallback-gyms';
 import { gymsForList, mapMarkers, markersCoarsened } from '../../lib/gym-map/map-viewport';
 import { slugFromMarkerId } from '../../lib/gym-map/map-pins';
 import { prefetchGymCard } from '../../lib/gym-map/use-gym-place-card';
@@ -125,7 +125,12 @@ export function useGymMapScreen() {
   }, [fallbackActive, viewport.center]);
   const fallbackQuery = useGymFinderGyms(fallbackActive ? fallbackCoords : null, NO_FILTER);
   const fallbackData = fallbackQuery.data;
-  const fallbackGyms = useMemo(() => finderGymsFromSearch(fallbackData?.gyms ?? []), [fallbackData]);
+  // Home walls leave the read at 2 dp and hidden, as in the snapshot; your own always show.
+  const { ownGyms } = snapshotState;
+  const fallbackGyms = useMemo(
+    () => fallbackWithOwnGyms(finderGymsFromSearch(fallbackData?.gyms ?? []), ownGyms),
+    [fallbackData, ownGyms],
+  );
   const gyms = snapshot?.gyms ?? fallbackGyms;
   const bySlug = useMemo(
     () => snapshot?.bySlug ?? new Map(fallbackGyms.map((gym) => [gym.slug, gym])),
