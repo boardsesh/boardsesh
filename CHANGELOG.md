@@ -4,6 +4,14 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-22
+
+### Fixed
+
+- Find new Kilter and Quantum climbs again. Your logged sends keep their original holds. ([#8984](https://github.com/boardsesh/boardsesh/pull/8984))
+- Share a climb and your crew sees the angle, grade and board setup you picked. ([#8986](https://github.com/boardsesh/boardsesh/pull/8986))
+- Gym staff now see every list that fits a board when adding gym picks ([#8988](https://github.com/boardsesh/boardsesh/pull/8988))
+
 ## 2026-12-21
 
 ### App update
