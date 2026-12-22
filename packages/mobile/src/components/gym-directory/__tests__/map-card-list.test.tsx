@@ -196,6 +196,13 @@ describe('mapCardHeight', () => {
     expect(mapCardHeight(700)).toBe(210);
     expect(mapCardHeight(1200)).toBe(240);
   });
+
+  it("sizes the picker's large card (gym-finder-v2) at 42% of the page, 220 to 360 pt", () => {
+    expect(mapCardHeight(400, 'large')).toBe(220);
+    // An iPhone 16 Pro picker sheet: 810 pt of page gives the 340 pt card.
+    expect(mapCardHeight(810, 'large')).toBe(340);
+    expect(mapCardHeight(1366, 'large')).toBe(360);
+  });
 });
 
 describe('pinnedMapBandHeight', () => {
@@ -342,6 +349,21 @@ describe('MapCardList', () => {
       }),
     );
     expect(styleOf('map-card-box')).toMatchObject({ height: 0 });
+  });
+
+  it("draws the picker's large card from its sheet's height, with Expand beside locate", () => {
+    const { unmount } = renderList({ cardSize: 'large' });
+    // 42% of the list's own page (700 pt) without a sheet height.
+    expect(styleOf('map-card')).toMatchObject({ height: 294 });
+    unmount();
+    const onExpand = vi.fn();
+    const sized = renderList({ cardSize: 'large', cardBasisHeight: 810, onExpand, expandLabel: 'Open the full map' });
+    expect(styleOf('map-card')).toMatchObject({ height: 340 });
+    fireEvent.click(screen.getByTestId('map-card-expand'));
+    expect(onExpand).toHaveBeenCalledOnce();
+    sized.unmount();
+    renderList();
+    expect(screen.queryByTestId('map-card-expand')).toBeNull();
   });
 
   it('pins the card above the list when asked: no spacer, no scroll-linked move, locate on the card', () => {

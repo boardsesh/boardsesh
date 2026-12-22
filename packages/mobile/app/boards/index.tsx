@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { ActivityIndicator } from '../../src/components/ActivityIndicator';
 import { addBoardRoute } from '../../src/components/board-discovery/add-board-route';
+import { useOpenGymMap } from '../../src/components/board-discovery/use-open-gym-map';
 import { AddBoardMenu } from '../../src/components/board-discovery/AddBoardMenu';
 import { AddBoardButton } from '../../src/components/board-discovery/AddBoardButton';
 import { withoutBoardsShown } from '../../src/components/board-discovery/board-card-actions';
@@ -966,13 +967,9 @@ export default function BoardSelection() {
   // Narrowed to one type, the title says which and Show all goes back to every
   // board, so a climber in a gym full of Kilters isn't left looking at "Near
   // you" with only MoonBoards in it.
-  // The gym map, pushed with this picker's return and source, so a board picked
-  // there binds like one picked here. `from=picker` tells the gym finder this
-  // picker already counted the opening. It is the way forward from "Location
-  // is off" and "Nothing within 20 km", and Near you's Map.
-  const openGymMap = useCallback(() => {
-    router.push(addBoardRoute('gym_map', { returnTo: boardReturnTo, source, fromPicker: true }));
-  }, [router, boardReturnTo, source]);
+  // The gym map (use-open-gym-map.ts): the way forward from "Location is off"
+  // and "Nothing within 20 km", and Near you's Map.
+  const openGymMap = useOpenGymMap(router, boardReturnTo, source);
 
   const nearbyTitle = nearbyListTitle(t, nearbyBoardType);
   // Show all while the list is narrowed to one type; otherwise the map, except

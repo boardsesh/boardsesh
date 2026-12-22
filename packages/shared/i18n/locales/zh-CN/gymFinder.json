@@ -87,6 +87,7 @@
   "map": {
     "close": "关闭地图",
     "locate": "显示我的位置",
+    "expand": "全屏查看地图",
     "panel": "面板",
     "panelLow": "已收起",
     "panelHalf": "半屏",

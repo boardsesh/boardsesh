@@ -31,6 +31,15 @@ describe('addBoardRoute', () => {
       expected: { pathname: '/boards/gyms', params: { returnTo: '/(tabs)/discover', from: 'picker' } },
     },
     {
+      name: 'gym-finder-v2: the full-screen map, a root cover over the picker',
+      kind: 'gym_map',
+      context: { returnTo: '/(tabs)/discover', source: 'onboarding', fromPicker: true, fullScreenMap: true },
+      expected: {
+        pathname: '/gym-map',
+        params: { returnTo: '/(tabs)/discover', source: 'onboarding', from: 'picker' },
+      },
+    },
+    {
       name: 'the gym map from Manage boards, which counts its own opening',
       kind: 'gym_map',
       context: {},

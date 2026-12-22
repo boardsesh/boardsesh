@@ -34,6 +34,11 @@ export type AddBoardRouteContext = {
    */
   fromPicker?: boolean;
   /**
+   * The full-screen map is on (`useGymFinderV2`): the gym map is `/gym-map`, a
+   * root cover over the picker (#8961, pick B1), not the picker's in-sheet copy.
+   */
+  fullScreenMap?: boolean;
+  /**
    * The add-a-board wizard is on: `board` opens its step 1, "Where's the
    * board?", counted as entered from here. Only read for `board`.
    */
@@ -70,8 +75,9 @@ export function addBoardRoute(kind: BoardPickerAddKind, context: AddBoardRouteCo
       }
       // Every caller stands in the picker's stack, so the map is the picker's
       // own copy: the root `/gyms` pushed from in there would stack a second
-      // sheet on the picker (gym-page-route.ts).
-      return gymMapHref('boards', params);
+      // sheet on the picker (gym-page-route.ts). The full-screen map is a
+      // transparentModal that covers the picker and leaves it intact under it.
+      return gymMapHref(context.fullScreenMap ? 'gym-map' : 'boards', params);
     }
   }
 }

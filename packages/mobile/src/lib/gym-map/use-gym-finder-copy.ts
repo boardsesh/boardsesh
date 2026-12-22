@@ -103,6 +103,7 @@ export function useGymFinderCopy(): GymFinderCopy {
 // i18n-keep gymFinder.search.postcodeOnWeb
 // i18n-keep gymFinder.map.close
 // i18n-keep gymFinder.map.locate
+// i18n-keep gymFinder.map.expand
 // i18n-keep gymFinder.map.panel
 // i18n-keep gymFinder.map.panelLow
 // i18n-keep gymFinder.map.panelHalf

@@ -14,7 +14,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { type AppMenuAction } from '../../../src/components/AppMenu';
 import { HomeTopChrome, TOP_ISLAND_BAND } from '../../../src/components/feed/HomeTopChrome';
 import { NewClimbFeedCard } from '../../../src/components/feed/NewClimbFeedCard';
 import { HomeCustomizeSheet } from '../../../src/components/home/HomeCustomizeSheet';
@@ -22,6 +21,7 @@ import { HomeHeaderView } from '../../../src/components/home/HomeHeaderView';
 import { HomeSections } from '../../../src/components/home/HomeSections';
 import { HomeNotices } from '../../../src/components/home/HomeNotices';
 import { HomeView } from '../../../src/components/home/HomeView';
+import { buildHomeScopeMenu } from '../../../src/components/home/home-scope-menu';
 import { InviteSheet } from '../../../src/components/session-screen/InviteSheet';
 import { useSessionWorkoutHeadlines } from '../../../src/components/session/workout/use-session-workout-view';
 import { CommentSheet } from '../../../src/components/you/CommentSheet';
@@ -46,7 +46,7 @@ import {
   SESSION_SUMMARY_QUERY_KEY,
 } from '../../../src/lib/graphql/query-keys';
 import { hapticLight } from '../../../src/lib/haptics';
-import { useOpenGymFinder } from '../../../src/lib/gym-map/use-gym-finder-v2';
+import { useGymFinderV2, useOpenGymFinder } from '../../../src/lib/gym-map/use-gym-finder-v2';
 import { useHomeSectionLayout, visibleTopHomeSections } from '../../../src/lib/home-sections';
 import { useTickListActivation } from '../../../src/lib/playlists/use-tick-list-activation';
 import { useScopedRouter as useRouter } from '../../../src/lib/routing/scoped-navigation';
@@ -430,85 +430,43 @@ export default function HomeTab() {
     [handleOpenComments, handleSessionPress, handleOpenClimb],
   );
 
-  // The scope menu: "My crew" (default), the home gym/board, any other owned
-  // boards, "Everyone", and "Find a gym". The active scope carries a checkmark
-  // and doubles as the large title. `onSelectIndex` runs the tapped item.
-  const scopeMenu = useMemo(() => {
-    // Nothing to scope: the chrome shows a plain "Home" title instead of the menu.
-    if (!scopeVisible) {
-      return { title: tCommon('mobile.nav.home'), actions: [], onSelectIndex: () => {} };
-    }
-    const items: { action: AppMenuAction; run: () => void }[] = [
-      {
-        action: { label: t('mobile.home.scope.myCrew'), systemIcon: 'person.2.fill', selected: mode === 'crew' },
-        run: handleSelectCrew,
-      },
-    ];
-    if (homeBoard) {
-      items.push({
-        action: {
-          label: homeBoard.gymName ?? homeBoard.name,
-          systemIcon: 'building.2.fill',
-          selected: mode === 'gym' && selectedBoard?.uuid === homeBoard.uuid,
+  // The scope menu (home-scope-menu.ts). The full-screen map puts "Find a gym near you" first.
+  const findGymFirst = useGymFinderV2();
+  const scopeMenu = useMemo(
+    () =>
+      buildHomeScopeMenu({
+        visible: scopeVisible,
+        labels: {
+          home: tCommon('mobile.nav.home'),
+          myCrew: t('mobile.home.scope.myCrew'),
+          everyone: t('mobile.home.scope.everyone'),
+          findGym: t('mobile.home.scope.findGym'),
         },
-        run: () => handleSelectBoard(homeBoard),
-      });
-    }
-    for (const board of ownedBoards) {
-      if (homeBoard && board.uuid === homeBoard.uuid) {
-        continue;
-      }
-      items.push({
-        action: {
-          label: board.gymName ?? board.name,
-          systemIcon: 'building.2.fill',
-          selected: mode === 'gym' && selectedBoard?.uuid === board.uuid,
-        },
-        run: () => handleSelectBoard(board),
-      });
-    }
-    items.push({
-      action: {
-        label: t('mobile.home.scope.everyone'),
-        systemIcon: 'globe',
-        selected: mode === 'gym' && selectedBoard == null,
-      },
-      run: handleSelectEveryone,
-    });
-    items.push({
-      action: { label: t('mobile.home.scope.findGym'), systemIcon: 'mappin.and.ellipse' },
-      run: handleFindGym,
-    });
-
-    const resolveTitle = () => {
-      if (mode === 'crew') {
-        return t('mobile.home.scope.myCrew');
-      }
-      if (selectedBoard == null) {
-        return t('mobile.home.scope.everyone');
-      }
-      return selectedBoard.gymName ?? selectedBoard.name;
-    };
-    const title = resolveTitle();
-
-    return {
-      title,
-      actions: items.map((item) => item.action),
-      onSelectIndex: (index: number) => items[index]?.run(),
-    };
-  }, [
-    t,
-    tCommon,
-    scopeVisible,
-    mode,
-    homeBoard,
-    ownedBoards,
-    selectedBoard,
-    handleSelectCrew,
-    handleSelectBoard,
-    handleSelectEveryone,
-    handleFindGym,
-  ]);
+        mode,
+        homeBoard,
+        ownedBoards,
+        selectedBoard,
+        findGymFirst,
+        onSelectCrew: handleSelectCrew,
+        onSelectBoard: handleSelectBoard,
+        onSelectEveryone: handleSelectEveryone,
+        onFindGym: handleFindGym,
+      }),
+    [
+      t,
+      tCommon,
+      scopeVisible,
+      mode,
+      homeBoard,
+      ownedBoards,
+      selectedBoard,
+      findGymFirst,
+      handleSelectCrew,
+      handleSelectBoard,
+      handleSelectEveryone,
+      handleFindGym,
+    ],
+  );
 
   const sessionsHeading = mode === 'gym' ? t('mobile.home.sessionsTitle') : t('mobile.home.feedTitle');
 

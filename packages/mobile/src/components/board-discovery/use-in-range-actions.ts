@@ -16,6 +16,7 @@ import { setPendingBoardRecognition } from '../../lib/boards/pending-board-recog
 import type { FirstBoardPath } from '../../lib/onboarding/first-board-picker-analytics';
 import { openAppSettings } from '../../lib/open-app-settings';
 import { addBoardRoute } from './add-board-route';
+import { useGymFinderV2 } from '../../lib/gym-map/use-gym-finder-v2';
 import { turnOnBluetooth, watchBluetoothPoweredOn } from './bluetooth-radio';
 import type { UnnamedInRangeRow } from './picker-top-view';
 import { builderSerialForRow } from './quickstart-scan-rows';
@@ -65,6 +66,7 @@ export function useInRangeActions({
   wizardEnabled: boolean;
 }): InRangeActions {
   const { start, stop, listenedLongEnough, retryLookup, lookup } = scan;
+  const fullScreenMap = useGymFinderV2();
   const startRef = useRef(start);
   startRef.current = start;
 
@@ -176,10 +178,10 @@ export function useInRangeActions({
   const onSearchGyms = useCallback(
     (row: UnnamedInRangeRow) => {
       startUnnamedRowAction(row);
-      const gymMap = addBoardRoute('gym_map', { returnTo: boardReturnTo, source, fromPicker: true });
+      const gymMap = addBoardRoute('gym_map', { returnTo: boardReturnTo, source, fromPicker: true, fullScreenMap });
       router.push({ pathname: gymMap.pathname, params: { ...gymMap.params, boardType: row.boardType } });
     },
-    [startUnnamedRowAction, router, boardReturnTo, source],
+    [startUnnamedRowAction, router, boardReturnTo, source, fullScreenMap],
   );
 
   // The builder, opened on that type with its preset. A box that advertised a

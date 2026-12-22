@@ -87,6 +87,7 @@
   "map": {
     "close": "Chiudi mappa",
     "locate": "Mostra la mia posizione",
+    "expand": "Apri la mappa a schermo intero",
     "panel": "Riquadro",
     "panelLow": "abbassato",
     "panelHalf": "a metà altezza",

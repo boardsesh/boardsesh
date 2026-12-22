@@ -16,8 +16,10 @@
 //  - `useGymFinderSelection`: the open gym, the camera, and what a pick does;
 //  - `useGymFinderSearch`: the field, its gym suggestions, and its picks.
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useLocalSearchParams } from 'expo-router';
+import { gymFinderLocateTapped } from '@boardsesh/analytics';
+import { track } from '../../lib/analytics';
 import { useDeviceLocation } from '../../lib/use-device-location';
 import { useDistanceLabel } from '../../lib/gym-finder-distance';
 import { useGymFinderData } from './use-gym-finder-data';
@@ -75,6 +77,27 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   });
   const search = useGymFinderSearch({ deviceCoords: location.coords, distanceLabel, data, selection });
 
+  // ⌖ on the map: back to you. Without a fix it asks, when it may, and flies once one arrives.
+  const { coords, permission, request } = location;
+  const { moveCameraTo } = selection;
+  const pendingLocate = useRef(false);
+  const locate = useCallback(() => {
+    const event = gymFinderLocateTapped('gyms_map');
+    track(event.name, event.properties);
+    if (coords) {
+      moveCameraTo(coords);
+    } else if (permission !== 'blocked') {
+      pendingLocate.current = true;
+      void request();
+    }
+  }, [coords, permission, request, moveCameraTo]);
+  useEffect(() => {
+    if (pendingLocate.current && coords) {
+      pendingLocate.current = false;
+      moveCameraTo(coords);
+    }
+  }, [coords, moveCameraTo]);
+
   const rows = useGymFinderRows({
     gyms: data.gyms,
     expandedGymUuid: selection.expandedGymUuid,
@@ -110,6 +133,7 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     handleMapUnavailable: selection.handleMapUnavailable,
     handleMapReady: selection.handleMapReady,
     retryMap: selection.retryMap,
+    locate,
     // list
     rows,
     onPressGym: selection.onPressGym,

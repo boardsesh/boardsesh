@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import { Stack } from 'expo-router';
+import { Platform, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { GYM_FINDER_COPY, copy as copyRef } from '@boardsesh/gym-finder';
+import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
+import { useGymFinderV2 } from '../../lib/gym-map/use-gym-finder-v2';
+import { addBoardRoute } from '../board-discovery/add-board-route';
+import { useKeyboardOverlap } from './panel-keyboard';
 import { useTransparentHeaderInset } from '../../hooks/use-transparent-header-inset';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -38,11 +43,37 @@ const cardRowType = (row: CardRow) => row.kind;
  * row expands to its boards; a board picked makes it active and leaves the
  * picker, as a pick on the picker itself does. "See gym", the gym editor and
  * the board editor push inside this same stack.
+ *
+ * With `gym-finder-v2` on iOS (#8961, pick B1) the order is search, chips, map, rows;
+ * the card is the large one with ⌖, and Expand opens the full-screen
+ * `/gym-map` over the picker. A board used there closes both.
  */
 export function GymFinderCardScreen() {
   const { t } = useTranslation('boards');
   const { systemColors, brandColors } = useTheme();
   const headerInset = useTransparentHeaderInset();
+  // Read once on arrival, so a flag that resolves late never moves the page
+  // under the climber. iOS only for now (use-gym-finder-v2.ts).
+  const v2Available = useGymFinderV2();
+  const [mapV2] = useState(v2Available);
+  const router = useRouter();
+  const finderCopy = useGymFinderCopy();
+  const { returnTo, source } = useLocalSearchParams<{ returnTo?: string; source?: string }>();
+  // Expand: the full-screen map over the picker, with its return and source. This
+  // screen already counted the opening, so the cover says `from=picker`.
+  const openFullMap = useCallback(() => {
+    router.push(addBoardRoute('gym_map', { returnTo, source, fromPicker: true, fullScreenMap: true }));
+  }, [router, returnTo, source]);
+  // v2: the field's list stops at the keyboard. In the header block's frame,
+  // that is the page's height less the bar's inset above it and the keyboard.
+  // The page is the sheet, which the large map card takes 42% of.
+  const keyboardOverlap = useKeyboardOverlap();
+  const [pageHeight, setPageHeight] = useState(0);
+  const onPageLayout = useCallback((event: LayoutChangeEvent) => {
+    const measured = Math.round(event.nativeEvent.layout.height);
+    setPageHeight((previous) => (previous === measured ? previous : measured));
+  }, []);
+  const suggestionsBottom = mapV2 && pageHeight > 0 ? pageHeight - headerInset - keyboardOverlap : undefined;
   const listRef = useRef<MapCardListHandle>(null);
   const revealRow = useCallback((rowKey: string) => listRef.current?.scrollToItemKey(rowKey), []);
   // A browser has no native map (GymMap reports it unavailable on mount): start
@@ -157,7 +188,7 @@ export function GymFinderCardScreen() {
   const stickyHeader = useMemo(
     () => (
       <>
-        {filtersShown ? (
+        {filtersShown && !mapV2 ? (
           <View style={styles.gutter}>
             <GymFinderFilters finder={finderRef.current} />
           </View>
@@ -170,6 +201,7 @@ export function GymFinderCardScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [
       filtersShown,
+      mapV2,
       appliedFilter,
       layoutOptions,
       sizeOptions,
@@ -185,11 +217,14 @@ export function GymFinderCardScreen() {
   return (
     <View
       style={[styles.screen, { backgroundColor: systemColors.groupedBackground, paddingTop: headerInset }]}
+      onLayout={onPageLayout}
       testID="gym-finder-card"
     >
       <Stack.Screen options={{ title: t('mobile.gyms.title') }} />
       <View style={styles.headerBlock}>
-        <GymFinderSearch finder={finder} onFocusChange={onSearchFocusChange} />
+        <GymFinderSearch finder={finder} onFocusChange={onSearchFocusChange} suggestionsBottom={suggestionsBottom} />
+        {/* v2: the chips sit under the field, above the map, as on the full-screen map. */}
+        {filtersShown && mapV2 ? <GymFinderFilters finder={finder} /> : null}
       </View>
       <MapCardList
         ref={listRef}
@@ -200,6 +235,12 @@ export function GymFinderCardScreen() {
         map={mapElement}
         mapAvailable={mapAvailable}
         mapHidden={mapFolded}
+        cardSize={mapV2 ? 'large' : 'regular'}
+        cardBasisHeight={mapV2 && pageHeight > 0 ? pageHeight : undefined}
+        onLocate={mapV2 ? finder.locate : undefined}
+        locateLabel={finderCopy.render(copyRef(GYM_FINDER_COPY.map.locate))}
+        onExpand={mapV2 ? openFullMap : undefined}
+        expandLabel={finderCopy.render(copyRef(GYM_FINDER_COPY.map.expand))}
         stickyHeader={stickyHeader}
         testID="gym-finder-card-list"
       />
@@ -221,6 +262,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingTop: spacing[2],
     paddingBottom: spacing[2],
+    gap: spacing[2],
     zIndex: 1,
   },
   gutter: {

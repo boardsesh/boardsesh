@@ -59,36 +59,10 @@ import { ChromeIconButton } from '../ChromeIconButton';
 import { READABLE_CONTENT_WIDTH } from '../ReadableColumn';
 import { useTheme } from '../../providers/theme-provider';
 import { cardCorners, shadows, spacing } from '../../theme/tokens';
+import { MAP_CARD_INSET, mapCardHeight, pinnedMapBandHeight, type MapCardSize } from './map-card-size';
 import { useKeyboardOverlap } from './panel-keyboard';
 
-/** The map card's share of the page, and the floor and ceiling it is clamped to (pt). */
-const MAP_CARD_FRACTION = 0.3;
-const MAP_CARD_MIN_HEIGHT = 150;
-const MAP_CARD_MAX_HEIGHT = 240;
-/** The card's gap above and below, inside the space the list leaves for it. */
-const MAP_CARD_INSET = spacing[2];
-
-/** The map card's height for a page `pageHeight` tall: 30% of it, 150 to 240 pt. */
-export function mapCardHeight(pageHeight: number): number {
-  return Math.min(MAP_CARD_MAX_HEIGHT, Math.max(MAP_CARD_MIN_HEIGHT, Math.round(pageHeight * MAP_CARD_FRACTION)));
-}
-
-/** The room (pt) a compact pinned card leaves the rows above the keyboard. */
-export const PINNED_CARD_ROWS_ROOM = 120;
-/** The shortest band (pt) worth showing; shorter, the card folds instead. */
-export const PINNED_CARD_MIN_BAND = 88;
-
-/**
- * How much of a compact pinned card shows: what is left above the keyboard
- * once the rows have 120 pt and the card its inset, never more than the card,
- * or 0 (folded) when that is under 88 pt.
- */
-export function pinnedMapBandHeight(pageHeight: number, keyboardOverlap: number): number {
-  const usual = mapCardHeight(pageHeight);
-  const aboveKeyboard = Math.max(0, pageHeight - Math.max(0, keyboardOverlap));
-  const band = Math.min(usual, aboveKeyboard - PINNED_CARD_ROWS_ROOM - MAP_CARD_INSET * 2);
-  return band < PINNED_CARD_MIN_BAND ? 0 : band;
-}
+export { mapCardHeight, pinnedMapBandHeight, PINNED_CARD_MIN_BAND, PINNED_CARD_ROWS_ROOM } from './map-card-size';
 
 /**
  * Where to scroll so a row is fully in view, or null when it already is. The
@@ -149,6 +123,10 @@ export type MapCardListProps<Item> = {
   mapAvailable?: boolean;
   /** Fold the card away, e.g. while a search is in progress. */
   mapHidden?: boolean;
+  /** `large` for the board picker's gym map (map-card-size.ts). Default `regular`. */
+  cardSize?: MapCardSize;
+  /** The height the card's share is taken of; this list's own page by default (the picker passes its sheet's). */
+  cardBasisHeight?: number;
   /**
    * Hold the card above the rows instead of letting it scroll away with them,
    * for a screen whose map is its point. Default false.
@@ -164,6 +142,9 @@ export type MapCardListProps<Item> = {
   onLocate?: () => void;
   /** The locate button's accessibility label. */
   locateLabel?: string;
+  /** The expand button in the card's top-left corner (opens a full-screen map); none without it. */
+  onExpand?: () => void;
+  expandLabel?: string;
   /** Under the card, stuck to the top once the card has scrolled away (a capsule row). */
   stickyHeader?: ReactNode;
   /** Pinned over the page's bottom edge; at the end of the list while the keyboard is up. */
@@ -192,10 +173,14 @@ export function MapCardList<Item>({
   map,
   mapAvailable = true,
   mapHidden = false,
+  cardSize = 'regular',
+  cardBasisHeight,
   cardPinned = false,
   cardCompact = false,
   onLocate,
   locateLabel,
+  onExpand,
+  expandLabel,
   stickyHeader,
   footer,
   ref,
@@ -295,7 +280,7 @@ export function MapCardList<Item>({
   }, []);
 
   const hasMap = map !== undefined && map !== null;
-  const cardHeight = mapCardHeight(pageHeight);
+  const cardHeight = mapCardHeight(cardBasisHeight ?? pageHeight, cardSize);
   // How much of the card shows: a compact pinned card's middle band (0 when
   // none fits), all of it otherwise. The card is moved up by half what is cut,
   // so the band is its middle.
@@ -365,6 +350,15 @@ export function MapCardList<Item>({
     >
       {map}
       {cardPinned ? null : locateButton}
+      {onExpand && expandLabel ? (
+        <ChromeIconButton
+          icon="expand"
+          onPress={onExpand}
+          accessibilityLabel={expandLabel}
+          style={[styles.expand, shadows.sm, { backgroundColor: systemColors.secondaryBackground }]}
+          testID="map-card-expand"
+        />
+      ) : null}
     </View>
   ) : null;
 
@@ -475,6 +469,7 @@ const styles = StyleSheet.create({
     top: spacing[2],
     right: spacing[2],
   },
+  expand: { position: 'absolute', top: spacing[2], left: spacing[2] },
   sticky: {
     paddingBottom: spacing[1],
   },
