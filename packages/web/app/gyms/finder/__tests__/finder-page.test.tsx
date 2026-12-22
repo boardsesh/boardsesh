@@ -5,6 +5,7 @@ import React from 'react';
 import { Writable } from 'node:stream';
 import { renderToPipeableStream } from 'react-dom/server';
 import { describe, it, expect, vi, beforeEach } from 'vite-plus/test';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
 import type { GymDirectoryCard } from '@boardsesh/graphql/operations';
 import type { DirectoryQuery } from '../../directory-facets';
@@ -30,6 +31,8 @@ vi.mock('@/app/components/providers/i18n-provider', () => ({
 vi.mock('next/dynamic', async () => ({ ...(await import('next/dist/shared/lib/app-dynamic')) }));
 // The footer has its own SSR test and needs the consent provider the layout mounts.
 vi.mock('@/app/components/site-chrome/site-footer', () => ({ default: () => null }));
+// Your own gyms are read in the browser only; the session hook has no provider here.
+vi.mock('../use-own-gyms', () => ({ useOwnGyms: () => [] }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
   usePathname: () => '/gyms',
@@ -57,7 +60,9 @@ function renderHtml(element: React.ReactElement): Promise<string> {
         callback();
       },
     });
-    const { pipe } = renderToPipeableStream(element, { onAllReady: () => pipe(sink), onError: reject });
+    // The application document mounts React Query above every page.
+    const withClient = <QueryClientProvider client={new QueryClient()}>{element}</QueryClientProvider>;
+    const { pipe } = renderToPipeableStream(withClient, { onAllReady: () => pipe(sink), onError: reject });
   });
 }
 
@@ -125,6 +130,27 @@ describe('renderGymFinderPage', () => {
     for (const facet of ['/gyms/kilter', '/gyms/tension', '/gyms/moonboard']) {
       expect(html).toContain(`href="${facet}"`);
     }
+  });
+
+  it('renders the chip row on the server: Filters, the three boards as links, none picked', async () => {
+    const html = await renderHtml(await renderGymFinderPage(input()));
+
+    expect(html).toMatch(/<nav[^>]*aria-label="Board"/);
+    expect(html).toMatch(/>Filters</);
+    expect(html).toMatch(
+      /<a[^>]+aria-pressed="false"[^>]+href="\/gyms\/kilter"|<a[^>]+href="\/gyms\/kilter"[^>]+aria-pressed="false"/,
+    );
+  });
+
+  it('marks the page’s own board chip as picked, linking back to all gyms', async () => {
+    const html = await renderHtml(
+      await renderGymFinderPage(input({ facet: 'kilter', query: { ...baseQuery, boardTypes: ['kilter'] } })),
+    );
+
+    expect(html).toMatch(/<h1[^>]*>Gyms with a Kilter board<\/h1>/);
+    expect(html).toMatch(/>Filters · 1</);
+    const kilterChip = html.match(/<a[^>]*aria-pressed="true"[^>]*>/)?.[0] ?? '';
+    expect(kilterChip).toContain('href="/gyms"');
   });
 
   it('draws a newly listed gym in the panel row format, one line per board', async () => {

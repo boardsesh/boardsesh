@@ -31,10 +31,12 @@ const LONDON_VIEW: MapView = {
 function list(overrides: Partial<Parameters<typeof useFinderList>[0]> = {}) {
   return renderHook(() =>
     useFinderList({
-      snapshot: SNAPSHOT,
-      snapshotStatus: 'ready',
+      gyms: SNAPSHOT,
+      status: 'ready',
+      cachedAt: SNAPSHOT.generatedAt,
       online: true,
-      facet: 'all',
+      filter: {},
+      selectedSlug: null,
       view: LONDON_VIEW,
       origin: null,
       permission: 'undetermined',
@@ -70,10 +72,77 @@ describe('useFinderList', () => {
     expect(result.rows[0]?.distance).not.toBeNull();
   });
 
-  it('keeps a facet’s board type only, on the map and in the list', () => {
-    const result = list({ facet: 'tension' });
+  it('keeps the filter’s board type only, on the map and in the list', () => {
+    const result = list({ filter: { boardTypes: ['tension'] } });
     expect(result.pins.map((gym) => gym.slug)).toEqual(['tension-wall']);
     expect(slugs(result.rows)).toEqual(['tension-wall']);
+  });
+
+  it('keeps the open gym’s pin when the filter hides it', () => {
+    const result = list({ filter: { boardTypes: ['tension'] }, selectedSlug: 'near-wall' });
+    expect(result.pins.map((gym) => gym.slug).sort()).toEqual(['near-wall', 'tension-wall']);
+    expect(slugs(result.rows)).toEqual(['tension-wall']);
+  });
+
+  it('shows home walls only when the switch is on', () => {
+    const result = list({ filter: { showHomeWalls: true } });
+    expect(result.pins.map((gym) => gym.slug)).toContain('garage-board');
+    expect(slugs(result.rows)).toContain('garage-board');
+  });
+
+  it('counts the Filters view over every gym in view, home walls included', () => {
+    const result = list({ filter: { boardTypes: ['tension'] } });
+    expect(result.gymsInView.map((gym) => gym.slug).sort()).toEqual([
+      'far-wall',
+      'garage-board',
+      'near-wall',
+      'tension-wall',
+    ]);
+  });
+
+  it('says the filter, not the area, is why nothing shows', () => {
+    const result = list({ filter: { boardTypes: ['moonboard'] } });
+    expect(result.state.key).toBe('filteredEmpty');
+    expect(result.state.actions).toContain('clearFilters');
+  });
+
+  it('lists your own gyms for the search field', () => {
+    const mine = finderGym('my-garage', { lat: 51.5, lng: -0.1, homeWall: true, origin: 'mine' });
+    const result = list({ gyms: snapshotOf([NEAR, mine]) });
+    expect(result.yourGyms.map((gym) => gym.slug)).toEqual(['my-garage']);
+  });
+
+  describe('the searchGyms fallback', () => {
+    it('says it shows the closest of a larger total, and still lists them', () => {
+      const result = list({ status: 'fallback', cachedAt: null, fallbackTotal: 120 });
+      expect(result.state.key).toBe('truncated');
+      expect(result.state.title).toMatchObject({ params: { shown: 3, total: 120 } });
+      expect(slugs(result.rows)).toEqual(['near-wall', 'tension-wall', 'far-wall']);
+    });
+
+    it('asks you to zoom in with no count when zoomed out', () => {
+      const result = list({
+        status: 'fallback',
+        cachedAt: null,
+        fallbackZoomedOut: true,
+        view: { ...LONDON_VIEW, zoom: 3 },
+      });
+      expect(result.state.key).toBe('zoomedOut');
+      expect(result.state.title).toBeNull();
+      expect(result.state.body).not.toBeNull();
+    });
+
+    it('reads a failure as an error to retry, never as no gyms', () => {
+      const result = list({ gyms: null, status: 'error', cachedAt: null });
+      expect(result.state.key).toBe('error');
+      expect(result.state.actions).toContain('retry');
+      expect(result.rows).toEqual([]);
+    });
+
+    it('reads offline as offline, never as no gyms', () => {
+      const result = list({ gyms: null, status: 'error', cachedAt: null, online: false });
+      expect(result.state.key).toBe('offline');
+    });
   });
 
   it('asks you to zoom in instead of listing a continent', () => {

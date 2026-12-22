@@ -27,9 +27,10 @@ export type FinderActionHandlers = {
   allowLocation: () => void;
   goToNearest: () => void;
   retrySearch: () => void;
+  /** Resets the map's filter in place. */
+  clearFilters: () => void;
   /** Links, so they work without JavaScript state and open in a new tab. */
   addGymHref: string;
-  clearFiltersHref: string;
   searchAllHref: string;
 };
 
@@ -61,12 +62,6 @@ function ActionButton({
     case 'addGym':
       return (
         <Button component={LocaleLink} href={handlers.addGymHref} variant={variant} sx={sx}>
-          {label}
-        </Button>
-      );
-    case 'clearFilters':
-      return (
-        <Button component={LocaleLink} href={handlers.clearFiltersHref} variant={variant} sx={sx}>
           {label}
         </Button>
       );

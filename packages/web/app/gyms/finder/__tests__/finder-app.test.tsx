@@ -1,21 +1,49 @@
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
-import type { DecodedGymSnapshot, PlacesStatus } from '@boardsesh/gym-finder';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { DecodedGymSnapshot, OwnGym, PlacesStatus } from '@boardsesh/gym-finder';
 import { tFromCatalog } from '@/app/__test-helpers__/i18n-mock';
+import type { GymFinderRecent } from '@/app/lib/gym-finder-recents-db';
 import type { MapView } from '../finder-map';
-import { finderGym } from './finder-fixtures';
+import { finderBoard, finderGym } from './finder-fixtures';
 
 const NEAR = finderGym('near-wall', { name: 'Near Wall', lat: 51.51, lng: -0.12 });
 const FAR = finderGym('far-wall', { name: 'Far Wall', lat: 51.56, lng: -0.05 });
+const TENSION = finderGym('tension-wall', {
+  name: 'Tension Wall',
+  lat: 51.53,
+  lng: -0.1,
+  boards: [finderBoard('tension')],
+});
 const SNAPSHOT: DecodedGymSnapshot = {
   generatedAt: '2026-12-01T00:00:00.000Z',
-  gyms: [NEAR, FAR],
-  bySlug: new Map([NEAR, FAR].map((gym) => [gym.slug, gym])),
+  gyms: [NEAR, TENSION, FAR],
+  bySlug: new Map([NEAR, TENSION, FAR].map((gym) => [gym.slug, gym])),
   dropped: { rows: 0, boards: 0 },
 };
 /** The town lookup for whatever is typed: answered (`ready`) unless a test holds it. */
 const towns: { status: PlacesStatus } = { status: 'ready' };
+const MY_GARAGE: OwnGym = {
+  slug: 'my-garage',
+  name: 'My Garage',
+  latitude: 51.52,
+  longitude: -0.11,
+  address: null,
+  // Public and listed, but a one-board climber listing: the public map hides it as a home wall.
+  isPublic: true,
+  isListed: true,
+  listingState: 'CLIMBER_LISTED',
+  boardCount: 1,
+  boardTypes: ['kilter'],
+};
+const mocks = vi.hoisted(() => ({
+  ownGyms: [] as OwnGym[],
+  recents: [] as GymFinderRecent[],
+  recordSearchRecent: vi.fn(),
+  locate: vi.fn(),
+  push: vi.fn(),
+}));
 const LONDON_VIEW: MapView = {
   center: { lat: 51.51, lng: -0.12 },
   zoom: 11,
@@ -29,6 +57,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('@/app/components/site-chrome/site-footer', () => ({ default: () => null }));
+vi.mock('@/app/lib/i18n/use-locale-router', () => ({ useLocaleRouter: () => ({ push: mocks.push }) }));
 // Leaflet, the network and geolocation stay out: this is the panel's logic.
 vi.mock('../finder-map', () => ({ default: () => null }));
 vi.mock('../use-gym-snapshot', () => ({
@@ -37,6 +66,11 @@ vi.mock('../use-gym-snapshot', () => ({
 }));
 vi.mock('../use-place-search', () => ({
   usePlaceSearch: (query: string) => ({ places: [], status: query.trim() ? towns.status : 'idle' }),
+}));
+vi.mock('../use-own-gyms', () => ({ useOwnGyms: () => mocks.ownGyms }));
+vi.mock('../use-search-recents', () => ({
+  useSearchRecents: () => mocks.recents,
+  recordSearchRecent: mocks.recordSearchRecent,
 }));
 vi.mock('../use-gym-card', () => ({
   useGymCard: () => ({ detail: null, boards: null, boardsStatus: 'loading' }),
@@ -49,7 +83,7 @@ vi.mock('../use-finder-camera', () => ({
     userLocation: null,
     permission: 'undetermined',
     locateTapped: false,
-    locate: () => {},
+    locate: mocks.locate,
     allowLocation: () => {},
     showGym: () => {},
     showPlace: () => {},
@@ -68,23 +102,37 @@ vi.stubGlobal(
 const { default: FinderApp } = await import('../finder-app');
 const { ENTER_WAIT_MS } = await import('../use-enter-wait');
 
-const app = () => (
-  <FinderApp
-    facet="all"
-    locale="en-US"
-    viewerState="signed-out"
-    searchedPlace={null}
-    serverQuery=""
-    title="Climbing gyms"
-    lead={null}
-    chips={null}
-  >
-    {null}
-  </FinderApp>
+const TITLES = {
+  all: 'Climbing gyms with training boards',
+  kilter: 'Gyms with a Kilter board',
+  moonboard: 'Gyms with a MoonBoard',
+  tension: 'Gyms with a Tension board',
+};
+const LEADS = { all: 'All gyms.', kilter: 'Kilter gyms.', moonboard: 'MoonBoard gyms.', tension: 'Tension gyms.' };
+
+let queryClient = new QueryClient();
+
+const app = ({ facet = 'all' }: { facet?: 'all' | 'kilter' } = {}) => (
+  <QueryClientProvider client={queryClient}>
+    <FinderApp
+      facet={facet}
+      locale="en-US"
+      viewerState="signed-out"
+      searchedPlace={null}
+      serverQuery=""
+      initialFilter={facet === 'all' ? {} : { boardTypes: [facet] }}
+      titles={TITLES}
+      leads={LEADS}
+      chipsLabel="Board"
+      visibilityFlags={{}}
+    >
+      {null}
+    </FinderApp>
+  </QueryClientProvider>
 );
 
-function renderApp() {
-  render(app());
+function renderApp(options: { facet?: 'all' | 'kilter' } = {}) {
+  render(app(options));
   return screen.getByRole('searchbox', { name: 'Search gyms or towns' });
 }
 
@@ -94,6 +142,9 @@ function townsAnswer(status: PlacesStatus, rerender: (ui: React.ReactElement) =>
   rerender(app());
 }
 
+const heading = () => screen.getByRole('heading', { level: 1 }).textContent;
+const chip = (name: string) => screen.getByRole('button', { name });
+
 const cardFor = (name: string) => screen.queryByRole('heading', { level: 2, name });
 
 /** Search for a gym and open it with Enter, as a keyboard visitor does. */
@@ -101,6 +152,15 @@ function openWithEnter(field: HTMLElement, query: string) {
   fireEvent.change(field, { target: { value: query } });
   fireEvent.keyDown(field, { key: 'Enter' });
 }
+
+beforeEach(() => {
+  queryClient = new QueryClient();
+  mocks.ownGyms = [];
+  mocks.recents = [];
+  mocks.recordSearchRecent.mockReset();
+  mocks.locate.mockReset();
+  mocks.push.mockReset();
+});
 
 afterEach(() => {
   cleanup();
@@ -189,5 +249,118 @@ describe('FinderApp Enter before the towns arrive', () => {
     });
 
     expect(cardFor('Far Wall')).toBeNull();
+  });
+});
+
+describe('FinderApp chips and the Filters view', () => {
+  it('toggles a board chip in place, and the h1 follows the filter', () => {
+    renderApp();
+    expect(screen.getByText('Tension Wall')).toBeTruthy();
+
+    fireEvent.click(chip('Kilter'));
+
+    expect(chip('Kilter').getAttribute('aria-pressed')).toBe('true');
+    expect(heading()).toBe(TITLES.kilter);
+    expect(screen.queryByText('Tension Wall')).toBeNull();
+    expect(screen.getByText('Near Wall')).toBeTruthy();
+  });
+
+  it('starts from the page’s board and lets you turn it off', () => {
+    renderApp({ facet: 'kilter' });
+    expect(chip('Kilter').getAttribute('aria-pressed')).toBe('true');
+    expect(heading()).toBe(TITLES.kilter);
+
+    fireEvent.click(chip('Kilter'));
+
+    expect(heading()).toBe(TITLES.all);
+    expect(screen.getByText('Tension Wall')).toBeTruthy();
+  });
+
+  it('counts each board over the gyms in view and resets in place', () => {
+    renderApp({ facet: 'kilter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Filters · 1' }));
+
+    const filters = within(screen.getByRole('region', { name: 'Filters' }));
+    expect(filters.getByRole('status').textContent).toBe('2 gyms');
+    expect(filters.getByRole('checkbox', { name: /Kilter\s*2/ }).getAttribute('aria-checked')).toBe('true');
+    expect(filters.getByRole('checkbox', { name: /Tension\s*1/ }).getAttribute('aria-checked')).toBe('false');
+    expect(filters.getByText('0 home walls')).toBeTruthy();
+
+    fireEvent.click(filters.getByRole('button', { name: 'Reset' }));
+
+    expect(filters.getByRole('status').textContent).toBe('3 gyms');
+    fireEvent.click(filters.getByRole('button', { name: 'Close filters' }));
+    expect(screen.queryByRole('region', { name: 'Filters' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Filters' })).toBeTruthy();
+  });
+});
+
+describe('FinderApp with an empty search field', () => {
+  it('offers near me, your recent picks and your own gyms, in that order', () => {
+    mocks.recents = [{ kind: 'gym', slug: 'far-wall', name: 'Far Wall' }];
+    mocks.ownGyms = [MY_GARAGE];
+    const field = renderApp();
+
+    fireEvent.focus(field);
+
+    const rows = screen.getAllByRole('button').map((button) => button.textContent);
+    const order = ['Gyms near me', 'Far Wall', 'My Garage'].map((name) => rows.findIndex((row) => row?.includes(name)));
+    expect(order.every((index) => index >= 0)).toBe(true);
+    expect([...order].sort((left, right) => left - right)).toEqual(order);
+  });
+
+  it('asks for your location only when you click Gyms near me', () => {
+    const field = renderApp();
+    fireEvent.focus(field);
+    expect(mocks.locate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gyms near me' }));
+
+    expect(mocks.locate).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens a recent gym and keeps it first in Recent', () => {
+    mocks.recents = [{ kind: 'gym', slug: 'far-wall', name: 'Far Wall' }];
+    const field = renderApp();
+    fireEvent.focus(field);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Far Wall' }));
+
+    expect(cardFor('Far Wall')).not.toBeNull();
+    expect(mocks.recordSearchRecent).toHaveBeenCalledWith({ kind: 'gym', slug: 'far-wall', name: 'Far Wall' });
+  });
+
+  it('opens the page of a recent gym the map no longer shows', () => {
+    mocks.recents = [{ kind: 'gym', slug: 'gone-wall', name: 'Gone Wall' }];
+    const field = renderApp();
+    fireEvent.focus(field);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Gone Wall' }));
+
+    expect(mocks.push).toHaveBeenCalledWith('/gym/gone-wall');
+  });
+
+  it('keeps a gym opened with Enter in Recent', () => {
+    const field = renderApp();
+    openWithEnter(field, 'near');
+    expect(mocks.recordSearchRecent).toHaveBeenCalledWith({ kind: 'gym', slug: 'near-wall', name: 'Near Wall' });
+  });
+
+  it('offers Recent again on a click into the field that kept focus after Enter', () => {
+    mocks.recents = [{ kind: 'gym', slug: 'near-wall', name: 'Near Wall' }];
+    const field = renderApp();
+    openWithEnter(field, 'near');
+    expect(cardFor('Near Wall')).not.toBeNull();
+
+    fireEvent.click(field);
+
+    expect(cardFor('Near Wall')).toBeNull();
+    expect(screen.getByRole('heading', { level: 2, name: 'Recent' })).toBeTruthy();
+  });
+
+  it('shows your own home wall, which the public map hides', () => {
+    mocks.ownGyms = [MY_GARAGE];
+    renderApp();
+    expect(screen.getByText('My Garage')).toBeTruthy();
   });
 });

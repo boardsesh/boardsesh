@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  activeFinderFilterCount,
   applyFinderFilter,
   facetCounts,
   gymMatchesFilter,
@@ -169,5 +170,27 @@ describe('facetCounts', () => {
   it('tells a filtered-out view from an empty one', () => {
     const counts = facetCounts(gyms, { boardTypes: ['kilter'], layoutIds: [1], sizeIds: [14] });
     expect(counts).toMatchObject({ matched: 0, withoutFilters: 6 });
+  });
+});
+
+describe('activeFinderFilterCount', () => {
+  it('counts each board type, each setup facet in use and each switch', () => {
+    expect(activeFinderFilterCount({})).toBe(0);
+    expect(activeFinderFilterCount({ boardTypes: ['kilter', 'tension'] })).toBe(2);
+    expect(
+      activeFinderFilterCount({
+        boardTypes: ['kilter'],
+        layoutIds: [1],
+        sizeIds: [10, 28],
+        angleStates: ['fixed'],
+        multiBoardTypeOnly: true,
+        showHomeWalls: true,
+      }),
+    ).toBe(6);
+  });
+
+  it('leaves out the include switch, which widens a setup filter rather than adding one', () => {
+    expect(activeFinderFilterCount({ boardTypes: ['kilter'], layoutIds: [1], includeUnconfirmed: true })).toBe(2);
+    expect(activeFinderFilterCount({ layoutIds: [], sizeIds: [] })).toBe(0);
   });
 });

@@ -6,23 +6,35 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Typography from '@mui/material/Typography';
 import ArrowBackOutlined from '@mui/icons-material/ArrowBackOutlined';
+import { isBoardTypeVisible, type BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import {
+  FINDER_BOARD_TYPES,
+  GYM_FINDER_COPY,
+  activeFinderFilterCount,
+  copy,
   deriveGymCardModel,
   enterAction,
+  renderCopy,
   type ClusterMarker,
   type FinderGym,
+  type GymFinderFilter,
   type LatLng,
 } from '@boardsesh/gym-finder';
 import type { GymClaimViewerState } from '@boardsesh/analytics';
-import type { BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
+import { placeSuggestionLabel } from '@boardsesh/gym-filters';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
+import { useLocaleRouter } from '@/app/lib/i18n/use-locale-router';
+import type { GymFinderRecent } from '@/app/lib/gym-finder-recents-db';
 import type { Locale } from '@/app/lib/i18n/config';
 import { themeTokens } from '@/app/theme/theme-config';
 import { cardClaimHref } from '../directory-card-model';
 import { FACET_BASE_PATHS, type DirectoryFacet } from '../directory-facets';
 import { useDistanceUnits } from '../use-distance-units';
+import FinderChips, { FINDER_CHIP_FACETS } from './finder-chips';
 import { gymFinderTranslate } from './finder-copy';
+import FinderEmptyFocus from './finder-empty-focus';
+import FinderFilters from './finder-filters';
 import FinderFrame, { type FinderFrameControls } from './finder-frame';
 import { FinderMessageView, FinderRows, type FinderActionHandlers } from './finder-list';
 import FinderMap, { type FinderMapHandle, type FinderMapLabels } from './finder-map';
@@ -30,10 +42,13 @@ import FinderPlaceCard from './finder-place-card';
 import { FinderSearchField, FinderSuggestions } from './finder-search';
 import { useEnterWait } from './use-enter-wait';
 import { useFinderCamera } from './use-finder-camera';
+import { facetForFilter, useFinderFilter } from './use-finder-filter';
 import { useFinderList } from './use-finder-list';
+import { useFinderSearch } from './use-finder-search';
+import { useFinderSource } from './use-finder-source';
 import { useGymCard } from './use-gym-card';
 import { useGymSnapshot, useOnline } from './use-gym-snapshot';
-import { usePlaceSearch } from './use-place-search';
+import { recordSearchRecent, useSearchRecents } from './use-search-recents';
 
 type FinderAppProps = {
   facet: DirectoryFacet;
@@ -41,25 +56,30 @@ type FinderAppProps = {
   viewerState: GymClaimViewerState;
   /** `?lat=&lng=` on the URL: distances count from there until you share your location. */
   searchedPlace: LatLng | null;
-  /**
-   * `?q=` on the URL ("Search all listings"): the server already rendered its
-   * results as `children`. They show first, with the query in the field, until
-   * the climber edits it.
-   */
+  /** `?q=` on the URL ("Search all listings"): the server already rendered its results as `children`. */
   serverQuery: string;
-  title: string;
-  lead: React.ReactNode;
-  chips: React.ReactNode;
+  /** The filter the URL asks for (`/gyms/kilter`, `?boardType=`): the first render matches the server's. */
+  initialFilter: GymFinderFilter;
+  /** Each facet's h1 and lead. The page's own until the filter changes, then the filter's. */
+  titles: Readonly<Record<DirectoryFacet, string>>;
+  leads: Readonly<Record<DirectoryFacet, string>>;
+  /** Names the chip row for screen readers: "Board". */
+  chipsLabel: string;
+  /**
+   * Board types this visitor may see, as the server resolved them for this
+   * page: the pins, the More menu, the Filters view and the place card (where a
+   * gated board stays off) show no others.
+   */
+  visibilityFlags: BoardVisibilityFlags;
   /** The server-rendered sections (Newly listed gyms and friends), under the area list. */
   children: React.ReactNode;
-  /** The board launch flags the page rendered with. Without them a gated board stays off the card. */
-  boardVisibility?: BoardVisibilityFlags;
 };
 
 /**
- * The client half of the full-viewport gym map: the snapshot, the camera, the
- * list that follows it, search, and the place card. Everything here renders
- * after hydration; the server half (h1, chips, Newly listed) is the crawl.
+ * The client half of the full-viewport gym map: the gyms, the camera, the list
+ * that follows it, the filter, search and the place card. Everything here that
+ * depends on the visitor (location, own gyms, recents) loads after hydration;
+ * the server half (h1, chips, Newly listed) is the crawl.
  */
 export default function FinderApp({
   facet,
@@ -67,11 +87,12 @@ export default function FinderApp({
   viewerState,
   searchedPlace,
   serverQuery,
-  title,
-  lead,
-  chips,
+  initialFilter,
+  titles,
+  leads,
+  chipsLabel,
+  visibilityFlags,
   children,
-  boardVisibility,
 }: FinderAppProps) {
   const { t } = useTranslation('gyms');
   const { t: finderT } = useTranslation('gymFinder');
@@ -81,43 +102,64 @@ export default function FinderApp({
   const units = useDistanceUnits(locale);
   const frameRef = useRef<FinderFrameControls>(null);
   const mapRef = useRef<FinderMapHandle>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
   const camera = useFinderCamera({ snapshot: snapshot.snapshot, searchedPlace, mapRef, frameRef });
+  const source = useFinderSource({ snapshot, view: camera.view, online, visibilityFlags });
+  const { filter, actions: filterActions, changed: filterChanged } = useFinderFilter(initialFilter);
+  const search = useFinderSearch({ serverQuery, online });
+  const recents = useSearchRecents();
 
-  const [query, setQuery] = useState(serverQuery);
-  const showingServerResults = serverQuery.length > 0 && query === serverQuery;
-  // The snapshot search and the place lookup wait until the climber types.
-  const liveQuery = showingServerResults ? '' : query;
-  const [placeAttempt, setPlaceAttempt] = useState(0);
-  const [postcodeHint, setPostcodeHint] = useState(false);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [hoveredSlug, setHoveredSlug] = useState<string | null>(null);
   const [spot, setSpot] = useState<FinderGym[] | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [searchedOrigin, setSearchedOrigin] = useState<LatLng | null>(searchedPlace);
-  const { places, status: placesStatus } = usePlaceSearch(liveQuery, online, placeAttempt);
   const backendOrigin = useMemo(() => getPublicBackendHttpUrl(), []);
+  const isVisibleType = useCallback(
+    (boardType: string) => isBoardTypeVisible(boardType, visibilityFlags),
+    [visibilityFlags],
+  );
+  const moreTypes = useMemo(
+    () =>
+      FINDER_BOARD_TYPES.filter(
+        (boardType) => !FINDER_CHIP_FACETS.some((chip) => chip === boardType) && isVisibleType(boardType),
+      ),
+    [isVisibleType],
+  );
 
   const list = useFinderList({
-    snapshot: snapshot.snapshot,
-    snapshotStatus: snapshot.status,
+    gyms: source.gyms,
+    status: source.status,
+    cachedAt: source.cachedAt,
+    fallbackTotal: source.fallbackTotal,
+    fallbackZoomedOut: source.fallbackZoomedOut,
     online,
-    facet,
+    filter,
+    selectedSlug,
     view: camera.view,
     origin: camera.userLocation ?? searchedOrigin,
     permission: camera.permission,
-    query: liveQuery,
-    places,
-    placesStatus,
+    query: search.liveQuery,
+    places: search.places,
+    placesStatus: search.placesStatus,
     units,
     locale,
     backendOrigin,
   });
 
-  const selectedGym = selectedSlug ? (snapshot.snapshot?.bySlug.get(selectedSlug) ?? null) : null;
-  const card = useGymCard(selectedGym ? selectedGym.slug : null, online, boardVisibility);
+  const selectedGym = selectedSlug ? (source.gyms?.bySlug.get(selectedSlug) ?? null) : null;
+  const card = useGymCard(selectedGym ? selectedGym.slug : null, online, visibilityFlags);
+  const { changeQuery, setFocused } = search;
+
+  const router = useLocaleRouter();
+  // A pick ends the search but leaves the caret where it was: Enter keeps the
+  // field, a click has already moved focus to the row.
+  const closeSearch = useCallback(() => setFocused(false), [setFocused]);
 
   const openGym = useCallback(
     (gym: FinderGym, { move }: { move: boolean }) => {
       setSelectedSlug(gym.slug);
+      setFiltersOpen(false);
       frameRef.current?.expand();
       // Raise only: a row tapped at full keeps the sheet at full.
       frameRef.current?.raiseToHalf();
@@ -133,63 +175,89 @@ export default function FinderApp({
 
   const openSlug = useCallback(
     (slug: string) => {
-      const gym = snapshot.snapshot?.bySlug.get(slug);
+      const gym = source.gyms?.bySlug.get(slug);
       if (gym) {
         openGym(gym, { move: true });
       }
     },
-    [openGym, snapshot.snapshot],
+    [openGym, source.gyms],
   );
 
-  const changeQuery = useCallback((next: string) => {
-    setQuery(next);
-    setPostcodeHint(false);
-  }, []);
+  /** A gym picked from search: kept in Recent, and the card opens. */
+  const pickGym = useCallback(
+    (gym: FinderGym) => {
+      void recordSearchRecent({ kind: 'gym', slug: gym.slug, name: gym.name });
+      changeQuery('');
+      closeSearch();
+      openGym(gym, { move: true });
+    },
+    [changeQuery, closeSearch, openGym],
+  );
 
-  // A new search closes the open card. The card outranks the suggestions, so
-  // they would stay hidden and Enter would open one the visitor cannot see.
-  // Focus covers a click or tab into the field; typing covers a field that
-  // kept focus while Enter opened a card.
+  const goToPlace = useCallback(
+    (label: string, target: LatLng) => {
+      void recordSearchRecent({ kind: 'place', label, lat: target.lat, lng: target.lng });
+      setSearchedOrigin(target);
+      setSelectedSlug(null);
+      setSpot(null);
+      changeQuery('');
+      closeSearch();
+      camera.showPlace(target);
+    },
+    [camera, changeQuery, closeSearch],
+  );
+  const pickPlace = useCallback(
+    (place: PlaceSuggestion) => goToPlace(placeSuggestionLabel(place), { lat: place.latitude, lng: place.longitude }),
+    [goToPlace],
+  );
+
+  const pickRecent = (recent: GymFinderRecent) => {
+    if (recent.kind === 'place') {
+      goToPlace(recent.label, { lat: recent.lat, lng: recent.lng });
+      return;
+    }
+    const gym = source.gyms?.bySlug.get(recent.slug);
+    if (gym) {
+      pickGym(gym);
+    } else {
+      // Not on the map now (unlisted since, or the fallback's 50 do not reach it): its page says why.
+      router.push(`/gym/${encodeURIComponent(recent.slug)}`);
+    }
+  };
+
+  // A new search closes the open card and the Filters view: they outrank the
+  // suggestions, so Enter would open a row the visitor cannot see.
   const startSearch = useCallback(() => {
     setSelectedSlug(null);
+    setFiltersOpen(false);
+    setFocused(true);
     frameRef.current?.focusSearch();
-  }, []);
+  }, [setFocused]);
   const typeQuery = useCallback(
     (next: string) => {
       changeQuery(next);
       if (next.trim()) {
         setSelectedSlug(null);
+        setFiltersOpen(false);
       }
     },
     [changeQuery],
   );
 
-  const pickPlace = useCallback(
-    (place: PlaceSuggestion) => {
-      const target = { lat: place.latitude, lng: place.longitude };
-      setSearchedOrigin(target);
-      setSelectedSlug(null);
-      setSpot(null);
-      changeQuery('');
-      camera.showPlace(target);
-    },
-    [camera, changeQuery],
-  );
-
+  // Enter during the town lookup waits for it (6b's `useEnterWait`), then opens row 1.
   const onEnter = useEnterWait({
-    query: liveQuery,
-    placesStatus,
+    query: search.liveQuery,
+    placesStatus: search.placesStatus,
     run: (status) => {
-      const action = enterAction(list.suggestions, liveQuery, { placesStatus: status, online });
+      const action = enterAction(list.suggestions, search.liveQuery, { placesStatus: status, online });
       if (action.kind === 'open') {
         if (action.suggestion.kind === 'gym') {
-          changeQuery('');
-          openGym(action.suggestion.gym, { move: true });
+          pickGym(action.suggestion.gym);
         } else {
           pickPlace(action.suggestion.place);
         }
       } else if (action.kind === 'postcode') {
-        setPostcodeHint(true);
+        search.showPostcodeHint();
       }
       return action;
     },
@@ -208,14 +276,24 @@ export default function FinderApp({
     [camera],
   );
 
+  const openFilters = () => {
+    setSelectedSlug(null);
+    setSpot(null);
+    closeSearch();
+    setFiltersOpen((open) => !open);
+    frameRef.current?.expand();
+    frameRef.current?.raiseToHalf();
+    frameRef.current?.scrollBodyTop();
+  };
+
   const handlers: FinderActionHandlers = {
-    retry: snapshot.retry,
+    retry: source.retry,
     allowLocation: camera.allowLocation,
     goToNearest: () => (list.nearest ? openGym(list.nearest, { move: true }) : undefined),
-    retrySearch: () => setPlaceAttempt((count) => count + 1),
+    retrySearch: search.retryPlaces,
+    clearFilters: filterActions.reset,
     addGymHref: '/gyms/new',
-    clearFiltersHref: FACET_BASE_PATHS.all,
-    searchAllHref: `${FACET_BASE_PATHS.all}?q=${encodeURIComponent(query.trim())}`,
+    searchAllHref: `${FACET_BASE_PATHS.all}?q=${encodeURIComponent(search.query.trim())}`,
   };
 
   const mapLabels: FinderMapLabels = useMemo(
@@ -229,11 +307,20 @@ export default function FinderApp({
     [t],
   );
 
+  /** These rows keep focus in the field on press; letting go after drops a phone's keyboard. */
+  const afterEmptyFocus = (action: () => void) => () => {
+    searchRef.current?.blur();
+    action();
+  };
+
   const { state } = list;
-  const searching = liveQuery.trim().length > 0;
-  // A card, search rows or a spot's gyms take the panel over from the server sections.
-  const coversServerSections = Boolean(selectedGym || searching || spot);
+  const { searching, emptyFocus, showingServerResults } = search;
+  // A card, the filters, search rows or a spot's gyms take the panel over from the server sections.
+  const coversServerSections = Boolean(selectedGym || filtersOpen || searching || emptyFocus || spot);
   const showPrompt = state.prompt && (state.prompt.key === 'locationAsk' || camera.locateTapped);
+  // The h1 says what the map shows: the page's own until the climber changes the filter.
+  const shownFacet = filterChanged ? facetForFilter(filter) : facet;
+  const activeFilters = activeFinderFilterCount(filter);
   let body: React.ReactNode;
   if (selectedGym) {
     body = (
@@ -251,8 +338,20 @@ export default function FinderApp({
         onClose={() => setSelectedSlug(null)}
       />
     );
+  } else if (filtersOpen) {
+    body = (
+      <FinderFilters
+        filter={filter}
+        actions={filterActions}
+        gymsInView={list.gymsInView}
+        isVisibleType={isVisibleType}
+        translate={translate}
+        closeLabel={t('finder.closeFilters')}
+        onClose={() => setFiltersOpen(false)}
+      />
+    );
   } else if (searching) {
-    if (postcodeHint) {
+    if (search.postcodeHint) {
       body = (
         <Typography variant="body2" color="text.secondary" role="status" sx={{ py: 1.5 }}>
           {finderT('search.postcodeOnWeb')}
@@ -264,16 +363,24 @@ export default function FinderApp({
           suggestions={list.suggestions}
           rowFor={list.rowFor}
           translate={translate}
-          onGym={(gym) => {
-            changeQuery('');
-            openGym(gym, { move: true });
-          }}
+          onGym={pickGym}
           onPlace={pickPlace}
         />
       );
     } else {
       body = <FinderMessageView message={state} handlers={handlers} translate={translate} />;
     }
+  } else if (emptyFocus) {
+    body = (
+      <FinderEmptyFocus
+        recents={recents}
+        yourGyms={list.yourGyms}
+        translate={translate}
+        onNearMe={afterEmptyFocus(camera.locate)}
+        onRecent={(recent) => afterEmptyFocus(() => pickRecent(recent))()}
+        onGym={(gym) => afterEmptyFocus(() => pickGym(gym))()}
+      />
+    );
   } else if (spot) {
     body = (
       <Box>
@@ -316,17 +423,42 @@ export default function FinderApp({
   return (
     <FinderFrame
       controlsRef={frameRef}
-      title={title}
-      lead={coversServerSections || showingServerResults ? null : lead}
-      chips={chips}
+      title={titles[shownFacet]}
+      lead={
+        coversServerSections || showingServerResults ? null : (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            {leads[shownFacet]}
+          </Typography>
+        )
+      }
+      chips={
+        <FinderChips
+          label={chipsLabel}
+          boardTypes={filter.boardTypes ?? []}
+          moreTypes={moreTypes}
+          filtersLabel={renderCopy(
+            activeFilters > 0
+              ? copy(GYM_FINDER_COPY.filters.titleWithCount, { count: activeFilters })
+              : copy(GYM_FINDER_COPY.filters.title),
+            translate,
+          )}
+          activeFilterCount={activeFilters}
+          filtersOpen={filtersOpen}
+          moreLabel={finderT('filters.more')}
+          onOpenFilters={openFilters}
+          onToggleBoardType={filterActions.toggleBoardType}
+        />
+      }
       search={
         <FinderSearchField
-          value={query}
+          value={search.query}
           placeholder={finderT('search.placeholder')}
           clearLabel={t('finder.clearSearch')}
           onChange={typeQuery}
           onFocus={startSearch}
+          onBlur={(stayedInPanel) => (stayedInPanel ? undefined : setFocused(false))}
           onEnter={onEnter}
+          inputRef={searchRef}
         />
       }
       map={

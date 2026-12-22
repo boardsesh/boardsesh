@@ -35,6 +35,22 @@ export function hasActiveFinderFilter(filter: GymFinderFilter): boolean {
   );
 }
 
+/**
+ * Filters in force, for the Filters chip's badge ("Filters · 2"): each board
+ * type, then one per setup facet in use, then each switch. "Include gyms that
+ * haven't confirmed" widens a setup filter rather than adding one, so it is
+ * not counted.
+ */
+export function activeFinderFilterCount(filter: GymFinderFilter): number {
+  const setupFacets = [filter.layoutIds, filter.sizeIds, filter.angleStates].filter((ids) => (ids?.length ?? 0) > 0);
+  return (
+    (filter.boardTypes?.length ?? 0) +
+    setupFacets.length +
+    (filter.multiBoardTypeOnly ? 1 : 0) +
+    (filter.showHomeWalls ? 1 : 0)
+  );
+}
+
 /** The gym-filters board-type rule, which also drops the angle states when the type changes. */
 export function setFinderBoardTypes(filter: GymFinderFilter, boardTypes: BoardName[]): GymFinderFilter {
   const before = new Set(filter.boardTypes ?? []);

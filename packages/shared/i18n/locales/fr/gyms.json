@@ -221,6 +221,7 @@
     },
     "back": "Retour à la liste",
     "closeCard": "Fermer",
+    "closeFilters": "Fermer les filtres",
     "clearSearch": "Effacer la recherche"
   }
 }

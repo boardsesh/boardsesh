@@ -6,7 +6,7 @@ import Typography from '@mui/material/Typography';
 import type { GymClaimViewerState } from '@boardsesh/analytics';
 import type { BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import type { GymDirectoryCard } from '@boardsesh/graphql/operations';
-import { deriveGymRowModel, isHiddenHomeWall, type GymModelContext } from '@boardsesh/gym-finder';
+import { deriveGymRowModel, isHiddenHomeWall, type GymFinderFilter, type GymModelContext } from '@boardsesh/gym-finder';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import type { Locale } from '@/app/lib/i18n/config';
@@ -19,7 +19,6 @@ import { DIRECTORY_FACETS, FACET_BASE_PATHS, type DirectoryFacet, type Directory
 import GymDirectoryClaimLink from '../gym-directory-claim-link';
 import GymDirectoryPagination from '../gym-directory-pagination';
 import FinderAppLoader from './finder-app-loader';
-import FinderChips from './finder-chips';
 import { gymFinderTranslate } from './finder-copy';
 import FinderRowView from './finder-row';
 import { rowViewProps } from './finder-render';
@@ -36,11 +35,31 @@ export type GymFinderPageInput = {
   storeButtonLabels: StoreButtonLabels;
   claimSearchHref: string;
   viewerState: GymClaimViewerState;
-  /** The board launch flags this render resolved; the place card hides what they hide. */
+  /** The board launch flags this render resolved: the finder's menus, filters and place card show no others. */
   visibilityFlags: BoardVisibilityFlags;
 };
 
+/**
+ * The map's first filter, from the URL the server rendered: the facet's board,
+ * or `?boardType=`, with the setup filters a one-board link carries. Degrees
+ * (`?angle=`) are the directory's; the map has no degree filter.
+ */
+export function initialFinderFilter(query: DirectoryQuery): GymFinderFilter {
+  const oneBoard = query.boardTypes.length === 1;
+  return {
+    boardTypes: query.boardTypes.length > 0 ? [...query.boardTypes] : undefined,
+    layoutIds: oneBoard && query.layoutIds?.length ? [...query.layoutIds] : undefined,
+    sizeIds: oneBoard && query.sizeIds?.length ? [...query.sizeIds] : undefined,
+    multiBoardTypeOnly: query.multiBoardTypeOnly || undefined,
+  };
+}
+
 const sectionHeadingSx = { fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1 } as const;
+
+/** One text per facet: the h1 and lead follow the map's filter once the climber changes it. */
+function facetTexts(text: (facet: DirectoryFacet) => string): Record<DirectoryFacet, string> {
+  return { all: text('all'), kilter: text('kilter'), moonboard: text('moonboard'), tension: text('tension') };
+}
 
 /**
  * `/gyms` and its facet routes behind `gym-finder-v2-web`: the full-viewport
@@ -86,14 +105,11 @@ export async function renderGymFinderPage({
           query.latitude !== null && query.longitude !== null ? { lat: query.latitude, lng: query.longitude } : null
         }
         serverQuery={query.query}
-        boardVisibility={visibilityFlags}
-        title={facetHeading(t, facet)}
-        lead={
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-            {facetLead(t, facet, facetCounts, formatNumber)}
-          </Typography>
-        }
-        chips={<FinderChips facet={facet} label={t('finder.chipsLabel')} />}
+        initialFilter={initialFinderFilter(query)}
+        titles={facetTexts((candidate) => facetHeading(t, candidate))}
+        leads={facetTexts((candidate) => facetLead(t, candidate, facetCounts, formatNumber))}
+        chipsLabel={t('finder.chipsLabel')}
+        visibilityFlags={visibilityFlags}
       >
         <Box component="section" aria-labelledby="gym-finder-newly-listed" sx={{ mt: 3 }}>
           <Typography id="gym-finder-newly-listed" component="h2" variant="subtitle1" sx={sectionHeadingSx}>

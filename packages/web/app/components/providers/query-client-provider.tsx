@@ -8,6 +8,7 @@ import { revokeWebPrivacySnapshots } from '@/app/lib/privacy-client';
 import { CNC_CONFIGURATOR_DRAFT_KEY } from '@/app/build-plans/configurator/draft-key';
 import { createIdbPersister, PERSIST_MAX_AGE_MS } from '@/app/lib/react-query-idb-persister';
 import { removePreference } from '@/app/lib/user-preferences-db';
+import { GYM_FINDER_RECENTS_KEY } from '@/app/lib/gym-finder-recents-db';
 import { browserSessionGuard, shouldRetryQuery } from '@/app/lib/auth/session-guard';
 
 type QueryClientProviderProps = {
@@ -94,8 +95,14 @@ function clearViewerState(queryClient: QueryClient, persister: IdbPersister): Pr
   // IndexedDB outside the React Query cache, but it is exactly the same kind
   // of per-user state: it must not survive into the next signed-out visitor
   // or the next account on this browser. `removePreference` swallows its own
-  // errors.
-  return Promise.all([memory, persisted, removePreference(CNC_CONFIGURATOR_DRAFT_KEY)]);
+  // errors. The gym finder's recent searches are the same: a town or a gym name
+  // (your own home wall's, say) the next person on this browser must not see.
+  return Promise.all([
+    memory,
+    persisted,
+    removePreference(CNC_CONFIGURATOR_DRAFT_KEY),
+    removePreference(GYM_FINDER_RECENTS_KEY),
+  ]);
 }
 
 type SessionCacheBusterProps = {
