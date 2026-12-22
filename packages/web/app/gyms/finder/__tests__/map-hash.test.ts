@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vite-plus/test';
-import { formatMapHash, parseMapHash, wrapLongitude } from '../map-hash';
+import { formatMapHash, parseMapHash } from '../map-hash';
 
 describe('map hash', () => {
   it('writes zoom and a 2 dp centre, nothing finer', () => {
@@ -28,9 +28,9 @@ describe('map hash', () => {
     expect(parseMapHash('#map=-3/0/0')?.zoom).toBe(1);
   });
 
-  it('wraps a longitude panned round the world', () => {
-    expect(wrapLongitude(190)).toBe(-170);
-    expect(wrapLongitude(-190)).toBe(170);
-    expect(wrapLongitude(12.5)).toBe(12.5);
+  it('writes a longitude panned round the world back inside −180…180', () => {
+    expect(formatMapHash({ zoom: 5, lat: 10, lng: 190 })).toBe('#map=5/10/-170');
+    expect(formatMapHash({ zoom: 5, lat: 10, lng: -190.004 })).toBe('#map=5/10/170');
+    expect(parseMapHash(formatMapHash({ zoom: 5, lat: 10, lng: 540 }))).toEqual({ zoom: 5, lat: 10, lng: -180 });
   });
 });

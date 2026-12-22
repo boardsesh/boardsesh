@@ -34,17 +34,22 @@ export function parseMapHash(hash: string): MapView | null {
   return { zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom))), lat, lng };
 }
 
-/** `#map=11/51.51/-0.13`, keeping any other hash entries. */
+/** The longitude wrapped into −180…180, as Leaflet reports it after panning round the world. */
+function wrapLongitude(lng: number): number {
+  return ((((lng + 180) % 360) + 360) % 360) - 180;
+}
+
+/**
+ * `#map=11/51.51/-0.13`, keeping any other hash entries. The longitude is
+ * wrapped first: after a pan round the world Leaflet reports 190, which
+ * `parseMapHash` would refuse.
+ */
 export function formatMapHash(view: MapView, currentHash = ''): string {
-  const entry = `map=${Math.round(view.zoom)}/${round(view.lat, MAP_HASH_DECIMALS)}/${round(view.lng, MAP_HASH_DECIMALS)}`;
+  const lng = round(wrapLongitude(view.lng), MAP_HASH_DECIMALS);
+  const entry = `map=${Math.round(view.zoom)}/${round(view.lat, MAP_HASH_DECIMALS)}/${lng}`;
   const others = currentHash
     .replace(/^#/, '')
     .split('&')
     .filter((part) => part && !part.startsWith('map='));
   return `#${[entry, ...others].join('&')}`;
-}
-
-/** The longitude wrapped into −180…180, as Leaflet reports it after panning round the world. */
-export function wrapLongitude(lng: number): number {
-  return ((((lng + 180) % 360) + 360) % 360) - 180;
 }
