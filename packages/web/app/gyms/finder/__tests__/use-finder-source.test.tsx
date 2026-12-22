@@ -36,14 +36,14 @@ const LONDON: MapView = {
   bounds: { north: 51.7, south: 51.3, east: 0.2, west: -0.5 },
 };
 
-const row = (slug: string, latitude = 51.51): GymDirectoryCard =>
+const row = (slug: string, latitude = 51.51, longitude = -0.12): GymDirectoryCard =>
   ({
     uuid: slug,
     slug,
     name: slug,
     address: 'London',
     latitude,
-    longitude: -0.12,
+    longitude,
     isClaimed: false,
     listingState: 'RUN_BY_GYM',
     boardCount: 1,
@@ -220,5 +220,71 @@ describe('useFinderSource', () => {
     const { result } = renderPanel({ ...LONDON, zoom: 3 }, false);
     expect(result.current.key).toBe('offline');
     expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  describe('a read cut at 50', () => {
+    /** Zoom 14 on the read's centre: every corner within 900 m. */
+    const CITY: MapView = {
+      center: { lat: 51.507, lng: -0.128 },
+      zoom: 14,
+      bounds: { north: 51.512, south: 51.502, east: -0.118, west: -0.138 },
+    };
+    /** The same view 5 km east: inside the 50 km circle, past a dense read's 2 km. */
+    const EAST: MapView = {
+      center: { lat: 51.507, lng: -0.056 },
+      zoom: 14,
+      bounds: { north: 51.512, south: 51.502, east: -0.046, west: -0.066 },
+    };
+    /** 49 gyms at the centre and the farthest 2 km north: the read reaches 2 km. */
+    const dense = (count: number) => [
+      ...Array.from({ length: count - 1 }, (_, index) => row(`city-${index}`, 51.507, -0.128)),
+      row('city-north', 51.525, -0.128),
+    ];
+
+    it('counts a view inside its farthest row as complete', async () => {
+      mocks.request.mockResolvedValue({ searchGyms: { gyms: dense(50), totalCount: 120, hasMore: true } });
+      const { result } = renderPanel(CITY);
+
+      await waitFor(() => expect(result.current.key).toBe('area'));
+      expect(result.current.title).toMatchObject({ params: { count: 49 } });
+    });
+
+    it('reads again after a pan past its farthest row, and never says no gyms meanwhile', async () => {
+      let answerEast: (value: unknown) => void = () => {};
+      mocks.request
+        .mockResolvedValueOnce({ searchGyms: { gyms: dense(50), totalCount: 120, hasMore: true } })
+        .mockReturnValueOnce(
+          new Promise((resolve) => {
+            answerEast = resolve;
+          }),
+        );
+      const { result, rerender } = renderPanel(CITY);
+      await waitFor(() => expect(result.current.key).toBe('area'));
+
+      rerender({ current: EAST });
+
+      await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2));
+      expect(mocks.request.mock.calls[1]?.[0]).toMatchObject({
+        variables: { input: { latitude: 51.507, longitude: -0.056 } },
+      });
+      // The last read stopped 2 km out: it cannot say this view is empty.
+      expect(result.current.key).toBe('zoomedOut');
+      expect(result.current.title).toBeNull();
+
+      answerEast({ searchGyms: { gyms: [row('east-wall', 51.507, -0.056)], totalCount: 1, hasMore: false } });
+      await waitFor(() => expect(result.current.key).toBe('area'));
+      expect(result.current.title).toMatchObject({ params: { count: 1 } });
+    });
+
+    it('lets a complete read say a 5 km pan found nothing, without reading again', async () => {
+      mocks.request.mockResolvedValue({ searchGyms: { gyms: dense(30), totalCount: 30, hasMore: false } });
+      const { result, rerender } = renderPanel(CITY);
+      await waitFor(() => expect(result.current.key).toBe('area'));
+
+      rerender({ current: EAST });
+
+      await waitFor(() => expect(result.current.key).toBe('emptyArea'));
+      expect(mocks.request).toHaveBeenCalledTimes(1);
+    });
   });
 });

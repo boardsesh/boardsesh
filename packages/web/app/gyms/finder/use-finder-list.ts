@@ -79,6 +79,8 @@ const VIEW_COUNT_KEYS: ReadonlySet<FinderState['key']> = new Set([
   'filteredEmpty',
   'zoomedOut',
 ]);
+/** Bodies that say the view has no gyms (or none that match). */
+const ABSENCE_KEYS: ReadonlySet<FinderState['key']> = new Set(['emptyArea', 'filteredEmpty']);
 
 /**
  * The finder's list, from its gyms, the filter and the settled view: which
@@ -151,16 +153,22 @@ export function useFinderList(input: FinderListInput): FinderList {
     });
     // The fallback reads 50 gyms within 50 km of a centre. A view reaching past
     // that circle has no count worth saying ("0 gyms here" over a city the read
-    // never covered), so every list body becomes "zoom in", with no count.
-    if (input.fallbackZoomedOut && VIEW_COUNT_KEYS.has(resolved.key)) {
-      const zoomIn: FinderState = {
+    // never covered), so every list body becomes "zoom in", with no count. A
+    // read cut at 50 before the view's edge (`fallbackTotal` set) lists what it
+    // has as "Showing the N closest of M", but never says nothing is here.
+    const zoomIn =
+      (input.fallbackZoomedOut && VIEW_COUNT_KEYS.has(resolved.key)) ||
+      (input.fallbackTotal !== undefined && ABSENCE_KEYS.has(resolved.key));
+    if (zoomIn) {
+      const zoomInState: FinderState = {
         ...resolved,
         key: 'zoomedOut',
         title: null,
         body: copy(GYM_FINDER_COPY.state.zoomedOutBody),
-        actions: [],
+        // Clearing filters still helps; adding a gym where the read never looked does not.
+        actions: resolved.actions.filter((action) => action === 'clearFilters'),
       };
-      return zoomIn;
+      return zoomInState;
     }
     return resolved;
   }, [
