@@ -6,8 +6,13 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-22
 
+### New
+
+- Gym staff can add their gym's logo from the app. It shows on the gym page. ([#8987](https://github.com/boardsesh/boardsesh/pull/8987))
+
 ### Fixed
 
+- Gym listings stay up to date when Kilter removes a board. Changes your gym made in Boardsesh are preserved. ([#9000](https://github.com/boardsesh/boardsesh/pull/9000))
 - Kilter portal previews show the smallest board and hold sets you need. Boardsesh links keep the setup you shared. ([#8998](https://github.com/boardsesh/boardsesh/pull/8998))
 - Find new Kilter and Quantum climbs again. Your logged sends keep their original holds. ([#8984](https://github.com/boardsesh/boardsesh/pull/8984))
 - Share a climb and your crew sees the angle, grade and board setup you picked. ([#8986](https://github.com/boardsesh/boardsesh/pull/8986))

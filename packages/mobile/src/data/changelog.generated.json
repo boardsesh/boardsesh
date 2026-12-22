@@ -1,6 +1,20 @@
 {
-  "generatedAt": "2026-12-22T03:51:46.687Z",
+  "generatedAt": "2026-12-22T23:11:34.431Z",
   "entries": [
+    {
+      "prNumber": 8987,
+      "category": "new",
+      "title": "Gym staff can add their gym's logo from the app. It shows on the gym page.",
+      "mergedAt": "2026-12-22T23:00:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8987"
+    },
+    {
+      "prNumber": 9000,
+      "category": "fixed",
+      "title": "Gym listings stay up to date when Kilter removes a board. Changes your gym made in Boardsesh are preserved.",
+      "mergedAt": "2026-12-22T05:41:35Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9000"
+    },
     {
       "prNumber": 8998,
       "category": "fixed",
