@@ -30,7 +30,7 @@ import {
   type FallbackRead,
 } from '../../lib/gym-map/fallback-reach';
 import { fallbackWithOwnGyms, finderGymsFromSearch } from '../../lib/gym-map/fallback-gyms';
-import { gymMapStartBoardTypes, gymMapStartCamera, type GymMapStartParams } from '../../lib/gym-map/gym-map-start';
+import { gymMapStartBoardTypes, gymMapStartCamera, type GymMapStartRoute } from '../../lib/gym-map/gym-map-start';
 import { gymsForList, mapMarkers, markersCoarsened } from '../../lib/gym-map/map-viewport';
 import { slugFromMarkerId } from '../../lib/gym-map/map-pins';
 import { prefetchGymCard } from '../../lib/gym-map/use-gym-place-card';
@@ -92,7 +92,7 @@ function cachedAtOf(updatedAt: number, generatedAt: string): string {
 export function useGymMapScreen() {
   // `boardType`: opened from a board row's "Search gyms", that type starts
   // picked. The picker card's Expand also hands over its view (gym-map-start.ts).
-  const route = useLocalSearchParams<GymFinderRoute & GymMapStartParams>();
+  const route = useLocalSearchParams<GymFinderRoute & GymMapStartRoute>();
   const [start] = useState(() => gymMapStartCamera(route, NEAR_ZOOM));
   const picks = useGymFinderPicks(route);
   const copy = useGymFinderCopy();

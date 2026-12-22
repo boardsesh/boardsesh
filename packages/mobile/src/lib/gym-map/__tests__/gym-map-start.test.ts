@@ -55,4 +55,19 @@ describe('gymMapStartBoardTypes', () => {
     expect(gymMapStartBoardTypes('tension,kilter,spray,tension')).toEqual(['tension', 'kilter']);
     expect(gymMapStartBoardTypes(undefined)).toEqual([]);
   });
+
+  it('reads a repeated param (?boardType=kilter&boardType=tension) without throwing', () => {
+    expect(gymMapStartBoardTypes(['kilter', 'tension'])).toEqual(['kilter', 'tension']);
+    expect(gymMapStartBoardTypes(['kilter,moonboard', 'nope', 'kilter'])).toEqual(['kilter', 'moonboard']);
+    expect(gymMapStartBoardTypes([])).toEqual([]);
+  });
+
+  it('opens nowhere in particular on a repeated centre or zoom', () => {
+    expect(gymMapStartCamera({ lat: ['51.5', '53.4'], lng: '-0.12' }, 12)).toBeNull();
+    expect(gymMapStartCamera({ lat: '51.5', lng: '-0.12', zoom: ['9', '14'] }, 12)).toEqual({
+      latitude: 51.5,
+      longitude: -0.12,
+      zoom: 12,
+    });
+  });
 });

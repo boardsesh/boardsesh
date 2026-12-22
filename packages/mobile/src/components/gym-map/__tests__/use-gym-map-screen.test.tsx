@@ -180,6 +180,13 @@ describe('useGymMapScreen opening (QA on #8991)', () => {
     expect(result.current.camera.viewport.center.lat).toBeCloseTo(53.3811, 3);
   });
 
+  it('reads a repeated boardType from a link instead of crashing', () => {
+    env.route = { boardType: ['kilter', 'tension'] };
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(result.current.filter.boardTypes).toEqual(['kilter', 'tension']);
+  });
+
   it('holds the map until the last-known read answers', () => {
     env.coords = null;
     env.lastKnown = { origin: null, settled: false };

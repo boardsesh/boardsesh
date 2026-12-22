@@ -33,7 +33,7 @@ export const env = {
   fallbackCoords: [] as ({ latitude: number; longitude: number } | null)[],
   lastKnown: { origin: null as { lat: number; lng: number } | null, settled: true },
   places: { canSearch: false, lookup: null as { status: 'error' } | null },
-  route: {} as Record<string, string>,
+  route: {} as Record<string, string | string[]>,
 };
 
 vi.mock('react-native', () => ({ useWindowDimensions: () => WINDOW, Platform: { OS: 'ios' } }));
