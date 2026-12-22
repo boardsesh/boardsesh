@@ -28,7 +28,12 @@ const env = vi.hoisted(() => ({
     updatedAt: 0,
     retry: () => undefined,
   },
-  fallback: { data: undefined as { gyms: GymFinderGym[]; totalCount: number } | undefined, isError: false },
+  fallback: { data: undefined, isError: false } as {
+    data: { gyms: GymFinderGym[]; totalCount: number } | undefined;
+    isError: boolean;
+    /** The answer on screen is a pan's previous read while the next one loads. */
+    placeholder?: boolean;
+  },
   fallbackCoords: [] as ({ latitude: number; longitude: number } | null)[],
   lastKnown: { origin: null as { lat: number; lng: number } | null, settled: true },
 }));
@@ -55,9 +60,15 @@ vi.mock('../../../lib/connectivity/use-connectivity', () => ({
   useConnectivityField: () => env.offline,
 }));
 vi.mock('../../../lib/graphql/hooks/gym-finder', () => ({
+  GYM_FINDER_RADIUS_KM: 50,
   useGymFinderGyms: (coords: { latitude: number; longitude: number } | null) => {
     env.fallbackCoords.push(coords);
-    return { data: coords ? env.fallback.data : undefined, isError: env.fallback.isError, refetch: vi.fn() };
+    return {
+      data: coords ? env.fallback.data : undefined,
+      isError: env.fallback.isError,
+      isPlaceholderData: env.fallback.placeholder === true,
+      refetch: vi.fn(),
+    };
   },
 }));
 vi.mock('../../../lib/gym-map/use-gym-place-card', () => ({ prefetchGymCard: vi.fn() }));
@@ -117,6 +128,15 @@ function readySnapshot(gyms: FinderGym[]): DecodedGymSnapshot {
   };
 }
 
+/** A settled view `halfLat`/`halfLng` degrees either side of its centre. */
+function viewAt(lat: number, lng: number, zoom: number, halfLat: number, halfLng: number) {
+  return {
+    center: { lat, lng },
+    zoom,
+    bounds: { north: lat + halfLat, south: lat - halfLat, east: lng + halfLng, west: lng - halfLng },
+  };
+}
+
 beforeEach(() => {
   env.offline = false;
   env.coords = LONDON;
@@ -156,6 +176,62 @@ describe('useGymMapScreen without the snapshot', () => {
     expect(env.fallbackCoords.at(-1)).toEqual(LONDON);
     settleAt(LONDON.latitude + 0.5, LONDON.longitude);
     expect(env.fallbackCoords.at(-1)).toEqual({ latitude: LONDON.latitude + 0.5, longitude: LONDON.longitude });
+  });
+
+  it('counts an uncapped read of 30 as the whole view, with no "of 30" (Codex on #8991)', () => {
+    env.snapshot = { ...env.snapshot, status: 'failed' };
+    env.fallback = {
+      data: { gyms: Array.from({ length: 30 }, (_, index) => searchGym(index)), totalCount: 30 },
+      isError: false,
+    };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    // Zoomed in on one column of the grid: 5 of the 30 are in view.
+    act(() => result.current.camera.onSettle(viewAt(LONDON.latitude, -0.124, 15, 0.005, 0.003)));
+    expect(result.current.state.key).toBe('area');
+    expect(result.current.state.title).toEqual({ key: 'state.area', params: { count: 5 } });
+  });
+
+  it('reads again after a short pan past a cut read, and never says no gyms meanwhile', () => {
+    env.snapshot = { ...env.snapshot, status: 'failed' };
+    // 50 of 180, the farthest about 1.2 km out: the read covers only that far.
+    env.fallback = {
+      data: { gyms: Array.from({ length: 50 }, (_, index) => searchGym(index)), totalCount: 180 },
+      isError: false,
+    };
+    const { result, rerender } = renderHook(() => useGymMapScreen(), { wrapper });
+    act(() => result.current.camera.onSettle(viewAt(LONDON.latitude, LONDON.longitude, 16, 0.002, 0.003)));
+    expect(result.current.state.key).toBe('area');
+
+    // 2 km east: inside the 50 km circle, past the read's farthest gym.
+    env.fallback = { ...env.fallback, placeholder: true };
+    act(() => result.current.camera.onSettle(viewAt(LONDON.latitude, -0.091, 16, 0.002, 0.003)));
+    expect(env.fallbackCoords.at(-1)).toEqual({ latitude: LONDON.latitude, longitude: -0.091 });
+    expect(result.current.state.key).toBe('zoomedOut');
+    expect(result.current.state.title).toBeNull();
+
+    const eastWall = { ...searchGym(0), slug: 'east-wall', latitude: LONDON.latitude, longitude: -0.091 };
+    env.fallback = { data: { gyms: [eastWall], totalCount: 1 }, isError: false };
+    rerender();
+    expect(result.current.state.key).toBe('area');
+    expect(result.current.rows.map((row) => row.key)).toEqual(['east-wall']);
+  });
+
+  it('asks to zoom in at zoom 6 over the sea with London in the corner, never "no gyms"', () => {
+    env.snapshot = { ...env.snapshot, status: 'failed' };
+    env.fallback = { data: { gyms: [searchGym(0)], totalCount: 1 }, isError: false };
+    const { result, rerender } = renderHook(() => useGymMapScreen(), { wrapper });
+    const northSea = {
+      center: { lat: 54.5, lng: 3.5 },
+      zoom: 6,
+      bounds: { north: 60, south: 48.5, east: 8, west: -1 },
+    };
+    act(() => result.current.camera.onSettle(northSea));
+    expect(env.fallbackCoords.at(-1)).toEqual({ latitude: 54.5, longitude: 3.5 });
+    // Nothing within 50 km of the sea; London, 300 km off, was never read.
+    env.fallback = { data: { gyms: [], totalCount: 0 }, isError: false };
+    rerender();
+    expect(result.current.state.key).toBe('zoomedOut');
+    expect(result.current.state.title).toBeNull();
   });
 
   it('hides home walls from the fallback, at 2 dp, unless they are yours', () => {

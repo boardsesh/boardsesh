@@ -14,13 +14,20 @@ import {
   type GymModelContext,
   type LatLng,
 } from '@boardsesh/gym-finder';
+import type { SearchGymsFinderQueryResponse } from '@boardsesh/graphql/operations';
 import { track } from '../../lib/analytics';
 import { BACKEND_URL } from '../../lib/env';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
-import { movedEnough } from '../../lib/coords-moved-enough';
-import { useDeviceLocation, type Coords, type DeviceLocation } from '../../lib/use-device-location';
+import { useDeviceLocation, type DeviceLocation } from '../../lib/use-device-location';
 import { selectEffectiveOffline, useConnectivityField } from '../../lib/connectivity/use-connectivity';
-import { useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
+import { GYM_FINDER_RADIUS_KM, useGymFinderGyms } from '../../lib/graphql/hooks/gym-finder';
+import {
+  fallbackCoverage,
+  fallbackReadOf,
+  nextFallbackCentre,
+  stateWithinFallbackReach,
+  type FallbackRead,
+} from '../../lib/gym-map/fallback-reach';
 import { fallbackWithOwnGyms, finderGymsFromSearch } from '../../lib/gym-map/fallback-gyms';
 import { gymsForList, mapMarkers, markersCoarsened } from '../../lib/gym-map/map-viewport';
 import { slugFromMarkerId } from '../../lib/gym-map/map-pins';
@@ -35,6 +42,7 @@ import { panelAfterPick } from './gym-map-panel-steps';
 import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
 
 const SURFACE = 'gyms_map';
+type FallbackAnswer = SearchGymsFinderQueryResponse['searchGyms'];
 const NO_FILTER = {};
 
 function finderPermission(location: DeviceLocation): FinderStateInput['permission'] {
@@ -113,18 +121,33 @@ export function useGymMapScreen() {
   const { viewport, flyTo } = camera;
 
   // The fallback reads 50 gyms around the view's centre, only once the snapshot
-  // has failed, and reads again only after a pan that moved far enough.
+  // has failed. It reads again once the centre leaves what the last read
+  // covered, and its counts speak for the view only inside that reach.
   const fallbackActive = snapshotState.status === 'failed';
-  const [fallbackCoords, setFallbackCoords] = useState<Coords | null>(null);
+  const [fallbackCentre, setFallbackCentre] = useState<LatLng | null>(null);
+  // The answer in hand and the read it came from: while a pan's read loads, the
+  // last answer stays on screen and is judged from its own centre.
+  const [fallbackRead, setFallbackRead] = useState<{ answer: FallbackAnswer; read: FallbackRead } | null>(null);
+  const lastRead = fallbackRead?.read ?? null;
   useEffect(() => {
     if (!fallbackActive) {
       return;
     }
-    const next = { latitude: viewport.center.lat, longitude: viewport.center.lng };
-    setFallbackCoords((current) => (current && !movedEnough(next, current) ? current : next));
-  }, [fallbackActive, viewport.center]);
+    setFallbackCentre((current) => nextFallbackCentre(current, viewport, lastRead));
+  }, [fallbackActive, viewport, lastRead]);
+  const fallbackCoords = useMemo(
+    () => (fallbackCentre ? { latitude: fallbackCentre.lat, longitude: fallbackCentre.lng } : null),
+    [fallbackCentre],
+  );
   const fallbackQuery = useGymFinderGyms(fallbackActive ? fallbackCoords : null, NO_FILTER);
   const fallbackData = fallbackQuery.data;
+  if (fallbackData && fallbackCentre && !fallbackQuery.isPlaceholderData && fallbackRead?.answer !== fallbackData) {
+    const { gyms: rows, totalCount } = fallbackData;
+    setFallbackRead({
+      answer: fallbackData,
+      read: fallbackReadOf(fallbackCentre, rows, totalCount, GYM_FINDER_RADIUS_KM),
+    });
+  }
   // Home walls leave the read at 2 dp and hidden, as in the snapshot; your own always show.
   const { ownGyms } = snapshotState;
   const fallbackGyms = useMemo(
@@ -164,9 +187,11 @@ export function useGymMapScreen() {
     return closest ? closest.gym : null;
   }, [listed.length, gyms, origin, viewport.center]);
 
-  const state = resolveFinderState({
+  // Only while the read stands in for the snapshot: "zoom in" where it never looked.
+  const reach = !snapshot && fallbackActive ? fallbackCoverage(viewport, lastRead) : null;
+  const resolved = resolveFinderState({
     snapshotStatus: snapshotStatusOf(snapshotState, {
-      hasData: fallbackData !== undefined,
+      hasData: fallbackData !== undefined || (reach?.zoomedOut === true && online),
       failed: fallbackQuery.isError,
     }),
     online,
@@ -183,9 +208,10 @@ export function useGymMapScreen() {
           distance: deriveGymRowModel(nearest, { ...context, origin: origin ?? viewport.center }).distance,
         }
       : null,
-    fallbackTotal: fallbackData?.totalCount,
+    fallbackTotal: reach?.total,
     locale: copy.locale,
   });
+  const state = reach ? stateWithinFallbackReach(resolved, reach) : resolved;
   const listsRows = state.key === 'area' || state.key === 'truncated';
   const rows = useMemo(() => {
     if (sameSpot) {
