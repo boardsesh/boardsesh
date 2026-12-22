@@ -117,6 +117,25 @@ describe('own climbing and ratings group across climbs', () => {
     });
   });
 
+  it('day and week groups in one month sort newest first, whatever the ledger order', () => {
+    const firstSend = ledgerRow({ kind: 'climb_first_send', points: 5, earnedAt: new Date('2026-12-20T10:00:00Z') });
+    const activeWeek = ledgerRow({
+      kind: 'climb_participation',
+      points: 5,
+      sourceId: 'week:2026-W50',
+      earnedAt: new Date('2026-12-08T10:00:00Z'),
+    });
+    for (const rows of [
+      [firstSend, activeWeek],
+      [activeWeek, firstSend],
+    ]) {
+      expect(buildHistoryGroups(rows, showAll).map((group) => [group.period, group.periodKind])).toEqual([
+        ['2026-12-20', 'day'],
+        ['2026-12-07', 'week'],
+      ]);
+    }
+  });
+
   it('a day of ratings is one row per dimension, counted in climbs, scarce bonuses folded in', () => {
     const ratings = ['a', 'b', 'c', 'd'].map((climbUuid) =>
       ledgerRow({ kind: 'help_rating_quality', points: 2, climbUuid, sourceId: `kilter:${climbUuid}:40` }),

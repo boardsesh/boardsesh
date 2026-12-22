@@ -280,8 +280,9 @@ function compareGroups(left: HistoryGroup, right: HistoryGroup): number {
   if (monthDelta !== 0) {
     return monthDelta;
   }
-  if (left.periodKind !== right.periodKind) {
-    return left.periodKind === 'month' ? 1 : -1;
+  const leftIsMonth = left.periodKind === 'month';
+  if (leftIsMonth !== (right.periodKind === 'month')) {
+    return leftIsMonth ? 1 : -1;
   }
   return (
     compareKeys(right.period, left.period) ||
