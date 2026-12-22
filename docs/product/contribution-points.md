@@ -345,11 +345,11 @@ The field is null unless all of these hold:
   viewer has no person answer, so `contribution-points-public-signed-out`
   decides for them: signed-out visitors see no rung until it is turned on at
   launch, whatever percentage `contribution-points` is rolled out to. A
-  profile waits for its owner's answer (`contributionStandingOwnersShown`), so
-  the rung is there on first open. A list of more than 5 owners on a rung
-  reads their answers from the cache instead of waiting on PostHog per owner:
-  a cold one reads as off and starts a refresh, so that rung shows from the
-  next read on;
+  batch of 5 or fewer owners (a profile) waits for its owners' answers
+  (`startPublicStandingAnswers`), so the rung is there on first open. A longer
+  list reads the answers of its owners on a rung from the cache instead of
+  waiting on PostHog per owner: a cold one reads as off and starts a refresh,
+  so that rung shows from the next read on;
 - the owner's account is public. A private account shows no rung to anyone,
   approved followers and the owner included, as leaderboards will leave it
   out (#8415). There is no separate "hide my rung" switch: going private is it;
@@ -362,14 +362,28 @@ The field is null unless all of these hold:
 The totals go through the referral display floor as above, so below 5
 counted signups the public total and rung leave community points out too.
 The field is read only when a query selects it, in one batch per request for
-a whole list (`batchedLookup`): one totals query, read while the viewer's flag
-is asked, and one counted-signups query (`countedReferralSignupsByUser`, the
-dashboard's own condition and counter) whatever the list's length. It waits
-on PostHog for the viewer only, never per owner. Each batch costs one token of
-its own rate limit (`publicContributionStanding`, 60 a minute), because
+a whole list (`batchedLookup`): one totals query and one counted-signups query
+(`countedReferralSignupsByUser`, the dashboard's own condition and counter)
+whatever the list's length. It waits on PostHog for the viewer, and for each
+owner when the batch has 5 or fewer owners; a longer list reads its owners'
+answers from the cache and never waits per owner. The whole-service answers
+come first, so while either is off PostHog is asked about no person; then the
+viewer's and the owners' answers are asked in parallel, while the queries
+run, so no answer waits behind another. Each batch costs one token of its own
+rate limit (`publicContributionStanding`, 60 a minute), because
 `publicProfile` and the follower lists have none. A rate limit or a failed
-read answers null and is logged, so the profile or list that selected the
-field still loads.
+read answers null (a failed read is logged), so the profile or list that
+selected the field still loads.
+
+Known gap, for an owner call before `contribution-points-public` is turned
+on: points this month stay private only as a field. The lifetime total counts
+followers-only ticks (only `only_me` never earns) and setting points from
+sends by climbers on private accounts. So a visitor who reads it twice, say
+on the 1st and later in the month, gets the month's points by subtraction,
+and reading it daily dates followers-only sends on a public account. The
+ways out: publish a total without followers-only earnings, publish a delayed
+snapshot (such as the total at the last closed week), or publish the rung
+only. Until one is picked, the public total leaks this much.
 
 ### Community builder and the flag
 
