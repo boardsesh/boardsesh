@@ -48,6 +48,9 @@ type GymFormProps = {
   submitting: boolean;
   onSubmit: (values: GymFormSubmitValues) => void;
   submitLabel: string;
+  /** The Logo group, drawn first under its own label. It saves on its own, so
+   *  it sits outside the fields Save sends. Left out, there is no Logo label. */
+  logoSection?: ReactNode;
   /** Extra sections rendered inside the scroll, below the fields (e.g. the
    *  write-access manager and the claim entry on the gym-edit screen). */
   extraSections?: ReactNode;
@@ -65,7 +68,7 @@ function coordToText(value: number | null): string {
  * `useState` initializers, so re-renders never clobber in-progress edits (the
  * screen remounts it per gym).
  */
-export function GymForm({ seed, submitting, onSubmit, submitLabel, extraSections }: GymFormProps) {
+export function GymForm({ seed, submitting, onSubmit, submitLabel, logoSection, extraSections }: GymFormProps) {
   const headerHeight = useHeaderHeight();
   const styles = useTypographyStyles(createStyles);
   const { t } = useTranslation('boards');
@@ -149,6 +152,13 @@ export function GymForm({ seed, submitting, onSubmit, submitLabel, extraSections
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {logoSection ? (
+          <>
+            <SectionLabel>{t('mobile.gymEdit.logo')}</SectionLabel>
+            {logoSection}
+          </>
+        ) : null}
+
         <SectionLabel>{t('mobile.gymEdit.name')}</SectionLabel>
         <GymTextInput
           value={name}

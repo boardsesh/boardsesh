@@ -222,7 +222,14 @@
       "websitePlaceholder": "https://tuapalestra.it",
       "websiteHint": "Lo usiamo per verificare la proprietà quando qualcuno rivendica la palestra",
       "hours": "Orari",
-      "hoursPlaceholder": "Lun-Ven 10-22, Sab-Dom 9-20"
+      "hoursPlaceholder": "Lun-Ven 10-22, Sab-Dom 9-20",
+      "logo": "Logo",
+      "logoChoose": "Scegli un logo",
+      "logoReplace": "Sostituisci logo",
+      "logoRemove": "Rimuovi logo",
+      "logoHint": "Compare nell'elenco delle palestre e nella pagina della tua palestra",
+      "logoUploadFailed": "Impossibile caricare il logo. Riprova.",
+      "logoRemoveFailed": "Impossibile rimuovere il logo. Riprova."
     },
     "gymPicksEditor": {
       "screenTitle": "Prima volta qui?",

@@ -11,6 +11,8 @@ import { hapticSelection } from '../../src/lib/haptics';
 import { GymForm, type GymFormSeed, type GymFormSubmitValues } from '../../src/components/gym-directory/GymForm';
 import { GymWriteAccessSection } from '../../src/components/gym-directory/GymWriteAccessSection';
 import { GymRemovalSection } from '../../src/components/gym-directory/GymRemovalSection';
+import { GymLogoSection } from '../../src/components/gym-directory/GymLogoSection';
+import { useGymLogoEditor } from '../../src/components/gym-directory/use-gym-logo-editor';
 import { WhoCanEditGym } from '../../src/components/report-problem/WhoCanEdit';
 import { Text } from '../../src/components/Text';
 import { Icon } from '../../src/components/Icon';
@@ -95,6 +97,7 @@ function EditGymForm({ gym }: { gym: Gym }) {
   const { t } = useTranslation('boards');
   const { showToast } = useToast();
   const updateGym = useUpdateGym();
+  const logoEditor = useGymLogoEditor(gym.uuid);
 
   const seed = useMemo<GymFormSeed>(
     () => ({
@@ -167,12 +170,24 @@ function EditGymForm({ gym }: { gym: Gym }) {
     </>
   );
 
+  // The logo saves the moment it is chosen or removed, as on the web's
+  // Branding tab; the row follows the gym's refreshed `logoUrl`.
+  const logoSection = (
+    <GymLogoSection
+      logoUrl={gym.logoUrl}
+      status={logoEditor.status}
+      onChoose={() => void logoEditor.chooseLogo()}
+      onRemove={() => void logoEditor.removeLogo()}
+    />
+  );
+
   return (
     <GymForm
       seed={seed}
       submitting={submitting}
       onSubmit={(values) => void handleSubmit(values)}
       submitLabel={t('mobile.gymEdit.save')}
+      logoSection={logoSection}
       extraSections={extraSections}
     />
   );

@@ -222,7 +222,14 @@
       "websitePlaceholder": "https://tasalle.com",
       "websiteHint": "Sert à vérifier la propriété lorsque quelqu'un revendique la salle",
       "hours": "Horaires",
-      "hoursPlaceholder": "Lun-Ven 10h-22h, Sam-Dim 9h-20h"
+      "hoursPlaceholder": "Lun-Ven 10h-22h, Sam-Dim 9h-20h",
+      "logo": "Logo",
+      "logoChoose": "Choisir un logo",
+      "logoReplace": "Changer le logo",
+      "logoRemove": "Retirer le logo",
+      "logoHint": "Affiché dans la liste des salles et sur la page de ta salle",
+      "logoUploadFailed": "Impossible d'importer le logo. Réessaie.",
+      "logoRemoveFailed": "Impossible de retirer le logo. Réessaie."
     },
     "gymPicksEditor": {
       "screenTitle": "Première fois ici ?",

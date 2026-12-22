@@ -30,7 +30,7 @@ vi.mock('expo-image-manipulator', () => {
     return ref;
   }
   return {
-    SaveFormat: { JPEG: 'jpeg' },
+    SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
     ImageManipulator: {
       manipulate(source: string | FakeImageRef) {
         const context: FakeContext = { source, resizes: [] };
@@ -124,5 +124,24 @@ describe('compressPickedImageWithSize', () => {
     expect(manipulator.contexts).toHaveLength(1);
     expect(manipulator.contexts[0].resizes).toEqual([{ height: 5712 }]);
     expect(result).toMatchObject({ width: 4284, height: 5712 });
+  });
+
+  it('saves a JPEG at the asked quality by default', async () => {
+    manipulator.decodedSize = { width: 400, height: 300 };
+    await compressPickedImageWithSize('file:///in.jpg', 400, 300, { maxDimension: 512, quality: 0.85 });
+    expect(manipulator.refs[0].saveAsync).toHaveBeenCalledWith({ compress: 0.85, format: 'jpeg' });
+  });
+
+  it('saves a PNG when asked, so a transparent logo keeps its alpha', async () => {
+    platform.OS = 'ios';
+    manipulator.decodedSize = { width: 1024, height: 1024 };
+    const result = await compressPickedImageWithSize('file:///in.png', 1024, 1024, {
+      maxDimension: 512,
+      quality: 1,
+      format: 'png',
+    });
+    expect(manipulator.contexts[0].resizes).toEqual([{ width: 512 }]);
+    expect(manipulator.refs[0].saveAsync).toHaveBeenCalledWith({ compress: 1, format: 'png' });
+    expect(result).toMatchObject({ width: 512, height: 512 });
   });
 });

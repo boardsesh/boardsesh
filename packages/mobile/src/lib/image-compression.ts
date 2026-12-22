@@ -4,13 +4,18 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 export type ImageCompressionOptions = {
   /** Longest side, in pixels, the result is allowed to keep. */
   maxDimension: number;
-  /** JPEG quality, 0–1. */
+  /** JPEG quality, 0–1. Ignored for PNG, which is lossless. */
   quality: number;
+  /**
+   * The saved file's format. JPEG (the default) for photos; PNG when the
+   * picture's transparency must survive, such as a gym logo.
+   */
+  format?: 'jpeg' | 'png';
 };
 
 /**
- * Resize (if needed) and re-encode a picked image to a small JPEG, returning the
- * local file URI. Resizing a single dimension preserves the aspect ratio; we
+ * Resize (if needed) and re-encode a picked image to a small JPEG (or PNG when
+ * asked), returning the local file URI. Resizing a single dimension preserves the aspect ratio; we
  * constrain whichever side is longer. A 0 dimension (the picker couldn't report
  * size) skips the resize but still re-encodes to shrink the file.
  */
@@ -24,7 +29,7 @@ export async function compressPickedImage(
   return compressed.uri;
 }
 
-/** A saved JPEG and the pixel size the native render actually produced. */
+/** A saved image and the pixel size the native render actually produced. */
 export type CompressedImage = { uri: string; width: number; height: number };
 
 /**
@@ -50,7 +55,7 @@ export async function compressPickedImageWithSize(
   // 5712x7616, 43.5 MP, past the pixel cap the caller asked for.
   const longestSide = Math.max(width, height);
   if (longestSide <= options.maxDimension) {
-    return renderAndSave(ImageManipulator.manipulate(uri), options.quality);
+    return renderAndSave(ImageManipulator.manipulate(uri), options);
   }
   // iOS reports the upright size, so one pass sized by the picker is right
   // there. It must stay one pass: every iOS `manipulate` redraws its source
@@ -59,7 +64,7 @@ export async function compressPickedImageWithSize(
   if (Platform.OS !== 'android') {
     const context = ImageManipulator.manipulate(uri);
     context.resize(width >= height ? { width: options.maxDimension } : { height: options.maxDimension });
-    return renderAndSave(context, options.quality);
+    return renderAndSave(context, options);
   }
   // Android: decode it upright first and pick the side from what was decoded.
   // `manipulate` over a bitmap ref wraps it without a copy, and the full bitmap
@@ -75,20 +80,21 @@ export async function compressPickedImageWithSize(
         uprightWidth >= uprightHeight ? { width: options.maxDimension } : { height: options.maxDimension },
       );
     }
-    return await renderAndSave(context, options.quality);
+    return await renderAndSave(context, options);
   } finally {
     upright.release();
   }
 }
 
-/** Render a manipulator context and save it as a JPEG, with the rendered size. */
+/** Render a manipulator context and save it in the asked format, with the rendered size. */
 async function renderAndSave(
   context: ReturnType<typeof ImageManipulator.manipulate>,
-  quality: number,
+  options: ImageCompressionOptions,
 ): Promise<CompressedImage> {
   const image = await context.renderAsync();
   try {
-    const result = await image.saveAsync({ compress: quality, format: SaveFormat.JPEG });
+    const format = options.format === 'png' ? SaveFormat.PNG : SaveFormat.JPEG;
+    const result = await image.saveAsync({ compress: options.quality, format });
     return { uri: result.uri, width: image.width || 0, height: image.height || 0 };
   } finally {
     // Release the native bitmap the rendered ref holds; the saved file URI is a
