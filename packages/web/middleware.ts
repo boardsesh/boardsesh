@@ -435,7 +435,7 @@ function routeRequest(request: NextRequest) {
 // ~50k+/day board-render image fetches that take nothing from it — the
 // function does no locale/session/CORS work for those paths and every
 // invocation was pure cost. These /api paths need middleware:
-//   - The two email landing pages read the saved language without a redirect.
+//   - Email landing pages read the saved language without a redirect.
 //   - /api/v1/:path* — board-name validation (404s an unsupported board).
 //   - /api/auth/:path* — all 9 CORS_AUTH_PATHS auth endpoints live here
 //     (see cross-subdomain-cors.ts) and need the credentialed-CORS handling.
@@ -450,6 +450,7 @@ export const config = {
     '/api/v1/:path*',
     '/api/auth/:path*',
     '/api/internal/ws-auth',
+    '/api/links/auth/verify-email',
     '/api/links/auth/confirm-email',
     '/api/links/auth/confirm-first-password',
     // Match all page routes but skip static files, Next.js internals, and

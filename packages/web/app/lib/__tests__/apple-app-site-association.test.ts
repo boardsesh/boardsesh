@@ -39,7 +39,7 @@ const nonDefaultLocales = SUPPORTED_LOCALES.filter((locale) => locale !== DEFAUL
 describe('apple-app-site-association paths', () => {
   const paths = buildAppleAppSiteAssociationPaths();
 
-  it.each(['confirm-email', 'confirm-first-password'])(
+  it.each(['verify-email', 'confirm-email', 'confirm-first-password'])(
     'keeps new %s links in the browser with pre-verification association rules',
     (name) => {
       const olderPaths = paths.filter((pattern) => !pattern.includes('/auth/confirm-'));

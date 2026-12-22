@@ -442,13 +442,13 @@ function listStaticApiV1Families(): string[] {
 
 describe('middleware matcher config', () => {
   it('pins the exact matcher entries', () => {
-    // Vercel bills/logs per invocation — this literal is the whole point of
-    // the fix, so a drift here (an accidental widening back to /api/:path*,
-    // or a narrowing that drops an auth path) must fail the suite outright.
+    // Vercel bills per invocation. Guard both accidental /api/:path* matches
+    // and narrower patterns that would miss an auth path.
     expect(config.matcher).toEqual([
       '/api/v1/:path*',
       '/api/auth/:path*',
       '/api/internal/ws-auth',
+      '/api/links/auth/verify-email',
       '/api/links/auth/confirm-email',
       '/api/links/auth/confirm-first-password',
       '/((?!api/|_next/static|_next/image|favicon.ico|monitoring|\\.well-known/|.*\\..*).*)',
