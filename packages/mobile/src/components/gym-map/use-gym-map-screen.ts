@@ -38,7 +38,7 @@ import { useLastKnownOrigin } from '../../lib/gym-map/use-last-known-origin';
 import { useGymFinderPicks, type GymFinderRoute } from '../gym-directory/use-gym-finder-picks';
 import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
 import type { GymMapPanelHandle } from './GymMapPanel';
-import { panelAfterPick } from './gym-map-panel-steps';
+import { panelAfterPick, panelAfterSearchPick } from './gym-map-panel-steps';
 import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
 import { useGymMapSearch } from './use-gym-map-search';
 
@@ -188,24 +188,37 @@ export function useGymMapScreen() {
     return closest ? closest.gym : null;
   }, [listed.length, gyms, origin, viewport.center]);
 
-  // `searchPick`: a pick from the search list, which leaves the full-height
-  // panel for half so the pin and the card both show (a row tap never moves it).
+  // The search field raises the panel to full for typing. A pick from its list
+  // goes back to the height the panel had before, peek raised to half so the
+  // pin's card shows (verdict §10.1: a row tap never moves it).
+  const beforeSearch = useRef<GymPanelDetent | null>(null);
+  useEffect(() => {
+    // Dragged off full after the field let go: that is the height to go back to.
+    if (detent !== 'high') {
+      beforeSearch.current = null;
+    }
+  }, [detent]);
+  const searchPickDetent = useCallback((): GymPanelDetent => {
+    const before = beforeSearch.current ?? detent;
+    beforeSearch.current = null;
+    return panelAfterSearchPick(before);
+  }, [detent]);
+
+  // `searchPick`: a pick from the search list (`searchPickDetent`).
   const select = useCallback(
     (gym: FinderGym, section: 'list' | 'map_pin', searchPick = false) => {
       const event = gymFinderGymPicked({ surface: SURFACE, section });
       track(event.name, event.properties);
       setSelectedSlug(gym.slug);
-      const next: { detent: GymPanelDetent; nudge: boolean } = searchPick
-        ? { detent: 'medium', nudge: false }
-        : panelAfterPick(section, detent);
+      const next = searchPick ? { detent: searchPickDetent(), nudge: false } : panelAfterPick(section, detent);
       if (searchPick) {
-        panelRef.current?.snapTo('medium');
+        panelRef.current?.snapTo(next.detent);
       } else if (next.nudge) {
         panelRef.current?.ensureVisible();
       }
       flyTo(gym, Math.max(viewport.zoom, NEAR_ZOOM), next.detent);
     },
-    [flyTo, viewport.zoom, detent],
+    [flyTo, viewport.zoom, detent, searchPickDetent],
   );
   const onPressRow = useCallback(
     (slug: string) => {
@@ -283,8 +296,8 @@ export function useGymMapScreen() {
     }
   }, [nearest, flyTo]);
 
-  // A search pick leaves the full-height panel for half, so the pin and the card both show.
-  // It also leaves a same-spot list: the pick is somewhere else.
+  // A search pick goes back to the panel's height before the search (peek to
+  // half), and leaves a same-spot list: the pick is somewhere else.
   const openSearchGym = useCallback(
     (gym: FinderGym) => {
       setSameSpot(null);
@@ -297,11 +310,12 @@ export function useGymMapScreen() {
       setPlaceOrigin(place);
       setSelectedSlug(null);
       setSameSpot(null);
-      panelRef.current?.snapTo('medium');
+      const target = searchPickDetent();
+      panelRef.current?.snapTo(target);
       panelRef.current?.scrollToTop();
-      flyTo(place, NEAR_ZOOM, 'medium');
+      flyTo(place, NEAR_ZOOM, target);
     },
-    [flyTo],
+    [flyTo, searchPickDetent],
   );
   const clearPlace = useCallback(() => setPlaceOrigin(null), []);
   const search = useGymMapSearch({
@@ -314,6 +328,17 @@ export function useGymMapScreen() {
     onOpenPlace: openSearchPlace,
     onClearPlace: clearPlace,
   });
+  const { setFocused } = search;
+  const onSearchFocus = useCallback(
+    (focused: boolean) => {
+      setFocused(focused);
+      if (focused) {
+        beforeSearch.current ??= detent;
+        panelRef.current?.snapTo('high');
+      }
+    },
+    [setFocused, detent],
+  );
 
   // Only while the read stands in for the snapshot: "zoom in" where it never looked.
   const reach = !snapshot && fallbackActive ? fallbackCoverage(viewport, lastRead) : null;
@@ -369,6 +394,7 @@ export function useGymMapScreen() {
     selectedSlug,
     context,
     search,
+    onSearchFocus,
     yourGyms,
     userLocation: useMemo(
       () => (deviceOrigin ? { latitude: deviceOrigin.lat, longitude: deviceOrigin.lng } : null),

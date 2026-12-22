@@ -368,11 +368,13 @@ describe('useGymMapScreen picks (verdict §10.1)', () => {
     expect(half.lat).not.toBeCloseTo(peek.lat, 4);
   });
 
-  it('drops to half on a search pick and aims above the half panel', () => {
+  it('raises the panel for typing and goes back to half after a pick from peek', () => {
     const { result, setCamera, snapTo } = openAtPeek();
+    act(() => result.current.onSearchFocus(true));
+    expect(snapTo).toHaveBeenLastCalledWith('high');
     act(() => result.current.setDetent('high'));
     act(() => result.current.search.openGym(gyms[0]));
-    expect(snapTo).toHaveBeenCalledWith('medium');
+    expect(snapTo).toHaveBeenLastCalledWith('medium');
     const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
     const half = cameraCenterFor(
       gyms[0],
@@ -380,6 +382,18 @@ describe('useGymMapScreen picks (verdict §10.1)', () => {
       mapInsetsForPanel('medium', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
     );
     expect(setCamera).toHaveBeenCalledWith({ latitude: half.lat, longitude: half.lng, zoom });
+  });
+
+  it('keeps a full panel full after a search pick, and a half one half', () => {
+    const { result, snapTo } = openAtPeek();
+    for (const before of ['high', 'medium'] as const) {
+      act(() => result.current.setDetent(before));
+      act(() => result.current.onSearchFocus(true));
+      act(() => result.current.setDetent('high'));
+      act(() => result.current.search.openGym(gyms[1]));
+      expect(snapTo).toHaveBeenLastCalledWith(before);
+      act(() => result.current.search.setFocused(false));
+    }
   });
 
   it('never moves the panel on a row tap, and aims for the height it has', () => {

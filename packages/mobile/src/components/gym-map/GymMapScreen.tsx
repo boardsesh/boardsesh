@@ -69,22 +69,11 @@ export function GymMapScreen() {
     [retry, request, goToNearest, router, search.retryPlaces],
   );
 
-  const { panelRef } = model;
-  const { setFocused } = search;
   // The panel ends at the keyboard's top; the suggestions scroll above it.
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const keyboardOverlap = useKeyboardOverlap();
   const suggestionsBottom = gymMapSuggestionsBottom(panelBoxHeight(windowHeight, keyboardOverlap), insets.top);
-  const onSearchFocus = useCallback(
-    (focused: boolean) => {
-      setFocused(focused);
-      if (focused) {
-        panelRef.current?.snapTo('high');
-      }
-    },
-    [panelRef, setFocused],
-  );
   const recents = useGymSearchRecents();
   const { activate } = picks;
   const onUseBoard = useCallback((board: UserBoard) => activate(board, 'place_card'), [activate]);
@@ -111,7 +100,7 @@ export function GymMapScreen() {
       locateIcon={locateIconFor(location.permission, location.coords !== null)}
       onClose={picks.closeScreen}
       onLocate={model.onLocate}
-      panelRef={panelRef}
+      panelRef={model.panelRef}
       onDetentChange={model.setDetent}
       search={
         <GymMapSearch
@@ -133,7 +122,7 @@ export function GymMapScreen() {
           onPickRecent={search.openRecent}
           onPickGym={search.openGym}
           onNearMe={model.onLocate}
-          onFocusChange={onSearchFocus}
+          onFocusChange={model.onSearchFocus}
         />
       }
       status={

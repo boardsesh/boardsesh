@@ -6,6 +6,7 @@ import {
   gymMapSuggestionsBottom,
   nextDetentOnTap,
   panelAfterPick,
+  panelAfterSearchPick,
 } from '../gym-map-panel-steps';
 
 describe('the gym map panel handle (verdict §10.1)', () => {
@@ -37,6 +38,12 @@ describe('the gym map panel handle (verdict §10.1)', () => {
     expect(panelAfterPick('map_pin', 'high')).toEqual({ detent: 'high', nudge: false });
     expect(panelAfterPick('list', 'low')).toEqual({ detent: 'low', nudge: false });
     expect(panelAfterPick('list', 'high')).toEqual({ detent: 'high', nudge: false });
+  });
+
+  it('goes back after a search pick to the height before the search, peek raised to half', () => {
+    expect(panelAfterSearchPick('low')).toBe('medium');
+    expect(panelAfterSearchPick('medium')).toBe('medium');
+    expect(panelAfterSearchPick('high')).toBe('high');
   });
 
   it('peeks 178 pt, halves the screen and stops 60 pt under the safe area', () => {
