@@ -40,7 +40,11 @@ type FinderMapProps = {
   locationDenied: boolean;
   initialCamera: CameraTarget;
   labels: FinderMapLabels;
-  /** The camera came to rest (300 ms after the last move). `byUser`: a drag, a pinch, a wheel or a zoom button. */
+  /**
+   * The camera came to rest (300 ms after the last move). `byUser`: a drag, a
+   * pinch, a wheel or a zoom button moved it and no camera move followed;
+   * `view` is then where that move ended, read at its end.
+   */
   onViewSettled: (view: MapView, byUser: boolean) => void;
   onPinSelect: (gym: FinderGym) => void;
   onClusterSelect: (cluster: ClusterMarker<FinderGym>) => void;
@@ -95,6 +99,10 @@ export default function FinderMap({
   const [darkMap, setDarkMap] = useState(true);
   const [moveSource] = useState(createMapMoveSource);
   const initialCameraRef = useRef(initialCamera);
+  // Where the climber's own last move ended, until the camera settles. Read at
+  // its `moveend`, since a camera move (your location) can start before the
+  // settle, and dropped when one does: that settle is the page's.
+  const userMoveEndRef = useRef<MapView | null>(null);
   const settledRef = useRef(onViewSettled);
   useEffect(() => {
     settledRef.current = onViewSettled;
@@ -109,7 +117,6 @@ export default function FinderMap({
     let initialising = false;
     let disposeBasemap: (() => void) | undefined;
     let settleTimer: ReturnType<typeof setTimeout> | undefined;
-    let settleByUser = false;
     const markGesture = () => moveSource.gestured(performance.now());
     for (const type of GESTURE_EVENTS) {
       container.addEventListener(type, markGesture, { passive: true });
@@ -143,15 +150,17 @@ export default function FinderMap({
         disposeBasemap = attachDirectoryBasemap(map, leaflet, setDarkMap);
         map.on('dragstart', moveSource.dragStarted);
         map.on('moveend', () => {
-          // A pan and Leaflet's own follow-up inside one settle still count as the pan.
-          settleByUser = moveSource.takeMoveEnd(performance.now()) || settleByUser;
+          // Leaflet's own follow-up inside one settle keeps the pan's view.
+          if (moveSource.takeMoveEnd(performance.now())) {
+            userMoveEndRef.current = readView(map);
+          }
           clearTimeout(settleTimer);
           settleTimer = setTimeout(() => {
             const settled = readView(map);
-            const byUser = settleByUser;
-            settleByUser = false;
+            const userView = userMoveEndRef.current;
+            userMoveEndRef.current = null;
             setView(settled);
-            settledRef.current(settled, byUser);
+            settledRef.current(userView ?? settled, userView !== null);
           }, SETTLE_MS);
         });
         mapRef.current = map;
@@ -179,6 +188,7 @@ export default function FinderMap({
     return () => {
       disposed = true;
       clearTimeout(settleTimer);
+      userMoveEndRef.current = null;
       for (const type of GESTURE_EVENTS) {
         container.removeEventListener(type, markGesture);
       }
@@ -194,6 +204,7 @@ export default function FinderMap({
     handleRef,
     () => ({
       moveTo: ({ center, zoom }, animate = false) => {
+        userMoveEndRef.current = null;
         const map = mapRef.current;
         if (!map) {
           initialCameraRef.current = { center, zoom };
