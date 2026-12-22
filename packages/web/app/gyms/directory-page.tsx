@@ -187,7 +187,8 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     notFound();
   }
 
-  // A flag answer PostHog did not give (an outage) must not become the shared page.
+  // A flag answer PostHog did not give (an outage) must not become the shared page;
+  // a missing flag is PostHog's answer and renders today's page, so it may.
   if (edgeFill && distinctId === null && shareable && finder.shareable) {
     approveMarketingDirectory(FACET_BASE_PATHS[facet]);
   }

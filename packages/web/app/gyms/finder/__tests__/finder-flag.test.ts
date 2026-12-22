@@ -29,8 +29,13 @@ describe('resolveGymFinderV2Web', () => {
     }
   });
 
+  it('shares a missing flag: PostHog answered, and the answer is today’s page', async () => {
+    getServerFeatureFlagResolution.mockResolvedValue({ enabled: false, reason: 'flag-missing' });
+    await expect(resolveGymFinderV2Web(null)).resolves.toEqual({ enabled: false, shareable: true });
+  });
+
   it('fails closed, and unshareable, when PostHog did not answer', async () => {
-    for (const reason of ['no-api-key', 'quota-limited', 'http-error', 'request-failed', 'flag-missing']) {
+    for (const reason of ['no-api-key', 'quota-limited', 'http-error', 'request-failed']) {
       getServerFeatureFlagResolution.mockResolvedValue({ enabled: false, reason });
       expect(await resolveGymFinderV2Web(null), reason).toEqual({ enabled: false, shareable: false });
     }

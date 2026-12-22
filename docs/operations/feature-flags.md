@@ -30,6 +30,8 @@ The eighth, `gym-comps`, is the switch for gym competitions (`packages/backend/s
 
 `gym-picks` is read per person too: before `gymPickOptions` and `setGymPicks` the backend asks PostHog for the staffer's `users.id` (`packages/backend/src/services/gym-picks-flag.ts`), `FEATURE_FLAG_OVERRIDES` decides it on or off, and it fails closed with `GYM_PICKS_CLOSED`. Reading a gym's picks (`gymPicks`) is never gated, so a gym keeps its picks while the flag is off. Target it by `distinct_id` only. See [gym-picks.md](../product/gym-picks.md#the-flag).
 
+`gym-finder-v2-web` picks which page `/gyms` and its facet routes render, not whether they render (`packages/web/app/gyms/finder/finder-flag.ts`): on, the full-viewport gym map; off or unresolved, today's list. It is read per visitor with `allowAnonymous: true`, so testers are targeted by `distinct_id` and every signed-out visitor shares one answer. Signed-out `/gyms` pages fill the edge cache, so the answer behind a shared copy must be one PostHog gave: `override`, `posthog-enabled`, `posthog-disabled`, or `flag-missing`, which can only render the list. A failure to ask (`no-api-key`, `quota-limited`, `http-error`, `request-failed`) renders the list and keeps it out of the shared cache. Turning the flag off is not instant: signed-out visitors keep the edge copy for up to 3600 s (the `/gyms` routes' TTL in `marketing-page-cache.ts`) unless the `gyms` directory tag is purged, which is what `POST /api/internal/revalidate-marketing` with `group: gyms` does (the backend's `invalidateDirectory('gyms')`). Signed-in visitors get the new answer on their next request.
+
 ## Gym management is enabled by default
 
 The former `gym-kiosk` rollout flag has been retired from www. Gym editors see
