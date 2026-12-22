@@ -28,7 +28,7 @@ type MarkersInput = {
 
 type DrawnMarker = { marker: LeafletNamespace.Marker; html: string; slug: string | null };
 
-const PIN_SIZE = 30;
+const PIN_SIZE = 32;
 const CLUSTER_SIZE = 34;
 const SELECTED_Z_OFFSET = 1000;
 

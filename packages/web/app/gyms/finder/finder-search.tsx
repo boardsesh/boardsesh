@@ -68,7 +68,7 @@ export function FinderSearchField({
                 aria-label={clearLabel}
                 onClick={() => onChange('')}
                 edge="end"
-                sx={{ width: 36, height: 36 }}
+                sx={{ width: 44, height: 44 }}
               >
                 <CloseOutlined fontSize="small" />
               </IconButton>
@@ -89,15 +89,42 @@ type FinderSuggestionsProps = {
   onPlace: (place: PlaceSuggestion) => void;
 };
 
-/** Up to 5 gyms and 4 towns, best first. */
+/** The return-key glyph, as the app draws it on the row Enter opens. */
+const ENTER_GLYPH = '\u23CE';
+
+/** Decorative: Enter's action is the field's own (`enterAction`), not this mark's. */
+function EnterMark() {
+  return (
+    <Box
+      component="kbd"
+      aria-hidden="true"
+      sx={{
+        flex: 'none',
+        alignSelf: 'center',
+        px: 0.75,
+        border: '1px solid var(--border-subtle)',
+        borderRadius: `${themeTokens.borderRadius.sm}px`,
+        color: 'text.secondary',
+        fontFamily: 'inherit',
+        fontSize: themeTokens.typography.fontSize.xs,
+        lineHeight: 1.5,
+      }}
+    >
+      {ENTER_GLYPH}
+    </Box>
+  );
+}
+
+/** Up to 5 gyms and 4 towns, best first. Row 1 carries ⏎: Enter opens it. */
 export function FinderSuggestions({ suggestions, rowFor, translate, onGym, onPlace }: FinderSuggestionsProps) {
   return (
     <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0 }}>
-      {suggestions.map((suggestion) => (
+      {suggestions.map((suggestion, index) => (
         <li key={suggestion.key}>
           {suggestion.kind === 'gym' ? (
             <FinderRowView
               {...rowViewProps(rowFor(suggestion.gym), translate)}
+              trailing={index === 0 ? <EnterMark /> : undefined}
               onClick={(event) => {
                 if (isPlainClick(event)) {
                   event.preventDefault();
@@ -122,9 +149,10 @@ export function FinderSuggestions({ suggestions, rowFor, translate, onGym, onPla
               }}
             >
               <PlaceOutlined aria-hidden="true" sx={{ color: 'text.secondary', width: 32 }} />
-              <Typography component="span" sx={{ minWidth: 0 }}>
+              <Typography component="span" sx={{ flex: 1, minWidth: 0 }}>
                 {placeSuggestionLabel(suggestion.place)}
               </Typography>
+              {index === 0 ? <EnterMark /> : null}
             </ButtonBase>
           )}
         </li>

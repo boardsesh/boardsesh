@@ -40,7 +40,7 @@
   }
 
   .map :global(.leaflet-container .leaflet-control-attribution) {
-    font-size: 10px;
+    font-size: var(--font-size-xs);
   }
 }
 
@@ -52,6 +52,7 @@
   box-sizing: border-box;
   border: 2px solid var(--finder-pin-ring);
   border-radius: var(--border-radius-full);
+  font-size: var(--font-size-xs);
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -59,10 +60,11 @@
   cursor: pointer;
 }
 
+/* The app's pin: a 32 px rounded square with an 8 px corner, like the row badge. */
 .pin {
-  width: 30px;
-  height: 30px;
-  font-size: 12px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--border-radius-md);
   background-color: var(--finder-pin-other);
   color: var(--finder-pin-letters);
 }
@@ -80,14 +82,14 @@
 }
 
 .pin[data-letters='3'] {
-  font-size: 10px;
+  letter-spacing: 0;
 }
 
 .cluster {
   min-width: 34px;
   height: 34px;
   padding: 0 8px;
-  font-size: 13px;
+  font-size: var(--font-size-sm);
   background-color: var(--finder-cluster-fill);
   color: var(--finder-cluster-ink);
 }

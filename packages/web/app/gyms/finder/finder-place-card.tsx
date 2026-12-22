@@ -114,11 +114,17 @@ export default function FinderPlaceCard({ model, translate, claimHref, closeLabe
       </Box>
 
       {model.website && (
-        <Box sx={{ display: 'flex', gap: 1, alignItems: 'baseline', mt: 2 }}>
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 1 }}>
           <Typography variant="body2" color="text.secondary">
             {renderCopy(copy(GYM_FINDER_COPY.card.website), translate)}
           </Typography>
-          <MuiLink href={model.website.url} target="_blank" rel="noopener noreferrer ugc" sx={{ minWidth: 0 }}>
+          {/* A 44 px tall target, the label still wrapping or trimming on a narrow card. */}
+          <MuiLink
+            href={model.website.url}
+            target="_blank"
+            rel="noopener noreferrer ugc"
+            sx={{ display: 'inline-flex', alignItems: 'center', minHeight: 44, minWidth: 44, overflowWrap: 'anywhere' }}
+          >
             {model.website.label}
           </MuiLink>
         </Box>
