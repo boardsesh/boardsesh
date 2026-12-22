@@ -9,7 +9,7 @@
  * Leaflet use. "px" below means screen points on the app and CSS pixels on the
  * web: whichever unit the caller measured the panel in.
  */
-import { haversineMeters, type LatLng } from './distance';
+import { EARTH_RADIUS_METERS, haversineMeters, type LatLng } from './distance';
 import type { FinderGym } from './finder-gym';
 
 /** `west > east` means the box crosses the antimeridian. */
@@ -168,6 +168,69 @@ export function boundsOf(points: readonly LatLng[]): MapBounds | null {
   return { north, south, east, west };
 }
 
+/**
+ * Two gyms this close are one stretch of a country: 2,500 km joins Perth to
+ * Adelaide (2,130 km) and Alaska's gyms to Seattle's, and never joins a
+ * mis-coded row on another continent to the country's own gyms.
+ */
+const COUNTRY_LINK_METERS = 2_500_000;
+
+/** A gym as a point on the unit sphere, so a pair's distance needs no trigonometry. */
+function unitVector({ lat, lng }: LatLng): [number, number, number] {
+  const latRadians = (lat * Math.PI) / 180;
+  const lngRadians = (lng * Math.PI) / 180;
+  return [
+    Math.cos(latRadians) * Math.cos(lngRadians),
+    Math.cos(latRadians) * Math.sin(lngRadians),
+    Math.sin(latRadians),
+  ];
+}
+
+/**
+ * The largest group of gyms that chain together, each within
+ * `COUNTRY_LINK_METERS` of another in the group (single linkage). We keep the
+ * densest cluster rather than trimming the inner 90%: the stray rows are
+ * mis-coded gyms (two Austrian gyms tagged AU, gyms near 120° E tagged CH), and
+ * nothing caps how many there are, so a percentile cut keeps them once they
+ * pass its share. They sit thousands of kilometres from the country's own gyms,
+ * which a chain of nearby gyms never reaches. On a tie the first group wins.
+ */
+function largestCluster<T extends LatLng>(points: readonly T[]): T[] {
+  const vectors = points.map(unitVector);
+  // Straight-line distance through the sphere for the link's arc.
+  const chord = 2 * Math.sin(COUNTRY_LINK_METERS / EARTH_RADIUS_METERS / 2);
+  const chordSquared = chord * chord;
+  const parent = points.map((_, index) => index);
+  const root = (index: number): number => {
+    let current = index;
+    while (parent[current] !== current) {
+      parent[current] = parent[parent[current]];
+      current = parent[current];
+    }
+    return current;
+  };
+  for (let left = 0; left < vectors.length; left += 1) {
+    for (let right = left + 1; right < vectors.length; right += 1) {
+      const [ax, ay, az] = vectors[left];
+      const [bx, by, bz] = vectors[right];
+      if ((ax - bx) ** 2 + (ay - by) ** 2 + (az - bz) ** 2 <= chordSquared) {
+        parent[root(right)] = root(left);
+      }
+    }
+  }
+  const sizes = new Map<number, number>();
+  let best = root(0);
+  for (let index = 0; index < points.length; index += 1) {
+    const group = root(index);
+    const size = (sizes.get(group) ?? 0) + 1;
+    sizes.set(group, size);
+    if (size > (sizes.get(best) ?? 0)) {
+      best = group;
+    }
+  }
+  return points.filter((_, index) => root(index) === best);
+}
+
 /** At least this many gyms before the outer 2% on each side count as outliers (Hawaii for the US, Réunion for France). */
 const OUTLIER_TRIM_MIN_GYMS = 20;
 const OUTLIER_TRIM_SHARE = 0.02;
@@ -190,7 +253,8 @@ function paddedRange([low, high]: [number, number], limit: number): [number, num
 
 /**
  * Where the map opens without location: the box around the listed gyms in the
- * device's country (expo-localization `regionCode`, the web locale's region).
+ * device's country (expo-localization `regionCode`, the web locale's region),
+ * after mis-coded rows on other continents are left out (`largestCluster`).
  * Null when the country is unknown or has no gyms; the caller then shows the
  * world. Home walls are left out, as they are hidden by default.
  */
@@ -202,10 +266,11 @@ export function regionViewport(
   if (!country) {
     return null;
   }
-  const gyms = snapshot.gyms.filter((gym) => gym.countryCode === country && !gym.homeWall);
-  if (gyms.length === 0) {
+  const inCountry = snapshot.gyms.filter((gym) => gym.countryCode === country && !gym.homeWall);
+  if (inCountry.length === 0) {
     return null;
   }
+  const gyms = largestCluster(inCountry);
   const [south, north] = paddedRange(trimmedRange(gyms.map((gym) => gym.lat)), MAX_LATITUDE);
   const [west, east] = paddedRange(trimmedRange(gyms.map((gym) => gym.lng)), 180);
   return { north, south, east, west };

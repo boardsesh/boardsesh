@@ -171,6 +171,19 @@ export const GymMapPanel = memo(
             </View>
           </GestureDetector>
         </View>
+        {keyboardOverlap > 0 ? (
+          // The panel ends at the keyboard's top, and the keyboard's glass is
+          // see-through: this fills behind it in the panel's colour, so the map
+          // never shows between the suggestions and the keys (a05).
+          <View
+            pointerEvents="none"
+            testID="gym-map-panel-keyboard-fill"
+            style={[
+              styles.keyboardFill,
+              { height: keyboardOverlap, backgroundColor: systemColors.secondaryBackground },
+            ]}
+          />
+        ) : null}
       </Animated.View>
     );
   }),
@@ -212,5 +225,11 @@ const styles = StyleSheet.create({
   },
   handle: {
     alignSelf: 'center',
+  },
+  keyboardFill: {
+    position: 'absolute',
+    top: '100%',
+    left: 0,
+    right: 0,
   },
 });

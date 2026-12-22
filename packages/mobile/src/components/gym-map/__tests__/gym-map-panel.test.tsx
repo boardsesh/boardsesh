@@ -122,6 +122,16 @@ describe('GymMapPanel while typing and with a card (Codex on #8991)', () => {
     expect(gestureOptions.at(-1)?.availableHeight).toBe(874);
   });
 
+  it("fills behind the keyboard's glass in the panel's colour, so the map never shows through (a05)", () => {
+    keyboard.overlap = 336;
+    const typing = renderPanel(true);
+    const fill = JSON.parse(typing.getByTestId('gym-map-panel-keyboard-fill').getAttribute('data-style') ?? '{}');
+    expect(fill).toMatchObject({ position: 'absolute', top: '100%', height: 336, backgroundColor: '#111' });
+    typing.unmount();
+    keyboard.overlap = 0;
+    expect(renderPanel(true).queryByTestId('gym-map-panel-keyboard-fill')).toBeNull();
+  });
+
   it('hands the card its scroll contract instead of wrapping it in a ScrollView', () => {
     const seen: ReturnType<typeof useGymMapPanelListProps>[] = [];
     function CardProbe() {

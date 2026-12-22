@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { formatBoardDisplayName } from '@boardsesh/board-config';
 import {
@@ -18,8 +18,10 @@ import { SwitchRow } from '../SwitchRow';
 import { Text } from '../Text';
 import { FilterSheetSection } from '../filter-sheet/FilterSheetSection';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { useIsBoardTypeVisible } from '../../hooks/use-board-visibility';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
-import { spacing } from '../../theme/tokens';
+import { useTheme } from '../../providers/theme-provider';
+import { borderRadius, spacing } from '../../theme/tokens';
 import { GymFinderFacetRow } from './GymFinderFacetRow';
 import type { GymFinderFilterActions } from './use-gym-finder-filter';
 
@@ -41,6 +43,21 @@ export type GymFinderFiltersSheetProps = {
 };
 
 /**
+ * Rows on an opaque grouped card, as the Climbs filters' rows sit
+ * (ClimbFilterForm.ios: `secondarySystemGroupedBackground`). The sheet's glass
+ * shows between the cards, never through a row: the map panel's orange badges
+ * read through bare rows on the device (a08).
+ */
+function FiltersCard({ children, testID }: { children: ReactNode; testID?: string }) {
+  const { systemColors } = useTheme();
+  return (
+    <View testID={testID} style={[styles.card, { backgroundColor: systemColors.secondaryGroupedBackground }]}>
+      {children}
+    </View>
+  );
+}
+
+/**
  * Filters over the full-screen map (verdict §3): a ModalSheet, as the map is a
  * route, not a sheet. Every change applies at once; the counts are gyms in the
  * view from the shared `facetCounts`, worked out only while the sheet is open.
@@ -56,6 +73,12 @@ export const GymFinderFiltersSheet = memo(function GymFinderFiltersSheet({
   copy,
 }: GymFinderFiltersSheetProps) {
   const counts = useMemo(() => (visible ? facetCounts(gymsInView, filter) : null), [visible, gymsInView, filter]);
+  // The board rollout rule the picker and the snapshot use: a type behind a launch flag that is off has no row.
+  const isBoardTypeVisible = useIsBoardTypeVisible();
+  const boardRows = useMemo(
+    () => counts?.boardTypes.filter(({ boardType }) => isBoardTypeVisible(boardType)) ?? [],
+    [counts, isBoardTypeVisible],
+  );
   const say = (key: GymFinderCopyKey, params?: Record<string, CopyParam>) => copy.render(copyRef(key, params));
   const picked = filter.boardTypes ?? [];
   const sole = picked.length === 1 ? picked[0] : null;
@@ -79,18 +102,20 @@ export const GymFinderFiltersSheet = memo(function GymFinderFiltersSheet({
       {counts ? (
         <View style={styles.body} testID="gym-finder-filters">
           <FilterSheetSection title={say(GYM_FINDER_COPY.filters.board)} first>
-            {counts.boardTypes.map(({ boardType, count }) => (
-              <GymFinderFacetRow
-                key={boardType}
-                label={formatBoardDisplayName(boardType)}
-                count={count}
-                selected={picked.includes(boardType)}
-                value={boardType}
-                onToggle={actions.toggleBoardType}
-                pin={{ pinned: pinned.includes(boardType), onToggle: onTogglePin }}
-                testID={`gym-finder-filter-${boardType}`}
-              />
-            ))}
+            <FiltersCard testID="gym-finder-filters-boards">
+              {boardRows.map(({ boardType, count }) => (
+                <GymFinderFacetRow
+                  key={boardType}
+                  label={formatBoardDisplayName(boardType)}
+                  count={count}
+                  selected={picked.includes(boardType)}
+                  value={boardType}
+                  onToggle={actions.toggleBoardType}
+                  pin={{ pinned: pinned.includes(boardType), onToggle: onTogglePin }}
+                  testID={`gym-finder-filter-${boardType}`}
+                />
+              ))}
+            </FiltersCard>
           </FilterSheetSection>
           {setup?.kind === 'moonboard' ? (
             <Text variant="footnote" tone="secondary" style={styles.caption}>
@@ -109,68 +134,80 @@ export const GymFinderFiltersSheet = memo(function GymFinderFiltersSheet({
               <Text variant="subheadline" tone="secondary" style={styles.subhead}>
                 {say(GYM_FINDER_COPY.filters.layout)}
               </Text>
-              {setup.layouts.map((layout) => (
-                <GymFinderFacetRow
-                  key={layout.id}
-                  label={layout.label}
-                  count={layout.count}
-                  selected={filter.layoutIds?.includes(layout.id) ?? false}
-                  value={layout.id}
-                  onToggle={actions.toggleLayout}
-                />
-              ))}
+              <FiltersCard>
+                {setup.layouts.map((layout) => (
+                  <GymFinderFacetRow
+                    key={layout.id}
+                    label={layout.label}
+                    count={layout.count}
+                    selected={filter.layoutIds?.includes(layout.id) ?? false}
+                    value={layout.id}
+                    onToggle={actions.toggleLayout}
+                  />
+                ))}
+              </FiltersCard>
               {setup.sizes.length > 0 ? (
-                <Text variant="subheadline" tone="secondary" style={styles.subhead}>
-                  {say(GYM_FINDER_COPY.filters.size)}
-                </Text>
+                <>
+                  <Text variant="subheadline" tone="secondary" style={styles.subhead}>
+                    {say(GYM_FINDER_COPY.filters.size)}
+                  </Text>
+                  <FiltersCard>
+                    {setup.sizes.map((size) => (
+                      <GymFinderFacetRow
+                        key={size.label}
+                        label={size.label}
+                        count={size.count}
+                        selected={size.sizeIds.every((sizeId) => filter.sizeIds?.includes(sizeId))}
+                        value={size.sizeIds}
+                        onToggle={actions.toggleSize}
+                      />
+                    ))}
+                  </FiltersCard>
+                </>
               ) : null}
-              {setup.sizes.map((size) => (
-                <GymFinderFacetRow
-                  key={size.label}
-                  label={size.label}
-                  count={size.count}
-                  selected={size.sizeIds.every((sizeId) => filter.sizeIds?.includes(sizeId))}
-                  value={size.sizeIds}
-                  onToggle={actions.toggleSize}
-                />
-              ))}
               {setup.angleStates ? (
-                <Text variant="subheadline" tone="secondary" style={styles.subhead}>
-                  {say(GYM_FINDER_COPY.filters.angle)}
-                </Text>
+                <>
+                  <Text variant="subheadline" tone="secondary" style={styles.subhead}>
+                    {say(GYM_FINDER_COPY.filters.angle)}
+                  </Text>
+                  <FiltersCard>
+                    {(['adjustable', 'fixed'] as const).map((angleState) => (
+                      <GymFinderFacetRow
+                        key={angleState}
+                        label={say(ANGLE_LABELS[angleState])}
+                        count={setup.angleStates?.[angleState] ?? 0}
+                        selected={filter.angleStates?.includes(angleState) ?? false}
+                        value={angleState}
+                        onToggle={actions.toggleAngle}
+                      />
+                    ))}
+                  </FiltersCard>
+                </>
               ) : null}
-              {setup.angleStates
-                ? (['adjustable', 'fixed'] as const).map((angleState) => (
-                    <GymFinderFacetRow
-                      key={angleState}
-                      label={say(ANGLE_LABELS[angleState])}
-                      count={setup.angleStates?.[angleState] ?? 0}
-                      selected={filter.angleStates?.includes(angleState) ?? false}
-                      value={angleState}
-                      onToggle={actions.toggleAngle}
-                    />
-                  ))
-                : null}
-              <SwitchRow
-                label={say(GYM_FINDER_COPY.filters.includeUnconfirmed)}
-                value={filter.includeUnconfirmed === true}
-                onValueChange={actions.setIncludeUnconfirmed}
-              />
+              <FiltersCard>
+                <SwitchRow
+                  label={say(GYM_FINDER_COPY.filters.includeUnconfirmed)}
+                  value={filter.includeUnconfirmed === true}
+                  onValueChange={actions.setIncludeUnconfirmed}
+                />
+              </FiltersCard>
             </FilterSheetSection>
           ) : null}
           <FilterSheetSection title={say(GYM_FINDER_COPY.filters.more)}>
-            <SwitchRow
-              label={say(GYM_FINDER_COPY.filters.multiBoardType)}
-              description={say(GYM_FINDER_COPY.filters.subtitle, { count: counts.multiBoardType })}
-              value={filter.multiBoardTypeOnly === true}
-              onValueChange={actions.setMultiBoardType}
-            />
-            <SwitchRow
-              label={say(GYM_FINDER_COPY.filters.showHomeWalls)}
-              description={say(GYM_FINDER_COPY.filters.homeWallCount, { count: counts.homeWalls })}
-              value={filter.showHomeWalls === true}
-              onValueChange={actions.setShowHomeWalls}
-            />
+            <FiltersCard>
+              <SwitchRow
+                label={say(GYM_FINDER_COPY.filters.multiBoardType)}
+                description={say(GYM_FINDER_COPY.filters.subtitle, { count: counts.multiBoardType })}
+                value={filter.multiBoardTypeOnly === true}
+                onValueChange={actions.setMultiBoardType}
+              />
+              <SwitchRow
+                label={say(GYM_FINDER_COPY.filters.showHomeWalls)}
+                description={say(GYM_FINDER_COPY.filters.homeWallCount, { count: counts.homeWalls })}
+                value={filter.showHomeWalls === true}
+                onValueChange={actions.setShowHomeWalls}
+              />
+            </FiltersCard>
           </FilterSheetSection>
         </View>
       ) : null}
@@ -181,5 +218,6 @@ export const GymFinderFiltersSheet = memo(function GymFinderFiltersSheet({
 const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing[4], paddingBottom: spacing[6] },
   caption: { paddingVertical: spacing[2] },
-  subhead: { paddingTop: spacing[3] },
+  subhead: { paddingTop: spacing[3], paddingBottom: spacing[2] },
+  card: { borderRadius: borderRadius.lg, paddingHorizontal: spacing[4], overflow: 'hidden' },
 });

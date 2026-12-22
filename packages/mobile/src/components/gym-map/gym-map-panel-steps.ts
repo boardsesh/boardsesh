@@ -52,12 +52,19 @@ export function panelAfterPick(
 }
 
 /**
- * Where a pick from the search list leaves the panel: the height it had before
- * the field raised it to full, with peek raised to half so the card shows.
+ * Where a town picked from the search leaves the panel: the height it had
+ * before the field raised it to full, with peek raised to half so the rows show.
  */
 export function panelAfterSearchPick(beforeSearch: GymPanelDetent): GymPanelDetent {
   return beforeSearch === 'low' ? 'medium' : beforeSearch;
 }
+
+/**
+ * Where a gym picked from the search (a row or Enter) leaves the panel: half,
+ * whatever it had before, so its card and its pin above the panel both show,
+ * as after a pin tap. At full the card hid the map (a07b).
+ */
+export const PANEL_AFTER_SEARCH_GYM_PICK: GymPanelDetent = 'medium';
 
 /**
  * The handle's touch target, around a bar that keeps its size (the sheet

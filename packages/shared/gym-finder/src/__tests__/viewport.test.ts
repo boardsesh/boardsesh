@@ -142,3 +142,50 @@ describe('regionViewport', () => {
     expect(regionViewport(snapshot, null)).toBeNull();
   });
 });
+
+describe('regionViewport with mis-coded rows (the map opened on Asia)', () => {
+  const at = (countryCode: string, lat: number, lng: number, index: number) =>
+    gym(`${countryCode}-${index}`, { countryCode, lat, lng });
+  const cities = [
+    [-33.87, 151.21],
+    [-37.81, 144.96],
+    [-27.47, 153.03],
+    [-34.93, 138.6],
+    [-31.95, 115.86],
+    [-35.28, 149.13],
+  ] as const;
+  const australia = cities.flatMap(([lat, lng], city) =>
+    [0, 1].map((step) => at('AU', lat, lng + step * 0.05, city * 2 + step)),
+  );
+  // Linz and Innsbruck, tagged AU (Austria's code is AT).
+  const austrianRows = [at('AU', 48.31, 14.29, 90), at('AU', 47.26, 11.39, 91)];
+
+  it('opens Australia on Australia, Perth included, without the two Austrian gyms', () => {
+    const box = regionViewport({ gyms: [...austrianRows, ...australia] }, 'AU');
+    expect(box).not.toBeNull();
+    expect(box?.west).toBeGreaterThan(100);
+    expect(box?.west).toBeLessThan(115.86);
+    expect(box?.east).toBeGreaterThan(153.03);
+    expect(box?.north).toBeLessThan(0);
+  });
+
+  it('opens Switzerland on Switzerland when rows near 120° E carry CH', () => {
+    const swiss = Array.from({ length: 12 }, (_, index) =>
+      at('CH', 46.2 + (index % 4) * 0.4, 6.1 + (index % 6) * 0.7, index),
+    );
+    const strays = [at('CH', 31.23, 121.47, 50), at('CH', 30.27, 120.15, 51), at('CH', 22.54, 114.06, 52)];
+    const box = regionViewport({ gyms: [...strays, ...swiss] }, 'CH');
+    expect(box?.west).toBeGreaterThan(5);
+    expect(box?.east).toBeLessThan(11);
+    expect(box?.south).toBeGreaterThan(45);
+  });
+
+  it('still opens on a country with one or two gyms', () => {
+    const one = regionViewport({ gyms: [at('IS', 64.13, -21.9, 0)] }, 'IS');
+    expect(one?.south).toBeLessThan(64.13);
+    expect(one?.north).toBeGreaterThan(64.13);
+    const two = regionViewport({ gyms: [at('LU', 49.61, 6.13, 0), at('LU', 49.5, 5.98, 1)] }, 'LU');
+    expect(two?.west).toBeLessThan(5.98);
+    expect(two?.east).toBeGreaterThan(6.13);
+  });
+});
