@@ -5,6 +5,7 @@
  * opens the same view. Written only after a pan or a place pick, never from
  * the visitor's location.
  */
+import { wrapLongitude } from './map-bounds';
 
 export type MapView = { zoom: number; lat: number; lng: number };
 
@@ -32,11 +33,6 @@ export function parseMapHash(hash: string): MapView | null {
     return null;
   }
   return { zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(zoom))), lat, lng };
-}
-
-/** The longitude wrapped into −180…180, as Leaflet reports it after panning round the world. */
-function wrapLongitude(lng: number): number {
-  return ((((lng + 180) % 360) + 360) % 360) - 180;
 }
 
 /**

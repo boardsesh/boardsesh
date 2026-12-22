@@ -11,6 +11,7 @@ import type * as LeafletNamespace from 'leaflet';
 import { mapPinPalette } from '@boardsesh/velvet-tokens';
 import type { CameraTarget, ClusterMarker, FinderGym, LatLng, MapBounds, ViewportSize } from '@boardsesh/gym-finder';
 import { attachDirectoryBasemap } from '../gym-directory-basemap';
+import { wrapViewBounds } from './map-bounds';
 import { createMapMoveSource } from './map-move-source';
 import { useFinderMarkers } from './use-finder-markers';
 import styles from './finder-map.module.css';
@@ -59,7 +60,12 @@ function readView(map: LeafletNamespace.Map): MapView {
   const bounds = map.getBounds();
   const center = map.getCenter();
   return {
-    bounds: { north: bounds.getNorth(), south: bounds.getSouth(), east: bounds.getEast(), west: bounds.getWest() },
+    bounds: wrapViewBounds({
+      north: bounds.getNorth(),
+      south: bounds.getSouth(),
+      east: bounds.getEast(),
+      west: bounds.getWest(),
+    }),
     zoom: map.getZoom(),
     center: { lat: center.lat, lng: center.lng },
   };

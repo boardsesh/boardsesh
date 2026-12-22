@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
-import type { LatLng } from '@boardsesh/gym-finder';
+import { gymsInBounds, type LatLng } from '@boardsesh/gym-finder';
 import type { FinderMapHandle, MapView } from '../finder-map';
 
 // The vector basemap needs WebGL; the camera logic under test does not.
@@ -115,5 +115,34 @@ describe('FinderMap settles', () => {
       expect(near(center, LOCATED)).toBe(false);
       expect(near(center, OPENING)).toBe(true);
     }
+  });
+});
+
+describe('FinderMap view bounds', () => {
+  // Fiji's far side and Samoa: either side of the antimeridian.
+  const SUVA = { lat: -18.14, lng: 178.44 };
+  const APIA = { lat: -13.83, lng: -171.76 };
+
+  async function settledAt(center: LatLng, zoom: number) {
+    const { handle, onViewSettled } = await renderMap();
+    act(() => handle.current?.moveTo({ center, zoom }, false));
+    act(() => {
+      vi.advanceTimersByTime(SETTLE_MS + 50);
+    });
+    return onViewSettled.mock.calls.at(-1)?.[0] as MapView;
+  }
+
+  it('keeps the gyms on both sides of the antimeridian in a view across it', async () => {
+    const view = await settledAt({ lat: -16, lng: 180 }, 5);
+
+    expect(view.bounds.west).toBeGreaterThan(view.bounds.east);
+    expect(gymsInBounds([SUVA, APIA], view.bounds)).toEqual([SUVA, APIA]);
+  });
+
+  it('spans the whole world in a view wider than it', async () => {
+    const view = await settledAt({ lat: 0, lng: 0 }, 2);
+
+    expect(view.bounds).toMatchObject({ west: -180, east: 180 });
+    expect(gymsInBounds([SUVA, APIA], view.bounds)).toEqual([SUVA, APIA]);
   });
 });
