@@ -7,6 +7,10 @@ import { assertExpectedDirectEndpoint } from './direct-database-guard';
 
 async function main() {
   const stage = opinionStage(process.env.OPINION_STAGE);
+  const revision = process.env.GITHUB_SHA;
+  if (!revision || !/^[0-9a-f]{40}$/.test(revision)) {
+    throw new RolloutError('Require a reviewed workflow commit for live checkpoints.');
+  }
   const url = process.env.OPINION_DATABASE_URL;
   if (!url) {
     throw new RolloutError('Missing production runtime connection.');
@@ -77,7 +81,7 @@ async function main() {
 
     // Scope the query mode to this process. Service configuration stays with the deployment owners.
     process.env.BOARDSESH_CLIMB_OPINIONS = stage === 'rebuild' ? 'read' : 'write';
-    await runOpinionStage(drizzle(client), stage, (message) => console.log(message));
+    await runOpinionStage(drizzle(client), stage, (message) => console.log(message), { revision });
   } finally {
     clearTimeout(watchdog);
     await client.end({ timeout: 5 });

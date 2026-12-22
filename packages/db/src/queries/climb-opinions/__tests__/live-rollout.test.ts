@@ -17,6 +17,7 @@ import {
 import { rebuildOpinionStats } from '../../climb-stats/opinion-rebuild';
 import { backfillClimbOpinions } from '../backfill';
 import { upsertClimbOpinion } from '../index';
+import { openLiveCheckpoint } from '../live-checkpoint';
 import { opinionStage, runOpinionStage } from '../live-rollout';
 import { key, withHistory } from './opinion-fixture';
 
@@ -270,5 +271,144 @@ void test('a history page that consumes the remaining time never starts a write 
     );
     assert.deepEqual(await opinionBaseline(tx), before);
     assert.deepEqual(await tx.select().from(boardClimbRatings), []);
+  });
+});
+
+const replayRevision = 'a'.repeat(40);
+
+async function interruptReplay(tx: JobDatabase) {
+  // The fixture's climber plus 50 friends make three batches of 25, 25 and 1.
+  await tx.execute(sql`INSERT INTO users SELECT 'friend' || lpad(id::text, 2, '0') FROM generate_series(1, 50) AS id`);
+  await tx.execute(sql`INSERT INTO boardsesh_ticks (quality, climbed_at) VALUES (4, '2025-02-01')`);
+  await holdGradePublication(tx);
+  await sealOpinionHistory(tx);
+  await backfillClimbOpinions(tx, { apply: true });
+  const { cutoff } = await opinionBaseline(tx);
+  assert.ok(cutoff);
+  const stop = new Error('Stopped after the first clean replay batch');
+  await assert.rejects(
+    runOpinionStage(tx, 'backfill', silent, {
+      revision: replayRevision,
+      pace: {
+        check: silent,
+        async afterCommit() {
+          throw stop;
+        },
+      },
+    }),
+    (error) => error === stop,
+  );
+  const { metadata } = await opinionBaseline(tx);
+  assert.equal(metadata?.historyLoaded, true);
+  assert.equal(metadata?.historyVerified, undefined);
+  assert.deepEqual(metadata?.liveProgress, { stage: 'replay', revision: replayRevision, cutoff, after: 'friend24' });
+  return cutoff;
+}
+
+async function verifyReplay(tx: JobDatabase, cutoff: string, revision: string, expectedBatches: number) {
+  let batches = 0;
+  await runOpinionStage(tx, 'backfill', silent, {
+    revision,
+    pace: {
+      check: silent,
+      async afterCommit() {
+        batches++;
+      },
+    },
+  });
+  assert.equal(batches, expectedBatches);
+  const finished = await opinionBaseline(tx);
+  assert.equal(finished.cutoff, cutoff);
+  assert.equal(finished.metadata?.historyVerified, true);
+  assert.equal(finished.metadata?.liveProgress, undefined);
+}
+
+void test('a fresh run at the same revision skips only the committed clean replay prefix', local, async () => {
+  await withHistory(async (tx) => {
+    const cutoff = await interruptReplay(tx);
+    await assert.rejects(runOpinionStage(tx, 'rebuild', silent), /both history passes/);
+    await verifyReplay(tx, cutoff, replayRevision, 2);
+  });
+});
+
+void test('a different revision must verify even previously clean replay batches', local, async () => {
+  await withHistory(async (tx) => {
+    const cutoff = await interruptReplay(tx);
+    await verifyReplay(tx, cutoff, 'b'.repeat(40), 3);
+  });
+});
+
+void test('a malformed replay cursor blocks verification before any batch commits', local, async () => {
+  await withHistory(async (tx) => {
+    await interruptReplay(tx);
+    await tx.execute(sql`UPDATE board_shared_syncs SET metadata=jsonb_set(metadata, '{liveProgress,after}', '42'::jsonb)
+      WHERE table_name='__local_climb_opinion_baseline__'`);
+    const before = await opinionBaseline(tx);
+    await assert.rejects(
+      runOpinionStage(tx, 'backfill', silent, {
+        revision: replayRevision,
+        pace: {
+          check: silent,
+          async afterCommit() {
+            assert.fail('Unexpected batch commit');
+          },
+        },
+      }),
+      /checkpoint|cursor|progress/i,
+    );
+    assert.deepEqual(await opinionBaseline(tx), before);
+  });
+});
+
+void test('a replay repair commits, discards the prefix and stops before the next batch', local, async () => {
+  await withHistory(async (tx) => {
+    const cutoff = await interruptReplay(tx);
+    // Simulate missed historical votes in the second and third batches.
+    await tx.execute(sql`INSERT INTO boardsesh_ticks (user_id, quality, climbed_at)
+      VALUES ('friend25', 3, '2025-02-02'), ('friend50', 2, '2025-02-03')`);
+    const repair = async () => {
+      await assert.rejects(
+        runOpinionStage(tx, 'backfill', silent, {
+          revision: replayRevision,
+          pace: { check: silent, async afterCommit() {} },
+        }),
+        /repair/i,
+      );
+      const { metadata } = await opinionBaseline(tx);
+      assert.equal(metadata?.historyLoaded, true);
+      assert.equal(metadata?.historyVerified, undefined);
+      assert.equal(metadata?.liveProgress, undefined);
+      return tx
+        .select({ userId: boardClimbRatings.userId, rating: boardClimbRatings.rating })
+        .from(boardClimbRatings)
+        .orderBy(boardClimbRatings.userId);
+    };
+    const repaired = [
+      { userId: 'climber', rating: 4 },
+      { userId: 'friend25', rating: 3 },
+    ];
+    assert.deepEqual(await repair(), repaired);
+    assert.deepEqual(await repair(), [...repaired, { userId: 'friend50', rating: 2 }]);
+    await verifyReplay(tx, cutoff, replayRevision, 3);
+  });
+});
+
+void test('a stale replay cannot commit repairs or publish verification over a newer checkpoint', local, async () => {
+  await withHistory(async (tx) => {
+    await interruptReplay(tx);
+    const stale = await openLiveCheckpoint(tx, 'replay', replayRevision);
+    await tx.execute(sql`UPDATE board_shared_syncs SET metadata=jsonb_set(metadata, '{liveProgress,after}', '"friend25"')
+      WHERE table_name='__local_climb_opinion_baseline__'`);
+    await tx.execute(
+      sql`INSERT INTO boardsesh_ticks (user_id, quality, climbed_at) VALUES ('friend26', 3, '2025-02-02')`,
+    );
+    const before = await opinionBaseline(tx);
+    await assert.rejects(backfillClimbOpinions(tx, { apply: true, replay: stale }), /checkpoint changed/i);
+    await assert.rejects(stale.finish(tx, stale.after), /checkpoint changed/i);
+    await assert.rejects(backfillClimbOpinions(tx, { apply: true }), /protected checkpoint/i);
+    assert.deepEqual(await opinionBaseline(tx), before);
+    assert.equal(before.metadata?.historyVerified, undefined);
+    const votes = await tx.select({ userId: boardClimbRatings.userId }).from(boardClimbRatings);
+    assert.deepEqual(votes, [{ userId: 'climber' }]);
   });
 });

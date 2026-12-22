@@ -1,16 +1,9 @@
-import { and, eq, sql } from 'drizzle-orm';
 import type { JobDatabase } from '../../jobs/types';
-import { boardSharedSyncs } from '../../schema/boards/unified';
-import {
-  CLIMB_OPINION_BASELINE,
-  holdGradePublication,
-  opinionBaseline,
-  RolloutError,
-  sealOpinionHistory,
-} from '../climb-opinion-rollout';
+import { holdGradePublication, opinionBaseline, RolloutError, sealOpinionHistory } from '../climb-opinion-rollout';
 import { rebuildOpinionStats } from '../climb-stats/opinion-rebuild';
 import { backfillClimbOpinions } from './backfill';
-import { createLiveOpinionPace } from './live-pace';
+import { openLiveCheckpoint } from './live-checkpoint';
+import { createLiveOpinionPace, type LiveOpinionPace } from './live-pace';
 
 export type OpinionStage = 'hold' | 'backfill' | 'rebuild' | 'rollback';
 
@@ -27,7 +20,12 @@ export function opinionStage(input: string | undefined): OpinionStage {
 }
 
 /** This command runs in a dedicated process. Service modes are confirmed separately by the operator. */
-export async function runOpinionStage(db: JobDatabase, stage: OpinionStage, log: (message: string) => void) {
+export async function runOpinionStage(
+  db: JobDatabase,
+  stage: OpinionStage,
+  log: (message: string) => void,
+  { revision, pace }: { revision: string; pace?: LiveOpinionPace } = { revision: 'local' },
+) {
   if (stage === 'hold') {
     await holdGradePublication(db);
     log('Grade publication is on hold. History remains open during the writer transition.');
@@ -49,7 +47,7 @@ export async function runOpinionStage(db: JobDatabase, stage: OpinionStage, log:
       throw new RolloutError('Backfill requires write mode.');
     }
     await sealOpinionHistory(db);
-    const options = { apply: true, livePace: createLiveOpinionPace(log) };
+    const options = { apply: true, livePace: pace ?? createLiveOpinionPace(log) };
     if (marker?.metadata?.historyLoaded !== true) {
       log('History cutoff sealed. Applying history.');
       const throughUser = marker?.metadata?.throughUser;
@@ -59,26 +57,13 @@ export async function runOpinionStage(db: JobDatabase, stage: OpinionStage, log:
       });
       options.livePace.check();
     }
-    log('Replaying history from the beginning.');
-    const replay = await backfillClimbOpinions(db, options);
-    options.livePace.check();
-    if (replay.changes || replay.restoredMoonAttempts) {
-      throw new RolloutError('Replay made additional repairs. Check sync and repeat backfill before enabling reads.');
-    }
-    const updated = await db
-      .update(boardSharedSyncs)
-      .set({ metadata: sql`metadata || '{"historyVerified":true}'::jsonb` })
-      .where(
-        and(
-          eq(boardSharedSyncs.boardType, CLIMB_OPINION_BASELINE.boardType),
-          eq(boardSharedSyncs.tableName, CLIMB_OPINION_BASELINE.tableName),
-          sql`metadata @> '{"liveCutover":true,"historyLoaded":true}'::jsonb`,
-        ),
-      )
-      .returning({ name: boardSharedSyncs.tableName });
-    if (updated.length !== 1) {
-      throw new RolloutError('History verification checkpoint missing.');
-    }
+    const replay = await openLiveCheckpoint(db, 'replay', revision);
+    log(
+      replay.after === undefined
+        ? 'Replaying history from the beginning.'
+        : 'Replaying history after the last clean batch.',
+    );
+    await backfillClimbOpinions(db, { ...options, replay });
     log('Replay found no further repairs. Verify sync and rehearse the stats comparison before enabling reads.');
     return;
   }
@@ -89,6 +74,10 @@ export async function runOpinionStage(db: JobDatabase, stage: OpinionStage, log:
   if (process.env.BOARDSESH_CLIMB_OPINIONS !== (stage === 'rebuild' ? 'read' : 'write')) {
     throw new RolloutError('Stats mode does not match the selected stage.');
   }
-  await rebuildOpinionStats(db, true, { livePace: createLiveOpinionPace(log) });
+  const liveCheckpoint = await openLiveCheckpoint(db, stage, revision);
+  if (liveCheckpoint.after) {
+    log('Resuming stats after the last committed batch.');
+  }
+  await rebuildOpinionStats(db, true, { livePace: pace ?? createLiveOpinionPace(log), liveCheckpoint });
   log('Stats rebuild complete. Check personal and public reads.');
 }
