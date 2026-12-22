@@ -26,6 +26,7 @@ import { nativeMapPins } from '../../lib/gym-map/map-pins';
 import { cameraCenterFor, gymsForList, mapMarkers, viewportForCamera } from '../../lib/gym-map/map-viewport';
 import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { GymMapCanvas } from './GymMapCanvas';
+import { GymMapSameSpotHeader } from './GymMapSameSpotHeader';
 import { GymMapSearch } from './GymMapSearch';
 import { GymMapStatus, type GymMapActions } from './GymMapStatus';
 import { GymMapView } from './GymMapView';
@@ -53,10 +54,12 @@ type GymMapStoryProps = {
   target: LatLng;
   zoom: number;
   selected?: FinderGym;
+  /** A tapped cluster's gyms that share one spot: the panel lists only them. */
+  sameSpot?: readonly FinderGym[];
 };
 
 /** The live screen's frame and panel over fixture gyms, at one height. */
-function GymMapStory({ detent, target, zoom, selected }: GymMapStoryProps) {
+function GymMapStory({ detent, target, zoom, selected, sameSpot }: GymMapStoryProps) {
   const copy = useGymFinderCopy();
   const { colorScheme } = useTheme();
   const window = useWindowDimensions();
@@ -90,10 +93,9 @@ function GymMapStory({ detent, target, zoom, selected }: GymMapStoryProps) {
     placesStatus: 'idle',
     locale: copy.locale,
   });
-  const rows =
-    state.key === 'area' || state.key === 'truncated'
-      ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context))
-      : [];
+  const listsArea = state.key === 'area' || state.key === 'truncated';
+  const areaGyms = listsArea ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => gym) : [];
+  const rows = (sameSpot ?? areaGyms).map((gym) => deriveGymRowModel(gym, context));
   const pins = nativeMapPins(
     mapMarkers(STORY_GYMS, viewport, { selectedSlug: selected?.slug ?? null, coarsened: false }),
     {
@@ -139,7 +141,13 @@ function GymMapStory({ detent, target, zoom, selected }: GymMapStoryProps) {
           onFocusChange={noop}
         />
       }
-      status={<GymMapStatus state={state} handlers={NO_ACTIONS} copy={copy} />}
+      status={
+        sameSpot ? (
+          <GymMapSameSpotHeader count={sameSpot.length} copy={copy} onClose={noop} />
+        ) : (
+          <GymMapStatus state={state} handlers={NO_ACTIONS} copy={copy} />
+        )
+      }
       rows={rows}
       onPressRow={noop}
       onPressInRow={noop}
@@ -194,6 +202,13 @@ const stories: StoryModule = {
           zoom={14}
           selected={STORY_EUSTON_WALL}
         />
+      ),
+    },
+    'same-spot': {
+      name: 'A same-spot cluster lists its gyms, zoomed out',
+      layout: 'fullscreen',
+      render: () => (
+        <GymMapStory detent="medium" target={{ lat: 53.5, lng: -2.2 }} zoom={5} sameSpot={STORY_GYMS.slice(0, 2)} />
       ),
     },
     'zoomed-out': {

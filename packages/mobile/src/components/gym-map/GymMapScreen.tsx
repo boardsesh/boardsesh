@@ -1,4 +1,6 @@
 import { useCallback, useMemo } from 'react';
+import { useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { gymFinderAddMyGymTapped } from '@boardsesh/analytics';
@@ -11,7 +13,10 @@ import { wizardWhereHref } from '../../lib/boards/add-board-wizard';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
 import { nativeMapPins } from '../../lib/gym-map/map-pins';
 import { ClaimGymSheet } from '../gym-directory/ClaimGymSheet';
+import { panelBoxHeight, useKeyboardOverlap } from '../gym-directory/panel-keyboard';
+import { gymMapSuggestionsBottom } from './gym-map-panel-steps';
 import { GymMapCanvas } from './GymMapCanvas';
+import { GymMapSameSpotHeader } from './GymMapSameSpotHeader';
 import { GymMapSearch } from './GymMapSearch';
 import { GymMapStatus, type GymMapActions } from './GymMapStatus';
 import { GymMapView, type LocateIcon } from './GymMapView';
@@ -63,6 +68,11 @@ export function GymMapScreen() {
   );
 
   const { panelRef, selectGym, flyToPlace, clearPlace } = model;
+  // The panel ends at the keyboard's top; the suggestions scroll above it.
+  const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const keyboardOverlap = useKeyboardOverlap();
+  const suggestionsBottom = gymMapSuggestionsBottom(panelBoxHeight(windowHeight, keyboardOverlap), insets.top);
   const onSearchFocus = useCallback(
     (focused: boolean) => {
       if (focused) {
@@ -109,9 +119,16 @@ export function GymMapScreen() {
           onSelectPlace={flyToPlace}
           onClearPlace={clearPlace}
           onFocusChange={onSearchFocus}
+          suggestionsBottom={suggestionsBottom}
         />
       }
-      status={<GymMapStatus state={state} handlers={handlers} copy={copy} />}
+      status={
+        model.sameSpotCount !== null ? (
+          <GymMapSameSpotHeader count={model.sameSpotCount} copy={copy} onClose={model.closeSameSpot} />
+        ) : (
+          <GymMapStatus state={state} handlers={handlers} copy={copy} />
+        )
+      }
       rows={model.rows}
       onPressRow={model.onPressRow}
       onPressInRow={model.onPressInRow}

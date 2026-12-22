@@ -88,6 +88,8 @@ export function useGymMapScreen() {
   const panelRef = useRef<GymMapPanelHandle>(null);
   const [detent, setDetent] = useState<GymPanelDetent>('medium');
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  /** A tapped cluster whose gyms share one spot: the panel lists just them until closed. */
+  const [sameSpot, setSameSpot] = useState<readonly FinderGym[] | null>(null);
   const [placeOrigin, setPlaceOrigin] = useState<LatLng | null>(null);
   const [mapAvailable, setMapAvailable] = useState(true);
 
@@ -180,10 +182,12 @@ export function useGymMapScreen() {
     locale: copy.locale,
   });
   const listsRows = state.key === 'area' || state.key === 'truncated';
-  const rows = useMemo(
-    () => (listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : []),
-    [listsRows, listed, context],
-  );
+  const rows = useMemo(() => {
+    if (sameSpot) {
+      return sortByDistance(sameSpot, origin ?? sameSpot[0]).map(({ gym }) => deriveGymRowModel(gym, context));
+    }
+    return listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : [];
+  }, [sameSpot, origin, listsRows, listed, context]);
 
   const select = useCallback(
     (gym: FinderGym, section: 'list' | 'map_pin') => {
@@ -214,6 +218,7 @@ export function useGymMapScreen() {
       const gym = slug ? bySlug.get(slug) : undefined;
       if (gym) {
         prefetchGymCard(queryClient, gym.slug);
+        setSameSpot(null);
         select(gym, 'map_pin');
         return;
       }
@@ -227,22 +232,27 @@ export function useGymMapScreen() {
         insets: camera.insetsForTarget,
       });
       if (expansion.kind === 'zoom') {
-        flyTo(expansion.camera.center, expansion.camera.zoom);
+        // flyTo offsets for the panel itself: from the bare middle, so it happens once.
+        setSameSpot(null);
+        flyTo(expansion.target, expansion.camera.zoom);
       } else {
-        // They share one spot: the list shows them.
+        // They share one spot, so no zoom separates them: the panel lists just them.
         setSelectedSlug(null);
+        setSameSpot(expansion.members);
         panelRef.current?.ensureVisible();
       }
     },
     [bySlug, markers, queryClient, select, viewport.zoom, camera.mapSize, camera.insetsForTarget, flyTo],
   );
   const closeCard = useCallback(() => setSelectedSlug(null), []);
+  const closeSameSpot = useCallback(() => setSameSpot(null), []);
 
   // ⌖: fly to you; ask first when we may; when location is off the prompt in the list says how to turn it on.
   const pendingLocate = useRef(false);
   const onLocate = useCallback(() => {
     const event = gymFinderLocateTapped(SURFACE);
     track(event.name, event.properties);
+    setSameSpot(null);
     if (deviceOrigin) {
       flyTo(deviceOrigin, Math.max(viewport.zoom, NEAR_ZOOM));
       return;
@@ -263,6 +273,7 @@ export function useGymMapScreen() {
 
   const goToNearest = useCallback(() => {
     if (nearest) {
+      setSameSpot(null);
       flyTo(nearest, NEAR_ZOOM);
     }
   }, [nearest, flyTo]);
@@ -271,6 +282,7 @@ export function useGymMapScreen() {
     (place: LatLng) => {
       setPlaceOrigin(place);
       setSelectedSlug(null);
+      setSameSpot(null);
       flyTo(place, NEAR_ZOOM);
     },
     [flyTo],
@@ -286,6 +298,9 @@ export function useGymMapScreen() {
     snapshotState,
     state,
     rows,
+    /** Set while the panel lists a same-spot cluster's gyms instead of the area's. */
+    sameSpotCount: sameSpot ? sameSpot.length : null,
+    closeSameSpot,
     markers,
     selectedGym: selectedSlug ? (bySlug.get(selectedSlug) ?? null) : null,
     selectedSlug,

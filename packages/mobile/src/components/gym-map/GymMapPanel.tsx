@@ -1,14 +1,16 @@
-import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type AccessibilityActionEvent } from 'react-native';
+import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, type ReactNode } from 'react';
+import { Pressable, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
 import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { GYM_FINDER_COPY, copy as copyRef, type GymRowModel } from '@boardsesh/gym-finder';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, shadows, spacing } from '../../theme/tokens';
+import { panelBoxHeight, useKeyboardOverlap } from '../gym-directory/panel-keyboard';
 import { useGymPanelGesture } from '../gym-directory/use-gym-panel-gesture';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { GymMapRow } from './GymMapRow';
+import { GymMapPanelScrollContext, PANEL_LIST_PROPS, type GymMapPanelScroll } from './gym-map-panel-scroll';
 import {
   detentAfterAdjust,
   GYM_MAP_HANDLE_TARGET,
@@ -44,7 +46,11 @@ export type GymMapPanelProps = {
   rows: readonly GymRowModel[];
   onPressRow: (slug: string) => void;
   onPressInRow: (slug: string) => void;
-  /** The place card replaces the rows while a gym is selected. */
+  /**
+   * The place card replaces the rows while a gym is selected. It renders its
+   * own FlashList with `useGymMapPanelListProps()`, so it scrolls and drags
+   * like the rows.
+   */
   card: ReactNode;
   onDetentChange?: (detent: GymPanelDetent) => void;
 };
@@ -60,7 +66,14 @@ export const GymMapPanel = memo(
   ) {
     const theme = useTheme();
     const { systemColors } = theme;
-    const panel = useGymPanelGesture({ mapAvailable, geometry: GYM_MAP_PANEL_GEOMETRY });
+    // The panel ends at the keyboard's top while you type, so no row or suggestion hides under it.
+    const keyboardOverlap = useKeyboardOverlap();
+    const { height: windowHeight } = useWindowDimensions();
+    const panel = useGymPanelGesture({
+      mapAvailable,
+      geometry: GYM_MAP_PANEL_GEOMETRY,
+      availableHeight: panelBoxHeight(windowHeight, keyboardOverlap),
+    });
     const { snapTo, ensureVisible, settledDetent } = panel;
     useImperativeHandle(ref, () => ({ snapTo, ensureVisible }), [snapTo, ensureVisible]);
     // The camera aims above the panel, so the screen hears where it settled.
@@ -88,6 +101,11 @@ export const GymMapPanel = memo(
         }
       },
       [snapTo, settledDetent, mapAvailable],
+    );
+    const { scrollEnabled, onListScroll } = panel;
+    const scroll = useMemo<GymMapPanelScroll>(
+      () => ({ scrollEnabled, onScroll: onListScroll }),
+      [scrollEnabled, onListScroll],
     );
     const renderItem = useCallback(
       ({ item }: ListRenderItemInfo<GymRowModel>) => (
@@ -123,33 +141,21 @@ export const GymMapPanel = memo(
                 </Pressable>
                 {header}
               </View>
-              <GestureDetector gesture={panel.nativeGesture}>
-                {card ? (
-                  <ScrollView
-                    scrollEnabled={panel.scrollEnabled}
-                    onScroll={panel.onListScroll}
-                    scrollEventThrottle={16}
-                    bounces={false}
-                    contentContainerStyle={styles.cardContent}
-                  >
-                    {card}
-                  </ScrollView>
-                ) : (
-                  <FlashList
-                    data={rows}
-                    renderItem={renderItem}
-                    keyExtractor={keyExtractor}
-                    ListHeaderComponent={<>{listHeader}</>}
-                    scrollEnabled={panel.scrollEnabled}
-                    onScroll={panel.onListScroll}
-                    scrollEventThrottle={16}
-                    bounces={false}
-                    overScrollMode="never"
-                    showsVerticalScrollIndicator={false}
-                    keyboardShouldPersistTaps="handled"
-                  />
-                )}
-              </GestureDetector>
+              <GymMapPanelScrollContext.Provider value={scroll}>
+                <GestureDetector gesture={panel.nativeGesture}>
+                  {card ?? (
+                    <FlashList
+                      data={rows}
+                      renderItem={renderItem}
+                      keyExtractor={keyExtractor}
+                      ListHeaderComponent={<>{listHeader}</>}
+                      scrollEnabled={scrollEnabled}
+                      onScroll={onListScroll}
+                      {...PANEL_LIST_PROPS}
+                    />
+                  )}
+                </GestureDetector>
+              </GymMapPanelScrollContext.Provider>
             </View>
           </GestureDetector>
         </View>
@@ -194,8 +200,5 @@ const styles = StyleSheet.create({
   },
   handle: {
     alignSelf: 'center',
-  },
-  cardContent: {
-    paddingTop: spacing[2],
   },
 });

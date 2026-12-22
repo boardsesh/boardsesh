@@ -43,6 +43,11 @@ export type GymMapSearchProps = {
   onSelectPlace: (place: LatLng) => void;
   onClearPlace: () => void;
   onFocusChange: (focused: boolean) => void;
+  /**
+   * How far below the field's top its floating suggestions may reach: the
+   * panel's bottom edge, the keyboard's top while you type. They scroll above it.
+   */
+  suggestionsBottom?: number;
 };
 
 /**
@@ -59,6 +64,7 @@ export const GymMapSearch = memo(function GymMapSearch({
   onSelectPlace,
   onClearPlace,
   onFocusChange,
+  suggestionsBottom,
 }: GymMapSearchProps) {
   const [text, setText] = useState('');
   const [placeName, setPlaceName] = useState<string | null>(null);
@@ -127,6 +133,7 @@ export const GymMapSearch = memo(function GymMapSearch({
       onSelectGym={handleSelectGym}
       onClear={onClear}
       onFocusChange={onFocusChange}
+      suggestionsBottom={suggestionsBottom}
     />
   );
 });

@@ -1,5 +1,6 @@
 import { memo, useCallback } from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
+import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
 import { directionsUrl, GYM_FINDER_COPY, copy as copyRef, type GymCardModel } from '@boardsesh/gym-finder';
 import { Text } from '../Text';
 import { CardActionRow } from '../CardActionRow';
@@ -11,6 +12,11 @@ import { spacing } from '../../theme/tokens';
 import { openExternalUrl } from '../../lib/open-url';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { GymBadge } from './GymBadge';
+import { useGymMapPanelListProps } from './gym-map-panel-scroll';
+
+type CardBoard = GymCardModel['boards'][number];
+
+const keyExtractor = (board: CardBoard) => board.key;
 
 export type GymPlaceCardViewProps = {
   model: GymCardModel;
@@ -75,6 +81,10 @@ const directionsPlatform = Platform.OS === 'ios' || Platform.OS === 'android' ? 
  * where its setup came from and [Use], Directions, See gym, the website, and
  * "Run this gym? Claim it" when you can. Actions sit trailing, primary last.
  * Never hours. Props only: `GymPlaceCard` reads the gym and its boards.
+ *
+ * The boards are the list (a gym can list many); everything above them is its
+ * header and the website and claim rows its footer. It takes the panel's
+ * scroll contract, so it scrolls and drags like the area list.
  */
 export const GymPlaceCardView = memo(function GymPlaceCardView({
   model,
@@ -100,8 +110,22 @@ export const GymPlaceCardView = memo(function GymPlaceCardView({
       void openExternalUrl(website.url, 'gym-map-place-card');
     }
   }, [website]);
-  return (
-    <View style={styles.card} testID={testID}>
+  const listProps = useGymMapPanelListProps();
+  const useTitle = copy.render(copyRef(GYM_FINDER_COPY.action.use));
+  const renderItem = useCallback(
+    ({ item }: ListRenderItemInfo<CardBoard>) => (
+      <PlaceCardBoard
+        label={copy.renderLine([{ text: item.line.label }, ...item.line.qualifiers])}
+        provenance={copy.render(item.provenance)}
+        useTitle={useTitle}
+        boardUuid={item.boardUuid && usableBoards.has(item.boardUuid) ? item.boardUuid : null}
+        onUse={onUse}
+      />
+    ),
+    [copy, useTitle, usableBoards, onUse],
+  );
+  const header = (
+    <View style={styles.section}>
       <View style={styles.header}>
         <GymBadge letters={model.letters} family={model.family} logoUrl={model.logoUrl} size={48} />
         <View style={styles.headerText}>
@@ -149,16 +173,10 @@ export const GymPlaceCardView = memo(function GymPlaceCardView({
       <Text variant="headline" accessibilityRole="header" style={styles.boardsHeading}>
         {copy.render(model.boardsHeading)}
       </Text>
-      {model.boards.map((board) => (
-        <PlaceCardBoard
-          key={board.key}
-          label={copy.renderLine([{ text: board.line.label }, ...board.line.qualifiers])}
-          provenance={copy.render(board.provenance)}
-          useTitle={copy.render(copyRef(GYM_FINDER_COPY.action.use))}
-          boardUuid={board.boardUuid && usableBoards.has(board.boardUuid) ? board.boardUuid : null}
-          onUse={onUse}
-        />
-      ))}
+    </View>
+  );
+  const footer = (
+    <View style={[styles.section, styles.footer]}>
       {model.boardsNotice ? (
         <Text variant="footnote" color={systemColors.secondaryLabel}>
           {copy.render(model.boardsNotice)}
@@ -182,13 +200,33 @@ export const GymPlaceCardView = memo(function GymPlaceCardView({
       ) : null}
     </View>
   );
+  return (
+    <FlashList
+      data={model.boards}
+      renderItem={renderItem}
+      keyExtractor={keyExtractor}
+      // [Use] appears once the boards are fetched, on the same rows.
+      extraData={usableBoards}
+      ListHeaderComponent={header}
+      ListFooterComponent={footer}
+      contentContainerStyle={styles.card}
+      testID={testID}
+      {...listProps}
+    />
+  );
 });
 
 const styles = StyleSheet.create({
   card: {
+    paddingTop: spacing[2],
     paddingHorizontal: spacing[4],
     paddingBottom: spacing[4],
+  },
+  section: {
     gap: spacing[2],
+  },
+  footer: {
+    marginTop: spacing[2],
   },
   header: {
     flexDirection: 'row',
@@ -207,6 +245,7 @@ const styles = StyleSheet.create({
   },
   boardRow: {
     paddingVertical: spacing[1],
+    marginTop: spacing[2],
   },
   linkRow: {
     flexDirection: 'row',

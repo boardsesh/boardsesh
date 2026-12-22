@@ -58,5 +58,16 @@ export function panelAfterPick(
  */
 export const GYM_MAP_HANDLE_TARGET = { width: 160, height: 44 } as const;
 
+/**
+ * Where the search field's floating suggestions must end, measured from the
+ * field's top: the full panel's bottom edge, which is the keyboard's top while
+ * you type (`panelBox` is the window above the keyboard). The field sits one
+ * handle target under the panel's top: the target's negative margin cancels
+ * the header's gap.
+ */
+export function gymMapSuggestionsBottom(panelBox: number, safeTop: number): number {
+  return panelBox - safeTop - GYM_MAP_PANEL_GEOMETRY.highGapBelowSafeTop - GYM_MAP_HANDLE_TARGET.height;
+}
+
 /** Room under the safe area for ✕ and ⌖. */
 export const MAP_CONTROLS_HEIGHT = 60;

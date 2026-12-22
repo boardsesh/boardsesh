@@ -22,7 +22,9 @@ import type { LatLng } from './distance';
 import { compareText, spotCentre, spotKey } from './finder-gym';
 import {
   TILE_SIZE,
+  boundsMiddle,
   boundsOf,
+  centerForVisibleRegion,
   fitBounds,
   projectToWorld,
   type CameraTarget,
@@ -180,12 +182,22 @@ export function clusterPins<Pin extends LatLng>({
   return markers.sort(byId);
 }
 
-export type ClusterExpansion<Pin> = { kind: 'zoom'; camera: CameraTarget } | { kind: 'list'; members: Pin[] };
+export type ClusterExpansion<Pin> =
+  | {
+      kind: 'zoom';
+      /** Centred for `insets`: set it as the map's camera as is. */
+      camera: CameraTarget;
+      /** The middle of the members, uncorrected, for a client that offsets for its insets itself. */
+      target: LatLng;
+    }
+  | { kind: 'list'; members: Pin[] };
 
 /**
  * What a tap on a cluster does: fly to fit its members (at least one level
  * closer), or, when they share one spot or the map cannot zoom further, list
- * them ("5 gyms share this spot").
+ * them ("5 gyms share this spot"). The camera's centre is offset for `insets`
+ * at the zoom it flies to. A caller that offsets for its own insets flies to
+ * `target` at `camera.zoom`, so the offset is applied once.
  */
 export function clusterExpansion<Pin extends LatLng>(
   cluster: ClusterMarker<Pin>,
@@ -201,7 +213,13 @@ export function clusterExpansion<Pin extends LatLng>(
     return { kind: 'list', members: cluster.members };
   }
   const fitted = fitBounds(cluster.bounds, viewport, { insets, padding, maxZoom });
-  return { kind: 'zoom', camera: { center: fitted.center, zoom: Math.min(maxZoom, Math.max(fitted.zoom, zoom + 1)) } };
+  const nextZoom = Math.min(maxZoom, Math.max(fitted.zoom, zoom + 1));
+  const target = boundsMiddle(cluster.bounds);
+  return {
+    kind: 'zoom',
+    camera: { center: centerForVisibleRegion({ target, zoom: nextZoom, insets }), zoom: nextZoom },
+    target,
+  };
 }
 
 /** A lone pin closer than this to a cluster, on screen, would sit under it. */

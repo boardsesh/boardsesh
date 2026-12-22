@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { detentAfterAdjust, GYM_MAP_PANEL_GEOMETRY, nextDetentOnTap, panelAfterPick } from '../gym-map-panel-steps';
+import {
+  detentAfterAdjust,
+  GYM_MAP_PANEL_GEOMETRY,
+  gymMapSuggestionsBottom,
+  nextDetentOnTap,
+  panelAfterPick,
+} from '../gym-map-panel-steps';
 
 describe('the gym map panel handle (verdict §10.1)', () => {
   it('steps up one height per tap and collapses from full to peek', () => {
@@ -35,5 +41,12 @@ describe('the gym map panel handle (verdict §10.1)', () => {
 
   it('peeks 178 pt, halves the screen and stops 60 pt under the safe area', () => {
     expect(GYM_MAP_PANEL_GEOMETRY).toEqual({ lowVisible: 178, mediumFraction: 0.5, highGapBelowSafeTop: 60 });
+  });
+});
+
+describe('gymMapSuggestionsBottom', () => {
+  it("ends the suggestions at the full panel's bottom, measured from the search field", () => {
+    // 874 pt window, 336 pt keyboard, 62 pt safe top: the panel runs 122..538, the field starts 44 pt down.
+    expect(gymMapSuggestionsBottom(874 - 336, 62)).toBe(538 - 122 - 44);
   });
 });

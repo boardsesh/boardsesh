@@ -139,8 +139,15 @@ export function fitBounds(
     spanY > 0 ? Math.log2(usableHeight / spanY) : maxZoom,
   );
   const zoom = Math.max(minZoom, Math.min(maxZoom, fitZoom));
-  const middle = unprojectFromWorld({ x: (northWest.x + southEast.x) / 2, y: (northWest.y + southEast.y) / 2 }, 0);
-  return { center: centerForVisibleRegion({ target: middle, zoom, insets }), zoom };
+  return { center: centerForVisibleRegion({ target: boundsMiddle(bounds), zoom, insets }), zoom };
+}
+
+/** The middle of a box as the map draws it (Mercator), across the antimeridian too. */
+export function boundsMiddle(bounds: MapBounds): LatLng {
+  const east = bounds.east < bounds.west ? bounds.east + 360 : bounds.east;
+  const northWest = projectToWorld({ lat: bounds.north, lng: bounds.west }, 0);
+  const southEast = projectToWorld({ lat: bounds.south, lng: east }, 0);
+  return unprojectFromWorld({ x: (northWest.x + southEast.x) / 2, y: (northWest.y + southEast.y) / 2 }, 0);
 }
 
 /** The box around some points, or null for none. Does not wrap the antimeridian. */

@@ -3,7 +3,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement, type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { formatCachedAt, type DecodedGymSnapshot, type FinderGym } from '@boardsesh/gym-finder';
+import {
+  boundsMiddle,
+  formatCachedAt,
+  type ClusterMarker,
+  type DecodedGymSnapshot,
+  type FinderGym,
+} from '@boardsesh/gym-finder';
 import type { GymFinderGym } from '@boardsesh/graphql/operations';
 
 const WINDOW = { width: 402, height: 874 };
@@ -64,7 +70,7 @@ vi.mock('../../../lib/gym-map/use-last-known-origin', () => ({ useLastKnownOrigi
 
 import { mapInsetsForPanel, NEAR_ZOOM } from '../use-gym-map-camera';
 import { cameraCenterFor } from '../../../lib/gym-map/map-viewport';
-import { useGymMapScreen } from '../use-gym-map-screen';
+import { useGymMapScreen, type GymMapScreenModel } from '../use-gym-map-screen';
 
 function wrapper({ children }: { children: ReactNode }) {
   return createElement(QueryClientProvider, { client: new QueryClient() }, children);
@@ -253,5 +259,55 @@ describe('useGymMapScreen picks (verdict §10.1)', () => {
       mapInsetsForPanel('low', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
     );
     expect(setCamera).toHaveBeenCalledWith({ latitude: peek.lat, longitude: peek.lng, zoom });
+  });
+});
+
+describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
+  function open(gyms: FinderGym[], settle?: Parameters<GymMapScreenModel['camera']['onSettle']>[0]) {
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    if (settle) {
+      act(() => result.current.camera.onSettle(settle));
+    }
+    const setCamera = vi.fn();
+    const ensureVisible = vi.fn();
+    result.current.camera.canvasRef.current = { setCamera };
+    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible };
+    const cluster = result.current.markers.find(
+      (marker): marker is ClusterMarker<FinderGym> => marker.kind === 'cluster',
+    );
+    if (!cluster) {
+      throw new Error('expected a cluster');
+    }
+    return { result, setCamera, ensureVisible, cluster };
+  }
+
+  it('offsets a cluster fly for the panel once', () => {
+    const { result, setCamera, cluster } = open([finderGym('a', 51.5, -0.12), finderGym('b', 51.5, -0.119)]);
+    expect(cluster.sameSpot).toBe(false);
+    act(() => result.current.onPinPress(cluster.id));
+    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
+    const insets = mapInsetsForPanel('medium', { safeTop: SAFE_TOP, windowHeight: WINDOW.height });
+    const once = cameraCenterFor(boundsMiddle(cluster.bounds), zoom, insets);
+    expect(setCamera).toHaveBeenCalledWith({ latitude: once.lat, longitude: once.lng, zoom });
+    const twice = cameraCenterFor(once, zoom, insets);
+    expect(twice.lat).not.toBeCloseTo(once.lat, 4);
+  });
+
+  it('lists the gyms of a same-spot cluster, even zoomed out, until closed', () => {
+    const shared = [finderGym('upstairs', 51.51, -0.1), finderGym('downstairs', 51.51, -0.1)];
+    const europe = { center: { lat: 48, lng: 2 }, zoom: 4, bounds: { north: 62, south: 32, east: 25, west: -20 } };
+    const { result, ensureVisible, cluster } = open([...shared, finderGym('madrid', 40.42, -3.7)], europe);
+    expect(cluster.sameSpot).toBe(true);
+    expect(result.current.state.key).toBe('zoomedOut');
+    const areaRows = result.current.rows;
+    expect(areaRows).toEqual([]);
+    act(() => result.current.onPinPress(cluster.id));
+    expect(ensureVisible).toHaveBeenCalledTimes(1);
+    expect(result.current.sameSpotCount).toBe(2);
+    expect(result.current.rows.map((row) => row.key).sort()).toEqual(['downstairs', 'upstairs']);
+    act(() => result.current.closeSameSpot());
+    expect(result.current.sameSpotCount).toBeNull();
+    expect(result.current.rows).toEqual(areaRows);
   });
 });
