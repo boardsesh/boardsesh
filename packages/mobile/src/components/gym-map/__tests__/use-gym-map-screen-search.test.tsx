@@ -10,6 +10,7 @@ import { env, SAFE_TOP, WINDOW, wrapper, finderGym, readySnapshot, searchGym } f
 import { prefetchGymCard } from '../../../lib/gym-map/use-gym-place-card';
 import { mapInsetsForPanel } from '../use-gym-map-camera';
 import { cameraCenterFor } from '../../../lib/gym-map/map-viewport';
+import { allListingsMessage } from '../../../lib/gym-map/all-listings';
 import { useGymMapScreen } from '../use-gym-map-screen';
 
 describe('useGymMapScreen search state', () => {
@@ -66,6 +67,21 @@ describe('useGymMapScreen search state', () => {
     // Typing something else goes back to the map's own search.
     act(() => result.current.search.onChangeText('xyz'));
     expect(result.current.allListings.status).toBe('off');
+  });
+});
+
+describe('useGymMapScreen: Search all listings without a slug (Codex on #8999)', () => {
+  it('lists a slugless listing in place of Add your gym, and opens its page by uuid', () => {
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot([finderGym('summit', 51.505, -0.12)]), status: 'ready' };
+    env.listings.data = { gyms: [{ ...searchGym(8), slug: null, name: 'Xyzzy Barn' }], totalCount: 1 };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    act(() => result.current.search.onChangeText('xyzzy'));
+    act(() => result.current.allListings.open());
+    expect(result.current.rows.map((row) => row.name)).toEqual(['Xyzzy Barn']);
+    expect(result.current.allListings.status).toBe('ready');
+    expect(allListingsMessage('ready', result.current.rows.length, 'xyzzy')).toBeNull();
+    act(() => result.current.onPressRow(result.current.rows[0].key));
+    expect(env.openGymPage).toHaveBeenCalledWith('uuid-8');
   });
 });
 

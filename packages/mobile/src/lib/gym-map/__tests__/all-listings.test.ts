@@ -102,6 +102,22 @@ describe('allListingsResult', () => {
     expect(uuidByKey.get('sams-shed')).toBe('uuid-sams-shed');
   });
 
+  // `searchGyms` sends listings that have no slug yet (Codex on #8999).
+  const SLUGLESS = { ...result('', 'No Slug Boulders', { latitude: 51.51, longitude: -0.12 }), uuid: 'uuid-noslug' };
+
+  it('lists a listing without a slug, keyed and opened by its uuid', () => {
+    const { rows, uuidByKey } = allListingsResult({ gyms: [SLUGLESS], totalCount: 1 }, SNAPSHOT, CONTEXT);
+    expect(rows.map((row) => [row.key, row.name])).toEqual([['uuid-noslug', 'No Slug Boulders']]);
+    expect(uuidByKey.get('uuid-noslug')).toBe('uuid-noslug');
+    expect(allListingsMessage('ready', rows.length, 'no slug')).toBeNull();
+  });
+
+  it('sorts listings with and without a slug together, once per uuid', () => {
+    const mixed = { gyms: [PINLESS, SLUGLESS, FAR, SLUGLESS, EXACT_SHED], totalCount: 5 };
+    const { rows } = allListingsResult(mixed, SNAPSHOT, CONTEXT);
+    expect(rows.map((row) => row.key)).toEqual(['uuid-noslug', 'sams-shed', 'far-wall', 'pinless']);
+  });
+
   it('says how many the server matched only when it sent fewer', () => {
     expect(allListingsResult(answer, null, CONTEXT).total).toBeNull();
     expect(allListingsResult({ gyms: [FAR], totalCount: 72 }, null, CONTEXT).total).toBe(72);

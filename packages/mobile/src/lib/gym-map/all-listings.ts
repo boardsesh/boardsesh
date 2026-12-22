@@ -18,7 +18,7 @@ import { finderGymFromSearch } from './fallback-gyms';
 export type AllListingsResult = {
   /** Nearest first, gyms without a pin last. */
   rows: GymRowModel[];
-  /** The gym page a row opens: its uuid, by row key (the slug). */
+  /** The gym page a row opens: its uuid, by row key (the slug, or the uuid when a listing has none). */
   uuidByKey: ReadonlyMap<string, string>;
   /** How many the server matched, when that is more than it sent; null otherwise. */
   total: number | null;
@@ -38,18 +38,23 @@ export function allListingsResult(
 ): AllListingsResult {
   const rows: GymRowModel[] = [];
   const uuidByKey = new Map<string, string>();
+  const seen = new Set<string>();
   for (const result of answer.gyms) {
-    if (!result.slug || uuidByKey.has(result.slug)) {
+    // A listing without a slug still has a page, opened by its uuid: that keys its row.
+    const key = result.slug || result.uuid;
+    if (seen.has(result.uuid) || uuidByKey.has(key)) {
       continue;
     }
-    const pinned = snapshot?.bySlug.get(result.slug) ?? finderGymFromSearch(result);
+    const listing = { ...result, slug: key };
+    const pinned = (result.slug ? snapshot?.bySlug.get(result.slug) : undefined) ?? finderGymFromSearch(listing);
     // No pin: a stand-in position the row never measures from.
-    const gym = pinned ?? finderGymFromSearch({ ...result, latitude: 0, longitude: 0 });
+    const gym = pinned ?? finderGymFromSearch({ ...listing, latitude: 0, longitude: 0 });
     if (!gym) {
       continue;
     }
-    rows.push(deriveGymRowModel(gym, pinned ? context : { ...context, origin: null }));
-    uuidByKey.set(result.slug, result.uuid);
+    rows.push({ ...deriveGymRowModel(gym, pinned ? context : { ...context, origin: null }), key });
+    seen.add(result.uuid);
+    uuidByKey.set(key, result.uuid);
   }
   // Stable: without a location every row keeps the server's order.
   rows.sort((left, right) => (left.distanceMeters ?? Infinity) - (right.distanceMeters ?? Infinity));
