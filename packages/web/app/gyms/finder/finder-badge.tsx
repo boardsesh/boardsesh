@@ -34,7 +34,7 @@ export default function FinderBadge({ letters, family, logoUrl, size = 32 }: Fin
           flex: 'none',
           width: size,
           height: size,
-          borderRadius: `${themeTokens.borderRadius.md}px`,
+          borderRadius: `${badgeRadius(size)}px`,
           objectFit: 'contain',
           backgroundColor: 'var(--semantic-surface-elevated)',
         }}
@@ -51,10 +51,10 @@ export default function FinderBadge({ letters, family, logoUrl, size = 32 }: Fin
         justifyContent: 'center',
         width: size,
         height: size,
-        borderRadius: `${themeTokens.borderRadius.full}px`,
+        borderRadius: `${badgeRadius(size)}px`,
         backgroundColor: mapPinPalette.fills[family],
         color: mapPinPalette.letters,
-        fontSize: letters.length > 2 ? 11 : 13,
+        fontSize: letters.length > 2 ? themeTokens.typography.fontSize.xs : themeTokens.typography.fontSize.sm,
         fontWeight: themeTokens.typography.fontWeight.bold,
         letterSpacing: '0.02em',
       }}
@@ -62,4 +62,9 @@ export default function FinderBadge({ letters, family, logoUrl, size = 32 }: Fin
       {letters}
     </Box>
   );
+}
+
+/** The app's pin corner: a rounded square, 8 at 32 px, so web and app draw the same shape. */
+export function badgeRadius(size: number): number {
+  return Math.round(size / 4);
 }

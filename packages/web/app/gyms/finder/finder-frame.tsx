@@ -136,7 +136,10 @@ export default function FinderFrame({
             {title}
           </Typography>
           <div className={styles.searchRow}>
-            <div className={styles.searchSlot}>{search}</div>
+            {/* Suggestions render into the body, so a collapsed panel opens as soon as the field is used. */}
+            <div className={styles.searchSlot} onFocusCapture={() => collapsed && setPanelCollapsed(false)}>
+              {search}
+            </div>
             <IconButton
               className={styles.collapse}
               onClick={() => setPanelCollapsed(!collapsed)}
