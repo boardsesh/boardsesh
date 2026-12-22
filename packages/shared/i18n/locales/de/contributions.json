@@ -23,11 +23,8 @@
   },
   "public": {
     "you": "Du",
-    "thisMonth": "{{month}} diesen Monat",
     "rowA11y_one": "Sprosse {{rung}}, {{points}} Punkt. Zeigt, wo du im Vergleich stehst.",
     "rowA11y_other": "Sprosse {{rung}}, {{points}} Punkte. Zeigt, wo du im Vergleich stehst.",
-    "rowMonthA11y_one": "Sprosse {{rung}}, {{points}} Punkt, {{month}} diesen Monat. Zeigt, wo du im Vergleich stehst.",
-    "rowMonthA11y_other": "Sprosse {{rung}}, {{points}} Punkte, {{month}} diesen Monat. Zeigt, wo du im Vergleich stehst.",
     "summary_one": "{{name}} hat {{points}} Punkt über alle Boards hinweg.",
     "summary_other": "{{name}} hat {{points}} Punkte über alle Boards hinweg.",
     "ownerA11y_one": "{{name}}, Sprosse {{rung}}, {{points}} Punkt",

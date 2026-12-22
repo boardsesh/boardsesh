@@ -131,13 +131,6 @@ describe('PublicPointsShelf', () => {
     expect(row.textContent).toBe('Rung 61,240 points');
   });
 
-  it('adds this month for D2 B', () => {
-    render(
-      <PublicPointsShelf standing={PRIYA_STANDING} detail="lifetimeAndMonth" pointsThisMonth={310} onOpen={noop} />,
-    );
-    expect(screen.getByTestId('public-points-row').textContent).toContain('310 this month');
-  });
-
   it('draws nothing for a null standing or a rung under 1', () => {
     const { container, rerender } = render(<PublicPointsShelf standing={null} onOpen={noop} />);
     expect(container.innerHTML).toBe('');

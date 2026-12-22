@@ -45,12 +45,12 @@ import type { ProfileStoryFixture } from './profile-summary-data';
 /** What the page under the hero shows. `ready` draws the fixture; the rest are the screen's other states. */
 export type ProfileStoryBody =
   /**
-   * `shelves`: the connected shelves' views, which the page otherwise leaves out. `publicPoints`,
-   * `contributionStanding` and `rungPlacement`: another climber's Points shelf and follower-line rung.
+   * `shelves`: the connected shelves' views, which the page otherwise leaves out. `publicPoints`
+   * and `contributionStanding`: another climber's Points shelf and follower-line rung.
    */
   | ({ kind: 'ready'; sections?: readonly ProfileSectionId[]; shelves?: ProfileSummaryShelves } & Pick<
       ProfileSummaryContentProps,
-      'publicPoints' | 'contributionStanding' | 'rungPlacement'
+      'publicPoints' | 'contributionStanding'
     >)
   | { kind: 'loading' }
   /** `scope`: the scope asked for. Leave it out for a first open with nothing to fall back to. */
@@ -273,7 +273,6 @@ export function ProfileSummaryStory({
         shelves: body.shelves,
         publicPoints: body.publicPoints,
         contributionStanding: body.contributionStanding,
-        rungPlacement: body.rungPlacement,
         actions,
         Thumbnail,
       },

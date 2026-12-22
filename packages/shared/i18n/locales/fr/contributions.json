@@ -23,11 +23,8 @@
   },
   "public": {
     "you": "Toi",
-    "thisMonth": "{{month}} ce mois-ci",
     "rowA11y_one": "Échelon {{rung}}, {{points}} point. Montre où tu te situes.",
     "rowA11y_other": "Échelon {{rung}}, {{points}} points. Montre où tu te situes.",
-    "rowMonthA11y_one": "Échelon {{rung}}, {{points}} point, {{month}} ce mois-ci. Montre où tu te situes.",
-    "rowMonthA11y_other": "Échelon {{rung}}, {{points}} points, {{month}} ce mois-ci. Montre où tu te situes.",
     "summary_one": "{{name}} a {{points}} point sur toutes les boards.",
     "summary_other": "{{name}} a {{points}} points sur toutes les boards.",
     "ownerA11y_one": "{{name}}, échelon {{rung}}, {{points}} point",

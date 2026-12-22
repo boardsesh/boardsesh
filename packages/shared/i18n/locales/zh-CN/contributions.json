@@ -23,11 +23,8 @@
   },
   "public": {
     "you": "你",
-    "thisMonth": "本月 {{month}}",
     "rowA11y_one": "第 {{rung}} 阶，{{points}} 积分。查看你们的对比。",
     "rowA11y_other": "第 {{rung}} 阶，{{points}} 积分。查看你们的对比。",
-    "rowMonthA11y_one": "第 {{rung}} 阶，{{points}} 积分，本月 {{month}}。查看你们的对比。",
-    "rowMonthA11y_other": "第 {{rung}} 阶，{{points}} 积分，本月 {{month}}。查看你们的对比。",
     "summary_one": "{{name}} 在所有训练板上共有 {{points}} 积分。",
     "summary_other": "{{name}} 在所有训练板上共有 {{points}} 积分。",
     "ownerA11y_one": "{{name}}，第 {{rung}} 阶，{{points}} 积分",

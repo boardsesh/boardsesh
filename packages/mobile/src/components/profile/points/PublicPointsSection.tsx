@@ -1,7 +1,7 @@
 // The Points section of another climber's profile (#8409): their shelf, and
-// the compare sheet its row opens. Props only: the standing is the planned
-// `PublicUserProfile.contributionStanding` field, which a later backend change
-// serves. Until then the Profile passes nothing and this draws nothing.
+// the compare sheet its row opens. Props only: the standing is
+// `PublicUserProfile.contributionStanding`, null when the visitor may not see
+// it, and then this draws nothing.
 // The "You" row waits for the sheet to finish closing before it opens Your
 // points, so the push never lands under a sheet still on screen.
 
@@ -13,7 +13,6 @@ import {
   type CompareOwner,
   type CompareViewer,
   type PublicContributionStanding,
-  type PublicPointsShelfDetail,
 } from './public-points-model';
 
 export type PublicPointsSectionProps = {
@@ -24,9 +23,6 @@ export type PublicPointsSectionProps = {
   viewer: CompareViewer | null;
   /** Opens Your points (`/contributions`). */
   onOpenYourPoints: () => void;
-  /** TEMPORARY (D2). */
-  detail?: PublicPointsShelfDetail;
-  pointsThisMonth?: number | null;
   /** Stories only: the sheet starts open, so a screenshot needs no tap. */
   initialSheetOpen?: boolean;
   onSheetPresented?: () => void;
@@ -37,8 +33,6 @@ export const PublicPointsSection = memo(function PublicPointsSection({
   owner,
   viewer,
   onOpenYourPoints,
-  detail,
-  pointsThisMonth,
   initialSheetOpen = false,
   onSheetPresented,
 }: PublicPointsSectionProps) {
@@ -62,7 +56,7 @@ export const PublicPointsSection = memo(function PublicPointsSection({
   }
   return (
     <>
-      <PublicPointsShelf standing={standing} detail={detail} pointsThisMonth={pointsThisMonth} onOpen={openSheet} />
+      <PublicPointsShelf standing={standing} onOpen={openSheet} />
       <PublicPointsCompareSheet
         visible={sheetOpen}
         onClose={closeSheet}

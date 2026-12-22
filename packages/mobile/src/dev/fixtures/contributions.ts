@@ -4,11 +4,7 @@
 
 import { FIRST_RUNG_AT, LIFETIME_PERIOD, rungFor } from '@boardsesh/contribution-points';
 import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
-import type {
-  PublicContributionStanding,
-  PublicPointsShelfDetail,
-  PublicRungPlacement,
-} from '../../components/profile/points/public-points-model';
+import type { PublicContributionStanding } from '../../components/profile/points/public-points-model';
 import { STORY_BOARD, STORY_CLIMBS } from './climbs';
 
 /**
@@ -20,33 +16,6 @@ import { STORY_BOARD, STORY_CLIMBS } from './climbs';
  */
 export const TEMP_REVOKED_ROW_STYLE_OPTIONS = ['dash', 'strikethrough'] as const;
 export type TempRevokedRowStyle = (typeof TEMP_REVOKED_ROW_STYLE_OPTIONS)[number];
-
-/**
- * TEMPORARY, owner decision D1 (profile-integration.md section 5): where a
- * visitor meets another climber's rung. `shelfOnly` is A (the Points shelf
- * after Logbook), `shelfAndLine` is B, the default (A plus "· Rung 6" on
- * their follower line), `shelfAndLineOwn` is C (B plus the run on your own
- * follower line). Delete this, the losing `publicD1*` stories and the losing
- * `PublicRungPlacement` values once Marco picks.
- */
-export const TEMP_PUBLIC_RUNG_PLACEMENT_OPTIONS = [
-  'shelfOnly',
-  'shelfAndLine',
-  'shelfAndLineOwn',
-] as const satisfies readonly PublicRungPlacement[];
-export type TempPublicRungPlacement = (typeof TEMP_PUBLIC_RUNG_PLACEMENT_OPTIONS)[number];
-
-/**
- * TEMPORARY, owner decision D2: what the public shelf row says. `lifetime` is
- * A, the default; `lifetimeAndMonth` is B, adding "310 this month". Delete
- * this, the losing story and the losing `PublicPointsShelfDetail` value once
- * Marco picks.
- */
-export const TEMP_PUBLIC_POINTS_DETAIL_OPTIONS = [
-  'lifetime',
-  'lifetimeAndMonth',
-] as const satisfies readonly PublicPointsShelfDetail[];
-export type TempPublicPointsDetail = (typeof TEMP_PUBLIC_POINTS_DETAIL_OPTIONS)[number];
 
 function storyClimb(index: number, name: string): NonNullable<ContributionHistoryGroup['climb']> {
   const climb = STORY_CLIMBS[index % STORY_CLIMBS.length]!;
@@ -235,8 +204,6 @@ export const STORY_PUBLIC_STANDING: PublicContributionStanding = {
   rung: rungFor(1240).rung ?? 0,
   lifetimePoints: 1240,
 };
-/** Priya's December, for D2 B only: the backend serves it only if Marco picks B. */
-export const STORY_PUBLIC_POINTS_THIS_MONTH = 310;
 
 /** "Now" for the month headings, so a capture always reads "December" and "November". */
 export const STORY_CONTRIBUTIONS_NOW = new Date('2026-12-21T12:00:00Z');

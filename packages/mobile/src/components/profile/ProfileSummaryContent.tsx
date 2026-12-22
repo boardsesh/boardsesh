@@ -13,11 +13,7 @@ import { EditSectionsRow } from './EditSectionsRow';
 import { GradePyramidCard } from './GradePyramidCard';
 import { LogbookPreviewCard, type LogbookPreviewEntry } from './LogbookPreviewCard';
 import { MonthBarsCard } from './MonthBarsCard';
-import {
-  followerLineRung,
-  type PublicContributionStanding,
-  type PublicRungPlacement,
-} from './points/public-points-model';
+import { followerLineRung, type PublicContributionStanding } from './points/public-points-model';
 import { ProfileHeroView, type HeroIdentity, type HeroSocialList } from './ProfileHeroView';
 import { ProfileSummaryView, type ProfileSummarySection } from './ProfileSummaryView';
 import { heroRecapEntryOf, type RecapEntry } from './recap/recap-entry';
@@ -92,12 +88,10 @@ export type ProfileSummaryContentProps = {
   /** Another climber's Points shelf (`PublicPointsSection`), in the `points` slot; never on your own. */
   publicPoints?: ReactNode;
   /**
-   * The owner's rung and points (the planned `PublicUserProfile.contributionStanding`), for the
-   * follower line's "· Rung 6". Null or left out draws no run.
+   * Another climber's rung and points (`PublicUserProfile.contributionStanding`), for their
+   * follower line's "· Rung 6". Null or left out draws no run; your own line never has one.
    */
   contributionStanding?: PublicContributionStanding | null;
-  /** TEMPORARY (D1): which follower lines carry the rung. */
-  rungPlacement?: PublicRungPlacement;
   /**
    * Someone else's profile: the quiet link to the climbs they set, where your own has Edit sections.
    * A connected row that hides itself when they set none.
@@ -142,7 +136,6 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
   shelves,
   publicPoints,
   contributionStanding = null,
-  rungPlacement,
   createdClimbs,
   actions,
   topInset,
@@ -302,7 +295,7 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
     publicPoints,
   ]);
 
-  const lineRung = followerLineRung(contributionStanding, perspective, rungPlacement);
+  const lineRung = followerLineRung(contributionStanding, perspective);
 
   const hero = useMemo(
     () => (

@@ -23,11 +23,8 @@
   },
   "public": {
     "you": "Tú",
-    "thisMonth": "{{month}} este mes",
     "rowA11y_one": "Peldaño {{rung}}, {{points}} punto. Muestra cómo te comparas.",
     "rowA11y_other": "Peldaño {{rung}}, {{points}} puntos. Muestra cómo te comparas.",
-    "rowMonthA11y_one": "Peldaño {{rung}}, {{points}} punto, {{month}} este mes. Muestra cómo te comparas.",
-    "rowMonthA11y_other": "Peldaño {{rung}}, {{points}} puntos, {{month}} este mes. Muestra cómo te comparas.",
     "summary_one": "{{name}} tiene {{points}} punto en todos sus plafones.",
     "summary_other": "{{name}} tiene {{points}} puntos en todos sus plafones.",
     "ownerA11y_one": "{{name}}, peldaño {{rung}}, {{points}} punto",

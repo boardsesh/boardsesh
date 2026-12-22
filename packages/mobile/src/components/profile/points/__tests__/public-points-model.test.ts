@@ -1,5 +1,5 @@
 // Another climber's rung and points as data (#8409): the follower-line run
-// only for a rung of 1 or more and only where the D1 option puts it, nothing
+// only on another climber's line and only for a rung of 1 or more, nothing
 // at all for a null standing, the shelf row's words and accessibility label,
 // and the compare sheet's "You" row in each of its three forms.
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
@@ -44,52 +44,33 @@ describe('publicRungOf', () => {
   });
 });
 
-describe('followerLineRung (D1)', () => {
-  it("runs on another climber's line by default and with shelfAndLineOwn", () => {
+describe('followerLineRung', () => {
+  it("runs on another climber's line", () => {
     expect(followerLineRung(PRIYA_STANDING, 'other')).toBe(6);
-    expect(followerLineRung(PRIYA_STANDING, 'other', 'shelfAndLine')).toBe(6);
-    expect(followerLineRung(PRIYA_STANDING, 'other', 'shelfAndLineOwn')).toBe(6);
   });
 
-  it('runs on your own line only with shelfAndLineOwn', () => {
+  it('never runs on your own line', () => {
     expect(followerLineRung(PRIYA_STANDING, 'self')).toBeNull();
-    expect(followerLineRung(PRIYA_STANDING, 'self', 'shelfAndLine')).toBeNull();
-    expect(followerLineRung(PRIYA_STANDING, 'self', 'shelfAndLineOwn')).toBe(6);
   });
 
-  it('draws no run with shelfOnly, a null standing or a rung under 1', () => {
-    expect(followerLineRung(PRIYA_STANDING, 'other', 'shelfOnly')).toBeNull();
+  it('draws no run for a null standing or a rung under 1', () => {
     expect(followerLineRung(null, 'other')).toBeNull();
-    expect(followerLineRung({ rung: 0, lifetimePoints: 20 }, 'other', 'shelfAndLineOwn')).toBeNull();
+    expect(followerLineRung({ rung: 0, lifetimePoints: 20 }, 'other')).toBeNull();
   });
 });
 
 describe('buildPublicPointsShelfModel', () => {
   it('reads "Rung 6" and "1,240 points", with the compare label', () => {
-    expect(buildPublicPointsShelfModel(PRIYA_STANDING, { detail: 'lifetime' }, t, 'en-US')).toEqual({
+    expect(buildPublicPointsShelfModel(PRIYA_STANDING, t, 'en-US')).toEqual({
       title: 'Rung 6',
       points: '1,240 points',
-      month: null,
       accessibilityLabel: 'Rung 6, 1,240 points. Shows how you compare.',
     });
   });
 
-  it('adds this month for D2 B only', () => {
-    const lifetime = buildPublicPointsShelfModel(PRIYA_STANDING, { detail: 'lifetime', pointsThisMonth: 310 }, t, 'en');
-    expect(lifetime?.month).toBeNull();
-    const month = buildPublicPointsShelfModel(
-      PRIYA_STANDING,
-      { detail: 'lifetimeAndMonth', pointsThisMonth: 310 },
-      t,
-      'en-US',
-    );
-    expect(month?.month).toBe('310 this month');
-    expect(month?.accessibilityLabel).toBe('Rung 6, 1,240 points, 310 this month. Shows how you compare.');
-  });
-
   it('draws nothing for null or a rung under 1', () => {
-    expect(buildPublicPointsShelfModel(null, { detail: 'lifetime' }, t, 'en-US')).toBeNull();
-    expect(buildPublicPointsShelfModel({ rung: 0, lifetimePoints: 12 }, { detail: 'lifetime' }, t, 'en-US')).toBeNull();
+    expect(buildPublicPointsShelfModel(null, t, 'en-US')).toBeNull();
+    expect(buildPublicPointsShelfModel({ rung: 0, lifetimePoints: 12 }, t, 'en-US')).toBeNull();
   });
 });
 

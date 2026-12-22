@@ -1,7 +1,7 @@
 // Another climber's rung and points (#8409, profile-integration.md section 3)
 // as plain data: the follower line's "Rung 6", the Points shelf's row and the
-// compare sheet's two rows. The standing is the planned
-// `PublicUserProfile.contributionStanding` field: rung and lifetime points
+// compare sheet's two rows. The standing is
+// `PublicUserProfile.contributionStanding`: rung and lifetime points
 // only. Their history, split and "to next rung" stay private, so none of them
 // is in this shape. The server sends null when a visitor may not see it
 // (private account, flag off, blocked, below the first rung); a rung under 1
@@ -10,7 +10,7 @@
 import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
 import { formatCount, pointsTotal, type Translate } from '../../contributions/contribution-row-model';
 
-/** The planned `PublicUserProfile.contributionStanding`: null when the visitor may not see it. */
+/** `PublicUserProfile.contributionStanding`: null when the visitor may not see it. */
 export type PublicContributionStanding = { rung: number; lifetimePoints: number };
 
 /**
@@ -18,24 +18,6 @@ export type PublicContributionStanding = { rung: number; lifetimePoints: number 
  * their `ContributionStanding`, so it passes straight in. No rung below the first floor.
  */
 export type ViewerContributionStanding = { rung?: number | null; lifetimePoints: number };
-
-/**
- * TEMPORARY, owner decision D1 (TEMP_PUBLIC_RUNG_PLACEMENT_OPTIONS): where a
- * visitor meets the rung. `shelfOnly` is A, the Points shelf after Logbook.
- * `shelfAndLine` is B, the default: A plus "· Rung 6" on another climber's
- * follower line. `shelfAndLineOwn` is C: B plus the same run on your own
- * follower line. Delete the losing values once Marco picks.
- */
-export type PublicRungPlacement = 'shelfOnly' | 'shelfAndLine' | 'shelfAndLineOwn';
-export const DEFAULT_PUBLIC_RUNG_PLACEMENT: PublicRungPlacement = 'shelfAndLine';
-
-/**
- * TEMPORARY, owner decision D2 (TEMP_PUBLIC_POINTS_DETAIL_OPTIONS): what the
- * public shelf row says. `lifetime` is A, the default ("Rung 6 · 1,240
- * points"). `lifetimeAndMonth` is B, adding "310 this month"; the backend
- * serves that figure only if Marco picks B.
- */
-export type PublicPointsShelfDetail = 'lifetime' | 'lifetimeAndMonth';
 
 /** The rung to show, or null when there is nothing a visitor may see. */
 export function publicRungOf(standing: PublicContributionStanding | null | undefined): number | null {
@@ -45,14 +27,16 @@ export function publicRungOf(standing: PublicContributionStanding | null | undef
   return standing.rung;
 }
 
-/** The rung the follower line ends with, or null for no run. */
+/**
+ * The rung another climber's follower line ends with ("· Rung 6"), or null for
+ * no run. Your own follower line never carries it (decision D1): the Points
+ * shelf already says it on your own Profile.
+ */
 export function followerLineRung(
   standing: PublicContributionStanding | null | undefined,
   perspective: 'self' | 'other',
-  placement: PublicRungPlacement = DEFAULT_PUBLIC_RUNG_PLACEMENT,
 ): number | null {
-  const shown = perspective === 'self' ? placement === 'shelfAndLineOwn' : placement !== 'shelfOnly';
-  return shown ? publicRungOf(standing) : null;
+  return perspective === 'other' ? publicRungOf(standing) : null;
 }
 
 export type PublicPointsShelfModel = {
@@ -60,16 +44,17 @@ export type PublicPointsShelfModel = {
   title: string;
   /** "1,240 points" */
   points: string;
-  /** "310 this month" (D2 B), or null. */
-  month: string | null;
   /** "Rung 6, 1,240 points. Shows how you compare." */
   accessibilityLabel: string;
 };
 
-/** The shelf's one row, or null when it draws nothing. */
+/**
+ * The shelf's one row, or null when it draws nothing. Lifetime points only
+ * (decision D2): followers-only ticks earn points too, so a monthly figure
+ * could show activity the visible sends hide.
+ */
 export function buildPublicPointsShelfModel(
   standing: PublicContributionStanding | null | undefined,
-  options: { detail: PublicPointsShelfDetail; pointsThisMonth?: number | null },
   t: Translate,
   locale: string,
 ): PublicPointsShelfModel | null {
@@ -78,22 +63,14 @@ export function buildPublicPointsShelfModel(
     return null;
   }
   const { lifetimePoints } = standing;
-  const points = formatCount(lifetimePoints, locale);
-  const monthValue = options.detail === 'lifetimeAndMonth' ? (options.pointsThisMonth ?? null) : null;
-  if (monthValue === null) {
-    return {
-      title: t('standing.rung', { rung }),
-      points: pointsTotal(lifetimePoints, t, locale),
-      month: null,
-      accessibilityLabel: t('public.rowA11y', { count: lifetimePoints, rung, points }),
-    };
-  }
-  const month = formatCount(monthValue, locale);
   return {
     title: t('standing.rung', { rung }),
     points: pointsTotal(lifetimePoints, t, locale),
-    month: t('public.thisMonth', { month }),
-    accessibilityLabel: t('public.rowMonthA11y', { count: lifetimePoints, rung, points, month }),
+    accessibilityLabel: t('public.rowA11y', {
+      count: lifetimePoints,
+      rung,
+      points: formatCount(lifetimePoints, locale),
+    }),
   };
 }
 

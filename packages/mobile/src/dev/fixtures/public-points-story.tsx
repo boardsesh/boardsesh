@@ -1,22 +1,15 @@
 // Points on another climber's profile (#8409, profile-integration.md sections
-// 3, 5 and 6) for the shot round: Priya at Rung 6 with 1,240 points, seen by
+// 3 and 6): Priya at Rung 6 with 1,240 points, seen by
 // Sam at Rung 4 with 260, or by a newcomer below the first rung. Props only,
 // through the same story Profile as the rest of Profile / Summary.
 
 import { useCallback, useMemo, useRef } from 'react';
 import { PROFILE_SECTION_IDS, type ProfileSectionId } from '../../lib/profile-sections';
-import type { CompareViewer, PublicPointsShelfDetail } from '../../components/profile/points/public-points-model';
-import { ProfilePointsShelfView } from '../../components/profile/points/ProfilePointsShelfView';
+import type { CompareViewer } from '../../components/profile/points/public-points-model';
 import { PublicPointsSection } from '../../components/profile/points/PublicPointsSection';
 import type { StoryRenderControls } from '../stories/types';
-import {
-  STORY_NEW_CLIMBER_STANDING,
-  STORY_PUBLIC_POINTS_THIS_MONTH,
-  STORY_PUBLIC_STANDING,
-  STORY_STANDING,
-  type TempPublicRungPlacement,
-} from './contributions';
-import { ESTABLISHED, PUBLIC_CLIMBER } from './profile-summary-data';
+import { STORY_NEW_CLIMBER_STANDING, STORY_PUBLIC_STANDING, STORY_STANDING } from './contributions';
+import { PUBLIC_CLIMBER } from './profile-summary-data';
 import { ProfileSummaryStory } from './profile-summary-story';
 
 const noop = () => {};
@@ -27,8 +20,6 @@ const PRIYA = { name: 'Priya', avatarName: 'Priya Raman' };
 const VIEWER_ON_A_RUNG: CompareViewer = { name: VIEWER_NAME, standing: STORY_STANDING };
 /** A newcomer at 12 points, below the first rung. */
 const VIEWER_NEW: CompareViewer = { name: VIEWER_NAME, standing: STORY_NEW_CLIMBER_STANDING };
-/** Sam's own rung and points, as the planned public field would serve them. */
-const OWN_PUBLIC_STANDING = { rung: STORY_STANDING.rung ?? 0, lifetimePoints: STORY_STANDING.lifetimePoints };
 
 /** Story only: Points first, so the shot shows it on the first screen. It ships after Logbook. */
 export const PUBLIC_POINTS_MOVED_UP: readonly ProfileSectionId[] = [
@@ -54,17 +45,13 @@ const PAGE_ONLY = ['page'] as const;
 const PAGE_AND_SHEET = ['page', 'sheet'] as const;
 
 export type PublicPointsStoryProps = StoryRenderControls & {
-  placement?: TempPublicRungPlacement;
-  detail?: PublicPointsShelfDetail;
   sections?: readonly ProfileSectionId[];
   /** Open the compare sheet without a tap, seen by `viewer`. */
   sheet?: 'closed' | 'onARung' | 'new';
 };
 
-/** Priya's profile with her rung and Points shelf in one of the shot round's options. */
+/** Priya's profile: "· Rung 6" on her follower line and her Points shelf after Logbook. */
 export function PublicPointsStory({
-  placement = 'shelfAndLine',
-  detail = 'lifetime',
   sections = PROFILE_SECTION_IDS,
   sheet = 'closed',
   onReady,
@@ -79,35 +66,18 @@ export function PublicPointsStory({
       kind: 'ready' as const,
       sections,
       contributionStanding: STORY_PUBLIC_STANDING,
-      rungPlacement: placement,
       publicPoints: (
         <PublicPointsSection
           standing={STORY_PUBLIC_STANDING}
           owner={PRIYA}
           viewer={viewer}
           onOpenYourPoints={noop}
-          detail={detail}
-          pointsThisMonth={STORY_PUBLIC_POINTS_THIS_MONTH}
           initialSheetOpen={sheet !== 'closed'}
           onSheetPresented={sheetReady}
         />
       ),
     }),
-    [sections, placement, viewer, detail, sheet, sheetReady],
+    [sections, viewer, sheet, sheetReady],
   );
   return <ProfileSummaryStory fixture={PUBLIC_CLIMBER} body={body} onReady={pageReady} onError={onError} />;
-}
-
-/** D1 C: your own Profile with your rung after your own counts, and your own Points shelf. */
-export function OwnRungLineStory(controls: StoryRenderControls) {
-  const body = useMemo(
-    () => ({
-      kind: 'ready' as const,
-      contributionStanding: OWN_PUBLIC_STANDING,
-      rungPlacement: 'shelfAndLineOwn' as const,
-      shelves: { points: <ProfilePointsShelfView standing={STORY_STANDING} onOpen={noop} /> },
-    }),
-    [],
-  );
-  return <ProfileSummaryStory fixture={ESTABLISHED} body={body} {...controls} />;
 }

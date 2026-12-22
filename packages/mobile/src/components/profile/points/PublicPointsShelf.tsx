@@ -15,36 +15,20 @@ import { InsetGroupedList, insetGroupedRowStyles } from '../../InsetGroupedList'
 import { PressableSurface } from '../../PressableSurface';
 import { ShelfHeader, SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP } from '../../ShelfHeader';
 import { Text } from '../../Text';
-import {
-  buildPublicPointsShelfModel,
-  type PublicContributionStanding,
-  type PublicPointsShelfDetail,
-} from './public-points-model';
+import { buildPublicPointsShelfModel, type PublicContributionStanding } from './public-points-model';
 
 export type PublicPointsShelfProps = {
   /** Null, undefined or a rung under 1 draws nothing. */
   standing: PublicContributionStanding | null | undefined;
-  /** TEMPORARY (D2): `lifetime` ships unless Marco picks `lifetimeAndMonth`. */
-  detail?: PublicPointsShelfDetail;
-  /** This month's points, for `lifetimeAndMonth` only. */
-  pointsThisMonth?: number | null;
   /** Opens the compare sheet. */
   onOpen: () => void;
 };
 
-export const PublicPointsShelf = memo(function PublicPointsShelf({
-  standing,
-  detail = 'lifetime',
-  pointsThisMonth = null,
-  onOpen,
-}: PublicPointsShelfProps) {
+export const PublicPointsShelf = memo(function PublicPointsShelf({ standing, onOpen }: PublicPointsShelfProps) {
   const { t, i18n } = useTranslation('contributions');
   const { systemColors } = useTheme();
   const locale = i18n.language;
-  const model = useMemo(
-    () => buildPublicPointsShelfModel(standing, { detail, pointsThisMonth }, t, locale),
-    [standing, detail, pointsThisMonth, t, locale],
-  );
+  const model = useMemo(() => buildPublicPointsShelfModel(standing, t, locale), [standing, t, locale]);
   if (!model) {
     return null;
   }
@@ -63,11 +47,6 @@ export const PublicPointsShelf = memo(function PublicPointsShelf({
           >
             <View style={insetGroupedRowStyles.text}>
               <Text variant="headline">{model.title}</Text>
-              {model.month ? (
-                <Text variant="subheadline" tone="secondary">
-                  {model.month}
-                </Text>
-              ) : null}
             </View>
             <Text variant="body" numeric style={styles.points}>
               {model.points}

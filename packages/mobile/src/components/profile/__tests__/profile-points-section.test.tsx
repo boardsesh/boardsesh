@@ -2,8 +2,8 @@
 // The Points section (#8409): the page draws your own shelf on your own Profile
 // only, whatever shelf it is handed, and another climber's public shelf on
 // theirs only. A section that is switched off mounts nothing, so its data hook
-// never runs. The hero's follower line gets their rung where the D1 option
-// puts it, and none for a null standing.
+// never runs. Another climber's follower line gets their rung; your own line
+// and a null standing get none.
 import { cleanup, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -145,23 +145,14 @@ describe('Profile Points section', () => {
 });
 
 describe('Profile follower-line rung', () => {
-  it("gives another climber's line their rung by default, and none with shelfOnly", () => {
+  it("gives another climber's line their rung", () => {
     renderContent('other', [], { contributionStanding: PRIYA_STANDING });
     expect(recorded.heroRung).toBe(6);
-    cleanup();
-    renderContent('other', [], { contributionStanding: PRIYA_STANDING, rungPlacement: 'shelfOnly' });
-    expect(recorded.heroRung).toBeNull();
   });
 
-  it('gives your own line your rung only with shelfAndLineOwn', () => {
+  it('never gives your own line a rung', () => {
     renderContent('self', [], { contributionStanding: { rung: 4, lifetimePoints: 260 } });
     expect(recorded.heroRung).toBeNull();
-    cleanup();
-    renderContent('self', [], {
-      contributionStanding: { rung: 4, lifetimePoints: 260 },
-      rungPlacement: 'shelfAndLineOwn',
-    });
-    expect(recorded.heroRung).toBe(4);
   });
 
   it('draws no run for a null or missing standing', () => {
