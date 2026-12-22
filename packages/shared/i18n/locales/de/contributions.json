@@ -7,6 +7,14 @@
     "explainA11y": "So funktionieren Punkte",
     "signedOutTitle": "Melde dich an, um deine Punkte zu sehen"
   },
+  "shelf": {
+    "seeAllA11y": "Alle deine Punkte ansehen",
+    "rung": "Sprosse",
+    "points": "Punkte",
+    "thisMonth": "Diesen Monat",
+    "thisMonthA11y_one": "{{points}} Punkt diesen Monat",
+    "thisMonthA11y_other": "{{points}} Punkte diesen Monat"
+  },
   "standing": {
     "rung": "Sprosse {{rung}}",
     "firstRung": "Erste Sprosse ab {{points}} Punkten",

@@ -1,0 +1,214 @@
+// @vitest-environment jsdom
+// The Profile's Points shelf (#8409): each look drawn from the Your points
+// fixtures, the placeholder while the first read runs, nothing when the flag
+// is off or the read failed, and every way in opening Your points.
+import type { ContributionStanding } from '@boardsesh/graphql/operations';
+import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import i18next from 'i18next';
+import { createElement, type ReactNode } from 'react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+type Props = Record<string, unknown> & { children?: ReactNode; testID?: string };
+
+const i18n = vi.hoisted(() => ({ t: (key: string) => key }));
+const state = vi.hoisted(() => ({
+  standing: undefined as ContributionStanding | null | undefined,
+  isFetching: false,
+  standingUserIds: [] as Array<string | undefined>,
+  historyEnabled: [] as boolean[],
+  pushed: [] as unknown[],
+  tracked: [] as Array<[string, Record<string, unknown> | undefined]>,
+}));
+
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios', select: (choices: Record<string, unknown>) => choices.ios ?? choices.default },
+  PlatformColor: (name: string) => name,
+  DynamicColorIOS: (appearances: { light: string }) => appearances.light,
+  View: ({ children, testID, accessibilityLabel }: Props) =>
+    createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children),
+  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+}));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: i18n.t, i18n: { language: 'en-GB' } }),
+}));
+vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+vi.mock('../../../ShelfHeader', () => ({
+  SHELF_SECTION_GAP: 28,
+  SHELF_HEADER_CONTENT_GAP: 8,
+  ShelfHeader: ({ title, action }: { title: string; action?: { label: string; onPress: () => void } }) =>
+    createElement(
+      'header',
+      null,
+      title,
+      action ? createElement('button', { 'data-testid': 'see-all', onClick: action.onPress }, action.label) : null,
+    ),
+}));
+vi.mock('../../../InsetGroupedList', () => ({
+  InsetGroupedList: ({ children }: Props) => createElement('section', null, children),
+  insetGroupedRowStyles: { row: {}, text: {} },
+}));
+vi.mock('../../../InsetGroupedCell', () => ({
+  InsetGroupedCell: ({ children }: Props) => createElement('section', null, children),
+}));
+vi.mock('../../../PressableSurface', () => ({
+  PressableSurface: ({ children, testID, accessibilityLabel, onPress }: Props & { onPress?: () => void }) =>
+    createElement(
+      'button',
+      { 'data-testid': testID, 'aria-label': accessibilityLabel as string, onClick: onPress },
+      children,
+    ),
+}));
+vi.mock('../../../Text', () => ({ Text: ({ children }: Props) => createElement('span', null, children) }));
+vi.mock('../../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
+vi.mock('../../../contributions/PointsProgressTrack', () => ({
+  PointsProgressTrack: ({ fraction }: { fraction: number }) =>
+    createElement('div', { 'data-testid': 'track', 'data-fraction': fraction }),
+}));
+vi.mock('../../../contributions/ContributionGroupRow', () => ({
+  ContributionGroupRow: ({ row }: { row: { key: string; title: string } }) =>
+    createElement('div', { 'data-testid': `history-${row.key}` }, row.title),
+}));
+vi.mock('../../../contributions/use-contribution-points', () => ({
+  useContributionStanding: (userId: string | undefined) => {
+    state.standingUserIds.push(userId);
+    return { data: state.standing, isFetching: state.isFetching };
+  },
+  useContributionHistory: (_userId: string | undefined, enabled: boolean) => {
+    state.historyEnabled.push(enabled);
+    return { groups: enabled ? STORY_POPULATED_GROUPS : [] };
+  },
+}));
+vi.mock('../../../../lib/routing/scoped-navigation', () => ({
+  useScopedRouter: () => ({ push: (href: unknown) => state.pushed.push(href) }),
+}));
+vi.mock('../../../../lib/analytics', () => ({
+  track: (name: string, properties?: Record<string, unknown>) => state.tracked.push([name, properties]),
+}));
+
+import {
+  STORY_EMPTY_STANDING,
+  STORY_POPULATED_GROUPS,
+  STORY_STANDING,
+  TEMP_POINTS_SHELF_LOOK_OPTIONS,
+} from '../../../../dev/fixtures/contributions';
+import { ProfilePointsShelf } from '../ProfilePointsShelf';
+import { ProfilePointsShelfView } from '../ProfilePointsShelfView';
+
+beforeAll(async () => {
+  const instance = i18next.createInstance();
+  await instance.init({
+    lng: 'en-US',
+    resources: { 'en-US': { contributions: enContributions } },
+    defaultNS: 'contributions',
+    interpolation: { escapeValue: false },
+  });
+  i18n.t = (key: string, options?: Record<string, unknown>) => instance.t(key, options);
+});
+
+afterEach(() => {
+  cleanup();
+  state.standing = undefined;
+  state.isFetching = false;
+  state.standingUserIds = [];
+  state.historyEnabled = [];
+  state.pushed = [];
+  state.tracked = [];
+});
+
+function renderView(look: (typeof TEMP_POINTS_SHELF_LOOK_OPTIONS)[number], standing = STORY_STANDING) {
+  const onOpen = vi.fn();
+  render(
+    createElement(ProfilePointsShelfView, {
+      look,
+      standing,
+      loading: false,
+      recentGroups: STORY_POPULATED_GROUPS,
+      onOpen,
+    }),
+  );
+  return onOpen;
+}
+
+describe('ProfilePointsShelfView', () => {
+  it('A: one row with the rung, the points to the next one and the track, opening Your points', () => {
+    const onOpen = renderView('compact');
+    const shelf = screen.getByTestId('profile-points-shelf');
+    expect(shelf.textContent).toContain('Your points');
+    const row = screen.getByTestId('profile-points-rung-row');
+    expect(row.textContent).toContain('Rung 4');
+    expect(row.textContent).toContain('260 points · 240 to Rung 5');
+    expect(screen.getByTestId('track').getAttribute('data-fraction')).toBe(String(10 / 250));
+    expect(screen.queryByTestId('profile-points-recent')).toBeNull();
+    fireEvent.click(row);
+    fireEvent.click(screen.getByTestId('see-all'));
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('B: the rung row, then the two newest history rows from the screen', () => {
+    renderView('recent');
+    const recent = screen.getByTestId('profile-points-recent');
+    expect(recent.textContent).toContain('Rung 4');
+    expect(recent.textContent).toContain('Crimpy Boi');
+    expect(recent.textContent).toContain('4 first sends');
+    expect(recent.querySelectorAll('[data-testid^="history-"]')).toHaveLength(2);
+  });
+
+  it('C: rung, points and this month as figures, with no track', () => {
+    const onOpen = renderView('figures');
+    const figures = screen.getByTestId('profile-points-figures');
+    expect(figures.textContent).toBe('4Rung260Points+79This month');
+    expect(screen.queryByTestId('track')).toBeNull();
+    fireEvent.click(figures);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the first-rung line to a climber with no points yet', () => {
+    renderView('compact', STORY_EMPTY_STANDING);
+    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('First rung at 25 points');
+  });
+
+  it('holds its place with a placeholder while the first read runs, and draws nothing without a standing', () => {
+    const { rerender } = render(
+      createElement(ProfilePointsShelfView, { standing: undefined, loading: true, onOpen: vi.fn() }),
+    );
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    rerender(createElement(ProfilePointsShelfView, { standing: null, loading: false, onOpen: vi.fn() }));
+    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
+  });
+});
+
+describe('ProfilePointsShelf', () => {
+  it('opens Your points from See all and reports the tap as the points section', () => {
+    state.standing = STORY_STANDING;
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(state.standingUserIds).toContain('climber-1');
+    fireEvent.click(screen.getByTestId('see-all'));
+    expect(state.pushed).toEqual(['/contributions']);
+    expect(state.tracked).toEqual([['Profile Section Tapped', { section: 'points', own: true }]]);
+  });
+
+  it('reads the history only for look B', () => {
+    state.standing = STORY_STANDING;
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(state.historyEnabled.every((enabled) => !enabled)).toBe(true);
+    cleanup();
+    state.historyEnabled = [];
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1', look: 'recent' }));
+    expect(state.historyEnabled.every(Boolean)).toBe(true);
+    expect(screen.getByTestId('profile-points-recent').textContent).toContain('Crimpy Boi');
+  });
+
+  it('shows the placeholder while loading, nothing with the flag off, nothing after a failed read', () => {
+    state.isFetching = true;
+    const { rerender } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    state.isFetching = false;
+    state.standing = null;
+    rerender(createElement(ProfilePointsShelf, { userId: 'climber-1', look: 'compact' }));
+    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
+    state.standing = undefined;
+    rerender(createElement(ProfilePointsShelf, { userId: 'climber-2' }));
+    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
+  });
+});

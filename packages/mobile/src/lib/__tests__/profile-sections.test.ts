@@ -41,6 +41,7 @@ describe('Profile sections', () => {
       'months',
       'sessions',
       'logbook',
+      'points',
       'benchmarks',
       'playlists',
       'betaVideos',
@@ -68,6 +69,7 @@ describe('Profile sections', () => {
       'months',
       'logbook',
       'sessions',
+      'points',
       'benchmarks',
       'playlists',
       'betaVideos',
@@ -75,7 +77,7 @@ describe('Profile sections', () => {
     expect(settings.values.get('profileSectionsV1')).toMatchObject({ version: 1 });
 
     profileSectionsStore.restoreDefaults();
-    expect(visibleProfileSections(profileSectionsStore.getLayout())).toHaveLength(9);
+    expect(visibleProfileSections(profileSectionsStore.getLayout())).toHaveLength(10);
     expect(settings.values.get('profileSectionsV1')).toBeNull();
   });
 
@@ -89,7 +91,7 @@ describe('Profile sections', () => {
     const layout = profileSectionsStore.getLayout();
     expect(layout.order as readonly string[]).not.toContain('heatmap');
     expect(layout.order.filter((sectionId) => sectionId === 'logbook')).toHaveLength(1);
-    expect(layout.order).toHaveLength(9);
+    expect(layout.order).toHaveLength(10);
     expect(visibleProfileSections(layout)).not.toContain('grades');
     expect(visibleProfileSections(layout)).toContain('topSends');
   });
@@ -105,6 +107,7 @@ describe('Profile sections', () => {
     expect(visibleProfileSections(profileSectionsStore.getLayout())).toEqual([
       'topSends',
       'logbook',
+      'points',
       'benchmarks',
       'grades',
       'climbingDays',
@@ -112,6 +115,58 @@ describe('Profile sections', () => {
       'playlists',
       'betaVideos',
     ]);
+  });
+
+  it('puts Points under Logbook, shown, in a layout saved before it existed, keeping the rest in place', async () => {
+    settings.values.set('profileSectionsV1', {
+      version: 1,
+      order: [
+        'logbook',
+        'topSends',
+        'grades',
+        'climbingDays',
+        'months',
+        'sessions',
+        'betaVideos',
+        'benchmarks',
+        'playlists',
+      ],
+      visible: { grades: false, playlists: false },
+    });
+    const { profileSectionsStore, visibleProfileSections } = await loadProfileSections();
+    const layout = profileSectionsStore.getLayout();
+    expect(layout.order).toEqual([
+      'logbook',
+      'points',
+      'topSends',
+      'grades',
+      'climbingDays',
+      'months',
+      'sessions',
+      'betaVideos',
+      'benchmarks',
+      'playlists',
+    ]);
+    expect(layout.visible.points).toBe(true);
+    expect(visibleProfileSections(layout)).not.toContain('grades');
+    expect(visibleProfileSections(layout)).not.toContain('playlists');
+    // Reading it changes nothing stored: the climber's record stays theirs until they edit.
+    expect(settings.values.get('profileSectionsV1')).toMatchObject({ order: expect.not.arrayContaining(['points']) });
+  });
+
+  it('steps a move over a Points row the sheet leaves out, or refuses one that would move nothing', async () => {
+    const { PROFILE_SECTIONS, profileSectionMoveSteps } = await loadProfileSections();
+    const defaults = PROFILE_SECTIONS.defaults;
+    const pointsUnlisted = (sectionId: string) => sectionId !== 'points';
+    const everyRowListed = () => true;
+    expect(profileSectionMoveSteps(defaults, 'logbook', 1, pointsUnlisted)).toBe(2);
+    expect(profileSectionMoveSteps(defaults, 'benchmarks', -1, pointsUnlisted)).toBe(2);
+    expect(profileSectionMoveSteps(defaults, 'logbook', 1, everyRowListed)).toBe(1);
+    expect(profileSectionMoveSteps(defaults, 'logbook', -1, pointsUnlisted)).toBe(1);
+    expect(profileSectionMoveSteps(defaults, 'topSends', -1, pointsUnlisted)).toBe(0);
+    // Points last: the row above it has nowhere listed to go.
+    const pointsLast = { ...defaults, order: [...defaults.order.filter((id) => id !== 'points'), 'points' as const] };
+    expect(profileSectionMoveSteps(pointsLast, 'betaVideos', 1, pointsUnlisted)).toBe(0);
   });
 
   it('describes an edit by hidden count and whether the order moved', async () => {

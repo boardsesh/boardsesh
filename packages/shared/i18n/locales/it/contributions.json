@@ -7,6 +7,14 @@
     "explainA11y": "Come funzionano i punti",
     "signedOutTitle": "Accedi per vedere i tuoi punti"
   },
+  "shelf": {
+    "seeAllA11y": "Vedi tutti i tuoi punti",
+    "rung": "Piolo",
+    "points": "Punti",
+    "thisMonth": "Questo mese",
+    "thisMonthA11y_one": "{{points}} punto questo mese",
+    "thisMonthA11y_other": "{{points}} punti questo mese"
+  },
   "standing": {
     "rung": "Piolo {{rung}}",
     "firstRung": "Primo piolo a {{points}} punti",

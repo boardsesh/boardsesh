@@ -7,6 +7,14 @@
     "explainA11y": "Cómo funcionan los puntos",
     "signedOutTitle": "Inicia sesión para ver tus puntos"
   },
+  "shelf": {
+    "seeAllA11y": "Ver todos tus puntos",
+    "rung": "Peldaño",
+    "points": "Puntos",
+    "thisMonth": "Este mes",
+    "thisMonthA11y_one": "{{points}} punto este mes",
+    "thisMonthA11y_other": "{{points}} puntos este mes"
+  },
   "standing": {
     "rung": "Peldaño {{rung}}",
     "firstRung": "Primer peldaño a los {{points}} puntos",

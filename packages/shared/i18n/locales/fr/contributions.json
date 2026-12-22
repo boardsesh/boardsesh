@@ -7,6 +7,14 @@
     "explainA11y": "Comment marchent les points",
     "signedOutTitle": "Connecte-toi pour voir tes points"
   },
+  "shelf": {
+    "seeAllA11y": "Voir tous tes points",
+    "rung": "Échelon",
+    "points": "Points",
+    "thisMonth": "Ce mois-ci",
+    "thisMonthA11y_one": "{{points}} point ce mois-ci",
+    "thisMonthA11y_other": "{{points}} points ce mois-ci"
+  },
   "standing": {
     "rung": "Échelon {{rung}}",
     "firstRung": "Premier échelon à {{points}} points",

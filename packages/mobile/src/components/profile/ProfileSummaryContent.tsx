@@ -45,8 +45,11 @@ export type ProfileSummaryActions = {
 /** Progress's "Sent on {Brand} before Boardsesh?" card: the board it offers and, when it is the active one, its art. */
 export type ProfileImportHint = { boardType: string; board: BoardThumbnailBoard | null };
 
-/** Sections drawn by a connected shelf the screen supplies: they load their own data and hide when empty. */
-export type ProfileSummaryShelves = Partial<Record<'benchmarks' | 'playlists' | 'betaVideos', ReactNode>>;
+/**
+ * Sections drawn by a connected shelf the screen supplies: they load their own data and hide when empty.
+ * `points` is drawn on your own profile only, whatever the screen hands in: points are private.
+ */
+export type ProfileSummaryShelves = Partial<Record<'points' | 'benchmarks' | 'playlists' | 'betaVideos', ReactNode>>;
 
 export type ProfileSummaryContentProps = {
   /** `buildProfileSummary`'s output, for the scope the climber resolved. */
@@ -214,10 +217,11 @@ export const ProfileSummaryContent = memo(function ProfileSummaryContent({
           return logbook.length > 0
             ? { key: sectionId, node: <LogbookPreviewCard entries={logbook} onSeeAll={actions.onSeeAllLogbook} /> }
             : null;
+        case 'points':
         case 'benchmarks':
         case 'playlists':
         case 'betaVideos': {
-          const shelf = shelves?.[sectionId];
+          const shelf = sectionId === 'points' && !isOwn ? null : shelves?.[sectionId];
           return shelf ? { key: sectionId, node: shelf, rhythm: 'bare' } : null;
         }
       }

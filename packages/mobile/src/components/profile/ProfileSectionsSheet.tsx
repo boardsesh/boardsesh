@@ -6,18 +6,13 @@ import type { BenchmarkTerm } from '../../lib/profile-benchmarks/benchmark-model
 import {
   describeProfileSectionsEdit,
   isDefaultProfileLayout,
-  PROFILE_SECTIONS,
+  profileSectionMoveSteps,
   profileSectionsStore,
   useProfileSectionLayout,
   type ProfileSectionId,
 } from '../../lib/profile-sections';
 import { trackProfileSectionsEdited } from '../../lib/profile-summary/profile-summary-analytics';
-import {
-  canMoveSection,
-  isSameSectionLayout,
-  type SectionLayout,
-  type SectionMoveDirection,
-} from '../../lib/section-layout';
+import { isSameSectionLayout, type SectionLayout, type SectionMoveDirection } from '../../lib/section-layout';
 import type { SectionLayoutRowModel } from '../section-layout/SectionLayoutList';
 import {
   SectionLayoutSheetFooter,
@@ -32,6 +27,7 @@ import {
 function useSectionLabels(benchmarkTerm: BenchmarkTerm): Record<ProfileSectionId, string> {
   const { t } = useTranslation('you');
   const { t: tPlaylists } = useTranslation('playlists');
+  const { t: tContributions } = useTranslation('contributions');
   return useMemo(
     () => ({
       topSends: t('mobile.profileSummary.topSends.title'),
@@ -45,10 +41,11 @@ function useSectionLabels(benchmarkTerm: BenchmarkTerm): Record<ProfileSectionId
       months: t('mobile.profileSummary.months.title'),
       sessions: t('mobile.profileSummary.sessions.title'),
       logbook: t('mobile.profileSummary.logbook.title'),
+      points: tContributions('screen.title'),
       playlists: tPlaylists('save.profile.title'),
       betaVideos: t('mobile.profile.betaShelf.title'),
     }),
-    [t, tPlaylists, benchmarkTerm],
+    [t, tPlaylists, tContributions, benchmarkTerm],
   );
 }
 
@@ -61,11 +58,14 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
   visible,
   onClose,
   benchmarkTerm = 'benchmark',
+  pointsAvailable = false,
 }: {
   visible: boolean;
   onClose: () => void;
   /** The word the Benchmarks card is titled with on this Profile's scope. */
   benchmarkTerm?: BenchmarkTerm;
+  /** The server shows this climber points. Without it the Points row is left out: it would draw nothing. */
+  pointsAvailable?: boolean;
 }) {
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
@@ -87,20 +87,30 @@ export const ProfileSectionsSheet = memo(function ProfileSectionsSheet({
     }
   }, [visible]);
 
+  const isListed = useCallback(
+    (sectionId: ProfileSectionId) => sectionId !== 'points' || pointsAvailable,
+    [pointsAvailable],
+  );
   const rows = useMemo<SectionLayoutRowModel<ProfileSectionId>[]>(
-    () => layout.order.map((id) => ({ id, label: labels[id], visible: layout.visible[id], movable: true })),
-    [layout, labels],
+    () =>
+      layout.order
+        .filter(isListed)
+        .map((id) => ({ id, label: labels[id], visible: layout.visible[id], movable: true })),
+    [layout, labels, isListed],
   );
   const onVisibleChange = useCallback((sectionId: ProfileSectionId, nextVisible: boolean) => {
     profileSectionsStore.setVisible(sectionId, nextVisible);
   }, []);
-  const onMove = useCallback((sectionId: ProfileSectionId, direction: SectionMoveDirection): boolean => {
-    if (!canMoveSection(PROFILE_SECTIONS, profileSectionsStore.getLayout(), sectionId, direction)) {
-      return false;
-    }
-    profileSectionsStore.move(sectionId, direction);
-    return true;
-  }, []);
+  const onMove = useCallback(
+    (sectionId: ProfileSectionId, direction: SectionMoveDirection): boolean => {
+      const steps = profileSectionMoveSteps(profileSectionsStore.getLayout(), sectionId, direction, isListed);
+      for (let step = 0; step < steps; step += 1) {
+        profileSectionsStore.move(sectionId, direction);
+      }
+      return steps > 0;
+    },
+    [isListed],
+  );
 
   const canShowAll = rows.some((row) => !row.visible);
   const canHideAll = rows.some((row) => row.visible);

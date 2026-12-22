@@ -262,6 +262,11 @@ the service or for this climber (`isContributionPointsShownTo`,
 [feature-flags.md](../operations/feature-flags.md)), so during QA a climber
 outside the tester list gets no "Your points" row.
 
+The app shows the standing in two places: the "Your points" row in the avatar
+drawer, and the Points section of your own Profile (section id `points`,
+after Logbook by default; never on someone else's profile, left out of Edit
+sections while the standing is null). Both open the Your points screen.
+
 - `myContributionStanding` reads `contribution_totals` (climbing, setting,
   help and community points; help is karma), sums this UTC month's live rows,
   and places the total on the rung ladder (`rungFor`). "This month" files a

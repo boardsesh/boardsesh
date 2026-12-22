@@ -1,3 +1,10 @@
+import type { ContributionHistoryGroup, ContributionStanding } from '@boardsesh/graphql/operations';
+import {
+  STORY_EMPTY_STANDING,
+  STORY_POPULATED_GROUPS,
+  STORY_STANDING,
+  type TempPointsShelfLook,
+} from '../../dev/fixtures/contributions';
 import {
   EMPTY,
   ESTABLISHED,
@@ -8,8 +15,10 @@ import {
 } from '../../dev/fixtures/profile-summary-data';
 import { ProfileSummaryStory, type ProfileStoryBody } from '../../dev/fixtures/profile-summary-story';
 import { StoryPage, StoryPageLabel } from '../../dev/stories/StoryPage';
-import type { StoryModule } from '../../dev/stories/types';
+import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import { PROFILE_SECTION_IDS } from '../../lib/profile-sections';
 import { GradePyramidCard } from './GradePyramidCard';
+import { ProfilePointsShelfView } from './points/ProfilePointsShelfView';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
 // The same climber once the card is closed anywhere, or with `logbook-import-onboarding` off.
@@ -22,6 +31,39 @@ const OFFLINE_ON_A_YEAR: ProfileStoryBody = {
   effectiveOffline: true,
   scope: { period: 'year', month: null, year: 2025, boardType: null },
 };
+
+// Story only: Points sits right under Top sends so the shot shows it on the first screen. It ships after Logbook.
+const POINTS_MOVED_UP = [
+  'topSends',
+  'points',
+  ...PROFILE_SECTION_IDS.filter((sectionId) => sectionId !== 'topSends' && sectionId !== 'points'),
+] as const;
+const noop = () => {};
+
+/** The typical Profile with the Points shelf in one of the shot round's looks, from the Your points fixtures. */
+function PointsShelfStory({
+  look,
+  standing,
+  groups,
+  ...controls
+}: StoryRenderControls & {
+  look: TempPointsShelfLook;
+  standing: ContributionStanding;
+  groups: readonly ContributionHistoryGroup[];
+}) {
+  const shelves = {
+    points: (
+      <ProfilePointsShelfView look={look} standing={standing} loading={false} recentGroups={groups} onOpen={noop} />
+    ),
+  };
+  return (
+    <ProfileSummaryStory
+      fixture={TYPICAL_WITHOUT_CARD}
+      body={{ kind: 'ready', sections: POINTS_MOVED_UP, shelves }}
+      {...controls}
+    />
+  );
+}
 
 /** The two chart cards on their own, at the extremes of the data. */
 function ChartSizes() {
@@ -133,6 +175,42 @@ const stories: StoryModule = {
           body={{ kind: 'ready', sections: ['grades', 'climbingDays', 'logbook', 'sessions'] }}
           {...controls}
         />
+      ),
+    },
+    pointsA: {
+      name: 'Points shelf A, rung row (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <PointsShelfStory look="compact" standing={STORY_STANDING} groups={STORY_POPULATED_GROUPS} {...controls} />
+      ),
+    },
+    pointsB: {
+      name: 'Points shelf B, rung row and two newest rows (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <PointsShelfStory look="recent" standing={STORY_STANDING} groups={STORY_POPULATED_GROUPS} {...controls} />
+      ),
+    },
+    pointsC: {
+      name: 'Points shelf C, three figures (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <PointsShelfStory look="figures" standing={STORY_STANDING} groups={STORY_POPULATED_GROUPS} {...controls} />
+      ),
+    },
+    pointsEmpty: {
+      name: 'Points shelf A, no points yet: first rung line (moved up for the shot)',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <PointsShelfStory look="compact" standing={STORY_EMPTY_STANDING} groups={[]} {...controls} />
       ),
     },
     charts: {

@@ -7,6 +7,14 @@
     "explainA11y": "积分规则",
     "signedOutTitle": "登录后查看你的积分"
   },
+  "shelf": {
+    "seeAllA11y": "查看我的全部积分",
+    "rung": "阶",
+    "points": "积分",
+    "thisMonth": "本月",
+    "thisMonthA11y_one": "本月 {{points}} 积分",
+    "thisMonthA11y_other": "本月 {{points}} 积分"
+  },
   "standing": {
     "rung": "第 {{rung}} 阶",
     "firstRung": "{{points}} 积分达到第一阶",
