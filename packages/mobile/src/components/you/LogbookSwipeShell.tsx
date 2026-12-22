@@ -333,7 +333,7 @@ export function LogbookSwipeShell({
             onAccessibilityTap={handleRowPress}
             accessibilityActions={accessibilityActions}
             onAccessibilityAction={handleAccessibilityAction}
-            style={rowStyle}
+            style={[styles.body, rowStyle]}
           >
             {children}
           </View>
@@ -344,6 +344,10 @@ export function LogbookSwipeShell({
 }
 
 const styles = StyleSheet.create({
+  // The hold menu hosts the row in a horizontal container. Fill it, or the row
+  // shrinks to its content: the name column gets no width and the swipe panels
+  // behind the row show through.
+  body: { flexGrow: 1, flexShrink: 1 },
   swipeLabel: { textAlign: 'center' },
   swipeAction: {
     width: ACTION_REVEAL,

@@ -141,11 +141,12 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      style={styles.fill}
     >
       {body}
     </PressableSurface>
   ) : (
-    <View accessible accessibilityRole="header" accessibilityLabel={accessibilityLabel}>
+    <View accessible accessibilityRole="header" accessibilityLabel={accessibilityLabel} style={styles.fill}>
       {body}
     </View>
   );
@@ -166,6 +167,8 @@ export const LogbookSessionHeaderView = memo(function LogbookSessionHeaderView({
 });
 
 const styles = StyleSheet.create({
+  // Fill the hold menu's horizontal container, so the grade stays at the trailing edge.
+  fill: { flexGrow: 1, flexShrink: 1 },
   chip: {
     minHeight: HEADER_MIN_HEIGHT,
     justifyContent: 'center',
