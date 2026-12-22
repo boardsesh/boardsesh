@@ -209,7 +209,10 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
   // `getPosthogDistinctId` is the session read: it returns `users.id` or null,
   // which is both "is anyone signed in" and the person the funnel events land on.
   const viewerState: GymClaimViewerState = distinctId !== null ? 'signed-in' : 'signed-out';
-  if (finder.enabled) {
+  // Claim mode stays on today's directory, flag or not: its search card, the
+  // claim button on each unclaimed result and the `claim=1` its links and
+  // forms carry are the whole claim flow, and the finder has none of them.
+  if (finder.enabled && !claimMode) {
     return renderGymFinderPage({
       facet,
       query,

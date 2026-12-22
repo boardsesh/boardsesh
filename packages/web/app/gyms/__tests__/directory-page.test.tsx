@@ -306,6 +306,31 @@ describe('gym-finder-v2-web', () => {
     expect(JSON.stringify(await renderGymDirectory('kilter', props))).toContain('Gyms with a Kilter board');
   });
 
+  it('keeps claim mode on the directory, whose search card the claim link lands on', async () => {
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+
+    const markup = JSON.stringify(await renderGymDirectory('all', { searchParams: Promise.resolve({ claim: '1' }) }));
+
+    expect(newlyListed(markup)).toBe(false);
+    expect(markup).toContain('"claimMode":true');
+  });
+
+  it('points the finder page’s claim prompt at claim mode', async () => {
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+    fetchDirectoryPage.mockResolvedValue({
+      ok: true,
+      gyms: [
+        { uuid: 'gym-1', slug: 'the-arch', name: 'The Arch', address: null, isClaimed: false, boardSummaries: [] },
+      ],
+      totalCount: 1,
+    });
+
+    const markup = JSON.stringify(await renderGymDirectory('all', props));
+
+    expect(newlyListed(markup)).toBe(true);
+    expect(markup).toContain('"href":"/gyms?claim=1#gym-directory-search"');
+  });
+
   it('asks the flag for the person the session names', async () => {
     await renderGymDirectory('all', props);
 
