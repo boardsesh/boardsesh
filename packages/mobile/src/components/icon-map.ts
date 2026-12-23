@@ -259,6 +259,7 @@ export const iconMap = {
   'crown.fill': { ios: 'crown.fill', android: 'crown' },
   location: { ios: 'location', android: 'map-marker-outline' },
   'location.fill': { ios: 'location.fill', android: 'map-marker' },
+  'location.slash': { ios: 'location.slash', android: 'map-marker-off-outline' },
   calendar: { ios: 'calendar', android: 'calendar-outline' },
   clock: { ios: 'clock', android: 'clock-outline' },
   filter: { ios: 'line.3.horizontal.decrease', android: 'filter-variant' },

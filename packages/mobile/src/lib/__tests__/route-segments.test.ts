@@ -110,6 +110,9 @@ describe('isAccessoryHostRoute', () => {
     expect(isAccessoryHostRoute(['wall-display', 'settings'])).toBe(true);
     // And under the monthly recap story, opened from the Profile tab.
     expect(isAccessoryHostRoute(['profile-recap'])).toBe(true);
+    // And under the full-screen gym map and the gym page pushed inside it.
+    expect(isAccessoryHostRoute(['gym-map'])).toBe(true);
+    expect(isAccessoryHostRoute(['gym-map', 'gym', '[gym]'])).toBe(true);
   });
 
   it('is false on root pushes and modals, where the tab bar leaves too', () => {
@@ -141,6 +144,8 @@ describe('isAccessoryHostRoute', () => {
       ['wall-display'],
       ['wall-display', 'users', '[userId]'],
       ['profile-recap'],
+      ['gym-map'],
+      ['gym-map', 'gym', '[gym]'],
     ];
     for (const segments of routes) {
       expect(isAccessoryHostRoute(segments)).toBe(isTabsChromeRoute(segments));

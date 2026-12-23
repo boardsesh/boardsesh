@@ -29,10 +29,10 @@ export function gymPickOpenPlan(activeBoardUuid: string | null | undefined, pick
 
 /**
  * How the list opens from a screen in `stack`. Inside the board picker's modal
- * stack, `dismissTo` closes the picker and lands on the list in Discover;
+ * stack or the gym map's, `dismissTo` closes it and lands on the list in Discover;
  * a push from there would stack a second sheet (open-sign-in.ts has the long
  * version). Everywhere else it is a plain push.
  */
-export function gymPickNavigation(stack: 'root' | 'boards'): 'push' | 'dismissTo' {
-  return stack === 'boards' ? 'dismissTo' : 'push';
+export function gymPickNavigation(stack: 'root' | 'boards' | 'gym-map'): 'push' | 'dismissTo' {
+  return stack === 'root' ? 'push' : 'dismissTo';
 }

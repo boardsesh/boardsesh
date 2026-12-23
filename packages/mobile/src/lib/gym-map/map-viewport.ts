@@ -1,4 +1,5 @@
 import {
+  absorbNearbyPins,
   centerForVisibleRegion,
   clusterPins,
   gymsInBounds,
@@ -107,20 +108,25 @@ export function gymsForList(
  */
 export const MARKER_CAP_AFTER_COARSEN = 120;
 
+const slugOf = (gym: FinderGym) => gym.slug;
+
 export function mapMarkers(
   gyms: readonly FinderGym[],
   viewport: MapViewport,
   { selectedSlug, coarsened }: { selectedSlug: string | null; coarsened: boolean },
 ): MapMarker<FinderGym>[] {
   const pins = gyms.filter((gym) => !isHiddenHomeWall(gym) || gym.slug === selectedSlug);
-  return clusterPins({
+  const keepKeys = selectedSlug ? [selectedSlug] : [];
+  const markers = clusterPins({
     pins,
-    keyOf: (gym) => gym.slug,
+    keyOf: slugOf,
     zoom: viewport.zoom,
     bounds: viewport.bounds,
     maxMarkers: coarsened ? MARKER_CAP_AFTER_COARSEN : MAX_MAP_MARKERS,
-    unclusteredKeys: selectedSlug ? [selectedSlug] : [],
+    unclusteredKeys: keepKeys,
   });
+  // A pin just across a cell edge from a cluster would sit under it: the cluster takes it.
+  return absorbNearbyPins(markers, { zoom: viewport.zoom, keyOf: slugOf, keepKeys });
 }
 
 /** True when the markers came from a grid coarser than the camera's zoom (any cluster id at a lower grid zoom). */

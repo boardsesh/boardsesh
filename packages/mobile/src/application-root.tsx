@@ -76,7 +76,7 @@ import { fetchOwnedOtaUpdate, waitForOtaUpdatesIdle } from './lib/qa/qa-surf';
 import { isChunkLoadError, markRootLayoutLoaded } from './lib/chunk-load-recovery';
 import { CrashScreen, type ErrorBoundaryProps } from './components/CrashScreen';
 import { ChunkLoadErrorScreen } from './components/ChunkLoadErrorScreen';
-import { loadRequiredFonts } from './lib/required-fonts';
+import { useRequiredFontsReady } from './hooks/use-required-fonts-ready';
 import { loadSectionExpandState } from './lib/section-expand-store';
 import { useImageCacheMemoryManagement } from './hooks/use-image-cache-memory-management';
 import { useDiskCacheSweep } from './hooks/use-disk-cache-sweep';
@@ -174,7 +174,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 
 function RootLayout() {
   const [authReady, setAuthReady] = useState(false);
-  const [fontsReady, setFontsReady] = useState(false);
+  const fontsReady = useRequiredFontsReady();
   // Holds the launch UI while a newer bundle downloads, then reloads onto it
   // before sign-in is usable (#6006). Resolved on the first render for a launch
   // it does not cover. Only its flags are read here, and they change a handful
@@ -210,28 +210,6 @@ function RootLayout() {
 
   useLayoutEffect(() => {
     markStartup('root.commit');
-  }, []);
-
-  useEffect(() => {
-    markStartup('fonts.start');
-    let cancelled = false;
-    let fontOutcome: 'ready' | 'error' = 'ready';
-    void loadRequiredFonts((error, fontFamily) => {
-      reportError(error, { tags: { source: 'icon-font', fontFamily, phase: 'mount' } });
-    })
-      .catch((error: unknown) => {
-        fontOutcome = 'error';
-        reportError(error, { tags: { source: 'icon-font', phase: 'preload' } });
-      })
-      .finally(() => {
-        if (!cancelled) {
-          markStartup('fonts.ready', fontOutcome);
-          setFontsReady(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
   }, []);
 
   // Warm the collapsed-section map early so the sections a climber navigates to
@@ -489,6 +467,18 @@ function RootLayout() {
                                                                                 options={{
                                                                                   presentation: 'modal',
                                                                                   headerShown: false,
+                                                                                }}
+                                                                              />
+                                                                              {/* The full-screen gym map (#8961), also over the picker's
+                                                      sheet. transparentModal with the opaque backing
+                                                      app/gym-map/_layout.tsx paints, NOT fullScreenModal (hard
+                                                      rule 2). Swipe-down is off: the map pans. ✕ and back close it. */}
+                                                                              <Stack.Screen
+                                                                                name="gym-map"
+                                                                                options={{
+                                                                                  presentation: 'transparentModal',
+                                                                                  headerShown: false,
+                                                                                  gestureEnabled: false,
                                                                                 }}
                                                                               />
                                                                               {/* The moderation feed — ONE root modal, not a copy in each

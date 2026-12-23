@@ -47,6 +47,7 @@ import { placeSuggestionLabel } from '@boardsesh/gym-filters';
 import type { BoardName, Gym, PlaceSuggestion } from '@boardsesh/shared-schema';
 import { useNearbyGyms } from '../../../lib/graphql/hooks';
 import { isGraphqlRateLimitedError } from '../../../lib/graphql/extract-error-message';
+import { movedEnough } from '../../../lib/coords-moved-enough';
 import { useDeviceLocation, type Coords } from '../../../lib/use-device-location';
 import { useDiscoverySearch } from '../../../lib/use-discovery-search';
 import type { WallFinderFilter } from '../../../lib/wall-finder-filter';
@@ -101,8 +102,6 @@ export type GymStepPicker = {
 
 /** The gym search radius around the map's centre. */
 const SEARCH_RADIUS_KM = 50;
-/** How far a pan must move the camera (degrees) before the list follows it. */
-const MIN_MOVE_DEG = 0.04;
 /** Gym-name search: the shortest name looked up, and how long the text must be still. */
 const MIN_NAME_LENGTH = 2;
 const NAME_DEBOUNCE_MS = 300;
@@ -115,12 +114,6 @@ const NO_PLACES: readonly PlaceSuggestion[] = [];
 
 const pickRowKey = (row: GymPickRow) => row.key;
 const pickRowType = (row: GymPickRow) => row.kind;
-
-function movedEnough(first: Coords, second: Coords): boolean {
-  const latitudeDelta = first.latitude - second.latitude;
-  const longitudeDelta = first.longitude - second.longitude;
-  return latitudeDelta * latitudeDelta + longitudeDelta * longitudeDelta >= MIN_MOVE_DEG * MIN_MOVE_DEG;
-}
 
 function lookupErrorReason(error: unknown, offline: boolean): 'offline' | 'rate_limited' | 'exception' {
   if (offline) {

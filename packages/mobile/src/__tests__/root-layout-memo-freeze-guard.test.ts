@@ -131,14 +131,7 @@ const code = stripComments(layoutSource);
 describe('app/_layout.tsx and the SQLiteProvider memo', () => {
   it('still finds what RootLayout declares (else this guard is checking nothing)', () => {
     expect(rootLayoutBindings(rootLayoutSetup(code))).toEqual(
-      expect.arrayContaining([
-        'authReady',
-        'setAuthReady',
-        'fontsReady',
-        'setFontsReady',
-        'onAuthReady',
-        'launchUpdateGate',
-      ]),
+      expect.arrayContaining(['authReady', 'setAuthReady', 'fontsReady', 'onAuthReady', 'launchUpdateGate']),
     );
   });
 

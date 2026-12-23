@@ -14,6 +14,7 @@ const openUrl = vi.hoisted(() => ({ openValidatedUrl: vi.fn().mockResolvedValue(
 const setKioskHintSeen = vi.hoisted(() => vi.fn());
 const refetch = vi.hoisted(() => vi.fn());
 const fetchNextPage = vi.hoisted(() => vi.fn());
+const gymFinderV2 = vi.hoisted(() => ({ value: undefined as boolean | undefined }));
 
 // Mutable per-test state driving the mocked hooks.
 const state = vi.hoisted(() => ({
@@ -127,6 +128,7 @@ vi.mock('../../../src/settings', () => ({
   useSetting: () => [state.kioskHintSeen, setKioskHintSeen],
 }));
 vi.mock('../../../src/lib/haptics', () => ({ hapticSelection: vi.fn() }));
+vi.mock('../../../src/providers/feature-flags-provider', () => ({ useFeatureFlag: () => gymFinderV2.value }));
 vi.mock('../../../src/lib/open-external-link', () => openUrl);
 vi.mock('../../../src/lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
 vi.mock('../../../src/theme/tokens', () => ({
@@ -205,6 +207,16 @@ describe('MyGymsScreen', () => {
     expect(getByText('No gyms yet')).toBeTruthy();
     fireEvent.click(getByText('Find your gym'));
     expect(routerMock.push).toHaveBeenCalledWith('/gyms');
+  });
+
+  it('opens the full-screen gym map directly with gym-finder-v2 on', () => {
+    gymFinderV2.value = true;
+    state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
+    const { getByText } = render(<MyGymsScreen />);
+    fireEvent.click(getByText('Find your gym'));
+    expect(routerMock.push).toHaveBeenCalledWith('/gym-map');
+    expect(routerMock.push).not.toHaveBeenCalledWith('/gyms');
+    gymFinderV2.value = undefined;
   });
 
   it("lists gyms and opens the gym's page when a row is tapped", () => {

@@ -25,11 +25,14 @@ import type { ImperativeRouter } from 'expo-router';
 export const SIGN_IN_HREF = '/auth/login';
 
 /**
- * Opens sign-in from a screen in `stack`: the board picker's modal stack
- * (`boards`), or anywhere else (`root`).
+ * Opens sign-in from a screen in `stack`: the board picker's or the gym map's
+ * modal stack (`boards`, `gym-map`), or anywhere else (`root`).
  */
-export function openSignIn(router: Pick<ImperativeRouter, 'push' | 'dismissTo'>, stack: 'boards' | 'root'): void {
-  if (stack === 'boards') {
+export function openSignIn(
+  router: Pick<ImperativeRouter, 'push' | 'dismissTo'>,
+  stack: 'boards' | 'root' | 'gym-map',
+): void {
+  if (stack !== 'root') {
     router.dismissTo(SIGN_IN_HREF);
   } else {
     router.push(SIGN_IN_HREF);

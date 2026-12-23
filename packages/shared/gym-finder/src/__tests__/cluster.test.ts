@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { clusterExpansion, clusterPins, type ClusterMarker, type MapMarker } from '../cluster';
-import type { MapBounds } from '../viewport';
+import { boundsMiddle, centerForVisibleRegion, type MapBounds } from '../viewport';
 
 type Pin = { slug: string; lat: number; lng: number };
 const keyOf = (pin: Pin) => pin.slug;
@@ -152,6 +152,23 @@ describe('clusterExpansion', () => {
       expect(expansion.camera.zoom).toBeLessThanOrEqual(18);
       expect(expansion.camera.center.lat).toBeCloseTo(51.5002, 4);
     }
+  });
+
+  it('offsets for the insets once, at the zoom it flies to, and hands back the bare middle', () => {
+    // One cell apart at zoom 6, on a small map: the fit asks for less than one level closer, so the zoom is bumped.
+    const pins = [
+      { slug: 'a', lat: 51.5, lng: -1.3 },
+      { slug: 'b', lat: 51.5, lng: -0.1 },
+    ];
+    const insets = { top: 60, bottom: 80 };
+    const [cluster] = clusters(clusterPins({ pins, keyOf, zoom: 6, bounds: londonBox }));
+    const expansion = clusterExpansion(cluster, { zoom: 6, viewport: { width: 160, height: 400 }, insets });
+    if (expansion.kind !== 'zoom') {
+      throw new Error('expected a zoom');
+    }
+    expect(expansion.camera.zoom).toBe(7);
+    expect(expansion.target).toEqual(boundsMiddle(cluster.bounds));
+    expect(expansion.camera.center).toEqual(centerForVisibleRegion({ target: expansion.target, zoom: 7, insets }));
   });
 
   it('lists gyms that share a spot instead of zooming', () => {
