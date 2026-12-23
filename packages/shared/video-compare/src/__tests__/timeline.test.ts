@@ -7,6 +7,7 @@ import {
   loopAround,
   matchingTime,
   placeMove,
+  playheadFor,
   timesAt,
   usableMoves,
   type LinedUpMove,
@@ -118,6 +119,19 @@ describe('usableMoves', () => {
   it('drops saved moves that no longer fit the videos', () => {
     const moves = [move('hold', 10, 10), move('back', 12, 8), move('late', 14, 20)];
     expect(usableMoves({ seconds: { a: 15, b: 15 }, moves }).map((each) => each.id)).toEqual(['hold']);
+  });
+});
+
+describe('playheadFor', () => {
+  it('finds a frame again after the moves around it changed', () => {
+    const seconds = { a: 16, b: 23 };
+    const before = buildTimeline({ seconds, moves: [move('top', 14, 20)] });
+    const after = buildTimeline({ seconds, moves: [move('hold', 9, 12), move('top', 14, 20)] });
+    for (const at of [0, 3, 11.5, 14, 15.9]) {
+      expect(timesAt(before, playheadFor(before, 'a', at)).a).toBeCloseTo(at);
+      expect(timesAt(after, playheadFor(after, 'a', at)).a).toBeCloseTo(at);
+    }
+    expect(playheadFor(buildTimeline({ seconds: { a: 0, b: 0 }, moves: [] }), 'a', 3)).toBe(0);
   });
 });
 

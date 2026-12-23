@@ -1,5 +1,14 @@
 export * from './types';
-export { buildTimeline, loopAround, matchingTime, otherSide, timesAt, type Leg, type Timeline } from './timeline';
+export {
+  buildTimeline,
+  loopAround,
+  matchingTime,
+  otherSide,
+  playheadFor,
+  timesAt,
+  type Leg,
+  type Timeline,
+} from './timeline';
 export { cameraMoved, CLOSEST_MOVES, ghostAt, placeMove, usableMoves, type PlacedMove } from './moves';
 export {
   openAt,

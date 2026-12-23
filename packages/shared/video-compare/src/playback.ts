@@ -5,8 +5,12 @@ import { SIDES, type Side, type SideTimes } from './types';
 const END_SLACK = 0.08;
 /** A player this far past its move goes back, so one late report can't put the climbers out of step. */
 const OVERSHOOT = 0.12;
-/** After a seek, reports further away than this are left over from before it. */
-const SEEK_REACH = 0.3;
+/** After a seek, reports further away than this are left over from before it. Players land within a millisecond. */
+const SEEK_REACH = 0.02;
+/** Between moves, a climber this far ahead stands still until the gap is down to `CAUGHT_UP`. */
+const TOO_FAR_AHEAD = 0.3;
+const CAUGHT_UP = 0.1;
+const SHORTEST_LOOP = 0.2;
 
 export type PlaybackState = {
   phase: 'paused' | 'running' | 'ended';
@@ -17,6 +21,8 @@ export type PlaybackState = {
   going: Record<Side, boolean>;
   /** Where each player was sent, until it reports from there. */
   seeking: Record<Side, number | null>;
+  /** Players that ran out of file, often a few frames before its stated end. They only move again after a seek. */
+  out: Record<Side, boolean>;
   loop: readonly [number, number] | null;
 };
 
@@ -41,7 +47,7 @@ export type PlaybackStep = { state: PlaybackState; commands: PlayerCommand[] };
 
 const clampTo = (value: number, [low, high]: readonly [number, number]) => Math.min(high, Math.max(low, value));
 
-/** Paused at a moment, with the seeks that put both players there. */
+/** Paused at a moment, with the commands that put both players there whatever they were doing. */
 export function openAt(timeline: Timeline, playhead: number, rate = 1): PlaybackStep {
   const unknown: PlaybackState = {
     phase: 'paused',
@@ -50,9 +56,11 @@ export function openAt(timeline: Timeline, playhead: number, rate = 1): Playback
     time: { a: Number.NaN, b: Number.NaN },
     going: { a: false, b: false },
     seeking: { a: null, b: null },
+    out: { a: false, b: false },
     loop: null,
   };
-  return finish(timeline, unknown, jump(timeline, unknown, playhead));
+  const { state, commands } = finish(timeline, unknown, jump(timeline, unknown, playhead));
+  return { state, commands: [{ side: 'a', run: 'pause' }, { side: 'b', run: 'pause' }, ...commands] };
 }
 
 export function playheadOf(timeline: Timeline, state: PlaybackState): number {
@@ -83,8 +91,8 @@ function receive(timeline: Timeline, state: PlaybackState, event: PlaybackEvent)
     case 'time': {
       const heading = state.seeking[event.side];
       const leftOver = heading !== null && Math.abs(event.at - heading) > SEEK_REACH;
-      // Once both are done the clock reads the full length, not the last frame a player got to.
-      if (state.phase === 'ended' || leftOver || !Number.isFinite(event.at)) {
+      // Once a video is done the clock reads its full length, not the last frame its player got to.
+      if (state.phase === 'ended' || state.out[event.side] || leftOver || !Number.isFinite(event.at)) {
         return state;
       }
       return {
@@ -95,19 +103,28 @@ function receive(timeline: Timeline, state: PlaybackState, event: PlaybackEvent)
     }
     case 'finished': {
       const end = timeline.legs.at(-1)?.to[event.side];
-      // A file can only run out on the last leg. Anything else is left over from before a seek.
-      if (end === undefined || state.leg !== timeline.legs.length - 1 || state.seeking[event.side] !== null) {
+      const heading = state.seeking[event.side];
+      // On its way to somewhere earlier, so this is left over from before the seek.
+      if (end === undefined || (heading !== null && heading < end - END_SLACK)) {
         return state;
       }
-      return { ...state, time: { ...state.time, [event.side]: end } };
+      return {
+        ...state,
+        time: { ...state.time, [event.side]: end },
+        seeking: { ...state.seeking, [event.side]: null },
+        out: { ...state.out, [event.side]: true },
+      };
     }
     case 'seeksDone':
       return { ...state, seeking: { a: null, b: null } };
     case 'play': {
-      if (timeline.legs.length === 0) {
+      const last = timeline.legs.at(-1);
+      if (!last) {
         return state;
       }
-      const from = state.phase === 'ended' ? jump(timeline, state, state.loop?.[0] ?? 0) : state;
+      const atTheEnd =
+        state.leg === timeline.legs.length - 1 && everySide((side) => arrived(last, { ...state, loop: null }, side));
+      const from = atTheEnd ? jump(timeline, state, state.loop?.[0] ?? 0) : state;
       return { ...from, phase: 'running' };
     }
     case 'pause':
@@ -117,30 +134,46 @@ function receive(timeline: Timeline, state: PlaybackState, event: PlaybackEvent)
     case 'rate':
       return { ...state, rate: event.rate };
     case 'loop': {
-      const looped = { ...state, loop: event.loop };
+      const loop = usableLoop(timeline, event.loop);
+      const looped = { ...state, loop };
       const playhead = playheadOf(timeline, state);
-      return event.loop && clampTo(playhead, event.loop) !== playhead ? jump(timeline, looped, event.loop[0]) : looped;
+      return loop && clampTo(playhead, loop) !== playhead ? jump(timeline, looped, loop[0]) : looped;
     }
   }
+}
+
+function usableLoop(timeline: Timeline, loop: PlaybackState['loop']): PlaybackState['loop'] {
+  if (!loop || !loop.every(Number.isFinite)) {
+    return null;
+  }
+  const [from, to] = loop.map((end) => clampTo(end, [0, timeline.total]));
+  return to - from < SHORTEST_LOOP ? null : [from, to];
+}
+
+/** Sends one player somewhere. Nothing it reports counts until it is there. */
+function sent(state: PlaybackState, side: Side, to: number): PlaybackState {
+  return {
+    ...state,
+    time: { ...state.time, [side]: to },
+    seeking: { ...state.seeking, [side]: to },
+    out: { ...state.out, [side]: false },
+  };
 }
 
 function jump(timeline: Timeline, state: PlaybackState, playhead: number): PlaybackState {
   const target = clampTo(playhead, [0, timeline.total]);
   const legIndex = Math.max(0, legAt(timeline, target));
   const leg = timeline.legs[legIndex];
-  if (!leg) {
+  if (!leg || !Number.isFinite(target)) {
     return state;
   }
   const time = timesInLeg(leg, target);
-  const heading = (side: Side) =>
-    state.seeking[side] === null && Math.abs(state.time[side] - time[side]) < INSTANT ? null : time[side];
-  return {
+  const isThere = (side: Side) => state.seeking[side] === null && Math.abs(state.time[side] - time[side]) < INSTANT;
+  return SIDES.filter((side) => !isThere(side)).reduce<PlaybackState>((moved, side) => sent(moved, side, time[side]), {
     ...state,
     phase: state.phase === 'ended' ? 'paused' : state.phase,
     leg: legIndex,
-    time,
-    seeking: { a: heading('a'), b: heading('b') },
-  };
+  });
 }
 
 /** Where this leg stops for now: at its move, or earlier when the loop ends inside it. */
@@ -150,6 +183,9 @@ function stopOf(leg: Leg, loop: PlaybackState['loop']): { times: SideTimes; loop
 }
 
 function arrived(leg: Leg, state: PlaybackState, side: Side): boolean {
+  if (state.out[side]) {
+    return true;
+  }
   const stop = stopOf(leg, state.loop).times[side];
   const atEndOfFile = leg.kind === 'afterLast' && stop >= leg.to[side] - INSTANT;
   return state.time[side] >= stop - (atEndOfFile ? END_SLACK : INSTANT);
@@ -161,16 +197,8 @@ function settleArrivals(timeline: Timeline, state: PlaybackState): PlaybackState
   if (!leg || state.phase !== 'running' || leg.kind === 'afterLast' || stopOf(leg, state.loop).loops) {
     return state;
   }
-  const late = (side: Side) =>
-    state.going[side] && state.seeking[side] === null && state.time[side] > leg.to[side] + OVERSHOOT;
-  return SIDES.filter(late).reduce<PlaybackState>(
-    (settled, side) => ({
-      ...settled,
-      time: { ...settled.time, [side]: leg.to[side] },
-      seeking: { ...settled.seeking, [side]: leg.to[side] },
-    }),
-    state,
-  );
+  const late = (side: Side) => state.seeking[side] === null && state.time[side] > leg.to[side] + OVERSHOOT;
+  return SIDES.filter(late).reduce<PlaybackState>((back, side) => sent(back, side, leg.to[side]), state);
 }
 
 const settled = (state: PlaybackState) => everySide((side) => state.seeking[side] === null);
@@ -189,20 +217,39 @@ function advance(timeline: Timeline, state: PlaybackState): PlaybackState {
   return advance(timeline, { ...state, leg: state.leg + 1 });
 }
 
-function shouldGo(timeline: Timeline, state: PlaybackState, side: Side): boolean {
+/** How far one climber is ahead of the other inside a leg, in seconds. */
+function aheadBy(leg: Leg, { time }: PlaybackState, side: Side): number {
+  const clock = (each: Side) => leg.delay[each] + time[each] - leg.from[each];
+  return clock(side) - clock(otherSide(side));
+}
+
+/** Whether the other climber gives this one a reason to stand still. */
+function heldUp(leg: Leg, before: PlaybackState, state: PlaybackState, side: Side): boolean {
+  const other = otherSide(side);
+  const heading = state.seeking[other];
+  if (heading !== null) {
+    // On the way to where they wait anyway is no reason. Anywhere else, both start together.
+    return heading < stopOf(leg, state.loop).times[other] - INSTANT;
+  }
+  const allowed = before.going[side] ? TOO_FAR_AHEAD : CAUGHT_UP;
+  return before.going[other] && !arrived(leg, state, other) && aheadBy(leg, state, side) > allowed;
+}
+
+function shouldGo(timeline: Timeline, before: PlaybackState, state: PlaybackState, side: Side): boolean {
   const leg = timeline.legs[state.leg];
   return (
     leg !== undefined &&
     state.phase === 'running' &&
-    settled(state) &&
+    state.seeking[side] === null &&
     !arrived(leg, state, side) &&
+    !heldUp(leg, before, state, side) &&
     playheadInLeg(leg, state.time) >= leg.start + leg.delay[side] - INSTANT
   );
 }
 
 /** Turns the difference between two states into what each player has to do. */
 function finish(timeline: Timeline, before: PlaybackState, after: PlaybackState): PlaybackStep {
-  const going = { a: shouldGo(timeline, after, 'a'), b: shouldGo(timeline, after, 'b') };
+  const going = { a: shouldGo(timeline, before, after, 'a'), b: shouldGo(timeline, before, after, 'b') };
   const commands: PlayerCommand[] = [];
   for (const side of SIDES) {
     if (before.going[side] && !going[side]) {

@@ -1,14 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildTimeline,
-  GHOST_AT_REST,
-  openAt,
-  SIDES,
-  step,
-  waitingSide,
-  type LinedUpMove,
-  type PlaybackState,
-} from '../index';
+import { buildTimeline, GHOST_AT_REST, openAt, SIDES, step, waitingSide, type LinedUpMove } from '../index';
 import { FakePair } from './fake-players';
 
 const move = (id: string, a: number, b: number): LinedUpMove => ({ id, at: { a, b }, ghost: GHOST_AT_REST });
@@ -21,6 +12,8 @@ describe('two players', () => {
     const { state, commands } = openAt(timeline, 0);
     expect(state.phase).toBe('paused');
     expect(commands).toEqual([
+      { side: 'a', run: 'pause' },
+      { side: 'b', run: 'pause' },
       { side: 'a', run: 'seek', to: 0 },
       { side: 'b', run: 'seek', to: 0 },
     ]);
@@ -89,13 +82,51 @@ describe('two players', () => {
   });
 
   it('ends when a file runs out before its stated length', () => {
-    const short = { a: 16, b: 22.7 };
-    const pair = new FakePair(timeline, { seconds: short });
+    for (const kind of ['ios', 'android'] as const) {
+      const pair = new FakePair(timeline, { kind, seconds: { a: 15.6, b: 22.7 } });
+      pair.send({ type: 'play' });
+      pair.run(24);
+      expect(pair.state.phase, kind).toBe('ended');
+      expect(pair.playhead, kind).toBeCloseTo(timeline.total);
+    }
+  });
+
+  it('goes on past a move lined up on the last frame of a file that ends early', () => {
+    const topped = buildTimeline({ seconds: { a: 16, b: 3.2 }, moves: [move('top', 5, 3.2)] });
+    for (const kind of ['ios', 'android'] as const) {
+      const pair = new FakePair(topped, { kind, seconds: { a: 16, b: 3.187 } });
+      pair.send({ type: 'play' });
+      pair.run(6);
+      expect(pair.players.a.at, kind).toBeGreaterThan(5.5);
+      pair.run(11);
+      expect(pair.state.phase, kind).toBe('ended');
+    }
+  });
+
+  it('brings back a climber who ran to the end of the file while the app was busy', () => {
+    const close = { a: 5.3, b: 9 };
+    const line = buildTimeline({ seconds: close, moves: [move('start', 1, 1), move('top', 5, 8)] });
+    const pair = new FakePair(line, { seconds: close, busy: [[4.9, 6]] });
     pair.send({ type: 'play' });
-    pair.run(24);
-    expect(pair.state.phase).toBe('running');
-    pair.send({ type: 'finished', side: 'b' });
-    expect(pair.state.phase).toBe('ended');
+    pair.run(6.5);
+    expect(waitingSide(line, pair.state)).toBe('a');
+    expect(pair.players.a.at).toBeCloseTo(5);
+    pair.run(1.8);
+    expect(pair.players.a.at).toBeGreaterThan(5.1);
+  });
+
+  it('closes the gap when one climber falls behind between moves', () => {
+    const even = { a: 30, b: 30 };
+    const pair = new FakePair(buildTimeline({ seconds: even, moves: [] }), {
+      seconds: even,
+      latency: { a: 0, b: 0.8 },
+    });
+    pair.send({ type: 'play' });
+    pair.run(1.5);
+    expect(pair.players.a.at - pair.players.b.at).toBeGreaterThan(0.3);
+    pair.run(2);
+    expect(Math.abs(pair.players.a.at - pair.players.b.at)).toBeLessThan(0.3);
+    expect(pair.players.a.playing && pair.players.b.playing).toBe(true);
   });
 });
 
@@ -125,6 +156,42 @@ describe('controls', () => {
     const stale = step(timeline, sought, { type: 'time', side: 'b', at: 3 });
     expect(stale.state.time.b).toBe(18);
     expect(stale.state.seeking.b).toBe(18);
+  });
+
+  it('is not fooled by an old report from close to where it was sent', () => {
+    const near = buildTimeline({ seconds: { a: 10, b: 10 }, moves: [move('one', 1, 1), move('two', 3, 5)] });
+    for (const kind of ['ios', 'android'] as const) {
+      const pair = new FakePair(near, { kind, seconds: { a: 10, b: 10 }, latency: { a: 0.05, b: 0.3 } });
+      pair.send({ type: 'play' });
+      pair.run(5.5);
+      pair.send({ type: 'seek', to: 4.8 });
+      pair.run(0.2);
+      expect(pair.state.leg, kind).toBe(1);
+      expect(pair.players.a.playing, kind).toBe(false);
+      pair.run(2);
+      expect(Math.abs(pair.players.a.at - pair.players.b.at + 2), kind).toBeLessThan(0.3);
+    }
+  });
+
+  it('ends up where the last of several quick seeks pointed', () => {
+    const pair = new FakePair(timeline, { seconds, latency: { a: 0.2, b: 0.05 } });
+    [5, 5.2, 5].forEach((to) => {
+      pair.send({ type: 'seek', to });
+      pair.run(0.02);
+    });
+    pair.run(1);
+    expect(pair.players.a.at).toBeCloseTo(5);
+    expect(pair.players.b.at).toBeCloseTo(5);
+  });
+
+  it('starts over when played from the very end', () => {
+    const pair = new FakePair(timeline, { seconds });
+    pair.send({ type: 'seek', to: timeline.total });
+    pair.run(1);
+    pair.send({ type: 'play' });
+    expect(pair.state.phase).toBe('running');
+    pair.run(1);
+    expect(pair.playhead).toBeCloseTo(1, 0);
   });
 
   it('carries on when a player never reports its seek', () => {
@@ -175,6 +242,15 @@ describe('controls', () => {
     expect(waitingSide(timeline, pair.state)).toBe('a');
     expect(pair.players.a.at).toBeCloseTo(14);
   });
+
+  it('sends it back too when the reports were stuck behind a busy app, without stopping the other climber', () => {
+    const pair = new FakePair(timeline, { seconds, busy: [[13.9, 14.8]] });
+    pair.send({ type: 'play' });
+    pair.run(15.2);
+    expect(pair.players.a.at).toBeCloseTo(14);
+    expect(pair.players.b.at).toBeGreaterThan(15);
+    expect(pair.log.filter((command) => command.side === 'b' && command.run === 'pause')).toHaveLength(1);
+  });
 });
 
 describe('looping', () => {
@@ -199,6 +275,19 @@ describe('looping', () => {
     pair.send({ type: 'play' });
     pair.run(9, () => expect(pair.playhead).toBeLessThan(13.11));
     expect(pair.state.phase).toBe('running');
+  });
+
+  it('ignores a loop it could never play', () => {
+    const { state } = openAt(timeline, 5);
+    for (const loop of [
+      [2, 2],
+      [3, 1],
+      [Number.NaN, 4],
+      [30, 40],
+    ] as const) {
+      expect(step(timeline, state, { type: 'loop', loop }).state.loop).toBeNull();
+    }
+    expect(step(timeline, state, { type: 'loop', loop: [20, 99] }).state.loop).toEqual([20, timeline.total]);
   });
 
   it('keeps the playhead inside the loop until it is switched off', () => {
@@ -226,13 +315,18 @@ describe('any order of taps', () => {
     for (let seed = 1; seed <= 60; seed += 1) {
       const random = generator(seed);
       const latency = { a: random() * 0.3, b: random() * 0.3 };
-      const pair = new FakePair(timeline, { seconds, latency, reportEvery: 0.03 + random() * 0.05 });
-      const together = (state: PlaybackState) => {
-        const leg = timeline.legs[state.leg];
-        SIDES.forEach((side) => {
-          expect(state.time[side], `seed ${seed}`).toBeLessThan(leg.to[side] + 0.2);
-          expect(state.time[side], `seed ${seed}`).toBeGreaterThanOrEqual(leg.from[side] - 0.001);
-        });
+      const kind = seed % 2 === 0 ? 'ios' : 'android';
+      const pair = new FakePair(timeline, { kind, seconds, latency, reportEvery: 0.03 + random() * 0.05 });
+      let leg = 0;
+      const together = ({ state, players }: FakePair) => {
+        if (state.phase === 'running' && state.leg === leg + 1) {
+          SIDES.forEach((side) => {
+            expect(Math.abs(players[side].at - timeline.legs[leg].to[side]), `seed ${seed}`).toBeLessThan(0.3);
+          });
+        }
+        ({ leg } = state);
+        const stopped = state.phase !== 'running' && SIDES.every((side) => players[side].queue.length === 0);
+        expect(stopped && (players.a.playing || players.b.playing), `seed ${seed}`).toBe(false);
       };
       for (let tap = 0; tap < 12; tap += 1) {
         const choice = random();
@@ -245,7 +339,8 @@ describe('any order of taps', () => {
         } else {
           pair.send({ type: 'rate', rate: [0.25, 0.5, 1, 2][Math.floor(random() * 4)] });
         }
-        pair.run(random() * 3, () => together(pair.state));
+        leg = pair.state.leg;
+        pair.run(random() * 3, () => together(pair));
       }
       pair.send({ type: 'rate', rate: 2 });
       pair.send({ type: 'play' });

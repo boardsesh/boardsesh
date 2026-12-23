@@ -78,6 +78,17 @@ export function playheadInLeg(leg: Leg, times: SideTimes): number {
   return leg.start + clamp(times[leg.leader] - leg.from[leg.leader], 0, leg.length);
 }
 
+/** The leg in which one video reaches a frame. */
+function legOf(timeline: Timeline, side: Side, at: number): Leg | undefined {
+  return timeline.legs.find((leg) => at < leg.to[side] - INSTANT) ?? timeline.legs.at(-1);
+}
+
+/** When the shared clock shows a frame of one video: the way back from `timesAt`. */
+export function playheadFor(timeline: Timeline, side: Side, at: number): number {
+  const leg = legOf(timeline, side, at);
+  return leg ? leg.start + clamp(leg.delay[side] + at - leg.from[side], leg.delay[side], leg.length) : 0;
+}
+
 /**
  * The same point of the climb in the other video, for showing one climber at a
  * time. Between two moves it is the same share of the way there. Outside them
@@ -86,7 +97,7 @@ export function playheadInLeg(leg: Leg, times: SideTimes): number {
  */
 export function matchingTime(timeline: Timeline, side: Side, at: number): number {
   const other = otherSide(side);
-  const leg = timeline.legs.find((candidate) => at < candidate.to[side] - INSTANT) ?? timeline.legs.at(-1);
+  const leg = legOf(timeline, side, at);
   if (!leg) {
     return 0;
   }
