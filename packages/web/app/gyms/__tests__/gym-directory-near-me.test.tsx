@@ -42,9 +42,7 @@ vi.mock('@/app/lib/gym-funnel-analytics', () => ({
 
 // The map is covered by its own file; here it only has to not pull leaflet in.
 vi.mock('../gym-directory-map', () => ({
-  default: ({ pinnedCount, shownCount }: { pinnedCount: number; shownCount: number }) => (
-    <div data-testid="map-stub" data-pinned={pinnedCount} data-shown={shownCount} />
-  ),
+  default: ({ pins }: { pins: unknown[] }) => <div data-testid="map-stub" data-pins={pins.length} />,
 }));
 
 const GymDirectoryNearMe = (await import('../gym-directory-near-me')).default;
@@ -95,16 +93,13 @@ function setGeolocation(state: {
   });
 }
 
+// The browser's own language picks miles or km, so tests pin it.
+const setBrowserLanguage = (tag: string) =>
+  Object.defineProperty(navigator, 'languages', { value: [tag], configurable: true });
+
 function renderNearMe(searchQuery = '') {
   return render(
-    <GymDirectoryNearMe
-      boardFilter={{ boardTypes: ['kilter'] }}
-      searchQuery={searchQuery}
-      locale="en-US"
-      browsePins={[]}
-      browsePinnedCount={15}
-      browseShownCount={24}
-    >
+    <GymDirectoryNearMe boardFilter={{ boardTypes: ['kilter'] }} searchQuery={searchQuery} locale="fr" browsePins={[]}>
       <div data-testid="browse-list">Every gym</div>
     </GymDirectoryNearMe>,
   );
@@ -127,6 +122,7 @@ function defineGeolocationSupport(supported: boolean) {
 }
 
 beforeEach(() => {
+  setBrowserLanguage('fr-FR');
   HTMLElement.prototype.scrollIntoView = scrollIntoView;
   scrollIntoView.mockReset();
   window.history.replaceState({}, '', '/gyms');
@@ -152,10 +148,8 @@ describe('browse mode', () => {
           searchForm={{ facet: 'all', query: parseDirectoryQuery('all', {}) }}
           boardFilter={{ boardTypes: [] }}
           searchQuery=""
-          locale="en-US"
+          locale="fr"
           browsePins={[]}
-          browsePinnedCount={0}
-          browseShownCount={0}
         >
           <div>Gym results</div>
         </GymDirectoryNearMe>
@@ -177,10 +171,8 @@ describe('browse mode', () => {
       <GymDirectoryNearMe
         boardFilter={{ boardTypes: ['kilter'] }}
         searchQuery=""
-        locale="en-US"
+        locale="fr"
         browsePins={[]}
-        browsePinnedCount={2}
-        browseShownCount={2}
         selectedArea={{
           facet: 'kilter',
           query: parseDirectoryQuery('kilter', { place: 'Sydney', lat: '-33.86', lng: '151.2', radius: '50' }),
@@ -210,8 +202,9 @@ describe('browse mode', () => {
     expect(lastQueryOptions?.enabled).toBe(false);
     expect(geolocation.requestPermission).not.toHaveBeenCalled();
   });
-  it('keeps the radius as pressed toggle buttons, with the check on the default, before a place is picked', () => {
+  it('keeps the radius as pressed toggle buttons, with the check on the default, once near me is on', () => {
     renderNearMe();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
     const selectedRadius = screen.getByRole('button', { name: '25 km' });
     expect(selectedRadius.getAttribute('aria-pressed')).toBe('true');
     expect(selectedRadius.querySelector('[data-selected-check]')).not.toBeNull();
@@ -224,7 +217,8 @@ describe('browse mode', () => {
     renderNearMe();
 
     expect(screen.getByTestId('browse-list')).toBeTruthy();
-    expect(screen.queryByText(/only shows gyms that dropped a map pin/)).toBeNull();
+    expect(screen.queryByText(/dropped a map pin/)).toBeNull();
+    expect(screen.queryByText('Within')).toBeNull();
     expect(screen.getByRole('button', { name: 'Use my location' })).toBeTruthy();
   });
 
@@ -233,11 +227,16 @@ describe('browse mode', () => {
     expect(lastQueryOptions?.enabled).toBe(false);
   });
 
-  it('feeds the map the server page pin coverage', () => {
-    renderNearMe();
-    const map = screen.getByTestId('map-stub');
-    expect(map.getAttribute('data-pinned')).toBe('15');
-    expect(map.getAttribute('data-shown')).toBe('24');
+  it('labels the radius in miles for a US locale, keeping kilometres on the wire', () => {
+    setBrowserLanguage('en-US');
+    render(
+      <GymDirectoryNearMe boardFilter={{ boardTypes: ['kilter'] }} searchQuery="" locale="en-US" browsePins={[]}>
+        <div>Every gym</div>
+      </GymDirectoryNearMe>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
+    expect(screen.getByRole('button', { name: '16 mi' }).getAttribute('aria-pressed')).toBe('true');
+    expect(lastQueryOptions?.queryKey.at(-1)).toBe(25);
   });
 
   it('reveals the map only after an explicit open, preserving history scroll positions', async () => {
@@ -337,10 +336,8 @@ describe('near-me results', () => {
       <GymDirectoryNearMe
         boardFilter={{}}
         searchQuery=""
-        locale="en-US"
+        locale="fr"
         browsePins={[]}
-        browsePinnedCount={0}
-        browseShownCount={0}
         visibilityFlags={{ 'quantum-board': true }}
       >
         <div />
@@ -365,7 +362,7 @@ describe('near-me results', () => {
 
     expect(screen.queryByTestId('browse-list')).toBeNull();
     expect(screen.getByText('2 gyms within 25 km')).toBeTruthy();
-    expect(screen.getByText(/only shows gyms that dropped a map pin/)).toBeTruthy();
+    expect(screen.queryByText(/dropped a map pin/)).toBeNull();
     expect(screen.getByRole('link', { name: 'Redpoint' })).toBeTruthy();
   });
 
@@ -375,7 +372,7 @@ describe('near-me results', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show all gyms' }));
 
     expect(screen.getByTestId('browse-list')).toBeTruthy();
-    expect(screen.queryByText(/only shows gyms that dropped a map pin/)).toBeNull();
+    expect(screen.queryByText(/dropped a map pin/)).toBeNull();
   });
 
   it('reports the search as Gym Directory Searched with hasGeo and no coordinates', () => {
@@ -439,13 +436,12 @@ describe('near-me results', () => {
     expect(screen.getByText('Showing the 2 closest of 137 gyms within 25 km')).toBeTruthy();
   });
 
-  it('draws the near-me pin coverage on the map instead of the browse page numbers', () => {
+  it('draws the near-me pins on the map instead of the browse page pins', () => {
     renderNearMe();
     fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
 
     const map = screen.getByTestId('map-stub');
-    expect(map.getAttribute('data-pinned')).toBe('2');
-    expect(map.getAttribute('data-shown')).toBe('2');
+    expect(map.getAttribute('data-pins')).toBe('2');
   });
 });
 
@@ -463,8 +459,7 @@ describe('while the proximity query is in flight', () => {
     // showed the browse page's pins under a pill describing them.
     expect(screen.getByTestId('browse-list')).toBeTruthy();
     const map = screen.getByTestId('map-stub');
-    expect(map.getAttribute('data-pinned')).toBe('15');
-    expect(map.getAttribute('data-shown')).toBe('24');
+    expect(map.getAttribute('data-pins')).toBe('0');
   });
 
   it('says it is working, next to the control that started it', () => {
@@ -560,6 +555,6 @@ describe('the proximity query itself', () => {
     renderNearMe();
     fireEvent.click(screen.getByRole('button', { name: 'Use my location' }));
 
-    expect(screen.getByText(/No gyms with a map pin in that radius/)).toBeTruthy();
+    expect(screen.getByText(/No gyms in that radius/)).toBeTruthy();
   });
 });

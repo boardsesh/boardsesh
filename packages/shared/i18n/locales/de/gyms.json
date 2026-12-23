@@ -119,7 +119,16 @@
     "claimCta": "Diese Halle beanspruchen",
     "claimCtaAria": "{{gym}} beanspruchen",
     "boardChip": "{{board}} {{angle}}°",
-    "distance": "{{distance}} km entfernt"
+    "distance": "{{distance}} entfernt"
+  },
+  "distance": {
+    "m": "{{value}} m",
+    "km": "{{value}} km",
+    "mi": "{{value}} mi",
+    "underM": "Unter {{value}} m",
+    "underMi": "Unter {{value}} mi",
+    "aboutKm": "Etwa {{value}} km",
+    "aboutMi": "Etwa {{value}} mi"
   },
   "claim": {
     "body": "Du betreust eine dieser Hallen? Beanspruche sie, um Boards, Zeiten und Links zu korrigieren.",
@@ -140,12 +149,11 @@
     },
     "loading": "Wir suchen Hallen in deiner Nähe…",
     "error": "Die Suche hat nicht geklappt. Warte kurz und probier es nochmal.",
-    "empty": "In dem Umkreis hat keine Halle eine Markierung auf der Karte. Mach den Umkreis größer oder such nach einem Ort.",
-    "resultsHeading_one": "{{formattedCount}} Halle im Umkreis von {{radius}} km",
-    "resultsHeading_other": "{{formattedCount}} Hallen im Umkreis von {{radius}} km",
-    "resultsHeadingCapped_one": "Die nächste von {{formattedCount}} Halle im Umkreis von {{radius}} km",
-    "resultsHeadingCapped_other": "Die {{shown}} nächsten von {{formattedCount}} Hallen im Umkreis von {{radius}} km",
-    "pinlessNotice": "„In der Nähe“ zeigt nur Hallen mit Markierung auf der Karte, rund einem Drittel fehlt sie. Mit „Alle Hallen zeigen“ hast du wieder die komplette Liste.",
+    "empty": "In dem Umkreis gibt es keine Halle. Mach den Umkreis größer oder such nach einem Ort.",
+    "resultsHeading_one": "{{formattedCount}} Halle im Umkreis von {{radius}}",
+    "resultsHeading_other": "{{formattedCount}} Hallen im Umkreis von {{radius}}",
+    "resultsHeadingCapped_one": "Die nächste von {{formattedCount}} Halle im Umkreis von {{radius}}",
+    "resultsHeadingCapped_other": "Die {{shown}} nächsten von {{formattedCount}} Hallen im Umkreis von {{radius}}",
     "deniedBody": "Dein Browser gibt deinen Standort nicht raus. Tipp stattdessen einen Ort ins Suchfeld, das geht überall.",
     "unsupportedBody": "Dieser Browser kann keine Standortabfrage. Tipp stattdessen einen Ort ins Suchfeld, das geht überall.",
     "unavailableBody": "Wir konnten dich nicht orten. Probier es nochmal oder tipp einen Ort ins Suchfeld."
@@ -154,8 +162,6 @@
     "showMap": "Karte zeigen",
     "hideMap": "Karte ausblenden",
     "regionLabel": "Karte der Hallen aus dieser Liste",
-    "pinnedPill_one": "{{pinned}} von {{total}} Halle hier hat eine Markierung auf der Karte",
-    "pinnedPill_other": "{{pinned}} von {{total}} Hallen hier haben eine Markierung auf der Karte",
     "clusterLabel_one": "{{count}} Halle",
     "clusterLabel_other": "{{count}} Hallen"
   },
@@ -182,9 +188,8 @@
     "empty": "Keine Orte gefunden. Du kannst weiterhin eine Halle nach Namen suchen.",
     "error": "Ortsvorschläge sind nicht verfügbar. Du kannst weiterhin eine Halle nach Namen suchen.",
     "attribution": "Ortsnamen von GeoNames",
-    "area": "Hallen im Umkreis von {{radius}} km um {{place}}",
-    "selectedArea": "den ausgewählten Standort",
-    "pinlessNotice": "Ergebnisse in der Nähe enthalten nur Hallen mit einem Kartenmarker."
+    "area": "Hallen im Umkreis von {{radius}} um {{place}}",
+    "selectedArea": "den ausgewählten Standort"
   },
   "install": {
     "heading": "Hol dir die App",

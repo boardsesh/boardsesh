@@ -51,6 +51,7 @@ async function renderCard(props: {
 }
 
 beforeEach(() => {
+  Object.defineProperty(navigator, 'languages', { value: ['en-US'], configurable: true });
   trackGymFunnelEvent.mockReset();
   getServerTranslation.mockResolvedValue({
     t: (key: string, options?: Record<string, unknown>) => tFromCatalog('gyms', key, options),
@@ -95,12 +96,32 @@ describe('GymDirectoryCard', () => {
       gym: { latitude: 51.3811, longitude: -2.359 },
       origin: { latitude: 51.4545, longitude: -2.5879 },
     });
-    expect(screen.getByText(/km away$/)).toBeTruthy();
+    expect(screen.getByText(/^\d+ mi away$/)).toBeTruthy();
+  });
+
+  it('says the distance in kilometres for a metric locale', async () => {
+    Object.defineProperty(navigator, 'languages', { value: ['fr-FR'], configurable: true });
+    render(
+      <GymDirectoryCard
+        gym={gym({ latitude: 51.3811, longitude: -2.359 })}
+        origin={{ latitude: 51.4545, longitude: -2.5879 }}
+        locale="fr"
+      />,
+    );
+    expect(screen.getByText(/^\d+ km away$/)).toBeTruthy();
+  });
+
+  it("never says 0 km for a gym at the visitor's own spot", async () => {
+    await renderCard({
+      gym: { latitude: 51.4545, longitude: -2.5879 },
+      origin: { latitude: 51.4545, longitude: -2.5879 },
+    });
+    expect(screen.getByText('Under 0.1 mi away')).toBeTruthy();
   });
 
   it('shows no location line for a pin with no origin, rather than inventing a city', async () => {
     const { container } = await renderCard({ gym: { latitude: 51.3811, longitude: -2.359 } });
-    expect(container.textContent).not.toContain('km away');
+    expect(container.textContent).not.toMatch(/ away/);
     expect(screen.queryByTestId('LocationOnOutlinedIcon')).toBeNull();
   });
 
@@ -111,7 +132,7 @@ describe('GymDirectoryCard', () => {
     });
     // The address still wins the location line; the distance is additive.
     expect(screen.getByText('Hansastraße 15, München')).toBeTruthy();
-    expect(screen.getByText(/km away$/)).toBeTruthy();
+    expect(screen.getByText(/^\d+ mi away$/)).toBeTruthy();
   });
 
   it('renders one chip per distinct board and angle', async () => {

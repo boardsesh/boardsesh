@@ -441,6 +441,7 @@ jobs:
               - 'packages/shared/graphql-client/**'
               - 'packages/shared/gym-claim/**'
               - 'packages/shared/gym-filters/**'
+              - 'packages/shared/gym-finder/**'
               - 'packages/shared/i18n/**'
               - 'packages/shared/kiosk/**'
               - 'packages/shared/logbook/**'

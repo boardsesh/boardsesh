@@ -125,14 +125,6 @@ export function distanceChipKm(
 }
 
 /**
- * Round a distance for display: whole km once you're far enough away that a
- * decimal is noise, one decimal when you're close enough to walk.
- */
-export function roundDistanceKm(km: number): number {
-  return km < 10 ? Math.round(km * 10) / 10 : Math.round(km);
-}
-
-/**
  * One `Intl.NumberFormat` per locale, shared by every card on the page.
  *
  * A page renders 24 cards and each one wants a formatter. Constructing one per
