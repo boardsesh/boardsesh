@@ -4,8 +4,9 @@
 // public account until visitors can see the rung), drawn together with the row
 // once your privacy settings first answer (captioned from the kept answer until
 // then, and never held back again by a refetch), a placeholder before the first
-// answer only for a climber whose last answer had points, nothing when the flag
-// is off or the read failed, and every way in opening Your points.
+// answer only for a climber whose last answer had points and only on the first
+// online attempt, nothing when the flag is off or the read failed, and every way
+// in opening Your points.
 import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
@@ -19,7 +20,11 @@ type Props = Record<string, unknown> & { children?: ReactNode; testID?: string }
 const i18n = vi.hoisted(() => ({ t: (key: string) => key }));
 const state = vi.hoisted(() => ({
   standing: undefined as ContributionStanding | null | undefined,
-  isFetching: false,
+  // The standing read as `offlineFirst` TanStack Query reports it.
+  fetchStatus: 'idle' as 'idle' | 'fetching' | 'paused',
+  standingFailed: false,
+  failureCount: 0,
+  offline: false,
   standingUserIds: [] as Array<string | undefined>,
   pushed: [] as unknown[],
   isPrivate: undefined as boolean | undefined,
@@ -106,7 +111,18 @@ vi.mock('../../../contributions/use-contribution-points', () => ({
   useContributionStanding: (userId: string | undefined) => {
     useStateSubscription();
     state.standingUserIds.push(userId);
-    return { data: state.standing, isFetching: state.isFetching };
+    const query = { data: state.standing, fetchStatus: state.fetchStatus, failureCount: state.failureCount };
+    if (state.standing !== undefined) {
+      return { ...query, status: 'success' };
+    }
+    return { ...query, status: state.standingFailed ? 'error' : 'pending' };
+  },
+}));
+vi.mock('../../../../lib/connectivity/use-connectivity', () => ({
+  selectEffectiveOffline: (snapshot: { effectiveOffline: boolean }) => snapshot.effectiveOffline,
+  useConnectivityField: <Field,>(select: (snapshot: { effectiveOffline: boolean }) => Field) => {
+    useStateSubscription();
+    return select({ effectiveOffline: state.offline });
   },
 }));
 vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({
@@ -156,7 +172,10 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
   state.standing = undefined;
-  state.isFetching = false;
+  state.fetchStatus = 'idle';
+  state.standingFailed = false;
+  state.failureCount = 0;
+  state.offline = false;
   state.standingUserIds = [];
   state.pushed = [];
   state.tracked = [];
@@ -356,11 +375,11 @@ describe('ProfilePointsShelf', () => {
 
   // A flag-off climber's first read answers null: no header or placeholder at any point, so nothing below moves.
   it('draws nothing while the first read runs and nothing when it answers null', () => {
-    state.isFetching = true;
+    state.fetchStatus = 'fetching';
     const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(container.innerHTML).toBe('');
     answer(() => {
-      state.isFetching = false;
+      state.fetchStatus = 'idle';
       state.standing = null;
     });
     expect(container.innerHTML).toBe('');
@@ -370,12 +389,12 @@ describe('ProfilePointsShelf', () => {
   // A climber whose last answer had points keeps the shelf's place, so the late answer moves nothing below it.
   it('holds the place while the first read runs when the last answer had points', () => {
     state.hadStanding = true;
-    state.isFetching = true;
+    state.fetchStatus = 'fetching';
     render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
     expect(state.remembered).toEqual([]);
     answer(() => {
-      state.isFetching = false;
+      state.fetchStatus = 'idle';
       state.standing = STORY_STANDING;
     });
     expect(screen.queryByTestId('profile-points-placeholder')).toBeNull();
@@ -383,23 +402,70 @@ describe('ProfilePointsShelf', () => {
     expect(state.remembered).toEqual([true]);
   });
 
-  // Offline the read waits without fetching: a missing card is quieter than a placeholder that never fills.
-  it('draws nothing offline even when the last answer had points', () => {
+  // `offlineFirst` runs the first read even offline, and a reconnect refetch
+  // starts again at pending with no failures: the shelf stays empty through
+  // all of it, so nothing below moves until a standing arrives.
+  it('draws nothing offline even when the last answer had points, nor on the reconnect refetch', () => {
     state.hadStanding = true;
+    state.offline = true;
+    state.fetchStatus = 'fetching';
     const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(container.innerHTML).toBe('');
+    answer(() => {
+      state.fetchStatus = 'idle';
+      state.standingFailed = true;
+      state.failureCount = 1;
+    });
+    expect(container.innerHTML).toBe('');
+    answer(() => {
+      state.offline = false;
+      state.fetchStatus = 'fetching';
+      state.standingFailed = false;
+      state.failureCount = 0;
+    });
+    expect(container.innerHTML).toBe('');
+    answer(() => {
+      state.fetchStatus = 'idle';
+      state.standing = STORY_STANDING;
+    });
+    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('Rung 4');
+  });
+
+  // Online, the first attempt holds the place; once it fails the place goes for good, through retries and refetches.
+  it('drops the placeholder when the first attempt fails and never brings it back', () => {
+    state.hadStanding = true;
+    state.fetchStatus = 'fetching';
+    const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    answer(() => {
+      state.failureCount = 1;
+    });
+    expect(container.innerHTML).toBe('');
+    answer(() => {
+      state.fetchStatus = 'idle';
+      state.standingFailed = true;
+    });
+    expect(container.innerHTML).toBe('');
+    answer(() => {
+      state.fetchStatus = 'fetching';
+      state.standingFailed = false;
+      state.failureCount = 0;
+    });
     expect(container.innerHTML).toBe('');
   });
 
   it('draws nothing after a failed first read, and shows a kept standing through a refetch', () => {
-    state.isFetching = true;
+    state.fetchStatus = 'fetching';
     const { container } = render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
     answer(() => {
-      state.isFetching = false;
+      state.fetchStatus = 'idle';
+      state.standingFailed = true;
+      state.failureCount = 1;
     });
     expect(container.innerHTML).toBe('');
     answer(() => {
       state.standing = STORY_STANDING;
-      state.isFetching = true;
+      state.fetchStatus = 'fetching';
     });
     expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('Rung 4');
   });

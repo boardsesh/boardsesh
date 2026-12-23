@@ -6,7 +6,9 @@
 // placeholder only when this phone's last answer had points
 // (`points-shelf-memory`), so the late answer does not push the shelves below
 // it down; anyone else gets nothing until a standing arrives, as the other late
-// shelves do. Mounted only while the section is shown, so a hidden section
+// shelves do. The placeholder belongs to the first attempt of a read that can
+// still answer: never while the app is offline, and gone for good once that
+// attempt fails, so a retry or a reconnect refetch never brings it back. Mounted only while the section is shown, so a hidden section
 // reads nothing. Whether your account is private comes from your privacy
 // settings, read by your id from mount (the Profile starts the same read
 // alongside the standing). Until those settings first answer, the caption
@@ -20,6 +22,7 @@
 // read your rung.
 
 import { memo, useCallback, useEffect, useState } from 'react';
+import { selectEffectiveOffline, useConnectivityField } from '../../../lib/connectivity/use-connectivity';
 import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import {
   readPointsShelfHadStanding,
@@ -44,7 +47,17 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
   visibleToOthers = false,
 }: ProfilePointsShelfProps) {
   const router = useScopedRouter();
-  const { data: standing, isFetching } = useContributionStanding(userId);
+  const { data: standing, status, fetchStatus, failureCount } = useContributionStanding(userId);
+  const effectiveOffline = useConnectivityField(selectEffectiveOffline);
+  // The app's queries are `offlineFirst`: the first attempt always runs, even
+  // offline, and every refetch of an unanswered read starts again at pending
+  // with no failures. So latch: once the first attempt answers or fails, no
+  // later attempt draws the placeholder.
+  const firstAttemptSettled = status !== 'pending' || failureCount > 0;
+  const [firstAttemptSpent, setFirstAttemptSpent] = useState(firstAttemptSettled);
+  if (firstAttemptSettled && !firstAttemptSpent) {
+    setFirstAttemptSpent(true);
+  }
   // Read once on mount: it only decides what draws before the first answer.
   const [hadStanding] = useState(readPointsShelfHadStanding);
   // Undefined until an answer; then whether it had points to show.
@@ -72,10 +85,16 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
     router.push('/contributions');
   }, [router]);
   // A kept standing shows through a refetch. Before the first answer only a
-  // climber who had points last time sees the placeholder; offline (the read
-  // waits, not fetching), failed or flag off draws nothing. A standing that
-  // answered before the settings is held back the same way until they do.
-  const standingPending = standing === undefined && isFetching;
+  // climber who had points last time sees the placeholder, and only while that
+  // first attempt runs online; offline, failed or flag off draws nothing. A
+  // standing that answered before the settings is held back the same way until
+  // they do.
+  const standingPending =
+    standing === undefined &&
+    fetchStatus === 'fetching' &&
+    !firstAttemptSettled &&
+    !firstAttemptSpent &&
+    !effectiveOffline;
   const heldForPrivacy = standing != null && awaitingPrivacy;
   const loading = (standingPending || heldForPrivacy) && hadStanding;
   return (
