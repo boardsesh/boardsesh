@@ -13,7 +13,8 @@ type PlayerOverlayAnchorInputs = {
 /**
  * Sends toasts and snackbars over the climb header while the controls take the
  * bottom of the screen. The header is the one band clear of both the board art
- * and the player's buttons.
+ * and the player's buttons. It fits a one-line message; a two-line snackbar
+ * grows up into the top bar for the seconds it shows, rather than over the art.
  */
 export function usePublishPlayerOverlayAnchor({
   enabled,

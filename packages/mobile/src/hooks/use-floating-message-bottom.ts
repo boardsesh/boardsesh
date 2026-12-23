@@ -26,7 +26,9 @@ type FloatingMessageInputs = {
  *   the metrics still count them so the tabs behind don't re-lay out. The gap is
  *   4pt: a two-line Material snackbar (68pt plus its own 8pt margin) just fits
  *   under the controls. With every section hidden the player publishes a spot
- *   over its header instead.
+ *   over its header instead. On a landscape iPad the first screen fills the
+ *   height, so there is no header to float over and a message can reach the
+ *   actions; only the logbook Undo draws over the player there.
  * - Anywhere else off the tabs: the root inset, clearing the banner only. Its
  *   height is the gap between the two anchors the metrics expose.
  */
