@@ -1,0 +1,76 @@
+package com.boardsesh.videocut
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+
+class VideoCutPlanTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun codeOf(block: () -> Unit): String = assertThrows(VideoCutException::class.java) { block() }.code
+
+    @Test
+    fun `refuses a range that is empty, not a number or outside the clip`() {
+        val bad = listOf(
+            2.0 to 2.0, 3.0 to 2.0, Double.NaN to 2.0, 1.0 to Double.NaN,
+            1.0 to Double.POSITIVE_INFINITY, -0.1 to 2.0, 4.0 to 4.05, 1.0 to 4.2,
+        )
+        for ((start, end) in bad) {
+            assertEquals("$start to $end", "ERR_RANGE", codeOf { cutRange(start, end, clipSeconds = 4.0) })
+        }
+    }
+
+    @Test
+    fun `keeps the exact points and reads a rounded clip length as the end of the clip`() {
+        assertEquals(CutRange(1_250_000, 2_500_000), cutRange(1.25, 2.5, clipSeconds = 4.0))
+        assertEquals(CutRange(1_000_000, null), cutRange(1.0, 4.0, clipSeconds = 4.0))
+        assertEquals(CutRange(1_000_000, null), cutRange(1.0, 4.05, clipSeconds = 4.0))
+    }
+
+    @Test
+    fun `fits 1080 by 1920 without enlarging`() {
+        assertEquals(1920 to 1080, cutSize(3840, 2160))
+        assertEquals(1080 to 1920, cutSize(2160, 3840))
+        assertEquals(1080 to 1440, cutSize(3024, 4032))
+        assertEquals(1080 to 1440, cutSize(1080, 1440))
+        assertEquals(720 to 960, cutSize(720, 960))
+        assertEquals(864 to 1920, cutSize(1080, 2400))
+        assertEquals(640 to 478, cutSize(641, 479))
+    }
+
+    @Test
+    fun `only opens files that really live in the app's folders`() {
+        val inside = folder.newFolder("inside")
+        val outside = folder.newFolder("inside-not")
+        val mine = File(inside, "my clip #1.mp4").apply { writeText("x") }
+        val other = File(outside, "other.mp4").apply { writeText("x") }
+        Files.createSymbolicLink(File(inside, "linked").toPath(), outside.toPath())
+
+        assertEquals(mine.canonicalFile, localFile(mine.toURI().toString(), listOf(inside)))
+        val refused = listOf(
+            other.toURI().toString(),
+            File(inside, "linked/other.mp4").toURI().toString(),
+            File(inside, "../inside-not/other.mp4").toURI().toString(),
+            File(inside, "missing.mp4").toURI().toString(),
+            inside.toURI().toString(),
+            "https://example.com/a.mp4", mine.path, "",
+        )
+        for (uri in refused) {
+            assertEquals(uri, "ERR_SOURCE", codeOf { localFile(uri, listOf(inside)) })
+        }
+    }
+
+    @Test
+    fun `finds a full disk behind the muxer's own error`() {
+        val full = IOException("write failed: ENOSPC (No space left on device)")
+        assertEquals("ERR_NO_SPACE", cutError(RuntimeException("Muxer error", IllegalStateException(full))).code)
+        assertEquals("ERR_CUT", cutError(RuntimeException("Codec error")).code)
+        assertEquals("ERR_RANGE", cutError(rangeError("no")).code)
+    }
+}

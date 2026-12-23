@@ -115,6 +115,15 @@ jobs:
             -lz -o "$RUNNER_TEMP/wifi-join-http-tests"
           vp exec "$RUNNER_TEMP/wifi-join-http-tests"
 
+      - name: Test the on-phone video cut
+        run: |
+          vp exec swiftc -swift-version 5 \
+            -module-cache-path "$RUNNER_TEMP/video-cut-module-cache" \
+            packages/mobile/modules/video-cut/ios/VideoCutter.swift \
+            packages/mobile/modules/video-cut/ios/tests/VideoCutterTests.swift \
+            -o "$RUNNER_TEMP/video-cut-tests"
+          vp exec "$RUNNER_TEMP/video-cut-tests"
+
       - name: Check the Release launch guard
         run: >-
           vp test run --project scripts

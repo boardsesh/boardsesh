@@ -145,6 +145,19 @@ The video and sticker must be files in the app cache. Meta asks for a video of 3
 
 Instagram can clear the iPhone clipboard while it imports a video, so a screen that offers a caption also needs a way to copy it again.
 
+## Cutting a clip on the phone
+
+`packages/mobile/modules/video-cut` writes a trimmed copy of a local video, so Instagram can receive the part the climber picked. No screen uses it yet. The original file is never changed.
+
+- **Input.** A video in the app's cache or documents folder, plus a start and end in seconds. A link that leads out of those folders is refused.
+- **Output.** A new H.264 and AAC `.mp4` in the cache folder `video-cut`, inside 1080 × 1920 either way up and never enlarged. Sound is dropped when muted. The location and other metadata of the original are left out. The caller deletes the file. A failed or cancelled cut removes its own, but if the app is killed halfway, a partial file stays until the phone clears the cache.
+- **Accuracy.** Every cut is re-encoded, so it starts and ends within one frame of the request.
+- **HDR.** Clips become standard range. On Android this needs Android 10. On Android 7 to 9 an HDR clip fails with `ERR_CUT`.
+- **Limits.** Keep the app open while cutting. iOS stops the export when the app goes to the background, which also ends in `ERR_CUT`. Clips above 60 frames a second keep their frame rate.
+- **Older builds.** `isVideoCutAvailable()` is false in a browser and in binaries without the module. Hide the feature there.
+
+Android uses `androidx.media3:media3-transformer` at the version `expo-audio` pins. Gradle picks the newest media3 it finds for each library, so move them together or the app mixes versions. `video-cut-module.test.ts` checks this. The module adds four Android libraries, about 1.2 MB before shrinking.
+
 ## Release checks
 
 - On an iPhone and an Android phone, verify that the configured Meta app ID opens each Instagram editor. Check that a sticker moves independently of the climber’s video. Opening the editor must never post automatically.
