@@ -27,7 +27,7 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
@@ -329,7 +329,7 @@ function collectSharedImports(): Map<string, Set<string>> {
     //     scanned exhaustively via the `mobileOperations` namespace import
     //     above (a re-export shows up on the namespace object like any other
     //     export), so it is never actually invisible to the registry.
-    if (!file.includes('/__tests__/') && file !== MOBILE_OPERATIONS_ABSOLUTE_PATH) {
+    if (!file.split(sep).includes('__tests__') && file !== MOBILE_OPERATIONS_ABSOLUTE_PATH) {
       unscannable.push(...findUnscannableSharedOperationImports(sourceText, file));
     }
     for (const match of sourceText.matchAll(SHARED_IMPORT_PATTERN)) {

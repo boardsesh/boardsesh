@@ -33,6 +33,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // The owner's invite link: only the Share sheet of a Followers or Invite-only board asks.
   'BoardShareLink',
   'BoardShareLinkEligibility', // Signed-in invite eligibility; no screenshot flow opens one.
+  'BoardWallTimerName', // Requires an accepted virtual wall take. No capture takes a wall.
   'BoardseshGrade',
   'BoardseshGradesForAngles',
   'BrowseProposals',
