@@ -303,35 +303,38 @@ export async function renderPartnerImage(request: PartnerRenderRequest): Promise
   return { image: await rendering, cache: 'miss' };
 }
 
+export function partnerCardArt(climb: PartnerClimbArt) {
+  return { ...climb, setIds: canonicalSetIds(climb.setIds) };
+}
+
+/** Shared card layout for public previews and credited partner images. */
+export function partnerCardContent(request: Extract<PartnerRenderRequest, { preset: 'card' }>) {
+  const { climb } = request;
+  const content = buildOgClimbCardContent({
+    name: cardName(request.card),
+    setter: cardSetter(request.card),
+    grade: cardGrade(request.card),
+    angle: request.card.angle,
+    boardLine: request.card.boardLine ?? describeBoardConfig(climb.boardName, climb.layoutId, climb.sizeId),
+    fontFamily: PARTNER_CARD_FONT_FAMILY,
+  });
+  // The angle is always there, so the card always has something to say.
+  if (!content) {
+    throw new Error('A partner card came out with nothing to say.');
+  }
+  return content;
+}
+
 async function drawPartnerImage(request: PartnerRenderRequest): Promise<WatermarkedImage> {
   const { climb, format } = request;
-  const setIds = canonicalSetIds(climb.setIds);
-
   if (request.preset === 'card') {
-    const art = await renderOgFamilyArtLayers({
-      boardName: climb.boardName,
-      layoutId: climb.layoutId,
-      sizeId: climb.sizeId,
-      setIds,
-      frames: climb.frames,
-      mirrored: climb.mirrored,
-    });
-    const content = buildOgClimbCardContent({
-      name: cardName(request.card),
-      setter: cardSetter(request.card),
-      grade: cardGrade(request.card),
-      angle: request.card.angle,
-      boardLine: request.card.boardLine ?? describeBoardConfig(climb.boardName, climb.layoutId, climb.sizeId),
-      fontFamily: PARTNER_CARD_FONT_FAMILY,
-    });
-    // The angle is always there, so the card always has something to say.
-    if (!content) {
-      throw new Error('A partner card came out with nothing to say.');
-    }
+    const art = await renderOgFamilyArtLayers(partnerCardArt(climb));
+    const content = partnerCardContent(request);
     const background = await renderFrostedBokehBuffer(art.bokeh);
     return encodeWatermarkedCard({ background, art: art.layers, content, format });
   }
 
+  const setIds = canonicalSetIds(climb.setIds);
   const { theme } = request;
   const plane = await renderBoardPlane({
     boardName: climb.boardName,

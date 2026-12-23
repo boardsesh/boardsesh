@@ -18,6 +18,10 @@ vi.mock('@/app/lib/seo/dynamic-og-data', () => ({
   getSessionOgSummary: sessionRouteState.getSessionOgSummaryMock,
 }));
 
+vi.mock('@/app/lib/seo/og-error', () => ({
+  ogErrorResponse: () => new Response(null, { status: 302, headers: { Location: '/opengraph-image' } }),
+}));
+
 vi.mock('@/app/theme/theme-config', () => ({
   themeTokens: {
     neutral: {
@@ -150,7 +154,7 @@ describe('api/og/session legacy redirect', () => {
   });
 
   it('drops parameters the backend card does not read', async () => {
-    const response = await GET(makeRequest({ sessionId: 'session-123', extra: 'x' }));
+    const response = await GET(makeRequest({ sessionId: 'session-123', extra: 'x', surface: 'reddit' }));
 
     expect(response.headers.get('location')).toBe('https://ws.boardsesh.com/og/session?sessionId=session-123');
   });
@@ -212,6 +216,50 @@ describe('api/og/session daily feed groups', () => {
     expect(imageSources).toContain(
       'http://localhost:3000/api/internal/board-render?board_name=kilter&frames=&thumbnail=1&include_background=1&format=png',
     );
+  });
+
+  it.each(['recap', 'join'])('only strips branding from Reddit daily %s cards', async (variant) => {
+    // The real renderer also validates style values, including optional footer styles.
+    const { ImageResponse } = await vi.importActual<typeof import('@vercel/og')>('@vercel/og');
+    const png = async () => {
+      const response = new ImageResponse(sessionRouteState.capturedElement as React.ReactElement);
+      return Buffer.from(await response.arrayBuffer());
+    };
+    const params = { sessionId: 'daily:user-1:2026-11-01', variant, v: 'abc123' };
+    sessionRouteState.getSessionOgSummaryMock.mockResolvedValue({
+      found: true,
+      sessionName: 'Lunch Laps',
+      participantNames: [],
+      participantCount: 1,
+      totalSends: 5,
+      gradeRows: [{ difficulty: 10, count: 3 }],
+      boardLabel: null,
+    });
+    const reddit = await GET(makeRequest({ ...params, surface: 'reddit' }));
+    expect(reddit.status).toBe(200);
+    expect(reddit.headers.get('Cache-Control')).toBe('private, no-store');
+    expect(reddit.headers.get('X-Preview-Surface')).toBe('reddit');
+    const text = collectText(sessionRouteState.capturedElement);
+    expect(text).toContain('Lunch Laps');
+    expect(text).toContain('5 sends');
+    expect(text).toContain('V5');
+    expect(text).not.toMatch(/boardsesh/i);
+    const neutralImage = await png();
+
+    const standard = await GET(makeRequest(params));
+    expect(standard.headers.has('X-Preview-Surface')).toBe(false);
+    expect(collectText(sessionRouteState.capturedElement)).toContain('boardsesh.com');
+    expect(neutralImage.equals(await png())).toBe(false);
+  });
+
+  it('does not redirect Reddit requests to the branded fallback after a failed read', async () => {
+    sessionRouteState.getSessionOgSummaryMock.mockRejectedValue(new Error('timeout'));
+    const sessionId = 'daily:user-1:2026-11-01';
+    const response = await GET(makeRequest({ sessionId, surface: 'reddit' }));
+    expect(response.status).toBe(503);
+    expect(response.headers.has('Location')).toBe(false);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect((await GET(makeRequest({ sessionId }))).headers.get('Location')).toBe('/opengraph-image');
   });
 
   it('returns 404 when the session summary is not found', async () => {

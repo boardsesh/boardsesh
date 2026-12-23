@@ -1,6 +1,13 @@
 {
   "entries": [
     {
+      "date": "2026-12-23",
+      "documentSha256": "4061daf30acaf55d57b4b2a20fa28fb67b8a858da03d14b4a4689347f0ad21bf",
+      "changes": [
+        "GET /v1/previews/kilter.jpg and GET /v1/previews/share.jpg accept surface=reddit for a comment image without the app icon or wordmark. The default cards and partner tick images retain their credit."
+      ]
+    },
+    {
       "date": "2026-12-22",
       "documentSha256": "d19a9474a41595139ca847b2ce7c3517469eb1af49f93db077c4538b841888d8",
       "changes": [

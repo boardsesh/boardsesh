@@ -525,9 +525,7 @@ export function buildProfileCardContent(params: {
       avatar: named ? cardAvatarFor(name, avatar, OG_FAMILY_MUTED) : null,
       sizePt: IDENTITY_PT,
     };
-    // No featured climb is not the same as an empty logbook: every send can be on
-    // a community-hidden climb, which the card will not name or draw but the
-    // public stats still count.
+    // Public stats can count sends on hidden climbs the card cannot name or draw.
     const sentClimbs = stats.totalDistinctClimbs;
     if (sentClimbs > 0) {
       const sentBoards = stats.layoutStats
@@ -550,6 +548,7 @@ export function buildProfileCardContent(params: {
         },
         rows: [
           {
+            brandOnly: sentBoards.length === 0,
             runs: [{ text: `On ${describeBoards(sentBoards)}`, color: OG_FAMILY_MUTED }],
             sizePt: SUBLINE_PT,
             weight: 500,
@@ -709,6 +708,7 @@ export function buildSetterCardContent(params: {
       },
       rows: [
         {
+          brandOnly: boardTypes.length === 0,
           runs: [{ text: `set on ${describeBoards(boardTypes)}`, color: OG_FAMILY_WHITE }],
           sizePt: 26,
           weight: 600,

@@ -4,6 +4,7 @@ import {
   OG_FAMILY_MUTED,
   OG_FAMILY_WHITE,
   liftGradeColorForCard,
+  renderOgFamilyBody,
   renderOgFamilyTextLayers,
   type OgFamilyCardContent,
   type OgFamilyHero,
@@ -169,11 +170,13 @@ export async function renderOgCardLayers(content: OgCardContent): Promise<TextLa
  */
 export async function renderOgCardText(
   content: OgCardContent,
+  reddit = false,
 ): Promise<{ layers: TextLayer[]; iconError: string | null }> {
   const familyContent = buildOgClimbCardContent(content);
   if (!familyContent) {
     return { layers: [], iconError: null };
   }
-  const { layers, iconError } = await renderOgFamilyTextLayers(familyContent);
+  const render = reddit ? renderOgFamilyBody : renderOgFamilyTextLayers;
+  const { layers, iconError } = await render(familyContent);
   return { layers, iconError };
 }

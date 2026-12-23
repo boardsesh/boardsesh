@@ -75,11 +75,11 @@ async function listed(target: DailyTarget) {
 
 // Daily groups alone still have a web renderer. No incoming URL, headers,
 // authentication or redirects are forwarded. Recheck before returning bytes.
-async function dailyJpeg(target: DailyTarget) {
+async function dailyJpeg(target: DailyTarget, reddit: boolean) {
   if (!(await listed(target))) {
     return null;
   }
-  const png = await fetchDailyPng(target.id).catch(() => {
+  const png = await fetchDailyPng(target.id, reddit).catch(() => {
     throw new PlacePhotoTemporarilyUnavailableError();
   });
   if (!png) {
@@ -98,8 +98,12 @@ async function dailyJpeg(target: DailyTarget) {
   return image.jpeg().toBuffer();
 }
 
-async function fetchDailyPng(id: string) {
-  const response = await fetch('https://www.boardsesh.com/api/og/session?' + new URLSearchParams({ sessionId: id }), {
+async function fetchDailyPng(id: string, reddit: boolean) {
+  const query = new URLSearchParams({ sessionId: id });
+  if (reddit) {
+    query.set('surface', 'reddit');
+  }
+  const response = await fetch('https://www.boardsesh.com/api/og/session?' + query, {
     redirect: 'error',
     signal: AbortSignal.timeout(3500),
     cache: 'no-store',
@@ -115,6 +119,10 @@ async function fetchDailyPng(id: string) {
   const chunks: Buffer[] = [];
   try {
     if (response.status !== 200 || !/^image\/png(?:;|$)/i.test(response.headers.get('content-type') ?? '')) {
+      return null;
+    }
+    // A web instance still running the previous release would ignore the surface.
+    if (reddit && response.headers.get('x-preview-surface') !== 'reddit') {
       return null;
     }
     let total = 0;
@@ -141,5 +149,10 @@ export async function readDailyCard(target: DailyTarget) {
   }
   const name = 'Daily climbing session';
   const title = 'day' in target ? name + ' · ' + target.day : name;
-  return { name, title, description: title + ' on Boardsesh', draw: () => runPhotoRead(() => dailyJpeg(target)) };
+  return {
+    name,
+    title,
+    description: title + ' on Boardsesh',
+    draw: (reddit = false) => runPhotoRead(() => dailyJpeg(target, reddit)),
+  };
 }

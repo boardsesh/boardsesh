@@ -32,10 +32,12 @@ type Services = {
 };
 export type Content = Card | { image: string };
 export function contentFor(share: Share, card: Card): Content | undefined {
-  if (!('path' in share)) {
-    return card;
+  // Both resolvers verify the exact JPEG route and query before we select the Reddit artwork.
+  const image = card.image && card.image + '&surface=reddit';
+  if ('path' in share) {
+    return image ? { image } : undefined;
   }
-  return card.image ? { image: card.image } : undefined;
+  return image ? { ...card, image } : card;
 }
 
 function blocked(source: Source, appName?: string) {

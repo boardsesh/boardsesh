@@ -110,7 +110,7 @@ export async function readKilterPreview(database: PartnerDatabase, uuid: string,
     });
 
   // Never expose frames, account identifiers or a caller-supplied caption.
-  let render: PartnerRenderRequest | undefined;
+  let render: Extract<PartnerRenderRequest, { preset: 'card' }> | undefined;
   if (images && frames && /^(?:p\d+r\d+){1,100}$/.test(frames) && isValidFramesString(frames)) {
     const showText = process.env.OG_CARD_TEXT_DISABLED !== '1';
     render = {

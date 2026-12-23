@@ -26,7 +26,7 @@ import { readClimbCard } from './preview-climb';
 import type { LoadedOgFamilyCard } from './card-model';
 
 const font = process.env.OG_CARD_FONT_FAMILY?.trim() || 'Noto Sans';
-type Card = { name: string; title: string; description: string; draw: () => Promise<Buffer | null> };
+type Card = { name: string; title: string; description: string; draw: (reddit?: boolean) => Promise<Buffer | null> };
 
 // Reuse the exact anonymous gates and byte keys used by /og. Only content
 // drawn on the public card may appear in the response.
@@ -51,7 +51,7 @@ function family(surface: string, card: LoadedOgFamilyCard | null, publicName?: s
     name,
     title,
     description,
-    draw: async () => {
+    draw: async (reddit = false) => {
       if (art && !(await ensureBoardRendererAvailable())) {
         throw new RenderQueueSaturatedError();
       }
@@ -59,7 +59,8 @@ function family(surface: string, card: LoadedOgFamilyCard | null, publicName?: s
         cacheKey: buildOgFamilyByteKey(surface, digest),
         art,
         photo,
-        content,
+        reddit,
+        content: reddit ? { ...content, rows: content.rows.filter((row) => !row.brandOnly) } : content,
       });
       return rendered.buffer;
     },

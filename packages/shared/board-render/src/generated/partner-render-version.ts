@@ -7,4 +7,4 @@
 // public /render/board or /og/climb URL.
 //
 // Deliberately import-free, like render-version.ts.
-export const PARTNER_RENDER_VERSION = 'ab3eb3561186';
+export const PARTNER_RENDER_VERSION = 'c5592f578bf0';

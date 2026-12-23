@@ -11,6 +11,7 @@ import {
   ogFamilyBoardBox,
   placeOgFamilyBoard,
   renderOgFamilyPhotoLayers,
+  renderOgFamilyBody,
   renderOgFamilyTextLayers,
   type OgFamilyArtLayers,
   type OgFamilyCardContent,
@@ -645,10 +646,7 @@ export type OgFamilyArtSpec = {
   setIds: string;
   /** Lit holds; `''` is the unlit board. */
   frames: string;
-  /**
-   * Draw the climb mirrored. Only partner cards set it, already resolved through
-   * `resolveRenderMirrored`; left out, a spec digests exactly as it always has.
-   */
+  /** Resolved through `resolveRenderMirrored` before rendering. */
   mirrored?: boolean;
 };
 
@@ -675,6 +673,8 @@ export type OgFamilyRenderParams = {
   /** Takes the art slot instead of `art`, which is then null. */
   photo?: OgFamilyPhotoArt | null;
   content: OgFamilyCardContent;
+  reddit?: boolean;
+  partnerLane?: boolean;
 };
 
 export type OgFamilyRenderResult = {
@@ -896,26 +896,23 @@ export async function renderBoardPlane(params: BoardPlaneParams): Promise<{
 }
 
 /**
- * Render one share-card family image.
- *
- * Callers run their visibility gate first; a card someone is not allowed to see
- * must never reach this function, because the byte cache is keyed on the drawn
- * data alone. Everything expensive runs under the shared render cap, and a
- * byte-cache hit or a coalesced in-flight render never takes a slot.
- *
- * @throws RenderQueueSaturatedError when the render queue is already full.
+ * Callers run visibility checks before every lookup, even on cache hits.
+ * Only cache misses take a render slot. Catalogue previews use the partner
+ * lane, which has its own queue limit and yields to regular app renders.
  */
 export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<OgFamilyRenderResult> {
-  const cached = byteCache.get(params.cacheKey);
+  const cacheKey = params.reddit ? 'reddit:' + params.cacheKey : params.cacheKey;
+  const cached = byteCache.get(cacheKey);
   if (cached) {
     return { ...cached, cache: 'hit', timings: { wasmMs: 0, planeMs: 0, composeMs: 0 }, iconMissing: false };
   }
-  const alreadyRendering = ogFamilyInFlight.get(params.cacheKey);
+  const alreadyRendering = ogFamilyInFlight.get(cacheKey);
   if (alreadyRendering) {
     return alreadyRendering;
   }
 
-  const renderPromise = runOnRenderSemaphore(async () => {
+  const schedule = params.partnerLane ? runOnPartnerRenderLane : runOnRenderSemaphore;
+  const renderPromise = schedule(async () => {
     const { art, photo, content } = params;
     let wasmMs = 0;
     let planeMs = 0;
@@ -936,10 +933,11 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
     }
 
     const composeT0 = performance.now();
-    // A family card is mostly its words, so a Pango failure rejects here rather
-    // than serving and caching a wordless card under this card's real key.
-    const { layers: textLayers, iconError } = await renderOgFamilyTextLayers(content);
-    noteOgIconState(iconError, 'family');
+    const renderText = params.reddit ? renderOgFamilyBody : renderOgFamilyTextLayers;
+    const { layers: textLayers, iconError } = await renderText(content);
+    if (!params.reddit) {
+      noteOgIconState(iconError, 'family');
+    }
     const background = await renderFrostedBokehBuffer(bokeh);
     const encoded = await composeOgFamilyCard({ background, slot: content.slot, art: artLayers, textLayers });
     const composeMs = performance.now() - composeT0;
@@ -947,13 +945,13 @@ export async function renderOgFamilyArt(params: OgFamilyRenderParams): Promise<O
     // Without its icon the card answers this request only and is never cached.
     const iconMissing = iconError !== null;
     if (!iconMissing) {
-      byteCache.set(params.cacheKey, encoded);
+      byteCache.set(cacheKey, encoded);
     }
     return { ...encoded, cache, timings: { wasmMs, planeMs, composeMs }, iconMissing };
   }).finally(() => {
-    ogFamilyInFlight.delete(params.cacheKey);
+    ogFamilyInFlight.delete(cacheKey);
   });
-  ogFamilyInFlight.set(params.cacheKey, renderPromise);
+  ogFamilyInFlight.set(cacheKey, renderPromise);
   return renderPromise;
 }
 

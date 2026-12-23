@@ -16,6 +16,7 @@ import {
   buildOgFamilyScrim,
   liftGradeColorForCard,
   ogFamilyGradeColor,
+  renderOgFamilyBody,
   renderOgFamilyTextLayers,
   resetOgFamilyIcon,
 } from '../og-family';
@@ -69,12 +70,9 @@ describe('place card text', () => {
 
   it('draws the app icon left of the wordmark, centred on its letters, on every slot', async () => {
     for (const slot of ['full', 'none'] as const) {
-      const { layers, brand } = await renderOgFamilyTextLayers({
-        slot,
-        fontFamily: 'Noto Sans',
-        hero: hero('Kaserne'),
-        rows: [],
-      });
+      const content = { slot, fontFamily: 'Noto Sans', hero: hero('Kaserne'), rows: [] };
+      const { layers, brand } = await renderOgFamilyTextLayers(content);
+      expect((await renderOgFamilyBody(content)).layers).toEqual(layers.slice(0, -2));
       const [icon, wordmark] = layers.slice(-2);
       const iconRaster = await sharp(icon.input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
       const wordmarkRaster = await sharp(wordmark.input).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
