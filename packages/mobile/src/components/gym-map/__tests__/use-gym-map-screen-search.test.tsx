@@ -206,13 +206,37 @@ describe('useGymMapScreen picks (verdict §10.1)', () => {
     expect(setCamera).toHaveBeenCalledWith({ latitude: half.lat, longitude: half.lng, zoom });
   });
 
-  it('keeps a full panel full after a search pick, and a half one half', () => {
+  it('lands a gym picked from search at half from a full panel, by tap or Enter (a07b)', () => {
+    const { result, setCamera, snapTo } = openAtPeek();
+    act(() => result.current.setDetent('high'));
+    act(() => result.current.onSearchFocus(true));
+    act(() => result.current.search.openGym(gyms[1]));
+    expect(snapTo).toHaveBeenLastCalledWith('medium');
+    act(() => result.current.search.setFocused(false));
+
+    act(() => result.current.setDetent('high'));
+    act(() => result.current.onSearchFocus(true));
+    act(() => result.current.search.onChangeText('summit'));
+    setCamera.mockClear();
+    act(() => result.current.search.onSubmit());
+    expect(result.current.selectedSlug).toBe('summit');
+    expect(snapTo).toHaveBeenLastCalledWith('medium');
+    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
+    const half = cameraCenterFor(
+      gyms[0],
+      zoom,
+      mapInsetsForPanel('medium', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
+    );
+    expect(setCamera).toHaveBeenCalledWith({ latitude: half.lat, longitude: half.lng, zoom });
+  });
+
+  it('keeps a full panel full after a town pick, and a half one half', () => {
     const { result, snapTo } = openAtPeek();
     for (const before of ['high', 'medium'] as const) {
       act(() => result.current.setDetent(before));
       act(() => result.current.onSearchFocus(true));
       act(() => result.current.setDetent('high'));
-      act(() => result.current.search.openGym(gyms[1]));
+      act(() => result.current.search.openRecent({ kind: 'place', label: 'Leeds', lat: 53.8, lng: -1.55 }));
       expect(snapTo).toHaveBeenLastCalledWith(before);
       act(() => result.current.search.setFocused(false));
     }

@@ -40,7 +40,7 @@ import { useLastKnownOrigin } from '../../lib/gym-map/use-last-known-origin';
 import { useGymFinderPicks, type GymFinderRoute } from '../gym-directory/use-gym-finder-picks';
 import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
 import type { GymMapPanelHandle } from './GymMapPanel';
-import { panelAfterPick, panelAfterSearchPick } from './gym-map-panel-steps';
+import { PANEL_AFTER_SEARCH_GYM_PICK, panelAfterPick, panelAfterSearchPick } from './gym-map-panel-steps';
 import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
 import { useGymFinderFilter } from './use-gym-finder-filter';
 import { useGymMapSearch } from './use-gym-map-search';
@@ -205,9 +205,9 @@ export function useGymMapScreen() {
     return closest ? closest.gym : null;
   }, [listed.length, gyms, origin, viewport.center, filter]);
 
-  // The search field raises the panel to full for typing. A pick from its list
-  // goes back to the height the panel had before, peek raised to half so the
-  // pin's card shows (verdict §10.1: a row tap never moves it).
+  // The search field raises the panel to full for typing. A town picked from
+  // its list goes back to the height the panel had before, peek raised to half;
+  // a gym lands at half (verdict §10.1: a row tap never moves it).
   const beforeSearch = useRef<GymPanelDetent | null>(null);
   useEffect(() => {
     // Dragged off full after the field let go: that is the height to go back to.
@@ -220,14 +220,18 @@ export function useGymMapScreen() {
     beforeSearch.current = null;
     return panelAfterSearchPick(before);
   }, [detent]);
+  const gymSearchPickDetent = useCallback((): GymPanelDetent => {
+    beforeSearch.current = null;
+    return PANEL_AFTER_SEARCH_GYM_PICK;
+  }, []);
 
-  // `searchPick`: a pick from the search list (`searchPickDetent`).
+  // `searchPick`: a gym from the search list or Enter (`gymSearchPickDetent`).
   const select = useCallback(
     (gym: FinderGym, section: 'list' | 'map_pin', searchPick = false) => {
       const event = gymFinderGymPicked({ surface: SURFACE, section });
       track(event.name, event.properties);
       setSelectedSlug(gym.slug);
-      const next = searchPick ? { detent: searchPickDetent(), nudge: false } : panelAfterPick(section, detent);
+      const next = searchPick ? { detent: gymSearchPickDetent(), nudge: false } : panelAfterPick(section, detent);
       if (searchPick) {
         panelRef.current?.snapTo(next.detent);
       } else if (next.nudge) {
@@ -235,7 +239,7 @@ export function useGymMapScreen() {
       }
       flyTo(gym, Math.max(viewport.zoom, NEAR_ZOOM), next.detent);
     },
-    [flyTo, viewport.zoom, detent, searchPickDetent],
+    [flyTo, viewport.zoom, detent, gymSearchPickDetent],
   );
   const onPressRow = useCallback(
     (slug: string) => {
@@ -319,8 +323,8 @@ export function useGymMapScreen() {
     }
   }, [nearest, flyTo]);
 
-  // A search pick goes back to the panel's height before the search (peek to
-  // half), and leaves a same-spot list: the pick is somewhere else.
+  // A search pick leaves a same-spot list: the pick is somewhere else. A gym
+  // lands at half; a town goes back to the height before the search (peek to half).
   const openSearchGym = useCallback(
     (gym: FinderGym) => {
       setSameSpot(null);

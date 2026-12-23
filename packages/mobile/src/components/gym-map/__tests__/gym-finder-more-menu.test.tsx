@@ -23,6 +23,7 @@ function renderMore() {
     return buildGymFinderCapsules({
       filter,
       pinned: PINNED,
+      isBoardTypeVisible: () => true,
       labels: { filters: 'Filters', more: 'More', boardName: (boardType) => boardType },
       onOpenFilters: vi.fn(),
       onToggleBoardType: actions.toggleBoardType,

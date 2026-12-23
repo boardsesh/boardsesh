@@ -10,6 +10,7 @@ function build(overrides: Partial<GymFinderCapsuleInput> = {}) {
   return buildGymFinderCapsules({
     filter: {},
     pinned: DEFAULT_PINS,
+    isBoardTypeVisible: () => true,
     labels: { filters: 'Filters', more: 'More', boardName: (boardType) => `brand:${boardType}` },
     onOpenFilters: vi.fn(),
     onToggleBoardType: vi.fn(),
@@ -63,6 +64,13 @@ describe('buildGymFinderCapsules (verdict §3)', () => {
     const [first, second] = FINDER_BOARD_TYPES.filter((boardType) => !DEFAULT_PINS.includes(boardType));
     const menu = more(build({ filter: { boardTypes: ['kilter', first, second] } }));
     expect(menu).toMatchObject({ label: 'More', active: true, selectedValues: [first, second] });
+  });
+
+  it('gives a type whose launch flag is off no chip and no place under More', () => {
+    const capsules = build({ pinned: [...DEFAULT_PINS, 'quantum'], isBoardTypeVisible: (type) => type !== 'quantum' });
+    expect(capsules.map((capsule) => capsule.key)).not.toContain('quantum');
+    expect(more(capsules)?.options.map((option) => option.value)).not.toContain('quantum');
+    expect(more(build())?.options.map((option) => option.value)).toContain('quantum');
   });
 
   it('gives a pinned long-tail type its own chip and takes it out of More', () => {

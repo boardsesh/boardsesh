@@ -4,7 +4,7 @@
 // FlashList, sized to its rows up to the cap above the keyboard.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { createElement, forwardRef, useImperativeHandle, type ReactNode } from 'react';
 import type { FinderGym, SearchSuggestion } from '@boardsesh/gym-finder';
 import type { GymFinderCopy } from '../../../lib/gym-map/use-gym-finder-copy';
 import { gymMapSuggestionItems, MAX_YOUR_GYMS } from '../../../lib/gym-map/gym-map-suggestion-items';
@@ -17,9 +17,10 @@ type ListProps = {
   keyboardShouldPersistTaps?: string;
   onContentSizeChange?: (width: number, height: number) => void;
   ListFooterComponent?: ReactNode;
+  maintainVisibleContentPosition?: { disabled?: boolean };
 };
 
-const list = vi.hoisted(() => ({ props: null as ListProps | null }));
+const list = vi.hoisted(() => ({ props: null as ListProps | null, scrollToOffset: vi.fn() }));
 
 vi.mock('react-native', () => ({
   View: ({ children, testID, style }: Children & { testID?: string; style?: unknown }) =>
@@ -27,15 +28,16 @@ vi.mock('react-native', () => ({
 }));
 // Renders every row, the way a short list lays out.
 vi.mock('@shopify/flash-list', () => ({
-  FlashList: (props: ListProps) => {
+  FlashList: forwardRef(function FlashList(props: ListProps, ref) {
     list.props = props;
+    useImperativeHandle(ref, () => ({ scrollToOffset: list.scrollToOffset }));
     return createElement(
       'ul',
       null,
       props.data.map((item) => createElement('li', { key: props.keyExtractor(item) }, props.renderItem({ item }))),
       props.ListFooterComponent,
     );
-  },
+  }),
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../Text', () => ({ Text: ({ children }: Children) => createElement('p', null, children) }));
@@ -157,6 +159,16 @@ describe('GymMapSuggestions', () => {
     expect(height()).toBe(52);
     act(() => list.props?.onContentSizeChange?.(300, 900));
     expect(height()).toBe(200);
+  });
+
+  it('starts every new set of results at its first row, the Enter target (a06)', () => {
+    const props = { query: 'bristol', recents: [], yourGyms: [], units: 'metric' as const, copy, ...handlers() };
+    const view = render(createElement(GymMapSuggestions, { ...props, suggestions: [euston] }));
+    // FlashList would keep the old top row in place and push a new first row above the edge.
+    expect(list.props?.maintainVisibleContentPosition).toEqual({ disabled: true });
+    list.scrollToOffset.mockClear();
+    view.rerender(createElement(GymMapSuggestions, { ...props, suggestions: [town, euston] }));
+    expect(list.scrollToOffset).toHaveBeenCalledWith({ offset: 0, animated: false });
   });
 
   it('shows nothing for a typed search with no match', () => {

@@ -21,6 +21,8 @@ export type GymFinderCapsuleInput = {
   filter: GymFinderFilter;
   /** Board types with a chip of their own, in the climber's order. */
   pinned: readonly BoardName[];
+  /** The board rollout rule (`useIsBoardTypeVisible`): a type behind a launch flag that is off gets no chip. */
+  isBoardTypeVisible: (boardType: BoardName) => boolean;
   labels: {
     /** "Filters", or "Filters · 2" with filters on: also its spoken label. */
     filters: string;
@@ -33,11 +35,13 @@ export type GymFinderCapsuleInput = {
 
 export function buildGymFinderCapsules({
   filter,
-  pinned,
+  pinned: pinnedTypes,
+  isBoardTypeVisible,
   labels,
   onOpenFilters,
   onToggleBoardType,
 }: GymFinderCapsuleInput): Capsule[] {
+  const pinned = pinnedTypes.filter(isBoardTypeVisible);
   const selected = filter.boardTypes ?? [];
   const capsules: Capsule[] = [
     {
@@ -60,7 +64,9 @@ export function buildGymFinderCapsules({
       onPress: () => onToggleBoardType(boardType),
     });
   }
-  const unpinned = FINDER_BOARD_TYPES.filter((boardType) => !pinned.includes(boardType));
+  const unpinned = FINDER_BOARD_TYPES.filter(
+    (boardType) => isBoardTypeVisible(boardType) && !pinned.includes(boardType),
+  );
   if (unpinned.length > 0) {
     const pickedInMore = unpinned.filter((boardType) => selected.includes(boardType));
     capsules.push({

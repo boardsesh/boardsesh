@@ -17,9 +17,19 @@ vi.mock('@boardsesh/gym-finder', async (importOriginal) => {
   return { ...actual, facetCounts: vi.fn(actual.facetCounts) };
 });
 
+// A view keeps its background, so a test can see what a row sits on.
+function backgroundOf(style: unknown): string | undefined {
+  const layers: unknown[] = Array.isArray(style) ? style : [style];
+  const painted = layers.find(
+    (layer): layer is { backgroundColor: string } =>
+      typeof layer === 'object' && layer !== null && 'backgroundColor' in layer,
+  );
+  return painted?.backgroundColor;
+}
+
 vi.mock('react-native', () => ({
-  View: ({ children, testID }: Children & { testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
+  View: ({ children, testID, style }: Children & { testID?: string; style?: unknown }) =>
+    createElement('div', { 'data-testid': testID, 'data-background': backgroundOf(style) }, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
 }));
 vi.mock('../../ModalSheet', () => ({
@@ -50,10 +60,17 @@ vi.mock('../../filter-sheet/FilterSheetSection', () => ({
   FilterSheetSection: ({ title, children }: Children & { title: string }) =>
     createElement('section', { 'aria-label': title }, children),
 }));
+// Quantum's launch flag is off, as it was on the device (a08b).
+vi.mock('../../../hooks/use-board-visibility', () => ({
+  useIsBoardTypeVisible: () => (boardType: string) => boardType !== 'quantum',
+}));
 vi.mock('../../sheet-snap-points', () => ({ MEDIUM_LARGE_SNAP_POINTS: ['50%', '90%'] }));
-vi.mock('../../../theme/tokens', () => ({ spacing: { 2: 8, 3: 12, 4: 16, 6: 24 } }));
+vi.mock('../../../theme/tokens', () => ({ borderRadius: { lg: 12 }, spacing: { 2: 8, 3: 12, 4: 16, 6: 24 } }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ systemColors: { separator: '#ccc' }, brandColors: { primary: '#6D28D9' } }),
+  useTheme: () => ({
+    systemColors: { separator: '#ccc', secondaryGroupedBackground: 'grouped-card' },
+    brandColors: { primary: '#6D28D9' },
+  }),
 }));
 
 const { GymFinderFiltersSheet } = await import('../GymFinderFiltersSheet');
@@ -147,12 +164,25 @@ describe('GymFinderFiltersSheet', () => {
   it('counts each board type as facetCounts does, gyms only', () => {
     renderSheet({});
     const counts = facetCounts(IN_VIEW, {});
-    for (const { boardType, count } of counts.boardTypes) {
+    for (const { boardType, count } of counts.boardTypes.filter((row) => row.boardType !== 'quantum')) {
       expect(rowCount(`gym-finder-filter-${boardType}`)).toBe(String(count));
     }
     expect(screen.getByText(`filters.subtitle{"count":${counts.matched}}`)).toBeTruthy();
     // No setup section without exactly one type.
     expect(screen.queryByText(/filters\.confirmedCaption/)).toBeNull();
+  });
+
+  it('sets the board rows on an opaque grouped card, so nothing behind the sheet reads through', () => {
+    renderSheet({ boardTypes: ['kilter'] });
+    const card = screen.getByTestId('gym-finder-filters-boards');
+    expect(card.getAttribute('data-background')).toBe('grouped-card');
+    expect(card.contains(screen.getByTestId('gym-finder-filter-kilter'))).toBe(true);
+  });
+
+  it('lists no board type whose launch flag is off', () => {
+    renderSheet({});
+    expect(screen.getByTestId('gym-finder-filter-kilter')).toBeTruthy();
+    expect(screen.queryByTestId('gym-finder-filter-quantum')).toBeNull();
   });
 
   it('shows the setup counts and the confirmed caption for one type', () => {

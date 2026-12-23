@@ -54,7 +54,8 @@ export interface FormatDistanceOptions {
   approximate?: boolean;
 }
 
-const EARTH_RADIUS_METERS = 6_371_008.8;
+/** The mean Earth radius both distance and the country clusters (viewport.ts) use. */
+export const EARTH_RADIUS_METERS = 6_371_008.8;
 const METERS_PER_MILE = 1609.344;
 /** Below this many metres the metric copy reads "Under 100 m". */
 const SMALLEST_METRIC_STEP_METERS = 100;

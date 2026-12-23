@@ -3,6 +3,7 @@ import { formatBoardDisplayName } from '@boardsesh/board-config';
 import { GYM_FINDER_COPY, copy as copyRef, type GymFinderFilter } from '@boardsesh/gym-finder';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { CapsuleRow } from '../filter-capsules/CapsuleRow';
+import { useIsBoardTypeVisible } from '../../hooks/use-board-visibility';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import { activeFinderFilterCount, buildGymFinderCapsules } from './gym-finder-capsules';
 
@@ -26,11 +27,13 @@ export const GymFinderChipRow = memo(function GymFinderChipRow({
   onOpenFilters,
   onToggleBoardType,
 }: GymFinderChipRowProps) {
+  const isBoardTypeVisible = useIsBoardTypeVisible();
   const capsules = useMemo(() => {
     const count = activeFinderFilterCount(filter);
     return buildGymFinderCapsules({
       filter,
       pinned,
+      isBoardTypeVisible,
       labels: {
         filters: copy.render(
           count > 0
@@ -43,6 +46,6 @@ export const GymFinderChipRow = memo(function GymFinderChipRow({
       onOpenFilters,
       onToggleBoardType,
     });
-  }, [filter, pinned, copy, onOpenFilters, onToggleBoardType]);
+  }, [filter, pinned, isBoardTypeVisible, copy, onOpenFilters, onToggleBoardType]);
   return <CapsuleRow capsules={capsules} />;
 });

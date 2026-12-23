@@ -1,6 +1,6 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
 import {
   distanceCopy,
@@ -25,6 +25,12 @@ import { SearchSuggestionRow, searchSuggestionStyles } from '../gym-directory/Se
 
 /** The cap without a measured one (a story, or before the field has laid out): about six rows. */
 const DEFAULT_MAX_HEIGHT = 300;
+/**
+ * FlashList 2 keeps the row that was on top in place when the data changes, so
+ * a new first row (the Enter target) landed above the list's top edge, half
+ * under the field (a06). New results start at their first row instead.
+ */
+const START_AT_FIRST_ROW = { disabled: true } as const;
 
 export type GymMapSuggestionsProps = {
   /** The typed search; empty shows Gyms near me, Recent and Your gyms. */
@@ -80,6 +86,10 @@ export const GymMapSuggestions = memo(function GymMapSuggestions({
   // The rows' real height once the list has laid them out; an estimate until then.
   const [contentHeight, setContentHeight] = useState<number | null>(null);
   const onContentSizeChange = useCallback((_width: number, height: number) => setContentHeight(height), []);
+  const listRef = useRef<FlashListRef<GymMapSuggestionItem>>(null);
+  useEffect(() => {
+    listRef.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [items]);
 
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<GymMapSuggestionItem>) => {
@@ -161,7 +171,9 @@ export const GymMapSuggestions = memo(function GymMapSuggestions({
       testID="gym-map-suggestions"
     >
       <FlashList
+        ref={listRef}
         data={items}
+        maintainVisibleContentPosition={START_AT_FIRST_ROW}
         renderItem={renderItem}
         keyExtractor={itemKey}
         getItemType={itemType}
