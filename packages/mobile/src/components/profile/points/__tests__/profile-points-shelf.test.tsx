@@ -64,11 +64,15 @@ vi.mock('react-native', () => ({
   View: ({ children, testID, accessibilityLabel }: Props) =>
     createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: i18n.t, i18n: { language: 'en-GB' } }),
 }));
-vi.mock('../../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
+vi.mock('../../../../providers/theme-provider', async () => {
+  const { textStyles } = await import('../../../../theme/typography');
+  return { useTheme: () => ({ systemColors: {}, textStyles }) };
+});
 vi.mock('../../../ShelfHeader', () => ({
   SHELF_SECTION_GAP: 28,
   SHELF_HEADER_CONTENT_GAP: 8,
@@ -104,6 +108,7 @@ vi.mock('../../../PressableSurface', () => ({
 vi.mock('../../../Text', () => ({ Text: ({ children }: Props) => createElement('span', null, children) }));
 vi.mock('../../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
 vi.mock('../../../contributions/PointsProgressTrack', () => ({
+  POINTS_PROGRESS_TRACK_BLOCK_HEIGHT: 14,
   PointsProgressTrack: ({ fraction }: { fraction: number }) =>
     createElement('div', { 'data-testid': 'track', 'data-fraction': fraction }),
 }));
@@ -126,13 +131,17 @@ vi.mock('../../../../lib/connectivity/use-connectivity', () => ({
   },
 }));
 vi.mock('../../../../lib/graphql/hooks/use-privacy', () => ({
-  // A failed read stays failed (not pending) through its refetches, as TanStack Query's does.
+  // As TanStack Query 5 reports it: a refetch of a read with no data goes back to
+  // pending (its `fetchState` clears the error), while `isFetched` stays true
+  // once any attempt has answered or failed.
   usePrivacySettings: ({ userId }: { userId?: string } = {}) => {
     useStateSubscription();
     state.privacyUserIds.push(userId);
+    const hasData = state.isPrivate !== undefined;
     return {
-      data: state.isPrivate === undefined ? undefined : { isPrivate: state.isPrivate },
-      isPending: state.isPrivate === undefined && !state.privacyFailed,
+      data: hasData ? { isPrivate: state.isPrivate } : undefined,
+      isPending: !hasData && (state.privacyFetching || !state.privacyFailed),
+      isFetched: hasData || state.privacyFailed,
       fetchStatus: state.privacyFetching ? 'fetching' : 'idle',
     };
   },
@@ -155,6 +164,8 @@ import {
   STORY_NEW_CLIMBER_STANDING,
   STORY_STANDING,
 } from '../../../../dev/fixtures/contributions';
+import { materialTextStyles, textStyles } from '../../../../theme/typography';
+import { pointsRungRowHeight } from '../PointsShelfCompact';
 import { ProfilePointsShelf } from '../ProfilePointsShelf';
 import { ProfilePointsShelfView } from '../ProfilePointsShelfView';
 
@@ -265,6 +276,13 @@ describe('ProfilePointsShelfView', () => {
     expect(screen.getByRole('heading').textContent).toBe('Points');
     expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
     expect(screen.queryByTestId('profile-points-rung-row')).toBeNull();
+  });
+
+  // The placeholder takes this height, so the answer moves nothing at any text size.
+  it('sizes the placeholder like the row: 88 at Large, taller at xLarge and with Material lines', () => {
+    expect(pointsRungRowHeight(textStyles, 1, 'ios')).toBe(88);
+    expect(pointsRungRowHeight(textStyles, 1.118, 'ios')).toBe(94);
+    expect(pointsRungRowHeight(materialTextStyles, 1, 'android')).toBe(90);
   });
 });
 

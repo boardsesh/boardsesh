@@ -9,6 +9,10 @@ import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 
 const TRACK_HEIGHT = 6;
+const TRACK_MARGIN = spacing[1];
+
+/** The space the track takes in a column: its height and the margin above and below. */
+export const POINTS_PROGRESS_TRACK_BLOCK_HEIGHT = TRACK_HEIGHT + TRACK_MARGIN * 2;
 
 export const PointsProgressTrack = memo(function PointsProgressTrack({ fraction }: { fraction: number }) {
   const { systemColors } = useTheme();
@@ -29,7 +33,7 @@ const styles = StyleSheet.create({
     height: TRACK_HEIGHT,
     borderRadius: borderRadius.full,
     overflow: 'hidden',
-    marginVertical: spacing[1],
+    marginVertical: TRACK_MARGIN,
   },
   fill: {
     height: TRACK_HEIGHT,

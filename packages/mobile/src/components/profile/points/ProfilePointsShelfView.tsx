@@ -5,21 +5,21 @@
 // climbers' profiles draw it, a public account's shelf has no caption, since
 // saying it is shown would not be true yet. A shelf that spaces itself
 // (the `bare` rhythm), so drawing nothing leaves no gap. While the first read
-// runs it draws a still placeholder of the row's height only when `loading`,
-// which the connected shelf sets only for a climber whose last answer had
-// points: most climbers get null (the flag is off for them), and a placeholder
-// that then vanished would name a feature they don't have and pull the shelves
-// below it up.
+// runs it draws a still placeholder of the row's height at the current text
+// size only when `loading`, which the connected shelf sets only for a climber
+// whose last answer had points: most climbers get null (the flag is off for
+// them), and a placeholder that then vanished would name a feature they don't
+// have and pull the shelves below it up.
 
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../../providers/theme-provider';
 import { cardCorners, spacing } from '../../../theme/tokens';
 import { ShelfHeader, SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP } from '../../ShelfHeader';
 import { buildPointsShelfModel } from './points-shelf-model';
-import { POINTS_RUNG_ROW_HEIGHT, PointsShelfCompact } from './PointsShelfCompact';
+import { PointsShelfCompact, pointsRungRowHeight } from './PointsShelfCompact';
 
 export type ProfilePointsShelfViewProps = {
   /** Null or undefined draws nothing unless `loading`: the server flag is off, the read failed, or no answer yet. */
@@ -46,16 +46,20 @@ export const ProfilePointsShelfView = memo(function ProfilePointsShelfView({
   const { t, i18n } = useTranslation('contributions');
   const { t: tYou } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
-  const { systemColors } = useTheme();
+  const { systemColors, textStyles } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const locale = i18n.language;
   const model = useMemo(() => (standing ? buildPointsShelfModel(standing, t, locale) : null), [standing, t, locale]);
   const action = useMemo(
     () => ({ label: tYou('mobile.profileSummary.seeAll'), accessibilityLabel: t('shelf.seeAllA11y'), onPress: onOpen }),
     [tYou, t, onOpen],
   );
+  // As tall as the row it stands in for at this text size, so the answer does
+  // not move the shelves below it.
+  const placeholderHeight = pointsRungRowHeight(textStyles, fontScale, Platform.OS);
   const placeholderStyle = useMemo(
-    () => [styles.placeholder, { backgroundColor: systemColors.tertiaryFill }],
-    [systemColors.tertiaryFill],
+    () => [styles.placeholder, { height: placeholderHeight, backgroundColor: systemColors.tertiaryFill }],
+    [placeholderHeight, systemColors.tertiaryFill],
   );
   if (!model && !loading) {
     return null;
@@ -91,7 +95,6 @@ const styles = StyleSheet.create({
   shelf: { marginTop: SHELF_SECTION_GAP },
   body: { marginTop: SHELF_HEADER_CONTENT_GAP },
   placeholder: {
-    height: POINTS_RUNG_ROW_HEIGHT,
     marginHorizontal: spacing[4],
     borderRadius: cardCorners.borderRadius,
     borderCurve: cardCorners.borderCurve,

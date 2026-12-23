@@ -77,9 +77,11 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({
     }
   }, [answeredPrivate]);
   const isPrivate = answeredPrivate ?? wasPrivate;
-  // Only before the first answer or failure: a failed read stays failed through
-  // its refetches, so a row once drawn is never held back again.
-  const awaitingPrivacy = privacy.isPending && privacy.fetchStatus === 'fetching';
+  // Only before the first answer or failure. A refetch of a read that failed goes
+  // back to pending (TanStack Query clears the error on every fetch of a query
+  // with no data), so `isPending` alone would hide a drawn row on every app
+  // foreground; `isFetched` stays true once any attempt has settled.
+  const awaitingPrivacy = privacy.isPending && !privacy.isFetched && privacy.fetchStatus === 'fetching';
   const openPoints = useCallback(() => {
     trackProfileSectionTapped('points', 'self');
     router.push('/contributions');
