@@ -25,8 +25,8 @@ import {
   compareText,
   LOCALITY_MAX_CHARS,
   distinctBoardTypes,
-  hasPlaceableAddress,
   isFinderBoardType,
+  listingHasRoundedPin,
   localityFromAddress,
   presentText,
   roundCoordinate,
@@ -279,7 +279,7 @@ function ownPinRule(own: OwnGym, existing: FinderGym | undefined): PinRule {
       approximate: existing?.approximate ?? false,
     };
   }
-  const rounded = own.listingState === 'CLIMBER_LISTED' && !hasPlaceableAddress(own.address);
+  const rounded = listingHasRoundedPin(own.listingState, own.address);
   const oneBoard = Number.isInteger(own.boardCount) ? own.boardCount === 1 : (existing?.homeWall ?? false);
   return { rounded, homeWall: rounded && oneBoard, approximate: rounded };
 }

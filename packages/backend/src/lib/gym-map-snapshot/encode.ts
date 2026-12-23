@@ -3,6 +3,7 @@ import {
   GYM_SNAPSHOT_VERSION,
   GymSnapshotFlag,
   gymLogoPath,
+  hasRoundedPin,
   isConfirmedSetup,
   type AngleStateCode,
   type GymSnapshotBoard,
@@ -108,26 +109,10 @@ function encodeGymBoards(boards: readonly GymMapBoardRow[], typeIndexByName: Rea
   return encoded;
 }
 
-/**
- * The address can place the gym on its own: once whitespace and invisible
- * format characters (zero-width spaces, bidi marks) are gone, it still holds a
- * digit, a house number or a postcode. "Paris", "," and a lone zero-width
- * space place nothing, so they leave the pin as the only locator.
- */
-function hasPlaceableAddress(address: string | null): boolean {
-  const visible = (address ?? '').replace(/[\s\p{Cf}]/gu, '');
-  return /\p{Nd}/u.test(visible);
-}
-
-/**
- * A person listed it, gave no address that places it and does not run it as a
- * gym, so it may be their home. Its pin leaves at 2 dp (about a kilometre)
- * whatever its boards: making a board private, or adding a second one, must
- * never sharpen it. A staff-run gym wants to be found and keeps its exact pin.
- */
-function hasRoundedPin(gym: GymMapGymRow): boolean {
-  return gym.personListed && !gym.runByGym && !hasPlaceableAddress(gym.address);
-}
+// `hasRoundedPin` (shared with the app): a person listed it, gave no address
+// that places it and does not run it as a gym, so it may be their home. Its pin
+// leaves at 2 dp whatever its boards: making a board private, or adding a
+// second one, must never sharpen it.
 
 /**
  * `lg` when the gym's logo is a file this backend serves. An external URL is

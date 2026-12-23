@@ -37,6 +37,7 @@ export const GYM_FINDER_COPY = {
     boardsNeedConnection: 'card.boardsNeedConnection', // "Board list needs a connection"
     website: 'card.website', // "Website"
     claim: 'card.claim', // "Run this gym? Claim it"
+    close: 'card.close', // accessibility label of the card's ✕: "Close"
   },
   action: {
     directions: 'action.directions', // "Directions"
@@ -82,6 +83,7 @@ export const GYM_FINDER_COPY = {
     townsOffline: 'state.townsOffline', // "No gym called "{{query}}" here. Searching towns needs a connection."
     townsFailed: 'state.townsFailed', // "No gym called "{{query}}". Couldn't search towns."
     truncated: 'state.truncated', // "Showing the {{shown}} closest of {{total}}. Zoom in to see the rest."
+    sameSpot: 'state.sameSpot', // plural: a tapped cluster whose gyms share one spot, "{{count}} gyms share this spot"
   },
   search: {
     placeholder: 'search.placeholder', // "Search gyms or towns"
@@ -108,6 +110,15 @@ export const GYM_FINDER_COPY = {
     multiBoardType: 'filters.multiBoardType', // "Two or more board types"
     showHomeWalls: 'filters.showHomeWalls', // "Show home walls"
   },
+  map: {
+    close: 'map.close', // accessibility label of the map's ✕: "Close map"
+    locate: 'map.locate', // accessibility label of ⌖: "Show my location"
+    panel: 'map.panel', // the panel handle, an adjustable control: "Panel"
+    panelLow: 'map.panelLow', // its value at the lowest height: "lowered"
+    panelHalf: 'map.panelHalf', // "half height"
+    panelFull: 'map.panelFull', // "full height"
+    cluster: 'map.cluster', // plural: a cluster pin's label, "{{count}} gyms"
+  },
 } as const;
 
 type LeafValues<Tree> = Tree extends string ? Tree : { [Key in keyof Tree]: LeafValues<Tree[Key]> }[keyof Tree];
@@ -131,7 +142,9 @@ export const GYM_FINDER_PLURAL_KEYS: readonly GymFinderCopyKey[] = [
   GYM_FINDER_COPY.state.zoomedOutTitle,
   GYM_FINDER_COPY.state.area,
   GYM_FINDER_COPY.state.filteredEmptyBody,
+  GYM_FINDER_COPY.state.sameSpot,
   GYM_FINDER_COPY.filters.subtitle,
+  GYM_FINDER_COPY.map.cluster,
 ];
 
 /** A translatable piece of copy. A param may itself be copy (a distance inside a sentence). */

@@ -21,8 +21,12 @@
  *
  * Contrast (WCAG) on the dark grounds the web basemap draws (OpenFreeMap "dark":
  * #0C0C0C land, #1B1B1D water, #202020 parks) and on #1C1C1E:
- * vermillion 4.21:1 or more, blue 3.14:1, green 3.30:1, grey 3.29:1. White
- * letters on them: 3.87:1, 5.19:1, 4.94:1, 4.95:1.
+ * vermillion 4.21:1 or more, blue 3.14:1, green 3.30:1, grey 3.29:1.
+ *
+ * Letters are 12–13 px bold, so they need 4.5:1, and each fill picks its own:
+ * white is only 3.87:1 on vermillion, so Kilter pins take the dark ink #16111F
+ * (4.79:1). White on blue, green and grey: 5.19:1, 4.94:1, 4.95:1. The
+ * selected pin's violet keeps white letters: 4.62:1 on #7855FF, 7.10:1 on #5B22F2.
  *
  * Apple's dark map is lighter and coloured (about #3B5967 averaged over London,
  * 2026-12-21). No fill that keeps white letters at 3:1 can clear 3:1 against it,
@@ -43,8 +47,10 @@ export type MapSchemeColors = {
 export type MapPinPalette = {
   /** Pin fills per family. */
   fills: Readonly<Record<MapPinFamily, string>>;
-  /** The letters on every fill. */
-  letters: string;
+  /** The letters on each fill: whichever of white or dark ink reaches 4.5:1 on it. */
+  letters: Readonly<Record<MapPinFamily, string>>;
+  /** The letters on the selected pin's violet (`primaryFill`, dark or light). */
+  selectedLetters: string;
   /** Cluster bubbles: light on a dark map, dark on a light map. A neutral, never a family fill. */
   cluster: Readonly<Record<'darkMap' | 'lightMap', MapSchemeColors>>;
   /** A 1.5 px edge around a pin, for maps too light or too busy for the fill alone. */
@@ -59,7 +65,13 @@ export const mapPinPalette: MapPinPalette = {
     moonboard: '#00805F',
     other: '#707070',
   },
-  letters: '#FFFFFF',
+  letters: {
+    kilter: '#16111F',
+    tension: '#FFFFFF',
+    moonboard: '#FFFFFF',
+    other: '#FFFFFF',
+  },
+  selectedLetters: '#FFFFFF',
   cluster: {
     darkMap: { fill: '#EDEDED', ink: '#16111F' },
     lightMap: { fill: '#1A1A1A', ink: '#FFFFFF' },
