@@ -16,6 +16,8 @@ const noop = () => {};
 const VIEWER_NAME = 'Sam Okafor';
 /** Priya named as the profile screen names her: the first word for copy, the whole name for initials. */
 const PRIYA = compareOwnerOf('Priya Raman', null);
+/** A long first name, for the largest text sizes: "Alexander" must not break mid-word. */
+const ALEXANDER = compareOwnerOf('Alexander Lindqvist', null);
 
 /** Sam, the story viewer: Rung 4 at 260 points, the own-profile fixtures' standing. */
 const VIEWER_ON_A_RUNG: CompareViewer = { name: VIEWER_NAME, standing: STORY_STANDING };
@@ -49,12 +51,15 @@ export type PublicPointsStoryProps = StoryRenderControls & {
   sections?: readonly ProfileSectionId[];
   /** Open the compare sheet without a tap, seen by `viewer`. */
   sheet?: 'closed' | 'onARung' | 'new';
+  /** Story only: name the owner "Alexander Lindqvist" instead of Priya, for the large-text shot. */
+  longOwnerName?: boolean;
 };
 
 /** Priya's profile: "· Rung 6" on her follower line and her Points shelf after Logbook. */
 export function PublicPointsStory({
   sections = PROFILE_SECTION_IDS,
   sheet = 'closed',
+  longOwnerName = false,
   onReady,
   onError,
 }: PublicPointsStoryProps) {
@@ -70,7 +75,7 @@ export function PublicPointsStory({
       publicPoints: (
         <PublicPointsSection
           standing={STORY_PUBLIC_STANDING}
-          owner={PRIYA}
+          owner={longOwnerName ? ALEXANDER : PRIYA}
           viewer={viewer}
           onOpenYourPoints={noop}
           initialSheetOpen={sheet !== 'closed'}
@@ -78,7 +83,7 @@ export function PublicPointsStory({
         />
       ),
     }),
-    [sections, viewer, sheet, sheetReady],
+    [sections, viewer, sheet, sheetReady, longOwnerName],
   );
   return <ProfileSummaryStory fixture={PUBLIC_CLIMBER} body={body} onReady={pageReady} onError={onError} />;
 }

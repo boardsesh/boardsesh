@@ -244,6 +244,15 @@ const stories: StoryModule = {
       readiness: 'explicit',
       render: (controls) => <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} sheet="onARung" {...controls} />,
     },
+    publicCompareSheetLargeText: {
+      name: 'Another climber, Points sheet open, Alexander beside You: shoot at AX5 in de and fr',
+      layout: 'fullscreen',
+      tab: 'profile',
+      readiness: 'explicit',
+      render: (controls) => (
+        <PublicPointsStory sections={PUBLIC_POINTS_MOVED_UP} sheet="onARung" longOwnerName {...controls} />
+      ),
+    },
     publicCompareSheetNewViewer: {
       name: 'Another climber, Points sheet open: You at 12 points, first rung at 25',
       layout: 'fullscreen',

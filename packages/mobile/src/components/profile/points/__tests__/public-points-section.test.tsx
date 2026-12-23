@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Points on another climber's profile (#8409): the shelf row and its
-// accessibility label, the rung over the points at large text, nothing for a null standing or a rung under 1, the
+// accessibility label, the rung over the points at large text (shelf and
+// compare sheet), nothing for a null standing or a rung under 1, the
 // compare sheet's "You" row (on a rung, below the first, left out), the You
 // row opening Your points only once the sheet has closed, and How points work
 // drawn the same in both sheets now that its body is shared.
@@ -216,6 +217,19 @@ describe('PublicPointsCompareSheet', () => {
     const you = screen.getByTestId('public-points-you');
     expect(you.textContent).toBe('YouFirst rung at 25 points12');
     expect(you.getAttribute('aria-label')).toBe('You, 12 points, first rung at 25 points. Opens your points.');
+  });
+
+  it('puts the points of each row under the rung from the stacking text size', () => {
+    windowSize.fontScale = 1.3;
+    renderSheet(SAM);
+    const stacks = screen.getAllByTestId('public-points-row-stack');
+    expect(stacks.map((stack) => stack.textContent)).toEqual(['PriyaRung 61,240', 'YouRung 4260']);
+    expect(screen.getByTestId('public-points-you').querySelector('i')?.getAttribute('data-icon')).toBe('chevron.right');
+  });
+
+  it('keeps the points trailing below the stacking text size', () => {
+    renderSheet(SAM);
+    expect(screen.queryByTestId('public-points-row-stack')).toBeNull();
   });
 
   it('leaves the You row out with no viewer', () => {
