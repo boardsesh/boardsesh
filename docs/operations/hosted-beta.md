@@ -40,6 +40,30 @@ surface and its permissions before introducing public sharing or caching.
 - Manage all private videos from any accessible climb to remove an incomplete clip or a
   clip on a wall whose access has changed. Losing access prevents new playback grants.
 
+## Run it on your machine
+
+`vp run dev:video` runs the real Worker, storage, queue and FFmpeg encoder locally. A 20-second
+clip is ready to watch about 20 seconds after upload. You need Docker running, and Tailscale with
+HTTPS certificates turned on for your tailnet, because every hop requires HTTPS that a phone
+already trusts.
+
+1. Run `vp run dev:video` and leave it open. The first run builds the encoder image.
+2. In a second terminal, run the first command it prints. It loads
+   `.boardsesh/video/backend.env`, then starts the database, backend and web app.
+   In a third, run the second one to start Metro against that backend.
+3. Sign in as `test@boardsesh.com` / `test`. For another local account, restart step 1 with
+   `-- --user <user id>`.
+4. Turn on **Private beta videos** in **Settings → Developer → Feature Flags**, open a climb,
+   then tap **+** on **Beta Videos**.
+
+The app must be a build that includes `expo-video`. Clips, the certificate and the shared secret
+stay in `.boardsesh/video`, which git ignores. Delete that folder to start clean. Local settings
+come from `infra/video/wrangler.json` and `infra/video/encoder/Dockerfile` on every start, so
+restart after changing either.
+
+A clip stuck on **Preparing your video…** means the encoder could not reach the Worker. Check
+the `dev:video` output for `Encoder unavailable`.
+
 ## Rollout
 
 **Merge with the pilot off.** No new secret is required for the normal merge.
