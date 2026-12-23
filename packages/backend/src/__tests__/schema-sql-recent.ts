@@ -47,4 +47,5 @@ export const recentMigrationsSQL = `
     comp_score_event_kind, comp_staff_role, comp_status;
   ${migration('0387_gym_comps')};
   ${withoutEnumChanges(migration('0388_comp_logbook_ticks'))};
+  ${migration('0389_native_climb_grade_totals')};
 `;
