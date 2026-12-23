@@ -119,6 +119,12 @@
   padding: var(--spacing-2) var(--spacing-4) 0;
 }
 
+/* Beats the global `main h1.MuiTypography-root` 44/32 ramp: the map is the page. */
+.panel h1.title {
+  font-size: var(--font-size-xl);
+  line-height: 1.25;
+}
+
 .searchRow {
   display: flex;
   align-items: center;
@@ -133,7 +139,8 @@
   min-width: 0;
 }
 
-.collapse {
+/* Two classes: MUI's IconButton sets its own display at one. */
+.searchRow .collapse {
   display: none;
 }
 
@@ -198,7 +205,7 @@
     padding-top: var(--spacing-3);
   }
 
-  .collapse {
+  .searchRow .collapse {
     display: inline-flex;
   }
 

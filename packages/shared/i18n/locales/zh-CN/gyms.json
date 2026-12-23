@@ -206,6 +206,21 @@
       "peek": "岩馆列表，小。展开更多",
       "half": "岩馆列表，半高。展开更多",
       "full": "岩馆列表，全高。收起"
-    }
+    },
+    "map": {
+      "region": "攀岩馆地图",
+      "zoomIn": "放大",
+      "zoomOut": "缩小",
+      "locate": "显示我的位置",
+      "cluster_one": "这里有 {{count}} 家岩馆。放大查看",
+      "cluster_other": "这里有 {{count}} 家岩馆。放大查看"
+    },
+    "spot": {
+      "title_one": "此处有 {{count}} 家岩馆共用",
+      "title_other": "此处有 {{count}} 家岩馆共用"
+    },
+    "back": "返回列表",
+    "closeCard": "关闭",
+    "clearSearch": "清除搜索"
   }
 }

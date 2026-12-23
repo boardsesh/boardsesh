@@ -23,6 +23,12 @@ export type FinderFrameControls = {
   focusSearch: () => void;
   /** Map edges the panel or the sheet covers, so the camera centres in what is left. */
   coveredInsets: () => ViewportInsets;
+  /**
+   * A place card opened: show it from its top, its name and Directions first.
+   * Also forgets a collapse's saved scroll, which would otherwise be put back
+   * when the panel opens for the card.
+   */
+  scrollBodyTop: () => void;
 };
 
 type FinderFrameProps = {
@@ -85,6 +91,12 @@ export default function FinderFrame({
       expand: () => setPanelCollapsed(false),
       raiseToHalf: sheet.raiseToHalf,
       focusSearch: sheet.jumpToFull,
+      scrollBodyTop: () => {
+        savedScroll.current = 0;
+        if (bodyRef.current) {
+          bodyRef.current.scrollTop = 0;
+        }
+      },
       coveredInsets: () => {
         const covered = sheet.coveredHeight();
         if (covered > 0) {

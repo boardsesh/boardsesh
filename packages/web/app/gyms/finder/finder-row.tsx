@@ -20,6 +20,8 @@ export type FinderRowViewProps = {
   lines: string[];
   /** "Regents Place, London · Run by the gym", or "Home wall". */
   footer?: string | null;
+  /** Drawn after the distance: the search list's ⏎ on the row Enter opens. */
+  trailing?: React.ReactNode;
   selected?: boolean;
   onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onPointerEnter?: () => void;
@@ -47,6 +49,7 @@ export default function FinderRowView({
   distance,
   lines,
   footer,
+  trailing,
   selected = false,
   onClick,
   onPointerEnter,
@@ -88,6 +91,7 @@ export default function FinderRowView({
               {distance}
             </Typography>
           ) : null}
+          {trailing}
         </Box>
         {lines.map((line) => (
           <Typography key={line} component="span" variant="body2" color="text.secondary" sx={{ display: 'block' }}>

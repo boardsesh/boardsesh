@@ -4,6 +4,7 @@ import Box from '@mui/material/Box';
 import MuiLink from '@mui/material/Link';
 import Typography from '@mui/material/Typography';
 import type { GymClaimViewerState } from '@boardsesh/analytics';
+import type { BoardVisibilityFlags } from '@boardsesh/board-config/visibility';
 import type { GymDirectoryCard } from '@boardsesh/graphql/operations';
 import { deriveGymRowModel, isHiddenHomeWall, type GymModelContext } from '@boardsesh/gym-finder';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
@@ -17,9 +18,9 @@ import { facetHeading, facetLead, facetLinkLabel, type FacetGymCounts } from '..
 import { DIRECTORY_FACETS, FACET_BASE_PATHS, type DirectoryFacet, type DirectoryQuery } from '../directory-facets';
 import GymDirectoryClaimLink from '../gym-directory-claim-link';
 import GymDirectoryPagination from '../gym-directory-pagination';
+import FinderAppLoader from './finder-app-loader';
 import FinderChips from './finder-chips';
 import { gymFinderTranslate } from './finder-copy';
-import FinderFrame from './finder-frame';
 import FinderRowView from './finder-row';
 import { rowViewProps } from './finder-render';
 import { directoryFinderGym } from './newly-listed-model';
@@ -35,6 +36,8 @@ export type GymFinderPageInput = {
   storeButtonLabels: StoreButtonLabels;
   claimSearchHref: string;
   viewerState: GymClaimViewerState;
+  /** The board launch flags this render resolved; the place card hides what they hide. */
+  visibilityFlags: BoardVisibilityFlags;
 };
 
 const sectionHeadingSx = { fontWeight: themeTokens.typography.fontWeight.semibold, mb: 1 } as const;
@@ -59,6 +62,7 @@ export async function renderGymFinderPage({
   storeButtonLabels,
   claimSearchHref,
   viewerState,
+  visibilityFlags,
 }: GymFinderPageInput) {
   const [{ t }, { t: finderT }] = await Promise.all([getServerTranslation('gyms'), getServerTranslation('gymFinder')]);
   const numberFormat = new Intl.NumberFormat(locale);
@@ -74,7 +78,15 @@ export async function renderGymFinderPage({
 
   return (
     <I18nProvider locale={locale} namespaces={['common', 'gyms', 'gymFinder']}>
-      <FinderFrame
+      <FinderAppLoader
+        facet={facet}
+        locale={locale}
+        viewerState={viewerState}
+        searchedPlace={
+          query.latitude !== null && query.longitude !== null ? { lat: query.latitude, lng: query.longitude } : null
+        }
+        serverQuery={query.query}
+        boardVisibility={visibilityFlags}
         title={facetHeading(t, facet)}
         lead={
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -146,7 +158,7 @@ export async function renderGymFinderPage({
             ))}
           </Box>
         </Box>
-      </FinderFrame>
+      </FinderAppLoader>
     </I18nProvider>
   );
 }

@@ -206,6 +206,21 @@
       "peek": "Elenco palestre, piccolo. Mostra di più",
       "half": "Elenco palestre, mezza altezza. Mostra di più",
       "full": "Elenco palestre, altezza piena. Mostra meno"
-    }
+    },
+    "map": {
+      "region": "Mappa delle palestre di arrampicata",
+      "zoomIn": "Ingrandisci",
+      "zoomOut": "Riduci",
+      "locate": "Mostra dove sono",
+      "cluster_one": "{{count}} palestra qui. Ingrandisci",
+      "cluster_other": "{{count}} palestre qui. Ingrandisci"
+    },
+    "spot": {
+      "title_one": "{{count}} palestra condivide questo punto",
+      "title_other": "{{count}} palestre condividono questo punto"
+    },
+    "back": "Torna all'elenco",
+    "closeCard": "Chiudi",
+    "clearSearch": "Cancella la ricerca"
   }
 }

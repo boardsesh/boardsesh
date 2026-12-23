@@ -1,3 +1,6 @@
+// @vitest-environment node
+// The server's view: no `window`, so a `dynamic(..., { ssr: false })` island
+// bails out here as it does in Next, and the assertions below catch it.
 import React from 'react';
 import { Writable } from 'node:stream';
 import { renderToPipeableStream } from 'react-dom/server';
@@ -23,6 +26,8 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/app/components/providers/i18n-provider', () => ({
   default: ({ children }: { children: React.ReactNode }) => children,
 }));
+// Next's build swaps `next/dynamic` for the App Router version; vitest would load the Pages one.
+vi.mock('next/dynamic', async () => ({ ...(await import('next/dist/shared/lib/app-dynamic')) }));
 // The footer has its own SSR test and needs the consent provider the layout mounts.
 vi.mock('@/app/components/site-chrome/site-footer', () => ({ default: () => null }));
 vi.mock('next/navigation', () => ({
@@ -97,6 +102,7 @@ const input = (overrides: Partial<GymFinderPageInput> = {}): GymFinderPageInput 
   },
   claimSearchHref: '/gyms?claim=1#gym-directory-search',
   viewerState: 'signed-out',
+  visibilityFlags: {},
   ...overrides,
 });
 

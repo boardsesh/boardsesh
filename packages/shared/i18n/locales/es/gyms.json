@@ -206,6 +206,21 @@
       "peek": "Lista de rocódromos, pequeña. Mostrar más",
       "half": "Lista de rocódromos, media altura. Mostrar más",
       "full": "Lista de rocódromos, altura completa. Mostrar menos"
-    }
+    },
+    "map": {
+      "region": "Mapa de rocódromos de escalada",
+      "zoomIn": "Acercar",
+      "zoomOut": "Alejar",
+      "locate": "Mostrar dónde estoy",
+      "cluster_one": "{{count}} rocódromo aquí. Acércate",
+      "cluster_other": "{{count}} rocódromos aquí. Acércate"
+    },
+    "spot": {
+      "title_one": "{{count}} rocódromo comparte este sitio",
+      "title_other": "{{count}} rocódromos comparten este sitio"
+    },
+    "back": "Volver a la lista",
+    "closeCard": "Cerrar",
+    "clearSearch": "Borrar la búsqueda"
   }
 }

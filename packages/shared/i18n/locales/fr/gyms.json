@@ -206,6 +206,21 @@
       "peek": "Liste des salles, réduite. Afficher plus",
       "half": "Liste des salles, mi-hauteur. Afficher plus",
       "full": "Liste des salles, pleine hauteur. Afficher moins"
-    }
+    },
+    "map": {
+      "region": "Carte des salles d'escalade",
+      "zoomIn": "Zoomer",
+      "zoomOut": "Dézoomer",
+      "locate": "Me localiser",
+      "cluster_one": "{{count}} salle ici. Zoome",
+      "cluster_other": "{{count}} salles ici. Zoome"
+    },
+    "spot": {
+      "title_one": "{{count}} salle partage cet endroit",
+      "title_other": "{{count}} salles partagent cet endroit"
+    },
+    "back": "Retour à la liste",
+    "closeCard": "Fermer",
+    "clearSearch": "Effacer la recherche"
   }
 }
