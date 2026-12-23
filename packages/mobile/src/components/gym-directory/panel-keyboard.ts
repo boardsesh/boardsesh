@@ -30,6 +30,17 @@ export function keyboardOverlap({
   return keyboardHeight + (platform === 'android' ? windowBottomInset : 0);
 }
 
+/** Fraction of its box the panel covers at the High detent (the tallest). */
+export const PANEL_HIGH_FRACTION = 0.9;
+
+/**
+ * The panel's height in a box of `boxHeight`. At the High detent it reaches the
+ * box's bottom edge, which is the keyboard's top while the keyboard is up.
+ */
+export function gymPanelHeight(boxHeight: number): number {
+  return boxHeight * PANEL_HIGH_FRACTION;
+}
+
 /** The height left to the panel: the box above the keyboard, never below 0. */
 export function panelBoxHeight(boxHeight: number, overlap: number): number {
   return Math.max(0, boxHeight - overlap);

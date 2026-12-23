@@ -13,6 +13,7 @@ import {
   type SetSprayWallHiddenMutationVariables,
 } from '@boardsesh/graphql/operations/spray-walls';
 import { getHttpClient } from '../graphql/client';
+import { invalidateGymFinderQueries } from '../graphql/hooks/directory-invalidation';
 import { useAuthToken } from '../graphql/use-auth-token';
 import { useMyRoles } from '../graphql/hooks/use-my-roles';
 import { useClimbModerationEnabled, useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
@@ -117,6 +118,8 @@ export function useReviewSprayWall() {
       ]) {
         void queryClient.invalidateQueries({ queryKey });
       }
+      // A hidden wall drops off its gym's row.
+      invalidateGymFinderQueries(queryClient);
     },
   });
 }

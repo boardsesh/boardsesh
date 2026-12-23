@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { cleanup, render, fireEvent } from '@testing-library/react';
 import { createElement, forwardRef, type ReactNode, type Ref } from 'react';
 import type { Gym, UserBoard } from '@boardsesh/shared-schema';
-import type { GymListRow } from '../gym-list-rows';
+import type { FinderGym, GymListRow } from '../gym-list-rows';
 
 type Children = { children?: ReactNode };
 type PressProps = { children?: ReactNode; onPress?: () => void };
@@ -155,22 +155,18 @@ const gym = {
   address: '1 Crag St',
   boardCount: 1,
   boardTypes: ['kilter', 'tension'],
-} as unknown as Gym;
+} as unknown as FinderGym & Gym;
+
+type GymRowEntry = Extract<GymListRow, { kind: 'gym' }>;
+
+/** A folded "Movement" row; tests override what they exercise. */
+function gymRowEntry(overrides: Partial<GymRowEntry> = {}): GymRowEntry {
+  const base = { kind: 'gym', key: 'gym:g1', gym, subtitle: '1 Crag St', distance: null, detail: null } as const;
+  return { ...base, expanded: false, selected: false, boards: [], boardsPending: false, ...overrides };
+}
 
 function makeData(): GymListRow[] {
-  return [
-    { kind: 'sectionHeader', key: 'sh:gyms', label: 'GYMS' },
-    {
-      kind: 'gym',
-      key: 'gym:g1',
-      gym,
-      subtitle: '1 Crag St',
-      expanded: false,
-      selected: false,
-      boards: [],
-      boardsPending: false,
-    },
-  ];
+  return [{ kind: 'sectionHeader', key: 'sh:gyms', label: 'GYMS' }, gymRowEntry()];
 }
 
 const claimableGym = {
@@ -180,21 +176,11 @@ const claimableGym = {
   boardCount: 0,
   boardTypes: [],
   canClaim: true,
-} as unknown as Gym;
+} as unknown as FinderGym & Gym;
 
 function makeExpandedClaimData(): GymListRow[] {
-  return [
-    {
-      kind: 'gym',
-      key: 'gym:g2',
-      gym: claimableGym,
-      subtitle: '2 Boulder Rd',
-      expanded: true,
-      selected: false,
-      boards: [],
-      boardsPending: false,
-    },
-  ];
+  const claimable = { key: 'gym:g2', gym: claimableGym, detail: claimableGym, subtitle: '2 Boulder Rd' };
+  return [gymRowEntry({ ...claimable, expanded: true })];
 }
 
 beforeEach(() => {
@@ -207,7 +193,7 @@ describe('GymListPanel', () => {
   it('shows Share only in an expanded public gym without nesting it in the expand button', () => {
     const publicGym = { ...gym, isPublic: true, slug: 'movement' };
     const onPressGym = vi.fn();
-    const entries = makeData().map((row) => (row.kind === 'gym' ? { ...row, gym: publicGym } : row));
+    const entries = makeData().map((row) => (row.kind === 'gym' ? { ...row, gym: publicGym, detail: publicGym } : row));
     const panel = (expanded: boolean) => (
       <GymListPanel
         data={entries.map((row) => (row.kind === 'gym' ? { ...row, expanded } : row))}
@@ -251,7 +237,7 @@ describe('GymListPanel', () => {
 
   it('says who runs each gym on its row', () => {
     const data = makeData().map((row) =>
-      row.kind === 'gym' ? { ...row, gym: { ...row.gym, listingState: 'CLIMBER_LISTED' } as Gym } : row,
+      row.kind === 'gym' ? { ...row, gym: { ...row.gym, listingState: 'CLIMBER_LISTED' } as FinderGym } : row,
     );
     const { getByTestId } = render(
       <GymListPanel
@@ -339,7 +325,7 @@ describe('GymListPanel', () => {
   it('offers no claim on a gym its staff run, even with a stale canClaim', () => {
     const onClaimGym = vi.fn();
     const runByStaff = makeExpandedClaimData().map((row) =>
-      row.kind === 'gym' ? { ...row, gym: { ...row.gym, listingState: 'RUN_BY_GYM' } as Gym } : row,
+      row.kind === 'gym' ? { ...row, gym: { ...row.gym, listingState: 'RUN_BY_GYM' } as FinderGym } : row,
     );
     const { getAllByRole, queryByText } = render(
       <GymListPanel
@@ -376,6 +362,23 @@ describe('GymListPanel', () => {
     expect(getAllByRole('button')).toHaveLength(1);
   });
 
+  it('puts the distance on the row and the failed lookup in place of "no gyms"', () => {
+    const onRetry = vi.fn();
+    const data: GymListRow[] = [
+      gymRowEntry({ distance: '2.3 km' }),
+      { kind: 'error', key: 'error', title: 'Couldn’t load gyms', detail: 'Check', retryLabel: 'Retry', onRetry },
+      { kind: 'notice', key: 'truncated', label: 'Showing the 50 closest of 112' },
+    ];
+    const handlers = { onPressGym: vi.fn(), onActivateBoard: vi.fn(), onEditGym: vi.fn(), onEditBoard: vi.fn() };
+    const view = render(
+      <GymListPanel data={data} mapAvailable noBoardsLabel="No boards yet" searchSlot={null} {...handlers} />,
+    );
+    expect(view.getByText('2.3 km')).toBeTruthy();
+    expect(view.getByText('Showing the 50 closest of 112')).toBeTruthy();
+    fireEvent.click(view.getByText('Retry'));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the location prompt in place of the list before a location resolves', () => {
     const { getByTestId, queryByText } = render(
       <GymListPanel
@@ -410,18 +413,7 @@ describe('GymListPanel board rows', () => {
   } as unknown as UserBoard;
 
   function makeExpandedGymData(board: UserBoard): GymListRow[] {
-    return [
-      {
-        kind: 'gym',
-        key: 'gym:g1',
-        gym,
-        subtitle: '1 Crag St',
-        expanded: true,
-        selected: false,
-        boards: [board],
-        boardsPending: false,
-      },
-    ];
+    return [gymRowEntry({ expanded: true, boards: [board] })];
   }
 
   function renderExpanded(board: UserBoard) {
@@ -443,18 +435,7 @@ describe('GymListPanel board rows', () => {
     const render1 = (boardsPending: boolean) =>
       render(
         <GymListPanel
-          data={[
-            {
-              kind: 'gym',
-              key: 'gym:g1',
-              gym,
-              subtitle: '1 Crag St',
-              expanded: true,
-              selected: false,
-              boards: [],
-              boardsPending,
-            },
-          ]}
+          data={[gymRowEntry({ expanded: true, boardsPending })]}
           mapAvailable
           onPressGym={vi.fn()}
           onActivateBoard={vi.fn()}
@@ -482,21 +463,10 @@ describe('GymListPanel board rows', () => {
     expect(queryByText('kilter')).toBeNull();
   });
 
-  it('publishes Edit as a custom action on an editable gym row and runs the same handler', () => {
+  it('publishes Edit as a custom action on an expanded gym the viewer can edit and runs the same handler', () => {
     const onEditGym = vi.fn();
-    const editableGym = { ...gym, canEdit: true } as unknown as Gym;
-    const data: GymListRow[] = [
-      {
-        kind: 'gym',
-        key: 'gym:g1',
-        gym: editableGym,
-        subtitle: '1 Crag St',
-        expanded: false,
-        selected: false,
-        boards: [],
-        boardsPending: false,
-      },
-    ];
+    const editableGym = { ...gym, canEdit: true } as unknown as FinderGym & Gym;
+    const data: GymListRow[] = [gymRowEntry({ gym: editableGym, detail: editableGym, expanded: true })];
     const { container } = render(
       <GymListPanel
         data={data}

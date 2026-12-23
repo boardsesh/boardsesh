@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
+import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import { placeSuggestionLabel } from '@boardsesh/gym-filters';
 import { AccessibleTextInput } from '../AccessibleTextInput';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -13,14 +14,26 @@ import { useTheme } from '../../providers/theme-provider';
 import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
 import { borderRadius, shadows, spacing } from '../../theme/tokens';
 import type { GymSearchFieldProps } from './GymSearchField.types';
+import { GYM_SUGGESTION_LIMIT, PLACE_SUGGESTION_LIMIT, type GymSuggestion } from './use-gym-name-suggestions';
 
 /** No towns to hand over: one array, so `onSuggestionsChange` only fires on a change. */
 const NO_PLACES: readonly PlaceSuggestion[] = [];
+const NO_GYMS: readonly GymSuggestion[] = [];
+/** The suggestions keep at least one row's height, however little room is left. */
+const MIN_SUGGESTIONS_HEIGHT = 44;
+
+/**
+ * The floating suggestions' height cap: from under the field (`fieldBottom`, in
+ * its parent) down to `suggestionsBottom`, less the gap above and below them.
+ */
+export function suggestionsMaxHeight(suggestionsBottom: number, fieldBottom: number): number {
+  return Math.max(MIN_SUGGESTIONS_HEIGHT, suggestionsBottom - fieldBottom - spacing[1] - spacing[2]);
+}
 
 /**
  * The native gym search: a text field whose text the screen applies (a gym
- * name, or a place to geocode on submit), with up to five town suggestions from
- * our gazetteer under it as the climber types, like the browser's. A town works
+ * name, or a place to geocode on submit), with town suggestions from our
+ * gazetteer under it as the climber types, like the browser's. A town works
  * without location permission: picking one hands it to `onSelectPlace`, which
  * moves the map there.
  *
@@ -32,6 +45,10 @@ const NO_PLACES: readonly PlaceSuggestion[] = [];
  * `suggestionsPlacement="inline"` floats nothing: the towns go to
  * `onSuggestionsChange` for the screen to list as rows, and stay through a
  * blur (a drag of that list closes the keyboard; the towns stay listed).
+ *
+ * The gym map also passes `gymSuggestions`: gyms whose name matches, floated
+ * above the towns. Then Enter takes the first row shown. At most three of each
+ * float, in a list that scrolls above `suggestionsBottom` when given.
  */
 export function GymSearchField({
   text,
@@ -41,10 +58,13 @@ export function GymSearchField({
   onChangeText,
   onSubmit,
   onSelectPlace,
+  gymSuggestions = NO_GYMS,
+  onSelectGym,
   onClear,
   onFocusChange,
   suggestionsPlacement = 'overlay',
   onSuggestionsChange,
+  suggestionsBottom,
 }: GymSearchFieldProps) {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
@@ -57,6 +77,19 @@ export function GymSearchField({
   const inline = suggestionsPlacement === 'inline';
   const showSuggestions = (inline || focused) && !closed && suggestions.length > 0;
   const inlineSuggestions = inline && showSuggestions ? suggestions : NO_PLACES;
+  // Gyms float only on the gym map (it passes `onSelectGym`), while the field is open.
+  const floatsGyms = !inline && focused && !closed && onSelectGym !== undefined;
+  const shownGyms = floatsGyms ? gymSuggestions.slice(0, GYM_SUGGESTION_LIMIT) : NO_GYMS;
+  const shownPlaces = showSuggestions && !inline ? suggestions.slice(0, PLACE_SUGGESTION_LIMIT) : NO_PLACES;
+  // Where the field ends in its parent, so the floating rows stop at the keyboard.
+  const [fieldBottom, setFieldBottom] = useState<number | null>(null);
+  const handleLayout = useCallback(({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+    setFieldBottom(layout.y + layout.height);
+  }, []);
+  const maxHeight =
+    suggestionsBottom !== undefined && fieldBottom !== null
+      ? suggestionsMaxHeight(suggestionsBottom, fieldBottom)
+      : undefined;
   useEffect(() => {
     if (inline) {
       onSuggestionsChange?.(inlineSuggestions);
@@ -79,10 +112,26 @@ export function GymSearchField({
     },
     [onChangeText],
   );
+  // The Enter rule (gym map only): the first row shown, gym before town.
   const handleSubmit = useCallback(() => {
     setClosed(true);
-    onSubmit();
-  }, [onSubmit]);
+    const [firstGym] = shownGyms;
+    const [firstPlace] = shownPlaces;
+    if (onSelectGym && firstGym) {
+      onSelectGym(firstGym.gym);
+    } else if (onSelectGym && firstPlace) {
+      onSelectPlace(firstPlace);
+    } else {
+      onSubmit();
+    }
+  }, [onSubmit, onSelectGym, onSelectPlace, shownGyms, shownPlaces]);
+  const handleSelectGym = useCallback(
+    (gym: GymFinderGym) => {
+      setClosed(true);
+      onSelectGym?.(gym);
+    },
+    [onSelectGym],
+  );
   const handleSelectPlace = useCallback(
     (place: PlaceSuggestion) => {
       setClosed(true);
@@ -92,7 +141,7 @@ export function GymSearchField({
   );
 
   return (
-    <View style={styles.column}>
+    <View style={styles.column} onLayout={handleLayout}>
       <View style={[styles.field, { backgroundColor: systemColors.background, borderColor: systemColors.separator }]}>
         <Icon name="search" size={18} color={systemColors.secondaryLabel} />
         <AccessibleTextInput
@@ -117,7 +166,7 @@ export function GymSearchField({
           </PressableSurface>
         ) : null}
       </View>
-      {showSuggestions && !inline ? (
+      {shownGyms.length > 0 || shownPlaces.length > 0 ? (
         <View
           style={[
             styles.suggestions,
@@ -126,19 +175,62 @@ export function GymSearchField({
           accessibilityLabel={t('mobile.gyms.placesLabel')}
           testID="gym-search-places"
         >
-          {suggestions.map((place) => (
-            <PlaceRow key={place.id} place={place} onSelectPlace={handleSelectPlace} />
-          ))}
-          <Text variant="caption2" tone="secondary" style={styles.attribution}>
-            {t('mobile.gyms.placesAttribution')}
-          </Text>
+          {/* A tap on a row lands while the keyboard is up. */}
+          <ScrollView style={{ maxHeight }} keyboardShouldPersistTaps="handled" testID="gym-search-places-scroll">
+            {shownGyms.map((suggestion) => (
+              <GymSuggestionRow key={suggestion.gym.uuid} suggestion={suggestion} onSelectGym={handleSelectGym} />
+            ))}
+            {shownPlaces.map((place) => (
+              <PlaceRow key={place.id} place={place} onSelectPlace={handleSelectPlace} />
+            ))}
+            {shownPlaces.length > 0 ? (
+              <Text variant="caption2" tone="secondary" style={styles.attribution}>
+                {t('mobile.gyms.placesAttribution')}
+              </Text>
+            ) : null}
+          </ScrollView>
         </View>
       ) : null}
     </View>
   );
 }
 
-/** One town under the field. At most five, so a plain map, not a list. */
+/** One gym under the field, above the towns: its name, then where it is and how far. */
+const GymSuggestionRow = memo(function GymSuggestionRow({
+  suggestion,
+  onSelectGym,
+}: {
+  suggestion: GymSuggestion;
+  onSelectGym: (gym: GymFinderGym) => void;
+}) {
+  const { systemColors } = useTheme();
+  const { gym, detail } = suggestion;
+  const handlePress = useCallback(() => onSelectGym(gym), [onSelectGym, gym]);
+  return (
+    <PressableSurface
+      onPress={handlePress}
+      feedback="opacity"
+      accessibilityRole="button"
+      accessibilityLabel={detail ? `${gym.name}, ${detail}` : gym.name}
+      style={placeRowStyles.row}
+      testID={`gym-search-gym-${gym.uuid}`}
+    >
+      <Icon name="gym" size={16} color={systemColors.secondaryLabel} />
+      <View style={placeRowStyles.label}>
+        <Text variant="body" numberOfLines={1}>
+          {gym.name}
+        </Text>
+        {detail ? (
+          <Text variant="caption1" tone="secondary" numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
+      </View>
+    </PressableSurface>
+  );
+});
+
+/** One town under the field. At most three, so a plain map, not a list. */
 const PlaceRow = memo(function PlaceRow({
   place,
   onSelectPlace,
@@ -174,7 +266,7 @@ const placeRowStyles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: spacing[3],
   },
-  label: { flex: 1 },
+  label: { flex: 1, paddingVertical: spacing[1] },
 });
 
 const createStyles = (textStyles: TypographyScale) =>

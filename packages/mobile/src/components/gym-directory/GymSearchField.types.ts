@@ -1,4 +1,6 @@
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
+import type { GymFinderGym } from '@boardsesh/graphql/operations';
+import type { GymSuggestion } from './use-gym-name-suggestions';
 
 export type GymSearchFieldProps = {
   text: string;
@@ -10,7 +12,20 @@ export type GymSearchFieldProps = {
   onSubmit: () => void;
   /** A town picked from the suggestions under the field. */
   onSelectPlace: (place: PlaceSuggestion) => void;
+  /**
+   * Gyms whose name matches the text, listed above the towns (the gym map).
+   * Passing `onSelectGym` also turns on the Enter rule: Enter takes the first
+   * row shown, gym or town, and only falls back to `onSubmit` when none is.
+   */
+  gymSuggestions?: readonly GymSuggestion[];
+  onSelectGym?: (gym: GymFinderGym) => void;
   onClear: () => void;
+  /**
+   * How far below the top of the field's parent the floating suggestions may
+   * reach: the panel's bottom, which ends at the keyboard. The suggestions
+   * scroll within it. Unset, they take the height of their rows.
+   */
+  suggestionsBottom?: number;
   /** The field gained or lost focus (a screen can raise its list while typing). */
   onFocusChange?: (focused: boolean) => void;
   /**

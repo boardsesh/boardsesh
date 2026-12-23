@@ -14,6 +14,8 @@ import {
   useDiscardSprayWallVersion,
   usePublishSprayWallVersion,
   useResetSprayWall,
+  useUpdateSprayWallDetails,
+  useUpdateSprayWallVisibility,
 } from '../use-create-spray-wall';
 import { RESET_SPRAY_WALL, PUBLISH_SPRAY_WALL_VERSION } from '@boardsesh/graphql/operations/spray-walls';
 import { extractGraphqlMessage } from '../../graphql/extract-error-message';
@@ -83,6 +85,41 @@ describe('spray wizard board roster refresh', () => {
       ).rejects.toThrow('synthetic delete failure');
     });
     expect(clearPrivateCaches).not.toHaveBeenCalled();
+  });
+});
+
+describe('spray wall listing changes refresh the gym finder', () => {
+  it.each<{ name: string; useWrite: () => () => Promise<unknown> }>([
+    {
+      name: 'sharing the wall',
+      useWrite: () => {
+        const { mutateAsync } = useUpdateSprayWallVisibility();
+        return () => mutateAsync({ uuid: 'wall', isPublic: true, isUnlisted: false });
+      },
+    },
+    {
+      name: 'saving its details',
+      useWrite: () => {
+        const { mutateAsync } = useUpdateSprayWallDetails();
+        return () => mutateAsync({ uuid: 'wall', gymUuid: 'gym-1' } as never);
+      },
+    },
+    {
+      name: 'publishing it',
+      useWrite: () => {
+        const { mutateAsync } = usePublishSprayWallVersion();
+        return () => mutateAsync('17');
+      },
+    },
+  ])('$name marks the gym rows and name matches stale', async ({ useWrite }) => {
+    const client = new QueryClient();
+    client.setQueryData(['gymFinderGyms', { limit: 50 }], { gyms: [] });
+    client.setQueryData(['gymFinderNameMatches', 'boulder'], { gyms: [] });
+    request.mockResolvedValue({ updateSprayWall: { uuid: 'wall' }, publishSprayWallVersion: { id: '17' } });
+    const hook = renderHook(useWrite, { wrapper: queryWrapper(client) });
+    await act(() => hook.result.current());
+    expect(client.getQueryState(['gymFinderGyms', { limit: 50 }])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['gymFinderNameMatches', 'boulder'])?.isInvalidated).toBe(true);
   });
 });
 

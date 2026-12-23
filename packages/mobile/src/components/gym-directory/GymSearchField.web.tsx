@@ -6,15 +6,24 @@ import { usePlaceSuggestions } from '../../lib/use-place-suggestions';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
 import type { GymSearchFieldProps } from './GymSearchField.types';
+import { GYM_SUGGESTION_LIMIT, PLACE_SUGGESTION_LIMIT, type GymSuggestion } from './use-gym-name-suggestions';
 
 /** No towns to hand over: one array, so `onSuggestionsChange` only fires on a change. */
 const NO_PLACES: readonly PlaceSuggestion[] = [];
+const NO_GYMS: readonly GymSuggestion[] = [];
+
+/** One row of the listbox: a matching gym (listed first) or a town. */
+type SearchOption =
+  | { kind: 'gym'; id: string; label: string; suggestion: GymSuggestion }
+  | { kind: 'place'; id: string; label: string; place: PlaceSuggestion };
 
 /**
  * Browser city search uses our gazetteer, independently of GPS permission.
  * `suggestionsPlacement="inline"` draws no listbox: the towns go to
  * `onSuggestionsChange` for the screen to list as rows, and stay open when
  * focus leaves the field (a click on one of those rows blurs it first).
+ * The gym map also passes `gymSuggestions`, listed above the towns; then
+ * Enter takes the first row shown.
  */
 export function GymSearchField({
   text,
@@ -23,6 +32,8 @@ export function GymSearchField({
   onChangeText,
   onSubmit,
   onSelectPlace,
+  gymSuggestions = NO_GYMS,
+  onSelectGym,
   onClear,
   suggestionsPlacement = 'overlay',
   onSuggestionsChange,
@@ -37,9 +48,28 @@ export function GymSearchField({
   const { canSearch, lookup: currentLookup, suggestions } = usePlaceSuggestions(text, hasSelectedPlace);
   const inline = suggestionsPlacement === 'inline';
   const showSuggestions = isOpen && suggestions.length > 0;
+  const options: SearchOption[] = inline
+    ? []
+    : [
+        ...(onSelectGym ? gymSuggestions.slice(0, GYM_SUGGESTION_LIMIT) : NO_GYMS).map((suggestion): SearchOption => {
+          const { gym, detail } = suggestion;
+          return {
+            kind: 'gym',
+            id: `gym-${gym.uuid}`,
+            label: detail ? `${gym.name} · ${detail}` : gym.name,
+            suggestion,
+          };
+        }),
+        ...suggestions.slice(0, PLACE_SUGGESTION_LIMIT).map((place): SearchOption => ({
+          kind: 'place',
+          id: String(place.id),
+          label: placeSuggestionLabel(place),
+          place,
+        })),
+      ];
   // Inline towns are the screen's rows: no listbox here to move through.
-  const showListbox = showSuggestions && !inline;
-  const activePlace = showListbox ? suggestions[activeIndex] : undefined;
+  const showListbox = isOpen && options.length > 0;
+  const activeOption = showListbox ? options[activeIndex] : undefined;
   const inlineSuggestions = inline && showSuggestions ? suggestions : NO_PLACES;
   useEffect(() => {
     if (inline) {
@@ -48,10 +78,14 @@ export function GymSearchField({
   }, [inline, inlineSuggestions, onSuggestionsChange]);
   const fieldLabel = placeholder ?? t('mobile.gyms.searchPlaceholder');
 
-  const selectPlace = (place: PlaceSuggestion) => {
+  const chooseOption = (option: SearchOption) => {
     setIsOpen(false);
     setActiveIndex(-1);
-    onSelectPlace(place);
+    if (option.kind === 'gym') {
+      onSelectGym?.(option.suggestion.gym);
+    } else {
+      onSelectPlace(option.place);
+    }
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -59,13 +93,11 @@ export function GymSearchField({
       event.preventDefault();
       setIsOpen(false);
       setActiveIndex(-1);
-    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length > 0 && !inline) {
+    } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && options.length > 0) {
       event.preventDefault();
       setIsOpen(true);
       setActiveIndex((previous) =>
-        event.key === 'ArrowDown'
-          ? (previous + 1) % suggestions.length
-          : (previous <= 0 ? suggestions.length : previous) - 1,
+        event.key === 'ArrowDown' ? (previous + 1) % options.length : (previous <= 0 ? options.length : previous) - 1,
       );
     }
   };
@@ -104,8 +136,10 @@ export function GymSearchField({
       role="search"
       onSubmit={(event) => {
         event.preventDefault();
-        if (activePlace) {
-          selectPlace(activePlace);
+        // The Enter rule (gym map only): with nothing highlighted, the first row shown.
+        const chosen = activeOption ?? (onSelectGym && showListbox ? options[0] : undefined);
+        if (chosen) {
+          chooseOption(chosen);
         } else {
           setIsOpen(false);
           onSubmit();
@@ -129,7 +163,7 @@ export function GymSearchField({
           aria-autocomplete={inline ? undefined : 'list'}
           aria-expanded={inline ? undefined : showListbox}
           aria-controls={showListbox ? listId : undefined}
-          aria-activedescendant={activePlace ? `${listId}-${activePlace.id}` : undefined}
+          aria-activedescendant={activeOption ? `${listId}-${activeOption.id}` : undefined}
           aria-describedby={statusId}
           autoComplete="off"
           enterKeyHint="search"
@@ -181,17 +215,17 @@ export function GymSearchField({
             overflowY: 'auto',
           }}
         >
-          {suggestions.map((place, index) => (
-            <li key={place.id} role="presentation">
+          {options.map((option, index) => (
+            <li key={option.id} role="presentation">
               <button
-                id={`${listId}-${place.id}`}
+                id={`${listId}-${option.id}`}
                 type="button"
                 role="option"
                 aria-selected={activeIndex === index}
                 tabIndex={-1}
                 onMouseDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setActiveIndex(index)}
-                onClick={() => selectPlace(place)}
+                onClick={() => chooseOption(option)}
                 style={{
                   ...buttonStyle,
                   width: '100%',
@@ -199,7 +233,7 @@ export function GymSearchField({
                   borderColor: activeIndex === index ? accent : separator,
                 }}
               >
-                {placeSuggestionLabel(place)}
+                {option.label}
               </button>
             </li>
           ))}

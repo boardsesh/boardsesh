@@ -50,6 +50,7 @@ import {
 import { getDatabaseHandle } from '../../../db';
 import { offlineAwareRequest } from '../offline-request';
 import { searchClimbsCountQueryKey } from './search-climbs-count-query';
+import { invalidateBoardListReads, invalidateGymFinderQueries } from './directory-invalidation';
 import { invalidateGymListingQueries } from './gym-listing-invalidation';
 import { useOfflineDownloadsEnabled } from '../../../providers/feature-flags-provider';
 import { favoritesStore } from '@boardsesh/climb-actions';
@@ -644,10 +645,12 @@ export function useCreateBoard() {
       return response.createBoard;
     },
     onSuccess: () => {
-      // A freshly created board should appear in the user's board list, and in
-      // its gym's wall list the next time someone looks for it there.
+      // A freshly created board should appear in the user's board list, in its
+      // gym's row in the gym finder, and in its gym's wall list the next time
+      // someone looks for it there.
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['existingWallCandidates'] });
+      invalidateGymFinderQueries(queryClient);
     },
   });
 }
@@ -669,13 +672,7 @@ export function useUpdateBoard() {
       const response = await getHttpClient().request<UpdateBoardMutationResponse>(UPDATE_BOARD, { input });
       return response.updateBoard;
     },
-    onSuccess: (updated) => {
-      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['board', updated.uuid] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['searchBoards'] });
-      void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
-    },
+    onSuccess: (updated) => invalidateBoardListReads(queryClient, updated.uuid),
   });
 }
 
@@ -703,11 +700,7 @@ export function useUpdateSprayWall() {
       return response.updateSprayWall;
     },
     onSuccess: (updated) => {
-      void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['board', updated.uuid] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['searchBoards'] });
-      void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
+      invalidateBoardListReads(queryClient, updated.uuid);
       void queryClient.invalidateQueries({ queryKey: ['sprayWallByLayout', updated.layoutId] });
       // The registered wall carries the slug and visibility Share reads
       // (`RegisteredSprayWall.share`), filled from the render payload. Without
@@ -720,11 +713,9 @@ export function useUpdateSprayWall() {
 
 /**
  * Edit a gym the viewer can edit (owner, gym admin, or community admin/leader
- * for one of its board types — the server enforces the access check). Invalidate
- * the single-gym cache plus the nearby-gym search results so the wall finder's
- * list/pins reflect the rename or visibility change without a manual reload.
- * Also refresh the board lists, whose rows render the gym's name (`gymName`), and
- * the My gyms list, whose rows render the gym's name/address.
+ * for one of its board types — the server enforces the access check). Refresh the
+ * gym, every gym list (finder rows, pins and suggestions), the board lists (rows
+ * show `gymName`) and My gyms (rows show the gym's name and address).
  */
 export function useUpdateGym() {
   const queryClient = useQueryClient();
@@ -734,6 +725,7 @@ export function useUpdateGym() {
       return response.updateGym;
     },
     onSuccess: (updated) => {
+      invalidateGymFinderQueries(queryClient);
       void invalidateGymListingQueries(queryClient, updated.uuid);
     },
   });
@@ -770,7 +762,7 @@ export function useDeleteGym() {
       queryClient.removeQueries({ queryKey: ['gym', gymUuid] });
       queryClient.removeQueries({ queryKey: ['gymDeleteState', gymUuid] });
       void queryClient.invalidateQueries({ queryKey: ['gymBySlug'] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      invalidateGymFinderQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
@@ -795,7 +787,7 @@ export function useLinkBoardToGym() {
       void queryClient.invalidateQueries({ queryKey: ['board', variables.boardUuid] });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      invalidateGymFinderQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
     },
   });
@@ -824,7 +816,7 @@ export function useDetachBoardFromGym() {
       void queryClient.invalidateQueries({ queryKey: ['board', variables.boardUuid] });
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      invalidateGymFinderQueries(queryClient);
       void queryClient.invalidateQueries({ queryKey: ['gym', variables.gymUuid] });
       void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
     },
@@ -916,7 +908,7 @@ export function useRequestGymClaim() {
       // 5-minute copy was read without.
       void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: ['myGyms'] });
-      void queryClient.invalidateQueries({ queryKey: ['nearbyGyms'] });
+      invalidateGymFinderQueries(queryClient);
     },
   });
 }
@@ -936,6 +928,7 @@ export function useDeleteBoard() {
     onSuccess: (_deleted, boardUuid) => {
       void queryClient.invalidateQueries({ queryKey: ['myBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['board', boardUuid] });
+      invalidateGymFinderQueries(queryClient);
     },
   });
 }

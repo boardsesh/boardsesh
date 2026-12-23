@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useActiveBoard, useSetActiveBoard } from '../graphql/use-active-board';
 import { GYM_BOARDS_QUERY_KEY } from '../graphql/query-keys';
+import { invalidateGymFinderQueries } from '../graphql/hooks/directory-invalidation';
 
 /**
  * The board to store as active. On a board that tilts, the angle the climber
@@ -49,6 +50,8 @@ export function useApplyChangedBoard(): (board: UserBoard) => Promise<void> {
       void queryClient.invalidateQueries({ queryKey: ['nearbyBoards'] });
       void queryClient.invalidateQueries({ queryKey: ['searchBoards'] });
       void queryClient.invalidateQueries({ queryKey: GYM_BOARDS_QUERY_KEY });
+      // The gym finder filters gyms by their boards' layouts and sizes.
+      invalidateGymFinderQueries(queryClient);
       const active = activeBoardRef.current;
       if (active?.uuid === board.uuid) {
         await setActiveBoard(boardKeepingLocalAngle(board, active));

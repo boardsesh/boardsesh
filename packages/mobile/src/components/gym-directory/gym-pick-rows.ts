@@ -10,6 +10,7 @@
 
 import type { Gym, PlaceSuggestion } from '@boardsesh/shared-schema';
 import { placeSuggestionLabel } from '@boardsesh/gym-filters';
+import { haversineMeters } from '@boardsesh/gym-finder';
 import type { Coords } from '../../lib/use-device-location';
 import type { LookupState } from '../../lib/boards/find-wall-state';
 import { formatDistance } from '../board-discovery/use-board-item-copy';
@@ -83,20 +84,9 @@ type BuildGymPickRowsArgs = {
   locationPrompt?: boolean;
 };
 
-const EARTH_RADIUS_METERS = 6_371_000;
-
-function toRadians(degrees: number): number {
-  return (degrees * Math.PI) / 180;
-}
-
-/** Great-circle distance in metres (haversine). */
+/** Great-circle distance in metres: the shared `haversineMeters`, in this app's `Coords` shape. */
 export function distanceBetweenMeters(from: Coords, to: Coords): number {
-  const latitudeDelta = toRadians(to.latitude - from.latitude);
-  const longitudeDelta = toRadians(to.longitude - from.longitude);
-  const halfChord =
-    Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(toRadians(from.latitude)) * Math.cos(toRadians(to.latitude)) * Math.sin(longitudeDelta / 2) ** 2;
-  return 2 * EARTH_RADIUS_METERS * Math.asin(Math.min(1, Math.sqrt(halfChord)));
+  return haversineMeters({ lat: from.latitude, lng: from.longitude }, { lat: to.latitude, lng: to.longitude });
 }
 
 /**

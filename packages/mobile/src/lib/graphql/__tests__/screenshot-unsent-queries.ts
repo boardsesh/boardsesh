@@ -185,6 +185,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'SearchBoards',
   'SearchClimbsCount',
   'SearchGyms',
+  // The gym map's list and name suggestions; no capture flow opens the gym map.
+  'SearchGymsFinder',
   // Town suggestions under a gym search field (/gyms, the add-a-board gym step): only sent
   // once 3+ characters are typed there, and no capture flow types into a gym search.
   'SearchPlaces',

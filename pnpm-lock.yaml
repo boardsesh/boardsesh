@@ -914,6 +914,9 @@ importers:
       '@boardsesh/gym-filters':
         specifier: workspace:*
         version: link:../shared/gym-filters
+      '@boardsesh/gym-finder':
+        specifier: workspace:*
+        version: link:../shared/gym-finder
       '@boardsesh/i18n':
         specifier: workspace:*
         version: link:../shared/i18n

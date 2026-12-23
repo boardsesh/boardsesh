@@ -140,12 +140,14 @@ describe('private spray report query', () => {
     client.setQueryData([...SPRAY_REPORTS_QUERY_KEY, 1], [report, { ...report, id: '2', wallUuid: 'wall-b' }]);
     client.setQueryData(['nearbyBoards'], []);
     client.setQueryData(['searchBoards'], []);
+    client.setQueryData(['gymFinderGyms', { limit: 50 }], { gyms: [] });
     request.mockResolvedValue({ setSprayWallHidden: { uuid: 'wall-a', layoutId: 7, hidden, hiddenAt: null } });
     const { result, unmount } = renderHook(useReviewSprayWall, { wrapper });
     await act(() => result.current.mutateAsync({ input: { uuid: 'wall-a', hidden } }));
     expect(client.getQueryData([...SPRAY_REPORTS_QUERY_KEY, 1])).toEqual([{ ...report, id: '2', wallUuid: 'wall-b' }]);
     expect(client.getQueryState(['nearbyBoards'])?.isInvalidated).toBe(true);
     expect(client.getQueryState(['searchBoards'])?.isInvalidated).toBe(true);
+    expect(client.getQueryState(['gymFinderGyms', { limit: 50 }])?.isInvalidated).toBe(true);
     unmount();
     client.clear();
   });
