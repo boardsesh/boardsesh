@@ -52,12 +52,15 @@ function wrapRouter(navigation: ImperativeRouter): ImperativeRouter {
   if (existing) {
     return existing;
   }
-  const wrapped: ImperativeRouter = {
-    ...navigation,
+  // Inherit, never copy. Expo Router exports `router` full of functions that throw
+  // and swaps in the real ones after the first render, long after this module ran.
+  // A copy would keep the throwing `back`, `dismiss` and `canGoBack` for good.
+  const scoped: Pick<ImperativeRouter, 'push' | 'navigate' | 'replace'> = {
     push: (href, ...options) => navigation.push(resolveScopedDestination(href), ...options),
     navigate: (href, ...options) => navigation.navigate(resolveScopedDestination(href), ...options),
     replace: (href, ...options) => navigation.replace(resolveScopedDestination(href), ...options),
   };
+  const wrapped = Object.assign(Object.create(navigation) as ImperativeRouter, scoped);
   wrappers.set(navigation, wrapped);
   return wrapped;
 }
