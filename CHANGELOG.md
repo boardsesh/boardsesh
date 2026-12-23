@@ -12,6 +12,7 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Fixed a memory build-up on Android when you leave a long playlist before it finishes loading ([#9049](https://github.com/boardsesh/boardsesh/pull/9049))
 - A new gym logo shows in the gym finder straight away ([#9044](https://github.com/boardsesh/boardsesh/pull/9044))
   Unpinned board types on the gym map stay unpinned after a restart
 - If you listed your home board, other climbers now only see roughly where it is ([#9001](https://github.com/boardsesh/boardsesh/pull/9001))

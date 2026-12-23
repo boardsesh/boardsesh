@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-23T12:58:08.893Z",
+  "generatedAt": "2026-12-23T21:13:40.322Z",
   "entries": [
+    {
+      "prNumber": 9049,
+      "category": "fixed",
+      "title": "Fixed a memory build-up on Android when you leave a long playlist before it finishes loading",
+      "mergedAt": "2026-12-23T21:10:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9049"
+    },
     {
       "prNumber": 9044,
       "category": "fixed",
