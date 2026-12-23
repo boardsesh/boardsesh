@@ -18,7 +18,9 @@
 // or failure; a later refetch never hides a drawn row again. A failed or
 // offline read draws the caption this phone kept, public when none was. A
 // public account's shelf says "Shown on your profile" when the standing says
-// other climbers' profiles show your rung (`shownOnProfile`).
+// other climbers' profiles show your rung (`shownOnProfile`). The placeholder
+// takes that from the standing held back for your settings, else from the last
+// answer this phone kept, so that caption never arrives a line late either.
 
 import { memo, useCallback, useEffect, useState } from 'react';
 import { selectEffectiveOffline, useConnectivityField } from '../../../lib/connectivity/use-connectivity';
@@ -26,8 +28,10 @@ import { usePrivacySettings } from '../../../lib/graphql/hooks/use-privacy';
 import {
   readPointsShelfHadStanding,
   readPointsShelfWasPrivate,
+  readPointsShelfWasShownOnProfile,
   rememberPointsShelfHadStanding,
   rememberPointsShelfWasPrivate,
+  rememberPointsShelfWasShownOnProfile,
 } from '../../../lib/profile-summary/points-shelf-memory';
 import { trackProfileSectionTapped } from '../../../lib/profile-summary/profile-summary-analytics';
 import { useScopedRouter } from '../../../lib/routing/scoped-navigation';
@@ -61,6 +65,15 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({ userId }: P
       rememberPointsShelfHadStanding(answeredWithStanding);
     }
   }, [answeredWithStanding]);
+  // Read once on mount: it captions a public account's placeholder.
+  const [wasShownOnProfile] = useState(readPointsShelfWasShownOnProfile);
+  // Undefined until a standing with points answers.
+  const answeredShownOnProfile = standing?.shownOnProfile;
+  useEffect(() => {
+    if (answeredShownOnProfile !== undefined) {
+      rememberPointsShelfWasShownOnProfile(answeredShownOnProfile);
+    }
+  }, [answeredShownOnProfile]);
   const privacy = usePrivacySettings({ userId });
   // Read once on mount: it captions the shelf until your settings answer.
   const [wasPrivate] = useState(readPointsShelfWasPrivate);
@@ -98,6 +111,7 @@ export const ProfilePointsShelf = memo(function ProfilePointsShelf({ userId }: P
       standing={heldForPrivacy ? undefined : standing}
       loading={loading}
       isPrivate={isPrivate}
+      placeholderShownOnProfile={answeredShownOnProfile ?? wasShownOnProfile}
       onOpen={openPoints}
     />
   );

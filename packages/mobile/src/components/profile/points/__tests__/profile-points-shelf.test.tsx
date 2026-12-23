@@ -1,13 +1,11 @@
 // @vitest-environment jsdom
-// The Profile's Points shelf (#8409): one rung row drawn from the Your points
-// fixtures under the "Points" title and a caption saying who sees it (none on a
-// public account until visitors can see the rung), drawn together with the row
-// once your privacy settings first answer (captioned from the kept answer until
-// then, and never held back again by a refetch), a placeholder before the first
-// answer only for a climber whose last answer had points and only on the first
-// online attempt, nothing when the flag is off or the read failed, and every way
-// in opening Your points.
-import { FIRST_RUNG_AT } from '@boardsesh/contribution-points';
+// The Profile's Points shelf (#8409), connected: the caption saying who sees it
+// drawn together with the row once your privacy settings first answer
+// (captioned from the kept answers until then, and never held back again by a
+// refetch), a placeholder before the first answer only for a climber whose last
+// answer had points and only on the first online attempt, nothing when the flag
+// is off or the read failed, and every way in opening Your points. The shelf as
+// drawn is in profile-points-shelf-view.test.tsx.
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
 import enContributions from '@boardsesh/i18n/locales/en-US/contributions.json';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -36,6 +34,8 @@ const state = vi.hoisted(() => ({
   remembered: [] as boolean[],
   wasPrivate: false,
   rememberedPrivate: [] as boolean[],
+  wasShownOnProfile: false,
+  rememberedShownOnProfile: [] as boolean[],
 }));
 // The mocked reads re-render their component when the test changes `state`, as a query answering would.
 const subscribers = vi.hoisted(() => new Set<() => void>());
@@ -151,6 +151,8 @@ vi.mock('../../../../lib/profile-summary/points-shelf-memory', () => ({
   rememberPointsShelfHadStanding: (hadStanding: boolean) => state.remembered.push(hadStanding),
   readPointsShelfWasPrivate: () => state.wasPrivate,
   rememberPointsShelfWasPrivate: (wasPrivate: boolean) => state.rememberedPrivate.push(wasPrivate),
+  readPointsShelfWasShownOnProfile: () => state.wasShownOnProfile,
+  rememberPointsShelfWasShownOnProfile: (shown: boolean) => state.rememberedShownOnProfile.push(shown),
 }));
 vi.mock('../../../../lib/routing/scoped-navigation', () => ({
   useScopedRouter: () => ({ push: (href: unknown) => state.pushed.push(href) }),
@@ -159,15 +161,8 @@ vi.mock('../../../../lib/analytics', () => ({
   track: (name: string, properties?: Record<string, unknown>) => state.tracked.push([name, properties]),
 }));
 
-import {
-  STORY_EMPTY_STANDING,
-  STORY_NEW_CLIMBER_STANDING,
-  STORY_STANDING,
-} from '../../../../dev/fixtures/contributions';
-import { materialTextStyles, textStyles } from '../../../../theme/typography';
-import { pointsRungRowHeight } from '../PointsShelfCompact';
+import { STORY_STANDING } from '../../../../dev/fixtures/contributions';
 import { ProfilePointsShelf } from '../ProfilePointsShelf';
-import { ProfilePointsShelfView } from '../ProfilePointsShelfView';
 
 beforeAll(async () => {
   const instance = i18next.createInstance();
@@ -198,82 +193,8 @@ afterEach(() => {
   state.remembered = [];
   state.wasPrivate = false;
   state.rememberedPrivate = [];
-});
-
-function renderView(standing = STORY_STANDING, { isPrivate }: { isPrivate?: boolean } = {}) {
-  const onOpen = vi.fn();
-  render(createElement(ProfilePointsShelfView, { standing, isPrivate, onOpen }));
-  return onOpen;
-}
-
-describe('ProfilePointsShelfView', () => {
-  it('"Points", then one row with the rung, the points to the next one and the track, opening Your points', () => {
-    const onOpen = renderView();
-    expect(screen.getByRole('heading').textContent).toBe('Points');
-    const row = screen.getByTestId('profile-points-rung-row');
-    expect(row.textContent).toContain('Rung 4');
-    expect(row.textContent).toContain('260 points · 240 to Rung 5');
-    expect(row.getAttribute('aria-label')).toBe('Rung 4, 260 points, 240 to Rung 5. Opens your points.');
-    expect(row.querySelector('[data-icon="chevron.right"]')).not.toBeNull();
-    expect(screen.getByTestId('track').getAttribute('data-fraction')).toBe(String(10 / 250));
-    fireEvent.click(row);
-    fireEvent.click(screen.getByTestId('see-all'));
-    expect(onOpen).toHaveBeenCalledTimes(2);
-  });
-
-  it('says only you see it on a private account', () => {
-    renderView(STORY_STANDING, { isPrivate: true });
-    expect(screen.getByRole('heading').textContent).toBe('Points');
-    expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
-  });
-
-  // A public account is told its rung is shown only when the server says visitors see it.
-  it('captions a public account only when the standing says it is shown on the profile', () => {
-    renderView({ ...STORY_STANDING, shownOnProfile: false });
-    expect(screen.queryByTestId('shelf-caption')).toBeNull();
-    cleanup();
-    renderView(STORY_STANDING);
-    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
-    cleanup();
-    renderView(STORY_STANDING, { isPrivate: true });
-    expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
-  });
-
-  it('says what earns points to a climber with none yet, over an empty track', () => {
-    renderView(STORY_EMPTY_STANDING);
-    const row = screen.getByTestId('profile-points-rung-row');
-    expect(row.textContent).toContain(`First rung at ${FIRST_RUNG_AT} points`);
-    expect(row.textContent).toContain('Sends, ratings and beta videos earn points');
-    expect(screen.getByTestId('track').getAttribute('data-fraction')).toBe('0');
-  });
-
-  it('counts what is left to the first rung below it', () => {
-    renderView(STORY_NEW_CLIMBER_STANDING);
-    const row = screen.getByTestId('profile-points-rung-row');
-    expect(row.textContent).toContain(`First rung at ${FIRST_RUNG_AT} points`);
-    expect(row.textContent).toContain(`12 points · ${FIRST_RUNG_AT - 12} to go`);
-  });
-
-  it('draws nothing without a standing: no answer yet, flag off or a failed read', () => {
-    const { rerender } = render(createElement(ProfilePointsShelfView, { standing: undefined, onOpen: vi.fn() }));
-    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
-    rerender(createElement(ProfilePointsShelfView, { standing: null, onOpen: vi.fn() }));
-    expect(screen.queryByTestId('profile-points-shelf')).toBeNull();
-  });
-
-  it('holds its place under the title with a still, busy placeholder while loading', () => {
-    render(createElement(ProfilePointsShelfView, { standing: undefined, loading: true, onOpen: vi.fn() }));
-    expect(screen.getByRole('heading').textContent).toBe('Points');
-    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
-    expect(screen.queryByTestId('profile-points-rung-row')).toBeNull();
-  });
-
-  // The placeholder takes this height, so the answer moves nothing at any text size.
-  it('sizes the placeholder like the row: 88 at Large, taller at xLarge and with Material lines', () => {
-    expect(pointsRungRowHeight(textStyles, 1, 'ios')).toBe(88);
-    expect(pointsRungRowHeight(textStyles, 1.118, 'ios')).toBe(94);
-    expect(pointsRungRowHeight(materialTextStyles, 1, 'android')).toBe(90);
-  });
+  state.wasShownOnProfile = false;
+  state.rememberedShownOnProfile = [];
 });
 
 describe('ProfilePointsShelf', () => {
@@ -322,6 +243,30 @@ describe('ProfilePointsShelf', () => {
     });
     expect(screen.queryByTestId('profile-points-placeholder')).toBeNull();
     expect(screen.getByTestId('shelf-caption').textContent).toBe('Only you see this');
+  });
+
+  // A public account's caption rides on the standing, so the placeholder takes the kept one and nothing below moves.
+  it('captions a public placeholder from the kept answer, then from the standing held for your settings', () => {
+    state.hadStanding = true;
+    state.wasShownOnProfile = true;
+    state.fetchStatus = 'fetching';
+    state.privacyFetching = true;
+    render(createElement(ProfilePointsShelf, { userId: 'climber-1' }));
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    expect(screen.getByTestId('shelf-caption').textContent).toBe('Shown on your profile');
+    answer(() => {
+      state.fetchStatus = 'idle';
+      state.standing = { ...STORY_STANDING, shownOnProfile: false };
+    });
+    expect(screen.getByTestId('profile-points-placeholder')).toBeTruthy();
+    expect(screen.queryByTestId('shelf-caption')).toBeNull();
+    expect(state.rememberedShownOnProfile).toEqual([false]);
+    answer(() => {
+      state.privacyFetching = false;
+      state.isPrivate = false;
+    });
+    expect(screen.getByTestId('profile-points-rung-row').textContent).toContain('Rung 4');
+    expect(screen.queryByTestId('shelf-caption')).toBeNull();
   });
 
   // The profile query answers late on a cold launch, so the shelf starts its settings read by its own id.

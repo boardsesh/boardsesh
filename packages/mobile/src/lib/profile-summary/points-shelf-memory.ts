@@ -1,6 +1,6 @@
 import { createMMKV } from 'react-native-mmkv';
 
-// Two yes-or-no answers the Profile's Points shelf (#8409) keeps between
+// Three yes-or-no answers the Profile's Points shelf (#8409) keeps between
 // launches on this phone. Whether the last standing it read had points: a cold
 // open then holds the shelf's place with a still placeholder while the first
 // read runs, so the late answer does not push Benchmarks and the shelves below
@@ -9,15 +9,19 @@ import { createMMKV } from 'react-native-mmkv';
 // was private when it last read your settings, so the placeholder carries the
 // "Only you see this" caption before the settings answer and the caption does
 // not arrive a line late. Privacy settings are not kept across a cold start.
+// And whether the last standing said other climbers' profiles show your rung
+// (`shownOnProfile`), so a public account's placeholder carries "Shown on your
+// profile" before the standing answers, for the same reason.
 // Never the points: the standing itself stays network only
 // (docs/data/offline-reads.md, Bucket 3). Per account, like the flag: every
-// account boundary forgets both (`clearAccountScopedCaches`).
+// account boundary forgets all three (`clearAccountScopedCaches`).
 
 type MemoryStorage = Pick<ReturnType<typeof createMMKV>, 'getBoolean' | 'set' | 'remove'>;
 
 const STORAGE_ID = 'boardsesh-points-shelf-memory-v1';
 const HAD_STANDING_KEY = 'hadStanding';
 const WAS_PRIVATE_KEY = 'wasPrivate';
+const WAS_SHOWN_ON_PROFILE_KEY = 'wasShownOnProfile';
 
 let storage: MemoryStorage | null | undefined;
 
@@ -67,12 +71,22 @@ export function rememberPointsShelfWasPrivate(wasPrivate: boolean): void {
   keep(WAS_PRIVATE_KEY, wasPrivate);
 }
 
-/** Forget both kept answers. Called at every account boundary. */
+/** True when the last standing read on this phone said other climbers' profiles show your rung; false when none was kept. */
+export function readPointsShelfWasShownOnProfile(): boolean {
+  return readKept(WAS_SHOWN_ON_PROFILE_KEY);
+}
+
+export function rememberPointsShelfWasShownOnProfile(wasShownOnProfile: boolean): void {
+  keep(WAS_SHOWN_ON_PROFILE_KEY, wasShownOnProfile);
+}
+
+/** Forget every kept answer. Called at every account boundary. */
 export function clearPointsShelfMemory(): void {
   try {
     const memory = getStorage();
     memory?.remove(HAD_STANDING_KEY);
     memory?.remove(WAS_PRIVATE_KEY);
+    memory?.remove(WAS_SHOWN_ON_PROFILE_KEY);
   } catch {
     // Nothing to forget.
   }

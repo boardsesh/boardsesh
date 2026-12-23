@@ -1,6 +1,7 @@
 // What the Points shelf keeps between launches (#8409): only whether the last
-// standing had points and whether the account was private, each false when
-// nothing was kept or storage is missing, and both forgotten at an account
+// standing had points, whether the account was private and whether the last
+// standing said your rung is shown on other climbers' profiles, each false when
+// nothing was kept or storage is missing, and all forgotten at an account
 // boundary.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,8 +15,10 @@ import {
   clearPointsShelfMemory,
   readPointsShelfHadStanding,
   readPointsShelfWasPrivate,
+  readPointsShelfWasShownOnProfile,
   rememberPointsShelfHadStanding,
   rememberPointsShelfWasPrivate,
+  rememberPointsShelfWasShownOnProfile,
   resetPointsShelfMemoryForTests,
 } from '../points-shelf-memory';
 
@@ -54,21 +57,36 @@ describe('points shelf memory', () => {
     expect(readPointsShelfWasPrivate()).toBe(false);
   });
 
-  it('forgets both kept answers at an account boundary', () => {
+  it('keeps whether your rung was shown on other profiles apart from the other two', () => {
+    resetPointsShelfMemoryForTests(createFakeStorage());
+    expect(readPointsShelfWasShownOnProfile()).toBe(false);
+    rememberPointsShelfWasShownOnProfile(true);
+    expect(readPointsShelfWasShownOnProfile()).toBe(true);
+    expect(readPointsShelfHadStanding()).toBe(false);
+    expect(readPointsShelfWasPrivate()).toBe(false);
+    rememberPointsShelfWasShownOnProfile(false);
+    expect(readPointsShelfWasShownOnProfile()).toBe(false);
+  });
+
+  it('forgets every kept answer at an account boundary', () => {
     resetPointsShelfMemoryForTests(createFakeStorage());
     rememberPointsShelfHadStanding(true);
     rememberPointsShelfWasPrivate(true);
+    rememberPointsShelfWasShownOnProfile(true);
     clearPointsShelfMemory();
     expect(readPointsShelfHadStanding()).toBe(false);
     expect(readPointsShelfWasPrivate()).toBe(false);
+    expect(readPointsShelfWasShownOnProfile()).toBe(false);
   });
 
   it('reads false and keeps nothing without native storage', () => {
     resetPointsShelfMemoryForTests(undefined);
     rememberPointsShelfHadStanding(true);
     rememberPointsShelfWasPrivate(true);
+    rememberPointsShelfWasShownOnProfile(true);
     clearPointsShelfMemory();
     expect(readPointsShelfHadStanding()).toBe(false);
     expect(readPointsShelfWasPrivate()).toBe(false);
+    expect(readPointsShelfWasShownOnProfile()).toBe(false);
   });
 });
