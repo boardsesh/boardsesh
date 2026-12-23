@@ -146,8 +146,8 @@ export interface PublicStandingAnswers {
 }
 
 /**
- * Start the flag answers for one batch of public standings, so no answer waits
- * behind another or behind the batch's queries. The whole-service answers come
+ * Start the flag answers for one batch of public standings, so no person
+ * answer waits behind another or behind the batch's queries. The whole-service answers come
  * first: while either is off PostHog is asked about no person. Then, in
  * parallel, the viewer's answer and, for a batch of up to
  * `OWNER_ANSWERS_AWAITED_UP_TO` owners, every owner's answer (at most 1.5 s,

@@ -15,7 +15,7 @@
  * - A profile waits for a cold owner answer; a list of more than 5 owners
  *   reads the cache, where a cold one reads as off.
  * - A profile asks its owner's answer alongside the viewer's, and nobody's
- *   person answer while the service is off.
+ *   person answer and no query while the service is off.
  * - A list of owners is read with the same number of queries as one owner,
  *   and once the answers are cached asks PostHog nothing.
  * - A failed read or a rate limit answers null instead of failing the profile.
@@ -286,10 +286,16 @@ describe('PublicUserProfile.contributionStanding', () => {
     expect(ownerAskedWhileViewerPending).toBe(true);
   });
 
-  it('asks PostHog about no person while the service is off', async () => {
+  it('asks PostHog about no person and runs no query while the service is off', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
     flagsOnFor.delete(PUBLIC);
-    expect(await readField(OWNER, VIEWER)).toBeNull();
+    const selects = vi.spyOn(db, 'select');
+    try {
+      expect(await readField(OWNER, VIEWER)).toBeNull();
+      expect(selects).not.toHaveBeenCalled();
+    } finally {
+      selects.mockRestore();
+    }
     const askedIds = vi
       .mocked(fetch)
       .mock.calls.map(([, init]) => (JSON.parse(String(init?.body)) as { distinct_id: string }).distinct_id);

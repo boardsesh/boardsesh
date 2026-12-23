@@ -36,13 +36,17 @@ import { countedReferralSignupsByUser } from './referral-floor';
  *
  * Batched: every profile of a list resolving in the same pass for the same
  * request is read with one totals query and one referral count query
- * (`batchedLookup`). The viewer's flag and, for a batch of up to 5 owners (a
- * profile), the owners' flags are asked while the queries run, so the rung is
- * there on first open; a longer list reads its owners' answers from the cache,
- * so it never waits on PostHog per owner. Your own profile read through this
- * type follows the same rules.
+ * (`batchedLookup`). The caller has already checked the whole-service answers
+ * (`readPublicStandingsForRequest`), so while either is off neither query runs.
+ * Then the viewer's flag and, for a batch of up to 5 owners (a profile), the
+ * owners' flags are asked while both queries run, so the rung is there on
+ * first open; a longer list reads its owners' answers from the cache, so it
+ * never waits on PostHog per owner. On cold caches the worst case is the
+ * service answers (up to 1.5 s), then the longer of the person answers (up to
+ * 1.5 s) and the two queries. Your own profile read through this type follows
+ * the same rules.
  */
-export async function readPublicContributionStandings(
+async function readPublicContributionStandings(
   viewerUserId: string | null,
   ownerUserIds: readonly string[],
 ): Promise<ReadonlyMap<string, PublicContributionStanding>> {
@@ -51,7 +55,9 @@ export async function readPublicContributionStandings(
     return standings;
   }
   const flagAnswers = startPublicStandingAnswers(viewerUserId, ownerUserIds);
-  const [viewerShown, storedTotals] = await Promise.all([
+  // The counted signups need nothing from the totals: rows for owners with no
+  // totals, or hidden from this viewer, are never read.
+  const [viewerShown, storedTotals, countedSignups] = await Promise.all([
     flagAnswers.viewerShown,
     db
       .select({
@@ -75,11 +81,11 @@ export async function readPublicContributionStandings(
           userActivityVisibilityCondition(contributionTotals.userId, viewerUserId),
         ),
       ),
+    countedReferralSignupsByUser([...ownerUserIds]),
   ]);
   if (!viewerShown) {
     return standings;
   }
-  const countedSignups = await countedReferralSignupsByUser(storedTotals.map((totals) => totals.userId));
   const onRung = new Map<string, PublicContributionStanding>();
   for (const { userId, ...totals } of storedTotals) {
     const shown = displayedTotals(totals, countedSignups.get(userId) ?? 0);
@@ -105,10 +111,16 @@ export async function readPublicContributionStandings(
 const PUBLIC_STANDING_RATE_LIMIT = 60;
 
 /**
- * The batch behind the field: rate limited, and failing closed. A rate limit,
- * a timed-out query or an exhausted pool reads as "no standing" (an empty
- * map), as the flags do, so the profile or list that selected the field still
- * loads: the mobile client throws on any `errors` entry.
+ * The batch behind the field: gated, rate limited, and failing closed. While
+ * either whole-service answer is off (`contribution-points-public` is held off
+ * until the ladder is calibrated) the batch answers empty before it takes a
+ * rate-limit token or runs a query, so a client that selects the field early
+ * costs no Redis call and no totals query. Both answers are almost always
+ * cached: `contribution-points` refreshes in the background and the public
+ * answer is cached for 60 s. A rate limit, a timed-out query or an exhausted
+ * pool reads as "no standing" (an empty map), as the flags do, so the profile
+ * or list that selected the field still loads: the mobile client throws on any
+ * `errors` entry.
  */
 async function readPublicStandingsForRequest(
   ctx: ConnectionContext,
@@ -116,6 +128,9 @@ async function readPublicStandingsForRequest(
   ownerUserIds: readonly string[],
 ): Promise<ReadonlyMap<string, PublicContributionStanding>> {
   try {
+    if (!(await isPublicStandingServiceOn())) {
+      return new Map();
+    }
     await applyRateLimit(ctx, PUBLIC_STANDING_RATE_LIMIT, 'publicContributionStanding');
     return await readPublicContributionStandings(viewerUserId, ownerUserIds);
   } catch (error) {

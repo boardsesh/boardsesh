@@ -367,11 +367,16 @@ a whole list (`batchedLookup`): one totals query and one counted-signups query
 whatever the list's length. It waits on PostHog for the viewer, and for each
 owner when the batch has 5 or fewer owners; a longer list reads its owners'
 answers from the cache and never waits per owner. The whole-service answers
-come first, so while either is off PostHog is asked about no person; then the
-viewer's and the owners' answers are asked in parallel, while the queries
-run, so no answer waits behind another. Each batch costs one token of its own
-rate limit (`publicContributionStanding`, 60 a minute), because
-`publicProfile` and the follower lists have none. A rate limit or a failed
+come first, before the rate limit and the queries: while either is off the
+batch answers null at once, asks PostHog about no person, takes no token and
+runs no query. Both are almost always cached (`contribution-points` refreshes
+in the background, `contribution-points-public` is cached for 60 s). Then the
+viewer's and the owners' answers are asked in parallel with both queries. On
+cold caches a profile waits at most for the service answers (1.5 s), then the
+longer of the person answers (1.5 s) and the two queries. Each batch that
+gets past the service answers costs one token of its own rate limit
+(`publicContributionStanding`, 60 a minute), because `publicProfile` and the
+follower lists have none. A rate limit or a failed
 read answers null (a failed read is logged), so the profile or list that
 selected the field still loads.
 
