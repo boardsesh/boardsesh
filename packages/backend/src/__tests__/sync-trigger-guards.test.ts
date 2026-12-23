@@ -159,6 +159,8 @@ describe('board_climb_stats sync-field trigger guard', () => {
         upstream_quality_average = 3.5,
         boardsesh_quality_sum = 0,
         boardsesh_quality_count = 0,
+        boardsesh_difficulty_sum = 42,
+        boardsesh_difficulty_count = 2,
         quality_normalized = true
       WHERE board_type = 'kilter' AND climb_uuid = ${climbUuid} AND angle = 40
     `);
