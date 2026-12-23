@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { gymFinderAddMyGymTapped } from '@boardsesh/analytics';
-import { GYM_FINDER_COPY, copy as copyRef, type FinderGym } from '@boardsesh/gym-finder';
+import { GYM_FINDER_COPY, copy as copyRef } from '@boardsesh/gym-finder';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { useTheme } from '../../providers/theme-provider';
 import { track } from '../../lib/analytics';
@@ -12,6 +12,7 @@ import { openAppSettings } from '../../lib/open-app-settings';
 import { wizardWhereHref } from '../../lib/boards/add-board-wizard';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
 import { nativeMapPins } from '../../lib/gym-map/map-pins';
+import { useGymSearchRecents } from '../../lib/gym-map/gym-search-recents';
 import { ClaimGymSheet } from '../gym-directory/ClaimGymSheet';
 import { panelBoxHeight, useKeyboardOverlap } from '../gym-directory/panel-keyboard';
 import { gymMapSuggestionsBottom } from './gym-map-panel-steps';
@@ -48,7 +49,7 @@ export function GymMapScreen() {
   );
 
   const { request } = location;
-  const { retry, goToNearest } = model;
+  const { retry, goToNearest, search } = model;
   const handlers = useMemo<GymMapActions>(
     () => ({
       retry,
@@ -61,27 +62,19 @@ export function GymMapScreen() {
         router.push(wizardWhereHref({ entry: 'empty_state' }));
       },
       clearFilters: undefined,
+      // Hidden-listing search comes with the gym page's full search: a follow-up.
       searchAllListings: undefined,
-      retrySearch: undefined,
+      retrySearch: search.retryPlaces,
     }),
-    [retry, request, goToNearest, router],
+    [retry, request, goToNearest, router, search.retryPlaces],
   );
 
-  const { panelRef, selectGym, flyToPlace, clearPlace } = model;
   // The panel ends at the keyboard's top; the suggestions scroll above it.
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const keyboardOverlap = useKeyboardOverlap();
   const suggestionsBottom = gymMapSuggestionsBottom(panelBoxHeight(windowHeight, keyboardOverlap), insets.top);
-  const onSearchFocus = useCallback(
-    (focused: boolean) => {
-      if (focused) {
-        panelRef.current?.snapTo('high');
-      }
-    },
-    [panelRef],
-  );
-  const onSearchGym = useCallback((gym: FinderGym) => selectGym(gym, 'list'), [selectGym]);
+  const recents = useGymSearchRecents();
   const { activate } = picks;
   const onUseBoard = useCallback((board: UserBoard) => activate(board, 'place_card'), [activate]);
 
@@ -107,19 +100,29 @@ export function GymMapScreen() {
       locateIcon={locateIconFor(location.permission, location.coords !== null)}
       onClose={picks.closeScreen}
       onLocate={model.onLocate}
-      panelRef={panelRef}
+      panelRef={model.panelRef}
       onDetentChange={model.setDetent}
       search={
         <GymMapSearch
-          gyms={model.gymsForSearch}
-          origin={model.searchOrigin}
+          text={search.text}
+          query={search.query}
+          picked={search.picked}
+          listOpen={search.listOpen}
+          isGeocoding={search.isGeocoding}
+          suggestions={search.suggestions}
+          onChangeText={search.onChangeText}
+          onSubmit={search.onSubmit}
+          clear={search.clear}
+          recents={recents}
+          yourGyms={model.yourGyms}
           units={units}
           copy={copy}
-          onSelectGym={onSearchGym}
-          onSelectPlace={flyToPlace}
-          onClearPlace={clearPlace}
-          onFocusChange={onSearchFocus}
           suggestionsBottom={suggestionsBottom}
+          onPick={search.pick}
+          onPickRecent={search.openRecent}
+          onPickGym={search.openGym}
+          onNearMe={model.onLocate}
+          onFocusChange={model.onSearchFocus}
         />
       }
       status={

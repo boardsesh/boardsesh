@@ -52,6 +52,14 @@ export function panelAfterPick(
 }
 
 /**
+ * Where a pick from the search list leaves the panel: the height it had before
+ * the field raised it to full, with peek raised to half so the card shows.
+ */
+export function panelAfterSearchPick(beforeSearch: GymPanelDetent): GymPanelDetent {
+  return beforeSearch === 'low' ? 'medium' : beforeSearch;
+}
+
+/**
  * The handle's touch target, around a bar that keeps its size (the sheet
  * grabber). 44 pt tall from the panel's top edge, since a touch above the
  * panel never reaches it, and wide enough to hit without aiming.

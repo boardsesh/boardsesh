@@ -30,6 +30,10 @@ vi.mock('react-native', () => {
     useWindowDimensions: () => ({ width: 402, height: 874 }),
   };
 });
+vi.mock('../../gym-directory/panel-keyboard', () => ({
+  useKeyboardOverlap: () => 0,
+  panelBoxHeight: (windowHeight: number) => windowHeight,
+}));
 vi.mock('react-native-reanimated', () => ({
   default: { View: ({ children }: BoxProps) => createElement('div', null, children) },
 }));

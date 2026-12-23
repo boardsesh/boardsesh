@@ -62,10 +62,10 @@ type UseGymPanelGestureOptions = {
    *  from the snap set and the panel opens High — a peek over a dead map is worse. */
   mapAvailable: boolean;
   /**
-   * The height of the box the panel is laid out in. Defaults to the window: the
-   * panel over a full-screen map (/gyms). While the keyboard is up the screen
-   * passes the height above it, and the panel re-snaps to its detent whenever
-   * that height changes.
+   * The height of the box the panel is laid out in. Defaults to the window.
+   * While the keyboard is up the screen passes the height above it, and the
+   * panel re-snaps to its detent whenever that height changes (gliding, with a
+   * fixed `geometry`).
    */
   availableHeight?: number;
   /** Fixed heights; unset, the panel sizes from its header and the window (today's /gyms). */
@@ -209,9 +209,15 @@ export function useGymPanelGesture({
   );
 
   // A measured box that changes height (a keyboard, place suggestions opening
-  // above it) moves every detent: keep the panel on the one it settled on. The
-  // full-screen panel keeps the window's height and never needs this.
+  // above it) moves every detent: keep the panel on the one it settled on. Both
+  // the old finder's panel and the full-screen map's (fixed geometry, its full
+  // height pinned under the safe area) measure their box above the keyboard.
+  // The full-screen panel glides to the new height: a search pick closes the
+  // keyboard just after it springs to a height measured with the keyboard up,
+  // and a jump there would be about 170 pt. The old finder's re-snap stays
+  // instant, as it always was.
   const measuredBox = availableHeight !== undefined;
+  const glides = geometry !== undefined;
   useEffect(() => {
     if (!measuredBox) {
       return;
@@ -226,8 +232,9 @@ export function useGymPanelGesture({
       }
       return lowTopY;
     };
-    translateY.value = resolveDetentTopPosition();
-  }, [measuredBox, highTopY, mediumTopY, lowTopY, translateY]);
+    const target = resolveDetentTopPosition();
+    translateY.value = glides ? withSpring(target, { ...springs.gentle, overshootClamping: true }) : target;
+  }, [measuredBox, glides, highTopY, mediumTopY, lowTopY, translateY]);
 
   const ensureVisible = useCallback(() => {
     if (settledDetentRef.current === 'low') {

@@ -4,32 +4,17 @@ import { useTranslation } from 'react-i18next';
 import type { PlaceSuggestion } from '@boardsesh/shared-schema';
 import type { GymFinderGym } from '@boardsesh/graphql/operations';
 import { placeSuggestionLabel } from '@boardsesh/gym-filters';
-import { AccessibleTextInput } from '../AccessibleTextInput';
-import { ActivityIndicator } from '../ActivityIndicator';
-import { Icon } from '../Icon';
-import { PressableSurface } from '../PressableSurface';
 import { Text } from '../Text';
 import { usePlaceSuggestions } from '../../lib/use-place-suggestions';
 import { useTheme } from '../../providers/theme-provider';
-import { useTypographyStyles, type TypographyScale } from '../../hooks/use-typography-styles';
-import { borderRadius, shadows, spacing } from '../../theme/tokens';
 import type { GymSearchFieldProps } from './GymSearchField.types';
+import { GymSearchInput } from './GymSearchInput';
+import { SearchSuggestionRow, searchSuggestionStyles, suggestionsMaxHeight } from './SearchSuggestionRow';
 import { GYM_SUGGESTION_LIMIT, PLACE_SUGGESTION_LIMIT, type GymSuggestion } from './use-gym-name-suggestions';
 
 /** No towns to hand over: one array, so `onSuggestionsChange` only fires on a change. */
 const NO_PLACES: readonly PlaceSuggestion[] = [];
 const NO_GYMS: readonly GymSuggestion[] = [];
-/** The suggestions keep at least one row's height, however little room is left. */
-const MIN_SUGGESTIONS_HEIGHT = 44;
-
-/**
- * The floating suggestions' height cap: from under the field (`fieldBottom`, in
- * its parent) down to `suggestionsBottom`, less the gap above and below them.
- */
-export function suggestionsMaxHeight(suggestionsBottom: number, fieldBottom: number): number {
-  return Math.max(MIN_SUGGESTIONS_HEIGHT, suggestionsBottom - fieldBottom - spacing[1] - spacing[2]);
-}
-
 /**
  * The native gym search: a text field whose text the screen applies (a gym
  * name, or a place to geocode on submit), with town suggestions from our
@@ -68,7 +53,6 @@ export function GymSearchField({
 }: GymSearchFieldProps) {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
-  const styles = useTypographyStyles(createStyles);
   const { suggestions } = usePlaceSuggestions(text, hasSelectedPlace);
   const fieldLabel = placeholder ?? t('mobile.gyms.searchPlaceholder');
   const [focused, setFocused] = useState(false);
@@ -142,34 +126,23 @@ export function GymSearchField({
 
   return (
     <View style={styles.column} onLayout={handleLayout}>
-      <View style={[styles.field, { backgroundColor: systemColors.background, borderColor: systemColors.separator }]}>
-        <Icon name="search" size={18} color={systemColors.secondaryLabel} />
-        <AccessibleTextInput
-          value={text}
-          onChangeText={handleChangeText}
-          onSubmitEditing={handleSubmit}
-          onFocus={handleFocus}
-          onBlur={handleBlur}
-          selectTextOnFocus={hasSelectedPlace}
-          placeholder={fieldLabel}
-          accessibilityLabel={fieldLabel}
-          placeholderTextColor={systemColors.tertiaryLabel}
-          style={[styles.input, { color: systemColors.label }]}
-          autoCorrect={false}
-          returnKeyType="search"
-          testID="gym-search-input"
-        />
-        {isGeocoding ? <ActivityIndicator /> : null}
-        {text.length > 0 || hasSelectedPlace ? (
-          <PressableSurface onPress={onClear} hitSlop={8} accessibilityLabel={t('mobile.gyms.clearSearch')}>
-            <Icon name="close" size={18} color={systemColors.secondaryLabel} />
-          </PressableSurface>
-        ) : null}
-      </View>
+      <GymSearchInput
+        text={text}
+        label={fieldLabel}
+        selectTextOnFocus={hasSelectedPlace}
+        busy={isGeocoding}
+        showClear={text.length > 0 || hasSelectedPlace}
+        clearLabel={t('mobile.gyms.clearSearch')}
+        onChangeText={handleChangeText}
+        onSubmit={handleSubmit}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        onClear={onClear}
+      />
       {shownGyms.length > 0 || shownPlaces.length > 0 ? (
         <View
           style={[
-            styles.suggestions,
+            searchSuggestionStyles.panel,
             { backgroundColor: systemColors.background, borderColor: systemColors.separator },
           ]}
           accessibilityLabel={t('mobile.gyms.placesLabel')}
@@ -184,7 +157,7 @@ export function GymSearchField({
               <PlaceRow key={place.id} place={place} onSelectPlace={handleSelectPlace} />
             ))}
             {shownPlaces.length > 0 ? (
-              <Text variant="caption2" tone="secondary" style={styles.attribution}>
+              <Text variant="caption2" tone="secondary" style={searchSuggestionStyles.attribution}>
                 {t('mobile.gyms.placesAttribution')}
               </Text>
             ) : null}
@@ -203,30 +176,16 @@ const GymSuggestionRow = memo(function GymSuggestionRow({
   suggestion: GymSuggestion;
   onSelectGym: (gym: GymFinderGym) => void;
 }) {
-  const { systemColors } = useTheme();
   const { gym, detail } = suggestion;
   const handlePress = useCallback(() => onSelectGym(gym), [onSelectGym, gym]);
   return (
-    <PressableSurface
+    <SearchSuggestionRow
+      icon="gym"
+      title={gym.name}
+      detail={detail}
       onPress={handlePress}
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={detail ? `${gym.name}, ${detail}` : gym.name}
-      style={placeRowStyles.row}
       testID={`gym-search-gym-${gym.uuid}`}
-    >
-      <Icon name="gym" size={16} color={systemColors.secondaryLabel} />
-      <View style={placeRowStyles.label}>
-        <Text variant="body" numberOfLines={1}>
-          {gym.name}
-        </Text>
-        {detail ? (
-          <Text variant="caption1" tone="secondary" numberOfLines={1}>
-            {detail}
-          </Text>
-        ) : null}
-      </View>
-    </PressableSurface>
+    />
   );
 });
 
@@ -238,65 +197,18 @@ const PlaceRow = memo(function PlaceRow({
   place: PlaceSuggestion;
   onSelectPlace: (place: PlaceSuggestion) => void;
 }) {
-  const { systemColors } = useTheme();
   const handlePress = useCallback(() => onSelectPlace(place), [onSelectPlace, place]);
-  const label = placeSuggestionLabel(place);
   return (
-    <PressableSurface
+    <SearchSuggestionRow
+      icon="location"
+      title={placeSuggestionLabel(place)}
       onPress={handlePress}
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={placeRowStyles.row}
       testID={`gym-search-place-${place.id}`}
-    >
-      <Icon name="location" size={16} color={systemColors.secondaryLabel} />
-      <Text variant="body" numberOfLines={1} style={placeRowStyles.label}>
-        {label}
-      </Text>
-    </PressableSurface>
+    />
   );
 });
 
-const placeRowStyles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    minHeight: 44,
-    paddingHorizontal: spacing[3],
-  },
-  label: { flex: 1, paddingVertical: spacing[1] },
+const styles = StyleSheet.create({
+  // Above its later siblings, so the floating suggestions draw over them.
+  column: { zIndex: 1 },
 });
-
-const createStyles = (textStyles: TypographyScale) =>
-  StyleSheet.create({
-    // Above its later siblings, so the floating suggestions draw over them.
-    column: { zIndex: 1 },
-    field: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing[2],
-      paddingHorizontal: spacing[3],
-      minHeight: 44,
-      borderRadius: borderRadius.lg,
-      borderWidth: StyleSheet.hairlineWidth,
-    },
-    input: { flex: 1, fontSize: textStyles.callout.fontSize },
-    suggestions: {
-      position: 'absolute',
-      top: '100%',
-      left: 0,
-      right: 0,
-      marginTop: spacing[1],
-      borderRadius: borderRadius.lg,
-      borderWidth: StyleSheet.hairlineWidth,
-      overflow: 'hidden',
-      zIndex: 10,
-      ...shadows.md,
-    },
-    attribution: {
-      paddingHorizontal: spacing[3],
-      paddingVertical: spacing[1],
-    },
-  });

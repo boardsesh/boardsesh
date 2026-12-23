@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createElement, type ReactNode } from 'react';
+//
+// The full-screen gym map's screen hook: the fallback read, the opening
+// camera, cluster taps and keeping the place the climber asked for.
+import { describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   boundsMiddle,
   formatCachedAt,
@@ -10,123 +11,11 @@ import {
   type DecodedGymSnapshot,
   type FinderGym,
 } from '@boardsesh/gym-finder';
-import type { GymFinderGym } from '@boardsesh/graphql/operations';
-
-const WINDOW = { width: 402, height: 874 };
-const SAFE_TOP = 62;
-const LONDON = { latitude: 51.5, longitude: -0.12 };
-
-const env = vi.hoisted(() => ({
-  offline: false,
-  coords: null as { latitude: number; longitude: number } | null,
-  snapshot: {
-    snapshot: null as DecodedGymSnapshot | null,
-    status: 'pending' as 'pending' | 'ready' | 'failed',
-    waitingForNetwork: false,
-    isRefreshing: false,
-    refreshFailed: false,
-    updatedAt: 0,
-    retry: () => undefined,
-  },
-  fallback: { data: undefined, isError: false } as {
-    data: { gyms: GymFinderGym[]; totalCount: number } | undefined;
-    isError: boolean;
-    /** The answer on screen is a pan's previous read while the next one loads. */
-    placeholder?: boolean;
-  },
-  fallbackCoords: [] as ({ latitude: number; longitude: number } | null)[],
-  lastKnown: { origin: null as { lat: number; lng: number } | null, settled: true },
-}));
-
-vi.mock('react-native', () => ({ useWindowDimensions: () => WINDOW, Platform: { OS: 'ios' } }));
-vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: SAFE_TOP, bottom: 34 }) }));
-vi.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'GB' }] }));
-vi.mock('expo-router', () => ({ useLocalSearchParams: () => ({}) }));
-vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
-vi.mock('../../../lib/env', () => ({ BACKEND_URL: 'https://backend.test' }));
-vi.mock('../../../lib/gym-finder-distance', () => ({ deviceDistanceUnits: () => 'metric' }));
-vi.mock('../../../lib/use-device-location', () => ({
-  useDeviceLocation: () => ({
-    status: 'ready',
-    permissionChecked: true,
-    permission: env.coords ? 'granted' : 'undetermined',
-    coords: env.coords,
-    requestIfAllowed: async () => undefined,
-    request: async () => undefined,
-  }),
-}));
-vi.mock('../../../lib/connectivity/use-connectivity', () => ({
-  selectEffectiveOffline: () => false,
-  useConnectivityField: () => env.offline,
-}));
-vi.mock('../../../lib/graphql/hooks/gym-finder', () => ({
-  GYM_FINDER_RADIUS_KM: 50,
-  useGymFinderGyms: (coords: { latitude: number; longitude: number } | null) => {
-    env.fallbackCoords.push(coords);
-    return {
-      data: coords ? env.fallback.data : undefined,
-      isError: env.fallback.isError,
-      isPlaceholderData: env.fallback.placeholder === true,
-      refetch: vi.fn(),
-    };
-  },
-}));
-vi.mock('../../../lib/gym-map/use-gym-place-card', () => ({ prefetchGymCard: vi.fn() }));
-vi.mock('../../../lib/gym-map/use-gym-finder-copy', () => ({
-  useGymFinderCopy: () => ({ render: (ref: { key: string }) => ref.key, renderLine: () => '', locale: 'en-GB' }),
-}));
-vi.mock('../../../lib/gym-map/use-gym-snapshot', () => ({ useGymSnapshot: () => env.snapshot }));
-vi.mock('../../gym-directory/use-gym-finder-picks', () => ({ useGymFinderPicks: () => ({}) }));
-vi.mock('../../../lib/gym-map/use-last-known-origin', () => ({ useLastKnownOrigin: () => env.lastKnown }));
-
+// The stand-ins first: they mock the hook's I/O before it loads.
+import { env, LONDON, SAFE_TOP, WINDOW, wrapper, searchGym, finderGym, readySnapshot } from './gym-map-screen-harness';
 import { mapInsetsForPanel, NEAR_ZOOM } from '../use-gym-map-camera';
 import { cameraCenterFor } from '../../../lib/gym-map/map-viewport';
 import { useGymMapScreen, type GymMapScreenModel } from '../use-gym-map-screen';
-
-function wrapper({ children }: { children: ReactNode }) {
-  return createElement(QueryClientProvider, { client: new QueryClient() }, children);
-}
-
-function searchGym(index: number): GymFinderGym {
-  return {
-    uuid: `uuid-${index}`,
-    slug: `wall-${index}`,
-    name: `Wall ${index}`,
-    address: 'London',
-    latitude: LONDON.latitude + ((index % 10) - 5) * 0.002,
-    longitude: LONDON.longitude + (Math.floor(index / 10) - 2) * 0.004,
-    listingState: 'UNCLAIMED',
-    boardSummaries: [{ boardType: 'kilter' } as GymFinderGym['boardSummaries'][number]],
-  };
-}
-
-function finderGym(slug: string, lat: number, lng: number): FinderGym {
-  return {
-    slug,
-    name: slug,
-    lat,
-    lng,
-    countryCode: 'GB',
-    locality: 'London',
-    runByGym: false,
-    homeWall: false,
-    approximate: false,
-    hasWebsite: false,
-    logoPath: null,
-    boards: [],
-    boardTypes: ['kilter'],
-    origin: 'snapshot',
-  };
-}
-
-function readySnapshot(gyms: FinderGym[]): DecodedGymSnapshot {
-  return {
-    generatedAt: '2026-12-22T10:00:00Z',
-    gyms,
-    bySlug: new Map(gyms.map((gym) => [gym.slug, gym])),
-    dropped: { rows: 0, boards: 0 },
-  };
-}
 
 /** A settled view `halfLat`/`halfLng` degrees either side of its centre. */
 function viewAt(lat: number, lng: number, zoom: number, halfLat: number, halfLng: number) {
@@ -136,15 +25,6 @@ function viewAt(lat: number, lng: number, zoom: number, halfLat: number, halfLng
     bounds: { north: lat + halfLat, south: lat - halfLat, east: lng + halfLng, west: lng - halfLng },
   };
 }
-
-beforeEach(() => {
-  env.offline = false;
-  env.coords = LONDON;
-  env.snapshot = { ...env.snapshot, snapshot: null, status: 'pending', refreshFailed: false };
-  env.fallback = { data: undefined, isError: false };
-  env.fallbackCoords = [];
-  env.lastKnown = { origin: null, settled: true };
-});
 
 describe('useGymMapScreen without the snapshot', () => {
   it('falls back to searchGyms and says it shows the closest 50 of the total', () => {
@@ -243,7 +123,9 @@ describe('useGymMapScreen without the snapshot', () => {
     } as typeof env.fallback;
     const { result } = renderHook(() => useGymMapScreen(), { wrapper });
     expect(result.current.rows.map((row) => row.key)).toEqual(['wall-0']);
-    expect(result.current.gymsForSearch.find((gym) => gym.slug === 'garage')).toMatchObject({
+    // Reopened from Recent, the hidden listing reads as the fallback holds it.
+    act(() => result.current.search.openRecent({ kind: 'gym', slug: 'garage', name: 'Garage' }));
+    expect(result.current.selectedGym).toMatchObject({
       homeWall: true,
       lat: Math.round((garage.latitude ?? 0) * 100) / 100,
     });
@@ -304,55 +186,6 @@ describe('useGymMapScreen opening (QA on #8991)', () => {
   });
 });
 
-describe('useGymMapScreen picks (verdict §10.1)', () => {
-  const gyms = [finderGym('summit', 51.505, -0.12), finderGym('crag', 51.49, -0.1)];
-
-  function openAtPeek() {
-    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
-    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
-    const setCamera = vi.fn();
-    const ensureVisible = vi.fn();
-    result.current.camera.canvasRef.current = { setCamera };
-    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible };
-    act(() => result.current.setDetent('low'));
-    return { result, setCamera, ensureVisible };
-  }
-
-  it('raises the panel on a pin tap at peek and aims above the half panel', () => {
-    const { result, setCamera, ensureVisible } = openAtPeek();
-    const pin = result.current.markers.find((marker) => marker.kind !== 'cluster' && marker.id.includes('summit'));
-    expect(pin).toBeDefined();
-    act(() => result.current.onPinPress(pin?.id ?? ''));
-    expect(ensureVisible).toHaveBeenCalledTimes(1);
-    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
-    const half = cameraCenterFor(
-      gyms[0],
-      zoom,
-      mapInsetsForPanel('medium', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
-    );
-    const peek = cameraCenterFor(
-      gyms[0],
-      zoom,
-      mapInsetsForPanel('low', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
-    );
-    expect(setCamera).toHaveBeenCalledWith({ latitude: half.lat, longitude: half.lng, zoom });
-    expect(half.lat).not.toBeCloseTo(peek.lat, 4);
-  });
-
-  it('never moves the panel on a row tap, and aims for the height it has', () => {
-    const { result, setCamera, ensureVisible } = openAtPeek();
-    act(() => result.current.onPressRow('summit'));
-    expect(ensureVisible).not.toHaveBeenCalled();
-    const zoom = setCamera.mock.calls[0]?.[0].zoom as number;
-    const peek = cameraCenterFor(
-      gyms[0],
-      zoom,
-      mapInsetsForPanel('low', { safeTop: SAFE_TOP, windowHeight: WINDOW.height }),
-    );
-    expect(setCamera).toHaveBeenCalledWith({ latitude: peek.lat, longitude: peek.lng, zoom });
-  });
-});
-
 describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
   function open(gyms: FinderGym[], settle?: Parameters<GymMapScreenModel['camera']['onSettle']>[0]) {
     env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
@@ -363,7 +196,7 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
     const setCamera = vi.fn();
     const ensureVisible = vi.fn();
     result.current.camera.canvasRef.current = { setCamera };
-    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible };
+    result.current.panelRef.current = { snapTo: vi.fn(), ensureVisible, scrollToTop: vi.fn() };
     const cluster = result.current.markers.find(
       (marker): marker is ClusterMarker<FinderGym> => marker.kind === 'cluster',
     );
@@ -401,11 +234,35 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
     expect(result.current.sameSpotCount).toBeNull();
     expect(result.current.rows).toEqual(areaRows);
   });
+
+  it('leaves a same-spot list for a search pick', () => {
+    const shared = [finderGym('upstairs', 51.51, -0.1), finderGym('downstairs', 51.51, -0.1)];
+    const madrid = finderGym('madrid', 40.42, -3.7);
+    const europe = { center: { lat: 48, lng: 2 }, zoom: 4, bounds: { north: 62, south: 32, east: 25, west: -20 } };
+    const { result, cluster } = open([...shared, madrid], europe);
+    act(() => result.current.onPinPress(cluster.id));
+    expect(result.current.sameSpotCount).toBe(2);
+    act(() => result.current.search.openGym(madrid));
+    expect(result.current.sameSpotCount).toBeNull();
+    expect(result.current.selectedSlug).toBe('madrid');
+  });
+
+  it('leaves a same-spot list for a town pick', () => {
+    const shared = [finderGym('upstairs', 51.51, -0.1), finderGym('downstairs', 51.51, -0.1)];
+    const europe = { center: { lat: 48, lng: 2 }, zoom: 4, bounds: { north: 62, south: 32, east: 25, west: -20 } };
+    const { result, cluster, setCamera } = open([...shared, finderGym('madrid', 40.42, -3.7)], europe);
+    act(() => result.current.onPinPress(cluster.id));
+    expect(result.current.sameSpotCount).toBe(2);
+    act(() => result.current.search.openRecent({ kind: 'place', label: 'Madrid', lat: 40.42, lng: -3.7 }));
+    expect(result.current.sameSpotCount).toBeNull();
+    expect(result.current.selectedSlug).toBeNull();
+    expect(setCamera).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: NEAR_ZOOM }));
+  });
 });
 
 describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)', () => {
   const gyms = [finderGym('summit', 51.505, -0.12), finderGym('edinburgh', 55.95, -3.19)];
-  const MANCHESTER = { lat: 53.48, lng: -2.24 };
+  const MANCHESTER_RECENT = { kind: 'place', label: 'Manchester', lat: 53.48, lng: -2.24 } as const;
 
   function openWithoutLocation(snapshot: DecodedGymSnapshot | null) {
     env.coords = null;
@@ -418,7 +275,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
 
   it('stays on a searched town when the first location fix lands after it', () => {
     const { result, rerender, setCamera } = openWithoutLocation(readySnapshot(gyms));
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     const picked = result.current.camera.viewport.center;
     setCamera.mockClear();
     env.coords = LONDON;
@@ -429,7 +286,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
 
   it('stays on a searched town when the first snapshot lands after it', () => {
     const { result, rerender, setCamera } = openWithoutLocation(null);
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     const picked = result.current.camera.viewport.center;
     setCamera.mockClear();
     env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
@@ -442,7 +299,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
     env.lastKnown = { origin: null, settled: false };
     const { result, rerender } = openWithoutLocation(readySnapshot(gyms));
     expect(result.current.camera.initialCamera).toBeNull();
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     const picked = result.current.camera.viewport;
     env.lastKnown = { origin: null, settled: true };
     rerender();
@@ -455,7 +312,7 @@ describe('useGymMapScreen keeps the place the climber asked for (Codex on #8991)
 
   it('still flies to you on ⌖ after a pick', () => {
     const { result, rerender, setCamera } = openWithoutLocation(readySnapshot(gyms));
-    act(() => result.current.flyToPlace(MANCHESTER));
+    act(() => result.current.search.openRecent(MANCHESTER_RECENT));
     env.coords = LONDON;
     rerender();
     setCamera.mockClear();

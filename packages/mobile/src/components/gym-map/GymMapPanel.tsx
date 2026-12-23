@@ -2,7 +2,7 @@ import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo,
 import { Pressable, StyleSheet, View, useWindowDimensions, type AccessibilityActionEvent } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { GestureDetector } from 'react-native-gesture-handler';
-import { FlashList, type ListRenderItemInfo } from '@shopify/flash-list';
+import { FlashList, type FlashListRef, type ListRenderItemInfo } from '@shopify/flash-list';
 import { GYM_FINDER_COPY, copy as copyRef, type GymRowModel } from '@boardsesh/gym-finder';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, shadows, spacing } from '../../theme/tokens';
@@ -33,6 +33,8 @@ export type GymMapPanelHandle = {
   snapTo: (detent: GymPanelDetent) => void;
   /** Peek → half, never down (a pin tap). */
   ensureVisible: () => void;
+  /** Back to the first row: a searched place lists a new area. */
+  scrollToTop: () => void;
 };
 
 export type GymMapPanelProps = {
@@ -75,7 +77,16 @@ export const GymMapPanel = memo(
       availableHeight: panelBoxHeight(windowHeight, keyboardOverlap),
     });
     const { snapTo, ensureVisible, settledDetent } = panel;
-    useImperativeHandle(ref, () => ({ snapTo, ensureVisible }), [snapTo, ensureVisible]);
+    const listRef = useRef<FlashListRef<GymRowModel>>(null);
+    useImperativeHandle(
+      ref,
+      () => ({
+        snapTo,
+        ensureVisible,
+        scrollToTop: () => listRef.current?.scrollToOffset({ offset: 0, animated: false }),
+      }),
+      [snapTo, ensureVisible],
+    );
     // The camera aims above the panel, so the screen hears where it settled.
     useEffect(() => onDetentChange?.(settledDetent), [onDetentChange, settledDetent]);
     // A map that gives up after opening (it threw, or never loaded) leaves the panel at full.
@@ -145,6 +156,7 @@ export const GymMapPanel = memo(
                 <GestureDetector gesture={panel.nativeGesture}>
                   {card ?? (
                     <FlashList
+                      ref={listRef}
                       data={rows}
                       renderItem={renderItem}
                       keyExtractor={keyExtractor}
