@@ -346,8 +346,8 @@ The field is null unless all of these hold:
   decides for them: signed-out visitors see no rung until it is turned on at
   launch, whatever percentage `contribution-points` is rolled out to. That
   flag is also the launch marker: it goes on only once `contribution-points`
-  is a plain 100% condition, so from then on the owners' answers are not
-  asked at all. Before it, a batch of 5 or fewer owners (a profile) waits for
+  is a plain 100% condition, so from then on every viewer's and owner's own
+  answer is on and neither is asked at all. Before it, a batch of 5 or fewer owners (a profile) waits for
   its owners' answers (`startPublicStandingAnswers`), so the rung is there on
   first open. A longer list reads the answers of its owners on a rung from the
   cache instead of waiting on PostHog per owner: a cold one reads as off and
@@ -366,22 +366,25 @@ counted signups the public total and rung leave community points out too.
 The field is read only when a query selects it, in one batch per request for
 a whole list (`batchedLookup`): one totals query and one counted-signups query
 (`countedReferralSignupsByUser`, the dashboard's own condition and counter)
-whatever the list's length. It waits on PostHog for the viewer, and before
-launch for each owner when the batch has 5 or fewer owners; a longer list
-reads its owners' answers from the cache and never waits per owner. The
-whole-service answers (`contribution-points`, `contribution-points-public`
-and `contribution-points-public-signed-out`, asked in parallel) come first,
+whatever the list's length. Before launch it waits on PostHog for a
+signed-in viewer, and for each owner when the batch has 5 or fewer owners; a
+longer list reads its owners' answers from the cache and never waits per
+owner. After launch it asks PostHog about no person. The whole-service
+answers (`contribution-points`, `contribution-points-public` and
+`contribution-points-public-signed-out`, asked in parallel) come first,
 before the rate limit and the queries: while either of the first two is off
 the batch answers null at once, asks PostHog about no person, takes no token
-and runs no query. They are almost always cached (`contribution-points`
-refreshes in the background, the other two are cached for 60 s). Each batch
-that gets past them costs one token of its own rate limit
+and runs no query. Before launch a signed-out viewer gets the same at once,
+and so does a viewer whose cached answer says they are not shown points (a
+non-tester, after their first read). All three answers refresh in the
+background from boot (`startContributionPointsFlagRefresh`), so they are
+almost always cached and a request waits on PostHog for them only on a cold
+start or a failed refresh. Each batch that gets past them costs one token of
+its own rate limit
 (`publicContributionStanding`, 60 a minute), because `publicProfile` and the
 follower lists have none. The token's Redis step waits at most 100 ms
 (`withRedisDeadline`): a slow or paused Redis reads as allowed, and the
-in-memory step has already counted the request. Then a viewer whose cached
-answer says they are not shown points (a non-tester during QA, after their
-first read) gets null with no query and no owner asked. Otherwise the
+in-memory step has already counted the request. Then, before launch, the
 viewer's and the owners' answers are asked in parallel with both queries. On
 cold caches a profile waits at most for the service answers (1.5 s), then
 the token (100 ms), then the longer of the person answers (1.5 s) and the two

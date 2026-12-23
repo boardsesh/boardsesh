@@ -8,6 +8,7 @@ import { db } from '../../../db/client';
 import { batchedLookup, type PendingLookups } from '../../../services/batched-lookup';
 import {
   isPublicStandingServiceOn,
+  isPublicStandingViewerKnownHidden,
   readPublicStandingServiceState,
   startPublicStandingAnswers,
   type PublicStandingServiceState,
@@ -24,10 +25,10 @@ import { countedReferralSignupsByUser } from './referral-floor';
  * Null unless every one of these holds:
  *
  * - the flags: `contribution-points` and `contribution-points-public` on for
- *   the service, `contribution-points` on for the viewer
- *   (a signed-out viewer needs `contribution-points-public-signed-out`
- *   instead, turned on at launch) and, until that launch flag is on, for the
- *   owner (`startPublicStandingAnswers`);
+ *   the service and, until the launch flag `contribution-points-public-signed-out`
+ *   is on, `contribution-points` on for the viewer and the owner
+ *   (`startPublicStandingAnswers`). A signed-out viewer needs that launch
+ *   flag itself;
  * - the owner's account is public. A private account shows no rung even to an
  *   approved follower, as leaderboards will leave it out (#8415);
  * - the viewer may see the owner's activity (`userActivityVisibilityCondition`,
@@ -43,15 +44,16 @@ import { countedReferralSignupsByUser } from './referral-floor';
  * Batched: every profile of a list resolving in the same pass for the same
  * request is read with one totals query and one referral count query
  * (`batchedLookup`). The caller has already checked the whole-service answers
- * (`readPublicStandingsForRequest`), so while either is off neither query runs.
- * A viewer the cache already knows is not shown points gets nothing, with no
- * query. Otherwise the viewer's flag and, before launch and for a batch of up
- * to 5 owners (a profile), the owners' flags are asked while both queries run,
- * so the rung is there on first open; a longer list reads its owners' answers
- * from the cache, so it never waits on PostHog per owner. On cold caches the
- * worst case is the service answers (up to 1.5 s), then the rate-limit token
- * (up to 100 ms), then the longer of the person answers (up to 1.5 s) and the
- * two queries. Your own profile read through this type follows the same rules.
+ * and the viewer (`readPublicStandingsForRequest`), so while either answer is
+ * off, or for a viewer known not to be shown, neither query runs. Otherwise,
+ * before launch, the viewer's flag and, for a batch of up to 5 owners (a
+ * profile), the owners' flags are asked while both queries run, so the rung
+ * is there on first open; a longer list reads its owners' answers from the
+ * cache, so it never waits on PostHog per owner. After launch no person is
+ * asked. On cold caches the worst case is the service answers (up to 1.5 s),
+ * then the rate-limit token (up to 100 ms), then the longer of the person
+ * answers (up to 1.5 s) and the two queries. Your own profile read through
+ * this type follows the same rules.
  */
 async function readPublicContributionStandings(
   viewerUserId: string | null,
@@ -63,9 +65,6 @@ async function readPublicContributionStandings(
     return standings;
   }
   const flagAnswers = startPublicStandingAnswers(viewerUserId, ownerUserIds, serviceState);
-  if (flagAnswers === null) {
-    return standings;
-  }
   // The counted signups need nothing from the totals: rows for owners with no
   // totals, or hidden from this viewer, are never read.
   const [viewerShown, storedTotals, countedSignups] = await Promise.all([
@@ -145,9 +144,11 @@ async function takePublicStandingToken(ctx: ConnectionContext): Promise<void> {
  * either whole-service answer is off (`contribution-points-public` is held off
  * until the ladder is calibrated) the batch answers empty before it takes a
  * rate-limit token or runs a query, so a client that selects the field early
- * costs no Redis call and no totals query. The whole-service answers are
- * almost always cached: `contribution-points` refreshes in the background and
- * the public and signed-out answers are cached for 60 s. A rate limit, a timed-out query or an exhausted
+ * costs no Redis call and no totals query. So does a viewer known not to be
+ * shown during QA: a signed-out one, or one the cache knows is no tester
+ * (`isPublicStandingViewerKnownHidden`). The three whole-service answers
+ * refresh in the background from boot (`startContributionPointsFlagRefresh`),
+ * so they are almost always cached. A rate limit, a timed-out query or an exhausted
  * pool reads as "no standing" (an empty map), as the flags do, so the profile
  * or list that selected the field still loads: the mobile client throws on any
  * `errors` entry.
@@ -159,7 +160,7 @@ async function readPublicStandingsForRequest(
 ): Promise<ReadonlyMap<string, PublicContributionStanding>> {
   try {
     const serviceState = await readPublicStandingServiceState();
-    if (serviceState === 'off') {
+    if (serviceState === 'off' || isPublicStandingViewerKnownHidden(viewerUserId, serviceState)) {
       return new Map();
     }
     await takePublicStandingToken(ctx);
