@@ -110,8 +110,8 @@ function main(): void {
   console.info(`[dev:video] Worker: ${origin}`);
   console.info('[dev:video] Next, start the database and backend in a second terminal:');
   console.info(`  set -a; . ${relative(process.cwd(), backendEnv)}; set +a; vp run dev`);
-  console.info('[dev:video] And Metro in a third, pointed at the backend URL the second one prints:');
-  console.info(`  EXPO_PUBLIC_BACKEND_URL=http://${hostname}:8080 vp run dev:mobile`);
+  console.info('[dev:video] And Metro in a third, with the address on its "[dev] Backend:" line:');
+  console.info('  EXPO_PUBLIC_BACKEND_URL=<that address> vp run dev:mobile');
   console.info('[dev:video] Then turn on Private beta videos in Settings > Developer > Feature Flags.');
 
   const wrangler = spawn(

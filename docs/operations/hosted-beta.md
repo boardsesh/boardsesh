@@ -50,7 +50,8 @@ already trusts.
 1. Run `vp run dev:video` and leave it open. The first run builds the encoder image.
 2. In a second terminal, run the first command it prints. It loads
    `.boardsesh/video/backend.env`, then starts the database, backend and web app.
-   In a third, run the second one to start Metro against that backend.
+   In a third, run the second one to start Metro. Use the address from the
+   `[dev] Backend:` line, because the port and HTTPS depend on your machine.
 3. Sign in as `test@boardsesh.com` / `test`. For another local account, restart step 1 with
    `-- --user <user id>`.
 4. Turn on **Private beta videos** in **Settings → Developer → Feature Flags**, open a climb,
