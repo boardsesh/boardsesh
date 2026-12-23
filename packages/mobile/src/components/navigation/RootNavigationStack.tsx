@@ -4,16 +4,20 @@ import { Stack, usePathname } from 'expo-router';
 import { glassStackScreenOptions } from '../../theme/navigation';
 import { useDeviceLayout } from '../../hooks/use-device-layout';
 import { useHeaderBlurEffect } from '../../hooks/use-header-blur-effect';
+import { useTheme } from '../../providers/theme-provider';
 
 // Subscribe here, below SQLiteProvider's memo boundary. Android reapplies window
 // traits from attached underlying screens during transparent-modal rotation, so
 // every root scene must agree until fullscreen closes.
 export function RootNavigationStack({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { colorScheme } = useTheme();
   const { isTablet, foldableInnerDisplay } = useDeviceLayout();
   // Root-level pushed screens inherit the same blur gate as every glass stack.
   const headerBlurEffect = useHeaderBlurEffect();
   const isSprayFullscreen = pathname === '/spray-led-fullscreen';
+  // The recap story paints a fixed dark page whatever the app's theme.
+  const hasDarkGround = colorScheme === 'dark' || pathname === '/profile-recap';
   const resolveOrientation = () => {
     if (isSprayFullscreen) {
       return 'all' as const;
@@ -34,7 +38,13 @@ export function RootNavigationStack({ children }: { children: ReactNode }) {
         orientation,
         // Attached Android screens reapply these traits during a window update.
         ...(Platform.OS === 'android'
-          ? { statusBarHidden: isSprayFullscreen, navigationBarHidden: isSprayFullscreen }
+          ? {
+              statusBarHidden: isSprayFullscreen,
+              navigationBarHidden: isSprayFullscreen,
+              // Setting statusBarHidden makes react-native-screens own the status bar,
+              // and without a style it forces light icons over <SystemBars>.
+              statusBarStyle: hasDarkGround ? ('light' as const) : ('dark' as const),
+            }
           : {}),
       }}
     >
