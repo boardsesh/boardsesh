@@ -19,7 +19,11 @@ function migration(suffix: string): string {
 export const key = { boardType: 'kilter', userId: 'climber', climbUuid: 'problem', angle: 40 };
 
 /** Use the real migration and session-local tables. No application tables are touched. */
-export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>, seedLegacy = false): Promise<void> {
+export async function inOpinionFixture(
+  check: (tx: JobDatabase) => Promise<void>,
+  seedLegacy = false,
+  logQuery?: (query: string) => void,
+): Promise<void> {
   const url = process.env.MIGRATION_REPLAY_DB_URL;
   if (!url) {
     throw new Error('Set MIGRATION_REPLAY_DB_URL to a scratch Postgres');
@@ -27,7 +31,7 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
   const rollback = new Error('Rollback the scratch schema and any fixture extensions');
   const client = postgres(url, { max: 1, prepare: false });
   try {
-    await drizzle(client).transaction(async (tx) => {
+    await drizzle(client, { logger: logQuery ? { logQuery } : false }).transaction(async (tx) => {
       const [create, , unique, , kilterUnique] = migration('spicy_photon').split('--> statement-breakpoint');
       await tx.execute(sql.raw(create.replace('CREATE TABLE', 'CREATE TEMP TABLE')));
       await tx.execute(sql.raw(unique));
@@ -79,27 +83,35 @@ export async function inOpinionFixture(check: (tx: JobDatabase) => Promise<void>
   }
 }
 
-export async function withHistory(check: (tx: JobDatabase) => Promise<void>, seedLegacy = false) {
+export async function withHistory(
+  check: (tx: JobDatabase) => Promise<void>,
+  seedLegacy = false,
+  logQuery?: (query: string) => void,
+) {
   const previous = process.env.BOARDSESH_CLIMB_OPINIONS;
   try {
     process.env.BOARDSESH_CLIMB_OPINIONS = 'write';
-    await inOpinionFixture(async (tx) => {
-      await tx.execute(sql`CREATE TEMP TABLE users (id text PRIMARY KEY)`);
-      await tx.execute(sql`INSERT INTO users VALUES ('climber')`);
-      await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
-      await tx.execute(
-        sql`CREATE TEMP TABLE moonboard_logbook_entries (
+    await inOpinionFixture(
+      async (tx) => {
+        await tx.execute(sql`CREATE TEMP TABLE users (id text PRIMARY KEY)`);
+        await tx.execute(sql`INSERT INTO users VALUES ('climber')`);
+        await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
+        await tx.execute(
+          sql`CREATE TEMP TABLE moonboard_logbook_entries (
           tick_uuid text, user_id text, account_id text, entry_id text, created_at timestamptz DEFAULT '2025-01-04T00:00Z'
         )`,
-      );
-      await tx.execute(sql`CREATE TEMP TABLE logbook_changes (user_id text, tick_uuid text, created_at timestamp)`);
-      await tx.execute(sql`CREATE TEMP TABLE board_shared_syncs (
+        );
+        await tx.execute(sql`CREATE TEMP TABLE logbook_changes (user_id text, tick_uuid text, created_at timestamp)`);
+        await tx.execute(sql`CREATE TEMP TABLE board_shared_syncs (
         board_type text, table_name text, last_synchronized_at text, metadata jsonb,
         PRIMARY KEY (board_type, table_name)
       )`);
-      await recordGradeGuardSeen(tx);
-      await check(tx);
-    }, seedLegacy);
+        await recordGradeGuardSeen(tx);
+        await check(tx);
+      },
+      seedLegacy,
+      logQuery,
+    );
   } finally {
     if (previous === undefined) {
       delete process.env.BOARDSESH_CLIMB_OPINIONS;
