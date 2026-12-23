@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ComponentRef } from 'react';
 import { Platform, View, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { BottomSheetModal, BottomSheetScrollView } from '../sheet-presentation';
 import { useTranslation } from 'react-i18next';
@@ -43,7 +43,7 @@ import { useManagedSheet } from '../../providers/sheet-presentation-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { useLogbookPinnedChips } from '../../lib/logbook-pinned-chips-store';
 import { LOGBOOK_PINNABLE_CHIP_KINDS, type LogbookPinnableChipKind } from '../../lib/logbook-pinnable-chips';
-import { visibleSearchTextNeedsSync } from '../../lib/search-name';
+import { useSearchNameDraft } from '../../hooks/use-search-name-draft';
 import { hapticSelection } from '../../lib/haptics';
 import { spacing } from '../../theme/tokens';
 import { DateRangeRow } from './logbook-facet-controls';
@@ -82,6 +82,8 @@ type LogbookFilterSheetProps = {
   onNameChange?: (text: string) => void;
   /** The name field's ×: clears the committed name at once. */
   onClearName?: () => void;
+  /** The name as typed but not yet committed, else the committed one. */
+  readPendingName?: () => string;
   /** Filters, sort and name back to their defaults. */
   onReset: () => void;
   /**
@@ -120,6 +122,7 @@ export function LogbookFilterSheet({
   onChangeSort,
   onNameChange,
   onClearName,
+  readPendingName,
   onReset,
   onOpenSetters,
   initialSection,
@@ -163,17 +166,7 @@ export function LogbookFilterSheet({
   const { keyboardOverlap, columnRef, onColumnLayout, onHostLayout } = useSheetKeyboardInset({ enabled: true });
   const scrollContentStyle = useMemo(() => ({ paddingBottom: windowInsetBottom + spacing[4] }), [windowInsetBottom]);
 
-  // The name field keeps its own display text (a trailing space survives while
-  // typing); the parent debounces the commit.
-  const [nameDraft, setNameDraft] = useState(name);
-  const nameDraftRef = useRef(nameDraft);
-  nameDraftRef.current = nameDraft;
-  useEffect(() => {
-    if (!visibleSearchTextNeedsSync(nameDraftRef.current, name)) {
-      return;
-    }
-    setNameDraft(name);
-  }, [name]);
+  const { nameDraft, setNameDraft } = useSearchNameDraft({ name, readPendingName });
 
   const handleNameChange = useCallback(
     (text: string) => {

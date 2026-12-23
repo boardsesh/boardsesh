@@ -774,8 +774,7 @@ function ClimbListInner() {
             chrome={
               <ClimbTopChrome
                 // With the chip row on, the active filters live in the token row and the
-                // tab itself names the screen, so the centre title is dropped entirely —
-                // the redundant "All climbs" label added nothing.
+                // tab itself names the screen, so there is no centre title.
                 boardName={boardName}
                 canCreate={canCreateClimb}
                 onCreate={handleCreateClimb}
@@ -815,6 +814,7 @@ function ClimbListInner() {
                   onSelectionChange={handleLiveFilterSelectionChange}
                   onNameChange={handleSheetNameChange}
                   onClearName={handleSheetClearName}
+                  readPendingName={readPendingName}
                   recentFilters={recentFilters}
                   onApplyRecent={handleApplyRecentFilter}
                   lockedDimensions={lockedDimensions}

@@ -146,6 +146,7 @@ export function useLogbookList({
           onChangeSort={logbookFilters.handleSheetSort}
           onNameChange={sheetNameField ? logbookFilters.handleNameChange : undefined}
           onClearName={sheetNameField ? logbookFilters.clearName : undefined}
+          readPendingName={logbookFilters.readPendingName}
           onReset={logbookFilters.handleReset}
           onOpenSetters={surfaces.handleOpenSetters}
           initialSection={surfaces.sheetSection}
