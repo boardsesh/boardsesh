@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { useSession } from 'next-auth/react';
 import { useQuery } from '@tanstack/react-query';
 import type { OwnGym } from '@boardsesh/gym-finder';
 import {
@@ -9,6 +8,7 @@ import {
   type GetMyGymsQueryResponse,
   type GetMyGymsQueryVariables,
 } from '@boardsesh/graphql/operations/gyms';
+import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 
@@ -27,7 +27,7 @@ const NO_GYMS: readonly OwnGym[] = [];
  * key refresh it too. It is never persisted.
  */
 export function useOwnGyms(): readonly OwnGym[] {
-  const { data: session, status } = useSession();
+  const { data: session, status } = useBrowserSession();
   const userId = status === 'authenticated' ? (session?.user?.id ?? null) : null;
   const { token } = useWsAuthToken(userId !== null);
 
