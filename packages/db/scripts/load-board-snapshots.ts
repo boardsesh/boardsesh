@@ -10,10 +10,9 @@
  *   <same>/<stamp>-grades.db     per-layout Boardsesh grades, where they exist
  *
  * Load order is foreign-key order: catalogue geometry, then every layout's
- * climbs and stats, then the deferred catalogue tables whose rows point at
- * `board_climbs`, then grades. `board_climb_holds` is not published — it is
- * derived here from each climb's `frames`, the same parse the render and
- * hold-filter paths use.
+ * climbs, stats and grades, then aliases. Beta links lack ownership fields
+ * in the public catalogue and are never copied into the image. Hold rows
+ * are derived here from each verified climb's `frames`.
  *
  * An artifact is read by table and column name only: `PRAGMA quick_check`,
  * `PRAGMA table_info`, `count(*)` and plain `SELECT`s into `ON CONFLICT DO
@@ -27,9 +26,6 @@
  *  - `board_climb_grades.model_version` / `coeff_version` are stamped
  *    'snapshot': both are NOT NULL and neither is in the artifact's frozen
  *    column set.
- *  - `board_climbs.user_id` and the account-linking columns of
- *    `board_beta_links` are NULLed. They reference production `users` rows that
- *    no other database has, so keeping them would violate a foreign key.
  *  - `board_climb_stats` drops the Boardsesh accounting split
  *    (`upstream_*` / `boardsesh_*`). Production's published `ascensionist_count`
  *    and `quality_average` are already the blend of upstream and Boardsesh
@@ -67,6 +63,13 @@ import {
   SPRAY_CATALOGUE_SEQUENCE_ADVANCE_SQL,
   type CatalogSnapshotTableName,
 } from '../src/catalog-snapshot.js';
+import {
+  snapshotClimbExists,
+  snapshotImportColumns,
+  validateManifest,
+  verifyArtifact,
+  type SnapshotArtifact,
+} from './load-board-snapshots-verify.js';
 import { describeDatabaseHost, isLocalDatabaseUrl } from './db-connection.js';
 
 const DEFAULT_SNAPSHOT_BASE_URL = 'https://snapshots.boardsesh.com';
@@ -90,21 +93,22 @@ function assertSafeIdentifier(identifier: string, what: string): string {
 const ALLOW_REMOTE_ENV_VAR = 'LOAD_BOARD_SNAPSHOTS_ALLOW_REMOTE';
 
 /**
- * Load order and the deferred set both come from the shared contract the export
- * job builds the artifact with, so the two can never drift.
+ * Follow the export order except for beta links. Even a link to an eligible
+ * climb can be personal, and the public artifact omits its ownership fields.
  */
 export const CATALOG_LOAD_ORDER = catalogSnapshotBaseTables();
 
 export const DEFERRED_CATALOG_TABLES: readonly { table: CatalogSnapshotTableName; requiresClimb: string | null }[] =
-  catalogSnapshotDeferredTables().map((table) => ({
-    table,
-    requiresClimb: CATALOG_SNAPSHOT_CLIMB_REFERENCE_COLUMNS[table] ?? null,
-  }));
+  catalogSnapshotDeferredTables()
+    .filter((table) => table !== 'board_beta_links')
+    .map((table) => ({
+      table,
+      requiresClimb: CATALOG_SNAPSHOT_CLIMB_REFERENCE_COLUMNS[table] ?? null,
+    }));
 
 /** Columns forced to NULL: production account links that resolve nowhere else. */
 export const FORCED_NULL_COLUMNS: Record<string, readonly string[]> = {
   board_climbs: ['user_id'],
-  board_beta_links: ['created_by_user_id', 'tick_uuid', 'board_id'],
 };
 
 export type SqliteValue = string | number | bigint | null | Uint8Array;
@@ -202,26 +206,6 @@ export function readerFor(column: PgColumn): (row: SqliteRow) => string | null {
 // Manifests and downloads
 // ---------------------------------------------------------------------------
 
-type SnapshotTableStats = { rowCount: number };
-
-type ClimbsManifestEntry = {
-  boardType: string;
-  layoutId: number;
-  key: string;
-  url: string;
-  bytes: number;
-  tables: Record<string, SnapshotTableStats>;
-  grades?: { key: string; url: string; bytes: number; tables: Record<string, SnapshotTableStats> };
-};
-
-type ClimbsManifest = { formatVersion: number; generatedAt: string; entries: ClimbsManifestEntry[] };
-
-type CatalogManifest = {
-  formatVersion: number;
-  generatedAt: string;
-  artifact: { key: string; url: string; bytes: number; builtAt: string; tables: Record<string, SnapshotTableStats> };
-};
-
 /**
  * Retry a network step a few times with linear backoff. The full load is a
  * ~15-minute sequence of 25 downloads; without this, one blip anywhere in it
@@ -251,21 +235,14 @@ async function withRetry<T>(label: string, attempt: () => Promise<T>): Promise<T
   throw lastError;
 }
 
-async function fetchManifest<T>(url: string, requiredKey: string): Promise<T> {
-  const manifest = await withRetry(`manifest ${url}`, async () => {
+async function fetchManifest(url: string): Promise<unknown> {
+  return withRetry(`manifest ${url}`, async () => {
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error(`manifest fetch failed: ${url} → HTTP ${response.status}`);
     }
-    return (await response.json()) as Record<string, unknown>;
+    return response.json();
   });
-  // A manifest missing its top-level key means the URL points at something else
-  // entirely (a stale prefix, an error page served with 200). Say which URL,
-  // rather than failing later on `undefined.key`.
-  if (!manifest || typeof manifest !== 'object' || manifest[requiredKey] === undefined) {
-    throw new Error(`manifest at ${url} has no "${requiredKey}" — is that the right prefix?`);
-  }
-  return manifest as T;
 }
 
 const GZIP_MAGIC = Buffer.from([0x1f, 0x8b]);
@@ -316,39 +293,6 @@ async function downloadArtifact(url: string, destPath: string): Promise<void> {
   }
 }
 
-/**
- * Integrity gate, matching what the mobile client does before it trusts an
- * artifact: the file must be a healthy SQLite database, and every table's
- * recorded `snapshot_meta.row_count` must equal its actual row count.
- */
-export function verifyArtifact(db: DatabaseSync, label: string): void {
-  const quickCheck = db.prepare('PRAGMA quick_check').get() as Record<string, unknown> | undefined;
-  const quickCheckResult = quickCheck ? String(Object.values(quickCheck)[0]) : 'missing';
-  if (quickCheckResult !== 'ok') {
-    throw new Error(`${label}: PRAGMA quick_check returned ${quickCheckResult}`);
-  }
-
-  const metaRows = db.prepare('SELECT table_name, row_count FROM snapshot_meta').all() as {
-    table_name: string;
-    row_count: number | null;
-  }[];
-  if (metaRows.length === 0) {
-    throw new Error(`${label}: snapshot_meta is empty`);
-  }
-
-  for (const meta of metaRows) {
-    // `sync_deletions` is a metadata-only row in the climb artifacts: it carries
-    // the deletion replay boundary, never a table.
-    if (meta.table_name === 'sync_deletions') {
-      continue;
-    }
-    const actual = db.prepare(`SELECT count(*) AS n FROM ${meta.table_name}`).get() as { n: number };
-    if (Number(actual.n) !== Number(meta.row_count ?? -1)) {
-      throw new Error(`${label}: ${meta.table_name} has ${actual.n} rows, snapshot_meta says ${meta.row_count}`);
-    }
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Postgres side
 // ---------------------------------------------------------------------------
@@ -392,7 +336,8 @@ export function sqliteColumns(db: DatabaseSync, tableName: string): string[] {
   if (rows.length === 0) {
     throw new Error(`artifact has no table ${tableName}`);
   }
-  return rows.map((row) => row.name);
+  const columns = rows.map((row) => assertSafeIdentifier(row.name, 'artifact column'));
+  return snapshotImportColumns(tableName, columns);
 }
 
 /**
@@ -522,21 +467,24 @@ export function* mapSqliteRows(
   selectSql: string,
   plans: readonly ColumnPlan[],
 ): Generator<readonly (string | null)[]> {
-  for (const row of db.prepare(selectSql).iterate() as Iterable<SqliteRow>) {
+  const statement = db.prepare(selectSql);
+  statement.setReadBigInts(true);
+  for (const row of statement.iterate()) {
     yield plans.map((plan) => plan.read(row));
   }
 }
 
-/**
- * The SELECT that reads one artifact table. Rows of an excluded board type
- * (spray) are skipped whatever the artifact carries: artifacts built before the
- * exporter filtered them still hold private spray-wall rows.
- */
+/** Exclude private board rows and unmatched children before staging. */
 export function artifactSelectSql(table: string, artifactCols: readonly string[]): string {
-  const boardTypeScope = artifactCols.includes('board_type')
-    ? ` WHERE ${catalogSnapshotBoardTypeFilter('board_type')}`
-    : '';
-  return `SELECT ${artifactCols.join(', ')} FROM ${table}${boardTypeScope}`;
+  if (table === 'board_beta_links') {
+    throw new Error('The seed image does not import beta links');
+  }
+  const conditions = artifactCols.includes('board_type') ? [catalogSnapshotBoardTypeFilter('board_type')] : [];
+  if (table === 'board_climb_stats' || table === 'board_climb_grades') {
+    conditions.push(snapshotClimbExists(table));
+  }
+  const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
+  return `SELECT ${artifactCols.join(', ')} FROM ${table}${where}`;
 }
 
 async function loadArtifactTable(params: {
@@ -560,7 +508,9 @@ async function loadArtifactTable(params: {
     plans,
     rows: mapSqliteRows(db, artifactSelectSql(table, artifactCols), plans),
     extraWhere: requiresClimb
-      ? `EXISTS (SELECT 1 FROM board_climbs climb WHERE climb.board_type = staging.board_type AND climb.uuid = staging.${assertSafeIdentifier(requiresClimb, 'climb reference column')})`
+      ? `EXISTS (SELECT 1 FROM board_climbs climb WHERE climb.board_type = staging.board_type
+          AND climb.user_id IS NULL AND NOT climb.is_boardsesh_authored AND climb.is_draft IS NOT TRUE
+          AND climb.uuid = staging.${assertSafeIdentifier(requiresClimb, 'climb reference column')})`
       : undefined,
   });
 }
@@ -777,9 +727,7 @@ async function main(): Promise<void> {
     // guard. 120s is far longer than any single step here takes.
     idle_timeout: 120,
     prepare: false,
-    // `DROP TABLE IF EXISTS` on a staging table that is not there emits a NOTICE
-    // per table, and postgres.js prints the whole protocol object by default,
-    // which would bury the load progress in the build log.
+    // Suppress a verbose NOTICE for each missing staging table.
     onnotice: () => {},
   });
   const workDir = options.workDir ?? (await mkdtemp(join(tmpdir(), 'board-snapshots-')));
@@ -796,39 +744,8 @@ async function main(): Promise<void> {
   console.info(`  base URL: ${options.snapshotBaseUrl}`);
 
   try {
-    let catalogArtifactPath: string | null = null;
-
-    if (!options.skipCatalog) {
-      const catalogManifest = await fetchManifest<CatalogManifest>(
-        options.catalogManifestUrl ?? `${options.snapshotBaseUrl}/${CATALOG_MANIFEST_PATH}`,
-        'artifact',
-      );
-      resolvedSources.catalog = {
-        key: catalogManifest.artifact.key,
-        builtAt: catalogManifest.artifact.builtAt,
-        bytes: catalogManifest.artifact.bytes,
-        generatedAt: catalogManifest.generatedAt,
-      };
-      catalogArtifactPath = join(workDir, 'catalog.db');
-      console.info(`\n>>> Catalogue artifact ${catalogManifest.artifact.key}`);
-      await downloadArtifact(catalogManifest.artifact.url, catalogArtifactPath);
-
-      const catalogDb = new DatabaseSync(catalogArtifactPath, { readOnly: true });
-      try {
-        verifyArtifact(catalogDb, 'catalog artifact');
-        for (const table of CATALOG_LOAD_ORDER) {
-          // board_attempts and board_difficulty_grades already hold the MoonBoard
-          // rows migration 0025 hardcodes, hence ON CONFLICT DO NOTHING.
-          const { staged, inserted } = await loadArtifactTable({ sqlClient, db: catalogDb, table });
-          console.info(`    ${table}: ${inserted.toLocaleString()} inserted / ${staged.toLocaleString()} in artifact`);
-        }
-      } finally {
-        catalogDb.close();
-      }
-    }
-
-    const climbsManifest = await fetchManifest<ClimbsManifest>(
-      options.climbsManifestUrl ?? `${options.snapshotBaseUrl}/${CLIMBS_MANIFEST_PATH}`,
+    const climbsManifest = validateManifest(
+      await fetchManifest(options.climbsManifestUrl ?? `${options.snapshotBaseUrl}/${CLIMBS_MANIFEST_PATH}`),
       'entries',
     );
     const entries = climbsManifest.entries
@@ -841,6 +758,38 @@ async function main(): Promise<void> {
       );
     if (entries.length === 0) {
       throw new Error('no manifest entries matched the --board/--layout filter');
+    }
+
+    let catalogArtifact: SnapshotArtifact | undefined;
+    const catalogArtifactPath = join(workDir, 'catalog.db');
+
+    if (!options.skipCatalog) {
+      const catalogManifest = validateManifest(
+        await fetchManifest(options.catalogManifestUrl ?? `${options.snapshotBaseUrl}/${CATALOG_MANIFEST_PATH}`),
+        'artifact',
+      );
+      resolvedSources.catalog = {
+        key: catalogManifest.artifact.key,
+        builtAt: catalogManifest.artifact.builtAt,
+        bytes: catalogManifest.artifact.bytes,
+        generatedAt: catalogManifest.generatedAt,
+      };
+      catalogArtifact = catalogManifest.artifact;
+      console.info(`\n>>> Catalogue artifact ${catalogManifest.artifact.key}`);
+      await downloadArtifact(catalogManifest.artifact.url, catalogArtifactPath);
+
+      const catalogDb = new DatabaseSync(catalogArtifactPath, { readOnly: true });
+      try {
+        verifyArtifact(catalogDb, catalogArtifact, { kind: 'catalog' });
+        for (const table of CATALOG_LOAD_ORDER) {
+          // board_attempts and board_difficulty_grades already hold the MoonBoard
+          // rows migration 0025 hardcodes, hence ON CONFLICT DO NOTHING.
+          const { staged, inserted } = await loadArtifactTable({ sqlClient, db: catalogDb, table });
+          console.info(`    ${table}: ${inserted.toLocaleString()} inserted / ${staged.toLocaleString()} in artifact`);
+        }
+      } finally {
+        catalogDb.close();
+      }
     }
 
     resolvedSources.climbs = {
@@ -862,7 +811,7 @@ async function main(): Promise<void> {
 
       const db = new DatabaseSync(artifactPath, { readOnly: true });
       try {
-        verifyArtifact(db, label);
+        verifyArtifact(db, entry, { kind: 'layout', boardType: entry.boardType, layoutId: entry.layoutId });
         const climbs = await loadArtifactTable({ sqlClient, db, table: 'board_climbs' });
         const stats = await loadArtifactTable({
           sqlClient,
@@ -887,14 +836,18 @@ async function main(): Promise<void> {
       } finally {
         db.close();
       }
-      await rm(artifactPath, { force: true });
 
       if (entry.grades) {
         const gradesPath = join(workDir, `${entry.boardType}-${entry.layoutId}-grades.db`);
         await downloadArtifact(entry.grades.url, gradesPath);
         const gradesDb = new DatabaseSync(gradesPath, { readOnly: true });
         try {
-          verifyArtifact(gradesDb, `${label} grades`);
+          verifyArtifact(gradesDb, entry.grades, {
+            kind: 'grades',
+            boardType: entry.boardType,
+            layoutId: entry.layoutId,
+            mainArtifactPath: artifactPath,
+          });
           const grades = await loadArtifactTable({
             sqlClient,
             db: gradesDb,
@@ -908,12 +861,14 @@ async function main(): Promise<void> {
         }
         await rm(gradesPath, { force: true });
       }
+      await rm(artifactPath, { force: true });
     }
 
-    if (catalogArtifactPath) {
+    if (catalogArtifact) {
       console.info('\n>>> Deferred catalogue tables (reference board_climbs)');
       const catalogDb = new DatabaseSync(catalogArtifactPath, { readOnly: true });
       try {
+        verifyArtifact(catalogDb, catalogArtifact, { kind: 'catalog' });
         for (const deferred of DEFERRED_CATALOG_TABLES) {
           const { staged, inserted } = await loadArtifactTable({
             sqlClient,

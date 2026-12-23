@@ -581,6 +581,10 @@ jobs:
               # out of a rebuilt image, and only this job runs it.
               - 'packages/db/scripts/load-board-snapshots*'
               - 'packages/db/src/catalog-snapshot.ts'
+              - 'packages/shared/offline-sync/src/sync/snapshot-manifest.ts'
+              - 'packages/shared/offline-sync/src/sync/table-config.ts'
+              - 'packages/shared/offline-sync/src/sync/withdrawn-climb.ts'
+              - 'packages/board-constants/src/quantum.ts'
               # Once-off MoonBoard imports use node:test, outside Vitest's graph.
               - 'packages/db/src/moonboard/**'
               - 'packages/db/scripts/moonboard-logbook-identity.test.ts'
@@ -1479,13 +1483,9 @@ jobs:
           vp exec tsx --test
           src/__tests__/fixed-system-owner-order.test.ts
           scripts/dedupe-gym-locations-owner-order.test.ts
-      # #6499: the first dev-db image built after the exporter stopped writing
-      # spray rows still loads an older artifact that carries them, so the
-      # loader's own board_type filter is what keeps private walls out. A
-      # node:test file outside Vitest's module graph; it needs no database.
-      - name: Dev-db snapshot loader skips private spray rows
+      - name: Verify snapshot imports for the seeded dev database
         working-directory: packages/db
-        run: vp exec tsx --test scripts/load-board-snapshots.test.ts
+        run: vp exec tsx --test scripts/load-board-snapshots*.test.ts
 
   # Same no-path-gate reasoning as the board-render-version step of `guards`,
   # and the same inputs: the tracer walks the whole board catalogue and every

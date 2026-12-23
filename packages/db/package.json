@@ -203,6 +203,7 @@
     "uuid": "^14.0.1"
   },
   "devDependencies": {
+    "@boardsesh/offline-sync": "workspace:*",
     "@faker-js/faker": "^10.5.0",
     "@types/node": "^25.9.5",
     "dotenv": "^17.4.2",

@@ -9,11 +9,8 @@ import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 import { createGunzip } from 'node:zlib';
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
-import { CATALOG_SNAPSHOT_TABLES } from '../packages/db/src/catalog-snapshot';
-import {
-  parseSnapshotManifest,
-  type SnapshotManifest,
-} from '../packages/shared/offline-sync/src/sync/snapshot-manifest';
+import { validateManifest } from '../packages/db/scripts/load-board-snapshots-verify';
+import type { SnapshotManifest } from '../packages/shared/offline-sync/src/sync/snapshot-manifest';
 import { requireCondition, timestampMicros, verifySqlite, type ArtifactToVerify } from './lib/verify-snapshot-artifact';
 
 export { timestampMicros, verifySqlite, type ArtifactToVerify };
@@ -123,15 +120,9 @@ function assertArtifact(
   options: VerificationOptions,
   now: number,
 ) {
-  if (prefix !== 'board-snapshots/v1-catalog') {
-    requireCondition(artifact.privacyVersion === 1, `${artifact.key}: missing or unsupported privacy version`);
-  }
-  requireCondition(
-    artifact.key.startsWith(`${prefix}/`) &&
-      /^[A-Za-z0-9/_.-]+$/.test(artifact.key) &&
-      artifact.key.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..'),
-    `${prefix}: invalid artifact key`,
-  );
+  // validateManifest already checked the shared artifact fields. These constraints
+  // apply only to the live R2 release, since local builds may use another origin.
+  requireCondition(artifact.key.startsWith(`${prefix}/`), `${prefix}: invalid artifact key`);
   requireCondition(
     artifact.url === `${base}/${artifact.key}`,
     `${artifact.key}: URL must use the R2 public base and key`,
@@ -142,10 +133,7 @@ function assertArtifact(
       `${artifact.key}: key does not match the labeled layout`,
     );
   }
-  requireCondition(
-    Number.isSafeInteger(artifact.bytes) && artifact.bytes > 0 && artifact.bytes <= MAX_ARTIFACT_BYTES,
-    `${artifact.key}: invalid stored bytes`,
-  );
+  requireCondition(artifact.bytes <= MAX_ARTIFACT_BYTES, `${artifact.key}: invalid stored bytes`);
   requireCondition(
     artifact.uncompressedBytes === undefined ||
       (Number.isSafeInteger(artifact.uncompressedBytes) &&
@@ -153,54 +141,7 @@ function assertArtifact(
         artifact.uncompressedBytes <= MAX_ARTIFACT_BYTES),
     `${artifact.key}: invalid decoded bytes`,
   );
-  requireCondition(
-    Number.isSafeInteger(artifact.schemaVersion) && artifact.schemaVersion > 0,
-    `${artifact.key}: invalid schema`,
-  );
   assertFresh(artifact.builtAt, options.builtAfter, now, artifact.key);
-  for (const [tableName, stats] of Object.entries(artifact.tables)) {
-    requireCondition(
-      Number.isSafeInteger(stats.rowCount) && stats.rowCount >= 0,
-      `${artifact.key}: invalid count for ${tableName}`,
-    );
-  }
-}
-
-function parseCatalogManifest(input: unknown): { generatedAt: string; artifact: ArtifactToVerify } {
-  requireCondition(typeof input === 'object' && input !== null, 'Invalid catalog manifest');
-  const manifest = input as Record<string, unknown>;
-  requireCondition(
-    manifest.formatVersion === 1 && typeof manifest.generatedAt === 'string',
-    'Invalid catalog format/timestamp',
-  );
-  requireCondition(typeof manifest.artifact === 'object' && manifest.artifact !== null, 'Missing catalog artifact');
-  const artifact = manifest.artifact as Record<string, unknown>;
-  requireCondition(
-    typeof artifact.key === 'string' &&
-      typeof artifact.url === 'string' &&
-      typeof artifact.bytes === 'number' &&
-      typeof artifact.uncompressedBytes === 'number' &&
-      artifact.contentEncoding === 'gzip' &&
-      typeof artifact.builtAt === 'string' &&
-      artifact.schemaVersion === 1 &&
-      typeof artifact.tables === 'object' &&
-      artifact.tables !== null,
-    'Invalid catalog artifact metadata',
-  );
-  const tables = artifact.tables as Record<string, unknown>;
-  const expectedTables = CATALOG_SNAPSHOT_TABLES.map(({ name }) => name);
-  requireCondition(
-    Object.keys(tables).length === expectedTables.length,
-    'Catalog table coverage differs from the shared contract',
-  );
-  for (const tableName of expectedTables) {
-    const stats = tables[tableName];
-    requireCondition(
-      typeof stats === 'object' && stats !== null && typeof (stats as Record<string, unknown>).rowCount === 'number',
-      `Missing catalog table: ${tableName}`,
-    );
-  }
-  return { generatedAt: manifest.generatedAt, artifact: artifact as unknown as ArtifactToVerify };
 }
 
 function assertHeaders(headers: Headers, manifest: boolean, label: string): void {
@@ -364,12 +305,12 @@ export async function verifySnapshots(
       let artifacts: ArtifactToVerify[];
       let generatedAt: string;
       if (catalog) {
-        const manifest = parseCatalogManifest(parsed);
+        const manifest = validateManifest(parsed, 'artifact');
+        requireCondition(manifest.artifact.contentEncoding === 'gzip', 'Invalid catalog encoding');
         artifacts = [manifest.artifact];
         generatedAt = manifest.generatedAt;
       } else {
-        const manifest = parseSnapshotManifest(parsed);
-        requireCondition(manifest, `${key}: invalid shared manifest`);
+        const manifest = validateManifest(parsed, 'entries');
         assertCoverage(manifest, expectedManifest);
         if (identityManifest) {
           assertCoverage(manifest, identityManifest);
@@ -410,10 +351,6 @@ export async function verifySnapshots(
       const keys = new Set<string>();
       for (const artifact of artifacts) {
         assertArtifact(artifact, prefix, base, options, dependencies.now());
-        requireCondition(
-          timestampMicros(artifact.builtAt) <= timestampMicros(generatedAt),
-          `${artifact.key}: built after its manifest`,
-        );
         requireCondition(!keys.has(artifact.key), `${artifact.key}: duplicate artifact reference`);
         keys.add(artifact.key);
         const stored = await dependencies.readObject(artifact.key);

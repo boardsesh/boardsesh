@@ -17,7 +17,7 @@
  * artifacts reference layout/size/set ids that only mean something with it.
  *
  * Everything here is public, non-personal catalogue data: t-nut coordinates,
- * LED positions, hold sets, product sizes, grade scales. The two columns that
+ * LED positions, hold sets, product sizes, grade scales. The three columns that
  * link a beta link back to a Boardsesh account (`created_by_user_id`,
  * `tick_uuid`) and to a registered wall (`board_id`) are dropped — they are
  * per-user state, they would not resolve against any other database's ids, and
@@ -39,11 +39,11 @@ import { uploadToS3, isS3Configured, deleteFromS3, listS3Objects } from '../stor
 import { logger } from '../utils/logger';
 import {
   CATALOG_SNAPSHOT_TABLES,
+  CATALOG_SNAPSHOT_COLUMNS,
   CATALOG_SNAPSHOT_EXCLUDED_COLUMNS,
   CATALOG_SNAPSHOT_REDACTED_COLUMNS,
   CATALOG_SNAPSHOT_REDACTED_VALUE,
   catalogSnapshotBoardTypeFilter,
-  type CatalogSnapshotTableName,
 } from '@boardsesh/db/catalog-snapshot';
 import {
   gzipAsync,
@@ -63,9 +63,7 @@ const PRUNE_GRACE_MS = 14 * 24 * 60 * 60 * 1000;
 export const CATALOG_MANIFEST_FORMAT_VERSION = 1 as const;
 export const CATALOG_SCHEMA_VERSION = 1 as const;
 
-// Only snake_case identifiers may be spliced into a SELECT column list. Column
-// names come from information_schema, not from user input, but the query is
-// built by string concatenation so the guard stays.
+// Only snake_case identifiers from the contract may be spliced into SQL.
 const SAFE_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
 export type CatalogTableStats = { rowCount: number };
@@ -114,26 +112,32 @@ export type CatalogColumn = {
 };
 
 export async function catalogColumnsFor(sqlClient: Sql | TransactionSql, tableName: string): Promise<CatalogColumn[]> {
+  const table = CATALOG_SNAPSHOT_TABLES.find(({ name }) => name === tableName);
+  if (!table) {
+    throw new Error(`Unknown catalog snapshot table: ${tableName}`);
+  }
+  // PostgreSQL supplies types only. A new column cannot enter the projection,
+  // and a missing column or worker grant must stop the whole export.
+  const approved = CATALOG_SNAPSHOT_COLUMNS[table.name];
   const rows = await sqlClient<{ column_name: string; data_type: string }[]>`
     SELECT column_name, data_type
     FROM information_schema.columns
     WHERE table_schema = 'public' AND table_name = ${tableName}
-    ORDER BY ordinal_position
+      AND column_name = ANY(${approved}::text[])
   `;
-  if (rows.length === 0) {
-    throw new Error(`catalog table ${tableName} has no columns — is the schema migrated?`);
-  }
-  const excluded = new Set(CATALOG_SNAPSHOT_EXCLUDED_COLUMNS[tableName as CatalogSnapshotTableName] ?? []);
-  const redacted = new Set(CATALOG_SNAPSHOT_REDACTED_COLUMNS[tableName as CatalogSnapshotTableName] ?? []);
-  const columns = rows
-    .filter((row) => !excluded.has(row.column_name))
-    .map((row) => ({ name: row.column_name, dataType: row.data_type, redacted: redacted.has(row.column_name) }));
-  for (const column of columns) {
-    if (!SAFE_IDENTIFIER.test(column.name)) {
-      throw new Error(`Refusing to build catalog SELECT with unsafe column identifier: ${column.name}`);
+  const types = new Map(rows.map((row) => [row.column_name, row.data_type]));
+  const excluded = CATALOG_SNAPSHOT_EXCLUDED_COLUMNS[table.name] ?? [];
+  const redacted = CATALOG_SNAPSHOT_REDACTED_COLUMNS[table.name] ?? [];
+  return approved.map((name) => {
+    if (!SAFE_IDENTIFIER.test(name) || excluded.includes(name)) {
+      throw new Error(`Refusing to publish catalog column ${tableName}.${name}`);
     }
-  }
-  return columns;
+    const dataType = types.get(name);
+    if (!dataType) {
+      throw new Error(`Missing catalog column ${tableName}.${name} — check schema and worker grants`);
+    }
+    return { name, dataType, redacted: redacted.includes(name) };
+  });
 }
 
 const SNAPSHOT_META_DDL = `
@@ -226,19 +230,8 @@ async function streamTableIntoSqlite(
   const catalogueScope = resolveCatalogueScope();
   // Spray walls are private, runtime-created catalogue rows (a wall's name, its
   // marked holds). No table publishes them. See CATALOG_SNAPSHOT_EXCLUDED_BOARD_TYPES.
-  const boardTypeFilter = columnNames.includes('board_type')
-    ? catalogSnapshotBoardTypeFilter(`${tableName}.board_type`)
-    : null;
-  const resolveRowScope = () => {
-    if (boardTypeFilter === null) {
-      return catalogueScope;
-    }
-    if (catalogueScope === '') {
-      return ` WHERE ${boardTypeFilter}`;
-    }
-    return `${catalogueScope}\n        AND ${boardTypeFilter}`;
-  };
-  const rowScope = resolveRowScope();
+  const boardTypeFilter = catalogSnapshotBoardTypeFilter(`${tableName}.board_type`);
+  const rowScope = catalogueScope ? `${catalogueScope} AND ${boardTypeFilter}` : ` WHERE ${boardTypeFilter}`;
   const selectSql = `SELECT ${selectList} FROM ${tableName}${rowScope}`;
   for await (const batch of tx.unsafe(selectSql).cursor(2000)) {
     for (const row of batch as RawRow[]) {

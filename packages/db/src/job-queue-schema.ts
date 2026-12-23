@@ -657,11 +657,9 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     { table: 'board_difficulty_grades', privileges: ['SELECT'] },
     { table: 'board_attempts', privileges: ['SELECT'] },
     // Origin columns let the exporter exclude user-attached links from the
-    // immutable public catalogue. CATALOG_SNAPSHOT_EXCLUDED_COLUMNS also drops
-    // those columns from the output. The catalogue lists columns through information_schema.columns,
-    // which shows only granted ones, so a new column must be added here or the
-    // export silently leaves it out; job-queue-roles-snapshots.test.ts compares the
-    // restricted column lists with the owner's.
+    // immutable public catalogue. They stay outside CATALOG_SNAPSHOT_COLUMNS.
+    // A newly approved output column also needs a grant here or the export
+    // fails. job-queue-roles-snapshots.test.ts checks the restricted projection.
     {
       table: 'board_beta_links',
       privileges: ['SELECT'],
