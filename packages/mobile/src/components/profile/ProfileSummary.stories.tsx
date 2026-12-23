@@ -1,7 +1,13 @@
 // The Profile summary over fixtures. For the largest text sizes, capture `points-large-text` with the
-// simulator's text size at its accessibility maximum (AX5): the Points rows wrap, never cut off.
+// simulator's text size at its accessibility maximum (AX5): the Points rows wrap, never cut off, and
+// another climber's row puts the rung over the points.
 import type { ContributionStanding } from '@boardsesh/graphql/operations';
-import { STORY_EMPTY_STANDING, STORY_NEW_CLIMBER_STANDING, STORY_STANDING } from '../../dev/fixtures/contributions';
+import {
+  STORY_EMPTY_STANDING,
+  STORY_NEW_CLIMBER_STANDING,
+  STORY_PUBLIC_STANDING,
+  STORY_STANDING,
+} from '../../dev/fixtures/contributions';
 import {
   EMPTY,
   ESTABLISHED,
@@ -17,6 +23,7 @@ import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { PROFILE_SECTION_IDS } from '../../lib/profile-sections';
 import { GradePyramidCard } from './GradePyramidCard';
 import { ProfilePointsShelfView } from './points/ProfilePointsShelfView';
+import { PublicPointsShelf } from './points/PublicPointsShelf';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
 import { WeeklyVolumeBars } from './WeeklyVolumeBars';
 
@@ -56,7 +63,7 @@ function PointsShelfStory({
   );
 }
 
-/** The shelf at each progress line, for the largest text sizes: every row wraps instead of cutting off. */
+/** The shelf at each progress line and another climber's, for the largest text sizes: no row cuts off. */
 function PointsShelfSizes() {
   return (
     <StoryPage ground="plain">
@@ -66,6 +73,8 @@ function PointsShelfSizes() {
       <ProfilePointsShelfView standing={STORY_NEW_CLIMBER_STANDING} onOpen={noop} />
       <StoryPageLabel>No points yet</StoryPageLabel>
       <ProfilePointsShelfView standing={STORY_EMPTY_STANDING} onOpen={noop} />
+      <StoryPageLabel>Another climber: Rung 6 over 1,240 points</StoryPageLabel>
+      <PublicPointsShelf standing={STORY_PUBLIC_STANDING} onOpen={noop} />
     </StoryPage>
   );
 }
@@ -204,7 +213,7 @@ const stories: StoryModule = {
       render: (controls) => <PointsShelfStory standing={STORY_EMPTY_STANDING} {...controls} />,
     },
     pointsLargeText: {
-      name: 'Points shelf at every progress line: shoot at the largest text size (AX5)',
+      name: "Points shelves, yours at every line and another climber's: shoot at AX5",
       render: () => <PointsShelfSizes />,
     },
     pointsPrivate: {

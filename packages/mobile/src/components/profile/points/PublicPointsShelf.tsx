@@ -3,11 +3,12 @@
 // points trailing, that opens the compare sheet. No caption and no See all:
 // their history is private. No gauge and no "to next": that is the owner's
 // goal, and to a visitor it reads as a judgement. A shelf that spaces itself
-// (the `bare` rhythm), so drawing nothing leaves no gap.
+// (the `bare` rhythm), so drawing nothing leaves no gap. From the hero's
+// stacking text size the rung sits over the points, so neither breaks mid-word.
 
 import { memo, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 import { Icon } from '../../Icon';
@@ -15,6 +16,7 @@ import { InsetGroupedList, insetGroupedRowStyles } from '../../InsetGroupedList'
 import { PressableSurface } from '../../PressableSurface';
 import { ShelfHeader, SHELF_HEADER_CONTENT_GAP, SHELF_SECTION_GAP } from '../../ShelfHeader';
 import { Text } from '../../Text';
+import { heroStatsStack } from '../hero-layout';
 import { buildPublicPointsShelfModel, type PublicContributionStanding } from './public-points-model';
 
 export type PublicPointsShelfProps = {
@@ -29,6 +31,7 @@ export const PublicPointsShelf = memo(function PublicPointsShelf({ standing, onO
   const { systemColors } = useTheme();
   const locale = i18n.language;
   const model = useMemo(() => buildPublicPointsShelfModel(standing, t, locale), [standing, t, locale]);
+  const stacked = heroStatsStack(useWindowDimensions().fontScale);
   if (!model) {
     return null;
   }
@@ -45,12 +48,23 @@ export const PublicPointsShelf = memo(function PublicPointsShelf({ standing, onO
             style={insetGroupedRowStyles.row}
             testID="public-points-row"
           >
-            <View style={insetGroupedRowStyles.text}>
-              <Text variant="headline">{model.title}</Text>
-            </View>
-            <Text variant="body" numeric style={styles.points}>
-              {model.points}
-            </Text>
+            {stacked ? (
+              <View style={insetGroupedRowStyles.text} testID="public-points-stack">
+                <Text variant="headline">{model.title}</Text>
+                <Text variant="body" numeric>
+                  {model.points}
+                </Text>
+              </View>
+            ) : (
+              <>
+                <View style={styles.title}>
+                  <Text variant="headline">{model.title}</Text>
+                </View>
+                <Text variant="body" numeric style={styles.points}>
+                  {model.points}
+                </Text>
+              </>
+            )}
             <Icon name="chevron.right" size={16} color={systemColors.tertiaryLabel} />
           </PressableSurface>
         </InsetGroupedList>
@@ -62,6 +76,8 @@ export const PublicPointsShelf = memo(function PublicPointsShelf({ standing, onO
 const styles = StyleSheet.create({
   shelf: { marginTop: SHELF_SECTION_GAP },
   list: { marginTop: SHELF_HEADER_CONTENT_GAP, marginHorizontal: spacing[4] },
-  // Wraps at the largest text sizes instead of pushing the chevron out.
+  // Side by side, the rung keeps its own width and the points take what is left,
+  // so a long count wraps instead of crushing "Rung 6" or pushing the chevron out.
+  title: { flexGrow: 1, flexShrink: 0 },
   points: { flexShrink: 1, textAlign: 'right' },
 });

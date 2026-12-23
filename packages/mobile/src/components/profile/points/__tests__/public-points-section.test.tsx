@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Points on another climber's profile (#8409): the shelf row and its
-// accessibility label, nothing for a null standing or a rung under 1, the
+// accessibility label, the rung over the points at large text, nothing for a null standing or a rung under 1, the
 // compare sheet's "You" row (on a rung, below the first, left out), the You
 // row opening Your points only once the sheet has closed, and How points work
 // drawn the same in both sheets now that its body is shared.
@@ -13,12 +13,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 type Props = Record<string, unknown> & { children?: ReactNode; testID?: string };
 
 const i18n = vi.hoisted(() => ({ t: (key: string, _options?: Record<string, unknown>): string => key }));
+const windowSize = vi.hoisted(() => ({ fontScale: 1 }));
 const sheet = vi.hoisted(() => ({ onFullyDismissed: undefined as (() => void) | undefined }));
 
 vi.mock('react-native', () => ({
   View: ({ children, testID, accessibilityLabel }: Props) =>
     createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children),
   StyleSheet: { create: (styles: unknown) => styles },
+  useWindowDimensions: () => windowSize,
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: i18n.t, i18n: { language: 'en-US' } }),
@@ -105,6 +107,7 @@ beforeAll(async () => {
 afterEach(() => {
   cleanup();
   sheet.onFullyDismissed = undefined;
+  windowSize.fontScale = 1;
 });
 
 function renderSheet(viewer: CompareViewer | null, onOpenYourPoints = noop) {
@@ -129,6 +132,14 @@ describe('PublicPointsShelf', () => {
     const row = screen.getByTestId('public-points-row');
     expect(row.getAttribute('aria-label')).toBe('Rung 6, 1,240 points. Shows how you compare.');
     expect(row.textContent).toBe('Rung 61,240 points');
+  });
+
+  it('puts the rung over the points from the stacking text size', () => {
+    const { rerender } = render(<PublicPointsShelf standing={PRIYA_STANDING} onOpen={noop} />);
+    expect(screen.queryByTestId('public-points-stack')).toBeNull();
+    windowSize.fontScale = 1.3;
+    rerender(<PublicPointsShelf standing={{ ...PRIYA_STANDING }} onOpen={noop} />);
+    expect(screen.getByTestId('public-points-stack').textContent).toBe('Rung 61,240 points');
   });
 
   it('draws nothing for a null standing or a rung under 1', () => {
