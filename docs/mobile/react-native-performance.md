@@ -106,6 +106,12 @@ unbounded drain-until-`hasMore` loop quietly fetches and mounts the entire catal
   - **The re-ask is fenced, or it is a drain.** An ask the climber did not cause (`settle`) is
     refused after a failed page and after a page that added no climbs. A scroll may retry a
     failure, after a 3 s cooldown, so a rate-limited search is not retried once per row.
+  - **A hidden tab asks for nothing.** Android keeps an inactive tab mounted under `display: none`,
+    where every row measures 0pt tall. FlashList then mounts every loaded row and reports the end
+    after each page. Leaving Climbs before its first page had laid out loaded pages without stopping:
+    270 to 420 rows and 200 to 440 MB of extra native memory in about 20 s on an emulator (#8886).
+    `useClimbsListLifecycle` checks `navigation.isFocused()` before it pages or stores visible rows.
+    An end reported while hidden is remembered and costs one page when the climber returns.
 - `packages/mobile/src/components/play-drawer/BetaVideosSection.tsx` and queue lists use the Gorhom
   `BottomSheetFlatList` so the virtualization cooperates with the sheet's scroll gesture.
 - `packages/mobile/src/components/play-drawer/LogbookSection.tsx` sits inside the play drawer's plain

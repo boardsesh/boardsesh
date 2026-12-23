@@ -1,9 +1,21 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
-import type { FlashListRef } from '@shopify/flash-list';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FlashListRef, ViewToken } from '@shopify/flash-list';
 import type { Climb } from '@boardsesh/shared-schema';
 
+const tab = vi.hoisted(() => ({ focused: true, focusEffect: undefined as (() => void) | undefined }));
+vi.mock('expo-router', async () => {
+  const { useEffect } = await import('react');
+  const navigation = { isFocused: () => tab.focused };
+  return {
+    useNavigation: () => navigation,
+    useFocusEffect: (effect: () => void) => {
+      tab.focusEffect = effect;
+      useEffect(() => (tab.focused ? effect() : undefined), [effect]);
+    },
+  };
+});
 vi.mock('../../../components/ClimbListThumbnail', () => ({ ClimbListThumbnailPrewarm: () => null }));
 import { useClimbsListLifecycle } from '../use-climbs-list-lifecycle';
 
@@ -43,7 +55,17 @@ async function finish(request: ReturnType<typeof deferredPage>, failed = false) 
   });
 }
 
+function showTab() {
+  tab.focused = true;
+  act(() => tab.focusEffect?.());
+}
+const visibleRow = (index: number) => ({ index, isViewable: true }) as unknown as ViewToken<Climb>;
+
 describe('useClimbsListLifecycle', () => {
+  beforeEach(() => {
+    tab.focused = true;
+  });
+
   it('does not let an old search completion release the new search fetch latch', async () => {
     const first = deferredPage();
     const second = deferredPage();
@@ -130,6 +152,49 @@ describe('useClimbsListLifecycle', () => {
     expect(screen.fetchNextPage).not.toHaveBeenCalled();
     expect(screen.initialProps.resetScrollToTop).toHaveBeenCalledOnce();
     expect(screen.result.current.visibleRowsStore.getFirst()).toBe(0);
+    screen.unmount();
+  });
+
+  it('loads nothing while its tab is hidden, then one page on return, however often the end was reported', async () => {
+    const request = deferredPage();
+    const fetchNextPage = vi.fn(() => request.promise);
+    const screen = setup({ fetchNextPage });
+    tab.focused = false;
+    for (const loadedCount of [30, 60, 90]) {
+      screen.rerender({ ...screen.initialProps, loadedCount });
+      act(() => {
+        screen.result.current.handleViewableItemsChanged({
+          viewableItems: [visibleRow(0), visibleRow(loadedCount - 1)],
+        });
+        screen.result.current.handleEndReached();
+      });
+    }
+    expect(fetchNextPage).not.toHaveBeenCalled();
+    showTab();
+    expect(fetchNextPage).toHaveBeenCalledOnce();
+    await finish(request);
+    screen.rerender({ ...screen.initialProps, loadedCount: 120 });
+    expect(fetchNextPage).toHaveBeenCalledOnce();
+    screen.unmount();
+  });
+
+  it('keeps the last row the climber saw when the hidden list reports every row visible', () => {
+    const screen = setup({ hasNextPage: false, loadedCount: 90 });
+    act(() => screen.result.current.handleViewableItemsChanged({ viewableItems: [visibleRow(21), visibleRow(27)] }));
+    tab.focused = false;
+    act(() => screen.result.current.handleViewableItemsChanged({ viewableItems: [visibleRow(0), visibleRow(89)] }));
+    expect(screen.result.current.visibleRowsStore.getFirst()).toBe(21);
+    screen.unmount();
+  });
+
+  it('asks for a page that was due when the climber left once they return', () => {
+    const screen = setup({ isRefetching: true });
+    act(() => screen.result.current.handleEndReached());
+    tab.focused = false;
+    screen.rerender({ ...screen.initialProps, isRefetching: false });
+    expect(screen.fetchNextPage).not.toHaveBeenCalled();
+    showTab();
+    expect(screen.fetchNextPage).toHaveBeenCalledOnce();
     screen.unmount();
   });
 });
