@@ -26,11 +26,15 @@ export const YEAR_RECAP_PUSH_QUEUE = 'year-recap-push';
  */
 export const COMP_STALE_SWEEP_QUEUE = 'comp-stale-sweep';
 
+/** Remove private video files after account deletion and abandoned uploads. */
+export const HOSTED_BETA_CLEANUP_QUEUE = 'hosted-beta-cleanup';
+
 /** Every queue here, created with PUSH_SWEEP_QUEUE_OPTIONS. */
 export const PRODUCT_SWEEP_QUEUES = [
   LOGBOOK_ARRIVAL_SWEEP_QUEUE,
   YEAR_RECAP_PUSH_QUEUE,
   COMP_STALE_SWEEP_QUEUE,
+  HOSTED_BETA_CLEANUP_QUEUE,
 ] as const;
 
 /** Every sweep stops well inside the 240 s expiry; one retry after a minute. */

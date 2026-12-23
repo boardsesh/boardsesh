@@ -1,0 +1,26 @@
+name: Private beta video encoder
+
+on:
+  pull_request:
+    paths:
+      - 'infra/video/**'
+      - '.github/workflows/hosted-beta-video.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  encoder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build the same Linux image as Wrangler
+        run: docker build --platform linux/amd64 --tag boardsesh-encoder:test infra/video/encoder
+      - name: Check portrait playback, rotation, HDR and rejected inputs
+        run: |
+          docker run --rm --network none --cpus 2 --memory 8g --entrypoint python3 \
+            --mount "type=bind,src=$PWD/infra/video/encoder/test_encoder.py,dst=/app/test_encoder.py,readonly" \
+            boardsesh-encoder:test -B -m unittest -v

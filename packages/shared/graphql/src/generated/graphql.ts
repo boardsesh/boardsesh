@@ -919,6 +919,14 @@ export type BanPartnerDeveloperInput = {
   reason: Scalars['String']['input'];
 };
 
+export type BeginHostedBetaUploadInput = {
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  bytes: Scalars['Int']['input'];
+  climbUuid: Scalars['String']['input'];
+  isMirror: Scalars['Boolean']['input'];
+};
+
 /**
  * An external Instagram or TikTok beta link attached to a climb.
  * Thumbnail (when present) is served from our own S3 bucket.
@@ -6163,6 +6171,31 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+/** A short-lived HLS grant. Never store it in an offline cache. */
+export type HostedBetaPlayback = {
+  __typename?: 'HostedBetaPlayback';
+  url: Scalars['String']['output'];
+};
+
+/** One short-lived URL per part, in upload order. Do not persist these URLs. */
+export type HostedBetaUpload = {
+  __typename?: 'HostedBetaUpload';
+  id: Scalars['ID']['output'];
+  partSize: Scalars['Int']['output'];
+  urls: Array<Scalars['String']['output']>;
+};
+
+/** Private beta for the authenticated owner. The clip never changes the logbook. */
+export type HostedBetaVideo = {
+  __typename?: 'HostedBetaVideo';
+  angle: Scalars['Int']['output'];
+  bytes: Scalars['Int']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  isMirror: Scalars['Boolean']['output'];
+  status: Scalars['String']['output'];
+};
+
 export type ImportCompLadderInput = {
   categoryUuid: Scalars['ID']['input'];
   /** A playlist the caller can read. Its climbs are copied; later playlist edits do not change the comp. */
@@ -6814,6 +6847,7 @@ export type Mutation = {
   attachBoardToGym: Scalars['Boolean']['output'];
   authorizeControllerForSession: Scalars['Boolean']['output'];
   banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
+  beginHostedBetaUpload: HostedBetaUpload;
   /** Cancel a draft or scheduled comp. Hosts only. */
   cancelComp: CompSetup;
   cancelFollowRequest: Scalars['Boolean']['output'];
@@ -7015,6 +7049,7 @@ export type Mutation = {
    * nothing to remove.
    */
   deleteHoldOutlineOverride: Scalars['Boolean']['output'];
+  deleteHostedBetaVideo: Scalars['Boolean']['output'];
   /** Delete the signed-in developer's app and end every climber connection to it. False when there was no such app. */
   deleteOAuthClient: Scalars['Boolean']['output'];
   /** Delete a playlist (owner only). */
@@ -7103,6 +7138,7 @@ export type Mutation = {
   finaliseCncOrder: CncCheckoutSession;
   /** Queue the caller's opted-in exports after their device has saved the session's pending records. */
   finalizeIntegrationSession: Scalars['Boolean']['output'];
+  finishHostedBetaUpload: Scalars['Boolean']['output'];
   /** Follow a board. */
   followBoard: Scalars['Boolean']['output'];
   /** Follow a gym. */
@@ -7508,6 +7544,7 @@ export type Mutation = {
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
   resumeCompCategory: CompControlResult;
+  resumeHostedBetaUpload: HostedBetaUpload;
   /**
    * Update the triage status of a feedback row from the admin dashboard. Admin
    * only. Moving to `resolved`/`wont_fix` stamps the resolver + timestamp;
@@ -7978,6 +8015,11 @@ export type MutationBanPartnerDeveloperArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationBeginHostedBetaUploadArgs = {
+  input: BeginHostedBetaUploadInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationCancelCompArgs = {
   compUuid: Scalars['ID']['input'];
 };
@@ -8187,6 +8229,11 @@ export type MutationDeleteHoldOutlineOverrideArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationDeleteHostedBetaVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationDeleteOAuthClientArgs = {
   clientId: Scalars['ID']['input'];
 };
@@ -8262,6 +8309,12 @@ export type MutationFinaliseCncOrderArgs = {
 /** Root mutation type for all write operations. */
 export type MutationFinalizeIntegrationSessionArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationFinishHostedBetaUploadArgs = {
+  etags: Array<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8733,6 +8786,11 @@ export type MutationResolveProposalArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResumeCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResumeHostedBetaUploadArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11563,6 +11621,9 @@ export type Query = {
    * board). Read-only; the editor renders both and offers a revert.
    */
   holdOutlines: BoardHoldOutlines;
+  hostedBetaEnabled: Scalars['Boolean']['output'];
+  hostedBetaPlayback: HostedBetaPlayback;
+  hostedBetaVideos: Array<HostedBetaVideo>;
   incomingFollowRequests: Array<PrivacyFollowRequest>;
   /**
    * Resolve scraped Instagram posts against Boardsesh: which beta videos are
@@ -11650,6 +11711,8 @@ export type Query = {
    * Requires authentication.
    */
   myGyms: GymConnection;
+  /** Owner inventory for deletion. Refreshes the accessible pending upload when possible. */
+  myHostedBetaVideos: Array<HostedBetaVideo>;
   /**
    * Get the current user's new climb subscriptions.
    * Requires authentication.
@@ -12753,6 +12816,17 @@ export type QueryHoldHeatmapArgs = {
 /** Root query type for all read operations. */
 export type QueryHoldOutlinesArgs = {
   input: HoldOutlineConfigInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryHostedBetaPlaybackArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryHostedBetaVideosArgs = {
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
 };
 
 /** Root query type for all read operations. */
@@ -19578,6 +19652,83 @@ export type HoldHeatmapQuery = {
     averageDifficulty?: number | null;
   }>;
 };
+
+export type HostedBetaEnabledQueryVariables = Exact<{ [key: string]: never }>;
+
+export type HostedBetaEnabledQuery = { __typename?: 'Query'; hostedBetaEnabled: boolean };
+
+export type HostedBetaVideosQueryVariables = Exact<{
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+}>;
+
+export type HostedBetaVideosQuery = {
+  __typename?: 'Query';
+  hostedBetaVideos: Array<{
+    __typename?: 'HostedBetaVideo';
+    id: string;
+    status: string;
+    createdAt: string;
+    angle: number;
+    isMirror: boolean;
+    bytes: number;
+  }>;
+};
+
+export type MyHostedBetaVideosQueryVariables = Exact<{ [key: string]: never }>;
+
+export type MyHostedBetaVideosQuery = {
+  __typename?: 'Query';
+  myHostedBetaVideos: Array<{
+    __typename?: 'HostedBetaVideo';
+    id: string;
+    status: string;
+    createdAt: string;
+    angle: number;
+    isMirror: boolean;
+    bytes: number;
+  }>;
+};
+
+export type HostedBetaPlaybackQueryVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type HostedBetaPlaybackQuery = {
+  __typename?: 'Query';
+  hostedBetaPlayback: { __typename?: 'HostedBetaPlayback'; url: string };
+};
+
+export type BeginHostedBetaUploadMutationVariables = Exact<{
+  input: BeginHostedBetaUploadInput;
+}>;
+
+export type BeginHostedBetaUploadMutation = {
+  __typename?: 'Mutation';
+  beginHostedBetaUpload: { __typename?: 'HostedBetaUpload'; id: string; partSize: number; urls: Array<string> };
+};
+
+export type ResumeHostedBetaUploadMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type ResumeHostedBetaUploadMutation = {
+  __typename?: 'Mutation';
+  resumeHostedBetaUpload: { __typename?: 'HostedBetaUpload'; id: string; partSize: number; urls: Array<string> };
+};
+
+export type FinishHostedBetaUploadMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  etags: Array<Scalars['String']['input']> | Scalars['String']['input'];
+}>;
+
+export type FinishHostedBetaUploadMutation = { __typename?: 'Mutation'; finishHostedBetaUpload: boolean };
+
+export type DeleteHostedBetaVideoMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type DeleteHostedBetaVideoMutation = { __typename?: 'Mutation'; deleteHostedBetaVideo: boolean };
 
 export type CreateInstagramArtworkMutationVariables = Exact<{
   input: InstagramArtworkInput;
@@ -28316,6 +28467,308 @@ export const HoldHeatmapDocument = {
     },
   ],
 } as unknown as DocumentNode<HoldHeatmapQuery, HoldHeatmapQueryVariables>;
+export const HostedBetaEnabledDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'HostedBetaEnabled' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [{ kind: 'Field', name: { kind: 'Name', value: 'hostedBetaEnabled' } }],
+      },
+    },
+  ],
+} as unknown as DocumentNode<HostedBetaEnabledQuery, HostedBetaEnabledQueryVariables>;
+export const HostedBetaVideosDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'HostedBetaVideos' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'hostedBetaVideos' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'boardName' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'boardName' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'climbUuid' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'climbUuid' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'bytes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<HostedBetaVideosQuery, HostedBetaVideosQueryVariables>;
+export const MyHostedBetaVideosDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'MyHostedBetaVideos' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'myHostedBetaVideos' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'bytes' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<MyHostedBetaVideosQuery, MyHostedBetaVideosQueryVariables>;
+export const HostedBetaPlaybackDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'HostedBetaPlayback' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'hostedBetaPlayback' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [{ kind: 'Field', name: { kind: 'Name', value: 'url' } }],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<HostedBetaPlaybackQuery, HostedBetaPlaybackQueryVariables>;
+export const BeginHostedBetaUploadDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'BeginHostedBetaUpload' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'BeginHostedBetaUploadInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'beginHostedBetaUpload' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'partSize' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'urls' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<BeginHostedBetaUploadMutation, BeginHostedBetaUploadMutationVariables>;
+export const ResumeHostedBetaUploadDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ResumeHostedBetaUpload' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'resumeHostedBetaUpload' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'partSize' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'urls' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ResumeHostedBetaUploadMutation, ResumeHostedBetaUploadMutationVariables>;
+export const FinishHostedBetaUploadDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'FinishHostedBetaUpload' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'etags' } },
+          type: {
+            kind: 'NonNullType',
+            type: {
+              kind: 'ListType',
+              type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } } },
+            },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'finishHostedBetaUpload' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'etags' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'etags' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<FinishHostedBetaUploadMutation, FinishHostedBetaUploadMutationVariables>;
+export const DeleteHostedBetaVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'DeleteHostedBetaVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'deleteHostedBetaVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<DeleteHostedBetaVideoMutation, DeleteHostedBetaVideoMutationVariables>;
 export const CreateInstagramArtworkDocument = {
   kind: 'Document',
   definitions: [

@@ -51,6 +51,15 @@ export async function deleteClimbDependentRows(
     .where(
       and(eq(dbSchema.boardBetaLinks.boardType, boardType), inArray(dbSchema.boardBetaLinks.climbUuid, climbUuids)),
     );
+
+  // Detach in the same transaction. The cleanup worker can remove the video
+  // objects after commit, even if Cloudflare is offline during the deletion.
+  await tx
+    .update(dbSchema.hostedBetaVideos)
+    .set({ userId: null })
+    .where(
+      and(eq(dbSchema.hostedBetaVideos.boardName, boardType), inArray(dbSchema.hostedBetaVideos.climbUuid, climbUuids)),
+    );
 }
 
 /**

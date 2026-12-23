@@ -10,6 +10,16 @@ import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
+const hosted = vi.hoisted(() => ({ enabled: false, section: vi.fn() }));
+vi.mock('../../providers/feature-flag-context', () => ({
+  useFeatureFlag: (key: string) => (key === 'hosted-beta' && hosted.enabled ? true : undefined),
+}));
+vi.mock('../hosted-beta/PrivateBetaSection', () => ({
+  default: (props: unknown) => {
+    hosted.section(props);
+    return createElement('div', null, 'private beta');
+  },
+}));
 const highlight = vi.hoisted(() => ({ enabled: false, launcher: vi.fn() }));
 vi.mock('../../hooks/use-highlight-share', () => ({ useHighlightShare: () => (highlight.enabled ? vi.fn() : null) }));
 vi.mock('../highlight-share/BetaReelLauncher', () => ({
@@ -105,6 +115,8 @@ const CLIMB = {
 } as unknown as Parameters<typeof AddBetaVideoSheet>[0]['climb'];
 
 beforeEach(() => {
+  hosted.enabled = false;
+  hosted.section.mockClear();
   highlight.enabled = false;
   highlight.launcher.mockClear();
   analytics.track.mockClear();
@@ -142,6 +154,21 @@ function typeAndSubmit(url: string) {
 }
 
 describe('AddBetaVideoSheet attach analytics', () => {
+  it('keeps the private video section unmounted until explicitly enabled', async () => {
+    const sheet = renderSheet();
+    expect(sheet.queryByText('private beta')).toBeNull();
+    expect(hosted.section).not.toHaveBeenCalled();
+    sheet.unmount();
+    hosted.enabled = true;
+    const enabledSheet = renderSheet();
+    await enabledSheet.findByText('private beta');
+    expect(hosted.section).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: { boardName: 'kilter', climbUuid: 'climb-1', angle: 40, isMirror: false },
+      }),
+    );
+  });
+
   it('keeps manual caption copy before the camera when stickers are unavailable', async () => {
     const sheet = renderSheet();
     const copy = sheet.getByText('mobile.betaVideos.copyCaption');

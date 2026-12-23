@@ -27,11 +27,13 @@ import { useAttachBetaLink } from '../lib/graphql/hooks';
 import { extractGraphqlMessage } from '../lib/graphql/extract-error-message';
 import { useToast } from '../providers/toast-provider';
 import { useTheme } from '../providers/theme-provider';
+import { useFeatureFlag } from '../providers/feature-flag-context';
 import { spacing, borderRadius } from '../theme/tokens';
 import { textStyles } from '../theme/typography';
 import { LARGE_SNAP_POINTS } from './sheet-snap-points';
 
 const BetaReelLauncher = lazy(() => import('./highlight-share/BetaReelLauncher'));
+const PrivateBetaSection = lazy(() => import('./hosted-beta/PrivateBetaSection'));
 
 type AddBetaVideoSheetProps = {
   visible: boolean;
@@ -63,6 +65,8 @@ export function AddBetaVideoSheet({
   const { showToast } = useToast();
   const { systemColors } = useTheme();
   const [url, setUrl] = useState('');
+  const hostedBeta = useFeatureFlag('hosted-beta') === true;
+  const [uploading, setUploading] = useState(false);
   const shareHighlights = useHighlightShare();
   const target = useMemo(
     () =>
@@ -78,7 +82,7 @@ export function AddBetaVideoSheet({
   const guard = useUnsavedSheetGuard({
     visible: visible && !!climb,
     dirty: url.length > 0,
-    busy: attach.isPending,
+    busy: attach.isPending || uploading,
     onClose,
     scope: climb?.uuid,
   });
@@ -140,7 +144,7 @@ export function AddBetaVideoSheet({
   const showError = hasInput && !isValid;
 
   const handleSubmit = useCallback(() => {
-    if (!climb || !isValid || attach.isPending) {
+    if (!climb || !isValid || attach.isPending || uploading) {
       return;
     }
     setSubmitError(null);
@@ -169,11 +173,11 @@ export function AddBetaVideoSheet({
         },
       },
     );
-  }, [climb, isValid, attach, boardName, trimmed, angle, showToast, t, onClose, setSubmitError]);
+  }, [climb, isValid, attach, uploading, boardName, trimmed, angle, showToast, t, onClose, setSubmitError]);
 
   // A form: large, so the field and its keyboard both fit (HIG Sheets).
   const snapPoints = LARGE_SNAP_POINTS;
-  const submitDisabled = !isValid || attach.isPending;
+  const submitDisabled = !isValid || attach.isPending || uploading;
 
   // Once a link is being entered, Attach is the primary action.
   const instagramVariant = hasInput ? 'outlined' : 'filled';
@@ -235,6 +239,14 @@ export function AddBetaVideoSheet({
     >
       <View style={styles.container}>
         <InlineSheetError message={submitError} visible={visible} scope={climb?.uuid ?? 'beta'} />
+        {hostedBeta && visible && climb && (
+          <Suspense fallback={null}>
+            <PrivateBetaSection
+              target={{ boardName, climbUuid: climb.uuid, angle, isMirror: !!climb.mirrored }}
+              onUploading={setUploading}
+            />
+          </Suspense>
+        )}
         <View style={styles.section}>
           <Text variant="headline" accessibilityRole="header">
             {t('mobile.betaVideos.pasteSectionLabel')}

@@ -15,6 +15,8 @@
  * improvement, not a rule change.
  */
 export const NOT_APPLICABLE: Record<string, string> = {
+  'Query.hostedBetaVideos':
+    'owner-only clip metadata contains no wall or climb fields. hosted-beta.test.ts exercises the owner and revoked wall access with the pilot enabled',
   // --- public-by-design readers ----------------------------------------------
   'Query.integrationSessionPreview':
     'the Strava card and its activity text are posted publicly, so they name only climbs a signed-out reader could open; a private-wall climb is counted, never named, even to its owner (publicHardestClimb, selectNotableAscent)',

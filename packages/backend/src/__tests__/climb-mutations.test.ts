@@ -2220,23 +2220,17 @@ describe('climb mutations', () => {
     expect(captured.get()?.characteristics).toEqual([]);
   });
 
-  it('deletes an owned draft climb', async () => {
+  it('detaches hosted videos and deletes an owned draft climb', async () => {
     const draftRead = createMockChain([{ uuid: 'draft-1', userId: 'user-123', isDraft: true, publishedAt: null }]);
     // The climb row, then the tick check: nobody logged it.
     mockDb.select.mockReturnValueOnce(draftRead).mockReturnValueOnce(createMockChain([]));
     mockDb.delete.mockReturnValue(createMockChain([{ uuid: 'draft-1' }]));
-
-    const result = await climbMutations.deleteDraftClimb(
-      {},
-      {
-        uuid: 'draft-1',
-        boardType: 'kilter',
-      },
-      makeCtx(),
-    );
+    mockDb.update.mockReturnValueOnce(createMockChain([]));
+    const result = await climbMutations.deleteDraftClimb({}, { uuid: 'draft-1', boardType: 'kilter' }, makeCtx());
 
     expect(result).toBe(true);
     expect(draftRead.for).toHaveBeenCalledWith('update');
+    expect(mockDb.update).toHaveBeenCalledExactlyOnceWith(dbSchema.hostedBetaVideos);
     expect(mockDb.delete).toHaveBeenCalledTimes(4);
   });
 

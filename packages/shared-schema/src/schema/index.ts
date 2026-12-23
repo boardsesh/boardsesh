@@ -32,6 +32,7 @@ import { boardPresenceTypeDefs } from './board-presence';
 import { controllerTypeDefs } from './controller';
 import { feedbackTypeDefs } from './feedback';
 import { qaTypeDefs } from './qa';
+import { hostedBetaTypeDefs } from './hosted-beta';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
 import { syncTypeDefs } from './sync';
@@ -96,6 +97,7 @@ export const typeDefs = [
   newClimbFeedTypeDefs,
   publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,
+  hostedBetaTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
   locationSyncAdminTypeDefs,
