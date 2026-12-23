@@ -39,6 +39,13 @@ export type PinnedChipsStoreConfig<K extends string> = {
   /** The pins a fresh install starts with; also the fallback for an empty or garbage payload. */
   defaults: readonly K[];
   /**
+   * A saved empty list means "nothing pinned" and survives a restart, for a row
+   * that stays usable with no pins (its More sheet lists every kind). Missing or
+   * garbage storage, or a list whose kinds all drop out, still gets the defaults.
+   * Off by default: those rows are never blank.
+   */
+  keepEmpty?: boolean;
+  /**
    * Stored payload → pins in the saved order, without unknown or duplicate
    * kinds. Also runs on every `set`. Override it to migrate retired kinds.
    * Defaults to {@link keepStoredPinOrder}.
@@ -135,7 +142,7 @@ export function withPinnedChipMoved<K extends string>(
  * capsule builder, and reads `store.usePinnedChips()`.
  */
 export function createPinnedChipsStore<K extends string>(config: PinnedChipsStoreConfig<K>): PinnedChipsStore<K> {
-  const { storageKey, catalog, defaults } = config;
+  const { storageKey, catalog, defaults, keepEmpty = false } = config;
   const normalize = config.normalize ?? keepStoredPinOrder(catalog);
   const fromStored = config.fromStored ?? normalize;
   const toStored = config.toStored ?? ((kinds: readonly K[]): unknown[] => [...kinds]);
@@ -165,8 +172,10 @@ export function createPinnedChipsStore<K extends string>(config: PinnedChipsStor
       return current;
     }
     const normalized = Array.isArray(stored) ? fromStored(stored) : defaults;
-    // An empty/garbage payload falls back to defaults so the row is never blank.
-    current = normalized.length > 0 ? normalized : defaults;
+    const chosenEmpty = keepEmpty && Array.isArray(stored) && stored.length === 0;
+    // An empty/garbage payload falls back to defaults so the row is never blank,
+    // unless this row keeps a saved empty list as the climber's choice.
+    current = normalized.length > 0 || chosenEmpty ? normalized : defaults;
     hasLoaded = true;
     notify();
     return current;

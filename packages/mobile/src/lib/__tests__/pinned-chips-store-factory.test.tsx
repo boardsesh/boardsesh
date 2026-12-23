@@ -223,6 +223,31 @@ describe('createPinnedChipsStore', () => {
     expect(await store.load()).toEqual(['cherry']);
   });
 
+  it('falls back to the defaults on a saved empty list unless keepEmpty is set', async () => {
+    (await getMockStorage()).__setRaw('pinnedFruitChips', '[]');
+    const { createPinnedChipsStore } = await import('../pinned-chips-store');
+    const config = { storageKey: 'pinnedFruitChips', catalog: FRUIT_CATALOG, defaults: ['cherry'] as FruitKind[] };
+    expect(await createPinnedChipsStore<FruitKind>(config).load()).toEqual(['cherry']);
+    expect(await createPinnedChipsStore<FruitKind>({ ...config, keepEmpty: true }).load()).toEqual([]);
+  });
+
+  it('still gives a keepEmpty store its defaults for garbage or missing storage', async () => {
+    const storage = await getMockStorage();
+    const { createPinnedChipsStore } = await import('../pinned-chips-store');
+    const make = () =>
+      createPinnedChipsStore<FruitKind>({
+        storageKey: 'pinnedFruitChips',
+        catalog: FRUIT_CATALOG,
+        defaults: ['cherry'],
+        keepEmpty: true,
+      });
+    expect(await make().load()).toEqual(['cherry']);
+    storage.__setRaw('pinnedFruitChips', JSON.stringify({ not: 'a list' }));
+    expect(await make().load()).toEqual(['cherry']);
+    storage.__setRaw('pinnedFruitChips', JSON.stringify(['durian']));
+    expect(await make().load()).toEqual(['cherry']);
+  });
+
   it('keeps togglePin referentially stable across renders', async () => {
     const { fruit } = await makeStores();
     const hook = renderHook(() => fruit.usePinnedChips());
