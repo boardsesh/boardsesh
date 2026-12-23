@@ -72,6 +72,8 @@ const routeParams = vi.hoisted(() => ({ value: {} as Record<string, string> }));
 vi.mock('expo-router', () => ({
   router: { push: vi.fn() },
   useLocalSearchParams: () => routeParams.value,
+  useNavigation: () => ({ isFocused: () => true }),
+  useFocusEffect: () => undefined,
   Stack: { Screen: ({ options }: { options: { title?: string } }) => createElement('h1', null, options.title) },
 }));
 const scopeState = vi.hoisted(() => ({ width: 'layout' as 'layout' | 'brand' | 'all', setWidth: vi.fn() }));
@@ -90,7 +92,6 @@ vi.mock('../../../../src/components/playlist/DiscoverScopeCapsule', () => ({
   DiscoverScopeCapsule: ({ width, onChange }: { width: string; onChange: (width: string) => void }) =>
     createElement('button', { 'data-scope': width, onClick: () => onChange('all') }, `scope:${width}`),
 }));
-
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   RefreshControl: ({ refreshing, onRefresh }: { refreshing?: boolean; onRefresh?: () => void }) =>
@@ -101,7 +102,6 @@ vi.mock('react-native', () => ({
   },
   Platform: { OS: 'ios' },
 }));
-
 const flashListProps = vi.hoisted(() => ({ extraData: undefined as unknown }));
 vi.mock('@shopify/flash-list', () => ({
   FlashList: ({

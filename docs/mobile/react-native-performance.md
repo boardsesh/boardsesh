@@ -112,6 +112,12 @@ unbounded drain-until-`hasMore` loop quietly fetches and mounts the entire catal
     270 to 420 rows and 200 to 440 MB of extra native memory in about 20 s on an emulator (#8886).
     `useClimbsListLifecycle` checks `navigation.isFocused()` before it pages or stores visible rows.
     An end reported while hidden is remembered and costs one page when the climber returns.
+- `packages/mobile/src/hooks/use-end-reached-while-focused.ts` — wrap a paged list's `onEndReached` in
+  this when the list lives in a tab. Android keeps an inactive tab mounted at 0pt row height, so
+  FlashList mounts every loaded row and reports the end after each page. Left within about 1 to 2 s
+  of opening, playlists, setter climbs, the community list and a climber's set climbs all loaded
+  page after page behind Session: about 160 to 360 MB of extra native memory in 11 to 19 s on an
+  emulator (#8886).
 - `packages/mobile/src/components/play-drawer/BetaVideosSection.tsx` and queue lists use the Gorhom
   `BottomSheetFlatList` so the virtualization cooperates with the sheet's scroll gesture.
 - `packages/mobile/src/components/play-drawer/LogbookSection.tsx` sits inside the play drawer's plain
