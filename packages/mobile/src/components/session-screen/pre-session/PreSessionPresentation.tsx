@@ -22,6 +22,11 @@ export type PreSessionPresentationProps = {
 };
 const keyExtractor = (row: PreviewListRow) => row.key;
 const getItemType = (row: PreviewListRow) => row.kind;
+/**
+ * Turns off FlashList's position keeping, which is on by default. On Android it
+ * scrolled a fresh launch past the board card (#9016), and no row here needs it.
+ */
+const START_AT_TOP = { disabled: true } as const;
 /** The Record form and preview share one gesture-aware, virtualized scroll host. */
 export function PreSessionPresentation({
   screenRef,
@@ -54,6 +59,7 @@ export function PreSessionPresentation({
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
         keyboardShouldPersistTaps="handled"
+        maintainVisibleContentPosition={START_AT_TOP}
         scrollEventThrottle={16}
         {...listProps}
       />
