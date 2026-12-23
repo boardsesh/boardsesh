@@ -160,14 +160,14 @@ vi.mock('@shopify/flash-list', () => ({
   },
 }));
 
-const navigation = vi.hoisted(() => ({ setOptions: vi.fn() }));
+const navigation = vi.hoisted(() => ({ isFocused: () => true, setOptions: vi.fn() }));
 vi.mock('expo-router', () => ({
   Stack: { Screen: () => null },
+  useFocusEffect: () => undefined,
   useLocalSearchParams: () => ({ username: 'tester' }),
   useRouter: () => ({ back: ctrl.back, push: vi.fn() }),
   useNavigation: () => navigation,
 }));
-
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 44, bottom: 0, left: 0, right: 0 }),
 }));

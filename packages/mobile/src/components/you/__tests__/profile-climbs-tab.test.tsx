@@ -58,7 +58,14 @@ vi.mock('@shopify/flash-list', () => ({
     return createElement('div', { 'data-list': 'true' });
   },
 }));
-vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+const tab = vi.hoisted(() => ({ focused: true, focusEffect: undefined as (() => void) | undefined }));
+vi.mock('expo-router', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+  useNavigation: () => ({ isFocused: () => tab.focused }),
+  useFocusEffect: (effect: () => void) => {
+    tab.focusEffect = effect;
+  },
+}));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../Text', () => ({ Text: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -266,6 +273,18 @@ describe('ProfileClimbsTab track paging', () => {
     listActivation.real = false;
     feed.hasNextPage = false;
     feed.data = initialData;
+  });
+
+  it('loads no page behind another tab, then one when the climber returns', () => {
+    render(<ProfileClimbsTab userId="user-1" />);
+    const reachEnd = () => act(() => (list.props as { onEndReached: () => void }).onEndReached());
+    tab.focused = false;
+    reachEnd();
+    reachEnd();
+    expect(feed.fetchNextPage).not.toHaveBeenCalled();
+    tab.focused = true;
+    act(() => tab.focusEffect?.());
+    expect(feed.fetchNextPage).toHaveBeenCalledOnce();
   });
 
   it('pages the next page into the track when a tap near the end finds more', async () => {
