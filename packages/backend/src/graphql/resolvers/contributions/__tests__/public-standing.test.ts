@@ -12,7 +12,9 @@
  * - Every flag in the rule closes it: the service, `contribution-points-public`,
  *   the owner's and the viewer's person answers. A signed-out viewer has no
  *   person answer: `contribution-points-public-signed-out` decides for them.
- * - Once that launch flag is on, neither the viewer's nor the owners' answers are asked.
+ * - Once that flag is on and the launch probe says `contribution-points` is a
+ *   plain 100% condition, neither the viewer's nor the owners' answers are
+ *   asked. That flag alone, with the tester list, opens no non-tester's rung.
  * - The type has the rung and the lifetime total, nothing else.
  */
 import { describe, expect, it, vi } from 'vite-plus/test';
@@ -32,6 +34,7 @@ import { contributionQueries } from '../queries';
 import { contextFor } from './ledger-seed';
 import {
   COMMUNITY_POINTS,
+  LAUNCH_PROBE,
   OWNER,
   ON_RUNG_TOTALS,
   PUBLIC,
@@ -148,12 +151,31 @@ describe('PublicUserProfile.contributionStanding', () => {
     });
     const askedIds = askedDistinctIds();
     expect(askedIds.length).toBeGreaterThan(0);
-    expect(askedIds.every((distinctId) => distinctId.startsWith('system:'))).toBe(true);
+    // The whole-service answers, and before launch the owner's own answer.
+    expect(askedIds.every((distinctId) => distinctId.startsWith('system:') || distinctId === OWNER)).toBe(true);
   });
 
-  it('once contribution-points-public-signed-out is on, asks neither the viewer nor the owners', async () => {
+  it('with the tester list, contribution-points-public-signed-out opens no non-tester rung', async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    await setTotals(SECOND_OWNER, ON_RUNG_TOTALS);
+    // `contribution-points` is still the tester list: the probe is on none.
+    flagsOnFor.add(SIGNED_OUT);
+    flagsOnFor.delete(OWNER);
+    expect(await publicStandingOf(OWNER, VIEWER)).toBeNull();
+    expect(await publicStandingOf(OWNER, null)).toBeNull();
+    // A tester's rung still shows, signed in or out.
+    expect(await publicStandingOf(SECOND_OWNER, VIEWER)).not.toBeNull();
+    expect(await publicStandingOf(SECOND_OWNER, null)).not.toBeNull();
+    // A viewer who is no tester sees nothing.
+    flagsOnFor.delete(VIEWER);
+    __resetContributionPointsFlagForTests();
+    expect(await publicStandingOf(SECOND_OWNER, VIEWER)).toBeNull();
+  });
+
+  it('once contribution-points-public-signed-out and the launch probe are on, asks neither the viewer nor the owners', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
     flagsOnFor.add(SIGNED_OUT);
+    flagsOnFor.add(LAUNCH_PROBE);
     // Off for both: at launch both answers would be on, so neither is asked.
     flagsOnFor.delete(OWNER);
     flagsOnFor.delete(VIEWER);

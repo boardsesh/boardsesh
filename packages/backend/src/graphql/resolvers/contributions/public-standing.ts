@@ -25,10 +25,12 @@ import { countedReferralSignupsByUser } from './referral-floor';
  * Null unless every one of these holds:
  *
  * - the flags: `contribution-points` and `contribution-points-public` on for
- *   the service and, until the launch flag `contribution-points-public-signed-out`
- *   is on, `contribution-points` on for the viewer and the owner
- *   (`startPublicStandingAnswers`). A signed-out viewer needs that launch
- *   flag itself;
+ *   the service and, until launch, `contribution-points` on for the viewer
+ *   and the owner (`startPublicStandingAnswers`). Launch is the flag
+ *   `contribution-points-public-signed-out` on while the launch probe says
+ *   `contribution-points` is a plain 100% condition
+ *   (`readPublicStandingServiceState`). A signed-out viewer needs
+ *   `contribution-points-public-signed-out` itself;
  * - the owner's account is public. A private account shows no rung even to an
  *   approved follower, as leaderboards will leave it out (#8415);
  * - the viewer may see the owner's activity (`userActivityVisibilityCondition`,
@@ -145,13 +147,15 @@ async function takePublicStandingToken(ctx: ConnectionContext): Promise<void> {
  * until the ladder is calibrated) the batch answers empty before it takes a
  * rate-limit token or runs a query, so a client that selects the field early
  * costs no Redis call and no totals query. So does a viewer known not to be
- * shown during QA: a signed-out one, or one the cache knows is no tester
- * (`isPublicStandingViewerKnownHidden`). The three whole-service answers
- * refresh in the background from boot (`startContributionPointsFlagRefresh`),
- * so they are almost always cached. A rate limit, a timed-out query or an exhausted
- * pool reads as "no standing" (an empty map), as the flags do, so the profile
- * or list that selected the field still loads: the mobile client throws on any
- * `errors` entry.
+ * shown before launch: a signed-out one while
+ * `contribution-points-public-signed-out` is off, or one the cache knows is
+ * no tester (`isPublicStandingViewerKnownHidden`). The three whole-service
+ * answers and the launch probe are read at boot and re-read every 30 s
+ * (`startContributionPointsFlagRefresh`), half their 60 s cache, so after
+ * boot the batch does not wait on PostHog for them. A rate limit, a timed-out
+ * query or an exhausted pool reads as "no standing" (an empty map), as the
+ * flags do, so the profile or list that selected the field still loads: the
+ * mobile client throws on any `errors` entry.
  */
 async function readPublicStandingsForRequest(
   ctx: ConnectionContext,
