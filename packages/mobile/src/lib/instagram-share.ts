@@ -13,7 +13,11 @@ type InstagramArtwork = {
 };
 
 type ReelVideo = {
-  /** A `file://` copy in our cache directory. The native side refuses anything else. */
+  /**
+   * A `file://` copy in our cache directory. The native side refuses anything else.
+   * Meta asks for 3 to 60 seconds, and under 50 MB on iOS, where the whole file goes
+   * through the clipboard. Nothing here checks that, so trim or export first.
+   */
   videoUri: string;
   /** A transparent PNG in the same cache. Leave it out to open Reels with the video alone. */
   stickerUri?: string;

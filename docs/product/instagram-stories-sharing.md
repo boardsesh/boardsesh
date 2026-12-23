@@ -137,11 +137,13 @@ The `BoardseshInstagramShare` module opens the Instagram editors. The app calls 
 | `openReelWithCaption` | Reels | Required | Required |
 | `openReel` | Reels | Optional | Optional |
 
-Meta requires the video and app ID for a Reel and marks the sticker as optional on both platforms. Without a sticker, iOS leaves its item off the pasteboard and Android grants Instagram read access to the video alone.
+For a Reel, Meta requires an app ID and media: a video on [iOS](https://developers.facebook.com/documentation/ios/sharing-to-reels-instagram), or a video or image on [Android](https://developers.facebook.com/documentation/android/sharing-to-reels-instagram). The sticker is optional on both. Boardsesh always sends a video. Without a sticker, iOS leaves its item off the pasteboard and Android grants Instagram read access to the video alone.
 
 Store builds from before `openReel` don’t have the method. On those builds, and when Instagram isn’t installed, `isReelVideoAvailable()` returns false and `openReelVideo()` returns `unavailable` without opening anything. No screen sends a video on its own yet.
 
-The video and sticker must be files in the app cache. Instagram can clear the iPhone clipboard while it imports a video, so a screen that offers a caption also needs a way to copy it again.
+The video and sticker must be files in the app cache. Meta asks for a video of 3 to 60 seconds, and recommends under 50 MB on iOS. The native methods don’t check either limit. On iOS the whole video is written to the clipboard and loaded into memory on the way, so a screen that sends one should bring it within those limits first.
+
+Instagram can clear the iPhone clipboard while it imports a video, so a screen that offers a caption also needs a way to copy it again.
 
 ## Release checks
 

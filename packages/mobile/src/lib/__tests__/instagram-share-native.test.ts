@@ -13,11 +13,16 @@ const kotlin = readFileSync(
   'utf8',
 );
 
+/** One AsyncFunction, from its arguments to the closing brace at its own indent. */
+function bodyOf(source: string, method: string): string {
+  const [, rest] = source.split(`AsyncFunction("${method}") {`);
+  expect(rest, `${method} is not registered`).toBeDefined();
+  return rest.split(/\n {8}\}/)[0];
+}
+
 /** What an AsyncFunction takes from JS, spelled the same way for both languages. */
 function argumentsOf(source: string, method: string): string[] {
-  const [, body] = source.split(`AsyncFunction("${method}") {`);
-  expect(body, `${method} is not registered`).toBeDefined();
-  const [signature] = body.split(/->| in\n/);
+  const [signature] = bodyOf(source, method).split(/->| in\n/);
   return [...signature.matchAll(/(\w+): (String|Bool)(?:ean)?(\??)/g)].map(
     ([, name, type, optional]) => `${name.replace('appID', 'appId')}: ${type}${optional}`,
   );
@@ -35,6 +40,33 @@ describe('Instagram share native module', () => {
     expect(argumentsOf(kotlin, method)).toEqual(expected);
   });
 
+  it('passes every argument on to the editor on iOS', () => {
+    expect(bodyOf(swift, 'open')).toContain(
+      'Self.open(appID: appID, imageUri: imageUri, sticker: sticker, videoUri: videoUri, promise: promise)',
+    );
+    expect(bodyOf(swift, 'openReelWithCaption')).toContain(
+      'Self.openReel(appID: appID, videoUri: videoUri, stickerUri: imageUri, caption: caption, promise: promise)',
+    );
+    expect(bodyOf(swift, 'openReel')).toContain(
+      'Self.openReel(appID: appID, videoUri: videoUri, stickerUri: stickerUri, caption: caption, promise: promise)',
+    );
+  });
+
+  it('passes every argument on to the editor on Android', () => {
+    const open = bodyOf(kotlin, 'open');
+    expect(open).toContain('openStory(appId, image, sticker)');
+    expect(open).toContain('require(sticker) { "Reels require a sticker" }');
+    expect(open).toContain('openReel(appId, video, image)');
+
+    const openReelWithCaption = bodyOf(kotlin, 'openReelWithCaption');
+    expect(openReelWithCaption).toContain('val sticker = imageAsset(imageUri)');
+    expect(openReelWithCaption).toContain('openReel(appId, videoAsset(videoUri), sticker, caption)');
+
+    const openReel = bodyOf(kotlin, 'openReel');
+    expect(openReel).toContain('val sticker = stickerUri?.let { imageAsset(it) }');
+    expect(openReel).toContain('openReel(appId, videoAsset(videoUri), sticker, caption)');
+  });
+
   it('gives Instagram the sticker and caption only when there is one on iOS', () => {
     const [, reel] = swift.split('case let .reel(video, sticker, caption):');
     // Meta reads each layer from its own pasteboard item. The app ID is required, the sticker is not.
@@ -46,11 +78,13 @@ describe('Instagram share native module', () => {
   it('lets Instagram read exactly the files it is sent on Android', () => {
     expect(kotlin).toContain('if (sticker != null) putExtra("interactive_asset_uri", sticker)');
     expect(kotlin).toContain('startEditor(intent, listOfNotNull(video, sticker), caption)');
+    expect(kotlin).toContain('ClipData.newRawUri(null, assets.first())');
     expect(kotlin).toContain('assets.drop(1).forEach { addItem(ClipData.Item(it)) }');
     expect(kotlin).toContain('intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)');
   });
 
-  it('hides the copied caption from the Android clipboard preview', () => {
+  it('copies the caption but hides it from the Android clipboard preview', () => {
     expect(kotlin).toMatch(/if \(caption != null\) \{[^}]*putBoolean\(ClipDescription\.EXTRA_IS_SENSITIVE, true\)/);
+    expect(kotlin).toContain('.setPrimaryClip(clip)');
   });
 });
