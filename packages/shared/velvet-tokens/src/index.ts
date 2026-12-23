@@ -382,3 +382,5 @@ export type MaterialSurfaceContainers = Record<keyof typeof materialSurfaceConta
 // OKLCH maths (the one copy the apps share) and the setter monograms built on it.
 export * from './oklch';
 export * from './monogram';
+// The gym finder's map pin palette.
+export * from './map-pins';
