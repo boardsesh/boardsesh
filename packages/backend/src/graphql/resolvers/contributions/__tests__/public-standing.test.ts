@@ -12,10 +12,13 @@
  * - Every flag in the rule closes it: the service, `contribution-points-public`,
  *   the owner's and the viewer's person answers. A signed-out viewer has no
  *   person answer: `contribution-points-public-signed-out` decides for them.
+ * - Once that launch flag is on, owners' answers are not asked.
+ * - A viewer the cache knows is not shown points costs no query and no owner ask.
  * - A profile waits for a cold owner answer; a list of more than 5 owners
  *   reads the cache, where a cold one reads as off.
  * - A profile asks its owner's answer alongside the viewer's, and nobody's
  *   person answer and no query while the service is off.
+ * - A paused Redis does not hold the profile: the token waits at most 100 ms.
  * - A list of owners is read with the same number of queries as one owner,
  *   and once the answers are cached asks PostHog nothing.
  * - A failed read or a rate limit answers null instead of failing the profile.
@@ -29,6 +32,7 @@ import { REFERRAL_DISPLAY_FLOOR, RUNG_FLOORS, rungFor } from '@boardsesh/contrib
 import { typeDefs } from '@boardsesh/shared-schema';
 import { contributionTotals, referrals, userFollows, userProfiles, users } from '@boardsesh/db/schema';
 import { db } from '../../../../db/client';
+import { redisClientManager, type RedisClients } from '../../../../redis/client';
 import { setupWorkerDatabase } from '../../../../__tests__/worker-db';
 import {
   __resetContributionPointsFlagForTests,
@@ -54,7 +58,16 @@ const PUBLIC = 'system:contribution-points-public';
 const SIGNED_OUT = 'system:contribution-points-public-signed-out';
 /** Distinct ids PostHog answers on for; every flag key reads from the same set. */
 const flagsOnFor = new Set<string>();
-const ALL_ON = [SERVICE, PUBLIC, SIGNED_OUT, ...LONG_LIST_OWNERS, VIEWER, RATE_LIMITED_VIEWER];
+/** The QA period: everything on but the launch flag, `contribution-points-public-signed-out`. */
+const ALL_ON = [SERVICE, PUBLIC, ...LONG_LIST_OWNERS, VIEWER, RATE_LIMITED_VIEWER];
+
+/** The distinct ids PostHog was asked about, in order. */
+const askedDistinctIds = () =>
+  vi
+    .mocked(fetch)
+    .mock.calls.map(([, init]) =>
+      typeof init?.body === 'string' ? (JSON.parse(init.body) as { distinct_id: string }).distinct_id : '',
+    );
 
 /** The community points straddle this rung floor, whatever the ladder is retuned to. */
 const CROSSED_FLOOR = RUNG_FLOORS[3];
@@ -153,6 +166,7 @@ afterAll(async () => {
 describe('PublicUserProfile.contributionStanding', () => {
   it('shows the rung and lifetime points of a public account on a rung, signed in or out', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
+    flagsOnFor.add(SIGNED_OUT);
     const expected = {
       rung: rungFor(ON_RUNG_TOTALS.lifetimePoints).rung,
       lifetimePoints: ON_RUNG_TOTALS.lifetimePoints,
@@ -216,10 +230,12 @@ describe('PublicUserProfile.contributionStanding', () => {
     ["the viewer's person answer", VIEWER, VIEWER],
     ['the service flag, signed out', SERVICE, null],
     ['contribution-points-public, signed out', PUBLIC, null],
-    ["the owner's person answer, signed out", OWNER, null],
     ['contribution-points-public-signed-out, signed out', SIGNED_OUT, null],
   ])('shows nothing while %s is off', async (_label, offFor, viewerUserId) => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
+    if (viewerUserId === null) {
+      flagsOnFor.add(SIGNED_OUT);
+    }
     flagsOnFor.delete(offFor);
     expect(await publicStandingOf(OWNER, viewerUserId)).toBeNull();
   });
@@ -234,18 +250,63 @@ describe('PublicUserProfile.contributionStanding', () => {
 
   it('asks no person answer for a signed-out visitor, so no rollout percentage opens it', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
-    await warmOwnerAnswers();
-    const flagRequests = vi.mocked(fetch);
-    flagRequests.mockClear();
+    flagsOnFor.add(SIGNED_OUT);
+    vi.mocked(fetch).mockClear();
     expect(await readField(OWNER, null)).toEqual({
       rung: rungFor(ON_RUNG_TOTALS.lifetimePoints).rung,
       lifetimePoints: ON_RUNG_TOTALS.lifetimePoints,
     });
-    const askedIds = flagRequests.mock.calls.map(([, init]) =>
-      typeof init?.body === 'string' ? (JSON.parse(init.body) as { distinct_id: string }).distinct_id : '',
-    );
+    const askedIds = askedDistinctIds();
     expect(askedIds.length).toBeGreaterThan(0);
     expect(askedIds.every((distinctId) => distinctId.startsWith('system:'))).toBe(true);
+  });
+
+  it('once contribution-points-public-signed-out is on, shows owners on a rung without asking theirs', async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    flagsOnFor.add(SIGNED_OUT);
+    // Off for the owner: at launch the answer would be on, and it is not asked.
+    flagsOnFor.delete(OWNER);
+    expect(await readField(OWNER, VIEWER)).toEqual({
+      rung: rungFor(ON_RUNG_TOTALS.lifetimePoints).rung,
+      lifetimePoints: ON_RUNG_TOTALS.lifetimePoints,
+    });
+    expect(askedDistinctIds()).not.toContain(OWNER);
+  });
+
+  it('runs no query and asks no owner once the cache knows the viewer is not shown points', async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    flagsOnFor.delete(VIEWER);
+    // An earlier read cached the viewer's answer.
+    await isContributionPointsShownTo(VIEWER);
+    vi.mocked(fetch).mockClear();
+    const selects = vi.spyOn(db, 'select');
+    try {
+      expect(await readField(OWNER, VIEWER)).toBeNull();
+      expect(selects).not.toHaveBeenCalled();
+    } finally {
+      selects.mockRestore();
+    }
+    expect(askedDistinctIds()).not.toContain(OWNER);
+  });
+
+  it('does not hold the profile on a paused Redis: the token waits at most 100 ms', async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    await warmOwnerAnswers();
+    await isContributionPointsShownTo(VIEWER);
+    const paused = { eval: vi.fn(() => new Promise<never>(() => undefined)) };
+    const connected = vi.spyOn(redisClientManager, 'isRedisConnected').mockReturnValue(true);
+    const clients = vi
+      .spyOn(redisClientManager, 'getClients')
+      .mockReturnValue({ publisher: paused } as unknown as RedisClients);
+    try {
+      const startedAt = Date.now();
+      expect(await readField(OWNER, VIEWER)).not.toBeNull();
+      expect(paused.eval).toHaveBeenCalled();
+      expect(Date.now() - startedAt).toBeLessThan(1_000);
+    } finally {
+      connected.mockRestore();
+      clients.mockRestore();
+    }
   });
 
   it('waits for a cold owner answer on a profile, so the rung is there on first open', async () => {
@@ -296,10 +357,7 @@ describe('PublicUserProfile.contributionStanding', () => {
     } finally {
       selects.mockRestore();
     }
-    const askedIds = vi
-      .mocked(fetch)
-      .mock.calls.map(([, init]) => (JSON.parse(String(init?.body)) as { distinct_id: string }).distinct_id);
-    expect(askedIds.every((distinctId) => distinctId.startsWith('system:'))).toBe(true);
+    expect(askedDistinctIds().every((distinctId) => distinctId.startsWith('system:'))).toBe(true);
   });
 
   it('reads cold owner answers in a long list as off, and shows the rungs once cached', async () => {

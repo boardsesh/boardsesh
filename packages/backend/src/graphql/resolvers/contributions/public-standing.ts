@@ -6,9 +6,15 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type { ContributionStanding, PublicContributionStanding } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { batchedLookup, type PendingLookups } from '../../../services/batched-lookup';
-import { isPublicStandingServiceOn, startPublicStandingAnswers } from '../../../services/contribution-points/read-flag';
+import {
+  isPublicStandingServiceOn,
+  readPublicStandingServiceState,
+  startPublicStandingAnswers,
+  type PublicStandingServiceState,
+} from '../../../services/contribution-points/read-flag';
 import { userActivityVisibilityCondition } from '../../../services/privacy';
 import { logger } from '../../../utils/logger';
+import { RedisDeadlineError, withRedisDeadline } from '../../../utils/redis-rate-limiter';
 import { applyRateLimit } from '../shared/helpers';
 import { countedReferralSignupsByUser } from './referral-floor';
 
@@ -20,8 +26,8 @@ import { countedReferralSignupsByUser } from './referral-floor';
  * - the flags: `contribution-points` and `contribution-points-public` on for
  *   the service, `contribution-points` on for the viewer
  *   (a signed-out viewer needs `contribution-points-public-signed-out`
- *   instead, turned on at launch) and for the owner
- *   (`startPublicStandingAnswers`);
+ *   instead, turned on at launch) and, until that launch flag is on, for the
+ *   owner (`startPublicStandingAnswers`);
  * - the owner's account is public. A private account shows no rung even to an
  *   approved follower, as leaderboards will leave it out (#8415);
  * - the viewer may see the owner's activity (`userActivityVisibilityCondition`,
@@ -38,23 +44,28 @@ import { countedReferralSignupsByUser } from './referral-floor';
  * request is read with one totals query and one referral count query
  * (`batchedLookup`). The caller has already checked the whole-service answers
  * (`readPublicStandingsForRequest`), so while either is off neither query runs.
- * Then the viewer's flag and, for a batch of up to 5 owners (a profile), the
- * owners' flags are asked while both queries run, so the rung is there on
- * first open; a longer list reads its owners' answers from the cache, so it
- * never waits on PostHog per owner. On cold caches the worst case is the
- * service answers (up to 1.5 s), then the longer of the person answers (up to
- * 1.5 s) and the two queries. Your own profile read through this type follows
- * the same rules.
+ * A viewer the cache already knows is not shown points gets nothing, with no
+ * query. Otherwise the viewer's flag and, before launch and for a batch of up
+ * to 5 owners (a profile), the owners' flags are asked while both queries run,
+ * so the rung is there on first open; a longer list reads its owners' answers
+ * from the cache, so it never waits on PostHog per owner. On cold caches the
+ * worst case is the service answers (up to 1.5 s), then the rate-limit token
+ * (up to 100 ms), then the longer of the person answers (up to 1.5 s) and the
+ * two queries. Your own profile read through this type follows the same rules.
  */
 async function readPublicContributionStandings(
   viewerUserId: string | null,
   ownerUserIds: readonly string[],
+  serviceState: Exclude<PublicStandingServiceState, 'off'>,
 ): Promise<ReadonlyMap<string, PublicContributionStanding>> {
   const standings = new Map<string, PublicContributionStanding>();
   if (ownerUserIds.length === 0) {
     return standings;
   }
-  const flagAnswers = startPublicStandingAnswers(viewerUserId, ownerUserIds);
+  const flagAnswers = startPublicStandingAnswers(viewerUserId, ownerUserIds, serviceState);
+  if (flagAnswers === null) {
+    return standings;
+  }
   // The counted signups need nothing from the totals: rows for owners with no
   // totals, or hidden from this viewer, are never read.
   const [viewerShown, storedTotals, countedSignups] = await Promise.all([
@@ -111,13 +122,32 @@ async function readPublicContributionStandings(
 const PUBLIC_STANDING_RATE_LIMIT = 60;
 
 /**
+ * Take this batch's token. `publicProfile` and the follower lists use no
+ * Redis of their own, so the Redis tier is bounded (`withRedisDeadline`,
+ * 100 ms): a paused or slow Redis must not hold the profile. A timed-out
+ * Redis tier reads as allowed; the in-memory tier has already counted the
+ * request, as `applyRateLimit` runs it before its first await. Throws the
+ * `RATE_LIMITED` error over the limit.
+ */
+async function takePublicStandingToken(ctx: ConnectionContext): Promise<void> {
+  try {
+    await withRedisDeadline(applyRateLimit(ctx, PUBLIC_STANDING_RATE_LIMIT, 'publicContributionStanding'));
+  } catch (error) {
+    if (!(error instanceof RedisDeadlineError)) {
+      throw error;
+    }
+    logger.warn('[ContributionPoints] public standing rate limit: Redis did not answer in time; allowing');
+  }
+}
+
+/**
  * The batch behind the field: gated, rate limited, and failing closed. While
  * either whole-service answer is off (`contribution-points-public` is held off
  * until the ladder is calibrated) the batch answers empty before it takes a
  * rate-limit token or runs a query, so a client that selects the field early
- * costs no Redis call and no totals query. Both answers are almost always
- * cached: `contribution-points` refreshes in the background and the public
- * answer is cached for 60 s. A rate limit, a timed-out query or an exhausted
+ * costs no Redis call and no totals query. The whole-service answers are
+ * almost always cached: `contribution-points` refreshes in the background and
+ * the public and signed-out answers are cached for 60 s. A rate limit, a timed-out query or an exhausted
  * pool reads as "no standing" (an empty map), as the flags do, so the profile
  * or list that selected the field still loads: the mobile client throws on any
  * `errors` entry.
@@ -128,11 +158,12 @@ async function readPublicStandingsForRequest(
   ownerUserIds: readonly string[],
 ): Promise<ReadonlyMap<string, PublicContributionStanding>> {
   try {
-    if (!(await isPublicStandingServiceOn())) {
+    const serviceState = await readPublicStandingServiceState();
+    if (serviceState === 'off') {
       return new Map();
     }
-    await applyRateLimit(ctx, PUBLIC_STANDING_RATE_LIMIT, 'publicContributionStanding');
-    return await readPublicContributionStandings(viewerUserId, ownerUserIds);
+    await takePublicStandingToken(ctx);
+    return await readPublicContributionStandings(viewerUserId, ownerUserIds, serviceState);
   } catch (error) {
     if (!(error instanceof GraphQLError && error.extensions.code === 'RATE_LIMITED')) {
       logger.error('[ContributionPoints] public standing read failed; answering null', { error });

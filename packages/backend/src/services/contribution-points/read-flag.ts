@@ -96,7 +96,10 @@ export async function isPublicStandingServiceOn(): Promise<boolean> {
  * about 24% or more would open every public rung to every signed-out visitor
  * while most signed-in climbers still saw none. So signed-out access is its
  * own whole-service switch (`system:contribution-points-public-signed-out`),
- * turned on on purpose at launch with a plain 100% condition. Decided by
+ * turned on on purpose at launch with a plain 100% condition, once
+ * `contribution-points` is a plain 100% condition: it is also the launch
+ * marker, so while it is on no owner's answer is asked
+ * (`readPublicStandingServiceState`). Decided by
  * `FEATURE_FLAG_OVERRIDES` when it names it, failing closed, and only a
  * boolean `true` opens it.
  */
@@ -127,6 +130,28 @@ async function isContributionStandingPublicTo(viewerUserId: string | null): Prom
 }
 
 /**
+ * Where public standings are, from the whole-service answers alone: `off`
+ * while `contribution-points` or `contribution-points-public` is off;
+ * `launched` once `contribution-points-public-signed-out` is on too, which
+ * feature-flags.md turns on only after `contribution-points` is a plain 100%
+ * condition, so every owner's own answer is on and is not asked; otherwise
+ * `per-person`, the QA period, where each owner's answer decides. The three
+ * answers are asked in parallel, about no person. Never throws.
+ */
+export type PublicStandingServiceState = 'off' | 'per-person' | 'launched';
+
+export async function readPublicStandingServiceState(): Promise<PublicStandingServiceState> {
+  const [serviceOn, signedOutOn] = await Promise.all([
+    isPublicStandingServiceOn(),
+    contributionPointsPublicSignedOutFlag.isEnabled(),
+  ]);
+  if (!serviceOn) {
+    return 'off';
+  }
+  return signedOutOn ? 'launched' : 'per-person';
+}
+
+/**
  * A batch of at most this many owners (a profile) waits for its owners'
  * answers, so a cold cache does not hide the rung on first open; a follower
  * list of 50 reads the cache instead of waiting on 50 requests.
@@ -147,20 +172,35 @@ export interface PublicStandingAnswers {
 
 /**
  * Start the flag answers for one batch of public standings, so no person
- * answer waits behind another or behind the batch's queries. The whole-service answers come
- * first: while either is off PostHog is asked about no person. Then, in
- * parallel, the viewer's answer and, for a batch of up to
- * `OWNER_ANSWERS_AWAITED_UP_TO` owners, every owner's answer (at most 1.5 s,
- * deduplicated). That asks about at most 5 owners, on a rung or not. A longer
- * list asks nothing up front: `ownersShown` reads the cache for the owners on a
- * rung, where a cold answer reads as off and starts a refresh in the
- * background, so that rung shows from the next read on. Never throws.
+ * answer waits behind another or behind the batch's queries. Call it only
+ * once `readPublicStandingServiceState` answered `per-person` or `launched`.
+ *
+ * Null when the viewer is known not to be shown points: PostHog's last answer
+ * for them, from the cache, is off. The batch then answers empty without a
+ * query or an owner ask. That is every non-tester viewer during QA, after
+ * their first read.
+ *
+ * Otherwise the viewer's answer is started at once. `launched` asks about no
+ * owner: every owner on a rung is shown. `per-person` asks, in parallel with
+ * the viewer, every owner's answer for a batch of up to
+ * `OWNER_ANSWERS_AWAITED_UP_TO` owners (at most 1.5 s, deduplicated), on a
+ * rung or not. A longer list asks nothing up front: `ownersShown` reads the
+ * cache for the owners on a rung, where a cold answer reads as off and starts
+ * a refresh in the background, so that rung shows from the next read on.
+ * Never throws.
  */
 export function startPublicStandingAnswers(
   viewerUserId: string | null,
   ownerUserIds: readonly string[],
-): PublicStandingAnswers {
+  serviceState: Exclude<PublicStandingServiceState, 'off'>,
+): PublicStandingAnswers | null {
+  if (viewerUserId !== null && contributionPointsPersonFlag.answerNow(viewerUserId) === false) {
+    return null;
+  }
   const viewerShown = isContributionStandingPublicTo(viewerUserId);
+  if (serviceState === 'launched') {
+    return { viewerShown, ownersShown: async (ownersOnRung) => new Set(ownersOnRung) };
+  }
   if (ownerUserIds.length > OWNER_ANSWERS_AWAITED_UP_TO) {
     return {
       viewerShown,
@@ -168,15 +208,9 @@ export function startPublicStandingAnswers(
         new Set(ownersOnRung.filter((ownerUserId) => contributionPointsPersonFlag.answerNow(ownerUserId) === true)),
     };
   }
-  const awaitedOwnersShown = isPublicStandingServiceOn().then(async (serviceOn) => {
-    if (!serviceOn) {
-      return new Set<string>();
-    }
-    const answers = await Promise.all(
-      ownerUserIds.map((ownerUserId) => contributionPointsPersonFlag.isEnabledFor(ownerUserId)),
-    );
-    return new Set(ownerUserIds.filter((_ownerUserId, index) => answers[index]));
-  });
+  const awaitedOwnersShown = Promise.all(
+    ownerUserIds.map((ownerUserId) => contributionPointsPersonFlag.isEnabledFor(ownerUserId)),
+  ).then((answers) => new Set(ownerUserIds.filter((_ownerUserId, index) => answers[index])));
   return {
     viewerShown,
     ownersShown: async (ownersOnRung) => {
