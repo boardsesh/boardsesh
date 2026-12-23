@@ -4,6 +4,20 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-23
+
+### Improved
+
+- Your latest stars count once per climb and angle, even on attempts. ([#9040](https://github.com/boardsesh/boardsesh/pull/9040))
+
+### Fixed
+
+- Your Logbook on Android shows climb names, boards and notes again ([#9027](https://github.com/boardsesh/boardsesh/pull/9027))
+  Delete stays hidden until you swipe
+- Clock, battery and signal icons are readable again in light theme on Android ([#9028](https://github.com/boardsesh/boardsesh/pull/9028))
+- Log ascent and Put on board stay tappable when you lose signal on Android ([#9042](https://github.com/boardsesh/boardsesh/pull/9042))
+  The player tells you when you're offline under the list name
+
 ## 2026-12-22
 
 ### New

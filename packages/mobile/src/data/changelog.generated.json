@@ -1,6 +1,36 @@
 {
-  "generatedAt": "2026-12-22T23:11:34.431Z",
+  "generatedAt": "2026-12-23T12:23:45.403Z",
   "entries": [
+    {
+      "prNumber": 9027,
+      "category": "fixed",
+      "title": "Your Logbook on Android shows climb names, boards and notes again",
+      "mergedAt": "2026-12-23T11:53:25Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9027",
+      "body": "Delete stays hidden until you swipe"
+    },
+    {
+      "prNumber": 9028,
+      "category": "fixed",
+      "title": "Clock, battery and signal icons are readable again in light theme on Android",
+      "mergedAt": "2026-12-23T11:53:10Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9028"
+    },
+    {
+      "prNumber": 9042,
+      "category": "fixed",
+      "title": "Log ascent and Put on board stay tappable when you lose signal on Android",
+      "mergedAt": "2026-12-23T11:52:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9042",
+      "body": "The player tells you when you're offline under the list name"
+    },
+    {
+      "prNumber": 9040,
+      "category": "improved",
+      "title": "Your latest stars count once per climb and angle, even on attempts.",
+      "mergedAt": "2026-12-23T11:29:54Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9040"
+    },
     {
       "prNumber": 8987,
       "category": "new",
