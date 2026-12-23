@@ -12,9 +12,7 @@ const state = vi.hoisted(() => ({
 vi.mock('../queue-provider', () => ({ useQueueSessionId: () => ({ undoScope: state.scope }) }));
 vi.mock('@boardsesh/board-react', () => ({ useDeleteTick: () => ({ mutateAsync: state.mutation }) }));
 vi.mock('../toast-provider', () => ({ useToast: () => ({ showToast: state.toast }) }));
-vi.mock('../../hooks/use-bottom-chrome-metrics', () => ({
-  useBottomChromeMetrics: () => ({ floatingControlBottom: 10 }),
-}));
+vi.mock('../../hooks/use-floating-message-bottom', () => ({ useFloatingMessageBottom: () => 18 }));
 vi.mock('../../lib/analytics', () => ({ track: state.track }));
 vi.mock('../../lib/haptics', () => ({ hapticSuccess: vi.fn() }));
 vi.mock('../../theme/tokens', () => ({ spacing: { 2: 8 } }));

@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   platform: 'android',
   hasClimb: true,
   barVisible: true,
+  segments: ['(tabs)', 'climbs'],
   seen: false,
   hasSeenTip: vi.fn<() => Promise<boolean>>(),
   markTipSeen: vi.fn<() => Promise<void>>(),
@@ -35,6 +36,7 @@ vi.mock('react-native', () => ({
   View: ({ children }: SurfaceProps) => createElement('div', null, children),
   StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
 }));
+vi.mock('expo-router', () => ({ useSegments: () => state.segments }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string) => (key === 'actions.close' ? 'Close' : commonCatalog.mobile.onboarding.tips.accessory),
@@ -82,6 +84,7 @@ const copy = commonCatalog.mobile.onboarding.tips.accessory;
 beforeEach(() => {
   state.hasClimb = true;
   state.barVisible = true;
+  state.segments = ['(tabs)', 'climbs'];
   state.seen = false;
   state.hasSeenTip.mockReset().mockImplementation(async () => state.seen);
   state.markTipSeen.mockReset().mockImplementation(async () => {
@@ -89,6 +92,19 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+describe('AccessoryOnboardingTip on the player (#9009)', () => {
+  it('waits for the bar to come back instead of covering the player buttons', async () => {
+    state.segments = ['play'];
+    const tip = render(createElement(AccessoryOnboardingTip));
+    await act(async () => {});
+    expect(screen.queryByText(copy)).toBeNull();
+    state.segments = ['(tabs)', 'climbs'];
+    tip.rerender(createElement(AccessoryOnboardingTip));
+    expect(screen.getByText(copy)).toBeTruthy();
+    expect(state.markTipSeen).not.toHaveBeenCalled();
+  });
+});
 
 describe('AccessoryOnboardingTip dismissal (#7416)', () => {
   it.each(['text', 'close'])('dismisses from %s and stays dismissed after remounting', async (target) => {

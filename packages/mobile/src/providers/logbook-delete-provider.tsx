@@ -8,13 +8,12 @@ import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { useQueueSessionId } from './queue-provider';
 import { useToast } from './toast-provider';
 import { UndoSnackbar } from '../components/UndoSnackbar';
-import { useBottomChromeMetrics } from '../hooks/use-bottom-chrome-metrics';
+import { useFloatingMessageBottom } from '../hooks/use-floating-message-bottom';
 import { track } from '../lib/analytics';
 import { hapticSuccess } from '../lib/haptics';
 import { forgetWorkoutRunTick } from '../lib/workout-run-store';
 import { forgetEndedWorkoutTick } from '../lib/ended-workout-store';
 import { nowMs } from '../lib/clock';
-import { spacing } from '../theme/tokens';
 import { TabBarHideFollower } from '../components/navigation/TabBarHideFollower';
 
 export const LOGBOOK_DELETE_UNDO_MS = 8000;
@@ -59,7 +58,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
   const { t } = useTranslation('you');
   const { t: tCommon } = useTranslation('common');
   const { showToast } = useToast();
-  const bottomChrome = useBottomChromeMetrics();
+  const floatingMessageBottom = useFloatingMessageBottom();
   const deletion = useDeleteTick();
   const transportRef = useRef(deletion.mutateAsync);
   transportRef.current = deletion.mutateAsync;
@@ -193,7 +192,7 @@ export function LogbookDeleteProvider({ children }: { children: ReactNode }) {
       onUndo={undo}
       onDismiss={dismissOffer}
       duration={LOGBOOK_DELETE_UNDO_MS}
-      bottom={bottomChrome.floatingControlBottom + spacing[2]}
+      bottom={floatingMessageBottom}
     />
   ) : null;
   const renderUndoSnackbarOverlay = () => {

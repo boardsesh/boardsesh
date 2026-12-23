@@ -9,7 +9,7 @@ import { Text } from './Text';
 import { borderRadius, spacing, shadowColor } from '../theme/tokens';
 import { useTheme } from '../providers/theme-provider';
 import { createVariantComponent } from '../theme/variants';
-import { useBottomChromeMetrics } from '../hooks/use-bottom-chrome-metrics';
+import { useFloatingMessageBottom } from '../hooks/use-floating-message-bottom';
 import type { QueueAddedSnackbarOptions } from '../providers/queue-snackbar-provider';
 import { TabBarHideFollower } from './navigation/TabBarHideFollower';
 
@@ -64,15 +64,16 @@ function QueueAddedSnackbarMaterial({
   queueAdded = { kind: 'added' },
 }: QueueAddedSnackbarProps) {
   const { t } = useTranslation('session');
-  const bottomChrome = useBottomChromeMetrics();
+  const floatingMessageBottom = useFloatingMessageBottom();
 
   // Sit above the queue controls when they are showing; otherwise just above the
   // tab bar/safe area. The nonce forces a remount so the entrance + Paper's own
   // auto-dismiss timer replay on each show. Paper's wrapper is
   // pointerEvents="box-none", so taps outside the pill reach content behind it —
   // matching the glass path's absoluteFill/box-none wrapper.
-  const bottom = bottomChrome.floatingControlBottom + spacing[2];
-  const wrapperStyle: ViewStyle = { bottom };
+  const bottom = floatingMessageBottom;
+  // `bottom` already counts the safe area; Paper's own wrapper padding would add it again.
+  const wrapperStyle: ViewStyle = { bottom, paddingBottom: 0 };
 
   return (
     <TabBarHideFollower>
@@ -105,7 +106,7 @@ function QueueAddedSnackbarGlass({
 }: QueueAddedSnackbarProps) {
   const { systemColors } = useTheme();
   const { t } = useTranslation('session');
-  const bottomChrome = useBottomChromeMetrics();
+  const floatingMessageBottom = useFloatingMessageBottom();
 
   useEffect(() => {
     if (!visible) {
@@ -117,7 +118,7 @@ function QueueAddedSnackbarGlass({
 
   // Sit above the queue controls when they are showing; otherwise just above
   // the tab bar/safe area.
-  const bottom = bottomChrome.floatingControlBottom + spacing[2];
+  const bottom = floatingMessageBottom;
 
   return (
     <TabBarHideFollower>

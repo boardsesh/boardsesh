@@ -96,6 +96,17 @@ export type BannerTiming = typeof BANNER_TIMING;
 
 const HIDDEN: BannerState = { kind: 'hidden' };
 
+/** Changes still queued, for the banner's count. 0 in the states that show none. */
+export function resolvePendingCount(state: BannerState): number {
+  switch (state.kind) {
+    case 'active':
+    case 'recovering':
+      return state.pendingCount;
+    default:
+      return 0;
+  }
+}
+
 /** Counts carried into a new outage episode, so the card opens with a number. */
 function carriedCounts(state: BannerState): { pendingCount: number; deadLetterCount: number } {
   switch (state.kind) {

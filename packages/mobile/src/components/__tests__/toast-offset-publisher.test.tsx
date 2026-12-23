@@ -16,7 +16,7 @@ vi.mock('expo-router', () => ({ useSegments: () => ctrl.segments }));
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
-vi.mock('../../theme/tokens', () => ({ spacing: { 2: 8 } }));
+vi.mock('../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8 } }));
 vi.mock('../../hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => {
     const inputs: BottomChromeInputs = {
@@ -34,6 +34,7 @@ vi.mock('../../hooks/use-bottom-chrome-metrics', () => ({
 }));
 
 import { ToastOffsetPublisher } from '../ToastOffsetPublisher';
+import { publishPlayerOverlayBottom } from '../../lib/player-overlay-anchor-store';
 import { resetToastBottomOffsetForTests, usePublishedToastBottomOffset } from '../../lib/toast-offset-store';
 
 let published: number | null = null;
@@ -137,18 +138,26 @@ describe('ToastOffsetPublisher', () => {
     },
     // /play and /onboarding count as tab chrome in the metrics (so the bar
     // geometry doesn't churn under them), but no tab bar or queue bar is
-    // visible there. A toast after a tick in the play drawer must sit low,
-    // not over the board art.
+    // visible there. A toast after a tick in the play drawer must sit low, over
+    // the first section's header: not over the board art or the player's buttons.
     {
-      name: '/play, climb on the wall, timer armed: root inset + gap, not over the board',
+      name: '/play, climb on the wall, timer armed: root inset + 4pt, not over the board',
       segments: ['play'],
       chrome: { hasCurrentClimb: true, restTimerArmed: true },
-      bottom: 34 + 8,
+      bottom: 34 + 4,
     },
     {
-      name: '/play with the connectivity banner: clears only the banner',
+      // The banner isn't drawn on the player, so it must not lift a toast onto
+      // Log ascent and Put on board (#9009).
+      name: '/play while offline: the banner height is ignored',
       segments: ['play'],
-      chrome: { hasCurrentClimb: true, connectivityBannerHeight: 40 },
+      chrome: { hasCurrentClimb: true, connectivityBannerHeight: 137 },
+      bottom: 34 + 4,
+    },
+    {
+      name: 'a root route while offline: clears the banner',
+      segments: ['gym', '123'],
+      chrome: { connectivityBannerHeight: 40 },
       bottom: 34 + 40 + 8,
     },
     {
@@ -163,5 +172,14 @@ describe('ToastOffsetPublisher', () => {
     }
     ctrl.chrome = chrome;
     expect(publishedOffset()).toBe(bottom);
+  });
+
+  it("takes the player's own anchor while every section is hidden, and only on the player", () => {
+    act(() => publishPlayerOverlayBottom(640));
+    ctrl.segments = ['play'];
+    expect(publishedOffset()).toBe(640);
+    ctrl.segments = ['(tabs)', 'climbs'];
+    expect(publishedOffset()).toBe(34 + 64 + 8);
+    act(() => publishPlayerOverlayBottom(null));
   });
 });

@@ -129,6 +129,7 @@ export function resolvePreviewNoteOnLine({
   letsGoCaption = null,
   crewPutUpCaption,
   otherBoardCaption = null,
+  outageCaption = null,
 }: {
   previewNote: string | null;
   busyWallUp: boolean;
@@ -137,9 +138,15 @@ export function resolvePreviewNoteOnLine({
   crewPutUpCaption: string | null;
   /** The climb is drawn on a board the climber isn't at (#8510): that caption outranks the note. */
   otherBoardCaption?: string | null;
+  /** No connection (#9009): the outage outranks the note too. */
+  outageCaption?: string | null;
 }): string | null {
   const hasHigherPriorityCaption =
-    busyWallUp || letsGoCaption !== null || crewPutUpCaption !== null || otherBoardCaption !== null;
+    busyWallUp ||
+    letsGoCaption !== null ||
+    crewPutUpCaption !== null ||
+    otherBoardCaption !== null ||
+    outageCaption !== null;
   return hasHigherPriorityCaption ? null : previewNote;
 }
 

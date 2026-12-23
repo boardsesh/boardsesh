@@ -14,6 +14,7 @@ import { useStartWorkout } from '../../hooks/use-start-workout';
 import { useQueueSessionId } from '../../providers/queue-provider';
 import { useWorkoutRunPendingStart } from '../../lib/workout-run-store';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useRootOverlaysCoverPlayer } from '../../hooks/use-root-overlays-cover-player';
 import { useCurrentClimbSurface } from '../../hooks/use-current-climb-surface';
 import { spacing } from '../../theme/tokens';
 import { RestTimerPill, WorkoutStartPill } from './RestTimerPill';
@@ -108,8 +109,11 @@ export function RootRestTimerPillHost() {
   // above the accessory exactly as on iPhone.
   const { sidebarShell } = useCurrentClimbSurface();
   const usesSidebar = bottomChrome.insideTabs && sidebarShell;
+  // The player has its own compact pill in the top bar.
+  const coversPlayer = useRootOverlaysCoverPlayer();
 
   if (
+    coversPlayer ||
     !shouldRenderRestTimerPill({
       armed,
       workoutStartPending,

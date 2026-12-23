@@ -656,7 +656,10 @@ path.
 **What the climber sees.** One bottom banner (`components/connectivity/ConnectivityBanner.tsx`,
 folded into the bottom-chrome geometry so FABs, snackbars and toasts stack above it): "We're having
 server trouble" / "No signal" / "Offline mode is on", the number of queued changes, then "Back online.
-Syncing N changes…" → "All synced" on recovery. `OfflineState` gained the `backend_unreachable` and
+Syncing N changes…" → "All synced" on recovery. On the full-screen player the banner would cover
+Log ascent, so there the top bar's caption says "No signal" / "Server down" / "Offline mode" instead
+(`usePlayerOutageCaption`, same kill switch), and the banner comes back when the player closes (#9009).
+`OfflineState` gained the `backend_unreachable` and
 `offline_mode` reasons; the boards picker and climbs tab pick their copy by reason. The
 `backend-outage-detection` mobile flag (default on) is the kill switch: off disables the flip and the
 short-circuit, keeps the timeouts. A dev/tester-only Settings → Developer row, **Force server

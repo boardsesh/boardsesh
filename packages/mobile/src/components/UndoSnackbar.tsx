@@ -105,7 +105,8 @@ function UndoSnackbarMaterial({
   bottom,
   undoRef,
 }: UndoSnackbarBodyProps) {
-  const wrapperStyle: ViewStyle = { bottom };
+  // `bottom` already counts the safe area; Paper's own wrapper padding would add it again.
+  const wrapperStyle: ViewStyle = { bottom, paddingBottom: 0 };
 
   return (
     <Snackbar

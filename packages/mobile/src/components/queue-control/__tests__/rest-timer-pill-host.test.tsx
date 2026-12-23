@@ -18,6 +18,7 @@ const harness = vi.hoisted(() => ({
   workoutStartPending: false,
   hasWorkoutClimb: true,
   hiddenOnRoute: false,
+  coversPlayer: false,
   rtl: false,
   contentColumnLeft: 0,
   startWorkout: vi.fn(),
@@ -51,6 +52,10 @@ vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
     contentColumnLeft: harness.contentColumnLeft,
     contentColumnRight: 0,
   }),
+}));
+
+vi.mock('../../../hooks/use-root-overlays-cover-player', () => ({
+  useRootOverlaysCoverPlayer: () => harness.coversPlayer,
 }));
 
 // The real resolver, fed from the harness.
@@ -186,12 +191,23 @@ describe('RootRestTimerPillHost', () => {
     harness.nativeTabBar = false;
     harness.workoutStartPending = false;
     harness.hiddenOnRoute = false;
+    harness.coversPlayer = false;
     harness.contentColumnLeft = 0;
   });
 
   afterEach(() => {
     cleanup();
     resetRestTimerStoreForTests();
+  });
+
+  it('leaves the player to its own compact pill (#9009)', () => {
+    arm();
+    harness.coversPlayer = true;
+    const { queryByTestId, rerender } = render(<RootRestTimerPillHost />);
+    expect(queryByTestId('pill')).toBeNull();
+    harness.coversPlayer = false;
+    rerender(<RootRestTimerPillHost />);
+    expect(queryByTestId('pill')).toBeTruthy();
   });
 
   it('anchors the overlay at restTimerBottom, verbatim', () => {

@@ -111,9 +111,7 @@ vi.mock('../../../providers/theme-provider', () => ({
     systemColors: { secondaryBackground: '#EEE', label: '#000' },
   }),
 }));
-vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
-  useBottomChromeMetrics: () => ({ floatingControlBottom: 100 }),
-}));
+vi.mock('../../../hooks/use-floating-message-bottom', () => ({ useFloatingMessageBottom: () => 108 }));
 
 import { UndoWallChangeSnackbar } from '../UndoWallChangeSnackbar';
 
@@ -132,7 +130,7 @@ describe('UndoWallChangeSnackbar', () => {
     ctrl.variant = 'material';
     const { container } = render(<UndoWallChangeSnackbar {...base} />);
     expect(container.querySelector('[data-paper-snackbar]')?.getAttribute('data-wrapper-style')).toContain(
-      '"bottom":108',
+      '"bottom":108,"paddingBottom":0',
     );
   });
 
