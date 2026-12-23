@@ -63,6 +63,20 @@ hold coordinates remain physical. At scales above 1.3, segmented choices become
 scrollable text-sized tabs. Native linear settings sliders commit once on release;
 nonlinear ValueSlider tracks retain their existing mapping.
 
+A climb row is one stop for a screen reader, plus its ⋮ button. The row has no
+label of its own: the parts it draws (name, badges, detail line, progress, grade)
+are read in order, so a part switched off in Climb list settings is not spoken
+and a tick re-renders only its own part. Three rules keep that true on Android:
+
+- An icon that means something sits in `SpokenGlyph`. React Native flattens a
+  view that only carries a label, and TalkBack then reads the icon font's
+  private-use character instead of "Benchmark" or "No matching".
+- A labelled group inside the row uses `ROW_GROUP_ACCESSIBLE`, not `accessible`.
+  `accessible` makes it a second stop and drops it from the row's spoken name.
+- The panels behind a swipe row (climb and Logbook rows) stay mounted, so
+  `swipePanelAccessibility` hides each one until the row has settled open on its
+  side. Every swipe is also a labelled accessibility action on the row.
+
 On a board that mirrors, climb rows draw each direction's status as glyphs only.
 The row exposes one element whose label names both directions, so the glyphs
 never carry meaning alone: "Original: Sent. Mirror: Not sent." The My progress

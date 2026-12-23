@@ -22,8 +22,22 @@ vi.mock('react-native', () => ({
     flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
     create: (styles: unknown) => styles,
   },
-  View: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
-    createElement('div', { 'data-a11y': accessibilityLabel }, children),
+  View: ({
+    children,
+    accessibilityLabel,
+    accessible,
+    collapsable,
+  }: {
+    children?: ReactNode;
+    accessibilityLabel?: string;
+    accessible?: boolean;
+    collapsable?: boolean;
+  }) =>
+    createElement(
+      'div',
+      { 'data-a11y': accessibilityLabel, 'data-accessible': accessible, 'data-collapsable': collapsable },
+      children,
+    ),
 }));
 
 // The shared Text primitive (the method / extra-characteristic badges) → a span
@@ -114,6 +128,15 @@ describe('ClimbAttributeIcons', () => {
     const labels = Array.from(container.querySelectorAll('[data-a11y]')).map((node) => node.getAttribute('data-a11y'));
     expect(labels).toContain('mobile.climbRow.benchmark');
     expect(labels).toContain('mobile.climbRow.noMatch');
+  });
+
+  // Android flattens a view that only carries a label, and the row then speaks
+  // the icon font's character. `accessible` would add a TalkBack stop instead.
+  it('keeps each label on a native view without making it a stop', () => {
+    const { container } = render(<ClimbAttributeIcons characteristics={['no_match']} benchmarkDifficulty="3" />);
+    const labelled = Array.from(container.querySelectorAll('[data-a11y]'));
+    expect(labelled.map((node) => node.getAttribute('data-collapsable'))).toEqual(['false', 'false']);
+    expect(labelled.map((node) => node.getAttribute('data-accessible'))).toEqual([null, null]);
   });
 
   it('passes the size through to the glyphs', () => {

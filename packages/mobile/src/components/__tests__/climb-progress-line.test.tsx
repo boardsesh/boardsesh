@@ -25,17 +25,25 @@ vi.mock('../Text', () => ({
 }));
 vi.mock('../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
 vi.mock('react-native', () => ({
+  Platform: { OS: 'android' },
   useWindowDimensions: () => ({ fontScale: live.fontScale }),
   StyleSheet: { create: <Styles,>(styles: Styles) => styles },
   View: ({
     children,
     accessibilityLabel,
+    accessible,
     testID,
   }: {
     children?: ReactNode;
     accessibilityLabel?: string;
+    accessible?: boolean;
     testID?: string;
-  }) => createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children),
+  }) =>
+    createElement(
+      'div',
+      { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-accessible': accessible },
+      children,
+    ),
 }));
 vi.mock('../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: { label: '#111', secondaryLabel: '#888' } }),
@@ -127,5 +135,12 @@ describe('personal progress line', () => {
     result.rerender(<ClimbProgressView {...props} reserveLine={false} progress={recent} />);
     expect(screen.queryByText('· 2d')).toBeNull();
     expect(screen.getByText('Sent ×3')).toBeTruthy();
+  });
+
+  it('is read as part of its row by TalkBack, not as a stop of its own', () => {
+    render(<ClimbProgressView {...props} progress={progress} />);
+    const line = screen.getByTestId('climb-row-personal-line');
+    expect(line.getAttribute('data-accessible')).toBe('false');
+    expect(line.getAttribute('aria-label')).toContain('Sent ×3');
   });
 });

@@ -1,14 +1,11 @@
-import { PressableSurface, StaticPressableSurface } from './PressableSurface';
 import type { WindowAnchorPoint } from './navigation/AnchoredPopover.types';
-import { Text } from './Text';
 import { useFullSwipe } from './use-full-swipe';
 import { useSwipeDirectionLock } from './use-swipe-direction-lock';
 import {
-  SWIPE_ACTION_REVEAL as ACTION_REVEAL,
-  SWIPE_FULL_THRESHOLD as COMMIT_THRESHOLD,
   SWIPE_REVEAL_THRESHOLD,
   SWIPE_FRICTION,
   SWIPE_ACTIVATION_OFFSET,
+  type SwipeDirection,
 } from './swipe-action-model';
 import React, { useCallback, useEffect, useMemo, useRef, type ReactNode, type MutableRefObject } from 'react';
 import {
@@ -20,14 +17,7 @@ import {
   type ViewStyle,
   type ViewInstance,
 } from 'react-native';
-import Animated, {
-  useAnimatedStyle,
-  useAnimatedReaction,
-  interpolate,
-  Extrapolation,
-  runOnJS,
-  type SharedValue,
-} from 'react-native-reanimated';
+import { runOnJS, type SharedValue } from 'react-native-reanimated';
 import {
   GestureDetector,
   useTapGesture,
@@ -38,11 +28,11 @@ import {
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useTranslation } from 'react-i18next';
 import type { Climb, BoardName } from '@boardsesh/shared-schema';
-import { Icon } from './Icon';
 import { useClimbMenu } from './climb-actions/ClimbActionsMenu';
 import { ClimbListRowMenu, type ClimbListRowMenuHandle } from './climb-actions/ClimbListRowMenu';
 import type { ClimbActionsTarget } from '../providers/drawer-host-provider';
 import { ClimbListItemContent } from './ClimbListItemContent';
+import { PlayNextSwipeAction, PlaylistSwipeAction } from './ClimbRowSwipeActions';
 import { CLIMB_ROW_GUTTER, climbListRowStyles, climbRowSeparatorInsetStyle } from './climb-list-row-styles';
 import { useClimbListThumbnailSize } from './climb-list-thumbnail-metrics';
 import { CLIMB_ROW_VERTICAL_PADDING } from './climb-row-layout';
@@ -50,11 +40,9 @@ import { hapticLight, hapticMedium, hapticSuccess } from '../lib/haptics';
 import { useClimbRowField } from '../lib/climb-row-display-preference';
 import { useTheme } from '../providers/theme-provider';
 import { spacing } from '../theme/tokens';
-import { iosSystemColors } from '../theme/ios-colors';
-import { brandColors } from '../theme/colors';
 import { selectedRowColors } from './climb-list-row-colors';
 import { useSwipeArm } from './use-swipe-arm';
-import { ACTIVATE_ACCESSIBILITY_ACTIONS } from '../lib/row-accessibility-actions';
+import { ACTIVATE_ACCESSIBILITY_ACTIONS, swipeActionsMissingFrom } from '../lib/row-accessibility-actions';
 import {
   isReadyBoardArtCurrent,
   type ReadyBoardArtSnapshot,
@@ -70,174 +58,6 @@ const MORE_BUTTON_GUTTER_PULL = -Math.min(CLIMB_ROW_GUTTER, (44 - 20) / 2);
 // The ⋮ button is a sibling of the row's `accessible` body (ClimbListRowMenu
 // renders it), so a screen reader focuses it on its own. The row body also
 // publishes every menu action as a labelled custom action.
-
-// Per-row swipe perf: the panels below split into a cheap always-mounted shell
-// (just the coloured panel + its resting-state icon, zero shared values /
-// animated styles / reactions) and a heavy animated inner that carries the
-// drag-driven icon interpolation + haptic-detent reaction. FlashList recycles
-// rows, so when a row is just sitting in the list the shell is all that mounts.
-// The inner mounts lazily the instant a horizontal drag begins (`active`), so
-// the animated cost is paid only while the user is actually swiping — not on
-// every recycle during a scroll. The shell renders each panel's translation=0
-// appearance, so the lazy inner can mount a frame or two late without ever
-// showing a blank or wrong-looking panel: the panel is occluded by the opaque
-// row at rest and only the first frames of a drag are covered by the shell,
-// which already looks identical to the inner at translation≈0.
-
-/**
- * Drag-driven inner of the "Play next" action. The Play next icon flips to a
- * "✓" once you cross the commit threshold (with a haptic detent), so you feel
- * and see that releasing will put the climb at the top of Up next. Only
- * mounted while the row is being dragged; the action itself still fires from
- * the row's onSwipeableWillOpen.
- */
-function PlayNextSwipeActionInner({ translation }: { translation: SharedValue<number> }) {
-  // Haptic detent the instant the drag crosses the commit threshold.
-  useAnimatedReaction(
-    () => Math.abs(translation.value) >= COMMIT_THRESHOLD,
-    (armed, wasArmed) => {
-      if (armed && !wasArmed) {
-        runOnJS(hapticLight)();
-      }
-    },
-  );
-  const plusStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(
-      Math.abs(translation.value),
-      [COMMIT_THRESHOLD - 18, COMMIT_THRESHOLD],
-      [1, 0],
-      Extrapolation.CLAMP,
-    ),
-  }));
-  const checkStyle = useAnimatedStyle(() => {
-    const armedProgress = interpolate(
-      Math.abs(translation.value),
-      [COMMIT_THRESHOLD - 8, COMMIT_THRESHOLD + 6],
-      [0, 1],
-      Extrapolation.CLAMP,
-    );
-    return { opacity: armedProgress, transform: [{ scale: 0.6 + armedProgress * 0.4 }] };
-  });
-  return (
-    <View style={styles.swipeIcon}>
-      <Animated.View style={[styles.swipeIconLayer, plusStyle]}>
-        <Icon name="queue.next" size={26} color={iosSystemColors.white} />
-      </Animated.View>
-      <Animated.View style={[styles.swipeIconLayer, checkStyle]}>
-        <Icon name="tick.fill" size={26} color={iosSystemColors.white} />
-      </Animated.View>
-    </View>
-  );
-}
-
-/**
- * Leading "Play next" swipe action — Spotify-style commit-on-release
- * (left-to-right swipe). It puts the climb at the top of Up next, not the
- * bottom: a climber with a long queue would never reach a climb swiped onto the
- * end of it (#6772). Cheap shell while resting; mounts the animated inner once
- * a drag starts (`active`). The resting shell shows the icon at full opacity
- * (the translation=0 state, where the "✓" is fully transparent), so the panel
- * looks right from the first frame of a drag.
- */
-function PlayNextSwipeAction({
-  translation,
-  active,
-  onPress,
-  label,
-}: {
-  translation: SharedValue<number>;
-  active: boolean;
-  onPress: () => void;
-  label: string;
-}) {
-  const ActionSurface = active ? PressableSurface : StaticPressableSurface;
-  return (
-    <ActionSurface
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[styles.swipeAction, styles.playNextAction]}
-    >
-      {active ? (
-        <PlayNextSwipeActionInner translation={translation} />
-      ) : (
-        <View style={styles.swipeIcon}>
-          <View style={styles.swipeIconLayer}>
-            <Icon name="queue.next" size={26} color={iosSystemColors.white} />
-          </View>
-        </View>
-      )}
-      <Text variant="caption1" color={iosSystemColors.white} style={styles.swipeLabel}>
-        {label}
-      </Text>
-    </ActionSurface>
-  );
-}
-
-/**
- * Drag-driven inner of the "Playlist" action — playlist icon grows in with the
- * drag plus a haptic detent at the threshold. Only mounted while the row is
- * being dragged; the picker still opens from the row's onSwipeableWillOpen.
- */
-function PlaylistSwipeActionInner({ translation }: { translation: SharedValue<number> }) {
-  useAnimatedReaction(
-    () => Math.abs(translation.value) >= COMMIT_THRESHOLD,
-    (armed, wasArmed) => {
-      if (armed && !wasArmed) {
-        runOnJS(hapticLight)();
-      }
-    },
-  );
-  const iconStyle = useAnimatedStyle(() => ({
-    opacity: Math.min(1, Math.abs(translation.value) / (COMMIT_THRESHOLD * 0.35)),
-    transform: [
-      { scale: interpolate(Math.abs(translation.value), [0, COMMIT_THRESHOLD], [0.6, 1], Extrapolation.CLAMP) },
-    ],
-  }));
-  return (
-    <Animated.View style={iconStyle}>
-      <Icon name="playlist" size={24} color={iosSystemColors.white} />
-    </Animated.View>
-  );
-}
-
-/**
- * Trailing "Playlist" swipe action (right-to-left swipe) — commit-on-release
- * opens the playlist picker. Cheap shell while resting; mounts the animated
- * inner once a drag starts (`active`). At translation=0 the playlist icon is
- * fully transparent, so the resting shell deliberately renders no icon — the
- * panel matches the inner's first frame.
- */
-function PlaylistSwipeAction({
-  translation,
-  active,
-  onPress,
-  label,
-}: {
-  translation: SharedValue<number>;
-  active: boolean;
-  onPress: () => void;
-  label: string;
-}) {
-  const ActionSurface = active ? PressableSurface : StaticPressableSurface;
-  return (
-    <ActionSurface
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={[styles.swipeAction, styles.playlistAction]}
-    >
-      {active ? (
-        <PlaylistSwipeActionInner translation={translation} />
-      ) : (
-        <Icon name="playlist" size={24} color={iosSystemColors.white} />
-      )}
-      <Text variant="caption1" color={iosSystemColors.white} style={styles.swipeLabel}>
-        {label}
-      </Text>
-    </ActionSurface>
-  );
-}
 
 export type ClimbListRowRenderContentArgs = {
   readyBoardArtRef?: MutableRefObject<ReadyBoardArtSource | null>;
@@ -399,7 +219,7 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
   // scroll — only the cheap panel shells mount. The hook resets the machine on
   // recycle (climb.uuid) and exposes a ref so the render callbacks below can
   // read the live value without taking it as a dep (see useSwipeArm for why).
-  const { armedRef: dragArmedRef, arm, disarm } = useSwipeArm(climb.uuid);
+  const { armedRef: dragArmedRef, openSideRef, arm, settle, disarm } = useSwipeArm(climb.uuid);
   const usesLiftedMenu = showMoreButton || liftedMenu;
 
   // FlashList recycles rows (same instance, new climb). Snap any open swipe
@@ -457,23 +277,6 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
     }
   }, []);
 
-  const handleRowAccessibilityAction = useCallback(
-    (event: AccessibilityActionEvent) => {
-      if (event.nativeEvent.actionName === 'activate') {
-        handleRowPress();
-      } else {
-        menu.onAccessibilityAction(event);
-      }
-    },
-    [handleRowPress, menu.onAccessibilityAction],
-  );
-  const playNextActionLabel = t('mobile.climbActions.playNext');
-  const playlistActionLabel = t('actions.playlist.popover.title');
-  const rowAccessibilityActions = useMemo(
-    () => [...(ACTIVATE_ACCESSIBILITY_ACTIONS ?? []), ...menu.accessibilityActions],
-    [menu.accessibilityActions],
-  );
-
   // Commit-on-release: fired from onSwipeableWillOpen the instant the user
   // releases past the threshold — no second tap. We deliberately do NOT close
   // here: closing mid-"will open" raced ReanimatedSwipeable's open animation
@@ -515,6 +318,41 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
     });
   }, []);
 
+  // The resting panels are hidden from screen readers, so each swipe is also an
+  // action on the row. The menu publishes both for most climbs; this adds the
+  // ones it leaves out (Play next on the climb that is up, a row with no menu).
+  const playNextActionLabel = t('mobile.climbActions.playNext');
+  const playlistActionLabel = t('actions.playlist.popover.title');
+  const canPlayNext = !!onPlayNext;
+  const canOpenPlaylist = !!onOpenPlaylist;
+  const swipeAccessibilityActions = useMemo(
+    () =>
+      swipeActionsMissingFrom(menu.accessibilityActions, [
+        canPlayNext && { name: 'playNext', label: playNextActionLabel },
+        canOpenPlaylist && { name: 'playlist', label: playlistActionLabel },
+      ]),
+    [menu.accessibilityActions, canPlayNext, canOpenPlaylist, playNextActionLabel, playlistActionLabel],
+  );
+  const rowAccessibilityActions = useMemo(
+    () => [...(ACTIVATE_ACCESSIBILITY_ACTIONS ?? []), ...swipeAccessibilityActions, ...menu.accessibilityActions],
+    [swipeAccessibilityActions, menu.accessibilityActions],
+  );
+  const handleRowAccessibilityAction = useCallback(
+    (event: AccessibilityActionEvent) => {
+      const { actionName } = event.nativeEvent;
+      if (actionName === 'activate') {
+        handleRowPress();
+      } else if (!swipeAccessibilityActions.some((action) => action.name === actionName)) {
+        menu.onAccessibilityAction(event);
+      } else if (actionName === 'playNext') {
+        handlePlayNext();
+      } else {
+        handleOpenPlaylist();
+      }
+    },
+    [handleRowPress, handlePlayNext, handleOpenPlaylist, swipeAccessibilityActions, menu.onAccessibilityAction],
+  );
+
   const closeSwipe = useCallback(() => swipeableRef.current?.close(), []);
   const commitSwipe = useCallback(
     (direction: 'left' | 'right') => {
@@ -537,6 +375,13 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
     fullSwipe.onClosed();
     disarm();
   }, [fullSwipe.onClosed, disarm]);
+  const handleSwipeableOpened = useCallback(
+    (direction: SwipeDirection) => {
+      settle(direction);
+      fullSwipe.onOpened();
+    },
+    [settle, fullSwipe.onOpened],
+  );
   const handleSwipeStartDrag = useCallback(() => {
     arm();
   }, [arm]);
@@ -598,22 +443,24 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
       <PlayNextSwipeAction
         translation={translation}
         active={dragArmedRef.current}
+        revealed={openSideRef.current === 'right'}
         onPress={pressLeadingAction}
         label={playNextActionLabel}
       />
     ),
-    [dragArmedRef, pressLeadingAction, playNextActionLabel],
+    [dragArmedRef, openSideRef, pressLeadingAction, playNextActionLabel],
   );
   const renderRightActions = useCallback(
     (_progress: SharedValue<number>, translation: SharedValue<number>) => (
       <PlaylistSwipeAction
         translation={translation}
         active={dragArmedRef.current}
+        revealed={openSideRef.current === 'left'}
         onPress={pressTrailingAction}
         label={playlistActionLabel}
       />
     ),
-    [dragArmedRef, pressTrailingAction, playlistActionLabel],
+    [dragArmedRef, openSideRef, pressTrailingAction, playlistActionLabel],
   );
 
   const rowContent = renderContent({ climb, boardName, layoutId, sizeId, setIds, angle, readyBoardArtRef });
@@ -654,7 +501,7 @@ export const ClimbListRowView = React.memo(function ClimbListRowView({
         renderLeftActions={onPlayNext ? renderLeftActions : undefined}
         renderRightActions={onOpenPlaylist ? renderRightActions : undefined}
         onSwipeableOpenStartDrag={handleSwipeStartDrag}
-        onSwipeableOpen={fullSwipe.onOpened}
+        onSwipeableOpen={handleSwipeableOpened}
         onSwipeableClose={handleSwipeableClosed}
       >
         {/* touchAction="pan-y" (web only): without it RNGH defaults the row's DOM
@@ -754,27 +601,6 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: 5,
   },
-  swipeLabel: { textAlign: 'center' },
-  swipeAction: {
-    width: ACTION_REVEAL,
-    justifyContent: 'center',
-  },
-  // Pin each icon to the OUTER edge of its panel (Play next = right/screen edge,
-  // playlist = left/screen edge) so it appears as soon as the panel starts
-  // revealing, instead of needing half the panel out to see a centred icon.
-  // These are full-bleed panels with WHITE icons, so they use the static brand
-  // FILL (white-legible in both schemes); the lifted dark-mode tints would fail
-  // white-on-fill contrast, so they intentionally don't vary by colour scheme.
-  playNextAction: {
-    backgroundColor: brandColors.success,
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  playlistAction: {
-    backgroundColor: brandColors.primary,
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
   // Trailing ⋮ affordance. A full 44pt tap target (no hitSlop, no negative margin
   // toward the grade — those stacked into ~16pt of overlap with it, risking
   // accidental opens); the row's gap keeps it clear of the grade at the trailing edge.
@@ -794,18 +620,5 @@ const styles = StyleSheet.create({
   // overlap with the row above or below.
   moreButtonWithoutThumbnail: {
     marginVertical: -CLIMB_ROW_VERTICAL_PADDING,
-  },
-  swipeIcon: {
-    width: 28,
-    height: 28,
-  },
-  swipeIconLayer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

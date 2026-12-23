@@ -1273,10 +1273,9 @@ describe('what a screen reader hears follows what is drawn', () => {
       />,
     );
 
-    // The heart is the one optional glyph with no switch.
-    expect([...container.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'))).toEqual([
-      'mobile.climbRow.favorited',
-    ]);
+    // The heart and the mark on your own grade are the glyphs with no switch.
+    const spoken = [...container.querySelectorAll('[aria-label]')].map((node) => node.getAttribute('aria-label'));
+    expect(spoken).toEqual(['mobile.climbRow.favorited', 'boardseshGrade.yours.label']);
     expect(container.textContent).toBe('Boulder ProblemV10');
   });
 

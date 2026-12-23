@@ -17,8 +17,11 @@ import { climbStatsKnown, isProjectClimb } from '@boardsesh/play-view';
 import { useTheme } from '../providers/theme-provider';
 import { textFontScale } from '../theme/dynamic-type';
 import { Icon } from './Icon';
+import { SpokenGlyph } from './SpokenGlyph';
+import { ROW_GROUP_ACCESSIBLE } from '../lib/row-accessibility-actions';
 import { ClimbAttributeIcons } from './ClimbAttributeIcons';
-import { DraftChip, climbChipStyles } from './DraftChip';
+import { DraftChip } from './DraftChip';
+import { HiddenChip, LostHoldsChip } from './ClimbRowNameChips';
 import { ClimbFramesBadge, isMultiFrameClimb } from './ClimbFramesBadge';
 import { ProjectChip } from './ProjectChip';
 import {
@@ -321,71 +324,9 @@ export const ClimbFavoriteView = React.memo(function ClimbFavoriteView() {
   const theme = useTheme();
 
   return (
-    <View accessibilityRole="image" accessibilityLabel={t('mobile.climbRow.favorited')}>
+    <SpokenGlyph label={t('mobile.climbRow.favorited')}>
       <Icon name="favorite.fill" size={16} color={theme.systemColors.secondaryLabel} />
-    </View>
-  );
-});
-
-/**
- * "Hidden" chip for a climb the community voted out of the browse lists. It only
- * ever appears on the surfaces that still show such a climb — an explicit name
- * search, the setter's own climbs, a direct link — so it answers the question
- * those rows raise: why is this one no longer in the list?
- *
- * Props-free and memoized, so a row that isn't hidden pays nothing and a hidden
- * one renders the chip once per mount.
- */
-const HiddenChip = React.memo(function HiddenChip() {
-  const { t } = useTranslation('climbs');
-  const { systemColors } = useTheme();
-
-  return (
-    <View
-      style={[climbChipStyles.chip, styles.nameRowChip, { backgroundColor: systemColors.fill }]}
-      accessibilityRole="text"
-      accessibilityLabel={t('mobile.hidden.chip')}
-      testID="climb-row-hidden-chip"
-    >
-      <Icon name="visibility.off" size={11} color={systemColors.secondaryLabel} />
-      <Text variant="caption2" numberOfLines={1} color={systemColors.secondaryLabel}>
-        {t('mobile.hidden.chip')}
-      </Text>
-    </View>
-  );
-});
-
-/**
- * "N holds gone" chip for a climb whose spray wall was reset under it (SW-13).
- * It answers the question the row otherwise raises silently — why this climb no
- * longer works — and points at the remix flow on the climb itself.
- *
- * Not props-free like `HiddenChip`: it carries the count. The prop is a single
- * primitive, so `React.memo` still skips it on every unrelated parent re-render.
- *
- * Same neutral `fill` / `secondaryLabel` pair as `HiddenChip`, deliberately: the
- * row's one colour signal is the grade (see the note above `ASCENT_STATUS_ICON`),
- * and a warning-coloured chip here would compete with it.
- */
-const LostHoldsChip = React.memo(function LostHoldsChip({ count }: { count: number }) {
-  const { t } = useTranslation('climbs');
-  const { systemColors } = useTheme();
-
-  return (
-    <View
-      style={[climbChipStyles.chip, styles.nameRowChip, { backgroundColor: systemColors.fill }]}
-      accessibilityRole="text"
-      accessibilityLabel={t('mobile.lostHolds.chipAria', { count })}
-      testID="climb-row-lost-holds-chip"
-    >
-      {/* Renders ✕-in-circle on both platforms — a removal marker, which is what a
-          hold coming off the wall is. Named for the create-climb frame editor it
-          was added for; reused here rather than minting a near-identical glyph. */}
-      <Icon name="frame.remove" size={11} color={systemColors.secondaryLabel} />
-      <Text variant="caption2" numberOfLines={1} color={systemColors.secondaryLabel}>
-        {t('mobile.lostHolds.chip', { count })}
-      </Text>
-    </View>
+    </SpokenGlyph>
   );
 });
 
@@ -468,9 +409,9 @@ export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
       return null;
     }
     return (
-      <View accessibilityRole="image" accessibilityLabel={t(`mobile.climbRow.ascentStatus.${ascentStatus}`)}>
+      <SpokenGlyph label={t(`mobile.climbRow.ascentStatus.${ascentStatus}`)}>
         <Icon name={ASCENT_STATUS_ICON[ascentStatus]} size={16} color={systemColors.secondaryLabel} />
-      </View>
+      </SpokenGlyph>
     );
   }
 
@@ -486,7 +427,8 @@ export const ClimbAscentStatusView = React.memo(function ClimbAscentStatusView({
     <View
       style={styles.directionStatusLine}
       testID={reserveLine ? 'climb-row-personal-line' : undefined}
-      accessible
+      collapsable={false}
+      accessible={ROW_GROUP_ACCESSIBLE}
       accessibilityRole="text"
       accessibilityLabel={formatDirectionPairLabel(t, tSession, ascentStatus, mirrorStatus)}
     >
@@ -900,7 +842,11 @@ export const ClimbGradeView = React.memo(function ClimbGradeView({
   return (
     <View style={styles.gradeColumn}>
       <View style={styles.iconGradeRow}>
-        {markedAsMine ? <Icon name="person" size={13} color={systemColors.secondaryLabel} /> : null}
+        {markedAsMine ? (
+          <SpokenGlyph label={t('boardseshGrade.yours.label')}>
+            <Icon name="person" size={13} color={systemColors.secondaryLabel} />
+          </SpokenGlyph>
+        ) : null}
         {isProject ? (
           <ProjectChip testID="climb-row-project-chip" grade={label} />
         ) : (
@@ -1128,8 +1074,8 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
         isNoMatch={climb.is_no_match}
       />
       {climb.is_draft === true ? <DraftChip style={styles.nameRowChip} testID="climb-row-draft-chip" /> : null}
-      {climb.is_hidden ? <HiddenChip /> : null}
-      {hasLostHolds ? <LostHoldsChip count={missingHoldCount} /> : null}
+      {climb.is_hidden ? <HiddenChip style={styles.nameRowChip} /> : null}
+      {hasLostHolds ? <LostHoldsChip count={missingHoldCount} style={styles.nameRowChip} /> : null}
     </>
   );
   const subtitle =
