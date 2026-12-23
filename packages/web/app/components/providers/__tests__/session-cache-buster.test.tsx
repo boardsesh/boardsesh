@@ -6,6 +6,7 @@ import { render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Persister } from '@tanstack/react-query-persist-client';
 import { CNC_CONFIGURATOR_DRAFT_KEY } from '@/app/build-plans/configurator/configurator-state';
+import { GYM_FINDER_RECENTS_KEY } from '@/app/lib/gym-finder-recents-db';
 import { SessionCacheBuster } from '../query-client-provider';
 
 const removePreference = vi.hoisted(() => vi.fn());
@@ -123,6 +124,8 @@ describe('SessionCacheBuster', () => {
     // Query cache, but it is still per-user state that must not survive into
     // the next signed-out visitor sharing this browser.
     expect(removePreference).toHaveBeenCalledWith(CNC_CONFIGURATOR_DRAFT_KEY);
+    // So are the gym finder's recent searches, which can name your own home wall.
+    expect(removePreference).toHaveBeenCalledWith(GYM_FINDER_RECENTS_KEY);
   });
 
   it('clears the build-plans draft on account switch (user A → user B)', () => {

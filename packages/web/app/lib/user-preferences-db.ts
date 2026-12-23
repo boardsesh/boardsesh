@@ -1,6 +1,7 @@
 import { createIndexedDBStore, migrateFromLocalStorage } from './idb-helper';
 import type { LogbookPreferences } from './logbook-preferences';
 import type { GradeDisplayFormat } from './grade-colors';
+import type { StoredGymFinderRecents } from './gym-finder-recents-db';
 
 const STORE_NAME = 'preferences';
 
@@ -63,6 +64,8 @@ export type UserPreferenceKeyMap = {
    * before the lifetime stored; it is replaced on read. See anonymous-flags-id.ts.
    */
   anonymousFlagsId: { id: string; createdAt: number } | string;
+  /** The gym finder's Recent rows and the login that wrote them (`gym-finder-recents-db.ts`). */
+  gymFinderRecents: StoredGymFinderRecents;
 };
 
 // Map of IDB preference keys to their legacy localStorage keys for one-time migration

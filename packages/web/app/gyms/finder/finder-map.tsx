@@ -5,6 +5,7 @@ import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
 import AddOutlined from '@mui/icons-material/AddOutlined';
 import RemoveOutlined from '@mui/icons-material/RemoveOutlined';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
 import MyLocationOutlined from '@mui/icons-material/MyLocationOutlined';
 import LocationDisabledOutlined from '@mui/icons-material/LocationDisabledOutlined';
 import type * as LeafletNamespace from 'leaflet';
@@ -30,6 +31,8 @@ export type FinderMapLabels = {
   zoomIn: string;
   zoomOut: string;
   locate: string;
+  /** The phone's ⓘ button that opens the map credits. */
+  credits: string;
   cluster: (count: number) => string;
 };
 
@@ -88,6 +91,14 @@ function readView(map: LeafletNamespace.Map): MapView {
 /** The end of a climber's gesture on the map that is not a drag (see `map-move-source.ts`). */
 const GESTURE_EVENTS = ['wheel', 'dblclick', 'keydown', 'touchend'] as const;
 
+/**
+ * On a phone the map credits open with the map, then fold into an ⓘ after five
+ * seconds or the first touch, as the OSMF attribution guidelines allow; the ⓘ
+ * opens them again. Desktop always shows them in full (`finder-map.module.css`).
+ */
+const CREDITS_OPEN_MS = 5_000;
+const CREDITS_FOLD_EVENTS = ['pointerdown', 'wheel'] as const;
+
 export default function FinderMap({
   pins,
   selectedSlug,
@@ -110,6 +121,7 @@ export default function FinderMap({
   );
   const [view, setView] = useState<MapView | null>(null);
   const [darkMap, setDarkMap] = useState(true);
+  const [creditsOpen, setCreditsOpen] = useState(true);
   const [moveSource] = useState(createMapMoveSource);
   const initialCameraRef = useRef(initialCamera);
   // Where the climber's own last move ended, until the camera settles. Read at
@@ -249,8 +261,33 @@ export default function FinderMap({
     [moveSource],
   );
 
+  const shownMap = mapState?.map ?? null;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!shownMap || !container) {
+      return;
+    }
+    const timer = setTimeout(() => setCreditsOpen(false), CREDITS_OPEN_MS);
+    const fold = (event: Event) => {
+      // A tap on a credit's link has to land before the credits fold away.
+      if (event.target instanceof Element && event.target.closest('.leaflet-control-attribution')) {
+        return;
+      }
+      setCreditsOpen(false);
+    };
+    for (const type of CREDITS_FOLD_EVENTS) {
+      container.addEventListener(type, fold, { passive: true });
+    }
+    return () => {
+      clearTimeout(timer);
+      for (const type of CREDITS_FOLD_EVENTS) {
+        container.removeEventListener(type, fold);
+      }
+    };
+  }, [shownMap]);
+
   useFinderMarkers({
-    map: mapState?.map ?? null,
+    map: shownMap,
     leaflet: mapState?.leaflet ?? null,
     view,
     pins,
@@ -286,8 +323,16 @@ export default function FinderMap({
   };
 
   return (
-    <Box className={styles.map} sx={palette}>
+    <Box className={styles.map} sx={palette} data-credits={creditsOpen ? 'open' : 'closed'}>
       <Box ref={containerRef} role="region" aria-label={labels.region} sx={{ position: 'absolute', inset: 0 }} />
+      <IconButton
+        className={styles.creditsToggle}
+        aria-label={labels.credits}
+        aria-expanded={creditsOpen}
+        onClick={() => setCreditsOpen((open) => !open)}
+      >
+        <InfoOutlined fontSize="small" />
+      </IconButton>
       <div className={styles.controls}>
         <div className={styles.controlGroup}>
           <IconButton

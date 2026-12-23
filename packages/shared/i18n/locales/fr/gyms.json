@@ -25,19 +25,19 @@
   "metadata": {
     "all": {
       "title": "Salles d'escalade avec des boards d'entraînement",
-      "description": "Parcours les salles d'escalade qui ont une board Kilter, un MoonBoard ou une board Tension au mur, avec l'angle auquel chacune est réglée."
+      "description": "Parcours les salles d'escalade qui ont une board Kilter, un MoonBoard ou une board Tension au mur, et trouves-en une près de chez toi."
     },
     "kilter": {
       "title": "Salles avec une board Kilter",
-      "description": "Tu cherches une board Kilter près de chez toi ? Parcours les salles d'escalade qui ont une board Kilter au mur et l'angle auquel elle est réglée."
+      "description": "Tu cherches une board Kilter près de chez toi ? Parcours les salles d'escalade qui ont une board Kilter au mur et trouve la plus proche."
     },
     "moonboard": {
       "title": "Salles avec un MoonBoard",
-      "description": "Tu cherches un MoonBoard près de chez toi ? Parcours les salles d'escalade qui ont un MoonBoard au mur et l'angle auquel il est réglé."
+      "description": "Tu cherches un MoonBoard près de chez toi ? Parcours les salles d'escalade qui ont un MoonBoard au mur et trouve la plus proche."
     },
     "tension": {
       "title": "Salles avec une board Tension",
-      "description": "Tu cherches une board Tension près de chez toi ? Parcours les salles d'escalade qui ont une board Tension au mur et l'angle auquel elle est réglée."
+      "description": "Tu cherches une board Tension près de chez toi ? Parcours les salles d'escalade qui ont une board Tension au mur et trouve la plus proche."
     }
   },
   "breadcrumb": {
@@ -53,20 +53,20 @@
     },
     "kilter": {
       "h1": "Salles avec une board Kilter",
-      "lead_one": "{{formattedCount}} salle sur Boardsesh a une board Kilter au mur. La fiche indique l'angle auquel elle est réglée, pour voir si elle colle à ton projet.",
-      "lead_other": "{{formattedCount}} salles sur Boardsesh ont une board Kilter au mur. Chaque fiche indique l'angle auquel elle est réglée, pour trouver celle qui colle à ton projet.",
+      "lead_one": "{{formattedCount}} salle sur Boardsesh a une board Kilter au mur. Cherche près de chez toi ou par nom pour la trouver.",
+      "lead_other": "{{formattedCount}} salles sur Boardsesh ont une board Kilter au mur. Cherche près de chez toi ou par nom pour trouver la plus proche.",
       "detail": "Ce sont les grimpeurs qui référencent ces salles, et Boardsesh n'est lié à aucun fabricant de boards. Tu gères l'un de ces murs ? Revendique la fiche et garde les infos à jour."
     },
     "moonboard": {
       "h1": "Salles avec un MoonBoard",
-      "lead_one": "{{formattedCount}} salle sur Boardsesh a un MoonBoard au mur. La fiche indique l'angle auquel il est réglé, pour voir s'il colle à ton projet.",
-      "lead_other": "{{formattedCount}} salles sur Boardsesh ont un MoonBoard au mur. Chaque fiche indique l'angle auquel il est réglé, pour trouver celle qui colle à ton projet.",
+      "lead_one": "{{formattedCount}} salle sur Boardsesh a un MoonBoard au mur. Cherche près de chez toi ou par nom pour la trouver.",
+      "lead_other": "{{formattedCount}} salles sur Boardsesh ont un MoonBoard au mur. Cherche près de chez toi ou par nom pour trouver la plus proche.",
       "detail": "Ce sont les grimpeurs qui référencent ces salles, et Boardsesh n'est lié à aucun fabricant de boards. Tu gères l'un de ces murs ? Revendique la fiche et garde les infos à jour."
     },
     "tension": {
       "h1": "Salles avec une board Tension",
-      "lead_one": "{{formattedCount}} salle sur Boardsesh a une board Tension au mur. La fiche indique l'angle auquel elle est réglée, pour voir si elle colle à ton projet.",
-      "lead_other": "{{formattedCount}} salles sur Boardsesh ont une board Tension au mur. Chaque fiche indique l'angle auquel elle est réglée, pour trouver celle qui colle à ton projet.",
+      "lead_one": "{{formattedCount}} salle sur Boardsesh a une board Tension au mur. Cherche près de chez toi ou par nom pour la trouver.",
+      "lead_other": "{{formattedCount}} salles sur Boardsesh ont une board Tension au mur. Cherche près de chez toi ou par nom pour trouver la plus proche.",
       "detail": "Ce sont les grimpeurs qui référencent ces salles, et Boardsesh n'est lié à aucun fabricant de boards. Tu gères l'un de ces murs ? Revendique la fiche et garde les infos à jour."
     },
     "source": "Les fiches proviennent de données publiques de localisation des boards et des grimpeurs."
@@ -212,6 +212,7 @@
       "zoomIn": "Zoomer",
       "zoomOut": "Dézoomer",
       "locate": "Me localiser",
+      "credits": "Crédits de la carte",
       "cluster_one": "{{count}} salle ici. Zoome",
       "cluster_other": "{{count}} salles ici. Zoome"
     },
@@ -221,6 +222,7 @@
     },
     "back": "Retour à la liste",
     "closeCard": "Fermer",
+    "closeFilters": "Fermer les filtres",
     "clearSearch": "Effacer la recherche"
   }
 }

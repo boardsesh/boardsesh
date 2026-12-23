@@ -35,6 +35,11 @@ type FinderFrameProps = {
   title: string;
   /** The SEO lead, at the top of the panel body. */
   lead: React.ReactNode;
+  /**
+   * Suggestions, a place card or Filters own the panel. The lead, and on a
+   * phone the h1 too, step out of sight but stay in the document for crawlers.
+   */
+  takeover?: boolean;
   /** Board chips: server-rendered anchors to the facet pages. */
   chips: React.ReactNode;
   search?: React.ReactNode;
@@ -57,6 +62,7 @@ const PANEL_GAP_PX = 16;
 export default function FinderFrame({
   title,
   lead,
+  takeover = false,
   chips,
   search,
   map,
@@ -127,6 +133,7 @@ export default function FinderFrame({
           className={styles.panel}
           data-finder-panel=""
           data-collapsed={collapsed ? 'true' : 'false'}
+          data-takeover={takeover ? 'true' : 'false'}
           aria-labelledby="gym-finder-title"
         >
           <button
@@ -165,7 +172,7 @@ export default function FinderFrame({
           </div>
           <div className={styles.chips}>{chips}</div>
           <div ref={bodyRef} id="gym-finder-body" className={styles.body}>
-            {lead}
+            <div className={styles.lead}>{lead}</div>
             {list}
             {children}
             <div className={styles.footer}>

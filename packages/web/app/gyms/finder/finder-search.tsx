@@ -23,7 +23,10 @@ type FinderSearchFieldProps = {
   clearLabel: string;
   onChange: (value: string) => void;
   onFocus: () => void;
+  /** Focus left the field; `stayedInPanel` when it moved to a control in the panel (Tab to a row). */
+  onBlur?: (stayedInPanel: boolean) => void;
   onEnter: () => void;
+  inputRef?: React.Ref<HTMLInputElement>;
 };
 
 /** The one search field: gyms by name from the snapshot, towns from the server (verdict §2.3). */
@@ -33,7 +36,9 @@ export function FinderSearchField({
   clearLabel,
   onChange,
   onFocus,
+  onBlur,
   onEnter,
+  inputRef,
 }: FinderSearchFieldProps) {
   return (
     <TextField
@@ -44,17 +49,33 @@ export function FinderSearchField({
       placeholder={placeholder}
       onChange={(event) => onChange(event.target.value)}
       onFocus={onFocus}
+      onBlur={(event) => {
+        const panel = event.currentTarget.closest('[data-finder-panel]');
+        const next = event.relatedTarget;
+        onBlur?.(next instanceof Node && panel !== null && panel.contains(next));
+      }}
+      inputRef={inputRef}
       onKeyDown={(event) => {
         if (event.key === 'Enter') {
           event.preventDefault();
           onEnter();
-        } else if (event.key === 'Escape' && value) {
+        } else if (event.key === 'Escape') {
           event.preventDefault();
-          onChange('');
+          if (value) {
+            onChange('');
+          } else {
+            event.currentTarget.querySelector('input')?.blur();
+          }
         }
       }}
       slotProps={{
-        htmlInput: { 'aria-label': placeholder, enterKeyHint: 'search', 'aria-controls': 'gym-finder-body' },
+        htmlInput: {
+          'aria-label': placeholder,
+          enterKeyHint: 'search',
+          'aria-controls': 'gym-finder-body',
+          // A click into the field that kept focus after Enter opened a card starts a new search too.
+          onClick: onFocus,
+        },
         input: {
           sx: { minHeight: 44, borderRadius: `${themeTokens.borderRadius.full}px` },
           startAdornment: (

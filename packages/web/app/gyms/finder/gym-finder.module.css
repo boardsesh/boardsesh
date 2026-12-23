@@ -125,6 +125,21 @@
   line-height: 1.25;
 }
 
+/* A takeover (suggestions, a place card, Filters, search results) owns the
+ * panel. The h1 and the lead step out of sight but stay in the document for
+ * crawlers and screen readers, which `display: none` would drop. */
+.panel[data-takeover='true'] .title,
+.panel[data-takeover='true'] .lead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .searchRow {
   display: flex;
   align-items: center;
@@ -199,6 +214,17 @@
   .title {
     order: 0;
     padding-top: var(--spacing-4);
+  }
+
+  /* The floating card keeps its h1 above the search field; only the lead steps aside. */
+  .panel[data-takeover='true'] .title {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: var(--spacing-4) var(--spacing-4) 0;
+    overflow: visible;
+    clip-path: none;
+    white-space: normal;
   }
 
   .searchRow {

@@ -25,19 +25,19 @@
   "metadata": {
     "all": {
       "title": "Kletterhallen mit Trainingsboards",
-      "description": "Finde Kletterhallen mit einem Kilter Board, MoonBoard oder Tension Board an der Wand, samt dem Winkel, auf den jedes Board eingestellt ist."
+      "description": "Finde Kletterhallen in deiner Nähe mit einem Kilter Board, MoonBoard oder Tension Board an der Wand."
     },
     "kilter": {
       "title": "Hallen mit einem Kilter Board",
-      "description": "Du suchst ein Kilter Board in deiner Nähe? Hier sind die Kletterhallen mit einem Kilter Board an der Wand, samt dem Winkel, auf den es eingestellt ist."
+      "description": "Du suchst ein Kilter Board in deiner Nähe? Hier sind die Kletterhallen mit einem Kilter Board an der Wand, damit du die nächste findest."
     },
     "moonboard": {
       "title": "Hallen mit einem MoonBoard",
-      "description": "Du suchst ein MoonBoard in deiner Nähe? Hier sind die Kletterhallen mit einem MoonBoard an der Wand, samt dem Winkel, auf den es eingestellt ist."
+      "description": "Du suchst ein MoonBoard in deiner Nähe? Hier sind die Kletterhallen mit einem MoonBoard an der Wand, damit du die nächste findest."
     },
     "tension": {
       "title": "Hallen mit einem Tension Board",
-      "description": "Du suchst ein Tension Board in deiner Nähe? Hier sind die Kletterhallen mit einem Tension Board an der Wand, samt dem Winkel, auf den es eingestellt ist."
+      "description": "Du suchst ein Tension Board in deiner Nähe? Hier sind die Kletterhallen mit einem Tension Board an der Wand, damit du die nächste findest."
     }
   },
   "breadcrumb": {
@@ -53,20 +53,20 @@
     },
     "kilter": {
       "h1": "Hallen mit einem Kilter Board",
-      "lead_one": "{{formattedCount}} Halle auf Boardsesh hat ein Kilter Board an der Wand. Der Eintrag zeigt den Winkel, auf den es eingestellt ist, damit du siehst, ob es zu deinem Projekt passt.",
-      "lead_other": "{{formattedCount}} Hallen auf Boardsesh haben ein Kilter Board an der Wand. Jeder Eintrag zeigt den Winkel, auf den es eingestellt ist, damit du die Halle findest, die zu deinem Projekt passt.",
+      "lead_one": "{{formattedCount}} Halle auf Boardsesh hat ein Kilter Board an der Wand. Such in deiner Nähe oder nach Namen, um sie zu finden.",
+      "lead_other": "{{formattedCount}} Hallen auf Boardsesh haben ein Kilter Board an der Wand. Such in deiner Nähe oder nach Namen, um die nächste zu finden.",
       "detail": "Diese Hallen tragen Kletterer*innen selbst ein, und Boardsesh gehört zu keinem Board-Hersteller. Betreibst du eine dieser Wände? Übernimm den Eintrag und halt die Angaben aktuell."
     },
     "moonboard": {
       "h1": "Hallen mit einem MoonBoard",
-      "lead_one": "{{formattedCount}} Halle auf Boardsesh hat ein MoonBoard an der Wand. Der Eintrag zeigt den Winkel, auf den es eingestellt ist, damit du siehst, ob es zu deinem Projekt passt.",
-      "lead_other": "{{formattedCount}} Hallen auf Boardsesh haben ein MoonBoard an der Wand. Jeder Eintrag zeigt den Winkel, auf den es eingestellt ist, damit du die Halle findest, die zu deinem Projekt passt.",
+      "lead_one": "{{formattedCount}} Halle auf Boardsesh hat ein MoonBoard an der Wand. Such in deiner Nähe oder nach Namen, um sie zu finden.",
+      "lead_other": "{{formattedCount}} Hallen auf Boardsesh haben ein MoonBoard an der Wand. Such in deiner Nähe oder nach Namen, um die nächste zu finden.",
       "detail": "Diese Hallen tragen Kletterer*innen selbst ein, und Boardsesh gehört zu keinem Board-Hersteller. Betreibst du eine dieser Wände? Übernimm den Eintrag und halt die Angaben aktuell."
     },
     "tension": {
       "h1": "Hallen mit einem Tension Board",
-      "lead_one": "{{formattedCount}} Halle auf Boardsesh hat ein Tension Board an der Wand. Der Eintrag zeigt den Winkel, auf den es eingestellt ist, damit du siehst, ob es zu deinem Projekt passt.",
-      "lead_other": "{{formattedCount}} Hallen auf Boardsesh haben ein Tension Board an der Wand. Jeder Eintrag zeigt den Winkel, auf den es eingestellt ist, damit du die Halle findest, die zu deinem Projekt passt.",
+      "lead_one": "{{formattedCount}} Halle auf Boardsesh hat ein Tension Board an der Wand. Such in deiner Nähe oder nach Namen, um sie zu finden.",
+      "lead_other": "{{formattedCount}} Hallen auf Boardsesh haben ein Tension Board an der Wand. Such in deiner Nähe oder nach Namen, um die nächste zu finden.",
       "detail": "Diese Hallen tragen Kletterer*innen selbst ein, und Boardsesh gehört zu keinem Board-Hersteller. Betreibst du eine dieser Wände? Übernimm den Eintrag und halt die Angaben aktuell."
     },
     "source": "Einträge stammen aus öffentlichen Board-Standortdaten und von Kletternden."
@@ -212,6 +212,7 @@
       "zoomIn": "Hineinzoomen",
       "zoomOut": "Herauszoomen",
       "locate": "Meinen Standort zeigen",
+      "credits": "Kartenquellen",
       "cluster_one": "{{count}} Halle hier. Zoom rein",
       "cluster_other": "{{count}} Hallen hier. Zoom rein"
     },
@@ -221,6 +222,7 @@
     },
     "back": "Zurück zur Liste",
     "closeCard": "Schließen",
+    "closeFilters": "Filter schließen",
     "clearSearch": "Suche löschen"
   }
 }
