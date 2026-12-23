@@ -169,10 +169,15 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GymPicksForEditor',
   'HoldHeatmap',
   'HoldOutlines',
+  // Screenshot flows leave the private video pilot off and never open Add beta video.
+  'HostedBetaEnabled',
+  'HostedBetaPlayback',
+  'HostedBetaVideos',
   'IncomingFollowRequests',
   // Captures use a dev client: expo-updates is disabled, so no rollout lookup runs.
   'MobileReleaseStatus',
   'MyAppBugReports', // Only the user drawer's /bug-reports destination; no capture flow opens it.
+  'MyHostedBetaVideos', // Requires Manage all private videos in the pilot.
   'PrivacyRelationship',
   'ProfilePrivacy',
   'ProposalReportReleaseContexts', // Only expanded report reasons for scoped admins.

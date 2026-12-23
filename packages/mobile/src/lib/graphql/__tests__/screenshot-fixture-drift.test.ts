@@ -1,7 +1,5 @@
 /**
- * The screenshot fixture set, checked against the operations the app actually
- * sends today.
- *
+ * Check screenshot fixtures against the operations the app sends today.
  * A recorded fixture is a frozen copy of what the backend answered months ago.
  * Nothing in the repo makes it rot loudly: a document that grew a field misses
  * its fixture only when a capture runs (on a macOS runner, on demand), and a
@@ -46,6 +44,7 @@ import * as sharedAccount from '@boardsesh/graphql/operations/account';
 import * as sharedUserDataExport from '@boardsesh/graphql/operations/user-data-export';
 import * as sharedActivityFeed from '@boardsesh/graphql/operations/activity-feed';
 import * as sharedBetaLinks from '@boardsesh/graphql/operations/beta-links';
+import * as sharedHostedBeta from '@boardsesh/graphql/operations/hosted-beta';
 import * as sharedBoardPresence from '@boardsesh/graphql/operations/board-presence';
 import * as sharedBoards from '@boardsesh/graphql/operations/boards';
 import * as sharedFavorites from '@boardsesh/graphql/operations/favorites';
@@ -177,6 +176,7 @@ const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
   '@boardsesh/graphql/operations/user-data-export': sharedUserDataExport,
   '@boardsesh/graphql/operations/activity-feed': sharedActivityFeed,
   '@boardsesh/graphql/operations/beta-links': sharedBetaLinks,
+  '@boardsesh/graphql/operations/hosted-beta': sharedHostedBeta,
   '@boardsesh/graphql/operations/board-presence': sharedBoardPresence,
   '@boardsesh/graphql/operations/boards': sharedBoards,
   '@boardsesh/graphql/operations/favorites': sharedFavorites,
