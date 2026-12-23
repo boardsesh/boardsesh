@@ -79,9 +79,7 @@ async function insertGym(ownerId: string, name: string, address: string | null, 
   await db
     .insert(dbSchema.gyms)
     .values({ uuid, slug: uuid, ownerId, name, address, ...pin, isPublic: true, isListed: true });
-  await db.execute(
-    sql`UPDATE gyms SET location = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography WHERE uuid = ${uuid}`,
-  );
+  await db.execute(sql`UPDATE gyms SET location = ST_MakePoint(longitude, latitude)::geography WHERE uuid = ${uuid}`);
   return uuid;
 }
 
