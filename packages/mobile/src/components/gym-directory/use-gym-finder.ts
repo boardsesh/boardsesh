@@ -21,6 +21,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useDeviceLocation } from '../../lib/use-device-location';
 import { useDistanceLabel } from '../../lib/gym-finder-distance';
 import { useGymFinderData } from './use-gym-finder-data';
+import { useGymFinderLocate } from './use-gym-finder-locate';
 import { useGymFinderRows } from './use-gym-finder-rows';
 import { useGymFinderSearch } from './use-gym-finder-search';
 import { useGymFinderSelection } from './use-gym-finder-selection';
@@ -75,6 +76,8 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
   });
   const search = useGymFinderSearch({ deviceCoords: location.coords, distanceLabel, data, selection });
 
+  const locate = useGymFinderLocate({ location, showDeviceArea: search.showDeviceArea });
+
   const rows = useGymFinderRows({
     gyms: data.gyms,
     expandedGymUuid: selection.expandedGymUuid,
@@ -106,10 +109,12 @@ export function useGymFinder({ revealRow, mapAvailableOnOpen = true }: UseGymFin
     markers: data.markers,
     selectedId: selection.selectedId,
     handleRegionChange: data.handleRegionChange,
+    readCamera: data.readCamera,
     onMarkerPress: selection.onMarkerPress,
     handleMapUnavailable: selection.handleMapUnavailable,
     handleMapReady: selection.handleMapReady,
     retryMap: selection.retryMap,
+    locate,
     // list
     rows,
     onPressGym: selection.onPressGym,

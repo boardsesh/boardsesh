@@ -23,12 +23,13 @@ const NO_FILTER: GymFinderFilter = {};
 
 /**
  * The gym map's filter, kept for the visit: chips and the Filters sheet both
- * write it, and every change applies at once. A board type the screen opened
- * with ("Search gyms" from a Kilter row) starts picked.
+ * write it, and every change applies at once. The board types the screen
+ * opened with ("Search gyms" from a Kilter row, the picker card's chips) start
+ * picked.
  */
-export function useGymFinderFilter(initialBoardType?: BoardName) {
+export function useGymFinderFilter(initialBoardTypes: readonly BoardName[] = []) {
   const [filter, setFilter] = useState<GymFinderFilter>(() =>
-    initialBoardType ? { boardTypes: [initialBoardType] } : NO_FILTER,
+    initialBoardTypes.length > 0 ? { boardTypes: [...initialBoardTypes] } : NO_FILTER,
   );
   const actions = useMemo<GymFinderFilterActions>(
     () => ({

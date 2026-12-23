@@ -159,6 +159,34 @@ describe('useGymMapScreen opening (QA on #8991)', () => {
     expect(result.current.userLocation).toEqual({ latitude: 51.51, longitude: -0.13 });
   });
 
+  it("opens on the picker card's view and board types, and stays there when you are found", () => {
+    env.route = {
+      returnTo: '/(tabs)/climbs',
+      from: 'picker',
+      lat: '53.38110',
+      lng: '-1.47010',
+      zoom: '11.50',
+      boardType: 'kilter,tension',
+    };
+    env.coords = null;
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    const { result, rerender } = renderHook(() => useGymMapScreen(), { wrapper });
+    const sheffield = { latitude: 53.3811, longitude: -1.4701, zoom: 11.5 };
+    expect(result.current.camera.initialCamera).toEqual(sheffield);
+    expect(result.current.filter.boardTypes).toEqual(['kilter', 'tension']);
+    env.coords = LONDON;
+    rerender();
+    expect(result.current.camera.initialCamera).toEqual(sheffield);
+    expect(result.current.camera.viewport.center.lat).toBeCloseTo(53.3811, 3);
+  });
+
+  it('reads a repeated boardType from a link instead of crashing', () => {
+    env.route = { boardType: ['kilter', 'tension'] };
+    env.snapshot = { ...env.snapshot, snapshot: readySnapshot(gyms), status: 'ready' };
+    const { result } = renderHook(() => useGymMapScreen(), { wrapper });
+    expect(result.current.filter.boardTypes).toEqual(['kilter', 'tension']);
+  });
+
   it('holds the map until the last-known read answers', () => {
     env.coords = null;
     env.lastKnown = { origin: null, settled: false };

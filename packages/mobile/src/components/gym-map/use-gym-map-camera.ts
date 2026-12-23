@@ -33,12 +33,18 @@ export function useGymMapCamera({
   deviceOrigin,
   detent,
   ready = true,
+  start = null,
 }: {
   snapshot: DecodedGymSnapshot | null;
   deviceOrigin: LatLng | null;
   detent: GymPanelDetent;
   /** False while the device's last position may still arrive: the map opens once, where it should. */
   ready?: boolean;
+  /**
+   * A view handed over by another map (the picker card's Expand): the map
+   * opens there and stays, as if the climber had put it there, until ⌖.
+   */
+  start?: MapCamera | null;
 }) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -51,22 +57,22 @@ export function useGymMapCamera({
   const insetsForTarget = useMemo(() => insetsFor(detent), [insetsFor, detent]);
 
   // Null until `ready`: the canvas mounts with it, so the map never shows a view it then leaves.
-  const [initialCamera, setInitialCamera] = useState<MapCamera | null>(() =>
-    ready ? openingCamera(snapshot, deviceOrigin, mapSize) : null,
+  const [initialCamera, setInitialCamera] = useState<MapCamera | null>(
+    () => start ?? (ready ? openingCamera(snapshot, deviceOrigin, mapSize) : null),
   );
   const [viewport, setViewport] = useState<MapViewport>(() => {
     const camera = initialCamera ?? openingCamera(snapshot, null, mapSize);
     return viewportForCamera({ lat: camera.latitude, lng: camera.longitude }, camera.zoom, mapSize);
   });
-  const opened = useRef(false);
-  const openedOnData = useRef(false);
+  const opened = useRef(start !== null);
+  const openedOnData = useRef(start !== null);
   /** Where a near view was centred on you, or null while the map hasn't been near you. */
   const nearFrom = useRef<LatLng | null>(null);
   /**
    * The climber has panned, or asked for somewhere (a pick, a tap, ⌖, a
    * search): the map no longer recentres itself on a late fix or snapshot.
    */
-  const userMoved = useRef(false);
+  const userMoved = useRef(start !== null);
   /** Where the climber's last request sent the camera, for an opening that comes after it. */
   const requested = useRef<MapCamera | null>(null);
   // The settle our own fly causes is not the climber moving the map.

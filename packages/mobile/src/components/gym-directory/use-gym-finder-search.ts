@@ -105,6 +105,20 @@ export function useGymFinderSearch({ deviceCoords, distanceLabel, data, selectio
     [clearSelection, leaveView, moveCameraTo, showWorld],
   );
 
+  // ⌖: the climber's own area. The view moves with the camera, as a picked
+  // place does (a flight we asked for never reads as a pan): the centre becomes
+  // the fix, and a searched town, its caption and the typed text go.
+  const showDeviceArea = useCallback(
+    (coords: Coords) => {
+      searchGenerationRef.current += 1;
+      setInputText('');
+      setPicked(null);
+      lookAt(coords);
+      moveCameraTo(coords);
+    },
+    [lookAt, moveCameraTo],
+  );
+
   const onSelectPlace = useCallback(
     (place: PlaceSuggestion) => {
       searchGenerationRef.current += 1;
@@ -204,6 +218,7 @@ export function useGymFinderSearch({ deviceCoords, distanceLabel, data, selectio
       onSelectPlace,
       onSelectGym,
       clearSearch,
+      showDeviceArea,
     }),
     [
       inputText,
@@ -216,6 +231,7 @@ export function useGymFinderSearch({ deviceCoords, distanceLabel, data, selectio
       onSelectPlace,
       onSelectGym,
       clearSearch,
+      showDeviceArea,
     ],
   );
 }

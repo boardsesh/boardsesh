@@ -87,6 +87,7 @@
   "map": {
     "close": "Close map",
     "locate": "Show my location",
+    "expand": "Open the full map",
     "panel": "Panel",
     "panelLow": "lowered",
     "panelHalf": "half height",

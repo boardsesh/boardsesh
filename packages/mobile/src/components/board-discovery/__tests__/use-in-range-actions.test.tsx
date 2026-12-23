@@ -9,6 +9,7 @@ import type { UnnamedInRangeRow } from '../picker-top-view';
 // that the builder gets it as its `serial` param, and only then.
 
 const appState = vi.hoisted(() => ({ handlers: [] as Array<(state: string) => void> }));
+const gate = vi.hoisted(() => ({ platform: { OS: 'ios' }, flag: false }));
 vi.mock('react-native', () => ({
   AppState: {
     addEventListener: (_event: string, handler: (state: string) => void) => {
@@ -20,6 +21,10 @@ vi.mock('react-native', () => ({
       };
     },
   },
+  Platform: gate.platform,
+}));
+vi.mock('../../../providers/feature-flags-provider', () => ({
+  useFeatureFlag: (key: string) => (key === 'gym-finder-v2' ? gate.flag : undefined),
 }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/open-app-settings', () => ({ openAppSettings: vi.fn(async () => true) }));
@@ -120,6 +125,8 @@ beforeEach(() => {
   router.push.mockClear();
   chooseFirstBoardPath.mockClear();
   dropHeldBox.mockClear();
+  gate.platform.OS = 'ios';
+  gate.flag = false;
   vi.mocked(scan.start).mockClear();
   vi.mocked(scan.stop).mockClear();
 });
@@ -188,6 +195,23 @@ describe("It's my own board", () => {
     renderActions().onOwnBoard(unknownKilter(['751737']));
     expect(held.set).not.toHaveBeenCalled();
     expect(dropHeldBox).toHaveBeenCalledOnce();
+  });
+});
+
+describe('Search gyms', () => {
+  // Pick B1 (#8961): the full-screen map where it is on (iOS), else the picker's in-sheet map.
+  it.each([
+    ['ios', true, '/gym-map'],
+    ['ios', false, '/boards/gyms'],
+    ['android', true, '/boards/gyms'],
+  ])('on %s with the flag %s opens %s on the heard type', (os, flag, pathname) => {
+    gate.platform.OS = os;
+    gate.flag = flag;
+    renderActions().onSearchGyms(unknownKilter([]));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname,
+      params: { returnTo: '/(tabs)/climbs', from: 'picker', boardType: 'kilter' },
+    });
   });
 });
 

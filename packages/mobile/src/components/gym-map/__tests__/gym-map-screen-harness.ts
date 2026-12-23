@@ -33,12 +33,13 @@ export const env = {
   fallbackCoords: [] as ({ latitude: number; longitude: number } | null)[],
   lastKnown: { origin: null as { lat: number; lng: number } | null, settled: true },
   places: { canSearch: false, lookup: null as { status: 'error' } | null },
+  route: {} as Record<string, string | string[]>,
 };
 
 vi.mock('react-native', () => ({ useWindowDimensions: () => WINDOW, Platform: { OS: 'ios' } }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: SAFE_TOP, bottom: 34 }) }));
 vi.mock('expo-localization', () => ({ getLocales: () => [{ regionCode: 'GB' }] }));
-vi.mock('expo-router', () => ({ useLocalSearchParams: () => ({}) }));
+vi.mock('expo-router', () => ({ useLocalSearchParams: () => env.route }));
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/env', () => ({ BACKEND_URL: 'https://backend.test' }));
 vi.mock('../../../lib/gym-finder-distance', () => ({ deviceDistanceUnits: () => 'metric' }));
@@ -138,4 +139,5 @@ beforeEach(() => {
   env.fallbackCoords = [];
   env.lastKnown = { origin: null, settled: true };
   env.places = { canSearch: false, lookup: null };
+  env.route = {};
 });
