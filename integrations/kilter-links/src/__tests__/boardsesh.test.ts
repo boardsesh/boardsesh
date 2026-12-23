@@ -23,7 +23,7 @@ describe('Boardsesh climb URLs', () => {
   it('preserves the shared angle and returns only the image', async () => {
     expect(matchShare({ title: '', body })).toEqual(expected);
     const card = await resolveShare(expected, async () => Response.json(row));
-    expect(contentFor(expected, card!)).toEqual({ image });
+    expect(contentFor(expected, card!)).toEqual({ image: image + '&surface=reddit' });
     expect(contentFor(expected, { label: 'x', url: home })).toBeUndefined();
   });
   it('also matches dashed IDs and bare domains with a query', () => {
@@ -151,7 +151,7 @@ describe('Reddit delivery', () => {
       base + '?' + query,
       expect.objectContaining({ method: 'GET', redirect: 'error' }),
     );
-    expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
+    expect(sdk.upload).toHaveBeenCalledWith({ url: image + '&surface=reddit', type: 'image' });
     expect(JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build())).toEqual({
       document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
     });
@@ -196,7 +196,7 @@ describe('Reddit delivery', () => {
         base + '?' + query,
         expect.objectContaining({ method: 'GET', redirect: 'error' }),
       );
-      expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
+      expect(sdk.upload).toHaveBeenCalledWith({ url: image + '&surface=reddit', type: 'image' });
       expect(JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build())).toEqual({
         document: [{ e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' }],
       });
@@ -212,9 +212,10 @@ describe('Reddit delivery', () => {
   ])('skips %s', (title) => {
     expect(matchShare({ title })).toBeUndefined();
   });
-  it('links a Kilter portal reply to the issued bse.sh climb', async () => {
+  it.each(['https://bse.sh/c/Qjbsiqmx', undefined])('uses a neutral climb link with short URL %s', async (shortUrl) => {
     const uuid = '12345678-1234-4abc-baaa-123456789012';
-    const shortUrl = 'https://bse.sh/c/Qjbsiqmx';
+    const url = 'https://www.boardsesh.com/kilter/homewall/7x10-mainline/main/35/view/example-' + uuid;
+    const image = 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + uuid + '&angle=35';
     const portal = { ...post, body: 'https://portal.kiltergrips.com/search/climbs?angle=35&climbUuid=' + uuid };
     sdk.getPostById.mockResolvedValue(portal);
     vi.mocked(fetch).mockResolvedValueOnce(
@@ -227,8 +228,8 @@ describe('Reddit delivery', () => {
         name: 'Test problem',
         setter: 'Example',
         setup: 'Homewall · 7×10 · Mainline',
-        url: 'https://www.boardsesh.com/kilter/homewall/7x10-mainline/main/35/view/example-' + uuid,
-        image: 'https://api.boardsesh.com/v1/previews/kilter.jpg?uuid=' + uuid + '&angle=35',
+        url,
+        image,
       }),
     );
     await trigger({ type: 'PostCreate', post: portal });
@@ -236,10 +237,19 @@ describe('Reddit delivery', () => {
       expect.stringContaining('/previews/kilter?uuid=' + uuid),
       expect.objectContaining({ method: 'POST' }),
     );
-    const text = sdk.submitComment.mock.calls[0][0].richtext.build();
-    expect(text).toContain(shortUrl);
-    expect(text).toContain('Homewall · 7×10 · Mainline');
-    expect(text).not.toContain('www.boardsesh.com');
+    expect(sdk.upload).toHaveBeenCalledExactlyOnceWith({ url: image + '&surface=reddit', type: 'image' });
+    const { document } = JSON.parse(sdk.submitComment.mock.calls[0][0].richtext.build());
+    expect(document).toEqual([
+      { e: 'par', c: [{ e: 'text', t: 'Test problem by Example · Kilter Homewall · 7×10 · Mainline · 35°' }] },
+      {
+        e: 'par',
+        c: [
+          { e: 'link', t: 'View climb', u: shortUrl ?? url },
+          { e: 'text', t: ' · Automated reply' },
+        ],
+      },
+      { e: 'img', mediaUrl: 'https://i.redd.it/test.jpg' },
+    ]);
   });
   it('does not route unknown events to the parent post', async () => {
     await trigger({ post });
@@ -259,7 +269,7 @@ describe('Reddit delivery', () => {
     const id = type === 'PostCreate' ? post.id : comment.id;
     expect(sdk.set).toHaveBeenCalledWith('reply:' + id, '1', expect.objectContaining({ nx: true }));
     expect(sdk.submitComment).toHaveBeenCalledTimes(1);
-    expect(sdk.upload).toHaveBeenCalledWith({ url: image, type: 'image' });
+    expect(sdk.upload).toHaveBeenCalledWith({ url: image + '&surface=reddit', type: 'image' });
     const submitted = sdk.submitComment.mock.calls[0][0];
     expect(submitted.id).toBe(id);
     expect(JSON.parse(submitted.richtext.build())).toEqual({
@@ -276,8 +286,8 @@ describe('Reddit delivery', () => {
       expect(sdk.submitComment).not.toHaveBeenCalled();
     },
   );
-  it('never uploads a URL from an untrusted origin', async () => {
-    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ...row, image: image.replace('api.', 'other.') }));
+  it.each([image.replace('api.', 'other.'), image + '&surface=reddit'])('rejects altered JPEG URL %s', async (url) => {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ ...row, image: url }));
     await trigger(event);
     expect(sdk.set).not.toHaveBeenCalled();
     expect(sdk.upload).not.toHaveBeenCalled();

@@ -326,6 +326,17 @@ describe('public Kilter preview metadata and image', () => {
     expect((await get(path + query, off)).json().image).toBeNull();
     expect((await get(path + '.jpg' + query, off)).status).toBe(404);
   });
+  it('accepts the Reddit layout only once on public JPEG routes', async () => {
+    const loadRuntime = vi.fn();
+    for (const url of [path + query, '/v1/previews/share?path=%2Fsetter%2Fexample']) {
+      const jpg = url.replace('?', '.jpg?');
+      for (const invalid of [url + '&surface=reddit', jpg + '&surface=other', jpg + '&surface=reddit&surface=reddit']) {
+        expect((await get(invalid, { loadRuntime })).status).toBe(400);
+      }
+    }
+    expect(loadRuntime).not.toHaveBeenCalled();
+  });
+
   it('requires only the two validated parameters and respects the API host and mode', async () => {
     const loadRuntime = vi.fn();
     for (const bad of [
@@ -360,8 +371,8 @@ describe('public smartlink previews', () => {
     if (!short) {
       throw Error('Expected a public short link');
     }
-    const imageFor = async (sharedPath: string) => {
-      const response = await get(endpoint + '.jpg?' + new URLSearchParams({ path: sharedPath }));
+    const imageFor = async (sharedPath: string, suffix = '') => {
+      const response = await get(endpoint + '.jpg?' + new URLSearchParams({ path: sharedPath }) + suffix);
       expect(response.status).toBe(200);
       return response.bytes;
     };
@@ -374,6 +385,15 @@ describe('public smartlink previews', () => {
     expect(portal.status).toBe(200);
     expect(portal.bytes.equals(await imageFor(new URL(minimum.url).pathname))).toBe(true);
     expect(shared.equals(portal.bytes)).toBe(false);
+    const suffix = '&surface=reddit';
+    const neutral = await imageFor(full, suffix);
+    expect(neutral.equals(shared)).toBe(false);
+    expect(neutral.equals(await imageFor('/share-links' + new URL(short).pathname, suffix))).toBe(true);
+    const reddit = await get(path + '.jpg' + q + suffix);
+    expect(reddit.status).toBe(200);
+    expect(reddit.bytes.equals(await imageFor(new URL(minimum.url).pathname, suffix))).toBe(true);
+    expect(reddit.bytes.equals(portal.bytes)).toBe(false);
+    expect(reddit.bytes.equals(neutral)).toBe(false);
   });
   it('renders a playlist and withdraws both responses after a privacy change', async () => {
     const owner = randomUUID();
@@ -396,10 +416,15 @@ describe('public smartlink previews', () => {
     const graphic = await get(endpoint + '.jpg' + search);
     expect(graphic.status).toBe(200);
     expect(await sharp(graphic.bytes).metadata()).toMatchObject({ format: 'jpeg', width: 1200, height: 630 });
+    const neutral = endpoint + '.jpg' + search + '&surface=reddit';
+    const reddit = await get(neutral);
+    expect(reddit.status).toBe(200);
+    expect(reddit.bytes.equals(graphic.bytes)).toBe(false);
     expect((await get(endpoint + search, { climbImagesEnabled: async () => false })).json().image).toBeNull();
     await db.update(playlists).set({ isPublic: false }).where(eq(playlists.id, list.id));
     expect((await get(endpoint + search)).status).toBe(404);
     expect((await get(endpoint + '.jpg' + search)).status).toBe(404);
+    expect((await get(neutral)).status).toBe(404);
   });
   it.each(['/setter/Test%20Setter', '/kilter/original/12x14-commercial/screw_bolt/35/view/' + uuid])(
     'renders %s from the public catalogue',

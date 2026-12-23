@@ -1,6 +1,7 @@
 import { parseSharePath } from '@boardsesh/play-view/short-links';
 import { issuePublicShare } from '../../services/public-share-links';
 import { parsePreviewPath } from '../../services/og-family/preview-path';
+import { drawClimbPreview } from '../../services/og-family/preview-climb';
 import { readSharePreview } from '../../services/og-family/preview';
 import { RenderQueueSaturatedError } from '../../services/board-render';
 import { CardReadsSaturatedError } from '../../services/og-family/card-read-limit';
@@ -10,11 +11,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { KILTER_PREVIEWS_PER_ADDRESS, KilterPreviewQuerySchema } from '@boardsesh/public-api';
 import type { PartnerOAuthMode } from '../../auth/partner/mode';
 import { readKilterPreview } from '../../services/public-api/kilter-preview';
-import {
-  PARTNER_RENDER_RETRY_AFTER_SECONDS,
-  PartnerRenderQueueSaturatedError,
-  renderPartnerImage,
-} from '../../services/partner-render';
+import { PARTNER_RENDER_RETRY_AFTER_SECONDS, PartnerRenderQueueSaturatedError } from '../../services/partner-render';
 import { recordPartnerBusyRefusal } from '../../services/partner-busy-refusals';
 import { recordPublicApiRequest } from '../../services/public-api-usage';
 import { getPartnerLimitIdentity, apiLaneGroup } from '../../utils/client-ip';
@@ -65,6 +62,10 @@ export async function handleKilterPreview(
       return unavailable(requestId, { retryAfterSeconds: 60 });
     }
     const query = new URLSearchParams(target.slice(pathname.length));
+    const reddit = image && query.get('surface') === 'reddit' && query.getAll('surface').length === 1;
+    if (reddit) {
+      query.delete('surface');
+    }
     const pathValue = query.get('path') ?? '';
     const targetPath = share && query.size === 1 ? parsePreviewPath(pathValue) : null;
     const parsed = KilterPreviewQuerySchema.safeParse(Object.fromEntries(query));
@@ -123,7 +124,7 @@ export async function handleKilterPreview(
           }
           result = {
             preview: card.preview,
-            draw: render ? async () => (await renderPartnerImage(render)).image.bytes : null,
+            draw: render ? (reddit: boolean) => drawClimbPreview(render, reddit) : null,
           };
         }
       }
@@ -141,7 +142,7 @@ export async function handleKilterPreview(
     if (!image) {
       return { status: 200, body: result.preview };
     }
-    return (await result.draw?.()) ?? missing();
+    return (await result.draw?.(reddit)) ?? missing();
   }
 
   let outcome: ApiOutcome | Buffer;

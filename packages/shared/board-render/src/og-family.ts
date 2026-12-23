@@ -393,6 +393,7 @@ export type OgFamilyHero = {
 };
 
 export type OgFamilyRow = {
+  brandOnly?: boolean;
   runs: readonly OgFamilyTextRun[];
   sizePt: number;
   weight: number;
@@ -756,21 +757,8 @@ export type OgFamilyBlockRects = {
 /** The icon and wordmark together, for the geometry tests: nothing else may touch it. */
 export type OgFamilyBrandRect = { left: number; top: number; width: number; height: number };
 
-/**
- * Lay out the family's text stack for one card and return its composite layers.
- *
- * Only the hero has to survive the crop, so only the hero is bounded by it;
- * supporting rows use the rest of the column. A row that would run past the
- * floor is dropped rather than overlapped.
- */
-export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Promise<{
-  layers: TextLayer[];
-  hero: OgFamilyHeroRect;
-  blocks: OgFamilyBlockRects;
-  brand: OgFamilyBrandRect;
-  /** Why the app icon is missing from `layers`, or null when it was drawn. */
-  iconError: string | null;
-}> {
+/** Only the hero must survive the crop. Supporting rows drop if they cannot fit. */
+export async function renderOgFamilyBody(content: OgFamilyCardContent) {
   const { slot, fontFamily, identity, pill, eyebrow, hero, rows, dots, bars, aside } = content;
   const bounds = ogFamilyHeroBounds(slot);
   const heroWidth = bounds.right - bounds.left;
@@ -1018,15 +1006,31 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
     blocks.bars = { left: bounds.left, top: BARS_TOP, width, height };
   }
 
+  return {
+    layers: layers.filter((layer) => layer.top >= 0 && layer.top < OG_IMAGE_HEIGHT),
+    hero: {
+      left: heroLeft,
+      top: blockTop + heroOffset,
+      width: heroRaster.width,
+      height: heroRaster.height,
+      pt: heroRaster.pt,
+    },
+    blocks,
+    iconError: null,
+  };
+}
+
+/** Standard cards add the app icon and wordmark to the same body as Reddit cards. */
+export async function renderOgFamilyTextLayers(content: OgFamilyCardContent) {
+  const body = await renderOgFamilyBody(content);
+  const { layers } = body;
   // The icon goes in before the wordmark, so the wordmark stays the last layer.
   const wordmark = await renderRaster(
     `<span size="16pt" weight="700" letter_spacing="1800" foreground="${WORDMARK_COLOR}">BOARDSESH</span>`,
-    { fontFamily },
+    { fontFamily: content.fontFamily },
   );
   const wordmarkLeft = OG_FAMILY_WORDMARK_RIGHT - wordmark.width;
-  // A missing or unreadable icon never costs the words: the wordmark is drawn on
-  // its own and `iconError` tells the caller the card is not the final drawing,
-  // so it must not be cached under the real key. The next card retries the read.
+  // Keep the wordmark on an icon failure, but do not cache the incomplete card.
   const [{ icon, iconError }, wordmarkInk] = await Promise.all([
     getRoundedIcon().then(
       (buffer) => ({ icon: buffer, iconError: null }),
@@ -1045,15 +1049,7 @@ export async function renderOgFamilyTextLayers(content: OgFamilyCardContent): Pr
   const brandBottom = Math.max(iconTop + OG_FAMILY_ICON_SIZE, OG_FAMILY_WORDMARK_TOP + wordmark.height);
 
   return {
-    layers: layers.filter((layer) => layer.top >= 0 && layer.top < OG_IMAGE_HEIGHT),
-    hero: {
-      left: heroLeft,
-      top: blockTop + heroOffset,
-      width: heroRaster.width,
-      height: heroRaster.height,
-      pt: heroRaster.pt,
-    },
-    blocks,
+    ...body,
     iconError,
     brand: {
       left: iconLeft,

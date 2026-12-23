@@ -49,26 +49,16 @@ function buildJoinHeadline(leaderName: string | null) {
  * here, as it always was.
  */
 export async function GET(request: NextRequest) {
-  const requestedSessionId = new URL(request.url).searchParams.get('sessionId');
-  if (!requestedSessionId || !isDailySessionId(requestedSessionId)) {
+  const { searchParams } = new URL(request.url);
+  const sessionId = searchParams.get('sessionId');
+  if (!sessionId || !isDailySessionId(sessionId)) {
     return redirectToOgFamilyCard(request, 'session', 'sessionId', ['variant']);
   }
-  return renderDailySessionCard(request);
-}
 
-async function renderDailySessionCard(request: NextRequest) {
   const routeT0 = performance.now();
+  const reddit = searchParams.get('surface') === 'reddit';
 
   try {
-    const { searchParams } = new URL(request.url);
-    const sessionId = searchParams.get('sessionId');
-    const variant = searchParams.get('variant');
-    const version = searchParams.get('v');
-
-    if (!sessionId) {
-      return new Response('Missing sessionId parameter', { status: 400 });
-    }
-
     const dbT0 = performance.now();
     const summary = await withReadDeadline('og-session', getSessionOgSummary(sessionId));
     const dbMs = performance.now() - dbT0;
@@ -81,12 +71,13 @@ async function renderDailySessionCard(request: NextRequest) {
     const participantNames = summary.participantNames.join(', ');
     const gradeBars = buildGradeBars(summary.gradeRows);
     const maxCount = Math.max(...gradeBars.map((b) => b.count), 1);
-    const isJoinVariant = variant === 'join';
+    const isJoinVariant = searchParams.get('variant') === 'join';
     const renderMs = performance.now() - routeT0 - dbMs;
     const joinHeadline = buildJoinHeadline(summary.leaderName);
+    const fallbackLabel = reddit ? 'Climbing session' : 'Boardsesh session';
     const boardInfoLine = summary.boardLabel
       ? `${summary.boardLabel}${summary.boardAngle != null ? ` • ${summary.boardAngle}°` : ''}`
-      : 'Boardsesh session';
+      : fallbackLabel;
     const statsLine =
       summary.participantCount > 0
         ? `${summary.participantCount} climber${summary.participantCount !== 1 ? 's' : ''} • ${summary.totalSends} send${summary.totalSends !== 1 ? 's' : ''} so far`
@@ -95,6 +86,22 @@ async function renderDailySessionCard(request: NextRequest) {
       ? new URL(summary.boardPreviewPath, request.nextUrl.origin).toString()
       : null;
 
+    const footer = reddit ? null : (
+      <div
+        style={{
+          position: 'absolute',
+          bottom: '24px',
+          right: isJoinVariant ? '34px' : '40px',
+          fontSize: isJoinVariant ? '18px' : '20px',
+          color: themeTokens.neutral[500],
+          fontWeight: isJoinVariant ? 700 : 600,
+          ...(isJoinVariant && { letterSpacing: '0.04em' }),
+        }}
+      >
+        {/* i18n-ignore-next-line -- OG image, brand-only text */}
+        boardsesh.com
+      </div>
+    );
     const image = isJoinVariant ? (
       <div
         style={{
@@ -358,20 +365,7 @@ async function renderDailySessionCard(request: NextRequest) {
           </div>
         </div>
 
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '24px',
-            right: '34px',
-            fontSize: '18px',
-            color: themeTokens.neutral[500],
-            fontWeight: 700,
-            letterSpacing: '0.04em',
-          }}
-        >
-          {/* i18n-ignore-next-line -- OG image, brand-only text */}
-          boardsesh.com
-        </div>
+        {footer}
       </div>
     ) : (
       <div
@@ -481,32 +475,24 @@ async function renderDailySessionCard(request: NextRequest) {
           </div>
         )}
 
-        <div
-          style={{
-            position: 'absolute',
-            bottom: '24px',
-            right: '40px',
-            fontSize: '20px',
-            color: themeTokens.neutral[500],
-            fontWeight: 600,
-          }}
-        >
-          {/* i18n-ignore-next-line -- OG image, brand-only text */}
-          boardsesh.com
-        </div>
+        {footer}
       </div>
     );
 
     return new ImageResponse(image, {
       width: OG_IMAGE_WIDTH,
       height: OG_IMAGE_HEIGHT,
-      headers: createOgImageHeaders({
-        contentType: 'image/png',
-        version,
-        serverTiming: `db;dur=${dbMs.toFixed(1)}, render;dur=${renderMs.toFixed(1)}, route;dur=${(performance.now() - routeT0).toFixed(1)}`,
-      }),
+      headers: {
+        ...createOgImageHeaders({
+          contentType: 'image/png',
+          version: searchParams.get('v'),
+          serverTiming: `db;dur=${dbMs.toFixed(1)}, render;dur=${renderMs.toFixed(1)}, route;dur=${(performance.now() - routeT0).toFixed(1)}`,
+        }),
+        ...(reddit && { 'X-Preview-Surface': 'reddit' }),
+      },
     });
   } catch (error) {
-    return ogErrorResponse('session', error);
+    const fallback = ogErrorResponse('session', error);
+    return reddit ? new Response(null, { status: 503, headers: { 'Cache-Control': 'no-store' } }) : fallback;
   }
 }

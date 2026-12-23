@@ -76,6 +76,26 @@ describe('renderOgFamilyArt', () => {
     expect(pixel[1]).toBeLessThan(60);
   });
 
+  it('separates Reddit graphics from the standard icon and wordmark, including concurrent requests', async () => {
+    const params = { cacheKey: uniqueKey(), art: null, content: noneContent };
+    const [standard, reddit] = await Promise.all([
+      service.renderOgFamilyArt(params),
+      service.renderOgFamilyArt({ ...params, reddit: true }),
+    ]);
+    const footer = async (buffer: Buffer) =>
+      sharp(buffer).extract({ left: 944, top: 560, width: 240, height: 56 }).greyscale().raw().toBuffer();
+    expect(Math.max(...(await footer(standard.buffer)))).toBeGreaterThan(100);
+    expect(Math.max(...(await footer(reddit.buffer)))).toBeLessThan(80);
+    for (const [neutral, expected] of [
+      [true, reddit],
+      [false, standard],
+    ] as const) {
+      const again = await service.renderOgFamilyArt({ ...params, reddit: neutral });
+      expect(again.cache).toBe('hit');
+      expect(again.buffer.equals(expected.buffer)).toBe(true);
+    }
+  });
+
   it('serves a repeat from the byte cache', async () => {
     const params = {
       cacheKey: uniqueKey(),

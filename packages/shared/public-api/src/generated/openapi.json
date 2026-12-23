@@ -7967,7 +7967,7 @@
     "/v1/previews/kilter.jpg": {
       "get": {
         "security": [],
-        "description": "Boardsesh Links previews one shared public climb without OAuth. Send only the UUID and angle from the link. There is no search, logbook access or raw hold data. All preview routes share a limit of 60 requests per minute per client address.",
+        "description": "Fetch a public climb diagram at its shared angle. The same visibility checks and rate limit apply as for the JSON preview.",
         "operationId": "getKilterPreviewImage",
         "summary": "Show a shared Kilter climb as an Aura card",
         "parameters": [
@@ -7993,6 +7993,19 @@
             "required": true,
             "description": "Board angle in degrees from 0 through 70 in steps of 5, without leading zeroes.",
             "name": "angle",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reddit"
+              ],
+              "description": "Use the Reddit comment layout without the app icon or wordmark. Omit for the standard card."
+            },
+            "required": false,
+            "description": "Use the Reddit comment layout without the app icon or wordmark. Omit for the standard card.",
+            "name": "surface",
             "in": "query"
           }
         ],
@@ -8448,6 +8461,19 @@
             "required": true,
             "description": "Public Boardsesh path or /share-links/{prefix}/{code} for a bse.sh link. No host, private link or credentials.",
             "name": "path",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "reddit"
+              ],
+              "description": "Use the Reddit comment layout without the app icon or wordmark. Omit for the standard card."
+            },
+            "required": false,
+            "description": "Use the Reddit comment layout without the app icon or wordmark. Omit for the standard card.",
+            "name": "surface",
             "in": "query"
           }
         ],

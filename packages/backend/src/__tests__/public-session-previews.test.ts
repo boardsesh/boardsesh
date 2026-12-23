@@ -96,6 +96,20 @@ describe('session smartlinks require an explicitly public listing', () => {
       'https://www.boardsesh.com/api/og/session?' + new URLSearchParams({ sessionId: personal.slice(9) }),
       expect.objectContaining({ redirect: 'error' }),
     );
+    // Older renderers ignore the surface and cannot confirm a neutral PNG.
+    expect(await card?.draw?.(true)).toBeNull();
+    request.mockResolvedValueOnce(
+      new Response(new Uint8Array(png), {
+        headers: { 'content-type': 'image/png', 'x-preview-surface': 'reddit' },
+      }),
+    );
+    const reddit = await card?.draw?.(true);
+    expect(await sharp(reddit!).metadata()).toMatchObject({ width: 1200, height: 630, format: 'jpeg' });
+    expect(request).toHaveBeenLastCalledWith(
+      'https://www.boardsesh.com/api/og/session?' +
+        new URLSearchParams({ sessionId: personal.slice(9), surface: 'reddit' }),
+      expect.objectContaining({ redirect: 'error', cache: 'no-store' }),
+    );
     request.mockResolvedValueOnce(new Response(null, { status: 503 }));
     await expect(card?.draw?.()).rejects.toThrow('Photo temporarily unavailable');
     request.mockResolvedValueOnce(new Response(null, { status: 404 }));
@@ -110,6 +124,7 @@ describe('session smartlinks require an explicitly public listing', () => {
     await db.insert(schema.contentPrivacy).values({ entityType: 'tick', entityId: tick, ownerId, audience: 'only_me' });
     expect(await read(personal)).toBeNull();
     expect(await card?.draw?.()).toBeNull();
+    expect(await card?.draw?.(true)).toBeNull();
     expect(request).not.toHaveBeenCalled();
     await db.delete(schema.contentPrivacy).where(eq(schema.contentPrivacy.entityId, tick));
     await db.insert(schema.userProfiles).values({ userId: ownerId, isPrivate: true });

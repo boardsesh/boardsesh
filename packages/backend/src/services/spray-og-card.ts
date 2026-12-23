@@ -171,7 +171,7 @@ function cardCacheKey(params: {
 }
 
 /** The climb identity a wall's card draws: the URL's own params plus the wall's name. */
-type SprayCardText = Required<Pick<OgCardContent, 'boardLine'>> & Omit<OgCardContent, 'boardLine'>;
+type SprayCardText = OgCardContent & { boardLine: string; reddit?: boolean };
 
 function sprayCardText(wallName: string, card: Omit<OgCardContent, 'boardLine'>): SprayCardText {
   const drawableWallName = normalizeOgCardText(wallName, MAX_CARD_NAME_CODEPOINTS);
@@ -317,17 +317,16 @@ function formatPolygonPoints(points: readonly number[]): string {
   return pairs.join(' ');
 }
 
-/**
- * The card's words, or none. A Pango failure costs the words, not the card, the
- * same trade `/og/climb`'s catalogue path makes.
- */
+/** A Pango failure costs the words, not the card, just as on a catalogue climb. */
 async function renderSprayCardText(
   layoutId: number,
   text: SprayCardText,
 ): Promise<{ layers: sharp.OverlayOptions[]; iconMissing: boolean }> {
   try {
-    const { layers, iconError } = await renderOgCardText(text);
-    noteOgIconState(iconError, 'spray');
+    const { layers, iconError } = await renderOgCardText(text, text.reddit);
+    if (!text.reddit) {
+      noteOgIconState(iconError, 'spray');
+    }
     return { layers, iconMissing: iconError !== null };
   } catch (error) {
     logger.warn('[spray-og] card text failed to render; serving the wall alone', {
@@ -352,7 +351,7 @@ export async function renderSprayOgCard(
     frames: string;
     format: OutputFormat;
     /** The climb identity from the URL (`n`, `g`, `s`, `angle`), drawn in the family's text column. */
-    card?: Omit<OgCardContent, 'boardLine'>;
+    card?: Omit<OgCardContent, 'boardLine'> & { reddit?: boolean };
   },
   deps: SprayOgCardDeps,
 ): Promise<SprayOgCardResult> {

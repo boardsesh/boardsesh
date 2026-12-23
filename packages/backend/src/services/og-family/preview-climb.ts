@@ -7,9 +7,34 @@ import type { ShareTarget } from '@boardsesh/play-view/short-links';
 import { db } from '../../db/client';
 import { kilterSetupLabel } from '../public-api/kilter-setup';
 import { listedClimb } from '../public-share-target';
-import { renderPartnerImage, PARTNER_CARD_THEME } from '../partner-render';
+import { renderOgFamilyArt } from '../board-render';
+import {
+  buildPartnerImageCacheKey,
+  partnerCardArt,
+  partnerCardContent,
+  renderPartnerImage,
+  PARTNER_CARD_THEME,
+  type PartnerRenderRequest,
+} from '../partner-render';
 import { createSprayOgCardDeps, renderSprayOgCard } from '../spray-og-card';
 import { resolveCardGrade } from './card-model';
+
+// Only publicly listed catalogue previews may use the Reddit layout. Partner
+// tick images still go through the mandatory credit encoder and its own cache.
+export async function drawClimbPreview(request: Extract<PartnerRenderRequest, { preset: 'card' }>, reddit = false) {
+  if (!reddit) {
+    return (await renderPartnerImage(request)).image.bytes;
+  }
+  const { climb } = request;
+  const result = await renderOgFamilyArt({
+    reddit,
+    partnerLane: true,
+    cacheKey: buildPartnerImageCacheKey(request),
+    art: partnerCardArt(climb),
+    content: partnerCardContent(request),
+  });
+  return result.buffer;
+}
 
 export async function readClimbCard(target: Extract<ShareTarget, { kind: 'climb' | 'spray' }>, fontFamily: string) {
   const boardName = target.kind === 'spray' ? 'spray' : toBoardName(target.boardName);
@@ -49,7 +74,7 @@ export async function readClimbCard(target: Extract<ShareTarget, { kind: 'climb'
   if (!frames || !isValidFramesString(frames)) {
     return null;
   }
-  const draw = async () => {
+  const draw = async (reddit = false) => {
     const setter = show ? (row.setter ?? undefined) : undefined;
     if (target.kind === 'spray') {
       const result = await renderSprayOgCard(
@@ -57,7 +82,14 @@ export async function readClimbCard(target: Extract<ShareTarget, { kind: 'climb'
           layoutId: row.layoutId,
           frames,
           format: 'jpeg',
-          card: { name: show ? name : undefined, grade: grade ?? undefined, setter, angle, fontFamily },
+          card: {
+            name: show ? name : undefined,
+            grade: grade ?? undefined,
+            setter,
+            angle,
+            fontFamily,
+            ...(reddit && { reddit }),
+          },
         },
         createSprayOgCardDeps(),
       );
@@ -65,21 +97,23 @@ export async function readClimbCard(target: Extract<ShareTarget, { kind: 'climb'
     }
     const setIds = target.setIds.split(',').map(Number);
     const setup = boardName === 'kilter' ? kilterSetupLabel(row.layoutId, target.sizeId, setIds) : undefined;
-    const rendered = await renderPartnerImage({
-      preset: 'card',
-      format: 'jpeg',
-      theme: PARTNER_CARD_THEME,
-      climb: {
-        boardName,
-        layoutId: row.layoutId,
-        sizeId: target.sizeId,
-        setIds,
-        frames,
-        mirrored: false,
+    return drawClimbPreview(
+      {
+        preset: 'card',
+        format: 'jpeg',
+        theme: PARTNER_CARD_THEME,
+        climb: {
+          boardName,
+          layoutId: row.layoutId,
+          sizeId: target.sizeId,
+          setIds,
+          frames,
+          mirrored: false,
+        },
+        card: { name: show ? name : null, grade, setter, angle, boardLine: setup?.boardLine },
       },
-      card: { name: show ? name : null, grade, setter, angle, boardLine: setup?.boardLine },
-    });
-    return rendered.image.bytes;
+      reddit,
+    );
   };
   return { name, title, description, draw };
 }

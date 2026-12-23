@@ -18,9 +18,7 @@ async function comment(card: Content, diagram: boolean) {
   if (withText) {
     richtext
       .paragraph((p) => p.text({ text: card.label }))
-      .paragraph((p) =>
-        p.link({ text: 'View the climb on Boardsesh', url: card.url }).text({ text: ' · Automated reply' }),
-      );
+      .paragraph((p) => p.link({ text: 'View climb', url: card.url }).text({ text: ' · Automated reply' }));
   }
   if (diagram && card.image) {
     try {

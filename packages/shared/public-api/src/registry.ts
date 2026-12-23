@@ -392,6 +392,11 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
       headers: PublicMaybeRetryAfterHeadersSchema,
     },
   };
+  const imageOptions = {
+    surface: z.literal('reddit').optional().openapi({
+      description: 'Use the Reddit comment layout without the app icon or wordmark. Omit for the standard card.',
+    }),
+  };
   const previewRequest = {
     method: 'get' as const,
     security: [],
@@ -431,6 +436,9 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
   });
   registry.registerPath({
     ...previewRequest,
+    request: { query: KilterPreviewQuerySchema.extend(imageOptions) },
+    description:
+      'Fetch a public climb diagram at its shared angle. The same visibility checks and rate limit apply as for the JSON preview.',
     path: '/v1/previews/kilter.jpg',
     operationId: 'getKilterPreviewImage',
     summary: 'Show a shared Kilter climb as an Aura card',
@@ -466,6 +474,7 @@ export function createPublicApiRegistry(): OpenAPIRegistry {
   });
   registry.registerPath({
     ...publicRequest,
+    request: { query: PublicShareQuerySchema.extend(imageOptions) },
     path: '/v1/previews/share.jpg',
     operationId: 'getPublicSharePreviewImage',
     summary: 'Show a public Boardsesh smartlink graphic',

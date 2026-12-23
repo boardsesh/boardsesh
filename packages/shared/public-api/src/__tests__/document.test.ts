@@ -134,14 +134,12 @@ describe('the OpenAPI routes', () => {
       path.endsWith('.jpg') ? 'image/jpeg' : 'application/json',
     ]);
     expect(operation.responses['429'].headers?.['Retry-After']?.required).toBe(true);
-    expect(operation).toMatchObject({
-      parameters: path.startsWith('/v1/previews/share')
-        ? [{ name: 'path', in: 'query', required: true }]
-        : [
-            { name: 'uuid', in: 'query', required: true },
-            { name: 'angle', in: 'query', required: true },
-          ],
-    });
+    const fields = path.startsWith('/v1/previews/share') ? ['path'] : ['uuid', 'angle'];
+    const parameters = fields.map((name) => ({ name, in: 'query', required: true }));
+    if (path.endsWith('.jpg')) {
+      parameters.push({ name: 'surface', in: 'query', required: false });
+    }
+    expect(operation).toMatchObject({ parameters });
   });
 
   it('serves image bytes with no token, in each format', () => {

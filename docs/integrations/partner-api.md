@@ -37,12 +37,14 @@ Everything is HTTPS.
 
 ## Public Boardsesh smartlinks
 
-Send one URL-encoded public path to get the card’s `name`, `title`, `description`, `url` and nullable `image`. The card text comes from the anonymous preview and can differ from the web page title. Pass the image URL through unchanged. All four preview routes share a limit of 60 requests per minute per address. They require no credentials.
+Send one URL-encoded public path to get the card’s `name`, `title`, `description`, `url` and nullable `image`. The card text comes from the anonymous preview and can differ from the web page title. Use the returned image URL for a standard card. All four preview routes share a limit of 60 requests per minute per address. They require no credentials.
 
 ```http
 GET /v1/previews/share?path=%2Fsetter%2FMatthiashas
 GET /v1/previews/share.jpg?path=%2Fsetter%2FMatthiashas
 ```
+
+For Reddit comments, append `&surface=reddit` to the returned `/v1/previews/share.jpg` or `/v1/previews/kilter.jpg` URL. This omits the app icon and wordmark while keeping the diagram and card details. Only these two public JPEG routes accept the option. All listing checks and rate limits still apply. Partner logbook images keep their required credit.
 
 Supported public paths include catalogue and spray climbs, playlists, profiles, setters, unsigned monthly profile recaps, session recaps, gyms, boards and spray walls. Use only `tz` and optional `board` on a monthly recap. Never include origins, tracking data, invitation tokens, signatures or other access parameters. A plain `/join/{sessionId}` needs an explicitly public session. An ended public session may show a public recap. Personal `/session/daily:{userId}:{YYYY-MM-DD}` and board `/session/daily:board:{boardUuid}:{tickUuid}` paths require public activity. A board group also requires a publicly listed board and a visible tick on that board. The daily graphic uses the existing anonymous web renderer and is converted from PNG to JPEG. Possession of a URL grants no access. Both routes recheck public visibility. Skip a 400 or 404 and do not reuse cached images after access changes.
 
