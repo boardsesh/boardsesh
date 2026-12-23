@@ -725,7 +725,6 @@ export function useUpdateGym() {
       return response.updateGym;
     },
     onSuccess: (updated) => {
-      invalidateGymFinderQueries(queryClient);
       void invalidateGymListingQueries(queryClient, updated.uuid);
     },
   });

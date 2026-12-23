@@ -22,13 +22,15 @@ function clientWithPendingRefetches() {
 }
 
 describe('invalidateGymListingQueries', () => {
-  it('refreshes the gym and every listing read that shows it', () => {
+  it('refreshes the gym, every gym finder list and every listing read that shows it', () => {
     const { queryClient, invalidateQueries } = clientWithPendingRefetches();
     void invalidateGymListingQueries(queryClient, GYM_UUID);
     expect(invalidateQueries.mock.calls.map(([filters]) => filters.queryKey)).toEqual([
       ['gym', GYM_UUID],
-      ['gymBySlug'],
+      ['gymFinderGyms'],
+      ['gymFinderNameMatches'],
       ['nearbyGyms'],
+      ['gymBySlug'],
       ['nearbyBoards'],
       ['myBoards'],
       ['myGyms'],

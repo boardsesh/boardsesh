@@ -64,4 +64,22 @@ describe('gym finder pinned chips', () => {
     const { gymFinderPinnedChipsStore } = await import('../gym-finder-pinned-chips');
     expect(await gymFinderPinnedChipsStore.load()).toEqual(['tension', 'kilter']);
   });
+
+  it('keeps every type unpinned after a restart', async () => {
+    const { gymFinderPinnedChipsStore } = await import('../gym-finder-pinned-chips');
+    for (const boardType of ['kilter', 'tension', 'moonboard'] as const) {
+      await gymFinderPinnedChipsStore.toggle(boardType);
+    }
+    expect((await getMockStorage()).__raw('pinnedGymFinderChips')).toBe('[]');
+
+    vi.resetModules();
+    const restarted = await import('../gym-finder-pinned-chips');
+    expect(await restarted.gymFinderPinnedChipsStore.load()).toEqual([]);
+  });
+
+  it('falls back to the defaults when every saved type drops out', async () => {
+    (await getMockStorage()).__setRaw('pinnedGymFinderChips', JSON.stringify(['spray']));
+    const { gymFinderPinnedChipsStore } = await import('../gym-finder-pinned-chips');
+    expect(await gymFinderPinnedChipsStore.load()).toEqual(['kilter', 'tension', 'moonboard']);
+  });
 });
