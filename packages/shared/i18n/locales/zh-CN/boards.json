@@ -1122,7 +1122,7 @@
       "updateError": "无法更改此 Spraywall 的可见范围，请重试。"
     },
     "publicGymWarning": {
-      "message": "你的岩馆 {{name}} 为公开状态，所有人都可以看到它的位置。如果这是你家，请将岩馆设为私密。",
+      "message": "你的岩馆 {{name}} 为公开状态，所有人都能看到它的大致位置；如果填写了街道地址，还能看到确切位置。如果这是你家，请将岩馆设为私密。",
       "openSettings": "打开岩馆设置"
     },
     "sprayTraining": {

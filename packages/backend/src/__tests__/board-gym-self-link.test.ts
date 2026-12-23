@@ -37,18 +37,20 @@ const insertUser = (id: string) =>
     ON CONFLICT (id) DO NOTHING
   `);
 
+/** The house number keeps the pin exact; `address: null` makes a home wall, measured from its 2 dp pin. */
 const insertGym = async (opts: {
   ownerId: string;
   name: string;
+  address?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   isPublic?: boolean;
 }): Promise<{ id: number; uuid: string }> => {
-  const { ownerId, name, latitude = null, longitude = null, isPublic = true } = opts;
+  const { ownerId, name, address = '1 Test Street', latitude = null, longitude = null, isPublic = true } = opts;
   const uuid = uuidv4();
   const result = await db.execute(sql`
-    INSERT INTO gyms (uuid, name, slug, owner_id, is_public, latitude, longitude, created_at, updated_at)
-    VALUES (${uuid}, ${name}, ${uuid}, ${ownerId}, ${isPublic}, ${latitude}, ${longitude}, now(), now())
+    INSERT INTO gyms (uuid, name, slug, owner_id, address, is_public, latitude, longitude, created_at, updated_at)
+    VALUES (${uuid}, ${name}, ${uuid}, ${ownerId}, ${address}, ${isPublic}, ${latitude}, ${longitude}, now(), now())
     RETURNING id
   `);
   return { id: Number(Array.from(result as Iterable<{ id: number }>)[0].id), uuid };
@@ -105,6 +107,38 @@ describe('linkBoardToGym — self-service proximity path', () => {
 
     await expect(linkBoardToGym(boardUuid, gym.uuid, OWNER)).rejects.toThrow(/Not authorized to link board/);
     expect(await gymIdOfBoard(boardUuid)).toBeNull();
+  });
+
+  it("links a board stamped with a home wall's 2 dp pin, the pin a stranger is shown", async () => {
+    // 47.0044, 8.0044 is about 590 m from its 2 dp pin, 47.00, 8.00.
+    const gym = await insertGym({
+      ownerId: STRANGER,
+      name: 'Garage wall',
+      address: null,
+      latitude: 47.0044,
+      longitude: 8.0044,
+    });
+    const boardUuid = await insertBoard({ ownerId: OWNER, ...BASE });
+
+    await expect(linkBoardToGym(boardUuid, gym.uuid, OWNER)).resolves.toBe(true);
+    expect(await gymIdOfBoard(boardUuid)).toBe(gym.id);
+  });
+
+  it("measures a home wall from its 2 dp pin, so the answer can't place the house", async () => {
+    const gym = await insertGym({
+      ownerId: STRANGER,
+      name: 'Garage wall',
+      address: null,
+      latitude: 47.0044,
+      longitude: 8.0044,
+    });
+    // About 830 m south of the pin and 1.37 km from the exact point: only the pin admits it.
+    const southBoard = await insertBoard({ ownerId: OWNER, latitude: 46.9925, longitude: 8.0 });
+    // 2 km north of the pin: too far either way.
+    const farBoard = await insertBoard({ ownerId: OWNER, latitude: 47.018, longitude: 8.0 });
+
+    await expect(linkBoardToGym(southBoard, gym.uuid, OWNER)).resolves.toBe(true);
+    await expect(linkBoardToGym(farBoard, gym.uuid, OWNER)).rejects.toThrow(/Not authorized to link board/);
   });
 
   it('refuses when the board has no coordinates to check', async () => {

@@ -971,7 +971,7 @@
       "updateError": "No se pudo cambiar quién ve este Spraywall. Inténtalo de nuevo."
     },
     "publicGymWarning": {
-      "message": "Tu rocódromo {{name}} es público, así que su ubicación es visible para todo el mundo. Si es tu casa, haz que el rocódromo sea privado.",
+      "message": "Tu rocódromo {{name}} es público, así que todo el mundo ve más o menos dónde está, y el sitio exacto si tiene una dirección postal. Si es tu casa, haz que el rocódromo sea privado.",
       "openSettings": "Abrir ajustes del rocódromo"
     },
     "sprayTraining": {

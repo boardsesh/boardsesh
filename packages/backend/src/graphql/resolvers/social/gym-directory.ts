@@ -6,6 +6,7 @@ import { db } from '../../../db/client';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 import { selectedFieldNamesAt } from '../shared/selected-fields';
 import { gymBoardListingConditions } from './gym-discovery-filters';
+import { gymPinShownTo, hasPlaceableAddress } from './gym-home-wall-pin';
 import { gymIdsRunByStaff } from './gym-run-by-staff';
 
 /** Cap angles per type so a gym with many Kilters never loses its MoonBoard chip. */
@@ -102,28 +103,49 @@ async function boardVariantsByGym(gymIds: number[]) {
   return byGym;
 }
 
-/** Work only on the already filtered, ordered page. No owner profiles or viewer reads. */
-export async function projectGymDirectory(rows: readonly (typeof gyms.$inferSelect)[], fields: ReadonlySet<string>) {
+/**
+ * Who runs the page's person-listed gyms, read once: `listingState` needs it,
+ * and so does a pin, which rounds for a home wall unless its staff run it.
+ */
+function gymIdsNeedingStaffCheck(rows: readonly (typeof gyms.$inferSelect)[], fields: ReadonlySet<string>) {
+  const wantsPin = fields.has('latitude') || fields.has('longitude');
+  return rows
+    .filter(
+      (gym) =>
+        gym.ownerId !== SYSTEM_BOARD_OWNER_ID &&
+        (fields.has('listingState') || (wantsPin && !hasPlaceableAddress(gym.address))),
+    )
+    .map((gym) => gym.id);
+}
+
+/**
+ * Work only on the already filtered, ordered page. No owner profiles or viewer
+ * reads: a home wall shows its 2 dp pin to everyone here but its lister, read
+ * from the row's owner, as on the full directory path.
+ */
+export async function projectGymDirectory(
+  rows: readonly (typeof gyms.$inferSelect)[],
+  fields: ReadonlySet<string>,
+  viewerId?: string,
+) {
   const [staffGymIds, boards] = await Promise.all([
-    gymIdsRunByStaff(
-      fields.has('listingState')
-        ? rows.filter((gym) => gym.ownerId !== SYSTEM_BOARD_OWNER_ID).map((gym) => gym.id)
-        : [],
-    ),
+    gymIdsRunByStaff(gymIdsNeedingStaffCheck(rows, fields)),
     boardVariantsByGym(fields.has('boardSummaries') || fields.has('boardCount') ? rows.map((gym) => gym.id) : []),
   ]);
 
-  return rows.map((gym) => ({
-    uuid: gym.uuid,
-    slug: gym.slug,
-    name: gym.name,
-    address: gym.address,
-    latitude: gym.latitude,
-    longitude: gym.longitude,
-    isClaimed: gym.ownerId !== SYSTEM_BOARD_OWNER_ID,
-    listingState: gymListingState(gym.ownerId, staffGymIds.has(gym.id)),
-    logoUrl: gym.logoUrl,
-    boardSummaries: summarizeGymBoards(boards.get(gym.id)?.variants ?? []).boardSummaries,
-    boardCount: boards.get(gym.id)?.listedCount ?? 0,
-  }));
+  return rows.map((gym) => {
+    const listingState = gymListingState(gym.ownerId, staffGymIds.has(gym.id));
+    return {
+      uuid: gym.uuid,
+      slug: gym.slug,
+      name: gym.name,
+      address: gym.address,
+      ...gymPinShownTo(gym, listingState, viewerId !== undefined && gym.ownerId === viewerId),
+      isClaimed: gym.ownerId !== SYSTEM_BOARD_OWNER_ID,
+      listingState,
+      logoUrl: gym.logoUrl,
+      boardSummaries: summarizeGymBoards(boards.get(gym.id)?.variants ?? []).boardSummaries,
+      boardCount: boards.get(gym.id)?.listedCount ?? 0,
+    };
+  });
 }

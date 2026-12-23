@@ -10,6 +10,7 @@ import { logger } from '../../../utils/logger';
 import { SYSTEM_BOARD_OWNER_ID } from '../board-presence/shared';
 import { getUserCommunityRoles, rolesGrantAdminOrLeader } from './roles';
 import { gymIdsRunByStaff } from './gym-run-by-staff';
+import * as homeWallPin from './gym-home-wall-pin';
 
 // ============================================
 // Shared gym-dedup matching helpers
@@ -106,30 +107,24 @@ function nameSimilarInJs(candidateName: string, normalizedQuery: string): boolea
   return candidate.includes(normalizedQuery) || (candidate.length >= 3 && normalizedQuery.includes(candidate));
 }
 
-function haversineTo(
-  center: { latitude: number; longitude: number },
-  row: { latitude: number; longitude: number },
-): number {
-  return distanceMeters(center, { latitude: row.latitude, longitude: row.longitude });
-}
-
 /**
  * Live gyms of ANY owner whose normalized name exactly equals `name` and that sit
- * within `radiusMeters` of the given coordinates. Ordered nearest-first. Shared by
- * the createBoard auto-gym guard (radius 150 m) and findSimilarGyms's exact-name
- * tier. Portable: bounding-box prefilter + JS Haversine refine.
+ * within `radiusMeters` of the given coordinates, measured to their exact point.
+ * Ordered nearest-first. For the createBoard auto-gym guard (radius 150 m), which
+ * skips a stranger's home wall (`roundedPin`). Portable: bounding-box prefilter +
+ * JS Haversine refine.
  */
 export async function findExactNameMatchesWithin(opts: {
   name: string;
   latitude: number;
   longitude: number;
   radiusMeters: number;
-}): Promise<GymNameMatch[]> {
+}): Promise<(GymNameMatch & { roundedPin: boolean })[]> {
   const { name, latitude, longitude, radiusMeters } = opts;
   const normalized = normalizeGymName(name);
 
   const rows = await db
-    .select(gymColumns)
+    .select({ ...gymColumns, roundedPin: homeWallPin.roundedPinSql() })
     .from(dbSchema.gyms)
     .where(
       and(
@@ -144,7 +139,7 @@ export async function findExactNameMatchesWithin(opts: {
       (row): row is typeof row & { latitude: number; longitude: number } =>
         row.latitude != null && row.longitude != null,
     )
-    .map((row) => ({ ...row, distanceMeters: haversineTo({ latitude, longitude }, row) }))
+    .map((row) => ({ ...row, distanceMeters: distanceMeters({ latitude, longitude }, row) }))
     .filter((row) => row.distanceMeters <= radiusMeters)
     .sort((first, second) => first.distanceMeters - second.distanceMeters);
 }
@@ -233,7 +228,7 @@ async function findOwnGymsByExactName(opts: {
       (row): row is typeof row & { latitude: number; longitude: number } =>
         row.latitude != null && row.longitude != null,
     )
-    .map((row) => ({ ...row, distanceMeters: haversineTo({ latitude, longitude }, row) }))
+    .map((row) => ({ ...row, distanceMeters: distanceMeters({ latitude, longitude }, row) }))
     .filter((row) => row.distanceMeters <= radiusMeters)
     .sort((first, second) => first.distanceMeters - second.distanceMeters);
   if (placed.length > 0) {
@@ -263,29 +258,29 @@ export async function findGymsWithin(opts: {
   longitude: number;
   radiusMeters: number;
   publicListedOnly?: boolean;
+  /** Set when the matches reach a viewer: home walls they don't own are measured from their 2 dp pin. */
+  shownTo?: homeWallPin.PinAudience;
   /** Read on this connection instead of the pool, e.g. the transaction the caller already holds. */
   executor?: Pick<typeof db, 'select'>;
 }): Promise<GymNameMatch[]> {
-  const { latitude, longitude, radiusMeters, publicListedOnly = false, executor = db } = opts;
+  const { latitude, longitude, radiusMeters, publicListedOnly = false, shownTo, executor = db } = opts;
+  const reach = (pinRounded: boolean) => radiusMeters + homeWallPin.roundingSlackMeters(shownTo, pinRounded);
+  const boxRadius = reach(true) + (shownTo ? homeWallPin.ROUNDED_PIN_MAX_OFFSET_METERS : 0);
   const rows = await executor
-    .select(gymColumns)
+    .select({ ...gymColumns, roundedPin: homeWallPin.roundedPinSql() })
     .from(dbSchema.gyms)
     .where(
       and(
         isNull(dbSchema.gyms.deletedAt),
-        withinBoundingBox(latitude, longitude, radiusMeters),
+        withinBoundingBox(latitude, longitude, boxRadius),
         publicListedOnly ? and(eq(dbSchema.gyms.isPublic, true), eq(dbSchema.gyms.isListed, true)) : undefined,
       ),
     );
 
-  return rows
-    .filter(
-      (row): row is typeof row & { latitude: number; longitude: number } =>
-        row.latitude != null && row.longitude != null,
-    )
-    .map((row) => ({ ...row, distanceMeters: haversineTo({ latitude, longitude }, row) }))
-    .filter((row) => row.distanceMeters <= radiusMeters)
-    .sort((first, second) => first.distanceMeters - second.distanceMeters);
+  return homeWallPin
+    .measureFromShownPins(rows, { latitude, longitude }, shownTo)
+    .filter((row) => row.distanceMeters <= reach(row.pinRounded))
+    .sort(homeWallPin.byShownDistance);
 }
 
 /**
@@ -356,7 +351,8 @@ export async function resolveAutoGymForBoard(opts: {
       longitude: longitude!,
       radiusMeters: AUTO_GYM_MATCH_RADIUS_METERS,
     });
-    const nearest = physicalMatches[0];
+    // Never a stranger's home wall: whether it is nearest would hang on its exact point.
+    const nearest = physicalMatches.find((match) => !match.roundedPin || match.ownerId === userId);
     const decision = decideAutoGymAttachment(nearest, userId);
     if (decision.action === 'attach') {
       return { action: 'attach', gymId: decision.gymId };
@@ -438,35 +434,34 @@ export async function findSimilarGymCandidates(opts: {
       : undefined;
 
   if (hasCoords) {
-    const tierExact = and(exactNameCond, withinBoundingBox(latitude, longitude, EXACT_NAME_MATCH_RADIUS_METERS));
-    const tierProximity = withinBoundingBox(latitude, longitude, PROXIMITY_MATCH_RADIUS_METERS);
-    const tierSimilar = similarNameCond
-      ? and(similarNameCond, withinBoundingBox(latitude, longitude, SIMILAR_NAME_MATCH_RADIUS_METERS))
-      : undefined;
+    // Each tier is measured from the pin this viewer is shown, and a stranger's home wall matches
+    // within the tier plus the rounding, so createGym's duplicate check can't miss one. The boxes
+    // read that far, plus the rounding again for the exact point behind a 2 dp pin.
+    const box = (radiusMeters: number) =>
+      withinBoundingBox(latitude, longitude, radiusMeters + 2 * homeWallPin.ROUNDED_PIN_MAX_OFFSET_METERS);
+    const tierExact = and(exactNameCond, box(EXACT_NAME_MATCH_RADIUS_METERS));
+    const tierProximity = box(PROXIMITY_MATCH_RADIUS_METERS);
+    const tierSimilar = similarNameCond ? and(similarNameCond, box(SIMILAR_NAME_MATCH_RADIUS_METERS)) : undefined;
     const tiers = [tierExact, tierProximity, tierSimilar].filter((clause): clause is SQL => clause != null);
 
     const rows = await executor
-      .select(gymColumns)
+      .select({ ...gymColumns, roundedPin: homeWallPin.roundedPinSql() })
       .from(dbSchema.gyms)
       .where(and(isNull(dbSchema.gyms.deletedAt), visibleCond, or(...tiers)!));
 
-    const center = { latitude, longitude };
-    return rows
-      .filter(
-        (row): row is typeof row & { latitude: number; longitude: number } =>
-          row.latitude != null && row.longitude != null,
-      )
-      .map((row) => ({ ...row, distanceMeters: haversineTo(center, row) }))
+    return homeWallPin
+      .measureFromShownPins(rows, { latitude, longitude }, { viewerUserId })
       .filter((row) => {
         const isExactName = normalizeGymName(row.name) === normalized;
         const isSimilarName = nameSimilarInJs(row.name, normalized);
+        const slack = homeWallPin.roundingSlackMeters({ viewerUserId }, row.pinRounded);
         return (
-          (isExactName && row.distanceMeters <= EXACT_NAME_MATCH_RADIUS_METERS) ||
-          row.distanceMeters <= PROXIMITY_MATCH_RADIUS_METERS ||
-          (isSimilarName && row.distanceMeters <= SIMILAR_NAME_MATCH_RADIUS_METERS)
+          (isExactName && row.distanceMeters <= EXACT_NAME_MATCH_RADIUS_METERS + slack) ||
+          row.distanceMeters <= PROXIMITY_MATCH_RADIUS_METERS + slack ||
+          (isSimilarName && row.distanceMeters <= SIMILAR_NAME_MATCH_RADIUS_METERS + slack)
         );
       })
-      .sort((first, second) => first.distanceMeters - second.distanceMeters)
+      .sort(homeWallPin.byShownDistance)
       .slice(0, limit);
   }
 

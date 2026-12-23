@@ -49,6 +49,7 @@ import {
   isBoardAngleSupported,
 } from '../../../validation/schemas';
 import { generateUniqueGymSlug, requireBoardGymLinkAccess, resolveCanonicalGymByUuid, userCanEditGym } from './gyms';
+import { exactPointAtOwnGym } from './gym-home-wall-pin';
 import { resolveAutoGymForBoard } from './gym-matching';
 import {
   loadProjectionGym,
@@ -2324,7 +2325,7 @@ export async function updateBoardRecord(
   // against. We do not delete, move, or modify any tick rows here.
   const hasConfigChange =
     validatedInput.layoutId !== undefined || validatedInput.sizeId !== undefined || validatedInput.setIds !== undefined;
-  // Build update values (only provided fields)
+  Object.assign(validatedInput, await exactPointAtOwnGym(userId, { id: board.gymId }, validatedInput));
   const updateValues: Record<string, unknown> = {
     updatedAt: new Date(),
     // A deliberate human edit — freeze the row so the location sync can never
@@ -2997,6 +2998,7 @@ export const socialBoardMutations = {
     // path that can add unlimited same-config boards — is capped too.
     await assertBoardCapNotReached(userId);
 
+    Object.assign(validatedInput, await exactPointAtOwnGym(userId, { uuid: validatedInput.gymUuid }, validatedInput));
     const incomingLocation = {
       latitude: validatedInput.latitude ?? null,
       longitude: validatedInput.longitude ?? null,
@@ -3092,7 +3094,7 @@ export const socialBoardMutations = {
         // this check answering differently for it.
         const requestedGym = await resolveCanonicalGymByUuid(validatedInput.gymUuid);
         if (requestedGym && (requestedGym.isPublic || (await userCanEditGym(requestedGym, userId)))) {
-          wallCheckScope = await collectWallScope({ kind: 'gym', gym: requestedGym });
+          wallCheckScope = await collectWallScope({ kind: 'gym', gym: requestedGym }, userId);
           await checkExistingWalls(wallCheckScope);
         }
       }
@@ -3109,7 +3111,7 @@ export const socialBoardMutations = {
       // It is only missing when the early run was skipped for a gym the caller
       // can't see, which the gate has just let through for its owner or admin.
       if (wallCheckMode != null && (wallCheckScope == null || wallCheckScope.selectedGymId !== gym.id)) {
-        wallCheckScope = await collectWallScope({ kind: 'gym', gym });
+        wallCheckScope = await collectWallScope({ kind: 'gym', gym }, userId);
       }
     } else {
       const resolution = await resolveAutoGymForBoard({
@@ -3132,7 +3134,7 @@ export const socialBoardMutations = {
           if (!attachedGym) {
             throw new Error('The gym for this board changed while it was being added. Try again.');
           }
-          wallCheckScope = await collectWallScope({ kind: 'gym', gym: attachedGym });
+          wallCheckScope = await collectWallScope({ kind: 'gym', gym: attachedGym }, userId);
         }
       } else if (resolution.action === 'mint') {
         mintGymNamed = resolution.name;
@@ -3140,11 +3142,8 @@ export const socialBoardMutations = {
         // within 150 m of the typed location. Without coordinates there is no
         // "nearby" to search.
         if (wallCheckMode != null && incomingLocation.latitude != null && incomingLocation.longitude != null) {
-          wallCheckScope = await collectWallScope({
-            kind: 'point',
-            latitude: incomingLocation.latitude,
-            longitude: incomingLocation.longitude,
-          });
+          const point = { latitude: incomingLocation.latitude, longitude: incomingLocation.longitude };
+          wallCheckScope = await collectWallScope({ kind: 'point', ...point }, userId);
         }
       }
     }
@@ -3345,9 +3344,7 @@ export const socialBoardMutations = {
     return enrichBoard(board, userId);
   },
 
-  /**
-   * Update a board's metadata
-   */
+  /** Update a board's metadata. */
   updateBoard: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     const updated = await updateBoardRecord(input, ctx);
     return enrichBoard(updated, ctx.userId!);
