@@ -6,6 +6,7 @@ import {
   climbOpinionWritesEnabled,
   climbOpinionReadsEnabled,
   markClimbStatsRecomputePending,
+  nativeGrade,
   pinnedCommunityGradeSql,
   findCanonicalClimbUuid,
   upsertClimbOpinion,
@@ -57,10 +58,9 @@ async function requireFirstSendGrade(tx: Transaction, tick: BoardseshTick, group
   });
   const result = await tx.execute(sql`
     SELECT 1 WHERE ${pinned} IS NOT NULL OR EXISTS (
-      SELECT 1 FROM board_climb_ratings
-      WHERE board_type = ${boardType} AND climb_uuid = ${climbUuid} AND angle = ${angle}
-        AND difficulty_updated_at IS NOT NULL AND difficulty IS NOT NULL
-        AND (kilter_detached_at IS NULL OR difficulty_origin <> 'kilter_pull')
+      SELECT 1 FROM board_climb_ratings r
+      WHERE r.board_type = ${boardType} AND r.climb_uuid = ${climbUuid} AND r.angle = ${angle}
+        AND ${nativeGrade}
     ) OR EXISTS (
       SELECT 1 FROM board_climb_stats
       WHERE board_type = ${boardType} AND climb_uuid = ${climbUuid} AND angle = ${angle}

@@ -169,22 +169,17 @@ export async function writeCatalogBoard(
   // any climb whose count was previously clobbered by a tick recompute without
   // dropping the ticks it has since accrued.
   //
-  // The NEW upstream count this upsert resolves to: monotonic GREATEST of the
-  // stored and incoming snapshot. Defined ONCE and reused for the count SET,
-  // the total, AND the blend weight — a SET expression reads the OLD value of
-  // a bare column, so the blend must weight by this NEW resolved count. Single
-  // source keeps the three in lockstep if the count policy ever changes.
+  // Reuse the new count in the total because SET sees the previous row.
   const resolvedUpstreamAscensionistCount = sql`greatest(coalesce(excluded.upstream_ascensionist_count, 0), coalesce(${boardClimbStats.upstreamAscensionistCount}, 0))`;
+  const rating = sql`coalesce(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`;
   const blendedQuality = blendedQualityAverageSql({
-    upstreamQualityAverage: sql`coalesce(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`,
-    upstreamAscensionistCount: resolvedUpstreamAscensionistCount,
+    upstreamQualityAverage: rating,
     boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
     boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
   });
   const difficulty = sql`coalesce(excluded.display_difficulty, ${boardClimbStats.displayDifficulty})`;
   const average = sql`coalesce(excluded.difficulty_average, ${boardClimbStats.difficultyAverage})`;
   const total = sql`${resolvedUpstreamAscensionistCount} + coalesce(${boardClimbStats.boardseshAscensionistCount}, 0)`;
-  const rating = sql`coalesce(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`;
   for (let i = 0; i < statsRecords.length; i += BATCH_SIZE) {
     const result = await tx
       .insert(boardClimbStats)

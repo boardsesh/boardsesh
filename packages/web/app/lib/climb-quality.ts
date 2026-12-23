@@ -23,14 +23,8 @@ export type NormalizedQuality = { average: number; ratingCount: number };
  *     Kilter tick rows are still on that scale.
  *  2. `quality_average` is present and lands inside [1, 5]. A missing average
  *     used to print as "rated 0 of 5".
- *  3. The rating count is at least 1, and it is the *blend's own denominator*,
- *     not `ascensionist_count`. Stated precisely, because the loose version
- *     ("never ascents") is not a promise this expression can make: on a climb
- *     whose quality came from Aurora and which has no native ratings yet, the
- *     denominator is `upstream_ascensionist_count` — and that is correct, since
- *     Aurora's average IS taken over the ascents that rated it. What is excluded
- *     is the Boardsesh ascent count, and the upstream ascents of a climb upstream
- *     never rated at all (`upstream_quality_average IS NULL` → 0).
+ *  3. At least one rating input exists. Each native vote counts once, and
+ *     a manufacturer average counts once regardless of the number of sends.
  */
 export function normalizedQuality(
   stats: Pick<ClimbStatsForAngle, 'quality_normalized' | 'quality_average' | 'rating_count'> | undefined,

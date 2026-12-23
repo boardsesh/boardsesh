@@ -514,7 +514,7 @@ jobs:
               - 'packages/db/src/queries/climb-stats/opinion-*.ts'
               - 'packages/db/src/queries/__tests__/climb-opinion-rollout.test.ts'
               - 'packages/db/src/queries/climbs/__tests__/opinion-filters.test.ts'
-              - 'packages/db/src/queries/climb-stats/__tests__/*opinion*.test.ts'
+              - 'packages/db/src/queries/climb-stats/__tests__/*opinion*.ts'
               - 'packages/db/drizzle/**'
               - 'packages/db/src/schema/**'
               - 'packages/db/src/user-reference-catalog.ts'
@@ -1367,7 +1367,7 @@ jobs:
         run: >-
           vp exec tsx --test
           src/queries/climb-opinions/__tests__/*.test.ts
-          src/queries/climb-stats/__tests__/opinion-rebuild.test.ts
+          src/queries/climb-stats/__tests__/opinion-*.test.ts
           src/queries/__tests__/climb-opinion-rollout.test.ts
           src/queries/climbs/__tests__/opinion-filters.test.ts
           scripts/moonboard-reconciliation-report.test.ts

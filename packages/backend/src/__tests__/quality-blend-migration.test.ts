@@ -5,7 +5,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { sql } from 'drizzle-orm';
 import { boardClimbStats } from '@boardsesh/db/schema';
-import { blendedQualityAverageSql } from '@boardsesh/db/queries';
+import { blendedQualityAverageSql, qualityInputCountSql } from '@boardsesh/db/queries';
 import { getWorkerDatabaseUrl, setupWorkerDatabase } from './worker-db';
 
 // ---------------------------------------------------------------------------
@@ -275,15 +275,32 @@ describe('quality-blend backfill (0168 + 0169) — real DB replay', () => {
   });
 
   // -------------------------------------------------------------------------
-  // The ON CONFLICT blend idiom shared by the three upstream writers
-  // (aurora shared-sync upsertClimbStats, kilter catalog-sync, kilter
-  // stats-repair): an upstream snapshot lands its quality in
-  // upstream_quality_average and re-blends quality_average using the NEW
-  // GREATEST(stored, incoming) ascent count as the weight and the STORED
-  // Boardsesh terms. This proves the weight is the post-GREATEST count, not the
-  // stale stored one (a Postgres SET reads the OLD value of a bare column).
+  it('blends native averages at full precision and handles missing inputs', async () => {
+    const columns = {
+      upstreamQualityAverage: sql`manufacturer::double precision`,
+      boardseshQualitySum: sql`native_sum`,
+      boardseshQualityCount: sql`native_count`,
+    };
+    const rows = await db.execute(sql`
+      SELECT ${blendedQualityAverageSql(columns)} AS rating, ${qualityInputCountSql(columns)} AS inputs
+      FROM (VALUES
+        (1, 4.25, 10, 3), (2, 4.25, 100, 30),
+        (3, NULL, 10, 3), (4, 4.25, 0, 0), (5, NULL, 0, 0), (6, NULL, NULL, NULL),
+        (7, 0, 5, 1), (8, 0, NULL, NULL)
+      ) AS samples(position, manufacturer, native_sum, native_count)
+      ORDER BY position
+    `);
+    expect(rows.map((row) => row.inputs)).toEqual([4, 31, 3, 1, 0, 0, 1, 0]);
+    const ratings = rows.map((row) => row.rating);
+    expect(ratings[0]).toBeCloseTo(0.7 * (10 / 3) + 0.3 * 4.25, 12);
+    expect(ratings[1]).toEqual(ratings[0]);
+    expect(ratings.slice(2)).toEqual([10 / 3, 4.25, null, null, 5, null]);
+  });
+
+  // Runtime writers use a fixed blend even when the previous row still has
+  // the historical ascent-weighted value from 0169.
   // -------------------------------------------------------------------------
-  it('upstream writer upsert re-blends against the NEW (GREATEST) ascent count', async () => {
+  it('uses the new upstream average and stored votes regardless of ascent count', async () => {
     await seedClimb('W1', null);
     // Existing row: upstream q=3 over 10 ascents, plus one Boardsesh vote (5).
     await db.execute(sql`INSERT INTO board_climb_stats
@@ -294,7 +311,6 @@ describe('quality-blend backfill (0168 + 0169) — real DB replay', () => {
     // Incoming upstream snapshot: quality 4, ascent count raised to 20.
     const blend = blendedQualityAverageSql({
       upstreamQualityAverage: sql`excluded.upstream_quality_average`,
-      upstreamAscensionistCount: sql`GREATEST(COALESCE(${boardClimbStats.upstreamAscensionistCount}, 0), COALESCE(excluded.upstream_ascensionist_count, 0))`,
       boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
       boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
     });
@@ -321,18 +337,11 @@ describe('quality-blend backfill (0168 + 0169) — real DB replay', () => {
       });
 
     const w1 = await row('W1');
-    // Weight is the NEW count 20: (4*20 + 5)/(20 + 1) = 85/21 ≈ 4.048.
-    // The stale-count bug would give (4*10 + 5)/(10 + 1) = 45/11 ≈ 4.09.
-    expect(num(w1.q)).toBeCloseTo(85 / 21, 6);
-    expect(num(w1.q)).not.toBeCloseTo(45 / 11, 3);
+    expect(num(w1.q)).toBeCloseTo(4.7, 10);
     expect(num(w1.uq)).toBe(4);
   });
 
-  // A manufacturer-rated climb with zero ascent weight and no Boardsesh votes
-  // must NOT have its quality cleared to NULL by the blend (0/0). The outer
-  // COALESCE falls back to the raw upstream average. Guards the regression a
-  // future live catalog-sync pass would otherwise cause.
-  it('preserves upstream quality when the ascent-count weight is 0 and there are no votes', async () => {
+  it('preserves upstream quality with zero ascents and no Boardsesh votes', async () => {
     await seedClimb('Z1', null);
     await db.execute(sql`INSERT INTO board_climb_stats
       (board_type, climb_uuid, angle, upstream_ascensionist_count, ascensionist_count, boardsesh_ascensionist_count,
@@ -341,7 +350,6 @@ describe('quality-blend backfill (0168 + 0169) — real DB replay', () => {
 
     const blend = blendedQualityAverageSql({
       upstreamQualityAverage: sql`excluded.upstream_quality_average`,
-      upstreamAscensionistCount: sql`GREATEST(COALESCE(${boardClimbStats.upstreamAscensionistCount}, 0), COALESCE(excluded.upstream_ascensionist_count, 0))`,
       boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
       boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
     });

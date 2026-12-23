@@ -253,9 +253,7 @@ describe('recomputeClimbStats', () => {
     // upstream_synced_at, which upstream writers store as a JS ISO string.
     expect(sql).toContain("now() AT TIME ZONE 'UTC'");
 
-    // quality_average is ownership-branched too: OWNED climbs get the plain AVG,
-    // NON-owned climbs get the blend (which weights upstream_quality_average by
-    // the upstream ascent count) — NOT the bare stored quality_average.
+    // Owned climbs get the plain AVG, catalogue climbs the fixed 70/30 blend.
     expect(sql).toMatch(/quality_average\s*=\s*CASE[\s\S]+?agg\.avg_quality[\s\S]+?upstream_quality_average/);
     // Boardsesh side of the blend: one vote per climber = LATEST rated native
     // flash/send tick, written to the sum/count columns for NON-owned climbs and
@@ -821,7 +819,7 @@ describe('recomputeClimbStats — provenance matrix (real DB)', () => {
     expect(Number(row.bs)).toBe(2); // both native senders count
   });
 
-  // --- Quality blend (the PR3 change) ---
+  // --- Quality blend with legacy tick reads ---
 
   it('native rated tick blends into a non-owned climb’s quality_average', async () => {
     await seedUser('u-native', 'Nadia');
@@ -840,8 +838,7 @@ describe('recomputeClimbStats — provenance matrix (real DB)', () => {
     await recomputeClimbStatsBulk(db, [KEY]);
 
     const row = await statsRow(KEY.boardType, KEY.climbUuid, KEY.angle);
-    // blend = (4*10 + 2) / (10 + 1) = 42/11.
-    expect(Number(row.quality)).toBeCloseTo(42 / 11, 6);
+    expect(Number(row.quality)).toBeCloseTo(2.6, 6);
     expect(Number(row.upstream_quality)).toBe(4); // upstream term preserved
     expect(Number(row.bs_quality_sum)).toBe(2);
     expect(Number(row.bs_quality_count)).toBe(1);
@@ -896,11 +893,10 @@ describe('recomputeClimbStats — provenance matrix (real DB)', () => {
     const row = await statsRow(KEY.boardType, KEY.climbUuid, KEY.angle);
     expect(Number(row.bs_quality_sum)).toBe(5); // latest rating only
     expect(Number(row.bs_quality_count)).toBe(1); // one voter
-    // blend = (4*10 + 5) / (10 + 1) = 45/11.
-    expect(Number(row.quality)).toBeCloseTo(45 / 11, 6);
+    expect(Number(row.quality)).toBeCloseTo(4.7, 6);
   });
 
-  it('a rated ATTEMPT never votes — only flash/send ticks feed bs_quality', async () => {
+  it('legacy tick reads exclude rated attempts', async () => {
     await seedUser('u-native', 'Nadia');
     await seedClimb(KEY.boardType, KEY.climbUuid, null);
     await seedStats(KEY.boardType, KEY.climbUuid, KEY.angle, { upstream: 10, upstreamQuality: 4 });
@@ -954,7 +950,7 @@ describe('recomputeClimbStats — provenance matrix (real DB)', () => {
     const row = await statsRow(KEY.boardType, KEY.climbUuid, KEY.angle);
     expect(Number(row.bs_quality_sum)).toBe(5); // higher-id tick wins the tie
     expect(Number(row.bs_quality_count)).toBe(1);
-    expect(Number(row.quality)).toBeCloseTo(45 / 11, 6);
+    expect(Number(row.quality)).toBeCloseTo(4.7, 6);
   });
 
   it('owned climb keeps the plain AVG (blend never applies)', async () => {
@@ -1047,8 +1043,7 @@ describe('recomputeClimbStats — provenance matrix (real DB)', () => {
 
     const single = await statsRow(KEY.boardType, 'CLIMB-SINGLE-Q', KEY.angle);
     const bulk = await statsRow(KEY.boardType, 'CLIMB-BULK-Q', KEY.angle);
-    // blend = (3*7 + 5) / (7 + 1) = 26/8 = 3.25.
-    expect(Number(single.quality)).toBeCloseTo(26 / 8, 6);
+    expect(Number(single.quality)).toBeCloseTo(4.4, 6);
     expect(Number(bulk.quality)).toBeCloseTo(Number(single.quality), 9);
     expect(Number(bulk.bs_quality_sum)).toBe(Number(single.bs_quality_sum));
     expect(Number(bulk.bs_quality_count)).toBe(Number(single.bs_quality_count));
@@ -1122,7 +1117,7 @@ describe('recomputeClimbStats — provenance matrix (real DB)', () => {
       expect(Number(attached.total)).toBe(8);
       expect(Number(attached.bs_quality_sum)).toBe(5);
       expect(Number(attached.bs_quality_count)).toBe(1);
-      expect(Number(attached.quality)).toBeCloseTo(33 / 8, 6);
+      expect(Number(attached.quality)).toBeCloseTo(4.7, 6);
     }
 
     await db.execute(sql`

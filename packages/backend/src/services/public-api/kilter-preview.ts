@@ -1,6 +1,6 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { isValidFramesString } from '@boardsesh/board-render';
-import { publicClimbCondition } from '@boardsesh/db/queries';
+import { publicClimbCondition, qualityInputCountSql } from '@boardsesh/db/queries';
 import { boardClimbs, boardClimbStats as stats } from '@boardsesh/db/schema';
 import { buildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 import { KilterPreviewSchema } from '@boardsesh/public-api';
@@ -47,10 +47,10 @@ export async function readKilterPreview(database: PartnerDatabase, uuid: string,
           sends: stats.ascensionistCount,
           quality: stats.qualityAverage,
           normalized: stats.qualityNormalized,
-          ratings:
-            sql`coalesce(case when ${stats.upstreamQualityAverage} is not null then ${stats.upstreamAscensionistCount} end, 0) + coalesce(${stats.boardseshQualityCount}, 0)`.mapWith(
-              Number,
-            ),
+          ratings: qualityInputCountSql({
+            upstreamQualityAverage: sql`${stats.upstreamQualityAverage}`,
+            boardseshQualityCount: sql`${stats.boardseshQualityCount}`,
+          }).mapWith(Number),
         })
         .from(boardClimbs)
         .leftJoin(

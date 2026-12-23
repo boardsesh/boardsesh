@@ -8,61 +8,16 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import type { JobDatabase } from '../../../jobs/types';
 import { rowsOf } from '../../util/rows';
-import { opinionBaseline, protectGradeBaseline, recordGradeGuardSeen, RolloutError } from '../../climb-opinion-rollout';
-import { inOpinionFixture, key } from '../../climb-opinions/__tests__/opinion-fixture';
+import { opinionBaseline, RolloutError } from '../../climb-opinion-rollout';
+import { key } from '../../climb-opinions/__tests__/opinion-fixture';
 import { upsertClimbOpinion } from '../../climb-opinions';
-import { backfillClimbOpinions } from '../../climb-opinions/backfill';
+import { statsColumns, withStats } from './opinion-stats-fixture';
 import { runOpinionStage } from '../../climb-opinions/live-rollout';
 import { buildPersonalGradeSubquery, createClimbFilters } from '../../climbs/create-climb-filters';
 import { rebuildOpinionStats } from '../opinion-rebuild';
 import { recomputeClimbStats, type ClimbStatsKey } from '../recompute';
 
 const local = { skip: !process.env.MIGRATION_REPLAY_DB_URL };
-const statsColumns = sql`(
-        board_type text, climb_uuid text, angle int, ascensionist_count bigint DEFAULT 0,
-        upstream_ascensionist_count bigint DEFAULT 0, boardsesh_ascensionist_count bigint DEFAULT 0,
-        upstream_synced_at timestamp, quality_normalized boolean, quality_average float8, upstream_quality_average float8,
-        boardsesh_quality_count bigint, boardsesh_quality_sum float8, difficulty_average float8, display_difficulty float8,
-        tick_graded_at timestamp, fa_username text, fa_at timestamp, PRIMARY KEY(board_type,climb_uuid,angle))`;
-
-async function withStats(check: (tx: JobDatabase) => Promise<void>, sharedSchema?: string) {
-  const oldMode = process.env.BOARDSESH_CLIMB_OPINIONS;
-  try {
-    process.env.BOARDSESH_CLIMB_OPINIONS = 'read';
-    await inOpinionFixture(async (tx) => {
-      await tx.execute(sql`CREATE TEMP TABLE board_shared_syncs (
-        board_type text, table_name text, last_synchronized_at text, metadata jsonb, PRIMARY KEY(board_type,table_name))`);
-      await recordGradeGuardSeen(tx);
-      await protectGradeBaseline(tx);
-      await tx.execute(
-        sql`CREATE TEMP TABLE board_climbs (board_type text,uuid text,user_id text,PRIMARY KEY(board_type,uuid))`,
-      );
-      await tx.execute(sql`CREATE TEMP TABLE users(id text,name text)`);
-      // An empty history pass still records the real completion marker.
-      await backfillClimbOpinions(tx, { apply: true });
-      await tx.execute(sql`CREATE TEMP TABLE user_profiles(user_id text,display_name text)`);
-      await tx.execute(
-        sql`CREATE TEMP TABLE climb_community_status(board_type text,climb_uuid text,angle int,community_grade text)`,
-      );
-      await tx.execute(
-        sql`CREATE TEMP TABLE board_difficulty_grades(board_type text,difficulty int,boulder_name text)`,
-      );
-      if (sharedSchema) {
-        await tx.execute(sql`SET LOCAL search_path TO ${sql.identifier(sharedSchema)}`);
-      } else {
-        await tx.execute(sql`CREATE TEMP TABLE board_climb_stats ${statsColumns}`);
-      }
-      await check(tx);
-    });
-  } finally {
-    if (oldMode === undefined) {
-      delete process.env.BOARDSESH_CLIMB_OPINIONS;
-    } else {
-      process.env.BOARDSESH_CLIMB_OPINIONS = oldMode;
-    }
-  }
-}
-
 void test('an interrupted backfill blocks read-mode repairs but permits previews and rollback', local, async () => {
   await withStats(async (tx) => {
     await tx.execute(sql`UPDATE board_shared_syncs SET metadata='{"throughUser":"a"}'
@@ -338,7 +293,7 @@ async function seedLiveStats(tx: JobDatabase) {
   await tx.execute(sql`UPDATE board_shared_syncs SET metadata=metadata || '{"liveCutover":true,"historyVerified":true}'
     WHERE table_name='__local_climb_opinion_baseline__'`);
   // The same climb straddles the page boundary. Resuming by UUID alone loses its second angle.
-  await tx.execute(sql`INSERT INTO board_climb_stats(board_type,climb_uuid,angle,ascensionist_count)
+  await tx.execute(sql`INSERT INTO board_climb_stats(board_type,climb_uuid,angle,quality_average)
     SELECT 'kilter','a'||lpad(least(n,250)::text,3,'0'),CASE WHEN n=251 THEN 45 ELSE 40 END,1
     FROM generate_series(1,251) n`);
   return opinionBaseline(tx);
@@ -347,7 +302,7 @@ async function seedLiveStats(tx: JobDatabase) {
 async function staleKeys(tx: JobDatabase) {
   const rows = rowsOf(
     await tx.execute(sql`SELECT climb_uuid AS climb, angle FROM board_climb_stats
-      WHERE ascensionist_count<>0 ORDER BY climb_uuid, angle`),
+      WHERE quality_average IS NOT NULL ORDER BY climb_uuid, angle`),
   );
   return Array.from(rows);
 }
@@ -369,7 +324,7 @@ async function interruptLiveStats(tx: JobDatabase, stage: StatsStage) {
     after: { boardType: 'kilter', climbUuid: 'a250', angle: 40 },
   });
   // A fresh repair would clear both sentinels. A resume must leave the entire committed page alone.
-  await tx.execute(sql`UPDATE board_climb_stats SET ascensionist_count=1
+  await tx.execute(sql`UPDATE board_climb_stats SET quality_average=1
     WHERE climb_uuid IN ('a001','a250') AND angle=40`);
   return baseline;
 }
@@ -405,7 +360,8 @@ for (const [first, next, revision] of [
       await runLiveStats(tx, next, revision, async () => {
         commits++;
       });
-      assert.equal(commits, 2);
+      // On restart only the three dirty rows remain. Rollback still scans every key.
+      assert.equal(commits, next === 'rebuild' ? 1 : 2);
       assert.deepEqual(await staleKeys(tx), []);
       assert.deepEqual(await opinionBaseline(tx), baseline);
     });

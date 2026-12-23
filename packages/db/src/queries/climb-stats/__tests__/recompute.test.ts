@@ -63,7 +63,7 @@ void describe('recomputeClimbStatsBulk', () => {
     // have no bids), and the native side is the absorption-aware flag (a
     // pushed-back tick the upstream snapshot has plausibly re-counted stops
     // contributing).
-    assert.match(updateSql, /bool_or\(bt\.origin <> 'native' AND bt\.status IN \('flash','send'\)\)/);
+    assert.match(updateSql, /bool_or\(bt\.origin NOT IN \('native','comp'\) AND bt\.status IN \('flash','send'\)\)/);
     assert.match(updateSql, /has_unabsorbed_native_send AND NOT has_upstream/);
     // Owned-climb averages reject invalid difficulty/quality values.
     assert.match(updateSql, /AVG\(bt\.quality\) FILTER \(WHERE bt\.quality BETWEEN 1 AND 5\)/);
@@ -87,7 +87,7 @@ void describe('recomputeClimbStatsBulk', () => {
     );
     // The vote query: native-only, rated, one row per user (latest wins).
     assert.match(updateSql, /DISTINCT ON \(bt\.board_type, bt\.climb_uuid, bt\.angle, bt\.user_id\)/);
-    assert.match(updateSql, /bt\.origin = 'native'/);
+    assert.match(updateSql, /bt\.origin IN \('native','comp'\)/);
     assert.match(updateSql, /bt\.quality >= 1/);
     assert.match(updateSql, /bt\.quality <= 5/);
     assert.match(updateSql, /bs_quality AS \([\s\S]*?bt\.quality <= 5\s+AND bt\.kilter_detached_at IS NULL\s+ORDER BY/);
@@ -119,13 +119,29 @@ void describe('recomputeClimbStatsBulk', () => {
     // UTC wall time, not bare now() — compared against upstream_synced_at,
     // which upstream writers store as a JS ISO string in a zoneless column.
     assert.match(updateSql, /now\(\) AT TIME ZONE 'UTC'/);
-    // Non-owned quality_average is the blend (division by the summed weights),
-    // NOT the plain upstream value.
-    assert.match(updateSql, /COALESCE\(s\.upstream_quality_average \* s\.upstream_ascensionist_count, 0\)/);
-    assert.match(
-      updateSql,
-      /CASE WHEN s\.upstream_quality_average IS NOT NULL THEN s\.upstream_ascensionist_count END/,
-    );
+    // Reverting to tick history must clear current grade votes. The quality
+    // blend on catalogue climbs uses fixed weights independent of send counts.
+    assert.match(updateSql, /boardsesh_difficulty_sum = NULL/);
+    assert.match(updateSql, /boardsesh_difficulty_count = NULL/);
+    const quality = updateSql.match(/quality_average\s*=\s*CASE[\s\S]+?quality_normalized\s*=/)?.[0] ?? '';
+    assert.match(quality, /s\.upstream_quality_average/);
+    assert.match(quality, /bq\.bs_quality_sum/);
+    assert.doesNotMatch(quality, /upstream_ascensionist_count/);
+  });
+
+  void it('seeds and stores independent native star and difficulty votes when reads are enabled', async () => {
+    const db = makeDb();
+    await recomputeClimbStatsBulk(db.handle, [{ boardType: 'kilter', climbUuid: 'A', angle: 40 }], true);
+    const [seed, update] = db.queries.map(sqlText);
+    for (const query of [seed, update]) {
+      assert.match(query, /r\.rating_origin = 'native'/);
+      assert.match(query, /r\.difficulty_origin = 'native'/);
+    }
+    for (const field of ['quality', 'difficulty']) {
+      assert.ok(update.includes(`boardsesh_${field}_sum = bq.bs_${field}_sum`));
+      assert.ok(update.includes(`boardsesh_${field}_count = NULLIF(bq.bs_${field}_count, 0)`));
+    }
+    assert.match(update, /bq\.avg_difficulty ELSE s\.display_difficulty END/);
   });
 
   void it('dedupes identical keys into a single chunk', async () => {

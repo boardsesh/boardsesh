@@ -13,7 +13,7 @@ export type StatsTableAlias = 's';
 /**
  * "The tick recompute may write this row's grade" (#4798). Two legs, both
  * fenced off MoonBoard; ownership is OR'd in by the callers:
- *   - display_difficulty IS NULL — nothing to protect (the Woods new-angle case).
+ *   - both grade columns are NULL — nothing to protect (the Woods new-angle case).
  *   - tick_graded_at IS NOT NULL — the stored grade is ours; re-deriving only
  *     refreshes it.
  *
@@ -40,7 +40,7 @@ export function deriveGradeFromTicksSql(tableAlias: StatsTableAlias): SQL {
   return sql`(
     ${alias}.board_type <> 'moonboard'
     AND (
-      ${alias}.display_difficulty IS NULL
+      (${alias}.display_difficulty IS NULL AND ${alias}.difficulty_average IS NULL)
       OR ${alias}.tick_graded_at IS NOT NULL
     )
   )`;

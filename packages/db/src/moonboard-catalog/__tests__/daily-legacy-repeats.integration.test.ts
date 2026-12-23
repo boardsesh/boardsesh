@@ -84,7 +84,7 @@ void test('legacy repeat refresh changes only stats and verifies the same target
     assert.equal(Number(row.boardsesh_quality_count), 1);
     assert.equal(row.boardsesh_quality_sum, 2);
     assert.equal(row.upstream_quality_average, 4);
-    assert.equal(row.quality_average, 54 / 14);
+    assert.equal(row.quality_average, 2.6);
   });
 });
 

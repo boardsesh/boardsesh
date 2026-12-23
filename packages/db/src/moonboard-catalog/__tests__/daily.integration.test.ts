@@ -90,7 +90,7 @@ void test(
       assert.deepEqual(await db`SELECT * FROM board_climb_stats WHERE angle=25`, otherBefore);
       const [stat] = await db`SELECT * FROM board_climb_stats WHERE angle=40`;
       assert.equal(Number(stat.ascensionist_count), 42);
-      assert.equal(stat.quality_average, 142 / 36);
+      assert.equal(stat.quality_average, 2.6);
       assert.deepEqual((await run()).daily!.written, none);
     });
   },

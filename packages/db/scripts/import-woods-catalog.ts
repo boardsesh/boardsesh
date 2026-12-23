@@ -345,11 +345,7 @@ async function importWoodsCatalog() {
         // re-import also repairs any climb whose count a tick recompute had
         // clobbered while upstream_ascensionist_count was still NULL.
         //
-        // The NEW upstream count this upsert resolves to: monotonic GREATEST of
-        // the stored and incoming snapshot. Defined once and reused for the
-        // upstream column, the materialised total AND the blend weight — a SET
-        // expression reads the OLD value of a bare column, so all three have to
-        // be written from this resolved value rather than from the column.
+        // Reuse the new count in the total because SET sees the previous row.
         const resolvedUpstream = sql`greatest(coalesce(excluded.upstream_ascensionist_count, 0), coalesce(${boardClimbStats.upstreamAscensionistCount}, 0))`;
         // quality_average is MATERIALISED: the blend of an upstream average and
         // Boardsesh's own star ratings. Woods has no upstream rating, so
@@ -361,7 +357,6 @@ async function importWoodsCatalog() {
         // write in the same statement.
         const blendedQuality = blendedQualityAverageSql({
           upstreamQualityAverage: sql`coalesce(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`,
-          upstreamAscensionistCount: resolvedUpstream,
           boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
           boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
         });

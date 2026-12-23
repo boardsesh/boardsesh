@@ -1,3 +1,4 @@
+import { statsColumns } from '../../climb-stats/__tests__/opinion-stats-fixture';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { sql } from 'drizzle-orm';
@@ -106,7 +107,8 @@ void test('a first pass alone cannot unlock public stats, even after a restart',
     const messages: string[] = [];
     await runOpinionStage(tx, 'backfill', (line) => messages.push(line));
     assert.match(messages[0], /Replaying/);
-    await tx.execute(sql`CREATE TEMP TABLE board_climb_stats(board_type text, climb_uuid text, angle int)`);
+    await tx.execute(sql`CREATE TEMP TABLE board_climb_stats ${statsColumns}`);
+    await tx.execute(sql`CREATE TEMP TABLE board_climbs (board_type text,uuid text,user_id text)`);
     process.env.BOARDSESH_CLIMB_OPINIONS = 'read';
     await runOpinionStage(tx, 'rebuild', silent);
     await assert.rejects(runOpinionStage(tx, 'rollback', silent), /Stats mode/);

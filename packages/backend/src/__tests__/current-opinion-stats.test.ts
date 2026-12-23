@@ -19,7 +19,10 @@ async function read() {
   return rowsOf<Record<string, unknown>>(
     await db.execute(sql`SELECT
    ascensionist_count::int AS sends,fa_username,quality_average AS stars,display_difficulty AS grade,
-   boardsesh_quality_count AS voters FROM board_climb_stats WHERE climb_uuid=${key.climbUuid} AND angle=40`),
+   difficulty_average AS difficulty, upstream_quality_average AS upstream,
+   boardsesh_quality_sum AS star_sum, boardsesh_quality_count::int AS voters,
+   boardsesh_difficulty_sum AS grade_sum, boardsesh_difficulty_count::int AS graders
+   FROM board_climb_stats WHERE climb_uuid=${key.climbUuid} AND angle=40`),
   )[0];
 }
 describe('current opinions drive climb stats', () => {
@@ -82,22 +85,72 @@ describe('current opinions drive climb stats', () => {
       await upsertClimbOpinion(db, { ...key, userId: other, rating: 2, difficulty: 24, status: 'attempt' });
       await recompute();
       const result = await read();
-      expect(result).toMatchObject({ sends: 1, stars: 3, grade: 22 });
-      expect(Number(result.voters)).toBe(2);
+      expect(result).toMatchObject({
+        sends: 1,
+        stars: 3,
+        grade: 22,
+        star_sum: 6,
+        voters: 2,
+        grade_sum: 44,
+        graders: 2,
+      });
       expect(result.fa_username).not.toBeNull();
       await upsertClimbOpinion(db, { ...key, userId, rating: null, difficulty: null });
       await recompute();
       expect(await read()).toMatchObject({ sends: 1, stars: 2, grade: 24 });
       await upsertClimbOpinion(db, { ...key, userId: other, rating: null, difficulty: null });
       await recompute();
-      expect(await read()).toMatchObject({ sends: 1, stars: null, grade: null });
+      expect(await read()).toMatchObject({
+        sends: 1,
+        stars: null,
+        grade: null,
+        star_sum: null,
+        voters: null,
+        grade_sum: null,
+        graders: null,
+      });
+    });
+    it(`keeps imported fields private and counts native fields independently (bulk ${bulk})`, async () => {
+      await setup();
+      const recompute = () =>
+        bulk ? recomputeClimbStatsBulk(db, [key]) : recomputeClimbStats(db, key.boardType, key.climbUuid, key.angle);
+      const imported = { ...key, origin: 'aurora_pull' as const, decidedAt: new Date('2025-01-01') };
+      await upsertClimbOpinion(db, { ...imported, userId, rating: 2, difficulty: 12 });
+      await upsertClimbOpinion(db, { ...imported, userId: other, rating: 3, difficulty: 14 });
+      await recompute();
+      expect(await read()).toBeUndefined();
+      await upsertClimbOpinion(db, { ...key, userId, rating: 5, status: 'attempt' });
+      await upsertClimbOpinion(db, { ...key, userId: other, difficulty: 22, status: 'attempt' });
+      await recompute();
+      expect(await read()).toMatchObject({
+        sends: 0,
+        stars: 5,
+        grade: 22,
+        star_sum: 5,
+        voters: 1,
+        grade_sum: 22,
+        graders: 1,
+      });
+      await upsertClimbOpinion(db, { ...key, userId, rating: null });
+      await recompute();
+      expect(await read()).toMatchObject({
+        stars: null,
+        star_sum: null,
+        voters: null,
+        grade: 22,
+        grade_sum: 22,
+        graders: 1,
+      });
+      vi.stubEnv('BOARDSESH_CLIMB_OPINIONS', 'write');
+      await recompute();
+      expect(await read()).toMatchObject({ grade: null, grade_sum: null, graders: null });
     });
   }
   it('keeps manufacturer grades and excludes upstream copies from the blend', async () => {
     await setup(false);
     const catalog = { ...key, boardType: 'kilter' };
     await db.execute(sql`INSERT INTO board_climb_stats(board_type,climb_uuid,angle,display_difficulty,difficulty_average,upstream_ascensionist_count,upstream_quality_average)
-     VALUES ('kilter',${key.climbUuid},40,19,19,1,2)`);
+     VALUES ('kilter',${key.climbUuid},40,19,19,100,2)`);
     await upsertClimbOpinion(db, { ...catalog, userId, rating: 4, difficulty: 23, status: 'attempt' });
     await upsertClimbOpinion(db, {
       ...catalog,
@@ -109,6 +162,16 @@ describe('current opinions drive climb stats', () => {
       decidedAt: new Date(),
     });
     await recomputeClimbStatsBulk(db, [catalog]);
-    expect(await read()).toMatchObject({ grade: 19, stars: 3, sends: 1 });
+    expect(await read()).toMatchObject({
+      grade: 19,
+      difficulty: 19,
+      grade_sum: 23,
+      graders: 1,
+      stars: 3.4,
+      upstream: 2,
+      star_sum: 4,
+      voters: 1,
+      sends: 100,
+    });
   });
 });

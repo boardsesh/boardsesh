@@ -12,9 +12,16 @@ import {
   climbOpinionReadsEnabled,
   climbOpinionWritesEnabled,
 } from '../climb-opinion-rollout';
+import { opinionPage, refreshOpinionStats } from './opinion-stats-update';
 import { recomputeClimbStatsBulk, type ClimbStatsKey } from './recompute';
 
-type Snapshot = ClimbStatsKey & { grade: number | null; stars: number | null; sends: number; manufacturer: boolean };
+type Snapshot = ClimbStatsKey & {
+  grade: number | null;
+  stars: number | null;
+  sends: number;
+  manufacturer: boolean;
+  components: string;
+};
 type Change = {
   board: string;
   angle: number;
@@ -60,6 +67,9 @@ async function snapshot(tx: Pick<JobDatabase, 'execute'>, keys: ClimbStatsKey[])
     await tx.execute(sql`
       SELECT k.*, s.display_difficulty AS grade, s.quality_average AS stars,
         COALESCE(s.ascensionist_count,0)::int AS sends,
+        jsonb_build_array(s.boardsesh_quality_sum,s.boardsesh_quality_count,
+          s.boardsesh_difficulty_sum,s.boardsesh_difficulty_count,s.difficulty_average,
+          s.tick_graded_at IS NOT NULL,s.quality_normalized)::text AS components,
         (c.user_id IS NULL AND s.tick_graded_at IS NULL AND s.display_difficulty IS NOT NULL
           AND k."boardType" <> 'spray') AS manufacturer
       FROM jsonb_to_recordset(${JSON.stringify(keys)}::jsonb) AS k("boardType" text,"climbUuid" text,angle integer)
@@ -157,8 +167,31 @@ async function runBatch(
     db.transaction(
       async (tx) => {
         await setSerialPlan(tx);
+        if (read && apply && progress.liveCheckpoint) {
+          await refreshOpinionStats(tx, keys);
+          await progress.liveCheckpoint.save(tx, after, keys[keys.length - 1]);
+          return [];
+        }
         if (!apply) {
-          return rolledBack(tx, (preview) => compareBatch(preview, keys, read));
+          const comparison = await rolledBack(tx, (preview) => compareBatch(preview, keys, read));
+          if (read) {
+            // Prove parity on the private rehearsal copy, outside the live time budget.
+            const projected = await rolledBack(tx, async (preview) => {
+              await refreshOpinionStats(preview, keys);
+              return snapshot(preview, keys);
+            });
+            if (
+              comparison.some(
+                ({ row }, i) =>
+                  row.grade !== projected[i].grade ||
+                  row.stars !== projected[i].stars ||
+                  row.components !== projected[i].components,
+              )
+            ) {
+              throw new RolloutError('Opinion-only repair differs from full recompute. Stop and investigate.');
+            }
+          }
+          return comparison;
         }
         const batch = await compareBatch(tx, keys, read);
         if (
@@ -207,7 +240,8 @@ export async function rebuildOpinionStats(db: JobDatabase, apply = false, progre
   const checkpoint = apply ? progress.liveCheckpoint : undefined;
   let after = checkpoint ? checkpoint.after : progress.after;
   for (;;) {
-    const keys = await page(db, after, progress.livePace ? 250 : 500);
+    const keys =
+      read && checkpoint ? await opinionPage(db, after) : await page(db, after, progress.livePace ? 250 : 500);
     progress.livePace?.check();
     if (!keys.length) {
       await checkpoint?.finish(db, after);

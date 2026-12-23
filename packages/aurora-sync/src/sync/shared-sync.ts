@@ -724,29 +724,17 @@ export async function upsertClimbStats(
  */
 export function climbStatsConflictSet() {
   const climbStatsSchema = UNIFIED_TABLES.climbStats;
-  // The upstream conflict policy (climbStatsUpstreamConflictSet): take the
-  // incoming cursored count verbatim so a legitimate decrease propagates.
-  // Resolved ONCE and reused for the count SET, the total, AND the blend
-  // weight, because a Postgres SET expression sees the OLD row value of a bare
-  // column — the blend must weight by this NEW upstream count, not the stale
-  // stored one. Single source keeps the three in lockstep: the blend follows
-  // the count policy automatically.
-  const upstreamConflictSet = climbStatsUpstreamConflictSet();
   return {
     displayDifficulty: sql`excluded.display_difficulty`,
     benchmarkDifficulty: sql`excluded.benchmark_difficulty`,
-    // upstream_ = the board's single manufacturer count; take the incoming
-    // cursored value verbatim (not GREATEST) so a legitimate decrease
-    // propagates. See climbStatsUpstreamConflictSet. Same object drives the
-    // blend weight below, keeping count and blend in lockstep.
-    ...upstreamConflictSet,
+    // Take the cursored count verbatim so legitimate decreases propagate.
+    ...climbStatsUpstreamConflictSet(),
     difficultyAverage: sql`excluded.difficulty_average`,
     // Manufacturer average lands in upstream_quality_average; quality_average
     // is the blend of it and Boardsesh's own votes.
     upstreamQualityAverage: sql`excluded.upstream_quality_average`,
     qualityAverage: blendedQualityAverageSql({
       upstreamQualityAverage: sql`excluded.upstream_quality_average`,
-      upstreamAscensionistCount: upstreamConflictSet.upstreamAscensionistCount,
       boardseshQualitySum: sql`${climbStatsSchema.boardseshQualitySum}`,
       boardseshQualityCount: sql`${climbStatsSchema.boardseshQualityCount}`,
     }),
