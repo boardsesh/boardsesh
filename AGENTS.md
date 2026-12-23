@@ -131,6 +131,7 @@ We'll always create a PR, never asks if a PR should be created, open as a draft.
     /offline-sync/  # Offline sync engine: mutation outbox + drainer, pull client, SQLite DDL (platform I/O injected)
     /profile-stats/ # Pure climbing-stats aggregation for the You page / profile (chart builders, deriveProfileViewModel)
     /ble-protocol/  # Bluetooth LED control protocol
+    /video-compare/ # Compare tries: one clock for two videos lined up on the same moves, plus the playback engine
   /db/              # Shared database schema, client, migrations (drizzle)
 ```
 

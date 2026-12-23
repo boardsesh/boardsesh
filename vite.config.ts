@@ -178,7 +178,7 @@ export default defineConfig({
       './packages/shared/board-config/vite.config.ts',
       './packages/shared/board-art-geometry/vite.config.ts',
       './packages/shared/hold-detection/vite.config.ts',
-      './packages/shared/spray-wall-geometry/vite.config.ts',
+      './packages/shared/{spray-wall-geometry,video-compare}/vite.config.ts',
       './packages/shared/board-look/vite.config.ts',
       './packages/shared/board-render/vite.config.ts',
       './packages/shared/frosted-bokeh/vite.config.ts',
