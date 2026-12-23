@@ -39,6 +39,18 @@ describe('createMobileBoardPresenceClient', () => {
     transport.subscribe.mockReturnValue(vi.fn());
   });
 
+  it('requests a temporary timer for the exact board through the active socket', async () => {
+    const client = createMobileBoardPresenceClient(getClient);
+    transport.execute.mockResolvedValueOnce({ boardWallTimerName: 'Rogue Wall' });
+    await expect(client.fetchWallTimerName(12, 'board-a')).resolves.toBe('Rogue Wall');
+    expect(transport.execute).toHaveBeenCalledWith(getClient, {
+      query: expect.stringContaining('boardWallTimerName'),
+      variables: { boardId: 12, boardUuid: 'board-a' },
+    });
+    transport.execute.mockResolvedValueOnce({ boardWallTimerName: null });
+    await expect(client.fetchWallTimerName(12, 'board-a')).resolves.toBeNull();
+  });
+
   it('subscribes to BOARD_NOW_PLAYING and forwards set events to the callback', () => {
     const client = createMobileBoardPresenceClient(getClient);
     const onEvent = vi.fn();

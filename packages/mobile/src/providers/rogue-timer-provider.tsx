@@ -3,9 +3,8 @@
 //
 // Three hard rules shape this provider:
 //
-//  1. The timer is *gym equipment paired to a board*. Which timer to talk to
-//     comes from the active board's `timerName` (set in Settings › Timers or the
-//     board form), not a global app setting. No pairing → nothing happens.
+//  1. The timer belongs to the active board. Its owner has the saved pairing.
+//     A signed-in wall holder can receive a temporary name for this take.
 //
 //  2. Only the climber *driving the wall* touches the timer. In a gym several
 //     people may have the same board saved with the same paired timer; if each
@@ -97,10 +96,10 @@ const STABLE_CONNECTION_MS = 30_000;
 
 export function RogueTimerProvider({ children }: { children: ReactNode }) {
   const { data: activeBoard, isBoardSelectionCurrent } = useActiveBoard();
-  const confirmedWallDeviceHold = useConfirmedWallDeviceHold();
+  const wallHold = useConfirmedWallDeviceHold();
+  const confirmedWallDeviceHold = wallHold !== null;
   const { canDriveGymTimer } = useSessionTimerDriver(confirmedWallDeviceHold);
-  // Empty string / null both mean "no timer paired".
-  const timerName = activeBoard?.timerName?.trim() || null;
+  const timerName = wallHold?.timerName ?? (activeBoard?.timerName?.trim() || null);
 
   const controllerRef = useRef<RogueTimerController | null>(null);
   if (controllerRef.current === null) {

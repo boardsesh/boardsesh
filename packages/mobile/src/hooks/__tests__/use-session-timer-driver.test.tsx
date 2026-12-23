@@ -16,7 +16,7 @@ import { setSetting } from '../../settings';
 const inputs = vi.hoisted(() => ({
   isCrewSession: false,
   boardUuid: 'board-a',
-  timerName: 'Rogue',
+  timerName: 'Rogue' as string | null,
   offline: false,
   backgrounded: false,
   connection: {
@@ -126,7 +126,7 @@ describe('useSessionTimerDriver', () => {
   });
 });
 
-const me = { userId: 'me', displayName: 'Owner' };
+const me = { userId: 'me', displayName: 'Climber' };
 const peer = { userId: 'peer', displayName: 'Other climber' };
 
 function renderWall(initial: BoardConnectionHolder | null = me, reported: string | null = 'board-a') {
@@ -140,7 +140,9 @@ function renderWall(initial: BoardConnectionHolder | null = me, reported: string
   const reconnects = new Set<() => void>();
   const failStreams = new Set<(error: unknown) => void>();
   const fetchConnection = vi.fn<NonNullable<BoardPresenceClient['fetchConnection']>>(async () => initial);
+  const fetchWallTimerName = vi.fn<NonNullable<BoardPresenceClient['fetchWallTimerName']>>(async () => null);
   const client: BoardPresenceClient = {
+    fetchWallTimerName,
     subscribeNowPlaying: (_id, onEvent, onError) => {
       events.add(onEvent);
       if (onError) {
@@ -173,13 +175,15 @@ function renderWall(initial: BoardConnectionHolder | null = me, reported: string
   const hook = renderHook(
     () => {
       const { isLive, holder } = useBoardPresenceCurrent();
-      const { canDriveGymTimer } = useSessionTimerDriver(useConfirmedWallDeviceHold());
-      return { isLive, visibleHolder: holder?.userId, canDriveGymTimer };
+      const wallHold = useConfirmedWallDeviceHold();
+      const { canDriveGymTimer } = useSessionTimerDriver(wallHold !== null);
+      return { isLive, visibleHolder: holder?.userId, canDriveGymTimer, timerName: wallHold?.timerName };
     },
     { wrapper },
   );
   return {
     ...hook,
+    fetchWallTimerName,
     fetchConnection,
     publish: (holder: BoardConnectionHolder | null, seq: number) =>
       act(() => {
@@ -259,7 +263,7 @@ describe('wall device ownership', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1001);
     });
-    expect(result.current).toEqual({ isLive: true, visibleHolder: 'me', canDriveGymTimer: false });
+    expect(result.current).toMatchObject({ isLive: true, visibleHolder: 'me', canDriveGymTimer: false });
     await act(async () => resolveRead(peer));
     expect(result.current.canDriveGymTimer).toBe(false);
   });
@@ -292,6 +296,91 @@ describe('wall device ownership', () => {
     rerender();
     await act(async () => {});
     expect(result.current.canDriveGymTimer).toBe(false);
+  });
+
+  it('refuses a temporary name if a fresh read still shows another holder', async () => {
+    inputs.timerName = null;
+    const { result, fetchWallTimerName, publish } = renderWall(peer);
+    fetchWallTimerName.mockResolvedValue('  Rogue Echo  ');
+    await act(async () => {});
+    expect(fetchWallTimerName).not.toHaveBeenCalled();
+    expect(result.current.canDriveGymTimer).toBe(false);
+    publish(me, 1);
+    await act(async () => {});
+    expect(fetchWallTimerName).toHaveBeenCalledWith(1, 'board-a');
+    expect(result.current.canDriveGymTimer).toBe(false);
+    expect(inputs.timerName).toBeNull();
+  });
+
+  it('uses the temporary timer only after both holder checks and relinquishes it to a peer', async () => {
+    inputs.timerName = null;
+    const { result, fetchConnection, fetchWallTimerName, publish } = renderWall(peer);
+    fetchWallTimerName.mockResolvedValue('  Rogue Echo  ');
+    await act(async () => {});
+    fetchConnection.mockResolvedValue(me);
+    publish(me, 1);
+    expect(result.current.canDriveGymTimer).toBe(false);
+    await act(async () => {});
+    expect(result.current).toMatchObject({ canDriveGymTimer: true, timerName: 'Rogue Echo' });
+    publish(peer, 2);
+    expect(result.current).toMatchObject({ canDriveGymTimer: false, timerName: undefined });
+    expect(inputs.timerName).toBeNull();
+  });
+
+  it('discards a late name across release and retake', async () => {
+    inputs.timerName = null;
+    const { result, rerender, fetchWallTimerName } = renderWall();
+    let finish: (name: string) => void = () => {};
+    fetchWallTimerName.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await act(async () => {});
+    expect(fetchWallTimerName).toHaveBeenCalledTimes(1);
+    inputs.connection.wallHeldLocally = false;
+    rerender();
+    inputs.connection.wallHeldLocally = true;
+    fetchWallTimerName.mockResolvedValue('Replacement');
+    rerender();
+    await act(async () => {});
+    expect(result.current.timerName).toBe('Replacement');
+    await act(async () => finish('Old'));
+    expect(result.current.timerName).toBe('Replacement');
+  });
+
+  it('discards the pairing on socket loss and fails closed on a denied or unavailable lookup', async () => {
+    inputs.timerName = null;
+    const { result, reconnect, fetchWallTimerName } = renderWall();
+    fetchWallTimerName.mockResolvedValueOnce('First');
+    await act(async () => {});
+    expect(result.current.canDriveGymTimer).toBe(true);
+    act(notifyWsConnectionEnded);
+    expect(result.current.timerName).toBeUndefined();
+    fetchWallTimerName.mockRejectedValueOnce(new Error('NOT_FOUND'));
+    reconnect();
+    await act(async () => {});
+    expect(result.current.canDriveGymTimer).toBe(false);
+    fetchWallTimerName.mockResolvedValue('Second');
+    reconnect();
+    await act(async () => {});
+    expect(result.current).toMatchObject({ canDriveGymTimer: true, timerName: 'Second' });
+  });
+
+  it('never drives the timer for personal rests in a crew on a virtual take', async () => {
+    inputs.timerName = null;
+    inputs.isCrewSession = true;
+    setSetting('restTimerPersonal', true);
+    try {
+      const { result, fetchWallTimerName } = renderWall();
+      fetchWallTimerName.mockResolvedValue('Guest timer');
+      await act(async () => {});
+      expect(result.current.canDriveGymTimer).toBe(false);
+    } finally {
+      act(() => {
+        setSetting('restTimerPersonal', false);
+      });
+    }
   });
 
   it('does not open a second subscription without a paired timer', async () => {

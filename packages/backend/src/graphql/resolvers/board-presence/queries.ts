@@ -6,7 +6,7 @@ import { withRecentSenderBoardContext } from '../shared/board-session-privacy';
 import { tickPrivacyCondition } from '../shared/activity-privacy';
 import { redactBoardClimbs, redactBoardStats, redactBoardHolder } from '../../../services/board-session-privacy';
 import { visibleActivityUserIds } from '../../../services/privacy';
-import { and, asc, desc, eq, gte, inArray, lt, max, or } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, max, or } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type {
   BoardClimbRecentSender,
@@ -432,6 +432,43 @@ export const boardPresenceQueries = {
     // wall's own rule, like every other presence read here (hidden = owner only).
     await requireReadablePresenceBoard(boardId, ctx.userId, boardUuid);
     return redactBoardHolder(await resolveBoardHolder(boardId), ctx.userId, boardId);
+  },
+
+  // A wall take grants temporary use of the paired timer. Keep the name out
+  // of other climbers' UserBoard records and the public presence stream.
+  boardWallTimerName: async (
+    _: unknown,
+    { boardId, boardUuid }: { boardId: number; boardUuid: string },
+    ctx: ConnectionContext,
+  ): Promise<string | null> => {
+    await applyRateLimit(ctx, 60, 'boardWallTimerName');
+    if (!ctx.isAuthenticated || !ctx.userId || !boardUuid) {
+      return null;
+    }
+    const { board } = await requireReadablePresenceBoard(boardId, ctx.userId, boardUuid);
+    if (!board || board.boardType === 'spray') {
+      return null;
+    }
+    const { userBoards } = dbSchema;
+    const [pairing] = await db
+      .select({ timerName: userBoards.timerName })
+      .from(userBoards)
+      .where(
+        and(
+          eq(userBoards.id, boardId),
+          eq(userBoards.uuid, boardUuid),
+          eq(userBoards.litByWallDevice, true),
+          isNull(userBoards.deletedAt),
+        ),
+      )
+      .limit(1);
+
+    // Check ownership after the database reads in case the wall changed hands.
+    const timerName = pairing?.timerName?.trim();
+    if (!timerName || (await pubsub.getBoardWriter(String(boardId))) !== ctx.userId) {
+      return null;
+    }
+    return timerName;
   },
 
   /** Latest sanitized simultaneous-climb roster for late joiners. */

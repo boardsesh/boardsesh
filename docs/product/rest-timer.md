@@ -433,10 +433,10 @@ It is the same roster rule as `useIsSharedSession()` without the `shared-session
 That flag decides how gestures behave in a crew. It never decides who may move the wall: with the
 flag off, every armed phone in a crew used to be able to advance it.
 
-`canDriveGymTimer` allows the phone with the board's Bluetooth link to drive the Rogue timer.
-On a board set to **Lit by a wall device**, the signed-in owner can also drive it after the server
-confirms their virtual hold. A virtual take on an ordinary board without lights or after a failed
-Bluetooth scan alone gives no timer access. The queue uses its own rule above.
+A local board Bluetooth link lets this phone drive the paired Rogue timer. On a board set to
+**Lit by a wall device**, any signed-in climber with access can use the timer while the server
+confirms they hold that wall. A failed Bluetooth scan or a virtual take on an ordinary board
+gives no timer access. Personal rests in a crew never drive the gym timer.
 
 ## Countdown
 
@@ -604,10 +604,15 @@ Screen" switch, and no payload without a session).
 
 ## Rogue gym timer
 
-- `RogueTimerProvider` needs a paired `timerName` on the active board. Only the board owner gets
-  that name. When another account takes the wall, the owner's phone disconnects and the other
-  account gains no control over that pairing. The holder identifies an account, so two phones
-  signed into the same account can still compete if both take the wall.
+- The owner keeps the saved pairing in `UserBoard.timerName`. When another climber takes the wall,
+  the previous phone disconnects. The signed-in holder can use the same timer through
+  `boardWallTimerName(boardId, boardUuid)`. The server checks board access, both identifiers,
+  the wall-device flag and the current writer. Spray walls are excluded.
+- This grants temporary control only. Pairing, unpairing, board editing and serial number access
+  keep their existing rules. The temporary name stays in memory for the current take and is
+  discarded on handoff or socket loss. An older server that lacks the query still supports the
+  owner's saved pairing. Two phones signed into the same account can still compete if both take
+  the wall.
 - For a virtual take, this phone must hold the selected wall locally and have an accepted climb
   report for this take. The active board, live presence feed and signed-in holder must agree.
   `useBoardConnectionHolder` checks the current holder independently of the cached display name.
@@ -640,7 +645,7 @@ Screen" switch, and no payload without a session).
   after its 30 s window, so the sheet never spins with the slot held.
 - Pairing lives in Settings › Timers under "Gym timer", one row per board the climber owns, never
   a spray wall. Owned is `ownerId` equal to the climber's id, the rule the server uses before it
-  sends `timerName`. There is no `isOwned` fallback: the server sends a followed board with a
+  sends `UserBoard.timerName`. There is no `isOwned` fallback: the server sends a followed board with a
   private owner as `ownerId: null, isOwned: true`. The section walks every page of `myBoards`
   (`fetchAllMyBoards`), since one page mixes followed boards in. It stays in the board form too. A
   pair or a remove saves `timerName` through `updateBoard`, then re-saves the stored active board

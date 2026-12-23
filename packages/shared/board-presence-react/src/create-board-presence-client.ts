@@ -20,6 +20,7 @@
 import {
   BOARD_CLIMB_RECENT_SENDERS,
   BOARD_CONNECTION,
+  BOARD_WALL_TIMER_NAME,
   BOARD_HISTORY,
   BOARD_HISTORY_PAGE,
   BOARD_RECENT_HISTORY,
@@ -259,6 +260,14 @@ export function createBoardPresenceClient(transport: BoardPresenceTransport): Fu
         variables: boardReadVariables(boardId, boardUuid),
       });
       return data.boardConnection ?? null;
+    },
+
+    async fetchWallTimerName(boardId, boardUuid) {
+      const data = await transport.execute<{ boardWallTimerName: string | null }>({
+        query: BOARD_WALL_TIMER_NAME,
+        variables: { boardId, boardUuid },
+      });
+      return data.boardWallTimerName ?? null;
     },
 
     async fetchLayers(boardId, boardUuid) {

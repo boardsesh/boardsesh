@@ -44,6 +44,7 @@ const scenario = vi.hoisted(() => ({
   timerName: null as string | null,
   boardConnected: false,
   confirmedWallDeviceHold: false,
+  temporaryName: null as string | null,
   selectionCurrent: true,
   targetSeconds: 60 as number | null,
   mode: 'afterTick' as 'afterTick' | 'onTheMinute',
@@ -61,7 +62,8 @@ vi.mock('../../hooks/use-session-timer-driver', () => ({
   }),
 }));
 vi.mock('../../hooks/use-confirmed-wall-device-hold', () => ({
-  useConfirmedWallDeviceHold: () => scenario.confirmedWallDeviceHold,
+  useConfirmedWallDeviceHold: () =>
+    scenario.confirmedWallDeviceHold ? { timerName: scenario.temporaryName ?? scenario.timerName } : null,
 }));
 vi.mock('../../hooks/use-effective-rest-pacing', () => ({
   useEffectiveRestPacing: () => ({ targetSeconds: scenario.targetSeconds, mode: scenario.mode }),
@@ -127,6 +129,7 @@ function resetScenario() {
   scenario.timerName = null;
   scenario.boardConnected = false;
   scenario.confirmedWallDeviceHold = false;
+  scenario.temporaryName = null;
   scenario.selectionCurrent = true;
   scenario.targetSeconds = 60;
   scenario.mode = 'afterTick';

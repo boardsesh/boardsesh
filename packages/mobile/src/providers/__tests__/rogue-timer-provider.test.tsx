@@ -7,6 +7,22 @@ import { useRogueTimer } from '../rogue-timer-context';
 import { noteSessionTimerTick } from '../../lib/session-timer/tick-events';
 
 describe('RogueTimerProvider', () => {
+  it('connects a guest using only the temporary name and forgets it on release', async () => {
+    scenario.confirmedWallDeviceHold = true;
+    scenario.temporaryName = 'Rogue Wall';
+    const { result, rerender } = renderHook(() => useRogueTimer(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('connected'));
+    expect(controllerMock.connectByName).toHaveBeenCalledWith('Rogue Wall');
+    expect(scenario.timerName).toBeNull();
+    scenario.confirmedWallDeviceHold = false;
+    rerender();
+    expect(controllerMock.disconnect).toHaveBeenCalled();
+    scenario.boardConnected = true;
+    rerender();
+    expect(result.current.status).toBe('idle');
+    expect(controllerMock.connectByName).toHaveBeenCalledTimes(1);
+  });
+
   it('does not connect while the board LED is disconnected (only the wall driver owns the timer)', async () => {
     scenario.timerName = 'Rogue Home Timer';
     scenario.boardConnected = false;

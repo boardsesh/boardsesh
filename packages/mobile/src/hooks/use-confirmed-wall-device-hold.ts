@@ -1,5 +1,6 @@
-import { useContext } from 'react';
+import { useContext, useEffect, useMemo, useState } from 'react';
 import {
+  type BoardPresenceClient,
   BoardPresenceClientContext,
   BoardPresenceCurrentContext,
   useBoardConnectionHolder,
@@ -14,8 +15,55 @@ import { isConfirmedWallDeviceHold } from '../lib/session-timer/driver-rule';
 import { useViewerUserId } from './use-viewer-user-id';
 import { useAuth } from '../providers/auth-provider';
 
-// Only the gym timer needs this stronger proof of virtual ownership.
-export function useConfirmedWallDeviceHold(): boolean {
+type TimerRequest = {
+  client: BoardPresenceClient;
+  boardId: number;
+  boardUuid: string;
+  viewerUserId: string;
+};
+
+// The server checks the current writer. Keep its answer local to this take,
+// never in the persisted active board or a query cache shared across accounts.
+function useTemporaryTimer(request: TimerRequest | null) {
+  const [pairing, setPairing] = useState<{ request: TimerRequest; name: string } | null>(null);
+  useEffect(() => {
+    if (!request) {
+      setPairing(null);
+      return;
+    }
+    const { client, boardId, boardUuid } = request;
+    let generation = 0;
+    const invalidate = () => {
+      generation += 1;
+      setPairing(null);
+    };
+    const read = async () => {
+      invalidate();
+      const attempt = generation;
+      try {
+        const name = (await client.fetchWallTimerName?.(boardId, boardUuid))?.trim();
+        if (name && attempt === generation) {
+          setPairing({ request, name });
+        }
+      } catch {
+        // No grant on a failed read or an older server. Try again on reconnect.
+      }
+    };
+    const stopInvalidation = subscribeWsConnectionEnded(invalidate);
+    const stopReconnect = client.onReconnect?.(() => void read());
+    void read();
+    return () => {
+      generation += 1;
+      stopInvalidation();
+      stopReconnect?.();
+    };
+  }, [request]);
+  return pairing?.request === request ? pairing.name : null;
+}
+
+// A saved name keeps working for the owner on older servers. Other holders
+// need a temporary pairing and the same fresh, independent holder check.
+export function useConfirmedWallDeviceHold(): { timerName: string } | null {
   const boardConnection = useBoardConnectionState();
   const presence = useContext(BoardPresenceCurrentContext);
   const binding = useBoardPresenceControls();
@@ -42,19 +90,31 @@ export function useConfirmedWallDeviceHold(): boolean {
 
   // Presence keeps the previous holder visible during catch-up. Only a
   // paired, local driver needs a fresh read scoped to this take and socket.
-  const enabled =
+  const eligible =
     candidate &&
-    !!activeBoard?.timerName?.trim() &&
     boardConnection.inAppBoardConnection === 'connectedByMe' &&
     !boardConnection.localConnected &&
     !backgrounded &&
     !offline;
+  const savedName = activeBoard?.timerName?.trim();
+  const { boardId, boardUuid } = binding;
+  const request = useMemo(() => {
+    if (!eligible || savedName || !client?.fetchWallTimerName || boardId === null || !boardUuid || !viewerUserId) {
+      return null;
+    }
+    return { client, boardId, boardUuid, viewerUserId };
+  }, [eligible, savedName, client, boardId, boardUuid, viewerUserId]);
+  const temporaryName = useTemporaryTimer(request);
+  const timerName = savedName || temporaryName;
   const { holder, confirmed } = useBoardConnectionHolder({
-    boardId: binding.boardId,
-    boardUuid: binding.boardUuid,
+    boardId,
+    boardUuid,
     client,
-    enabled,
+    enabled: eligible && !!timerName,
     subscribeInvalidation: subscribeWsConnectionEnded,
   });
-  return enabled && confirmed && holder?.userId === viewerUserId;
+  if (!eligible || !timerName || !confirmed || holder?.userId !== viewerUserId) {
+    return null;
+  }
+  return { timerName };
 }

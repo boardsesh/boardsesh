@@ -23,6 +23,7 @@ Display states (client):
 - `type BoardConnectionHolder { userId, displayName, avatarUrl, lastSentAt }` — anonymous holders carry nulls.
 - `BoardConnectionChanged { holder: BoardConnectionHolder | null, seq }` — a member of the `BoardPresenceEvent` union streamed by `boardNowPlaying`. Published on a real hand-off (holder changed) and on clear (`holder: null`).
 - `query boardConnection(boardId): BoardConnectionHolder` — late-joiner initial state.
+- `query boardWallTimerName(boardId, boardUuid)` — the signed-in current writer of an accessible board lit by a wall device can read the paired Rogue timer name for this take, even when someone else owns the board. Requires the matching board UUID. Excludes spray walls. This grants no additional editing rights. See [Rogue gym timer](../product/rest-timer.md#rogue-gym-timer).
 - `mutation reportBoardClimb(boardId, climb, angle)` — report a confirmed send (sets the holder).
 - `mutation reportBoardDisconnect(boardId)` — release this client's hold (lightbulb-off / BLE drop).
 - `mutation reportBoardClear(boardId)` — the holder turned every light off but kept its link. Publishes `BoardClimbCleared { clearedAt, seq, climbUuid }`.

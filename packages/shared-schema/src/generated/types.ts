@@ -11133,11 +11133,8 @@ export type Query = {
   /** The comp on a board: live, starting within a day, or finished within 12 hours. Null when there is none the caller may read. */
   boardComp?: Maybe<CompLiveSnapshot>;
   /**
-   * The board's current connection holder — who's connected and writing right now
-   * (the most recent confirmed sender), or null when the board is free. For
-   * late-joiner initial state before the `boardNowPlaying` /
-   * `BoardConnectionChanged` stream warms up. Anonymous holders carry null
-   * user/name/avatar (clients render a "?").
+   * Current board holder for late joiners, or null when free. Anonymous
+   * connections have no user id, name or avatar.
    */
   boardConnection?: Maybe<BoardConnectionHolder>;
   /** Public physical boards ranked by distinct climbers before limiting; optionally within one public gym. */
@@ -11232,6 +11229,8 @@ export type Query = {
   boardShareLinkPreview?: Maybe<BoardShareLinkPreview>;
   /** The comp live on a board, or the next one within 7 days. Cached for 5 minutes per board. */
   boardUpcomingComp?: Maybe<BoardUpcomingComp>;
+  /** Paired Rogue timer name for the signed-in holder of this wall-device board. */
+  boardWallTimerName?: Maybe<Scalars['String']['output']>;
   /**
    * Look up boards by controller serial numbers.
    * Searches all boards (including unlisted/non-public).
@@ -12412,6 +12411,12 @@ export type QueryBoardShareLinkPreviewArgs = {
 
 /** Root query type for all read operations. */
 export type QueryBoardUpcomingCompArgs = {
+  boardUuid: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryBoardWallTimerNameArgs = {
+  boardId: Scalars['Int']['input'];
   boardUuid: Scalars['ID']['input'];
 };
 
@@ -26018,6 +26023,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QueryBoardUpcomingCompArgs, 'boardUuid'>
+  >;
+  boardWallTimerName?: Resolver<
+    Maybe<ResolversTypes['String']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryBoardWallTimerNameArgs, 'boardId' | 'boardUuid'>
   >;
   boardsBySerialNumbers?: Resolver<
     Array<ResolversTypes['UserBoard']>,
