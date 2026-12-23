@@ -12,6 +12,9 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- A new gym logo shows in the gym finder straight away ([#9044](https://github.com/boardsesh/boardsesh/pull/9044))
+  Unpinned board types on the gym map stay unpinned after a restart
+- If you listed your home board, other climbers now only see roughly where it is ([#9001](https://github.com/boardsesh/boardsesh/pull/9001))
 - Your Logbook on Android shows climb names, boards and notes again ([#9027](https://github.com/boardsesh/boardsesh/pull/9027))
   Delete stays hidden until you swipe
 - Clock, battery and signal icons are readable again in light theme on Android ([#9028](https://github.com/boardsesh/boardsesh/pull/9028))

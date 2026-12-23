@@ -1,6 +1,21 @@
 {
-  "generatedAt": "2026-12-23T12:23:45.403Z",
+  "generatedAt": "2026-12-23T12:58:08.893Z",
   "entries": [
+    {
+      "prNumber": 9044,
+      "category": "fixed",
+      "title": "A new gym logo shows in the gym finder straight away",
+      "mergedAt": "2026-12-23T12:42:44Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9044",
+      "body": "Unpinned board types on the gym map stay unpinned after a restart"
+    },
+    {
+      "prNumber": 9001,
+      "category": "fixed",
+      "title": "If you listed your home board, other climbers now only see roughly where it is",
+      "mergedAt": "2026-12-23T12:42:38Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9001"
+    },
     {
       "prNumber": 9027,
       "category": "fixed",
