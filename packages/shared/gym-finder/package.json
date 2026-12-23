@@ -9,6 +9,11 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./gym-images": {
+      "types": "./src/gym-images.ts",
+      "import": "./src/gym-images.ts",
+      "default": "./src/gym-images.ts"
     }
   },
   "scripts": {

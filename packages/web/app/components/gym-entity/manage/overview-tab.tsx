@@ -37,7 +37,7 @@ import {
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { createGraphQLHttpClient } from '@/app/lib/graphql/client';
 import { getBackendHttpUrl } from '@/app/lib/backend-url';
-import { resolveGymLogoDisplayUrl } from '@/app/lib/gym-logo-display-url';
+import { resolveGymLogoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 import LocaleLink from '@/app/components/i18n/locale-link';
 import GymStatChip from '@/app/components/gym-entity/gym-stat-chip';
 import { themeTokens } from '@/app/theme/theme-config';

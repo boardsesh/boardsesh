@@ -22,7 +22,7 @@ import DeleteOutline from '@mui/icons-material/DeleteOutline';
 import { useEntityMutation } from '@/app/hooks/use-entity-mutation';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { getBackendHttpUrl } from '@/app/lib/backend-url';
-import { resolveGymPhotoDisplayUrl } from '@/app/lib/gym-logo-display-url';
+import { resolveGymPhotoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 import { themeTokens } from '@/app/theme/theme-config';
 import {
   UPDATE_GYM,

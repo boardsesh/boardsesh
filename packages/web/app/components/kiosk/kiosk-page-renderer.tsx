@@ -16,7 +16,7 @@ import { parseKioskLayoutLenient } from '@boardsesh/kiosk';
 import { getGraphQLHttpUrl } from '@/app/lib/graphql/client';
 import { SSR_BACKEND_FETCH_TIMEOUT_MS } from '@/app/lib/ssr-fetch-deadline';
 import { getPublicBackendHttpUrl } from '@/app/lib/backend-url';
-import { resolveGymLogoDisplayUrl } from '@/app/lib/gym-logo-display-url';
+import { resolveGymLogoDisplayUrl } from '@boardsesh/gym-finder/gym-images';
 import { getLocale } from '@/app/lib/i18n/get-locale';
 import { getServerTranslation } from '@/app/lib/i18n/server';
 import { createNoIndexMetadata } from '@/app/lib/seo/metadata';

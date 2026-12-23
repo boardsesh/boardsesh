@@ -8,6 +8,7 @@
  * A malformed row or board is dropped and counted, never guessed at.
  */
 import type { GymListingState } from '@boardsesh/shared-schema';
+import { gymLogoPath } from './gym-images';
 import { buildGymNameIndex, type GymNameIndex } from './match-names';
 import {
   AngleState,
@@ -118,6 +119,7 @@ function decodeRow(row: unknown, boardTypes: readonly unknown[], dropped: { boar
     homeWall: hasGymFlag(flags, GymSnapshotFlag.HOME_WALL),
     approximate: hasGymFlag(flags, GymSnapshotFlag.APPROXIMATE),
     hasWebsite: hasGymFlag(flags, GymSnapshotFlag.HAS_WEBSITE),
+    logoPath: gymLogoPath(fields.lg),
     boards,
     boardTypes: distinctBoardTypes(boards),
     origin: 'snapshot',
@@ -194,6 +196,8 @@ export interface OwnGym {
   longitude?: number | null;
   address?: string | null;
   website?: string | null;
+  /** As stored (`gyms.logo_url`); missing when the query did not ask. Only a `/static/gym-logos/` path is shown. */
+  logoUrl?: string | null;
   isPublic: boolean;
   isListed?: boolean;
   listingState?: GymListingState | null;
@@ -302,6 +306,8 @@ function mergedGym(own: OwnGym, pin: OwnPin, existing: FinderGym | undefined): M
     homeWall: rule.homeWall,
     approximate: rule.approximate,
     hasWebsite: own.website !== undefined ? Boolean(presentText(own.website)) : (existing?.hasWebsite ?? false),
+    // A logo you just uploaded or removed shows at once; an external one is dropped, as the encoder drops it.
+    logoPath: own.logoUrl !== undefined ? gymLogoPath(own.logoUrl) : (existing?.logoPath ?? null),
     boards,
     boardTypes: distinctBoardTypes(boards),
     origin: 'mine',

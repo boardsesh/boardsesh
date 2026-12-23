@@ -11,9 +11,13 @@ import { SYSTEM_BOARD_OWNER_ID } from '../graphql/resolvers/board-presence/share
  * towns, slugs derived from them with the board suffix the sync adds, pins
  * spread over the world at full precision, and the board mix the replica shows
  * (MoonBoard at most gyms, Kilter next, then Tension and the long tail).
+ * One gym in fifty carries a logo path built from two random uuids, which
+ * gzip barely shrinks (about 60 B a logo): several times as many gyms as have
+ * uploaded one today, so the budget keeps room as more of them do.
  */
 const GZIP_BUDGET_BYTES = 150 * 1024;
 const GYM_COUNT = 3_500;
+const LOGO_SHARE = 0.02;
 
 /** Deterministic PRNG (mulberry32), so the measured size never flakes. */
 function seededRandom(seed: number): () => number {
@@ -38,6 +42,12 @@ const SYLLABLES =
 const COUNTRIES = 'Australia,United Kingdom,United States,Germany,France,Japan,Canada,Spain,Italy,AU,DE,US,GB,FR'.split(
   ',',
 );
+
+/** A random v4-shaped uuid from the seeded PRNG. */
+function seededUuid(random: () => number): string {
+  const hex = Array.from({ length: 32 }, () => Math.floor(random() * 16).toString(16)).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20)}`;
+}
 
 function slugify(text: string): string {
   return text
@@ -94,6 +104,10 @@ function syntheticRows(): { gyms: GymMapGymRow[]; boards: GymMapBoardRow[] } {
       personListed: homeWall || random() < 0.07,
       runByGym: random() < 0.04,
       hasWebsite: random() < 0.13,
+      logoUrl:
+        random() < LOGO_SHARE
+          ? `/static/gym-logos/${seededUuid(random)}.${seededUuid(random)}.${pick(['png', 'webp', 'jpg'])}`
+          : null,
     });
     const boardTypes = [primaryType, ...(random() < 0.14 ? [pick(['kilter', 'tension', 'moonboard'])] : [])];
     for (const boardType of boardTypes) {
@@ -120,8 +134,12 @@ describe('gym map snapshot size', () => {
     const json = Buffer.from(JSON.stringify(snapshot));
     const gzipped = gzipSync(json, { level: zlibConstants.Z_BEST_COMPRESSION });
     // Printed so a reviewer can read the measured size off the test log.
-    console.info(`[gym-map-snapshot] ${snapshot.gyms.length} gyms: ${json.length} B raw, ${gzipped.length} B gzip`);
+    const withLogo = snapshot.gyms.filter((row) => row.lg !== undefined).length;
+    console.info(
+      `[gym-map-snapshot] ${snapshot.gyms.length} gyms, ${withLogo} with a logo: ${json.length} B raw, ${gzipped.length} B gzip`,
+    );
     expect(snapshot.gyms).toHaveLength(GYM_COUNT);
+    expect(withLogo).toBeGreaterThan(GYM_COUNT * LOGO_SHARE * 0.9);
     expect(gzipped.length).toBeLessThanOrEqual(GZIP_BUDGET_BYTES);
   });
 });
