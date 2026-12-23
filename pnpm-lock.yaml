@@ -1783,6 +1783,12 @@ importers:
         specifier: ~7.0.2
         version: 7.0.2
 
+  packages/shared/gym-finder:
+    devDependencies:
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+
   packages/shared/hold-detection:
     devDependencies:
       '@boardsesh/board-art-geometry':
