@@ -24,7 +24,39 @@ const mocks = vi.hoisted(() => ({
   release: vi.fn(),
   uploadClip: vi.fn(),
   player: vi.fn(),
-  onUploading: vi.fn(),
+  onUploadChange: vi.fn(),
+  open: vi.fn(),
+  viewability: (_event: { viewableItems: { item: HostedBetaVideo }[] }) => {},
+}));
+
+type ListProps = {
+  ListHeaderComponent: React.ReactNode;
+  data?: HostedBetaVideo[];
+  initialNumToRender: number;
+  keyExtractor: (item: HostedBetaVideo) => string;
+  renderItem: (row: { item: HostedBetaVideo }) => React.ReactNode;
+  onViewableItemsChanged: typeof mocks.viewability;
+};
+
+vi.mock('@expo/ui/community/bottom-sheet', () => ({
+  BottomSheetFlatList: ({
+    data = [],
+    keyExtractor,
+    renderItem,
+    initialNumToRender,
+    onViewableItemsChanged,
+    ListHeaderComponent,
+  }: ListProps) => {
+    mocks.viewability = onViewableItemsChanged;
+    return (
+      <div data-testid="clip-list" data-total={data.length}>
+        {ListHeaderComponent}
+        {data.slice(0, initialNumToRender).map((item) => (
+          <div key={keyExtractor(item)}>{renderItem({ item })}</div>
+        ))}
+      </div>
+    );
+  },
 }));
 
 vi.mock('react-native', () => ({
@@ -88,11 +120,14 @@ const video: HostedBetaVideo = {
   bytes: 1024 * 1024,
 };
 
-function mount() {
-  const client = new QueryClient();
+function mount({ launcher = false, client = new QueryClient() } = {}) {
   return render(
     <QueryClientProvider client={client}>
-      <PrivateBetaSection target={target} onUploading={mocks.onUploading} />
+      <PrivateBetaSection
+        target={target}
+        onUploadChange={mocks.onUploadChange}
+        launcher={launcher ? { onOpen: mocks.open, disabled: false } : undefined}
+      />
     </QueryClientProvider>,
   );
 }
@@ -111,7 +146,7 @@ afterEach(cleanup);
 describe('private beta section', () => {
   it('keeps OTA builds without ExpoVideo away from native imports and the server', () => {
     mocks.hasPlayer = false;
-    const sheet = mount();
+    const sheet = mount({ launcher: true });
     expect(sheet.container.textContent).toBe('');
     expect(mocks.request).not.toHaveBeenCalled();
     expect(mocks.playerImported).not.toHaveBeenCalled();
@@ -119,14 +154,14 @@ describe('private beta section', () => {
 
   it('does not request the server flag when signed out', () => {
     mocks.signedIn = false;
-    const sheet = mount();
+    const sheet = mount({ launcher: true });
     expect(sheet.container.textContent).toBe('');
     expect(mocks.request).not.toHaveBeenCalled();
   });
 
   it('leaves the sheet unchanged if the server denies access', async () => {
     mocks.request.mockResolvedValue({ hostedBetaEnabled: false });
-    const sheet = mount();
+    const sheet = mount({ launcher: true });
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith(HOSTED_BETA_ENABLED));
     expect(sheet.container.textContent).toBe('');
     expect(mocks.request).toHaveBeenCalledOnce();
@@ -134,11 +169,50 @@ describe('private beta section', () => {
 
   it('hides the feature on old servers that reject the flag query', async () => {
     mocks.request.mockRejectedValue(new Error('Unknown hostedBetaEnabled field'));
-    const sheet = mount();
+    const sheet = mount({ launcher: true });
     await waitFor(() => expect(mocks.request).toHaveBeenCalledWith(HOSTED_BETA_ENABLED));
     expect(sheet.container.textContent).toBe('');
     expect(mocks.request).toHaveBeenCalledOnce();
     expect(mocks.playerImported).not.toHaveBeenCalled();
+  });
+
+  it('offers a launcher without fetching clips until the climber opens the list', async () => {
+    mocks.request.mockResolvedValueOnce({ hostedBetaEnabled: true });
+    const sheet = mount({ launcher: true });
+    fireEvent.click(await sheet.findByText('mobile.hostedBeta.title'));
+    expect(mocks.open).toHaveBeenCalledOnce();
+    expect(mocks.request).toHaveBeenCalledOnce();
+    expect(mocks.playerImported).not.toHaveBeenCalled();
+  });
+
+  it('explains a gate failure in list mode and retries without fetching unauthorized clips', async () => {
+    mocks.request
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ hostedBetaEnabled: true })
+      .mockResolvedValueOnce({ hostedBetaVideos: [] });
+    const sheet = mount();
+    await sheet.findByText('mobile.betaVideos.errorTitle');
+    expect(mocks.request).toHaveBeenCalledOnce();
+    fireEvent.click(sheet.getByText('mobile.betaVideos.retry'));
+    await sheet.findByText('mobile.hostedBeta.choose');
+    expect(mocks.request).toHaveBeenCalledTimes(3);
+  });
+
+  it('virtualizes retained clips and stops the native player when it leaves the viewport', async () => {
+    const videos = Array.from({ length: 20 }, (_, index) => ({ ...video, id: 'video-' + index }));
+    mocks.request
+      .mockResolvedValueOnce({ hostedBetaEnabled: true })
+      .mockResolvedValueOnce({ hostedBetaVideos: videos })
+      .mockResolvedValueOnce({ hostedBetaPlayback: { url: 'https://video.example/grant/index.m3u8' } });
+    mocks.player.mockReturnValue({ status: 'readyToPlay', addListener: () => ({ remove: vi.fn() }) });
+    const sheet = mount();
+    const buttons = await sheet.findAllByText('mobile.hostedBeta.play');
+    expect(sheet.getByTestId('clip-list').getAttribute('data-total')).toBe('20');
+    expect(buttons).toHaveLength(4);
+    fireEvent.click(buttons[0]);
+    await sheet.findByText('native player');
+    act(() => mocks.viewability({ viewableItems: [{ item: videos[1] }] }));
+    expect(sheet.queryByText('native player')).toBeNull();
   });
 
   it('releases a cancelled selection and uploads only after confirmation', async () => {
@@ -163,7 +237,7 @@ describe('private beta section', () => {
       expect.any(Function),
     );
     expect(mocks.release).toHaveBeenCalledTimes(2);
-    expect(mocks.onUploading).toHaveBeenLastCalledWith(false);
+    expect(mocks.onUploadChange).toHaveBeenLastCalledWith('idle');
     expect(sheet.queryByText('mobile.hostedBeta.play')).toBeNull();
   });
 
@@ -179,7 +253,7 @@ describe('private beta section', () => {
     fireEvent.click(await sheet.findByText('mobile.hostedBeta.choose'));
     await sheet.findByText('mobile.hostedBeta.' + message);
     expect(mocks.release).toHaveBeenCalledWith(false);
-    expect(mocks.onUploading).toHaveBeenLastCalledWith(false);
+    expect(mocks.onUploadChange).toHaveBeenLastCalledWith('idle');
   });
 
   it('aborts in-flight work and cleans up the staged file when dismissed', async () => {
@@ -193,7 +267,7 @@ describe('private beta section', () => {
     sheet.unmount();
     expect(signal.aborted).toBe(true);
     expect(mocks.release).toHaveBeenCalledWith(false);
-    expect(mocks.onUploading).toHaveBeenLastCalledWith(false);
+    expect(mocks.onUploadChange).toHaveBeenLastCalledWith('idle');
   });
 
   it('protects a local retry while the list still shows the empty state from before the PUT', async () => {
@@ -219,6 +293,30 @@ describe('private beta section', () => {
     expect(mocks.release).not.toHaveBeenCalled();
     act(showPending);
     await sheet.findByText('mobile.hostedBeta.resume');
+  });
+
+  it('keeps the paused file when an offline focus event would fail a stale gate refresh', async () => {
+    const client = new QueryClient();
+    const pending = { hostedBetaVideos: [{ ...video, status: 'UPLOADING' }] };
+    mocks.request
+      .mockResolvedValueOnce({ hostedBetaEnabled: true })
+      .mockResolvedValueOnce({ hostedBetaVideos: [] })
+      .mockResolvedValueOnce(pending)
+      .mockRejectedValue(new Error('offline'));
+    mocks.confirm.mockResolvedValueOnce(true);
+    mocks.uploadClip.mockImplementationOnce(async (_target, clip) => {
+      clip.id = video.id;
+      throw new Error('Interrupted');
+    });
+    const sheet = mount({ client });
+    fireEvent.click(await sheet.findByText('mobile.hostedBeta.choose'));
+    await sheet.findByText('mobile.hostedBeta.resume');
+    expect(mocks.onUploadChange).toHaveBeenLastCalledWith('paused');
+    await act(async () => client.getQueryCache().onFocus());
+    await sheet.findByText('mobile.betaVideos.errorTitle');
+    expect(mocks.request.mock.calls.filter(([query]) => query === HOSTED_BETA_ENABLED)).toHaveLength(1);
+    expect(sheet.getByText('mobile.hostedBeta.resume')).toBeTruthy();
+    expect(mocks.release).not.toHaveBeenCalled();
   });
 
   it('offers deletion only for the all-climb inventory and confirms with the clip details', async () => {
@@ -287,7 +385,8 @@ describe('private beta section', () => {
       mocks.generation++;
       mocks.accountChanged();
     });
-    expect(sheet.container.textContent).toBe('');
+    expect(sheet.queryByText('native player')).toBeNull();
+    await sheet.findByText('mobile.betaVideos.errorTitle');
     expect(mocks.request).toHaveBeenLastCalledWith(HOSTED_BETA_ENABLED);
   });
 

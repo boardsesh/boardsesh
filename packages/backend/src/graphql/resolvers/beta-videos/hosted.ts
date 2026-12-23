@@ -3,7 +3,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import { climbReferenceReadableCondition, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
-import { boardClimbs, hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
+import { boardClimbs, hostedBetaVideos as videos, users, type HostedBetaRow } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { ONE_DAY, purgeDetachedVideo, reconcileVideo, refreshVideo } from '../../../services/hosted-beta/lifecycle';
@@ -77,6 +77,12 @@ async function reserveUpload(input: z.infer<typeof beginInput>, userId: string) 
     // Serialize quota decisions across replicas and concurrent device requests.
     // The lock is released before talking to the Worker.
     await tx.execute(sql`SELECT pg_advisory_xact_lock(${0x42455441}, hashtext(${userId}))`);
+    // Acquire the owner's FK lock before the climb, matching account deletion.
+    // Otherwise an upload on the owner's own draft could deadlock with erasure.
+    const [owner] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('key share');
+    if (!owner) {
+      throw unavailable();
+    }
     // deleteClimb and deleteDraftClimb lock this row before detaching clips.
     // Either the upload is included in that cleanup or admission sees no climb.
     const [climb] = await readableClimbQuery(tx, input, userId).for('key share');
@@ -201,8 +207,9 @@ export const hostedBetaMutations = {
       etags,
     );
     const result = await finishUpload(video.id, orderedTags);
-    await reconcileVideo(video, result.status);
-    return result.status !== 'failed';
+    // A concurrent poll or deletion may already have superseded this reply.
+    const current = await reconcileVideo(video, result.status);
+    return current?.status === 'PROCESSING' || current?.status === 'READY';
   },
 
   // Removal remains available after a flag rollback or loss of wall access.

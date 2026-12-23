@@ -21,6 +21,15 @@ async function uploadPart(request: Request, env: Env, id: string, grant: string,
   return new Response(null, { headers: { ETag: '"' + part.etag + '"' } });
 }
 
+async function unsatisfiable(bucket: R2Bucket, key: string, headers: Headers) {
+  const object = await bucket.head(key);
+  if (!object) {
+    return denied();
+  }
+  headers.set('Content-Range', 'bytes */' + object.size);
+  return new Response(null, { status: 416, headers });
+}
+
 async function read(request: Request, bucket: R2Bucket, key: string, type: string) {
   const headers = new Headers({
     'Content-Type': type,
@@ -41,10 +50,19 @@ async function read(request: Request, bucket: R2Bucket, key: string, type: strin
     return denied();
   }
   const range = request.headers.get('range');
-  if (range && !/^bytes=\d+-\d*$/.test(range)) {
-    return new Response(null, { status: 416 });
+  if (range && !/^bytes=(?:\d+-\d*|-\d+)$/.test(range)) {
+    return unsatisfiable(bucket, key, headers);
   }
-  const object = await bucket.get(key, range ? { range: request.headers } : {});
+  let object: R2ObjectBody | null;
+  try {
+    object = await bucket.get(key, range ? { range: request.headers } : {});
+  } catch (error) {
+    // R2 reports a seek past EOF with InvalidRange (10039).
+    if (range && error instanceof Error && error.message.endsWith('(10039)')) {
+      return unsatisfiable(bucket, key, headers);
+    }
+    throw error;
+  }
   if (!object) {
     return denied();
   }

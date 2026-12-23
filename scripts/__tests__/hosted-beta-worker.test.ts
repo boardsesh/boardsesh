@@ -25,7 +25,7 @@ const origin = config.vars.WORKER_ORIGIN;
 const token = 'test-only'.repeat(5);
 const files = ['master.m3u8', 'poster.jpg', 'v360.m3u8', 'v360_000.ts'];
 
-function bucket() {
+function bucket(pageSize = 1000) {
   const contents = new Map<string, string>();
   const parts = new Map<number, string>();
   const head = (key: string) => (contents.has(key) ? { size: contents.get(key)!.length, key } : null);
@@ -62,13 +62,22 @@ function bucket() {
       if (options.range?.get('range') === 'bytes=1-2') {
         return { ...head(key), range: { offset: 1, length: 2 }, body: body.slice(1, 3) };
       }
+      if (options.range?.get('range') === 'bytes=-2') {
+        return { ...head(key), range: { offset: body.length - 2, length: 2 }, body: body.slice(-2) };
+      }
+      if (options.range?.get('range') === 'bytes=999-') {
+        throw new Error('The requested range is not satisfiable (10039)');
+      }
       return { ...head(key), body };
     },
     async put(key: string, body: ReadableStream) {
       contents.set(key, await new Response(body).text());
     },
-    list({ prefix }: { prefix: string }) {
-      return { objects: [...contents.keys()].filter((key) => key.startsWith(prefix)).map(head) };
+    list({ prefix, cursor }: { prefix: string; cursor?: string }) {
+      const keys = [...contents.keys()].filter((key) => key.startsWith(prefix));
+      const start = Number(cursor ?? 0);
+      const next = start + pageSize;
+      return { objects: keys.slice(start, next).map(head), truncated: next < keys.length, cursor: String(next) };
     },
     delete(keys: string | string[]) {
       for (const key of [keys].flat()) {
@@ -78,9 +87,9 @@ function bucket() {
   };
 }
 
-function fixture() {
+function fixture(pageSize?: number) {
   const sources = bucket();
-  const playback = bucket();
+  const playback = bucket(pageSize);
   const send = vi.fn(async (_id: string) => {});
   const ack = vi.fn();
   const storage = {
@@ -90,6 +99,7 @@ function fixture() {
       storage.state = state;
     },
     setAlarm: vi.fn(),
+    deleteAlarm: vi.fn(),
     transaction: (action: (transaction: unknown) => Promise<void>) => action(storage),
   };
   const transcode = vi.fn(async (source: string, output: string) => {
@@ -265,6 +275,57 @@ describe('private beta Worker', () => {
     await consume();
     expect(await (await call('status')).json()).toEqual({ status: 'failed' });
     expect((await call('playback')).status).toBe(404);
+  });
+
+  it('plays suffix ranges and distinguishes an invalid seek from an R2 outage', async () => {
+    const { finish, consume, call, request, playback } = fixture();
+    await finish();
+    await consume();
+    const { url } = await (await call('playback')).json();
+    const segment = new URL('v360_000.ts', url).href;
+    const seek = (range: string) => request(segment, { headers: { Range: range } });
+    const suffix = await seek('bytes=-2');
+    expect(suffix.status).toBe(206);
+    expect(suffix.headers.get('content-range')).toBe('bytes 9-10/11');
+    expect(await suffix.text()).toBe('ts');
+    const beyondEnd = await seek('bytes=999-');
+    expect(beyondEnd.status).toBe(416);
+    expect(beyondEnd.headers.get('content-range')).toBe('bytes */11');
+    expect((await seek('bytes=0-1,3-4')).status).toBe(416);
+    vi.spyOn(playback, 'get').mockImplementationOnce(() => {
+      throw new Error('Unavailable');
+    });
+    expect((await seek('bytes=1-2')).status).toBe(503);
+  });
+
+  it('verifies every page and removes old attempts beyond a kept first page', async () => {
+    const { finish, consume, call, job, playback } = fixture(2);
+    await finish();
+    await consume();
+    expect(await job.status()).toEqual({ status: 'ready' });
+    const activeFiles = [...playback.contents.keys()];
+    playback.contents.set(id + '/earlier/poster.jpg', 'old output');
+    await job.alarm();
+    expect([...playback.contents.keys()]).toEqual(activeFiles);
+    expect((await call('delete')).status).toBe(200);
+    expect(playback.contents.size).toBe(0);
+  });
+
+  it('keeps a cleanup alarm through a storage outage after acknowledging deletion', async () => {
+    const { call, job, playback, storage } = fixture();
+    expect((await call('delete')).status).toBe(200);
+    playback.contents.set(id + '/late/poster.jpg', 'late output');
+    storage.setAlarm.mockClear();
+    vi.spyOn(playback, 'list').mockImplementationOnce(() => {
+      throw new Error('Unavailable');
+    });
+    await job.alarm();
+    expect(storage.setAlarm.mock.lastCall?.[0]).toBeGreaterThan(Date.now());
+    expect(storage.deleteAlarm).not.toHaveBeenCalled();
+    expect(playback.contents.size).toBe(1);
+    await job.alarm();
+    expect(storage.deleteAlarm).toHaveBeenCalledOnce();
+    expect(playback.contents.size).toBe(0);
   });
 
   it('keeps a tombstone across a late completion and removes late writes', async () => {

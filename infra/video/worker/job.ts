@@ -2,6 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { ATTEMPT_MS, DAY, type Env, PART_SIZE, sourceKey } from './env';
 import { issue } from './grants';
 import { encode } from './encode';
+import { listPlaybackObjects } from './playback';
 
 type Upload = { status: 'uploading'; uploadId: string; sizeBytes: number; grant: string };
 type State = { id: string } & (
@@ -11,6 +12,7 @@ type State = { id: string } & (
   | { status: 'deleted' | 'failed' }
 );
 const DISPATCH_RETRY = 15_000;
+const CLEANUP_RETRY = 5 * 60_000;
 const WATCHDOG = ATTEMPT_MS + 120_000;
 
 // One object per stable video ID. Serialize short state changes only: deletion
@@ -170,15 +172,10 @@ export class VideoJob extends DurableObject<Env> {
   private async clean(id: string, keep?: string) {
     await this.env.SOURCES.delete(sourceKey(id));
     const prefix = id + '/';
-    const objects = await this.env.PLAYBACK.list({ prefix });
-    const stale = objects.objects
-      .map((object) => object.key)
-      .filter((key) => !keep || !key.startsWith(prefix + keep + '/'));
+    const objects = await listPlaybackObjects(this.env.PLAYBACK, prefix);
+    const stale = objects.map((object) => object.key).filter((key) => !keep || !key.startsWith(prefix + keep + '/'));
     if (stale.length) {
       await this.env.PLAYBACK.delete(stale);
-    }
-    if (objects.truncated) {
-      await this.ctx.storage.setAlarm(Date.now() + 60000);
     }
   }
 
@@ -201,8 +198,15 @@ export class VideoJob extends DurableObject<Env> {
         }
         return;
       }
-      // Delayed second sweep also collects in-flight writes after deletion.
-      await this.clean(state.id, state.status === 'ready' ? state.generation : undefined);
+      // The backend can already have forgotten a deleted clip. Arm the next
+      // sweep before contacting R2, even if an outage outlasts automatic retries.
+      await this.ctx.storage.setAlarm(Date.now() + CLEANUP_RETRY);
+      try {
+        await this.clean(state.id, state.status === 'ready' ? state.generation : undefined);
+      } catch {
+        return;
+      }
+      await this.ctx.storage.deleteAlarm();
     });
   }
 }

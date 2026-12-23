@@ -1,7 +1,7 @@
 # Private beta videos
 
 The pilot starts **off**. A signed-in climber on a supported iOS or Android build can open
-**Add beta video** on a climb, select a portrait clip, watch it after processing and delete it.
+**Add beta video → Your private videos** on a climb, select a portrait clip, watch it after processing and delete it.
 The clip belongs to its uploader. Uploading never logs a tick, publishes a beta link or
 adds a clip to a feed. Existing links and the web experience keep working.
 
@@ -12,8 +12,8 @@ adds a clip to a feed. Existing links and the web experience keep working.
    status and cleanup deadline in Postgres. Media and signed URLs stay out of Postgres.
 2. The phone sends 8 MiB parts through the Worker straight to multipart R2 storage.
    The Worker checks each part's expected length. Upload grants last one hour.
-   Resume requests fresh grants and keeps completed ETags while the sheet remains open.
-   After closing the sheet, delete the incomplete upload and start again.
+   Resume requests fresh grants and keeps completed ETags while the private video list remains open.
+   After leaving the list, delete an incomplete upload and start again.
 3. A Durable Object per video completes the parts, checks the stored size and dispatches
    only the ID to a Queue. An alarm retries a failed dispatch after 15 seconds.
    Two queue consumers can run concurrently. Each job starts a Cloudflare Container
@@ -42,12 +42,23 @@ surface and its permissions before introducing public sharing or caching.
 
 ## Rollout
 
-The zone deployment on main can provision the two empty buckets even when the pilot is
-off. Deploying the video Worker and enabling access are separate, deliberate actions.
+**Merge with the pilot off.** No new secret is required for the normal merge.
+The [production workflow](../../.github/workflows/production-deploy.yml) runs database
+migrations before deploying the Railway backend. The Cloudflare job applies the bucket
+definitions with the existing Production account ID and API token. The
+[encoder workflow](../../.github/workflows/hosted-beta-video.yml) only builds and tests
+the image on pull requests. A merge leaves the video Worker and encoder undeployed.
+
+**Activate separately.** The pilot needs one new shared secret, three ordinary backend
+settings and a mobile flag. The secret authenticates the backend to the Worker and signs
+media grants. Store it only as a Worker secret and a Railway backend secret. The
+Cloudflare deployment token stays separate. No R2 credentials belong in the app or backend.
+
 Use an account with [Cloudflare Containers](https://developers.cloudflare.com/containers/get-started/)
 enabled, Docker running and Wrangler authenticated to the intended account.
 
-1. Review the [zone plan](cloudflare.md) with `vp run cf:apply`. Inspect the complete plan
+1. Check the migration, backend and Cloudflare jobs on main. If the bucket job failed,
+   review the [zone plan](cloudflare.md) with `vp run cf:apply`. Inspect the complete plan
    before a manual `vp run cf:apply -- --apply`, which applies zone-wide changes.
    Verify both video buckets have no custom domain or public r2.dev access.
    The source bucket expires completed objects under `uploads/` after seven days as a backstop.
@@ -73,10 +84,12 @@ enabled, Docker running and Wrangler authenticated to the intended account.
    vp dlx wrangler@4.177.0 secret put HOSTED_BETA_SERVICE_TOKEN --config infra/video/wrangler.json
    ```
 
-4. Apply the migration through the normal database release and deploy the backend. Set
+4. On the Railway backend set
    `HOSTED_BETA_WORKER_URL=https://video.boardsesh.com`, the shared `HOSTED_BETA_SERVICE_TOKEN`,
    `HOSTED_BETA_USER_IDS` to a comma-separated list of tester account IDs, and
-   `HOSTED_BETA_ENABLED=true`. An empty list, missing configuration or disabled switch denies access.
+   `HOSTED_BETA_ENABLED=true`. Deploy the settings and check that the tester receives
+   `hostedBetaEnabled: true` over GraphQL. An empty list, missing configuration or
+   disabled switch denies access.
 5. Install a new native build containing `expo-video`. Enable the default-off `hosted-beta`
    PostHog flag for the same testers. Older binaries without ExpoVideo hide the feature,
    including after an OTA update. Keep the cohort small until the phone checks below pass.
@@ -84,7 +97,8 @@ enabled, Docker running and Wrangler authenticated to the intended account.
 ### Phone checks
 
 1. With the flag off, open Add beta video and check the existing link flow.
-2. Enable one tester and upload a portrait clip larger than 8 MiB. Pause and resume it.
+2. Enable one tester. Open Your private videos and upload a portrait clip larger than 8 MiB.
+   Pause and resume it. Scroll past the playing clip to check that playback stops.
 3. Play the processed clip on iOS and Android. Check rotation, sound, seeking and retry.
 4. Switch accounts and verify that the clip disappears. Check a revoked wall too.
 5. Return to the owner, delete the clip and verify that playback files disappear from R2.
@@ -105,7 +119,8 @@ ownership independently of the rollout switches.
   marks failed uploads for removal after seven days and runs cleanup every five minutes.
 - Owner deletion, account erasure and climb deletion detach the database row. Cleanup
   retries until Cloudflare confirms removal. The Durable Object retains a deletion marker
-  and runs a second sweep for late writes. Check backend `[HostedBeta]` warnings if rows linger.
+  and runs a second sweep for late writes. If R2 is unavailable, the sweep retries every
+  five minutes. Check backend `[HostedBeta]` warnings if rows linger.
 - Watch container runtime, backlog, R2 bytes and operations during the pilot. The
   [instance](https://developers.cloudflare.com/containers/platform/limits/) is `standard-3`
   with 2 vCPUs and 8 GiB. Each attempt has a ten-minute request timeout. Local tests

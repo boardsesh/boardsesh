@@ -49,13 +49,15 @@ def listen(handler):
             thread.join()
 
 
-def fixture(*, size="216x384", duration=1, fps=30, audio=False, hdr=False, rotation=False):
+def fixture(*, size="216x384", duration=1, fps=30, audio=False, hdr=False, rotation=False, video_delay=0):
     with tempfile.TemporaryDirectory() as scratch:
         clip = Path(scratch) / "clip.mp4"
-        cmd = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+        cmd = ["ffmpeg", "-v", "error", "-itsoffset", str(video_delay), "-f", "lavfi", "-i",
                f"testsrc2=size={size}:rate={fps}:duration={duration}"]
         if audio:
-            cmd.extend(["-f", "lavfi", "-i", f"sine=duration={duration}", "-c:a", "aac"])
+            cmd.extend(["-f", "lavfi", "-i", f"sine=duration={duration + video_delay}", "-c:a", "aac"])
+        if video_delay:
+            cmd.extend(["-fps_mode", "passthrough"])
         if hdr:
             cmd.extend([
                 "-vf", "format=yuv420p10le,setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc",
@@ -128,6 +130,23 @@ class TestEncoder(unittest.TestCase):
         status, _, files = self.request(fixture(duration=0.3))
         self.assertEqual(status, 200)
         self.assertNotIn(b"#EXT-X-TARGETDURATION:0", files["v216.m3u8"])
+
+    def test_one_frame_clip_still_gets_a_poster(self):
+        status, _, files = self.request(fixture(duration=0.033))
+        self.assertEqual(status, 200)
+        self.assertTrue(files["poster.jpg"].startswith(bytes.fromhex("ffd8")))
+
+    def test_short_high_fps_clip_keeps_both_renditions(self):
+        status, _, files = self.request(fixture(size="432x768", duration=0.0083, fps=120))
+        self.assertEqual(status, 200)
+        for width in (360, 432):
+            self.assertTrue(files[f"v{width}_000.ts"])
+
+    def test_audio_leading_the_picture_preserves_the_full_timeline(self):
+        status, _, files = self.request(fixture(duration=4, audio=True, video_delay=1))
+        self.assertEqual(status, 200)
+        self.assertIn(b"#EXTINF:4.000000,", files["v216.m3u8"])
+        self.assertIn(b"#EXTINF:1.000000,", files["v216.m3u8"])
 
     @unittest.skipUnless(" zscale " in FILTERS, "requires the FFmpeg build in the encoder image")
     def test_hdr_converts_to_sdr(self):

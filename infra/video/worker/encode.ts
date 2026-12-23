@@ -1,5 +1,6 @@
 import { type Env, ATTEMPT_MS, OUTPUT_FILE } from './env';
 import { issue } from './grants';
+import { listPlaybackObjects } from './playback';
 
 async function waitUntilReady(port: Fetcher) {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -58,8 +59,8 @@ export async function encode(env: Env, container: Container, id: string, generat
     }
     // Each attempt has a unique prefix. Verify the complete set before granting reads.
     const prefix = id + '/' + generation + '/';
-    const objects = await env.PLAYBACK.list({ prefix });
-    const verified = new Set(objects.objects.filter((object) => object.size > 0).map((object) => object.key));
+    const objects = await listPlaybackObjects(env.PLAYBACK, prefix);
+    const verified = new Set(objects.filter((object) => object.size > 0).map((object) => object.key));
     if (!files.every((name: string) => verified.has(prefix + name))) {
       throw new Error('Missing output');
     }

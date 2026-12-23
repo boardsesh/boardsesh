@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { boardClimbs, hostedBetaVideos as videos, sprayWalls, userBoards, users } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -233,6 +233,41 @@ describe('Hosted upload lifecycle', () => {
     await expect(begin()).rejects.toMatchObject({ extensions: { code: 'RATE_LIMITED' } });
   });
 
+  it('waits for account deletion before locking a draft and refuses a deleted owner', async () => {
+    await db
+      .update(boardClimbs)
+      .set({ userId: owner.userId, isDraft: true })
+      .where(eq(boardClimbs.uuid, clip.climbUuid));
+    const { admission, draftRows } = await db.transaction(async (tx) => {
+      await tx.select({ id: users.id }).from(users).where(eq(users.id, owner.userId)).for('update');
+      const admission = begin().catch((error: unknown) => error);
+      // Wait for this transaction to block admission, then check that it can
+      // still take the draft lock needed to finish deleting the account.
+      await vi.waitFor(
+        async () => {
+          const waiting = await tx.execute(sql`
+            SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+          `);
+          expect(waiting.length).toBeGreaterThan(0);
+        },
+        { timeout: 3000 },
+      );
+      const draftRows = await tx
+        .select({ uuid: boardClimbs.uuid })
+        .from(boardClimbs)
+        .where(eq(boardClimbs.uuid, clip.climbUuid))
+        .for('update', { skipLocked: true });
+      if (draftRows.length > 0) {
+        await tx.delete(users).where(eq(users.id, owner.userId));
+      }
+      return { admission, draftRows };
+    });
+    const result = await admission;
+    expect(draftRows).toEqual([{ uuid: clip.climbUuid }]);
+    expect(result).toMatchObject({ extensions: { code: 'HOSTED_BETA_UNAVAILABLE' } });
+    expect(worker).not.toHaveBeenCalled();
+  });
+
   it('limits retained clips across all climbs before asking for any grants', async () => {
     await db.insert(videos).values(
       Array.from({ length: 20 }, () => ({
@@ -282,6 +317,24 @@ describe('Hosted upload lifecycle', () => {
     ]);
     expect((await stored(reservation.id)).status).toBe('READY');
     await expect(start()).resolves.toHaveProperty('id');
+  });
+
+  it.each(['deleted', 'failed'])('rejects a delayed finish response when the clip is now %s', async (outcome) => {
+    const { id } = await start();
+    worker.mockImplementationOnce(async () => {
+      // The Worker accepted finish. Another device deletes the clip or polls a
+      // terminal failure before the first device receives its processing reply.
+      if (outcome === 'deleted') {
+        respond({ status: 'deleted' });
+        await remove(id);
+      } else {
+        respond({ status: 'failed' });
+        await list();
+      }
+      return Response.json({ status: 'processing' });
+    });
+    await expect(finish(id)).resolves.toBe(false);
+    expect((await stored(id))?.status).toBe(outcome === 'deleted' ? undefined : 'FAILED');
   });
 
   it('preserves a remotely completed upload during expiry and purges abandoned uploads', async () => {

@@ -54,7 +54,7 @@ def probe(source: Path, deadline: float) -> Clip:
     if not 0 < source.stat().st_size <= MAX_BYTES:
         raise InvalidMedia
     fields = (
-        "format=duration:stream=codec_type,codec_name,width,height,duration,"
+        "format=duration,start_time:stream=codec_type,codec_name,width,height,duration,start_time,"
         "color_transfer,avg_frame_rate,sample_aspect_ratio:stream_side_data=rotation:"
         "stream_disposition=attached_pic"
     )
@@ -79,8 +79,13 @@ def probe(source: Path, deadline: float) -> Clip:
         if not 128 <= width < height <= 4096 or width * height > 4096 * 2160:
             raise InvalidMedia
         duration = float(metadata["format"]["duration"])
-        seconds = float(video.get("duration", duration))
-        if not (0 < seconds <= MAX_SECONDS and 0 < duration <= MAX_SECONDS):
+        # A phone can start recording audio before the first picture. Each
+        # rendition holds that first frame from zero to preserve lip sync.
+        start = float(metadata["format"].get("start_time", 0))
+        offset = float(video.get("start_time", start)) - start
+        span = float(video.get("duration", duration - offset))
+        seconds = span + offset
+        if not (0 < span <= MAX_SECONDS and 0 < seconds <= MAX_SECONDS and 0 < duration <= MAX_SECONDS):
             raise InvalidMedia
         fps = Fraction(video["avg_frame_rate"])
         if not 1 <= fps <= 120:
@@ -142,7 +147,8 @@ def filters(clip: Clip, variants: list[Variant]) -> str:
     stages = [f"[0:V:0]{normalise}sidedata=mode=delete,split={len(variants)}{labels}"]
     for variant in variants:
         stages.append(
-            f"[in{variant.width}]fps={variant.fps},scale={variant.width}:{variant.height},"
+            f"[in{variant.width}]fps={variant.fps}:start_time=0:eof_action=pass,"
+            f"scale={variant.width}:{variant.height},"
             f"setsar=1[{variant.name}]"
         )
     return ";".join(stages)
@@ -200,9 +206,11 @@ def encode(source: Path, directory: Path, deadline: float) -> list[Path]:
     master = "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-INDEPENDENT-SEGMENTS\n"
     for variant in variants:
         master += check_variant(directory, variant, clip.seconds, deadline)
+    # A one-frame clip has no frame after timestamp zero.
+    poster_time = min(1, int(clip.seconds * variants[-1].fps / 3) / variants[-1].fps)
     run([
         "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
-        "-f", "mpegts", "-i", f"{variants[-1].name}_000.ts", "-ss", str(min(1, clip.seconds / 3)),
+        "-f", "mpegts", "-i", f"{variants[-1].name}_000.ts", "-ss", str(poster_time),
         "-frames:v", "1", "-map_metadata", "-1", "-q:v", "3", "poster.jpg",
     ], directory, deadline)
     poster = directory / "poster.jpg"

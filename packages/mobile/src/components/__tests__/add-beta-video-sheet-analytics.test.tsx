@@ -3,21 +3,24 @@ vi.mock('../AccessibleBottomSheetTextInput', async () => {
   const { BottomSheetTextInput } = await import('@expo/ui/community/bottom-sheet');
   return { AccessibleBottomSheetTextInput: BottomSheetTextInput };
 });
-vi.mock('../../providers/dialog-provider', () => ({ useConfirm: () => async () => false }));
+vi.mock('../../providers/dialog-provider', () => ({ useConfirm: () => hosted.confirm }));
 vi.mock('../../lib/announce-queued', () => ({ announceQueued: vi.fn() }));
-import { act, render } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { act, fireEvent, render } from '@testing-library/react';
+import { createElement, type ReactNode, type ComponentProps } from 'react';
+import type PrivateBetaSection from '../hosted-beta/PrivateBetaSection';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
-const hosted = vi.hoisted(() => ({ enabled: false, section: vi.fn() }));
+const hosted = vi.hoisted(() => ({ enabled: false, section: vi.fn(), confirm: vi.fn(async () => false) }));
 vi.mock('../../providers/feature-flag-context', () => ({
   useFeatureFlag: (key: string) => (key === 'hosted-beta' && hosted.enabled ? true : undefined),
 }));
 vi.mock('../hosted-beta/PrivateBetaSection', () => ({
-  default: (props: unknown) => {
+  default: (props: ComponentProps<typeof PrivateBetaSection>) => {
     hosted.section(props);
-    return createElement('div', null, 'private beta');
+    return props.launcher
+      ? createElement('button', { onClick: props.launcher.onOpen, disabled: props.launcher.disabled }, 'private beta')
+      : createElement('button', { onClick: () => props.onUploadChange('paused') }, 'private clip list');
   },
 }));
 const highlight = vi.hoisted(() => ({ enabled: false, launcher: vi.fn() }));
@@ -76,8 +79,23 @@ vi.mock('expo-haptics', () => ({
 }));
 vi.mock('../ModalSheet', () => ({
   // Render both slots: the submit lives in the `header` top bar.
-  ModalSheet: ({ children, header }: { children?: ReactNode; header?: ReactNode }) =>
-    createElement('div', null, header, children),
+  ModalSheet: ({
+    children,
+    header,
+    scrollable,
+    enablePanDownToClose,
+  }: {
+    children?: ReactNode;
+    header?: ReactNode;
+    scrollable: boolean;
+    enablePanDownToClose: boolean;
+  }) =>
+    createElement(
+      'div',
+      { 'data-testid': 'sheet', 'data-scrollable': scrollable, 'data-pan': enablePanDownToClose },
+      header,
+      children,
+    ),
 }));
 vi.mock('../SheetTopBar', async () => (await import('../../test/sheet-top-bar-stub')).sheetTopBarModule);
 vi.mock('../sheet-scroll-into-view', () => ({ useSheetScrollIntoView: () => null }));
@@ -117,6 +135,7 @@ const CLIMB = {
 beforeEach(() => {
   hosted.enabled = false;
   hosted.section.mockClear();
+  hosted.confirm.mockClear();
   highlight.enabled = false;
   highlight.launcher.mockClear();
   analytics.track.mockClear();
@@ -167,6 +186,43 @@ describe('AddBetaVideoSheet attach analytics', () => {
         target: { boardName: 'kilter', climbUuid: 'climb-1', angle: 40, isMirror: false },
       }),
     );
+  });
+
+  it('uses one scroll owner per step and keeps a pasted link when returning from videos', async () => {
+    hosted.enabled = true;
+    const sheet = renderSheet();
+    const url = 'https://www.instagram.com/reel/ABC123/';
+    act(() => captured.onChangeText?.(url));
+    const modal = sheet.getByTestId('sheet');
+    expect(modal.getAttribute('data-scrollable')).toBe('true');
+    fireEvent.click(await sheet.findByText('private beta'));
+    expect(modal.getAttribute('data-scrollable')).toBe('false');
+    expect(sheet.queryByText('mobile.betaVideos.pasteSectionLabel')).toBeNull();
+    expect(sheet.getByText('private clip list')).toBeTruthy();
+    fireEvent.click(sheet.getByTestId('sheet-top-bar-leading'));
+    expect(hosted.confirm).not.toHaveBeenCalled();
+    expect(modal.getAttribute('data-scrollable')).toBe('true');
+    fireEvent.click(sheet.getByTestId('sheet-top-bar-trailing'));
+    expect(attach.mutate).toHaveBeenCalledWith(expect.objectContaining({ link: url }), expect.anything());
+  });
+
+  it('guards both a swipe and the back button while an upload is paused', async () => {
+    hosted.enabled = true;
+    const sheet = renderSheet();
+    fireEvent.click(await sheet.findByText('private beta'));
+    fireEvent.click(sheet.getByText('private clip list'));
+    expect(sheet.getByTestId('sheet').getAttribute('data-pan')).toBe('false');
+    const back = sheet.getByTestId('sheet-top-bar-leading');
+    await act(async () => {
+      fireEvent.click(back);
+    });
+    expect(hosted.confirm).toHaveBeenCalledOnce();
+    expect(sheet.getByText('private clip list')).toBeTruthy();
+    hosted.confirm.mockResolvedValueOnce(true);
+    await act(async () => {
+      fireEvent.click(back);
+    });
+    expect(sheet.getByText('mobile.betaVideos.pasteSectionLabel')).toBeTruthy();
   });
 
   it('keeps manual caption copy before the camera when stickers are unavailable', async () => {
