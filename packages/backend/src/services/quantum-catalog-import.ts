@@ -699,7 +699,6 @@ async function reconcileQuantumClimbs(
         ascensionistCount: sql`${boardClimbStats.boardseshAscensionistCount}`,
         qualityAverage: blendedQualityAverageSql({
           upstreamQualityAverage: sql`NULL::double precision`,
-          upstreamAscensionistCount: sql`NULL::bigint`,
           boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
           boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
         }),
@@ -723,7 +722,6 @@ async function reconcileQuantumClimbs(
   const resolvedUpstreamQuality = sql`excluded.upstream_quality_average`;
   const blendedQuality = blendedQualityAverageSql({
     upstreamQualityAverage: resolvedUpstreamQuality,
-    upstreamAscensionistCount: resolvedUpstreamAscensionistCount,
     boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
     boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
   });

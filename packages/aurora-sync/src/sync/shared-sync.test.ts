@@ -709,9 +709,6 @@ describe('board_climb_stats empty-row guard (issue #4068)', () => {
     incomingUpstreamCount: number | null;
     storedUpstreamCount: number | null;
     boardseshAscensionistCount: number;
-    upstreamQualityAverage: number | null;
-    boardseshQualitySum: number;
-    boardseshQualityCount: number;
   };
 
   function normalizeSql(fragment: SQL): string {
@@ -754,21 +751,19 @@ describe('board_climb_stats empty-row guard (issue #4068)', () => {
   function evaluateRecordedStatsPolicy(
     conflictSet: RecordedStatsConflictSet,
     input: RecordedStatsPolicyInput,
-  ): { upstreamCount: number; totalCount: number; blendedQualityAverage: number | null } {
+  ): { upstreamCount: number; totalCount: number } {
     const effectiveCountSql = normalizeSql(conflictSet.upstreamAscensionistCount);
     const totalCountSql = normalizeSql(conflictSet.ascensionistCount);
     const blendSql = normalizeSql(conflictSet.qualityAverage);
 
-    // The total and BOTH upstream-weight positions in the recorded blend must
-    // reuse the exact incoming-first COALESCE emitted for the count update.
-    // That ties these behavioral assertions to the query builder path that ran,
-    // rather than to a separately reconstructed helper expression.
+    // The count policy must affect the total without changing the star weights.
     expect(totalCountSql).toBe(
       `${effectiveCountSql} + coalesce("board_climb_stats"."boardsesh_ascensionist_count", 0)`,
     );
-    expect(blendSql.split(effectiveCountSql)).toHaveLength(3);
-    expect(blendSql).toContain('coalesce("board_climb_stats"."boardsesh_quality_sum", 0)');
-    expect(blendSql).toContain('coalesce("board_climb_stats"."boardsesh_quality_count", 0)');
+    expect(blendSql).not.toContain('ascensionist_count');
+    expect(blendSql).toContain('excluded.upstream_quality_average');
+    expect(blendSql).toContain('"board_climb_stats"."boardsesh_quality_sum"');
+    expect(blendSql).toContain('"board_climb_stats"."boardsesh_quality_count"');
 
     const upstreamCount = evaluateRenderedUpstreamCount(
       effectiveCountSql,
@@ -776,14 +771,7 @@ describe('board_climb_stats empty-row guard (issue #4068)', () => {
       input.storedUpstreamCount,
     );
     const totalCount = upstreamCount + input.boardseshAscensionistCount;
-    const upstreamWeight = input.upstreamQualityAverage == null ? 0 : upstreamCount;
-    const blendWeight = upstreamWeight + input.boardseshQualityCount;
-    const weightedQualitySum =
-      (input.upstreamQualityAverage == null ? 0 : input.upstreamQualityAverage * upstreamCount) +
-      input.boardseshQualitySum;
-    const blendedQualityAverage = blendWeight === 0 ? input.upstreamQualityAverage : weightedQualitySum / blendWeight;
-
-    return { upstreamCount, totalCount, blendedQualityAverage };
+    return { upstreamCount, totalCount };
   }
 
   beforeEach(() => {
@@ -870,44 +858,38 @@ describe('board_climb_stats empty-row guard (issue #4068)', () => {
     { label: 'unsafe integer', rawCount: Number.MAX_SAFE_INTEGER + 1 },
     { label: 'numeric string', rawCount: '7' },
     { label: 'boolean', rawCount: true },
-  ])(
-    "maps an EXISTING row's $label count to NULL so stored count and blend weight survive",
-    async ({ rawCount, omitCount }) => {
-      shimExistingClimbStatRows.push({ climbUuid: 'EMPTY-STAT', angle: 40 });
-      const incomingStat = statWithRawCount(rawCount, { quality_average: 2 });
-      if (omitCount) {
-        delete incomingStat.ascensionist_count;
-      }
-      mockSharedSync.mockResolvedValueOnce(complete({ climb_stats: [incomingStat] }));
+  ])("maps an EXISTING row's $label count to NULL so the stored count survives", async ({ rawCount, omitCount }) => {
+    shimExistingClimbStatRows.push({ climbUuid: 'EMPTY-STAT', angle: 40 });
+    const incomingStat = statWithRawCount(rawCount, { quality_average: 2 });
+    if (omitCount) {
+      delete incomingStat.ascensionist_count;
+    }
+    mockSharedSync.mockResolvedValueOnce(complete({ climb_stats: [incomingStat] }));
 
-      await syncSharedData(fakePostgresClient(), 'decoy', 'token');
+    await syncSharedData(fakePostgresClient(), 'decoy', 'token');
 
-      expect(writtenStatsRows()).toEqual([
-        expect.objectContaining({
-          upstreamAscensionistCount: null,
-          ascensionistCount: null,
-          upstreamQualityAverage: 3,
-        }),
-      ]);
-      expect(
-        evaluateRecordedStatsPolicy(recordedStatsConflictSet(), {
-          incomingUpstreamCount: null,
-          storedUpstreamCount: 8,
-          boardseshAscensionistCount: 2,
-          upstreamQualityAverage: 3,
-          boardseshQualitySum: 10,
-          boardseshQualityCount: 2,
-        }),
-      ).toEqual({ upstreamCount: 8, totalCount: 10, blendedQualityAverage: 3.4 });
-    },
-  );
+    expect(writtenStatsRows()).toEqual([
+      expect.objectContaining({
+        upstreamAscensionistCount: null,
+        ascensionistCount: null,
+        upstreamQualityAverage: 3,
+      }),
+    ]);
+    expect(
+      evaluateRecordedStatsPolicy(recordedStatsConflictSet(), {
+        incomingUpstreamCount: null,
+        storedUpstreamCount: 8,
+        boardseshAscensionistCount: 2,
+      }),
+    ).toEqual({ upstreamCount: 8, totalCount: 10 });
+  });
 
   it.each([
-    ['explicit zero', 0, 0, 2, 5],
-    ['positive safe integer', 4, 4, 6, 22 / 6],
+    ['explicit zero', 0, 0, 2],
+    ['positive safe integer', 4, 4, 6],
   ] as const)(
-    'keeps %s authoritative for an EXISTING row and its blend weight',
-    async (_label, incomingCount, expectedUpstreamCount, expectedTotalCount, expectedBlend) => {
+    'keeps %s authoritative for an EXISTING row without weighting its stars',
+    async (_label, incomingCount, expectedUpstreamCount, expectedTotalCount) => {
       shimExistingClimbStatRows.push({ climbUuid: 'EMPTY-STAT', angle: 40 });
       mockSharedSync.mockResolvedValueOnce(
         complete({ climb_stats: [stat({ ascensionist_count: incomingCount, quality_average: 2 })] }),
@@ -927,14 +909,10 @@ describe('board_climb_stats empty-row guard (issue #4068)', () => {
           incomingUpstreamCount: incomingCount,
           storedUpstreamCount: 8,
           boardseshAscensionistCount: 2,
-          upstreamQualityAverage: 3,
-          boardseshQualitySum: 10,
-          boardseshQualityCount: 2,
         }),
       ).toEqual({
         upstreamCount: expectedUpstreamCount,
         totalCount: expectedTotalCount,
-        blendedQualityAverage: expectedBlend,
       });
     },
   );

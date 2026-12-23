@@ -73,6 +73,8 @@ async function main() {
     if (!schema?.ready) {
       throw new RolloutError('Verify all four opinion indexes before dispatching the rollout.');
     }
+    await client`SELECT boardsesh_quality_sum, boardsesh_quality_count, boardsesh_difficulty_sum,
+      boardsesh_difficulty_count FROM public.board_climb_stats LIMIT 0`;
     await client`SELECT opinion_managed FROM public.boardsesh_ticks LIMIT 0`;
     await client`SELECT rating_updated_at, difficulty_updated_at, rating_origin, difficulty_origin,
       difficulty, difficulty_status, difficulty_board_id, rating_kilter_id, difficulty_kilter_id,

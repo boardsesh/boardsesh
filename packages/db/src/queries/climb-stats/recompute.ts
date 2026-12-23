@@ -7,7 +7,7 @@ import { setSerialPlan } from '../util/serial-plan';
 import { blendedQualityAverageSql } from './quality-blend';
 import { deriveGradeFromTicksSql, ownedGradeIsOursSql } from './real-catalog-data';
 import { climbOpinionReadsEnabled } from '../climb-opinion-rollout';
-import { opinionAggregates, opinionSeed } from './opinion-aggregates';
+import { opinionAggregates, opinionSeed, opinionTotals } from './opinion-aggregates';
 import { climberVoteGradeArms } from './climber-vote-grade';
 
 // Any drizzle-orm PgDatabase (postgres-js client, the script client, the
@@ -17,8 +17,8 @@ import { climberVoteGradeArms } from './climber-vote-grade';
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 
 /**
- * Recompute board_climb_stats from boardsesh_ticks — the single source of the
- * ascensionist / FA / difficulty logic shared by the backend saveTick path
+ * Recompute board_climb_stats from boardsesh_ticks and board_climb_ratings.
+ * The ascensionist / FA / difficulty logic is shared by the backend saveTick path
  * (single key, debounced) and the sync daemons + backfill (bulk, set-based).
  *
  * The counting rule (the whole point of the ascent double-count fix):
@@ -67,9 +67,9 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  * else a setter seed no vote has replaced yet. It is the first branch of each
  * CASE, so nothing below applies to those boards.
  *
- * On every other board: derived from
- * flash/send ticks when ownedGradeIsOursSql (the climb is Boardsesh-owned and not
- * on a spray wall) OR
+ * On every other board: derived from current native grades (legacy: flash/send
+ * ticks) when ownedGradeIsOursSql (the climb is Boardsesh-owned and not on
+ * a spray wall) OR
  * deriveGradeFromTicksSql (real-catalog-data.ts) says the grade is ours to write:
  * not MoonBoard, and the row either has no grade or carries tick_graded_at. The marker is stamped
  * now() AT TIME ZONE 'UTC' (zoneless column beside ISO-string upstream stamps)
@@ -92,10 +92,9 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  * from the catalogue (#5534). The seed regression test protects that case.
  * Existing stats must still update after the last qualifying tick goes away.
  *
- * With opinion reads on, an eligible current vote can seed stats for a real
- * climb even before a send. Votes do not create first ascents or senders.
- * Owned climbs count all voters. The catalogue blend counts native votes only
- * to avoid duplicating upstream opinions. The rollback path uses send history.
+ * With opinion reads on, a native vote can seed stats even before a send.
+ * We store star and grade totals independently, including on owned climbs.
+ * Votes do not create first ascents or senders. Rollback uses send history.
  *
  * Seeded rows carry quality_normalized = TRUE. Every value the row can ever
  * hold is on the canonical 1-5 scale: the Boardsesh blend is built from native
@@ -140,7 +139,6 @@ export async function recomputeClimbStats(
   const currentOpinions = climbOpinionReadsEnabled();
   const singleKeyBlend = blendedQualityAverageSql({
     upstreamQualityAverage: sql`s.upstream_quality_average`,
-    upstreamAscensionistCount: sql`s.upstream_ascensionist_count`,
     boardseshQualitySum: sql`bq.bs_quality_sum`,
     boardseshQualityCount: sql`bq.bs_quality_count`,
   });
@@ -153,7 +151,7 @@ export async function recomputeClimbStats(
     angle: sql`${angle}::integer`,
   };
   // Empty on every other board, so their recompute never names the vote's tables.
-  const singleKeyVote = climberVoteGradeArms([boardType], singleKeyVoteKey, 's');
+  const singleKeyVote = climberVoteGradeArms([boardType], singleKeyVoteKey, 's', currentOpinions);
 
   await db.transaction(async (tx) => {
     // The aggregate UPDATE below hash-joins boardsesh_ticks against
@@ -196,7 +194,7 @@ export async function recomputeClimbStats(
               AND seed_tick.angle = ${angle}
               AND seed_tick.status IN ('flash','send')
               AND seed_tick.kilter_detached_at IS NULL
-         ) ${opinionSeed(singleKeyVoteKey)})
+         ) ${opinionSeed(singleKeyVoteKey, currentOpinions)})
       ON CONFLICT (board_type, climb_uuid, angle) DO NOTHING;
     `);
 
@@ -313,14 +311,7 @@ export async function recomputeClimbStats(
            SET boardsesh_ascensionist_count = COALESCE(agg.distinct_senders, 0),
                ascensionist_count           = COALESCE(s.upstream_ascensionist_count, 0)
                                             + COALESCE(agg.distinct_senders, 0),
-               -- Boardsesh side of the quality blend (both NULL when no votes).
-               -- Owned climbs expose a voter count for zero-send ratings.
-               boardsesh_quality_sum        = CASE
-                 WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE) THEN NULL
-                 ELSE bq.bs_quality_sum END,
-               boardsesh_quality_count      = CASE
-                 WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE) THEN ${currentOpinions ? sql`NULLIF(bq.all_voters, 0)` : sql`NULL`}
-                 ELSE NULLIF(bq.bs_quality_count, 0) END,
+               ${opinionTotals(currentOpinions, sql`COALESCE((SELECT boardsesh_owned FROM owner), FALSE)`)},
                fa_username = CASE
                  WHEN COALESCE((SELECT boardsesh_owned FROM owner), FALSE)
                    THEN agg.first_user
@@ -433,7 +424,6 @@ export async function recomputeClimbStatsBulk(
   // current stored values (this UPDATE never changes them).
   const bulkBlend = blendedQualityAverageSql({
     upstreamQualityAverage: sql`s.upstream_quality_average`,
-    upstreamAscensionistCount: sql`s.upstream_ascensionist_count`,
     boardseshQualitySum: sql`bq.bs_quality_sum`,
     boardseshQualityCount: sql`bq.bs_quality_count`,
   });
@@ -589,10 +579,7 @@ export async function recomputeClimbStatsBulk(
          SET boardsesh_ascensionist_count = COALESCE(c.distinct_senders, 0),
              ascensionist_count           = COALESCE(s.upstream_ascensionist_count, 0)
                                           + COALESCE(c.distinct_senders, 0),
-             -- Boardsesh side of the quality blend (both NULL when no votes).
-             -- Owned climbs expose their voter count without upstream blending.
-             boardsesh_quality_sum        = CASE WHEN owned.boardsesh_owned THEN NULL ELSE bq.bs_quality_sum END,
-             boardsesh_quality_count      = CASE WHEN owned.boardsesh_owned THEN ${currentOpinions ? sql`NULLIF(bq.all_voters, 0)` : sql`NULL`} ELSE NULLIF(bq.bs_quality_count, 0) END,
+             ${opinionTotals(currentOpinions, sql`owned.boardsesh_owned`)},
              -- Owned climbs re-derive FA from the earliest tick; non-owned
              -- climbs preserve the manufacturer's stored FA verbatim (never
              -- derived or filled from ticks — see the module doc).

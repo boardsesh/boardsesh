@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { upsertClimbOpinion } from '@boardsesh/db/queries';
 import { boardseshTicks } from '@boardsesh/db/schema';
 import { saveTickOpinion } from '../graphql/resolvers/ticks/climb-opinion-writes';
 import { effectiveQualityAtLeastCondition } from '../graphql/resolvers/shared/sql-expressions';
@@ -344,21 +345,16 @@ describe('one current opinion per climber, climb and angle', () => {
   });
 
   it('requires a grade on a first spray send or angle move only while ungraded', async () => {
+    const spray = { ...route, boardType: 'spray', userId };
     const [attempt] = await db
       .insert(boardseshTicks)
-      .values({
-        ...route,
-        boardType: 'spray',
-        userId,
-        uuid: randomUUID(),
-        status: 'attempt',
-        attemptCount: 1,
-        climbedAt: first,
-      })
+      .values({ ...spray, uuid: randomUUID(), status: 'attempt', attemptCount: 1, climbedAt: first })
       .returning();
     const send = { ...attempt, status: 'send' as const };
     const error = { extensions: { code: 'BAD_USER_INPUT', reason: 'SPRAY_CLIMB_GRADE_REQUIRED' } };
     await expect(db.transaction((tx) => saveTickOpinion(tx, send, {}, attempt))).rejects.toMatchObject(error);
+    // An imported personal grade cannot satisfy the public first-send rule.
+    await upsertClimbOpinion(db, { ...spray, origin: 'json_import', difficulty: 19, decidedAt: new Date(first) });
     await expect(
       db.transaction((tx) => saveTickOpinion(tx, send, { difficulty: 20, difficultyEdited: false })),
     ).rejects.toMatchObject(error);

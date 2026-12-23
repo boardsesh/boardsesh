@@ -314,11 +314,7 @@ async function importMoonBoardProblems() {
 
       // Batch insert stats (upsert to refresh on re-run)
       console.info(`   Inserting ${statsRecords.length} stats...`);
-      // The NEW upstream count this upsert resolves to: monotonic GREATEST of the
-      // stored and incoming snapshot. Defined ONCE and reused for the count SET,
-      // the total, AND the blend weight — a SET expression reads the OLD value of a
-      // bare column, so the blend must weight by this NEW resolved count. Single
-      // source keeps the three in lockstep if the count policy ever changes.
+      // Reuse the new count in the total because SET sees the previous row.
       const resolvedUpstreamAscensionistCount = sql`greatest(coalesce(excluded.upstream_ascensionist_count, 0), coalesce(${boardClimbStats.upstreamAscensionistCount}, 0))`;
       // COALESCE like the catalog importer (import-moonboard-catalog.ts): a
       // problem whose source userRating is NULL on a re-run must preserve the
@@ -328,7 +324,6 @@ async function importMoonBoardProblems() {
       const resolvedUpstreamQualityAverage = sql`coalesce(excluded.upstream_quality_average, ${boardClimbStats.upstreamQualityAverage})`;
       const blendedQuality = blendedQualityAverageSql({
         upstreamQualityAverage: resolvedUpstreamQualityAverage,
-        upstreamAscensionistCount: resolvedUpstreamAscensionistCount,
         boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
         boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
       });

@@ -212,8 +212,7 @@ describeIntegration('kilter-sync skips no-op writes (real Postgres)', () => {
         await upsertKilterStats(tx, secondPassRows, { policy: 'raise-only', syncedAt: '2026-09-26T05:00:00Z' }),
       ).toBe(1);
       const blendedA = await statsState(tx, climbA);
-      // (4.5 * 13 + 1) / (13 + 1)
-      expect(blendedA.quality_average).toBeCloseTo((4.5 * 13 + 1) / 14, 10);
+      expect(blendedA.quality_average).toBeCloseTo(2.05, 10);
       expect(blendedA.sync_seq).not.toBe(beforeBlendA.sync_seq);
 
       // The catalog never lowers a count; the repair does.
@@ -224,6 +223,7 @@ describeIntegration('kilter-sync skips no-op writes (real Postgres)', () => {
       );
       const repairedA = await statsState(tx, climbA);
       expect(repairedA.upstream_ascensionist_count).toBe('9');
+      expect(repairedA.quality_average).toBe(blendedA.quality_average);
       expect(repairedA.ascensionist_count).toBe('9');
       expect(await upsertKilterStats(tx, lowered, { policy: 'authoritative', syncedAt: '2026-09-26T07:00:00Z' })).toBe(
         0,

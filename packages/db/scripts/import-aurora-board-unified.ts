@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT, PgTable } from 'drizzle-orm/pg-core';
 import {
   boardAttempts,
@@ -29,8 +29,7 @@ import {
   boardUsers,
   boardWalls,
 } from '../src/schema/boards/unified.js';
-import { boardseshTicks } from '../src/schema/app/ascents.js';
-import { recomputeClimbStatsBulk } from '../src/queries/climb-stats/recompute.js';
+import { restoreCatalogOpinions } from '../src/queries/climb-stats/opinion-restore-catalog.js';
 import { clearAuroraBoardData, countBoardseshOwnedRows } from '../src/queries/boards/clear-aurora-board.js';
 import { normalizeQualityTo5 } from '@boardsesh/shared-schema';
 import { sanitizeFirstAscent } from '@boardsesh/sync-runtime';
@@ -729,35 +728,10 @@ async function main() {
         WHERE c.uuid = sub.uuid AND c.board_type = ${boardName}
       `);
 
-      // Restore the Boardsesh tick-derived stats terms (issue #3540):
-      // clearAuroraBoardData replaced every UPSTREAM board_climb_stats row and the
-      // climb_stats reinsert above restores only the upstream side, so without this
-      // pass a re-run zeroes boardsesh_ascensionist_count AND the quality blend's
-      // boardsesh_quality_sum/count (leaving quality_average a stale pure-upstream
-      // value). Re-derive them from boardsesh_ticks for every key with >=1
-      // attached flash/send tick on this board — recomputeClimbStatsBulk rebuilds the
-      // Boardsesh count, the materialized ascensionist total, the Boardsesh quality
-      // terms and the blended quality_average in one set-based pass, updating both
-      // the reinserted upstream rows and the preserved owned-climb rows in place;
-      // its defensive seed re-creates stats rows for tick keys the reinsert didn't
-      // cover. Same transaction, so a crash can't leave the board with upstream-only
-      // stats. DIRECT_AURORA_BOARDS are small (decoy & friends), so the key set is
-      // at most a few thousand. Owned climbs are no longer dropped, so their ticks
-      // stay live; only upstream climbs genuinely removed from the new dump orphan
-      // their ticks — an upstream-catalog fact, not Boardsesh data loss.
-      console.info(`  Recomputing Boardsesh tick-derived stats for ${boardName}...`);
-      const tickKeys = await tx
-        .selectDistinct({
-          boardType: boardseshTicks.boardType,
-          climbUuid: boardseshTicks.climbUuid,
-          angle: boardseshTicks.angle,
-        })
-        .from(boardseshTicks)
-        .where(and(eq(boardseshTicks.boardType, boardName), inArray(boardseshTicks.status, ['flash', 'send'])));
-      if (tickKeys.length > 0) {
-        await recomputeClimbStatsBulk(tx, tickKeys);
-        console.info(`  Recomputed ${tickKeys.length} tick key(s) for ${boardName}`);
-      }
+      // A direct board reimport replaces the upstream stats. Restore local
+      // contributions in this transaction so a failure rolls back both.
+      const restored = await restoreCatalogOpinions(tx, boardName);
+      console.info(`  Recomputed ${restored} stats key(s) for ${boardName}`);
 
       if (dryRun) {
         console.info(`Dry run: rolling back the ${boardName} import — no changes committed.`);

@@ -51,9 +51,7 @@ type SetEntry = ConflictSetEntry;
  * the list: it moves only when something else does, or when it is stale.
  */
 export function kilterStatsConflictSet(policy: KilterUpstreamCountPolicy): SetEntry[] {
-  // The NEW upstream count, reused for the count, the total AND the blend weight:
-  // a Postgres SET reads the OLD value of a bare column, so the blend must weight
-  // by this expression, not the column.
+  // Use the same resolved count for the upstream column and the total.
   const resolvedUpstreamCount =
     policy === 'raise-only'
       ? sql`GREATEST(COALESCE(${boardClimbStats.upstreamAscensionistCount}, 0), COALESCE(excluded.upstream_ascensionist_count, 0))`
@@ -78,7 +76,6 @@ export function kilterStatsConflictSet(policy: KilterUpstreamCountPolicy): SetEn
       column: boardClimbStats.qualityAverage,
       value: blendedQualityAverageSql({
         upstreamQualityAverage,
-        upstreamAscensionistCount: resolvedUpstreamCount,
         boardseshQualitySum: sql`${boardClimbStats.boardseshQualitySum}`,
         boardseshQualityCount: sql`${boardClimbStats.boardseshQualityCount}`,
       }),
