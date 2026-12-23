@@ -9,6 +9,7 @@ import {
   formatCachedAt,
   type ClusterMarker,
   type DecodedGymSnapshot,
+  type FinderBoard,
   type FinderGym,
 } from '@boardsesh/gym-finder';
 // The stand-ins first: they mock the hook's I/O before it loads.
@@ -205,6 +206,47 @@ describe('useGymMapScreen cluster taps (Codex on #8991)', () => {
     }
     return { result, setCamera, ensureVisible, cluster };
   }
+
+  // Two gyms at one spot with different boards, and one far away, seen from over Europe.
+  const board = (boardType: string): FinderBoard => ({
+    boardType,
+    src: null,
+    confirmed: false,
+    layoutId: null,
+    sizeId: null,
+    angleState: null,
+    fixedAngle: null,
+  });
+  const kilterUpstairs: FinderGym = { ...finderGym('upstairs', 51.51, -0.1), boards: [board('kilter')] };
+  const tensionDownstairs: FinderGym = {
+    ...finderGym('downstairs', 51.51, -0.1),
+    boards: [board('tension')],
+    boardTypes: ['tension'],
+  };
+  const europe = { center: { lat: 48, lng: 2 }, zoom: 4, bounds: { north: 62, south: 32, east: 25, west: -20 } };
+
+  function openSameSpot() {
+    const opened = open([kilterUpstairs, tensionDownstairs, finderGym('madrid', 40.42, -3.7)], europe);
+    act(() => opened.result.current.onPinPress(opened.cluster.id));
+    expect(opened.result.current.sameSpotCount).toBe(2);
+    return opened.result;
+  }
+
+  it('lists only the same-spot gyms a board chip lets through', () => {
+    const result = openSameSpot();
+    act(() => result.current.filterActions.toggleBoardType('kilter'));
+    expect(result.current.sameSpotCount).toBe(1);
+    expect(result.current.rows.map((row) => row.key)).toEqual(['upstairs']);
+  });
+
+  it('closes a same-spot list once the filters leave none of its gyms, and keeps it closed', () => {
+    const result = openSameSpot();
+    act(() => result.current.filterActions.toggleBoardType('moonboard'));
+    expect(result.current.sameSpotCount).toBeNull();
+    expect(result.current.rows.map((row) => row.key)).not.toContain('upstairs');
+    act(() => result.current.filterActions.reset());
+    expect(result.current.sameSpotCount).toBeNull();
+  });
 
   it('offsets a cluster fly for the panel once', () => {
     const { result, setCamera, cluster } = open([finderGym('a', 51.5, -0.12), finderGym('b', 51.5, -0.119)]);

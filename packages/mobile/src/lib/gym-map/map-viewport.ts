@@ -2,13 +2,14 @@ import {
   absorbNearbyPins,
   centerForVisibleRegion,
   clusterPins,
+  gymMatchesFilter,
   gymsInBounds,
-  isHiddenHomeWall,
   MAX_MAP_MARKERS,
   projectToWorld,
   sortByDistance,
   unprojectFromWorld,
   type FinderGym,
+  type GymFinderFilter,
   type LatLng,
   type MapBounds,
   type MapMarker,
@@ -89,16 +90,20 @@ export function viewportForCamera(center: LatLng, zoom: number, size: ViewportSi
   };
 }
 
+const NO_FILTER: GymFinderFilter = {};
+
 /**
- * The gyms the list shows for this view: inside it, home walls others listed
- * left out, closest first from `origin` (your location, else the view's centre).
+ * The gyms the list shows for this view: inside it and matching the filter
+ * (home walls others listed stay out unless "Show home walls" is on), closest
+ * first from `origin` (your location, else the view's centre).
  */
 export function gymsForList(
   gyms: readonly FinderGym[],
   viewport: MapViewport,
   origin: LatLng | null,
+  filter: GymFinderFilter = NO_FILTER,
 ): WithDistance<FinderGym>[] {
-  const inView = gymsInBounds(gyms, viewport.bounds).filter((gym) => !isHiddenHomeWall(gym));
+  const inView = gymsInBounds(gyms, viewport.bounds).filter((gym) => gymMatchesFilter(gym, filter));
   return sortByDistance(inView, origin ?? viewport.center);
 }
 
@@ -113,9 +118,14 @@ const slugOf = (gym: FinderGym) => gym.slug;
 export function mapMarkers(
   gyms: readonly FinderGym[],
   viewport: MapViewport,
-  { selectedSlug, coarsened }: { selectedSlug: string | null; coarsened: boolean },
+  {
+    selectedSlug,
+    coarsened,
+    filter = NO_FILTER,
+  }: { selectedSlug: string | null; coarsened: boolean; filter?: GymFinderFilter },
 ): MapMarker<FinderGym>[] {
-  const pins = gyms.filter((gym) => !isHiddenHomeWall(gym) || gym.slug === selectedSlug);
+  // The selected gym keeps its pin whatever the filter says: you picked it.
+  const pins = gyms.filter((gym) => gymMatchesFilter(gym, filter) || gym.slug === selectedSlug);
   const keepKeys = selectedSlug ? [selectedSlug] : [];
   const markers = clusterPins({
     pins,

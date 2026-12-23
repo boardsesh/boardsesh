@@ -5,16 +5,18 @@ import {
   buildGymNameIndex,
   deriveGymCardModel,
   deriveGymRowModel,
+  gymsInBounds,
   GYM_FINDER_COPY,
   copy as copyRef,
   MAX_LISTED_IN_VIEW,
   rankSearchSuggestions,
   resolveFinderState,
   type FinderGym,
+  type GymFinderFilter,
   type GymModelContext,
   type LatLng,
 } from '@boardsesh/gym-finder';
-import type { PlaceSuggestion } from '@boardsesh/shared-schema';
+import type { BoardName, PlaceSuggestion } from '@boardsesh/shared-schema';
 import type { StoryModule } from '../../dev/stories/types';
 import {
   STORY_EUSTON_BOARDS,
@@ -29,6 +31,10 @@ import { nativeMapPins } from '../../lib/gym-map/map-pins';
 import { cameraCenterFor, gymsForList, mapMarkers, viewportForCamera } from '../../lib/gym-map/map-viewport';
 import { useGymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 import type { GymSearchRecent } from '../../lib/gym-map/gym-search-recents';
+import { GYM_FINDER_DEFAULT_PINNED_CHIPS } from '../../lib/gym-map/gym-finder-pinned-chips';
+import { GymFinderChipRow } from './GymFinderChipRow';
+import { GymFinderFiltersSheet } from './GymFinderFiltersSheet';
+import type { GymFinderFilterActions } from './use-gym-finder-filter';
 import { GymMapCanvas } from './GymMapCanvas';
 import { GymMapSameSpotHeader } from './GymMapSameSpotHeader';
 import { GymMapSearch } from './GymMapSearch';
@@ -56,6 +62,16 @@ const NO_ACTIONS: GymMapActions = {
   retrySearch: undefined,
 };
 const EUSTON_USABLE = new Set(STORY_EUSTON_BOARDS.map((board) => board.uuid));
+const NO_FILTER_ACTIONS: GymFinderFilterActions = {
+  toggleBoardType: noop,
+  toggleLayout: noop,
+  toggleSize: noop,
+  toggleAngle: noop,
+  setIncludeUnconfirmed: noop,
+  setMultiBoardType: noop,
+  setShowHomeWalls: noop,
+  reset: noop,
+};
 const STORY_INDEX = buildGymNameIndex(STORY_GYMS);
 // What the town search really answers for "Euston": the town in New South
 // Wales (the first Enter example in the gym finder spec), which the nearby
@@ -86,10 +102,23 @@ type GymMapStoryProps = {
   /** A tapped cluster's gyms that share one spot: the panel lists only them. */
   sameSpot?: readonly FinderGym[];
   search?: StorySearch;
+  filter?: GymFinderFilter;
+  pinned?: readonly BoardName[];
+  filtersOpen?: boolean;
 };
 
 /** The live screen's frame and panel over fixture gyms, at one height. */
-function GymMapStory({ detent, target, zoom, selected, sameSpot, search = { text: '' } }: GymMapStoryProps) {
+function GymMapStory({
+  detent,
+  target,
+  zoom,
+  selected,
+  sameSpot,
+  search = { text: '' },
+  filter = {},
+  pinned = GYM_FINDER_DEFAULT_PINNED_CHIPS,
+  filtersOpen = false,
+}: GymMapStoryProps) {
   const copy = useGymFinderCopy();
   const { colorScheme } = useTheme();
   const window = useWindowDimensions();
@@ -110,7 +139,7 @@ function GymMapStory({ detent, target, zoom, selected, sameSpot, search = { text
     () => ({ origin: STORY_LONDON, units: deviceDistanceUnits(), locale: copy.locale, backendOrigin: null }),
     [copy.locale],
   );
-  const listed = gymsForList(STORY_GYMS, viewport, STORY_LONDON);
+  const listed = gymsForList(STORY_GYMS, viewport, STORY_LONDON, filter);
   const query = search.picked ? '' : search.text.trim();
   const suggestions = query
     ? rankSearchSuggestions(query, STORY_INDEX, search.places ?? [], STORY_LONDON, { maxGyms: 3, maxPlaces: 3 })
@@ -131,7 +160,7 @@ function GymMapStory({ detent, target, zoom, selected, sameSpot, search = { text
   const areaGyms = listsArea ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => gym) : [];
   const rows = (sameSpot ?? areaGyms).map((gym) => deriveGymRowModel(gym, context));
   const pins = nativeMapPins(
-    mapMarkers(STORY_GYMS, viewport, { selectedSlug: selected?.slug ?? null, coarsened: false }),
+    mapMarkers(STORY_GYMS, viewport, { selectedSlug: selected?.slug ?? null, coarsened: false, filter }),
     {
       scheme: colorScheme === 'light' ? 'lightMap' : 'darkMap',
       selectedSlug: selected?.slug ?? null,
@@ -186,6 +215,9 @@ function GymMapStory({ detent, target, zoom, selected, sameSpot, search = { text
           onFocusChange={noop}
         />
       }
+      chips={
+        <GymFinderChipRow filter={filter} pinned={pinned} copy={copy} onOpenFilters={noop} onToggleBoardType={noop} />
+      }
       status={
         sameSpot ? (
           <GymMapSameSpotHeader count={sameSpot.length} copy={copy} onClose={noop} />
@@ -215,7 +247,18 @@ function GymMapStory({ detent, target, zoom, selected, sameSpot, search = { text
           />
         ) : null
       }
-    />
+    >
+      <GymFinderFiltersSheet
+        visible={filtersOpen}
+        onClose={noop}
+        filter={filter}
+        actions={NO_FILTER_ACTIONS}
+        gymsInView={gymsInBounds(STORY_GYMS, viewport.bounds)}
+        pinned={pinned}
+        onTogglePin={noop}
+        copy={copy}
+      />
+    </GymMapView>
   );
 }
 
@@ -295,6 +338,26 @@ const stories: StoryModule = {
       name: 'Empty field focused: near me, recents, your gyms',
       layout: 'fullscreen',
       render: () => <GymMapStory detent="high" target={STORY_LONDON} zoom={11} search={{ text: '', listOpen: true }} />,
+    },
+    filters: {
+      name: 'Filters with Kilter picked',
+      layout: 'fullscreen',
+      render: () => (
+        <GymMapStory detent="medium" target={STORY_LONDON} zoom={11} filter={{ boardTypes: ['kilter'] }} filtersOpen />
+      ),
+    },
+    'pinned-chips': {
+      name: 'Chips with a long-tail type pinned and two filters on',
+      layout: 'fullscreen',
+      render: () => (
+        <GymMapStory
+          detent="medium"
+          target={STORY_LONDON}
+          zoom={11}
+          pinned={['kilter', 'tension', 'moonboard', 'decoy']}
+          filter={{ boardTypes: ['kilter'], multiBoardTypeOnly: true }}
+        />
+      ),
     },
   },
 };

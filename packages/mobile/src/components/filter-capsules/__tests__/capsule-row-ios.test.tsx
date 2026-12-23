@@ -471,4 +471,30 @@ describe('CapsuleRow.ios', () => {
     fireEvent.click(container.querySelector('[data-label="Unlock"]') as Element);
     expect(onLock).toHaveBeenCalledTimes(1);
   });
+
+  it('checks every value of a menu with several in force (Codex on #8995)', () => {
+    render(
+      createElement(CapsuleRow, {
+        capsules: [
+          {
+            kind: 'menu',
+            key: 'more',
+            label: 'More',
+            active: true,
+            optionStyle: 'commands',
+            options: [
+              { value: 'a', label: 'Decoy' },
+              { value: 'b', label: 'Soill' },
+              { value: 'c', label: 'Aurora' },
+            ],
+            selected: undefined,
+            selectedValues: ['a', 'b'],
+            onSelect: vi.fn(),
+          },
+        ],
+      }),
+    );
+    const checks = ['Decoy', 'Soill', 'Aurora'].map((label) => lastViewWithLabel('Button', label).systemImage);
+    expect(checks).toEqual(['checkmark', 'checkmark', undefined]);
+  });
 });

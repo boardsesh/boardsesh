@@ -49,7 +49,7 @@ import { useGlassCapability } from '../../hooks/use-glass-capability';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { capsuleModifiers, type CapsuleStyleContext } from './capsule-style.ios';
-import { capsuleBadgeLabel, isCapsuleActive } from './CapsuleRow.logic';
+import { capsuleBadgeLabel, isCapsuleActive, isMenuOptionChecked } from './CapsuleRow.logic';
 import type {
   Capsule,
   CapsuleIcon,
@@ -136,7 +136,7 @@ function MenuControl({ capsule, look }: { capsule: MenuCapsule; look: CapsuleSty
           <Button
             key={option.value}
             label={option.label}
-            systemImage={option.value === selected ? 'checkmark' : undefined}
+            systemImage={isMenuOptionChecked(capsule, option.value) ? 'checkmark' : undefined}
             onPress={() => onSelect(option.value)}
           />
         ))

@@ -27,7 +27,7 @@ import {
   type CapsuleChipColors,
 } from './CapsuleChips.android';
 import { CAPSULE_ICON_SOURCE } from './capsule-icons.android';
-import { isCapsuleActive } from './CapsuleRow.logic';
+import { isCapsuleActive, isMenuOptionChecked } from './CapsuleRow.logic';
 import type { Capsule, CapsuleIcon, CapsuleRowProps, MenuCapsule } from './CapsuleRow.types';
 
 function iconSourceFor(icon: CapsuleIcon | undefined) {
@@ -45,7 +45,7 @@ function MenuCapsuleChip({
   borders: CapsuleChipBorders;
   errorColor: string;
 }) {
-  const { options, selected, onSelect, actions } = capsule;
+  const { options, onSelect, actions } = capsule;
   return (
     <MenuChip
       label={capsule.label}
@@ -59,7 +59,7 @@ function MenuCapsuleChip({
             <MenuItem
               key={option.value}
               label={option.label}
-              checked={option.value === selected}
+              checked={isMenuOptionChecked(capsule, option.value)}
               onClick={() => {
                 onSelect(option.value);
                 close();

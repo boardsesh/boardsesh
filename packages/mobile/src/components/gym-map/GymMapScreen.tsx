@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
@@ -12,9 +12,12 @@ import { openAppSettings } from '../../lib/open-app-settings';
 import { wizardWhereHref } from '../../lib/boards/add-board-wizard';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
 import { nativeMapPins } from '../../lib/gym-map/map-pins';
+import { useGymFinderPinnedChips } from '../../lib/gym-map/gym-finder-pinned-chips';
 import { useGymSearchRecents } from '../../lib/gym-map/gym-search-recents';
 import { ClaimGymSheet } from '../gym-directory/ClaimGymSheet';
 import { panelBoxHeight, useKeyboardOverlap } from '../gym-directory/panel-keyboard';
+import { GymFinderChipRow } from './GymFinderChipRow';
+import { GymFinderFiltersSheet } from './GymFinderFiltersSheet';
 import { gymMapSuggestionsBottom } from './gym-map-panel-steps';
 import { GymMapCanvas } from './GymMapCanvas';
 import { GymMapSameSpotHeader } from './GymMapSameSpotHeader';
@@ -49,7 +52,7 @@ export function GymMapScreen() {
   );
 
   const { request } = location;
-  const { retry, goToNearest, search } = model;
+  const { retry, goToNearest, filterActions, search } = model;
   const handlers = useMemo<GymMapActions>(
     () => ({
       retry,
@@ -61,12 +64,12 @@ export function GymMapScreen() {
         track(event.name, event.properties);
         router.push(wizardWhereHref({ entry: 'empty_state' }));
       },
-      clearFilters: undefined,
+      clearFilters: filterActions.reset,
       // Hidden-listing search comes with the gym page's full search: a follow-up.
       searchAllListings: undefined,
       retrySearch: search.retryPlaces,
     }),
-    [retry, request, goToNearest, router, search.retryPlaces],
+    [retry, request, goToNearest, router, filterActions, search.retryPlaces],
   );
 
   // The panel ends at the keyboard's top; the suggestions scroll above it.
@@ -75,6 +78,10 @@ export function GymMapScreen() {
   const keyboardOverlap = useKeyboardOverlap();
   const suggestionsBottom = gymMapSuggestionsBottom(panelBoxHeight(windowHeight, keyboardOverlap), insets.top);
   const recents = useGymSearchRecents();
+  const { pinned, togglePin } = useGymFinderPinnedChips();
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const openFilters = useCallback(() => setFiltersOpen(true), []);
+  const closeFilters = useCallback(() => setFiltersOpen(false), []);
   const { activate } = picks;
   const onUseBoard = useCallback((board: UserBoard) => activate(board, 'place_card'), [activate]);
 
@@ -125,6 +132,15 @@ export function GymMapScreen() {
           onFocusChange={model.onSearchFocus}
         />
       }
+      chips={
+        <GymFinderChipRow
+          filter={model.filter}
+          pinned={pinned}
+          copy={copy}
+          onOpenFilters={openFilters}
+          onToggleBoardType={filterActions.toggleBoardType}
+        />
+      }
       status={
         model.sameSpotCount !== null ? (
           <GymMapSameSpotHeader count={model.sameSpotCount} copy={copy} onClose={model.closeSameSpot} />
@@ -152,6 +168,16 @@ export function GymMapScreen() {
     >
       {/* The back label on the gym page pushed over the map. */}
       <Stack.Screen options={{ title: t('mobile.gyms.title') }} />
+      <GymFinderFiltersSheet
+        visible={filtersOpen}
+        onClose={closeFilters}
+        filter={model.filter}
+        actions={filterActions}
+        gymsInView={model.gymsInView}
+        pinned={pinned}
+        onTogglePin={togglePin}
+        copy={copy}
+      />
       {picks.claimTargetGym ? (
         <ClaimGymSheet
           key={picks.claimTargetGym.uuid}

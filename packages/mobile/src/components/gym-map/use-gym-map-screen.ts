@@ -5,7 +5,9 @@ import { gymFinderGymPicked, gymFinderLocateTapped } from '@boardsesh/analytics'
 import {
   clusterExpansion,
   deriveGymRowModel,
-  isHiddenHomeWall,
+  gymMatchesFilter,
+  gymsInBounds,
+  isFinderBoardType,
   MAX_LISTED_IN_VIEW,
   resolveFinderState,
   sortByDistance,
@@ -15,6 +17,7 @@ import {
   type LatLng,
 } from '@boardsesh/gym-finder';
 import type { SearchGymsFinderQueryResponse } from '@boardsesh/graphql/operations';
+import type { BoardName } from '@boardsesh/shared-schema';
 import { track } from '../../lib/analytics';
 import { BACKEND_URL } from '../../lib/env';
 import { deviceDistanceUnits } from '../../lib/gym-finder-distance';
@@ -40,6 +43,7 @@ import type { GymPanelDetent } from '../gym-directory/use-gym-panel-gesture';
 import type { GymMapPanelHandle } from './GymMapPanel';
 import { panelAfterPick, panelAfterSearchPick } from './gym-map-panel-steps';
 import { NEAR_ZOOM, useGymMapCamera } from './use-gym-map-camera';
+import { useGymFinderFilter } from './use-gym-finder-filter';
 import { useGymMapSearch } from './use-gym-map-search';
 
 const SURFACE = 'gyms_map';
@@ -87,7 +91,8 @@ function cachedAtOf(updatedAt: number, generatedAt: string): string {
  * cost no queries.
  */
 export function useGymMapScreen() {
-  const route = useLocalSearchParams<GymFinderRoute>();
+  // `boardType`: opened from a board row's "Search gyms", that type starts picked.
+  const route = useLocalSearchParams<GymFinderRoute & { boardType?: string }>();
   const picks = useGymFinderPicks(route);
   const copy = useGymFinderCopy();
   const queryClient = useQueryClient();
@@ -101,6 +106,9 @@ export function useGymMapScreen() {
   const [sameSpot, setSameSpot] = useState<readonly FinderGym[] | null>(null);
   const [placeOrigin, setPlaceOrigin] = useState<LatLng | null>(null);
   const [mapAvailable, setMapAvailable] = useState(true);
+  const { filter, actions: filterActions } = useGymFinderFilter(
+    route.boardType && isFinderBoardType(route.boardType) ? (route.boardType as BoardName) : undefined,
+  );
 
   const { coords, requestIfAllowed } = location;
   useEffect(() => {
@@ -168,13 +176,20 @@ export function useGymMapScreen() {
     [origin, units, copy.locale],
   );
 
-  const listed = useMemo(() => gymsForList(gyms, viewport, origin), [gyms, viewport, origin]);
+  const listed = useMemo(() => gymsForList(gyms, viewport, origin, filter), [gyms, viewport, origin, filter]);
+  // The view before the filters, for the Filters counts and "{{count}} without filters".
+  const gymsInView = useMemo(() => gymsInBounds(gyms, viewport.bounds), [gyms, viewport.bounds]);
+  const showHomeWalls = filter.showHomeWalls === true;
+  const inView = useMemo(
+    () => gymsInView.filter((gym) => gymMatchesFilter(gym, { showHomeWalls })).length,
+    [gymsInView, showHomeWalls],
+  );
   const coarsenedRef = useRef(false);
   const markers = useMemo(() => {
-    const next = mapMarkers(gyms, viewport, { selectedSlug, coarsened: coarsenedRef.current });
+    const next = mapMarkers(gyms, viewport, { selectedSlug, coarsened: coarsenedRef.current, filter });
     coarsenedRef.current = markersCoarsened(next, viewport.zoom);
     return next;
-  }, [gyms, viewport, selectedSlug]);
+  }, [gyms, viewport, selectedSlug, filter]);
 
   const nearest = useMemo(() => {
     if (listed.length > 0 || gyms.length === 0) {
@@ -182,11 +197,11 @@ export function useGymMapScreen() {
     }
     const from = origin ?? viewport.center;
     const [closest] = sortByDistance(
-      gyms.filter((gym) => !isHiddenHomeWall(gym)),
+      gyms.filter((gym) => gymMatchesFilter(gym, filter)),
       from,
     );
     return closest ? closest.gym : null;
-  }, [listed.length, gyms, origin, viewport.center]);
+  }, [listed.length, gyms, origin, viewport.center, filter]);
 
   // The search field raises the panel to full for typing. A pick from its list
   // goes back to the height the panel had before, peek raised to half so the
@@ -329,7 +344,7 @@ export function useGymMapScreen() {
     gyms,
     origin: origin ?? viewport.center,
     online,
-    includeHomeWalls: false,
+    includeHomeWalls: showHomeWalls,
     onOpenGym: openSearchGym,
     onOpenPlace: openSearchPlace,
     onClearPlace: clearPlace,
@@ -358,7 +373,7 @@ export function useGymMapScreen() {
     cachedAt: snapshot ? cachedAtOf(snapshotState.updatedAt, snapshot.generatedAt) : null,
     permission: finderPermission(location),
     zoom: viewport.zoom,
-    inView: listed.length,
+    inView,
     matched: listed.length,
     // The typed search, focused or not: empty once a pick stands in the field.
     query: search.query,
@@ -375,12 +390,24 @@ export function useGymMapScreen() {
   });
   const state = reach ? stateWithinFallbackReach(resolved, reach) : resolved;
   const listsRows = state.key === 'area' || state.key === 'truncated';
+  // A same-spot list shows the gyms the filters let through, like the pins;
+  // it closes once a filter leaves none of them.
+  const sameSpotMatching = useMemo(
+    () => (sameSpot ? sameSpot.filter((gym) => gymMatchesFilter(gym, filter)) : null),
+    [sameSpot, filter],
+  );
+  const sameSpotShown = sameSpotMatching && sameSpotMatching.length > 0 ? sameSpotMatching : null;
+  if (sameSpot && !sameSpotShown) {
+    setSameSpot(null);
+  }
   const rows = useMemo(() => {
-    if (sameSpot) {
-      return sortByDistance(sameSpot, origin ?? sameSpot[0]).map(({ gym }) => deriveGymRowModel(gym, context));
+    if (sameSpotShown) {
+      return sortByDistance(sameSpotShown, origin ?? sameSpotShown[0]).map(({ gym }) =>
+        deriveGymRowModel(gym, context),
+      );
     }
     return listsRows ? listed.slice(0, MAX_LISTED_IN_VIEW).map(({ gym }) => deriveGymRowModel(gym, context)) : [];
-  }, [sameSpot, origin, listsRows, listed, context]);
+  }, [sameSpotShown, origin, listsRows, listed, context]);
   const yourGyms = useMemo(() => gyms.filter((gym) => gym.origin === 'mine'), [gyms]);
 
   return {
@@ -394,7 +421,7 @@ export function useGymMapScreen() {
     state,
     rows,
     /** Set while the panel lists a same-spot cluster's gyms instead of the area's. */
-    sameSpotCount: sameSpot ? sameSpot.length : null,
+    sameSpotCount: sameSpotShown ? sameSpotShown.length : null,
     closeSameSpot,
     markers,
     selectedGym: selectedSlug ? (bySlug.get(selectedSlug) ?? null) : null,
@@ -402,6 +429,9 @@ export function useGymMapScreen() {
     context,
     search,
     onSearchFocus,
+    filter,
+    filterActions,
+    gymsInView,
     yourGyms,
     userLocation: useMemo(
       () => (deviceOrigin ? { latitude: deviceOrigin.lat, longitude: deviceOrigin.lng } : null),

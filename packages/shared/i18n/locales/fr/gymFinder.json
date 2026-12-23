@@ -96,6 +96,7 @@
   },
   "filters": {
     "title": "Filtres",
+    "titleWithCount": "Filtres · {{count}}",
     "subtitle_one": "{{count}} salle",
     "subtitle_other": "{{count}} salles",
     "reset": "Réinitialiser",
@@ -111,6 +112,8 @@
     "moonboardNotice": "Les salles MoonBoard n'indiquent pas encore leur set ni leur angle.",
     "more": "Plus",
     "multiBoardType": "Deux types de board ou plus",
-    "showHomeWalls": "Afficher les boards à domicile"
+    "showHomeWalls": "Afficher les boards à domicile",
+    "homeWallCount_one": "{{count}} board à domicile",
+    "homeWallCount_other": "{{count}} boards à domicile"
   }
 }

@@ -344,4 +344,32 @@ describe('CapsuleRow.android', () => {
       expect(rowPadding(container)).toEqual({ modifier: 'padding', arg: [16, 0, 16, 0] });
     });
   });
+
+  it('checks every value of a menu with several in force (Codex on #8995)', () => {
+    const { container } = render(
+      createElement(CapsuleRow, {
+        capsules: [
+          {
+            kind: 'menu',
+            key: 'more',
+            label: 'More',
+            active: true,
+            optionStyle: 'commands',
+            options: [
+              { value: 'a', label: 'Decoy' },
+              { value: 'b', label: 'Soill' },
+              { value: 'c', label: 'Aurora' },
+            ],
+            selected: undefined,
+            selectedValues: ['a', 'b'],
+            onSelect: vi.fn(),
+          },
+        ],
+      }),
+    );
+    fireEvent.click(chips(container)[0]);
+    const items = [...container.querySelectorAll<HTMLElement>('[data-menu-item]')];
+    const checks = items.map((item) => item.querySelector('[data-icon]')?.getAttribute('data-icon') ?? null);
+    expect(checks).toEqual(['check', 'check', null]);
+  });
 });

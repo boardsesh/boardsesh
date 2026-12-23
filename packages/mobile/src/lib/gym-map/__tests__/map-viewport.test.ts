@@ -101,6 +101,31 @@ describe('gymsForList', () => {
     ];
     expect(gymsForList(gyms, view, LONDON).map((row) => row.gym.slug)).toEqual(['near', 'mine', 'far']);
   });
+
+  it('applies the filter, and "Show home walls" lets home walls in', () => {
+    const gyms = [
+      gym('kilter', 51.508, -0.128),
+      gym('tension', 51.509, -0.128, {
+        boardTypes: ['tension'],
+        boards: [
+          {
+            boardType: 'tension',
+            src: 'a',
+            confirmed: true,
+            layoutId: 10,
+            sizeId: 6,
+            angleState: 'adjustable',
+            fixedAngle: null,
+          },
+        ],
+      }),
+      gym('home', 51.507, -0.127, { homeWall: true }),
+    ];
+    const slugs = (filter: Parameters<typeof gymsForList>[3]) =>
+      gymsForList(gyms, view, LONDON, filter).map((row) => row.gym.slug);
+    expect(slugs({ boardTypes: ['tension'] })).toEqual(['tension']);
+    expect(slugs({ showHomeWalls: true })).toEqual(['kilter', 'home', 'tension']);
+  });
 });
 
 describe('mapMarkers', () => {
@@ -109,6 +134,13 @@ describe('mapMarkers', () => {
     const markers = mapMarkers(crowd, view, { selectedSlug: 'g3', coarsened: false });
     expect(markers.some((marker) => marker.id === 'p:g3')).toBe(true);
     expect(markersCoarsened(markers, 11)).toBe(false);
+    // A filter hides the rest, never the gym you picked.
+    const filtered = mapMarkers(crowd, view, {
+      selectedSlug: 'g3',
+      coarsened: false,
+      filter: { boardTypes: ['tension'] },
+    });
+    expect(filtered.map((marker) => marker.id)).toEqual(['p:g3']);
     expect(
       markersCoarsened(
         [

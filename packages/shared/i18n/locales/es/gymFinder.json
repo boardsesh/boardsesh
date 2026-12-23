@@ -96,6 +96,7 @@
   },
   "filters": {
     "title": "Filtros",
+    "titleWithCount": "Filtros · {{count}}",
     "subtitle_one": "{{count}} rocódromo",
     "subtitle_other": "{{count}} rocódromos",
     "reset": "Restablecer",
@@ -111,6 +112,8 @@
     "moonboardNotice": "Los rocódromos con MoonBoard aún no indican su set ni su ángulo.",
     "more": "Más",
     "multiBoardType": "Dos o más tipos de plafón",
-    "showHomeWalls": "Mostrar plafones en casa"
+    "showHomeWalls": "Mostrar plafones en casa",
+    "homeWallCount_one": "{{count}} plafón en casa",
+    "homeWallCount_other": "{{count}} plafones en casa"
   }
 }
