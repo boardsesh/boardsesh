@@ -37,26 +37,6 @@ export function isContributionPointsReadEnabled(environment: FlagEnvironment = p
 const contributionPointsPersonFlag = createPersonServerFlag(CONTRIBUTION_POINTS_FLAG);
 
 /**
- * A fixed id on no tester list whose answer for `contribution-points` says
- * whether that flag is a plain 100% condition: the claim that lets public
- * standings stop asking each viewer and owner (`readPublicStandingServiceState`).
- * The QA tester list, a rollback to a list and an outage all answer off. So
- * does a percentage rollout below 100%: PostHog puts an id in a rollout when
- * `sha1("contribution-points." + id)`, read as a fraction, is at most the
- * percentage, and this id's fraction is 0.99999996, so it is in only at 100%.
- * A condition on a person property or a cohort never matches it.
- */
-export const CONTRIBUTION_POINTS_LAUNCH_PROBE_ID = 'system:contribution-points-launch-probe-535352';
-
-const contributionPointsLaunchProbe = createSystemServerFlag({
-  flagKey: CONTRIBUTION_POINTS_FLAG,
-  distinctId: CONTRIBUTION_POINTS_LAUNCH_PROBE_ID,
-  logLabel: 'ContributionPointsLaunchProbe',
-  outageConsequence: 'public rungs ask each viewer and owner until it answers',
-  booleanOnly: true,
-});
-
-/**
  * Whether this climber is shown what the ledger says about them: the points
  * reads behind Your points, the Community builder bar on the referral
  * dashboard and its pushes. The service-wide answer AND the climber's own answer. During QA the
@@ -116,12 +96,11 @@ export async function isPublicStandingServiceOn(): Promise<boolean> {
  * about 24% or more would open every public rung to every signed-out visitor
  * while most signed-in climbers still saw none. So signed-out access is its
  * own whole-service switch (`system:contribution-points-public-signed-out`),
- * turned on on purpose at launch with a plain 100% condition, once
- * `contribution-points` is a plain 100% condition. It lets signed-out
- * visitors in and nothing more: owners' answers still decide which rungs show
- * until the launch probe answers on too (`readPublicStandingServiceState`).
- * Decided by `FEATURE_FLAG_OVERRIDES` when it names it, failing closed, and
- * only a boolean `true` opens it.
+ * turned on last, once `contribution-points` is on for every climber and
+ * `contribution-points-public` is on. It lets signed-out visitors in and
+ * nothing more: each owner's own `contribution-points` answer still decides
+ * whether their rung shows. Decided by `FEATURE_FLAG_OVERRIDES` when it names
+ * it, failing closed, and only a boolean `true` opens it.
  */
 export const CONTRIBUTION_POINTS_PUBLIC_SIGNED_OUT_FLAG = 'contribution-points-public-signed-out';
 
@@ -133,56 +112,43 @@ const contributionPointsPublicSignedOutFlag = createSystemServerFlag({
 });
 
 /**
- * Whether a viewer may be shown public standings at all: both whole-service
- * answers, then the viewer's own `contribution-points` answer. A signed-out
- * viewer (null) has no person answer: `contribution-points-public-signed-out`
- * decides for them, so no percentage rollout opens it. While either
- * whole-service answer is off PostHog is asked about nobody. `launched` asks
- * about no person either: it holds only while the launch probe says
- * `contribution-points` is a plain 100% condition, so a signed-in viewer's
- * own answer is on, as every owner's is (`readPublicStandingServiceState`).
- * Otherwise awaits PostHog (at most 1.5 s per question). Never throws.
+ * The whole-service answers one viewer's public standings need, asked in
+ * parallel and about no person: `isPublicStandingServiceOn` and, for a
+ * signed-out viewer (null), `contribution-points-public-signed-out`. A
+ * signed-out viewer has no person answer, so this flag alone lets them in
+ * and no percentage rollout does. Never throws.
  */
-async function isContributionStandingPublicTo(
-  viewerUserId: string | null,
-  serviceState: Exclude<PublicStandingServiceState, 'off'>,
-): Promise<boolean> {
-  if (!(await isPublicStandingServiceOn())) {
-    return false;
-  }
-  if (viewerUserId === null) {
-    return contributionPointsPublicSignedOutFlag.isEnabled();
-  }
-  return serviceState === 'launched' || contributionPointsPersonFlag.isEnabledFor(viewerUserId);
+export async function isPublicStandingServiceOnFor(viewerUserId: string | null): Promise<boolean> {
+  const [serviceOn, signedOutOn] = await Promise.all([
+    isPublicStandingServiceOn(),
+    viewerUserId === null ? contributionPointsPublicSignedOutFlag.isEnabled() : true,
+  ]);
+  return serviceOn && signedOutOn;
 }
 
 /**
- * Where public standings are, from the whole-service answers alone: `off`
- * while `contribution-points` or `contribution-points-public` is off;
- * `launched` once `contribution-points-public-signed-out` is on and the
- * launch probe (`CONTRIBUTION_POINTS_LAUNCH_PROBE_ID`) says
- * `contribution-points` is a plain 100% condition, so every climber's own
- * answer is on and no viewer's or owner's is asked; otherwise `per-person`,
- * where each viewer's and owner's answer decides and a signed-out viewer sees
- * a rung only while `contribution-points-public-signed-out` is on. The probe
- * is checked, not assumed from the order feature-flags.md asks for: with the
- * tester list, a rollback to a list or a PostHog outage it answers off, and
- * the state falls back to `per-person`. The four answers are asked in
- * parallel, about no person, and refresh in the background from boot. Never
- * throws.
+ * Whether a viewer may be shown public standings, once
+ * `isPublicStandingServiceOnFor` answered true: a signed-in viewer's own
+ * `contribution-points` answer, or `contribution-points-public-signed-out`
+ * (just read, so cached) for a signed-out viewer. Awaits PostHog (at most
+ * 1.5 s) when stale. Never throws.
  */
-export type PublicStandingServiceState = 'off' | 'per-person' | 'launched';
+function isContributionStandingPublicTo(viewerUserId: string | null): Promise<boolean> {
+  return viewerUserId === null
+    ? contributionPointsPublicSignedOutFlag.isEnabled()
+    : contributionPointsPersonFlag.isEnabledFor(viewerUserId);
+}
 
-export async function readPublicStandingServiceState(): Promise<PublicStandingServiceState> {
-  const [serviceOn, signedOutOn, launchProbeOn] = await Promise.all([
-    isPublicStandingServiceOn(),
-    contributionPointsPublicSignedOutFlag.isEnabled(),
-    contributionPointsLaunchProbe.isEnabled(),
-  ]);
-  if (!serviceOn) {
-    return 'off';
-  }
-  return signedOutOn && launchProbeOn ? 'launched' : 'per-person';
+/**
+ * Whether this signed-in viewer is known not to be shown public standings,
+ * without waiting, so the batch answers empty before its rate-limit token,
+ * its queries and any owner ask: PostHog last answered their
+ * `contribution-points` off (every non-tester, after their first read). An
+ * unknown answer reads as not known hidden and starts a refresh. Call it
+ * only once `isPublicStandingServiceOnFor` answered true. Never throws.
+ */
+export function isPublicStandingViewerKnownHidden(viewerUserId: string): boolean {
+  return contributionPointsPersonFlag.answerNow(viewerUserId) === false;
 }
 
 /**
@@ -205,51 +171,23 @@ export interface PublicStandingAnswers {
 }
 
 /**
- * Whether this batch's viewer is known not to be shown public standings,
- * without waiting, so the batch answers empty before its rate-limit token,
- * its queries and any owner ask. Only in `per-person`: a signed-out viewer
- * while `contribution-points-public-signed-out` is off (cached:
- * `readPublicStandingServiceState` has just read it), and a signed-in viewer
- * PostHog last answered off for, from the cache (every non-tester, after
- * their first read). Never for `launched`, where every viewer is shown. Never
- * throws.
- */
-export function isPublicStandingViewerKnownHidden(
-  viewerUserId: string | null,
-  serviceState: Exclude<PublicStandingServiceState, 'off'>,
-): boolean {
-  if (serviceState === 'launched') {
-    return false;
-  }
-  return viewerUserId === null
-    ? !contributionPointsPublicSignedOutFlag.enabledNow()
-    : contributionPointsPersonFlag.answerNow(viewerUserId) === false;
-}
-
-/**
  * Start the flag answers for one batch of public standings, so no person
  * answer waits behind another or behind the batch's queries. Call it only
- * once `readPublicStandingServiceState` answered `per-person` or `launched`
- * and `isPublicStandingViewerKnownHidden` answered false.
+ * once `isPublicStandingServiceOnFor` answered true and, for a signed-in
+ * viewer, `isPublicStandingViewerKnownHidden` answered false.
  *
- * The viewer's answer is started at once. `launched` asks about no person:
- * every viewer and every owner on a rung is shown. `per-person` asks, in parallel with
- * the viewer, every owner's answer for a batch of up to
- * `OWNER_ANSWERS_AWAITED_UP_TO` owners (at most 1.5 s, deduplicated), on a
- * rung or not. A longer list asks nothing up front: `ownersShown` reads the
- * cache for the owners on a rung, where a cold answer reads as off and starts
- * a refresh in the background, so that rung shows from the next read on.
- * Never throws.
+ * The viewer's answer is started at once and, for a batch of up to
+ * `OWNER_ANSWERS_AWAITED_UP_TO` owners, every owner's answer in parallel with
+ * it (at most 1.5 s, deduplicated), on a rung or not. A longer list asks
+ * nothing up front: `ownersShown` reads the cache for the owners on a rung,
+ * where a cold answer reads as off and starts a refresh in the background, so
+ * that rung shows from the next read on. Never throws.
  */
 export function startPublicStandingAnswers(
   viewerUserId: string | null,
   ownerUserIds: readonly string[],
-  serviceState: Exclude<PublicStandingServiceState, 'off'>,
 ): PublicStandingAnswers {
-  const viewerShown = isContributionStandingPublicTo(viewerUserId, serviceState);
-  if (serviceState === 'launched') {
-    return { viewerShown, ownersShown: async (ownersOnRung) => new Set(ownersOnRung) };
-  }
+  const viewerShown = isContributionStandingPublicTo(viewerUserId);
   if (ownerUserIds.length > OWNER_ANSWERS_AWAITED_UP_TO) {
     return {
       viewerShown,
@@ -310,21 +248,19 @@ export function contributorsRecordableNow(userId: string): boolean {
 }
 
 /**
- * Read the first answers of the three whole-service flags and the launch
- * probe (at most 1.5 s, in parallel), then re-read each every 30 s, so their
- * cached answers never go stale: `isContributionPointsReadEnabledNow()` reads
- * a current answer and `readPublicStandingServiceState` never waits on
- * PostHog after boot. Boot awaits it before the server and the referral sweep
- * start: a cold cache reads as off, so Codex's referral writes would move no
- * Community builder stage until the next worker run. Resolves to one stop for
- * all four.
+ * Read the first answers of the three whole-service flags (at most 1.5 s, in
+ * parallel) and keep each fresh (`startRefresh`), so
+ * `isContributionPointsReadEnabledNow()` rarely reads a stale one and a
+ * profile that selects the public rung rarely waits on PostHog for them. Boot
+ * awaits it before the server and the referral sweep start: a cold cache
+ * reads as off, so Codex's referral writes would move no Community builder
+ * stage until the next worker run. Resolves to one stop for all three.
  */
 export async function startContributionPointsFlagRefresh(): Promise<() => void> {
   const stops = await Promise.all([
     contributionPointsFlag.startRefresh(),
     contributionPointsPublicFlag.startRefresh(),
     contributionPointsPublicSignedOutFlag.startRefresh(),
-    contributionPointsLaunchProbe.startRefresh(),
   ]);
   return () => stops.forEach((stop) => stop());
 }
@@ -333,6 +269,5 @@ export function __resetContributionPointsFlagForTests(): void {
   contributionPointsFlag.resetForTests();
   contributionPointsPublicFlag.resetForTests();
   contributionPointsPublicSignedOutFlag.resetForTests();
-  contributionPointsLaunchProbe.resetForTests();
   contributionPointsPersonFlag.resetForTests();
 }

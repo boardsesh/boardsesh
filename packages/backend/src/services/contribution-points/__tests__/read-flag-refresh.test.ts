@@ -1,16 +1,14 @@
 /**
  * The background refresh boot starts (`startContributionPointsFlagRefresh`,
- * index.ts): it re-reads the three whole-service answers and the launch probe
- * on every 30 s tick, so a profile that selects the public rung never waits on
- * PostHog for them after boot. Stubbed PostHog answers every system id on,
- * after 200 ms: a refresh that answers after its tick must not leave the next
- * tick a fresh cache to skip.
+ * index.ts): it reads the three whole-service answers before boot goes on and
+ * keeps them fresh with the shared `startRefresh`, so a profile that selects
+ * the public rung rarely waits on PostHog for them. Stubbed PostHog answers
+ * every system id on, after 200 ms.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import {
-  CONTRIBUTION_POINTS_LAUNCH_PROBE_ID,
   __resetContributionPointsFlagForTests,
-  readPublicStandingServiceState,
+  isPublicStandingServiceOnFor,
   startContributionPointsFlagRefresh,
 } from '../read-flag';
 
@@ -18,7 +16,6 @@ const SYSTEM_IDS = [
   'system:contribution-points',
   'system:contribution-points-public',
   'system:contribution-points-public-signed-out',
-  CONTRIBUTION_POINTS_LAUNCH_PROBE_ID,
 ];
 const POSTHOG_LATENCY_MS = 200;
 const fetchMock = vi.fn<typeof fetch>();
@@ -38,17 +35,17 @@ async function boot(): Promise<() => void> {
 }
 
 /**
- * Read the service state without letting any timer run: it settles only if
- * every answer is cached, and then asks PostHog nothing.
+ * Read a signed-out viewer's whole-service answers without letting any timer
+ * run: it settles only if all three are cached, and then asks PostHog nothing.
  */
-async function readWithoutWaiting(): Promise<{ launched: boolean; fetched: number }> {
+async function readWithoutWaiting(): Promise<{ on: boolean; fetched: number }> {
   const before = fetchMock.mock.calls.length;
-  let launched = false;
-  void readPublicStandingServiceState().then((state) => {
-    launched = state === 'launched';
+  let on = false;
+  void isPublicStandingServiceOnFor(null).then((answer) => {
+    on = answer;
   });
   await vi.advanceTimersByTimeAsync(0);
-  return { launched, fetched: fetchMock.mock.calls.length - before };
+  return { on, fetched: fetchMock.mock.calls.length - before };
 }
 
 beforeEach(() => {
@@ -79,29 +76,23 @@ afterEach(() => {
 });
 
 describe('startContributionPointsFlagRefresh', () => {
-  it('reads all four answers before boot goes on', async () => {
+  it('reads all three answers before boot goes on', async () => {
     const stop = await boot();
     try {
       expect(askedDistinctIds().sort()).toEqual([...SYSTEM_IDS].sort());
-      expect(await readWithoutWaiting()).toEqual({ launched: true, fetched: 0 });
+      expect(await readWithoutWaiting()).toEqual({ on: true, fetched: 0 });
     } finally {
       stop();
     }
   });
 
-  it('re-reads all four on every tick, so a request never finds them stale', async () => {
+  it('keeps re-reading all three until stopped', async () => {
     const stop = await boot();
     fetchMock.mockClear();
-    // Past two full cache lifetimes, checked every 5 s: with a 200 ms PostHog,
-    // refreshing only an expired cache left about 30 s of every 90 s stale.
-    for (let elapsed = 0; elapsed < 180_000; elapsed += 5_000) {
-      await vi.advanceTimersByTimeAsync(5_000);
-      expect(await readWithoutWaiting()).toEqual({ launched: true, fetched: 0 });
-    }
-    // One re-read of each answer per 30 s tick.
+    await vi.advanceTimersByTimeAsync(180_000);
     const asked = askedDistinctIds();
     for (const distinctId of SYSTEM_IDS) {
-      expect(asked.filter((askedId) => askedId === distinctId)).toHaveLength(6);
+      expect(asked).toContain(distinctId);
     }
 
     stop();

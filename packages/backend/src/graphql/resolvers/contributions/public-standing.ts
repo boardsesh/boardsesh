@@ -8,10 +8,9 @@ import { db } from '../../../db/client';
 import { batchedLookup, type PendingLookups } from '../../../services/batched-lookup';
 import {
   isPublicStandingServiceOn,
+  isPublicStandingServiceOnFor,
   isPublicStandingViewerKnownHidden,
-  readPublicStandingServiceState,
   startPublicStandingAnswers,
-  type PublicStandingServiceState,
 } from '../../../services/contribution-points/read-flag';
 import { userActivityVisibilityCondition } from '../../../services/privacy';
 import { logger } from '../../../utils/logger';
@@ -25,12 +24,10 @@ import { countedReferralSignupsByUser } from './referral-floor';
  * Null unless every one of these holds:
  *
  * - the flags: `contribution-points` and `contribution-points-public` on for
- *   the service and, until launch, `contribution-points` on for the viewer
- *   and the owner (`startPublicStandingAnswers`). Launch is the flag
- *   `contribution-points-public-signed-out` on while the launch probe says
- *   `contribution-points` is a plain 100% condition
- *   (`readPublicStandingServiceState`). A signed-out viewer needs
- *   `contribution-points-public-signed-out` itself;
+ *   the service, the owner's own `contribution-points` answer on, and the
+ *   viewer's own `contribution-points` answer on, or for a signed-out viewer
+ *   `contribution-points-public-signed-out` on (`startPublicStandingAnswers`).
+ *   Person answers always apply: there is no mode that skips them;
  * - the owner's account is public. A private account shows no rung even to an
  *   approved follower, as leaderboards will leave it out (#8415);
  * - the viewer may see the owner's activity (`userActivityVisibilityCondition`,
@@ -47,12 +44,11 @@ import { countedReferralSignupsByUser } from './referral-floor';
  * request is read with one totals query and one referral count query
  * (`batchedLookup`). The caller has already checked the whole-service answers
  * and the viewer (`readPublicStandingsForRequest`), so while either answer is
- * off, or for a viewer known not to be shown, neither query runs. Otherwise,
- * before launch, the viewer's flag and, for a batch of up to 5 owners (a
- * profile), the owners' flags are asked while both queries run, so the rung
- * is there on first open; a longer list reads its owners' answers from the
- * cache, so it never waits on PostHog per owner. After launch no person is
- * asked. On cold caches the worst case is the service answers (up to 1.5 s),
+ * off, or for a viewer known not to be shown, neither query runs. Otherwise
+ * the viewer's flag and, for a batch of up to 5 owners (a profile), the
+ * owners' flags are asked while both queries run, so the rung is there on
+ * first open; a longer list reads its owners' answers from the cache, so it
+ * never waits on PostHog per owner. On cold caches the worst case is the service answers (up to 1.5 s),
  * then the rate-limit token (up to 100 ms), then the longer of the person
  * answers (up to 1.5 s) and the two queries. Your own profile read through
  * this type follows the same rules.
@@ -60,13 +56,12 @@ import { countedReferralSignupsByUser } from './referral-floor';
 async function readPublicContributionStandings(
   viewerUserId: string | null,
   ownerUserIds: readonly string[],
-  serviceState: Exclude<PublicStandingServiceState, 'off'>,
 ): Promise<ReadonlyMap<string, PublicContributionStanding>> {
   const standings = new Map<string, PublicContributionStanding>();
   if (ownerUserIds.length === 0) {
     return standings;
   }
-  const flagAnswers = startPublicStandingAnswers(viewerUserId, ownerUserIds, serviceState);
+  const flagAnswers = startPublicStandingAnswers(viewerUserId, ownerUserIds);
   // The counted signups need nothing from the totals: rows for owners with no
   // totals, or hidden from this viewer, are never read.
   const [viewerShown, storedTotals, countedSignups] = await Promise.all([
@@ -147,12 +142,11 @@ async function takePublicStandingToken(ctx: ConnectionContext): Promise<void> {
  * until the ladder is calibrated) the batch answers empty before it takes a
  * rate-limit token or runs a query, so a client that selects the field early
  * costs no Redis call and no totals query. So does a viewer known not to be
- * shown before launch: a signed-out one while
- * `contribution-points-public-signed-out` is off, or one the cache knows is
- * no tester (`isPublicStandingViewerKnownHidden`). The three whole-service
- * answers and the launch probe are read at boot and re-read every 30 s
- * (`startContributionPointsFlagRefresh`), half their 60 s cache, so after
- * boot the batch does not wait on PostHog for them. A rate limit, a timed-out
+ * shown: a signed-out one while `contribution-points-public-signed-out` is
+ * off, or one the cache knows is no tester
+ * (`isPublicStandingViewerKnownHidden`). The three whole-service answers are
+ * read at boot and kept warm (`startContributionPointsFlagRefresh`), so the
+ * batch rarely waits on PostHog for them. A rate limit, a timed-out
  * query or an exhausted pool reads as "no standing" (an empty map), as the
  * flags do, so the profile or list that selected the field still loads: the
  * mobile client throws on any `errors` entry.
@@ -163,12 +157,14 @@ async function readPublicStandingsForRequest(
   ownerUserIds: readonly string[],
 ): Promise<ReadonlyMap<string, PublicContributionStanding>> {
   try {
-    const serviceState = await readPublicStandingServiceState();
-    if (serviceState === 'off' || isPublicStandingViewerKnownHidden(viewerUserId, serviceState)) {
+    if (
+      !(await isPublicStandingServiceOnFor(viewerUserId)) ||
+      (viewerUserId !== null && isPublicStandingViewerKnownHidden(viewerUserId))
+    ) {
       return new Map();
     }
     await takePublicStandingToken(ctx);
-    return await readPublicContributionStandings(viewerUserId, ownerUserIds, serviceState);
+    return await readPublicContributionStandings(viewerUserId, ownerUserIds);
   } catch (error) {
     if (!(error instanceof GraphQLError && error.extensions.code === 'RATE_LIMITED')) {
       logger.error('[ContributionPoints] public standing read failed; answering null', { error });

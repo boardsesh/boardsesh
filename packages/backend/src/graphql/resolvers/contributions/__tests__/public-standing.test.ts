@@ -12,9 +12,8 @@
  * - Every flag in the rule closes it: the service, `contribution-points-public`,
  *   the owner's and the viewer's person answers. A signed-out viewer has no
  *   person answer: `contribution-points-public-signed-out` decides for them.
- * - Once that flag is on and the launch probe says `contribution-points` is a
- *   plain 100% condition, neither the viewer's nor the owners' answers are
- *   asked. That flag alone, with the tester list, opens no non-tester's rung.
+ * - Person answers always apply: with every whole-service flag on, an owner
+ *   whose own answer is off (cached or not) shows no rung, signed in or out.
  * - The type has the rung and the lifetime total, nothing else.
  */
 import { describe, expect, it, vi } from 'vite-plus/test';
@@ -34,7 +33,7 @@ import { contributionQueries } from '../queries';
 import { contextFor } from './ledger-seed';
 import {
   COMMUNITY_POINTS,
-  LAUNCH_PROBE,
+  LONG_LIST_OWNERS,
   OWNER,
   ON_RUNG_TOTALS,
   PUBLIC,
@@ -151,14 +150,40 @@ describe('PublicUserProfile.contributionStanding', () => {
     });
     const askedIds = askedDistinctIds();
     expect(askedIds.length).toBeGreaterThan(0);
-    // The whole-service answers, and before launch the owner's own answer.
+    // The whole-service answers and the owner's own answer, never a viewer's.
     expect(askedIds.every((distinctId) => distinctId.startsWith('system:') || distinctId === OWNER)).toBe(true);
   });
+
+  // The whole rule for one owner on a rung with a public account: the owner's
+  // answer, and the viewer's answer or, signed out, the signed-out flag.
+  it.each(
+    [VIEWER, null].flatMap((viewerUserId) =>
+      [true, false].flatMap((ownerOn) =>
+        [true, false].map((viewerOrSignedOutOn) => ({ viewerUserId, ownerOn, viewerOrSignedOutOn })),
+      ),
+    ),
+  )(
+    'viewer $viewerUserId, owner on: $ownerOn, viewer or signed-out flag on: $viewerOrSignedOutOn',
+    async ({ viewerUserId, ownerOn, viewerOrSignedOutOn }) => {
+      await setTotals(OWNER, ON_RUNG_TOTALS);
+      if (!ownerOn) {
+        flagsOnFor.delete(OWNER);
+      }
+      if (viewerUserId === null && viewerOrSignedOutOn) {
+        flagsOnFor.add(SIGNED_OUT);
+      }
+      if (viewerUserId !== null && !viewerOrSignedOutOn) {
+        flagsOnFor.delete(VIEWER);
+      }
+      const standing = await readField(OWNER, viewerUserId);
+      expect(standing !== null).toBe(ownerOn && viewerOrSignedOutOn);
+    },
+  );
 
   it('with the tester list, contribution-points-public-signed-out opens no non-tester rung', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
     await setTotals(SECOND_OWNER, ON_RUNG_TOTALS);
-    // `contribution-points` is still the tester list: the probe is on none.
+    // `contribution-points` is still the tester list, and OWNER is on none.
     flagsOnFor.add(SIGNED_OUT);
     flagsOnFor.delete(OWNER);
     expect(await publicStandingOf(OWNER, VIEWER)).toBeNull();
@@ -172,24 +197,21 @@ describe('PublicUserProfile.contributionStanding', () => {
     expect(await publicStandingOf(SECOND_OWNER, VIEWER)).toBeNull();
   });
 
-  it('once contribution-points-public-signed-out and the launch probe are on, asks neither the viewer nor the owners', async () => {
+  it('hides an owner cached as off even with every whole-service flag on', async () => {
     await setTotals(OWNER, ON_RUNG_TOTALS);
     flagsOnFor.add(SIGNED_OUT);
-    flagsOnFor.add(LAUNCH_PROBE);
-    // Off for both: at launch both answers would be on, so neither is asked.
     flagsOnFor.delete(OWNER);
-    flagsOnFor.delete(VIEWER);
-    const expected = {
-      rung: rungFor(ON_RUNG_TOTALS.lifetimePoints).rung,
-      lifetimePoints: ON_RUNG_TOTALS.lifetimePoints,
-    };
-    expect(await readField(OWNER, VIEWER)).toEqual(expected);
-    // Not even a pre-launch answer cached as off hides the rung.
-    await isContributionPointsShownTo(VIEWER);
-    expect(await readField(OWNER, VIEWER)).toEqual(expected);
+    // An earlier read cached the owner's answer as off.
+    await isContributionPointsShownTo(OWNER);
+    expect(await readField(OWNER, VIEWER)).toBeNull();
+    expect(await readField(OWNER, null)).toBeNull();
+    // In a list longer than a profile, read from the cache, too.
     vi.mocked(fetch).mockClear();
-    expect(await readField(OWNER, VIEWER)).toEqual(expected);
-    expect(askedDistinctIds()).toEqual([]);
+    const request = contextFor(VIEWER);
+    const standings = await Promise.all(LONG_LIST_OWNERS.map((ownerUserId) => readField(ownerUserId, VIEWER, request)));
+    expect(LONG_LIST_OWNERS[0]).toBe(OWNER);
+    expect(standings[0]).toBeNull();
+    expect(askedDistinctIds()).not.toContain(OWNER);
   });
 
   it('exposes the rung and the lifetime total only', () => {

@@ -12,7 +12,6 @@ import { contributionTotals, referrals, userFollows, userProfiles, users } from 
 import { db } from '../../../../db/client';
 import { setupWorkerDatabase } from '../../../../__tests__/worker-db';
 import {
-  CONTRIBUTION_POINTS_LAUNCH_PROBE_ID,
   __resetContributionPointsFlagForTests,
   isContributionPointsShownTo,
 } from '../../../../services/contribution-points/read-flag';
@@ -33,11 +32,9 @@ const ACCOUNTS = [...LONG_LIST_OWNERS, VIEWER, RATE_LIMITED_VIEWER, ...INVITEES]
 export const SERVICE = 'system:contribution-points';
 export const PUBLIC = 'system:contribution-points-public';
 export const SIGNED_OUT = 'system:contribution-points-public-signed-out';
-/** On only when `contribution-points` is a plain 100% condition: launch. */
-export const LAUNCH_PROBE = CONTRIBUTION_POINTS_LAUNCH_PROBE_ID;
 /** Distinct ids PostHog answers on for; every flag key reads from the same set. */
 export const flagsOnFor = new Set<string>();
-/** The QA period: everything on but `contribution-points-public-signed-out` and the launch probe. */
+/** The QA period: everything on but `contribution-points-public-signed-out`. */
 const ALL_ON = [SERVICE, PUBLIC, ...LONG_LIST_OWNERS, VIEWER, RATE_LIMITED_VIEWER];
 
 /** The distinct ids PostHog was asked about, in order. */

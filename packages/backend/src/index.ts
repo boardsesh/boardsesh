@@ -90,8 +90,8 @@ async function main() {
   await startDirectoryReportsFlagRefresh();
   // The same for `contribution-points`: Codex's referral writes read it
   // without waiting (contributors). Also `contribution-points-public` and
-  // `contribution-points-public-signed-out`, so a profile that selects the
-  // public rung does not wait on PostHog each time their answers go stale.
+  // `contribution-points-public-signed-out`, kept warm the same way, so a
+  // profile that selects the public rung rarely waits on PostHog for them.
   await startContributionPointsFlagRefresh();
   // One line saying whether new partner app registration starts open or
   // paused, and why (services/partner-registration-flag.ts). Never throws.

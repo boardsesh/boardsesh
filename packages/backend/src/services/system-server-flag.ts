@@ -120,10 +120,8 @@ function flagsUrl(environment: FlagEnvironment): URL | null {
 
 /**
  * A system flag: one answer for the whole service, evaluated for
- * `system:<flagKey>`, or for `distinctId` when given (a fixed probe id, see
- * `contribution-points` launch probe in contribution-points/read-flag.ts).
- * `logLabel` prefixes the one outage warning, and `outageConsequence` says
- * what stays off while PostHog doesn't answer.
+ * `system:<flagKey>`. `logLabel` prefixes the one outage warning, and
+ * `outageConsequence` says what stays off while PostHog doesn't answer.
  */
 export function createSystemServerFlag(options: {
   flagKey: string;
