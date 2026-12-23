@@ -33,6 +33,9 @@ vi.mock('@/app/lib/gym-funnel-analytics', () => ({
   viewerStateFrom: (isAuthenticated: boolean) => (isAuthenticated ? 'signed-in' : 'signed-out'),
 }));
 
+const resolveGymFinderV2Web = vi.hoisted(() => vi.fn());
+vi.mock('../finder/finder-flag', () => ({ resolveGymFinderV2Web }));
+
 const { renderGymDirectory } = await import('../directory-page');
 
 const props = { searchParams: Promise.resolve({}) };
@@ -43,6 +46,7 @@ beforeEach(() => {
   isMarketingDirectoryCandidate.mockReturnValue(true);
   getBoardDirectoryVisibility.mockResolvedValue({ flags: {}, shareable: true });
   getPosthogDistinctId.mockReset().mockResolvedValue('user-uuid-1');
+  resolveGymFinderV2Web.mockReset().mockResolvedValue({ enabled: false, shareable: true });
   fetchDirectoryPage.mockReset().mockResolvedValue({ ok: true, gyms: [], totalCount: 0 });
   fetchFacetCounts
     .mockReset()
@@ -279,5 +283,84 @@ describe('the closing claim prompt', () => {
     fetchDirectoryPage.mockResolvedValue({ ok: true, gyms: [], totalCount: 0 });
 
     expect(claimPrompts(JSON.stringify(await renderGymDirectory('all', props)))).toBe(0);
+  });
+});
+
+describe('gym-finder-v2-web', () => {
+  const newlyListed = (markup: string) => markup.includes('Newly listed gyms');
+
+  it("keeps today's directory while the flag is off", async () => {
+    const markup = JSON.stringify(await renderGymDirectory('all', props));
+
+    expect(newlyListed(markup)).toBe(false);
+    expect(markup).toContain('Create gym');
+  });
+
+  it('renders the map page for every facet when the flag is on', async () => {
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+    for (const facet of ['all', 'kilter', 'moonboard', 'tension'] as const) {
+      const markup = JSON.stringify(await renderGymDirectory(facet, props));
+      expect(newlyListed(markup), facet).toBe(true);
+    }
+    // Same h1 as the list page, so search snippets and the crawl contract do not move.
+    expect(JSON.stringify(await renderGymDirectory('kilter', props))).toContain('Gyms with a Kilter board');
+  });
+
+  it('keeps claim mode on the directory, whose search card the claim link lands on', async () => {
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+
+    const markup = JSON.stringify(await renderGymDirectory('all', { searchParams: Promise.resolve({ claim: '1' }) }));
+
+    expect(newlyListed(markup)).toBe(false);
+    expect(markup).toContain('"claimMode":true');
+  });
+
+  it('points the finder page’s claim prompt at claim mode', async () => {
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+    fetchDirectoryPage.mockResolvedValue({
+      ok: true,
+      gyms: [
+        { uuid: 'gym-1', slug: 'the-arch', name: 'The Arch', address: null, isClaimed: false, boardSummaries: [] },
+      ],
+      totalCount: 1,
+    });
+
+    const markup = JSON.stringify(await renderGymDirectory('all', props));
+
+    expect(newlyListed(markup)).toBe(true);
+    expect(markup).toContain('"href":"/gyms?claim=1#gym-directory-search"');
+  });
+
+  it('asks the flag for the person the session names', async () => {
+    await renderGymDirectory('all', props);
+
+    expect(resolveGymFinderV2Web).toHaveBeenCalledWith('user-uuid-1');
+  });
+
+  it('never shares a page whose flag answer PostHog did not give', async () => {
+    getPosthogDistinctId.mockResolvedValue(null);
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: false, shareable: false });
+
+    await renderGymDirectory('all', props);
+
+    expect(approveMarketingDirectory).not.toHaveBeenCalled();
+  });
+
+  it('shares the map page at the edge for an anonymous base path', async () => {
+    getPosthogDistinctId.mockResolvedValue(null);
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+
+    await renderGymDirectory('tension', props);
+
+    expect(approveMarketingDirectory).toHaveBeenLastCalledWith('/gyms/tension');
+  });
+
+  it('keeps the outage page when the list fails, flag or not', async () => {
+    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+    fetchDirectoryPage.mockResolvedValue({ ok: false });
+
+    const markup = JSON.stringify(await renderGymDirectory('all', props));
+    expect(markup).toContain("We can't reach the gym list right now");
+    expect(newlyListed(markup)).toBe(false);
   });
 });

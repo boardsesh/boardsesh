@@ -35,6 +35,7 @@ import enCommon from '@boardsesh/i18n/locales/en-US/common.json';
 import enDevelopers from '@boardsesh/i18n/locales/en-US/developers.json';
 import enFeed from '@boardsesh/i18n/locales/en-US/feed.json';
 import enGyms from '@boardsesh/i18n/locales/en-US/gyms.json';
+import enGymFinder from '@boardsesh/i18n/locales/en-US/gymFinder.json';
 import enKiosk from '@boardsesh/i18n/locales/en-US/kiosk.json';
 import enMarketing from '@boardsesh/i18n/locales/en-US/marketing.json';
 import enWebsite from '@boardsesh/i18n/locales/en-US/website.json';
@@ -59,6 +60,7 @@ const CATALOGS: Record<string, unknown> = {
   developers: enDevelopers,
   feed: enFeed,
   gyms: enGyms,
+  gymFinder: enGymFinder,
   kiosk: enKiosk,
   marketing: enMarketing,
   website: enWebsite,

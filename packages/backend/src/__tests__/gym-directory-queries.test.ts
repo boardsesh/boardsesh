@@ -71,12 +71,12 @@ beforeEach(() => {
       const limit = Number(params.at(statement.includes('offset') ? -2 : -1));
       return { rows: gymRows.slice(0, limit).map((gym) => columns.map(({ name }) => gym[name] ?? null)) };
     }
-    if (statement.startsWith('select distinct "gym_id"')) {
+    if (statement.startsWith('select "gym_id", "board_type", "angle", count(*)')) {
       return {
         rows: [
-          ...[10, 15, 20, 25, 30, 35, 40].map((angle) => [1, 'kilter', angle]),
-          [1, 'moonboard', 40],
-          [2, 'tension', 30],
+          ...[10, 15, 20, 25, 30, 35, 40].map((angle) => [1, 'kilter', angle, 1]),
+          [1, 'moonboard', 40, 2],
+          [2, 'tension', 30, 1],
         ],
       };
     }
@@ -127,24 +127,32 @@ describe('public gym directory SQL', () => {
       longitude: 3,
       isClaimed: false,
       listingState: 'UNCLAIMED',
+      logoUrl: null,
       boardSummaries: [
         ...[10, 15, 20, 25, 30, 35].map((angle) => ({ boardType: 'kilter', angle })),
         { boardType: 'moonboard', angle: 40 },
       ],
+      // Every listed board, past the angle cap and both MoonBoards at 40°.
+      boardCount: 9,
     });
     expect(cards[1]).toMatchObject({
       uuid: 'gym-2',
       isClaimed: true,
       listingState: 'RUN_BY_GYM',
       boardSummaries: [{ boardType: 'tension', angle: 30 }],
+      boardCount: 1,
     });
     expect(cards[2]).toMatchObject({
       uuid: 'gym-3',
       isClaimed: true,
       listingState: 'CLIMBER_LISTED',
       boardSummaries: [],
+      boardCount: 0,
     });
-    const variants = submit.mock.calls.find(([statement]) => statement.startsWith('select distinct'));
+    const variants = submit.mock.calls.find(([statement]) => statement.includes('count(*) from "user_boards"'));
+    expect(variants?.[0]).toContain(
+      'group by "user_boards"."gym_id", "user_boards"."board_type", "user_boards"."angle"',
+    );
     expect(variants?.[0]).toContain('"deleted_at" is null');
     expect(variants?.[0]).toContain(
       'order by "user_boards"."gym_id", "user_boards"."board_type", "user_boards"."angle"',

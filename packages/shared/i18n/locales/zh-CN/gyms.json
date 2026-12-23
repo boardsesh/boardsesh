@@ -194,5 +194,18 @@
     "moveBody": "将 {{board}} 从 {{source}} 移至此岩馆？如果原先导入的岩馆记录中不再有训练板，系统会将该记录并入此岩馆，并把原链接重定向到这里。",
     "moveConfirm": "移动训练板",
     "notListed": "未收录？添加你的岩馆"
+  },
+  "finder": {
+    "chipsLabel": "训练板",
+    "newlyListed": "新上架的岩馆",
+    "panel": {
+      "collapse": "隐藏岩馆列表",
+      "expand": "显示岩馆列表"
+    },
+    "sheet": {
+      "peek": "岩馆列表，小。展开更多",
+      "half": "岩馆列表，半高。展开更多",
+      "full": "岩馆列表，全高。收起"
+    }
   }
 }

@@ -1,0 +1,254 @@
+/* The full-viewport gym map (epic #8961, picks A1 and C1). One DOM for every
+ * width; media queries only.
+ *
+ * Phone (the base rules): a CSS scroll-snap sheet. The map is a `position:
+ * sticky` child INSIDE the snap scroller, and Leaflet's own `touch-action: none`
+ * keeps map drags out of it. Spike 3 (iOS Safari, real touches) showed the
+ * other shape, a `pointer-events: none` layer over the map, never scrolls on a
+ * drag. Snap points: peek, half, full. `finder-sheet.ts` re-snaps after a
+ * resize (WebKit does not) and jumps to full when the search field takes focus.
+ *
+ * Desktop, and a phone on its side: the map fills the frame and the panel
+ * floats over it, 400 px wide (440 px from 1440 px), scrolling itself.
+ *
+ * Fallback if a real iPhone rejects the sheet: a fixed peek bar with a
+ * Map | List toggle (spike 3 README, "Fallback toggle"). The sheet lives only
+ * in this file and `finder-sheet.ts`, so the swap touches nothing else. */
+
+.frame {
+  --finder-height: calc(100dvh - var(--global-header-height));
+  --finder-peek: 178px;
+  --finder-full-gap: 48px;
+  --finder-panel-width: 400px;
+  position: fixed;
+  top: var(--global-header-height);
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  background: var(--semantic-background);
+}
+
+.scroller {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior-y: none;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.snap {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+  scroll-snap-align: start;
+}
+
+.snapPeek {
+  top: 0;
+}
+
+.snapHalf {
+  top: calc(var(--finder-height) / 2 - var(--finder-peek));
+}
+
+.snapFull {
+  top: calc(var(--finder-height) - var(--finder-peek) - var(--finder-full-gap));
+}
+
+.mapLayer {
+  position: sticky;
+  top: 0;
+  height: var(--finder-height);
+  margin-bottom: calc(-1 * var(--finder-peek));
+  z-index: 0;
+  isolation: isolate;
+  background: var(--semantic-surface);
+}
+
+.panel {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: calc(var(--finder-height) - var(--finder-full-gap));
+  background: var(--semantic-surface);
+  border-radius: var(--border-radius-xl) var(--border-radius-xl) 0 0;
+  box-shadow: var(--shadow-md);
+}
+
+.handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  order: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.handle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -4px;
+  border-radius: var(--border-radius-lg);
+}
+
+.grabber {
+  width: 36px;
+  height: 5px;
+  border-radius: var(--border-radius-full);
+  background: var(--neutral-400);
+}
+
+.title {
+  flex: none;
+  order: 3;
+  margin: 0;
+  padding: var(--spacing-2) var(--spacing-4) 0;
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-2);
+  flex: none;
+  order: 1;
+  padding: 0 var(--spacing-4);
+}
+
+.searchSlot {
+  flex: 1;
+  min-width: 0;
+}
+
+.collapse {
+  display: none;
+}
+
+.chips {
+  flex: none;
+  order: 2;
+  padding: var(--spacing-2) var(--spacing-4) 0;
+}
+
+.body {
+  flex: 1;
+  order: 4;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  overscroll-behavior-y: contain;
+  padding: var(--spacing-2) var(--spacing-4) calc(var(--spacing-6) + var(--safe-area-inset-bottom));
+}
+
+/* Below full the rows move the sheet; at full they scroll. */
+.scroller[data-snap='full'] .body {
+  overflow-y: auto;
+}
+
+/* Desktop, and a phone on its side (spike 3: a 178 px peek covers 61% of a
+ * landscape page, and half does not fit). */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .scroller {
+    overflow: hidden;
+    scroll-snap-type: none;
+  }
+
+  .snap,
+  .handle {
+    display: none;
+  }
+
+  .mapLayer {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    margin: 0;
+  }
+
+  .panel {
+    position: absolute;
+    top: var(--spacing-4);
+    left: var(--spacing-4);
+    width: min(var(--finder-panel-width), calc(100% - 2 * var(--spacing-4)));
+    height: auto;
+    max-height: calc(100% - 2 * var(--spacing-4));
+    border-radius: var(--border-radius-xl);
+    border: 1px solid var(--separator);
+  }
+
+  .title {
+    order: 0;
+    padding-top: var(--spacing-4);
+  }
+
+  .searchRow {
+    padding-top: var(--spacing-3);
+  }
+
+  .collapse {
+    display: inline-flex;
+  }
+
+  .chips {
+    padding-bottom: var(--spacing-3);
+  }
+
+  .body {
+    overflow-y: auto;
+    border-top: 1px solid var(--separator);
+    padding-top: var(--spacing-3);
+  }
+
+  .panel[data-collapsed='true'] .title,
+  .panel[data-collapsed='true'] .body {
+    display: none;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .frame {
+    --finder-panel-width: 340px;
+  }
+}
+
+@media (min-width: 1440px) {
+  .frame {
+    --finder-panel-width: 440px;
+  }
+}
+
+/* The global footer's links move to the panel's end on this page. */
+.footer footer {
+  margin-top: var(--spacing-6);
+  padding-inline: 0;
+  background: transparent;
+}
+
+.footer footer nav {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Nothing scrolls behind the map, and the page's own footer gives way to the
+ * copy at the panel's end. */
+:global(html):has(.frame),
+:global(body):has(.frame) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+:global(body):has(.frame) :global(footer[data-testid='site-footer']):not(.frame *) {
+  display: none;
+}

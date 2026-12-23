@@ -3,7 +3,6 @@ import { GYM_BOARD_FIELDS, GYM_SWITCHER_BOARD_FIELDS } from './gym-board-fields'
 import type {
   Gym,
   GymAddressCoordinates,
-  GymBoardSummary,
   GymConnection,
   GymDeleteBlocker,
   MyGymClaim,
@@ -193,41 +192,6 @@ export const SEARCH_GYMS = gql`
       }
       totalCount
       hasMore
-    }
-  }
-`;
-
-/**
- * The public `/gyms` directory list. A separate document from SEARCH_GYMS on
- * purpose: it selects only what a directory card renders, so the card's cost
- * doesn't ride along on GET_GYM / GET_MY_GYMS / SEARCH_GYMS. `boardSummaries` in
- * particular stays out of the shared GYM_FIELDS — it's a list, and mobile's
- * useNearbyGyms rides that fragment at limit 50 for a picker that never draws
- * board chips.
- *
- * It selects nothing the card doesn't draw, and that is a rule rather than an
- * accident: `boardCount` is redundant next to `boardSummaries`, and `hasMore`
- * is unused because paging is driven by `totalCount` and the page size. Add a
- * field here only when something renders it.
- */
-export const SEARCH_GYMS_DIRECTORY = gql`
-  query SearchGymsDirectory($input: SearchGymsInput!) {
-    searchGyms(input: $input) {
-      gyms {
-        uuid
-        slug
-        name
-        address
-        latitude
-        longitude
-        isClaimed
-        listingState
-        boardSummaries {
-          boardType
-          angle
-        }
-      }
-      totalCount
     }
   }
 `;
@@ -878,23 +842,6 @@ export type SearchGymsQueryResponse = {
  * shared `Gym` because the GYM_FIELDS documents don't select it, but this
  * document does, so a card consumer shouldn't have to null-check it.
  */
-export type GymDirectoryCard = Pick<
-  Gym,
-  'uuid' | 'slug' | 'name' | 'address' | 'latitude' | 'longitude' | 'isClaimed' | 'listingState'
-> & {
-  boardSummaries: GymBoardSummary[];
-};
-
-export type SearchGymsDirectoryQueryVariables = {
-  input: SearchGymsInput;
-};
-
-export type SearchGymsDirectoryQueryResponse = {
-  searchGyms: {
-    gyms: GymDirectoryCard[];
-    totalCount: number;
-  };
-};
 
 export type FindSimilarGymsQueryVariables = {
   input: FindSimilarGymsInput;

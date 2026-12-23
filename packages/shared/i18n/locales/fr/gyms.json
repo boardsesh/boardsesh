@@ -194,5 +194,18 @@
   "install": {
     "heading": "Prends l'app",
     "body": "Allume les boards de ta salle depuis ton téléphone et fais la croix sur chaque bloc."
+  },
+  "finder": {
+    "chipsLabel": "Board",
+    "newlyListed": "Salles récemment ajoutées",
+    "panel": {
+      "collapse": "Masquer la liste des salles",
+      "expand": "Afficher la liste des salles"
+    },
+    "sheet": {
+      "peek": "Liste des salles, réduite. Afficher plus",
+      "half": "Liste des salles, mi-hauteur. Afficher plus",
+      "full": "Liste des salles, pleine hauteur. Afficher moins"
+    }
   }
 }
