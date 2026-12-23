@@ -5,6 +5,7 @@ import { useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useWindowDimensions, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useTypographyStyles } from '../../hooks/use-typography-styles';
 import { useClimbRowDisplay, useClimbRowField } from '../../lib/climb-row-display-preference';
 import { climbToQueueItem } from '../../lib/climb-to-queue-item';
@@ -71,6 +72,9 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
     renderRowContent,
     highlightClimbUuid = null,
     onDeleteUnrenderableClimb,
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
   } = props;
   const { fontScale } = useWindowDimensions();
   const { textStyles } = useTheme();
@@ -291,6 +295,11 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
     ],
   );
 
+  const fetchNextPageWhileFocused = useEndReachedWhileFocused(() => {
+    if (hasNextPage && !isFetchingNextPage) {
+      fetchNextPage();
+    }
+  });
   const onBack = useCallback(() => router.back(), [router]);
   const setHeaderOptions = useCallback(
     (options: Record<string, unknown>) => navigation.setOptions(options),
@@ -307,6 +316,7 @@ export function PlaylistDetailView(props: PlaylistDetailViewProps) {
   return (
     <PlaylistDetailPresentation
       {...props}
+      fetchNextPage={fetchNextPageWhileFocused}
       renderItem={renderItem}
       isDragging={isDragging}
       listPaddingBottom={bottomChrome.scrollBottomPadding}

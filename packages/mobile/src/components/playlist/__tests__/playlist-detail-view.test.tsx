@@ -26,7 +26,7 @@ const ctrl = vi.hoisted(() => ({
   previewedClimbUuid: null as string | null,
   back: vi.fn(),
   setOptions: vi.fn(),
-  navigation: null as unknown as { setOptions: (options: Record<string, unknown>) => void },
+  navigation: null as unknown as { isFocused: () => boolean; setOptions: (options: Record<string, unknown>) => void },
   variant: 'liquidGlass' as 'liquidGlass' | 'material',
   fontScale: 1,
   playNext: vi.fn(),
@@ -66,7 +66,7 @@ type CapturedPlaylistEditClimbRowProps = {
   };
 };
 
-ctrl.navigation = { setOptions: (options: Record<string, unknown>) => ctrl.setOptions(options) };
+ctrl.navigation = { isFocused: () => true, setOptions: (options: Record<string, unknown>) => ctrl.setOptions(options) };
 
 const capturedClimbRows = vi.hoisted(() => [] as CapturedClimbListRowProps[]);
 const capturedEditRows = vi.hoisted(() => [] as CapturedPlaylistEditClimbRowProps[]);
@@ -209,8 +209,8 @@ vi.mock('@shopify/flash-list', () => ({
 
 vi.mock('expo-router', () => ({
   useRouter: () => ({ back: ctrl.back }),
-  // Stable, like the real navigation object, so an effect keyed on it settles.
-  useNavigation: () => ctrl.navigation,
+  useNavigation: () => ctrl.navigation, // stable, like the real one
+  useFocusEffect: () => undefined,
 }));
 
 vi.mock('react-native-safe-area-context', () => ({
