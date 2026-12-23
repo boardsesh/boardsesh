@@ -100,15 +100,9 @@ const CI_CONTROL_PLANE_JOBS = ['changes', 'ci-status'] as const;
  * Jobs held on GitHub-hosted because a fleet slot cannot fit them, not because
  * of what they can reach.
  *
- * `lint` runs `vp check`, whose type-aware pass builds one TypeScript program
- * over the whole repo inside tsgolint. vite-plus 0.3.0 (oxlint-tsgolint
- * 0.23 -> 7.0.2001, #5108) pushed its peak to 5.0-5.6 GB; a slot's `--memory`
- * is ~3.4 GB, so the kernel OOM-killed tsgolint and every routed run of this
- * job failed with a bare exit 1. Replaying it in the CI image under the
- * launcher's bounds, it OOMs at 3.5/4.5/5.5 GB and passes at 6.0 GB, on both 2
- * and 3 vCPU. Re-route it when a slot can hand one job ~6 GB -- not before, and
- * not by tuning GOMEMLIMIT, which flipped between passing and OOMing run to run
- * on an unchanged image.
+ * The full type-aware lint pass exceeded the fleet's ~3.4 GB slots
+ * back in #5108. The soft Go memory target in ci.yml leaves headroom on
+ * GitHub-hosted runners. Measure the current workload before rerouting.
  */
 const MEMORY_BOUND_JOBS = ['lint', 'typecheck'] as const;
 

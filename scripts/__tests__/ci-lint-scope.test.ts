@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 
 const WORKFLOW_PATH = '.github/workflows/ci.yml';
 const VITE_CONFIG_PATH = 'vite.config.ts';
@@ -12,11 +13,7 @@ const LINT_SELECTION_TEST_TIMEOUT_MS = 30_000;
 
 const workflowSource = readFileSync(WORKFLOW_PATH, 'utf8');
 
-/**
- * Return one YAML mapping entry by exact key and indentation. Copied from
- * ci-location-sync-workflow.test.ts on purpose: the repo declares no YAML
- * parser, and a CI contract test is not worth the dependency churn.
- */
+/** Preserve the source text for assertions about shell commands and path filters. */
 function mappingEntry(source: string, key: string, indentation: number): string {
   const lines = source.split('\n');
   const prefix = `${' '.repeat(indentation)}${key}:`;
@@ -96,7 +93,13 @@ describe('CI lint scope contract', () => {
     expect(lintSteps).toContain('exit $status');
   });
 
-  it('names an OOM-killed tsgolint instead of leaving a bare exit code', () => {
+  it('leaves CPU and memory for the hosted runner during type-aware lint', () => {
+    const { lint } = parse(lintJob) as { lint: { steps: { name?: string; env?: Record<string, unknown> }[] } };
+    const lintStep = lint.steps.find((step) => step.name === 'Lint full repo');
+    expect(lintStep?.env).toMatchObject({ GOMAXPROCS: 3, GOMEMLIMIT: '9GiB' });
+  });
+
+  it('reports a killed tsgolint without assuming the cause', () => {
     // The vite-plus 0.3.0 bump (oxlint-tsgolint 0.23 -> 7.0.2001, #5108) pushed
     // the full-repo type-aware pass past the memory a self-hosted slot has, and
     // the kernel killed tsgolint. All the job surfaced was "Process completed
@@ -104,7 +107,7 @@ describe('CI lint scope contract', () => {
     // one piece of hard evidence is a `signal: 'SIGKILL'` buried in a Node stack
     // inside the redirected log. Keep the annotation that reads that stack for us.
     expect(lintSteps).toContain(`grep -q "signal: 'SIGKILL'" vp-check.log`);
-    expect(lintSteps).toContain('::error::tsgolint was killed by the OS');
+    expect(lintSteps).toContain('::error::tsgolint received SIGKILL');
     expect(lintSteps).toContain('/sys/fs/cgroup/memory.max');
   });
 
