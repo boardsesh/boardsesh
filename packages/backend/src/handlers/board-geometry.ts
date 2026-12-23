@@ -4,7 +4,7 @@ import { gzip } from 'node:zlib';
 import { getWallLightness, loadBoardArtGeometry, getBoardArtGeometryCacheStats } from '@boardsesh/board-art-geometry';
 import { createOgImageHeaders, isSupportedBoardName } from '@boardsesh/board-render';
 import type { BoardName } from '@boardsesh/shared-schema';
-import { getPublicClientIp } from '../utils/client-ip';
+import { getTrustedClientIp } from '../utils/client-ip';
 import { logger } from '../utils/logger';
 import { RateLimitError } from '../utils/rate-limiter';
 import { checkRateLimitRedis } from '../utils/redis-rate-limiter';
@@ -137,7 +137,7 @@ export async function handleBoardGeometry(req: IncomingMessage, res: ServerRespo
   }
 
   try {
-    await checkRateLimitRedis(getPublicClientIp(req), 'board-geometry', RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS);
+    await checkRateLimitRedis(getTrustedClientIp(req), 'board-geometry', RATE_LIMIT_MAX, RATE_LIMIT_WINDOW_MS);
     await checkRateLimitRedis(
       req.socket.remoteAddress || 'unknown',
       'board-geometry-peer',

@@ -22,7 +22,12 @@ vi.mock('@boardsesh/board-art-geometry', async (importOriginal) => {
 
 type CapturedResponse = { status: number; headers: Record<string, string>; body: Buffer };
 
-function callGeometry(query: string, headers: Record<string, string> = {}, method = 'GET'): Promise<CapturedResponse> {
+function callGeometry(
+  query: string,
+  headers: Record<string, string> = {},
+  method = 'GET',
+  remoteAddress = '10.0.0.1',
+): Promise<CapturedResponse> {
   const setHeaders: Record<string, string> = {};
   const chunks: Buffer[] = [];
   let status = 0;
@@ -46,7 +51,7 @@ function callGeometry(query: string, headers: Record<string, string> = {}, metho
       },
     } as unknown as ServerResponse;
 
-    const req = { method, headers, socket: { remoteAddress: '10.0.0.1' } } as unknown as IncomingMessage;
+    const req = { method, headers, socket: { remoteAddress } } as unknown as IncomingMessage;
     // Surfaced rather than voided: a handler that throws never calls `end`, so
     // without this the promise would hang and the failure would read as a
     // timeout instead of the error that caused it. The real server has a
@@ -163,6 +168,26 @@ describe('GET /render/geometry', () => {
     // place of the geometry for as long as it held it.
     expect(response.headers['Cache-Control']).toBe('no-store');
     expect(JSON.parse(response.body.toString())).toEqual({ error: 'Rate limit exceeded' });
+  });
+
+  it('keys the 429 on the trusted client address, never a forged cf-connecting-ip', async () => {
+    const query = 'board_name=kilter&layout_id=1&size_id=10';
+    const publicPeer = '198.51.100.23';
+    vi.mocked(checkRateLimitRedis).mockRejectedValue(new RateLimitError(30));
+
+    // A public peer that is not Cloudflare: its headers name nobody.
+    const forged = await callGeometry(query, { 'cf-connecting-ip': '192.0.2.10' }, 'GET', publicPeer);
+    await callGeometry(query, { 'cf-connecting-ip': '192.0.2.11', 'x-forwarded-for': '192.0.2.12' }, 'GET', publicPeer);
+    // A Cloudflare edge peer: its cf-connecting-ip is the visitor.
+    await callGeometry(query, { 'cf-connecting-ip': '198.51.100.77' }, 'GET', '173.245.48.1');
+
+    expect(forged.status).toBe(429);
+    expect(forged.headers['Cache-Control']).toBe('no-store');
+    expect(vi.mocked(checkRateLimitRedis).mock.calls.map(([key]) => key)).toEqual([
+      publicPeer,
+      publicPeer,
+      '198.51.100.77',
+    ]);
   });
 
   it('checks the caller and the socket peer, in that order', async () => {
