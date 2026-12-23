@@ -94,8 +94,33 @@ function candidates(userIds: SQL): SQL {
         THEN 'native' ELSE t.origin::text END AS opinion_origin
       FROM rated_ticks AS t WHERE NOT (processed AND touched_after_cutoff)
     ),
+    -- Reuse this batch's stored votes for synced copies, standalone ratings
+    -- and the final comparison. Avoid fetching the same row for each repeat.
+    stored AS MATERIALIZED (
+      SELECT id, user_id, board_type, climb_uuid, angle, created_at, updated_at,
+        rating, rating_updated_at, rating_origin, rating_kilter_id, difficulty,
+        difficulty_updated_at, difficulty_origin, difficulty_kilter_id, difficulty_grade_id,
+        kilter_source_checked, kilter_id, kilter_detached_at, aurora_id
+      FROM board_climb_ratings WHERE user_id IN (${userIds})
+    ),
+    -- Resolve a repeated climb once per board, even across angles and accounts.
+    tick_aliases AS MATERIALIZED (
+      SELECT k.board_type, k.climb_uuid, a.canonical_uuid
+      FROM (SELECT DISTINCT board_type, climb_uuid FROM eligible_ticks) k
+      ${historyAlias(sql`k.board_type`, sql`k.climb_uuid`)}
+    ),
+    -- A new logbook can look like a single row until ANALYZE. Full joins
+    -- prevent a nested scan of every alias and stored opinion per tick.
+    -- Discard unmatched votes and alias cycles after materialization.
+    tick_sources AS MATERIALIZED (
+      SELECT t.*, a.canonical_uuid, r.difficulty_grade_id AS copied_grade, r.kilter_source_checked
+      FROM eligible_ticks t
+      FULL JOIN tick_aliases a ON a.board_type = t.board_type AND a.climb_uuid = t.climb_uuid
+      FULL JOIN stored r ON r.user_id = t.user_id AND r.board_type = t.board_type
+        AND r.climb_uuid = a.canonical_uuid AND r.angle = t.angle
+    ),
     tick_history AS (
-      SELECT t.user_id, t.board_type, a.canonical_uuid AS climb_uuid, t.angle,
+      SELECT t.user_id, t.board_type, t.canonical_uuid AS climb_uuid, t.angle,
         t.quality AS rating, t.difficulty AS raw_grade,
         CASE WHEN t.opinion_origin = 'moonboard_import' AND NOT EXISTS (
                SELECT 1 FROM moonboard_logbook_entries m WHERE m.tick_uuid = t.uuid AND m.user_id = t.user_id
@@ -109,9 +134,9 @@ function candidates(userIds: SQL): SQL {
              -- raw grade. Never reinterpret its old copy as a later decision.
              WHEN t.status IN ('flash', 'send') AND t.kilter_id IS NOT NULL
                   AND (t.origin = 'kilter_pull' OR t.kilter_synced_at IS NOT NULL)
-                  AND (t.difficulty = r.difficulty_grade_id
-                    OR (t.processed AND r.kilter_source_checked)
-                    OR (t.climb_uuid <> a.canonical_uuid AND EXISTS (
+                  AND (t.difficulty = t.copied_grade
+                    OR (t.processed AND t.kilter_source_checked)
+                    OR (t.climb_uuid <> t.canonical_uuid AND EXISTS (
                       SELECT 1 FROM board_climb_ratings original WHERE original.user_id = t.user_id
                         AND original.board_type = t.board_type AND original.climb_uuid = t.climb_uuid
                         AND original.angle = t.angle AND (original.difficulty_grade_id = t.difficulty
@@ -121,23 +146,16 @@ function candidates(userIds: SQL): SQL {
         t.status::text AS status, t.board_id, t.opinion_origin AS origin,
         (CASE WHEN t.opinion_origin = 'moonboard_import' THEN date_trunc('day', t.climbed_at)
               ELSE t.climbed_at END) AT TIME ZONE 'UTC' AS decided_at, t.uuid, NULL::text AS provider_id
-      FROM eligible_ticks AS t
-      ${historyAlias(sql`t.board_type`, sql`t.climb_uuid`)}
-      -- Keep this unique lookup local to each tick, even for a large account.
-      LEFT JOIN LATERAL (
-        SELECT difficulty_grade_id, kilter_source_checked FROM board_climb_ratings
-        WHERE user_id = t.user_id AND board_type = t.board_type
-          AND climb_uuid = a.canonical_uuid AND angle = t.angle LIMIT 1
-      ) r ON true
+      FROM tick_sources t WHERE t.canonical_uuid IS NOT NULL
     ),
     legacy_moon AS (
       SELECT id, user_id, board_climb_ratings.board_type, a.canonical_uuid AS climb_uuid,
         climb_uuid AS source_uuid, angle, rating, created_at
-      FROM board_climb_ratings
+      FROM stored AS board_climb_ratings
       ${historyAlias(sql`board_climb_ratings.board_type`, sql`board_climb_ratings.climb_uuid`)}
       CROSS JOIN cutoff c
       -- Legacy created_at is the source day at neutral noon. Compare at midnight.
-      WHERE user_id IN (${userIds}) AND ${hasLegacyMoonRating} AND rating_origin IS NULL
+      WHERE ${hasLegacyMoonRating} AND rating_origin IS NULL
         AND date_trunc('day', created_at) <= c.date
         -- Retired IDs stay unclocked. Never replay them over later edits or
         -- pick a different attempt after one of two same-day attempts was deleted.
@@ -213,7 +231,8 @@ function candidates(userIds: SQL): SQL {
             ARRAY['moonboard-logbook', user_id, account_id, entry_id]
           )::text)::text
           AND NOT opinion_managed AND no_uncertain_sibling THEN uuid END AS matched_uuid
-      FROM moon_matches
+      -- Skip scanning receipts and logbook changes when no account needs restoration.
+      FROM moon_matches WHERE EXISTS (SELECT 1 FROM moon_owners)
     ),
     missing_attempt_stars AS (
       SELECT tick_id, rating FROM moon_history WHERE matched_uuid IS NOT NULL
@@ -230,12 +249,14 @@ function candidates(userIds: SQL): SQL {
         CASE WHEN rating_updated_at IS NULL THEN rating END,
         CASE WHEN difficulty_updated_at IS NULL THEN difficulty_grade_id END,
         NULL, NULL, 'kilter_pull', created_at AT TIME ZONE 'UTC', kilter_id, kilter_id, NULL
-      FROM board_climb_ratings
+      FROM stored AS board_climb_ratings
       LEFT JOIN LATERAL (
         SELECT canonical_uuid FROM board_climb_aliases
         WHERE board_type = board_climb_ratings.board_type AND alias_uuid = board_climb_ratings.climb_uuid LIMIT 1
       ) a ON true
-      WHERE user_id IN (${userIds}) AND ${hasLegacySourceTime}
+      WHERE ${hasLegacySourceTime}
+        AND ((rating_updated_at IS NULL AND rating IS NOT NULL)
+          OR (difficulty_updated_at IS NULL AND difficulty_grade_id IS NOT NULL))
         AND created_at <= (SELECT date FROM cutoff)
     ),
     verified AS (
@@ -284,6 +305,9 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
         FROM missing_attempt_stars m WHERE t.id = m.tick_id AND t.quality IS NULL
           AND t.user_id IN (${userIds}) AND t.board_type = 'moonboard' RETURNING 1`
     : sql`SELECT 1 FROM missing_attempt_stars`;
+  // Locking the accounts precedes this snapshot. Skip unchanged rows before
+  // INSERT to avoid locking every opinion and advancing its sequence on replay.
+  // Recheck winners under the row lock if an insert actually conflicts.
   const changed = apply
     ? sql`INSERT INTO board_climb_ratings (
           user_id, board_type, climb_uuid, angle, rating, rating_origin, rating_updated_at,
@@ -293,27 +317,26 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
         SELECT user_id, board_type, climb_uuid, angle, rating, rating_origin, rating_updated_at,
           difficulty, difficulty_origin, difficulty_updated_at, difficulty_status, difficulty_board_id,
           rating_kilter_id, difficulty_kilter_id, rating_tick_uuid, difficulty_tick_uuid
-        FROM candidates WHERE true
+        FROM projection WHERE would_change
         ON CONFLICT (board_type, climb_uuid, angle, user_id) DO UPDATE
         SET ${sql.join(assignments, sql`, `)} WHERE ${setWhere} RETURNING 1`
     : sql`SELECT 1 FROM projection WHERE would_change`;
 
   return sql`
     WITH ${candidates(userIds)},
-    projection AS (
-      SELECT excluded.rating AS stars, excluded.difficulty AS grade, ${setWhere} AS would_change,
+    -- As above, pair once even with stale statistics. Stored votes without
+    -- a candidate must never contribute to the projection or be withdrawn.
+    paired AS MATERIALIZED (
+      SELECT excluded.*, (board_climb_ratings.id IS NULL OR ${setWhere}) AS would_change,
         CASE WHEN ${set.ratingUpdatedAt} IS NOT NULL THEN ${set.rating} END AS next_stars,
         CASE WHEN ${set.difficultyUpdatedAt} IS NOT NULL THEN ${set.difficulty} END AS next_grade
       FROM candidates AS excluded
-      LEFT JOIN LATERAL (
-        SELECT * FROM board_climb_ratings
-        WHERE user_id = excluded.user_id AND board_type = excluded.board_type
-          AND climb_uuid = excluded.climb_uuid AND angle = excluded.angle LIMIT 1
-      ) AS board_climb_ratings ON true
+      FULL JOIN stored AS board_climb_ratings USING (user_id, board_type, climb_uuid, angle)
     ),
+    projection AS (SELECT * FROM paired WHERE user_id IS NOT NULL),
     restored AS (${restored}),
     changes AS (${changed})
-    SELECT COUNT(*)::int AS keys, COUNT(stars)::int AS "historicalStars", COUNT(grade)::int AS "historicalGrades",
+    SELECT COUNT(*)::int AS keys, COUNT(rating)::int AS "historicalStars", COUNT(difficulty)::int AS "historicalGrades",
       COUNT(next_stars)::int AS "projectedStars", COUNT(next_grade)::int AS "projectedGrades",
       (SELECT COUNT(*)::int FROM rated_ticks WHERE processed AND touched_after_cutoff) AS "excludedUpdates",
       (SELECT COUNT(*)::int FROM tick_history WHERE raw_grade IS NOT NULL AND difficulty IS NULL
@@ -325,9 +348,25 @@ function batchStatement(accounts: string[], apply: boolean): SQL {
     FROM projection`;
 }
 
-async function limitBatch(tx: JobDatabase) {
-  await tx.execute(sql`SET LOCAL statement_timeout = '5s'`);
-  await tx.execute(sql`SET LOCAL lock_timeout = '1s'`);
+// The live connection also enforces these limits during setup.
+const limits = sql`set_config('statement_timeout', '5s', true), set_config('lock_timeout', '1s', true)`;
+// Disable JIT before planning the recursive alias lookups.
+const batchSettings = sql`${limits}, set_config('jit', 'off', true)`;
+
+async function prepareBatch(tx: JobDatabase, accounts: string[]) {
+  const ids = sql.join(
+    accounts.map((id) => sql`${id}`),
+    sql`, `,
+  );
+  // Keep history in a separate statement so its snapshot includes a writer
+  // that committed just before we acquired the account lock.
+  const locks = await tx.execute(sql`
+    SELECT ${batchSettings},
+      bool_and(pg_try_advisory_xact_lock(hashtextextended(user_id, ${USER_TICK_MUTATION_LOCK_SEED}::bigint))) AS locked
+    FROM (SELECT unnest(ARRAY[${ids}]::text[]) AS user_id ORDER BY user_id) ordered`);
+  if (rowsOf<{ locked: boolean }>(locks)[0]?.locked !== true) {
+    throw new BusyTickBatch('A tick is being saved. Retry this batch.');
+  }
 }
 
 // Count only enough indexed rows to split a page. Never hold tick locks
@@ -335,7 +374,7 @@ async function limitBatch(tx: JobDatabase) {
 async function planPage(db: JobDatabase, after: string | undefined, batchSize: number) {
   const budget = 200;
   const page = await db.transaction(async (tx) => {
-    await limitBatch(tx);
+    await tx.execute(sql`SELECT ${limits}`);
     return tx
       .select({
         id: users.id,
@@ -395,7 +434,7 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
         await replay.finish(db, after);
       } else if (apply) {
         await db.transaction(async (tx) => {
-          await limitBatch(tx);
+          await tx.execute(sql`SELECT ${limits}`);
           await advanceHistory(tx);
         });
       }
@@ -408,24 +447,10 @@ export async function backfillClimbOpinions(db: JobDatabase, options: BackfillOp
       const last = accounts[accounts.length - 1];
       const batch = await retryOpinionBatch(options.livePace, () =>
         db.transaction(async (tx) => {
-          await limitBatch(tx);
-          // Recursive alias lookups inflate the estimated cost even when no aliases
-          // match. JIT compilation alone can exhaust the 5s budget for a batch.
-          await tx.execute(sql`SET LOCAL jit = off`);
           if (apply) {
-            // Take the same locks as live writers in one round trip. Yield the
-            // entire batch to busy accounts before reading any tick history.
-            const ids = sql.join(
-              accounts.map((id) => sql`${id}`),
-              sql`, `,
-            );
-            const locks = await tx.execute(sql`
-            SELECT pg_try_advisory_xact_lock(hashtextextended(user_id, ${USER_TICK_MUTATION_LOCK_SEED}::bigint)) AS locked
-            FROM (SELECT unnest(ARRAY[${ids}]::text[]) AS user_id ORDER BY user_id) ordered`);
-            const rows = rowsOf<{ locked: boolean }>(locks);
-            if (rows.length !== accounts.length || rows.some((row) => !row.locked)) {
-              throw new BusyTickBatch('A tick is being saved. Retry this batch.');
-            }
+            await prepareBatch(tx, accounts);
+          } else {
+            await tx.execute(sql`SELECT ${batchSettings}`);
           }
           const result = await tx.execute(batchStatement(accounts, apply));
           const counts = rowsOf<Omit<BackfillCounts, 'accounts'>>(result)[0];
