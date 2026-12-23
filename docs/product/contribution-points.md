@@ -404,6 +404,18 @@ longer of the person answers (1.5 s) and the two queries. A rate limit or a
 failed read answers null (a failed read is logged), so the profile or list
 that selected the field still loads.
 
+Rollback floor: the app's one profile query (`GetPublicProfile`) selects
+`contributionStanding`, and `myContributionStanding` selects
+`shownOnProfile`. A server without a selected field rejects the whole
+operation, so every other climber's profile shows its error state and
+follow counts read 0. Once a bundle with these selections is published, a
+backend rollback must not go back past the commit that adds both fields
+("feat(backend): show a climber's rung and points on their profile"). The
+production OTA publish waits for the live schema
+(`scripts/mobile-ota-schema-ready.mjs`); a `pr-<number>` preview does not, so
+preview QA of a bundle that selects them waits until that backend is
+deployed.
+
 Known gap, for an owner call before `contribution-points-public` is turned
 on: points this month stay private only as a field. The lifetime total counts
 followers-only ticks (only `only_me` never earns) and setting points from
