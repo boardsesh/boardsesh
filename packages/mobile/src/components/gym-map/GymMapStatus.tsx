@@ -18,6 +18,7 @@ const ACTION_COPY = {
   goToNearest: GYM_FINDER_COPY.action.goThere,
   addGym: GYM_FINDER_COPY.action.addGym,
   clearFilters: GYM_FINDER_COPY.action.clearFilters,
+  searchAllListings: GYM_FINDER_COPY.action.searchAllListings,
   retrySearch: GYM_FINDER_COPY.action.retry,
 } as const;
 

@@ -74,6 +74,9 @@
     "filteredEmptyBody_one": "{{count}} Halle ohne Filter",
     "filteredEmptyBody_other": "{{count}} Hallen ohne Filter",
     "noMatch": "Keine Halle und keine Stadt namens „{{query}}“",
+    "allListings": "Alle Einträge: „{{query}}“",
+    "allListingsEmpty": "Kein Eintrag für „{{query}}“",
+    "allListingsTruncated": "{{shown}} von {{total}} Einträgen. Gib mehr vom Namen ein, um die Suche einzugrenzen.",
     "townsOffline": "Keine Halle namens „{{query}}“ hier. Für die Städtesuche brauchst du eine Verbindung.",
     "townsFailed": "Keine Halle namens „{{query}}“. Städte konnten nicht gesucht werden."
   },

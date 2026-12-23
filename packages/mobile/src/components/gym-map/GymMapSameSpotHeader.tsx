@@ -7,6 +7,38 @@ import { spacing } from '../../theme/tokens';
 import type { GymFinderCopy } from '../../lib/gym-map/use-gym-finder-copy';
 
 /**
+ * A title above the rows while the panel lists something other than the
+ * area's gyms, with ✕ back to them: a same-spot cluster, or every listing for
+ * a search.
+ */
+export const GymMapListHeader = memo(function GymMapListHeader({
+  title,
+  copy,
+  onClose,
+  testID,
+}: {
+  title: string;
+  copy: GymFinderCopy;
+  onClose: () => void;
+  testID: string;
+}) {
+  return (
+    <View style={styles.header} testID={testID}>
+      <Text variant="headline" accessibilityRole="header" style={styles.title}>
+        {title}
+      </Text>
+      <ChromeIconButton
+        icon="close"
+        appearance="filled"
+        onPress={onClose}
+        accessibilityLabel={copy.render(copyRef(GYM_FINDER_COPY.card.close))}
+        testID={`${testID}-close`}
+      />
+    </View>
+  );
+});
+
+/**
  * Above the rows while the panel lists a tapped cluster whose gyms share one
  * spot ("3 gyms share this spot"). No zoom can separate them, so the list is
  * the only way to tell them apart; ✕ goes back to the gyms in the area.
@@ -21,18 +53,12 @@ export const GymMapSameSpotHeader = memo(function GymMapSameSpotHeader({
   onClose: () => void;
 }) {
   return (
-    <View style={styles.header} testID="gym-map-same-spot">
-      <Text variant="headline" accessibilityRole="header" style={styles.title}>
-        {copy.render(copyRef(GYM_FINDER_COPY.state.sameSpot, { count }))}
-      </Text>
-      <ChromeIconButton
-        icon="close"
-        appearance="filled"
-        onPress={onClose}
-        accessibilityLabel={copy.render(copyRef(GYM_FINDER_COPY.card.close))}
-        testID="gym-map-same-spot-close"
-      />
-    </View>
+    <GymMapListHeader
+      title={copy.render(copyRef(GYM_FINDER_COPY.state.sameSpot, { count }))}
+      copy={copy}
+      onClose={onClose}
+      testID="gym-map-same-spot"
+    />
   );
 });
 
