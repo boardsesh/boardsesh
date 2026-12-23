@@ -77,7 +77,8 @@ function ToastMaterial({ toast, onDismiss }: ToastProps) {
   // icon-dismiss button to keep the same auto-dismiss-only interaction. Paper's
   // wrapper is pointerEvents="box-none", so taps outside the pill reach content
   // behind it — matching the glass path's absoluteFill/box-none wrapper.
-  const wrapperStyle: ViewStyle = { bottom: bottomOffset };
+  // `bottom` already counts the safe area; Paper's own wrapper padding would add it again.
+  const wrapperStyle: ViewStyle = { bottom: bottomOffset, paddingBottom: 0 };
 
   // Carry the same variant cue as the glass pill: an opaque brand-hued wash over
   // the surface (legible while floating over content) plus a leading icon and

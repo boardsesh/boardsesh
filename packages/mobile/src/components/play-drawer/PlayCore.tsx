@@ -101,7 +101,9 @@ import {
 import { useTrackPaging } from './use-track-paging';
 import { formatBrowseCaption, formatTrackLabelParts, spokenCaption } from './track-label-text';
 import { useThenSignposts } from './use-then-signposts';
-import { resolvePreviewNoteOnLine } from './then-signposts';
+import { resolveTopBarCaption } from './top-bar-caption';
+import { usePlayerOutageCaption } from './use-player-outage-caption';
+import { usePublishPlayerOverlayAnchor } from './use-publish-player-overlay-anchor';
 import { PlayListContext } from './PlayListContext';
 import { resolveTopListContextFrame } from './top-list-context-frame';
 import { TrackEndCard } from './TrackEndCard';
@@ -2621,30 +2623,20 @@ export function PlayCore({
   // beside the board art and never over it (`use-board-lets-go.ts`).
   const letsGo = useLetsGo();
   const letsGoCaption = letsGo ? formatLetsGo(letsGo, t, { short: true }) : null;
-  // Line 2's order: the busy wall, the board letting go, a crewmate's put-up,
-  // another board's climb ("Spraywall climb · you're on Kilter", #8510), the
-  // preview note ("Preview · Up next: 4 waiting", in place of "not on the
-  // wall"), the browse caption, then on the climber's own climb "Up next first
-  // · 4 climbs".
-  const otherBoardCaption = browseCaptionModel?.kind === 'otherBoard' ? browseCaption : null;
-  const topBarCaption = busyWall.model
-    ? formatBusyWallCaption(busyWall.model, t)
-    : (letsGoCaption ??
-      crewPutUpCaption ??
-      otherBoardCaption ??
-      thenSignposts.previewNote ??
-      browseCaption ??
-      thenSignposts.upNextFirstCaption);
-  // The note on line 2 now: only then does it spend its caps (once per open,
-  // three per run). TalkBack reads it as the board's value after the adjust
-  // action that earned it; on iOS the board carries no value and VoiceOver
-  // hears the landing announcement instead.
-  const previewNoteOnLine = resolvePreviewNoteOnLine({
-    previewNote: thenSignposts.previewNote,
-    busyWallUp: busyWall.model != null,
+  // The floating outage banner stays off the player, so its words go here (#9009).
+  const outageCaption = usePlayerOutageCaption(!isPane);
+  // The note spends its caps (once per open, three per run) only while it is on
+  // line 2. TalkBack reads it as the board's value after the adjust action that
+  // earned it; on iOS VoiceOver hears the landing announcement instead.
+  const { topBarCaption, previewNoteOnLine } = resolveTopBarCaption({
+    busyWallCaption: busyWall.model ? formatBusyWallCaption(busyWall.model, t) : null,
     letsGoCaption,
     crewPutUpCaption,
-    otherBoardCaption,
+    otherBoardCaption: browseCaptionModel?.kind === 'otherBoard' ? browseCaption : null,
+    outageCaption,
+    previewNote: thenSignposts.previewNote,
+    browseCaption,
+    upNextFirstCaption: thenSignposts.upNextFirstCaption,
   });
   const { markPreviewNoteShown } = thenSignposts;
   useEffect(() => {
@@ -3345,6 +3337,11 @@ export function PlayCore({
   // In the pane a docked WallStrip can already own the top inset.
   const ownsTopInset = !isPane || paneTopInset;
   const firstScreenPaddingTop = ownsTopInset ? insets.top + spacing[2] : spacing[2];
+  usePublishPlayerOverlayAnchor({
+    enabled: !isPane && sectionsReady && !hasVisibleSections,
+    viewportHeight: sheetViewportHeight,
+    headerBottom: headerBottomY > 0 ? firstScreenPaddingTop + headerBottomY : 0,
+  });
 
   // When the user expands the first section peek, glide it fully into view. Fires on the
   // section's layout (re-firing as a slow logbook fetch grows it) while armed.

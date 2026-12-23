@@ -2,14 +2,13 @@ import { useCallback, useEffect } from 'react';
 import { Portal } from 'react-native-paper';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useFloatingMessageBottom } from '../../hooks/use-floating-message-bottom';
 import { useUnfollowBoard } from '../../lib/graphql/hooks';
 import { FRIENDS_BOARDS_QUERY_KEY } from '../../lib/graphql/hooks/use-friends-boards';
 import { clearSavedFriendBoard, useSavedFriendBoard } from '../../lib/boards/saved-friend-board-undo';
 import { reportError } from '../../lib/error-reporting';
 import { useAuth } from '../../providers/auth-provider';
 import { useToast } from '../../providers/toast-provider';
-import { spacing } from '../../theme/tokens';
 import { TabBarHideFollower } from '../navigation/TabBarHideFollower';
 import { UndoSnackbar } from '../UndoSnackbar';
 
@@ -23,7 +22,7 @@ const UNDO_DURATION = 6000;
  */
 export function SavedFriendBoardUndoSnackbar() {
   const { t } = useTranslation('boards');
-  const bottomChrome = useBottomChromeMetrics();
+  const floatingMessageBottom = useFloatingMessageBottom();
   const saved = useSavedFriendBoard();
   const queryClient = useQueryClient();
   const { showToast } = useToast();
@@ -61,7 +60,7 @@ export function SavedFriendBoardUndoSnackbar() {
           onDismiss={clearSavedFriendBoard}
           onUndo={onUndo}
           duration={UNDO_DURATION}
-          bottom={bottomChrome.floatingControlBottom + spacing[2]}
+          bottom={floatingMessageBottom}
         />
       </TabBarHideFollower>
     </Portal>

@@ -6,6 +6,7 @@ import { OnboardingTipBanner } from './OnboardingTipBanner';
 import { hasSeenTip, markTipSeen } from '../../lib/onboarding/onboarding-storage';
 import { useStickyAccessoryPresence } from '../../hooks/use-sticky-accessory-presence';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useRootOverlaysCoverPlayer } from '../../hooks/use-root-overlays-cover-player';
 import { spacing } from '../../theme/tokens';
 import { TabBarHideFollower } from '../navigation/TabBarHideFollower';
 
@@ -31,6 +32,7 @@ export function AccessoryOnboardingTip() {
   const { t } = useTranslation('common');
   const hasCurrentClimb = useStickyAccessoryPresence();
   const bottomChrome = useBottomChromeMetrics();
+  const coversPlayer = useRootOverlaysCoverPlayer();
   const [tipVisible, setTipVisible] = useState(false);
   const dismissedRef = useRef(false);
 
@@ -65,8 +67,9 @@ export function AccessoryOnboardingTip() {
   // rides pushed sub-routes too (#5055), the JS toolbar hides on them — so read the
   // resolved visibility rather than the route. Where no bar is up, `barVisible` is
   // false and the tip hides; it stays armed (tipVisible) and re-shows when a bar
-  // returns, until dismissed.
-  const barVisible = bottomChrome.nativeAccessoryVisible || bottomChrome.jsQueueToolbarVisible;
+  // returns, until dismissed. The metrics keep counting the bar under the player, which
+  // covers it, so the player is its own condition (#9009).
+  const barVisible = (bottomChrome.nativeAccessoryVisible || bottomChrome.jsQueueToolbarVisible) && !coversPlayer;
   if (!tipVisible || !hasCurrentClimb || !barVisible) {
     return null;
   }

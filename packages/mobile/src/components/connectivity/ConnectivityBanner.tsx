@@ -33,12 +33,13 @@ import { useAuth } from '../../providers/auth-provider';
 import { useConnectivityBannerEnabled, useFeatureFlagsResolved } from '../../providers/feature-flags-provider';
 import { useLaunchReady } from '../../providers/launch-ready-context';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useRootOverlaysCoverPlayer } from '../../hooks/use-root-overlays-cover-player';
 import { useReduceMotion } from '../../hooks/use-reduce-motion';
 import { publishConnectivityBannerHeight } from '../../lib/connectivity-banner-inset-store';
 import { withAlpha } from '../../theme/colors';
 import { borderRadius, spacing } from '../../theme/tokens';
 import { useConnectivityBanner } from './use-connectivity-banner';
-import type { BannerState } from './connectivity-banner-state';
+import { resolvePendingCount, type BannerState } from './connectivity-banner-state';
 
 // Wide enough for three lines of copy on a phone, narrow enough that it reads as
 // a card rather than a full-width bar on an iPad.
@@ -90,6 +91,8 @@ type BannerPresentation = {
  * `backend-outage-detection`: killing the banner leaves the outage detection and
  * its fail-fast path running, and the reverse.
  *
+ * On the full-screen player it steps aside for the top bar's caption (#9009).
+ *
  * It also waits for the feature flags to resolve (at most 2 s), like the two
  * launch gates that push a route. Without that wait a killed banner would still
  * paint for up to 2 s of every cold start, and in Offline mode it paints from
@@ -119,6 +122,9 @@ function ConnectivityBannerContent() {
   const { isAuthenticated } = useAuth();
   const bottomChrome = useBottomChromeMetrics();
   const reduceMotion = useReduceMotion();
+  // The player says the outage in its own top bar (`usePlayerOutageCaption`).
+  // Its height stays published meanwhile, so the lists behind keep their padding.
+  const coversPlayer = useRootOverlaysCoverPlayer();
 
   const visible = state.kind !== 'hidden';
   const collapsed = state.kind === 'active' && !state.expanded;
@@ -170,7 +176,7 @@ function ConnectivityBannerContent() {
     return () => clearTimeout(handle);
   }, [announceKey, visible]);
 
-  if (!visible) {
+  if (!visible || coversPlayer) {
     return null;
   }
 
@@ -286,16 +292,6 @@ function ConnectivityBannerContent() {
       </View>
     </TabBarHideFollower>
   );
-}
-
-function resolvePendingCount(state: BannerState): number {
-  switch (state.kind) {
-    case 'active':
-    case 'recovering':
-      return state.pendingCount;
-    default:
-      return 0;
-  }
 }
 
 function resolvePresentation(state: BannerState, t: TFunction<'common'>): BannerPresentation {

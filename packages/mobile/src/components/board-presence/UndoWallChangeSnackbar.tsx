@@ -1,7 +1,6 @@
 import { Portal } from 'react-native-paper';
 import { useTranslation } from 'react-i18next';
-import { spacing } from '../../theme/tokens';
-import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useFloatingMessageBottom } from '../../hooks/use-floating-message-bottom';
 import { UndoSnackbar } from '../UndoSnackbar';
 import { TabBarHideFollower } from '../navigation/TabBarHideFollower';
 
@@ -28,14 +27,14 @@ type UndoWallChangeSnackbarProps = {
  */
 export function UndoWallChangeSnackbar({ duration = UNDO_DURATION, ...props }: UndoWallChangeSnackbarProps) {
   const { t } = useTranslation('session');
-  const bottomChrome = useBottomChromeMetrics();
+  const floatingMessageBottom = useFloatingMessageBottom();
   return (
     <Portal>
       <TabBarHideFollower>
         <UndoSnackbar
           {...props}
           duration={duration}
-          bottom={bottomChrome.floatingControlBottom + spacing[2]}
+          bottom={floatingMessageBottom}
           message={t('mobile.boardPresence.wallChanged')}
           undoLabel={t('mobile.boardPresence.undo')}
           undoAccessibilityLabel={t('mobile.boardPresence.undoAria')}
