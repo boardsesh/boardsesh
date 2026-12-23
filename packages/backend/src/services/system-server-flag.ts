@@ -74,12 +74,7 @@ export type SystemServerFlag = {
    * background and answers with what it has (off when it has nothing).
    */
   enabledNow: (environment?: FlagEnvironment) => boolean;
-  /**
-   * Read the first answer (at most 1.5 s), then re-read it every 30 s, half the
-   * cache's lifetime, whatever the cache holds: the cached answer never goes
-   * stale between reads, so `isEnabled()` never waits on PostHog after boot.
-   * Returns the stop function.
-   */
+  /** Read the first answer (at most 1.5 s) and keep it fresh. Returns the stop function. */
   startRefresh: () => Promise<() => void>;
   resetForTests: () => void;
 };
@@ -314,13 +309,8 @@ export function createSystemServerFlag(options: {
 
   async function startRefresh(): Promise<() => void> {
     await isEnabled();
-    // Refresh on every tick, not only once the cache has expired: a refresh
-    // that answered after its tick would leave the next tick a fresh cache to
-    // skip, and the answer stale for about 30 s of every 90 s.
     const interval = setInterval(() => {
-      if (readOverride(process.env) === undefined) {
-        void refreshOnce(process.env);
-      }
+      void isEnabled();
     }, SYSTEM_SERVER_FLAG_CACHE_MS / 2);
     interval.unref();
     return () => clearInterval(interval);

@@ -53,8 +53,8 @@ export function directoryReportsEnabledNow(environment: FlagEnvironment = proces
 }
 
 /**
- * Read the first answer (at most 1.5 s) and re-read it every 30 s, so
- * `directoryReportsEnabledNow()` never reads a stale one. Boot awaits it before
+ * Read the first answer (at most 1.5 s) and keep it fresh, so
+ * `directoryReportsEnabledNow()` rarely reads a stale one. Boot awaits it before
  * the server and the push worker start: a cold cache reads as off, which would
  * drop the notices and pushes of the first minute.
  */
