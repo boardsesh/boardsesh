@@ -97,6 +97,17 @@ export type CompareSheetModel = {
 };
 
 export type CompareOwner = { name: string; avatarName?: string; avatarUri?: string | null };
+
+/**
+ * The sheet's owner from their display name: the copy uses the first word
+ * ("Priya Raman" reads "Priya"), the avatar's initials the whole name. A name
+ * with no space (a handle, or a name written without spaces) stays whole.
+ */
+export function compareOwnerOf(displayName: string, avatarUri: string | null): CompareOwner {
+  const wholeName = displayName.trim();
+  const firstWord = wholeName.split(/\s+/)[0];
+  return { name: firstWord || wholeName, avatarName: wholeName, avatarUri };
+}
 export type CompareViewer = { name: string; avatarUri?: string | null; standing: ViewerContributionStanding };
 
 function viewerRow(viewer: CompareViewer, t: Translate, locale: string): CompareRowModel {

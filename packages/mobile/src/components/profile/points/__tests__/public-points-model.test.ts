@@ -9,6 +9,7 @@ import type { Translate } from '../../../contributions/contribution-row-model';
 import {
   buildCompareSheetModel,
   buildPublicPointsShelfModel,
+  compareOwnerOf,
   followerLineRung,
   publicRungOf,
   type PublicContributionStanding,
@@ -16,7 +17,7 @@ import {
 
 let t: Translate;
 const PRIYA_STANDING: PublicContributionStanding = { rung: 6, lifetimePoints: 1240 };
-const PRIYA = { name: 'Priya', avatarName: 'Priya Raman' };
+const PRIYA = compareOwnerOf('Priya Raman', null);
 
 beforeAll(async () => {
   const instance = i18next.createInstance();
@@ -112,5 +113,26 @@ describe('buildCompareSheetModel', () => {
   it('leaves the You row out for no viewer', () => {
     const model = buildCompareSheetModel(PRIYA, PRIYA_STANDING, null, t, 'en-US');
     expect(model.rows.map((row) => row.key)).toEqual(['owner']);
+  });
+});
+
+describe('compareOwnerOf', () => {
+  it('names the owner by first word and keeps the whole name for initials', () => {
+    expect(compareOwnerOf('  Priya Raman ', 'https://example.com/a.png')).toEqual({
+      name: 'Priya',
+      avatarName: 'Priya Raman',
+      avatarUri: 'https://example.com/a.png',
+    });
+  });
+
+  it('keeps a name with no space whole', () => {
+    expect(compareOwnerOf('priya_r', null)).toEqual({ name: 'priya_r', avatarName: 'priya_r', avatarUri: null });
+  });
+
+  it('reads the first-name copy into the sheet', () => {
+    const model = buildCompareSheetModel(compareOwnerOf('Priya Raman', null), PRIYA_STANDING, null, t, 'en-US');
+    expect(model.summary).toBe('Priya has 1,240 points from every board.');
+    expect(model.rows[0]?.name).toBe('Priya');
+    expect(model.rows[0]?.avatarName).toBe('Priya Raman');
   });
 });

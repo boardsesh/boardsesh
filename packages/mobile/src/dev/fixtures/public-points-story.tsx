@@ -5,7 +5,7 @@
 
 import { useCallback, useMemo, useRef } from 'react';
 import { PROFILE_SECTION_IDS, type ProfileSectionId } from '../../lib/profile-sections';
-import type { CompareViewer } from '../../components/profile/points/public-points-model';
+import { compareOwnerOf, type CompareViewer } from '../../components/profile/points/public-points-model';
 import { PublicPointsSection } from '../../components/profile/points/PublicPointsSection';
 import type { StoryRenderControls } from '../stories/types';
 import { STORY_NEW_CLIMBER_STANDING, STORY_PUBLIC_STANDING, STORY_STANDING } from './contributions';
@@ -14,7 +14,8 @@ import { ProfileSummaryStory } from './profile-summary-story';
 
 const noop = () => {};
 const VIEWER_NAME = 'Sam Okafor';
-const PRIYA = { name: 'Priya', avatarName: 'Priya Raman' };
+/** Priya named as the profile screen names her: the first word for copy, the whole name for initials. */
+const PRIYA = compareOwnerOf('Priya Raman', null);
 
 /** Sam, the story viewer: Rung 4 at 260 points, the own-profile fixtures' standing. */
 const VIEWER_ON_A_RUNG: CompareViewer = { name: VIEWER_NAME, standing: STORY_STANDING };

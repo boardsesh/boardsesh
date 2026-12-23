@@ -37,6 +37,7 @@ import { FollowButton } from '../you/PublicProfileHeaderBlock';
 import { selectionFromRequest } from './profile-scope-menu';
 import { ProfilePointsShelf } from './points/ProfilePointsShelf';
 import { PublicProfilePoints } from './points/PublicProfilePoints';
+import { compareOwnerOf } from './points/public-points-model';
 import { ProfileCreatedClimbsRow } from './ProfileCreatedClimbsRow';
 import { ProfileScreenView, type ProfileScreenBody } from './ProfileScreenView';
 import { ProfileSectionsSheet } from './ProfileSectionsSheet';
@@ -336,7 +337,7 @@ export const ProfileScreen = memo(function ProfileScreen({
       contributionStanding ? (
         <PublicProfilePoints
           standing={contributionStanding}
-          owner={{ name: ownerName, avatarUri: profile?.avatarUrl ?? null }}
+          owner={compareOwnerOf(ownerName, profile?.avatarUrl ?? null)}
           viewerId={currentUserId}
         />
       ) : undefined,

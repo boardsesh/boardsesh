@@ -37,7 +37,7 @@ export type PublicPointsCompareSheetProps = {
   onPresented?: () => void;
   /** After the close animation has settled. */
   onFullyDismissed?: () => void;
-  /** The profile's owner. `name` is the first name the copy uses. */
+  /** The profile's owner, from `compareOwnerOf`: `name` is the first name the copy uses. */
   owner: CompareOwner;
   standing: PublicContributionStanding;
   /** Who is looking. Null (signed out, or their flag is off) leaves the "You" row out. */
