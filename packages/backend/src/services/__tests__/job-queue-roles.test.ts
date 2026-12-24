@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runRefreshClimbGrades, runRefreshClimbNeighbors, type JobDatabase } from '@boardsesh/db/jobs';
 import {
   CLIMB_POPULARITY_REFRESH_QUEUE,
+  MOONBOARD_OPINION_REPAIR_QUEUE,
   PARTNER_OAUTH_SWEEP_QUEUE,
   PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE,
   CRON_JOB_DELETE_AFTER_SECONDS,
@@ -144,35 +145,22 @@ describe('owner-only queue initialization', () => {
       // Jobs a previous run of this file left queued (it failed half-way, or a
       // retry reuses the worker database) would make the `exclusive` sends
       // below come back null.
-      for (const queue of [
-        POPULAR_BOARD_CONFIGS_REFRESH_QUEUE,
-        CLIMB_POPULARITY_REFRESH_QUEUE,
-        PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE,
-        PARTNER_OAUTH_SWEEP_QUEUE,
-        SPRAY_DETECTION_QUEUE,
-      ]) {
-        await runtime.deleteAllJobs(queue);
-      }
+      await runtime.deleteAllJobs(SPRAY_DETECTION_QUEUE);
       await runtime.schedule(SPRAY_DETECTION_RECONCILE_QUEUE, '* * * * *');
-      // The popular-configs refresh: created by the owner, scheduled and
-      // requested by the runtime role.
-      await runtime.schedule(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, '17 4 * * *', null, { tz: 'UTC' });
-      const refreshId = await runtime.send(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, {});
-      expect(refreshId).toBeTruthy();
-      // `exclusive`: a second request while one is queued is dropped.
-      expect(await runtime.send(POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, {})).toBeNull();
-      // The climb-popularity refresh: the same contract, hourly.
-      await runtime.schedule(CLIMB_POPULARITY_REFRESH_QUEUE, '23 * * * *', null, { tz: 'UTC' });
-      expect(await runtime.send(CLIMB_POPULARITY_REFRESH_QUEUE, {})).toBeTruthy();
-      expect(await runtime.send(CLIMB_POPULARITY_REFRESH_QUEUE, {})).toBeNull();
-      // The playlist grade summary refresh: the same contract, daily.
-      await runtime.schedule(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, '41 7 * * *', null, { tz: 'UTC' });
-      expect(await runtime.send(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, {})).toBeTruthy();
-      expect(await runtime.send(PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, {})).toBeNull();
-      // The partner OAuth sweep: the same contract, hourly.
-      await runtime.schedule(PARTNER_OAUTH_SWEEP_QUEUE, '34 * * * *', null, { tz: 'UTC' });
-      expect(await runtime.send(PARTNER_OAUTH_SWEEP_QUEUE, {})).toBeTruthy();
-      expect(await runtime.send(PARTNER_OAUTH_SWEEP_QUEUE, {})).toBeNull();
+      // The owner creates each exclusive queue. The runtime schedules it but
+      // cannot enqueue a second job while the first one is still queued.
+      for (const [queue, cron] of [
+        [POPULAR_BOARD_CONFIGS_REFRESH_QUEUE, '17 4 * * *'],
+        [CLIMB_POPULARITY_REFRESH_QUEUE, '23 * * * *'],
+        [MOONBOARD_OPINION_REPAIR_QUEUE, '*/5 * * * *'],
+        [PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE, '41 7 * * *'],
+        [PARTNER_OAUTH_SWEEP_QUEUE, '34 * * * *'],
+      ] as const) {
+        await runtime.deleteAllJobs(queue);
+        await runtime.schedule(queue, cron, null, { tz: 'UTC' });
+        expect(await runtime.send(queue, {})).toBeTruthy();
+        expect(await runtime.send(queue, {})).toBeNull();
+      }
       const id = await runtime.send(SPRAY_DETECTION_QUEUE, { detectionId: randomUUID() });
       expect(id).toBeTruthy();
       const jobs = await runtime.fetch(SPRAY_DETECTION_QUEUE);

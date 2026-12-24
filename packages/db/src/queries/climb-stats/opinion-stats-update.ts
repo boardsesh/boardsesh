@@ -50,14 +50,32 @@ type Repair = ClimbStatsKey & { missing: boolean; unsafe: boolean };
 // Run inside the checkpoint's repeatable-read transaction. Existing rows need
 // no tick, sender or first-ascent queries. A concurrent write to a row we
 // update causes a serialization retry with a fresh snapshot.
-export async function refreshOpinionStats(tx: JobDatabase, keys: ClimbStatsKey[]) {
+export async function refreshOpinionStats(
+  tx: JobDatabase,
+  keys: ClimbStatsKey[],
+  scope: 'rebuild' | 'imported' = 'rebuild',
+): Promise<number> {
   const vote = climberVoteGradeArms(
     keys.map((key) => key.boardType),
     { boardType: sql`k.board_type`, climbUuid: sql`k.climb_uuid`, angle: sql`k.angle` },
     's',
     true,
   );
-  const derive = sql`${ownedGradeIsOursSql('bc')} OR ${deriveGradeFromTicksSql('s')}`;
+  // A Grips alias can carry a manufacturer grade even on an owned canonical.
+  // During import repair protect unmarked grades and recheck eligibility here,
+  // since a stats row can change or disappear after the discovery snapshot.
+  const imported = scope === 'imported';
+  const derive = imported
+    ? deriveGradeFromTicksSql('s')
+    : sql`${ownedGradeIsOursSql('bc')} OR ${deriveGradeFromTicksSql('s')}`;
+  const normalizeOwned = imported
+    ? sql`bc.user_id IS NOT NULL AND bq.avg_quality IS NOT NULL AND s.quality_average IS DISTINCT FROM bq.avg_quality`
+    : sql`bc.user_id IS NOT NULL`;
+  const protectGrade = imported ? sql`TRUE` : sql`bc.user_id IS NULL`;
+  const eligible = imported
+    ? sql`WHERE s.board_type = 'moonboard'
+        OR (s.board_type = 'kilter' AND bc.user_id IS NOT NULL AND s.upstream_quality_average IS NOT NULL)`
+    : sql``;
   const blend = blendedQualityAverageSql({
     upstreamQualityAverage: sql`s.upstream_quality_average`,
     boardseshQualitySum: sql`bq.bs_quality_sum`,
@@ -73,12 +91,12 @@ export async function refreshOpinionStats(tx: JobDatabase, keys: ClimbStatsKey[]
         SELECT k.*, s.board_type IS NULL AS missing,
                s.ascensionist_count AS sends, s.fa_username, s.fa_at,
                s.display_difficulty AS previous_grade, s.difficulty_average AS previous_average,
-               bc.user_id IS NULL AND s.tick_graded_at IS NULL AND (s.display_difficulty IS NOT NULL OR s.difficulty_average IS NOT NULL)
+               ${protectGrade} AND s.tick_graded_at IS NULL AND (s.display_difficulty IS NOT NULL OR s.difficulty_average IS NOT NULL)
                  AND k.board_type <> 'spray' AS manufacturer,
                bq.bs_quality_sum AS star_sum, NULLIF(bq.bs_quality_count,0) AS star_count,
                bq.bs_difficulty_sum AS grade_sum, NULLIF(bq.bs_difficulty_count,0) AS grade_count,
                CASE WHEN bc.user_id IS NOT NULL THEN bq.avg_quality ELSE ${blend} END AS stars,
-               CASE WHEN bc.user_id IS NOT NULL THEN TRUE ELSE s.quality_normalized END AS normalized,
+               CASE WHEN ${normalizeOwned} THEN TRUE ELSE s.quality_normalized END AS normalized,
                CASE ${vote.grade} WHEN ${derive} THEN bq.avg_difficulty ELSE s.difficulty_average END AS average,
                CASE ${vote.grade} WHEN ${derive} THEN bq.avg_difficulty ELSE s.display_difficulty END AS grade,
                CASE ${vote.gradedAt} WHEN ${derive} THEN
@@ -88,6 +106,7 @@ export async function refreshOpinionStats(tx: JobDatabase, keys: ClimbStatsKey[]
         LEFT JOIN board_climb_stats s USING (board_type,climb_uuid,angle)
         LEFT JOIN bs_quality bq USING (board_type,climb_uuid,angle)
         LEFT JOIN board_climbs bc ON bc.board_type=k.board_type AND bc.uuid=k.climb_uuid
+        ${eligible}
       ), changed AS (
         UPDATE board_climb_stats s SET
           boardsesh_quality_sum=p.star_sum, boardsesh_quality_count=p.star_count,
@@ -108,7 +127,7 @@ export async function refreshOpinionStats(tx: JobDatabase, keys: ClimbStatsKey[]
       SELECT board_type AS "boardType",climb_uuid AS "climbUuid",angle,TRUE AS missing,FALSE AS unsafe
         FROM projected WHERE missing
       UNION ALL
-      SELECT board_type,climb_uuid,angle,FALSE,unsafe FROM changed WHERE unsafe`),
+      SELECT board_type,climb_uuid,angle,FALSE,unsafe FROM changed`),
   );
   if (repairs.some(({ unsafe }) => unsafe)) {
     throw new RolloutError('Unexpected send, first ascent or manufacturer grade change. Batch rolled back.');
@@ -119,4 +138,5 @@ export async function refreshOpinionStats(tx: JobDatabase, keys: ClimbStatsKey[]
   if (missing.length) {
     await recomputeClimbStatsBulk(tx, missing, true);
   }
+  return repairs.length - missing.length;
 }

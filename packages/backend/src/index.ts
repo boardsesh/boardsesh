@@ -22,6 +22,7 @@ import { startBatchSchedules } from './services/batch-schedules';
 import { db } from './db/client';
 import { startPopularBoardConfigsRefresh } from './services/popular-board-configs';
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
+import { startMoonBoardOpinionRepair } from './services/moonboard-opinion-repair';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
 import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
@@ -105,6 +106,9 @@ async function main() {
   // table as last refreshed, or the old aggregation for a board never built.
   await startClimbPopularityRefresh(jobQueue).catch((error: unknown) => {
     logger.error('[ClimbPopularity] Could not register the refresh job', { error });
+  });
+  await startMoonBoardOpinionRepair(jobQueue).catch(() => {
+    logger.error('[MoonBoardOpinions] Could not register the repair job');
   });
   // Not fatal: without the sweep, reports wait for the next replica that
   // registers it: no reminders, no hand-off to the admin queue, no digest.
