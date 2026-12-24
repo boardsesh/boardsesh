@@ -8,7 +8,11 @@ export function useVideoPosts({ boardName, climbUuid }: { boardName: string; cli
   return useSyncExternalStore(videoPosts.subscribe, read, read);
 }
 
-/** One video on its way, or null once there is nothing left to say about it. */
+/**
+ * One video on its way, or null once there is nothing left to say about it. One that the server gave
+ * up on because the parts came in too slowly starts over by itself, once, under a new id. This is null
+ * then, and `useVideoPosts` has the new one.
+ */
 export function useVideoPost(id: string | null): PostView | null {
   const read = () => (id === null ? null : postViews.byId(id));
   return useSyncExternalStore(videoPosts.subscribe, read, read);

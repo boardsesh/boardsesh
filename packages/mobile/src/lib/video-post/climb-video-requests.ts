@@ -1,7 +1,10 @@
 // The three requests the queue makes, as the server understands them. Not connected yet: the
 // operations come with #9070. Replace the bodies below and nothing else has to change.
 
-/** `PostClimbVideoInput`. The same input again, with the same id, is how an upload resumes. */
+/**
+ * `PostClimbVideoInput`. The same input again, with the same id, is how an upload resumes. The id of a
+ * video that was deleted since answers `REMOVED`, and never starts it over.
+ */
 export type PostClimbVideoInput = {
   id: string;
   boardName: string;
@@ -49,7 +52,7 @@ export const climbVideos = async (_boardName: string, _climbUuid: string): Promi
   throw notConnected('climbVideos');
 };
 
-/** `mutation deleteClimbVideo(id)` */
+/** `mutation deleteClimbVideo(id)`. True for an id the server does not know, too: then nothing is left to delete. */
 export const deleteClimbVideo = async (_id: string): Promise<boolean> => {
   throw notConnected('deleteClimbVideo');
 };

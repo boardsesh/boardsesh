@@ -10,7 +10,8 @@ import type { PostEngineIO } from './post-engine-io';
 
 const FOLDER = 'video-posts';
 
-const folderOf = (owner: string) => new Directory(Paths.document, FOLDER, owner.replace(/[^\w-]/g, '_'));
+const folderName = (owner: string) => owner.replace(/[^\w-]/g, '_');
+const folderOf = (owner: string) => new Directory(Paths.document, FOLDER, folderName(owner));
 
 export const keptVideo = (owner: string, file: string) => new File(folderOf(owner), file);
 
@@ -44,15 +45,17 @@ export const keptVideos = {
       // The next start with a saved list sweeps again.
     }
   },
-  /** Everyone's. */
-  clear() {
+  clear(except: string | null) {
     try {
-      const folder = new Directory(Paths.document, FOLDER);
-      if (folder.exists) {
-        folder.delete();
+      const spared = except === null ? null : folderName(except);
+      const everyone = new Directory(Paths.document, FOLDER);
+      for (const folder of everyone.exists ? everyone.list() : []) {
+        if (folder.name !== spared) {
+          folder.delete();
+        }
       }
     } catch {
       // The list that named them goes either way, and nobody else can open this app's folder.
     }
   },
-} satisfies PostEngineIO['files'] & { clear: () => void };
+} satisfies PostEngineIO['files'];

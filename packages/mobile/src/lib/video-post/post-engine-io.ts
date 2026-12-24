@@ -18,6 +18,8 @@ export type PostEngineIO = {
     read: (owner: string) => string | null;
     write: (owner: string, posts: string) => void;
     remove: (owner: string) => void;
+    /** Every account that has a list on this phone. */
+    owners: () => string[];
   };
   files: {
     /** Bytes in a picked video, or null when it is gone. */
@@ -29,6 +31,8 @@ export type PostEngineIO = {
     keptSize: (owner: string, file: string) => number | null;
     /** Deletes this account's copies that are not wanted. */
     sweep: (owner: string, wanted: ReadonlySet<string>) => void;
+    /** Deletes the copies of every account but this one. */
+    clear: (except: string | null) => void;
   };
   parts: PartSender;
   /** The system keeps sending parts it was given while the app is away or closed. */

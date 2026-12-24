@@ -2,11 +2,25 @@
 // in post-queue.ts and one go at an upload is in post-upload.ts. This part keeps the list on the
 // phone, picks what to do next, waits, and tries again.
 
-import { parseVideoPosts } from './parse-video-post';
+import { asOwner, NotSignedInYet } from './owner-server';
+import { parseVideoPosts, type UnreadPost } from './parse-video-post';
 import { checkPost } from './post-check';
 import { PostNotQueued, type PostEngine, type PostEngineIO, type PostsState, type Trouble } from './post-engine-io';
-import { goesOnAlone, holdOn, mustStop, nextUp, stepPosts, wakePosts, type PostEvent, type Posts } from './post-queue';
+import {
+  goesOnAlone,
+  holdOn,
+  leftToSend,
+  mustStop,
+  nextUp,
+  stepPosts,
+  takeBackAll,
+  wakePosts,
+  type PostEvent,
+  type Posts,
+} from './post-queue';
 import { uploadPost, type UploadOutcome } from './post-upload';
+import { startWork, stopWork } from './posts-at-work';
+import { filesToKeep, forgetAccounts, toSave, uploadingIds } from './saved-posts';
 import { MAX_BYTES, type PhoneState, type PostStage, type VideoPost } from './video-post';
 
 const SECOND = 1_000;
@@ -19,8 +33,8 @@ const SLOWEST_CHECK = 300 * SECOND;
 const NOT_OWNER_YET = 30 * SECOND;
 /** A live video stays this long, so its screen can say so and the file can still go to Instagram. */
 const LIVE_STAYS = 600 * SECOND;
-/** Missing from the climb this many times in a row means it was deleted somewhere else. */
-const MISSES_BEFORE_GONE = 3;
+/** A sign-out waits this long for the server to hear what the climber took back. */
+const TAKES_BACK_WITHIN = 3 * SECOND;
 
 /** Shown until the phone has said otherwise. Nothing starts before it has. */
 const ASSUMED: PhoneState = { online: true, metered: false, front: true };
@@ -31,28 +45,8 @@ const restIn: Partial<Record<PostStage['kind'], number>> = { processing: FIRST_C
 
 type Wait = { until: number; pause: number; count: number; misses: number };
 
-class NotSignedInYet extends Error {}
-
-const wantedFiles = (posts: Posts) =>
-  new Set(posts.flatMap(({ stage, file }) => (stage.kind === 'stopping' ? [] : [file])));
-const uploadingIds = (posts: Posts) =>
-  new Set(posts.flatMap(({ stage, id }) => (stage.kind === 'uploading' ? [id] : [])));
 const lostSome = (before: ReadonlySet<string>, after: ReadonlySet<string>) =>
   [...before].some((each) => !after.has(each));
-
-/**
- * The engine at work. Two of them would send the same video twice and write over each other's list,
- * so one that starts makes the other stop. A development reload can leave an old one behind.
- */
-let atWork: { owner: string; setOwner: (owner: string | null) => void } | null = null;
-
-/** Stops whatever is on its way, runs `change`, and has the engine read its list again. */
-export function whilePostsRest(change: () => void): void {
-  const resting = atWork;
-  resting?.setOwner(null);
-  change();
-  resting?.setOwner(resting.owner);
-}
 
 export function createPostEngine(io: PostEngineIO): PostEngine {
   const { systemCarriesOn } = io;
@@ -72,11 +66,15 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   // Each stays taken until its promise settles, also after a stop. That is what makes it one at a time.
   let upload: { id: string; alone: boolean; stop: AbortController } | null = null;
   let errand: string | null = null;
+  /** Called as soon as nothing is on its way to the server. */
+  const whenAllIsStill = new Set<() => void>();
   const waits = new Map<string, Wait>();
   /** How many parts had landed at the last look, by post. */
   const partsThere = new Map<string, number>();
   /** Posts whose parts the system got in an earlier start of the app. */
   const leftWithSystem = new Set<string>();
+  /** Saved posts that this version can't read. They stay in the list, and their videos stay too. */
+  let unread: readonly UnreadPost[] = [];
 
   const show = (change: Partial<PostsState>) => {
     state = { ...state, ...change };
@@ -87,6 +85,11 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   const isWaiting = ({ id }: VideoPost) => (waits.get(id)?.until ?? 0) > io.now();
   const waitFor = (id: string, pause: number, count = 0, misses = 0) =>
     waits.set(id, { until: io.now() + pause, pause, count, misses });
+
+  const sweepParts = (posts: Posts) => {
+    const uploading = uploadingIds(posts);
+    io.parts.sweep((postId) => uploading.has(postId));
+  };
 
   const setPosts = (posts: Posts) => {
     const before = state.posts;
@@ -105,13 +108,13 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     }
     // Saved before anything is deleted, and an empty list is saved too: closed in between, the next
     // start finds the record and sweeps up what is left.
-    io.storage.write(owner, JSON.stringify(posts));
-    if (lostSome(wantedFiles(before), wantedFiles(posts))) {
-      io.files.sweep(owner, wantedFiles(posts));
+    io.storage.write(owner, toSave(posts, unread));
+    const wanted = filesToKeep(posts, unread);
+    if (lostSome(filesToKeep(before, unread), wanted)) {
+      io.files.sweep(owner, wanted);
     }
-    const uploading = uploadingIds(posts);
-    if (lostSome(uploadingIds(before), uploading)) {
-      io.parts.sweep((postId) => uploading.has(postId));
+    if (lostSome(uploadingIds(before), uploadingIds(posts))) {
+      sweepParts(posts);
     }
     show({ posts });
     followPhone();
@@ -127,20 +130,7 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     }
   };
 
-  /** The token can change hands a moment before the queue hears about it, so every request checks. */
-  const asOwner =
-    <Reply>(request: (post: VideoPost) => Promise<Reply>) =>
-    async (post: VideoPost): Promise<Reply> => {
-      if (!(await io.isOwner(post.owner))) {
-        throw new NotSignedInYet();
-      }
-      return request(post);
-    };
-  const server: PostEngineIO['server'] = {
-    post: asOwner(io.server.post),
-    find: asOwner(io.server.find),
-    remove: asOwner(io.server.remove),
-  };
+  const server = asOwner(io);
   const explain = (error: unknown): Trouble =>
     error instanceof NotSignedInYet ? { kind: 'later', ms: NOT_OWNER_YET } : io.explain(error);
 
@@ -152,6 +142,9 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   };
 
   const finishUpload = (id: string, outcome: UploadOutcome) => {
+    if (outcome.kind === 'held') {
+      return;
+    }
     if (outcome.kind === 'failed') {
       tell({ type: 'failed', id, reason: outcome.reason });
       return;
@@ -205,6 +198,10 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
         signal,
         goesOnAlone: alone,
         mayStillBeSending: leftWithSystem.has(id),
+        isHeld() {
+          const now = find(id);
+          return !now || !phone || holdOn(now, phone, systemCarriesOn) !== null;
+        },
         tell,
         onAllHandedOver: () => show({ sending: { id, allHandedOver: true } }),
         onSystemDone: () => leftWithSystem.delete(id),
@@ -213,7 +210,11 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       .catch((error: unknown): UploadOutcome => ({ kind: 'dropped', error, partsThere: 0 }))
       .then((outcome) => {
         upload = null;
-        if (!signal.aborted) {
+        if (signal.aborted) {
+          // Stopped while it wrote a part, it finished that file after the sweep.
+          const isUploading = uploadingIds(state.posts).has(id);
+          io.parts.sweep((postId) => isUploading || postId !== id);
+        } else {
           show({ sending: NOTHING_SENDING });
           finishUpload(id, outcome);
         }
@@ -228,30 +229,48 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
   };
 
   const startCheck = (post: VideoPost) => {
-    const { id } = post;
+    const { id, stage } = post;
     const misses = waits.get(id)?.misses ?? 0;
     errand = id;
-    void checkPost(post, { server, explain })
+    // Taken back while the server answered, it is another question by now, and that one is due at once.
+    const isStillAsked = () => find(id)?.stage.kind === stage.kind;
+    void checkPost(post, misses, server)
       .then((outcome) => {
-        if (outcome.kind === 'settled') {
-          tell(outcome.event);
-        } else if (outcome.kind === 'not-yet') {
-          checkLater(id, 0);
-        } else if (misses + 1 >= MISSES_BEFORE_GONE) {
-          tell({ type: 'forgotten', id });
-        } else {
-          checkLater(id, misses + 1);
+        if (!isStillAsked()) {
+          return;
+        }
+        if (outcome.kind !== 'settled') {
+          checkLater(id, outcome.kind === 'not-listed' ? misses + 1 : 0);
+          return;
+        }
+        const { event } = outcome;
+        if (event.type === 'failed' && event.reason === 'expired' && isWhole(post)) {
+          // The parts came in too slowly, on a phone that was off or away. Nothing is wrong with the video.
+          tell({ type: 'start-over', id, newId: io.makeId() });
+        }
+        // Changes nothing for one that just started over.
+        tell(event);
+      })
+      .catch(() => {
+        if (isStillAsked()) {
+          checkLater(id, misses);
         }
       })
-      .catch(() => checkLater(id, misses))
       .then(() => {
         errand = null;
         pump();
       });
   };
 
-  /** Starts whatever can start now, and sets one alarm for whatever can start later. */
   function pump(): void {
+    startWhatCan();
+    if (upload === null && errand === null) {
+      whenAllIsStill.forEach((tellIt) => tellIt());
+    }
+  }
+
+  /** Starts whatever can start now, and sets one alarm for whatever can start later. */
+  function startWhatCan(): void {
     if (timer !== null) {
       io.clearTimer(timer);
       timer = null;
@@ -314,12 +333,13 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     if (saved === null) {
       return [];
     }
-    const posts = wakePosts(parseVideoPosts(saved, nextOwner), isWhole);
-    const uploading = uploadingIds(posts);
-    io.files.sweep(nextOwner, wantedFiles(posts));
-    io.parts.sweep((postId) => uploading.has(postId));
-    if (posts.length > 0) {
-      io.storage.write(nextOwner, JSON.stringify(posts));
+    const found = parseVideoPosts(saved, nextOwner);
+    const posts = wakePosts(found.posts, isWhole);
+    unread = found.unread;
+    io.files.sweep(nextOwner, filesToKeep(posts, unread));
+    sweepParts(posts);
+    if (posts.length + unread.length > 0) {
+      io.storage.write(nextOwner, toSave(posts, unread));
     } else {
       io.storage.remove(nextOwner);
     }
@@ -327,23 +347,44 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     return posts;
   };
 
+  /** Stops what is on its way and has the server delete it, as long as that takes no longer than a sign-out may. */
+  const takeBack = () =>
+    new Promise<void>((resolve) => {
+      const done = () => {
+        io.clearTimer(alarm);
+        whenAllIsStill.delete(done);
+        resolve();
+      };
+      const alarm = io.setTimer(done, TAKES_BACK_WITHIN);
+      whenAllIsStill.add(done);
+      stopUpload();
+      setPosts(takeBackAll(state.posts));
+      waits.clear();
+      pump();
+    });
+
+  /** Whoever else posted from this phone is not signed in any more, so nobody can open or send those videos. */
+  const forgetOthers = async (signedIn: string) => {
+    const hasOthers = io.storage.owners().some((each) => each !== signedIn);
+    if (hasOthers && (await io.isOwner(signedIn)) && owner === signedIn) {
+      forgetAccounts(io, signedIn);
+    }
+  };
+
   function setOwner(next: string | null): void {
     if (next === owner) {
       return;
     }
-    const isAtWork = atWork?.setOwner === setOwner;
-    if (next !== null) {
-      if (!isAtWork) {
-        atWork?.setOwner(null);
-      }
-      atWork = { owner: next, setOwner };
-    } else if (isAtWork) {
-      atWork = null;
+    if (next === null) {
+      stopWork(setOwner);
+    } else {
+      startWork({ owner: next, setOwner, takeBack, leftToSend: () => leftToSend(state.posts).length });
     }
     stopUpload();
     waits.clear();
     partsThere.clear();
     leftWithSystem.clear();
+    unread = [];
     owner = next;
     show({
       posts: next === null ? [] : load(next),
@@ -352,6 +393,9 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     });
     followPhone();
     pump();
+    if (next !== null) {
+      forgetOthers(next).catch(io.report);
+    }
   }
 
   return {
@@ -380,23 +424,30 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
           bytes,
           stage: { kind: 'copying' },
           percent: 0,
+          landed: 0,
           asked: false,
           handedOver: false,
+          startedOver: false,
           mobileData: 'unasked',
         },
       ]);
       try {
         await io.files.keep(uri, poster, file);
-      } catch (error) {
-        io.report(error);
+      } catch {
         tell({ type: 'forgotten', id });
-        throw new PostNotQueued(io.files.sizeOf(uri) ? 'phone-full' : 'file-gone');
+        // The next one may have waited for this copy.
+        pump();
+        // Not the phone's own error: it names the folder, which is named after the account.
+        const notQueued = new PostNotQueued(io.files.sizeOf(uri) ? 'phone-full' : 'file-gone');
+        io.report(notQueued);
+        throw notQueued;
       }
       tell({ type: 'copied', id });
       if (!find(id)) {
         // Taken back or signed out during the copy. What was left to keep is in that account's record.
-        const kept = owner === poster ? state.posts : parseVideoPosts(io.storage.read(poster), poster);
-        io.files.sweep(poster, wantedFiles(kept));
+        const kept =
+          owner === poster ? { posts: state.posts, unread } : parseVideoPosts(io.storage.read(poster), poster);
+        io.files.sweep(poster, filesToKeep(kept.posts, kept.unread));
       }
       pump();
       return id;

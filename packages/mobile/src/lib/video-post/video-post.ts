@@ -13,7 +13,7 @@ export const POST_FAILURES = [
   'internal',
   /** Taken off the climb before it was live. */
   'removed',
-  /** The server does not take this video on this climb, or none from this account. */
+  /** The server does not take this video now: not on this climb, not from this account, or none at all. */
   'unavailable',
   /** The day's or the account's limit. */
   'limit',
@@ -57,19 +57,26 @@ export type VideoPost = {
   file: string;
   bytes: number;
   stage: PostStage;
-  /** 0 to 99 while it uploads, and it never goes down. */
+  /** 0 to 99 while it uploads, and it never goes down. For showing only: it counts what is still in the air. */
   percent: number;
+  /**
+   * How many bytes the server says it has. Null when only the server knows: after a restart, while iOS
+   * may have sent more in the meantime.
+   */
+  landed: number | null;
   /** The server was asked about this id, so it may know it even if we never heard back. */
   asked: boolean;
   /** Parts were given to iOS, which may still be sending them after the app was closed. */
   handedOver: boolean;
+  /** Went up again by itself under this id, because the server had given up on the one before. */
+  startedOver: boolean;
   mobileData: MobileData;
 };
 
 /** Everything about the phone that decides whether a video may go up now. */
 export type PhoneState = {
   online: boolean;
-  /** Mobile data, or a hotspot the phone counts as one. */
+  /** Mobile data. On Android also any other network the phone counts as costing money, such as a hotspot. */
   metered: boolean;
   /** The app is on screen. */
   front: boolean;
@@ -84,12 +91,14 @@ export const isMoving = ({ stage }: Pick<VideoPost, 'stage'>) => stage.kind === 
 /**
  * Whether Try again can help. A video the server could not use stays unusable, and so does one that
  * is no longer on the phone. A timeout counts as the video's fault: the server gives up on it for good.
+ * "Unavailable" can pass, when a switch was off or the server was being updated.
  */
 export function canTryAgain(reason: PostFailure): boolean {
   switch (reason) {
     case 'kept-dropping':
     case 'phone-full':
     case 'limit':
+    case 'unavailable':
     case 'expired':
     case 'internal':
       return true;
@@ -99,7 +108,6 @@ export function canTryAgain(reason: PostFailure): boolean {
     case 'no-video':
     case 'timeout':
     case 'removed':
-    case 'unavailable':
     case 'file-gone':
       return false;
   }

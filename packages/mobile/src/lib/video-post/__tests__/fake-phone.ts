@@ -58,6 +58,9 @@ export function fakeServer() {
         throw trouble;
       }
       const { id, bytes, owner } = post;
+      if (server.removed.includes(id)) {
+        return { state: 'REMOVED', partSize: PART, urls: [], uploadedParts: [] };
+      }
       const row = rows.get(id) ?? { bytes, owner, parts: new Set(), result: { state: 'UPLOADING', failure: null } };
       rows.set(id, row);
       if (trouble === 'lose the reply') {
@@ -128,6 +131,8 @@ export function startApp({
     partTrouble: [] as ('lose the reply' | Error)[],
     signedIn: null as string | null,
     copy: async () => {},
+    /** Runs before a part's file is there. */
+    cut: async () => {},
     reported: [] as unknown[],
     watchers,
     setPhone(change: Partial<PhoneState>) {
@@ -152,6 +157,7 @@ export function startApp({
         disk.records.set(owner, posts);
       },
       remove: (owner) => void disk.records.delete(owner),
+      owners: () => [...disk.records.keys()],
     },
     files: {
       sizeOf: (uri) => disk.picked.get(uri) ?? null,
@@ -169,11 +175,21 @@ export function startApp({
           }
         }
       },
+      clear(except) {
+        for (const path of disk.kept.keys()) {
+          if (!path.startsWith(`${except}/`)) {
+            disk.kept.delete(path);
+          }
+        }
+      },
     },
     systemCarriesOn,
     parts: {
-      hasRoom: (bytes) => bytes <= disk.free - [...disk.parts.values()].reduce((sum, each) => sum + each, 0),
+      hasRoom: ({ id }, { number, length }) =>
+        disk.parts.get(keyOf(id, number)) === length ||
+        length <= disk.free - [...disk.parts.values()].reduce((sum, each) => sum + each, 0),
       async write({ id }, { number, length }) {
+        await app.cut();
         disk.parts.set(keyOf(id, number), length);
       },
       send: ({ id }, part: VideoPart, { signal, alone, onSent }) =>
@@ -240,6 +256,7 @@ export function startApp({
   const engine: PostEngine = createPostEngine(io);
   const views = createPostViews(engine.getState, ({ owner, file }) => `${owner}/${file}`);
   return Object.assign(app, {
+    io,
     engine,
     views,
     signIn(owner: string | null) {
@@ -257,6 +274,18 @@ export function startApp({
   });
 }
 export type FakeApp = ReturnType<typeof startApp>;
+
+export function signedIn(options?: Options, owner = 'alex'): FakeApp {
+  const app = startApp(options);
+  app.signIn(owner);
+  return app;
+}
+
+/** Closed by the phone, and opened again. */
+export function restart(app: FakeApp, options?: Options): FakeApp {
+  app.close();
+  return signedIn({ disk: app.disk, server: app.server, ...options });
+}
 
 export const CLIMB = { boardName: 'kilter', uuid: 'climb-1', name: 'Floats Your Boat', angle: 40, isMirror: false };
 

@@ -26,32 +26,53 @@ const LEAVE_FREE = 100 * 1024 * 1024;
 
 const folder = () => new Directory(Paths.cache, FOLDER);
 const partFile = (postId: string, part: number) => new File(folder(), `${postId}-${part}`);
+const isWritten = (file: File, length: number) => file.exists && file.size === length;
+
+/**
+ * The system's own message can name the video's folder, and that is named after the account. This one
+ * goes into error reports, so it only says what kind of trouble it was.
+ */
+function withoutPath(error: unknown, part: number): Error {
+  const code = error instanceof Error && 'code' in error ? String(error.code) : 'unknown';
+  return new Error(`Part ${part} could not be written (${code})`);
+}
 
 /** The library cancels an upload when its task is garbage collected. */
 const underWay = new Set<UploadTask>();
 
 export const videoParts: PartSender = {
-  hasRoom: (bytes) => Paths.availableDiskSpace - bytes > LEAVE_FREE,
+  // One that is written already takes no more room. Counting it again would call a phone full that
+  // is only full of this video's own parts.
+  hasRoom: ({ id }, { number, length }) =>
+    isWritten(partFile(id, number), length) || Paths.availableDiskSpace - length > LEAVE_FREE,
   async write({ id, owner, file }, { number, offset, length }) {
     const target = partFile(id, number);
-    if (target.exists) {
-      if (target.size === length) {
-        return;
-      }
-      target.delete();
+    if (isWritten(target, length)) {
+      return;
     }
-    folder().create({ intermediates: true, idempotent: true });
-    // Reads one part at a time from the open file. File.slice() would load the whole video first.
-    const video = keptVideo(owner, file).open(FileMode.ReadOnly);
+    let got: number;
     try {
-      video.offset = offset;
-      const bytes = await video.readBytes(length);
-      if (bytes.byteLength !== length) {
-        throw new Error('The video ended before its last part');
+      if (target.exists) {
+        target.delete();
       }
-      await target.write(bytes);
-    } finally {
-      video.close();
+      folder().create({ intermediates: true, idempotent: true });
+      // Reads one part at a time from the open file. File.slice() would load the whole video first.
+      const video = keptVideo(owner, file).open(FileMode.ReadOnly);
+      try {
+        video.offset = offset;
+        const bytes = await video.readBytes(length);
+        got = bytes.byteLength;
+        if (got === length) {
+          await target.write(bytes);
+        }
+      } finally {
+        video.close();
+      }
+    } catch (error) {
+      throw withoutPath(error, number);
+    }
+    if (got !== length) {
+      throw new Error('The video ended before its last part');
     }
   },
   async send({ id }, { number, url }, { signal, alone, onSent }) {

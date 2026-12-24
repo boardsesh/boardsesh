@@ -14,11 +14,15 @@ const saved: VideoPost = {
   bytes: 30_000_000,
   stage: { kind: 'uploading' },
   percent: 43,
+  landed: 8_388_608,
   asked: true,
   handedOver: true,
+  startedOver: true,
   mobileData: 'allowed',
 };
-const parse = (...posts: unknown[]) => parseVideoPosts(JSON.stringify(posts), 'alex');
+const BLUR = { id: 'layer-1', kind: 'blur', version: 1, content: {} };
+const parseAll = (...posts: unknown[]) => parseVideoPosts(JSON.stringify(posts), 'alex');
+const parse = (...posts: unknown[]) => parseAll(...posts).posts;
 
 describe('parseVideoPosts', () => {
   it('reads back what was saved, in order', () => {
@@ -40,12 +44,11 @@ describe('parseVideoPosts', () => {
     ['an object', '{"0":{}}'],
     ['a list of garbage', '[null,1,"a",[],{}]'],
   ])('finds no posts in %s', (_, text) => {
-    expect(parseVideoPosts(text, 'alex')).toEqual([]);
+    expect(parseVideoPosts(text, 'alex')).toEqual({ posts: [], unread: [] });
   });
 
   it.each([
     ['another version', { version: 2 }],
-    ['another account', { owner: 'kim' }],
     ['no id', { id: undefined }],
     ['an id that is a path', { id: '../../../../../../../../../../../..' }],
     ['a file outside the folder', { file: '../secret.mp4' }],
@@ -59,18 +62,37 @@ describe('parseVideoPosts', () => {
     ['half a byte', { bytes: 1.5 }],
     ['an unknown stage', { stage: { kind: 'floating' } }],
     ['an unknown reason', { stage: { kind: 'failed', reason: 'bad-luck' } }],
-  ])('leaves out a post with %s, and keeps the others', (_, change) => {
+    ['a drawing on it, which this version would leave off', { edit: { ...saved.edit, layers: [BLUR] } }],
+  ])('sends no post with %s, and keeps it as it was', (_, change) => {
     const other = { ...saved, id: '3f2504e0-4f89-41d3-9a0c-0305e82c3303' };
-    expect(parse({ ...saved, ...change }, other)).toEqual([other]);
+    const strange = JSON.parse(JSON.stringify({ ...saved, ...change })) as Record<string, unknown>;
+    const { posts, unread } = parseAll(strange, other);
+    expect(posts).toEqual([other]);
+    expect(unread.map((each) => each.saved)).toEqual([strange]);
+  });
+
+  it('knows the video of a post it can not read, but never a path out of the folder', () => {
+    const files = parseAll({ ...saved, version: 2 }, { ...saved, version: 2, file: '../secret.mp4' }).unread;
+    expect(files.map(({ file }) => file)).toEqual([saved.file, null]);
+  });
+
+  it('leaves out a post of another account', () => {
+    expect(parseAll({ ...saved, owner: 'kim' }, { ...saved, owner: 'kim', version: 2 }, saved)).toEqual({
+      posts: [saved],
+      unread: [],
+    });
   });
 
   it('reads the rest of a post that lost its progress and choices', () => {
-    const rest = { ...saved, percent: undefined, asked: undefined, handedOver: undefined, mobileData: undefined };
-    expect(parse(rest)).toEqual([
+    const lost = { percent: undefined, landed: undefined, asked: undefined, handedOver: undefined };
+    expect(parse({ ...saved, ...lost, startedOver: undefined, mobileData: undefined })).toEqual([
       // Not knowing whether the server was asked means asking it.
-      { ...saved, percent: 0, asked: true, handedOver: false, mobileData: 'unasked' },
+      { ...saved, percent: 0, landed: 0, asked: true, handedOver: false, startedOver: false, mobileData: 'unasked' },
     ]);
-    expect(parse({ ...saved, percent: 400 })[0].percent).toBe(99);
+    expect(parse({ ...saved, percent: 400, landed: 90_000_000 })[0]).toMatchObject({
+      percent: 99,
+      landed: saved.bytes,
+    });
   });
 
   it('keeps the first of two posts with one id', () => {

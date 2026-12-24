@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { connectionLost, fakeDisk, MB, PART_MS, Refused, settle, startApp, wait, type FakeApp } from './fake-phone';
+import { connectionLost, fakeDisk, MB, PART_MS, Refused, settle, signedIn, startApp, wait } from './fake-phone';
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -7,12 +7,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-function signedIn(options?: Parameters<typeof startApp>[0]): FakeApp {
-  const app = startApp(options);
-  app.signIn('alex');
-  return app;
-}
 
 describe('posting a video', () => {
   it('goes from picked to live', async () => {
@@ -100,20 +94,58 @@ describe('posting a video', () => {
     expect(app.status(id)).toBe('live');
   });
 
-  it('forgets a video that was deleted somewhere else, but not after one slow answer', async () => {
+  it.each([
+    ['says so', true],
+    ['has forgotten it', false],
+  ])('says a video was taken off the climb once the server %s, not after one slow answer', async (_, remembers) => {
     const app = signedIn();
     const id = await app.engine.post(app.pick());
     await wait(PART_MS);
     app.server.rows.delete(id);
+    if (remembers) {
+      app.server.removed.push(id);
+    }
     await wait(4_000);
     expect(app.status(id)).toBe('almost-live');
     await wait(60_000);
-    expect(app.view(id)).toBeNull();
-    expect(app.disk.records.get('alex')).toBe('[]');
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'removed', canTryAgain: false });
+    // Not sent a second time.
+    expect(app.server.asked).toEqual([id, id]);
+  });
+
+  it('keeps a video that the climb does not list for a while', async () => {
+    const app = signedIn();
+    const id = await app.engine.post(app.pick());
+    await wait(PART_MS);
+    const find = vi.spyOn(app.server, 'find').mockResolvedValue(null);
+    await wait(600_000);
+    expect(app.status(id)).toBe('almost-live');
+    expect(app.disk.kept.size).toBe(1);
+    find.mockRestore();
+    app.server.finish(id, { state: 'READY', failure: null });
+    await wait(300_000);
+    expect(app.status(id)).toBe('live');
   });
 });
 
 describe('a second video', () => {
+  it('goes up when the first could not be copied', async () => {
+    const app = signedIn();
+    let give: (error: Error) => void = () => {};
+    app.copy = () => new Promise((_resolve, reject) => (give = reject));
+    const first = app.engine.post(app.pick()).catch((error: unknown) => error);
+    app.copy = async () => {};
+    const second = await app.engine.post(app.pick());
+    await wait(60_000);
+    expect(app.status(second)).toBe('queued');
+    give(new Error('No space left: /var/mobile/video-posts/alex/video.mp4'));
+    expect(await first).toMatchObject({ reason: 'phone-full' });
+    await wait(PART_MS);
+    expect(app.status(second)).toBe('almost-live');
+    // The phone's own error names the account's folder.
+    expect(app.reported.map(String)).toEqual(['PostNotQueued: Video not queued: phone-full']);
+  });
+
   it('waits for the first', async () => {
     const app = signedIn();
     const first = await app.engine.post(app.pick());
@@ -269,6 +301,41 @@ describe('mobile data', () => {
   });
 });
 
+describe('mobile data nobody agreed to', () => {
+  it('counts what is only in the air as not sent', async () => {
+    const app = signedIn();
+    const id = await app.engine.post(app.pick(80 * MB));
+    await wait(PART_MS / 2);
+    expect(app.percent(id)).toBe(50);
+    // The half that is in the air is lost with the Wi-Fi, so all 80 MB are left.
+    app.setPhone({ metered: true });
+    expect(app.sending.size).toBe(0);
+    expect(app.status(id)).toBe('mobile-data-question');
+  });
+
+  it('sends nothing when the Wi-Fi went while the server was still answering', async () => {
+    const app = signedIn();
+    let answer = () => {};
+    const server = { ...app.server };
+    vi.spyOn(app.server, 'post').mockImplementationOnce(async (video) => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return server.post(video);
+    });
+    const id = await app.engine.post(app.pick(80 * MB));
+    await settle();
+    app.setPhone({ front: false });
+    app.setPhone({ metered: true });
+    answer();
+    await wait(60_000);
+    expect(app.mostAtOnce).toBe(0);
+    app.setPhone({ front: true });
+    expect(app.status(id)).toBe('mobile-data-question');
+    app.setPhone({ metered: false });
+    await wait(PART_MS);
+    expect(app.status(id)).toBe('almost-live');
+  });
+});
+
 describe('taking a video back', () => {
   it('stops it here and on the server, and clears its files', async () => {
     const app = signedIn();
@@ -316,6 +383,42 @@ describe('taking a video back', () => {
     await settle();
     expect(app.server.removed).toEqual([id]);
     expect(app.disk.records.get('alex')).toBe('[]');
+  });
+
+  it('is not done when the server refuses', async () => {
+    const app = signedIn();
+    const id = await app.engine.post(app.pick());
+    await wait(PART_MS / 2);
+    app.server.removeTrouble = [
+      new Refused({ kind: 'refused', reason: 'unavailable' }),
+      new Refused({ kind: 'refused', reason: 'unavailable' }),
+    ];
+    app.engine.discard(id);
+    await settle();
+    expect(app.engine.getState().posts).toHaveLength(1);
+    expect(app.view(id)).toBeNull();
+    await wait(60_000);
+    expect(app.server.removed).toEqual([id]);
+    expect(app.engine.getState().posts).toEqual([]);
+  });
+
+  it('still tells the server when it comes in the middle of the third look for a missing video', async () => {
+    const app = signedIn();
+    const id = await app.engine.post(app.pick());
+    await wait(PART_MS);
+    let answer = () => {};
+    const find = vi.spyOn(app.server, 'find').mockResolvedValue(null);
+    await wait(4_000 + 6_000);
+    find.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (answer = resolve));
+      return null;
+    });
+    await wait(9_000);
+    expect(find).toHaveBeenCalledTimes(3);
+    app.engine.discard(id);
+    answer();
+    await settle();
+    expect(app.server.removed).toEqual([id]);
   });
 
   it('says nothing to a server that never heard of it, and leaves a live one up', async () => {

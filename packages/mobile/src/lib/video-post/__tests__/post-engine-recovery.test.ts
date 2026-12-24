@@ -1,15 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { whilePostsRest } from '../post-engine';
 import {
   connectionLost,
   fakeDisk,
-  fakeServer,
   MB,
   PART,
   PART_MS,
   Refused,
+  restart,
   settle,
-  startApp,
+  signedIn,
   wait,
   type FakeApp,
 } from './fake-phone';
@@ -20,22 +19,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
 });
-
-function signedIn(options?: Parameters<typeof startApp>[0], owner = 'alex'): FakeApp {
-  const app = startApp(options);
-  app.signIn(owner);
-  return app;
-}
-function clear({ disk }: FakeApp) {
-  disk.kept.clear();
-  disk.parts.clear();
-  disk.records.clear();
-}
-/** Closed by the phone, and opened again. */
-function restart(app: FakeApp, options?: Parameters<typeof startApp>[0]): FakeApp {
-  app.close();
-  return signedIn({ disk: app.disk, server: app.server, ...options });
-}
 
 describe('the app is closed during an upload', () => {
   it('sends only what is missing', async () => {
@@ -76,7 +59,53 @@ describe('the app is closed during an upload', () => {
     const app = restart(before);
     await wait(14_000);
     expect(app.sending.size).toBe(0);
+    await wait(1_500);
+    // Two of the five, to find out.
+    expect([...app.sending.keys()]).toEqual([`${id}-4`, `${id}-5`]);
     await wait(2_000);
+    expect(app.status(id)).toBe('almost-live');
+  });
+
+  it('does not send everything twice when the iPhone is only slow', async () => {
+    const before = signedIn();
+    const id = await before.engine.post(before.pick(80 * MB));
+    await settle();
+    const app = restart(before);
+    const receive = vi.spyOn(app.server, 'receive');
+    // Ten parts at once over a slow connection: nothing for a while, and then one after the other.
+    Array.from({ length: 10 }, (_, at) =>
+      setTimeout(() => app.server.receive(`https://parts/${id}/${at + 1}?0`), 15_500 + at * 3_000),
+    );
+    await wait(60_000);
+    expect(app.status(id)).toBe('almost-live');
+    expect(app.mostAtOnce).toBe(2);
+    expect(receive).toHaveBeenCalledTimes(12);
+  });
+
+  it('asks the server what the iPhone sent before it asks about mobile data', async () => {
+    const wifi = signedIn();
+    const id = await wifi.engine.post(wifi.pick(80 * MB));
+    await settle();
+    const nothing = restart(wifi, { phone: { metered: true } });
+    await wait(60_000);
+    expect(nothing.mostAtOnce).toBe(0);
+    expect(nothing.status(id)).toBe('mobile-data-question');
+
+    // The next time it did get nearly everything across.
+    [1, 2, 3, 4, 5, 6, 7, 8].forEach((part) => nothing.server.rows.get(id)?.parts.add(part));
+    const nearlyAll = restart(nothing, { phone: { metered: true } });
+    await wait(20_000);
+    expect(nearlyAll.status(id)).toBe('almost-live');
+  });
+
+  it('is not stopped by a phone that is only full of its own parts', async () => {
+    const before = signedIn();
+    const id = await before.engine.post(before.pick(40 * MB));
+    await settle();
+    expect(before.disk.parts.size).toBe(5);
+    before.disk.free = 5 * PART;
+    const app = restart(before);
+    await wait(20_000);
     expect(app.status(id)).toBe('almost-live');
   });
 
@@ -260,7 +289,6 @@ describe('what the server decides', () => {
     ['too-long', false],
     ['unreadable', false],
     ['timeout', false],
-    ['expired', true],
     ['internal', true],
   ] as const)('shows a video that failed as %s', async (failure, canTryAgain) => {
     const app = signedIn();
@@ -285,6 +313,46 @@ describe('what the server decides', () => {
     expect(app.server.removed).toEqual([id]);
     // Both posts used the same copy, and the new one still needs it.
     expect(app.disk.kept.size).toBe(1);
+  });
+
+  it('starts over by itself when the parts came in too slowly, once', async () => {
+    const before = signedIn();
+    const id = await before.engine.post(before.pick());
+    await wait(PART_MS / 2);
+    // The phone was off for days.
+    before.server.finish(id, { state: 'FAILED', failure: 'expired' });
+    const app = restart(before);
+    await wait(4_000 + PART_MS);
+    expect(app.view(id)).toBeNull();
+    const [again] = app.views.onClimb('kilter', 'climb-1');
+    expect(again.status).toEqual({ kind: 'almost-live' });
+    expect(app.server.removed).toEqual([id]);
+    expect(app.disk.kept.size).toBe(1);
+
+    app.server.finish(again.id, { state: 'FAILED', failure: 'expired' });
+    await wait(4_000);
+    expect(app.view(again.id)?.status).toEqual({ kind: 'failed', reason: 'expired', canTryAgain: true });
+  });
+
+  it('says that it ran out of time when there is no copy left to start over with', async () => {
+    const app = signedIn();
+    const id = await app.engine.post(app.pick());
+    await wait(PART_MS);
+    app.disk.kept.clear();
+    app.server.finish(id, { state: 'FAILED', failure: 'expired' });
+    await wait(4_000);
+    expect(app.view(id)?.status).toMatchObject({ kind: 'failed', reason: 'expired' });
+  });
+
+  it('tries a video that was not taken for a while again when the app is opened', async () => {
+    const before = signedIn();
+    before.server.trouble = [new Refused({ kind: 'refused', reason: 'unavailable' })];
+    const id = await before.engine.post(before.pick());
+    await settle();
+    expect(before.view(id)?.status).toEqual({ kind: 'failed', reason: 'unavailable', canTryAgain: true });
+    const app = restart(before);
+    await wait(PART_MS);
+    expect(app.status(id)).toBe('almost-live');
   });
 
   it('waits as long as the server asks, without counting it', async () => {
@@ -330,101 +398,5 @@ describe('a phone that is nearly full', () => {
     const id = await app.engine.post(app.pick());
     await settle();
     expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'phone-full', canTryAgain: true });
-  });
-});
-
-describe('accounts', () => {
-  it('stops at sign-out and goes on when the same account is back', async () => {
-    const app = signedIn({ systemCarriesOn: false });
-    const id = await app.engine.post(app.pick(40 * MB));
-    await wait(PART_MS * 1.5);
-    app.signIn(null);
-    expect(app.sending.size).toBe(0);
-    expect(app.view(id)).toBeNull();
-    expect(app.watchers.size).toBe(0);
-    await wait(600_000);
-    expect(app.server.asked).toEqual([id]);
-    app.signIn('alex');
-    await wait(PART_MS * 2);
-    expect(app.status(id)).toBe('almost-live');
-  });
-
-  it('never shows or sends a video to another account', async () => {
-    const app = signedIn();
-    const id = await app.engine.post(app.pick());
-    await wait(PART_MS / 2);
-    app.signIn('kim');
-    expect(app.engine.getState().posts).toEqual([]);
-    expect(app.sending.size).toBe(0);
-    const theirs = await app.engine.post(app.pick());
-    await wait(PART_MS);
-    expect(app.server.asked).toEqual([id, theirs]);
-    expect(app.server.rows.get(theirs)?.owner).toBe('kim');
-    expect(app.server.rows.get(id)?.parts.size).toBe(0);
-  });
-
-  it('asks for nothing once the token belongs to somebody else', async () => {
-    const app = signedIn({ phone: { online: false } });
-    const id = await app.engine.post(app.pick());
-    await settle();
-    // The token changed, and the queue has not heard yet.
-    app.signedIn = 'kim';
-    app.setPhone({ online: true });
-    await wait(29_000);
-    expect(app.server.asked).toEqual([]);
-    app.signedIn = 'alex';
-    await wait(1_000 + PART_MS);
-    expect(app.status(id)).toBe('almost-live');
-  });
-
-  it('takes everything off the phone at a real sign-out', async () => {
-    const app = signedIn();
-    await app.engine.post(app.pick());
-    await wait(PART_MS / 2);
-    whilePostsRest(() => clear(app));
-    app.signIn(null);
-    await wait(600_000);
-    const { records, kept, parts } = app.disk;
-    expect(records.size + kept.size + parts.size).toBe(0);
-    app.signIn('alex');
-    expect(app.engine.getState().posts).toEqual([]);
-  });
-
-  it('leaves no copy behind when the climber signs out during it', async () => {
-    const app = signedIn();
-    let copied = () => {};
-    app.copy = () => new Promise((resolve) => (copied = resolve));
-    const posting = app.engine.post(app.pick());
-    whilePostsRest(() => clear(app));
-    app.signIn(null);
-    copied();
-    await posting;
-    expect(app.disk.kept.size).toBe(0);
-    expect(app.server.asked).toEqual([]);
-  });
-
-  it('leaves out a saved video that names another account', () => {
-    const disk = fakeDisk();
-    const first = signedIn({ disk, phone: { online: false } });
-    void first.engine.post(first.pick());
-    disk.records.set('kim', disk.records.get('alex') ?? '');
-    const app = signedIn({ disk }, 'kim');
-    expect(app.engine.getState().posts).toEqual([]);
-  });
-});
-
-describe('two engines', () => {
-  it('never run at once', async () => {
-    const disk = fakeDisk();
-    const server = fakeServer();
-    const old = signedIn({ disk, server });
-    const id = await old.engine.post(old.pick());
-    await wait(PART_MS / 2);
-    const app = signedIn({ disk, server });
-    expect(old.sending.size).toBe(0);
-    expect(old.engine.getState().posts).toEqual([]);
-    await wait(15_000 + PART_MS);
-    expect(app.status(id)).toBe('almost-live');
-    expect(server.asked).toEqual([id, id, id]);
   });
 });

@@ -14,6 +14,7 @@ const phone = vi.hoisted(() => ({
   free: 1_000 * 1024 * 1024,
   uploads: [] as Upload[],
   answer: { status: 200 },
+  openTrouble: null as Error | null,
 }));
 
 vi.mock('expo-file-system', () => {
@@ -44,6 +45,9 @@ vi.mock('expo-file-system', () => {
       phone.files.delete(this.uri);
     }
     open() {
+      if (phone.openTrouble) {
+        throw phone.openTrouble;
+      }
       phone.open += 1;
       const bytes = phone.files.get(this.uri) ?? new Uint8Array();
       return {
@@ -60,6 +64,9 @@ vi.mock('expo-file-system', () => {
     constructor(...parts: Piece[]) {
       this.uri = join(parts);
     }
+    get name() {
+      return this.uri.slice(this.uri.lastIndexOf('/') + 1);
+    }
     private get inside() {
       return [...phone.files.keys()].filter((uri) => uri.startsWith(`${this.uri}/`));
     }
@@ -71,7 +78,16 @@ vi.mock('expo-file-system', () => {
       this.inside.forEach((uri) => phone.files.delete(uri));
     }
     list() {
-      return this.inside.map((uri) => new File(uri));
+      const folders = new Set<string>();
+      return this.inside.flatMap((uri): (File | Directory)[] => {
+        const [name, ...deeper] = uri.slice(this.uri.length + 1).split('/');
+        if (deeper.length === 0) {
+          return [new File(uri)];
+        }
+        const isNew = !folders.has(name);
+        folders.add(name);
+        return isNew ? [new Directory(this.uri, name)] : [];
+      });
     }
   }
   class UploadTask {
@@ -116,6 +132,7 @@ beforeEach(() => {
   phone.open = 0;
   phone.uploads = [];
   phone.answer = { status: 200 };
+  phone.openTrouble = null;
 });
 
 describe('the kept copy', () => {
@@ -137,8 +154,16 @@ describe('the kept copy', () => {
     keptVideos.sweep('alex', new Set(['keep.mov']));
     const kept = () => [...phone.files.keys()].filter((uri) => uri.startsWith('document/'));
     expect(kept()).toEqual(['document/video-posts/alex/keep.mov', 'document/video-posts/kim/theirs.mov']);
-    keptVideos.clear();
+    keptVideos.clear('kim');
+    expect(kept()).toEqual(['document/video-posts/kim/theirs.mov']);
+    keptVideos.clear(null);
     expect(kept()).toEqual([]);
+  });
+
+  it('is spared for an account whose name can not be a folder', async () => {
+    await keptVideos.keep('cache/picker/IMG_1.MOV', 'al/ex', 'keep.mov');
+    keptVideos.clear('al/ex');
+    expect(keptVideos.keptSize('al/ex', 'keep.mov')).toBe(7);
   });
 });
 
@@ -164,6 +189,14 @@ describe('a part', () => {
     await expect(videoParts.write(post, { ...part, length: 9 })).rejects.toThrow('ended before');
     expect(phone.open).toBe(0);
     expect(phone.written).toEqual([]);
+  });
+
+  it('never names the account when it can not be written', async () => {
+    phone.openTrouble = Object.assign(new Error('Can not open file:///document/video-posts/alex/a-1.mp4'), {
+      code: 'ERR_NO_ENTRY',
+    });
+    const trouble = await videoParts.write(post, part).catch((error: unknown) => error);
+    expect(String(trouble)).toBe('Error: Part 2 could not be written (ERR_NO_ENTRY)');
   });
 
   it('goes to its own link, and to the system only when it may finish alone', async () => {
@@ -196,7 +229,14 @@ describe('a part', () => {
 
   it('leaves 100 MB of the phone alone', () => {
     phone.free = 108 * 1024 * 1024;
-    expect(videoParts.hasRoom(8 * 1024 * 1024)).toBe(false);
-    expect(videoParts.hasRoom(8 * 1024 * 1024 - 1)).toBe(true);
+    expect(videoParts.hasRoom(post, { ...part, length: 8 * 1024 * 1024 })).toBe(false);
+    expect(videoParts.hasRoom(post, { ...part, length: 8 * 1024 * 1024 - 1 })).toBe(true);
+  });
+
+  it('needs no more room once it is written', async () => {
+    await videoParts.write(post, part);
+    phone.free = 0;
+    expect(videoParts.hasRoom(post, part)).toBe(true);
+    expect(videoParts.hasRoom(post, { ...part, number: 1 })).toBe(false);
   });
 });

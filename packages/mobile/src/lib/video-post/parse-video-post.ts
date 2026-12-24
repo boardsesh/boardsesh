@@ -43,14 +43,16 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
   if (!saved || saved.version !== 1 || saved.owner !== owner || !isId(saved.id) || !isFileName(saved.file)) {
     return null;
   }
-  const { id, file, clipMs, bytes, percent, mobileData } = saved;
+  const { id, file, clipMs, bytes, percent, landed, mobileData } = saved;
   if (!finite(clipMs) || !finite(bytes) || !Number.isSafeInteger(bytes) || bytes <= 0) {
     return null;
   }
   const climb = parseClimb(saved.climb);
   const edit = parseVideoEdit(saved.edit, clipMs);
   const stage = parseStage(saved.stage);
-  if (!climb || !edit || !stage) {
+  // This version sends no layers. Without them the video would go public without what the climber
+  // drew on it, which can be the blur over a face.
+  if (!climb || !edit || edit.layers.length > 0 || !stage) {
     return null;
   }
   return {
@@ -64,27 +66,43 @@ function parsePost(stored: unknown, owner: string): VideoPost | null {
     bytes,
     stage,
     percent: finite(percent) ? Math.min(Math.max(Math.floor(percent), 0), 99) : 0,
+    // Not sure means nothing, so the climber is asked before all of it goes over mobile data.
+    landed: finite(landed) ? Math.min(Math.max(landed, 0), bytes) : 0,
     // Not sure means yes: then the server is asked, which is always safe.
     asked: saved.asked !== false,
     handedOver: saved.handedOver === true,
+    startedOver: saved.startedOver === true,
     mobileData: mobileData === 'allowed' || mobileData === 'wait' ? mobileData : 'unasked',
   };
 }
 
 /**
- * One account's saved posts, in order. Never throws. A post this version can't read is left out, and
- * so is one of another account: a video must never go up under the wrong name.
+ * A post of this account that this version can't read: a newer one wrote it, and the phone went back.
+ * It is kept as it is, video included, for when the newer version returns. Never shown and never sent.
  */
-export function parseVideoPosts(saved: string | null | undefined, owner: string): VideoPost[] {
-  if (!saved) {
-    return [];
-  }
+export type UnreadPost = { saved: unknown; file: string | null };
+export type SavedPosts = { posts: VideoPost[]; unread: UnreadPost[] };
+
+/**
+ * One account's saved posts, in order. Never throws. A post of another account is left out: a video
+ * must never go up under the wrong name.
+ */
+export function parseVideoPosts(saved: string | null | undefined, owner: string): SavedPosts {
+  const found: SavedPosts = { posts: [], unread: [] };
   let stored: unknown;
   try {
-    stored = JSON.parse(saved);
+    stored = saved ? JSON.parse(saved) : null;
   } catch {
-    return [];
+    return found;
   }
-  const posts = (Array.isArray(stored) ? stored : []).flatMap((each) => parsePost(each, owner) ?? []);
-  return posts.filter(({ id }, index) => posts.findIndex((other) => other.id === id) === index);
+  for (const each of Array.isArray(stored) ? stored : []) {
+    const post = parsePost(each, owner);
+    const unread = fields(each);
+    if (post && found.posts.every(({ id }) => id !== post.id)) {
+      found.posts.push(post);
+    } else if (!post && unread?.owner === owner) {
+      found.unread.push({ saved: each, file: isFileName(unread.file) ? unread.file : null });
+    }
+  }
+  return found;
 }

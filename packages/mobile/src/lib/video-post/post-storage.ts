@@ -3,7 +3,8 @@ import type { PostEngineIO } from './post-engine-io';
 
 // Its own MMKV instance, one key per account. Read once per sign-in, without waiting for anything.
 const STORAGE_ID = 'boardsesh-video-posts-v1';
-const keyOf = (owner: string) => `posts:${owner}`;
+const PREFIX = 'posts:';
+const keyOf = (owner: string) => `${PREFIX}${owner}`;
 
 let opened: ReturnType<typeof createMMKV> | null = null;
 const storage = () => (opened ??= createMMKV({ id: STORAGE_ID }));
@@ -24,6 +25,12 @@ export const postStorage = {
     quietly(() => {
       storage().remove(keyOf(owner));
     }, undefined),
-  /** Everyone's. */
-  clear: () => quietly(() => storage().clearAll(), undefined),
-} satisfies PostEngineIO['storage'] & { clear: () => void };
+  owners: () =>
+    quietly(
+      () =>
+        storage()
+          .getAllKeys()
+          .flatMap((key) => (key.startsWith(PREFIX) ? [key.slice(PREFIX.length)] : [])),
+      [],
+    ),
+} satisfies PostEngineIO['storage'];

@@ -20,15 +20,18 @@ export type PostEvent =
   /** About to ask the server. Saved before the request, because only the answer can get lost. */
   | { type: 'asking'; id: string }
   | { type: 'handed-over'; id: string }
-  | { type: 'progress'; id: string; percent: number }
+  /** `landed` is what the server has. `percent` also counts what is still in the air. */
+  | { type: 'progress'; id: string; percent: number; landed: number }
   | { type: 'all-parts-there'; id: string }
   /** The server says parts are missing after all. */
-  | { type: 'parts-missing'; id: string }
+  | { type: 'parts-missing'; id: string; landed: number }
   | { type: 'live'; id: string }
   | { type: 'failed'; id: string; reason: PostFailure }
   | { type: 'chose-data'; id: string; mobileData: MobileData }
   /** `newId` is used when the server is done with the old one. */
   | { type: 'try-again'; id: string; newId: string }
+  /** The server gave up on parts that came in too slowly. The video goes up again without being asked. */
+  | { type: 'start-over'; id: string; newId: string }
   | { type: 'discarded'; id: string }
   /** Nothing is left to do or to show. */
   | { type: 'forgotten'; id: string };
@@ -36,7 +39,8 @@ export type PostEvent =
 const isMobileDataAnswerNeeded = (post: VideoPost, { metered }: PhoneState) =>
   metered && post.mobileData === 'unasked' && bytesLeft(post) > ASK_OVER_BYTES;
 
-const bytesLeft = ({ bytes, percent }: VideoPost) => bytes * (1 - percent / 100);
+/** Unknown counts as nothing: asking the server is free, and its answer settles it before a byte goes out. */
+const bytesLeft = ({ bytes, landed }: VideoPost) => (landed === null ? 0 : bytes - landed);
 
 /** One post after an event, or null when it leaves the queue. The same post when the event changes nothing. */
 function step(post: VideoPost, event: PostEvent): VideoPost | null {
@@ -53,13 +57,15 @@ function step(post: VideoPost, event: PostEvent): VideoPost | null {
     case 'handed-over':
       return post.handedOver ? post : { ...post, handedOver: true };
     case 'progress': {
-      const percent = Math.min(Math.floor(event.percent), 99);
-      return kind === 'uploading' && percent > post.percent ? { ...post, percent } : post;
+      const percent = Math.max(Math.min(Math.floor(event.percent), 99), post.percent);
+      const { landed } = event;
+      const isNews = percent !== post.percent || landed !== post.landed;
+      return kind === 'uploading' && isNews ? { ...post, percent, landed } : post;
     }
     case 'all-parts-there':
       return kind === 'uploading' ? { ...post, stage: { kind: 'processing' }, percent: 99, handedOver: false } : post;
     case 'parts-missing':
-      return kind === 'processing' ? { ...post, stage: { kind: 'uploading' } } : post;
+      return kind === 'processing' ? { ...post, stage: { kind: 'uploading' }, landed: event.landed } : post;
     case 'live':
       return kind === 'uploading' || kind === 'processing' ? { ...post, stage: { kind: 'live' } } : post;
     case 'failed':
@@ -76,16 +82,33 @@ function step(post: VideoPost, event: PostEvent): VideoPost | null {
       // A post the server may know has to be deleted there too, or parts iOS is still sending could
       // finish it and put it on the climb. A live one is not taken down: that is Delete, on the climb.
       return post.asked && kind !== 'live' ? { ...post, stage: { kind: 'stopping' }, handedOver: false } : null;
+    case 'start-over':
+      return post;
     case 'forgotten':
       return null;
   }
 }
 
 /** The same video under a new id. The old one stays behind until the server has deleted it. */
-const startOver = (post: VideoPost, newId: string): VideoPost[] => [
+const startOver = (post: VideoPost, newId: string, startedOver: boolean): VideoPost[] => [
   { ...post, stage: { kind: 'stopping' } },
-  { ...post, id: newId, stage: { kind: 'uploading' }, percent: 0, asked: false, handedOver: false },
+  {
+    ...post,
+    id: newId,
+    stage: { kind: 'uploading' },
+    percent: 0,
+    landed: 0,
+    asked: false,
+    handedOver: false,
+    startedOver,
+  },
 ];
+
+/** Whether this event puts the video under a new id. By itself that happens once, or it could go on for ever. */
+const isNewStart = ({ stage, startedOver }: VideoPost, event: PostEvent) =>
+  event.type === 'start-over'
+    ? stage.kind === 'processing' && !startedOver
+    : event.type === 'try-again' && stage.kind === 'failed' && needsNewId(stage.reason);
 
 /** The same list when nothing changed, so nothing is saved or drawn for it. */
 export function stepPosts(posts: Posts, event: PostEvent): Posts {
@@ -93,12 +116,30 @@ export function stepPosts(posts: Posts, event: PostEvent): Posts {
   if (!post) {
     return posts;
   }
-  if (event.type === 'try-again' && post.stage.kind === 'failed' && needsNewId(post.stage.reason)) {
-    return posts.flatMap((each) => (each === post ? startOver(post, event.newId) : [each]));
+  if ('newId' in event && isNewStart(post, event)) {
+    return posts.flatMap((each) =>
+      each === post ? startOver(post, event.newId, event.type === 'start-over') : [each],
+    );
   }
   const after = step(post, event);
   return after === post ? posts : posts.flatMap((each) => (each === post ? (after ?? []) : [each]));
 }
+
+/**
+ * What is left of the queue when its account leaves this phone: the deletes the server still has to
+ * hear about. One with every part there needs no phone any more, so that one still goes live.
+ */
+export function takeBackAll(posts: Posts): Posts {
+  const unfinished = posts.filter(({ stage }) => stage.kind !== 'processing' && stage.kind !== 'live');
+  return unfinished.flatMap((post) => step(post, { type: 'discarded', id: post.id }) ?? []);
+}
+
+/** The videos a sign-out would stop: on their way, or failed with a good chance the next time. */
+export const leftToSend = (posts: Posts) =>
+  posts.filter((post) => isMoving(post) || (post.stage.kind === 'failed' && canTryAgain(post.stage.reason)));
+
+/** Failures that say nothing about the video. The next start of the app tries these again by itself. */
+const PASSING: readonly PostFailure[] = ['kept-dropping', 'phone-full', 'unavailable'];
 
 /** The saved posts when the app starts again. Anything that only waited for another go gets one. */
 export function wakePosts(posts: Posts, isWhole: (post: VideoPost) => boolean): Posts {
@@ -111,8 +152,10 @@ export function wakePosts(posts: Posts, isWhole: (post: VideoPost) => boolean): 
       // Closed during the copy. The picker's file may be gone by now, so there is nothing to copy again.
       return [{ ...post, stage: isWhole(post) ? { kind: 'uploading' } : { kind: 'failed', reason: 'file-gone' } }];
     }
-    const wasWaiting = stage.kind === 'failed' && (stage.reason === 'kept-dropping' || stage.reason === 'phone-full');
-    return [wasWaiting ? { ...post, stage: { kind: 'uploading' } } : post];
+    if (stage.kind === 'failed' && PASSING.includes(stage.reason)) {
+      return [{ ...post, stage: { kind: 'uploading' } }];
+    }
+    return [post.handedOver ? { ...post, landed: null } : post];
   });
 }
 

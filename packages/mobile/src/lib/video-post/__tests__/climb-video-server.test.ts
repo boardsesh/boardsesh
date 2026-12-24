@@ -19,8 +19,10 @@ const post: VideoPost = {
   bytes: PART + 5,
   stage: { kind: 'uploading' },
   percent: 0,
+  landed: 0,
   asked: false,
   handedOver: false,
+  startedOver: false,
   mobileData: 'unasked',
 };
 const upload = {
