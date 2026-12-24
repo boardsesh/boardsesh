@@ -1,7 +1,7 @@
 // Pure, node-testable selection logic shared by both platform RadioGroup files.
 // Keeping the haptic + disabled guard here means the iOS and Android components
 // can't drift on "what happens when you pick an option", and it can be unit-tested
-// without mounting a native @expo/ui tree. Mirrors SegmentedControl.logic.ts.
+// without mounting either one. Mirrors SegmentedControl.logic.ts.
 
 import { hapticSelection } from '../lib/haptics';
 import type { RadioOption } from './RadioGroup.types';
@@ -16,8 +16,7 @@ import type { RadioOption } from './RadioGroup.types';
  * haptics module; production call sites use the default `hapticSelection`.
  *
  * Takes the whole `RadioOption` (not just the value) so the disabled guard lives
- * here once: iOS resolves the option from the Picker tag before calling, Android
- * passes the row's option straight in.
+ * here once. Each row passes its own option straight in.
  */
 export function makeRadioSelectHandler<T extends string>(
   onChange: (value: T) => void,

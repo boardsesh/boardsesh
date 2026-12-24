@@ -45,8 +45,7 @@ vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children: ReactNode }) => createElement('span', null, children),
 }));
-// The native RadioGroup (SwiftUI inline Picker / Compose RadioButtons): one radio
-// per option, checked from `value`, picking through `onChange`.
+// RadioGroup is split per platform. This one draws one radio per option, checked from `value`, picking through `onChange`.
 vi.mock('../../RadioGroup', () => ({
   RadioGroup: ({
     options,
@@ -118,7 +117,7 @@ describe('ReportSprayWallSheet', () => {
     fireEvent.click(screen.getByText('sprayModeration.submit'));
     expect(mutate).toHaveBeenCalledTimes(2);
   });
-  it('lists the reasons in one native RadioGroup with nothing picked yet', () => {
+  it('lists the reasons in one RadioGroup with nothing picked yet', () => {
     const screen = render(<ReportSprayWallSheet wallUuid="wall-a" wallName="Crew wall" onClose={vi.fn()} />);
     const radios = screen.getAllByRole('radio');
     expect(screen.getAllByRole('radiogroup')).toHaveLength(1);

@@ -9,10 +9,9 @@ vi.mock('../../lib/haptics', () => ({ hapticSelection: hapticSelectionMock }));
 import { makeRadioSelectHandler } from '../RadioGroup.logic';
 import type { RadioOption } from '../RadioGroup.types';
 
-// The RadioGroup render path is native @expo/ui (SwiftUI inline Picker / Compose
-// RadioButton group) and is exercised in screen tests via the passthrough stub
-// (test/radio-group-stub.tsx, wired through the vite alias). The selection behaviour
-// both platforms share lives in makeRadioSelectHandler, which is what we unit-test.
+// The selection behaviour both platforms share lives in makeRadioSelectHandler, which is
+// what this file tests. The iOS rows have their own suite (radio-group.ios.test.tsx), and
+// screen tests render the passthrough stub (test/radio-group-stub.tsx, a vite alias).
 const option = (over: Partial<RadioOption<'a' | 'b'>> = {}): RadioOption<'a' | 'b'> => ({
   value: 'a',
   label: 'A',
