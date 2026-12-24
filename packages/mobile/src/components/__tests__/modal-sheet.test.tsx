@@ -133,6 +133,7 @@ vi.mock('../../providers/sheet-presentation-provider', () => ({
   useManagedSheet: (options: Record<string, unknown>) => {
     captures.managedOptions = options;
     return {
+      sheetId: 'managed-parent',
       onChange: vi.fn(),
       onFullyDismissed: vi.fn(),
       handle: {
@@ -208,6 +209,11 @@ function reportHostHeight(height: number): void {
 }
 
 describe('ModalSheet', () => {
+  it('supplies the managed parent id to a child in the sheet body', () => {
+    const { container } = render(<ModalSheet scrollable>{(sheetId) => <span>{sheetId}</span>}</ModalSheet>);
+    expect(container.querySelector('[data-scroll]')?.textContent).toBe('managed-parent');
+  });
+
   it('lifts its chrome when the native host shrinks after the keyboard event', () => {
     render(
       <ModalSheet visible scrollable footer={<div>save</div>}>

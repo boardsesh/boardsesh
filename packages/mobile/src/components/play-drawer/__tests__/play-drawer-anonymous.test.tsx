@@ -416,11 +416,10 @@ vi.mock('../../onboarding/PlayerPreviewTip', () => ({
 }));
 vi.mock('../BoardRenderUnavailable', () => ({ BoardRenderUnavailable: () => null }));
 vi.mock('../../playback/PlaybackControls', () => ({ PlaybackControls: () => null }));
-// Renders its `leading` slot: that is where the wall-state pill lands, so a mock
-// that swallowed it would hide whether PlayDrawer passes one at all.
 vi.mock('../PlayDrawerStatusBarScrim', () => ({ PlayDrawerStatusBarScrim: () => null }));
+vi.mock('../PlayDrawerHeaderView', () => ({ describePlayDrawerHeader: () => '' }));
 vi.mock('../PlayDrawerHeader', () => ({
-  // The climb's name and a fixed grade, for the board's spoken value.
+  // Keep the climb name and spoken grade. Render leading so the wall-state pill stays testable.
   useLivePlayDrawerHeaderModel: (props: Props) =>
     recorded.liveHeader.push(props) && props.climb
       ? {

@@ -47,7 +47,7 @@ describe('Instagram sharing bridge', () => {
     expect(bridge.hasInstagramShareModule()).toBe(false);
     expect(await bridge.isInstagramAvailable('story')).toBe(false);
     expect(await bridge.isInstagramAvailable('reel')).toBe(false);
-    expect(await bridge.isBetaReelAvailable()).toBe(false);
+    expect(bridge.canCopyReelCaption()).toBe(false);
     await expect(bridge.shareInstagramArtwork({ action: 'save', imageUri, sticker: true })).rejects.toThrow();
   });
 
@@ -55,19 +55,19 @@ describe('Instagram sharing bridge', () => {
     linked.canCopyCaption = false;
     const bridge = await import('../instagram-share');
     expect(await bridge.isInstagramAvailable('reel')).toBe(true);
-    expect(await bridge.isBetaReelAvailable()).toBe(false);
+    expect(bridge.canCopyReelCaption()).toBe(false);
     await expect(bridge.shareInstagramArtwork(betaReel)).rejects.toThrow('newer native build');
     expect(native.open).not.toHaveBeenCalled();
     await bridge.shareInstagramArtwork({ action: 'reel', imageUri, sticker: true, videoUri });
     expect(native.open).toHaveBeenCalledWith(extra.instagramAppId, imageUri, true, videoUri);
   });
 
-  it('offers the clipboard handoff only when the Reel editor is available', async () => {
+  it('detects caption support independently of editor availability', async () => {
     const bridge = await import('../instagram-share');
     native.isAvailable.mockResolvedValueOnce(false);
-    expect(await bridge.isBetaReelAvailable()).toBe(false);
+    expect(await bridge.isInstagramAvailable('reel')).toBe(false);
     expect(native.isAvailable).toHaveBeenCalledWith('reel');
-    expect(await bridge.isBetaReelAvailable()).toBe(true);
+    expect(bridge.canCopyReelCaption()).toBe(true);
     await bridge.shareInstagramArtwork(betaReel);
     expect(native.openReelWithCaption).toHaveBeenCalledWith(extra.instagramAppId, imageUri, videoUri, betaReel.caption);
     expect(native.open).not.toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe('Instagram sharing bridge', () => {
   it('rejects an invalid app ID before handoff', async () => {
     extra.instagramAppId = 'invalid';
     const bridge = await import('../instagram-share');
-    expect(await bridge.isBetaReelAvailable()).toBe(false);
+    expect(await bridge.isInstagramAvailable('reel')).toBe(false);
     expect(await bridge.isInstagramAvailable('reel')).toBe(false);
     await expect(bridge.shareInstagramArtwork({ action: 'story', imageUri, sticker: false })).rejects.toThrow();
     expect(native.open).not.toHaveBeenCalled();

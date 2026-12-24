@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '../providers/toast-provider';
 import { buildReadableClimbViewPath } from '@boardsesh/play-view/readable-url-utils';
 import type { Climb } from '@boardsesh/shared-schema';
-import { climbShareTarget } from '../lib/climb-share-target';
+import { climbReelCaption, climbShareTarget } from '../lib/climb-share-target';
 import { CLIMB_SHARE_BASE_URL } from '../lib/env';
 import { buildOgImageUrl, prewarmShareCaches } from '../lib/share-prewarm';
 import { buildSprayClimbSharePath, sprayWallVisibility, type SprayWallVisibility } from '../lib/spray/spray-share';
@@ -107,6 +107,7 @@ export function useShareClimb({ climb, boardName, layoutId, sizeId, setIds, angl
       const outcome = await openHighlight({
         target: highlight,
         climbFrames: target.climb.frames,
+        reelCaption: climbReelCaption(target.climb, board),
         url,
       });
       if (outcome !== 'more') {

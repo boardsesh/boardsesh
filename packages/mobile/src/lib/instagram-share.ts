@@ -40,9 +40,9 @@ export async function isInstagramAvailable(action: InstagramEditor): Promise<boo
   }
 }
 
-/** A regular Reel handoff on older iOS builds would overwrite the copied caption. */
-export async function isBetaReelAvailable(): Promise<boolean> {
-  return typeof native?.openReelWithCaption === 'function' && isInstagramAvailable('reel');
+/** Older binaries can still share a Reel and let the climber copy the caption on return. */
+export function canCopyReelCaption(): boolean {
+  return typeof native?.openReelWithCaption === 'function';
 }
 
 /** Resolves on editor launch or completed file save. Only Instagram knows whether a post was published. */

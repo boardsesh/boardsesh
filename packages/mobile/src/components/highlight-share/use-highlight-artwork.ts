@@ -1,3 +1,4 @@
+import { SHARED_EVENTS } from '@boardsesh/analytics';
 import {
   CREATE_INSTAGRAM_ARTWORK,
   type CreateInstagramArtworkMutation,
@@ -10,15 +11,18 @@ import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import type { HighlightTarget } from '../../hooks/use-highlight-share';
+import { track } from '../../lib/analytics';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { getHttpClient } from '../../lib/graphql/client';
-import { isBetaReelAvailable, isInstagramAvailable, shareInstagramArtwork } from '../../lib/instagram-share';
+import { canCopyReelCaption, isInstagramAvailable, shareInstagramArtwork } from '../../lib/instagram-share';
 import { stagePickedClip, validateShareImage, withTemporaryShareImage } from '../../lib/temporary-share-image';
 
 type Action = 'story' | 'reel' | 'save' | 'copySticker';
 type Feedback =
   | 'copiedLink'
   | 'copyLinkFailed'
+  | 'copiedCaption'
+  | 'copyCaptionFailed'
   | 'copiedSticker'
   | 'copyStickerFailed'
   | 'saved'
@@ -49,16 +53,21 @@ export function useHighlightArtwork(
   style: InstagramArtworkStyle | null,
   crew: boolean,
   onOpened: () => void,
-  { reelCaption, story = false }: { reelCaption?: string; story?: boolean } = {},
+  {
+    reelCaption,
+    story = false,
+    reelAvailable = false,
+  }: { reelCaption?: string; story?: boolean; reelAvailable?: boolean } = {},
 ) {
   const { gradeFormat } = useGradeFormat();
-  const [available, setAvailable] = useState<{ story: boolean; reel: boolean }>();
+  const [available, setAvailable] = useState<{ story: boolean; reel: boolean } | undefined>(
+    reelAvailable ? { story: false, reel: true } : undefined,
+  );
   const [preview, setPreview] = useState<Preview>();
   const [retryCount, setRetryCount] = useState(0);
-  const [busy, setBusy] = useState<Action | 'copyLink'>();
+  const [busy, setBusy] = useState<Action | 'copyLink' | 'copyCaption'>();
   const [feedback, setFeedback] = useState<Feedback>();
   const flight = useRef<AbortController | null>(null);
-  const betaComposer = reelCaption !== undefined;
   const input = useMemo<InstagramArtworkInput | null>(
     () =>
       style && {
@@ -78,23 +87,20 @@ export function useHighlightArtwork(
   }, []);
 
   useEffect(() => {
-    if (betaComposer) {
-      void isBetaReelAvailable().then((reel) => setAvailable({ story: false, reel }));
+    // Add Beta already checked Reel support and has no destination menu.
+    if (reelAvailable) {
       return;
     }
     void Promise.all([isInstagramAvailable('story'), isInstagramAvailable('reel')]).then(([story, reel]) =>
       setAvailable({ story, reel }),
     );
-  }, [betaComposer]);
+  }, [reelAvailable]);
 
-  // The beta sheet also opens for attaching an existing link. Don't render
-  // artwork for the camera-only flow or a binary without caption support.
-  const previewEnabled = !betaComposer || available?.reel === true;
   useEffect(() => {
     setFeedback(undefined);
     setPreview(undefined);
     setBusy(undefined);
-    if (!input || !previewEnabled) {
+    if (!input) {
       return;
     }
     const controller = new AbortController();
@@ -114,28 +120,36 @@ export function useHighlightArtwork(
       cancel();
       controller.abort();
     };
-  }, [input, generation, retryCount, cancel, previewEnabled]);
+  }, [input, generation, retryCount, cancel]);
 
   // Never flash a previous style or another crew's image while the new request starts.
   const image = preview?.input === input ? preview.image : undefined;
   const canCopySticker = style === 'beta' || style === 'text';
 
-  // Links work before artwork loads. A link and a sticker share the same
-  // clipboard, so keep only the result of the last write visible.
-  async function copyLink(url: string) {
+  // Text works even if the preview fails. Serialize all clipboard writes with
+  // the Instagram handoff, which can replace the clipboard on iOS.
+  async function copyText(action: 'copyLink' | 'copyCaption', text: string) {
     if (flight.current || !isAuthCredentialGenerationCurrent(generation)) {
       return;
     }
     const controller = new AbortController();
     flight.current = controller;
-    setBusy('copyLink');
+    setBusy(action);
     setFeedback(undefined);
-    const copied = await setStringAsync(url).catch(() => false);
+    const copied = await setStringAsync(text).catch(() => false);
     if (flight.current === controller) {
       flight.current = null;
       setBusy(undefined);
-      if (isAuthCredentialGenerationCurrent(generation)) {
+      if (!isAuthCredentialGenerationCurrent(generation)) {
+        return;
+      }
+      if (action === 'copyLink') {
         setFeedback(copied ? 'copiedLink' : 'copyLinkFailed');
+      } else {
+        setFeedback(copied ? 'copiedCaption' : 'copyCaptionFailed');
+        if (copied && target.kind === 'climb') {
+          track(SHARED_EVENTS.BetaCaptionCopied, { boardType: target.boardType, climbUuid: target.id });
+        }
       }
     }
   }
@@ -197,7 +211,8 @@ export function useHighlightArtwork(
           if (!current()) {
             return;
           }
-          await shareInstagramArtwork({ action, imageUri, sticker, videoUri: stagedClip?.uri, caption: reelCaption });
+          const caption = action === 'reel' && canCopyReelCaption() ? reelCaption : undefined;
+          await shareInstagramArtwork({ action, imageUri, sticker, videoUri: stagedClip?.uri, caption });
           handedOff = true;
         },
         action !== 'save',
@@ -235,7 +250,7 @@ export function useHighlightArtwork(
     feedback,
     image,
     canCopySticker,
-    copyLink,
+    copyText,
     send,
     cancel,
     retry: () => setRetryCount((count) => count + 1),
