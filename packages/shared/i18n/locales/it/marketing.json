@@ -18,6 +18,10 @@
       "title": "Note legali e proprietà intellettuale",
       "description": "Note legali e policy sulla proprietà intellettuale di Boardsesh, con la nostra posizione su dati dei blocchi, interoperabilità e uso dei marchi."
     },
+    "videoRules": {
+      "title": "Regole per i video",
+      "description": "Cosa puoi pubblicare in un video su un blocco, chi può vederlo e come segnalarne uno."
+    },
     "privacy": {
       "title": "Informativa sulla privacy",
       "description": "Informativa sulla privacy di Boardsesh: come trattiamo i tuoi dati."
@@ -300,6 +304,12 @@
       "p4End": "sono file SQLite pubblici dei cataloghi dei blocchi, economici da servire per noi, e puoi usarli liberamente. Siamo anche disponibili a parlare della sincronizzazione di dati non utente, come blocchi e gradi, verso un servizio alternativo.",
       "contact": "Domande su questa policy:"
     },
+    "videos": {
+      "title": "Video sui blocchi",
+      "post": "Puoi pubblicare un video su un blocco dopo aver accettato le regole per i video. Il video resta tuo. Pubblicandolo permetti a Boardsesh di conservarlo, convertirlo e mostrarlo a chi può vederlo, finché non lo elimini.",
+      "takeDown": "Rimuoviamo i video che non rispettano le regole e possiamo impedire a un account di pubblicarne altri. Puoi segnalare un video nell’app. Non hai un account, o è un tuo video pubblicato da qualcun altro? Scrivici:",
+      "rulesLink": "Leggi le regole per i video"
+    },
     "trademark": {
       "title": "Uso dei marchi",
       "body": "Usiamo i nomi dei pannelli e dei prodotti (ad es. \"Kilter Board\", \"MoonBoard\", \"Tension Board\") solo per descrivere la compatibilità e l'interoperabilità dell'hardware. Questi nomi sono marchi dei rispettivi proprietari. Questo progetto non è affiliato, approvato né sponsorizzato da Aurora Climbing, Moon Climbing o da alcun produttore di pannelli."
@@ -331,11 +341,60 @@
       "licenseLink": "CC BY 4.0",
       "copyright": ". Copyright 2024 Fonticons, Inc."
     },
-    "footer": "Questo documento è fornito a scopo informativo e non costituisce consulenza legale. Ultimo aggiornamento: 10-08-2026"
+    "footer": "Questo documento è fornito a scopo informativo e non costituisce consulenza legale. Ultimo aggiornamento: 24-12-2026"
+  },
+  "videoRules": {
+    "title": "Regole per i video",
+    "version": "Versione {{version}}, 24 dicembre 2026",
+    "intro": "Su Boardsesh puoi pubblicare un video su un blocco. Accetti queste regole una volta sola, prima del tuo primo video. Se c’è qualcosa di nuovo da accettare, te lo chiediamo di nuovo prima del successivo.",
+    "opening": "Stiamo aprendo i video a pochi scalatori alla volta, quindi potresti non vederli ancora nella tua app.",
+    "post": {
+      "title": "Cosa pubblicare",
+      "climb": "Arrampicata sul blocco in cui lo pubblichi. Valgono anche i tentativi.",
+      "yours": "Video che puoi condividere. Se l’ha girato qualcun altro, chiediglielo prima.",
+      "people": "Chiedi a tutte le persone riconoscibili. Per i minori, chiedi a un genitore o a un tutore."
+    },
+    "avoid": {
+      "title": "Cosa rimuoviamo",
+      "children": "Tutto ciò che sessualizza un minore, gli fa del male o lo mette in pericolo",
+      "abuse": "Nudità, sesso, odio, minacce o bullismo",
+      "violence": "Violenza, crudeltà e tutto ciò che è contro la legge",
+      "details": "Dati privati, come un indirizzo o un numero di telefono",
+      "agreed": "Video di qualcuno che non ha dato il consenso a comparire",
+      "taken": "Video di qualcun altro, pubblicati senza chiedere",
+      "offTopic": "Video di un altro blocco, video che non c’entrano con l’arrampicata, pubblicità e spam"
+    },
+    "watch": {
+      "title": "Chi può vederli",
+      "everyone": "I video sono pubblici. Può vederli chiunque possa aprire il blocco, con o senza account.",
+      "account": "Il tuo account è privato? Allora possono vederli solo i follower che hai approvato.",
+      "wall": "Su una Spraywall privata può vederli solo chi può vedere la Spraywall.",
+      "remove": "Puoi eliminare il tuo video quando vuoi. Se qualcuno ne ha salvato una copia, quella non possiamo eliminarla."
+    },
+    "report": {
+      "title": "Segnalare un video",
+      "how": "Nell’app puoi segnalare un video che non rispetta queste regole, o uno in cui compari senza aver dato il consenso. Non vedrai più quel video.",
+      "hide": "Se ci sei tu e non hai dato il consenso, o se mostra nudità, odio, abusi, un minore o dati privati, di solito lo nascondiamo a tutti finché un admin non l’ha guardato.",
+      "who": "Un admin guarda ogni segnalazione. Non diciamo a chi ha pubblicato il video chi l’ha segnalato.",
+      "contact": "Non hai un account? Scrivici e indica su quale blocco si trova e chi l’ha pubblicato:"
+    },
+    "after": {
+      "title": "Se il tuo video non rispetta una regola",
+      "tell": "Lo rimuoviamo e ti diciamo perché.",
+      "again": "Puoi chiederci una volta di riguardarlo.",
+      "delete": "Lo eliminiamo 30 giorni dopo averlo rimosso. Se ci hai chiesto di riguardarlo, lo teniamo almeno finché non ti rispondiamo.",
+      "stop": "Se è grave, o succede di nuovo, possiamo impedirti di pubblicare video.",
+      "wall": "Chi possiede una Spraywall può togliere il tuo video dalla sua Spraywall. La decisione è sua, quindi non possiamo rimetterlo."
+    },
+    "rights": {
+      "title": "Il tuo video resta tuo",
+      "body": "Pubblicandolo permetti a Boardsesh di conservarlo, convertirlo e mostrarlo a chi può vederlo, finché non lo elimini. Un admin può guardarlo per esaminare una segnalazione. Non lo usiamo per nient’altro.",
+      "privacy": "Cosa conserviamo e per quanto tempo"
+    }
   },
   "privacy": {
     "title": "Informativa sulla privacy",
-    "lastUpdated": "Ultimo aggiornamento: 18 novembre 2026",
+    "lastUpdated": "Ultimo aggiornamento: 24 dicembre 2026",
     "intro1": "Boardsesh è un'app open source per controllare via Bluetooth i pannelli di allenamento in arrampicata (Kilter, Tension, MoonBoard). Questa informativa spiega quali dati raccogliamo, perché e cosa ne facciamo.",
     "intro2ProductAnalytics": "In breve: raccogliamo solo ciò che serve a far funzionare l'app. Non vendiamo i tuoi dati, in Boardsesh non ci sono pubblicità e non condividiamo dati con data broker. Pubblicizziamo Boardsesh su Reddit e Instagram e sul nostro sito l'analisi include la misurazione di quegli annunci con Meta e Reddit, come spiegato più sotto.",
     "collect": {
@@ -369,6 +428,15 @@
       "body3": "L'interruttore è attivo quando aggiungi una Spraywall, e puoi cambiarlo subito o in qualsiasi momento successivo in Modifica pannello. Le Spraywall aggiunte prima che l'interruttore esistesse, o con una versione dell'app che non lo mostra, partono con l'interruttore spento. Addestriamo su una Spraywall con l'interruttore attivo in base al legittimo interesse a migliorare il riconoscimento delle prese; spegnerlo è il modo per opporti, e ha effetto come descritto sotto.",
       "body4": "Spegnerlo, eliminare la Spraywall o eliminare il tuo account tolgono la Spraywall dal nostro insieme di addestramento archiviato entro 24 ore. Una copia già scaricata per un ciclo di addestramento può essere usata per altri 7 giorni al massimo, e viene eliminata la prossima volta che recuperiamo l'insieme. I modelli già addestrati conservano ciò che hanno imparato, ma non contengono nessuna copia della tua foto.",
       "body5": "Se una Spraywall viene segnalata, un admin di Boardsesh può vedere la sua foto per esaminare la segnalazione, qualunque cosa dica l'interruttore. Quando elimini una Spraywall, eliminiamo la sua foto dopo 30 giorni. Quando elimini il tuo account, le foto delle tue Spraywall vengono eliminate con esso; una copia di addestramento esce secondo le tempistiche sopra. Reimpostare una Spraywall conserva la vecchia, foto inclusa, come Spraywall archiviata finché non elimini anche quella. Spegnere l'interruttore su una delle due Spraywall vale per entrambe."
+    },
+    "videos": {
+      "title": "Video che pubblichi",
+      "stored": "Quando pubblichi un video su un blocco, conserviamo il video, la sua copertina, le dimensioni e la durata, e l’audio se non lo togli. Insieme conserviamo il tuo account, il blocco, l’angolo e l’ora in cui l’hai pubblicato. Il file che invia il tuo telefono può contenere altro, come una parte che hai tagliato o il luogo in cui è stato girato. Creiamo il video da quel file e lo eliminiamo entro circa una settimana. Questi dati non sono nel video finale, e nessuno può vedere il file originale.",
+      "watch": "I video sono pubblici: chiunque possa aprire il blocco può vedere il tuo, anche senza account. Se il tuo account è privato, possono farlo solo i follower che hai approvato. Su una Spraywall privata, solo chi può vedere la Spraywall. Se in seguito rendi privato il tuo account, un video che qualcuno ha già aperto può restare visibile per quella persona fino a due ore.",
+      "reports": "Se qualcuno segnala un video, gli admin di Boardsesh possono guardarlo, leggere la segnalazione e sapere chi l’ha inviata. Non lo diciamo a chi ha pubblicato il video. Conserviamo una segnalazione finché esiste il video. Se elimini il tuo account, le tue segnalazioni restano senza il tuo nome.",
+      "deletion": "Quando elimini un video, nessuno può più riprodurlo e ne eliminiamo i file. Un telefono che ha già mostrato la copertina può tenere quell’immagine fino a un’ora. Un video che abbiamo rimosso viene eliminato dopo 30 giorni, o dopo la nostra risposta se ci hai chiesto di riguardarlo e ci è voluto di più. Se elimini il tuo account, i tuoi video vengono eliminati con esso.",
+      "rules": "Conserviamo quale versione delle regole per i video hai accettato e quando. Contiamo quanti video vengono pubblicati, sono pronti, non riescono, vengono segnalati e rimossi, senza registrare di chi, quale video o quale blocco.",
+      "processing": "Cloudflare conserva e converte i video per noi. La base giuridica per mostrare il tuo video è l’esecuzione del servizio che richiedi. Trattiamo le segnalazioni in base al legittimo interesse a mantenere Boardsesh sicuro."
     },
     "connectedApps": {
       "title": "Le app che colleghi",

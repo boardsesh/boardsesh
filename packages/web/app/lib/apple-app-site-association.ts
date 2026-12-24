@@ -65,6 +65,9 @@ export const WEB_ONLY_PATH_PREFIXES = [
  * The app has no such screen, so a partner's sign-in would land on Home. It is
  * this page only: `/auth/login` stays claimed, because the verify-email redirect
  * goes there and has to keep opening the app.
+ *
+ * `/video-rules` is the page a climber reads before they agree to the rules for
+ * videos. The app links to it and has no screen of its own.
  */
 export const WEB_ONLY_EXACT_PATHS = [
   '/developers',
@@ -75,6 +78,7 @@ export const WEB_ONLY_EXACT_PATHS = [
   '/apps',
   '/compare/spray-wall-apps',
   '/compare/spray-wall-apps/',
+  '/video-rules',
 ] as const;
 
 /** Non-page paths the OS or a build tool fetches. Never locale-prefixed. */

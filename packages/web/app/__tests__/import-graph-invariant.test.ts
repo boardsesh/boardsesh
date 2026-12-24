@@ -217,15 +217,15 @@ const KEPT_ROUTE_DIRS = [
   'about',
   'legal',
   'privacy',
+  'video-rules',
   'bring-your-logbook',
   'preview',
   'b',
   'session',
   'join',
   'settings',
-  // W-22's sitemap index + shard routes. Both are directories (`sitemap.xml/`,
-  // `sitemaps/`), so they live here rather than in the filename scan the old
-  // single-file `app/sitemap.ts` needed.
+  // W-22's sitemap index + shard routes. Both are directories, so they live here
+  // rather than in the filename scan the old single-file `app/sitemap.ts` needed.
   'sitemap.xml',
   'sitemaps',
   '.well-known',

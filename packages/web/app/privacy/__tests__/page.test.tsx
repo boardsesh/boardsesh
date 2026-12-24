@@ -46,6 +46,18 @@ describe('privacy policy, apps you connect', () => {
   });
 });
 
+describe('privacy policy, videos on climbs', () => {
+  it('says who watches, how long things are kept and what is stored about the rules', async () => {
+    render(await PrivacyPolicyPage());
+    expect(screen.getByRole('heading', { name: 'Videos you post' })).toBeTruthy();
+    expect(screen.getByText(/everyone who can open the climb can watch yours, also without an account/)).toBeTruthy();
+    expect(screen.getByText(/can keep playing for them for up to two hours/)).toBeTruthy();
+    expect(screen.getByText(/A video that we took down is deleted after 30 days/)).toBeTruthy();
+    expect(screen.getByText(/which version of the video rules you agreed to, and when/)).toBeTruthy();
+    expect(screen.getByText(/Cloudflare stores and converts the videos for us/)).toBeTruthy();
+  });
+});
+
 describe('privacy policy, board accounts and payment availability', () => {
   it('names the operator and explains saved credentials and one-way imports', async () => {
     render(await PrivacyPolicyPage());
