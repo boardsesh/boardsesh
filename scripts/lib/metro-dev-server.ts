@@ -25,7 +25,7 @@ import {
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MOBILE_DIR = resolve(ROOT_DIR, 'packages', 'mobile');
-const LOG = '[mobile:screenshots]';
+export const LOG = '[mobile:screenshots]';
 
 // Metro's stdout is tee'd here so waitForHomeReady can poll it for the app's
 // "$screen /home" readiness marker — the JS console logs land in Metro's output,
@@ -55,9 +55,9 @@ export const SCREENSHOT_READY_PORT = Number.parseInt(process.env.BOARDSESH_SCREE
 
 const DEV_CLIENT_URL_SCHEME = 'exp+boardsesh';
 
-function runCapture(command: string, args: string[]): { status: number; stdout: string } {
+export function runCapture(command: string, args: string[]): { status: number; stdout: string; stderr: string } {
   const result = spawnSync(command, args, { encoding: 'utf8' });
-  return { status: result.status ?? 1, stdout: result.stdout ?? '' };
+  return { status: result.status ?? 1, stdout: result.stdout ?? '', stderr: result.stderr ?? '' };
 }
 
 /** expo-development-client deep link that loads the JS bundle from our Metro. */
@@ -321,59 +321,6 @@ export function dumpMetroLogTail(lines = 80, logPath: string = METRO_LOG_PATH): 
   console.error(`${LOG} --- last ${lines} lines of Metro log (${logPath}) ---\n${tail}\n${LOG} --- end Metro log ---`);
 }
 
-/**
- * Compile the JS bundle the dev-client will request, so its load in Maestro is a
- * Metro transform-cache hit instead of a cold bundle (3900+ modules, ~100s+ on a
- * fresh CI runner with no on-disk Metro cache) on the auth-screen wait's critical
- * path — which has timed out there. We fetch the manifest the dev-client would
- * and request its exact launchAsset URL (same hermes/bytecode transform params),
- * so Metro caches the right variant. Best-effort: a miss just falls back to
- * Maestro cold-loading the bundle (its wait is generous).
- */
-export function prewarmMetroBundle(platform: 'ios' | 'android' = 'ios', metroPort = METRO_PORT): boolean {
-  // This is load-bearing for reach-home: the dev-client requests this exact bundle
-  // on launch, and if it isn't already cached the cold build (30s+, 4600+ modules)
-  // overruns the dev-client's load timeout — the app then shows the "Searching for
-  // development servers" launcher / "Failed to load app" error and never reaches
-  // home. So retry until the bundle actually caches (the manifest can 404 for a beat
-  // right after Metro starts, and a build can transiently 500). Idempotent: once
-  // Metro has built + cached the bundle, later requests are instant hits.
-  console.log(`${LOG} Pre-warming the Metro bundle...`);
-  for (let attempt = 1; attempt <= 6; attempt += 1) {
-    const manifest = runCapture('curl', [
-      '-fsS',
-      '--max-time',
-      '30',
-      `http://localhost:${metroPort}/`,
-      '-H',
-      `expo-platform: ${platform}`,
-      '-H',
-      'Accept: application/expo+json,application/json',
-    ]);
-    let bundleUrl: string | undefined;
-    if (manifest.status === 0) {
-      try {
-        bundleUrl = (JSON.parse(manifest.stdout) as { launchAsset?: { url?: string } }).launchAsset?.url;
-      } catch {
-        // Non-JSON manifest — retry.
-      }
-    }
-    if (bundleUrl) {
-      const warmed = runCapture('curl', ['-fsS', '-o', '/dev/null', '--max-time', '300', bundleUrl]);
-      if (warmed.status === 0) {
-        console.log(`${LOG} Metro bundle pre-warmed (attempt ${attempt}).`);
-        return true;
-      }
-    }
-    console.log(`${LOG} Metro not ready to serve the bundle yet (attempt ${attempt}/6); retrying...`);
-    sleepSeconds(5);
-  }
-  console.warn(
-    `${LOG} Metro pre-warm did not succeed after retries; the app will cold-load the bundle and reach-home may fail.`,
-  );
-  return false;
-}
-
 /** Poll Metro's /status until it answers (or ~120s elapse). */
 export function waitForMetro(): boolean {
   const statusUrl = `http://localhost:${METRO_PORT}/status`;
@@ -421,7 +368,7 @@ export function stopMetro(metro: ChildProcess | null): void {
   }
 }
 
-function sleepSeconds(seconds: number): void {
+export function sleepSeconds(seconds: number): void {
   spawnSync('sleep', [String(seconds)]);
 }
 

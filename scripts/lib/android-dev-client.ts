@@ -24,7 +24,6 @@ import {
   homeReadyMarkerCount,
   metroDevClientUrl,
   portInUse,
-  prewarmMetroBundle,
   screenshotReadinessCount,
   startMetro,
   startReadinessServer,
@@ -34,6 +33,7 @@ import {
   waitForMetro,
   type StartMetroOptions,
 } from './metro-dev-server';
+import { prewarmMetroBundle } from './metro-prewarm';
 
 const DEFAULT_LOG_PREFIX = '[android-dev-client]';
 
