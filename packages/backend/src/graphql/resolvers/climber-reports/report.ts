@@ -29,8 +29,13 @@ export const climberReportMutations = {
       throw new GraphQLError('Cannot report yourself', { extensions: { code: 'BAD_USER_INPUT' } });
     }
     // The same answer as for an account that isn't there, or a report would tell who
-    // blocks you. Somebody you block yourself can be reported.
-    if ((await blockStanding(reporterId, climberId)).isMissing) {
+    // blocks you. Both are read either way: a quicker answer would tell it as well.
+    // Somebody you block yourself can be reported.
+    const [{ isMissing }, [account]] = await Promise.all([
+      blockStanding(reporterId, climberId),
+      db.select({ id: users.id }).from(users).where(eq(users.id, climberId)),
+    ]);
+    if (isMissing || !account) {
       notFound();
     }
     const isNew = await db.transaction(async (tx) => {
@@ -45,6 +50,7 @@ export const climberReportMutations = {
         .leftJoin(userProfiles, eq(userProfiles.userId, users.id))
         .where(eq(users.id, climberId));
       if (!climber) {
+        // Deleted since.
         notFound();
       }
       const { displayName: seenName, avatarUrl: seenAvatarUrl } = describeClimber(climber);

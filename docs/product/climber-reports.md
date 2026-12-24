@@ -32,8 +32,9 @@ disappear.
 - Five reports a minute and ten a day.
 - Somebody you block can be reported, and so can somebody with a private profile.
 - Yourself: `BAD_USER_INPUT`.
-- An account that isn't there and one that blocks you get the same `NOT_FOUND`. A report must not tell who blocks
-  you. So somebody who blocks you can't be reported in the app: write to `legal@boardsesh.com`.
+- An account that isn't there and one that blocks you get the same `NOT_FOUND`, after the same work. A report must
+  not tell who blocks you, and neither must the time it takes. So somebody who blocks you can't be reported in the
+  app: write to `legal@boardsesh.com`.
 
 The name and the address of the picture are kept with the report, as the reporter saw them. A name can be
 changed before an admin looks. The old picture itself is gone by then, because a new one overwrites it, so all we can

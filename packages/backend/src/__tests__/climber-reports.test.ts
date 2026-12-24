@@ -68,10 +68,16 @@ describe('reportClimber', () => {
 
   it('doesn’t tell somebody who blocks you from somebody who isn’t there', async () => {
     await block(world.sam, reporter);
-    const blocking = await failure(world.report(reporter));
-    const missing = await failure(world.report(reporter, { climberId: randomUUID() }));
-    expect(blocking).toMatchObject({ message: 'Not found', ...refusedWith('NOT_FOUND') });
-    expect(blocking).toEqual(missing);
+    const [select, transaction] = [vi.spyOn(db, 'select'), vi.spyOn(db, 'transaction')];
+    const refuse = async (climberId: string) => {
+      select.mockClear();
+      const error = await failure(world.report(reporter, { climberId }));
+      // As much work for one as for the other, or the time it takes tells them apart.
+      return { error, queries: select.mock.calls.length, transactions: transaction.mock.calls.length };
+    };
+    const blocking = await refuse(world.sam);
+    expect(blocking.error).toMatchObject({ message: 'Not found', ...refusedWith('NOT_FOUND') });
+    await expect(refuse(randomUUID())).resolves.toEqual(blocking);
     await expect(world.reports()).resolves.toEqual([]);
   });
 
