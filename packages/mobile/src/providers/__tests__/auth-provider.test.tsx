@@ -2263,6 +2263,7 @@ describe('AuthProvider sign-out offline data wipe', () => {
     await waitFor(() => expect(deactivateNotificationDevice).toHaveBeenCalled());
     await act(async () => {
       // The real interceptor advances the generation before it notifies the provider.
+      captureAuthCredentialGenerationMock.mockReturnValue(2);
       isAuthCredentialGenerationCurrentMock.mockReturnValue(false);
       forceSignOut?.();
       await Promise.resolve();
@@ -2274,8 +2275,7 @@ describe('AuthProvider sign-out offline data wipe', () => {
 
     await waitFor(() => expect(purgeLocalDataForSignOutMock).toHaveBeenCalledTimes(1));
     expect(clearUserDataMock).not.toHaveBeenCalled();
-    const logoutEvents = trackMock.mock.calls.slice(trackCallsBefore).filter(([name]) => name === 'Logout');
-    expect(logoutEvents.length).toBe(1);
+    expect(trackMock.mock.calls.slice(trackCallsBefore).filter(([name]) => name === 'Logout')).toHaveLength(1);
   });
 
   // The guard that matters most: a failed token refresh is not a decision the user
