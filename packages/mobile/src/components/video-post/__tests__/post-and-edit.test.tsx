@@ -140,7 +140,7 @@ async function open(sticker: Partial<ClimbHighlight> | null = {}, seconds = 19) 
       frames: 'p1r12',
       caption: 'V3',
     },
-    video: { uri: 'try.mov', seconds, width: 1080, height: 1920 },
+    video: { uri: 'try.mov', seconds, width: 1080, height: 1920, bytes: 1 },
     bytes: 1,
   });
   render(<PostVideoScreen id={`made-${at}`} onClose={onClose} />);
