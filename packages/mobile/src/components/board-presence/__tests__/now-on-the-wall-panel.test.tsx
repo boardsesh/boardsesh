@@ -315,38 +315,8 @@ vi.mock('../../Button', () => ({
 }));
 import { NowOnTheWallPanel } from '../NowOnTheWallPanel';
 import { publishWindowInsetBottom, resetWindowInsetForTests } from '../../../lib/window-inset-store';
-import {
-  clearSprayWallRegistry,
-  LIVE_SPRAY_WALL_ARCHIVE_STATE,
-  registerSprayWall,
-  sprayWallViewerGeneration,
-  type SprayWallArchiveState,
-} from '../../../lib/spray/spray-wall-registry';
-
-/** Register a spray wall in the real registry, so the sheet knows whether it is archived. */
-function registerSprayWallFixture(
-  layoutId: number,
-  wallUuid: string,
-  archive: Partial<SprayWallArchiveState> = {},
-  hiddenAt: string | null = null,
-) {
-  registerSprayWall(layoutId, {
-    wallUuid,
-    angle: 40,
-    version: 1,
-    versionId: 1,
-    photoWidth: 100,
-    photoHeight: 100,
-    photoUrl: 'https://example.invalid/wall.jpg',
-    photoThumbUrl: null,
-    photoExpiresAt: '2099-01-01T00:00:00.000Z',
-    holds: [],
-    viewerAccess: { canEdit: true, generation: sprayWallViewerGeneration() },
-    hiddenAt,
-    share: hiddenAt ? null : { slug: 'garage', isPublic: true, isUnlisted: false },
-    archive: { ...LIVE_SPRAY_WALL_ARCHIVE_STATE, ...archive },
-  });
-}
+import { clearSprayWallRegistry } from '../../../lib/spray/spray-wall-registry';
+import { registerSheetWall } from '../../../lib/spray/__tests__/register-sheet-wall';
 
 const noop = () => {};
 const boardConfig = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
@@ -469,7 +439,7 @@ describe('NowOnTheWallPanel', () => {
 
   it('mounts all wall actions in the live sheet and forwards the active wall identity', () => {
     clearSprayWallRegistry();
-    registerSprayWallFixture(sprayWall.layoutId, sprayWall.uuid);
+    registerSheetWall(sprayWall);
     const onOpenSprayMaintenance = vi.fn();
     const onShareSprayWall = vi.fn();
     const { getByLabelText } = render(
@@ -487,7 +457,7 @@ describe('NowOnTheWallPanel', () => {
 
   it('keeps public sharing for viewers and hides maintenance on the kiosk and catalogue boards', () => {
     clearSprayWallRegistry();
-    registerSprayWallFixture(sprayWall.layoutId, sprayWall.uuid);
+    registerSheetWall(sprayWall);
     const callbacks = { onOpenSprayMaintenance: vi.fn(), onShareSprayWall: vi.fn() };
     const { queryByLabelText, rerender } = render(
       panelElement({ activeBoard: { ...sprayWall, canEdit: false }, viewerUserId: 'someone', ...callbacks }),
@@ -509,7 +479,7 @@ describe('NowOnTheWallPanel', () => {
   // gets Edit holds and Reset, an editor who is not the owner Edit holds alone.
   it('keeps Edit holds on a live wall for the owner and for an editor', () => {
     clearSprayWallRegistry();
-    registerSprayWallFixture(sprayWall.layoutId, sprayWall.uuid, {});
+    registerSheetWall(sprayWall);
     const onOpenSprayMaintenance = vi.fn();
     const { getByLabelText, queryByLabelText, rerender } = render(
       panelElement({ activeBoard: sprayWall, onOpenSprayMaintenance, viewerUserId: 'owner-1' }),
@@ -527,7 +497,7 @@ describe('NowOnTheWallPanel', () => {
   // that quietly vanished for everyone else would read as data loss.
   it('tells the owner, and only the owner, that their wall is hidden', () => {
     clearSprayWallRegistry();
-    registerSprayWallFixture(sprayWall.layoutId, sprayWall.uuid, {}, '2026-10-02T09:00:00.000Z');
+    registerSheetWall(sprayWall, {}, '2026-10-02T09:00:00.000Z');
     const callbacks = { onOpenSprayMaintenance: vi.fn(), onShareSprayWall: vi.fn() };
     const props = { activeBoard: sprayWall, ...callbacks, viewerUserId: 'owner-1' };
     const { getByText, queryByText, queryByLabelText, rerender } = render(panelElement(props));
@@ -544,7 +514,7 @@ describe('NowOnTheWallPanel', () => {
   // replaced it, and drops every maintenance row.
   it('shows the archived notice and no maintenance on an archived wall', () => {
     clearSprayWallRegistry();
-    registerSprayWallFixture(sprayWall.layoutId, sprayWall.uuid, {
+    registerSheetWall(sprayWall, {
       archivedAt: '2026-10-01T09:00:00.000Z',
       replacedByWallUuid: 'new-wall',
     });
