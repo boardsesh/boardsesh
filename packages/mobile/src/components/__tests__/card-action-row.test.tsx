@@ -353,6 +353,53 @@ describe('CardActionRow', () => {
       expect(styleOf(getByTestId('play'))).toEqual({ alignSelf: 'stretch' });
     });
 
+    describe('that is about one of the buttons for now', () => {
+      const usual = { leading: line('Filmed it?', 70), leadingKey: 'a' };
+      // Far more than one line on this card. Its box takes what the button leaves.
+      const long = { leading: line('A long video can take a minute.', 380), leadingKey: 'b' };
+
+      it.each([
+        ['primary', 'Play your year', 108],
+        ['secondary', 'Not now', 82],
+      ] as const)('wraps beside the %s, and the other one makes way', (leadingBeside, title, width) => {
+        const { getByTestId } = render(
+          <CardActionRow primary={play} secondary={notNow} {...long} leadingBeside={leadingBeside} testID="row" />,
+        );
+        const row = getByTestId('row');
+        fireLayout(row, CARD_WIDTH);
+        expect(styleOf(row)).toMatchObject({ flexDirection: 'row' });
+        expect(buttonTitles(row)).toEqual([title]);
+        const layout = layOut(row);
+        const words = layout.boxOf(getByTestId('line').parentElement as Element);
+        expect([words.left, words.right]).toEqual([0, CARD_WIDTH - width - 12]);
+        expect(layout.boxOf(row.querySelector('button')?.parentElement as Element).right).toBe(CARD_WIDTH);
+        layout.free();
+      });
+
+      it('leaves the row as it was measured before', () => {
+        const buttons = { primary: play, secondary: { ...notNow, title: 'Jetzt nicht' }, testID: 'row' };
+        const { getByTestId, rerender } = render(<CardActionRow {...buttons} {...usual} />);
+        // 70 + 12 + 96 + 8 + 108 = 294 points fit on 329, and not on 280.
+        measureLeading(getByTestId('row'), 70);
+        fireLayout(getByTestId('row'), 280);
+        expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'column' });
+        rerender(<CardActionRow {...buttons} {...long} leadingBeside="primary" />);
+        expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'row' });
+        fireLayout(getByTestId('play').parentElement as Element, 108);
+        rerender(<CardActionRow {...buttons} {...usual} />);
+        // Without a moment in which it is laid out the wrong way.
+        expect(styleOf(getByTestId('row'))).toMatchObject({ flexDirection: 'column' });
+      });
+
+      it('changes nothing about stacked buttons', () => {
+        ctrl.fontScale = 1.35;
+        const { getByTestId } = render(
+          <CardActionRow primary={play} secondary={notNow} {...long} leadingBeside="secondary" testID="row" />,
+        );
+        expect(buttonTitles(getByTestId('row'))).toEqual(['Play your year', 'Not now']);
+      });
+    });
+
     it('hangs 4dp on Android, nothing in the browser, and nothing for a larger button', () => {
       const overhangOf = (row: HTMLElement) =>
         styleOf(row.querySelector('button')?.parentElement?.parentElement as Element);

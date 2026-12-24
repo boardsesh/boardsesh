@@ -13,7 +13,9 @@ import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
 import type { Audience } from './audience';
 import { EditPanel, type EditPlayback } from './EditPanel';
+import { MakingSmaller } from './MakingSmaller';
 import { PostPage } from './PostPage';
+import type { MakingCopy } from './use-smaller-copy';
 import type { VideoEditor } from './use-video-edit';
 import type { VideoPostTarget } from './video-post-target';
 
@@ -33,9 +35,12 @@ export type PostFormProps = {
   /** The video itself, and its stills for the strip. */
   video: ReactNode;
   stills: (width: number) => ReactNode;
-  /** The video is being copied into the app. A moment, and nothing can be changed meanwhile. */
+  /** The video is being copied into the app, and nothing can be changed meanwhile. */
   isPosting: boolean;
+  /** The smaller copy of a large video, which takes longer than a moment. */
+  making: MakingCopy | null;
   problem: string | null;
+  /** While a smaller copy is being made it stops that, and otherwise it leaves. */
   onCancel: () => void;
   /** Null when there is nothing more to change than what is here. */
   onEdit: (() => void) | null;
@@ -53,6 +58,7 @@ export function PostForm({
   video,
   stills,
   isPosting,
+  making,
   problem,
   onCancel,
   onEdit,
@@ -89,9 +95,10 @@ export function PostForm({
       bar={{
         title: name,
         subtitle: [line, who.inBar].filter(Boolean).join(' · ') || undefined,
-        leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting },
+        leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting && !making?.canStop },
         trailing: { kind: 'send', label: t('post.post'), prominent: true, loading: isPosting, onPress: onPost },
       }}
+      status={making ? <MakingSmaller percent={making.percent} /> : null}
       isHeld={isPosting}
     >
       <InlineSheetError message={problem} visible scope="post" />

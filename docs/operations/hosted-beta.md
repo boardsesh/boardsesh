@@ -323,10 +323,13 @@ screen below adds to it.
   without a signal still shows the ways in. Every way out of the account deletes it.
 - **Ways in.** **+** on Beta Videos opens the phone's own picker, with no sheet before it. The Logbook
   row gets **Add video** for 7 days after a log. ⋯ → **Add beta video** on a climb goes to the picker too,
-  from any list. For whoever can't post here, both still open the sheet for links.
+  from any list. For whoever can't post here, both still open the sheet for links. While the phone hands the
+  picked video over, which takes a minute for a long one or one in iCloud, the line above the videos and the
+  **Filmed it?** row say so (`use-getting-words.ts`). After 5 seconds they also say why. The words take the
+  place of others, so no row comes or goes when somebody cancels the picker.
   "Already posted a reel?" under the videos opens a small sheet to paste a link.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
-  it was picked, and nothing is cut on the phone for Boardsesh. Trim and sound are on this screen, and
+  it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
   **Edit** opens [the editor](#the-editor) for the rest. One line says who can watch. It
   follows the server's rule: a climb that isn't public is for its owner, a private account is for
   approved followers, and a spray wall is for whoever can see the wall. When we could not ask about
@@ -350,10 +353,32 @@ screen below adds to it.
 - **Files.** The picked file is in the cache and belongs to the screen, which deletes it when it
   closes, but never while the queue is copying it. The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
-  that clears its cache takes both. Sharing again then uses the queue's own copy.
+  that clears its cache takes both. Sharing again then uses the queue's own copy, with the queue's own edit:
+  of a large video that copy is only the part that was kept.
 - **A copy with stickers in it** is made on this phone when they tap Share to Reels, not before. The row
   shows how far it is and has **Cancel**. When it fails, the screen offers **Try again** and **Share
   without them**: a video never goes to Instagram silently missing its stickers.
+
+### A large video
+
+A camera can fill 500 MB with 45 seconds of 3K. What goes up is at most 250 MiB, so the phone makes a smaller
+copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.ts` is what the screen sees of it.
+
+- **When.** Over 100 MiB, in a build with the `VideoCut` module. Such a build takes a video of any size from the
+  picker. A build without it still refuses one over 250 MiB, and says to trim it in Photos. Below 100 MiB sending
+  the video is quicker than waiting for a copy.
+- **What.** Only the part that is kept, with or without its sound, at the size and bit rate that the module also
+  makes for Instagram. The queue gets that file with the edit that fits it, `editOfCut()`: all of the copy, and
+  the cover on the same picture. The server never sees the rest of the clip. Instagram still gets the picked
+  video with the edit the climber made.
+- **On the screen.** A line under the bar says how far it is and to keep Boardsesh open. The phone doesn't lock
+  meanwhile. **Cancel**, and Android's Back, stop the copy and leave the page as it was. Once the queue has the
+  copy they do nothing, as with a small video.
+- **In another app.** iOS stops the work. It starts over by itself when the climber is back, at most twice.
+- **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB. If not, the
+  screen says to pick a shorter part, or that the phone is full.
+- **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and
+  signing out. Signing out during the copy posts nothing.
 
 `vp run mobile:ios-shots -- --story post-video-screen--post` draws the screen without an account or a
 video. The other states are in `PostVideoScreen.stories.tsx`.
@@ -727,8 +752,8 @@ Anything between 0 and 100% lets in a part of the accounts and nobody who is sig
 
 ### What to watch
 
-Five counts go to PostHog, only in production. They say what happened, never to which video, on which climb or by
-whom.
+Five counts go to PostHog from the backend, only in production. They say what happened, never to which video, on
+which climb or by whom. The sixth comes from the phone, for a climber who agreed to analytics.
 
 | Event | With | Ask yourself |
 |---|---|---|
@@ -737,6 +762,7 @@ whom.
 | `Climb Video Failed` | `reason` | `INTERNAL` or `TIMEOUT` is on us. `EXPIRED` is a phone that never came back. The others are clips the app should have refused |
 | `Climb Video Reported` | `reason`, `hidVideo` | Reports against `Climb Video Live`. Every one needs an admin |
 | `Climb Video Taken Down` | `reason` | Take-downs against reports |
+| `Video Made Smaller` | `outcome`, `from_mb`, `to_mb`, `clip_seconds`, `took_ms` | Once per tap on Post for a [large video](#a-large-video). `failed` is a climber who could not post. `kept-original` waited for nothing. Many `stopped` with a high `took_ms` means that it takes too long |
 
 Next to those, at least once a day while a step is new:
 
@@ -843,15 +869,18 @@ The owner decides about the two that are missing before step 6 of
    show links and add links, as before.
 2. Enable one tester. Post a portrait video larger than 8 MiB. Leave the app and come back, and follow its
    card until it is live.
-3. Watch it on iOS and Android: rotation, sound with music playing, seeking, going to another app and back.
+3. Post a video over 250 MB, trimmed and with a cover from the middle. The line under the bar counts up. Cancel once,
+   go to another app once, then let it finish. The cover on the climb is the picture that was picked. Share it to
+   Instagram as well.
+4. Watch it on iOS and Android: rotation, sound with music playing, seeking, going to another app and back.
    Leave it paused for more than two hours, then press play.
-4. As another climber, compare it with a try. Cancel once during the download.
-5. Switch accounts while it plays, and check that the player closes. Check a wall whose access was taken
+5. As another climber, compare it with a try. Cancel once during the download.
+6. Switch accounts while it plays, and check that the player closes. Check a wall whose access was taken
    back too.
-6. As its owner, delete it and verify that playback files disappear from R2.
-7. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
+7. As its owner, delete it and verify that playback files disappear from R2.
+8. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
    As an admin, take it down from Moderation → Reported videos. Its climber gets the notice and the reason.
-8. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
+9. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
    their profile offers Unblock.
 
 ## Recovery and rollback

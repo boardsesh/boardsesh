@@ -7,7 +7,7 @@ import { reportHandledError } from '../../lib/error-reporting';
 import { openReelVideo, shareInstagramArtwork } from '../../lib/instagram-share';
 import { withTemporaryShareImage } from '../../lib/temporary-share-image';
 import { reelObstacle, type ReelPlan } from '../../lib/video-post/reel-plan';
-import { useReelClip, type DrawClip, type ReelClipKind } from './use-reel-clip';
+import { useReelClip, type DrawClip, type KeptClip, type ReelClipKind } from './use-reel-clip';
 import { useReelHandoff, useReelPlan, type ReelHandoff, type StickerChoice } from './use-reel-handoff';
 import { useStickerArtwork } from './use-sticker-artwork';
 import type { VideoPostTarget } from './video-post-target';
@@ -40,8 +40,9 @@ export type ReelSource = {
   target: VideoPostTarget;
   /** The picker's file, in the cache. It stays for as long as the screen does. */
   pickedUri: string;
-  /** The queue's own copy, for when the phone has cleared the cache. */
-  keptUri: string | null;
+  /** For when the phone has cleared the cache. */
+  kept: KeptClip | null;
+  /** For the picked file. */
   edit: VideoEdit;
   clipMs: number;
   bytes: number;
@@ -67,7 +68,7 @@ const wasCancelled = (error: unknown) => error instanceof VideoCutError && error
 
 /** From a posted video to Instagram's own Reels editor, with the sticker on top or everything drawn into it. */
 export function useReelShare(source: ReelSource): ReelShare {
-  const { target, pickedUri, keptUri, edit, clipMs, bytes, generation, onOpened } = source;
+  const { target, pickedUri, kept, edit, clipMs, bytes, generation, onOpened } = source;
   const { startsWith = 'beta', draw = null } = source;
   // Once they shared it without their stickers it is a video like any other.
   const [isPlain, setPlain] = useState(false);
@@ -89,7 +90,7 @@ export function useReelShare(source: ReelSource): ReelShare {
   const [hasOpened, setOpened] = useState(false);
   const { clipFor, percent, clearPercent, markHandedOver } = useReelClip({
     pickedUri,
-    keptUri,
+    kept,
     edit,
     generation,
     draw,

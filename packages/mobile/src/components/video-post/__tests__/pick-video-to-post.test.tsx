@@ -15,9 +15,13 @@ const { phone } = vi.hoisted(() => ({
     discarded: [] as string[],
     /** Something that happens while the picker is open. */
     meanwhile: () => {},
+    canCut: false,
+    /** The picker is still open, or still fetching. */
+    answer: null as Promise<void> | null,
   },
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('../../../../modules/video-cut/src', () => ({ isVideoCutAvailable: () => phone.canCut }));
 vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => phone.generation,
   isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.generation,
@@ -41,6 +45,7 @@ vi.mock('../../video-compare/pick-videos', () => ({
     phone.asked += 1;
     const picked = phone.picks.shift() ?? [];
     phone.meanwhile();
+    await phone.answer;
     if (picked instanceof Error) {
       throw picked;
     }
@@ -73,13 +78,21 @@ beforeEach(() => {
   Object.assign(phone, {
     picks: [[asset('good.mov')]],
     asked: 0,
-    sizes: { 'good.mov': 20 * MB, 'second.mov': 30 * MB, 'huge.mov': 251 * MB, 'limit.mov': 250 * MB },
+    sizes: {
+      'good.mov': 20 * MB,
+      'second.mov': 30 * MB,
+      'huge.mov': 251 * MB,
+      'limit.mov': 250 * MB,
+      '3k.mov': 513 * MB,
+    },
     generation: 1,
     questions: [],
     answers: [],
     opened: [],
     discarded: [],
     meanwhile: () => {},
+    canCut: false,
+    answer: null,
   });
 });
 afterEach(cleanup);
@@ -104,13 +117,20 @@ describe('usePickVideoToPost', () => {
     expect([phone.opened, phone.questions]).toEqual([[], []]);
   });
 
-  it('says no to more than 250 MB before anything is copied, and offers the picker again', async () => {
+  it('says no to more than 250 MB on a build that can not cut, and offers the picker again', async () => {
     phone.picks = [[asset('huge.mov')], [asset('limit.mov')]];
     phone.answers = [true];
     await pick();
     expect(phone.questions).toEqual(['That video is over 250 MB']);
     expect(phone.discarded).toEqual(['huge.mov']);
     expect(phone.opened).toMatchObject([{ video: { uri: 'limit.mov' } }]);
+  });
+
+  it('takes a video of any size on a build that can make a smaller copy', async () => {
+    Object.assign(phone, { canCut: true, picks: [[asset('3k.mov')]] });
+    await pick();
+    expect([phone.questions, phone.discarded]).toEqual([[], []]);
+    expect(phone.opened).toMatchObject([{ video: { uri: '3k.mov' }, bytes: 513 * MB }]);
   });
 
   it.each([
@@ -129,6 +149,37 @@ describe('usePickVideoToPost', () => {
     await pick();
     expect(phone.questions).toEqual(['That video didn’t open']);
     expect(phone.opened).toHaveLength(1);
+  });
+
+  it('says that it takes long after five seconds, and starts counting again with the next one', async () => {
+    vi.useFakeTimers();
+    try {
+      let answer = () => {};
+      const open = () => {
+        phone.answer = new Promise((resolve) => {
+          answer = resolve;
+        });
+      };
+      open();
+      const { result } = renderHook(() => usePickVideoToPost());
+      const now = () => [result.current.picking, result.current.takesLong];
+      expect(now()).toEqual([false, false]);
+      act(() => void result.current.pick(target));
+      act(() => void vi.advanceTimersByTime(4_999));
+      expect(now()).toEqual([true, false]);
+      act(() => void vi.advanceTimersByTime(1));
+      expect(now()).toEqual([true, true]);
+      await act(async () => answer());
+      expect(now()).toEqual([false, false]);
+      open();
+      act(() => void result.current.pick(target));
+      expect(now()).toEqual([true, false]);
+      await act(async () => answer());
+      act(() => void vi.advanceTimersByTime(10_000));
+      expect(now()).toEqual([false, false]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens the picker once for two fast taps', async () => {

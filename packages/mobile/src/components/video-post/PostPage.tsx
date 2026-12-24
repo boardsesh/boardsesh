@@ -9,18 +9,21 @@ import { usePageTop } from './use-page-top';
 
 type PostPageProps = {
   bar: ComponentProps<typeof SheetTopBar>;
+  /** Under the bar, and in sight however far the page is scrolled. */
+  status?: ReactNode;
   /** Nothing on the page takes a touch. The bar says for itself what it takes. */
   isHeld?: boolean;
   children: ReactNode;
 };
 
 /** The bar and the page under it, for both steps of posting a video. */
-export function PostPage({ bar, isHeld = false, children }: PostPageProps) {
+export function PostPage({ bar, status, isHeld = false, children }: PostPageProps) {
   const insets = useSafeAreaInsets();
   const paddingTop = usePageTop();
   return (
     <View style={[styles.page, { paddingTop }]}>
       <SheetTopBar {...bar} />
+      {status}
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing[4] }]}
         alwaysBounceVertical={false}

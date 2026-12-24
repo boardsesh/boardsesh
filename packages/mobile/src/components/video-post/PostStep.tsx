@@ -18,14 +18,18 @@ import { PostVideo, VideoPicture } from './PostVideo';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import type { PostProblem } from './use-posting';
 import { useReelHandoff, useReelPlan } from './use-reel-handoff';
+import type { MakingCopy } from './use-smaller-copy';
 import { useVideoEdit } from './use-video-edit';
 
 type PostStepProps = {
   draft: VideoDraft;
   audience: Audience;
   isPosting: boolean;
+  making: MakingCopy | null;
   problem: PostProblem | null;
   onPost: (edit: VideoEdit, player: VideoPlayer) => void;
+  /** Stops the smaller copy, and leaves the page as it is. */
+  onStop: () => void;
   onClose: () => void;
 };
 
@@ -38,12 +42,13 @@ function useProblemWords(problem: PostProblem | null): string | null {
         'file-gone': t('sent.reason.fileGone'),
         'too-large': t('sent.reason.tooLarge'),
         'phone-full': t('sent.reason.phoneFull'),
+        'not-smaller': t('post.notSmaller'),
         unknown: t('post.failed'),
       }[problem];
 }
 
 /** The picked video, playing and being trimmed, here or in the editor. Its player goes when this does. */
-export function PostStep({ draft, audience, isPosting, problem, onPost, onClose }: PostStepProps) {
+export function PostStep({ draft, audience, isPosting, making, problem, onPost, onStop, onClose }: PostStepProps) {
   const { target, video, bytes } = draft;
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
@@ -82,6 +87,7 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
   const closeEditor = useCallback(() => setEditing(false), []);
 
   const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: editor.isEdited, busy: isPosting, onClose });
+  const cancel = making?.canStop ? onStop : requestClose;
   const isFocused = useIsFocused();
   useEffect(() => {
     // The editor takes Back for itself.
@@ -90,11 +96,11 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
     }
     // Android's Back is the same as Cancel, and asks the same question.
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      void requestClose();
+      cancel();
       return true;
     });
     return () => back.remove();
-  }, [isFocused, isEditing, requestClose]);
+  }, [isFocused, isEditing, cancel]);
 
   const post = useCallback(() => {
     pause();
@@ -147,8 +153,9 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
       }
       stills={stills}
       isPosting={isPosting}
+      making={making}
       problem={problemWords}
-      onCancel={requestClose}
+      onCancel={cancel}
       onEdit={tabs.length > 0 ? openEditor : null}
       onPost={post}
     />

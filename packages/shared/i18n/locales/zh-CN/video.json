@@ -135,12 +135,18 @@
     "earlier": "{{name}}，提前 0.1 秒",
     "later": "{{name}}，推后 0.1 秒",
     "getting": "正在获取你的视频",
+    "gettingFromPhotos": "正在从照片中获取你的视频",
+    "gettingLong": "较长的视频可能需要一分钟。",
+    "gettingLongFromPhotos": "较长的视频可能需要一分钟。只存在 iCloud 的视频要先下载。",
     "unreadable": "无法读取这段视频",
     "pickAnother": "换一段",
     "tooLargeTitle": "这段视频超过 250 MB",
     "tooLargeBody": "请先在照片中裁剪，或选一段更短的。",
     "pickFailed": "视频没能打开",
     "signedOut": "请先登录，再重新选择视频。",
+    "making": "正在制作更小的视频用于上传，{{percent}}%。请不要关闭 Boardsesh。",
+    "makingSpoken": "正在制作更小的视频用于上传。请不要关闭 Boardsesh。",
+    "notSmaller": "没能把视频压缩到可以上传的大小。请选更短的一段，再试一次。",
     "failed": "没有发布成功，请重试。"
   },
   "editor": {

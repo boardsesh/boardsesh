@@ -1,0 +1,65 @@
+import { AppState } from 'react-native';
+import { videoMadeSmaller } from '@boardsesh/analytics';
+import { cutVideo, isVideoCutAvailable, type VideoCutOptions } from '../../../modules/video-cut/src';
+import { track } from '../analytics';
+import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
+import { reportHandledError } from '../error-reporting';
+import { releaseClip } from '../temporary-share-image';
+import { keptVideos } from './kept-videos';
+import { PostNotQueued } from './post-engine-io';
+import {
+  makeSmallerCopy,
+  needsSmallerCopy,
+  type ClipToSend,
+  type PickedClip,
+  type SmallerCopyIO,
+} from './smaller-copy';
+
+export const isCopiedSmaller = (bytes: number) => needsSmallerCopy(bytes, isVideoCutAvailable());
+
+const onThisPhone = (generation: number): SmallerCopyIO => ({
+  cut: cutVideo,
+  sizeOf: keptVideos.sizeOf,
+  discard: (uri) => releaseClip(uri, generation, false),
+  app: {
+    isActive: () => AppState.currentState === 'active',
+    subscribe: (changed) => {
+      const subscription = AppState.addEventListener('change', changed);
+      return () => subscription.remove();
+    },
+  },
+  now: Date.now,
+  report: (error) => reportHandledError(error, { tags: { source: 'video-post', op: 'smaller-copy' } }),
+  count: (copy) => {
+    const { name, properties } = videoMadeSmaller(copy);
+    track(name, properties);
+  },
+});
+
+/**
+ * `makeSmallerCopy` with this phone's cutter. It is also over when the account that picked the video signs
+ * out: the queue would post it as whoever is signed in by the time the copy is ready.
+ */
+export async function makeSmallerCopyHere(
+  clip: PickedClip,
+  generation: number,
+  { signal, onProgress }: Required<VideoCutOptions>,
+): Promise<ClipToSend | null> {
+  const stopping = new AbortController();
+  const stop = () => stopping.abort();
+  signal.addEventListener('abort', stop);
+  const forget = subscribeAuthCredentialGenerationChanges(stop);
+  if (signal.aborted || !isAuthCredentialGenerationCurrent(generation)) {
+    stop();
+  }
+  try {
+    const copy = await makeSmallerCopy(clip, { signal: stopping.signal, onProgress }, onThisPhone(generation));
+    if (copy === null && !signal.aborted) {
+      throw new PostNotQueued('signed-out');
+    }
+    return copy;
+  } finally {
+    forget();
+    signal.removeEventListener('abort', stop);
+  }
+}

@@ -55,7 +55,7 @@ export function VideoScreen({ id, onClose }: VideoScreenProps) {
 const NO_MENU: CompareMenuAction[] = [];
 
 /** A file for Instagram: this phone's own, or a download that goes when this screen does. */
-type ReelFile = Pick<ReelSource, 'pickedUri' | 'keptUri' | 'edit' | 'clipMs' | 'bytes'> & {
+type ReelFile = Pick<ReelSource, 'pickedUri' | 'kept' | 'edit' | 'clipMs' | 'bytes'> & {
   release: (handedOver: boolean) => void;
 };
 
@@ -105,12 +105,12 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     isHandedOver.current = false;
     if (post && !isLive) {
       const { uri, edit, clipMs, bytes } = post;
-      setReel({ pickedUri: '', keptUri: uri, edit, clipMs, bytes, release: () => {} });
+      setReel({ pickedUri: '', kept: { uri, edit }, edit, clipMs, bytes, release: () => {} });
       return;
     }
     const clipMs = (seconds ?? 0) * 1000;
     void get(id, async ({ uri, bytes, release }) =>
-      setReel({ pickedUri: uri, keptUri: null, edit: defaultEdit(clipMs), clipMs, bytes, release }),
+      setReel({ pickedUri: uri, kept: null, edit: defaultEdit(clipMs), clipMs, bytes, release }),
     );
   }, [post, isLive, seconds, get, id]);
   const target = useMemo(() => {

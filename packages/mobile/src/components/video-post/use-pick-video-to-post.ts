@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isVideoCutAvailable } from '../../../modules/video-cut/src';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportError } from '../../lib/error-reporting';
 import { discardVideo } from '../../lib/video-compare/comparison-store';
@@ -10,6 +11,9 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { pickVideos } from '../video-compare/pick-videos';
 import { openPostVideo } from './open-post-video';
 import type { VideoPostTarget } from './video-post-target';
+
+/** After this the climber is told why it can take so long. */
+export const LONG_AFTER_MS = 5_000;
 
 type PickFailure = 'unreadable' | 'too-large' | 'error';
 
@@ -31,7 +35,8 @@ async function pickOnce(target: VideoPostTarget, account: number): Promise<PickF
     if (!video || !bytes) {
       return 'unreadable';
     }
-    if (bytes > MAX_BYTES) {
+    // A build that can cut makes a smaller copy of it when it is posted.
+    if (bytes > MAX_BYTES && !isVideoCutAvailable()) {
       return 'too-large';
     }
     left = null;
@@ -53,7 +58,18 @@ export function usePickVideoToPost() {
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
   const [picking, setPicking] = useState(false);
+  const [isLong, setLong] = useState(false);
   const busy = useRef(false);
+  useEffect(() => {
+    if (!picking) {
+      return;
+    }
+    const timer = setTimeout(setLong, LONG_AFTER_MS, true);
+    return () => {
+      clearTimeout(timer);
+      setLong(false);
+    };
+  }, [picking]);
 
   const pick = useCallback(
     async (target: VideoPostTarget) => {
@@ -92,5 +108,5 @@ export function usePickVideoToPost() {
     },
     [confirm, t, common],
   );
-  return { picking, pick };
+  return { picking, takesLong: picking && isLong, pick };
 }

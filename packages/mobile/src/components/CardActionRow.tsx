@@ -50,6 +50,11 @@ export type CardActionRowProps = {
    * by side; above the buttons otherwise.
    */
   leading?: ReactNode;
+  /**
+   * For now the line is about this button and can be long. It wraps beside it, and the other button makes
+   * way. Stacked, both stay where they are. The row goes back to how it was when this is unset.
+   */
+  leadingBeside?: CardActionRole;
   /** What the leading line's width depends on (its text), so a new line is measured again. */
   leadingKey?: string;
   /** Outer spacing only: the room the card leaves above its buttons. */
@@ -86,7 +91,15 @@ function measureKey(
   return [fontScale, describe(primary), secondary ? describe(secondary) : '', leadingKey ?? ''].join('\n');
 }
 
-function CardActionRowComponent({ primary, secondary, leading, leadingKey, style, testID }: CardActionRowProps) {
+function CardActionRowComponent({
+  primary,
+  secondary,
+  leading,
+  leadingBeside,
+  leadingKey,
+  style,
+  testID,
+}: CardActionRowProps) {
   const { fontScale } = useWindowDimensions();
   const key = measureKey(fontScale, primary, secondary, leadingKey);
   const [containerWidth, setContainerWidth] = useState<number | null>(null);
@@ -94,8 +107,9 @@ function CardActionRowComponent({ primary, secondary, leading, leadingKey, style
   const current = measured.key === key ? measured : unmeasured(key);
   const neededWidth = cardActionsNeededWidth(current.widths, secondary !== undefined);
   const hasLeading = leading !== undefined && leading !== null;
-  const inline =
-    hasLeading && cardActionsInline({ fontScale, containerWidth, leadingWidth: current.leadingWidth, neededWidth });
+  // A line that wraps fits beside one button whatever its length.
+  const leadingWidth = leadingBeside ? null : current.leadingWidth;
+  const inline = hasLeading && cardActionsInline({ fontScale, containerWidth, leadingWidth, neededWidth });
   const stacked = !inline && cardActionsStack({ fontScale, containerWidth, neededWidth });
 
   const onContainerLayout = useCallback((event: LayoutChangeEvent) => {
@@ -106,7 +120,8 @@ function CardActionRowComponent({ primary, secondary, leading, leadingKey, style
   // Only a button in the row shows its own width; stacked, it is the card's.
   const measure = useCallback(
     (role: CardActionRole, width: number) => {
-      if (stacked) {
+      // Nor is anything measured while the line is about one button: the row comes back as it was.
+      if (stacked || leadingBeside) {
         return;
       }
       setMeasured((previous) => {
@@ -117,7 +132,7 @@ function CardActionRowComponent({ primary, secondary, leading, leadingKey, style
         return { ...known, widths: { ...known.widths, [role]: width } };
       });
     },
-    [key, stacked],
+    [key, stacked, leadingBeside],
   );
   const onPrimaryLayout = useCallback(
     (event: LayoutChangeEvent) => measure('primary', event.nativeEvent.layout.width),
@@ -178,12 +193,15 @@ function CardActionRowComponent({ primary, secondary, leading, leadingKey, style
   if (inline) {
     return (
       <View style={[styles.inline, style]} onLayout={onContainerLayout} testID={testID}>
-        <View style={styles.leadingInline} onLayout={onLeadingLayout}>
+        <View
+          style={leadingBeside ? styles.leadingWrapped : styles.leadingInline}
+          onLayout={leadingBeside ? undefined : onLeadingLayout}
+        >
           {leading}
         </View>
         <View style={[styles.inlineActions, { marginVertical: -overhang }]}>
-          {first}
-          {second}
+          {leadingBeside === 'primary' ? null : first}
+          {leadingBeside === 'secondary' && first ? null : second}
         </View>
       </View>
     );
@@ -228,6 +246,9 @@ const styles = StyleSheet.create({
   // Its own width, so the row can tell whether it fits beside the buttons.
   leadingInline: {
     flexShrink: 0,
+  },
+  leadingWrapped: {
+    flex: 1,
   },
   inlineActions: {
     flexDirection: 'row',

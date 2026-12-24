@@ -135,12 +135,18 @@
     "earlier": "{{name}}, 0,1 seconde plus tôt",
     "later": "{{name}}, 0,1 seconde plus tard",
     "getting": "Préparation de ta vidéo",
+    "gettingFromPhotos": "Récupération de ta vidéo dans Photos",
+    "gettingLong": "Une longue vidéo peut prendre une minute.",
+    "gettingLongFromPhotos": "Une longue vidéo peut prendre une minute. Si elle est sur iCloud, elle se télécharge d’abord.",
     "unreadable": "On n’arrive pas à lire cette vidéo",
     "pickAnother": "En choisir une autre",
     "tooLargeTitle": "Cette vidéo dépasse 250 Mo",
     "tooLargeBody": "Raccourcis-la d’abord dans tes photos, ou choisis-en une plus courte.",
     "pickFailed": "Cette vidéo ne s’est pas ouverte",
     "signedOut": "Connecte-toi, puis choisis à nouveau ta vidéo.",
+    "making": "Création d’une copie plus légère à envoyer, {{percent}} %. Garde Boardsesh ouvert.",
+    "makingSpoken": "Création d’une copie plus légère à envoyer. Garde Boardsesh ouvert.",
+    "notSmaller": "On n’a pas réussi à assez alléger cette vidéo pour l’envoyer. Choisis un passage plus court, puis réessaie.",
     "failed": "La publication n’a pas marché. Réessaie."
   },
   "editor": {

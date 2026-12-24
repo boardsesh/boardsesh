@@ -350,7 +350,7 @@ describe('sharing their own video', () => {
     await loads();
     await press('Share to Reels');
     expect(app.reel).toMatchObject({
-      keptUri: 'file:///kept/video-1.mp4',
+      kept: { uri: 'file:///kept/video-1.mp4' },
       clipMs: 20_000,
       target: 'climb-1 at 6a/V3, from the climb',
     });
@@ -364,7 +364,7 @@ describe('sharing their own video', () => {
     await open(live(), {});
     await press('Share to Reels');
     await act(() => app.gets[0].use(download));
-    expect(app.reel).toMatchObject({ pickedUri: 'cache/one.mp4', keptUri: null, target: 'climb-1, from a profile' });
+    expect(app.reel).toMatchObject({ pickedUri: 'cache/one.mp4', kept: null, target: 'climb-1, from a profile' });
     await press('Back');
     expect(released.mock.calls).toEqual([[false]]);
     await press('Share to Reels');

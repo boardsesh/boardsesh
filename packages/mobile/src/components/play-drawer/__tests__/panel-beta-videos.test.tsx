@@ -6,7 +6,7 @@ import type { VideoPostTarget } from '../../video-post/video-post-target';
 
 // Null for whoever can't post a video here.
 const posting = vi.hoisted(() => ({
-  now: null as { pick: (target: VideoPostTarget) => void; picking: boolean } | null,
+  now: null as { pick: (target: VideoPostTarget) => void; picking: boolean; takesLong?: boolean } | null,
   /** The climber's own video on this climb. */
   theirs: null as unknown,
 }));
@@ -66,7 +66,13 @@ describe('the Beta segment beside the board', () => {
     cleanup();
     show();
     expect(screen.getByText('busy')).toBeTruthy();
-    expect(add()?.disabled).toBe(true);
+    // Where a screen reader comes back to when the picker closes.
+    const busy = (name: string) => screen.queryByRole<HTMLButtonElement>('button', { name })?.disabled;
+    expect(busy('Getting your video from Photos')).toBe(true);
+    posting.now = { pick, picking: true, takesLong: true };
+    cleanup();
+    show();
+    expect(busy('A long video can take a minute. One in iCloud downloads first.')).toBe(true);
   });
 
   it('reads out how their own video is doing', () => {

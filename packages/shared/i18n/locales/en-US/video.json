@@ -135,12 +135,18 @@
     "earlier": "{{name}}, 0.1 seconds earlier",
     "later": "{{name}}, 0.1 seconds later",
     "getting": "Getting your video",
+    "gettingFromPhotos": "Getting your video from Photos",
+    "gettingLong": "A long video can take a minute.",
+    "gettingLongFromPhotos": "A long video can take a minute. One in iCloud downloads first.",
     "unreadable": "We can’t read that video",
     "pickAnother": "Pick another",
     "tooLargeTitle": "That video is over 250 MB",
     "tooLargeBody": "Trim it in your photos first, or pick a shorter one.",
     "pickFailed": "That video didn’t open",
     "signedOut": "Sign in, then pick your video again.",
+    "making": "Making a smaller copy to send, {{percent}}%. Keep Boardsesh open.",
+    "makingSpoken": "Making a smaller copy to send. Keep Boardsesh open.",
+    "notSmaller": "We couldn’t make this video small enough to send. Pick a shorter part and try again.",
     "failed": "That didn’t post. Try again."
   },
   "editor": {

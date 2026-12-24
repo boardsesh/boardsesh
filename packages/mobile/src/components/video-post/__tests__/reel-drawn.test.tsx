@@ -11,6 +11,7 @@ const { phone } = vi.hoisted(() => ({
     stickers: 0,
     cuts: 0,
     reported: 0,
+    isPickedHere: true,
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -23,7 +24,9 @@ vi.mock('../../highlight-share/render-artwork', () => ({
     return 'sticker.png';
   },
 }));
-vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 100 } }));
+vi.mock('../../../lib/video-post/kept-videos', () => ({
+  keptVideos: { sizeOf: (uri: string) => (uri === 'picked.mov' && !phone.isPickedHere ? null : 100) },
+}));
 vi.mock('../../../lib/temporary-share-image', () => ({
   releaseClip: (uri: string, _generation: number, handedOver: boolean) => phone.released.push([uri, handedOver]),
 }));
@@ -50,9 +53,9 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   },
 }));
 
-import { defaultEdit, type VideoEdit } from '@boardsesh/video-edit';
+import { addSticker, cleanEdit, defaultEdit, editOfCut, newSticker, type VideoEdit } from '@boardsesh/video-edit';
 import { VideoCutError } from '../../../../modules/video-cut/src';
-import type { DrawClip } from '../use-reel-clip';
+import type { DrawClip, KeptClip } from '../use-reel-clip';
 import { useReelShare } from '../use-reel-share';
 import type { VideoPostTarget } from '../video-post-target';
 import { resetNative } from './fake-native';
@@ -61,19 +64,26 @@ const WHOLE = defaultEdit(19_000);
 const TRIMMED: VideoEdit = { ...WHOLE, trim: { startMs: 2_000, endMs: 18_000 } };
 const target = { climb: { boardName: 'kilter', uuid: 'abc' }, sticker: {}, caption: '' } as unknown as VideoPostTarget;
 /** Copies that are being made. A test finishes them by hand. */
-let making: { signal: AbortSignal; progress: (done: number) => void; done: () => void; fail: (why: Error) => void }[];
-const draw: DrawClip = (_from, { signal, onProgress }) =>
+let making: {
+  from: string;
+  edit: VideoEdit;
+  signal: AbortSignal;
+  progress: (done: number) => void;
+  done: () => void;
+  fail: (why: Error) => void;
+}[];
+const draw: DrawClip = (from, edit, { signal, onProgress }) =>
   new Promise((resolve, reject) => {
     const done = () => resolve(`drawn-${making.length}.mp4`);
-    making.push({ signal, progress: onProgress, done, fail: reject });
+    making.push({ from, edit, signal, progress: onProgress, done, fail: reject });
   });
 
-async function open(edit = WHOLE) {
+async function open(edit = WHOLE, kept: KeptClip | null = null) {
   const view = renderHook(() =>
     useReelShare({
       target,
       pickedUri: 'picked.mov',
-      keptUri: null,
+      kept,
       edit,
       clipMs: 19_000,
       bytes: 100,
@@ -91,7 +101,7 @@ async function open(edit = WHOLE) {
 beforeEach(() => {
   resetNative();
   making = [];
-  Object.assign(phone, { opened: [], released: [], stickers: 0, cuts: 0, reported: 0 });
+  Object.assign(phone, { opened: [], released: [], stickers: 0, cuts: 0, reported: 0, isPickedHere: true });
 });
 afterEach(cleanup);
 
@@ -135,6 +145,21 @@ describe('a video with everything drawn into it', () => {
     ]);
     await share();
     expect(making).toHaveLength(2);
+  });
+
+  it('is drawn on the queue’s copy with the trim of that copy, when the phone cleared the picked one', async () => {
+    const sticker = newSticker('1', { kind: 'flash' });
+    const edit = { ...addSticker(TRIMMED, sticker), muted: true, coverAtMs: 5_000 };
+    const kept = { uri: 'kept.mp4', edit: editOfCut(cleanEdit(edit), 16_000) };
+    const { share } = await open(edit, kept);
+    await share();
+    expect(making[0]).toMatchObject({ from: 'picked.mov', edit });
+    cleanup();
+    phone.isPickedHere = false;
+    const again = await open(edit, kept);
+    await again.share();
+    expect(making[1].from).toBe('kept.mp4');
+    expect(making[1].edit).toEqual({ ...edit, trim: { startMs: 0, endMs: 16_000 }, coverAtMs: 3_000 });
   });
 
   it('stops when the screen goes', async () => {

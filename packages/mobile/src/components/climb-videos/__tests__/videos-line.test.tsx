@@ -50,8 +50,14 @@ type TextGiven = { children: string; accessibilityLabel?: string; numberOfLines?
 
 const opened = vi.fn();
 const refetch = vi.fn();
-type Shown = { posts?: PostView[]; rows?: ClimbVideo[]; isError?: boolean; isKnown?: boolean };
-function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKnown = true }: Shown) {
+type Shown = {
+  posts?: PostView[];
+  rows?: ClimbVideo[];
+  isError?: boolean;
+  isKnown?: boolean;
+  getting?: string | null;
+};
+function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKnown = true, getting = null }: Shown) {
   const items = mergeVideos({ posts, rows, gone: new Set(), links: [], linkKey: () => '' });
   return (
     <VideosLine
@@ -60,6 +66,7 @@ function line({ posts = [], rows = [row({ id: 'kims' })], isError = false, isKno
       isKnown={isKnown}
       isError={isError}
       refetch={refetch}
+      getting={getting}
       onSeeWhy={opened}
     />
   );
@@ -100,6 +107,17 @@ describe('the line above the cards', () => {
     render(line(shown));
     expect(says()).toBe(words);
     expect(screen.queryByRole('button')?.textContent ?? null).toBe(action);
+  });
+
+  it.each<[string, Partial<Shown>]>([
+    ['the count', {}],
+    ['how an earlier one is doing', mine({ kind: 'failed', reason: 'expired', canTryAgain: true })],
+    ['that some did not load', { isError: true }],
+  ])('says that a picked video is on its way in place of %s, with nothing to tap', (_what, shown) => {
+    render(line({ ...shown, getting: 'Getting your video from Photos' }));
+    expect(says()).toBe('Getting your video from Photos');
+    expect(screen.getByRole('paragraph').getAttribute('aria-label')).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('does what its button says', () => {

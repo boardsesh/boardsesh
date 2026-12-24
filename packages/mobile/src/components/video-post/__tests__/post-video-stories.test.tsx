@@ -79,6 +79,7 @@ describe('the stories of posting a video', () => {
     ['private', 'Followers only'],
     ['spray', 'Anyone who can see this wall can watch this.'],
     ['stickers', 'only go on your Instagram copy'],
+    ['smaller', 'Making a smaller copy to send, 43%. Keep Boardsesh open.'],
     ['uploading', '62%'],
     ['wifi', 'Post now'],
     ['live', 'Open Instagram again'],
@@ -96,5 +97,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(12));
+  it('covers every story in the file', () => expect(registry).toHaveLength(13));
 });

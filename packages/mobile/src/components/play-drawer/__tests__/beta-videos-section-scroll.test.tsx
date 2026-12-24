@@ -24,6 +24,7 @@ import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 // swallows its horizontal pans. Two distinct stubs let us assert which module the
 // strip came from, so a refactor back to the RN ScrollView fails here.
 vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
   Pressable: ({ children, onPress, accessibilityLabel }: PressableProps) =>
     createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel }, children),
@@ -133,6 +134,7 @@ vi.mock('../../video-compare/ReelCard', () => ({
     createElement('div', { 'data-testid': 'beta-card', 'data-link': link.link }),
 }));
 
+import { VideoPostingContext } from '../../video-post/video-posting';
 import { BetaVideosSection } from '../BetaVideosSection';
 
 const climb = { uuid: 'climb-1', name: 'Proud Mary' } as Climb;
@@ -240,6 +242,39 @@ describe('BetaVideosSection', () => {
       expect(here.opened).toEqual([
         { video: expect.objectContaining({ id: 'video-1' }), climb, board, onOpenClimberProfile },
       ]);
+    });
+  });
+
+  describe('while the phone hands over the video they picked', () => {
+    const picking = (takesLong: boolean) =>
+      createElement(
+        VideoPostingContext,
+        { value: { picking: true, takesLong, pick: () => {}, addLink: () => {} } },
+        section(),
+      );
+
+    it('says so in place of the count, and later on why it takes long, under the cards', () => {
+      betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
+      const { container, queryByText, getByTestId, rerender } = render(picking(false));
+      expect(queryByText('mobile.betaVideos.videoCount')).toBeNull();
+      expect(container.textContent).toBe('post.gettingFromPhotos');
+      rerender(picking(true));
+      const cards = getByTestId('rngh-scroll');
+      const whyLong = queryByText('post.gettingLongFromPhotos')!;
+      expect(cards.compareDocumentPosition(whyLong)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(queryByText('post.gettingFromPhotos')).toBeTruthy();
+    });
+
+    it.each([
+      ['there are none yet', { data: [] }, 'card.empty'],
+      ['the others did not load', { isError: true }, 'mobile.betaVideos.errorTitle'],
+    ])('says so in the row that is there when %s', (_what, links, usual) => {
+      Object.assign(betaLinks, links);
+      here.addVideo = { press: () => {}, isPicking: true };
+      const { container, queryByText } = render(picking(false));
+      expect(queryByText('post.gettingFromPhotos')).toBeTruthy();
+      expect(queryByText(usual)).toBeNull();
+      expect(container.querySelector('button')).toBeNull();
     });
   });
 
