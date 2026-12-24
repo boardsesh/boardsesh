@@ -130,8 +130,8 @@ describe('Beta Videos while it is folded', () => {
   });
 
   it.each([
-    ['ios', 'Getting your video from Photos'],
-    ['android', 'Getting your video'],
+    ['ios', 'Getting your video from Photos. A long video can take a minute. One in iCloud downloads first.'],
+    ['android', 'Getting your video. A long video can take a minute.'],
   ] as const)('says that the video they just picked is on its way, before anything else: %s', (os, spoken) => {
     native.os = os;
     mineIs(UPLOADING);

@@ -52,7 +52,8 @@ export type CardActionRowProps = {
   leading?: ReactNode;
   /**
    * For now the line is about this button and can be long. It wraps beside it, and the other button makes
-   * way. Stacked, both stay where they are. The row goes back to how it was when this is unset.
+   * way. Nothing moves up or down, unless the words need more room than the row had. Stacked, both buttons
+   * stay. The row goes back to how it was when this is unset.
    */
   leadingBeside?: CardActionRole;
   /** What the leading line's width depends on (its text), so a new line is measured again. */
@@ -68,6 +69,9 @@ export type CardActionRowProps = {
  * a 48dp target, so native gets nothing extra.
  */
 const WEB_MIN_TARGET = 44;
+
+/** The row's own size. The height is the one it has when its line is not about one button. */
+type Container = { width: number; height: number };
 
 /** What the row has measured: each button's width in the row, and the leading line's own width. */
 type Measured = {
@@ -102,20 +106,27 @@ function CardActionRowComponent({
 }: CardActionRowProps) {
   const { fontScale } = useWindowDimensions();
   const key = measureKey(fontScale, primary, secondary, leadingKey);
-  const [containerWidth, setContainerWidth] = useState<number | null>(null);
+  const [container, setContainer] = useState<Container | null>(null);
+  const containerWidth = container?.width ?? null;
   const [measured, setMeasured] = useState<Measured>(() => unmeasured(key));
   const current = measured.key === key ? measured : unmeasured(key);
-  const neededWidth = cardActionsNeededWidth(current.widths, secondary !== undefined);
+  // While the line is about one button the row stands as it was measured before that. New words change nothing.
+  const { widths, leadingWidth } = leadingBeside ? measured : current;
+  const neededWidth = cardActionsNeededWidth(widths, secondary !== undefined);
   const hasLeading = leading !== undefined && leading !== null;
-  // A line that wraps fits beside one button whatever its length.
-  const leadingWidth = leadingBeside ? null : current.leadingWidth;
   const inline = hasLeading && cardActionsInline({ fontScale, containerWidth, leadingWidth, neededWidth });
   const stacked = !inline && cardActionsStack({ fontScale, containerWidth, neededWidth });
 
-  const onContainerLayout = useCallback((event: LayoutChangeEvent) => {
-    const { width } = event.nativeEvent.layout;
-    setContainerWidth((previous) => (previous !== null && Math.abs(previous - width) < 0.5 ? previous : width));
-  }, []);
+  const onContainerLayout = useCallback(
+    (event: LayoutChangeEvent) => {
+      const { width, height } = event.nativeEvent.layout;
+      setContainer((previous) => {
+        const next = { width, height: leadingBeside && previous ? previous.height : height };
+        return same(previous?.width, next.width) && same(previous?.height, next.height) ? previous : next;
+      });
+    },
+    [leadingBeside],
+  );
 
   // Only a button in the row shows its own width; stacked, it is the card's.
   const measure = useCallback(
@@ -190,24 +201,41 @@ function CardActionRowComponent({
   const overhang = stacked
     ? 0
     : cardActionsOverhang(Platform.OS, [primary.size, ...(secondary ? [secondary.size] : [])]);
+  const keptHeight = leadingBeside && container ? { minHeight: container.height } : null;
+  if (leadingBeside && !stacked) {
+    // The words may hang over that room too. Under a line of its own the button was at the bottom, and the
+    // words go to the top, where that line was.
+    const words = inline
+      ? { marginVertical: -overhang }
+      : { alignSelf: 'flex-start' as const, marginBottom: -overhang };
+    return (
+      <View
+        style={[styles.inline, !inline && styles.atBottom, keptHeight, style]}
+        onLayout={onContainerLayout}
+        testID={testID}
+      >
+        <View style={[styles.leadingWrapped, words]}>{leading}</View>
+        <View style={{ marginVertical: -overhang }}>
+          {(leadingBeside === 'secondary' && secondaryAction) || primaryAction}
+        </View>
+      </View>
+    );
+  }
   if (inline) {
     return (
       <View style={[styles.inline, style]} onLayout={onContainerLayout} testID={testID}>
-        <View
-          style={leadingBeside ? styles.leadingWrapped : styles.leadingInline}
-          onLayout={leadingBeside ? undefined : onLeadingLayout}
-        >
+        <View style={styles.leadingInline} onLayout={onLeadingLayout}>
           {leading}
         </View>
         <View style={[styles.inlineActions, { marginVertical: -overhang }]}>
-          {leadingBeside === 'primary' ? null : first}
-          {leadingBeside === 'secondary' && first ? null : second}
+          {first}
+          {second}
         </View>
       </View>
     );
   }
   return (
-    <View style={[styles.above, style]} onLayout={onContainerLayout} testID={testID}>
+    <View style={[styles.above, keptHeight, style]} onLayout={onContainerLayout} testID={testID}>
       {leading}
       <View style={stacked ? styles.stack : [styles.row, { marginVertical: -overhang }]}>
         {first}
@@ -249,6 +277,9 @@ const styles = StyleSheet.create({
   },
   leadingWrapped: {
     flex: 1,
+  },
+  atBottom: {
+    alignItems: 'flex-end',
   },
   inlineActions: {
     flexDirection: 'row',

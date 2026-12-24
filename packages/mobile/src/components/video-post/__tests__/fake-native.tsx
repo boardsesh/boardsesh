@@ -4,7 +4,8 @@ import type { CardActionRowProps } from '../../CardActionRow';
 import type { InsetGroupedActionRowProps } from '../../InsetGroupedActionRow';
 import type { SegmentedControlProps } from '../../SegmentedControl.types';
 
-type AppStateListener = (state: 'active' | 'background') => void;
+type AppPhase = 'active' | 'inactive' | 'background';
+type AppStateListener = (state: AppPhase) => void;
 
 /** What the tests read back from the phone, and what they set on it. */
 export const native = {
@@ -12,15 +13,19 @@ export const native = {
   fontScale: 1,
   said: [] as string[],
   appState: new Set<AppStateListener>(),
+  appIs: 'active' as AppPhase,
   back: [] as (() => boolean)[],
 };
 
 export function resetNative() {
-  Object.assign(native, { os: 'ios', fontScale: 1, said: [], back: [] });
+  Object.assign(native, { os: 'ios', fontScale: 1, said: [], back: [], appIs: 'active' });
   native.appState.clear();
 }
-export const appGoes = (state: 'active' | 'background') =>
-  act(() => native.appState.forEach((listener) => listener(state)));
+export const appGoes = (state: AppPhase) =>
+  act(() => {
+    native.appIs = state;
+    native.appState.forEach((listener) => listener(state));
+  });
 /** Android's Back. The listener that was added last goes first. */
 export const pressBack = () => act(() => void native.back.at(-1)?.());
 
@@ -140,9 +145,13 @@ export const reactNative = {
   AccessibilityInfo: { announceForAccessibility: (words: string) => native.said.push(words) },
   ActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel?: string }) => <i aria-label={accessibilityLabel} />,
   AppState: {
-    currentState: 'active',
-    addEventListener: (_event: string, listener: AppStateListener) => {
-      native.appState.add(listener);
+    get currentState() {
+      return native.appIs;
+    },
+    addEventListener: (event: string, listener: AppStateListener) => {
+      if (event === 'change') {
+        native.appState.add(listener);
+      }
       return { remove: () => native.appState.delete(listener) };
     },
   },

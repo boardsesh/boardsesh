@@ -5,7 +5,6 @@ import { useLogbook } from '@boardsesh/board-react';
 import { parseTickTime } from '@boardsesh/profile-stats';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
-import { useKeptHeight } from '../../hooks/use-kept-height';
 import { nowMs } from '../../lib/clock';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
@@ -104,7 +103,6 @@ function Offer({
   );
   // Only the row with the button for it says how their own video is doing.
   const isGetting = getting !== null && lately !== null;
-  const row = useKeptHeight(isGetting);
 
   if (!comparisons || !(last || lately || picking)) {
     return null;
@@ -139,7 +137,7 @@ function Offer({
           onPress: add,
           loading: isAdding,
           disabled: picking,
-          accessibilityLabel: isAdding && Platform.OS === 'ios' ? words : undefined,
+          accessibilityLabel: getting && Platform.OS === 'ios' ? getting.spoken : undefined,
         }
       : null;
   // A send is for showing. A try is for working out the next one.
@@ -151,7 +149,7 @@ function Offer({
   }
   const besideAdd = primary === addAction ? 'primary' : 'secondary';
   return (
-    <View style={[style, row.style]} onLayout={row.onLayout}>
+    <View style={style}>
       <CardActionRow
         leading={
           <Text

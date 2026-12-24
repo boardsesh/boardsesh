@@ -1,26 +1,38 @@
 import { deleteCacheDirEntries, walkCacheDir } from './cache-dir-io';
-import { measureFreedBytes, planStaleArtifactSweep } from './cache-sweep-plan';
+import { measureFreedBytes, planStaleArtifactSweep, type CacheDirEntry } from './cache-sweep-plan';
+import { hasPickedVideos } from './picked-videos';
 
 /** Where `modules/video-cut` writes its videos, and its pictures of stickers. */
 const CLIP_FOLDERS = ['video-cut', 'view-snapshot'] as const;
+/** Where the phone's picker puts its copies. Photos for other screens lie there too, and stay. */
+const PICKER_FOLDER = 'ImagePicker';
+const isVideo = ({ name }: CacheDirEntry) => /\.(mov|mp4|m4v)$/i.test(name);
 /** By then Instagram has long read a clip it was handed right before the app was closed. */
 const LEFTOVER_AFTER_MS = 60 * 60 * 1000;
 
+async function sweepFolder(folder: string, isOurs: (entry: CacheDirEntry) => boolean = () => true): Promise<number> {
+  const walk = await walkCacheDir(folder);
+  if (!walk) {
+    return 0;
+  }
+  const entries = walk.entries.filter(isOurs);
+  const { deleteNames } = planStaleArtifactSweep({ entries, nowMs: Date.now(), maxAgeMs: LEFTOVER_AFTER_MS });
+  const deletedNames = deleteCacheDirEntries(folder, deleteNames);
+  return measureFreedBytes({ entries, deletedNames, countableNames: deleteNames });
+}
+
 /**
- * Whoever makes a clip or a picture deletes it, but an app that is killed in between never gets to. One
- * clip can be tens of megabytes. For the launch only: later on, an old file may still be on the screen.
- * Returns the bytes it freed.
+ * Whoever makes a clip or a picture deletes it, and so does the screen of a picked video. An app that is
+ * killed in between never gets to. A clip can be tens of megabytes, and a picked video several gigabytes.
+ * For the launch only: later on, an old file may still be on the screen. Returns the bytes it freed.
  */
 export async function sweepClipLeftovers(): Promise<number> {
   let freedBytes = 0;
   for (const folder of CLIP_FOLDERS) {
-    const walk = await walkCacheDir(folder);
-    if (walk) {
-      const { entries } = walk;
-      const { deleteNames } = planStaleArtifactSweep({ entries, nowMs: Date.now(), maxAgeMs: LEFTOVER_AFTER_MS });
-      const deletedNames = deleteCacheDirEntries(folder, deleteNames);
-      freedBytes += measureFreedBytes({ entries, deletedNames, countableNames: deleteNames });
-    }
+    freedBytes += await sweepFolder(folder);
   }
+  // No screen gets its picked video back after a restart, so these are all left over, until one is picked.
+  // From then on the age says nothing: an iPhone's copy can keep the date on which it was filmed.
+  freedBytes += await sweepFolder(PICKER_FOLDER, (entry) => isVideo(entry) && !hasPickedVideos());
   return freedBytes;
 }

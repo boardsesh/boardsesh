@@ -72,7 +72,9 @@ describe('the Beta segment beside the board', () => {
     posting.now = { pick, picking: true, takesLong: true };
     cleanup();
     show();
-    expect(busy('A long video can take a minute. One in iCloud downloads first.')).toBe(true);
+    expect(busy('Getting your video from Photos. A long video can take a minute. One in iCloud downloads first.')).toBe(
+      true,
+    );
   });
 
   it('reads out how their own video is doing', () => {

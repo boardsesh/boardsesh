@@ -7,6 +7,8 @@ export type GettingWords = {
   line: string;
   /** Once it takes long. Up to three lines. */
   whyLong: string | null;
+  /** All of it, for a screen reader that comes back to the button. */
+  spoken: string;
 };
 
 /**
@@ -21,9 +23,8 @@ export function useGettingWords(): GettingWords | null {
   }
   // Only an iPhone has one app for photos, with some of them in iCloud.
   const isIPhone = Platform.OS === 'ios';
+  const line = isIPhone ? t('post.gettingFromPhotos') : t('post.getting');
   const why = () => (isIPhone ? t('post.gettingLongFromPhotos') : t('post.gettingLong'));
-  return {
-    line: isIPhone ? t('post.gettingFromPhotos') : t('post.getting'),
-    whyLong: posting.takesLong ? why() : null,
-  };
+  const whyLong = posting.takesLong ? why() : null;
+  return { line, whyLong, spoken: whyLong === null ? line : `${line}. ${whyLong}` };
 }

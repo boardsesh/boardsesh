@@ -137,7 +137,7 @@
     "getting": "Dein Video wird geholt",
     "gettingFromPhotos": "Dein Video wird aus Fotos geholt",
     "gettingLong": "Ein langes Video kann eine Minute dauern.",
-    "gettingLongFromPhotos": "Ein langes Video kann eine Minute dauern. Liegt es in iCloud, wird es erst geladen.",
+    "gettingLongFromPhotos": "Ein langes Video kann eine Minute dauern. Aus iCloud wird es erst geladen.",
     "unreadable": "Dieses Video können wir nicht lesen",
     "pickAnother": "Anderes auswählen",
     "tooLargeTitle": "Dieses Video hat mehr als 250 MB",

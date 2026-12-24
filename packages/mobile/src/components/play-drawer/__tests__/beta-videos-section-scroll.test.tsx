@@ -13,7 +13,7 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { createElement, type ReactNode } from 'react';
-import { cleanup, fireEvent, render } from '@testing-library/react';
+import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 
@@ -25,7 +25,15 @@ import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 // strip came from, so a refactor back to the RN ScrollView fails here.
 vi.mock('react-native', () => ({
   Platform: { OS: 'ios' },
-  View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
+  View: ({ children, style, onLayout }: ViewProps) =>
+    createElement(
+      'div',
+      {
+        'data-style': JSON.stringify(Object.assign({}, ...[style].flat())),
+        ref: (row: Element | null) => void (row && onLayout && here.rows.set(row, onLayout)),
+      },
+      children,
+    ),
   Pressable: ({ children, onPress, accessibilityLabel }: PressableProps) =>
     createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel }, children),
   ScrollView: ({ children }: { children?: ReactNode }) =>
@@ -48,6 +56,8 @@ vi.mock('react-native-gesture-handler', () => ({
       data.map((item) => createElement('div', { key: keyExtractor(item) }, renderItem({ item }))),
     ),
 }));
+type ViewProps = { children?: ReactNode; style?: object; onLayout?: (event: LayoutEvent) => void };
+type LayoutEvent = { nativeEvent: { layout: { height: number } } };
 type ListProps = {
   data: unknown[];
   renderItem: (row: { item: unknown }) => ReactNode;
@@ -67,6 +77,8 @@ const here = vi.hoisted(() => ({
   addVideo: null as { press: () => void; isPicking: boolean } | null,
   access: { canWatch: true, postingStopped: false },
   opened: [] as unknown[],
+  /** The rows that ask the phone how tall they are. */
+  rows: new Map<Element, (event: LayoutEvent) => void>(),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
@@ -89,7 +101,7 @@ vi.mock('../../climb-videos/HostedVideoCard', () => ({
 }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => here.posts, videoPostActions: {} }));
 vi.mock('../../video-player/open-video', () => ({ openVideo: (toWatch: unknown) => here.opened.push(toWatch) }));
-vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => null }));
+vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => createElement('p', null, 'the reel link') }));
 vi.mock('../../video-post/use-climb-video-access', () => ({ useClimbVideoAccess: () => here.access }));
 vi.mock('@boardsesh/shared-schema', () => ({ betaLinkIdentity: (url: string) => url }));
 vi.mock('../../Text', () => ({
@@ -165,6 +177,7 @@ beforeEach(() => {
   here.addVideo = null;
   here.access = { canWatch: true, postingStopped: false };
   here.opened = [];
+  here.rows.clear();
 });
 
 afterEach(cleanup);
@@ -246,35 +259,64 @@ describe('BetaVideosSection', () => {
   });
 
   describe('while the phone hands over the video they picked', () => {
-    const picking = (takesLong: boolean) =>
+    const posting = (picking: boolean, takesLong: boolean) =>
       createElement(
         VideoPostingContext,
-        { value: { picking: true, takesLong, pick: () => {}, addLink: () => {} } },
+        { value: { picking, takesLong, pick: () => {}, addLink: () => {} } },
         section(),
       );
+    const picking = (takesLong: boolean) => posting(true, takesLong);
+    const notPicking = () => posting(false, false);
 
     it('says so in place of the count, and later on why it takes long, under the cards', () => {
       betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
       const { container, queryByText, getByTestId, rerender } = render(picking(false));
       expect(queryByText('mobile.betaVideos.videoCount')).toBeNull();
-      expect(container.textContent).toBe('post.gettingFromPhotos');
+      expect(container.textContent).toBe('post.gettingFromPhotosthe reel link');
       rerender(picking(true));
       const cards = getByTestId('rngh-scroll');
       const whyLong = queryByText('post.gettingLongFromPhotos')!;
       expect(cards.compareDocumentPosition(whyLong)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(queryByText('post.gettingFromPhotos')).toBeTruthy();
+      // Instead of the reel link, not in a row of its own.
+      expect(queryByText('the reel link')).toBeNull();
+    });
+
+    /** The row that has these words in it, and asks the phone how tall it is. */
+    const rowOf = (words: Element) => [...here.rows.keys()].find((row) => row.contains(words))!;
+    const isLaidOut = (row: Element, height: number) =>
+      act(() => here.rows.get(row)?.({ nativeEvent: { layout: { height } } }));
+    const styleOf = (row: Element) => JSON.parse(row.getAttribute('data-style') ?? '{}');
+
+    it('keeps the line under the cards as tall as the reel link was', () => {
+      betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
+      const { getByText, rerender } = render(picking(false));
+      const row = rowOf(getByText('the reel link'));
+      isLaidOut(row, 36);
+      expect(styleOf(row)).toEqual({});
+      rerender(picking(true));
+      expect(row.contains(getByText('post.gettingLongFromPhotos'))).toBe(true);
+      expect(styleOf(row)).toMatchObject({ minHeight: 36 });
+      rerender(notPicking());
+      expect(styleOf(row)).toEqual({});
     });
 
     it.each([
       ['there are none yet', { data: [] }, 'card.empty'],
       ['the others did not load', { isError: true }, 'mobile.betaVideos.errorTitle'],
-    ])('says so in the row that is there when %s', (_what, links, usual) => {
+    ])('says so in the row that is there when %s, which stays as tall', (_what, links, usual) => {
       Object.assign(betaLinks, links);
       here.addVideo = { press: () => {}, isPicking: true };
-      const { container, queryByText } = render(picking(false));
-      expect(queryByText('post.gettingFromPhotos')).toBeTruthy();
+      const { container, getByText, queryByText, rerender } = render(notPicking());
+      const row = rowOf(getByText(usual));
+      isLaidOut(row, 64);
+      rerender(picking(false));
+      expect(row.contains(getByText('post.gettingFromPhotos'))).toBe(true);
+      expect(styleOf(row)).toMatchObject({ minHeight: 64 });
       expect(queryByText(usual)).toBeNull();
       expect(container.querySelector('button')).toBeNull();
+      rerender(notPicking());
+      expect(styleOf(row)).toEqual({});
     });
   });
 

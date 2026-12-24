@@ -21,6 +21,9 @@ import { useReelHandoff, useReelPlan } from './use-reel-handoff';
 import type { MakingCopy } from './use-smaller-copy';
 import { useVideoEdit } from './use-video-edit';
 
+/** A second tap on Cancel within this was still for the copy. */
+const STILL_FOR_THE_COPY_MS = 600;
+
 type PostStepProps = {
   draft: VideoDraft;
   audience: Audience;
@@ -45,6 +48,32 @@ function useProblemWords(problem: PostProblem | null): string | null {
         'not-smaller': t('post.notSmaller'),
         unknown: t('post.failed'),
       }[problem];
+}
+
+/**
+ * Cancel, and Android's Back: stops the copy while it is being made, and leaves the page otherwise. Not right
+ * after the copy, whether that was stopped or failed by itself. Leaving gives up the video, and a large one
+ * takes a minute to get out of Photos again.
+ */
+function useWayOut(making: MakingCopy | null, onStop: () => void, onLeave: () => void) {
+  const isMaking = making !== null;
+  const copyEndedAt = useRef(-Infinity);
+  useEffect(() => {
+    if (!isMaking) {
+      return;
+    }
+    return () => {
+      copyEndedAt.current = Date.now();
+    };
+  }, [isMaking]);
+  const canStop = making?.canStop === true;
+  return useCallback(() => {
+    if (canStop) {
+      onStop();
+    } else if (Date.now() - copyEndedAt.current > STILL_FOR_THE_COPY_MS) {
+      onLeave();
+    }
+  }, [canStop, onStop, onLeave]);
 }
 
 /** The picked video, playing and being trimmed, here or in the editor. Its player goes when this does. */
@@ -87,7 +116,7 @@ export function PostStep({ draft, audience, isPosting, making, problem, onPost, 
   const closeEditor = useCallback(() => setEditing(false), []);
 
   const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: editor.isEdited, busy: isPosting, onClose });
-  const cancel = making?.canStop ? onStop : requestClose;
+  const cancel = useWayOut(making, onStop, requestClose);
   const isFocused = useIsFocused();
   useEffect(() => {
     // The editor takes Back for itself.

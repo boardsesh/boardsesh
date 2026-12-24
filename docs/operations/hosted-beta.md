@@ -267,7 +267,8 @@ Worker answers with 404.
 ### Pilot limits
 
 - One unfinished upload per account, ten starts per day and twenty retained clips.
-- Portrait MP4 or MOV, H.264 or HEVC, up to 60 seconds and 250 MiB. Trim before selecting.
+- Portrait MP4 or MOV, H.264 or HEVC. What goes up is at most 60 seconds and 250 MiB. What a tester picks can be
+  longer and larger: they trim on the Post screen, and the phone makes [a large video](#a-large-video) smaller.
   The pilot screens set the portrait and 60-second limits. The encoder accepts more.
 - In the pilot's screens, an owner removes an incomplete clip, or one on a wall whose access has
   changed, from any climb they can open. Losing access prevents new playback grants.
@@ -326,7 +327,8 @@ screen below adds to it.
   from any list. For whoever can't post here, both still open the sheet for links. While the phone hands the
   picked video over, which takes a minute for a long one or one in iCloud, the line above the videos and the
   **Filmed it?** row say so (`use-getting-words.ts`). After 5 seconds they also say why. The words take the
-  place of others, so no row comes or goes when somebody cancels the picker.
+  place of others and the row keeps its height, so nothing under it moves when somebody cancels the picker. Only
+  the explanation can make a row taller, at a large text size or without a signal.
   "Already posted a reel?" under the videos opens a small sheet to paste a link.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
   it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
@@ -354,7 +356,9 @@ screen below adds to it.
   closes, but never while the queue is copying it. The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
   that clears its cache takes both. Sharing again then uses the queue's own copy, with the queue's own edit:
-  of a large video that copy is only the part that was kept.
+  of a large video that copy is only the part that was kept. An app that is killed leaves the picked file behind.
+  A start at least an hour later deletes it, unless another video has been picked by then
+  (`sweep-clip-leftovers.ts`).
 - **A copy with stickers in it** is made on this phone when they tap Share to Reels, not before. The row
   shows how far it is and has **Cancel**. When it fails, the screen offers **Try again** and **Share
   without them**: a video never goes to Instagram silently missing its stickers.
@@ -372,8 +376,9 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   the cover on the same picture. The server never sees the rest of the clip. Instagram still gets the picked
   video with the edit the climber made.
 - **On the screen.** A line under the bar says how far it is and to keep Boardsesh open. The phone doesn't lock
-  meanwhile. **Cancel**, and Android's Back, stop the copy and leave the page as it was. Once the queue has the
-  copy they do nothing, as with a small video.
+  meanwhile. **Cancel**, and Android's Back, stop the copy and leave the page as it was. For 0.6 seconds after
+  that they do nothing, so a double tap doesn't give up the video. Once the copy is made they do nothing either,
+  as with a small video. If it fails, the reason is where the percentage was.
 - **In another app.** iOS stops the work. It starts over by itself when the climber is back, at most twice.
 - **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB. If not, the
   screen says to pick a shorter part, or that the phone is full.

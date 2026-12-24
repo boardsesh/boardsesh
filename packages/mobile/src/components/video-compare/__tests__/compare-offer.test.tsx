@@ -238,6 +238,12 @@ describe('CompareOffer for a climber who can post a video', () => {
     expect(button('offer.addVideo')?.hasAttribute('disabled')).toBe(true);
   });
 
+  it('tells VoiceOver what is going on as well as why it takes long', () => {
+    phone.posting = canPost(true, true);
+    show();
+    expect(button('post.gettingFromPhotos. post.gettingLongFromPhotos')?.hasAttribute('disabled')).toBe(true);
+  });
+
   it.each([
     ['ios', 'post.gettingFromPhotos', 'post.gettingLongFromPhotos'],
     ['android', 'post.getting', 'post.gettingLong'],

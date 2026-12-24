@@ -60,8 +60,10 @@ and 4dp on Android, where Compose's 48dp target surrounds a 40dp button. Stacked
 size they keep the full target. A card with a ✕ in the corner keeps the row below the ✕.
 
 **A line about one of the buttons.** `leadingBeside: 'primary' | 'secondary'` is for while that button is at work
-and the line says how it is going. The line wraps beside it and the other button makes way, so the row keeps its
-place. Unset it, and both buttons are back without being measured again. Stacked, nothing makes way. The **Filmed
+and the line says how it is going. The line wraps beside it and the other button makes way. The row keeps its
+height and the button its place from top to bottom: where the line was above the buttons, the words go to the top
+and the button stays at the bottom. The words can use the 8pt around the row too, and only more than that makes it
+taller. Unset it, and both buttons are back without being measured again. Stacked, nothing makes way. The **Filmed
 it?** row uses it while the phone hands over a video.
 
 **Accessibility.** Each button keeps its own label, role and target. iOS floors every `Button` at

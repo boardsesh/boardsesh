@@ -345,12 +345,14 @@ describe('sharing their own video', () => {
   const download = { uri: 'cache/one.mp4', bytes: 9, release: released };
   beforeEach(() => released.mockClear());
 
-  it('gives Instagram the file on this phone, and stops playing for that long', async () => {
-    await openPost(UPLOADING);
+  it('gives Instagram the file on this phone with its own edit, and stops playing for that long', async () => {
+    const edit = { ...defaultEdit(20_000), trim: { startMs: 4_000, endMs: 10_000 }, coverAtMs: 5_000 };
+    await openPost(UPLOADING, { edit });
     await loads();
     await press('Share to Reels');
     expect(app.reel).toMatchObject({
-      kept: { uri: 'file:///kept/video-1.mp4' },
+      kept: { uri: 'file:///kept/video-1.mp4', edit },
+      edit,
       clipMs: 20_000,
       target: 'climb-1 at 6a/V3, from the climb',
     });

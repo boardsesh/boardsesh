@@ -8,6 +8,7 @@ import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
+import { ReadableColumn } from '../ReadableColumn';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
@@ -98,10 +99,9 @@ export function PostForm({
         leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting && !making?.canStop },
         trailing: { kind: 'send', label: t('post.post'), prominent: true, loading: isPosting, onPress: onPost },
       }}
-      status={making ? <MakingSmaller percent={making.percent} /> : null}
+      status={making ? <MakingSmaller percent={making.percent} /> : <WhyNotPosted problem={problem} />}
       isHeld={isPosting}
     >
-      <InlineSheetError message={problem} visible scope="post" />
       <View style={styles.video}>{video}</View>
       <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
       <InsetGroupedList>
@@ -126,8 +126,20 @@ export function PostForm({
   );
 }
 
+/** Where the percentage was, so it is in sight for whoever scrolled down to the trim. */
+function WhyNotPosted({ problem }: { problem: string | null }) {
+  return (
+    <ReadableColumn>
+      <View style={styles.problem}>
+        <InlineSheetError message={problem} visible scope="post" />
+      </View>
+    </ReadableColumn>
+  );
+}
+
 const styles = StyleSheet.create({
   // Takes the room the rest leaves, and scrolls away with it when that is too little to see anything.
   video: { flexGrow: 1, flexShrink: 0, flexBasis: 240 },
   note: { paddingHorizontal: spacing[1] },
+  problem: { paddingHorizontal: spacing[4] },
 });

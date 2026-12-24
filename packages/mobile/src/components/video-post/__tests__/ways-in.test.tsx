@@ -231,7 +231,9 @@ describe('for a climber who can', () => {
         <Player />
       </VideoPostHost>,
     );
-    expect(disabled('A long video can take a minute. One in iCloud downloads first.')).toBe(true);
+    expect(
+      disabled('Getting your video from Photos. A long video can take a minute. One in iCloud downloads first.'),
+    ).toBe(true);
     expect(phone.busy.at(-1)).toEqual(['post', true, true]);
   });
 

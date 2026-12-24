@@ -22,7 +22,7 @@ export function AddVideoButton({ label, isPicking, onPress }: AddVideoButtonProp
       disabled={isPicking}
       accessibilityRole="button"
       // A screen reader comes back to this button when the picker closes.
-      accessibilityLabel={getting?.whyLong ?? getting?.line ?? label}
+      accessibilityLabel={getting?.spoken ?? label}
       hitSlop={8}
       style={({ pressed }) => [styles.button, pressed && { backgroundColor: `${brandColors.primary}1A` }]}
     >

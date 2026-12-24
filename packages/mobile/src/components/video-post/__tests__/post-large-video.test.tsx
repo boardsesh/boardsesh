@@ -2,7 +2,7 @@
 //
 // The Post screen while a large video is made smaller. How that works is in posting-large.test.tsx.
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { VideoCutOptions, VideoCutRequest } from '../../../../modules/video-cut/src';
 
@@ -16,7 +16,15 @@ const { phone } = vi.hoisted(() => ({
     pushed: '',
   },
 }));
-vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('react-native', async () => {
+  const { Box, reactNative } = await import('./fake-native');
+  const ScrollView = (props: ComponentProps<typeof Box>) => (
+    <div data-testid="scrolls">
+      <Box {...props} />
+    </div>
+  );
+  return { ...reactNative, ScrollView };
+});
 vi.mock('react-native-reanimated', async () => ({
   ...(await import('../../video-compare/__tests__/fake-reanimated')).reanimated,
   default: { View: (await import('./fake-native')).Box },
@@ -118,8 +126,11 @@ const press = async (button: HTMLElement) => {
   await settled();
 };
 
-/** A video of 513 MB, with its sound off, that is being made smaller. */
-async function open() {
+const scrolls = () => screen.getByTestId('scrolls');
+const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+/** A video of 513 MB that is being made smaller, with its sound off unless it is `asPicked`. */
+async function open({ asPicked = false } = {}) {
   openPostVideo({
     target: {
       climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: false },
@@ -133,18 +144,24 @@ async function open() {
   });
   const view = render(<PostVideoScreen id={phone.pushed} onClose={onClose} />);
   becomes('try.mov', 'readyToPlay', 19);
-  await press(sound());
+  if (!asPicked) {
+    await press(sound());
+  }
   await press(bar('trailing'));
   return view;
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
   resetNative();
   players.length = 0;
   onClose.mockClear();
   Object.assign(phone, { cuts: [], posted: [], keep: () => {}, awake: [], questions: [] });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 describe('the Post screen while a large video gets smaller', () => {
   it('says what it does and how far it is, in sight, and once to a screen reader', async () => {
@@ -156,16 +173,18 @@ describe('the Post screen while a large video gets smaller', () => {
     expect(native.said).toEqual(['Making a smaller copy to send. Keep Boardsesh open.']);
     // The phone would lock, and stop it.
     expect(phone.awake.at(-1)).toEqual([true, 'post']);
-    // Not in what scrolls, and nothing in there takes a touch.
-    const held = document.querySelector('[data-touch="none"]');
-    expect([held !== null, held?.contains(screen.getByTestId('post-making'))]).toEqual([true, false]);
+    // Not in what scrolls, and nothing in there takes a touch. Cancel does.
+    expect(scrolls().contains(screen.getByTestId('post-making'))).toBe(false);
+    expect(scrolls().querySelector('[data-touch="none"]')).not.toBeNull();
+    expect([bar('leading').disabled, bar('trailing').disabled]).toEqual([false, true]);
   });
 
   it('goes on to the next step with the smaller copy', async () => {
     await open();
     await act(async () => phone.cuts[0].end(null));
     expect(phone.posted).toMatchObject([{ uri: 'copy.mp4', edit: { muted: true } }]);
-    // From here on it can't be stopped.
+    // From here on it can't be stopped, and the bar shows that.
+    expect(bar('leading').disabled).toBe(true);
     await press(bar('leading'));
     pressBack();
     expect([phone.cuts[0].signal.aborted, onClose.mock.calls, phone.questions]).toEqual([false, [], []]);
@@ -185,7 +204,8 @@ describe('the Post screen while a large video gets smaller', () => {
     expect(sound().textContent).toBe('Sound off');
     await act(async () => phone.cuts[0].end('ERR_CANCELLED'));
     expect(screen.queryByRole('alert')).toBeNull();
-    // Cancel means Cancel again.
+    // A moment later Cancel means Cancel again.
+    later(1_000);
     await stop();
     expect(phone.questions).toHaveLength(1);
     await press(bar('trailing'));
@@ -193,9 +213,31 @@ describe('the Post screen while a large video gets smaller', () => {
     expect(phone.posted).toMatchObject([{ uri: 'copy.mp4', edit: { muted: true } }]);
   });
 
-  it('says what to do when it can not be made small enough', async () => {
+  it.each([
+    ['two quick taps on Cancel', () => press(bar('leading'))],
+    ['Android’s Back twice', async () => pressBack()],
+  ])('keeps the video after %s, also when nothing was changed about it', async (_what, stop) => {
+    await open({ asPicked: true });
+    await stop();
+    later(250);
+    await stop();
+    expect([phone.cuts[0].signal.aborted, onClose.mock.calls, phone.questions]).toEqual([true, [], []]);
+    later(1_000);
+    await stop();
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the video when Cancel comes just after the copy failed', async () => {
+    await open({ asPicked: true });
+    await act(async () => phone.cuts[0].end('ERR_CUT'));
+    await press(bar('leading'));
+    expect([screen.queryByRole('alert') !== null, onClose.mock.calls]).toEqual([true, []]);
+  });
+
+  it('says what to do when it can not be made small enough, where the percentage was', async () => {
     await open();
     await act(async () => phone.cuts[0].end('ERR_CUT'));
+    expect(scrolls().contains(screen.getByRole('alert'))).toBe(false);
     expect(screen.getByRole('alert').textContent).toBe(
       'We couldn’t make this video small enough to send. Pick a shorter part and try again.',
     );

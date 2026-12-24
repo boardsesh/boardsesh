@@ -77,6 +77,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   const getting = useGettingWords();
   const whyLong = getting?.whyLong ?? null;
   const underCards = useKeptHeight(whyLong !== null);
+  const inPlaceOfCards = useKeptHeight(getting !== null);
 
   const handleRetry = useCallback(() => {
     hapticSelection();
@@ -104,33 +105,9 @@ export const BetaVideosSection = memo(function BetaVideosSection({
 
   const hasContent = items.length > 0;
 
-  const resolveBetaVideosSection = () => {
-    // Their own video shows at once, whatever is still on its way from the server.
-    if (isLoading && !hasContent) {
-      return (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          scrollEnabled={false}
-        >
-          {Array.from({
-            length: SKELETON_COUNT,
-          }).map((_, index) => (
-            <View
-              key={`skeleton-${index}`}
-              style={[
-                styles.skeletonCard,
-                {
-                  backgroundColor: systemColors.fill,
-                },
-              ]}
-            />
-          ))}
-        </ScrollView>
-      );
-    }
-    if (getting && !hasContent) {
+  /** The row in place of the cards. */
+  const resolveRowWithoutCards = () => {
+    if (getting) {
       return (
         <View style={styles.emptyContainer}>
           <Icon name="video" size={20} color={systemColors.secondaryLabel} />
@@ -140,7 +117,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
         </View>
       );
     }
-    if (effectiveOffline && !hasContent) {
+    if (effectiveOffline) {
       return (
         // Nothing can reach us, so a red error glyph and a Retry that cannot
         // possibly work are noise in a drawer that is otherwise happily offline
@@ -153,7 +130,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
         </View>
       );
     }
-    if (isError && !hasContent) {
+    if (isError) {
       return (
         <View style={styles.errorContainer}>
           <Icon name="error" size={20} color={systemColors.error} />
@@ -184,24 +161,53 @@ export const BetaVideosSection = memo(function BetaVideosSection({
         </View>
       );
     }
-    if (!hasContent) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Icon name="video" size={20} color={systemColors.secondaryLabel} />
+        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
+          {addVideo ? tVideo('card.empty') : t('mobile.betaVideos.empty')}
+        </Text>
+        {addVideo ? (
+          <TextAction
+            label={tVideo('offer.addVideo')}
+            onPress={() => {
+              hapticSelection();
+              addVideo.press();
+            }}
+          />
+        ) : null}
+      </View>
+    );
+  };
+
+  const resolveBetaVideosSection = () => {
+    // Their own video shows at once, whatever is still on its way from the server.
+    if (isLoading && !hasContent) {
       return (
-        <View style={styles.emptyContainer}>
-          <Icon name="video" size={20} color={systemColors.secondaryLabel} />
-          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
-            {addVideo ? tVideo('card.empty') : t('mobile.betaVideos.empty')}
-          </Text>
-          {addVideo ? (
-            <TextAction
-              label={tVideo('offer.addVideo')}
-              onPress={() => {
-                hapticSelection();
-                addVideo.press();
-              }}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          scrollEnabled={false}
+        >
+          {Array.from({
+            length: SKELETON_COUNT,
+          }).map((_, index) => (
+            <View
+              key={`skeleton-${index}`}
+              style={[
+                styles.skeletonCard,
+                {
+                  backgroundColor: systemColors.fill,
+                },
+              ]}
             />
-          ) : null}
-        </View>
+          ))}
+        </ScrollView>
       );
+    }
+    if (!hasContent) {
+      return <View {...inPlaceOfCards}>{resolveRowWithoutCards()}</View>;
     }
     return (
       <FlatList
@@ -261,7 +267,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
   },
   emptyText: { flexShrink: 1 },
-  whyLong: { paddingTop: spacing[2] },
+  // It may hang over the room under it. Two lines are then no taller than the line they stand in for.
+  whyLong: { marginBottom: -spacing[2] },
   errorContainer: {
     flexDirection: 'row',
     alignItems: 'center',

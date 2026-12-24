@@ -38,7 +38,7 @@ function useCollapsedLine({ items, inTheLine, isKnown }: BetaVideos): { short: s
   const wordsFor = useVideoWords();
   const words = inTheLine && wordsFor(inTheLine);
   if (getting) {
-    return { short: video('post.getting'), spoken: getting.line };
+    return { short: video('post.getting'), spoken: getting.spoken };
   }
   if (words) {
     return words;

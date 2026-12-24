@@ -3,6 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Directory, __resetFileSystem, __seedFileSystem } from '../../../test/expo-file-system-stub';
 import { sweepClipLeftovers } from '../sweep-clip-leftovers';
 
+const picked = vi.hoisted(() => ({ any: false }));
+vi.mock('../picked-videos', () => ({ hasPickedVideos: () => picked.any }));
+
 const NOW = 1_800_000_000_000;
 const MINUTE_MS = 60_000;
 const namesIn = (folder: string) => new Directory(folder).list().map(({ name }) => name);
@@ -10,6 +13,7 @@ const namesIn = (folder: string) => new Directory(folder).list().map(({ name }) 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
+  picked.any = false;
 });
 afterEach(() => {
   __resetFileSystem();
@@ -25,12 +29,31 @@ describe('sweepClipLeftovers', () => {
         'handed-over.mp4': { size: 18_000_000, lastModified: NOW - 5 * MINUTE_MS },
       },
       'cache/view-snapshot': { 'sticker.png': { size: 40_000, lastModified: old } },
-      'cache/ImagePicker': { 'picked.mp4': { size: 12_000_000, lastModified: old } },
     });
     expect(await sweepClipLeftovers()).toBe(20_040_000);
     expect(namesIn('cache/video-cut')).toEqual(['handed-over.mp4']);
     expect(namesIn('cache/view-snapshot')).toEqual([]);
-    expect(namesIn('cache/ImagePicker')).toEqual(['picked.mp4']);
+  });
+
+  it('takes away the picked videos of a screen that was killed, and no photo of another one', async () => {
+    const old = NOW - 61 * MINUTE_MS;
+    __seedFileSystem({
+      'cache/ImagePicker': {
+        '3k.MOV': { size: 513_000_000, lastModified: old },
+        'copy.mp4': { size: 12_000_000, lastModified: old },
+        'wall.jpg': { size: 4_000_000, lastModified: old },
+        'handed-over.mp4': { size: 18_000_000, lastModified: NOW - 5 * MINUTE_MS },
+      },
+    });
+    expect(await sweepClipLeftovers()).toBe(525_000_000);
+    expect(namesIn('cache/ImagePicker')).toEqual(['wall.jpg', 'handed-over.mp4']);
+  });
+
+  it('leaves them all once a video was picked, because that one can be as old as the climb', async () => {
+    picked.any = true;
+    __seedFileSystem({ 'cache/ImagePicker': { 'filmed.mov': { size: 1, lastModified: NOW - 9_999 * MINUTE_MS } } });
+    expect(await sweepClipLeftovers()).toBe(0);
+    expect(namesIn('cache/ImagePicker')).toEqual(['filmed.mov']);
   });
 
   it('has nothing to do on a phone that never made a clip', async () => {

@@ -70,7 +70,7 @@ import { addSticker, defaultEdit, newSticker } from '@boardsesh/video-edit';
 import { PostNotQueued } from '../../../lib/video-post/post-engine-io';
 import type { VideoDraft } from '../open-post-video';
 import { usePosting } from '../use-posting';
-import { resetNative } from './fake-native';
+import { appGoes, resetNative } from './fake-native';
 
 const MB = 1024 * 1024;
 const edit = {
@@ -170,6 +170,19 @@ describe('posting a large video', () => {
     expect(now()).toMatchObject({ problem: null, isPosting: true });
     await act(async () => cut().fail('ERR_NO_SPACE'));
     expect([now().problem, phone.reported]).toEqual(['phone-full', 1]);
+  });
+
+  // iOS stops an export in the background. A message or a call over the app can come just before that.
+  it.each(['background', 'inactive'] as const)('starts over when the app was %s, once it is back', async (away) => {
+    const { now } = await open();
+    appGoes(away);
+    await act(async () => cut().fail('ERR_CUT'));
+    expect([phone.cuts.length, now().isPosting, now().problem]).toEqual([1, true, null]);
+    appGoes('active');
+    await settled();
+    expect([phone.cuts.length, now().making]).toEqual([2, { percent: 0, canStop: true }]);
+    await act(async () => cut().done());
+    expect([phone.posts, phone.reported]).toMatchObject([[{ uri: 'copy-2.mp4' }], 0]);
   });
 
   it('deletes the copy when the queue does not take it', async () => {
