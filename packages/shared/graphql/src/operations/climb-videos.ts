@@ -19,6 +19,8 @@ export const GET_CLIMB_VIDEO_ACCESS = gql`
       canPost
       canWatch
       postingStopped
+      rulesAccepted
+      rulesVersion
     }
   }
 `;
@@ -92,6 +94,13 @@ export const POST_CLIMB_VIDEO = gql`
       urls
       uploadedParts
     }
+  }
+`;
+
+/** Send the `rulesVersion` of `GET_CLIMB_VIDEO_ACCESS`, once the climber agreed. */
+export const ACCEPT_CLIMB_VIDEO_RULES = gql`
+  mutation AcceptClimbVideoRules($version: Int!) {
+    acceptClimbVideoRules(version: $version)
   }
 `;
 

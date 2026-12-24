@@ -3,11 +3,13 @@ import { eq } from 'drizzle-orm';
 import { graphql } from 'graphql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
+import { CLIMB_VIDEO_RULES_VERSION } from '@boardsesh/shared-schema';
 import type { ClimbVideoReviewPage } from '@boardsesh/shared-schema/generated';
 import { db } from '../db/client';
 import { schema as graphqlSchema } from '../graphql';
 import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { pubsub } from '../pubsub';
+import { acceptRules } from '../services/hosted-beta/rules';
 import { viewer } from './helpers/climb-video-world';
 import { climbVideoReviewWorld, refusedWith, type ClimbVideoReviewWorld } from './helpers/climb-video-review-world';
 
@@ -334,14 +336,15 @@ describe('stopping a climber', () => {
     const id = await world.addVideo();
     const input = { ...world.on, id: randomUUID(), angle: 40, isMirror: false, bytes: 4, muted: false };
     const post = () => climbVideoMutations.postClimbVideo(null, { input }, owner());
+    await acceptRules(userId, CLIMB_VIDEO_RULES_VERSION);
     await expect(post()).resolves.toMatchObject({ state: 'UPLOADING' });
-    await expect(access()).resolves.toEqual({ canPost: true, canWatch: true, postingStopped: false });
+    await expect(access()).resolves.toMatchObject({ canPost: true, canWatch: true, postingStopped: false });
 
     await allow(userId, false);
     await expect(allow(userId, false)).resolves.toBe(true);
     // Also not the rest of one that is under way.
     await expect(post()).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_POSTING_STOPPED'));
-    await expect(access()).resolves.toEqual({ canPost: false, canWatch: true, postingStopped: true });
+    await expect(access()).resolves.toMatchObject({ canPost: false, canWatch: true, postingStopped: true });
     await expect(world.canWatch(id, stranger())).resolves.toBe(true);
     await world.report(id, 'ABUSE', stranger());
     await expect(world.inQueue(id)).resolves.toMatchObject({ postingStopped: true });

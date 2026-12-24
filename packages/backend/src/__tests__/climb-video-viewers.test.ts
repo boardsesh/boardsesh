@@ -1,12 +1,10 @@
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
-import { listVideos } from '../graphql/resolvers/climb-videos/list';
-import { climbVideoWorld, letWatch, viewer, type ClimbVideoWorld } from './helpers/climb-video-world';
+import { climbVideoWorld, signedOut, switchVideosOn, viewer, type ClimbVideoWorld } from './helpers/climb-video-world';
 
 const videos = schema.hostedBetaVideos;
 type Target = { boardName: string; climbUuid: string };
@@ -31,23 +29,9 @@ function sightOf(list: ClimbVideo[], id: string): Sight {
   return video.posterUrl ? 'watch' : 'listed';
 }
 
-const everything = { limit: 100 };
 /** What one person sees of a video: on the climb, on the climber's profile, and with its id in hand. */
 async function look(person: Person, id: string, { boardName, climbUuid }: Target, userId: string = world.people.owner) {
-  if (person === 'signedOut') {
-    // Nobody signed out gets past the switches yet, so ask the rule itself.
-    const onClimb = and(eq(videos.boardName, boardName), eq(videos.climbUuid, climbUuid));
-    const [playable] = await db
-      .select({ id: videos.id })
-      .from(videos)
-      .where(and(eq(videos.id, id), climbVideoWatchableCondition(null)));
-    return {
-      climb: sightOf(await listVideos(null, onClimb, everything), id),
-      profile: sightOf(await listVideos(null, eq(videos.userId, userId), everything), id),
-      link: playable ? 'watch' : 'nothing',
-    };
-  }
-  const ctx = viewer(world.people[person]);
+  const ctx = person === 'signedOut' ? signedOut() : viewer(world.people[person]);
   const link = await climbVideoQueries.climbVideoPlayback(null, { id }, ctx).then(
     ({ hlsUrl }) => (hlsUrl.includes(id) ? 'watch' : 'wrong video'),
     (error: unknown) => {
@@ -80,7 +64,7 @@ const onlyListed = { owner: 'listed' } as const;
 beforeEach(async () => {
   await db.delete(videos);
   world = await climbVideoWorld();
-  letWatch(Object.values(world.people));
+  switchVideosOn();
 });
 
 afterEach(() => vi.unstubAllEnvs());

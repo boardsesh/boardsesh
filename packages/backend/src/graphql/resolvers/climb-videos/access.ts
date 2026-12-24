@@ -4,7 +4,7 @@ import { climbVideoPostingStops } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { canSignPlayback } from '../../../services/hosted-beta/playback-links';
-import { hostedBetaEnabled } from '../../../services/hosted-beta/worker';
+import { postingSwitch, watchingSwitch } from '../../../services/hosted-beta/switches';
 
 const refusals = {
   /** Not for this climber, or not on this climb. */
@@ -14,6 +14,8 @@ const refusals = {
   /** The Worker did not answer. The same request can work in a moment. */
   CLIMB_VIDEO_BUSY: 'Video service unavailable',
   CLIMB_VIDEO_POSTING_STOPPED: "You can't post videos any more",
+  /** Not accepted yet, or an older version. Once they accept, the same request works. */
+  CLIMB_VIDEO_RULES: 'Accept the video rules first',
   /** Reporting your own video, or taking it off a wall. Deleting it is what they want. */
   CLIMB_VIDEO_OWN: 'This is your own video',
   /** Not taken down, taken off a wall by its owner, or looked at twice already. */
@@ -24,12 +26,18 @@ const refusals = {
 
 export const refusal = (code: keyof typeof refusals) => new GraphQLError(refusals[code], { extensions: { code } });
 
-/** Testers only, until #9078 brings the switches. */
-export const isTester = ({ isAuthenticated, userId }: ConnectionContext) =>
-  Boolean(isAuthenticated && hostedBetaEnabled(userId));
+/** Null when signed out. */
+export const viewerOf = ({ isAuthenticated, userId }: ConnectionContext) => (isAuthenticated && userId ? userId : null);
+
+/** Posting is open to this climber. An admin can still have stopped them, see `isPostingStopped`. */
+export async function isPostingOpen(ctx: ConnectionContext): Promise<boolean> {
+  const viewerId = viewerOf(ctx);
+  return viewerId !== null && (await postingSwitch.isOnFor(viewerId));
+}
 
 /** Without a key for the links there is nothing to watch, so say so. */
-export const canWatch = (ctx: ConnectionContext) => isTester(ctx) && canSignPlayback();
+export const canWatch = async (ctx: ConnectionContext) =>
+  canSignPlayback() && (await watchingSwitch.isOnFor(viewerOf(ctx)));
 
 /** An admin stopped this climber posting. What they posted before stays up. */
 export async function isPostingStopped(userId: string) {

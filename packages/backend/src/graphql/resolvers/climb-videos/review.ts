@@ -18,7 +18,8 @@ import type {
   ClimbVideoReviewPage,
 } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
-import { transactionWithAfterCommit } from '../../../db/after-commit';
+import { afterCommit, transactionWithAfterCommit } from '../../../db/after-commit';
+import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { canSignPlayback, signPlayback } from '../../../services/hosted-beta/playback-links';
 import { lockVideo, tellReporters } from '../../../services/hosted-beta/reports';
@@ -221,6 +222,11 @@ export const climbVideoReviewMutations = {
           .where(eq(videos.id, id));
         const type = isAppeal ? 'climb_video_stays_down' : 'climb_video_taken_down';
         await sendVideoNotices(tx, video, [{ recipientId, type, removedReason }]);
+        if (!video.takenDownAt) {
+          afterCommit(tx, () =>
+            captureBackendEvent('Climb Video Taken Down', { properties: { reason: removedReason } }),
+          );
+        }
       }
       const goneOrUp = isOffWall ? 'GONE' : 'LEFT_UP';
       await tellReporters(tx, video, closed, isLeftUp ? goneOrUp : 'TAKEN_DOWN');

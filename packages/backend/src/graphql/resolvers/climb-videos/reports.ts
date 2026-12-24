@@ -10,7 +10,8 @@ import {
 } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
-import { transactionWithAfterCommit, type DbTransaction } from '../../../db/after-commit';
+import { afterCommit, transactionWithAfterCommit, type DbTransaction } from '../../../db/after-commit';
+import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { ONE_DAY } from '../../../services/hosted-beta/lifecycle';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { lockVideo, waitingReports } from '../../../services/hosted-beta/reports';
@@ -89,8 +90,8 @@ async function ownsWall(tx: DbTransaction, climbUuid: string, userId: string): P
   return wall !== undefined;
 }
 
-// None of these asks for the switches or the tester list. A report, an appeal and
-// the say over one's own wall have to work also when posting and watching are off.
+// None of these asks for the switches. A report, an appeal and the say over one's
+// own wall have to work also when posting and watching are off.
 export const climbVideoReportMutations = {
   reportClimbVideo: async (_: unknown, args: unknown, ctx: ConnectionContext): Promise<boolean> => {
     requireAuthenticated(ctx);
@@ -140,6 +141,7 @@ export const climbVideoReportMutations = {
       }
       // Without the reporter. The climber is in it because the reports go with the video.
       logger.info('[HostedBeta] Video reported', { videoId: id, climberId: video.userId, reason, hidVideo });
+      afterCommit(tx, () => captureBackendEvent('Climb Video Reported', { properties: { reason, hidVideo } }));
       return hidVideo;
     });
     if (isHidden) {
@@ -228,6 +230,9 @@ export const climbVideoReportMutations = {
       await sendVideoNotices(tx, video, [
         { recipientId: video.userId, type: 'climb_video_taken_down', removedReason: 'WALL_OWNER' },
       ]);
+      if (!video.takenDownAt) {
+        afterCommit(tx, () => captureBackendEvent('Climb Video Taken Down', { properties: { reason: 'WALL_OWNER' } }));
+      }
     });
     await tellWorkerNow(id);
     return true;

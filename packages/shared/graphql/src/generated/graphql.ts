@@ -2395,13 +2395,18 @@ export type ClimbVideo = {
   width?: Maybe<Scalars['Int']['output']>;
 };
 
-/** What the signed-in climber can do with beta videos right now. Both are false when signed out. */
+/** What this viewer can do with beta videos right now. Signed out, only watching can be open. */
 export type ClimbVideoAccess = {
   __typename?: 'ClimbVideoAccess';
+  /** Posting is open to this climber. They may still have to accept the rules first. */
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
   /** An admin stopped this climber posting. canPost is false too. */
   postingStopped: Scalars['Boolean']['output'];
+  /** Whether they accepted the rules for videos that count now. */
+  rulesAccepted: Scalars['Boolean']['output'];
+  /** The version that counts now. Send it with acceptClimbVideoRules. */
+  rulesVersion: Scalars['Int']['output'];
 };
 
 /** Whether the climber can ask us to look again at a video that is taken down. */
@@ -7036,6 +7041,12 @@ export type MoonBoardMethod =
 export type Mutation = {
   __typename?: 'Mutation';
   /**
+   * The climber read the rules for videos and agrees. Once per version, and true
+   * again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
+   * counts now: ask climbVideoAccess again.
+   */
+  acceptClimbVideoRules: Scalars['Boolean']['output'];
+  /**
    * Accept the current developer terms for one of the signed-in developer's apps.
    * acceptedTermsVersion must equal the current version. Accepting the version
    * the app already has changes nothing.
@@ -7499,7 +7510,8 @@ export type Mutation = {
   /**
    * Post a video to a climb, or ask how that is going. Send the same input again to
    * get fresh links and the parts that are there. The server finishes the video by
-   * itself once the last part arrives.
+   * itself once the last part arrives. A new video fails with CLIMB_VIDEO_RULES until
+   * the climber accepted the rules: show them, then send the same input again.
    */
   postClimbVideo: ClimbVideoUpload;
   /** finished to published: the results are final. Hosts only. */
@@ -8185,6 +8197,11 @@ export type Mutation = {
   vote: VoteSummary;
   /** Vote on an open proposal. */
   voteOnProposal: Proposal;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAcceptClimbVideoRulesArgs = {
+  version: Scalars['Int']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -19544,7 +19561,14 @@ export type ClimbVideoAccessQueryVariables = Exact<{ [key: string]: never }>;
 
 export type ClimbVideoAccessQuery = {
   __typename?: 'Query';
-  climbVideoAccess: { __typename?: 'ClimbVideoAccess'; canPost: boolean; canWatch: boolean; postingStopped: boolean };
+  climbVideoAccess: {
+    __typename?: 'ClimbVideoAccess';
+    canPost: boolean;
+    canWatch: boolean;
+    postingStopped: boolean;
+    rulesAccepted: boolean;
+    rulesVersion: number;
+  };
 };
 
 export type ClimbVideoFieldsFragment = {
@@ -19666,6 +19690,12 @@ export type PostClimbVideoMutation = {
     uploadedParts: Array<number>;
   };
 };
+
+export type AcceptClimbVideoRulesMutationVariables = Exact<{
+  version: Scalars['Int']['input'];
+}>;
+
+export type AcceptClimbVideoRulesMutation = { __typename?: 'Mutation'; acceptClimbVideoRules: boolean };
 
 export type DeleteClimbVideoMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -27796,6 +27826,8 @@ export const ClimbVideoAccessDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'canPost' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'canWatch' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rulesAccepted' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'rulesVersion' } },
               ],
             },
           },
@@ -28078,6 +28110,39 @@ export const PostClimbVideoDocument = {
     },
   ],
 } as unknown as DocumentNode<PostClimbVideoMutation, PostClimbVideoMutationVariables>;
+export const AcceptClimbVideoRulesDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AcceptClimbVideoRules' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'version' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'acceptClimbVideoRules' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'version' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'version' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AcceptClimbVideoRulesMutation, AcceptClimbVideoRulesMutationVariables>;
 export const DeleteClimbVideoDocument = {
   kind: 'Document',
   definitions: [

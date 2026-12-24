@@ -4,6 +4,7 @@ import { HOSTED_BETA_CLEANUP_QUEUE } from '@boardsesh/db/job-queue-schema';
 import type { PgBoss } from 'pg-boss';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
+import { captureBackendEvent } from '../analytics/posthog';
 import { forgetVideo } from './reports';
 import { releaseTakenDownVideos, tellWorkerWhatIsHidden } from './take-down';
 import { workThrough } from './work-through';
@@ -52,6 +53,11 @@ async function changeVideo(row: HostedBetaRow, change: Partial<HostedBetaRow>) {
     .set(change)
     .where(and(owned, eq(videos.status, row.status)))
     .returning();
+  if (updated?.postedAt && change.generation) {
+    captureBackendEvent('Climb Video Live');
+  } else if (updated?.postedAt && change.failureReason) {
+    captureBackendEvent('Climb Video Failed', { properties: { reason: change.failureReason } });
+  }
   // Another poll may have advanced the clip already. Never expose a detached one.
   return updated ?? (await db.select().from(videos).where(owned))[0];
 }
