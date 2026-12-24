@@ -13,6 +13,7 @@ const SELF_CONTAINED_SHARED_PACKAGES = [
   'comp-scoring',
   'i18n',
   'email',
+  'video-compare',
 ] as const;
 
 type SelfContainedTypecheckTask = `typecheck:${(typeof SELF_CONTAINED_SHARED_PACKAGES)[number]}`;

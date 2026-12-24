@@ -103,7 +103,6 @@ export default defineConfig({
           // Hermes ships an incomplete Intl: RelativeTimeFormat and ListFormat
           // are missing on device, so any use crashes mobile release builds
           // while tests pass on Node's full Intl (see the drafts-list crash).
-          // Use dayjs relativeTime via @boardsesh/profile-stats instead.
           'no-restricted-properties': [
             'error',
             {
@@ -179,6 +178,7 @@ export default defineConfig({
       './packages/shared/board-art-geometry/vite.config.ts',
       './packages/shared/hold-detection/vite.config.ts',
       './packages/shared/spray-wall-geometry/vite.config.ts',
+      './packages/shared/video-compare/vite.config.ts',
       './packages/shared/board-look/vite.config.ts',
       './packages/shared/board-render/vite.config.ts',
       './packages/shared/frosted-bokeh/vite.config.ts',
