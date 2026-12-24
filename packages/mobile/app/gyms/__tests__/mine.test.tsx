@@ -128,7 +128,6 @@ vi.mock('../../../src/settings', () => ({
   useSetting: () => [state.kioskHintSeen, setKioskHintSeen],
 }));
 vi.mock('../../../src/lib/haptics', () => ({ hapticSelection: vi.fn() }));
-vi.mock('../../../src/providers/feature-flags-provider', () => ({ useFeatureFlag: () => undefined }));
 vi.mock('../../../src/lib/open-external-link', () => openUrl);
 vi.mock('../../../src/lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
 vi.mock('../../../src/theme/tokens', () => ({
@@ -173,6 +172,7 @@ function makeGym(overrides: Partial<Gym>): Gym {
 }
 
 beforeEach(() => {
+  platform.OS = 'android';
   routerMock.push.mockClear();
   toastMock.showToast.mockClear();
   openUrl.openValidatedUrl.mockClear();
@@ -216,7 +216,6 @@ describe('MyGymsScreen', () => {
     fireEvent.click(getByText('Find your gym'));
     expect(routerMock.push).toHaveBeenCalledWith('/gym-map');
     expect(routerMock.push).not.toHaveBeenCalledWith('/gyms');
-    platform.OS = 'android';
   });
 
   it("lists gyms and opens the gym's page when a row is tapped", () => {
