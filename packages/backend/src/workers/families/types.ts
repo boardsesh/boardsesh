@@ -28,6 +28,8 @@ export type BackgroundJobContext = {
    * its own, earlier deadline from this.
    */
   expiresAt: number;
+  /** Time waiting before this attempt, separate from execution duration. */
+  queueDelayMs?: number;
   database: DbInstance;
   /** Bound by actual worker dispatch; never supplied through the queue payload. */
   systemUserAuthority?: JobSystemUserAuthority;

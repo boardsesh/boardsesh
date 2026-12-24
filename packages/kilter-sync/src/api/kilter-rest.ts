@@ -130,7 +130,8 @@ export { authedFetch, ensureOk };
 // Catalog read surface (Flow A)
 //
 // Verified live 2026-06-02 against a real Kilter account. The documented
-// `/climbs/climbdetails/{productName}/edges` paging does NOT exist (404).
+// `/climbs/climbdetails/{productName}/edges` paging does NOT exist (404); the
+// app POSTs to that path with a literal `productName` (see catalog-delta.ts).
 // The real catalog read is per-product-layout and unpaginated:
 //   GET /api/climbs/all/{productLayoutUuid}        → full climb array
 //   GET /api/climb-stat/all/{productLayoutUuid}    → full stat array
@@ -202,11 +203,17 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-// GET a catalog endpoint with a generous timeout and exponential backoff on
-// 429. Returns the parsed JSON array. Non-429 errors propagate immediately.
+// Read a catalog endpoint (GET, or POST when there is a body) with a generous
+// timeout and exponential backoff on 429. Returns the parsed JSON. Non-429
+// errors propagate immediately.
 // A caller's signal (a background job's shutdown or lost lease) cuts the
 // request and any backoff short, and surfaces as itself, not as a timeout.
-async function catalogGetJson(path: string, accessToken: string, signal?: AbortSignal): Promise<unknown> {
+export async function catalogGetJson(
+  path: string,
+  accessToken: string,
+  signal?: AbortSignal,
+  body?: Record<string, unknown>,
+): Promise<unknown> {
   let attempt = 0;
   for (;;) {
     signal?.throwIfAborted();
@@ -214,7 +221,13 @@ async function catalogGetJson(path: string, accessToken: string, signal?: AbortS
     try {
       const timeout = AbortSignal.timeout(CATALOG_TIMEOUT_MS);
       response = await fetch(`https://${KILTER_PORTAL_HOST}${path}`, {
-        headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+        method: body ? 'POST' : 'GET',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        ...(body ? { body: JSON.stringify(body) } : {}),
         signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       });
     } catch (err) {
@@ -250,7 +263,18 @@ async function catalogGetJson(path: string, accessToken: string, signal?: AbortS
     }
 
     await ensureOk(path, response);
-    return await response.json();
+    try {
+      return await response.json();
+    } catch (error) {
+      if (signal?.aborted) {
+        throw signal.reason;
+      }
+      // Tens of megabytes can time out or be cut off after the headers arrived.
+      if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+        throw new KilterApiError('timeout', `${path} body timed out after ${CATALOG_TIMEOUT_MS}ms`);
+      }
+      throw new KilterApiError('network', `${path} returned an unreadable JSON response`);
+    }
   }
 }
 

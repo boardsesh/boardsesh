@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
+import { buildLayoutCatalogIndex, buildSelfAliasLowerSet, type LayoutCatalogClimbRow } from './catalog-index';
 import {
-  buildLayoutCatalogIndex,
-  buildSelfAliasLowerSet,
   createGroupResult,
   createStagingBatch,
   stageCatalogClimb,
-  type LayoutCatalogClimbRow,
   type RerouteContext,
   type StageCatalogClimbContext,
 } from './catalog-sync';

@@ -8,10 +8,14 @@ import { fetchLayoutClimbStats } from '../api/kilter-rest';
 import { KilterApiError } from '../api/errors';
 import type { KilterReferencePull } from './reference-pull';
 import { loadCatalogLayouts } from './catalog-layouts';
-import { catalogStatSourceKey, foldCatalogStat, shouldSkipEmptyCatalogStat, type StatAccum } from './catalog-sync';
+import { withCatalogWriterLease } from './catalog-control';
+import { catalogStatSourceKey, foldCatalogStat, shouldSkipEmptyCatalogStat, type StatAccum } from './catalog-stat-fold';
 import { upsertKilterStats, type KilterStatsUpsertRow } from './stats-upsert';
 
 type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
+
+/** The repair writes every count in one transaction, which can outlast the usual two minutes. */
+const REPAIR_LEASE_MS = 15 * 60_000;
 
 const KILTER = 'kilter';
 const BATCH = 1000;
@@ -317,7 +321,8 @@ async function upsertRepairedStats(db: DrizzleDb, statValues: KilterStatsUpsertR
   await upsertKilterStats(db, statValues, { policy: 'authoritative' });
 }
 
-async function recomputeMaterializedTotals(db: DrizzleDb): Promise<number> {
+/** Kilter totals that no longer equal upstream + Boardsesh ascents. */
+export async function recomputeMaterializedTotals(db: DrizzleDb): Promise<number> {
   const result = await db.execute(sql`
     UPDATE board_climb_stats
        SET ascensionist_count = (
@@ -395,11 +400,13 @@ export async function repairKilterCatalogStats(args: KilterStatsRepairArgs): Pro
   if (args.apply) {
     // Atomic: a crash between the kilter-count overwrite and the materialized
     // recompute would otherwise leave ascensionist_count stale until re-run.
-    const runApply = args.transaction ?? ((callback) => args.db.transaction(callback));
-    await runApply(async (tx) => {
-      await upsertRepairedStats(tx, statValues);
-      formulaRowsRecomputed = await recomputeMaterializedTotals(tx);
-    });
+    // Under the catalog's writer lease, so it cannot overlap a scheduled import.
+    await withCatalogWriterLease({ ...args, leaseMs: REPAIR_LEASE_MS }, ({ write }) =>
+      write(async (tx) => {
+        await upsertRepairedStats(tx, statValues);
+        formulaRowsRecomputed = await recomputeMaterializedTotals(tx);
+      }),
+    );
     topAfter = await loadTopStats(args.db);
   }
 

@@ -58,4 +58,6 @@ export const recentMigrationsSQL = `
   ${migration('0395_climb_video_rules')};
   DROP TABLE IF EXISTS climber_reports, beta_link_reports, beta_link_removals;
   ${withoutEnumChanges(migration('0396_climber_and_beta_link_reports'))};
+  DROP TABLE IF EXISTS kilter_catalog_control, kilter_catalog_layouts, kilter_catalog_source_stats;
+  ${migration('0397_kilter_catalog_incremental')};
 `;

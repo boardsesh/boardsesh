@@ -34,10 +34,7 @@ const {
   mockReadSharedSyncCursor,
   mockFindSharedSyncDonorCredential,
   mockClaimNextCredentialForSync,
-  mockIsWeeklyCursorDue,
-  mockMarkWeeklyCursorDone,
   mockSnapshotHistory,
-  mockRepairKilterCatalogStats,
 } = vi.hoisted(() => ({
   mockDecrypt: vi.fn(),
   mockEncrypt: vi.fn(),
@@ -50,10 +47,7 @@ const {
   mockReadSharedSyncCursor: vi.fn(),
   mockFindSharedSyncDonorCredential: vi.fn(),
   mockClaimNextCredentialForSync: vi.fn(),
-  mockIsWeeklyCursorDue: vi.fn(),
-  mockMarkWeeklyCursorDone: vi.fn(),
   mockSnapshotHistory: vi.fn(),
-  mockRepairKilterCatalogStats: vi.fn(),
 }));
 
 vi.mock('@boardsesh/crypto', () => ({
@@ -85,21 +79,17 @@ vi.mock('@boardsesh/db/queries', async (importOriginal) => {
     readSharedSyncCursor: mockReadSharedSyncCursor,
     findSharedSyncDonorCredential: mockFindSharedSyncDonorCredential,
     claimNextCredentialForSync: mockClaimNextCredentialForSync,
-    isWeeklyCursorDue: mockIsWeeklyCursorDue,
-    markWeeklyCursorDone: mockMarkWeeklyCursorDone,
     snapshotClimbStatsHistoryIfDue: mockSnapshotHistory,
   };
 });
 
-vi.mock('../sync/stats-repair', () => ({
-  repairKilterCatalogStats: mockRepairKilterCatalogStats,
-}));
-
-vi.mock('../sync/catalog-sync', () => ({
+vi.mock('../sync/catalog-refresh', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../sync/catalog-refresh')>()),
   syncKilterCatalog: mockSyncKilterCatalog,
 }));
 
 // Import after the mocks are wired so the runner picks up the doubles.
+import { CatalogBaselineBackoffError } from '../sync/catalog-refresh';
 import { SyncRunner } from './sync-runner';
 
 type SyncRunnerPrivates = {
@@ -113,7 +103,6 @@ type SyncRunnerPrivates = {
     currentToken: string,
     signal?: AbortSignal,
   ) => Promise<void>;
-  maybeRepairKilterStats: (...args: unknown[]) => Promise<void>;
   maybeSnapshotHistory: (...args: unknown[]) => Promise<void>;
 };
 
@@ -560,7 +549,7 @@ describe('SyncRunner catalog-sync cooldown claim', () => {
     mockClaimSharedSyncSlot.mockResolvedValue('2026-07-31 23:00:00.000000');
     const runner = new SyncRunner({ sharedSyncCooldownMs: 60_000 });
     const privates = runner as unknown as SyncRunnerPrivates;
-    const repair = vi.spyOn(privates, 'maybeRepairKilterStats').mockResolvedValue(undefined);
+    const history = vi.spyOn(privates, 'maybeSnapshotHistory').mockResolvedValue(undefined);
     const errors: Error[] = [];
     (runner as unknown as { handleError: (error: Error) => void }).handleError = (error) => errors.push(error);
     const { db } = createDbShim();
@@ -574,7 +563,7 @@ describe('SyncRunner catalog-sync cooldown claim', () => {
     expect(mockSyncKilterCatalog.mock.calls[0][0]).toMatchObject({ signal: controller.signal });
     // The abort stops the run before the weekly maintenance, and a shutdown is
     // not reported as a catalog failure; the slot is still re-stamped.
-    expect(repair).not.toHaveBeenCalled();
+    expect(history).not.toHaveBeenCalled();
     expect(errors).toEqual([]);
     expect(mockStampSharedSyncFinished).toHaveBeenCalledTimes(1);
   });
@@ -625,7 +614,6 @@ describe('SyncRunner catalog-sync cooldown claim', () => {
     });
     const privates = runner as unknown as SyncRunnerPrivates;
     const { db } = createDbShim();
-    vi.spyOn(privates, 'maybeRepairKilterStats').mockResolvedValue(undefined);
     vi.spyOn(privates, 'maybeSnapshotHistory').mockResolvedValue(undefined);
 
     await expect(privates.maybeRunCatalogSync(db, credential(), 'access-token')).resolves.toBeUndefined();
@@ -718,10 +706,7 @@ describe('SyncRunner.runCatalogSyncJob (the kilter-catalog-sync job)', () => {
       mockStampSharedSyncFinished,
       mockReadSharedSyncCursor,
       mockFindSharedSyncDonorCredential,
-      mockIsWeeklyCursorDue,
-      mockMarkWeeklyCursorDone,
       mockSnapshotHistory,
-      mockRepairKilterCatalogStats,
       mockRefreshAccessToken,
       mockDecrypt,
     ]) {
@@ -730,9 +715,7 @@ describe('SyncRunner.runCatalogSyncJob (the kilter-catalog-sync job)', () => {
     mockSyncKilterCatalog.mockResolvedValue({});
     mockClaimSharedSyncSlot.mockResolvedValue('claim-token');
     mockStampSharedSyncFinished.mockResolvedValue(true);
-    mockIsWeeklyCursorDue.mockResolvedValue(false);
     mockSnapshotHistory.mockResolvedValue({ written: 0, skipped: true });
-    mockRepairKilterCatalogStats.mockResolvedValue({ changedKilterRows: 3, formulaRowsRecomputed: 4 });
     mockDecrypt.mockImplementation((value: string) => `decrypted-${value}`);
     mockRefreshAccessToken.mockResolvedValue({ access_token: 'donor-access', expires_in: 300 });
     process.env.KILTER_OAUTH_CLIENT_ID = 'kilter-test-client';
@@ -764,34 +747,37 @@ describe('SyncRunner.runCatalogSyncJob (the kilter-catalog-sync job)', () => {
       // Backdated by the run's length: measured from the claim, not the end.
       nextCooldownMs: expect.toSatisfy((value: number) => value <= 50 * 60_000 && value > 50 * 60_000 - 5_000),
     });
-    // Weekly jobs not due: neither runs, the snapshot helper still checks its own gate.
-    expect(mockRepairKilterCatalogStats).not.toHaveBeenCalled();
+    // The snapshot helper checks its own weekly gate.
     expect(mockSnapshotHistory).toHaveBeenCalledWith(db, KILTER_BOARD_TYPE, expect.any(Function));
   });
 
-  it('runs the weekly stats repair when its cursor is due and marks it done', async () => {
+  it.each([
+    ['full', 'auto', {}],
+    ['auto', 'auto', { KILTER_CATALOG_INCREMENTAL_ENABLED: 'true' }],
+  ] as const)('runs a %s refresh and the weekly history for mode %s with %j', async (expected, mode, environment) => {
     mockFindSharedSyncDonorCredential.mockResolvedValue(credential());
-    mockIsWeeklyCursorDue.mockResolvedValue(true);
     const { runner } = injectedRunner();
+    await runner.runCatalogSyncJob({ environment, mode });
+    expect(mockSyncKilterCatalog).toHaveBeenCalledWith(expect.objectContaining({ mode: expected }));
+    expect(mockSnapshotHistory).toHaveBeenCalled();
+  });
 
-    await runner.runCatalogSyncJob({ environment: noPasswordEnv });
-
-    expect(mockRepairKilterCatalogStats).toHaveBeenCalledWith(expect.objectContaining({ apply: true }));
-    expect(mockMarkWeeklyCursorDone).toHaveBeenCalledWith(
-      expect.anything(),
-      KILTER_BOARD_TYPE,
-      '__local_kilter_stats_repair__',
-    );
+  it('skips quietly while a stopped full import is held back', async () => {
+    const lastRunAt = new Date('2026-12-25T00:23:00Z');
+    mockFindSharedSyncDonorCredential.mockResolvedValue(credential());
+    mockSyncKilterCatalog.mockRejectedValueOnce(new CatalogBaselineBackoffError(lastRunAt));
+    const { runner } = injectedRunner();
+    await expect(runner.runCatalogSyncJob({})).resolves.toEqual({ status: 'cooldown', lastRunAt });
+    expect(mockSnapshotHistory).not.toHaveBeenCalled();
   });
 
   it('reports catalog completion separately from maintenance and stops reporting on abort', async () => {
     mockFindSharedSyncDonorCredential.mockResolvedValue(credential());
-    mockIsWeeklyCursorDue.mockResolvedValue(true);
     const controller = new AbortController();
     const onCatalogPhase = vi.fn();
     const { db } = createDbShim();
     const runner = new SyncRunner({ db, onLog: () => {}, onCatalogPhase });
-    mockRepairKilterCatalogStats.mockImplementationOnce(async () => {
+    mockSnapshotHistory.mockImplementationOnce(async () => {
       controller.abort(new Error('lease expired'));
       throw controller.signal.reason;
     });
@@ -803,10 +789,8 @@ describe('SyncRunner.runCatalogSyncJob (the kilter-catalog-sync job)', () => {
     expect(onCatalogPhase.mock.calls.map(([progress]) => progress)).toEqual([
       { phase: 'catalog', status: 'started', elapsedMs: 0 },
       { phase: 'catalog', status: 'finished', elapsedMs: expect.any(Number) },
-      { phase: 'stats-repair', status: 'started', elapsedMs: 0 },
+      { phase: 'history', status: 'started', elapsedMs: 0 },
     ]);
-    expect(mockSnapshotHistory).not.toHaveBeenCalled();
-    expect(mockMarkWeeklyCursorDone).not.toHaveBeenCalled();
   });
 
   it('falls back to the ROPC test account when no climber is linked', async () => {

@@ -23,7 +23,8 @@ export { pushKilterUserData, type PushBackArgs } from './push-back';
 // product layout (api/kilter-rest), deduped against the existing board_*
 // catalog by UUID then hold fingerprint, and reconciled into board_climbs /
 // board_climb_stats. Reference tables come over PowerSync (reference-pull).
-export { syncKilterCatalog, type SyncKilterCatalogArgs, type KilterCatalogSummary } from './catalog-sync';
+export { syncKilterCatalog } from './catalog-refresh';
+export type { SyncKilterCatalogArgs, KilterCatalogSummary } from './catalog-sync';
 export {
   repairKilterCatalogStats,
   type KilterStatsRepairArgs,

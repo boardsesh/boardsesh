@@ -24,15 +24,21 @@ import {
 } from '../api/kilter-rest';
 import { KilterApiError } from '../api/errors';
 import type { KilterReferencePull } from './reference-pull';
-import { correctGripsQualityAverage } from './quality-scale';
-import { loadCatalogLayouts } from './catalog-layouts';
-import { sanitizeFirstAscent } from '@boardsesh/sync-runtime';
+import { loadCatalogLayouts, type CatalogLayouts } from './catalog-layouts';
 import {
-  decodeGripsClimbConcat,
-  findUniqueDecodableLayout,
-  guardDifficulty,
-  type GripsDecodeResult,
-} from './catalog-parse';
+  buildLayoutCatalogIndex,
+  loadDeltaCatalogIndex,
+  loadHiddenDeltaClimbs,
+  loadKilterSelfAliasLower,
+  loadLayoutCatalogIndex,
+  storedUuidCasings,
+  type ExistingClimbMeta,
+  type LayoutCatalogClimbRow,
+  type LayoutCatalogIndex,
+} from './catalog-index';
+import { refreshImportedMetadata, type CatalogMetadataUpdate } from './catalog-metadata';
+import { catalogStatSourceKey } from './catalog-stat-fold';
+import { decodeGripsClimbConcat, findUniqueDecodableLayout, type GripsDecodeResult } from './catalog-parse';
 import {
   buildSkipRow,
   describeSkip,
@@ -47,11 +53,9 @@ import {
   catalogClimbFields,
   isPublishedCatalogClimb,
   shouldNotifyForNewCanonical,
-  type DraftDetails,
 } from './catalog-climb';
 import { loadDraftUuids, refreshCatalogHolds } from './catalog-hold-refresh';
 import { fingerprintFromHolds } from './fingerprint';
-import { upsertKilterStats, type KilterStatsUpsertRow } from './stats-upsert';
 import { createSetterSyncNotifications, type NewClimbInfo } from './notifications';
 import { reconcileDeletions, type DeletionReport } from './deletions';
 import { applyCuratedBenchmarks, type CuratedBenchmarkReport } from './curated-benchmarks';
@@ -67,9 +71,6 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
  * callback on the plain database, exactly as before.
  */
 export type CatalogWriteRunner = <Result>(callback: (db: DrizzleDb) => Promise<Result>) => Promise<Result>;
-
-/** Stats rows per write batch, so a big layout group's upsert never holds one fence for long. */
-export const CATALOG_STATS_WRITE_BATCH = 5000;
 
 /**
  * True for an error that means "stop": a lost attempt fence or an abort. The
@@ -132,6 +133,47 @@ export type SyncKilterCatalogArgs = {
    * passes its attempt fence here. Defaults to the plain database.
    */
   transaction?: CatalogWriteRunner;
+  /**
+   * `full` (the default) reads every layout. `incremental` reads only what
+   * changed since the last refresh and throws without a published baseline.
+   * `auto` picks incremental, or full when a baseline is missing or due.
+   */
+  mode?: CatalogRefreshMode | 'auto';
+  onTelemetry?: (metrics: CatalogRefreshTelemetry) => void;
+};
+
+export type CatalogRefreshMode = 'full' | 'incremental';
+
+export type CatalogRefreshTelemetry = {
+  mode: CatalogRefreshMode;
+  /** The run also read the reference data, deletion list and Verified list. */
+  housekeeping: boolean;
+  /** Rows Kilter returned for the timestamp request. */
+  deltaRows: number;
+  /** Delta rows on a layout with no saved mapping; the next full import reads them. */
+  unknownLayoutRows: number;
+  /** board_climb_stats rows inserted or changed. */
+  changedRows: number;
+  /** How far behind the previous refresh was when this one started. */
+  checkpointAgeMs: number | null;
+  executionMs: number;
+};
+
+/** One statistic with the climb it counts towards. */
+export type CatalogSourceStat = { stat: KilterCatalogStat; canonicalUuid: string };
+
+/** One pass of the engine, planned and leased by catalog-refresh.ts. */
+export type CatalogPassArgs = Omit<SyncKilterCatalogArgs, 'mode' | 'onTelemetry'> & {
+  /** Layouts to read, when the caller already resolved them. */
+  layouts?: CatalogLayouts;
+  /** Receives every statistic that resolved to a climb, once per (source uuid, angle). */
+  applyStats: (rows: CatalogSourceStat[]) => Promise<{ sent: number; written: number }>;
+  /** Told about every statistic Kilter served, including those of climbs the pass leaves out. */
+  onServedStats?: (stats: KilterCatalogStat[]) => void;
+  /** Changed climbs and statistics by Grips layout uuid. Unset, the pass reads every layout in full. */
+  delta?: ReadonlyMap<string, { climbs: KilterCatalogClimb[]; stats: KilterCatalogStat[] }>;
+  /** Also apply the Verified list, locations and deletions. Default true. */
+  housekeeping?: boolean;
 };
 
 export type KilterCatalogSummary = {
@@ -337,148 +379,6 @@ const UNMAPPED_SAMPLE_LIMIT = 10;
 
 export { shouldNotifyForNewCanonical } from './catalog-climb';
 
-// Mutable per-(canonical, angle) stat accumulator. kilterCount is summed across
-// every source UUID that resolves to the canonical; the display fields are
-// taken only from the canonical climb's own stat row (Kilter wins for
-// Kilter-origin canonicals). Re-running recomputes the same sum → idempotent.
-export type StatAccum = {
-  canonicalUuid: string;
-  angle: number;
-  kilterCount: number;
-  displayDifficulty: number | null;
-  difficultyAverage: number | null;
-  qualityAverage: number | null;
-  faUsername: string | null;
-  faAt: string | null;
-  // True once the canonical climb's OWN Grips stat row has set the display
-  // fields. Until then a fingerprint-merged duplicate's row may fill them, so a
-  // climb folded onto an aurora-origin canonical still contributes a grade.
-  hasOwnRowStats: boolean;
-};
-
-export function catalogStatSourceKey(stat: KilterCatalogStat): string {
-  return `${stat.climbUuid.toLowerCase()}|${stat.angle}`;
-}
-
-/**
- * Fold one Grips (climb, angle) stat row into the per-(canonical, angle)
- * accumulator. `kilterCount` sums ascents across every source UUID that
- * resolves to the canonical. Display fields (grade/quality/FA) prefer the
- * canonical's OWN Grips row (authoritative — overwrites); when the canonical
- * has no own row (a purely aurora-origin canonical that a Grips climb merged
- * onto by fingerprint) a merged duplicate fills the still-null fields so the
- * climb still shows a grade instead of NULL. Re-running over the same stats
- * recomputes the same totals → idempotent. Exported for unit testing.
- */
-export function foldCatalogStat(
-  accumByKey: Map<string, StatAccum>,
-  stat: KilterCatalogStat,
-  canonicalUuid: string,
-): void {
-  const key = `${canonicalUuid}|${stat.angle}`;
-  let accum = accumByKey.get(key);
-  if (!accum) {
-    accum = {
-      canonicalUuid,
-      angle: stat.angle,
-      kilterCount: 0,
-      displayDifficulty: null,
-      difficultyAverage: null,
-      qualityAverage: null,
-      faUsername: null,
-      faAt: null,
-      hasOwnRowStats: false,
-    };
-    accumByKey.set(key, accum);
-  }
-  accum.kilterCount += stat.ascentCount;
-  // Kilter Grips' qualityAverage is ALREADY on the 1-5 scale (Kilter migrated
-  // its legacy 1-3 ratings to 1-5 itself), so we store it verbatim —
-  // correctGripsQualityAverage only guards against non-ratings (≤0 / >5 → null).
-  // Do NOT rescale it: an earlier 2q−1 "correction" double-converted every
-  // climb rated ≥3 up to 5 stars (see quality-scale.ts).
-  const incomingQuality = correctGripsQualityAverage(stat.qualityAverage);
-  // Difficulty ingest guard: id 1 doesn't exist and 0 is a "no data" sentinel
-  // (valid grade ids are ~10-33), so treat anything ≤ 1 as "no grade" → null.
-  const incomingDisplayDifficulty = guardDifficulty(stat.currentDifficultyId ?? stat.difficultyAverage);
-  const incomingDifficultyAverage = guardDifficulty(stat.difficultyAverage);
-  // Guard against impossible upstream fa_at values (future/pre-2016 dates)
-  // before they reach either branch below — see sanitizeFirstAscent for why
-  // nulling (not clamping) is correct here.
-  const { faUsername: sanitizedFaUsername, faAt: sanitizedFaAt } = sanitizeFirstAscent({
-    faUsername: stat.faUsername,
-    faAt: stat.faAt,
-  });
-  const isCanonicalOwnRow = stat.climbUuid.toLowerCase() === canonicalUuid.toLowerCase();
-  if (isCanonicalOwnRow) {
-    // The canonical's own Grips row is authoritative — overwrite.
-    accum.displayDifficulty = incomingDisplayDifficulty;
-    accum.difficultyAverage = incomingDifficultyAverage;
-    accum.qualityAverage = incomingQuality;
-    accum.faUsername = sanitizedFaUsername;
-    accum.faAt = sanitizedFaAt;
-    accum.hasOwnRowStats = true;
-  } else if (!accum.hasOwnRowStats) {
-    // Fingerprint-merged duplicate: fill only the fields the canonical hasn't
-    // supplied yet, so a climb folded onto an aurora-origin canonical (no own
-    // Grips row) still contributes a grade/quality instead of NULL.
-    if (accum.displayDifficulty == null) {
-      accum.displayDifficulty = incomingDisplayDifficulty;
-    }
-    if (accum.difficultyAverage == null) {
-      accum.difficultyAverage = incomingDifficultyAverage;
-    }
-    if (accum.qualityAverage == null) {
-      accum.qualityAverage = incomingQuality;
-    }
-    if (accum.faUsername == null) {
-      accum.faUsername = sanitizedFaUsername;
-    }
-    if (accum.faAt == null) {
-      accum.faAt = sanitizedFaAt;
-    }
-  }
-}
-
-/**
- * Whether a per-(canonical, angle) accumulator carries no real information at
- * all: zero ascents and nothing (grade, quality, first-ascent) to display.
- * Grips reports a stat row for every angle a layout supports, including ones
- * nobody has actually climbed — those rows are already guarded to NULL
- * displayDifficulty/qualityAverage (see guardDifficulty / correctGripsQualityAverage),
- * but without this check they'd still produce an all-null board_climb_stats
- * INSERT: a phantom row for a (climb, angle) pair nobody has climbed (issue
- * #3522). A row with a real grade but 0 ascents (freshly set, unclimbed) or
- * real ascents but no grade yet is NOT empty and must still be written — only
- * skip the case where every field is genuinely absent. Pure + exported for
- * unit testing.
- */
-export function shouldSkipEmptyCatalogStat(accum: StatAccum): boolean {
-  return (
-    accum.kilterCount === 0 &&
-    accum.displayDifficulty == null &&
-    accum.difficultyAverage == null &&
-    accum.qualityAverage == null &&
-    accum.faUsername == null &&
-    accum.faAt == null
-  );
-}
-
-export function foldCatalogStatOnce(
-  accumByKey: Map<string, StatAccum>,
-  seenSourceStats: Set<string>,
-  stat: KilterCatalogStat,
-  canonicalUuid: string,
-): boolean {
-  const sourceKey = catalogStatSourceKey(stat);
-  if (seenSourceStats.has(sourceKey)) {
-    return false;
-  }
-  seenSourceStats.add(sourceKey);
-  foldCatalogStat(accumByKey, stat, canonicalUuid);
-  return true;
-}
-
 // Derived from the schema (not hand-written) so a column added to or widened on
 // board_climb_holds / board_climb_aliases is a compile error at this API
 // boundary instead of silent drift — matching how NewBoardClimb is imported.
@@ -595,136 +495,6 @@ export async function flushKilterLayoutBatch(
       );
     }
   });
-}
-
-/** Listing, ownership and draft state of a climb already in board_climbs. */
-export type ExistingClimbMeta = { isListed: boolean | null; userId: string | null; isDraft: boolean | null };
-
-/** One board_climbs row as the layout index loads it. */
-export type LayoutCatalogClimbRow = ExistingClimbMeta & {
-  uuid: string;
-  fingerprint: string | null;
-  isBoardseshAuthored: boolean;
-  synced: boolean;
-  framesCount: number | null;
-  animatedFrames?: string | null;
-  draftDetails?: DraftDetails | null;
-};
-
-/**
- * One board layout's existing catalog, loaded once so dedup runs in memory.
- * Staging mutates the uuid map, the fingerprint map and the self-alias set as it
- * adds canonicals. The meta map only ever holds DB-resident rows, so a canonical
- * created earlier in the same run is absent from it (already listed).
- */
-export type LayoutCatalogIndex = {
-  layoutId: number;
-  /** lower(uuid) → uuid as stored. */
-  existingByLowerUuid: Map<string, string>;
-  /** hold_fingerprint → canonical uuid. The first row seen for a fingerprint wins. */
-  fingerprintToCanonical: Map<string, string>;
-  /** canonical uuid (as stored) → listing/ownership/draft state. */
-  existingCanonicalMeta: Map<string, LayoutCatalogClimbRow>;
-  /**
-   * lower(uuid) of every canonical that already has its self-alias. Shared by
-   * every layout in a run (see loadKilterSelfAliasLower) and grown as staging
-   * adds self-aliases, so a later layout or the reroute pass never re-stages one.
-   */
-  existingSelfAliasLower: Set<string>;
-  /** hole_id → placement_id on this layout. */
-  holeToPlacement: Map<number, number>;
-};
-
-/**
- * Build a layout index from already-loaded rows. Pure + exported so staging can
- * be unit-tested against hand-built catalogs.
- */
-export function buildLayoutCatalogIndex(input: {
-  layoutId: number;
-  climbRows: LayoutCatalogClimbRow[];
-  existingSelfAliasLower: Set<string>;
-  holeToPlacement: Map<number, number>;
-}): LayoutCatalogIndex {
-  const existingByLowerUuid = new Map<string, string>();
-  const fingerprintToCanonical = new Map<string, string>();
-  const existingCanonicalMeta = new Map<string, LayoutCatalogClimbRow>();
-  for (const row of input.climbRows) {
-    existingByLowerUuid.set(row.uuid.toLowerCase(), row.uuid);
-    existingCanonicalMeta.set(row.uuid, row);
-    if (!row.isDraft && row.fingerprint && !fingerprintToCanonical.has(row.fingerprint)) {
-      fingerprintToCanonical.set(row.fingerprint, row.uuid);
-    }
-  }
-  return {
-    layoutId: input.layoutId,
-    existingByLowerUuid,
-    fingerprintToCanonical,
-    existingCanonicalMeta,
-    existingSelfAliasLower: input.existingSelfAliasLower,
-    holeToPlacement: input.holeToPlacement,
-  };
-}
-
-/** lower(alias_uuid) of each self-alias row. Exported for unit tests. */
-export function buildSelfAliasLowerSet(aliasUuids: Iterable<string>): Set<string> {
-  const lowered = new Set<string>();
-  for (const aliasUuid of aliasUuids) {
-    lowered.add(aliasUuid.toLowerCase());
-  }
-  return lowered;
-}
-
-/**
- * Every Kilter self-alias (alias_uuid = canonical_uuid), loaded ONCE per run and
- * shared by every layout group and the reroute pass. It replaces a per-layout
- * join of the aliases onto board_climbs that probed board_climbs_pkey once per
- * self-alias on every layout (~1.69M buffers per call on the replica, 6.8 s max
- * and 2.44M blocks read a day on prod). A self-alias key is its canonical uuid,
- * which is unique across layouts, so one run-wide set answers "does this
- * canonical have its self-alias" exactly as the per-layout join did.
- *
- * Plain equality (not lower() = lower()): every self-alias writer assigns the
- * SAME string to both columns, so a self-alias never differs by case only.
- *
- * The planner hints matter: 98% of Kilter aliases are self-aliases, but
- * `alias_uuid = canonical_uuid` is estimated at a few thousand rows, and prod
- * picked an index scan on board_climb_aliases_canonical_idx for this exact query
- * (9.4 s against 2.0 s for the seq scan of the 171 MB heap). SET LOCAL needs
- * the transaction.
- */
-export async function loadKilterSelfAliasLower(db: DrizzleDb): Promise<Set<string>> {
-  const rows = await db.transaction(async (tx) => {
-    await tx.execute(sql`SET LOCAL enable_indexscan = off`);
-    await tx.execute(sql`SET LOCAL enable_indexonlyscan = off`);
-    await tx.execute(sql`SET LOCAL enable_bitmapscan = off`);
-    return tx
-      .select({ aliasUuid: boardClimbAliases.aliasUuid })
-      .from(boardClimbAliases)
-      .where(
-        and(eq(boardClimbAliases.boardType, KILTER), eq(boardClimbAliases.aliasUuid, boardClimbAliases.canonicalUuid)),
-      );
-  });
-  return buildSelfAliasLowerSet(rows.map((row) => row.aliasUuid));
-}
-
-/**
- * Load one board layout's existing catalog: uuid identity + fingerprint →
- * canonical, carrying listing/ownership so the fold path can re-list a synced
- * canonical an incoming listed alias proves is back on the wall (never a user
- * climb).
- */
-async function loadLayoutCatalogIndex(
-  db: DrizzleDb,
-  layoutId: number,
-  holeToPlacement: Map<number, number>,
-  existingSelfAliasLower: Set<string>,
-): Promise<LayoutCatalogIndex> {
-  const climbRows = await db
-    .select(catalogClimbColumns)
-    .from(boardClimbs)
-    .where(and(eq(boardClimbs.boardType, KILTER), eq(boardClimbs.layoutId, layoutId)));
-
-  return buildLayoutCatalogIndex({ layoutId, climbRows, existingSelfAliasLower, holeToPlacement });
 }
 
 /** The rows one Grips layout stages before `flushKilterLayoutBatch` writes them. */
@@ -1027,6 +797,9 @@ type SyncBoardLayoutGroupArgs = {
   /** Announces a flush's new canonicals inside that flush's transaction. */
   notify: NotifyNewCanonicals;
   log: (message: string) => void;
+  delta: CatalogPassArgs['delta'];
+  applyStats: CatalogPassArgs['applyStats'];
+  onServedStats: CatalogPassArgs['onServedStats'];
 };
 
 async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<GroupResult> {
@@ -1043,12 +816,20 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
     reroute,
     notify,
     log,
+    delta,
   } = args;
   const result = createGroupResult();
   // Stamped once per group so every climb in it is aged against the same clock.
   const groupStartedAt = new Date();
 
-  const index = await loadLayoutCatalogIndex(db, boardLayoutId, holeToPlacement, existingSelfAliasLower);
+  const index = delta
+    ? await loadDeltaCatalogIndex(
+        db,
+        boardLayoutId,
+        gripsLayoutUuids.flatMap((layoutUuid) => delta.get(layoutUuid)?.climbs ?? []),
+        holeToPlacement,
+      )
+    : await loadLayoutCatalogIndex(db, boardLayoutId, holeToPlacement, existingSelfAliasLower);
 
   // Canonicals to re-list this group (a listed Grips climb folded onto a synced
   // unlisted canonical). Deduped across the group's Grips layouts.
@@ -1056,10 +837,17 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
 
   // lower(sourceUuid) → canonicalUuid, for routing stats. Spans the whole group.
   const climbUuidToCanonical = new Map<string, string>();
-  const deferred: { context: StageCatalogClimbContext; unseen: KilterCatalogClimb[]; count: number }[] = [];
+  const deferred: {
+    context: StageCatalogClimbContext;
+    unseen: KilterCatalogClimb[];
+    metadataUpdates: CatalogMetadataUpdate[];
+    count: number;
+  }[] = [];
   const drafts: KilterCatalogClimb[] = [];
   for (const gripsLayoutUuid of gripsLayoutUuids) {
-    const climbs = await withToken(state, (token) => fetchLayoutClimbs(token, gripsLayoutUuid, state.signal));
+    const climbs = delta
+      ? (delta.get(gripsLayoutUuid)?.climbs ?? [])
+      : await withToken(state, (token) => fetchLayoutClimbs(token, gripsLayoutUuid, state.signal));
 
     const listed = climbs.filter(isPublishedCatalogClimb);
     result.climbsSeen += listed.length;
@@ -1070,6 +858,7 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
     }
     await refreshCatalogHolds({ climbs: listed, index, deletedLowerUuids, write, notify, log });
     const batch = createStagingBatch();
+    const metadataUpdates: CatalogMetadataUpdate[] = [];
     const context: StageCatalogClimbContext = {
       index,
       sourceLayoutUuid: gripsLayoutUuid,
@@ -1089,14 +878,18 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
       const key = climb.climbUuid.toLowerCase();
       if (index.existingByLowerUuid.has(key)) {
         stageCatalogClimb(climb, context);
+        const storedUuid = climbUuidToCanonical.get(key);
+        if (delta && storedUuid) {
+          metadataUpdates.push({ storedUuid, climb });
+        }
       } else if (!args.draftUuids.has(key)) {
         unseen.push(climb);
       }
     }
-    deferred.push({ context, unseen, count: climbs.length });
+    deferred.push({ context, unseen, metadataUpdates, count: climbs.length });
   }
 
-  for (const { context, unseen, count } of deferred) {
+  for (const { context, unseen, metadataUpdates, count } of deferred) {
     const { batch, sourceLayoutUuid: gripsLayoutUuid } = context;
     const newCanonicalsBefore = result.newCanonicals.length;
     for (const climb of unseen) {
@@ -1114,6 +907,7 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
     const flushNewCanonicals = result.newCanonicals.slice(newCanonicalsBefore);
     await write(async (tx) => {
       await flushKilterLayoutBatch(tx, batch.newClimbInserts, batch.newHoldRows, batch.aliasRows);
+      await refreshImportedMetadata(tx, metadataUpdates);
       await notify(tx, flushNewCanonicals);
     });
     result.canonicalsInserted += batch.newClimbInserts.length;
@@ -1144,10 +938,13 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
   }
 
   // Stats for the whole group (after every climb is in climbUuidToCanonical).
-  const statsByCanonicalAngle = new Map<string, StatAccum>();
-  const seenSourceStats = new Set<string>();
+  // Several Grips layouts serve the same row, so keep one per source and angle.
+  const sourceStats = new Map<string, CatalogSourceStat>();
   for (const gripsLayoutUuid of gripsLayoutUuids) {
-    const stats = await withToken(state, (token) => fetchLayoutClimbStats(token, gripsLayoutUuid, state.signal));
+    const stats = delta
+      ? (delta.get(gripsLayoutUuid)?.stats ?? [])
+      : await withToken(state, (token) => fetchLayoutClimbStats(token, gripsLayoutUuid, state.signal));
+    args.onServedStats?.(stats);
     for (const stat of stats) {
       const lowerStatUuid = stat.climbUuid.toLowerCase();
       const canonicalUuid = climbUuidToCanonical.get(lowerStatUuid);
@@ -1158,45 +955,17 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
         reroute.candidates.get(lowerStatUuid)?.stats.push(stat);
         continue; // otherwise: a stat for a filtered/unknown climb
       }
-      foldCatalogStatOnce(statsByCanonicalAngle, seenSourceStats, stat, canonicalUuid);
+      const sourceKey = catalogStatSourceKey(stat);
+      if (!sourceStats.has(sourceKey)) {
+        sourceStats.set(sourceKey, { stat, canonicalUuid });
+      }
     }
   }
-  const statsOutcome = await upsertCatalogStats(write, statsByCanonicalAngle);
+  const statsOutcome = await args.applyStats([...sourceStats.values()]);
   result.statsUpserted += statsOutcome.sent;
   result.statsWritten += statsOutcome.written;
 
   return result;
-}
-
-/**
- * Write the per-(canonical, angle) accumulators to board_climb_stats. `sent` is
- * how many rows went to the upsert (empty accumulators are skipped); `written`
- * is how many it actually inserted or changed (see upsertKilterStats).
- */
-async function upsertCatalogStats(
-  write: CatalogWriteRunner,
-  statsByCanonicalAngle: Map<string, StatAccum>,
-): Promise<{ sent: number; written: number }> {
-  const statRows: KilterStatsUpsertRow[] = [...statsByCanonicalAngle.values()]
-    .filter((accum) => !shouldSkipEmptyCatalogStat(accum))
-    .map((accum) => ({
-      climbUuid: accum.canonicalUuid,
-      angle: accum.angle,
-      displayDifficulty: accum.displayDifficulty,
-      difficultyAverage: accum.difficultyAverage,
-      // Grips' own 1-5 value, stored verbatim by the fold above
-      // (correctGripsQualityAverage only drops non-ratings).
-      qualityAverage: accum.qualityAverage,
-      faUsername: accum.faUsername,
-      faAt: accum.faAt,
-      upstreamAscensionistCount: accum.kilterCount,
-    }));
-  let written = 0;
-  for (let start = 0; start < statRows.length; start += CATALOG_STATS_WRITE_BATCH) {
-    const chunk = statRows.slice(start, start + CATALOG_STATS_WRITE_BATCH);
-    written += await write((tx) => upsertKilterStats(tx, chunk, { policy: 'raise-only' }));
-  }
-  return { sent: statRows.length, written };
 }
 
 /** Everything the per-run summary collects from each group besides counters. */
@@ -1278,6 +1047,9 @@ type IngestRerouteCandidatesArgs = {
   holeToPlacementByLayout: ReadonlyMap<number, Map<number, number>>;
   existingSelfAliasLower: Set<string>;
   log: (message: string) => void;
+  applyStats: CatalogPassArgs['applyStats'];
+  /** An incremental refresh fails instead of degrading, so its checkpoint stays put. */
+  failOnError: boolean;
 };
 
 /**
@@ -1324,10 +1096,11 @@ async function ingestRerouteCandidates(args: IngestRerouteCandidatesArgs): Promi
         deletedLowerUuids: args.deletedLowerUuids,
         existingSelfAliasLower: args.existingSelfAliasLower,
         log: args.log,
+        applyStats: args.applyStats,
       });
       mergeGroupResult(result, layoutResult);
     } catch (error) {
-      if (mustStop(error, args.signal)) {
+      if (args.failOnError || mustStop(error, args.signal)) {
         throw error;
       }
       args.log(
@@ -1352,6 +1125,7 @@ async function ingestRerouteCandidatesForLayout(input: {
   deletedLowerUuids: ReadonlySet<string> | null;
   existingSelfAliasLower: Set<string>;
   log: (message: string) => void;
+  applyStats: CatalogPassArgs['applyStats'];
 }): Promise<GroupResult> {
   const {
     db,
@@ -1376,7 +1150,7 @@ async function ingestRerouteCandidatesForLayout(input: {
   const uuidRows = await db
     .select(catalogClimbColumns)
     .from(boardClimbs)
-    .where(and(eq(boardClimbs.boardType, KILTER), inArray(sql`lower(${boardClimbs.uuid})`, candidateLowerUuids)));
+    .where(and(eq(boardClimbs.boardType, KILTER), inArray(boardClimbs.uuid, storedUuidCasings(candidateLowerUuids))));
   const fingerprintRows =
     candidateFingerprints.length > 0
       ? await db
@@ -1488,8 +1262,7 @@ async function ingestRerouteCandidatesForLayout(input: {
   // The source layout is the only place these climbs' stats are served from, so
   // replay the rows the source group set aside — but only onto a climb that is
   // its own canonical here (see canonicalForReroutedStats).
-  const statsByCanonicalAngle = new Map<string, StatAccum>();
-  const seenSourceStats = new Set<string>();
+  const sourceStats = new Map<string, CatalogSourceStat>();
   for (const candidate of stagedCandidates) {
     const lowerUuid = candidate.climb.climbUuid.toLowerCase();
     const canonicalUuid = canonicalForReroutedStats(lowerUuid, climbUuidToCanonical.get(lowerUuid));
@@ -1502,10 +1275,10 @@ async function ingestRerouteCandidatesForLayout(input: {
       continue;
     }
     for (const stat of candidate.stats) {
-      foldCatalogStatOnce(statsByCanonicalAngle, seenSourceStats, stat, canonicalUuid);
+      sourceStats.set(catalogStatSourceKey(stat), { stat, canonicalUuid });
     }
   }
-  const statsOutcome = await upsertCatalogStats(write, statsByCanonicalAngle);
+  const statsOutcome = await input.applyStats([...sourceStats.values()]);
   result.statsUpserted += statsOutcome.sent;
   result.statsWritten += statsOutcome.written;
 
@@ -1518,19 +1291,27 @@ async function ingestRerouteCandidatesForLayout(input: {
   return result;
 }
 
-export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<KilterCatalogSummary> {
+/**
+ * One ingestion pass: every layout in full, or only the rows in `args.delta`.
+ * `syncKilterCatalog` (catalog-refresh.ts) decides which and holds the writer
+ * lease; nothing else calls this.
+ */
+export async function runCatalogPass(args: CatalogPassArgs): Promise<KilterCatalogSummary> {
   const log = args.log ?? (() => {});
   const state: TokenState = { provider: args.tokenProvider, token: await args.tokenProvider(), signal: args.signal };
   const write: CatalogWriteRunner = args.transaction ?? ((callback) => callback(args.db));
 
-  const { byBoardLayout, layoutsUnmapped, allLayoutIds, resolver, reference } = await loadCatalogLayouts({
-    db: args.db,
-    accessToken: state.token,
-    log,
-    reference: args.reference,
-    layoutUuids: args.layoutUuids,
-    signal: args.signal,
-  });
+  const housekeeping = args.housekeeping ?? true;
+  const { byBoardLayout, layoutsUnmapped, allLayoutIds, resolver, reference } =
+    args.layouts ??
+    (await loadCatalogLayouts({
+      db: args.db,
+      accessToken: state.token,
+      log,
+      reference: args.reference,
+      layoutUuids: args.layoutUuids,
+      signal: args.signal,
+    }));
 
   const holeToPlacementByLayout = new Map<number, Map<number, number>>();
   const holeToPlacementFor = async (layoutId: number): Promise<Map<number, number>> => {
@@ -1616,22 +1397,29 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   // has just deleted, even though /climbs/all still returns it) and
   // reconcileDeletions at the end. A failed or empty fetch leaves it null, which
   // disables both — an absent list is not evidence that nothing was deleted.
+  //
+  // A changed climb we hide may be back, and only the list can say it was not
+  // deleted. The checkpoint moves past the row, so a delta pass cannot skip it.
+  const hiddenClimbs = args.delta ? await loadHiddenDeltaClimbs(args.db, args.delta) : null;
   let deletedUuids: string[] | null = null;
   let deletedListError: string | null = null;
   try {
-    deletedUuids = await withToken(state, (token) => fetchDeletedClimbUuids(token, state.signal));
+    if (housekeeping || hiddenClimbs?.mayBeShown) {
+      deletedUuids = await withToken(state, (token) => fetchDeletedClimbUuids(token, state.signal));
+    }
   } catch (error) {
     // A rate limit carries Kilter's Retry-After: rethrow it rather than
     // treating it as an ordinary unavailable deletion list, so the runner
     // parks the catalog slot and the donor for it instead of moving on to
     // every layout request during the hold.
-    if (error instanceof KilterApiError && error.code === 'rate_limited') {
+    const isRateLimit = error instanceof KilterApiError && error.code === 'rate_limited';
+    if (isRateLimit || hiddenClimbs?.mayBeShown) {
       throw error;
     }
     deletedListError = error instanceof Error ? error.message : String(error);
   }
   const deletedLowerUuids = buildDeletedLowerUuidSet(deletedUuids);
-  if (deletedLowerUuids === null) {
+  if (housekeeping && deletedLowerUuids === null) {
     log(
       `[kilter-catalog] no deletion list this run (${deletedListError ?? 'endpoint returned none'}) — identity re-list and deletion reconciliation are both skipped`,
     );
@@ -1644,7 +1432,9 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   // absent list says nothing about what is Verified.
   let curatedStats: KilterCuratedStat[] | null = null;
   try {
-    curatedStats = await withToken(state, (token) => fetchCuratedClimbStats(token, state.signal));
+    if (housekeeping) {
+      curatedStats = await withToken(state, (token) => fetchCuratedClimbStats(token, state.signal));
+    }
   } catch (error) {
     if (error instanceof KilterApiError && error.code === 'rate_limited') {
       throw error;
@@ -1674,11 +1464,16 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   }
 
   // Loaded once for the whole run; see loadKilterSelfAliasLower.
-  const existingSelfAliasLower = byBoardLayout.size > 0 ? await loadKilterSelfAliasLower(args.db) : new Set<string>();
+  // A delta pass looks up the few it needs per layout instead (loadDeltaCatalogIndex).
+  const existingSelfAliasLower =
+    byBoardLayout.size > 0 && !args.delta ? await loadKilterSelfAliasLower(args.db) : new Set<string>();
 
-  const draftUuids = await loadDraftUuids(args.db);
+  const draftUuids = hiddenClimbs?.draftUuids ?? (await loadDraftUuids(args.db));
   for (const [boardLayoutId, gripsLayoutUuids] of byBoardLayout) {
     args.signal?.throwIfAborted();
+    if (args.delta && !gripsLayoutUuids.some((layoutUuid) => args.delta?.has(layoutUuid))) {
+      continue;
+    }
     const groupResult = await syncBoardLayoutGroup({
       db: args.db,
       write,
@@ -1693,13 +1488,16 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
       reroute: { holeToPlacementByLayout, candidates: rerouteCandidates },
       notify,
       log,
+      delta: args.delta,
+      applyStats: args.applyStats,
+      onServedStats: args.onServedStats,
     });
     summary.gripsLayoutsProcessed += gripsLayoutUuids.length;
     addGroupResult(summary, collected, groupResult);
   }
 
   args.signal?.throwIfAborted();
-  if (!args.layoutUuids && summary.climbsSeen === 0) {
+  if (!args.layoutUuids && !args.delta && summary.climbsSeen === 0) {
     throw new KilterApiError('powersync', 'Kilter layouts returned no listed climbs');
   }
   // Reroute mis-tagged climbs after all groups, so a climb seen under several
@@ -1716,6 +1514,8 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
     holeToPlacementByLayout,
     existingSelfAliasLower,
     log,
+    applyStats: args.applyStats,
+    failOnError: args.delta !== undefined,
   });
   addGroupResult(summary, collected, rerouteResult);
 
@@ -1761,7 +1561,7 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
     );
   }
 
-  if (reference) {
+  if (reference && housekeeping) {
     try {
       summary.locations = await syncKilterLocations({
         db: args.db,
@@ -1790,7 +1590,7 @@ export async function syncKilterCatalog(args: SyncKilterCatalogArgs): Promise<Ki
   // the list fetched once at the top of the run. With no list it doesn't run at
   // all — the empty summary.deletions report stands.
   args.signal?.throwIfAborted();
-  if (deletedUuids !== null && deletedLowerUuids !== null) {
+  if (housekeeping && deletedUuids !== null && deletedLowerUuids !== null) {
     try {
       summary.deletions = await reconcileDeletions(args.db, deletedUuids, args.applyDeletions ?? false, log, {
         batchLimit: args.deleteBatchLimit,

@@ -14,7 +14,8 @@ import {
   shouldNotifyForNewCanonical,
 } from './catalog-climb';
 import { decodeGripsClimbConcat } from './catalog-parse';
-import type { CatalogWriteRunner, LayoutCatalogClimbRow, LayoutCatalogIndex } from './catalog-sync';
+import { storedUuidCasings, type LayoutCatalogClimbRow, type LayoutCatalogIndex } from './catalog-index';
+import type { CatalogWriteRunner } from './catalog-sync';
 import { fingerprintFromHolds, type HoldTuple } from './fingerprint';
 import type { NewClimbInfo } from './notifications';
 
@@ -179,21 +180,21 @@ async function writeEdit(tx: DrizzleDb, layoutId: number, edit: CatalogEdit) {
 }
 
 // The layout index cannot see a draft's UUID on another layout, or a
-// folded alias. Compare the whole batch case-insensitively, including legacy
-// mixed-case IDs. Published edits and existing drafts need neither scan.
+// folded alias. Look the whole batch up in either stored casing. Published
+// edits and existing drafts need neither lookup.
 async function reservedDraftKeys(tx: DrizzleDb, edits: CatalogEdit[]) {
-  const keys = edits.filter((edit) => !edit.previous).map(({ uuid }) => uuid.toLowerCase());
+  const keys = storedUuidCasings(edits.filter((edit) => !edit.previous).map(({ uuid }) => uuid));
   if (!keys.length) {
     return new Set<string>();
   }
   const aliases = await tx
     .select({ uuid: boardClimbAliases.aliasUuid })
     .from(boardClimbAliases)
-    .where(and(eq(boardClimbAliases.boardType, 'kilter'), inArray(sql`lower(${boardClimbAliases.aliasUuid})`, keys)));
+    .where(and(eq(boardClimbAliases.boardType, 'kilter'), inArray(boardClimbAliases.aliasUuid, keys)));
   const climbs = await tx
     .select({ uuid: boardClimbs.uuid })
     .from(boardClimbs)
-    .where(and(eq(boardClimbs.boardType, 'kilter'), inArray(sql`lower(${boardClimbs.uuid})`, keys)));
+    .where(and(eq(boardClimbs.boardType, 'kilter'), inArray(boardClimbs.uuid, keys)));
   return new Set([...aliases, ...climbs].map(({ uuid }) => uuid.toLowerCase()));
 }
 

@@ -68,5 +68,15 @@ export async function loadCatalogLayouts(args: {
   }
   // Aliases identify REST endpoints but cannot supply the edges used to size
   // physical walls. Preserve existing location records until edges return.
-  return { byBoardLayout, allLayoutIds, layoutsUnmapped, resolver, reference: missingLayouts ? null : reference };
+  return {
+    byBoardLayout,
+    allLayoutIds,
+    layoutsUnmapped,
+    resolver,
+    reference: missingLayouts ? null : reference,
+    /** Every layout row Kilter sent, listed or not, even when the snapshot is incomplete. */
+    receivedLayouts: reference.productLayouts,
+  };
 }
+
+export type CatalogLayouts = Awaited<ReturnType<typeof loadCatalogLayouts>>;

@@ -24,7 +24,8 @@ import { rowsFromResult } from '@boardsesh/db/client';
 import { boardClimbs, kilterWallSources, users } from '@boardsesh/db/schema';
 import { boardUuidForSource } from '@boardsesh/location-sync';
 
-import { flushKilterLayoutBatch, loadKilterSelfAliasLower } from './catalog-sync';
+import { loadKilterSelfAliasLower } from './catalog-index';
+import { flushKilterLayoutBatch } from './catalog-sync';
 import { upsertKilterWallSources, type WallSourceMapping } from './locations-sync';
 import { upsertKilterStats, type KilterStatsUpsertRow } from './stats-upsert';
 

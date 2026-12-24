@@ -6,7 +6,7 @@ import { boardClimbAliases, boardClimbHolds, boardClimbs } from '@boardsesh/db/s
 import type { KilterCatalogClimb } from '../api/kilter-rest';
 import { catalogClimbColumns } from './catalog-climb';
 import { refreshCatalogHolds } from './catalog-hold-refresh';
-import { buildLayoutCatalogIndex, buildSelfAliasLowerSet } from './catalog-sync';
+import { buildLayoutCatalogIndex, buildSelfAliasLowerSet } from './catalog-index';
 import { fingerprintFromHolds } from './fingerprint';
 
 function localDatabaseUrl() {
@@ -298,7 +298,7 @@ describe.skipIf(!databaseUrl)('refreshCatalogHolds on PostgreSQL', () => {
       await seedPublished(db);
       await db.insert(boardClimbAliases).values({
         boardType: 'kilter',
-        aliasUuid: 'FoLdEd',
+        aliasUuid: 'FOLDED',
         canonicalUuid: uuid,
         source: 'kilter',
       });
