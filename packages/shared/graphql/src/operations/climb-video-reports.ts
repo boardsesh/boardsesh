@@ -14,9 +14,18 @@ export type {
   ClimbVideoReviewPage,
 } from '../generated/graphql';
 
-// Reports about beta videos (docs/product/video-moderation.md). A notification has
-// `climbVideoNotice { videoId removedReason reportOutcome }`. The feed's own operation
-// does not ask for it yet: an older backend would refuse the whole feed.
+// Reports about beta videos (docs/product/video-moderation.md). The grouped notification
+// feed selects CLIMB_VIDEO_NOTICE_FIELDS, so an app that has this ships only once the backend
+// that serves it is in production: an unknown field fails the whole feed.
+
+/** What a `climb_video_*` notification is about. Interpolated, not a fragment, like DIRECTORY_NOTICE_FIELDS. */
+export const CLIMB_VIDEO_NOTICE_FIELDS = `
+  climbVideoNotice {
+    videoId
+    removedReason
+    reportOutcome
+  }
+`;
 
 export const REPORT_CLIMB_VIDEO = gql`
   mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {

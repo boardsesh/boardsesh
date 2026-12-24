@@ -6,16 +6,12 @@ vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/e
 import { reactI18next } from '../../video-post/__tests__/english';
 import { notificationCopy } from '../notification-copy';
 import { notificationIconName } from '../notification-icon';
-import {
-  isVideoNoticeType,
-  VIDEO_NOTICE_TYPES,
-  videoIdOf,
-  type VideoNotice,
-  type VideoNoticeType,
-} from '../video-notice';
+import { isVideoNoticeType, VIDEO_NOTICE_TYPES, videoIdOf, type VideoNoticeType } from '../video-notice';
 
 const { t } = reactI18next.useTranslation('notifications');
-type Said = { climb?: string | null; actors?: object[] } & Partial<VideoNotice>;
+type Said = { climb?: string | null; actors?: object[] } & Partial<
+  NonNullable<GroupedNotification['climbVideoNotice']>
+>;
 
 /** One as the feed sends it. Without a `videoId` it is a feed that does not ask for the notice. */
 const notice = (type: VideoNoticeType, { climb = 'Floats Your Boat', actors = [], videoId, ...how }: Said = {}) =>

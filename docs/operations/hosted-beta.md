@@ -1,9 +1,16 @@
-# Private beta videos
+# Beta videos posted to Boardsesh
 
-The pilot starts **off**. A signed-in climber on a supported iOS or Android build can open
-**Add beta video → Your private videos** on a climb, select a portrait clip, watch it after processing and delete it.
-The clip belongs to its uploader. Uploading never logs a tick, publishes a beta link or
-adds a clip to a feed. Existing links and the web experience keep working.
+Climbers post a video of a climb, and whoever may see that climb watches it in the app. It all starts
+**off**. The app has the screens for it: [the upload queue](#how-the-phone-keeps-an-upload-going) (#9072),
+[posting](#posting-a-video-from-a-climb) (#9073), [watching](#watching-a-video) (#9074) and
+[reports, blocks and the rules](#reports-blocks-and-the-rules) (#9077). Who gets them is up to the
+[switches](#switches).
+
+The server still answers the pilot that came first. A clip in the pilot belongs to its uploader, who is the
+only one who can watch it. Uploading never logs a tick, publishes a beta link or adds a clip to a feed.
+Builds from before #9074 have its screens, under **Add beta video → Your private videos**. Newer ones do
+not, so until those clips get a place of their own, their owner finds them in an older build only. They stay
+with their owner: nothing publishes them.
 
 ## How the pilot works
 
@@ -12,8 +19,7 @@ adds a clip to a feed. Existing links and the web experience keep working.
    status and cleanup deadline in Postgres. Media and signed URLs stay out of Postgres.
 2. The phone sends 8 MiB parts through the Worker straight to multipart R2 storage.
    The Worker checks each part's expected length. Upload grants last 24 hours.
-   Resume requests fresh grants and keeps completed ETags while the private video list remains open.
-   After leaving the list, delete an incomplete upload and start again.
+   Sending the same post again resumes it: fresh grants, and the parts that are already there.
 3. A Durable Object per video writes down every part that lands. The last one makes it
    put the file together, check the stored size and dispatch only the ID to a Queue. No other
    call is needed. An alarm retries a failed step after 15 seconds.
@@ -25,7 +31,6 @@ adds a clip to a feed. Existing links and the web experience keep working.
 5. GraphQL grants playback only to the owner while they can still see the climb. The player
    gets a five-minute bearer URL covering the output directory. Anyone holding that URL
    can fetch its files until expiry or removal. Never paste grants into logs, traces or tickets.
-   Retry playback to refresh an expired URL.
 
 The pilot uses **one Worker** for control, transfer and playback. It has both private bucket
 bindings. Upload, encoder input, encoder output and playback grants have separate signed
@@ -264,15 +269,13 @@ Worker answers with 404.
 - One unfinished upload per account, ten starts per day and twenty retained clips.
 - Portrait MP4 or MOV, H.264 or HEVC, up to 60 seconds and 250 MiB. Trim before selecting.
   The pilot screens set the portrait and 60-second limits. The encoder accepts more.
-- Playback starts muted. The native player handles seeking and sound.
-- Manage all private videos from any accessible climb to remove an incomplete clip or a
-  clip on a wall whose access has changed. Losing access prevents new playback grants.
+- In the pilot's screens, an owner removes an incomplete clip, or one on a wall whose access has
+  changed, from any climb they can open. Losing access prevents new playback grants.
 
 ## How the phone keeps an upload going
 
-`packages/mobile/src/lib/video-post/` holds the queue for posting a video to a climb. It is built
-ahead of its screen (#9072), so nothing in the app adds to it yet. The private list above still
-uploads its own way.
+`packages/mobile/src/lib/video-post/` holds the queue for posting a video to a climb (#9072). The Post
+screen below adds to it.
 
 - The queue is one saved record per account and one copy of each video, in the app's documents
   folder. It sends one video at a time, in the order they were posted. The upload links are never saved.
@@ -308,6 +311,175 @@ uploads its own way.
 - A connection that drops is tried again after 1, 3, 8, 20, 45 and 60 seconds. If no part lands in
   any of them, the video shows as failed, and **Try again** or the next start picks it up.
 
+## Posting a video from a climb
+
+`/post-video` is one screen with two states, **Post** and then **On its way** (#9073). It is in
+`packages/mobile/src/components/video-post/`. Everything that asks the server about climb videos is in
+`lib/video-post/climb-video-requests.ts`, and about reports in `climb-video-report-requests.ts` next to it.
+
+- **Who sees it.** `useClimbVideoAccess()` needs the `hosted-beta` flag, a signed-in account, a build
+  with the video player, and `canPost` from the server. Without all four the player, the Logbook row
+  and Settings look and work as they did. The last answer is kept on the phone per account, so a start
+  without a signal still shows the ways in. Every way out of the account deletes it.
+- **Ways in.** **+** on Beta Videos opens the phone's own picker, with no sheet before it. The Logbook
+  row gets **Add video** for 7 days after a log. ⋯ → **Add beta video** on a climb goes to the picker too,
+  from any list. For whoever can't post here, both still open the sheet for links.
+  "Already posted a reel?" under the videos opens a small sheet to paste a link.
+- **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
+  it was picked, and nothing is cut on the phone for Boardsesh. One line says who can watch. It
+  follows the server's rule: a climb that isn't public is for its owner, a private account is for
+  approved followers, and a spray wall is for whoever can see the wall. When we could not ask about
+  the account, the line doesn't say "everyone". The line under Post is about Reels, and says what On its
+  way will say: both go by `reelObstacle()`. It is the last moment to hear that a video is too long,
+  because after Post it can't be trimmed any more. Without Instagram, or before we know, there is no
+  line. A session that ends takes this screen with it, and the picked video too.
+- **On its way.** The queue owns the upload, so closing the screen stops nothing. A video that failed
+  stays here with **Try again** and **Remove**. State changes are read out, percentages are not. After
+  **Wait for Wi-Fi** the upload goes on only while Boardsesh is open on Wi-Fi, so the screen says to
+  open it then, and **Post now** stays.
+- **Share to Reels** is in the bar from the first moment and does not wait for the upload. It opens
+  Instagram's own editor with the video and the chosen sticker. Boardsesh only knows that Instagram
+  opened, so it never says that something was posted there. On an iPhone the video travels on the
+  clipboard and takes the caption's place there. The caption is therefore copied after Instagram has
+  opened, and **Copy caption** is back once it has.
+- **What a build can hand over.** Sending a video without a sticker needs `openReelVideo`, and sending
+  only the kept part needs the `VideoCut` module. Both are checked when the screen opens. Without the
+  first there is no **None**, and no sharing from a spray wall or a draft, because those have no
+  sticker. Without the second the screen says that Instagram gets the whole video.
+- **Files.** The picked file is in the cache and belongs to the screen, which deletes it when it
+  closes, but never while the queue is copying it. The part cut for Instagram goes the same way.
+  Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
+  that clears its cache takes both. Sharing again then uses the queue's own copy.
+
+`vp run mobile:ios-shots -- --story post-video-screen--post` draws the screen without an account or a
+video. The other states are in `PostVideoScreen.stories.tsx`.
+
+## Watching a video
+
+`/video` is the player, a black cover like Compare (#9074). A card opens it with `openVideo()`, which hands
+the video over in memory: the route holds an id and nothing else, so an old link closes again.
+
+| Piece | Where, in `packages/mobile/src/` |
+| --- | --- |
+| One list from the queue, the server and the links. Pure | `lib/climb-videos/merge-videos.ts`, `shown-video.ts` |
+| The one card, its ring, the line above the cards | `components/climb-videos/VideoCardFace.tsx`, `HostedVideoCard.tsx`, `VideosLine.tsx` |
+| The player | `components/video-player/VideoScreen.tsx`, `WatchPlayer.tsx` |
+| Links, and new ones before they run out | `components/video-player/use-video-links.ts` |
+| Downloading a file: Compare, Save video, Instagram | `lib/climb-videos/video-file.ts`, `components/climb-videos/use-get-video.ts` |
+
+- **Who sees it.** `canWatch` in `useClimbVideoAccess()`. Without it the climb, the profile shelf and the
+  See all grid ask for links only, and look as they did. A climber who can post but not watch, as while the
+  backend has no playback key, still sees their own on its way in all three, with its climb and its state.
+- **One card.** A video posted here is a button and opens the player. One on Instagram or TikTok is a link
+  and opens there. Both are `VideoCardFace`. Cards never play. The ring turns while there is nothing to
+  count, and stands still with Reduce Motion on.
+- **The order.** The climber's own unfinished videos, newest first, then the server's list as it comes, then
+  the links. A video that is both in the queue and in the server's list is one card. It keeps its place from
+  the first percent until after it is live, because the queue remembers it for a while.
+- **The words.** How the climber's own video is doing replaces "3 videos" in the line above the cards, so no
+  card moves. Words that don't fit on one line take a second one, because nothing in it is ever cut. With
+  Beta Videos folded the header has the short form. `useVideoWords()` has them all, for the climb, the
+  profile and the grid. A change is read out on the screen in front, folded or not (`use-video-news.ts`). A
+  percentage never is.
+- **The count** waits for both lists. One of them alone, or one that failed, counts too few, so then the line
+  says nothing or that some didn't load.
+- **Their own video** plays from the file on this phone, and only the part they kept. It goes on playing from
+  there when it goes live meanwhile. The next visit streams.
+- **Links.** `climbVideoPlayback` gives an HLS link to watch and an MP4 link for Compare, saving and
+  Instagram. The links stay in the player: never in the query cache, on the disk or in a log. New ones come a
+  minute before the old ones run out, or when the player stops after it has played. It goes on from the same
+  second, and stays paused if it was.
+- **Compare** picks a try and downloads the video at the same time ([Compare tries](../product/compare-tries.md)).
+- **⋯** has Share to Reels, Save video, Share link and Delete on the climber's own. On someone else's it has
+  their profile and Share link, and after a line **Report video**, **Block Sam** and, for the owner of the
+  Spraywall, **Take off my wall** ([Reports](#reports-blocks-and-the-rules)). **Save video**
+  goes through the phone's share sheet. **Share link** gives the climb's public page, because www has no page
+  for a video. It is not there on a profile, which doesn't know which board the climb is on.
+- **Delete** asks first, in the words for where the video is: on the climb, still on its way, or taken down.
+  One that is still in this phone's queue is taken back by the queue. The card goes at once, and stays gone
+  when an older answer from the server still has it (`gone-videos.ts`).
+- **Deleted on another phone.** `REMOVED` means that, and never that we took a video down: that one stays
+  `READY` and gets a `removedReason`, which is the `taken-down` stage here. A phone that still has a deleted
+  one in its queue says "Yours was deleted." and offers to remove its own copy.
+- **An account that signs out** closes the player, stops the download and gets nothing from an answer that
+  comes later. The account's generation is part of both lists' keys.
+- **Session replays** mask images but not videos. Every view with a frame in it sits in a `PostHogMaskView`,
+  the posters too.
+- The session feed and a session's page show links only.
+
+The cards and the player are drawn without a server in `VideoCards.stories.tsx` and
+`VideoScreen.stories.tsx`: `vp run mobile:ios-shots -- --story video-cards--posting` and
+`--story video-screen--expired`.
+
+## Reports, blocks and the rules
+
+What climbers can do about a video or about each other, and what the admins do with it (#9077).
+
+| Piece | Where, in `packages/mobile/src/` |
+| --- | --- |
+| Requests about reports and the queue | `lib/video-post/climb-video-report-requests.ts` |
+| Requests about blocking | `lib/user-blocks/user-block-requests.ts` |
+| Everything on the player: report, block, taken down | `components/video-player/use-video-trust.tsx` |
+| Blocking, on the player and on a profile | `lib/user-blocks/blocked-users.ts`, `components/user-blocks/` |
+| Before you post | `lib/video-post/video-rules.ts`, `components/video-post/use-video-rules.tsx` |
+| The queue for admins, `/moderation/videos` | `components/video-review/`, `lib/video-review/` |
+| What a notice says and opens | `components/notifications/video-notice.ts`, `use-open-video-notice.ts` |
+
+The profile's ⋯ and Settings › Privacy › **Blocked climbers** have no switch in front of them. The
+notification feed asks for `climbVideoNotice`, so this app only works with a backend that knows it.
+
+- **Report.** Six reasons, and a note that only "Something else" needs. The video leaves every screen the
+  moment they send it (`gone-videos.ts`), and comes back only when the report did not go through, with what
+  they wrote still there. One that is gone by then stays away. The player closes with the sheet. When
+  another sheet pushed this one away while the report was on its way, a dialog says that it failed and
+  sends the same report on **Try again**.
+- **Report and block together** go in that order, because a blocked climber's video can't be reported any
+  more. When only the block fails, the report counts and the sheet offers the block again.
+- **Block.** `gone-videos.ts` takes the climber's id too, which hides every video of theirs at once. Then
+  everything asked before the block is stopped, their own pages are forgotten and the rest is asked for
+  again, by the same rule as a change of privacy (`privacy-cache.ts`). An answer from before the block that
+  comes in late is dropped. A climber who was unblocked on another phone comes back here with the next list
+  of blocked climbers, which profiles and Settings ask for. Videos they reported stay away.
+- **Their profile** after a block has their name, "You blocked Sam" and **Unblock**. The server answers for
+  it like for a private account, so `ProfileVisibilityGate` looks at the block first. While it doesn't know,
+  it waits: the private page has a Follow button.
+- **Nobody is told.** A block that can't be made says "This climber isn't here any more", also when the other
+  one blocks them. Nothing in the app may say that somebody blocks you, or who reported a video. Only an
+  admin sees names in the queue.
+- **Before you post** comes before the picker, once per account and version of the rules, and is saved on the
+  server. When the rules changed while they were reading, the sheet says so and stays. A video the server
+  refused for them (`rules`) waits with **See the rules**, and goes on by itself after **Agree**.
+- **Taken down.** Only its climber still has the card, with **See why**: the reason, the day we delete it,
+  Save video, **Ask us to look again** once, and Delete now. While we check a report it says only that, not
+  what was reported. When the video is put back while they read it, the sheet goes and a dialog says so.
+- **A notice about their own video** opens the same sheet with the video as it is now, never as it was when
+  the notice went out. The list of a climb stops at 50, so one that isn't in it is looked for in the list of
+  all their videos. Only then the app says "This video is gone". With watching switched off the server gives
+  empty lists, and the app says "We can't show this video right now" instead. The page with the rules says
+  to email us then.
+- **A notice about a report** says what became of it, also without the climb's name. The server leaves that
+  out when the climb is on the wall of somebody they blocked. "It's up" is said and not "It stays up", because
+  it can come after "We took down", when an appeal was right.
+- **Stopped from posting.** Under the Beta Videos of a climb it says "We stopped you from posting videos",
+  where the line about links is for the others (`PostingStoppedLine.tsx`). The + is still there for them and
+  adds a link, like for everybody who can't post.
+- **Take off my wall** is on videos opened from a climb on a Spraywall, for its owner. It asks first, because
+  it is for good.
+- **The queue** opens from Moderation and is for global admins. The server decides that, the app only hides
+  the way in. A decision carries the `revision` of what the admin saw, so one that came in meanwhile sends
+  them back to look again. The playback links in the queue stay in memory while it is open, like the ones in
+  the player. Each is handed out once, because a video that gets hidden after the page came in needs other
+  links. **Try again** asks for those.
+- **Messages** are dialogs, not toasts: on iOS a toast draws behind the player.
+
+Not there yet: reporting a profile ([#9121](https://github.com/boardsesh/boardsesh/issues/9121)), or an
+Instagram or TikTok link on a climb ([#9124](https://github.com/boardsesh/boardsesh/issues/9124)). The server
+has no way to take either one. Settle both before posting opens to everybody.
+
+The states are in `VideoTrust.stories.tsx`, `BlockedClimbers.stories.tsx` and `VideoReports.stories.tsx`:
+`vp run mobile:ios-shots -- --story video-trust--report`, `--story blocked-climbers--list` and
+`--story video-reports--queue`.
+
 ## Run it on your machine
 
 `dev:video` and the backend can run independently of the app. For the phone steps,
@@ -323,10 +495,9 @@ already trusts.
    `.boardsesh/video/backend.env`, then starts the database, backend and web app.
    In a third, run the second one to start Metro. Use the address from the
    `[dev] Backend:` line, because the port and HTTPS depend on your machine.
-3. Sign in as `test@boardsesh.com` / `test`. For the pilot's own screens on another local account,
-   restart step 1 with `-- --user <user id>`. Videos on a climb are open to every local account, because
+3. Sign in as `test@boardsesh.com` / `test`. Every local account can post and watch, because
    `backend.env` turns both [switches](#switches) on with `FEATURE_FLAG_OVERRIDES`.
-4. Turn on **Private beta videos** in **Settings → Developer → Feature Flags**, open a climb,
+4. Turn on **Videos on climbs** in **Settings → Developer → Feature Flags**, open a climb,
    then tap **+** on **Beta Videos**.
 
 The app must be a build that includes `expo-video`. Clips, the certificate and both secrets
@@ -334,7 +505,7 @@ stay in `.boardsesh/video`, which git ignores. Delete that folder to start clean
 come from `infra/video/wrangler.json` and `infra/video/encoder/Dockerfile` on every start, so
 restart after changing either.
 
-A clip stuck on **Preparing your video…** means the encoder could not reach the Worker. Check
+A clip that stays in processing means the encoder could not reach the Worker. Check
 the `dev:video` output for `Encoder unavailable`.
 
 ## Rollout
@@ -548,12 +719,20 @@ The owner decides about the two that are missing before step 6 of
 
 ### Phone checks
 
-1. With the flag off, open Add beta video and check the existing link flow.
-2. Enable one tester. Open Your private videos and upload a portrait clip larger than 8 MiB.
-   Pause and resume it. Scroll past the playing clip to check that playback stops.
-3. Play the processed clip on iOS and Android. Check rotation, sound, seeking and retry.
-4. Switch accounts and verify that the clip disappears. Check a revoked wall too.
-5. Return to the owner, delete the clip and verify that playback files disappear from R2.
+1. With the flag off, check a climb's Beta Videos and its **+**, the profile shelf and See all. They
+   show links and add links, as before.
+2. Enable one tester. Post a portrait video larger than 8 MiB. Leave the app and come back, and follow its
+   card until it is live.
+3. Watch it on iOS and Android: rotation, sound with music playing, seeking, going to another app and back.
+   Leave it paused for more than two hours, then press play.
+4. As another climber, compare it with a try. Cancel once during the download.
+5. Switch accounts while it plays, and check that the player closes. Check a wall whose access was taken
+   back too.
+6. As its owner, delete it and verify that playback files disappear from R2.
+7. As another climber, report one for "Something else". It leaves the climb, the profile and See all at once.
+   As an admin, take it down from Moderation → Reported videos. Its climber gets the notice and the reason.
+8. Block its climber from the player. Their videos, comments and logs are gone from every open screen, and
+   their profile offers Unblock.
 
 ## Recovery and rollback
 
@@ -605,6 +784,7 @@ key may have leaked. For one video, delete it.
 vp run typecheck:video-worker
 vp test run --project scripts scripts/__tests__/hosted-beta-worker scripts/cloudflare-apply.test.ts scripts/hosted-beta-deploy.test.ts scripts/dev-video.test.ts --reporter=agent
 vp test run --project backend hosted-beta.test.ts climb-video --reporter=agent
+vp test run --project mobile video-post climb-videos video-player video-review user-blocks video-notice --reporter=agent
 vp exec python3 -B -m unittest discover -s infra/video/encoder -v
 ```
 
