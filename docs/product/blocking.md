@@ -10,7 +10,7 @@ The person who is blocked is never told. Whatever they try, they get the answer 
 
 1. **Hides each from the other.** Logs, beta links, comments and replies, playlists, sessions, search results, follower and following rows, notifications and the profile itself.
 2. **Stops them reaching each other.** Neither can follow, comment on, reply to, vote on or notify the other.
-3. **Takes back what they held of each other, both ways, in the same transaction:** follows, waiting follow requests, follows of each other's setter names, membership of and waiting asks for each other's boards, and the notifications about those.
+3. **Takes back what they held of each other, both ways, in the same transaction:** follows, waiting follow requests, follows of each other's setter names, membership of and waiting asks for each other's boards, and the notifications about those. Blocking somebody again does this once more.
 
 Lifting a block brings back what was only hidden: a comment, a log, an old notification. It restores nothing the block took back. The two start over as strangers.
 
@@ -26,9 +26,9 @@ Schema in `packages/shared-schema/src/schema/user-blocks.ts`, operations in `@bo
 
 | Field | Answer |
 | --- | --- |
-| `blockUser(userId)` | `true`, also when they were already blocked. Yourself: `BAD_USER_INPUT`. An unknown account, or one that blocks you: `NOT_FOUND`, the same error a missing profile gives. |
+| `blockUser(userId)` | `true`, also when they were already blocked. Yourself: `BAD_USER_INPUT`. An unknown account, or one that blocks you: `NOT_FOUND`, the same error a missing profile gives. One more than 1,000: `BLOCK_LIMIT_REACHED`, "You can block up to 1,000 climbers. Unblock one first." |
 | `unblockUser(userId)` | Always `true`, so it never says whether there was a block. It lifts only your own. |
-| `blockedUsers` | The people you block, latest first, at most 1,000. Never who blocks you. |
+| `blockedUsers` | Everyone you block, latest first. Never who blocks you. |
 | `PublicUserProfile.isBlockedByMe` | Whether you block this person. |
 
 The two mutations share one limit of 30 a minute. None of this depends on `BOARDSESH_PRIVACY_ENABLED`: blocking is a safety control and has to work wherever climbers can reach each other.
@@ -47,6 +47,9 @@ The two sides open the same profile and get different answers. The person who bl
 
 **Adding a surface.** If it uses one of those, there is nothing to do. If it shows people without asking about their privacy, or adds an exemption with `OR`, put `notBlockedCondition` in its `WHERE`, before the page and the count. For one pair of ids use `isBlockedBetween`, and for a profile opened by its id `blockStanding` (both in `packages/backend/src/services/block-checks.ts`). Then add it to the table below and to the tests.
 
+- **A number of comments** goes through `countComments` (`packages/backend/src/graphql/resolvers/shared/comment-counts.ts`) with the rule its thread is read with. A count above what the thread shows tells somebody that a comment was hidden from them.
+- **A write that gives one climber something of another's** (a follow, a place on a board) starts its transaction with `lockReachableAccount` (`packages/backend/src/services/user-blocks.ts`), before any row lock. It takes the lock `blockUser` takes. Without it, a block at the same moment sees nothing to take back, and the grant outlives it.
+
 ### What it costs
 
 The list of people is an uncorrelated subquery, so PostgreSQL builds it once per statement with two index probes and compares each row with an array in memory. For somebody in no block that array is empty. A signed-out read never names the table.
@@ -62,6 +65,17 @@ Measured on a seeded test database with 2,000 climbers, 29,000 ticks, 3,000 sess
 | Activity feed | 5,156 ms | 5,070 ms |
 
 The fastest of the 11 runs differ by less than 5% either way, which is what two runs of the same statement differ by here. A viewer in 50 blocks looks the same. The rule reads four pages more per statement, and every scan of `user_blocks` in the plans ran once or never, none of them per row. The test database is much slower than production in both columns, so only the comparison means anything.
+
+The array is as long as the reader's list, which is why one account can block at most 1,000 people (`BLOCK_LIMIT`). How many people block one account has no limit.
+
+Comment counts ask per comment, because a reply also depends on what is above it. Measured the same way, on 20,000 climbers and 204,000 comments, median time for the whole statement:
+
+| Comment count | Before | In no block | In 1,000 blocks |
+| --- | --- | --- | --- |
+| Your own logbook, 5,000 logs with 3,750 comments | 16 ms | 13 ms | 60 ms |
+| Logs on a climb from people you follow, a page of 100 | 0.2 ms | 9 ms | 11 ms |
+| A gym with 600 comments | 0.1 ms | 3 ms | 10 ms |
+| A gym with none | 0.02 ms | 0.5 ms | 0.4 ms |
 
 ## Where it holds
 
@@ -79,12 +93,15 @@ The fastest of the 11 runs differ by less than 5% either way, which is what two 
 | A climb's `userId` | Yes: null | `climbs/climb-author.ts` |
 | New climbs on a layout, listed and live | Yes: the climb stays, under its setter name | `social/new-climb-subscriptions.ts`, `social/new-climb-feed-subscription.ts` |
 | Ticks, logbook, ascent feeds, "who you follow logged this" | Yes | Shared rule |
+| The climbs an account set (`userClimbs`) | Yes: an empty list. The same climbs stay in the catalogue and under their setter name | `shared/user-climbs.ts` |
 | Everyone's logs on a climb, climbers like you, reply counts on a log | Yes: the ranking of climbers like you is cached for 12 hours, and each read asks the rule again | Shared rule (`climb-log-query.ts`, `climb-logs.ts`) |
 | Beta links on a climb, on a profile, recent, featured | Yes | Shared rule (`betaPrivacyCondition`) |
 | Hosted climb videos | Nothing to hide yet: every read is the owner's own. A read that opens them to others must use `userActivityVisibilityCondition` | `beta-videos/hosted.ts` |
-| Comments, replies, reply counts, the global comment feed, live comments | Yes | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
+| Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
+| Comment counts on logs, gyms and proposals | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
 | Writing a comment, a reply or a vote | Yes: refused as on a private item | Shared rule (`canReadSocialEntity`) |
 | Playlists by author, search, discovery, creators, by link, followed, pinned, gym picks | Yes | Shared rule |
+| Saving gym picks | Yes: a pick its editor cannot see because of a block stays, for the climbers who can | `readPicksBehindBlock` in `social/gym-picks-read.ts` |
 | Grade and quality proposals | Yes: the proposal counts, its author is unnamed | Shared rule in `proposals/enrichment.ts` |
 | Activity feed, trending, following and global ascents, session cards | Yes | Shared rule |
 | Crew feed | Yes | `social/crew-feed.ts`, `social/crew-feed-candidates.ts`: a setter follow finds climbs without an account rule |
@@ -92,12 +109,12 @@ The fastest of the 11 runs differ by less than 5% either way, which is what two 
 | Live roster, queue "added by", the Bluetooth holder | Yes: the entry stays, unnamed | Shared rule (`sessionCoMemberCondition`, `redactBoard*`) |
 | Board leaderboard, recent senders, hardest send, board history | Yes: unnamed | Shared rule |
 | Board by link or in a list | Yes: open, its owner unnamed | Shared rule in `social/boards.ts` |
-| Board members and waiting asks | Yes | `resourceAccessRequests`, `approveResourceAccess` and `inviteResourceMember` in `privacy/index.ts` |
+| Board members and waiting asks | Yes | `resourceAccessRequests`, `approveResourceAccess` and `inviteResourceMember` in `privacy/index.ts`, the invite under the same lock as `blockUser` |
 | Asking to climb | Yes: accepted as always, and the owner never hears | `events/board-access-notifications.ts` |
-| Board share link | Yes: refused as a dead link | `services/board-share-links.ts` |
+| Board share link | Yes: refused as a dead link | `services/board-share-links.ts`, under the same lock as `blockUser` |
 | Friends' boards, serial reveal | Yes | Both need a mutual follow, and a block removes it |
 | Gym staff list and gym owner, for a visitor | Yes: unlisted and unnamed | `social/gym-members.ts`, `enrichGym` in `social/gyms.ts` |
-| Inbox, grouped inbox, actors, unread count | Yes | `notificationPrivacyCondition` in `shared/activity-privacy.ts` |
+| Inbox, grouped inbox, actors, unread count, marking a group read | Yes | `notificationPrivacyCondition` in `shared/activity-privacy.ts` |
 | New notifications and pushes, worker and inline writer | Yes: neither stored nor sent | `resolveNotificationActor` in `events/notification-worker.ts`, `events/index.ts` |
 | Partner delivery of sessions | Yes | Shared rule; the delivery role may read the two id columns of `user_blocks` |
 
@@ -111,7 +128,7 @@ The fastest of the 11 runs differ by less than 5% either way, which is what two 
 - **Numbers.** Votes and likes, sends on a climb, repeats, proposal weights and another person's follower total count everyone. Taking one away would show that somebody is missing. A list's own total does leave them out, so it matches its rows.
 - **"Someone reported your climb."** The setter still hears it, unnamed, as when the reporter's account is private.
 - **Comments on a public climb.** Both can write under a climb the other set. The other does not see it and is not told.
-- **Replies under a hidden comment.** A thread that starts with a comment you cannot read is hidden with it, replies by others included. Private accounts work the same way.
+- **Replies under a hidden comment.** A thread that starts with a comment you cannot read is hidden with it: replies by others, and your own. Yours come back when the block is lifted. Under a private account's comment, replies by others are hidden the same way.
 - **`Gym.ownerId`.** An opaque id that the schema promises is never null. No name comes with it.
 - **Pages rendered signed out.** The web site's public pages, share cards and the session invite preview read as a stranger. So does anybody who signs out.
 - **A feed read from the replica.** The crew feed and the session cards are read there, so a new block reaches them as soon as the replica has it.
@@ -123,8 +140,11 @@ The fastest of the 11 runs differ by less than 5% either way, which is what two 
 
 | File | Covers |
 | --- | --- |
-| `user-blocks.test.ts` | The mutations, what a block takes back, two people blocking at once, a follow at the same moment |
+| `user-blocks.test.ts` | The mutations, the limit, what a block takes back, two people blocking at once, a follow at the same moment |
 | `user-blocks-people.test.ts` | Profiles, lists of people, search, setters, following |
 | `user-blocks-content.test.ts` | Logs, profile statistics, beta, playlists, proposals, feeds, leaderboards |
 | `user-blocks-conversations.test.ts` | Comments, votes, the inbox, the worker and the inline writer |
+| `user-blocks-comment-counts.test.ts` | Every comment count against the thread behind it, and replies under a hidden comment |
+| `user-blocks-board-access.test.ts` | An invite and a share link at the same moment as a block, and blocking again |
 | `user-blocks-places.test.ts` | Sessions, boards, gyms, moderators |
+| `gym-picks.test.ts` | A pick kept through a save by a staff member in a block with its author |

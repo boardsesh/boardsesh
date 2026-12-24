@@ -103,7 +103,8 @@ privacy: a private proposer or resolver the viewer cannot see comes back with no
 private reporter's reason comment reads for their followers only. A proposal has no owner, so that
 includes the first reporter: unless they follow a later private reporter, they read neither that
 reporter's words nor their name, and their inbox names a private moderator or voter only on the same
-terms. The proposal's own `reason` column carries the first
+terms. The comment count is the same for everyone, except that it leaves out comments across a
+[block](blocking.md), as the thread does. The proposal's own `reason` column carries the first
 reporter's words for everyone. The spray wall rule still hides every part of a proposal on a wall the
 viewer cannot see. `voteOnProposal` applies the listings' climb check before it loads the proposal: a
 draft, a climb its setter's privacy hides, or a climb on a spray wall the voter cannot see reads as
