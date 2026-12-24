@@ -962,6 +962,19 @@ export type BetaLinkPreview = {
   username?: Maybe<Scalars['String']['output']>;
 };
 
+/** Someone the signed-in climber blocks. */
+export type BlockedUser = {
+  __typename?: 'BlockedUser';
+  /** Avatar URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** When the block was made (ISO 8601) */
+  blockedAt: Scalars['String']['output'];
+  /** Display name */
+  displayName?: Maybe<Scalars['String']['output']>;
+  /** User ID */
+  id: Scalars['ID']['output'];
+};
+
 /**
  * One board sharing a (non-unique) BLE serial, shown to the user when a serial
  * maps to more than one board so they can pick which wall they're at. Location
@@ -6867,6 +6880,13 @@ export type Mutation = {
   authorizeControllerForSession: Scalars['Boolean']['output'];
   banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
   beginHostedBetaUpload: HostedBetaUpload;
+  /**
+   * Block a climber: neither sees the other anywhere, and follows and follow
+   * requests between the two are removed. They are not told. Blocking someone
+   * already blocked changes nothing. BAD_USER_INPUT for yourself, NOT_FOUND for
+   * an account whose profile the caller cannot open.
+   */
+  blockUser: Scalars['Boolean']['output'];
   /** Cancel a draft or scheduled comp. Hosts only. */
   cancelComp: CompSetup;
   cancelFollowRequest: Scalars['Boolean']['output'];
@@ -7787,6 +7807,11 @@ export type Mutation = {
   toggleFavorite: ToggleFavoriteResult;
   unbanPartnerDeveloper: AdminPartnerDeveloperModerationResult;
   /**
+   * Lift a block. The follows it removed do not come back. True whether or not
+   * there was a block.
+   */
+  unblockUser: Scalars['Boolean']['output'];
+  /**
    * Put back the setup a climber's change replaced. For global admins, the
    * board's creator (not for a synced board) and the owner and admins of the
    * board's gym. Only while the board still has the climber's setup: a change
@@ -8036,6 +8061,11 @@ export type MutationBanPartnerDeveloperArgs = {
 /** Root mutation type for all write operations. */
 export type MutationBeginHostedBetaUploadArgs = {
   input: BeginHostedBetaUploadInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationBlockUserArgs = {
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9091,6 +9121,11 @@ export type MutationToggleFavoriteArgs = {
 /** Root mutation type for all write operations. */
 export type MutationUnbanPartnerDeveloperArgs = {
   input: UnbanPartnerDeveloperInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUnblockUserArgs = {
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11014,6 +11049,12 @@ export type PublicUserProfile = {
   id: Scalars['ID']['output'];
   /** Instagram profile URL, if the user has set one */
   instagramUrl?: Maybe<Scalars['String']['output']>;
+  /**
+   * Whether the signed-in climber blocks this one. The profile then carries only
+   * a name and a picture. A climber who blocks the viewer reads as a missing
+   * profile, so this never says anything about the other direction.
+   */
+  isBlockedByMe: Scalars['Boolean']['output'];
   /** Whether the current user follows this user */
   isFollowedByMe: Scalars['Boolean']['output'];
   isPrivate: Scalars['Boolean']['output'];
@@ -11186,6 +11227,8 @@ export type Query = {
    * Caches thumbnails to our S3 bucket on first read.
    */
   betaLinks: Array<BetaLink>;
+  /** The climbers the signed-in climber blocks, latest first. Requires authentication. */
+  blockedUsers: Array<BlockedUser>;
   /** Get a board by UUID. */
   board?: Maybe<UserBoard>;
   /**
@@ -18092,6 +18135,7 @@ export type ResolversTypes = ResolversObject<{
   BeginHostedBetaUploadInput: BeginHostedBetaUploadInput;
   BetaLink: ResolverTypeWrapper<BetaLink>;
   BetaLinkPreview: ResolverTypeWrapper<BetaLinkPreview>;
+  BlockedUser: ResolverTypeWrapper<BlockedUser>;
   BoardCandidate: ResolverTypeWrapper<BoardCandidate>;
   BoardClimbCleared: ResolverTypeWrapper<BoardClimbCleared>;
   BoardClimbRecentSender: ResolverTypeWrapper<BoardClimbRecentSender>;
@@ -18959,6 +19003,7 @@ export type ResolversParentTypes = ResolversObject<{
   BeginHostedBetaUploadInput: BeginHostedBetaUploadInput;
   BetaLink: BetaLink;
   BetaLinkPreview: BetaLinkPreview;
+  BlockedUser: BlockedUser;
   BoardCandidate: BoardCandidate;
   BoardClimbCleared: BoardClimbCleared;
   BoardClimbRecentSender: BoardClimbRecentSender;
@@ -20206,6 +20251,17 @@ export type BetaLinkPreviewResolvers<
   link?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   thumbnail?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   username?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type BlockedUserResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['BlockedUser'] = ResolversParentTypes['BlockedUser'],
+> = ResolversObject<{
+  avatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  blockedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  displayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -23471,6 +23527,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationBeginHostedBetaUploadArgs, 'input'>
   >;
+  blockUser?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationBlockUserArgs, 'userId'>
+  >;
   cancelComp?: Resolver<
     ResolversTypes['CompSetup'],
     ParentType,
@@ -24634,6 +24696,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationUnbanPartnerDeveloperArgs, 'input'>
+  >;
+  unblockUser?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationUnblockUserArgs, 'userId'>
   >;
   undoBoardSetupChange?: Resolver<
     ResolversTypes['UserBoard'],
@@ -25940,6 +26008,7 @@ export type PublicUserProfileResolvers<
   followingCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   instagramUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isBlockedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isFollowedByMe?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   isPrivate?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -26106,6 +26175,7 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryBetaLinksArgs, 'boardType' | 'climbUuid'>
   >;
+  blockedUsers?: Resolver<Array<ResolversTypes['BlockedUser']>, ParentType, ContextType>;
   board?: Resolver<
     Maybe<ResolversTypes['UserBoard']>,
     ParentType,
@@ -29271,6 +29341,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   AuroraCredentialStatus?: AuroraCredentialStatusResolvers<ContextType>;
   BetaLink?: BetaLinkResolvers<ContextType>;
   BetaLinkPreview?: BetaLinkPreviewResolvers<ContextType>;
+  BlockedUser?: BlockedUserResolvers<ContextType>;
   BoardCandidate?: BoardCandidateResolvers<ContextType>;
   BoardClimbCleared?: BoardClimbClearedResolvers<ContextType>;
   BoardClimbRecentSender?: BoardClimbRecentSenderResolvers<ContextType>;

@@ -8,7 +8,6 @@ import {
   ownedOrPublicClimbCondition,
   playlistClimbEntityClimbUuid,
   playlistClimbEntityPlaylistUuid,
-  publicClimbCondition,
   sessionCoMemberTickCondition,
   sprayClimbVisibilityCondition,
   unavailableCatalogClimbCondition,
@@ -16,15 +15,17 @@ import {
 import { playlistVisibilityCondition } from '../playlists/helpers/enrichment';
 import { gymVisibleCondition } from '../social/gym-visibility';
 import { DIRECTORY_NOTICE_TYPES } from '../social/directory-reports/notice-types';
+import { entityActorVisibilityCondition } from './actor-visibility';
 import { commentPrivacyCondition } from './comment-privacy';
 import { NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE } from './notification-feed-types';
 import {
   contentVisibilityCondition,
   entityOwnerCondition,
+  notBlockedCondition,
   resourceAccessCondition,
-  userActivityVisibilityCondition,
 } from '../../../services/privacy';
 
+export { canSeeActorOnEntity, entityActorVisibilityCondition } from './actor-visibility';
 export { canReadDeletedComment, commentPrivacyCondition, type CommentThreadItem } from './comment-privacy';
 
 // Predicate construction must not depend on a database connection or its mocks.
@@ -397,60 +398,6 @@ function terminalSocialEntityPrivacyCondition(
 }
 
 /**
- * The notification and feed row types that announce a climb's publication,
- * naming its author: the only rows on which the author of a published, listed
- * climb is public with it. Feed rows use `new_climb` alone.
- */
-const CLIMB_AUTHORSHIP_ROW_TYPES = ['new_climb', 'new_climb_global'] as const;
-
-/**
- * Whether the viewer may see who acted on an entity (a notification's or feed
- * row's actor). `rowType` is the row's own notification or feed type.
- *
- * A climb has no audience. Who set a published, listed climb is public with
- * it, so on a row announcing that climb (`new_climb`, `new_climb_global`) its
- * author is named to everyone, a private account included. Every other row
- * about a climb is activity and keeps its actor's account privacy, the
- * author's own included: a comment reply stored with no `comment_id` (the
- * inline writer, or a reply deleted since) names a private commenter only to
- * who may see them. The author of a draft or an unlisted climb keeps their
- * account privacy too, and so does the author of a climb on a spray wall the
- * viewer may not read. Every other entity type keeps its item audience.
- *
- * Whether the row may be shown at all is a separate test: an inbox or feed
- * pairs this with {@link socialEntityPrivacyCondition}, which keeps a draft
- * and an unlisted climb out for everyone but the owner.
- */
-export function entityActorVisibilityCondition(
-  entityType: SQLWrapper,
-  entityId: SQLWrapper,
-  actorId: SQLWrapper,
-  viewerId: string | null | undefined,
-  rowType: SQLWrapper,
-): SQL {
-  const climb = alias(schema.boardClimbs, 'privacy_actor_climb');
-  const announcesActorsPublicClimb = sql`(${rowType}::text IN (${sql.join(
-    CLIMB_AUTHORSHIP_ROW_TYPES.map((type) => sql`${type}`),
-    sql`, `,
-  )}) AND ${exists(
-    queryBuilder
-      .select({ uuid: climb.uuid })
-      .from(climb)
-      .where(
-        and(
-          eq(climb.uuid, entityId),
-          eq(climb.userId, actorId),
-          publicClimbCondition(climb),
-          sprayClimbVisibilityCondition({ boardType: climb.boardType, layoutId: climb.layoutId }, viewerId),
-        ),
-      ),
-  )})`;
-  return sql`(CASE WHEN ${entityType}::text = 'climb'
-    THEN (${announcesActorsPublicClimb} OR ${userActivityVisibilityCondition(actorId, viewerId)})
-    ELSE ${contentVisibilityCondition(entityType, entityId, actorId, viewerId)} END)`;
-}
-
-/**
  * {@link socialEntityPrivacyCondition} for one entity read by its id, so
  * `by-reference` by default: a direct link to an unlisted climb opens its
  * thread and votes. A caller deciding whether something lands in a feed or an
@@ -465,35 +412,6 @@ export async function canReadSocialEntity(
   const [result] = await db
     .select({ allowed: socialEntityPrivacyCondition(sql`${entityType}`, sql`${entityId}`, viewerId, climbScope) })
     .from(sql`(SELECT 1) privacy_check`);
-  return result?.allowed === true;
-}
-
-/**
- * Whether a notification of `type` about this item may name its actor to the
- * viewer, in one round trip: the item's owner hears about every like on it,
- * and anyone else needs {@link entityActorVisibilityCondition} to allow it.
- * The same pair `notificationPrivacyCondition` applies when the inbox is read.
- */
-export async function canSeeActorOnEntity(
-  entityType: string,
-  entityId: string,
-  actorId: string,
-  viewerId: string,
-  type: string,
-): Promise<boolean> {
-  const entityTypeText = sql`${entityType}::text`;
-  const entityIdText = sql`${entityId}::text`;
-  const [result] = await db
-    .select({
-      allowed: sql<boolean>`(${entityOwnerCondition(entityTypeText, entityIdText, viewerId)} OR ${entityActorVisibilityCondition(
-        entityTypeText,
-        entityIdText,
-        sql`${actorId}::text`,
-        viewerId,
-        sql`${type}::text`,
-      )})`,
-    })
-    .from(sql`(SELECT 1) privacy_actor_check`);
   return result?.allowed === true;
 }
 
@@ -545,7 +463,7 @@ export function notificationPrivacyCondition(
         ),
     );
   return or(
-    eq(notification.type, 'new_follower'),
+    and(eq(notification.type, 'new_follower'), notBlockedCondition(notification.actorId, viewerId)),
     // A directory notice (a report, a staff action on a board) about a board or
     // gym that has since been deleted stays with the people it went to: they
     // could read it when it was sent, which is when the sender checked
@@ -642,8 +560,12 @@ export function notificationPrivacyCondition(
               viewerId,
               notification.type,
             ),
-            // A like on your own item names its liker to you, private or not.
-            entityOwnerCondition(notification.entityType, notification.entityId, viewerId),
+            // A like on your own item names its liker to you, private or not,
+            // unless one of you blocks the other.
+            and(
+              entityOwnerCondition(notification.entityType, notification.entityId, viewerId),
+              notBlockedCondition(notification.actorId, viewerId),
+            ),
           ),
         ),
         exists(

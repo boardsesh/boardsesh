@@ -1,13 +1,12 @@
 import { requestPrivacyFollow, removePrivacyFollow } from '../privacy';
 import { countOwnDraftClimbs, fetchUserClimbs } from '../shared/user-climbs';
-import { userActivityVisibilityCondition } from '../../../services/privacy';
+import { notBlockedCondition, userActivityVisibilityCondition } from '../../../services/privacy';
 import { eq, and, count, desc, sql, inArray, exists, isNotNull } from 'drizzle-orm';
 import { isSizeScopedBoard } from '@boardsesh/board-config';
 import { type ConnectionContext, type Climb, type BoardName, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
-import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
-import { getClimbStars, getGradeLabel, toConfidenceTier } from '@boardsesh/db/queries';
+import { getClimbStars, getGradeLabel, sprayClimbVisibilityCondition, toConfidenceTier } from '@boardsesh/db/queries';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import {
   FollowSetterInputSchema,
@@ -143,6 +142,7 @@ async function getSetterAccounts(
         // Implied by the join. Spelled out so the planner may use the partial
         // `board_climbs_user_id_idx` rather than read every synced climb.
         isNotNull(dbSchema.boardClimbs.userId),
+        notBlockedCondition(dbSchema.users.id, viewerUserId),
       ),
     )
     .groupBy(

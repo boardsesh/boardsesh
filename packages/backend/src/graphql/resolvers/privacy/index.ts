@@ -13,6 +13,7 @@ import {
   canViewContent,
   getPrivacySettings,
   getResourcePrivacy,
+  notBlockedCondition,
   requirePrivacyControls,
   resourceAccess,
   setContentPrivacy,
@@ -27,7 +28,12 @@ import {
 import { invalidateDirectory } from '../../../lib/directory-revalidation';
 import { logger } from '../../../utils/logger';
 import { notFound } from './errors';
-import { getPrivacyRelationship, publishFollow, requestPrivacyFollow, removePrivacyFollow } from './follows';
+import {
+  approvePrivacyFollowRequest,
+  getPrivacyRelationship,
+  requestPrivacyFollow,
+  removePrivacyFollow,
+} from './follows';
 
 export {
   getPrivacyRelationship,
@@ -341,7 +347,13 @@ export const privacyQueries = {
     if (userIds?.length === 0) {
       return [];
     }
-    const onResource = and(eq(schema.resourceGrants.kind, kind), eq(schema.resourceGrants.resourceId, resourceId));
+    const onResource = and(
+      eq(schema.resourceGrants.kind, kind),
+      eq(schema.resourceGrants.resourceId, resourceId),
+      // An ask from someone in a block with the owner waits unseen, and the
+      // asker reads the same answer as anyone else.
+      notBlockedCondition(schema.resourceGrants.userId, ownerId),
+    );
     const query = db
       .select({
         userId: schema.resourceGrants.userId,
@@ -445,38 +457,7 @@ export const privacyMutations = {
   },
   approveFollowRequest: async (_: unknown, { userId }: { userId: string }, ctx: ConnectionContext) => {
     const recipientId = await followRequestAnswerActor(ctx);
-    let accepted = false;
-    await db.transaction(async (transaction) => {
-      // Pair lock before the users row lock: see lockFollowRequestPair.
-      await lockFollowRequestPair(transaction, userId, recipientId);
-      await transaction
-        .select({ id: schema.users.id })
-        .from(schema.users)
-        .where(eq(schema.users.id, recipientId))
-        .for('update');
-      const requests = await transaction
-        .delete(schema.userFollowRequests)
-        .where(
-          and(
-            eq(schema.userFollowRequests.requesterId, userId),
-            eq(schema.userFollowRequests.recipientId, recipientId),
-          ),
-        )
-        .returning();
-      await deleteFollowRequestNotifications(userId, recipientId, transaction);
-      if (!requests.length) {
-        return;
-      }
-      const inserted = await transaction
-        .insert(schema.userFollows)
-        .values({ followerId: userId, followingId: recipientId })
-        .onConflictDoNothing()
-        .returning();
-      accepted = inserted.length > 0;
-    });
-    if (accepted) {
-      await publishFollow(userId, recipientId, { fromApproval: true });
-    }
+    await approvePrivacyFollowRequest(userId, recipientId);
     return true;
   },
   declineFollowRequest: async (_: unknown, { userId }: { userId: string }, ctx: ConnectionContext) => {
@@ -739,6 +720,7 @@ export const privacyMutations = {
             eq(schema.resourceGrants.resourceId, input.resourceId),
             eq(schema.resourceGrants.userId, input.userId),
             eq(schema.resourceGrants.status, 'pending'),
+            notBlockedCondition(schema.resourceGrants.userId, ownerId),
           ),
         )
         .returning({ userId: schema.resourceGrants.userId });
@@ -838,7 +820,7 @@ export const privacyMutations = {
     const [invitee] = await db
       .select({ id: schema.users.id })
       .from(schema.users)
-      .where(eq(schema.users.id, input.userId))
+      .where(and(eq(schema.users.id, input.userId), notBlockedCondition(schema.users.id, ownerId)))
       .limit(1);
     if (!invitee) {
       notFound();

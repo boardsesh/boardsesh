@@ -1,7 +1,7 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
-import { contentVisibilityCondition, entityOwnerCondition } from '../../../services/privacy';
+import { contentVisibilityCondition, entityOwnerCondition, notBlockedCondition } from '../../../services/privacy';
 
 /**
  * Who may read a comment. Re-exported from `activity-privacy.ts`, which is
@@ -31,6 +31,10 @@ type CommentPrivacyColumns = {
  *   any comment on those paths is readable to them.
  * - An ancestor row that no longer exists is readable. Deleting an account
  *   cascades its comments, and that must not orphan the replies under them.
+ *
+ * None of them reaches across a block: a comment by someone the viewer blocks,
+ * or who blocks the viewer, is hidden on the viewer's own items and threads
+ * too, and what others replied under it goes with it, as under a private one.
  *
  * Pass `item` whenever the statement reads comments on one known item. A
  * comment and its ancestors always share their item, so the walk then starts
@@ -73,7 +77,7 @@ export function commentPrivacyCondition(
   const inViewerThread = (uuid: SQLWrapper): SQL =>
     viewerThreadUuids ? sql`${uuid} IN ${viewerThreadUuids}` : sql`false`;
   const readable = (uuid: SQLWrapper, userId: SQLWrapper): SQL =>
-    sql`(${contentVisibilityCondition('comment', uuid, userId, viewerId)} OR ${inViewerThread(uuid)})`;
+    sql`(${contentVisibilityCondition('comment', uuid, userId, viewerId)} OR (${inViewerThread(uuid)} AND ${notBlockedCondition(userId, viewerId)}))`;
   return sql`(
     WITH RECURSIVE privacy_ancestors AS (
       SELECT privacy_parent_seed.id, privacy_parent_seed.uuid, privacy_parent_seed.user_id, privacy_parent_seed.parent_comment_id, 1 AS depth FROM comments privacy_parent_seed WHERE privacy_parent_seed.id = ${comment.parentCommentId}
@@ -93,7 +97,7 @@ export function commentPrivacyCondition(
           ))
       )
     ) AND (
-      ${entityOwnerCondition(comment.entityType, comment.entityId, viewerId)}
+      (${entityOwnerCondition(comment.entityType, comment.entityId, viewerId)} AND ${notBlockedCondition(comment.userId, viewerId)})
       OR (
         ${readable(comment.uuid, comment.userId)}
         AND (${ownComment} OR NOT EXISTS (

@@ -1,7 +1,10 @@
-import { eq, and, sql, ilike, inArray } from 'drizzle-orm';
+import { eq, and, sql, ilike, inArray, notInArray, or } from 'drizzle-orm';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
+import { blockedWithViewerCondition } from '@boardsesh/db/queries';
+import { setterNamesOf } from '../../../services/block-checks';
+import { notBlockedCondition } from '../../../services/privacy';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { SearchUsersInputSchema } from '../../../validation/schemas';
 
@@ -20,6 +23,7 @@ export async function searchUsersAndSetters(
   const limit = validatedInput.limit ?? 20;
   const offset = validatedInput.offset ?? 0;
 
+  const viewerId = ctx.isAuthenticated ? ctx.userId : null;
   const escapedQuery = query.replace(/[%_\\]/g, '\\$&');
   const searchPattern = `%${escapedQuery}%`;
   const prefixPattern = `${escapedQuery}%`;
@@ -47,7 +51,10 @@ export async function searchUsersAndSetters(
     .from(dbSchema.users)
     .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
     .where(
-      sql`(${dbSchema.userProfiles.displayName} ILIKE ${searchPattern} OR ${dbSchema.users.name} ILIKE ${searchPattern})`,
+      and(
+        or(ilike(dbSchema.userProfiles.displayName, searchPattern), ilike(dbSchema.users.name, searchPattern)),
+        notBlockedCondition(dbSchema.users.id, viewerId),
+      ),
     )
     .orderBy(
       sql`case when ${dbSchema.userProfiles.displayName} ilike ${prefixPattern} or ${dbSchema.users.name} ilike ${prefixPattern} then 0 else 1 end`,
@@ -72,6 +79,14 @@ export async function searchUsersAndSetters(
         // that includes them, and the tap lands on a 404.
         eq(dbSchema.boardClimbs.isListed, true),
         eq(dbSchema.boardClimbs.isDraft, false),
+        // Someone in a block with the viewer is not found by their setter name
+        // either. Their account row, which would have stood in for it, is gone.
+        viewerId
+          ? notInArray(
+              dbSchema.boardClimbs.setterUsername,
+              setterNamesOf((userIdColumn) => blockedWithViewerCondition(userIdColumn, viewerId)),
+            )
+          : undefined,
       ),
     )
     .groupBy(dbSchema.boardClimbs.setterUsername)

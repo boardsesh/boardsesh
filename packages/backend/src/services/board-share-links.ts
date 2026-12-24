@@ -4,6 +4,7 @@ import { GraphQLError } from 'graphql';
 import * as schema from '@boardsesh/db/schema';
 import type { PrivacyResourceAudience } from '@boardsesh/privacy';
 import { db } from '../db/client';
+import { isBlockedBetween } from './block-checks';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 
 /**
@@ -25,7 +26,8 @@ import { getPostgresErrorCode } from '../utils/postgres-errors';
  *  - Moving a board out of Followers/Invite-only revokes its link, so an old
  *    link does not come back to life when the board is made shareable again.
  *  - A climber the owner removed (a `revoked` grant) stays removed: the link
- *    does not override the owner's decision about one person.
+ *    does not override the owner's decision about one person. Nor does it let in
+ *    someone in a block with the owner.
  *  - The token never reaches a log line or an analytics event. Callers pass
  *    it to these functions and to nothing else, and every statement that
  *    carries it as a parameter goes through `withoutTokenInErrors`: drizzle's
@@ -283,6 +285,9 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
       }
       if (board.ownerId === userId) {
         return { boardUuid: board.uuid, slug: board.slug, granted: false };
+      }
+      if (await isBlockedBetween(board.ownerId, userId, transaction)) {
+        notFound();
       }
 
       const [grant] = await transaction

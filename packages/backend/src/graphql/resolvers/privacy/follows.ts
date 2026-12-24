@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
+import { blockStanding, isBlockedBetween } from '../../../services/block-checks';
 import { getPrivacySettings, isApprovedFollower } from '../../../services/privacy';
 import { publishSocialEvent } from '../../../events';
 import { deleteFollowRequestNotifications, lockFollowRequestPair } from '../../../events/follow-request-notifications';
@@ -35,7 +36,7 @@ export async function getPrivacyRelationship(viewerId: string | null | undefined
     .from(schema.users)
     .where(eq(schema.users.id, userId))
     .limit(1);
-  if (!subject) {
+  if (!subject || (await blockStanding(viewerId, userId)).isMissing) {
     notFound();
   }
   const [settings, isFollowing, requests] = await Promise.all([
@@ -87,7 +88,9 @@ export async function requestPrivacyFollow(followerId: string, followingId: stri
       .from(schema.users)
       .where(eq(schema.users.id, followingId))
       .for('update');
-    if (!subject) {
+    // Read under the pair lock, which a block takes too: whichever comes second
+    // sees the other.
+    if (!subject || (await isBlockedBetween(followerId, followingId, transaction))) {
       notFound();
     }
     const [profile] = await transaction
@@ -164,4 +167,40 @@ export async function removePrivacyFollow(followerId: string, followingId: strin
         ),
       );
   });
+}
+
+/** Say yes to a waiting request. Nothing waiting (declined, taken back, or a block since) leaves nothing to approve. */
+export async function approvePrivacyFollowRequest(requesterId: string, recipientId: string): Promise<void> {
+  let accepted = false;
+  await db.transaction(async (transaction) => {
+    // Pair lock before the users row lock: see lockFollowRequestPair.
+    await lockFollowRequestPair(transaction, requesterId, recipientId);
+    await transaction
+      .select({ id: schema.users.id })
+      .from(schema.users)
+      .where(eq(schema.users.id, recipientId))
+      .for('update');
+    const requests = await transaction
+      .delete(schema.userFollowRequests)
+      .where(
+        and(
+          eq(schema.userFollowRequests.requesterId, requesterId),
+          eq(schema.userFollowRequests.recipientId, recipientId),
+        ),
+      )
+      .returning();
+    await deleteFollowRequestNotifications(requesterId, recipientId, transaction);
+    if (!requests.length) {
+      return;
+    }
+    const inserted = await transaction
+      .insert(schema.userFollows)
+      .values({ followerId: requesterId, followingId: recipientId })
+      .onConflictDoNothing()
+      .returning();
+    accepted = inserted.length > 0;
+  });
+  if (accepted) {
+    await publishFollow(requesterId, recipientId, { fromApproval: true });
+  }
 }

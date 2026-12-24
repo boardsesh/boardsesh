@@ -33,6 +33,7 @@ export * from './gym-owner-reassign';
 export * from './hold-outline-overrides';
 export * from './user-data-export';
 export * from './privacy';
+export * from './user-blocks';
 export * from './analytics-consent';
 export * from './oauth-clients';
 export * from './admin-partner-apps';

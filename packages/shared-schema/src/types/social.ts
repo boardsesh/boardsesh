@@ -3,6 +3,8 @@
 export type PublicUserProfile = {
   isPrivate?: boolean;
   canViewActivity?: boolean;
+  /** Whether the viewer blocks this climber. Absent where a query did not ask. */
+  isBlockedByMe?: boolean;
   id: string;
   displayName?: string;
   avatarUrl?: string;

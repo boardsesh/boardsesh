@@ -253,6 +253,9 @@ type Documents = {
   '\n  query GetUserClimbPercentile($userId: ID!) {\n    userClimbPercentile(userId: $userId) {\n      totalDistinctClimbs\n      percentile\n      totalActiveUsers\n    }\n  }\n': typeof types.GetUserClimbPercentileDocument;
   '\n  mutation UpdateTick($uuid: ID!, $input: UpdateTickInput!) {\n    updateTick(uuid: $uuid, input: $input) {\n      uuid\n      boardId\n      boardDisplayName\n      status\n      attemptCount\n      quality\n      difficulty\n      isBenchmark\n      comment\n      climbedAt\n      angle\n      updatedAt\n    }\n  }\n': typeof types.UpdateTickDocument;
   '\n  query TickBoardOptions($tickUuid: ID!, $limit: Int, $offset: Int) {\n    tickBoardOptions(tickUuid: $tickUuid, limit: $limit, offset: $offset) {\n      currentBoard {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      boards {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.TickBoardOptionsDocument;
+  '\n  query BlockedUsers {\n    blockedUsers {\n      id\n      displayName\n      avatarUrl\n      blockedAt\n    }\n  }\n': typeof types.BlockedUsersDocument;
+  '\n  mutation BlockUser($userId: ID!) {\n    blockUser(userId: $userId)\n  }\n': typeof types.BlockUserDocument;
+  '\n  mutation UnblockUser($userId: ID!) {\n    unblockUser(userId: $userId)\n  }\n': typeof types.UnblockUserDocument;
   '\n  fragment UserDataExportStatusFields on UserDataExportStatus {\n    boardType\n    period\n    status\n    refreshAt\n    requestedAt\n    completedAt\n    retryAt\n    error\n    errorCode\n    files {\n      format\n      filename\n      fileSize\n      exportedAt\n      expiresAt\n    }\n  }\n': typeof types.UserDataExportStatusFieldsFragmentDoc;
   '\n  query GetUserDataExport($boardType: String!, $period: String) {\n    userDataExport(boardType: $boardType, period: $period) {\n      ...UserDataExportStatusFields\n    }\n  }\n  \n': typeof types.GetUserDataExportDocument;
   '\n  mutation RequestUserDataExport($boardType: String!) {\n    requestUserDataExport(boardType: $boardType) {\n      ...UserDataExportStatusFields\n    }\n  }\n  \n': typeof types.RequestUserDataExportDocument;
@@ -728,6 +731,10 @@ const documents: Documents = {
     types.UpdateTickDocument,
   '\n  query TickBoardOptions($tickUuid: ID!, $limit: Int, $offset: Int) {\n    tickBoardOptions(tickUuid: $tickUuid, limit: $limit, offset: $offset) {\n      currentBoard {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      boards {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      totalCount\n      hasMore\n    }\n  }\n':
     types.TickBoardOptionsDocument,
+  '\n  query BlockedUsers {\n    blockedUsers {\n      id\n      displayName\n      avatarUrl\n      blockedAt\n    }\n  }\n':
+    types.BlockedUsersDocument,
+  '\n  mutation BlockUser($userId: ID!) {\n    blockUser(userId: $userId)\n  }\n': types.BlockUserDocument,
+  '\n  mutation UnblockUser($userId: ID!) {\n    unblockUser(userId: $userId)\n  }\n': types.UnblockUserDocument,
   '\n  fragment UserDataExportStatusFields on UserDataExportStatus {\n    boardType\n    period\n    status\n    refreshAt\n    requestedAt\n    completedAt\n    retryAt\n    error\n    errorCode\n    files {\n      format\n      filename\n      fileSize\n      exportedAt\n      expiresAt\n    }\n  }\n':
     types.UserDataExportStatusFieldsFragmentDoc,
   '\n  query GetUserDataExport($boardType: String!, $period: String) {\n    userDataExport(boardType: $boardType, period: $period) {\n      ...UserDataExportStatusFields\n    }\n  }\n  \n':
@@ -2186,6 +2193,24 @@ export function graphql(
 export function graphql(
   source: '\n  query TickBoardOptions($tickUuid: ID!, $limit: Int, $offset: Int) {\n    tickBoardOptions(tickUuid: $tickUuid, limit: $limit, offset: $offset) {\n      currentBoard {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      boards {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      totalCount\n      hasMore\n    }\n  }\n',
 ): (typeof documents)['\n  query TickBoardOptions($tickUuid: ID!, $limit: Int, $offset: Int) {\n    tickBoardOptions(tickUuid: $tickUuid, limit: $limit, offset: $offset) {\n      currentBoard {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      boards {\n        uuid\n        name\n        boardType\n        layoutId\n        sizeId\n        setIds\n      }\n      totalCount\n      hasMore\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query BlockedUsers {\n    blockedUsers {\n      id\n      displayName\n      avatarUrl\n      blockedAt\n    }\n  }\n',
+): (typeof documents)['\n  query BlockedUsers {\n    blockedUsers {\n      id\n      displayName\n      avatarUrl\n      blockedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation BlockUser($userId: ID!) {\n    blockUser(userId: $userId)\n  }\n',
+): (typeof documents)['\n  mutation BlockUser($userId: ID!) {\n    blockUser(userId: $userId)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation UnblockUser($userId: ID!) {\n    unblockUser(userId: $userId)\n  }\n',
+): (typeof documents)['\n  mutation UnblockUser($userId: ID!) {\n    unblockUser(userId: $userId)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
