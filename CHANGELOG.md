@@ -25,6 +25,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel. ([#9123](https://github.com/boardsesh/boardsesh/pull/9123))
 - Tap Mirror to switch the lit holds while the board stays still. ([#9091](https://github.com/boardsesh/boardsesh/pull/9091))
 - Importing MoonBoard attempts keeps your newer stars and cleared ratings intact. ([#9099](https://github.com/boardsesh/boardsesh/pull/9099))
 - New MoonBoard 2024 problems show up again, with up-to-date grades and repeats ([#9089](https://github.com/boardsesh/boardsesh/pull/9089))

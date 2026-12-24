@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-24T14:24:30.252Z",
+  "generatedAt": "2026-12-24T15:22:02.168Z",
   "entries": [
+    {
+      "prNumber": 9123,
+      "category": "fixed",
+      "title": "Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel.",
+      "mergedAt": "2026-12-24T15:18:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9123"
+    },
     {
       "prNumber": 9102,
       "category": "new",
@@ -12112,10 +12119,12 @@
       "date": "2026-12-24T12:54:32Z",
       "sha": "3c551b9bc6496257dc6ba2abcdc34264ecc68c9a",
       "platforms": [
-        "android"
+        "android",
+        "ios"
       ],
       "fingerprints": {
-        "android": "2c2079cd808124582953d3815a5dc5f597bd1c3b"
+        "android": "2c2079cd808124582953d3815a5dc5f597bd1c3b",
+        "ios": "b684a3ae8fd4404d96a0a9cf027b1c26903b888d"
       }
     },
     {
