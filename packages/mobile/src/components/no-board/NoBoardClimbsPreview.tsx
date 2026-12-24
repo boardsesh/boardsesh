@@ -14,7 +14,7 @@
 // can do to the list is type a climb's name in the Climbs search field.
 
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
-import { InteractionManager, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,18 +23,18 @@ import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/shared-schema';
 import { parseSetIds } from '@boardsesh/board-config';
-import { DEFAULT_CLIMB_FILTER_STATE, toClimbSearchInput } from '@boardsesh/climb-filters';
+import { SearchField } from '../SearchField';
+import { useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
 import { Text } from '../Text';
 import { Button } from '../Button';
-import { ClimbListItemContent } from '../ClimbListItemContent';
 import { ClimbListRowSkeleton } from '../ClimbListRowSkeleton';
-import { THUMBNAIL_WIDTH } from '../ClimbListThumbnail';
-import { climbListRowStyles } from '../climb-list-row-styles';
 import { BoardConfigChips, type ChipOption } from '../board-discovery/BoardConfigChips';
 import { boardTypeLabel } from '../board-discovery/board-builder-labels';
+import { NoBoardPreviewRow } from './NoBoardPreviewRow';
+import { useNoBoardPreviewSearch, type NoBoardPreviewSearchOutcome } from './use-no-board-preview-search';
 import { NoBoardHero } from './NoBoardHero';
 import { NO_BOARD_DOCK_GAP, NoBoardFindBoardDock } from './NoBoardFindBoardDock';
-import { staleTimeUnlessEmpty, useInfiniteSearchClimbs } from '../../lib/graphql/hooks/use-infinite-search-climbs';
+import { scheduleIdleTask } from '../../lib/schedule-idle-task';
 import { ensureBackgroundsCached } from '../../lib/background-image-cache';
 import { getBoardRenderData } from '../../lib/board-details';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
@@ -51,22 +51,7 @@ import {
   sceneBackgroundHex,
 } from '../../lib/boards/no-board-hero-layout';
 
-/** How many climbs the preview lists. One page, never a second. */
-export const NO_BOARD_PREVIEW_PAGE_SIZE = 30;
-
-// The popular order barely moves within a session, and a chip the climber has
-// already looked at should come back lit at once. An empty page is the
-// exception: it is also what a search answers with while there is no
-// connection, so it is asked for again once there is one.
-const PREVIEW_STALE_TIME_MS = 60 * 60 * 1000;
-const PREVIEW_SEARCH_OPTIONS = { staleTime: staleTimeUnlessEmpty(PREVIEW_STALE_TIME_MS) };
-
-const PREVIEW_PAGINATION = { page: 0, pageSize: NO_BOARD_PREVIEW_PAGE_SIZE };
-
-const EMPTY_CLIMBS: Climb[] = [];
-
-/** A name shorter than this is not searched: one letter matches half the board. */
-const MIN_NAME_QUERY_LENGTH = 2;
+export { NO_BOARD_PREVIEW_PAGE_SIZE, type NoBoardPreviewSearchOutcome } from './use-no-board-preview-search';
 
 const SKELETON_ROW_KEYS = ['first', 'second', 'third', 'fourth'] as const;
 
@@ -76,9 +61,6 @@ const STAGE_END = { x: 0.5, y: 1 } as const;
 // background under the status bar and is gone again before the caption's last
 // line, so the first row sits on the plain background too.
 const STAGE_LOCATIONS = [0, 0.4, 0.9] as const;
-
-/** How a setup's search ended, reported once per setup shown. */
-export type NoBoardPreviewSearchOutcome = 'ready' | 'error' | 'empty';
 
 type NoBoardClimbsPreviewProps = {
   /** The setups to offer, first one shown first. Must hold at least one. */
@@ -104,6 +86,7 @@ type NoBoardClimbsPreviewProps = {
    * once the preview has shown climbs at all.
    */
   searchName?: string;
+  inlineSearch?: boolean;
   /**
    * False while the climber cannot see the preview (another screen is over
    * it). Nothing is searched and no board art is fetched until it is true.
@@ -111,45 +94,6 @@ type NoBoardClimbsPreviewProps = {
    */
   active?: boolean;
 };
-
-type PreviewRowProps = {
-  climb: Climb;
-  rowIndex: number;
-  config: NoBoardPreviewConfig;
-  accessibilityHint: string;
-  onPress: (rowIndex: number) => void;
-};
-
-const PreviewRow = memo(function PreviewRow({ climb, rowIndex, config, accessibilityHint, onPress }: PreviewRowProps) {
-  const { systemColors } = useTheme();
-  const handlePress = useCallback(() => onPress(rowIndex), [onPress, rowIndex]);
-  return (
-    <Pressable
-      testID={`no-board-preview-row-${rowIndex}`}
-      onPress={handlePress}
-      accessibilityRole="button"
-      // No label of its own: React Native composes the name, grade and stats
-      // from the row content, as the real list's rows do.
-      accessibilityHint={accessibilityHint}
-      style={{ backgroundColor: systemColors.background }}
-    >
-      <View style={[climbListRowStyles.contentRow, styles.rowGutter]}>
-        <ClimbListItemContent
-          climb={climb}
-          boardName={config.boardName}
-          layoutId={config.layoutId}
-          sizeId={config.sizeId}
-          setIds={config.setIds}
-          angle={config.angle}
-          // The glyph is the climber's own sends on their own board. There is
-          // no board here, so the slot stays empty rather than reserved.
-          showAscentStatus={false}
-        />
-      </View>
-      <View style={[climbListRowStyles.separator, styles.rowSeparator, { backgroundColor: systemColors.separator }]} />
-    </Pressable>
-  );
-});
 
 function previewRowKey(climb: Climb): string {
   return climb.uuid;
@@ -162,15 +106,22 @@ function NoBoardClimbsPreviewComponent({
   onHeroPress,
   onSearchSettled,
   searchName = '',
+  inlineSearch = false,
   active = true,
 }: NoBoardClimbsPreviewProps) {
   const { t } = useTranslation('climbs');
+  const { t: tCommon } = useTranslation('common');
+  const [draft, setDraft] = useState('');
+  const { debouncedSearchQuery } = useDebouncedSearchQuery(draft);
+  const [searchHeight, setSearchHeight] = useState(0);
+  const [paneWidth, setPaneWidth] = useState(0);
   const { systemColors, brandColors, variant } = useTheme();
   const colorScheme = useAppColorScheme();
   const insets = useSafeAreaInsets();
   const nativeRootHeader = useNativeRootHeader();
   const headerHeight = useHeaderHeight();
-  const topSpace = nativeRootHeader ? Math.max(headerHeight, insets.top) : insets.top;
+  const topInset = nativeRootHeader ? Math.max(headerHeight, insets.top) : insets.top;
+  const topSpace = inlineSearch ? topInset + searchHeight : topInset;
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const { scrollBottomPadding, floatingControlBottom } = useBottomChromeMetrics();
   // The board is sized against the chrome as it is without the connectivity
@@ -185,77 +136,16 @@ function NoBoardClimbsPreviewComponent({
   const config = configs[Math.min(selectedIndex, configs.length - 1)];
   const hasChips = configs.length > 1;
 
-  // Climbs have been on screen. Before that a failed or empty search is the
-  // owner's cue to take the preview away, so only the unlit wall and skeleton
-  // rows show. After it, the climber chose another board type from a working
-  // list: that setup's failure is shown in place, with the chips still there
-  // to go back.
-  const [hasShownClimbs, setHasShownClimbs] = useState(false);
-
-  // A name is only searched once the preview is up. Until then the screen may
-  // still be handed back to the placard, and a name with no match must never
-  // be what does that.
-  const typedName = searchName.trim();
-  const nameQuery = hasShownClimbs && typedName.length >= MIN_NAME_QUERY_LENGTH ? typedName : '';
-  const searching = nameQuery.length > 0;
-
-  const searchInput = useMemo(
-    () =>
-      toClimbSearchInput(
-        DEFAULT_CLIMB_FILTER_STATE,
-        config,
-        PREVIEW_PAGINATION,
-        nameQuery ? { name: nameQuery } : undefined,
-      ),
-    [config, nameQuery],
-  );
-  // `fetchNextPage` is never called: one page is the whole preview.
-  const {
-    data: searchPages,
-    isError,
-    failureCount,
-    refetch,
-  } = useInfiniteSearchClimbs(searchInput, active, PREVIEW_SEARCH_OPTIONS);
-  const firstPage = searchPages?.pages[0];
-  const climbs = firstPage?.climbs ?? EMPTY_CLIMBS;
-  const hasClimbs = climbs.length > 0;
-
-  // The first failed attempt already counts as an error. React Query would
-  // retry twice more before saying so itself, and that is seconds of skeleton
-  // on a backend that is not answering. The retries carry on behind whatever
-  // is shown instead, and a late success fills the cache.
-  const searchFailed = isError || failureCount > 0;
-  const searchOutcome: NoBoardPreviewSearchOutcome | null = firstPage
-    ? hasClimbs
-      ? 'ready'
-      : 'empty'
-    : searchFailed
-      ? 'error'
-      : null;
-  // The latch is set here, after the owner has been told, and not during
-  // render: a name already in the field would otherwise turn this into a name
-  // search before the effect ran, and the owner would never hear `ready`. Only
-  // the setup's own list can set it, since `searching` is false until it has.
-  useEffect(() => {
-    if (searchOutcome === null || searching) return;
-    onSearchSettled(searchOutcome);
-    if (searchOutcome === 'ready') setHasShownClimbs(true);
-    // `config` is a dependency on purpose: each setup shown reports once.
-  }, [searchOutcome, searching, config, onSearchSettled]);
-  const nameHasNoMatch = searching && searchOutcome === 'empty';
-  const inlineProblem =
-    hasShownClimbs && !nameHasNoMatch && (searchOutcome === 'error' || searchOutcome === 'empty')
-      ? searchOutcome
-      : null;
-  const handleRetry = useCallback(() => {
-    void refetch();
-  }, [refetch]);
+  const { climbs, hasClimbs, searching, nameQuery, nameHasNoMatch, inlineProblem, handleRetry } =
+    useNoBoardPreviewSearch(config, active, inlineSearch ? debouncedSearchQuery : searchName, onSearchSettled);
 
   // The board and its thumbnails draw over the board art for this setup. On a
   // real board the Climbs screen warms it; nothing has for a setup nobody bound.
   useEffect(() => {
-    if (!active) return undefined;
-    const task = InteractionManager.runAfterInteractions(() => {
+    if (!active) {
+      return undefined;
+    }
+    const task = scheduleIdleTask(() => {
       void ensureBackgroundsCached({
         boardName: config.boardName,
         layoutId: config.layoutId,
@@ -290,7 +180,7 @@ function NoBoardClimbsPreviewComponent({
     () =>
       boardRenderData && boardRenderData.boardHeight > 0
         ? computeNoBoardHeroBox({
-            windowWidth,
+            windowWidth: paneWidth || windowWidth,
             windowHeight,
             insetTop: topSpace,
             floatingControlBottom: restingControlBottom,
@@ -298,7 +188,7 @@ function NoBoardClimbsPreviewComponent({
             aspect: boardRenderData.boardWidth / boardRenderData.boardHeight,
           })
         : null,
-    [boardRenderData, windowWidth, windowHeight, topSpace, restingControlBottom, hasChips],
+    [boardRenderData, paneWidth, windowWidth, windowHeight, topSpace, restingControlBottom, hasChips],
   );
   const showHero = heroBox !== null && !searching;
   // `BoardImageNative` has no way to be told to wait, so the hero's board
@@ -307,7 +197,9 @@ function NoBoardClimbsPreviewComponent({
   // active already draws it; an effect would show one frame without the board.
   // It cannot loop: the guard is false for good once the latch is set.
   const [hasBeenActive, setHasBeenActive] = useState(active);
-  if (!hasBeenActive && active) setHasBeenActive(true);
+  if (!hasBeenActive && active) {
+    setHasBeenActive(true);
+  }
 
   // Under a hero the list starts at the second climb; the first is on the wall.
   const rowIndexOffset = showHero ? 1 : 0;
@@ -330,7 +222,7 @@ function NoBoardClimbsPreviewComponent({
   const rowHint = t('mobile.emptyState.noBoardPreview.rowHint');
   const renderRow = useCallback(
     ({ item: climb, index: listIndex }: { item: Climb; index: number }) => (
-      <PreviewRow
+      <NoBoardPreviewRow
         climb={climb}
         rowIndex={listIndex + rowIndexOffset}
         config={config}
@@ -351,27 +243,31 @@ function NoBoardClimbsPreviewComponent({
   // background, solid behind the clock with a short fade under it: nothing to
   // see at the top of the list, and no band of its own once the rows are
   // under it.
-  const statusCapHeight = nativeRootHeader ? 0 : insets.top + spacing[3];
+  const statusCapHeight = nativeRootHeader || inlineSearch ? 0 : insets.top + spacing[3];
   const statusCapColors = useMemo(() => [stage.background, stage.background, stage.backgroundClear] as const, [stage]);
   const statusCapLocations = useMemo(
     () => [0, statusCapHeight > 0 ? insets.top / statusCapHeight : 0, 1] as const,
     [insets.top, statusCapHeight],
   );
-  const stageTop = nativeRootHeader ? 0 : insets.top;
+  const stageTop = nativeRootHeader || inlineSearch ? 0 : insets.top;
   const stageStyle = useMemo(() => [styles.stage, { top: stageTop }], [stageTop]);
 
   const heroHint = t('mobile.emptyState.noBoardPreview.heroHint');
   const boardTypeGroupLabel = t('mobile.emptyState.noBoardPreview.boardTypeGroup');
   const searchTitle = searching ? t('mobile.emptyState.noBoardPreview.searchTitle', { name: nameQuery }) : null;
   const noMatchText = nameHasNoMatch ? t('mobile.emptyState.noBoardPreview.searchEmpty', { name: nameQuery }) : null;
-  const problemText =
-    inlineProblem === 'error'
-      ? t('mobile.emptyState.noBoardPreview.loadError')
-      : inlineProblem === 'empty'
-        ? t('mobile.emptyState.noClimbs.title')
-        : null;
+  function getProblemText() {
+    if (inlineProblem === 'error') {
+      return t('mobile.emptyState.noBoardPreview.loadError');
+    }
+    if (inlineProblem === 'empty') {
+      return t('mobile.emptyState.noClimbs.title');
+    }
+    return null;
+  }
+  const problemText = getProblemText();
   const retryTitle = t('mobile.emptyState.noBoardPreview.retry');
-  const headerTopPadding = (nativeRootHeader ? 0 : insets.top) + spacing[2];
+  const headerTopPadding = (nativeRootHeader || inlineSearch ? 0 : insets.top) + spacing[2];
   const separatorColor = systemColors.separator;
   const secondaryLabelColor = systemColors.secondaryLabel;
   const labelColor = systemColors.label;
@@ -498,16 +394,32 @@ function NoBoardClimbsPreviewComponent({
   );
 
   return (
-    <View testID="no-board-climbs-preview" style={[styles.container, { backgroundColor: systemColors.background }]}>
+    <View
+      testID="no-board-climbs-preview"
+      style={[styles.container, { backgroundColor: systemColors.background }]}
+      onLayout={(event) => setPaneWidth(event.nativeEvent.layout.width)}
+    >
+      {inlineSearch ? (
+        <View style={{ paddingTop: topInset, paddingHorizontal: NO_BOARD_HERO_GUTTER }}>
+          <View onLayout={(event) => setSearchHeight(event.nativeEvent.layout.height)}>
+            <SearchField
+              value={draft}
+              onChangeText={setDraft}
+              placeholder={t('search.placeholders.climbs')}
+              clearAccessibilityLabel={tCommon('mobile.a11y.clearSearch')}
+            />
+          </View>
+        </View>
+      ) : null}
       <FlashList
-        // One list per setup: a chip switch starts the new board at the top
-        // instead of wherever the last list was scrolled to.
-        key={config.boardName}
+        // A chip or search change starts at the top even if the new list
+        // contains a climb that FlashList would otherwise keep in view.
+        key={`${config.boardName}:${nameQuery}`}
         testID="no-board-preview-list"
         data={listClimbs}
         renderItem={renderRow}
         keyExtractor={previewRowKey}
-        contentInsetAdjustmentBehavior={nativeRootHeader ? 'automatic' : 'never'}
+        contentInsetAdjustmentBehavior={nativeRootHeader && !inlineSearch ? 'automatic' : 'never'}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentContainerStyle={listContentStyle}
@@ -554,14 +466,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  // Rows keep the page's 16-point gutter, so their thumbnails line up with the
-  // board's card and their grades with the lit climb's.
-  rowGutter: {
-    paddingHorizontal: NO_BOARD_HERO_GUTTER,
-  },
-  rowSeparator: {
-    marginLeft: THUMBNAIL_WIDTH + NO_BOARD_HERO_GUTTER + spacing[3],
   },
   // The skeleton row brings 8 points of its own.
   skeletonGutter: {

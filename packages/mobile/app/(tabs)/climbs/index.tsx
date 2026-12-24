@@ -472,7 +472,7 @@ function ClimbListInner() {
     fieldRef: tabBarFieldRef,
     placeholder: t('search.placeholders.climbs'),
     name,
-    searchReady,
+    searchReady: searchReady || (isBoardResolved && activeBoard === null),
     readPendingName,
     onChangeText: handleBarNameChange,
     onSubmit: handleBarNameSubmit,
@@ -524,11 +524,8 @@ function ClimbListInner() {
     ],
   );
 
-  // The list-clip wrapper's style (see the render below): full-bleed on Liquid
-  // Glass, clipped below the measured chrome on Material. Its sides clear the
-  // side safe area, so the grade column and ⋮ never sit under iPhone Duo's tab
-  // rail; the rows keep their own 16pt gutter. Memoized so Android doesn't
-  // allocate a new style array on every render of this screen.
+  // Both lists clear the side rail. Only the main list clips below the
+  // measured Material chrome. Rows keep their own 16pt gutter.
   // Must stay above the no-board early return: a hook below it changes the
   // hook count when the board config resolves (BOARDSESH-K1 / BOARDSESH-K2).
   const { left: listClipLeft, right: listClipRight } = horizontalSafeArea;
@@ -572,7 +569,9 @@ function ClimbListInner() {
       <>
         <Stack.Screen options={stackOptions} />
         {nativeRootHeader ? <NativeRootHeader titleHidden onHeightChange={handleChromeHeightChange} /> : null}
-        <NoBoardState />
+        <View style={{ flex: 1, marginLeft: listClipLeft, marginRight: listClipRight }}>
+          <NoBoardState tabBarSearchName={tabBarSearch ? name : undefined} />
+        </View>
       </>
     );
   }

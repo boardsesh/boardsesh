@@ -318,6 +318,18 @@
         "subtitle": "选择你攀爬的墙，浏览并点亮它的线路。",
         "cta": "查找我的训练板"
       },
+      "noBoardPreview": {
+        "heroEyebrow": "{{board}} 训练板上 {{angle}}° 时完攀次数最多的线路",
+        "heroEyebrow_moonboard": "MoonBoard 上 {{angle}}° 时完攀次数最多的线路",
+        "heroHint": "打开训练板选择器。选择你的训练板即可点亮这条线路。",
+        "boardTypeGroup": "训练板类型",
+        "rowHint": "打开训练板选择器。选择你的训练板即可打开这条线路。",
+        "footer": "以上是排名前 {{shown}} 的线路。找到你的训练板，查看板上的所有线路。",
+        "searchTitle": "与“{{name}}”匹配的线路",
+        "searchEmpty": "这块训练板上没有名为“{{name}}”的线路。",
+        "loadError": "无法加载这些线路。",
+        "retry": "重试"
+      },
       "noClimbs": {
         "title": "未找到线路",
         "subtitle": "试试调整训练板设置"

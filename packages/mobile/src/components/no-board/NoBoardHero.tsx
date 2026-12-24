@@ -56,6 +56,7 @@ function NoBoardHeroComponent({
 }: NoBoardHeroProps) {
   const { t } = useTranslation('climbs');
   const { systemColors, brandColors } = useTheme();
+  const setAtAngle = climb?.statsAngle != null && climb.statsAngle !== config.angle ? climb.statsAngle : null;
   const frames = climb?.frames ?? '';
   // The holds overlay at the size it is shown, not the board's native width;
   // the photo stays full size. Same pairing as `WallHeroStage`.
@@ -117,7 +118,9 @@ function NoBoardHeroComponent({
                   boardName={config.boardName}
                   layoutId={config.layoutId}
                   angle={config.angle}
-                  gradeIsConsensus={false}
+                  setAtAngle={setAtAngle}
+                  hasComputedDetailLine
+                  reserveSetAngleLine={false}
                 />
               </View>
               <LiveClimbSubtitle
@@ -125,6 +128,16 @@ function NoBoardHeroComponent({
                 layoutId={config.layoutId}
                 climbUuid={climb.uuid}
                 angle={config.angle}
+                place="detailLine"
+                showSends
+                showRating
+                showSetter
+                showCommunityGrade
+                setAtAngle={setAtAngle}
+                difficulty={climb.difficulty}
+                myDifficulty={climb.myDifficulty}
+                boardseshDifficulty={climb.boardseshDifficulty ?? null}
+                boardseshConfidence={climb.boardseshConfidence ?? null}
                 isDraft={climb.is_draft ?? false}
                 ascensionistCount={climb.ascensionist_count ?? 0}
                 qualityAverage={climb.quality_average}

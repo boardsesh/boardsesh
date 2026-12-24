@@ -502,14 +502,10 @@ vi.mock('../../../../src/providers/climb-list-tick-display-provider', () => ({
     return children;
   },
 }));
-// Rows and their tick leaves are stubbed in this keyboard/layout harness, which
-// mounts no query/auth providers. The real loader has its own integration suite.
 vi.mock('../../../../src/providers/climb-progress-provider', () => ({
   ClimbProgressProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
-// Reads mocks.searchState (mutated per-test) instead of the real reducer, so a
-// test can force a specific filter/name without driving the UI through it.
 vi.mock('../../../../src/providers/climb-search-provider', async () => {
   const { useSyncExternalStore } = await import('react');
   const subscribe = (listener: () => void) => {
@@ -518,7 +514,6 @@ vi.mock('../../../../src/providers/climb-search-provider', async () => {
   };
   return {
     ClimbSearchProvider: ({ children }: { children?: ReactNode }) => children,
-    useOptionalClimbSearch: () => mocks.searchState,
     useClimbSearch: () => ({
       ...useSyncExternalStore(subscribe, () => mocks.searchState),
       setFilters: vi.fn(),
@@ -863,19 +858,12 @@ vi.mock('../../../../src/hooks/use-bottom-chrome-metrics', () => ({
 vi.mock('../../../../src/lib/graphql/hooks', () => ({
   useGrades: () => ({ data: mocks.grades, isSuccess: mocks.gradesLoaded, isPlaceholderData: mocks.gradesPlaceholder }),
   useMyBoards: () => ({ data: undefined }),
-  // Read by the real `NoBoardState` below. With the board list never arriving
-  // it stays on the placard, which is the branch this file exercises.
   useProfile: () => ({ data: undefined, isPending: false, isFetching: false }),
   usePopularBoardConfigs: () => ({ data: undefined, isError: false }),
 }));
-// `NoBoardState` runs for real, so binding a board on the mounted screen swaps
-// a child with hooks of its own in and out (BOARDSESH-K1 / BOARDSESH-K2). Its
-// preview list has its own suite and would pull the board thumbnails in here.
 vi.mock('../../../../src/components/no-board/NoBoardClimbsPreview', () => ({
   NoBoardClimbsPreview: () => null,
 }));
-// Screenshot-only board roster. Real in a capture build; here it would be the
-// screen's only live useQuery, and this test renders without a QueryClientProvider.
 vi.mock('../../../../src/hooks/use-grade-format', () => ({
   useGradeFormat: () => ({
     gradeFormat: 'v-grade',

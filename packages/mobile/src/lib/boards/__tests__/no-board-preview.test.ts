@@ -11,7 +11,6 @@ import {
 } from '@boardsesh/board-config';
 import {
   decideNoBoardState,
-  holdsNoBoardDecision,
   isProfileSettled,
   resolvePreviewConfigs,
   type NoBoardPreviewConfig,
@@ -39,8 +38,12 @@ function catalogueSetup(boardName: BoardName, skip = 0) {
   for (const layout of getBoardLayouts(boardName)) {
     for (const size of getBoardSizesForLayoutId(boardName, layout.id)) {
       const setIds = getBoardSetsForLayoutAndSize(boardName, layout.id, size.id).map((set) => set.id);
-      if (setIds.length === 0) continue;
-      if (remaining === 0) return { layoutId: layout.id, sizeId: size.id, setIds };
+      if (setIds.length === 0) {
+        continue;
+      }
+      if (remaining === 0) {
+        return { layoutId: layout.id, sizeId: size.id, setIds };
+      }
       remaining -= 1;
     }
   }
@@ -245,26 +248,6 @@ describe('decideNoBoardState', () => {
       ownedBoardCount: null,
     });
   });
-});
-
-// Climbs stays mounted for the whole session, so a held answer lasts until a
-// relaunch. Only the ones a later read cannot make wrong may be held.
-describe('holdsNoBoardDecision', () => {
-  it('holds a preview, so a refetch never swaps the list away', () => {
-    expect(holdsNoBoardDecision({ status: 'preview', configs: [KILTER_PREVIEW], ownedBoardCount: 0 })).toBe(true);
-  });
-
-  it.each(['has_boards', 'kill_switch'] as const)('holds a %s placard', (fallbackReason) => {
-    expect(holdsNoBoardDecision({ status: 'placard', fallbackReason, ownedBoardCount: 0 })).toBe(true);
-  });
-
-  // A launch in a signal gap must not cost the climber the preview until relaunch.
-  it.each(['offline', 'boards_unknown', 'no_config', 'signed_out'] as const)(
-    'decides a %s placard again',
-    (fallbackReason) => {
-      expect(holdsNoBoardDecision({ status: 'placard', fallbackReason, ownedBoardCount: null })).toBe(false);
-    },
-  );
 });
 
 describe('isProfileSettled', () => {

@@ -62,7 +62,9 @@ function NoBoardFindBoardDockComponent({ title, onPress, fadeFrom, fadeTo }: NoB
   // the button would show through its translucent keys. The connectivity banner
   // floats above the bottom chrome and would push the button up over the board;
   // while it is up there is no backend to find a board on anyway.
-  if (keyboardShown || connectivityBannerHeight > 0) return null;
+  if (keyboardShown || connectivityBannerHeight > 0) {
+    return null;
+  }
 
   return (
     <>

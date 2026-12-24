@@ -9,17 +9,14 @@
 // Nothing here binds a board. The preview only names a setup to search.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import { useIsFocused, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { Text } from '../Text';
-import { Icon } from '../Icon';
+import { EmptyState } from '../EmptyState';
 import { Button } from '../Button';
 import { NoBoardClimbsPreview, type NoBoardPreviewSearchOutcome } from './NoBoardClimbsPreview';
 import { useAuth } from '../../providers/auth-provider';
 import { useFeatureFlagsResolved, useNoBoardPreviewEnabled } from '../../providers/feature-flags-provider';
-import { useOptionalClimbSearch } from '../../providers/climb-search-provider';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useMyBoards, usePopularBoardConfigs, useProfile } from '../../lib/graphql/hooks';
 import { track } from '../../lib/analytics';
@@ -28,16 +25,12 @@ import { accountAgeHours } from '../../lib/account-age';
 import { noBoardPickerHref } from '../../lib/boards/first-board-mode';
 import {
   decideNoBoardState,
-  holdsNoBoardDecision,
   isProfileSettled,
   resolvePreviewConfigs,
   type NoBoardPreviewConfig,
   type NoBoardQueryStatus,
   type SettledNoBoardDecision,
 } from '../../lib/boards/no-board-preview';
-import { useTheme } from '../../providers/theme-provider';
-import { spacing } from '../../theme/tokens';
-
 // The picker and the board builder read the popular list with this same input,
 // so all three share one cache entry.
 const POPULAR_CONFIGS_INPUT = { limit: 12 };
@@ -46,12 +39,13 @@ const POPULAR_CONFIGS_INPUT = { limit: 12 };
 type PreviewSearchFailure = 'search_error' | 'no_climbs';
 
 function queryStatus(hasData: boolean, isError: boolean): NoBoardQueryStatus {
-  if (hasData) return 'ready';
+  if (hasData) {
+    return 'ready';
+  }
   return isError ? 'error' : 'pending';
 }
 
-export function NoBoardState() {
-  const { systemColors } = useTheme();
+export function NoBoardState({ tabBarSearchName }: { tabBarSearchName?: string }) {
   const router = useRouter();
   const { t } = useTranslation('climbs');
   // Climbs is the app's entry tab, so this mounts underneath whatever is pushed
@@ -63,11 +57,6 @@ export function NoBoardState() {
   const isOffline = useIsOffline();
   const flagsResolved = useFeatureFlagsResolved();
   const previewEnabled = useNoBoardPreviewEnabled();
-  // What is typed in the Climbs search field, which stays up over this state.
-  // The preview lists the climbs with that name; the placard has no use for it.
-  // Optional, so this still mounts where there is no Climbs search at all.
-  const searchName = useOptionalClimbSearch()?.name ?? '';
-
   // The roster the drawer host keeps warm (same key), so this is usually a
   // cache read.
   const { data: boardConnection, isError: isBoardsError } = useMyBoards(undefined, { enabled: isAuthenticated });
@@ -109,17 +98,9 @@ export function NoBoardState() {
     previewConfigs,
   });
 
-  // An answer that later reads cannot make wrong is held for as long as this
-  // state is mounted (see `holdsNoBoardDecision`): a refetch behind a list the
-  // climber is reading must not swap it for a placard. A placard that only
-  // describes this moment (offline, a failed read) is decided again on every
-  // render, so the preview arrives once the connection does. Set during render
-  // (React's "adjust state while rendering" pattern) so the frame that settles
-  // already shows the right branch; an effect would paint one frame of the
-  // other one first. It cannot loop: `held` is only ever set from null.
-  const [held, setHeld] = useState<SettledNoBoardDecision | null>(null);
-  if (held === null && decision.status !== 'pending' && holdsNoBoardDecision(decision)) setHeld(decision);
-
+  // Keep the chosen setups through background refetches. A change in
+  // eligibility (including a live kill switch) always ends the preview.
+  const [held, setHeld] = useState<Extract<SettledNoBoardDecision, { status: 'preview' }> | null>(null);
   // The preview has shown climbs. From then on it stays: a later board type
   // whose search fails is the list's own problem to show, not a reason to take
   // the whole screen away.
@@ -135,36 +116,44 @@ export function NoBoardState() {
     setSearchFailure(outcome === 'error' ? 'search_error' : 'no_climbs');
   }, []);
 
-  // A failed search gets another go each time the climber comes back to
-  // Climbs. An empty one does not: the same setup would come back empty again.
+  if (held && (!isAuthenticated || !previewEnabled || ownedBoardCount > 0)) {
+    setHeld(null);
+    setPreviewReady(false);
+    setSearchFailure(null);
+  } else if (!held && decision.status === 'preview') {
+    setHeld(decision);
+  }
+
+  // The offline search adapter can answer with an empty page. Retry either
+  // kind of failure after an outage, and errors alone on a return to Climbs.
   const wasFocusedRef = useRef(isFocused);
   useEffect(() => {
-    if (isFocused && !wasFocusedRef.current) {
+    if (isOffline) {
+      setSearchFailure(null);
+    } else if (isFocused && !wasFocusedRef.current) {
       setSearchFailure((failure) => (failure === 'search_error' ? null : failure));
     }
     wasFocusedRef.current = isFocused;
-  }, [isFocused]);
+  }, [isFocused, isOffline]);
 
-  // What is on screen. Until a held preview has its first climbs it is only an
-  // unlit wall and skeleton rows, so a lost connection or a failed search hands the screen back to
-  // the placard. Offline is read live, so the preview returns with the signal.
   let shown: SettledNoBoardDecision | null = held ?? (decision.status === 'pending' ? null : decision);
-  if (held?.status === 'preview' && !previewReady) {
+  if (held && !previewReady) {
     const fallbackReason = isOffline ? 'offline' : searchFailure;
-    if (fallbackReason) shown = { status: 'placard', fallbackReason, ownedBoardCount: held.ownedBoardCount };
+    if (fallbackReason) {
+      shown = { status: 'placard', fallbackReason, ownedBoardCount: 0 };
+    }
   }
 
-  // Exposure, for what the climber actually got and only while they can see
-  // it: a placard as soon as it is decided, a preview once its climbs are on
-  // screen. Once per variant per mount, so a placard that a returning
-  // connection turns into a preview reports both, in that order. A preview
-  // never goes back to a placard once reported.
-  const reportedVariantRef = useRef<SettledNoBoardDecision['status'] | null>(null);
+  // The switch and connectivity can change repeatedly during one mount.
+  const reportedVariants = useRef(new Set<SettledNoBoardDecision['status']>());
   useEffect(() => {
-    if (!isFocused || shown === null) return;
-    if (shown.status === 'preview' && !previewReady) return;
-    if (reportedVariantRef.current === shown.status) return;
-    reportedVariantRef.current = shown.status;
+    if (!isFocused || !shown || (shown.status === 'preview' && !previewReady)) {
+      return;
+    }
+    if (reportedVariants.current.has(shown.status)) {
+      return;
+    }
+    reportedVariants.current.add(shown.status);
     track(SHARED_EVENTS.ClimbsNoBoardStateViewed, {
       variant: shown.status,
       owned_board_count: shown.ownedBoardCount,
@@ -212,54 +201,22 @@ export function NoBoardState() {
         onFindBoard={handleFindBoard}
         onClimbPress={handlePreviewClimbPress}
         onHeroPress={handlePreviewHeroPress}
-        searchName={searchName}
+        searchName={tabBarSearchName ?? ''}
+        inlineSearch={tabBarSearchName === undefined}
         onSearchSettled={handleSearchSettled}
       />
     );
   }
 
   return (
-    <View testID="no-board-placard" style={styles.placard}>
-      <Icon name="boards" size={48} color={systemColors.tertiaryLabel} />
-      <Text variant="headline" style={styles.title}>
-        {t('mobile.emptyState.noBoard.title')}
-      </Text>
-      <Text variant="subheadline" style={styles.subtitle}>
-        {t('mobile.emptyState.noBoard.subtitle')}
-      </Text>
-      {/* Board selection is a modal. A bind there flips `useActiveBoard()`, and
-          the Climbs screen swaps this state for the climb list by itself. */}
-      <Button
-        title={t('mobile.emptyState.noBoard.cta')}
-        onPress={handleFindBoard}
-        variant="filled"
-        size="large"
-        style={styles.cta}
-      />
-    </View>
+    <EmptyState
+      testID="no-board-placard"
+      size="screen"
+      style={{ paddingTop: 120 }}
+      icon="boards"
+      title={t('mobile.emptyState.noBoard.title')}
+      body={t('mobile.emptyState.noBoard.subtitle')}
+      actions={<Button title={t('mobile.emptyState.noBoard.cta')} onPress={handleFindBoard} variant="filled" />}
+    />
   );
 }
-
-// The Climbs screen's own empty-state layout, so the placard sits exactly where
-// it did before it moved here.
-const styles = StyleSheet.create({
-  placard: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 120,
-    paddingHorizontal: 32,
-    gap: 8,
-  },
-  title: {
-    marginTop: 12,
-    opacity: 0.6,
-  },
-  subtitle: {
-    opacity: 0.4,
-    textAlign: 'center',
-  },
-  cta: {
-    marginTop: spacing[4],
-  },
-});

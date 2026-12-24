@@ -38,11 +38,16 @@ const NO_BOARD_PICKER_TRIGGERS: readonly string[] = [
   'preview_hero',
 ] satisfies readonly NoBoardPickerTrigger[];
 
-/** Where Climbs' no-board state sends the climber, tagged with what they tapped. */
+/** The iPad play pane opens the same picker without a Climbs tap. */
+export const NO_BOARD_PICKER_HREF = {
+  pathname: '/boards',
+  params: { source: NO_BOARD_PICKER_SOURCE },
+} as const;
+
 export function noBoardPickerHref(trigger: NoBoardPickerTrigger) {
   return {
-    pathname: '/boards',
-    params: { source: NO_BOARD_PICKER_SOURCE, trigger },
+    ...NO_BOARD_PICKER_HREF,
+    params: { ...NO_BOARD_PICKER_HREF.params, trigger },
   } as const;
 }
 
@@ -52,7 +57,9 @@ export function noBoardPickerHref(trigger: NoBoardPickerTrigger) {
  * param, and any value this build does not know.
  */
 export function noBoardPickerTrigger(params: { source?: string; trigger?: string }): NoBoardPickerTrigger | null {
-  if (!isNoBoardEntry(params)) return null;
+  if (!isNoBoardEntry(params)) {
+    return null;
+  }
   const { trigger } = params;
   return trigger !== undefined && NO_BOARD_PICKER_TRIGGERS.includes(trigger) ? (trigger as NoBoardPickerTrigger) : null;
 }

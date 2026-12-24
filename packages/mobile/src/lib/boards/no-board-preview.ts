@@ -42,10 +42,14 @@ export function resolvePreviewConfigs(
   const seenBoardNames = new Set<BoardName>();
   for (const popularConfig of popularConfigs ?? []) {
     const boardName = toBoardName(popularConfig.boardType);
-    if (!boardName || seenBoardNames.has(boardName)) continue;
+    if (!boardName || seenBoardNames.has(boardName)) {
+      continue;
+    }
     seenBoardNames.add(boardName);
     const preset = presetBoardConfig(boardName, popularConfigs ?? []);
-    if (!preset) continue;
+    if (!preset) {
+      continue;
+    }
     previewConfigs.push({
       boardName,
       layoutId: preset.layoutId,
@@ -123,7 +127,9 @@ export type NoBoardDecision =
  */
 export function decideNoBoardState(input: NoBoardStateInput): NoBoardDecision {
   const knownBoardCount = input.boardsStatus === 'ready' ? input.ownedBoardCount : null;
-  if (!input.authSettled) return { status: 'pending' };
+  if (!input.authSettled) {
+    return { status: 'pending' };
+  }
   if (!input.isAuthenticated) {
     return { status: 'placard', fallbackReason: 'signed_out', ownedBoardCount: null };
   }
@@ -142,7 +148,9 @@ export function decideNoBoardState(input: NoBoardStateInput): NoBoardDecision {
   if (input.ownedBoardCount > 0) {
     return { status: 'placard', fallbackReason: 'has_boards', ownedBoardCount: input.ownedBoardCount };
   }
-  if (input.popularStatus === 'pending') return { status: 'pending' };
+  if (input.popularStatus === 'pending') {
+    return { status: 'pending' };
+  }
   if (input.popularStatus === 'error' || input.previewConfigs.length === 0) {
     return { status: 'placard', fallbackReason: 'no_config', ownedBoardCount: 0 };
   }
@@ -150,24 +158,6 @@ export function decideNoBoardState(input: NoBoardStateInput): NoBoardDecision {
 }
 
 export type SettledNoBoardDecision = Exclude<NoBoardDecision, { status: 'pending' }>;
-
-/**
- * Whether a settled answer is kept for as long as the no-board state is
- * mounted. Climbs stays mounted for the whole app session, so only an answer
- * that later reads cannot make wrong is kept:
- *
- * - a preview, so a refetch never pulls the list out from under its reader;
- * - `has_boards` and `kill_switch`, which are facts about the account and the
- *   build's flags, not about this moment.
- *
- * `offline`, `boards_unknown`, `no_config` and `signed_out` describe a moment.
- * A climber who opened the app in a signal gap must get the preview once the
- * connection is back, not after a relaunch, so those are decided again.
- */
-export function holdsNoBoardDecision(decision: SettledNoBoardDecision): boolean {
-  if (decision.status === 'preview') return true;
-  return decision.fallbackReason === 'has_boards' || decision.fallbackReason === 'kill_switch';
-}
 
 /**
  * Whether the profile read behind `account_age_hours` has an answer. A sign-in
@@ -180,6 +170,8 @@ export function isProfileSettled(profileQuery: {
   isPending: boolean;
   isFetching: boolean;
 }): boolean {
-  if (profileQuery.isPending) return false;
+  if (profileQuery.isPending) {
+    return false;
+  }
   return profileQuery.hasProfile || !profileQuery.isFetching;
 }

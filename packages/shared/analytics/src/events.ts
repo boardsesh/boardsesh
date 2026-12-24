@@ -1068,34 +1068,7 @@ export const SHARED_EVENTS = {
   // unknown), crossBoard (true when the draft is on a different board type or
   // layout than the active board) }.
   ClimbDraftOpened: 'Climb Draft Opened',
-  // Mobile-only: Climbs with no board bound. Until now that state fired nothing,
-  // so nobody could say how many climbers saw "Pick your board" and left.
-  //
-  // ClimbsNoBoardStateViewed: what that state showed, for everyone, with
-  // `no-board-preview-kill` on or off. Fired only while Climbs is the focused
-  // screen: the state also mounts underneath the launch gate's first-board
-  // picker, and a climber who binds from there never saw it. It waits for the
-  // board list, the flags and the profile to settle (or for the phone to read
-  // as offline), and for a preview it waits for the first page of climbs, so
-  // `variant` is what the climber actually got. A climber who leaves before
-  // that fires nothing. Once per variant per mount: usually one event, two
-  // (placard, then preview) when a placard shown for a passing reason
-  // (`offline`, `boards_unknown`, `no_config`, `search_error`) gives way to the
-  // preview once the read works. Count preview exposures by `variant =
-  // 'preview'`, not by the first event. Props:
-  // { variant: 'placard' | 'preview', owned_board_count (null when the list
-  // could not be read), account_age_hours (null when the profile could not),
-  // preview_board_type (the board type listed first, null on a placard),
-  // fallback_reason: null on a preview, else 'kill_switch' | 'signed_out' |
-  // 'offline' | 'boards_unknown' | 'has_boards' (their active board was only
-  // cleared) | 'no_config' (no previewable setup) | 'search_error' |
-  // 'no_climbs' }. The preview is for `owned_board_count = 0` only, so read the
-  // bind rate on that slice.
-  //
-  // NoBoardPreviewClimbTapped: a tap on a climb in the read-only preview. It
-  // opens the board picker, not the climb. Props: { board_type, row_index
-  // (0-based place among the climbs shown; 0 is the lit board at the top, rows
-  // start at 1 under it) }. The demand signal for a guest play view (#5654).
+  // No-board exposure and tap properties are documented in POSTHOG_INVENTORY.md.
   ClimbsNoBoardStateViewed: 'Climbs No Board State Viewed',
   NoBoardPreviewClimbTapped: 'No Board Preview Climb Tapped',
   BetaVideoAdded: 'Beta Video Added',
@@ -1314,19 +1287,10 @@ export const SHARED_EVENTS = {
   // add-a-board wizard's Whose board? reached from Manage boards or an old
   // link; reached from the picker it reports no opening, the picker did).
   // hadActiveBoard is null when storage could not be read, not false.
-  // locationStatus (from 2026-11): idle | loading | granted | denied |
-  // unavailable, as known at the opening. Until the location re-ask OTA it was
-  // sent before the "already allowed?" read came back, so it always read idle;
-  // since then the opening waits for that read (outside "Where do you climb?",
-  // which reads nothing on open), so an allowed climber reads loading or
-  // granted and everyone else idle. locationPermission (from the same OTA):
-  // unknown | ask | blocked | granted, the read itself; unknown under "Where
-  // do you climb?" or when the read failed. The gym finder's own opening
-  // carries neither.
-  // trigger (mobile, source no_board only): 'cta' = "Find my board",
-  // 'preview_hero' = the big lit board at the top of the no-board preview,
-  // 'preview_row' = a climb in the list under it; null for every other source
-  // and for builds that predate it.
+  // locationStatus and locationPermission are sampled after the opening
+  // permission check. The gym finder omits both, and the first-board picker
+  // skips the check (idle and unknown). Older clients sampled before the read.
+  // Mobile no_board trigger = cta, preview_row or preview_hero.
   BoardPickerOpened: 'Board Picker Opened',
   // Existing-board selection in that picker, only after a successful write.
   // sameBoard compares UUIDs; sameConfig compares board type/layout/size/sets.

@@ -769,15 +769,12 @@ Reading it:
 - **Saved away from the wall**: `Favorite Toggle` with `action = 'added'` and `connected = false`.
   Always filter on `action = 'added'`; a removal is the same event.
 
-### No-board climbs preview
+## No-board climbs preview
 
-An account with no boards at all now gets a read-only list of climbs on Climbs instead of the
-"Pick your board" placard: one page of 30 from the most used setup, a chip per board type the
-popular list carries, and **Find my board** docked above the tab bar. The most sent climb is drawn
-lit on a large board at the top; the other 29 are rows. Tapping the board or a row opens the picker.
-Typing a name in the Climbs search field lists that setup's climbs with the name in place of the
-board (no event of its own). Nothing is bound. Everyone else with no board bound (their own boards exist, they are offline, the kill
-switch `no-board-preview-kill` is on) keeps the placard. No experiment arm: read it before/after.
+Signed-in climbers with no boards can preview up to 30 climbs on a popular setup.
+The most sent climb lights up on the board. Tapping the board, a row or **Find my board**
+opens the picker. A name search replaces the board with matching rows. Devices without
+tab-bar search show a field above the list. The preview never binds a board.
 
 | Event | Properties | Emit site | Volume |
 | --- | --- | --- | --- |
@@ -785,27 +782,18 @@ switch `no-board-preview-kill` is on) keeps the placard. No experiment arm: read
 | `No Board Preview Climb Tapped` | `board_type`, `row_index` (0-based place among the climbs shown: `0` is the lit board at the top, rows run `1` to `29` under it; a name search has no board, so its rows start at `0`) | `NoBoardState.tsx` | Per tap on the board or a row |
 | `Board Picker Opened` (changed) | adds `trigger` (`cta` = Find my board, `preview_hero` = the lit board at the top of the preview, `preview_row` = a row under it; null outside `source = no_board`) | `use-board-picker-analytics.ts` | Unchanged |
 
-- **Exposure is what they got, not what was planned.** The event waits for the board list, the
-  flags and the profile (or an offline phone), and a preview waits for its first page of climbs. A
-  first search that fails or comes back empty reports `variant = placard` with `search_error` /
-  `no_climbs`. Someone who leaves Climbs before that settles is not counted.
-- **Only while Climbs is on screen.** The no-board state also mounts underneath the launch gate's
-  first-board picker. Nothing is searched or reported there until the picker closes, so a newcomer
-  who binds straight from that picker has no exposure and is not a preview conversion.
-- **Up to two events per mount.** A placard shown for a passing reason (`offline`, `boards_unknown`,
-  `no_config`, `search_error`) is decided again, and the preview that replaces it reports its own
-  exposure. Count preview exposures by `variant = preview`, not by a person's first event.
-  `has_boards` and `kill_switch` are held for the mount.
-- **A later board type that fails stays a preview.** Once climbs have shown, a chip whose search
-  fails or is empty shows that in the list, with **Try again**. No second event.
-- **Bind rate**: of people with `Climbs No Board State Viewed` and `owned_board_count = 0`, the share
+- Count exposures only while Climbs is focused. The launch picker can cover the screen before
+  the climber sees it. A preview counts once the first page has climbs.
+- Each variant reports at most once per mount. A failed first search can show the placard
+  before a reconnect restores the preview. The live kill switch or a newly added board
+  can also replace a preview with the placard.
+- Once climbs have loaded, a failed chip selection shows **Try again** within the preview.
+- To measure binds, filter for `owned_board_count = 0` and group by `variant`. Count people
   with `Board Picker Selection Completed`, `Onboarding Board Activated`, `Board Created` or
-  `Board Create Reused Existing` within 7 days. The event did not exist before the preview shipped,
-  so there is no measured "before": the baseline is the proxies on #5654, or a window with the kill
-  switch on.
-- **Climb taps that end nowhere**: `Board Picker Opened` with `trigger = preview_row` or
-  `preview_hero` and no pick after it. A high share means the tap reads as bait and the preview needs a real climb view.
-- MoonBoard gets no chip while the popular list carries only Kilter and Tension setups.
+  `Board Create Reused Existing` within seven days. Use a window with the kill switch on
+  for a measured baseline.
+- Check how often a picker opening with `trigger = preview_row` or `preview_hero` ends without
+  a pick. Climbers may have expected to see the climb.
 
 ## Board account linking
 

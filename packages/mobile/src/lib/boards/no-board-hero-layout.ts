@@ -44,7 +44,9 @@ export function computeNoBoardHeroBox(params: {
   const height = Math.min(Math.max(available, HERO_MIN_HEIGHT), HERO_MAX_HEIGHT);
   const maxWidth = Math.max(windowWidth - NO_BOARD_HERO_GUTTER * 2, 0);
   const width = height * aspect;
-  if (width <= maxWidth) return { width: Math.round(width), height: Math.round(height) };
+  if (width <= maxWidth) {
+    return { width: Math.round(width), height: Math.round(height) };
+  }
   // A wide board on a narrow phone: the width decides, and the height follows.
   return { width: Math.round(maxWidth), height: Math.round(maxWidth / aspect) };
 }
@@ -55,9 +57,13 @@ export function computeNoBoardHeroBox(params: {
  * it against the OS appearance instead of the app's (see `ProgressiveBlur`).
  */
 export function sceneBackgroundHex(variant: UiVariant, colorScheme: 'light' | 'dark', platform: string): string {
-  if (variant === 'material') return materialSurfaces[colorScheme].background;
+  if (variant === 'material') {
+    return materialSurfaces[colorScheme].background;
+  }
   // iOS systemBackground.
-  if (platform === 'ios') return colorScheme === 'dark' ? '#000000' : '#FFFFFF';
+  if (platform === 'ios') {
+    return colorScheme === 'dark' ? '#000000' : '#FFFFFF';
+  }
   return androidFallbackColors[colorScheme].background;
 }
 
