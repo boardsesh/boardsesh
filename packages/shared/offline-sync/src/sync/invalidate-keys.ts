@@ -117,13 +117,15 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['following'],
     ['followedAuthors'],
     ['crewFeed'],
+    ['climbLogs'],
     ['setterStats'],
     ['searchClimbs'],
     ['infiniteSearchClimbs'],
     ['searchClimbsCount'],
   ],
 
-  // Following-only catalogue reads, Crew and the complete author snapshot.
+  // Following-only catalogue reads, Crew, everyone's logs on a climb (a private
+  // climber's are there only for their followers) and the complete author snapshot.
   // Setter identities can be accountless OR linked: followSetter/unfollowSetter
   // also insert/delete user_follows for a linked Boardsesh account. Keep profile
   // and user-follow queries fresh after that server-side side effect lands.
@@ -134,6 +136,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['searchUsers'],
     ['followedAuthors'],
     ['crewFeed'],
+    ['climbLogs'],
     ['setterStats'],
     ['searchClimbs'],
     ['infiniteSearchClimbs'],
