@@ -29,7 +29,9 @@ a video, a file name or a moment. Keep it that way: it is what lets this ship be
   (`OFFERED_FOR_DAYS`), and for as long as a pair for that climb has its videos on the phone. It
   stays in view while the card is folded (`CollapsibleSection`'s `footer`). Climbers turn it off in
   Settings › Videos (`logbookCompareOfferShown`). Pairs with a reel don't count here: they would take
-  the place of picking two tries.
+  the place of picking two tries. Climbers who can post a video get **Add video** in the same row for
+  the same 7 days ([Private beta videos](../operations/hosted-beta.md)). The setting covers both. After
+  a send, Add video is the main button of the two. After a try, Compare tries is.
 - **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
   with that reel when its videos are still on the phone, and the sheet below when not.
 - **Settings › Videos** lists every saved pair.
