@@ -38,7 +38,8 @@ enum VideoCutError: Error {
     }
 
     /// AVFoundation nests the useful error, so walk the chain before calling it a plain failure.
-    static func from(_ failure: Error?) -> VideoCutError {
+    /// `plain` names that one: a picture that cannot be written must not blame the clip.
+    static func from(_ failure: Error?, else plain: (String) -> VideoCutError = VideoCutError.cut) -> VideoCutError {
         if let known = failure as? VideoCutError { return known }
         var next = failure as NSError?
         while let error = next {
@@ -51,8 +52,8 @@ enum VideoCutError: Error {
                 next = error.userInfo[NSUnderlyingErrorKey] as? NSError
             }
         }
-        guard let error = failure as NSError? else { return .cut("The video could not be exported") }
-        return .cut("\(error.localizedDescription) (\(error.domain) \(error.code))")
+        guard let error = failure as NSError? else { return plain("The video could not be exported") }
+        return plain("\(error.localizedDescription) (\(error.domain) \(error.code))")
     }
 }
 

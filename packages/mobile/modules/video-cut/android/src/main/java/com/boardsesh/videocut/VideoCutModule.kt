@@ -121,7 +121,7 @@ class VideoCutModule : Module() {
             return mapOf("uri" to Uri.fromFile(output).toString(), "width" to picture.width, "height" to picture.height)
         } catch (failure: Throwable) {
             output.delete()
-            throw cutError(failure)
+            throw cutError(failure, plain = "ERR_SNAPSHOT")
         }
     }
 }

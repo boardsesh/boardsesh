@@ -73,7 +73,7 @@ public class VideoCutModule: Module {
                 let file = try ViewSnapshot.write(image, to: try Self.cacheFolder("view-snapshot"))
                 return ["uri": file.absoluteString, "width": image.width, "height": image.height]
             } catch {
-                throw Self.exception(VideoCutError.from(error))
+                throw Self.exception(VideoCutError.from(error, else: VideoCutError.snapshot))
             }
         }
 
@@ -121,10 +121,8 @@ public class VideoCutModule: Module {
     }
 
     private static func cacheFolder(_ name: String) throws -> URL {
-        guard let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
-            throw VideoCutError.cut("The cache folder is missing")
-        }
-        return cache.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent(name, isDirectory: true)
     }
 
     private static func exception(_ error: VideoCutError) -> Exception {

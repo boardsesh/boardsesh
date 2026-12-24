@@ -44,8 +44,8 @@ private struct Picture {
         return (0..<3).map { alpha == 0 ? 0 : (Int(bytes[offset + $0]) * 255 + alpha / 2) / alpha } + [alpha]
     }
 
-    func check(_ x: Int, _ y: Int, is want: [Int], line: UInt = #line) {
-        let isNear = zip(self[x, y], want).allSatisfy { abs($0 - $1) <= 2 }
+    func check(_ x: Int, _ y: Int, is want: [Int], within limit: Int = 2, line: UInt = #line) {
+        let isNear = zip(self[x, y], want).allSatisfy { abs($0 - $1) <= limit }
         expect(isNear, "\(x), \(y) is \(self[x, y]), not \(want)", line: line)
     }
 }
@@ -138,6 +138,100 @@ private func testPicture(in folder: URL) throws {
     try scene.picture(width: 400, in: folder).check(80, 80, is: [151, 132, 255, 128])
 }
 
+/// A view as React Native builds it in RCTViewComponentView.mm: its background, border and shadows are
+/// layers that come after its children, and zPosition puts them at the back.
+@MainActor
+private func reactView(_ frame: CGRect, border: CGFloat, shadow: (CGRect) -> CALayer) -> UIView {
+    let view = UIView(frame: frame)
+    let child = UIView(frame: view.bounds.insetBy(dx: 10, dy: 10))
+    child.backgroundColor = Scene.grey
+    view.addSubview(child)
+    let (background, edge) = (CALayer(), CALayer())
+    background.backgroundColor = Scene.violet.cgColor
+    edge.borderWidth = border
+    edge.borderColor = UIColor.white.cgColor
+    for (layer, depth) in [(background, -1024), (edge, -1023), (shadow(view.bounds), -1023)] as [(CALayer, CGFloat)] {
+        layer.frame = view.bounds
+        layer.zPosition = depth
+        view.layer.addSublayer(layer)
+    }
+    return view
+}
+
+/// A black `boxShadow` as in RCTBoxShadow.mm: no content, only an outline, and a mask for where it may show.
+private func boxShadow(_ box: CGRect, by offset: CGFloat, blur: CGFloat = 0, inset: Bool = false) -> CALayer {
+    let (shadow, mask, outline, visible) = (CALayer(), CAShapeLayer(), CGMutablePath(), CGMutablePath())
+    let shape = box.offsetBy(dx: offset, dy: 0)
+    if inset {
+        outline.addRect(box.insetBy(dx: -blur, dy: -blur))
+        outline.addPath(UIBezierPath(rect: shape).reversing().cgPath)
+    } else {
+        outline.addRect(shape)
+        visible.addRect(shape.insetBy(dx: -2 * (blur + 1), dy: -2 * (blur + 1)))
+        mask.fillRule = .evenOdd
+    }
+    visible.addRect(box)
+    mask.path = visible
+    shadow.mask = mask
+    shadow.shadowPath = outline
+    shadow.shadowColor = UIColor.black.cgColor
+    shadow.shadowOpacity = 1
+    shadow.shadowOffset = .zero
+    shadow.shadowRadius = blur / 2
+    return shadow
+}
+
+@MainActor
+private func testReactNativeViews(in folder: URL) throws {
+    let root = UIView(frame: CGRect(x: -5000, y: 0, width: 100, height: 270))
+    let hard = reactView(CGRect(x: 10, y: 10, width: 60, height: 40), border: 2) { boxShadow($0, by: 8) }
+    let soft = reactView(CGRect(x: 10, y: 60, width: 60, height: 40), border: 0) { boxShadow($0, by: 10, blur: 12) }
+    let inner = reactView(CGRect(x: 10, y: 110, width: 60, height: 30), border: 0) { boxShadow($0, by: 6, inset: true) }
+    // Drawn twice as large as it is laid out, and turned: its right side is at the bottom.
+    let turned = reactView(CGRect(x: 35, y: 160, width: 30, height: 40), border: 0) { boxShadow($0, by: 4.5) }
+    turned.transform = CGAffineTransform(rotationAngle: .pi / 2).scaledBy(x: 2, y: 2)
+    // Only its last 10.3 points are in the picture.
+    let cropped = reactView(CGRect(x: -1000, y: 230, width: 1010.3, height: 30), border: 0) { boxShadow($0, by: 8) }
+    let views = [hard, soft, inner, turned, cropped]
+    views.forEach(root.addSubview)
+    let layers = views.map { $0.layer.sublayers! }
+
+    let (grey, violet, white, clear) = ([128, 128, 128, 255], [151, 132, 255, 255], [255, 255, 255, 255], [0, 0, 0, 0])
+    func black(_ alpha: Int) -> [Int] { [0, 0, 0, alpha] }
+    for scale in [1, 4, 15] {
+        let picture = try Picture(try ViewSnapshot.write(try ViewSnapshot.draw(root, width: 100 * scale), to: folder))
+        for (x, y, want) in [
+            (40, 30, grey), (15, 30, violet), (11, 30, white), (74, 30, black(255)), (80, 30, clear), (74, 8, clear),
+            // Half of a soft shadow is left at its outline, and 16 % one blur radius of 6 further out.
+            (40, 80, grey), (15, 80, violet), (80, 80, black(128)), (86, 80, black(40)), (74, 80, black(214)),
+            (40, 125, grey), (13, 125, black(255)), (18, 125, violet), (68, 125, violet), (74, 125, clear),
+            (50, 180, grey), (50, 160, violet), (50, 212, black(255)), (50, 218, black(255)), (50, 220, clear), (94, 180, clear),
+            (5, 245, violet), (12, 245, black(255)), (16, 245, black(255)), (20, 245, clear),
+        ] {
+            // The middle of the pixel is up to half a point further out, where a soft shadow is weaker.
+            picture.check(x * scale, y * scale, is: want, within: [0, 255].contains(want[3]) ? 2 : 12)
+        }
+    }
+    expect(views.map { $0.layer.sublayers! } == layers, "the views keep the layers of the snapshot")
+    for shadow in layers.compactMap(\.last) {
+        expect(shadow.shadowOpacity == 1 && shadow.sublayers == nil, "a shadow keeps what the snapshot did to it")
+    }
+}
+
+/// The caller must not hear that the video is at fault.
+@MainActor
+private func testWriteError(in folder: URL) throws {
+    let picture = try ViewSnapshot.draw(Scene().root, width: 100)
+    let file = folder.appendingPathComponent("a file, not a folder")
+    try Data([1]).write(to: file)
+    do {
+        _ = try ViewSnapshot.write(picture, to: file)
+        expect(false, "a picture was written into a file")
+    } catch {
+        expect((error as? VideoCutError)?.code == "ERR_SNAPSHOT", "a failed write gave \(error)")
+    }
+}
+
 @MainActor
 private func testRefusals() {
     func code(_ view: UIView, width: Int = 100) -> String {
@@ -179,6 +273,8 @@ private struct ViewSnapshotTests {
     static func main() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("view-snapshot-\(UUID().uuidString)")
         try testPicture(in: folder)
+        try testReactNativeViews(in: folder)
+        try testWriteError(in: folder)
         testRefusals()
         try FileManager.default.removeItem(at: folder)
         print("ViewSnapshotTests passed")

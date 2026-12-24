@@ -28,11 +28,7 @@ enum ViewSnapshot {
         }
         let restore = redraw(view.layer, at: scale)
         defer { restore() }
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        format.opaque = false
-        format.preferredRange = .standard
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: CGFloat(width), height: height), format: format).image {
+        let picture = seeThroughCanvas(CGSize(width: CGFloat(width), height: height)).image {
             $0.cgContext.interpolationQuality = .high
             $0.cgContext.scaleBy(x: scale, y: height / size.height)
             $0.cgContext.translateBy(x: -view.bounds.minX, y: -view.bounds.minY)
@@ -42,14 +38,40 @@ enum ViewSnapshot {
         return image
     }
 
-    /// Makes text and shadows ready for `scale` pixels to the point. Text is otherwise drawn from the
-    /// screen's pixels and blurs, and a layer's shadow is always sized in pixels. The screen never shows
-    /// this: the returned closure puts everything back before the next frame.
+    /// One point is one pixel, whatever the screen.
+    private static func seeThroughCanvas(_ size: CGSize) -> UIGraphicsImageRenderer {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: size, format: format)
+    }
+
+    /// Makes the layers draw in `render(in:)` as they do on screen, with `scale` pixels to the point.
+    /// It draws text from the screen's pixels, sizes a layer's shadow in pixels, goes by the order of
+    /// `sublayers` alone, and leaves out a shadow with nothing to cast it. The screen never shows this:
+    /// the returned closure puts everything back before the next frame.
     @MainActor
-    private static func redraw(_ layer: CALayer, at scale: CGFloat) -> () -> Void {
+    private static func redraw(_ root: CALayer, at scale: CGFloat) -> () -> Void {
         var restore: [() -> Void] = []
         func visit(_ layer: CALayer) {
-            if layer.shadowOpacity > 0 {
+            // React Native adds the background and the border of a view after its children, and puts
+            // them at the back with zPosition.
+            let sublayers = layer.sublayers ?? []
+            let ordered = sublayers.sorted { $0.zPosition < $1.zPosition }
+            if ordered != sublayers {
+                layer.sublayers = ordered
+                restore.append { layer.sublayers = sublayers }
+            }
+            if layer.shadowOpacity > 0, holdsOnlyShadow(layer) {
+                let (opacity, picture) = (layer.shadowOpacity, pictureOfShadow(layer, in: root, at: scale))
+                layer.shadowOpacity = 0
+                picture.map(layer.addSublayer)
+                restore.append {
+                    layer.shadowOpacity = opacity
+                    picture?.removeFromSuperlayer()
+                }
+            } else if layer.shadowOpacity > 0 {
                 let (radius, offset) = (layer.shadowRadius, layer.shadowOffset)
                 layer.shadowRadius = radius * scale
                 layer.shadowOffset = CGSize(width: offset.width * scale, height: offset.height * scale)
@@ -75,16 +97,54 @@ enum ViewSnapshot {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        visit(layer)
+        visit(root)
         return {
             restore.forEach { $0() }
             CATransaction.commit()
         }
     }
 
+    /// React Native's `boxShadow`: a layer with the outline of a shadow and nothing in it.
+    private static func holdsOnlyShadow(_ layer: CALayer) -> Bool {
+        type(of: layer) == CALayer.self && layer.delegate == nil && layer.shadowPath != nil
+            && layer.contents == nil && layer.backgroundColor == nil && (layer.sublayers ?? []).isEmpty
+    }
+
+    /// The part of the shadow that `root` shows, for a picture with `scale` pixels to the point.
+    private static func pictureOfShadow(_ layer: CALayer, in root: CALayer, at scale: CGFloat) -> CALayer? {
+        guard let path = layer.shadowPath, let colour = layer.shadowColor else { return nil }
+        // A view in between can be drawn larger or smaller than it is laid out.
+        let (here, there) = (root.convert(CGPoint.zero, from: layer), root.convert(CGPoint(x: 1, y: 0), from: layer))
+        // A soft shadow loses nothing with fewer pixels, and a wide blur takes seconds with all of them.
+        let density = min(scale * hypot(there.x - here.x, there.y - here.y), 32 / layer.shadowRadius)
+        let offset = layer.shadowOffset
+        let shape = path.boundingBoxOfPath.offsetBy(dx: offset.width, dy: offset.height)
+        let reach = 3 * layer.shadowRadius + 1
+        let area = shape.insetBy(dx: -reach, dy: -reach).intersection(layer.convert(root.bounds, from: root))
+        let size = CGSize(width: (area.width * density).rounded(.up), height: (area.height * density).rounded(.up))
+        guard size.width >= 1, size.height >= 1 else { return nil }
+        let picture = seeThroughCanvas(size).image {
+            let canvas = $0.cgContext
+            let (across, down) = (size.width / area.width, size.height / area.height)
+            // The shape itself stays left of the picture, so that only its shadow is in it.
+            let aside = shape.maxX - area.minX + 1
+            // In pixels, as no scale of the canvas applies to a shadow.
+            canvas.setShadow(
+                offset: CGSize(width: aside * across, height: 0), blur: 2 * layer.shadowRadius * density,
+                color: colour.copy(alpha: colour.alpha * CGFloat(layer.shadowOpacity)))
+            canvas.scaleBy(x: across, y: down)
+            canvas.translateBy(x: offset.width - area.minX - aside, y: offset.height - area.minY)
+            canvas.addPath(path)
+            canvas.fillPath()
+        }
+        let shadow = CALayer()
+        shadow.frame = area
+        shadow.contents = picture.cgImage
+        return shadow
+    }
+
     /// Slow for a large picture, so not for the main thread.
     static func write(_ image: CGImage, to folder: URL) throws -> URL {
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let png = NSMutableData()
         guard let writer = CGImageDestinationCreateWithData(png, "public.png" as CFString, 1, nil) else {
             throw VideoCutError.snapshot("The picture could not be written")
@@ -93,9 +153,10 @@ enum ViewSnapshot {
         guard CGImageDestinationFinalize(writer) else { throw VideoCutError.snapshot("The picture could not be written") }
         let output = folder.appendingPathComponent("\(UUID().uuidString).png")
         do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             try png.write(to: output, options: .atomic)
         } catch {
-            throw VideoCutError.from(error)
+            throw VideoCutError.from(error, else: VideoCutError.snapshot)
         }
         return output
     }

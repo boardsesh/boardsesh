@@ -123,5 +123,8 @@ class VideoCutPlanTest {
         assertEquals("ERR_NO_SPACE", cutError(RuntimeException("Muxer error", IllegalStateException(full))).code)
         assertEquals("ERR_CUT", cutError(RuntimeException("Codec error")).code)
         assertEquals("ERR_RANGE", cutError(rangeError("no")).code)
+        // A sticker that takes too much memory is not the video's fault.
+        assertEquals("ERR_SNAPSHOT", cutError(OutOfMemoryError(), plain = "ERR_SNAPSHOT").code)
+        assertEquals("ERR_NO_SPACE", cutError(IOException(full), plain = "ERR_SNAPSHOT").code)
     }
 }

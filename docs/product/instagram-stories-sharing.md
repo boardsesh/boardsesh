@@ -166,7 +166,7 @@ The same module can put the clip in a frame of another shape and burn pictures i
 - **Frame.** `cutVideo` takes a size of at most 1080 × 1920 either way up. `fill` crops the clip around a focus point, `fit` shows all of it on black.
 - **Layers.** Up to 20 see-through PNGs, each with a place, width, turn, and start and end time. They are drawn in order, the last one on top. Times count from the start of the cut. A layer whose time lies outside the cut is not drawn, and one that hangs over the edge of the frame is cropped.
 - **Errors.** `ERR_FRAME` is a bad size or focus. `ERR_LAYER` is a picture that is missing, damaged or outside the app's folders, or numbers that make no sense. The cut then fails. It never leaves a sticker out in silence.
-- **Pictures of views.** `snapshotView(ref, { width })` writes one mounted view to a PNG in the cache folder `view-snapshot`, at any width up to 4096 pixels. The view may sit outside the screen. Give it `collapsable={false}`, wait for its images' `onDisplay`, and use `boxShadow` for shadows: Android's `elevation` is left out. A view that holds a video, a GPU view or a blur is refused with `ERR_SNAPSHOT`. The caller deletes the file.
+- **Pictures of views.** `snapshotView(ref, { width })` writes one mounted view to a PNG in the cache folder `view-snapshot`, at any width up to 4096 pixels. The view may sit outside the screen. Give it `collapsable={false}`, wait for its images' `onDisplay`, and use `boxShadow` for shadows: Android's `elevation` is left out. A view that holds a video, a GPU view or a blur is refused with `ERR_SNAPSHOT`. That is also the code when the picture cannot be drawn or written. The caller deletes the file.
 - **Older builds.** `isVideoEditAvailable()` is false in a binary that can only cut. Such a binary answers a frame or layers with `ERR_UNAVAILABLE`.
 
 Without a frame and layers, a cut takes the path described above.
@@ -176,9 +176,10 @@ Why it is built this way:
 - **Colours.** The pictures' sRGB values go into the video unchanged, so grey 128 is stored as 127 or 128. Players differ in how they show a video's midtones, so a sticker always matches the footage around it, not the screen's own colours.
 - **iOS** draws the layers in its own `AVVideoCompositing` class. Apple's `AVVideoCompositionCoreAnimationTool` changed the colours of the video itself, stored grey 128 as 135, and took about twice as long.
 - **Android** paints all layers into one picture as large as the frame and paints it again only when a layer comes or goes. media3 takes at most 15 pictures in one effect. It also multiplies colours by their alpha itself, while Android's bitmaps already are multiplied, so the picture is converted first. Otherwise half see-through edges come out too dark.
+- **Pictures of views on iOS.** `CALayer.render(in:)` ignores `zPosition`, which React Native uses to put a view's background and border behind its children. It also leaves out a layer that is only a shadow, which is how React Native draws `boxShadow`. So the module orders the layers and draws those shadows itself, and puts everything back before the screen is drawn again.
 - **Stills.** A screen recording can hold one frame for seconds. When a layer comes or goes in that time, the cut gets an extra frame to show it on.
 
-The Swift tests run on a Mac without a simulator, and the Android tests run with Robolectric. Neither covers OpenGL, a phone's own encoder or a real React Native view, so check those on phones before a release.
+The Swift tests run on a Mac without a simulator, and the Android tests run with Robolectric. Neither covers OpenGL, a phone's own encoder or a real React Native view, so check those on phones before a release. Include a sticker with text, a border and a `boxShadow`.
 
 ## Release checks
 

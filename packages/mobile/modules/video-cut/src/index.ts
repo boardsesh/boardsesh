@@ -11,7 +11,8 @@ import { findNodeHandle, type ViewInstance } from 'react-native';
  * - `ERR_FRAME`: the frame has an odd edge, is larger than 1080 x 1920 either way up, or its focus is not 0 to 1.
  * - `ERR_LAYER`: a picture is missing, broken or outside the app's own folders, a layer's numbers make no
  *   sense, or there are more than 20. The cut fails rather than leave one out.
- * - `ERR_SNAPSHOT`: the view has no size yet, is gone, or holds something that cannot be drawn.
+ * - `ERR_SNAPSHOT`: the view has no size yet, is gone, or holds something that cannot be drawn, or its
+ *   picture could not be made or written.
  * - `ERR_UNAVAILABLE`: this build cannot do it. Check `isVideoCutAvailable()`, and `isVideoEditAvailable()`
  *   for a frame, layers or a snapshot, first.
  */
