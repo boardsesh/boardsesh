@@ -50,7 +50,7 @@ export function useSyncedPlayers(
     },
     [ghost],
   );
-  const { measured, ...playback } = useDeck(players, moveGhost);
+  const { measured, ...playback } = useDeck(players, opening, moveGhost);
   const { deck, ready } = playback;
 
   const { a: secondsA, b: secondsB } = { ...stated, ...measured };

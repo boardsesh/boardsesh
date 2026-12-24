@@ -65,7 +65,7 @@ export function CompareTogether({
   // A layout effect, because the deck forgets where it was in an ordinary one.
   useLayoutEffect(
     () => () => {
-      place.current = { at: deck.playhead, rate: deck.rate };
+      place.current = deck.place;
     },
     [deck, place],
   );

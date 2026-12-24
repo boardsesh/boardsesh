@@ -40,8 +40,8 @@ export const OPENING_VIEW: DeckView = { phase: 'paused', waiting: null, rate: 1,
 /** Half a frame. Frames never land exactly on a time. */
 const ON_THE_DOT = 0.02;
 
-/** Where a new deck starts. */
-export type Opening = { at: number; rate: number };
+/** Where a deck is, and where a new one starts. */
+export type Opening = { at: number; rate: number; loop?: PlaybackState['loop'] };
 export const FROM_THE_START: Opening = { at: 0, rate: 1 };
 /** Closer to the end than this, play starts over from the beginning. */
 const NOTHING_LEFT = 0.1;
@@ -59,14 +59,18 @@ export class CompareDeck {
   private state: PlaybackState | null = null;
   private view: DeckView | null = null;
   private patience: ReturnType<typeof setTimeout> | null = null;
-  /** Where it stood when it was last put on stand-by, and what it was looping on which line-up. */
-  private rested: Opening & { timeline?: Timeline; loop?: PlaybackState['loop'] } = FROM_THE_START;
+  /** Where it goes on from: its opening, or where it last stood by. A loop belongs to the line-up it was made on. */
+  private rested: Opening & { timeline?: Timeline };
 
   constructor(
     /** With only one player, the engine sees the other climber as already done. */
     private readonly players: Partial<Record<Side, DeckPlayer>>,
     private readonly listener: DeckListener,
-  ) {}
+    /** Nothing plays before the first `load`, but this is already where it is. */
+    opening: Opening = FROM_THE_START,
+  ) {
+    this.rested = opening;
+  }
 
   /**
    * Starts on a new line-up, paused, once the videos are loaded. A deck that was
@@ -80,8 +84,8 @@ export class CompareDeck {
     this.timeline = timeline;
     this.view = null;
     this.carryOut(openAt(timeline, state ? kept : first.at, state?.rate ?? first.rate));
-    const { loop = null } = this.rested;
-    if (!state && loop && this.rested.timeline === timeline) {
+    const { loop = null, timeline: madeOn = timeline } = this.rested;
+    if (!state && loop && madeOn === timeline) {
       this.send({ type: 'loop', loop });
     }
   }
@@ -98,6 +102,11 @@ export class CompareDeck {
 
   get rate(): number {
     return this.state?.rate ?? this.rested.rate;
+  }
+
+  /** All a new deck needs to go on from here. */
+  get place(): Opening {
+    return { at: this.playhead, rate: this.rate, loop: this.state ? this.state.loop : this.rested.loop };
   }
 
   /** Whether this player was told to play and has not been stopped since. */
@@ -131,12 +140,7 @@ export class CompareDeck {
   /** Hands both players over, paused, and ignores what they report until the next `load`. */
   standBy() {
     this.pause();
-    this.rested = {
-      at: this.playhead,
-      rate: this.rate,
-      loop: this.state?.loop,
-      timeline: this.timeline ?? undefined,
-    };
+    this.rested = { ...this.place, timeline: this.timeline ?? undefined };
     this.dispose();
   }
 

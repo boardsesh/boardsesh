@@ -7,8 +7,8 @@ import { isCompareRoute, isPlayerRoute } from '../lib/route-segments';
  * action row (#9009). The bottom-chrome metrics count `/play` as a tab screen so
  * the tabs behind it don't re-lay out, which puts a root overlay above a queue
  * bar and tab bar that aren't on screen: exactly where the player's buttons are.
- * So the connectivity banner, the queue bar tip and the root rest pill leave
- * while this is true. The player says the outage in its top bar and has its own
+ * So the connectivity banner, the queue bar tip, the download pill and the root
+ * rest pill leave while this is true. The player says the outage in its top bar and has its own
  * rest pill.
  *
  * Compare (`/compare`) is the same kind of cover, with its scrubber and play

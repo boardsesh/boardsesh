@@ -12,6 +12,8 @@ const { phone } = vi.hoisted(() => ({
     limits: [] as number[],
     /** What the climber answers to each dialog. Nothing left means yes. */
     answers: [] as boolean[],
+    /** Somebody else signs in while a dialog is up. */
+    signsOver: false,
     asked: [] as ConfirmOptions[],
     account: 1,
     known: [] as Comparison[],
@@ -65,6 +67,7 @@ vi.mock('../../../lib/video-compare/comparison-store', () => ({
 vi.mock('../../../providers/dialog-provider', () => ({
   useConfirm: () => async (options: ConfirmOptions) => {
     phone.asked.push(options);
+    phone.account += phone.signsOver ? 1 : 0;
     return phone.answers.shift() ?? true;
   },
 }));
@@ -87,6 +90,7 @@ beforeEach(() => {
     picks: [],
     limits: [],
     answers: [],
+    signsOver: false,
     asked: [],
     account: 1,
     known: [],
@@ -214,6 +218,26 @@ describe('useCompareTries', () => {
     expect(phone.saved).toEqual([]);
     expect(phone.discarded).toEqual(['1.mov', '2.mov']);
     expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('does not try again for a climber who has signed out by then', async () => {
+    phone.picks = [new Error('no signal'), [asset('1.mov'), asset('2.mov')]];
+    phone.signsOver = true;
+    const { pick, onReady } = start();
+    await pick();
+    expect(phone.limits).toEqual([2]);
+    expect(phone.saved).toEqual([]);
+    expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('does not open a pair for whoever signed in while it was offered', async () => {
+    phone.picks = [[asset('1.mov'), asset('2.mov')]];
+    phone.signsOver = true;
+    const { result, unmount } = start();
+    const picked = result.current.pick();
+    unmount();
+    await picked;
+    expect(phone.opened).toEqual([]);
   });
 
   it.each([

@@ -86,7 +86,7 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
   );
 
   const open = useCallback(
-    async ({ id, mode, moves }: Comparison, restored: boolean) => {
+    async ({ id, mode, moves }: Comparison, restored: boolean, account: number) => {
       // Someone in the crew can put up another climb while the videos are on their way.
       const stayed = here.current;
       const wanted =
@@ -97,7 +97,7 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
           confirmLabel: t('offer.compare'),
           cancelLabel: t('offer.notNow'),
         }));
-      if (!wanted) {
+      if (!wanted || !isAuthCredentialGenerationCurrent(account)) {
         return;
       }
       const opened = compareOpened({ surface, source: restored ? 'restored' : 'new', mode, moves: moves.length });
@@ -109,8 +109,7 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
 
   /** Once through the picker. Resolves what went wrong, or null. */
   const pickOnce = useCallback(
-    async (forOwner: string): Promise<ComparePickFailure | null> => {
-      const account = captureAuthCredentialGeneration();
+    async (forOwner: string, account: number): Promise<ComparePickFailure | null> => {
       const left: string[] = [];
       try {
         const assets = await pickTwo(left);
@@ -123,7 +122,7 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
         }
         const { comparison, restored } = await keep([first, second], forOwner);
         left.length = 0;
-        await open(comparison, restored);
+        await open(comparison, restored, account);
         return null;
       } catch (error) {
         reportError(error);
@@ -140,10 +139,13 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
       return;
     }
     busy.current = true;
+    // Once, so trying again never saves for somebody who has signed out since.
+    const account = captureAuthCredentialGeneration();
+    const same = () => isAuthCredentialGenerationCurrent(account);
     let again = true;
     while (again) {
       setPicking(true);
-      const failure = await pickOnce(owner);
+      const failure = await pickOnce(owner, account);
       setPicking(false);
       if (failure) {
         const failed = comparePickFailed(failure);
@@ -152,12 +154,14 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
       // A dialog, because the player and Compare cover the app's own messages on iOS.
       again =
         failure !== null &&
+        same() &&
         (await confirm({
           ...(failure === 'unreadable'
             ? { title: t('offer.unreadable'), confirmLabel: t('compare.pickOthers') }
             : { title: t('offer.failed'), message: t('offer.failedBody'), confirmLabel: common('actions.retry') }),
           cancelLabel: common('actions.cancel'),
-        }));
+        })) &&
+        same();
     }
     busy.current = false;
   }, [owner, pickOnce, confirm, t, common]);

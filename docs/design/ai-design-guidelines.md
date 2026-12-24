@@ -413,7 +413,7 @@ Allowed over the board, and nothing else:
 4. The reset-zoom button.
 
 Overlays mounted at the app root paint over the player on Android and the web, so they follow the same rule and stay off its
-buttons too (#9009). The connectivity banner, the queue bar tip and the root rest pill leave while the player or Compare
+buttons too (#9009). The connectivity banner, the queue bar tip, the download pill and the root rest pill leave while the player or Compare
 is up (`useRootOverlaysCoverPlayer`). Toasts and snackbars sit under the action row, over the first section's header, or over the
 climb's name when every section is hidden, where a two-line snackbar reaches into the top bar (`useFloatingMessageBottom`). Use that hook for a new one, not
 `floatingControlBottom`.

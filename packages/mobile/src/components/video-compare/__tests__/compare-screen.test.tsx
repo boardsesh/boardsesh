@@ -366,6 +366,10 @@ describe('CompareScreen', () => {
     act(() => phone.closePicker());
     await waitFor(() => expect(newest('mine.mov').heard).toBe(true));
     expect(newest('mine.mov')).not.toBe(before);
+    // Straight back to the picker, before the new players have loaded anything.
+    fireEvent.click(screen.getByRole('button', { name: 'compare.pickOthers' }));
+    act(() => phone.closePicker());
+    await waitFor(() => expect(newest('mine.mov').heard).toBe(true));
     loaded();
     expect(screen.getByRole('heading', { name: 'Proud Mary' })).toBeTruthy();
     expect(newest('mine.mov').currentTime).toBeCloseTo(4);
@@ -375,10 +379,18 @@ describe('CompareScreen', () => {
     await open(comparison());
     becomes('mine.mov', 'readyToPlay');
     becomes('theirs.mp4', 'error');
+    fireEvent.click(screen.getByRole('button', { name: '@samclimbs' }));
+    becomes('theirs.mp4', 'readyToPlay');
+    // The hold comes two seconds later in this one, so that is where it starts.
+    reports('theirs.mp4', 2, 9);
     fireEvent.click(screen.getByRole('button', { name: 'compare.pickOthers' }));
     act(() => phone.closePicker());
     expect(screen.queryByTestId('both')).toBeNull();
-    expect(screen.getByText('showing compare.you')).toBeTruthy();
+    // Whose video it was and where, too.
+    expect(screen.getByText('showing @samclimbs')).toBeTruthy();
+    await waitFor(() => expect(newest('theirs.mp4').heard).toBe(true));
+    becomes('theirs.mp4', 'readyToPlay');
+    expect(newest('theirs.mp4').currentTime).toBeCloseTo(9);
     expect(phone.tracked).toEqual([['Compare Fell Back']]);
   });
 

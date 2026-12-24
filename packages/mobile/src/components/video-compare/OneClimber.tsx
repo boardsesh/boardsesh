@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useMemo, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, type Ref, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { PostHogMaskView } from 'posthog-react-native';
@@ -18,6 +18,8 @@ import { useStageSize } from './use-stage-size';
 const ignore = () => {};
 
 export type OneClimberHandle = { leave: () => Opening };
+/** Whose video a climber was on, and where. */
+export type PlaceAlone = { side: Side; opening: Opening };
 
 type OneClimberProps = {
   ref: Ref<OneClimberHandle>;
@@ -26,12 +28,14 @@ type OneClimberProps = {
   source: string;
   name: string;
   opening: Opening;
+  /** Where the climber was, once this is gone. */
+  place: RefObject<PlaceAlone>;
   /** The system took the video away. Mount this again to go on from there. */
   onLost: (at: Opening) => void;
 };
 
 /** One climber's video with its own controls. Mounted anew for the other climber. */
-export function OneClimber({ ref, comparison, side, source, name, opening, onLost }: OneClimberProps) {
+export function OneClimber({ ref, comparison, side, source, name, opening, place, onLost }: OneClimberProps) {
   const { t } = useTranslation('video');
   const { moves, videos } = comparison;
   const { player, leave, ...playback } = useOnePlayer(
@@ -41,8 +45,15 @@ export function OneClimber({ ref, comparison, side, source, name, opening, onLos
     moves,
     opening,
   );
-  const { ready, failed, lost } = playback;
+  const { deck, ready, failed, lost } = playback;
   useImperativeHandle(ref, () => ({ leave }), [leave]);
+  // A layout effect, because the deck forgets where it was in an ordinary one.
+  useLayoutEffect(
+    () => () => {
+      place.current = { side, opening: deck.place };
+    },
+    [deck, side, place],
+  );
   useEffect(() => {
     if (lost) {
       onLost(lost);

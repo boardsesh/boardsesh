@@ -12,6 +12,7 @@ import { CompareAlone } from './CompareAlone';
 import { FROM_THE_START, type Opening } from './compare-deck';
 import { CompareTogether, type CompareBodyProps } from './CompareTogether';
 import { CompareTopBar, type CompareMenuAction } from './CompareTopBar';
+import type { PlaceAlone } from './OneClimber';
 
 export type CompareViewProps = Omit<CompareBodyProps, 'bar'> & {
   title: string;
@@ -53,7 +54,8 @@ export function CompareView({
     track(COMPARE_EVENTS.FellBack);
     setOneAtATime(true);
   }, []);
-  const place = useRef(FROM_THE_START);
+  const place = useRef<Opening>(FROM_THE_START);
+  const placeAlone = useRef<PlaceAlone>({ side: 'a', opening: FROM_THE_START });
   const opensLiningUp = useRef(startLiningUp);
   const [visit, setVisit] = useState(0);
   const reopen = useCallback((at: Opening) => {
@@ -88,7 +90,7 @@ export function CompareView({
   return (
     <View style={[styles.page, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, spacing[2]) }]}>
       {oneAtATime ? (
-        <CompareAlone {...body} bar={bar} />
+        <CompareAlone {...body} bar={bar} place={placeAlone} />
       ) : (
         <CompareTogether
           key={visit}

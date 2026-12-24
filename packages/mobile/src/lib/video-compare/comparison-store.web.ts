@@ -1,10 +1,11 @@
 // The browser app has no Compare: it has no folder to keep videos in.
 
+import type { Side } from '@boardsesh/video-compare';
 import type { Comparison } from './comparison';
 
 export const KEPT_WITH_VIDEOS = 0;
 
-export function keepVideo(_uri: string): string {
+export async function addComparison(_comparison: Comparison, _uris: Record<Side, string>): Promise<void> {
   throw new Error('Comparing videos needs the phone app');
 }
 export function discardVideo(_uri: string): void {}
