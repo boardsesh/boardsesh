@@ -194,6 +194,27 @@ describe('useAccountSupportRow', () => {
     },
   );
 
+  it('has no place when the answer is already a no', () => {
+    links.access = 'denied';
+    const { result } = renderHook(() => useAccountSupportRow());
+    expect(result.current).toBe('hidden');
+  });
+
+  it('holds a place for one visit only when no answer ever comes, until a yes', () => {
+    links.access = 'checking';
+    const first = renderHook(() => useAccountSupportRow());
+    expect(first.result.current).toBe('inert');
+    first.unmount();
+    const second = renderHook(() => useAccountSupportRow());
+    expect(second.result.current).toBe('hidden');
+    second.unmount();
+
+    links.access = 'allowed';
+    renderHook(() => useRememberedDonationLinksAccess()).unmount();
+    links.access = 'checking';
+    expect(renderHook(() => useAccountSupportRow()).result.current).toBe('inert');
+  });
+
   it('follows the Show support asks switch both ways while Account stays open', () => {
     const { result } = renderHook(() => useAccountSupportRow());
     act(() => setSetting('supportAsksShown', false));

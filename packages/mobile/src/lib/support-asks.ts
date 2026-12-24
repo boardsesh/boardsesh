@@ -73,6 +73,17 @@ export function useAccountSupportRow(): AccountSupportRow {
   const [hasPlace] = useState(
     () => access === 'allowed' || (access === 'checking' && getSetting('supportRowExpected') !== false),
   );
+  // A phone that never gets an answer (PostHog blocked, say) must not show a dead
+  // row on every visit: one unanswered visit counts as a no. A later yes, which
+  // the warmup records with Account closed, overrides it.
+  useEffect(
+    () => () => {
+      if (getSetting('supportRowExpected') === null) {
+        setSetting('supportRowExpected', false);
+      }
+    },
+    [],
+  );
   const [shown] = useSetting('supportAsksShown');
   if (!hasPlace || !shown) {
     return 'hidden';
