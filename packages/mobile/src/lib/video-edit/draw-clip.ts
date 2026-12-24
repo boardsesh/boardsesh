@@ -26,8 +26,9 @@ export type DrawClipRequest = {
   onProgress: (fraction: number) => void;
 };
 
+/** Down, never up: the phone works out the height from this, and one pixel more in width can be 20 in height. */
 const pictureWidth = (wanted: number, { width, height }: StandingSticker) =>
-  Math.round(Math.min(wanted, LONGEST_PICTURE_EDGE, (LONGEST_PICTURE_EDGE * width) / height));
+  Math.max(1, Math.floor(Math.min(Math.round(wanted), LONGEST_PICTURE_EDGE, (LONGEST_PICTURE_EDGE * width) / height)));
 
 /**
  * The copy for Instagram, with the stickers and the layout in it. The caller releases the file. It fails
