@@ -1,4 +1,4 @@
-import { and, asc, count, countDistinct, eq, gt, inArray, isNull, lte, max, min, ne, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, eq, gt, inArray, isNull, lte, min, ne, sql } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { climberReports as reports, climbVideoPostingStops as stops, userProfiles, users } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
@@ -18,13 +18,16 @@ const PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
 const MAX_REPORTS_SHOWN = 50;
 
-/** The reports of these climbers: the ones that wait first, then the newest, so many of each. */
+/**
+ * The reports of these climbers, so many of each: the ones that wait, oldest first, and
+ * then the newest answered. Whatever is left out is then newer than what an admin saw.
+ */
 async function readReports(climberIds: string[]) {
   const ranked = db
     .select({
       id: reports.id,
       place: sql<number>`row_number() OVER (PARTITION BY ${reports.climberId}
-        ORDER BY ${reports.resolvedAt} IS NULL DESC, ${reports.id} DESC)`.as('place'),
+        ORDER BY CASE WHEN ${reports.resolvedAt} IS NULL THEN ${reports.id} END, ${reports.id} DESC)`.as('place'),
     })
     .from(reports)
     .where(inArray(reports.climberId, climberIds))
@@ -71,7 +74,6 @@ export const climberReviewQueries = {
       .select({
         climberId: reports.climberId,
         oldest: min(reports.id).as('oldest'),
-        newest: max(reports.id).as('newest'),
         since: min(reports.createdAt).as('since'),
         total: count().as('total'),
       })
@@ -79,13 +81,10 @@ export const climberReviewQueries = {
       .where(isWaiting)
       .groupBy(reports.climberId)
       .as('waiting');
-    // Before the reports. One that comes in between can then only be shown and keep
-    // waiting, never be answered without being shown.
     const rows = await db
       .select({
         climber: accountFields,
         oldest: waiting.oldest,
-        newest: waiting.newest,
         since: waiting.since,
         total: waiting.total,
         postingStopped: sql<boolean>`${stops.userId} IS NOT NULL`,
@@ -104,16 +103,18 @@ export const climberReviewQueries = {
     const page = rows.slice(0, size);
     const reportRows = await readReports(page.map(({ climber }) => climber.id));
 
-    const items = page.map(({ climber: account, newest, since, total, postingStopped }) => {
+    const items = page.map(({ climber: account, oldest, since, total, postingStopped }) => {
       const climber = describeClimber(account);
+      const own = reportRows.filter(({ report }) => report.climberId === climber.id);
+      // An answer is only for what is in here. When another admin answers between the
+      // two queries nothing in here waits, and nothing up to the oldest does either.
+      const lastWaiting = own.filter(({ report }) => !report.resolvedAt).at(-1);
       return {
         climber,
-        reports: reportRows
-          .filter(({ report }) => report.climberId === climber.id)
-          .map((row) => describeReport(row, climber)),
+        reports: own.map((row) => describeReport(row, climber)),
         waitingReports: total,
         waitingSince: since!.toISOString(),
-        upTo: String(newest),
+        upTo: String(lastWaiting?.report.id ?? oldest),
         postingStopped,
       };
     });

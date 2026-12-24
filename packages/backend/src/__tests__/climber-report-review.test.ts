@@ -65,6 +65,14 @@ describe('the queue', () => {
           reports: [
             {
               ...open,
+              ...seenThen,
+              id: String(waiting.id),
+              reason: 'OTHER',
+              note: 'Still the same name',
+              createdAt: waiting.createdAt.toISOString(),
+            },
+            {
+              ...open,
               id: String(newest.id),
               reason: 'BULLYING',
               note: null,
@@ -72,14 +80,6 @@ describe('the queue', () => {
               nameThen: null,
               pictureChanged: false,
               createdAt: newest.createdAt.toISOString(),
-            },
-            {
-              ...open,
-              ...seenThen,
-              id: String(waiting.id),
-              reason: 'OTHER',
-              note: 'Still the same name',
-              createdAt: waiting.createdAt.toISOString(),
             },
             {
               ...seenThen,
@@ -135,6 +135,27 @@ describe('the queue', () => {
       ...Array(25).fill(null),
       ...Array(25).fill('DEALT_WITH'),
     ]);
+  });
+
+  it('leaves waiting what is over 50, because the admin was not shown it', async () => {
+    const waiting = { climberId: world.sam, reason: 'BULLYING' } as const;
+    await db.insert(schema.climberReports).values(Array.from({ length: 52 }, () => waiting));
+    await world.report(reporter, { reason: 'OTHER', note: 'What the others bury' });
+    const ids = (await world.reports()).map(({ id }) => String(id));
+    const idsIn = ({ reports }: ClimberReviewPage['items'][number]) => reports.map(({ id }) => id);
+
+    const first = (await world.inQueue())!;
+    expect(first).toMatchObject({ waitingReports: 53, upTo: ids[49] });
+    expect(idsIn(first)).toEqual(ids.slice(0, 50));
+    await world.resolve({ upTo: first.upTo });
+    await expect(world.heardBy(reporter)).resolves.toEqual([]);
+
+    const second = (await world.inQueue())!;
+    expect(second).toMatchObject({ waitingReports: 3, upTo: ids[52] });
+    expect(idsIn(second).slice(0, 4)).toEqual([...ids.slice(50), ids[49]]);
+    await world.resolve({ upTo: second.upTo });
+    await expect(world.inQueue()).resolves.toBeUndefined();
+    await expect(typesHeardBy(reporter)).resolves.toEqual(['climber_report_answered']);
   });
 
   it('never says to an admin that somebody reported them', async () => {
@@ -260,7 +281,7 @@ describe('deleting an account', () => {
     const [item] = (await world.queue({}, other)).items;
     expect(item).toMatchObject({
       waitingReports: 2,
-      reports: [{ reporter: { id: reporter } }, { reporter: null }, {}],
+      reports: [{ reporter: null }, { reporter: { id: reporter } }, {}],
     });
     await expect(world.resolve({ upTo: item.upTo }, other)).resolves.toBe(true);
     await expect(world.heardBy(reporter)).resolves.toHaveLength(2);

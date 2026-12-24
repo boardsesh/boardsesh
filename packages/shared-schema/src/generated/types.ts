@@ -2616,11 +2616,11 @@ export type ClimberReviewItem = {
   climber: ClimbVideoClimber;
   /** An admin stopped this climber posting videos. */
   postingStopped: Scalars['Boolean']['output'];
-  /** The ones that wait first, then the newest. At most 50. */
+  /** At most 50. First the ones that wait, oldest first, then the newest answered. */
   reports: Array<ClimberReport>;
-  /** The newest report that waits. Pass this with the decision. */
+  /** The last report in here that waits. Pass this with the decision. */
   upTo: Scalars['ID']['output'];
-  /** How many reports wait for an answer. */
+  /** How many reports wait for an answer. Can be more than the 50 in here. */
   waitingReports: Scalars['Int']['output'];
   /** The first report that nobody has answered yet. */
   waitingSince: Scalars['String']['output'];
@@ -7902,8 +7902,9 @@ export type Mutation = {
   resolveClimbVideoReports: Scalars['Boolean']['output'];
   /**
    * For admins. Answers the reports about this climber that wait, up to the one the
-   * admin saw last. CLIMBER_REPORTS_CHANGED when none of them waits any more: load
-   * the queue again. DEALT_WITH needs a note, at most 500 characters.
+   * admin saw last. Later ones keep waiting, and so does the climber then.
+   * CLIMBER_REPORTS_CHANGED when none of them waits any more: load the queue again.
+   * DEALT_WITH needs a note, at most 500 characters.
    */
   resolveClimberReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */

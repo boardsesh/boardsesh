@@ -45,12 +45,13 @@ say is that there is another one since.
 Global admins only. An admin of one board type doesn't count.
 
 1. `climberReports` has one item per climber, the longest waiting first. It shows their name and picture now, the
-   reports with who made them, and what we answered before. At most 50 reports, the ones that wait first.
+   reports with who made them, and what we answered before. At most 50 reports: the ones that wait, oldest first, and
+   then the newest answered.
 2. `resolveClimberReports` answers what waits for one climber: `NOTHING_TO_DO` or `DEALT_WITH`. The second needs a
    note about what was done, up to 500 characters. That note is the only record of it, and only admins read it.
 
-An admin sends `upTo`, the newest report they saw. Reports after it keep waiting, so nobody answers one they never
-read. When nothing up to there waits any more, the answer is `CLIMBER_REPORTS_CHANGED`: another admin was first, or
+An admin sends `upTo`, the last waiting report they saw. Reports after it keep waiting, so nobody answers one they
+never read. That goes for the ones over 50 as well: the climber is still in the queue then, with the rest. When nothing up to there waits any more, the answer is `CLIMBER_REPORTS_CHANGED`: another admin was first, or
 the account is gone. Reports about one climber are written one at a time, so none can turn up below that number later.
 
 **An admin never sees a report about themselves.** It isn't in their queue or in its count, and answering it is
