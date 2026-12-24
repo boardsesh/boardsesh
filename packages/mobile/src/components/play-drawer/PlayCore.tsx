@@ -3926,7 +3926,7 @@ export function PlayCore({
           addToPlaylistOpen={addToPlaylistOpen}
           fullLogbookClimbUuid={fullLogbookClimbUuid}
           noteTarget={noteSheet.target}
-          noteSurface={noteSheet.surface}
+          fullLogbookActions={noteSheet.fullLogbookActions}
           climbersSheets={climbersSheets}
           isAuthenticated={isAuthenticated}
           reportClimbOpen={reportClimbOpen}

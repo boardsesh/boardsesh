@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { parseTickTime, type ClimbLedger, type LedgerDirections, type LedgerStatus } from '@boardsesh/profile-stats';
 import { formatLedgerDate, formatLedgerDayLabel, type LedgerDayKeys } from './day-label';
-import { hiddenSend, logStatus, logTries, type SentVerdict } from './logbook-note';
+import { hiddenSend, logStatus, logTries, noteStarters, type NoteStarterId, type SentVerdict } from './logbook-note';
 import type { AscentStatusValue } from '../../../lib/ascent-status-utils';
 
 // The sentences the Logbook card and its note composer print about a log and its note.
@@ -54,6 +54,30 @@ export function formatNoteQuestion(status: AscentStatusValue, t: SessionT): stri
     case 'attempt':
       return t('mobile.logbook.note.questionAttempt');
   }
+}
+
+export type NoteStarter = {
+  id: NoteStarterId;
+  /** The words it puts in the field, trailing space included. */
+  text: string;
+};
+
+function starterWords(id: NoteStarterId, grade: string | null, t: SessionT): string {
+  switch (id) {
+    case 'crux':
+      return t('mobile.logbook.note.starterCrux');
+    case 'reachy':
+      return t('mobile.logbook.note.starterReachy');
+    case 'soft':
+      return t('mobile.logbook.note.starterSoft', { grade });
+    case 'nextTime':
+      return t('mobile.logbook.note.starterNextTime');
+  }
+}
+
+/** The starters under the composer's field, for a climb of this grade. */
+export function formatNoteStarters(grade: string | null, t: SessionT): NoteStarter[] {
+  return noteStarters(grade).map((id) => ({ id, text: starterWords(id, grade, t) }));
 }
 
 export type NoteAudience = 'public' | 'followers' | 'only_me';

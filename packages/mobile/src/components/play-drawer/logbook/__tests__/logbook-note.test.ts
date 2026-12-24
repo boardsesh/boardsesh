@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveClimbLedger } from '@boardsesh/profile-stats';
+import { deriveClimbLedger, deriveClimbTimeline } from '@boardsesh/profile-stats';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import {
   NOTE_MAX_LENGTH,
@@ -52,6 +52,31 @@ describe('newestLog', () => {
     const send = makeEntry({ uuid: 'send' });
     expect(newestLog(buildClimbLedger([tries, send], 40))?.entry.uuid).toBe('send');
     expect(newestLog(buildClimbLedger([send, tries], 40))?.entry.uuid).toBe('send');
+  });
+
+  // The full logbook asks its question on this log, and has to find it on top.
+  it.each([
+    ['one angle', 40],
+    ['two angles', 45],
+  ])('names the log the full logbook puts first when two share a time, at %s', (_label, otherAngle) => {
+    const first = makeEntry({ uuid: 'first', status: 'attempt', is_ascent: false });
+    const second = makeEntry({ uuid: 'second', status: 'attempt', is_ascent: false, angle: otherAngle });
+    const picked = [40, 45].flatMap((boardAngle) =>
+      [
+        [first, second],
+        [second, first],
+      ].map((entries) => {
+        const ledger = buildClimbLedger(entries, boardAngle);
+        const { days } = deriveClimbTimeline(ledger, { statusOf: logStatus, hasNote: () => false });
+        const newest = newestLog(ledger)?.entry.uuid;
+        expect(days[0]?.entries[0]?.uuid).toBe(newest);
+        return newest;
+      }),
+    );
+    if (otherAngle !== 40) {
+      // The angle the board is set to does not decide it.
+      expect(new Set(picked).size).toBe(1);
+    }
   });
 
   it('has none for an untried climb', () => {

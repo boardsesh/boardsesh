@@ -13,6 +13,7 @@ type Pressable = Children & {
 export const screenSize = { fontScale: 1 };
 
 export const reactNative = {
+  ActivityIndicator: () => null,
   Platform: { OS: 'ios' },
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,

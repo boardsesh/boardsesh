@@ -1,178 +1,116 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
-import { render } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { cleanup, render } from '@testing-library/react';
 import type { LogbookEntry } from '@boardsesh/board-react';
+import { makeEntry, SENT } from '../logbook/__tests__/helpers/entries';
 
-// react-native isn't satisfiable under jsdom; stub the surface the row touches.
-vi.mock('react-native', () => ({
-  View: ({ children, accessibilityLabel }: { children?: ReactNode; accessibilityLabel?: string }) =>
-    createElement('div', { 'aria-label': accessibilityLabel }, children),
-  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
-  Platform: { OS: 'ios' },
-  DynamicColorIOS: (appearances: { light: string }) => appearances.light,
-  PlatformColor: (name: string) => name,
-}));
-vi.mock('../../Text', () => ({
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
-}));
-vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: { count?: number }) => (opts?.count === undefined ? key : `${key}:${opts.count}`),
-  }),
-}));
+vi.mock('react-native', async () => (await import('../climbers/__tests__/helpers/native-stubs')).reactNative);
+vi.mock('react-i18next', () => import('../climbers/__tests__/helpers/english'));
+vi.mock('../../Text', async () => (await import('../climbers/__tests__/helpers/native-stubs')).text);
+vi.mock('../../Icon', async () => (await import('../climbers/__tests__/helpers/native-stubs')).icon);
+vi.mock('../../PressableSurface', async () => (await import('../climbers/__tests__/helpers/native-stubs')).pressable);
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({
-    colorScheme: 'light',
-    brandColors: { primary: '#primary', primaryFill: '#primaryFill' },
-    systemColors: { secondaryLabel: '#secondary', separator: '#separator' },
-  }),
+  useTheme: () => ({ variant: 'liquidGlass', brandColors: {}, systemColors: {} }),
 }));
-vi.mock('../../../hooks/use-grade-format', () => ({
-  // Mirrors the real formatter: null id → null (no grade printed), else "V<id>".
-  useGradeFormat: () => ({
-    formatGradeByDifficultyId: (id: number | null | undefined) => (id == null ? null : `V${id}`),
-  }),
+vi.mock(
+  '../../../hooks/use-grade-format',
+  async () => (await import('../climbers/__tests__/helpers/native-stubs')).gradeFormat,
+);
+vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
+  useViewportExposure: () => ({ viewRef: null, onLayout: () => {} }),
+}));
+vi.mock('../../../lib/intl-formatter-cache', () => ({
+  getCachedDateTimeFormat: () => ({ format: () => '7:42pm' }),
 }));
 
-import { LogbookEntryRow } from '../LogbookEntryRow';
+import { LogbookEntryRow, type LogbookEntryRowProps } from '../LogbookEntryRow';
 
-function makeEntry(overrides: Partial<LogbookEntry>): LogbookEntry {
-  return {
-    uuid: 'tick-1',
-    climb_uuid: 'climb-1',
-    angle: 40,
-    is_mirror: false,
-    tries: 1,
-    quality: null,
-    difficulty: null,
-    comment: '',
-    climbed_at: '2026-01-01T12:00:00.000Z',
-    is_ascent: true,
-    status: 'send',
-    upvotes: 0,
-    downvotes: 0,
-    commentCount: 0,
-    ...overrides,
-  };
-}
+const noop = () => {};
+const renderRow = (overrides: Partial<LogbookEntry>, props: Partial<LogbookEntryRowProps> = {}) =>
+  render(
+    <LogbookEntryRow
+      entry={makeEntry(overrides)}
+      showMirrorTag={false}
+      dayNumberLabel="Day 14"
+      dayLabel="Yesterday"
+      leadsDay
+      asksForNote={false}
+      onWriteNote={noop}
+      onNotePromptSeen={noop}
+      {...props}
+    />,
+  );
+const rowLabel = (container: HTMLElement) =>
+  container.querySelector('[aria-label^="Day 14"], [aria-label^="Yesterday"]')?.getAttribute('aria-label');
 
-const renderRow = (overrides: Partial<LogbookEntry>, showMirrorTag = false) =>
-  render(createElement(LogbookEntryRow, { entry: makeEntry(overrides), showMirrorTag }));
-
-const rowLabel = (container: HTMLElement) => container.firstElementChild?.getAttribute('aria-label') ?? '';
-
-describe('LogbookEntryRow grade', () => {
-  it('prints the grade the climber gave as plain text after the result', () => {
-    const { container } = renderRow({ difficulty: 5, tries: 2 });
-    expect(container.textContent).toContain('mobile.logbook.entrySentIn:2 · V5');
-  });
-
-  it('prints no grade when no personal grade was logged', () => {
-    const { container } = renderRow({ difficulty: null });
-    expect(container.textContent).not.toMatch(/V\d/);
-  });
-});
+afterEach(cleanup);
 
 describe('LogbookEntryRow result', () => {
-  it('reads a send as "sent in N" with its tries', () => {
-    const { container } = renderRow({ status: 'send', tries: 3 });
-    expect(container.textContent).toContain('mobile.logbook.entrySentIn:3');
-  });
-
-  it('reads a flash as a flash, with no try count', () => {
-    const { container } = renderRow({ status: 'flash', tries: 1 });
-    expect(container.textContent).toContain('mobile.logbook.entryFlash');
-    expect(container.textContent).not.toContain('mobile.logbook.entrySentIn');
-  });
-
-  it('reads an attempt as its tries and says it did not go', () => {
-    const { container } = renderRow({ status: 'attempt', is_ascent: false, tries: 4 });
-    expect(container.textContent).toContain('mobile.logbook.entryNoSend:4');
-  });
-
-  it('floors an imported zero-try tick at one', () => {
-    const { container } = renderRow({ status: 'attempt', is_ascent: false, tries: 0 });
-    expect(container.textContent).toContain('mobile.logbook.entryNoSend:1');
-  });
-
-  it('reads an entry with no status but is_ascent as a send', () => {
-    const { container } = renderRow({ status: undefined, is_ascent: true, tries: 2 });
-    expect(container.textContent).toContain('mobile.logbook.entrySentIn:2');
+  it.each([
+    ['Sent in 3 at 40°', { ...SENT, tries: 3 }],
+    ['Flash at 40°', { status: 'flash', is_ascent: true }],
+    // The headline over the list already says whether the climb went.
+    ['4 tries at 45°', { tries: 4, angle: 45 }],
+    // Imported with no try count.
+    ['1 try at 40°', { tries: 0 }],
+    ['Sent in 2 at 40°', { status: undefined, is_ascent: true, tries: 2 }],
+  ] satisfies Array<[string, Partial<LogbookEntry>]>)('reads "%s"', (result, overrides) => {
+    expect(renderRow(overrides).getByText(result)).toBeTruthy();
   });
 
   // The words are the status: no disc, tick or bolt stands in for them.
+  it.each([SENT, { status: 'flash', is_ascent: true }, {}] satisfies Array<Partial<LogbookEntry>>)(
+    'draws no status glyph for %o',
+    (overrides) => {
+      expect(renderRow(overrides).container.querySelector('[data-icon]')).toBeNull();
+    },
+  );
+});
+
+describe('LogbookEntryRow details', () => {
   it.each([
-    ['send', true],
-    ['flash', true],
-    ['attempt', false],
-  ] as const)('draws no status glyph for a %s', (status, isAscent) => {
-    const { container } = renderRow({ status, is_ascent: isAscent });
-    expect(container.querySelector('[data-icon]')).toBeNull();
+    ['V23 · 4★ · 7:42pm', { ...SENT, difficulty: 23, quality: 4 }],
+    ['7:42pm', { ...SENT }],
+    // The climber's own synced rating, when the tick has none.
+    ['3★ · 7:42pm', { ...SENT, quality: null, effectiveQuality: 3 }],
+    // A try that did not go carries no rating.
+    ['V23 · 7:42pm', { difficulty: 23, quality: 4, effectiveQuality: 4 }],
+  ] satisfies Array<[string, Partial<LogbookEntry>]>)('reads "%s"', (details, overrides) => {
+    expect(renderRow(overrides).getByText(details)).toBeTruthy();
+  });
+
+  it.each([
+    [true, 'Mirror · 7:42pm'],
+    [false, 'Original · 7:42pm'],
+  ])('labels direction in plain text (mirrored=%s)', (isMirror, details) => {
+    expect(renderRow({ is_mirror: isMirror }, { showMirrorTag: true }).getByText(details)).toBeTruthy();
+  });
+
+  it('names no direction when mirroring is unsupported', () => {
+    expect(renderRow({ is_mirror: true }).container.textContent).not.toMatch(/Mirror|Original/);
   });
 });
 
-describe('LogbookEntryRow stars', () => {
-  it('prints the stars as text on a send and names them in the label', () => {
-    const { container } = renderRow({ status: 'send', quality: 4 });
-    expect(container.textContent).toContain(' · 4★');
-    expect(rowLabel(container)).toContain('mobile.logbook.starsA11y:4');
-  });
-
-  it('prints none on an attempt, even when a rating exists', () => {
-    const { container } = renderRow({ status: 'attempt', is_ascent: false, quality: 4, effectiveQuality: 4 });
-    expect(container.textContent).not.toContain('★');
-    expect(rowLabel(container)).not.toContain('mobile.logbook.starsA11y');
-  });
-
-  it('prefers the effective quality when the tick has none of its own', () => {
-    const { container } = renderRow({ status: 'send', quality: null, effectiveQuality: 3 });
-    expect(container.textContent).toContain(' · 3★');
-  });
-});
-
-describe('LogbookEntryRow note', () => {
-  it('prints the note', () => {
-    const { getByText } = renderRow({ comment: 'Heel on the start jug.' });
-    expect(getByText('Heel on the start jug.')).toBeTruthy();
+describe('LogbookEntryRow day', () => {
+  it('prints the date on the first log of a day only', () => {
+    expect(renderRow({}).queryByText('Yesterday')).toBeTruthy();
+    cleanup();
+    expect(renderRow({}, { leadsDay: false }).queryByText('Yesterday')).toBeNull();
   });
 });
 
 describe('LogbookEntryRow accessibility label', () => {
-  it('reads the whole row in one go: result, grade, stars, direction, time, note', () => {
+  it('reads the whole log in one go', () => {
     const { container } = renderRow(
-      { status: 'send', tries: 3, difficulty: 6, quality: 4, is_mirror: true, comment: 'Right foot high.' },
-      true,
+      { ...SENT, tries: 3, difficulty: 23, quality: 4, is_mirror: true, comment: 'Right foot high.' },
+      { showMirrorTag: true },
     );
-    const parts = rowLabel(container).split(', ');
-    expect(parts.slice(0, 4)).toEqual([
-      'mobile.logbook.entrySentIn:3',
-      'V6',
-      'mobile.logbook.starsA11y:4',
-      'mobile.logbook.mirroredTag',
-    ]);
-    expect(parts.at(-1)).toBe('Right foot high.');
-    // The time sits between the direction and the note.
-    expect(parts).toHaveLength(6);
+    expect(rowLabel(container)).toBe('Day 14, Yesterday, Sent in 3 at 40°, V23, 4 stars, Mirror, 7:42pm');
+    // The note is its own element, because it can be tapped.
+    expect(container.querySelector('[aria-label="Right foot high."]')).toBeTruthy();
   });
 
-  it('leaves out what the log does not have', () => {
-    const { container } = renderRow({ status: 'attempt', is_ascent: false, tries: 5 });
-    expect(rowLabel(container).split(', ')).toHaveLength(2);
-    expect(rowLabel(container)).toMatch(/^mobile\.logbook\.entryNoSend:5, /);
-  });
-});
-
-describe('LogbookEntryRow direction tags', () => {
-  it.each([false, true])('labels direction in plain text (mirrored=%s)', (isMirror) => {
-    const { container } = renderRow({ is_mirror: isMirror }, true);
-    expect(container.textContent).toContain(
-      isMirror ? ' · mobile.logbook.mirroredTag' : ' · mobile.logbook.originalTag',
-    );
-  });
-  it('omits direction labels when mirroring is unsupported', () => {
-    const { container } = renderRow({ is_mirror: true }, false);
-    expect(container.textContent).not.toMatch(/mobile.logbook.(originalTag|mirroredTag)/);
+  it('leaves out what the log does not have, and a day number already said', () => {
+    expect(rowLabel(renderRow({ tries: 5 }, { leadsDay: false }).container)).toBe('Yesterday, 5 tries at 40°, 7:42pm');
   });
 });

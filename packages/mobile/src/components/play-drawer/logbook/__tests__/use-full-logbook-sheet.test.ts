@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { invalidateCredentialSnapshots } from '../../../../lib/privacy/privacy-cache';
 import { useFullLogbookSheet } from '../use-full-logbook-sheet';
+
+vi.mock('../../../../lib/error-reporting', () => ({ reportHandledError: vi.fn() }));
 
 function renderSheetState(initialClimbUuid: string | undefined) {
   return renderHook(({ climbUuid }: { climbUuid: string | undefined }) => useFullLogbookSheet(climbUuid), {
@@ -43,6 +46,13 @@ describe('useFullLogbookSheet', () => {
   it('stays closed when there is no climb to open for', () => {
     const { result } = renderSheetState(undefined);
     act(() => result.current.open());
+    expect(result.current.climbUuid).toBeNull();
+  });
+
+  it("closes when the account changes: the history was that climber's", () => {
+    const { result } = renderSheetState('climb-a');
+    act(() => result.current.open());
+    act(() => invalidateCredentialSnapshots());
     expect(result.current.climbUuid).toBeNull();
   });
 });

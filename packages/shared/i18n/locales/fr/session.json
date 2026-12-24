@@ -330,7 +330,6 @@
       "seeAllLogs_one": "Voir les {{count}} entrées",
       "seeAllLogs_other": "Voir les {{count}} entrées",
       "seeFullLogbookPlain": "Voir tout le carnet",
-      "closeFullLogbook": "Fermer le carnet",
       "offlineEarlier": "Tes entrées précédentes sur ce bloc ont besoin de réseau pour se charger.",
       "loadFailedRetry": "Impossible de charger tes entrées précédentes. Touche pour réessayer.",
       "signedOut": "Connecte-toi pour voir tes essais sur ce bloc.",
@@ -349,6 +348,7 @@
         "questionAttempt": "Sur quel mouvement ça a coincé ?",
         "questionSend": "Qu'est-ce qui a fait la différence ?",
         "questionFlash": "Il se grimpe comment ?",
+        "add": "Ajouter une note",
         "addHint": "Ajoute une note à cette entrée",
         "editHint": "Modifie ta note",
         "audiencePublic": "Toute personne qui ouvre ce bloc peut la lire.",
@@ -362,6 +362,27 @@
         "saveFailed": "Pas enregistré. Ta note est toujours là.",
         "lateFailureTitle": "Note non enregistrée",
         "lateFailureMessage": "Ta note sur {{climb}} n'a pas été enregistrée."
+      },
+      "project": {
+        "title": "Ton carnet",
+        "loading": "Chargement de tes entrées",
+        "notSent_one": "{{count}} jour dessus, pas encore enchaîné",
+        "notSent_other": "{{count}} jours dessus, pas encore enchaîné",
+        "triesOverWeeks_one": "{{tries}} sur {{count}} semaine",
+        "triesOverWeeks_other": "{{tries}} sur {{count}} semaines",
+        "triesOverMonths_one": "{{tries}} sur {{count}} mois",
+        "triesOverMonths_other": "{{tries}} sur {{count}} mois",
+        "triesOverYears_one": "{{tries}} sur {{count}} an",
+        "triesOverYears_other": "{{tries}} sur {{count}} ans",
+        "chartA11y": "Essais par jour",
+        "chartNotedDays_one": "{{count}} jour avec une note",
+        "chartNotedDays_other": "{{count}} jours avec une note",
+        "chartLegend": "Jour avec une note",
+        "chartNewestDays": "Les {{shown}} derniers jours sur {{total}}",
+        "dayNumber": "Jour {{day}}",
+        "dayRange": "Jours {{from}} à {{to}}",
+        "resultAtAngle": "{{result}} à {{angle}}°",
+        "byAngle": "Par angle"
       }
     },
     "climberLogs": {

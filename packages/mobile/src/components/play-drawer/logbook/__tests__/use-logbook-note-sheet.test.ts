@@ -59,7 +59,7 @@ describe('useLogbookNoteSheet', () => {
     const { result } = renderNoteSheet();
     expect(result.current.target).toBeNull();
     act(() => result.current.cardActions.onWriteNote(entry));
-    expect(result.current.target).toEqual({ entry, climb, boardName: 'kilter', angle: 40 });
+    expect(result.current.target).toEqual({ entry, climb, boardName: 'kilter', angle: 40, surface: 'player_card' });
     act(() => result.current.close());
     expect(result.current.target).toBeNull();
   });
@@ -77,11 +77,25 @@ describe('useLogbookNoteSheet', () => {
     expect(result.current.target?.angle).toBe(40);
   });
 
-  it('knows which column the card is in', () => {
+  it('knows where the log was tapped: either column of the card, or the full logbook', () => {
     const { result, rerender } = renderNoteSheet();
-    expect(result.current.surface).toBe('player_card');
     rerender({ displayedClimb: climb, hasSidePanel: true });
-    expect(result.current.surface).toBe('side_panel');
+    act(() => result.current.cardActions.onWriteNote(entry));
+    expect(result.current.target?.surface).toBe('side_panel');
+    // One target, so the composer over the list replaces the card's.
+    act(() => result.current.fullLogbookActions.onWriteNote(entry));
+    expect(result.current.target?.surface).toBe('full_logbook');
+  });
+
+  it('counts one prompt for the card and the full logbook together', () => {
+    const { result } = renderNoteSheet();
+    act(() => {
+      result.current.fullLogbookActions.onNotePromptSeen(entry);
+      result.current.cardActions.onNotePromptSeen(entry);
+    });
+    expect(analytics.track.mock.calls).toEqual([
+      ['Logbook Note Prompt Seen', { surface: 'full_logbook', result: 'send', minutesSinceLog: 10 }],
+    ]);
   });
 
   it('closes when the displayed climb changes, and stays closed on the way back', () => {

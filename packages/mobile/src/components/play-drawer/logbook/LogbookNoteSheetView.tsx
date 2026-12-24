@@ -8,19 +8,17 @@ import { Text } from '../../Text';
 import { TickNoteField } from '../../tick/TickNoteField';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../../sheet-snap-points';
 import { LogbookHeadline } from './LogbookHeadline';
-import type { NoteStarterId } from './logbook-note';
+import type { NoteStarter } from './log-lines';
+import type { PresenterGroup } from '../../../providers/sheet-presentation-provider';
 import type { AscentStatusValue } from '../../../lib/ascent-status-utils';
 import { useTheme } from '../../../providers/theme-provider';
 import { borderRadius, spacing } from '../../../theme/tokens';
 
-export type NoteStarter = {
-  id: NoteStarterId;
-  /** The words it puts in the field, trailing space included. */
-  text: string;
-};
-
 export type LogbookNoteSheetViewProps = {
   visible: boolean;
+  /** Both set when this is mounted inside another sheet, which stays open under it. */
+  presenterGroup?: PresenterGroup;
+  parentSheetId?: string;
   /** "V4+ · Guessing Games". */
   subtitle: string;
   status: AscentStatusValue;
@@ -49,6 +47,8 @@ export type LogbookNoteSheetViewProps = {
 /** The note composer for one log. Props only; `LogbookNoteSheet` holds the draft and saves it. */
 export function LogbookNoteSheetView({
   visible,
+  presenterGroup,
+  parentSheetId,
   subtitle,
   status,
   result,
@@ -83,6 +83,8 @@ export function LogbookNoteSheetView({
   return (
     <ModalSheet
       visible={visible}
+      presenterGroup={presenterGroup}
+      parentSheetId={parentSheetId}
       snapPoints={MEDIUM_LARGE_SNAP_POINTS}
       scrollable
       androidContentSized

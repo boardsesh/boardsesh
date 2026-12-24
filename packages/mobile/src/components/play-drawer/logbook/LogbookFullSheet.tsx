@@ -3,141 +3,168 @@
 // the play drawer's plain ScrollView); this sheet is where a long project's every
 // day and every log is reachable, through a virtualised list.
 //
-// Driven by a controlled `visible` prop and mounted INSIDE PlayDrawer, so the
+// Driven by a controlled `climb` prop and mounted INSIDE PlayDrawer, so the
 // ModalSheet coordinator presents it above the `/play` modal. A root-level
-// sheet would land underneath it.
-import { useCallback, useMemo, useState, type ComponentType } from 'react';
-import { StyleSheet, View, type FlatListProps } from 'react-native';
-import { BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
-import { useTranslation } from 'react-i18next';
-import type { BoardName } from '@boardsesh/shared-schema';
+// sheet would land underneath it. The note composer opens over the list, so it
+// is mounted inside this sheet: iOS presents one sheet per presenter, and a
+// sibling would close the list to show itself.
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { BoardName, Climb } from '@boardsesh/shared-schema';
+import type { LogbookEntry } from '@boardsesh/board-react';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
-import { ModalSheet } from '../../ModalSheet';
-import { Text } from '../../Text';
-import { ChromeIconButton } from '../../ChromeIconButton';
-import { LogbookAngleHeader } from './LogbookAngleHeader';
-import { LogbookDay } from './LogbookDay';
-import { buildLedgerListItems, type LedgerListItem } from './ledger-list-items';
-import { formatLedgerDayLabel, ledgerDayKeys } from './day-label';
+import { deriveClimbTimeline, parseTickTime } from '@boardsesh/profile-stats';
+import { LogbookFullSheetView } from './LogbookFullSheetView';
+import { LogbookNoteSheet } from './LogbookNoteSheet';
+import type { ProjectHistory } from './LogbookProjectHeader';
+import { ledgerDayKeys } from './day-label';
+import { isNoteMissing, logStatus, newestLog, noteText } from './logbook-note';
 import { useClimbLedger } from './use-climb-ledger';
+import type { FullLogbookActions, LogbookNoteTarget } from './use-logbook-note-sheet';
+import type { NoteDrafts } from './use-note-drafts';
+import { useClimbSubtitle } from '../climbers/use-climb-subtitle';
+import { useMountedOnFirstOpen } from '../../../hooks/use-mounted-on-first-open';
 import { nowMs } from '../../../lib/clock';
-import { useTheme } from '../../../providers/theme-provider';
-import { spacing } from '../../../theme/tokens';
+import type { ManagedSheetHandle } from '../../../providers/sheet-presentation-provider';
 
 type LogbookFullSheetProps = {
-  visible: boolean;
-  /** The climb the sheet is open for; null once it is closed. */
-  climbUuid: string | null;
+  /** The climb the sheet is open for; null while it is closed. */
+  climb: Climb | null;
   boardName: BoardName;
   layoutId: number;
-  /** The angle the board is set to; its section leads, as on the card. */
+  /** The angle the board is set to: its line leads the per-angle recap. */
   angle: number;
+  /** The log whose note is being written from this sheet; null while the composer is closed. */
+  noteTarget: LogbookNoteTarget | null;
+  noteDrafts: NoteDrafts;
+  noteActions: FullLogbookActions;
+  boardseshActive: boolean;
   onClose: () => void;
+  onCloseNote: () => void;
 };
 
-// The bottom-sheet-aware list scrolls within the native sheet detent (its
-// virtualization plugs into the sheet's gesture handling).
-const SheetFlatList = BottomSheetFlatList as ComponentType<FlatListProps<LedgerListItem>>;
+const NO_DAYS: ReadonlySet<string> = new Set();
+const COMPLETE: ProjectHistory = { kind: 'complete' };
+const LOADING: ProjectHistory = { kind: 'loading' };
+const ignorePrompt = () => {};
+const TIMELINE_OPTIONS = {
+  statusOf: logStatus,
+  hasNote: (entry: LogbookEntry) => noteText(entry) !== null,
+};
 
-const SNAP_POINTS = ['90%'];
-
-function keyExtractor(item: LedgerListItem): string {
-  return item.key;
-}
-
-export function LogbookFullSheet({ visible, climbUuid, boardName, layoutId, angle, onClose }: LogbookFullSheetProps) {
-  const { t } = useTranslation('session');
-  const { systemColors } = useTheme();
+export function LogbookFullSheet({
+  climb,
+  boardName,
+  layoutId,
+  angle,
+  noteTarget,
+  noteDrafts,
+  noteActions,
+  boardseshActive,
+  onClose,
+  onCloseNote,
+}: LogbookFullSheetProps) {
+  const visible = climb !== null;
   // The climb this sheet was last opened for. PlayDrawer keeps the sheet
   // mounted after its first open and hands it null once it closes, so holding
-  // the uuid here does two jobs: the rows stay put while the sheet animates out
+  // the climb here does two jobs: the rows stay put while the sheet animates out
   // (a climb change must not swap in the next climb's history mid-dismiss), and
   // a closed sheet neither fetches nor re-derives a ledger for every climb the
   // drawer moves through. Scoped to the board, so a board switch drops it.
-  const [held, setHeld] = useState<{ climbUuid: string; boardName: BoardName } | null>(null);
-  if (visible && climbUuid !== null && (held?.climbUuid !== climbUuid || held.boardName !== boardName)) {
-    setHeld({ climbUuid, boardName });
+  const [held, setHeld] = useState<{ climb: Climb; boardName: BoardName } | null>(null);
+  if (climb !== null && (held?.climb !== climb || held.boardName !== boardName)) {
+    setHeld({ climb, boardName });
   }
-  const ledgerClimbUuid = climbUuid ?? (held?.boardName === boardName ? held.climbUuid : null);
-  const { ledger } = useClimbLedger(boardName, ledgerClimbUuid, angle);
-  const showMirrorTag = boardSupportsMirroring(boardName, layoutId);
+  const shownClimb = climb ?? (held?.boardName === boardName ? held.climb : null);
+  const climbUuid = shownClimb?.uuid ?? null;
+  const subtitle = useClimbSubtitle(shownClimb, boardName);
+  const { ledger, fetched, error, offline, retry } = useClimbLedger(boardName, climbUuid, angle);
+  const timeline = useMemo(() => deriveClimbTimeline(ledger, TIMELINE_OPTIONS), [ledger]);
+  const promptUuid = useMemo(() => {
+    const newest = newestLog(ledger)?.entry;
+    return newest && isNoteMissing(newest) ? newest.uuid : null;
+  }, [ledger]);
 
-  const items = useMemo(() => buildLedgerListItems(ledger), [ledger]);
+  // Also while the sheet animates out, so its rows do not move under the climber.
+  const failed = error !== null;
+  const history = useMemo<ProjectHistory>(() => {
+    // Nothing to wait for before the first open, or after a board switch.
+    if (fetched || climbUuid === null) {
+      return COMPLETE;
+    }
+    return offline || failed ? { kind: 'missing', offline, onRetry: retry } : LOADING;
+  }, [fetched, climbUuid, offline, failed, retry]);
 
-  // Strings, so `renderItem` keeps its identity until the calendar day turns.
-  const { todayKey, yesterdayKey } = ledgerDayKeys(nowMs());
-  const todayLabel = t('mobile.logbook.dayToday');
-  const yesterdayLabel = t('mobile.logbook.dayYesterday');
-
-  const renderItem = useCallback(
-    ({ item }: { item: LedgerListItem }) => {
-      if (item.kind === 'angle') {
-        return <LogbookAngleHeader section={item.section} isBoardAngle={item.section.angle === angle} />;
-      }
-      return (
-        <LogbookDay
-          day={item.day}
-          dayLabel={formatLedgerDayLabel(item.day.dayKey, { todayKey, yesterdayKey, todayLabel, yesterdayLabel })}
-          showMirrorTag={showMirrorTag}
-          showDayTries={item.showDayTries}
-          boardName={boardName}
-        />
-      );
+  // Days the climber opened stay open while the sheet does. Tagged with the
+  // climb, so another climb's list never starts with days open.
+  const [opened, setOpened] = useState<{ climbUuid: string | null; days: ReadonlySet<string> } | null>(null);
+  const openedDays = opened !== null && opened.climbUuid === climbUuid ? opened.days : NO_DAYS;
+  const openDays = useCallback(
+    (dayKeys: readonly string[]) => {
+      setOpened((previous) => ({
+        climbUuid,
+        days: new Set([...(previous?.climbUuid === climbUuid ? previous.days : NO_DAYS), ...dayKeys]),
+      }));
     },
-    [angle, showMirrorTag, todayKey, yesterdayKey, todayLabel, yesterdayLabel, boardName],
+    [climbUuid],
   );
+  const forgetOpenedDays = useCallback(() => setOpened(null), []);
+
+  const sheetRef = useRef<ManagedSheetHandle>(null);
+  // The list's own native sheet, which the composer is presented from. Its id
+  // never changes once the list is mounted, and a tap in the list proves it is.
+  const [listSheetId, setListSheetId] = useState<string | undefined>();
+  const mountNote = useMountedOnFirstOpen(noteTarget !== null);
+  const { onWriteNote, onNotePromptSeen } = noteActions;
+  const writeNote = useCallback(
+    (entry: LogbookEntry) => {
+      setListSheetId(sheetRef.current?.sheetId);
+      // A day open only because of its note must not fold when the note is cleared.
+      openDays([parseTickTime(entry.climbed_at).format('YYYY-MM-DD')]);
+      onWriteNote(entry);
+    },
+    [openDays, onWriteNote],
+  );
+  // The composer goes first; the coordinator holds the list's dismissal until it
+  // has. Only the composer over this list: the card's own can be what displaced it.
+  const writing = noteTarget !== null;
+  const closeSheet = useCallback(() => {
+    if (writing) {
+      onCloseNote();
+    }
+    onClose();
+  }, [writing, onCloseNote, onClose]);
 
   return (
-    <ModalSheet
-      surfaceSize="list"
-      visible={visible && climbUuid !== null}
-      snapPoints={SNAP_POINTS}
-      onClose={onClose}
-      header={
-        <View style={[styles.header, { borderBottomColor: systemColors.separator }]}>
-          <Text emphasized variant="title3" accessibilityRole="header" style={styles.title} numberOfLines={1}>
-            {t('mobile.logbook.title')}
-          </Text>
-          {/* An xmark: the sheet only reads history, so closing loses nothing. */}
-          <ChromeIconButton
-            testID="logbook-full-sheet-close"
-            icon="close"
-            onPress={onClose}
-            accessibilityLabel={t('mobile.logbook.closeFullLogbook')}
-          />
-        </View>
-      }
+    <LogbookFullSheetView
+      ref={sheetRef}
+      visible={visible}
+      subtitle={subtitle}
+      timeline={timeline}
+      angles={ledger.angles}
+      boardAngle={angle}
+      boardName={boardName}
+      showMirrorTag={boardSupportsMirroring(boardName, layoutId)}
+      history={history}
+      promptUuid={promptUuid}
+      openedDays={openedDays}
+      dayKeys={ledgerDayKeys(nowMs())}
+      onOpenDays={openDays}
+      onWriteNote={writeNote}
+      // A closed sheet keeps its rows, and nobody sees them. The switch back also
+      // makes the question measure itself again on the next open.
+      onNotePromptSeen={visible ? onNotePromptSeen : ignorePrompt}
+      onClose={closeSheet}
+      onFullyDismissed={forgetOpenedDays}
     >
-      <SheetFlatList
-        data={items}
-        renderItem={renderItem}
-        keyExtractor={keyExtractor}
-        style={styles.list}
-        contentContainerStyle={styles.listContent}
-        showsVerticalScrollIndicator={false}
-      />
-    </ModalSheet>
+      {mountNote ? (
+        <LogbookNoteSheet
+          target={noteTarget}
+          drafts={noteDrafts}
+          parentSheetId={listSheetId}
+          boardseshActive={boardseshActive}
+          onClose={onCloseNote}
+        />
+      ) : null}
+    </LogbookFullSheetView>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[3],
-    paddingHorizontal: spacing[4],
-    paddingBottom: spacing[2],
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  title: {
-    flex: 1,
-  },
-  list: {
-    flex: 1,
-  },
-  listContent: {
-    gap: spacing[3],
-    paddingHorizontal: spacing[4],
-    paddingBottom: spacing[4],
-  },
-});
