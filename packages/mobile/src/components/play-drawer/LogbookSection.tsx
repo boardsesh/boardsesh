@@ -1,21 +1,32 @@
-import { memo, type ReactNode } from 'react';
+import { memo, useCallback, type ReactNode } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { BoardName } from '@boardsesh/shared-schema';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { boardSupportsMirroring } from '@boardsesh/board-config';
-import type { ClimbDirection, LedgerAngleSection, LedgerDay } from '@boardsesh/profile-stats';
+import type { ClimbDirection, ClimbLedger } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
-import { LogbookAngleHeader } from './logbook/LogbookAngleHeader';
-import { LogbookDay } from './logbook/LogbookDay';
-import { LogbookStatLine } from './logbook/LogbookStatLine';
-import { LogbookHeadline, LogbookVerdict } from './logbook/LogbookVerdict';
-import { formatLedgerDayLabel, ledgerDayKeys } from './logbook/day-label';
+import { LogbookHeadline } from './logbook/LogbookHeadline';
+import { LogbookNewestLog, type NewestLogNote } from './logbook/LogbookNewestLog';
+import { LogbookUntried } from './logbook/LogbookUntried';
+import { ledgerDayKeys } from './logbook/day-label';
+import { formatLogPlace, formatLogResult, formatNoteQuestion, formatStoryLine } from './logbook/log-lines';
+import {
+  canWriteNote,
+  isNoteMissing,
+  logStatus,
+  newestLog,
+  noteText,
+  type NewestLog as NewestLogEntry,
+} from './logbook/logbook-note';
 import { useClimbLedger } from './logbook/use-climb-ledger';
+import type { LogbookCardActions } from './logbook/use-logbook-note-sheet';
 import { useLocalPendingTicks } from '../../hooks/use-local-ticks';
 import { nowMs } from '../../lib/clock';
+import { useProfile } from '../../lib/graphql/hooks';
+import { useViewportExposure } from '../../lib/offline-nudges/use-viewport-exposure';
 import { useAuth } from '../../providers/auth-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
@@ -30,48 +41,13 @@ type LogbookSectionProps = {
   isMirrored?: boolean;
   userAscents: number | null | undefined;
   userAttempts: number | null | undefined;
-  /** Opens the virtualised full-history sheet. Offered only when the card hides something. */
+  /** Opens the virtualised full-history sheet. Offered when there is more than the newest log. */
   onOpenFullLogbook?: () => void;
+  /** The player's note composer, prompt event and Log a try. Without it the card only reads. */
+  cardActions?: LogbookCardActions;
 };
 
-// HARD inline caps. This card renders inside the play drawer's plain
-// ScrollView, where a `.map()` over a growable array mounts every row up front
-// (docs/mobile/react-native-performance.md section 2). A long-running project can hold
-// hundreds of logs, so the card shows a fixed amount and hands the rest to the
-// virtualised full-logbook sheet. Do not raise these or add an inline expand:
-// worst case here is 6 days x 4 rows plus one heading per angle, and angles are
-// a small fixed set per board.
-const MAX_DAYS_INLINE = 6;
-const MAX_ENTRIES_PER_DAY = 4;
 const STATE_GLYPH_SIZE = 16;
-
-type InlineAngle = {
-  section: LedgerAngleSection<LogbookEntry>;
-  days: LedgerDay<LogbookEntry>[];
-};
-
-// Spends the day budget in ledger order: the board's angle first (newest
-// day first), then the other angles steepest first. Every angle keeps its
-// heading even when the budget ran out before its days.
-function takeInlineDays(angles: LedgerAngleSection<LogbookEntry>[]): {
-  inline: InlineAngle[];
-  hiddenDays: number;
-  hasHiddenEntries: boolean;
-} {
-  let remaining = MAX_DAYS_INLINE;
-  let hiddenDays = 0;
-  let hasHiddenEntries = false;
-  const inline = angles.map((section) => {
-    const days = section.days.slice(0, remaining);
-    remaining -= days.length;
-    hiddenDays += section.days.length - days.length;
-    if (days.some((day) => day.entries.length > MAX_ENTRIES_PER_DAY)) {
-      hasHiddenEntries = true;
-    }
-    return { section, days };
-  });
-  return { inline, hiddenDays, hasHiddenEntries };
-}
 
 export const LogbookSection = memo(function LogbookSection({
   climbUuid,
@@ -82,13 +58,13 @@ export const LogbookSection = memo(function LogbookSection({
   userAscents,
   userAttempts,
   onOpenFullLogbook,
+  cardActions,
 }: LogbookSectionProps) {
   const { t } = useTranslation('session');
   const { isAuthenticated } = useAuth();
   const { brandColors, systemColors } = useTheme();
-  const showMirrorTag = boardSupportsMirroring(boardName, layoutId);
   let shownDirection: ClimbDirection | undefined;
-  if (showMirrorTag) {
+  if (boardSupportsMirroring(boardName, layoutId)) {
     shownDirection = isMirrored ? 'mirror' : 'original';
   }
   const { ledger, hasEntries, fetched, error, offline, retry } = useClimbLedger(
@@ -102,8 +78,8 @@ export const LogbookSection = memo(function LogbookSection({
   // A reader with no account has no logbook, so every string below would be a
   // lie about them: `useLogbook` is disabled signed-out (so the ledger is
   // empty), and `userAscents` / `userAttempts` are viewer-scoped and arrive
-  // null — which lands squarely on "No tries yet. Get on it." for someone who
-  // has never had a try to record. Ahead of every other branch, because the
+  // null — which lands squarely on "Had a go? Say how it went." for someone who
+  // has no logbook for it to go in. Ahead of every other branch, because the
   // emptiness that reaches them is not the empty state.
   if (!isAuthenticated) {
     return (
@@ -162,79 +138,22 @@ export const LogbookSection = memo(function LogbookSection({
     );
   }
 
-  if (hasEntries) {
-    // Read on every render rather than memoised, so the labels cannot go stale
-    // across midnight.
-    const dayKeys = ledgerDayKeys(nowMs());
-    const dayLabelOptions = {
-      ...dayKeys,
-      todayLabel: t('mobile.logbook.dayToday'),
-      yesterdayLabel: t('mobile.logbook.dayYesterday'),
-    };
-    const { inline, hiddenDays, hasHiddenEntries } = takeInlineDays(ledger.angles);
-    const somethingHidden = hiddenDays > 0 || hasHiddenEntries;
-    const seeFullLabel =
-      hiddenDays > 0
-        ? t('mobile.logbook.seeFullLogbook', { count: hiddenDays })
-        : t('mobile.logbook.seeFullLogbookPlain');
-    // One angle needs no heading: the verdict above already names it.
-    const showAngleHeaders = ledger.angles.length > 1;
-    // The totals describe one angle when the board's angle has logs (it then
-    // leads the ledger) or when the climber has logged a single angle.
-    const statSection = ledger.totals.scope === 'angle' || !showAngleHeaders ? ledger.angles[0] : undefined;
-
+  const newest = hasEntries ? newestLog(ledger) : null;
+  if (newest) {
     return (
       <View style={styles.container}>
         {pendingRow}
-        <View style={styles.summary}>
-          <LogbookVerdict
-            verdict={ledger.verdict}
-            directions={ledger.directions}
-            todayKey={dayKeys.todayKey}
-            yesterdayKey={dayKeys.yesterdayKey}
-          />
-          <LogbookStatLine totals={ledger.totals} section={statSection} boardName={boardName} />
-        </View>
+        <NewestLog
+          newest={newest}
+          ledger={ledger}
+          complete={fetched}
+          onOpenFullLogbook={onOpenFullLogbook}
+          cardActions={cardActions}
+        />
         {/* What is on the phone (an optimistic or cached tick, or the synced
             rows shown while the fetch is in flight) is not the whole history
             until this climb's fetch lands. */}
         {historyLine}
-        {inline.map(({ section, days }) => {
-          const isBoardAngle = section.angle === angle;
-          return (
-            <View key={section.angle} style={styles.angleSection}>
-              {showAngleHeaders ? (
-                // The line under the verdict tells the board angle's story.
-                <LogbookAngleHeader section={section} isBoardAngle={isBoardAngle} showStory={!isBoardAngle} />
-              ) : null}
-              {days.map((day) => (
-                <LogbookDay
-                  key={day.dayKey}
-                  day={day}
-                  dayLabel={formatLedgerDayLabel(day.dayKey, dayLabelOptions)}
-                  showMirrorTag={showMirrorTag}
-                  showDayTries={section.dayCount > 1}
-                  maxEntries={MAX_ENTRIES_PER_DAY}
-                  boardName={boardName}
-                />
-              ))}
-            </View>
-          );
-        })}
-        {somethingHidden && onOpenFullLogbook ? (
-          <PressableSurface
-            onPress={onOpenFullLogbook}
-            feedback="opacity"
-            accessibilityRole="button"
-            accessibilityLabel={seeFullLabel}
-            style={[styles.seeAll, { borderTopColor: systemColors.separator }]}
-          >
-            <Text emphasized variant="subheadline" color={systemColors.accent} style={styles.seeAllLabel}>
-              {seeFullLabel}
-            </Text>
-            <Icon name="chevron.right" size={STATE_GLYPH_SIZE} color={systemColors.accent} />
-          </PressableSurface>
-        ) : null}
       </View>
     );
   }
@@ -255,7 +174,7 @@ export const LogbookSection = memo(function LogbookSection({
     } else {
       summaryText = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
     }
-    countSummary = <LogbookHeadline sent={sends > 0} text={summaryText} />;
+    countSummary = <LogbookHeadline status={sends > 0 ? 'send' : 'attempt'} text={summaryText} />;
   }
 
   // No history from the server and no logs on the phone. Never the untried state: the climber
@@ -293,24 +212,76 @@ export const LogbookSection = memo(function LogbookSection({
     );
   }
 
-  const { todayKey, yesterdayKey } = ledgerDayKeys(nowMs());
-  return (
-    <View style={styles.container}>
-      {pendingRow}
-      <LogbookVerdict verdict={ledger.verdict} todayKey={todayKey} yesterdayKey={yesterdayKey} />
-    </View>
-  );
+  // A tick still on the phone means the climber has had a go: the waiting line
+  // says so, and asking would not be true.
+  return <View style={styles.container}>{pendingRow ?? <LogbookUntried onLogTry={cardActions?.onLogTry} />}</View>;
 });
+
+/**
+ * The newest log and what is asked of it. Only the newest: this card renders
+ * inside the play drawer's plain ScrollView, where rows from a growable list
+ * would all mount up front (docs/mobile/react-native-performance.md section 2).
+ * Every other log is in the virtualised full logbook.
+ */
+function NewestLog({
+  newest: { entry, count },
+  ledger,
+  complete,
+  onOpenFullLogbook,
+  cardActions,
+}: {
+  newest: NewestLogEntry;
+  ledger: ClimbLedger<LogbookEntry>;
+  /** The climb's whole history has loaded, so `count` is every log. */
+  complete: boolean;
+  onOpenFullLogbook?: () => void;
+  cardActions?: LogbookCardActions;
+}) {
+  const { t } = useTranslation('session');
+  const { data: profile } = useProfile();
+  const status = logStatus(entry);
+  const note = noteText(entry);
+  const showsGap = cardActions !== undefined && isNoteMissing(entry);
+
+  const reportSeen = useCallback(() => cardActions?.onNotePromptSeen(entry), [cardActions, entry]);
+  const { viewRef, onLayout } = useViewportExposure(showsGap, reportSeen);
+  const writeNote = useCallback(() => cardActions?.onWriteNote(entry), [cardActions, entry]);
+  const answerPrompt = useCallback(() => {
+    // A tap is proof enough that the question was on screen.
+    reportSeen();
+    writeNote();
+  }, [reportSeen, writeNote]);
+
+  const resolveNote = (): NewestLogNote => {
+    if (note !== null) {
+      return { kind: 'note', text: note, onPress: cardActions && canWriteNote(entry) ? writeNote : undefined };
+    }
+    if (showsGap) {
+      return { kind: 'gap', question: formatNoteQuestion(status, t), onPress: answerPrompt, viewRef, onLayout };
+    }
+    return { kind: 'none' };
+  };
+
+  // Read on every render rather than memoised, so the labels cannot go stale
+  // across midnight.
+  const dayKeys = ledgerDayKeys(nowMs());
+  const seeAllLabel = complete ? t('mobile.logbook.seeAllLogs', { count }) : t('mobile.logbook.seeFullLogbookPlain');
+  return (
+    <LogbookNewestLog
+      climberName={profile?.displayName ?? null}
+      avatarUrl={profile?.avatarUrl ?? null}
+      status={status}
+      result={formatLogResult(entry, t)}
+      place={formatLogPlace(entry, dayKeys, t)}
+      story={formatStoryLine(ledger, entry, dayKeys, t)}
+      note={resolveNote()}
+      seeAll={count > 1 && onOpenFullLogbook ? { label: seeAllLabel, onPress: onOpenFullLogbook } : null}
+    />
+  );
+}
 
 const styles = StyleSheet.create({
   container: {
-    gap: spacing[3],
-  },
-  // The verdict and the line under it read as one block.
-  summary: {
-    gap: 2,
-  },
-  angleSection: {
     gap: spacing[3],
   },
   row: {
@@ -325,17 +296,6 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   flexText: {
-    flex: 1,
-  },
-  seeAll: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing[2],
-    minHeight: 44,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  seeAllLabel: {
     flex: 1,
   },
 });

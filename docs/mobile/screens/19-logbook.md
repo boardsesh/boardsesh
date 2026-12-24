@@ -60,6 +60,45 @@ quality, and setters according to the current GraphQL inputs. Grouped and ordina
 feeds use the same filter semantics. Pagination remains bounded and virtualized;
 account-scoped offline behavior follows [offline reads](../../data/offline-reads.md).
 
+## The player's Logbook card
+
+The play drawer's `logbook` section is your own newest log on the climb, not a list
+(`packages/mobile/src/components/play-drawer/LogbookSection.tsx`, parts in `logbook/`).
+It opens by default; a climber who folded it keeps it folded. The landscape iPad
+shows the same card on the side panel's Logbook tab.
+
+- The newest log at any angle: flash, send or try in words and glyph, then its
+  angle and day. A send and tries saved in the same minute count the send as newest.
+- One quiet line under it when that log alone hides more: a send before the try on
+  top, or how the original and the mirror stand on a board that mirrors.
+- Its note. With none, the question for that result sits in what looks like an empty
+  field ("the gap"). A log still saving has no gap: it has no uuid to edit yet.
+- "See all N logs" with more than one log. It opens `LogbookFullSheet`, which keeps
+  every angle, day and try count. Until the climb's history has loaded, the row
+  names no number.
+- Untried: a line saying so and "Log a try", which opens the sheet the tick button
+  opens (`use-play-tick-opener.ts`). A log waiting to sync shows its waiting line instead.
+- Signed out, offline, failed (tap to retry) and loading each keep their own line.
+  None of them says the climb is untried.
+
+The gap and the note both open the note composer (`LogbookNoteSheet.tsx`), hosted by
+`PlayCoreSheetHosts` so it presents above `/play` and works from the side panel.
+
+- Saving sends `useUpdateTick` with `comment` alone, so the result, date and grade
+  stay as logged. Clearing the words removes the note.
+- A failed save keeps the words in the field with the error under the bar. Offline
+  the save queues only when offline downloads are on and the log is on the phone.
+- The line under the field says who can read the note, from
+  `useContentAudience('tick', uuid)`. While that is unknown there is no line.
+- Starters put words in the field and never save. "Soft for" needs the climb's grade,
+  so it shows only for a log at the angle on show.
+- Cancel asks first when the words changed. When the climb on show changes the sheet
+  closes; the words stay with their log while the player is open.
+
+The choices (which log, whether there is a gap, which starters, which send the quiet
+line keeps) are in `logbook-note.ts`, and the sentences in `log-lines.ts`. `Logbook Note Prompt Seen` and `Logbook Note Saved` are in
+`POSTHOG_INVENTORY.md`; neither carries the note.
+
 ## Logging and editing
 
 `packages/mobile/src/components/LogAscentSheet.tsx` hosts the tick form. Its

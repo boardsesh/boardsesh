@@ -1,5 +1,5 @@
 import { PressableSurface } from '../PressableSurface';
-import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
@@ -13,11 +13,12 @@ import { Icon } from '../Icon';
 import { LogbookSection } from './LogbookSection';
 import { ClimberLogsSection } from './ClimberLogsSection';
 import { SimilarClimbsSection } from './SimilarClimbsSection';
+import { SimilarClimbsPeekRequest, type SimilarClimbsPeek } from './SimilarClimbsPeekRequest';
+import type { LogbookCardActions } from './logbook/use-logbook-note-sheet';
 import { CommunitySection } from './CommunitySection';
 import { BoardseshGradeSection } from './BoardseshGradeSection';
 import { buildBoardseshGradeView, buildBoardseshGradeSummary } from './boardsesh-grade-utils';
 import { buildAngleGradeBars, type AngleGradeBar } from './community-utils';
-import { rankBySizeCompatibility } from './similar-climbs-utils';
 import { BetaVideosSection } from './BetaVideosSection';
 import { SetterNotesSection } from './SetterNotesSection';
 import { ActiveHoldsSection } from './ActiveHoldsSection';
@@ -31,7 +32,6 @@ import {
   useClimbStatsHistory,
   useFollowingClimbLogs,
 } from '../../lib/graphql/hooks';
-import { useSimilarClimbs } from '../../lib/graphql/hooks/use-similar-climbs';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useFollowedAuthorsSnapshot } from '../../lib/graphql/hooks/use-followed-authors';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -77,8 +77,10 @@ type DeferredSectionsProps = {
   /** Opens the "share your beta" sheet. Rendered as the Beta Videos header "+" for
    *  signed-in users; absent (undefined) hides it. */
   onAddBetaVideo?: () => void;
-  /** Opens the full-history sheet from the Logbook card's "See full logbook" row. */
+  /** Opens the full-history sheet from the Logbook card's "See all 4 logs" row. */
   onOpenFullLogbook?: () => void;
+  /** The Logbook card's note composer, prompt event and Log a try. */
+  logbookCardActions?: LogbookCardActions;
   /** Opens the full list from the Climber logs card's "See all logs" row. */
   onOpenClimberLogs?: () => void;
   /** Opens a climber's profile from a Climber logs row. */
@@ -124,58 +126,6 @@ const ClimbLogsPreviewRequest = memo(function ClimbLogsPreviewRequest({
 });
 
 /**
- * Asks for the similar climbs while Similar climbs is the peek at the fold, and
- * hands back its collapsed line: the name its first card would show, that none
- * matched, or that the board needs downloading first. Mounted only then, so a
- * Similar climbs section further down asks for nothing. Same hook and key as the
- * section's own read, so expanding it costs no request.
- */
-const SimilarClimbsPeekRequest = memo(function SimilarClimbsPeekRequest({
-  boardName,
-  layoutId,
-  sizeId,
-  climbUuid,
-  angle,
-  onAnswer,
-}: {
-  boardName: BoardName;
-  layoutId: number;
-  sizeId: number;
-  climbUuid: string;
-  angle: number;
-  onAnswer: (answer: SimilarClimbsPeek) => void;
-}) {
-  const { t } = useTranslation('session');
-  const scope = useMemo(() => ({ boardName, layoutId, sizeId }), [boardName, layoutId, sizeId]);
-  const { data: similarClimbs, source, isResolvingSource } = useSimilarClimbs(scope, climbUuid, angle);
-  const closestName = similarClimbs ? (rankBySizeCompatibility(similarClimbs, sizeId)[0]?.climb.name ?? null) : null;
-  // No answer yet: no line at all, never a spinner.
-  const resolveLine = () => {
-    if (similarClimbs) {
-      if (closestName) {
-        return t('mobile.similarClimbs.collapsedSummary', {
-          name: closestName,
-        });
-      }
-      return t('mobile.similarClimbs.collapsedEmpty');
-    }
-    if (source === 'download' && !isResolvingSource) {
-      return t('mobile.similarClimbs.collapsedDownload');
-    }
-    return null;
-  };
-  const line = resolveLine();
-  useEffect(() => {
-    if (line !== null) {
-      onAnswer({ climbUuid, angle, line });
-    }
-  }, [climbUuid, angle, line, onAnswer]);
-  return null;
-});
-
-type SimilarClimbsPeek = { climbUuid: string; angle: number; line: string };
-
-/**
  * Below-fold deferred content for the play drawer.
  * Defers rendering until a frame paints and the JS thread has idle time.
  */
@@ -197,6 +147,7 @@ export const DeferredSections = memo(function DeferredSections({
   onFirstSectionToggle,
   onAddBetaVideo,
   onOpenFullLogbook,
+  logbookCardActions,
   onOpenClimberLogs,
   onOpenClimberProfile,
   onFindClimbers,
@@ -526,6 +477,7 @@ export const DeferredSections = memo(function DeferredSections({
             <CollapsibleSection
               title={t('mobile.logbook.title')}
               summary={logbookSummary}
+              defaultExpanded
               persistKey="logbook"
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
@@ -539,6 +491,7 @@ export const DeferredSections = memo(function DeferredSections({
                 userAscents={climb.userAscents}
                 userAttempts={climb.userAttempts}
                 onOpenFullLogbook={onOpenFullLogbook}
+                cardActions={logbookCardActions}
               />
             </CollapsibleSection>
           );

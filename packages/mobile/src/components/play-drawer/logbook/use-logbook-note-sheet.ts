@@ -1,0 +1,96 @@
+import { useCallback, useMemo, useRef } from 'react';
+import type { Climb } from '@boardsesh/shared-schema';
+import type { LogbookEntry } from '@boardsesh/board-react';
+import { logbookNotePromptSeen, type LogbookNoteSurface } from '@boardsesh/analytics';
+import { usePrivacyScopedState } from '../../../hooks/use-privacy-scoped-state';
+import { track } from '../../../lib/analytics';
+import { nowMs } from '../../../lib/clock';
+import { logStatus, minutesSinceLog } from './logbook-note';
+
+/** What the Logbook card asks of the player around it. One object, so it travels as one prop. */
+export type LogbookCardActions = {
+  /** Opens the note composer on this log. */
+  onWriteNote: (entry: LogbookEntry) => void;
+  /** The gap on this log is on screen. Safe to call again: it counts once per climb open. */
+  onNotePromptSeen: (entry: LogbookEntry) => void;
+  /** Opens the sheet the player's tick button opens. */
+  onLogTry: () => void;
+};
+
+export type LogbookNoteTarget = {
+  entry: LogbookEntry;
+  climb: Climb;
+};
+
+/**
+ * The note composer's open state, pinned to the log it was opened on, plus the
+ * card's callbacks into the player.
+ *
+ * The displayed climb can change by a route the player does not own (a party
+ * peer advancing the queue). The composer closes then and forgets the log, for
+ * the reasons `useFullLogbookSheet` gives: a target left behind would present
+ * the sheet again, untapped, when the climber landed back on that climb.
+ */
+export function useLogbookNoteSheet({
+  displayedClimb,
+  surface,
+  onLogTry,
+}: {
+  displayedClimb: Climb | null | undefined;
+  surface: LogbookNoteSurface;
+  onLogTry: () => void;
+}): {
+  target: LogbookNoteTarget | null;
+  surface: LogbookNoteSurface;
+  close: () => void;
+  cardActions: LogbookCardActions;
+} {
+  const displayedClimbUuid = displayedClimb?.uuid ?? null;
+  // Dropped with the account, like the player's other composers' targets.
+  const [opened, setOpened] = usePrivacyScopedState<LogbookNoteTarget>(null);
+
+  // Adjust state when a prop changes, so no render can show the composer open
+  // over another climb.
+  if (opened !== null && opened.climb.uuid !== displayedClimbUuid) {
+    setOpened(null);
+  }
+
+  // One prompt event per climb open: folding the card, scrolling away or a
+  // refetch never counts again, coming back to the climb later does. Reset
+  // while rendering, so it is ready before the card below can report.
+  const seen = useRef<{ climbUuid: string | null; reported: boolean }>({ climbUuid: null, reported: false });
+  if (seen.current.climbUuid !== displayedClimbUuid) {
+    seen.current = { climbUuid: displayedClimbUuid, reported: false };
+  }
+
+  const onWriteNote = useCallback(
+    (entry: LogbookEntry) => {
+      if (displayedClimb && entry.climb_uuid === displayedClimb.uuid) {
+        setOpened({ entry, climb: displayedClimb });
+      }
+    },
+    [displayedClimb, setOpened],
+  );
+  const onNotePromptSeen = useCallback(
+    (entry: LogbookEntry) => {
+      if (seen.current.reported || entry.climb_uuid !== seen.current.climbUuid) {
+        return;
+      }
+      seen.current.reported = true;
+      const event = logbookNotePromptSeen({
+        surface,
+        result: logStatus(entry),
+        minutesSinceLog: minutesSinceLog(entry, nowMs()),
+      });
+      track(event.name, event.properties);
+    },
+    [surface],
+  );
+  const close = useCallback(() => setOpened(null), [setOpened]);
+  const cardActions = useMemo(
+    () => ({ onWriteNote, onNotePromptSeen, onLogTry }),
+    [onWriteNote, onNotePromptSeen, onLogTry],
+  );
+
+  return { target: opened?.climb.uuid === displayedClimbUuid ? opened : null, surface, close, cardActions };
+}

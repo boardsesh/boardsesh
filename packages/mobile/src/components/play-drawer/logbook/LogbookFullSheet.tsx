@@ -1,6 +1,6 @@
 // The climber's whole history on one climb, opened from the Logbook card's
-// "See full logbook" row. The card itself is capped (it lives in the play
-// drawer's plain ScrollView); this sheet is where a long project's every
+// "See all 4 logs" row. The card itself shows only the newest log (it lives in
+// the play drawer's plain ScrollView); this sheet is where a long project's every
 // day and every log is reachable, through a virtualised list.
 //
 // Driven by a controlled `visible` prop and mounted INSIDE PlayDrawer, so the
@@ -72,8 +72,7 @@ export function LogbookFullSheet({ visible, climbUuid, boardName, layoutId, angl
   const renderItem = useCallback(
     ({ item }: { item: LedgerListItem }) => {
       if (item.kind === 'angle') {
-        // The sheet has no line under a verdict, so every angle tells its own story.
-        return <LogbookAngleHeader section={item.section} isBoardAngle={item.section.angle === angle} showStory />;
+        return <LogbookAngleHeader section={item.section} isBoardAngle={item.section.angle === angle} />;
       }
       return (
         <LogbookDay

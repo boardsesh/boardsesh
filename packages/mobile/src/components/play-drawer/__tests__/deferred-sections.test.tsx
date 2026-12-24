@@ -278,6 +278,7 @@ vi.mock('../../../hooks/use-grade-format', () => ({
 }));
 
 import { DeferredSections } from '../DeferredSections';
+import { crewAnswer } from './helpers/crew-answer';
 import { PlaybackFrameContext } from '../playback-frame-context';
 import {
   DEFAULT_PLAY_DRAWER_SECTIONS,
@@ -727,18 +728,6 @@ describe('DeferredSections', () => {
   });
 
   describe('the crew mention on the collapsed Logbook line', () => {
-    const crewAnswer = (sendersAt40: number) => ({
-      items: [],
-      hasMore: false,
-      summary: {
-        climberCount: 5,
-        senderCount: 4,
-        byAngle: [
-          { angle: 40, climberCount: 4, senderCount: sendersAt40 },
-          { angle: 45, climberCount: 2, senderCount: 2 },
-        ],
-      },
-    });
     const logged = { userAscents: 2, userAttempts: 3 };
     const sentAt45 = { climb_uuid: 'climb-1', angle: 45, status: 'send', tries: 1, climbed_at: '2026-01-01T00:00:00Z' };
 
@@ -753,6 +742,16 @@ describe('DeferredSections', () => {
       i18n.locale = 'en-US';
       auth.isAuthenticated = true;
       logbook.entries = [sentAt45];
+      // Folded by this climber: the card opens by default and draws no line then.
+      expandState.map = { logbook: false };
+    });
+
+    // An open header draws no summary line, which is how the stand-in shows its state.
+    it('starts open for a climber who never folded the card, and respects a saved fold', () => {
+      crewQuery.data = undefined;
+      expect(logbookSummary()).not.toBeNull();
+      expandState.map = {};
+      expect(logbookSummary()).toBeNull();
     });
 
     it('reads exactly as before when there is no crew to mention', () => {

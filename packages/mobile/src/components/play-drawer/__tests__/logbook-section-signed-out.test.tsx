@@ -4,8 +4,8 @@
 // state looks identical to a member who has never touched the climb — the
 // logbook query is disabled, so it lands empty, and `userAscents` /
 // `userAttempts` are viewer-scoped and arrive null — which used to fall through
-// to "No tries yet. Get on it." That line is a claim about the reader's history,
-// and for someone who has never had an account it is simply false.
+// to the untried card. That card is a claim about the reader's history, and offers
+// to log a try; for someone who has never had an account neither holds.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -22,14 +22,28 @@ vi.mock('../../Text', () => ({
 }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('../LogbookEntryRow', () => ({ LogbookEntryRow: () => createElement('div', null) }));
+vi.mock('../../Avatar', () => ({
+  Avatar: ({ name }: { name?: string | null }) => createElement('b', { 'data-avatar': name ?? '' }),
+}));
+vi.mock('../../CardActionRow', () => ({
+  CardActionRow: ({ leading, primary }: { leading?: ReactNode; primary: { title: string; onPress: () => void } }) =>
+    createElement(
+      'div',
+      null,
+      leading,
+      createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
+    ),
+}));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useProfile: () => ({ data: { displayName: 'Robin Kay', avatarUrl: null } }),
+}));
+vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
+  useViewportExposure: () => ({ viewRef: { current: null }, onLayout: () => {} }),
+}));
 
 vi.mock('../../PressableSurface', () => ({ PressableSurface: () => null }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ colorScheme: 'light', brandColors: {}, systemColors: {} }),
-}));
-vi.mock('../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({ formatGradeByDifficultyId: () => null }),
 }));
 vi.mock('../../../lib/connectivity/use-connectivity', () => ({ useConnectivityField: () => false }));
 
@@ -55,7 +69,7 @@ beforeEach(() => {
 });
 
 describe('LogbookSection for a signed-out reader', () => {
-  it('offers the sign-in line instead of claiming they have no tries yet', () => {
+  it('offers the sign-in line instead of asking how their go went', () => {
     const { container } = render(
       createElement(LogbookSection, {
         climbUuid: 'climb-1',
@@ -70,7 +84,7 @@ describe('LogbookSection for a signed-out reader', () => {
     expect(container.textContent).toContain('mobile.logbook.signedOut');
     // The negative half is the load-bearing one: asserting only that the prompt
     // renders would stay green if the empty state rendered underneath it too.
-    expect(container.textContent).not.toContain('mobile.logbook.noEntries');
+    expect(container.textContent).not.toContain('mobile.logbook.untriedTitle');
   });
 
   // The branch has to sit ahead of the count fallbacks, not just ahead of the
@@ -109,7 +123,7 @@ describe('LogbookSection for a signed-out reader', () => {
       }),
     );
 
-    expect(container.textContent).toContain('mobile.logbook.noEntries');
+    expect(container.textContent).toContain('mobile.logbook.untriedTitle');
     expect(container.textContent).not.toContain('mobile.logbook.signedOut');
   });
 });

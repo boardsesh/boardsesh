@@ -1,0 +1,291 @@
+// @vitest-environment jsdom
+// What the Logbook card says about the log it leads with, and what it asks: one
+// log however many there are (an uncapped `.map()` in the play drawer's ScrollView
+// is what docs/mobile/react-native-performance.md section 2 rules out), its note
+// or the gap where one would go, and Log a try on a climb with none.
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, fireEvent } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
+import type { LogbookEntry } from '@boardsesh/board-react';
+
+// react-native isn't satisfiable under jsdom; stub the surface the card touches.
+vi.mock('react-native', () => ({
+  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
+    createElement('div', { 'data-testid': testID }, children),
+  ActivityIndicator: () => createElement('i', { 'data-testid': 'spinner' }),
+  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  Platform: { OS: 'ios' },
+  DynamicColorIOS: (appearances: { light: string }) => appearances.light,
+  PlatformColor: (name: string) => name,
+}));
+vi.mock('../../Text', () => ({
+  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+}));
+vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
+vi.mock('../../Avatar', () => ({
+  Avatar: ({ name }: { name?: string | null }) => createElement('b', { 'data-avatar': name ?? '' }),
+}));
+vi.mock('../../CardActionRow', () => ({
+  CardActionRow: ({ leading, primary }: { leading?: ReactNode; primary: { title: string; onPress: () => void } }) =>
+    createElement(
+      'div',
+      null,
+      leading,
+      createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
+    ),
+}));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useProfile: () => ({ data: { displayName: 'Robin Kay', avatarUrl: null } }),
+}));
+// Records what the card asks to be measured; a test calls `onExposed` itself.
+const exposure = vi.hoisted(() => ({ enabled: false, onExposed: () => {} }));
+vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
+  useViewportExposure: (enabled: boolean, onExposed: () => void) => {
+    exposure.enabled = enabled;
+    exposure.onExposed = onExposed;
+    return { viewRef: { current: null }, onLayout: () => {} };
+  },
+}));
+vi.mock('../../PressableSurface', () => ({
+  PressableSurface: ({ children, onPress, testID }: { children?: ReactNode; onPress?: () => void; testID?: string }) =>
+    createElement('button', { type: 'button', onClick: onPress, 'data-testid': testID }, children),
+}));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    // `key` alone, or `key(name=value,...)` so every interpolated segment,
+    // including nested pre-translated ones, is assertable.
+    t: (key: string, opts?: Record<string, unknown>) =>
+      opts
+        ? `${key}(${Object.entries(opts)
+            .map(([name, value]) => `${name}=${String(value)}`)
+            .join(',')})`
+        : key,
+  }),
+}));
+vi.mock('../../../providers/theme-provider', () => ({
+  useTheme: () => ({
+    colorScheme: 'light',
+    brandColors: { primary: '#primary', primaryFill: '#primaryFill' },
+    systemColors: {
+      label: '#label',
+      secondaryLabel: '#secondary',
+      separator: '#separator',
+      elevatedSurface: '#raised',
+      fill: '#fill',
+      accent: '#accent',
+    },
+  }),
+}));
+
+const logbookState = vi.hoisted(() => ({
+  logbook: [] as unknown[],
+  fetchedUuids: new Set(['climb-1']) as ReadonlySet<string>,
+  error: null,
+  refetch: () => {},
+}));
+vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => logbookState }));
+
+vi.mock('../../../hooks/use-local-climb-ticks', () => ({ useLocalClimbTicks: () => undefined }));
+vi.mock('../../../hooks/use-local-ticks', () => ({ useLocalPendingTicks: () => ({ data: 0 }) }));
+
+vi.mock('../../../lib/connectivity/use-connectivity', () => ({ useConnectivityField: () => false }));
+
+// Noon UTC on 22 June 2026: "today" for every fixture below, in any timezone
+// within twelve hours of UTC.
+vi.mock('../../../lib/clock', () => ({ nowMs: () => Date.parse('2026-06-22T12:00:00Z') }));
+
+vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
+
+import { LogbookSection } from '../LogbookSection';
+import type { LogbookCardActions } from '../logbook/use-logbook-note-sheet';
+
+function makeEntry(overrides: Partial<LogbookEntry>): LogbookEntry {
+  return {
+    uuid: 'tick-1',
+    climb_uuid: 'climb-1',
+    angle: 40,
+    is_mirror: false,
+    tries: 1,
+    quality: null,
+    difficulty: null,
+    comment: '',
+    climbed_at: '2026-06-01T12:00:00',
+    is_ascent: true,
+    status: 'send',
+    upvotes: 0,
+    downvotes: 0,
+    commentCount: 0,
+    ...overrides,
+  };
+}
+
+type RenderOptions = {
+  onOpenFullLogbook?: () => void;
+  cardActions?: LogbookCardActions;
+};
+
+function renderSection(options: RenderOptions = {}) {
+  return render(
+    createElement(LogbookSection, {
+      climbUuid: 'climb-1',
+      boardName: 'kilter',
+      layoutId: 1,
+      angle: 40,
+      userAscents: 0,
+      userAttempts: 0,
+      ...options,
+    }),
+  );
+}
+
+function makeCardActions() {
+  return { onWriteNote: vi.fn(), onNotePromptSeen: vi.fn(), onLogTry: vi.fn() } satisfies LogbookCardActions;
+}
+
+beforeEach(() => {
+  logbookState.logbook = [];
+  exposure.enabled = false;
+});
+
+describe('LogbookSection: the newest log', () => {
+  it('shows one log however many there are, with a row to the rest', () => {
+    logbookState.logbook = [
+      makeEntry({ uuid: 'older', status: 'attempt', is_ascent: false, tries: 5, climbed_at: '2026-06-01T12:00:00' }),
+      makeEntry({ uuid: 'newest', tries: 3, climbed_at: '2026-06-21T12:00:00' }),
+      makeEntry({ uuid: 'oldest', status: 'attempt', is_ascent: false, tries: 9, climbed_at: '2026-05-01T12:00:00' }),
+    ];
+    const onOpenFullLogbook = vi.fn();
+    const { container, getByTestId } = renderSection({ onOpenFullLogbook });
+
+    expect(container.textContent).toContain('mobile.logbook.entrySentIn(count=3)');
+    expect(container.textContent).toContain('40° · mobile.logbook.dayYesterday');
+    expect(container.textContent).not.toContain('mobile.logbook.entryNoSend');
+    expect(getByTestId('logbook-see-all').textContent).toBe('mobile.logbook.seeAllLogs(count=3)');
+    fireEvent.click(getByTestId('logbook-see-all'));
+    expect(onOpenFullLogbook).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers no row to the rest for a single log', () => {
+    logbookState.logbook = [makeEntry({})];
+    const { queryByTestId } = renderSection({ onOpenFullLogbook: vi.fn() });
+    expect(queryByTestId('logbook-see-all')).toBeNull();
+  });
+
+  it('takes the newest log across angles, not the board angle’s own', () => {
+    logbookState.logbook = [
+      makeEntry({ uuid: 'here', climbed_at: '2026-06-01T12:00:00' }),
+      makeEntry({
+        uuid: 'steeper',
+        angle: 50,
+        status: 'attempt',
+        is_ascent: false,
+        tries: 4,
+        climbed_at: '2026-06-22T09:00:00',
+      }),
+    ];
+    const { container } = renderSection();
+    expect(container.textContent).toContain('mobile.logbook.entryNoSend(count=4)');
+    expect(container.textContent).toContain('50° · mobile.logbook.dayToday');
+    // The earlier send is not lost behind the try.
+    expect(container.textContent).toContain('mobile.logbook.verdictSend(angle=40,when=');
+  });
+
+  it('finds the earlier send at another angle too', () => {
+    logbookState.logbook = [
+      makeEntry({ uuid: 'steeper', angle: 50, climbed_at: '2026-06-01T12:00:00' }),
+      makeEntry({ uuid: 'here', status: 'attempt', is_ascent: false, climbed_at: '2026-06-22T09:00:00' }),
+    ];
+    const { container } = renderSection();
+    expect(container.textContent).toContain('mobile.logbook.verdictSend(angle=50,when=');
+  });
+
+  it('adds no line when the newest log is the send', () => {
+    logbookState.logbook = [
+      makeEntry({ uuid: 'try', status: 'attempt', is_ascent: false, climbed_at: '2026-06-01T12:00:00' }),
+      makeEntry({ uuid: 'send', climbed_at: '2026-06-22T09:00:00' }),
+    ];
+    const { container } = renderSection();
+    expect(container.textContent).not.toContain('mobile.logbook.verdict');
+  });
+
+  // #3569: server rows are UTC with no zone, a fresh local one carries a `Z`.
+  it('orders a zoneless server row and a zoned local one on the same clock', () => {
+    logbookState.logbook = [
+      makeEntry({ uuid: 'server', tries: 7, climbed_at: '2026-06-22 10:30:00' }),
+      makeEntry({ uuid: 'local', tries: 2, climbed_at: '2026-06-22T10:00:00.000Z' }),
+    ];
+    const { container } = renderSection();
+    expect(container.textContent).toContain('mobile.logbook.entrySentIn(count=7)');
+  });
+});
+
+describe('LogbookSection: the note', () => {
+  it.each([
+    ['send', 'mobile.logbook.note.questionSend'],
+    ['flash', 'mobile.logbook.note.questionFlash'],
+    ['attempt', 'mobile.logbook.note.questionAttempt'],
+  ] as const)(
+    'asks its own question about a %s with no note, and opens the composer on that log',
+    (status, question) => {
+      const entry = makeEntry({ status, is_ascent: status !== 'attempt' });
+      logbookState.logbook = [entry];
+      const cardActions = makeCardActions();
+      const { getByTestId } = renderSection({ cardActions });
+
+      expect(getByTestId('logbook-note-gap').textContent).toBe(question);
+      fireEvent.click(getByTestId('logbook-note-gap'));
+      expect(cardActions.onWriteNote).toHaveBeenCalledWith(entry);
+    },
+  );
+
+  it('shows the note in place of the gap, tappable to edit', () => {
+    const entry = makeEntry({ comment: 'Left heel, then go.' });
+    logbookState.logbook = [entry];
+    const cardActions = makeCardActions();
+    const { getByTestId, queryByTestId } = renderSection({ cardActions });
+
+    expect(queryByTestId('logbook-note-gap')).toBeNull();
+    expect(getByTestId('logbook-note').textContent).toContain('Left heel, then go.');
+    fireEvent.click(getByTestId('logbook-note'));
+    expect(cardActions.onWriteNote).toHaveBeenCalledWith(entry);
+  });
+
+  // The server has not named this row yet, so there is nothing to edit.
+  it('draws no gap on a log that is still saving, and asks once it has its uuid', () => {
+    logbookState.logbook = [makeEntry({ uuid: 'temp-1' })];
+    const cardActions = makeCardActions();
+    const { queryByTestId, unmount } = renderSection({ cardActions });
+    expect(queryByTestId('logbook-note-gap')).toBeNull();
+    expect(exposure.enabled).toBe(false);
+    unmount();
+
+    logbookState.logbook = [makeEntry({ uuid: 'saved-1' })];
+    expect(renderSection({ cardActions }).queryByTestId('logbook-note-gap')).not.toBeNull();
+  });
+
+  it('reports the prompt only when the gap is really on screen, never on mount', () => {
+    const entry = makeEntry({});
+    logbookState.logbook = [entry];
+    const cardActions = makeCardActions();
+    renderSection({ cardActions });
+
+    expect(exposure.enabled).toBe(true);
+    expect(cardActions.onNotePromptSeen).not.toHaveBeenCalled();
+    exposure.onExposed();
+    expect(cardActions.onNotePromptSeen).toHaveBeenCalledWith(entry);
+  });
+
+  it('asks nothing where there is no composer to open', () => {
+    logbookState.logbook = [makeEntry({})];
+    expect(renderSection().queryByTestId('logbook-note-gap')).toBeNull();
+  });
+});
+
+describe('LogbookSection: untried', () => {
+  it('offers to log a try, through the player’s own log sheet', () => {
+    const cardActions = makeCardActions();
+    const { getByText } = renderSection({ cardActions });
+    fireEvent.click(getByText('mobile.logbook.logTry'));
+    expect(cardActions.onLogTry).toHaveBeenCalledTimes(1);
+  });
+});

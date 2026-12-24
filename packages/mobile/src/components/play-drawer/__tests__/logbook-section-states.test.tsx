@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
-// Which body the Logbook card shows, and how much of it. Two things here have
-// bitten before and are pinned hard:
-//
-// 1. "No tries yet" on a climb the climber HAS logged. `useLogbook().isLoading`
-//    is board-wide (false once any climb's ticks are cached) and goes false
-//    while an offline fetch sits paused, so the card gates on this climb's
-//    entry in `fetchedUuids` instead.
-// 2. An uncapped `.map()` inside the play drawer's ScrollView
-//    (docs/mobile/react-native-performance.md section 2).
+// Which body the Logbook card shows. One thing here has bitten before and is
+// pinned hard: the untried card on a climb the climber HAS logged.
+// `useLogbook().isLoading` is board-wide (false once any climb's ticks are
+// cached) and goes false while an offline fetch sits paused, so the card gates on
+// this climb's entry in `fetchedUuids` instead. What the card says about a log it
+// holds is in logbook-section-newest-log.test.tsx.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -27,9 +24,27 @@ vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
+vi.mock('../../Avatar', () => ({
+  Avatar: ({ name }: { name?: string | null }) => createElement('b', { 'data-avatar': name ?? '' }),
+}));
+vi.mock('../../CardActionRow', () => ({
+  CardActionRow: ({ leading, primary }: { leading?: ReactNode; primary: { title: string; onPress: () => void } }) =>
+    createElement(
+      'div',
+      null,
+      leading,
+      createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
+    ),
+}));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useProfile: () => ({ data: { displayName: 'Robin Kay', avatarUrl: null } }),
+}));
+vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
+  useViewportExposure: () => ({ viewRef: { current: null }, onLayout: () => {} }),
+}));
 vi.mock('../../PressableSurface', () => ({
-  PressableSurface: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) =>
-    createElement('button', { type: 'button', onClick: onPress }, children),
+  PressableSurface: ({ children, onPress, testID }: { children?: ReactNode; onPress?: () => void; testID?: string }) =>
+    createElement('button', { type: 'button', onClick: onPress, 'data-testid': testID }, children),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -56,21 +71,6 @@ vi.mock('../../../providers/theme-provider', () => ({
       accent: '#accent',
     },
   }),
-}));
-vi.mock('../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({
-    formatGradeByDifficultyId: (id: number | null | undefined) => (id == null ? null : `V${id}`),
-  }),
-}));
-
-// Capture stub: records each row's props so passthrough is assertable without
-// rendering the real row.
-const rows = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
-vi.mock('../LogbookEntryRow', () => ({
-  LogbookEntryRow: (props: Record<string, unknown>) => {
-    rows.props.push(props);
-    return createElement('div', { 'data-testid': 'entry-row' });
-  },
 }));
 
 const logbookState = vi.hoisted(() => ({
@@ -153,21 +153,10 @@ function renderSection(options: RenderOptions = {}) {
   );
 }
 
-/** One entry per day, counting back from 20 June. */
-function sessionsAt(angle: number, count: number): LogbookEntry[] {
-  return Array.from({ length: count }, (_, day) =>
-    makeEntry({
-      uuid: `${angle}-${day}`,
-      angle,
-      climbed_at: `2026-06-${String(20 - day).padStart(2, '0')}T12:00:00`,
-    }),
-  );
-}
-
-const STAT_LINE_KEYS = ['angleLine', 'statRecap', 'statLineAllAngles', 'lifetimeRecap'];
+/** The row to the full logbook before the climb's own fetch lands. One log alone never gets a row. */
+const SEE_ALL_BEFORE_FETCH = 'mobile.logbook.seeFullLogbookPlain';
 
 beforeEach(() => {
-  rows.props = [];
   logbookState.logbook = [];
   logbookState.fetchedUuids = new Set(['climb-1']);
   logbookState.error = null;
@@ -186,22 +175,24 @@ describe('LogbookSection: the phone’s own rows while the fetch is in flight', 
       makeEntry({ uuid: 'local-1' }),
       makeEntry({ uuid: 'local-2', climbed_at: '2026-06-02T12:00:00' }),
     ];
-    const { container, queryByTestId } = renderSection();
+    const { container, queryByTestId } = renderSection({ onOpenFullLogbook: vi.fn() });
 
     expect(localTicks.enabledCalls.at(-1)).toBe(true);
     expect(queryByTestId('spinner')).toBeNull();
-    expect(container.textContent).toContain('mobile.logbook.verdictSend');
-    expect(rows.props.map((props) => (props.entry as LogbookEntry).uuid).sort()).toEqual(['local-1', 'local-2']);
+    expect(container.textContent).toContain('mobile.logbook.entrySentIn');
+    // Not the whole history yet, so the row to the rest names no number.
+    expect(container.textContent).toContain(SEE_ALL_BEFORE_FETCH);
+    expect(container.textContent).not.toContain('mobile.logbook.seeAllLogs');
   });
 
   it('keeps the spinner when the phone may not serve its rows', () => {
     // The owner gate declined (another account's rows, or an unfinished sync).
     logbookState.fetchedUuids = new Set();
     localTicks.entries = undefined;
-    const { queryByTestId } = renderSection({ userAscents: 2 });
+    const { container, queryByTestId } = renderSection({ userAscents: 2 });
 
     expect(queryByTestId('spinner')).not.toBeNull();
-    expect(rows.props).toHaveLength(0);
+    expect(container.textContent).toBe('');
   });
 
   it('keeps the spinner when the phone has no rows for the climb: only the server can say untried', () => {
@@ -210,33 +201,31 @@ describe('LogbookSection: the phone’s own rows while the fetch is in flight', 
     const { container, queryByTestId } = renderSection();
 
     expect(queryByTestId('spinner')).not.toBeNull();
-    expect(container.textContent).not.toContain('mobile.logbook.noEntries');
+    expect(container.textContent).not.toContain('mobile.logbook.untriedTitle');
   });
 
-  it('shows a tick saved from the drawer next to the synced rows, once', () => {
+  it('counts a tick saved from the drawer once, though the phone holds it too', () => {
     logbookState.fetchedUuids = new Set();
     logbookState.logbook = [makeEntry({ uuid: 'saved-now', climbed_at: '2026-06-22T11:00:00' })];
-    localTicks.entries = [
-      makeEntry({ uuid: 'saved-now', climbed_at: '2026-06-22T11:00:00' }),
-      makeEntry({ uuid: 'local-1' }),
-    ];
-    renderSection();
+    localTicks.entries = [makeEntry({ uuid: 'saved-now', climbed_at: '2026-06-22T11:00:00' })];
+    const { container } = renderSection({ onOpenFullLogbook: vi.fn() });
 
-    expect(rows.props.map((props) => (props.entry as LogbookEntry).uuid).sort()).toEqual(['local-1', 'saved-now']);
+    expect(container.textContent).toContain('mobile.logbook.entrySentIn');
+    // Counted twice, it would offer a row to a second log.
+    expect(container.textContent).not.toContain(SEE_ALL_BEFORE_FETCH);
   });
 
   it('replaces them with the server’s rows once the fetch lands', () => {
     logbookState.fetchedUuids = new Set();
-    localTicks.entries = [makeEntry({ uuid: 'local-twin-a' }), makeEntry({ uuid: 'local-only', angle: 25 })];
+    localTicks.entries = [
+      makeEntry({ uuid: 'local-twin-a' }),
+      makeEntry({ uuid: 'local-only', status: 'flash', climbed_at: '2026-06-02T12:00:00' }),
+    ];
     const view = renderSection();
-    expect(rows.props.map((props) => (props.entry as LogbookEntry).uuid).sort()).toEqual([
-      'local-only',
-      'local-twin-a',
-    ]);
+    expect(view.container.textContent).toContain('mobile.logbook.entryFlash');
 
-    // The server's answer: a different survivor for the same ascent, with its
-    // social counts, and no row the phone alone held.
-    rows.props = [];
+    // The server's answer: a different survivor for the same ascent, and no row
+    // the phone alone held.
     logbookState.fetchedUuids = new Set(['climb-1']);
     logbookState.logbook = [makeEntry({ uuid: 'server-1', upvotes: 3 })];
     view.rerender(
@@ -251,7 +240,8 @@ describe('LogbookSection: the phone’s own rows while the fetch is in flight', 
     );
 
     expect(localTicks.enabledCalls.at(-1)).toBe(false);
-    expect(rows.props.map((props) => (props.entry as LogbookEntry).uuid)).toEqual(['server-1']);
+    expect(view.container.textContent).toContain('mobile.logbook.entrySentIn(count=1)');
+    expect(view.container.textContent).not.toContain('mobile.logbook.entryFlash');
   });
 
   it.each([
@@ -262,10 +252,10 @@ describe('LogbookSection: the phone’s own rows while the fetch is in flight', 
     // Rows left in the cache by an earlier, in-flight read.
     localTicks.entries = [makeEntry({ uuid: 'local-1' })];
     arrange();
-    renderSection();
+    const { container } = renderSection();
 
     expect(localTicks.enabledCalls.at(-1)).toBe(false);
-    expect(rows.props).toHaveLength(0);
+    expect(container.textContent).not.toContain('mobile.logbook.entrySentIn');
   });
 });
 
@@ -276,8 +266,8 @@ describe('LogbookSection: before this climb’s logs have landed', () => {
     const { container, queryByTestId } = renderSection();
 
     expect(queryByTestId('spinner')).not.toBeNull();
-    expect(container.textContent).not.toContain('mobile.logbook.noEntries');
-    expect(rows.props).toHaveLength(0);
+    expect(container.textContent).not.toContain('mobile.logbook.untriedTitle');
+    expect(container.textContent).not.toContain('mobile.logbook.entrySentIn');
   });
 
   it('holds the count fallback back until the fetch lands', () => {
@@ -301,7 +291,7 @@ describe('LogbookSection: no signal', () => {
 
     expect(container.textContent).toContain('mobile.logbook.offlineEarlier');
     expect(container.textContent).not.toContain('mobile.logbook.loadFailedRetry');
-    expect(container.textContent).not.toContain('mobile.logbook.noEntries');
+    expect(container.textContent).not.toContain('mobile.logbook.untriedTitle');
     expect(queryByTestId('spinner')).toBeNull();
     // Nothing to tap: the paused fetch resumes by itself when signal returns.
     expect(queryByRole('button')).toBeNull();
@@ -317,14 +307,13 @@ describe('LogbookSection: no signal', () => {
     expect(container.textContent).toContain('mobile.logbook.attemptCount(count=3)');
   });
 
-  it('shows an optimistic tick as a ledger and still says the rest needs signal', () => {
+  it('shows an optimistic tick and still says the rest needs signal', () => {
     logbookState.fetchedUuids = new Set();
     connectivity.effectiveOffline = true;
     logbookState.logbook = [makeEntry({ uuid: 'temp-1', climbed_at: '2026-06-22T11:00:00' })];
     const { container } = renderSection();
 
-    expect(container.textContent).toContain('mobile.logbook.verdictSend');
-    expect(rows.props).toHaveLength(1);
+    expect(container.textContent).toContain('mobile.logbook.entrySentIn(count=1)');
     expect(container.textContent).toContain('mobile.logbook.offlineEarlier');
   });
 
@@ -346,7 +335,7 @@ describe('LogbookSection: the fetch failed with signal', () => {
 
     expect(container.textContent).toContain('mobile.logbook.loadFailedRetry');
     expect(container.textContent).not.toContain('mobile.logbook.offlineEarlier');
-    expect(container.textContent).not.toContain('mobile.logbook.noEntries');
+    expect(container.textContent).not.toContain('mobile.logbook.untriedTitle');
     expect(queryByTestId('spinner')).toBeNull();
 
     fireEvent.click(getByRole('button'));
@@ -368,20 +357,17 @@ describe('LogbookSection: the fetch failed with signal', () => {
     logbookState.logbook = [makeEntry({ uuid: 'temp-1', climbed_at: '2026-06-22T11:00:00' })];
     const { container } = renderSection();
 
-    expect(rows.props).toHaveLength(1);
+    expect(container.textContent).toContain('mobile.logbook.entrySentIn(count=1)');
     expect(container.textContent).toContain('mobile.logbook.loadFailedRetry');
   });
 });
 
 describe('LogbookSection: fetched with no logs', () => {
-  it('shows the untried verdict alone, with no line under it', () => {
-    const { container } = renderSection();
-    const text = container.textContent ?? '';
+  it('shows the untried words alone, and no button where there is no log sheet to open', () => {
+    const { container, queryByRole } = renderSection();
 
-    expect(text).toBe('mobile.logbook.noEntries');
-    for (const key of STAT_LINE_KEYS) {
-      expect(text).not.toContain(`mobile.logbook.${key}`);
-    }
+    expect(container.textContent).toBe('mobile.logbook.untriedTitlemobile.logbook.untriedBody');
+    expect(queryByRole('button')).toBeNull();
   });
 
   it('shows the count summary when the climb payload has counts', () => {
@@ -389,47 +375,16 @@ describe('LogbookSection: fetched with no logs', () => {
     const text = container.textContent ?? '';
 
     expect(text).toContain('mobile.logbook.sendCount(count=2)');
-    expect(text).not.toContain('mobile.logbook.noEntries');
-  });
-});
-
-describe('LogbookSection: the ledger body', () => {
-  it('shows the verdict, one line of totals for the board angle, and each day as words', () => {
-    logbookState.logbook = [
-      makeEntry({ uuid: 'send', tries: 3, difficulty: 16, climbed_at: '2026-06-22T11:00:00' }),
-      makeEntry({ uuid: 'burn', tries: 2, status: 'attempt', is_ascent: false, climbed_at: '2026-06-21T11:00:00' }),
-    ];
-    const { container, getAllByTestId } = renderSection();
-    const text = container.textContent ?? '';
-
-    expect(text).toContain('mobile.logbook.verdictSend(angle=40,when=mobile.logbook.whenToday)');
-    expect(text).toContain(
-      'mobile.logbook.statLineWithGrade(line=mobile.logbook.angleLine(result=mobile.logbook.angleSentInSession(session=2),' +
-        'recap=mobile.logbook.statRecap(tries=mobile.logbook.lifetimeTries(count=5),sends=mobile.logbook.sendCount(count=1),' +
-        'sessions=mobile.logbook.lifetimeSessions(count=2))),grade=V16)',
-    );
-    expect(getAllByTestId('logbook-day')).toHaveLength(2);
-    expect(text).toContain('mobile.logbook.dayToday');
-    expect(text).toContain('mobile.logbook.dayYesterday');
-    // Two days at the angle, so each day carries its own count.
-    expect(text).toContain('mobile.logbook.dayTodaymobile.logbook.tries(count=3)');
-    expect(text).toContain('mobile.logbook.dayYesterdaymobile.logbook.tries(count=2)');
-  });
-
-  it('says the totals cover all angles when the board angle has no logs and there are several', () => {
-    logbookState.logbook = [makeEntry({ angle: 45 }), makeEntry({ uuid: 'tick-2', angle: 30 })];
-    const { container } = renderSection({ angle: 40 });
-    expect(container.textContent).toContain('mobile.logbook.statLineAllAngles');
+    expect(text).not.toContain('mobile.logbook.untriedTitle');
   });
 });
 
 describe('LogbookSection: pending row', () => {
   const branches: Array<[string, () => RenderOptions]> = [
-    ['the ledger', () => ((logbookState.logbook = [makeEntry({})]), {})],
+    ['the newest log', () => ((logbookState.logbook = [makeEntry({})]), {})],
     ['the spinner', () => ((logbookState.fetchedUuids = new Set()), {})],
     ['the offline line', () => ((logbookState.fetchedUuids = new Set()), (connectivity.effectiveOffline = true), {})],
     ['the count summary', () => ({ userAscents: 2 })],
-    ['the untried verdict', () => ({})],
   ];
 
   it.each(branches)('leads %s and carries only the pending-sync line', (_label, arrange) => {
@@ -441,73 +396,16 @@ describe('LogbookSection: pending row', () => {
     expect((container.textContent ?? '').match(/pendingSync/g)).toHaveLength(1);
   });
 
+  // The climber did have a go: it is on the phone, waiting.
+  it('stands in for the untried card', () => {
+    pending.count = 1;
+    const { container } = renderSection();
+    expect(container.textContent).toBe('mobile.logbook.pendingSync(count=1)');
+  });
+
   it('is absent when nothing is queued', () => {
     logbookState.logbook = [makeEntry({})];
     const { container } = renderSection();
     expect(container.textContent).not.toContain('mobile.logbook.pendingSync');
-  });
-});
-
-describe('LogbookSection: inline caps', () => {
-  it('renders 6 of 9 sessions and one row to the full logbook; nothing expands inline', () => {
-    logbookState.logbook = sessionsAt(40, 9);
-    const onOpenFullLogbook = vi.fn();
-    const { container, getAllByTestId, getByRole } = renderSection({ onOpenFullLogbook });
-
-    expect(getAllByTestId('logbook-day')).toHaveLength(6);
-    expect(container.textContent).toContain('mobile.logbook.seeFullLogbook(count=3)');
-
-    fireEvent.click(getByRole('button'));
-    expect(onOpenFullLogbook).toHaveBeenCalledTimes(1);
-    expect(getAllByTestId('logbook-day')).toHaveLength(6);
-  });
-
-  it('renders 4 rows of a 30-log day and counts the other 26', () => {
-    logbookState.logbook = Array.from({ length: 30 }, (_, index) =>
-      makeEntry({
-        uuid: `log-${index}`,
-        status: 'attempt',
-        is_ascent: false,
-        climbed_at: `2026-06-20T12:${String(index).padStart(2, '0')}:00`,
-      }),
-    );
-    const { container, getAllByTestId } = renderSection({ onOpenFullLogbook: vi.fn() });
-
-    expect(getAllByTestId('logbook-day')).toHaveLength(1);
-    expect(rows.props).toHaveLength(4);
-    // Newest four of the day.
-    expect(rows.props.map((rowProps) => (rowProps.entry as LogbookEntry).uuid)).toEqual([
-      'log-29',
-      'log-28',
-      'log-27',
-      'log-26',
-    ]);
-    expect(container.textContent).toContain('mobile.logbook.moreLogsThatDay(count=26)');
-    // No session is hidden, only rows inside one: the row drops its count.
-    expect(container.textContent).toContain('mobile.logbook.seeFullLogbookPlain');
-  });
-
-  it('spends the budget on the board angle first', () => {
-    logbookState.logbook = [...sessionsAt(45, 6), ...sessionsAt(40, 2)];
-    const { container, getAllByTestId } = renderSection({ angle: 40, onOpenFullLogbook: vi.fn() });
-
-    expect(getAllByTestId('logbook-day')).toHaveLength(6);
-    const rowAngles = rows.props.map((rowProps) => (rowProps.entry as LogbookEntry).angle);
-    expect(rowAngles).toEqual([40, 40, 45, 45, 45, 45]);
-    expect(container.textContent).toContain('mobile.logbook.seeFullLogbook(count=2)');
-  });
-
-  it('keeps an angle’s heading when the budget ran out before its days', () => {
-    logbookState.logbook = [...sessionsAt(40, 6), ...sessionsAt(45, 1)];
-    const { container } = renderSection({ angle: 40, onOpenFullLogbook: vi.fn() });
-    expect(container.textContent).toContain('45°');
-    expect(rows.props.every((rowProps) => (rowProps.entry as LogbookEntry).angle === 40)).toBe(true);
-  });
-
-  it('offers no row when everything fits', () => {
-    logbookState.logbook = sessionsAt(40, 6);
-    const { container, queryByRole } = renderSection({ onOpenFullLogbook: vi.fn() });
-    expect(queryByRole('button')).toBeNull();
-    expect(container.textContent).not.toContain('seeFullLogbook');
   });
 });

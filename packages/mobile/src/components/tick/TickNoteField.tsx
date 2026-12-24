@@ -16,8 +16,8 @@ import { AccessibleBottomSheetTextInput as BottomSheetTextInput } from '../Acces
 // `resolveFlexibleLength`, so the old child resolved to ~26pt, and a 20pt line
 // fits in 26pt). Either way the padding is what changed the rendering, so the
 // test next door pins it (#4642).
-import React, { useCallback, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import React, { useCallback, useState, type Ref } from 'react';
+import { StyleSheet, type TextInputInstance } from 'react-native';
 
 import { useTheme } from '../../providers/theme-provider';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
@@ -32,6 +32,8 @@ type TickNoteFieldProps = {
   onFocus?: () => void;
   /** Reports retain Return for paragraphs; tick comments use Done. */
   submitBehavior?: 'blurAndSubmit' | 'newline';
+  /** For a sheet that focuses the field once it has presented. */
+  inputRef?: Ref<TextInputInstance>;
 };
 
 export const TickNoteField = React.memo(function TickNoteField({
@@ -42,6 +44,7 @@ export const TickNoteField = React.memo(function TickNoteField({
   compact = false,
   onFocus,
   submitBehavior = 'blurAndSubmit',
+  inputRef,
 }: TickNoteFieldProps) {
   const { systemColors, brandColors, borderRadius, spacing, textStyles, variant, m3 } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -55,6 +58,7 @@ export const TickNoteField = React.memo(function TickNoteField({
 
   return (
     <BottomSheetTextInput
+      ref={inputRef}
       multiline
       returnKeyType={submitBehavior === 'newline' ? undefined : 'done'}
       submitBehavior={submitBehavior}
