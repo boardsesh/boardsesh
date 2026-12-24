@@ -408,8 +408,8 @@ Every step can wait as long as you like, and each can be taken back alone. Do th
 2. **Turn on `HOSTED_BETA_ENABLED`**, if the pilot hasn't already. That opens nothing on a climb. Check
    `{ climbVideoAccess { canPost canWatch rulesVersion } }`: false, false and the version on www.
 3. **Watching, for testers.** Make a boolean flag `climb-video-watching` in PostHog that is on for a list of
-   account ids (`distinct_id`). Not by email, a cohort or any other property: anybody can set those on
-   themselves.
+   account ids (`distinct_id`). A static cohort works too, but misses testers who said no to analytics,
+   because PostHog doesn't know them. Never by email or another property: anybody can set those on themselves.
 4. **Posting, for testers.** The same with `climb-video-posting`. Have them post, report, ask for another look and
    delete. Answer the reports in the queue.
 5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well. Do this
@@ -526,7 +526,7 @@ and [Google's policy](https://support.google.com/googleplay/android-developer/an
 ## Recovery and rollback
 
 Which switch stops what is in [How to go back](#how-to-go-back). `HOSTED_BETA_ENABLED` is the one that denies
-all new uploads, fresh upload links and playback grants at once, of the pilot too.
+all new uploads, fresh upload links and playback grants in one go, of the pilot too.
 Disable the mobile flag to hide the pilot's controls. Links to watch that are out still work: up to two
 hours for a video on a climb, five minutes for a pilot clip. Keep the Worker, both secrets and the
 backend cleanup job running so queued work can finish, account erasure still works and a video that is
