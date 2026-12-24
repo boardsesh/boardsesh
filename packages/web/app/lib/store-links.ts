@@ -24,6 +24,7 @@ export {
   appStoreCampaignToken,
   buildPlayStoreUrl,
   gymInstallCampaign,
+  playStoreLinkId,
   resolveStoreLinkAttribution,
   storeLinkId,
 } from '@boardsesh/store-links';

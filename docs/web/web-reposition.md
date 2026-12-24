@@ -29,6 +29,13 @@ before changing session, provider, native-callback, or WebSocket token endpoints
 The removed Aurora proxy URLs are not a compatibility path; manufacturer writes
 and sync run through the backend.
 
+### Session invites
+
+`/join/[sessionId]` renders the public session preview and store links on the
+server. Visitors with the app can open the invite directly. Every state uses
+`noindex, follow`, including an unknown session or a failed preview request.
+The old internal redirect and session cookie have been retired.
+
 ### Hardware-pinned URLs
 
 Two shipped artefacts point at `www.boardsesh.com`, and they pin **different**

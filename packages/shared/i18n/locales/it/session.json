@@ -114,8 +114,35 @@
       "subtitle": "Impossibile trovare questa session. Potrebbe essere stata rimossa."
     }
   },
-  "join": {
-    "joining": "Ingresso nella session…"
+  "invitePage": {
+    "eyebrow": "Invito alla session",
+    "headingWithHost": "{{name}} ti invita a scalare",
+    "headingDefault": "Vieni a scalare con noi",
+    "leadLive": "La session è in corso. Scarica l’app per partecipare.",
+    "leadDormant": "La session è ancora aperta. Al momento non è connesso nessuno, ma puoi unirti lo stesso.",
+    "detailsHeading": "La session",
+    "hostLabel": "Avviata da",
+    "boardLabel": "Pannello",
+    "gymLabel": "Palestra",
+    "installHeading": "Partecipa dal telefono",
+    "installBody": "Scarica l’app Boardsesh e riapri questo link. Troverai la coda del gruppo pronta nella session.",
+    "haveApp": "Hai già l’app sul telefono? Apri la session nell’app. Se sei al computer, apri questo link sul telefono.",
+    "openInApp": "Apri nell’app",
+    "getAppHeading": "Inizia la tua session",
+    "getAppBody": "Scarica l’app Boardsesh per iniziare una session e invitare il gruppo.",
+    "ended": {
+      "title": "Questa session è terminata",
+      "lead": "Il gruppo ha finito di scalare."
+    },
+    "notFound": {
+      "title": "Session non trovata",
+      "lead": "Il link potrebbe essere incompleto o la session potrebbe essere terminata da tempo. Chiedi un nuovo invito a chi te l’ha mandato."
+    },
+    "unavailable": {
+      "lead": "Al momento non riusciamo a caricare i dettagli della session. Puoi comunque aprire l’invito nell’app."
+    },
+    "learnMore": "Scopri cosa puoi fare con Boardsesh",
+    "boardAtAngle": "{{boardLabel}} a {{angle}}°"
   },
   "creation": {
     "form": {
@@ -1254,6 +1281,7 @@
     "retry": "Riprova",
     "confirmTitle": "Vuoi unirti alla session di {{host}}?",
     "boardLabel": "{{board}} · {{count}} in arrampicata",
+    "namesMayBeVisible": "Chi partecipa alla session potrebbe vedere il tuo nome e le tue ripetizioni.",
     "namesVisible": "Tutti in questa session vedono il tuo nome e le tue ripetizioni.",
     "join": "Unisciti alla session",
     "cancel": "Annulla",
@@ -1263,7 +1291,11 @@
     "signIn": "Accedi",
     "joinError": "Impossibile unirsi alla session",
     "offlineError": "Sei offline: riconnettiti per unirti a questa session",
-    "hostFallback": "un climber"
+    "hostFallback": "un climber",
+    "hostAway": "La session è in corso, ma non è connesso nessuno",
+    "hostAwayBody": "Chiedi a {{host}} di aprire Boardsesh, poi riprova.",
+    "hostAwayBodyNoHost": "Chiedi a chi ti ha invitato di aprire Boardsesh, poi riprova.",
+    "boardLabelDormant": "{{board}} · nessuno connesso al momento"
   },
   "workout": {
     "unknownBlock": "Fase",
