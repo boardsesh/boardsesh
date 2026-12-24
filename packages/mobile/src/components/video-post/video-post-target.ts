@@ -16,6 +16,20 @@ export type VideoPostTarget = {
   caption: string;
 };
 
+/** The same for a video opened from a profile, where the climb is only a name: no sticker, and no setter. */
+export const targetWithoutClimb = (climb: PostedClimb, difficulty: string | null): VideoPostTarget => ({
+  climb,
+  difficulty,
+  isHidden: false,
+  sticker: null,
+  caption: buildInstagramCaption({
+    climbName: climb.name,
+    angle: climb.angle,
+    boardType: climb.boardName,
+    grade: difficulty,
+  }),
+});
+
 export function videoPostTarget(climb: Climb, board: BoardConfig, isMirror: boolean): VideoPostTarget {
   const { boardName, angle, layoutId } = board;
   const { uuid, name, difficulty, setter_username: setter, is_draft: isDraft, is_hidden: isHidden } = climb;

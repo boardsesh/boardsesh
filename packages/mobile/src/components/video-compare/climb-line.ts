@@ -5,7 +5,7 @@ type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 /** Grade and angle, "V5 · 40°". Null when the climb has neither. */
 export function climbLine(
-  { difficulty, boardName, angle }: ComparedClimb,
+  { difficulty, boardName, angle }: Pick<ComparedClimb, 'difficulty' | 'boardName' | 'angle'>,
   formatGrade: FormatGrade,
   t: Translate,
 ): string | null {

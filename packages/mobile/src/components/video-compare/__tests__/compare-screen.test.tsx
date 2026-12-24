@@ -79,6 +79,9 @@ function usePicker() {
   return { picking, pick };
 }
 vi.mock('../use-compare-tries', () => ({ useCompareTries: () => usePicker() }));
+vi.mock('../use-compare-hosted', () => ({
+  useCompareHosted: () => ({ isGetting: false, cancel: () => {}, start: () => {} }),
+}));
 vi.mock('../use-compare-reel-sheet', () => ({
   useCompareReelSheet: () => {
     const { picking, pick } = usePicker();

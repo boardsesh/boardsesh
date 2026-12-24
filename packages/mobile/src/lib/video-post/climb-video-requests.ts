@@ -38,8 +38,35 @@ export type ClimbVideoUpload = {
   uploadedParts: readonly number[];
 };
 
-/** The part of `ClimbVideo` the queue reads. */
-export type ClimbVideoProgress = { id: string; state: ClimbVideoState; failure: ClimbVideoFailure | null };
+/** `ClimbVideoClimber`. */
+export type ClimbVideoClimber = { id: string; displayName: string | null; avatarUrl: string | null };
+
+/** `ClimbVideo`. Anyone but its own climber only ever sees one that is `READY`. */
+export type ClimbVideo = {
+  id: string;
+  boardName: string;
+  climbUuid: string;
+  climbName: string | null;
+  /** What climbers call it at this angle, such as 6c/V5. */
+  difficulty: string | null;
+  angle: number;
+  isMirror: boolean;
+  state: ClimbVideoState;
+  failure: ClimbVideoFailure | null;
+  isMine: boolean;
+  climber: ClimbVideoClimber;
+  postedAt: string;
+  /** The next four are null for one that isn't ready, or that was encoded before there were MP4s. */
+  durationMs: number | null;
+  width: number | null;
+  height: number | null;
+  hasAudio: boolean | null;
+  /** Small and signed. Only for one that is `READY`. */
+  posterUrl: string | null;
+};
+
+/** `ClimbVideoPlayback`. The links are keys: they run out at `expiresAt`, and are never kept or logged. */
+export type ClimbVideoPlayback = { hlsUrl: string; mp4Url: string; posterUrl: string; expiresAt: string };
 
 /** `ClimbVideoAccess`. */
 export type ClimbVideoAccess = { canPost: boolean; canWatch: boolean };
@@ -60,8 +87,20 @@ export const postClimbVideo = async (_input: PostClimbVideoInput): Promise<Climb
   throw unavailable('postClimbVideo');
 };
 
-/** `query climbVideos(boardName, climbUuid) { id state failure }` */
-export const climbVideos = async (_boardName: string, _climbUuid: string): Promise<readonly ClimbVideoProgress[]> => [];
+/** `query climbVideos(boardName, climbUuid)`. The climber's own unfinished ones first, then newest first. 50 at most. */
+export const climbVideos = async (_boardName: string, _climbUuid: string): Promise<readonly ClimbVideo[]> => [];
+
+/** `query userVideos(userId, limit, offset)`. In the same order. */
+export const userVideos = async (
+  _userId: string,
+  _limit: number,
+  _offset: number,
+): Promise<readonly ClimbVideo[]> => [];
+
+/** `query climbVideoPlayback(id)`. Every reason why this one can't be watched gives the same error. */
+export const climbVideoPlayback = async (_id: string): Promise<ClimbVideoPlayback> => {
+  throw unavailable('climbVideoPlayback');
+};
 
 /** `mutation deleteClimbVideo(id)`. True for an id the server does not know, too: then nothing is left to delete. */
 export const deleteClimbVideo = async (_id: string): Promise<boolean> => {

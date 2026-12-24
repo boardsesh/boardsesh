@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 import { Easing, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import type { VideoPlayer } from 'expo-video';
 import { SIDES, type Side, type SideTimes, type Timeline } from '@boardsesh/video-compare';
-import { CompareDeck, OPENING_VIEW, type DeckView, type Opening } from './compare-deck';
+import { CompareDeck, viewAt, type DeckView, type Opening } from './compare-deck';
 
 /** How often each player reports, which bounds how far one can run past a move. */
 const REPORT_SECONDS = 0.05;
@@ -44,8 +44,9 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
   const [lost, setLost] = useState<Opening | null>(null);
   // The players know better than the photo library where a file ends.
   const [measured, setMeasured] = useState<Partial<SideTimes>>({});
-  const [view, setView] = useState(OPENING_VIEW);
-  const playhead = useSharedValue(0);
+  // Where it opens, so the scrubber doesn't start from 0 while the video loads.
+  const [view, setView] = useState<DeckView>(() => viewAt(opening));
+  const playhead = useSharedValue(opening.at);
 
   const deck = useMemo(
     () =>
@@ -71,6 +72,18 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
     // From the events, because iOS sends one before the player itself has the new status.
     const statuses = new Map(used.map(({ side, player }) => [side, player.status]));
     const timers = new Map<Side | 'return', ReturnType<typeof setTimeout>>();
+    // Headphones taken out or a call stop a player without asking the deck. One that is still loading
+    // stands still as well, and goes on by itself.
+    const watchForStop = (side: Side, player: VideoPlayer) => {
+      clearTimeout(timers.get(side));
+      const wasStopped = () => deck.expects(side) && !player.playing && statuses.get(side) !== 'loading';
+      if (wasStopped()) {
+        timers.set(
+          side,
+          setTimeout(() => wasStopped() && deck.pause(), STOPPED_MS),
+        );
+      }
+    };
     /** Set while the app is away, and just after. */
     let leftAt: Opening | null = null;
     let dropped = false;
@@ -101,6 +114,7 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
       return [
         player.addListener('statusChange', ({ status }) => {
           statuses.set(side, status);
+          watchForStop(side, player);
           check();
           report(player.currentTime);
         }),
@@ -108,14 +122,7 @@ export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playh
         player.addListener('sourceLoad', check),
         player.addListener('timeUpdate', ({ currentTime }) => report(currentTime)),
         player.addListener('playToEnd', () => deck.send({ type: 'finished', side })),
-        // Headphones taken out or a call stop a player without asking the deck.
-        player.addListener('playingChange', ({ isPlaying }) => {
-          clearTimeout(timers.get(side));
-          if (!isPlaying && deck.expects(side)) {
-            const stop = () => deck.expects(side) && !player.playing && deck.pause();
-            timers.set(side, setTimeout(stop, STOPPED_MS));
-          }
-        }),
+        player.addListener('playingChange', () => watchForStop(side, player)),
       ];
     });
     // The system stops the players in the background. Without this the clock would think they are still going.

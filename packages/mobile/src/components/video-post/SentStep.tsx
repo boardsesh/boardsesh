@@ -1,13 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect } from 'react';
 import { StyleSheet } from 'react-native';
-import * as Clipboard from 'expo-clipboard';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
-import { SHARED_EVENTS } from '@boardsesh/analytics';
-import { track } from '../../lib/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import { formatBytes } from '../../lib/format-bytes';
-import { hapticSelection, hapticSuccess } from '../../lib/haptics';
+import { hapticSuccess } from '../../lib/haptics';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { aspectOf } from '../video-compare/stage-layout';
@@ -16,8 +13,7 @@ import { OnItsWay } from './OnItsWay';
 import type { VideoDraft } from './open-post-video';
 import { useFollowedPost } from './use-followed-post';
 import type { SentVideo } from './use-posting';
-import { useReelLinkSheet } from './use-reel-link-sheet';
-import { useReelShare } from './use-reel-share';
+import { useReelRows } from './use-reel-rows';
 import { useSentWords } from './use-sent-words';
 import { VideoFrame } from './VideoFrame';
 
@@ -37,18 +33,10 @@ type SentStepProps = {
 /** Follows a posted video, and takes it to Instagram. */
 export function SentStep({ draft, sent, audience, generation, onHandedOver, onClose }: SentStepProps) {
   const { target, video, bytes } = draft;
-  const { climb, caption } = target;
-  const { boardName, uuid, angle } = climb;
   const { i18n } = useTranslation('video');
-  const { post, follow } = useFollowedPost(sent.id, climb);
-  const [isCaptionCopied, setCaptionCopied] = useState(false);
-  const opened = useCallback(() => {
-    // On its way to Instagram the video took the clipboard, so the caption is no longer on it.
-    setCaptionCopied(false);
-    onHandedOver();
-  }, [onHandedOver]);
+  const { post, follow } = useFollowedPost(sent.id, target.climb);
   const status = post?.status ?? QUEUED;
-  const reel = useReelShare({
+  const { rows, sheet } = useReelRows({
     target,
     pickedUri: video.uri,
     keptUri: post?.uri ?? null,
@@ -56,13 +44,13 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
     clipMs: video.seconds * 1000,
     bytes,
     generation,
-    onOpened: opened,
+    onOpened: onHandedOver,
   });
   const words = useSentWords({
     status,
     percent: post?.percent ?? 0,
     audience,
-    wasInInstagram: reel.hasOpened,
+    wasInInstagram: rows.reel.hasOpened,
   });
   const { spoken } = words;
   // On Android too: a live region on the line itself would read out every percentage.
@@ -73,18 +61,6 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
       hapticSuccess();
     }
   }, [isLive]);
-
-  const copyCaption = useCallback(async () => {
-    await Clipboard.setStringAsync(caption);
-    hapticSelection();
-    track(SHARED_EVENTS.BetaCaptionCopied, { boardType: boardName, climbUuid: uuid });
-    setCaptionCopied(true);
-  }, [caption, boardName, uuid]);
-  const { open: openLink, sheet, isAdded } = useReelLinkSheet();
-  const addLink = useCallback(
-    () => openLink({ boardName, climbUuid: uuid, angle }),
-    [openLink, boardName, uuid, angle],
-  );
 
   const id = post?.id ?? sent.id;
   const tryAgain = useCallback(() => follow(videoPostActions.tryAgain(id)), [follow, id]);
@@ -113,12 +89,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
         onTryAgain={tryAgain}
         onRemove={remove}
         onClose={onClose}
-        reel={reel}
-        caption={caption}
-        isCaptionCopied={isCaptionCopied}
-        isLinkAdded={isAdded}
-        onCopyCaption={copyCaption}
-        onAddLink={addLink}
+        {...rows}
       />
       {sheet}
     </>

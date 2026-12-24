@@ -13,8 +13,8 @@ vi.mock('../../PressableSurface', async () => {
   };
 });
 import { createElement, type ReactNode } from 'react';
-import { render } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 
 // Regression guard for the Android nested-scroll fix (issue #3506): the play
@@ -25,9 +25,11 @@ import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 // strip came from, so a refactor back to the RN ScrollView fails here.
 vi.mock('react-native', () => ({
   View: ({ children }: { children?: ReactNode }) => createElement('div', null, children),
-  Pressable: ({ children }: { children?: ReactNode }) => createElement('button', null, children),
+  Pressable: ({ children, onPress, accessibilityLabel }: PressableProps) =>
+    createElement('button', { onClick: onPress, 'aria-label': accessibilityLabel }, children),
   ScrollView: ({ children }: { children?: ReactNode }) =>
     createElement('div', { 'data-testid': 'rn-scroll' }, children),
+  useWindowDimensions: () => ({ fontScale: 1 }),
   StyleSheet: {
     flatten: (style: unknown) => Object.assign({}, ...[style].flat(10).filter(Boolean)),
     create: (styles: unknown) => styles,
@@ -47,12 +49,37 @@ const betaLinks = vi.hoisted(() => ({
   isRefetching: false,
 }));
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
-vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
+type PressableProps = { children?: ReactNode; onPress?: () => void; accessibilityLabel?: string };
+const here = vi.hoisted(() => ({
+  posts: [] as unknown[],
+  addVideo: null as { press: () => void; isPicking: boolean } | null,
+  opened: [] as unknown[],
+}));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
+}));
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
+vi.mock('../../../lib/announce-queued', () => ({ announceQueued: () => {} }));
+vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
+  useHostedOnClimb: () => ({ rows: [], canWatch: false, isWaiting: false, isError: false, isRefetching: false }),
+}));
+vi.mock('../../climb-videos/use-add-video', () => ({ useAddVideo: () => here.addVideo }));
+vi.mock('../../climb-videos/HostedVideoCard', () => ({
+  HostedVideoCard: ({ video, onOpen }: { video: { id: string }; onOpen: (video: unknown) => void }) =>
+    createElement('button', { onClick: () => onOpen(video) }, video.id),
+}));
+vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => here.posts, videoPostActions: {} }));
+vi.mock('../../video-player/open-video', () => ({ openVideo: (toWatch: unknown) => here.opened.push(toWatch) }));
+vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => null }));
 vi.mock('@boardsesh/shared-schema', () => ({ betaLinkIdentity: (url: string) => url }));
 vi.mock('../../Text', () => ({
   Text: ({ children, color }: { children?: ReactNode; color?: string }) =>
     createElement('span', { 'data-color': color }, children),
+}));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement('button', { onClick: onPress }, label),
 }));
 vi.mock('../../Icon', () => ({
   Icon: ({ name, color }: { name: string; color?: string }) =>
@@ -91,6 +118,9 @@ vi.mock('../../video-compare/ReelCard', () => ({
 import { BetaVideosSection } from '../BetaVideosSection';
 
 const climb = { uuid: 'climb-1', name: 'Proud Mary' } as Climb;
+const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
+const onOpenClimberProfile = () => {};
+const section = () => createElement(BetaVideosSection, { climb, ...board, isMirrored: false, onOpenClimberProfile });
 
 function betaLink(url: string): BetaLink {
   return {
@@ -111,15 +141,18 @@ beforeEach(() => {
   betaLinks.isLoading = false;
   betaLinks.isError = false;
   betaLinks.isRefetching = false;
+  here.posts = [];
+  here.addVideo = null;
+  here.opened = [];
 });
+
+afterEach(cleanup);
 
 describe('BetaVideosSection', () => {
   it('scrolls the loaded beta strip with the gesture-handler ScrollView (Android nested-scroll fix)', () => {
     betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/'), betaLink('https://www.tiktok.com/@u/video/1')];
 
-    const { getByTestId, queryByTestId, getAllByTestId } = render(
-      createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }),
-    );
+    const { getByTestId, queryByTestId, getAllByTestId } = render(section());
 
     expect(getByTestId('rngh-scroll')).toBeTruthy();
     expect(queryByTestId('rn-scroll')).toBeNull();
@@ -129,9 +162,7 @@ describe('BetaVideosSection', () => {
   it('shows linked videos without a per-link audience picker', () => {
     betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
 
-    const { getByTestId, queryByRole } = render(
-      createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }),
-    );
+    const { getByTestId, queryByRole } = render(section());
 
     expect(getByTestId('beta-card')).toBeTruthy();
     expect(queryByRole('button', { name: 'Change audience' })).toBeNull();
@@ -140,7 +171,7 @@ describe('BetaVideosSection', () => {
   it('renders the video count in the scheme-aware secondary label', () => {
     betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
 
-    const { getByText } = render(createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }));
+    const { getByText } = render(section());
 
     expect(getByText('mobile.betaVideos.videoCount').getAttribute('data-color')).toBe('theme-secondary-label');
   });
@@ -148,11 +179,61 @@ describe('BetaVideosSection', () => {
   it('paints the load error glyph in the error role and its copy in the secondary label', () => {
     betaLinks.isError = true;
 
-    const { container, getByText } = render(
-      createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }),
-    );
+    const { container, getByText } = render(section());
 
     expect(container.querySelector('i[data-icon="error"]')?.getAttribute('data-color')).toBe('theme-error');
     expect(getByText('mobile.betaVideos.errorTitle').getAttribute('data-color')).toBe('theme-secondary-label');
+  });
+
+  describe("with the climber's own video on its way", () => {
+    beforeEach(() => {
+      here.posts = [
+        {
+          id: 'video-1',
+          climb: { boardName: 'kilter', uuid: 'climb-1', name: 'Proud Mary', angle: 40, isMirror: false },
+          edit: { trim: { startMs: 0, endMs: 5000 }, muted: true, coverAtMs: null },
+          status: { kind: 'uploading', safeToLeave: true, pausedWhileAway: false },
+          percent: 43,
+        },
+      ];
+    });
+
+    it('puts it before the links and says how far it is where the count was', () => {
+      betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
+      const { getByText, queryByText, getByTestId } = render(section());
+      expect(getByText('card.posting').getAttribute('data-color')).toBe('theme-secondary-label');
+      expect(queryByText('mobile.betaVideos.videoCount')).toBeNull();
+      expect([...getByTestId('rngh-scroll').children].map((child) => child.textContent)).toEqual(['video-1', '']);
+    });
+
+    it('shows it at once, also while the links load or can not come', () => {
+      betaLinks.isLoading = true;
+      const { getByRole, rerender } = render(section());
+      expect(getByRole('button', { name: 'video-1' })).toBeTruthy();
+      Object.assign(betaLinks, { isLoading: false, isError: true });
+      rerender(section());
+      expect(getByRole('button', { name: 'video-1' })).toBeTruthy();
+    });
+
+    it('opens the player with what the climb knows about it', () => {
+      const { getByRole } = render(section());
+      fireEvent.click(getByRole('button', { name: 'video-1' }));
+      expect(here.opened).toEqual([
+        { video: expect.objectContaining({ id: 'video-1' }), climb, board, onOpenClimberProfile },
+      ]);
+    });
+  });
+
+  it('asks whoever can post here for the first video, and nobody else', () => {
+    betaLinks.data = [];
+    const { getByText, queryByText, rerender } = render(section());
+    expect(getByText('mobile.betaVideos.empty')).toBeTruthy();
+    const press = vi.fn();
+    here.addVideo = { press, isPicking: false };
+    rerender(createElement(BetaVideosSection, { climb, ...board, isMirrored: true, onOpenClimberProfile }));
+    expect(getByText('card.empty')).toBeTruthy();
+    expect(queryByText('mobile.betaVideos.empty')).toBeNull();
+    fireEvent.click(getByText('offer.addVideo'));
+    expect(press).toHaveBeenCalledTimes(1);
   });
 });

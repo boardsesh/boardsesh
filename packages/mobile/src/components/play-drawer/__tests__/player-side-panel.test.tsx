@@ -93,9 +93,9 @@ vi.mock('../../video-compare/CompareOffer', () => ({
   CompareOffer: ({ climb, boardName, angle }: { climb: Climb; boardName: string; angle: number }) =>
     createElement('div', { 'data-testid': 'compare-offer' }, `${boardName} ${climb.uuid} ${angle}`),
 }));
-vi.mock('../BetaVideosSection', () => ({
-  BetaVideosSection: ({ climb }: { climb: Climb }) =>
-    createElement('div', { 'data-testid': 'beta', 'data-climb': climb.uuid }),
+vi.mock('../PanelBetaVideos', () => ({
+  PanelBetaVideos: ({ displayed }: { displayed: PlayerSidePanelClimb }) =>
+    createElement('div', { 'data-testid': 'beta', 'data-climb': displayed.climb.uuid }),
 }));
 
 import { PlayerSidePanel, type PlayerSidePanelHandle } from '../PlayerSidePanel';

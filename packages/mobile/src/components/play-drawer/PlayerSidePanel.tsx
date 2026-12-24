@@ -14,7 +14,7 @@ import { SwitchBoardFooter } from '../board-presence/SwitchBoardFooter';
 import { QueueListBody } from './QueueListBody';
 import { CompareOffer } from '../video-compare/CompareOffer';
 import { LogbookSection } from './LogbookSection';
-import { BetaVideosSection } from './BetaVideosSection';
+import { PanelBetaVideos } from './PanelBetaVideos';
 import { PLAYER_SIDE_PANEL_WIDTH } from './play-drawer-layout';
 import type { PlayerSidePanelClimb } from './play-drawer-types';
 import { useQueueData } from '../../providers/queue-provider';
@@ -44,6 +44,8 @@ type PlayerSidePanelProps = QueueRowHandlers & {
   displayed: PlayerSidePanelClimb | null;
   /** The queue's rows render against the stored active board; null before one resolves. */
   queueBoard: QueueItemRowBoard | null;
+  /** Closes the player and opens a climber's profile. */
+  onOpenClimberProfile?: (userId: string) => void;
 };
 
 /**
@@ -58,7 +60,7 @@ type PlayerSidePanelProps = QueueRowHandlers & {
  */
 export const PlayerSidePanel = memo(
   forwardRef<PlayerSidePanelHandle, PlayerSidePanelProps>(function PlayerSidePanel(
-    { displayed, queueBoard, onClimbPress, onOpenActions, onSuggestionPress, onTickHistory },
+    { displayed, queueBoard, onClimbPress, onOpenActions, onSuggestionPress, onTickHistory, onOpenClimberProfile },
     ref,
   ) {
     const { t } = useTranslation('session');
@@ -154,7 +156,7 @@ export const PlayerSidePanel = memo(
                 />
               </>
             ) : (
-              <BetaVideosSection climb={displayed.climb} boardName={displayed.boardName} angle={displayed.angle} />
+              <PanelBetaVideos displayed={displayed} onOpenClimberProfile={onOpenClimberProfile} />
             )}
           </ScrollView>
         ) : null}

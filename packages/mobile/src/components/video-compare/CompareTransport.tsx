@@ -13,6 +13,9 @@ import { FRAME_SECONDS } from './frames';
 
 const SPEEDS = [1, 0.5, 0.25] as const;
 
+/** For a video that can be heard. Left out, there is no button for it. */
+export type TransportSound = { isOn: boolean; onToggle: () => void };
+
 type CompareTransportProps = {
   phase: 'paused' | 'running' | 'ended';
   rate: number;
@@ -22,6 +25,7 @@ type CompareTransportProps = {
   onNudge: (seconds: number) => void;
   onRate: (rate: number) => void;
   onLoop: () => void;
+  sound?: TransportSound | null;
 };
 
 function Button({
@@ -65,7 +69,7 @@ function Button({
   );
 }
 
-/** Speed, one frame either way, play and loop. */
+/** Speed, one frame either way, play, loop, and the sound where there is any. */
 export const CompareTransport = memo(function CompareTransport({
   phase,
   rate,
@@ -75,6 +79,7 @@ export const CompareTransport = memo(function CompareTransport({
   onNudge,
   onRate,
   onLoop,
+  sound = null,
 }: CompareTransportProps) {
   const { t } = useTranslation('video');
   const speed = t('compare.speedValue', { rate });
@@ -85,7 +90,7 @@ export const CompareTransport = memo(function CompareTransport({
     ended: { icon: 'refresh', label: t('compare.playAgain') },
   } as const;
   return (
-    <View style={styles.row}>
+    <View style={[styles.row, sound ? styles.fuller : null]}>
       <PressableSurface
         onPress={() => {
           hapticSelection();
@@ -132,6 +137,17 @@ export const CompareTransport = memo(function CompareTransport({
           onLoop();
         }}
       />
+      {sound ? (
+        <Button
+          icon={sound.isOn ? 'sound.on' : 'sound.off'}
+          label={sound.isOn ? t('player.soundOff') : t('player.soundOn')}
+          disabled={disabled}
+          onPress={() => {
+            hapticSelection();
+            sound.onToggle();
+          }}
+        />
+      ) : null}
     </View>
   );
 });
@@ -144,6 +160,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: spacing[4],
   },
+  /** One more button has to fit on the narrowest phone. */
+  fuller: { paddingHorizontal: spacing[3] },
   button: { alignItems: 'center', justifyContent: 'center' },
   speed: {
     minWidth: 64,

@@ -3,14 +3,15 @@ import { StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { betaLinkIdentity } from '@boardsesh/shared-schema';
 import { Text } from '../../../src/components/Text';
 import { Icon } from '../../../src/components/Icon';
 import { Button } from '../../../src/components/Button';
 import { ActivityIndicator } from '../../../src/components/ActivityIndicator';
 import { OfflineState } from '../../../src/components/OfflineState';
-import { BetaVideoCard } from '../../../src/components/play-drawer/BetaVideoCard';
-import { useUserBetaLinks, type RecentBetaVideo } from '../../../src/lib/graphql/hooks';
+import { useUserVideos, type UserVideoItem } from '../../../src/components/climb-videos/use-user-videos';
+import { VideoGridCell } from '../../../src/components/climb-videos/VideoGridCell';
+import { openVideo } from '../../../src/components/video-player/open-video';
+import type { ShownVideo } from '../../../src/lib/climb-videos/shown-video';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -19,7 +20,10 @@ import { spacing } from '../../../src/theme/tokens';
 const GRID_COLUMNS = 3;
 const GRID_PAGE_SIZE = 30;
 
-const keyExtractor = (video: RecentBetaVideo) => betaLinkIdentity(video.betaLink.link);
+const keyExtractor = ({ key }: UserVideoItem) => key;
+// Its own pool for each kind of card, so a recycled cell never swaps one for the other.
+const kindOf = ({ kind }: UserVideoItem) => kind;
+const open = (video: ShownVideo) => openVideo({ video });
 
 /**
  * Full vertical grid of a climber's beta videos — the "See all" target of the
@@ -34,7 +38,10 @@ export default function UserBetaScreen() {
   const bottomChrome = useBottomChromeMetrics();
   const paddingBottom = bottomChrome.scrollBottomPadding + spacing[4];
 
-  const { videos, isLoading, isLoadingMore, hasError, loadMore, refetch } = useUserBetaLinks(userId, GRID_PAGE_SIZE);
+  const { items, canWatch, isLoading, isLoadingMore, hasError, loadMore, refetch } = useUserVideos(
+    userId,
+    GRID_PAGE_SIZE,
+  );
 
   // Solid native header with a title + back button (the root stack defaults to
   // headerShown: false), matching the "See all" playlist screen.
@@ -48,17 +55,13 @@ export default function UserBetaScreen() {
   }, [navigation, t]);
 
   const renderItem = useCallback(
-    ({ item }: { item: RecentBetaVideo }) => (
-      <View style={styles.cell}>
-        <BetaVideoCard link={item.betaLink} />
-      </View>
-    ),
-    [],
+    ({ item }: { item: UserVideoItem }) => <VideoGridCell item={item} isNamed={canWatch} onOpen={open} />,
+    [canWatch],
   );
 
-  // `useUserBetaLinks` is a hand-rolled offset-paged store, not a React Query
-  // result, so hand the reducer the same three facts in its own shape: it only
-  // ever reads status / fetchStatus / data.
+  // `useUserVideos` reads two lists, one of them a hand-rolled offset-paged
+  // store and not a React Query result, so hand the reducer the same three facts
+  // in its own shape: it only ever reads status / fetchStatus / data.
   const resolveStatus = () => {
     if (hasError) {
       return 'error' as const;
@@ -71,10 +74,10 @@ export default function UserBetaScreen() {
   const offlineQuery = useOfflineQueryState({
     status: resolveStatus(),
     fetchStatus: isLoading ? 'fetching' : 'idle',
-    data: videos.length > 0 ? videos : undefined,
+    data: items.length > 0 ? items : undefined,
   });
 
-  if (isLoading && videos.length === 0) {
+  if (isLoading && items.length === 0) {
     return (
       <View style={[styles.flex, styles.centered, { backgroundColor: systemColors.background }]}>
         <ActivityIndicator size="large" />
@@ -92,7 +95,7 @@ export default function UserBetaScreen() {
     );
   }
 
-  if (hasError && videos.length === 0) {
+  if (hasError && items.length === 0) {
     return (
       <View style={[styles.flex, styles.centered, { backgroundColor: systemColors.background }]}>
         <Icon name="error" size={48} color={systemColors.tertiaryLabel} />
@@ -109,9 +112,10 @@ export default function UserBetaScreen() {
   return (
     <View style={[styles.flex, { backgroundColor: systemColors.background }]}>
       <FlashList
-        data={videos}
+        data={items}
         renderItem={renderItem}
         keyExtractor={keyExtractor}
+        getItemType={kindOf}
         numColumns={GRID_COLUMNS}
         contentContainerStyle={{ paddingTop: spacing[3], paddingBottom, paddingHorizontal: spacing[2] }}
         onEndReached={loadMore}
@@ -142,11 +146,6 @@ export default function UserBetaScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing[8] },
-  cell: {
-    flex: 1,
-    alignItems: 'center',
-    marginBottom: spacing[3],
-  },
   stateBlock: {
     alignItems: 'center',
     justifyContent: 'center',

@@ -5,28 +5,13 @@ import {
   isGraphqlValidationFailedError,
   readGraphqlRateLimit,
 } from '../graphql/extract-error-message';
-import {
-  climbVideos,
-  deleteClimbVideo,
-  postClimbVideo,
-  type ClimbVideoFailure,
-  type ClimbVideoUpload,
-} from './climb-video-requests';
+import { climbVideos, deleteClimbVideo, postClimbVideo, type ClimbVideoUpload } from './climb-video-requests';
 import type { PostEngineIO, Trouble } from './post-engine-io';
 import type { UploadTicket } from './post-upload';
-import type { PostFailure, VideoPost } from './video-post';
+import { serverFailures } from './server-failures';
+import type { VideoPost } from './video-post';
 
 const MINUTE = 60_000;
-
-const failures: Record<ClimbVideoFailure, PostFailure> = {
-  TOO_LONG: 'too-long',
-  TOO_LARGE: 'too-large',
-  UNREADABLE: 'unreadable',
-  NO_VIDEO: 'no-video',
-  TIMEOUT: 'timeout',
-  EXPIRED: 'expired',
-  INTERNAL: 'internal',
-};
 
 /** Checks the reply before a single byte goes out: a wrong layout would send the wrong bytes to the wrong place. */
 export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, upload: ClimbVideoUpload): UploadTicket {
@@ -57,7 +42,7 @@ export const climbVideoServer: PostEngineIO['server'] = {
   },
   async find({ id, climb }) {
     const found = (await climbVideos(climb.boardName, climb.uuid)).find((video) => video.id === id);
-    return found ? { state: found.state, failure: found.failure && failures[found.failure] } : null;
+    return found ? { state: found.state, failure: found.failure && serverFailures[found.failure] } : null;
   },
   async remove({ id }) {
     await deleteClimbVideo(id);

@@ -1,11 +1,18 @@
 import { useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CompareScrubber } from './CompareScrubber';
-import { CompareTransport } from './CompareTransport';
+import { CompareTransport, type TransportSound } from './CompareTransport';
 import type { Playback } from './use-deck';
 
 /** Scrubber and buttons, for two players or one. */
-export function CompareControls({ deck, timeline, view, ready, playhead }: Playback) {
+export function CompareControls({
+  deck,
+  timeline,
+  view,
+  ready,
+  playhead,
+  sound,
+}: Playback & { sound?: TransportSound | null }) {
   const { t } = useTranslation('video');
   // Dragging the scrubber holds playback, then carries on if it was playing.
   const wasPlaying = useRef(false);
@@ -42,6 +49,7 @@ export function CompareControls({ deck, timeline, view, ready, playhead }: Playb
         onNudge={deck.nudge}
         onRate={deck.setRate}
         onLoop={deck.toggleLoop}
+        sound={sound}
       />
     </>
   );

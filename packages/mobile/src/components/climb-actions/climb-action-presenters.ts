@@ -25,21 +25,32 @@ export function getClimbActionPresenters(): ClimbActionPresenters | null {
   return playerPresenters;
 }
 
+/** Runs `open` once the sheet the menu came from is gone, and only for the account that tapped. */
+export function openAfterSourceSheet({ dismissSourceSheet }: ClimbActionsTarget, open: () => void): void {
+  const credentialGeneration = getCredentialGeneration();
+  const openWhenGone = async () => {
+    if (dismissSourceSheet && (await dismissSourceSheet()).status === 'aborted') {
+      return;
+    }
+    if (credentialGeneration === getCredentialGeneration()) {
+      open();
+    }
+  };
+  void openWhenGone().catch((error: unknown) =>
+    reportHandledError(error, {
+      tags: { source: 'climb-menu', op: 'present' },
+    }),
+  );
+}
+
 export function openPresentedClimbAction(
   presenters: ClimbActionPresenters,
   action: keyof ClimbActionPresenters,
   target: ClimbActionsTarget,
 ): void {
-  const credentialGeneration = getCredentialGeneration();
-  const open = async () => {
-    if (target.dismissSourceSheet) {
-      const result = await target.dismissSourceSheet();
-      if (result.status === 'aborted') {
-        return;
-      }
-    }
+  openAfterSourceSheet(target, () => {
     // Dismissing the source sheet can outlive the player route itself.
-    if (playerPresenters !== presenters || credentialGeneration !== getCredentialGeneration()) {
+    if (playerPresenters !== presenters) {
       return;
     }
     if (action === 'tick') {
@@ -47,10 +58,5 @@ export function openPresentedClimbAction(
     } else {
       presenters[action](target.climb, target.boardConfig);
     }
-  };
-  void open().catch((error: unknown) =>
-    reportHandledError(error, {
-      tags: { source: 'climb-menu', op: 'present' },
-    }),
-  );
+  });
 }

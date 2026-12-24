@@ -36,13 +36,21 @@ export type DeckView = {
   elapsed: number;
 };
 
-export const OPENING_VIEW: DeckView = { phase: 'paused', waiting: null, rate: 1, loop: null, dot: null, elapsed: 0 };
 /** Half a frame. Frames never land exactly on a time. */
 const ON_THE_DOT = 0.02;
 
 /** Where a deck is, and where a new one starts. */
 export type Opening = { at: number; rate: number; loop?: PlaybackState['loop'] };
 export const FROM_THE_START: Opening = { at: 0, rate: 1 };
+/** What a deck shows before its videos are there. */
+export const viewAt = ({ at, rate }: Opening): DeckView => ({
+  phase: 'paused',
+  waiting: null,
+  rate,
+  loop: null,
+  dot: null,
+  elapsed: Math.floor(at),
+});
 /** Closer to the end than this, play starts over from the beginning. */
 const NOTHING_LEFT = 0.1;
 

@@ -59,8 +59,10 @@ function parseClimb(stored: unknown): ComparedClimb | null {
   };
 }
 
-const parseOther = ({ kind, name, reel }: Fields): ComparedWith =>
-  kind === 'climber' ? { kind, name: textOrNull(name), reel: textOrNull(reel) } : { kind: 'try' };
+const parseOther = ({ kind, name, reel, video }: Fields): ComparedWith =>
+  kind === 'climber'
+    ? { kind, name: textOrNull(name), reel: textOrNull(reel), ...(text(video) ? { video } : null) }
+    : { kind: 'try' };
 
 /**
  * Whose record this is and which videos it names. Also for one this version can't open, because a

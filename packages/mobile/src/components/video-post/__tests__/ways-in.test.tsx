@@ -30,7 +30,7 @@ vi.mock('../../../providers/dialog-provider', () => {
   return { useConfirm: () => confirm };
 });
 vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
-vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {}, hapticSuccess: () => {} }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useAttachBetaLink: () => ({
     isPending: false,
@@ -55,6 +55,9 @@ vi.mock('../use-pick-video-to-post', () => ({
 }));
 vi.mock('../video-post-target', () => ({
   videoPostTarget: ({ uuid }: Climb, board: unknown, isMirror: boolean) => ({ uuid, board, isMirror }),
+}));
+vi.mock('../../climb-videos/use-beta-videos', () => ({
+  useBetaVideos: () => ({ items: [], inTheLine: null, isKnown: true }),
 }));
 vi.mock('../../play-drawer/BetaVideosSection', () => ({ BetaVideosSection: () => <p>the videos</p> }));
 vi.mock('../../CollapsibleSection', () => ({
@@ -111,6 +114,15 @@ const pick = (target: unknown) => void phone.picked.push(target);
 const climb = { uuid: 'abc', name: 'Floats Your Boat' } as Climb;
 const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
 const openSheet = vi.fn();
+const card = {
+  climb,
+  ...board,
+  isMirrored: true,
+  readyToRender: true,
+  mayAskForLine: true,
+  onOpenClimberProfile: undefined,
+  persistKey: 'beta',
+};
 
 function Player() {
   useEffect(() => {
@@ -118,7 +130,7 @@ function Player() {
   }, []);
   return (
     <>
-      <BetaVideosCard climb={climb} {...board} isMirrored readyToRender onAdd={openSheet} persistKey="beta" />
+      <BetaVideosCard {...card} onAdd={openSheet} />
       <ReelLinkLine boardName="kilter" climbUuid="abc" angle={40} />
     </>
   );
@@ -163,7 +175,7 @@ describe('for a climber who can not post', () => {
   });
 
   it('has no + where there was none', () => {
-    render(<BetaVideosCard climb={climb} {...board} isMirrored readyToRender onAdd={undefined} persistKey="beta" />);
+    render(<BetaVideosCard {...card} onAdd={undefined} />);
     expect(buttons()).toEqual([]);
   });
 });

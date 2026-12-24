@@ -1,0 +1,103 @@
+import { trimLength } from '@boardsesh/video-edit';
+import type { ClimbVideo, ClimbVideoClimber } from '../video-post/climb-video-requests';
+import type { PostStatus } from '../video-post/post-queue';
+import type { PostView } from '../video-post/post-views';
+import { serverFailures } from '../video-post/server-failures';
+
+/** Where a video is, for the card, the line above the cards and the player. */
+export type VideoStage =
+  | PostStatus
+  /** Being sent by another phone of theirs, or by this one before the app was installed again. */
+  | { kind: 'elsewhere' }
+  /** Taken off the climb by us. Only its own climber still sees it. */
+  | { kind: 'taken-down' };
+
+/**
+ * One hosted video as every card and the player show it, whoever knows about it: this phone's queue,
+ * the server, or both.
+ */
+export type ShownVideo = {
+  id: string;
+  climb: {
+    boardName: string;
+    uuid: string;
+    /** Null on a wall its climber can no longer see. */
+    name: string | null;
+    difficulty: string | null;
+    angle: number;
+    isMirror: boolean;
+  };
+  stage: VideoStage;
+  isMine: boolean;
+  /** Null until the server has answered about this one, and then it is always their own. */
+  climber: ClimbVideoClimber | null;
+  seconds: number | null;
+  size: { width: number; height: number } | null;
+  hasAudio: boolean | null;
+  posterUrl: string | null;
+  /** While this phone's queue has it. It has the file, so the video plays from here until it is live. */
+  post: PostView | null;
+};
+
+function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
+  if (row?.state === 'REMOVED' || (post?.status.kind === 'failed' && post.status.reason === 'removed')) {
+    return { kind: 'taken-down' };
+  }
+  // Whoever hears it first is right: the queue asks every few seconds, a list only now and then.
+  if (row?.state === 'READY') {
+    return { kind: 'live' };
+  }
+  if (post) {
+    return post.status;
+  }
+  switch (row?.state) {
+    case 'PROCESSING':
+      return { kind: 'almost-live' };
+    case 'FAILED':
+      // Another phone has the file, so there is nothing here to send again.
+      return { kind: 'failed', reason: serverFailures[row.failure ?? 'INTERNAL'], canTryAgain: false };
+    default:
+      return { kind: 'elsewhere' };
+  }
+}
+
+const secondsOf = (ms: number | null | undefined) => (ms ? ms / 1000 : null);
+
+const make = (id: string, post: PostView | null, row: ClimbVideo | null): ShownVideo => ({
+  id,
+  climb: {
+    boardName: row?.boardName ?? post?.climb.boardName ?? '',
+    uuid: row?.climbUuid ?? post?.climb.uuid ?? '',
+    name: row?.climbName ?? post?.climb.name ?? null,
+    difficulty: row?.difficulty ?? null,
+    angle: row?.angle ?? post?.climb.angle ?? 0,
+    isMirror: row?.isMirror ?? post?.climb.isMirror ?? false,
+  },
+  stage: stageOf(post, row),
+  isMine: post !== null || row?.isMine === true,
+  climber: row?.climber ?? null,
+  seconds: secondsOf(row?.durationMs) ?? (post && secondsOf(trimLength(post.edit))),
+  size: row?.width && row.height ? { width: row.width, height: row.height } : null,
+  hasAudio: row?.hasAudio ?? null,
+  posterUrl: row?.posterUrl ?? null,
+  post,
+});
+
+const made = new WeakMap<PostView | ClimbVideo, { row: ClimbVideo | null; shown: ShownVideo }>();
+
+function shownOnce(source: PostView | ClimbVideo, post: PostView | null, row: ClimbVideo | null): ShownVideo {
+  const before = made.get(source);
+  if (before?.row === row) {
+    return before.shown;
+  }
+  const shown = make(source.id, post, row);
+  made.set(source, { row, shown });
+  return shown;
+}
+
+/** The same object for as long as neither side of it changed, so a card draws again only for its own news. */
+export const shownPost = (post: PostView, row: ClimbVideo | null = null): ShownVideo => shownOnce(post, post, row);
+export const shownRow = (row: ClimbVideo): ShownVideo => shownOnce(row, null, row);
+
+/** Not on the climb for others yet, or not any more. */
+export const isUnfinished = ({ stage }: Pick<ShownVideo, 'stage'>) => stage.kind !== 'live';

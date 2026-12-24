@@ -1,10 +1,11 @@
 import { memo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { VideoView, type VideoPlayer } from 'expo-video';
+import type { VideoPlayer } from 'expo-video';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import { PlainVideo } from '../video-compare/PlainVideo';
 import { VideoFrame } from './VideoFrame';
 
 type PostVideoProps = {
@@ -22,16 +23,7 @@ export const PostVideo = memo(function PostVideo({ player, aspect, isReady, hasF
     <VideoFrame aspect={aspect}>
       {/* A screen reader has the button beside the strip. */}
       <Pressable style={styles.fill} onPress={onToggle} disabled={!isReady} accessible={false}>
-        <VideoView
-          player={player}
-          style={styles.fill}
-          contentFit="contain"
-          nativeControls={false}
-          // Android draws the rounded corners only on a texture.
-          surfaceType="textureView"
-          // iOS would put its Live Text button on every paused video.
-          allowsVideoFrameAnalysis={false}
-        />
+        <PlainVideo player={player} />
       </Pressable>
       {isReady ? null : (
         <View style={styles.notice}>
