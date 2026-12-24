@@ -34,11 +34,6 @@ import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
 
-// The swipeable's props and the row's accessibility surface are captured via
-// hoisted vars so tests can drive onSwipeableWillOpen / onAccessibilityAction
-// without a native tree. deriveLogbookGradeDisplay and the other row-meta rules
-// (@boardsesh/logbook) are intentionally NOT mocked so the real display
-// decisions + the row's label formatting are exercised end-to-end.
 const tracker = vi.hoisted(() => ({
   start: null as (() => void) | null,
   end: null as ((event: { translationX: number }) => void) | null,
@@ -222,11 +217,6 @@ vi.mock('react-native-gesture-handler/ReanimatedSwipeable', () => ({
       panels.enabled ? renderAction(props.renderRightActions) : null,
     );
   },
-}));
-vi.mock('@boardsesh/profile-stats', () => ({
-  getLayoutDisplayName: () => 'Kilter Original',
-  // dayjs-like: the row only calls .toDate() for toLocaleTimeString.
-  parseTickTime: () => ({ toDate: () => new Date('2026-06-15T10:00:00Z') }),
 }));
 vi.mock('@boardsesh/board-constants/grade-colors', () => ({
   getGradeColor: () => '#7A3FE4',
@@ -543,6 +533,13 @@ describe('LogbookRow — meta line', () => {
 
     const { container: withoutBeta } = renderRow(ascent({ hasBetaVideo: null }));
     expect(iconNames(withoutBeta)).not.toContain('video.fill');
+  });
+
+  it('names a spray wall once under its day heading', () => {
+    const item = ascent({ boardType: 'spray', layoutId: 62, boardDisplayName: 'Testmike' });
+    const { container } = renderRow(item, { showBoardInMeta: false });
+    expect(container.textContent).toContain('Spray wall · Testmike · 40°');
+    expect(String(a11y.props?.accessibilityLabel).match(/Testmike/g)).toHaveLength(1);
   });
 
   it('keeps canonical board identity alongside a named wall', () => {
