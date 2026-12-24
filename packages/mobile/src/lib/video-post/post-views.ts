@@ -1,0 +1,73 @@
+import type { PostsState } from './post-engine-io';
+import { statusOf, type PostStatus } from './post-queue';
+import type { VideoPost } from './video-post';
+
+/** One post as a screen shows it. */
+export type PostView = Pick<VideoPost, 'id' | 'climb' | 'edit' | 'clipMs' | 'bytes'> & {
+  status: PostStatus;
+  /** 0 to 99 for the upload, 100 once it is live. Never goes down. */
+  percent: number;
+  /** The app's copy of the picked video: for its first frame, and for Instagram. */
+  uri: string;
+};
+
+export type PostViews = {
+  onClimb: (boardName: string, climbUuid: string) => readonly PostView[];
+  byId: (id: string) => PostView | null;
+};
+
+export const NO_POSTS: readonly PostView[] = [];
+
+const isSameStatus = (left: PostStatus, right: PostStatus) =>
+  Object.entries({ ...left, ...right }).every(([key, value]) => Reflect.get(left, key) === value);
+
+/**
+ * Turns the engine's state into views, and hands out the same object for as long as nothing in it
+ * changed. So a card draws again for its own percentage and for nothing else.
+ */
+export function createPostViews(getState: () => PostsState, uriOf: (post: VideoPost) => string): PostViews {
+  let seen: PostsState | null = null;
+  let made = new Map<string, { post: VideoPost; view: PostView }>();
+  const perClimb = new Map<string, readonly PostView[]>();
+
+  const all = () => {
+    const state = getState();
+    if (state === seen) {
+      return made;
+    }
+    const next: typeof made = new Map();
+    for (const post of state.posts) {
+      const status = statusOf(post, state.posts, state);
+      if (!status) {
+        continue;
+      }
+      const before = made.get(post.id);
+      if (before?.post === post && isSameStatus(before.view.status, status)) {
+        next.set(post.id, before);
+        continue;
+      }
+      const { id, climb, edit, clipMs, bytes } = post;
+      const percent = status.kind === 'live' ? 100 : post.percent;
+      next.set(id, { post, view: { id, climb, edit, clipMs, bytes, status, percent, uri: uriOf(post) } });
+    }
+    seen = state;
+    made = next;
+    return made;
+  };
+
+  return {
+    byId: (id) => all().get(id)?.view ?? null,
+    onClimb(boardName, climbUuid) {
+      const key = `${boardName}:${climbUuid}`;
+      const now = [...all().values()].flatMap(({ view }) =>
+        view.climb.boardName === boardName && view.climb.uuid === climbUuid ? [view] : [],
+      );
+      const before = perClimb.get(key) ?? NO_POSTS;
+      if (now.length === before.length && now.every((view, index) => view === before[index])) {
+        return before;
+      }
+      perClimb.set(key, now);
+      return now;
+    },
+  };
+}
