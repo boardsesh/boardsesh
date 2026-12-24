@@ -1,6 +1,6 @@
-import { and, eq, inArray, isNotNull, notExists, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, notExists, or, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
-import { blockedPairCondition, notBlockedCondition } from '@boardsesh/db/queries';
+import { notBlockedCondition } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 
@@ -13,6 +13,15 @@ type SelectExecutor = Pick<typeof db, 'select'>;
 
 const queryBuilder = new QueryBuilder();
 
+/** The rows, one or two, in which these two block each other. */
+function blocksBetween(firstUserId: string, secondUserId: string) {
+  const { blockerId, blockedId } = schema.userBlocks;
+  return or(
+    and(eq(blockerId, firstUserId), eq(blockedId, secondUserId)),
+    and(eq(blockerId, secondUserId), eq(blockedId, firstUserId)),
+  );
+}
+
 /** Whether either climber blocks the other. A signed-out reader is in no block. */
 export async function isBlockedBetween(
   firstUserId: string | null | undefined,
@@ -22,10 +31,12 @@ export async function isBlockedBetween(
   if (!firstUserId || !secondUserId || firstUserId === secondUserId) {
     return false;
   }
-  const [pair] = await executor
-    .select({ blocked: blockedPairCondition(sql`${firstUserId}::text`, sql`${secondUserId}::text`) })
-    .from(sql`(SELECT 1) block_check`);
-  return pair?.blocked === true;
+  const [block] = await executor
+    .select({ blockerId: schema.userBlocks.blockerId })
+    .from(schema.userBlocks)
+    .where(blocksBetween(firstUserId, secondUserId))
+    .limit(1);
+  return !!block;
 }
 
 /** Of these accounts, the ones in no block with `userId`, in either direction. One query for the page. */
@@ -71,12 +82,7 @@ export async function blockStanding(
   const blocks = await db
     .select({ blockerId: schema.userBlocks.blockerId })
     .from(schema.userBlocks)
-    .where(
-      or(
-        and(eq(schema.userBlocks.blockerId, viewerId), eq(schema.userBlocks.blockedId, userId)),
-        and(eq(schema.userBlocks.blockerId, userId), eq(schema.userBlocks.blockedId, viewerId)),
-      ),
-    );
+    .where(blocksBetween(viewerId, userId));
   const isBlockedByMe = blocks.some((block) => block.blockerId === viewerId);
   return { isBlockedByMe, isMissing: blocks.length > 0 && !isBlockedByMe };
 }
@@ -119,13 +125,12 @@ export async function isShutOutByBlock(
   if (resource.kind !== 'session' || !viewerId || !resource.ownerId) {
     return false;
   }
-  const [shutOut] = await executor
-    .select({ id: schema.boardSessions.id })
-    .from(schema.boardSessions)
+  const [block] = await executor
+    .select({ blockerId: schema.userBlocks.blockerId })
+    .from(schema.userBlocks)
     .where(
       and(
-        eq(schema.boardSessions.id, resource.resourceId),
-        blockedPairCondition(sql`${resource.ownerId}::text`, sql`${viewerId}::text`),
+        blocksBetween(resource.ownerId, viewerId),
         notExists(
           queryBuilder
             .select({ userId: schema.boardSessionParticipants.userId })
@@ -140,5 +145,5 @@ export async function isShutOutByBlock(
       ),
     )
     .limit(1);
-  return !!shutOut;
+  return !!block;
 }

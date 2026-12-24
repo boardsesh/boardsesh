@@ -36,11 +36,3 @@ function blockedUserIdsArray(viewerId: string): SQL {
     UNION ALL
     SELECT blocks_viewer.blocker_id FROM user_blocks blocks_viewer WHERE blocks_viewer.blocked_id = ${viewerId})`;
 }
-
-/** Whether either of two climbers blocks the other: one pair, not a page of rows. */
-export function blockedPairCondition(firstUserId: SQLWrapper, secondUserId: SQLWrapper): SQL<boolean> {
-  return sql<boolean>`(EXISTS (SELECT 1 FROM user_blocks pair_block
-      WHERE pair_block.blocker_id = ${firstUserId} AND pair_block.blocked_id = ${secondUserId})
-    OR EXISTS (SELECT 1 FROM user_blocks pair_blocked_by
-      WHERE pair_blocked_by.blocker_id = ${secondUserId} AND pair_blocked_by.blocked_id = ${firstUserId}))`;
-}
