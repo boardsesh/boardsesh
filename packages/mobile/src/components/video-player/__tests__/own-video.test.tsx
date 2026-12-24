@@ -47,6 +47,7 @@ vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => {} })
 vi.mock('../../../lib/video-post/climb-video-requests', async () => (await import('./fake-app')).modules.requests);
 vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
 vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
+vi.mock('../../../providers/party-profile-provider', async () => (await import('./fake-app')).modules.me);
 vi.mock('../../climb-videos/use-get-video', async () => (await import('./fake-app')).modules.getVideo);
 vi.mock('../../climb-videos/use-hosted-on-climb', async () => (await import('./fake-app')).modules.hosted);
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => app.still }));
@@ -60,7 +61,11 @@ vi.mock('../../video-post/video-post-target', () => ({
   videoPostTarget: ({ uuid, difficulty }: Climb) => `${uuid} at ${difficulty}, from the climb`,
   targetWithoutClimb: ({ uuid }: { uuid: string }) => `${uuid}, from a profile`,
 }));
-vi.mock('../../Avatar', () => ({ Avatar: () => null }));
+vi.mock('../../Avatar', () => ({
+  Avatar: ({ name, uri }: { name: string | null; uri: string | null }) => (
+    <i data-testid="face" title={`${name} ${uri}`} />
+  ),
+}));
 vi.mock('../../Button', async () => (await import('./fake-app')).modules.button);
 vi.mock('../../Icon', async () => (await import('../../video-post/__tests__/fake-native')).controls.Icon);
 vi.mock('../../LargeContentViewer', () => ({
@@ -150,6 +155,18 @@ describe('their own video, before it is live', () => {
     expect(newest(FILE)).toMatchObject({ playing: true, currentTime: 4 });
     expect(screen.getByTestId('scrubber').textContent).toContain('0 of 6');
     expect(app.linksAsked).toBe(0);
+  });
+
+  it('shows their own face beside "You", before and after the server knows the video', async () => {
+    const face = () => screen.getByTestId('face').title;
+    await openPost(UPLOADING);
+    expect(text()).toContain('You');
+    expect(face()).toBe('Robin robin.jpg');
+    cleanup();
+    app.posts = [];
+    const row = myRow();
+    await open(shownRow({ ...row, climber: { ...row.climber, displayName: 'Robin B', avatarUrl: null } }));
+    expect(face()).toBe('Robin B robin.jpg');
   });
 
   it('has no sound to turn on when it is posted without', async () => {

@@ -69,7 +69,7 @@ function PlayerStory({ video, moment, at = 0, onReady, onError }: PlayerStoryPro
   const whose = (
     <WhoseVideo
       name={isMine ? t('compare.you') : climberName}
-      avatarUrl={null}
+      face={{ name: climberName, avatarUrl: null }}
       line={isSaidOnStage ? null : own?.line}
       note={isSaidOnStage ? null : own?.note}
       isWrong={own?.isWrong}

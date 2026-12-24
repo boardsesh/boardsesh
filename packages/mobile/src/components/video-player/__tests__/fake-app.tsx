@@ -29,6 +29,7 @@ const untouched = () => ({
   shared: [] as unknown[],
   dismissed: 'dismissed',
   still: null as string | null,
+  me: { username: 'Robin', avatarUrl: 'robin.jpg' },
 });
 
 /** What the player's tests read back from the app around it, and what they set in it. */
@@ -37,6 +38,7 @@ export const resetApp = () => void Object.assign(app, untouched());
 
 /** Stand-ins for the modules around the player, by what they are. */
 export const modules = {
+  me: { usePartyProfile: () => app.me },
   authStore: {
     captureAuthCredentialGeneration: () => app.account,
     isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,

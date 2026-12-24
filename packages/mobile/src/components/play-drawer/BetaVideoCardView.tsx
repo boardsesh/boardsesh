@@ -58,7 +58,7 @@ export const BetaVideoCardView = memo(function BetaVideoCardView({
     () =>
       thumbnail
         ? {
-            key: thumbnail,
+            pictureKey: thumbnail,
             source: { uri: thumbnail },
             recyclingKey: thumbnail,
             onDisplay: onImageDisplayed,

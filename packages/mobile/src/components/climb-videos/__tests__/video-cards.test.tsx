@@ -85,6 +85,12 @@ describe('the card of a video posted here, on a climb', () => {
     expect(opened).toHaveBeenCalledWith(video);
   });
 
+  it('says the same length as it shows', () => {
+    show(shownRow(row({ durationMs: 18_500 })));
+    expect(words()).toBe('0:18Kim');
+    expect(label()).toBe('Video by Kim, 18 seconds');
+  });
+
   it('shows the angle when it is another than the climb is open at', () => {
     show(shownRow(row({ angle: 25 })));
     expect(words()).toBe('25°0:12Kim');
@@ -107,6 +113,14 @@ describe('the card of a video posted here, on a climb', () => {
     act(() => phone.breaks());
     expect(screen.queryByTestId('picture')).toBeNull();
     expect(screen.getByTestId('icon').textContent).toBe('video');
+  });
+
+  it('draws its picture without a complaint from React', () => {
+    const complained = vi.spyOn(console, 'error').mockImplementation(() => {});
+    show(shownRow(row()));
+    expect(screen.getByTestId('picture')).toBeTruthy();
+    expect(complained).not.toHaveBeenCalled();
+    complained.mockRestore();
   });
 
   it('shows their own frame from this phone until the server has one', () => {

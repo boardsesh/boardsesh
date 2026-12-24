@@ -6,6 +6,7 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { posterOf } from '../../lib/climb-videos/poster';
+import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
 import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-wait';
@@ -132,6 +133,12 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   }, [climberId, onOpenClimberProfile, dismiss]);
 
   const name = climber?.displayName?.trim() || t('compare.climber');
+  // One of their own that has not reached the server yet does not say whose it is.
+  const me = usePartyProfile();
+  const face = {
+    name: climber?.displayName ?? (isMine ? me.username : null) ?? null,
+    avatarUrl: climber?.avatarUrl ?? (isMine ? me.avatarUrl : null) ?? null,
+  };
   const canPlay = source.kind !== 'gone' && source.kind !== 'nothing';
   const shareLink = useShareVideoLink({ video, climb: wholeClimb, board });
   const menu = useVideoMenu({
@@ -221,7 +228,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   const whose = (
     <WhoseVideo
       name={isMine ? t('compare.you') : name}
-      avatarUrl={climber?.avatarUrl ?? null}
+      face={face}
       line={isSaidOnStage ? null : own?.line}
       note={isSaidOnStage ? null : own?.note}
       isWrong={own?.isWrong}

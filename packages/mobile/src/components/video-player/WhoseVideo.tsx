@@ -8,8 +8,10 @@ import { COMPARE_TEXT_SCALE } from '../video-compare/compare-styles';
 import { CompareText } from '../video-compare/CompareText';
 
 type WhoseVideoProps = {
+  /** How the row names them. "You" for the climber's own. */
   name: string;
-  avatarUrl: string | null;
+  /** Whose picture. Its initials come from their own name, never from "You". */
+  face: { name: string | null; avatarUrl: string | null };
   /** How the climber's own is doing, until it is live. */
   line?: string | null;
   note?: string | null;
@@ -19,10 +21,10 @@ type WhoseVideoProps = {
 };
 
 /** Under the video: who is climbing, how their own is doing, and the one thing to do next. */
-export function WhoseVideo({ name, avatarUrl, line, note, isWrong = false, action }: WhoseVideoProps) {
+export function WhoseVideo({ name, face, line, note, isWrong = false, action }: WhoseVideoProps) {
   return (
     <View style={styles.row}>
-      <Avatar uri={avatarUrl} name={name} size={36} />
+      <Avatar uri={face.avatarUrl} name={face.name} size={36} />
       <View style={styles.words}>
         <CompareText variant="subheadline" emphasized color={storyColors.label} numberOfLines={line ? 1 : 2}>
           {name}

@@ -4,7 +4,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
-import { formatClock } from '../video-compare/format-clock';
+import { clockSeconds, formatClock } from '../video-compare/format-clock';
 import { climbLine } from '../video-compare/climb-line';
 import { useSpokenTime } from '../video-post/use-spoken-time';
 import { useOwnStill } from './use-own-still';
@@ -70,9 +70,9 @@ export const HostedVideoCard = memo(function HostedVideoCard({
   const still = useOwnStill(post);
   const picture = useMemo<VideoCardPicture | null>(() => {
     if (still) {
-      return { key: id, source: still, isMasked: true };
+      return { pictureKey: id, source: still, isMasked: true };
     }
-    return posterUrl ? { key: posterUrl, ...posterOf(id, posterUrl), recyclingKey: id, isMasked: true } : null;
+    return posterUrl ? { pictureKey: posterUrl, ...posterOf(id, posterUrl), recyclingKey: id, isMasked: true } : null;
   }, [still, posterUrl, id]);
 
   const name = climber?.displayName?.trim() || t('compare.climber');
@@ -82,7 +82,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
     on.page === 'climb' ? onClimb : t('card.of', { climb: climb.name ?? t('card.climb') }),
     on.page === 'climb' ? angleTag : climbLine(climb, formatGrade, t),
     words?.spoken,
-    seconds === null ? null : spokenTime(Math.round(seconds) * 1000),
+    seconds === null ? null : spokenTime(clockSeconds(seconds) * 1000),
   ];
 
   const open = useCallback(() => {

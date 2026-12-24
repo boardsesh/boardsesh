@@ -29,7 +29,7 @@ export const videoCardBadge = (size: VideoCardSize) => LOOK[size].badge;
 
 export type VideoCardPicture = Pick<ImageProps, 'source' | 'cachePolicy' | 'recyclingKey' | 'onDisplay'> & {
   /** Changes when there is another picture to try, after one that did not load. */
-  key: string;
+  pictureKey: string;
   onError?: () => void;
   /** People who only posted here never end up in a session replay. */
   isMasked?: boolean;
@@ -57,7 +57,7 @@ export const VideoCardFace = memo(function VideoCardFace({
 }: VideoCardFaceProps) {
   const { systemColors } = useTheme();
   const [failedKey, setFailedKey] = useState<string | null>(null);
-  const shown = picture !== null && picture.key !== failedKey ? picture : null;
+  const shown = picture !== null && picture.pictureKey !== failedKey ? picture : null;
   return (
     <PressableSurface
       {...pressable}
@@ -69,7 +69,7 @@ export const VideoCardFace = memo(function VideoCardFace({
       ]}
     >
       {shown ? (
-        <Picture {...shown} onFailed={setFailedKey} pictureKey={shown.key} />
+        <Picture key={shown.pictureKey} {...shown} onFailed={setFailedKey} />
       ) : (
         <View style={[styles.picture, styles.empty]}>
           <Icon name="video" size={LOOK[size].emptyIcon} color={systemColors.tertiaryLabel} />
@@ -87,7 +87,7 @@ function Picture({
   onFailed,
   onError,
   ...image
-}: Omit<VideoCardPicture, 'key'> & { pictureKey: string; onFailed: (key: string) => void }) {
+}: VideoCardPicture & { onFailed: (key: string) => void }) {
   const drawn = (
     <Image
       {...image}
