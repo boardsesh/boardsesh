@@ -2738,6 +2738,13 @@
       "when": 1798022212852,
       "tag": "0390_hosted_beta_videos",
       "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1798095957125,
+      "tag": "0391_moonboard_attempt_rating_guard",
+      "breakpoints": true
     }
   ]
 }
