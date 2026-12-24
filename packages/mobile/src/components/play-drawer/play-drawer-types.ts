@@ -7,6 +7,7 @@ import type { SwitchBoardLabels, SwitchBoardTarget } from '../../lib/boards/swit
 import type { SwitchBoardOutcome } from '../../lib/boards/use-switch-board';
 import type { DismissSurfaceAndWait } from '../create-climb/use-create-climb-navigation';
 import type { SwipeDismissAnimation } from './use-drawer-dismiss-gesture';
+import type { LogbookCardActions } from './logbook/use-logbook-note-sheet';
 
 // Matches DrawerHostProvider's string-backed route/preview configuration and
 // override callback contracts. Keep that existing boundary here; narrowing the
@@ -123,6 +124,8 @@ export type PlayerSidePanelClimb = {
   isMirrored: boolean;
   /** Opens the full logbook sheet the player hosts. */
   onOpenFullLogbook: () => void;
+  /** The Logbook card's note composer, prompt event and Log a try. */
+  logbookCardActions: LogbookCardActions;
 };
 
 export type PlayDrawerProps = {

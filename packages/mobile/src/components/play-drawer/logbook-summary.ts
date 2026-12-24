@@ -1,3 +1,4 @@
+import type { TFunction } from 'i18next';
 import { deriveAngleLifetimeStats, type LogbookEntry } from '@boardsesh/profile-stats';
 
 /**
@@ -64,4 +65,83 @@ export function deriveAngleTickCounts(entries: readonly LogbookEntry[], angle: n
     }
   }
   return { sends, attempts };
+}
+
+type LogbookSummaryFacts = {
+  /** The board's angle, which `sends`, `attempts` and `crewSenders` are counted at. */
+  angle: number;
+  sends: number;
+  attempts: number;
+  /** Followed climbers who sent it at this angle. */
+  crewSenders: number;
+  otherAngles: OtherAngleActivity;
+};
+
+/** The Logbook header's one line, e.g. "40° · 2 sends · 3 of your crew sent it". */
+export function formatLogbookSummary(
+  { angle, sends, attempts, crewSenders, otherAngles }: LogbookSummaryFacts,
+  t: TFunction<'session'>,
+): string {
+  const sendsLabel = t('mobile.logbook.sendCount', { count: sends });
+  const attemptsLabel = t('mobile.logbook.attemptCount', { count: attempts });
+  let body: string;
+  if (sends > 0 && attempts > 0) {
+    body = t('mobile.logbook.summarySendsAndAttempts', { sends: sendsLabel, attempts: attemptsLabel });
+  } else if (sends > 0) {
+    body = sendsLabel;
+  }
+  // Attempts but no send yet — the "how often did I fight this" case, named as
+  // unfinished business to invite the return.
+  else if (attempts > 0) {
+    body = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
+  } else {
+    body = t('mobile.logbook.summaryUntried');
+  }
+
+  const line = t('mobile.logbook.summaryAnglePrefix', { angle, body });
+  // Followed climbers who sent it at this angle. The climber's own status
+  // stays first, so the one-line clamp never cuts it.
+  const lead =
+    crewSenders > 0
+      ? t('mobile.logbook.summaryWithCrew', {
+          body: line,
+          crew: t('mobile.logbook.crewSent', { count: crewSenders }),
+        })
+      : line;
+
+  const { sentAngles, triedAngles } = otherAngles;
+  const formatAngles = (angles: number[]) => angles.map((otherAngle) => `${otherAngle}°`).join(', ');
+  // At most 2 angles inline, then collapse to a count so the one line stays
+  // scannable. A send elsewhere is the achievement, so its clause leads.
+  const resolveSentClause = () => {
+    if (sentAngles.length === 0) {
+      return null;
+    }
+    if (sentAngles.length <= 2) {
+      return t('mobile.logbook.otherAnglesSent', {
+        angles: formatAngles(sentAngles),
+      });
+    }
+    return t('mobile.logbook.otherAnglesSentCount', {
+      count: sentAngles.length,
+    });
+  };
+  const sentClause = resolveSentClause();
+  const resolveTriedClause = () => {
+    if (triedAngles.length === 0) {
+      return null;
+    }
+    if (triedAngles.length <= 2) {
+      return t('mobile.logbook.otherAnglesTried', {
+        angles: formatAngles(triedAngles),
+      });
+    }
+    return t('mobile.logbook.otherAnglesTriedCount', {
+      count: triedAngles.length,
+    });
+  };
+  const triedClause = resolveTriedClause();
+  const clause = [sentClause, triedClause].filter(Boolean).join(' · ');
+
+  return clause ? t('mobile.logbook.summaryWithOtherAngles', { body: lead, clause }) : lead;
 }

@@ -1,23 +1,25 @@
 import { PressableSurface } from '../PressableSurface';
-import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useLogbook } from '@boardsesh/board-react';
 import { getBoardCapabilities } from '@boardsesh/board-config';
-import { deriveAngleTickCounts, deriveOtherAngleActivity } from './logbook-summary';
+import { deriveAngleTickCounts, deriveOtherAngleActivity, formatLogbookSummary } from './logbook-summary';
 import { deriveCrewCounts } from './climber-logs';
 import { CollapsibleSection } from '../CollapsibleSection';
 import { Icon } from '../Icon';
 import { LogbookSection } from './LogbookSection';
+import { DeferredLogbookBody } from './logbook/DeferredLogbookBody';
 import { ClimberLogsSection } from './ClimberLogsSection';
 import { SimilarClimbsSection } from './SimilarClimbsSection';
+import { SimilarClimbsPeekRequest, type SimilarClimbsPeek } from './SimilarClimbsPeekRequest';
+import type { LogbookCardActions } from './logbook/use-logbook-note-sheet';
 import { CommunitySection } from './CommunitySection';
 import { BoardseshGradeSection } from './BoardseshGradeSection';
 import { buildBoardseshGradeView, buildBoardseshGradeSummary } from './boardsesh-grade-utils';
 import { buildAngleGradeBars, type AngleGradeBar } from './community-utils';
-import { rankBySizeCompatibility } from './similar-climbs-utils';
 import { BetaVideosSection } from './BetaVideosSection';
 import { SetterNotesSection } from './SetterNotesSection';
 import { ActiveHoldsSection } from './ActiveHoldsSection';
@@ -31,7 +33,6 @@ import {
   useClimbStatsHistory,
   useFollowingClimbLogs,
 } from '../../lib/graphql/hooks';
-import { useSimilarClimbs } from '../../lib/graphql/hooks/use-similar-climbs';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useFollowedAuthorsSnapshot } from '../../lib/graphql/hooks/use-followed-authors';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -77,8 +78,10 @@ type DeferredSectionsProps = {
   /** Opens the "share your beta" sheet. Rendered as the Beta Videos header "+" for
    *  signed-in users; absent (undefined) hides it. */
   onAddBetaVideo?: () => void;
-  /** Opens the full-history sheet from the Logbook card's "See full logbook" row. */
+  /** Opens the full-history sheet from the Logbook card's "See all 4 logs" row. */
   onOpenFullLogbook?: () => void;
+  /** The Logbook card's note composer, prompt event and Log a try. */
+  logbookCardActions?: LogbookCardActions;
   /** Opens the full list from the Climber logs card's "See all logs" row. */
   onOpenClimberLogs?: () => void;
   /** Opens a climber's profile from a Climber logs row. */
@@ -124,58 +127,6 @@ const ClimbLogsPreviewRequest = memo(function ClimbLogsPreviewRequest({
 });
 
 /**
- * Asks for the similar climbs while Similar climbs is the peek at the fold, and
- * hands back its collapsed line: the name its first card would show, that none
- * matched, or that the board needs downloading first. Mounted only then, so a
- * Similar climbs section further down asks for nothing. Same hook and key as the
- * section's own read, so expanding it costs no request.
- */
-const SimilarClimbsPeekRequest = memo(function SimilarClimbsPeekRequest({
-  boardName,
-  layoutId,
-  sizeId,
-  climbUuid,
-  angle,
-  onAnswer,
-}: {
-  boardName: BoardName;
-  layoutId: number;
-  sizeId: number;
-  climbUuid: string;
-  angle: number;
-  onAnswer: (answer: SimilarClimbsPeek) => void;
-}) {
-  const { t } = useTranslation('session');
-  const scope = useMemo(() => ({ boardName, layoutId, sizeId }), [boardName, layoutId, sizeId]);
-  const { data: similarClimbs, source, isResolvingSource } = useSimilarClimbs(scope, climbUuid, angle);
-  const closestName = similarClimbs ? (rankBySizeCompatibility(similarClimbs, sizeId)[0]?.climb.name ?? null) : null;
-  // No answer yet: no line at all, never a spinner.
-  const resolveLine = () => {
-    if (similarClimbs) {
-      if (closestName) {
-        return t('mobile.similarClimbs.collapsedSummary', {
-          name: closestName,
-        });
-      }
-      return t('mobile.similarClimbs.collapsedEmpty');
-    }
-    if (source === 'download' && !isResolvingSource) {
-      return t('mobile.similarClimbs.collapsedDownload');
-    }
-    return null;
-  };
-  const line = resolveLine();
-  useEffect(() => {
-    if (line !== null) {
-      onAnswer({ climbUuid, angle, line });
-    }
-  }, [climbUuid, angle, line, onAnswer]);
-  return null;
-});
-
-type SimilarClimbsPeek = { climbUuid: string; angle: number; line: string };
-
-/**
  * Below-fold deferred content for the play drawer.
  * Defers rendering until a frame paints and the JS thread has idle time.
  */
@@ -197,6 +148,7 @@ export const DeferredSections = memo(function DeferredSections({
   onFirstSectionToggle,
   onAddBetaVideo,
   onOpenFullLogbook,
+  logbookCardActions,
   onOpenClimberLogs,
   onOpenClimberProfile,
   onFindClimbers,
@@ -342,8 +294,9 @@ export const DeferredSections = memo(function DeferredSections({
     [followState, crewLogs, angle],
   );
 
-  // The one-line summary on the collapsed Logbook header — the scroll hint the
-  // user peeks at the fold. The current-angle counts read the denormalised
+  // The one-line summary on the Logbook header, folded or open: the scroll hint
+  // the user peeks at the fold, and all of the card the first screen shows.
+  // The current-angle counts read the denormalised
   // userAscents/userAttempts (both angle-scoped, disjoint), so the line renders
   // and measures instantly. Prefixed with the board's angle, then — once the
   // logbook lands — a concise clause flags other angles the climb was sent or
@@ -361,70 +314,16 @@ export const DeferredSections = memo(function DeferredSections({
     if (!isAuthenticated) {
       return null;
     }
-    const sends = Math.max(climb.userAscents ?? 0, angleTickCounts.sends);
-    const attempts = Math.max(climb.userAttempts ?? 0, angleTickCounts.attempts);
-    const sendsLabel = t('mobile.logbook.sendCount', { count: sends });
-    const attemptsLabel = t('mobile.logbook.attemptCount', { count: attempts });
-    let body: string;
-    if (sends > 0 && attempts > 0) {
-      body = t('mobile.logbook.summarySendsAndAttempts', { sends: sendsLabel, attempts: attemptsLabel });
-    } else if (sends > 0) {
-      body = sendsLabel;
-    }
-    // Attempts but no send yet — the "how often did I fight this" case, named as
-    // unfinished business to invite the return.
-    else if (attempts > 0) {
-      body = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
-    } else {
-      body = t('mobile.logbook.summaryUntried');
-    }
-
-    const line = t('mobile.logbook.summaryAnglePrefix', { angle, body });
-    // Followed climbers who sent it at this angle. The climber's own status
-    // stays first, so the one-line clamp never cuts it.
-    const lead =
-      crew && crew.sendersAtAngle > 0
-        ? t('mobile.logbook.summaryWithCrew', {
-            body: line,
-            crew: t('mobile.logbook.crewSent', { count: crew.sendersAtAngle }),
-          })
-        : line;
-
-    const { sentAngles, triedAngles } = otherAngleActivity;
-    const formatAngles = (angles: number[]) => angles.map((otherAngle) => `${otherAngle}°`).join(', ');
-    // At most 2 angles inline, then collapse to a count so the one line stays
-    // scannable. A send elsewhere is the achievement, so its clause leads.
-    const resolveSentClause = () => {
-      if (sentAngles.length === 0) {
-        return null;
-      }
-      if (sentAngles.length <= 2) {
-        return t('mobile.logbook.otherAnglesSent', {
-          angles: formatAngles(sentAngles),
-        });
-      }
-      return t('mobile.logbook.otherAnglesSentCount', {
-        count: sentAngles.length,
-      });
-    };
-    const sentClause = resolveSentClause();
-    const resolveTriedClause = () => {
-      if (triedAngles.length === 0) {
-        return null;
-      }
-      if (triedAngles.length <= 2) {
-        return t('mobile.logbook.otherAnglesTried', {
-          angles: formatAngles(triedAngles),
-        });
-      }
-      return t('mobile.logbook.otherAnglesTriedCount', {
-        count: triedAngles.length,
-      });
-    };
-    const triedClause = resolveTriedClause();
-    const clause = [sentClause, triedClause].filter(Boolean).join(' · ');
-
-    return clause ? t('mobile.logbook.summaryWithOtherAngles', { body: lead, clause }) : lead;
+    return formatLogbookSummary(
+      {
+        angle,
+        sends: Math.max(climb.userAscents ?? 0, angleTickCounts.sends),
+        attempts: Math.max(climb.userAttempts ?? 0, angleTickCounts.attempts),
+        crewSenders: crew?.sendersAtAngle ?? 0,
+        otherAngles: otherAngleActivity,
+      },
+      t,
+    );
   }, [isAuthenticated, angleTickCounts, climb.userAscents, climb.userAttempts, angle, otherAngleActivity, crew, t]);
 
   const climberLogsSummary = useMemo(
@@ -526,20 +425,29 @@ export const DeferredSections = memo(function DeferredSections({
             <CollapsibleSection
               title={t('mobile.logbook.title')}
               summary={logbookSummary}
+              keepSummaryWhenExpanded
+              defaultExpanded
               persistKey="logbook"
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
             >
-              <LogbookSection
+              <DeferredLogbookBody
                 climbUuid={climb.uuid}
-                boardName={boardName}
-                layoutId={layoutId}
-                angle={angle}
-                isMirrored={isMirrored}
-                userAscents={climb.userAscents}
-                userAttempts={climb.userAttempts}
-                onOpenFullLogbook={onOpenFullLogbook}
-              />
+                sectionsReady={readyToRender}
+                peeksOntoFirstScreen={enabled && isFirst}
+              >
+                <LogbookSection
+                  climbUuid={climb.uuid}
+                  boardName={boardName}
+                  layoutId={layoutId}
+                  angle={angle}
+                  isMirrored={isMirrored}
+                  userAscents={climb.userAscents}
+                  userAttempts={climb.userAttempts}
+                  onOpenFullLogbook={onOpenFullLogbook}
+                  cardActions={logbookCardActions}
+                />
+              </DeferredLogbookBody>
             </CollapsibleSection>
           );
           break;
@@ -684,6 +592,7 @@ export const DeferredSections = memo(function DeferredSections({
       );
     },
     [
+      enabled,
       firstSectionId,
       readyToRender,
       onFirstSectionHeaderLayout,

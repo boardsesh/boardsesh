@@ -138,6 +138,7 @@ export const PlayerSidePanel = memo(
                 userAscents={displayed.climb.userAscents}
                 userAttempts={displayed.climb.userAttempts}
                 onOpenFullLogbook={displayed.onOpenFullLogbook}
+                cardActions={displayed.logbookCardActions}
               />
             ) : (
               <BetaVideosSection climbUuid={displayed.climb.uuid} boardName={displayed.boardName} />

@@ -4,6 +4,8 @@
 // (packages/mobile/src/components/you/use-logbook-filters.ts). They drive the
 // "which capsules earn a default pin" call. `Logbook Opened` (#8682) is the
 // Logbook screen's mount (packages/mobile/src/components/you/LogbookScreen.tsx).
+// `Logbook Note Prompt Seen` and `Logbook Note Saved` come from the play drawer's
+// Logbook card and its note composer (packages/mobile/src/components/play-drawer/logbook/).
 //
 // The contract:
 //
@@ -11,7 +13,8 @@
 //    pair these properties with another event's name.
 //  * Privacy: field names, a length, the sort choice and where the screen was
 //    opened from only. Never the typed text, a grade, a date, a setter name or a
-//    user id.
+//    user id. The note events add a result and an age in minutes, never the note,
+//    its length or the climb.
 //  * `surface` says which control made the change.
 //  * `own` (#8682) is true when the viewer owns the logbook (the Profile tab, or
 //    their own public profile page), false on another climber's. Matches `own` on
@@ -134,5 +137,59 @@ export function logbookSessionOpened(
   return {
     name: SHARED_EVENTS.LogbookSessionOpened,
     properties: { source: input.source, own: input.own, live: input.live },
+  };
+}
+
+/** Where a note prompt was shown or a note written: the player's card, or the landscape iPad panel. */
+export type LogbookNoteSurface = 'player_card' | 'side_panel';
+
+/** How the log went. */
+export type LogbookNoteResult = 'flash' | 'send' | 'attempt';
+
+export type LogbookNotePromptSeenInput = {
+  surface: LogbookNoteSurface;
+  result: LogbookNoteResult;
+  /** Whole minutes since the log's own time. */
+  minutesSinceLog: number;
+};
+
+export type LogbookNotePromptSeenProps = LogbookNotePromptSeenInput;
+
+/**
+ * The question under a log with no note was on screen, in an open card. At most
+ * once per climb open: a fold, a scroll or a refetch never sends a second one.
+ */
+export function logbookNotePromptSeen(
+  input: LogbookNotePromptSeenInput,
+): LogbookEventPayload<typeof SHARED_EVENTS.LogbookNotePromptSeen, LogbookNotePromptSeenProps> {
+  return {
+    name: SHARED_EVENTS.LogbookNotePromptSeen,
+    properties: { surface: input.surface, result: input.result, minutesSinceLog: input.minutesSinceLog },
+  };
+}
+
+export type LogbookNoteSavedInput = {
+  surface: LogbookNoteSurface;
+  result: LogbookNoteResult;
+  /** Whole minutes since the log's own time. */
+  minutesSinceLog: number;
+  /** True when the log already had a note and this changed it. */
+  edited: boolean;
+};
+
+export type LogbookNoteSavedProps = LogbookNoteSavedInput;
+
+/** The composer saved a note (or queued it offline). Clearing a note is not a save. */
+export function logbookNoteSaved(
+  input: LogbookNoteSavedInput,
+): LogbookEventPayload<typeof SHARED_EVENTS.LogbookNoteSaved, LogbookNoteSavedProps> {
+  return {
+    name: SHARED_EVENTS.LogbookNoteSaved,
+    properties: {
+      surface: input.surface,
+      result: input.result,
+      minutesSinceLog: input.minutesSinceLog,
+      edited: input.edited,
+    },
   };
 }

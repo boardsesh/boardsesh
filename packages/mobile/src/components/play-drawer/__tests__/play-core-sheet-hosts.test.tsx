@@ -37,6 +37,11 @@ vi.mock('../../AddToPlaylistSheet', () => ({
 vi.mock('../logbook/LogbookFullSheet', () => ({
   LogbookFullSheet: (props: Record<string, unknown>) => <SheetStub name="logbook" {...props} />,
 }));
+vi.mock('../logbook/LogbookNoteSheet', () => ({
+  LogbookNoteSheet: ({ target, ...props }: Record<string, unknown>) => (
+    <SheetStub name="note" target={target} visible={target !== null} {...props} />
+  ),
+}));
 vi.mock('../ClimberLogsSheet', () => ({
   ClimberLogsSheet: (props: Record<string, unknown>) => <SheetStub name="climbers" {...props} />,
 }));
@@ -72,6 +77,26 @@ const pinnedClimb: Climb = {
 const activeBoard = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1', angle: 40 };
 const pinnedBoard = { boardName: 'tension', layoutId: 2, sizeId: 20, setIds: '2', angle: 35 };
 const noAction = () => {};
+const noteTarget: PlayCoreSheetHostsProps['noteTarget'] = {
+  climb: pinnedClimb,
+  boardName: 'kilter',
+  angle: 40,
+  entry: {
+    uuid: 'log-1',
+    climb_uuid: pinnedClimb.uuid,
+    angle: 40,
+    is_mirror: false,
+    tries: 1,
+    quality: null,
+    difficulty: null,
+    comment: '',
+    climbed_at: '2026-06-01T12:00:00',
+    is_ascent: true,
+    upvotes: 0,
+    downvotes: 0,
+    commentCount: 0,
+  },
+};
 
 function props(open: boolean): PlayCoreSheetHostsProps {
   return {
@@ -86,6 +111,8 @@ function props(open: boolean): PlayCoreSheetHostsProps {
     addBetaVideoOpen: open,
     addToPlaylistOpen: open,
     fullLogbookClimbUuid: open ? pinnedClimb.uuid : null,
+    noteTarget: open ? noteTarget : null,
+    noteSurface: 'player_card',
     climberLogsOpen: open,
     reportClimbOpen: open,
     angleSelectorVisible: open,
@@ -105,6 +132,7 @@ function props(open: boolean): PlayCoreSheetHostsProps {
     handleCloseAddBetaVideo: noAction,
     handleCloseAddToPlaylist: noAction,
     handleCloseFullLogbook: noAction,
+    handleCloseNote: noAction,
     handleCloseClimberLogs: noAction,
     handleOpenClimberProfile: noAction,
     handleCloseReportClimb: noAction,
@@ -137,13 +165,13 @@ beforeEach(() => {
 });
 
 describe('PlayCoreSheetHosts lifetime and ownership', () => {
-  it('mounts no sheets on opening, then retains all nine hosts through closing and reopening', () => {
-    // Sections, beta, playlist, logbook, climber logs, report, angle, tick, BLE.
+  it('mounts no sheets on opening, then retains all ten hosts through closing and reopening', () => {
+    // Sections, beta, playlist, logbook, note, climber logs, report, angle, tick, BLE.
     const { container, rerender, getByLabelText, unmount } = render(<PlayCoreSheetHosts {...props(false)} />);
     expect(container.childElementCount).toBe(0);
     expect(recorded.mounts).not.toHaveBeenCalled();
     rerender(<PlayCoreSheetHosts {...props(true)} />);
-    expect(recorded.mounts).toHaveBeenCalledTimes(9);
+    expect(recorded.mounts).toHaveBeenCalledTimes(10);
     const inputs = [...container.children];
     fireEvent.change(getByLabelText('tick'), { target: { value: 'Keep my draft' } });
     rerender(<PlayCoreSheetHosts {...props(false)} />);
@@ -152,9 +180,9 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
     expect(recorded.unmounts).not.toHaveBeenCalled();
     rerender(<PlayCoreSheetHosts {...props(true)} />);
     expect(getByLabelText('tick')).toHaveProperty('value', 'Keep my draft');
-    expect(recorded.mounts).toHaveBeenCalledTimes(9);
+    expect(recorded.mounts).toHaveBeenCalledTimes(10);
     unmount();
-    expect(recorded.unmounts).toHaveBeenCalledTimes(9);
+    expect(recorded.unmounts).toHaveBeenCalledTimes(10);
   });
 
   // Spec B3: the board sheet's status line, from the player's wall control.
@@ -172,11 +200,18 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
       fireEvent.change(getByLabelText(name), { target: { value: `Draft ${name}` } });
       expect(recorded.props.get(name)).toMatchObject({ climb: pinnedClimb, boardName: 'tension', angle: 35 });
     }
+    fireEvent.change(getByLabelText('note'), { target: { value: 'Draft note' } });
     rerender(<ScopedHosts open={false} />);
     act(() => invalidateCredentialSnapshots());
-    expect(recorded.unmounts.mock.calls.map(([name]) => name).sort()).toEqual(['beta', 'playlist', 'report', 'tick']);
-    expect(recorded.mounts).toHaveBeenCalledTimes(13);
-    for (const name of ['beta', 'playlist', 'report', 'tick']) {
+    expect(recorded.unmounts.mock.calls.map(([name]) => name).sort()).toEqual([
+      'beta',
+      'note',
+      'playlist',
+      'report',
+      'tick',
+    ]);
+    expect(recorded.mounts).toHaveBeenCalledTimes(15);
+    for (const name of ['beta', 'note', 'playlist', 'report', 'tick']) {
       expect(getByLabelText(name)).toHaveProperty('value', '');
     }
     expect(recorded.props.get('tick')).toMatchObject({ climbUuid: 'current-climb', boardName: 'kilter' });

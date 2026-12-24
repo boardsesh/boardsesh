@@ -40,6 +40,9 @@ type CollapsibleSectionProps = {
    * Screen readers still hear the title first.
    */
   hideTitleWhenCollapsed?: boolean;
+  /** Keep the summary beside the title while the section is open too. For a section that is open by
+   *  default and whose line is the only part of it on the first screen (the player's Logbook). */
+  keepSummaryWhenExpanded?: boolean;
   /** When this value changes, expanded state resets to `defaultExpanded` without remounting the tree. */
   resetKey?: number;
   /** Optional trailing action rendered in the header (e.g. an Attach button). */
@@ -68,6 +71,7 @@ export function CollapsibleSection({
   summary,
   summaryAccessibilityLabel,
   hideTitleWhenCollapsed = false,
+  keepSummaryWhenExpanded = false,
   resetKey,
   headerAction,
   onHeaderLayout,
@@ -105,6 +109,7 @@ export function CollapsibleSection({
       summary={summary}
       summaryAccessibilityLabel={summaryAccessibilityLabel}
       hideTitleWhenCollapsed={hideTitleWhenCollapsed}
+      keepSummaryWhenExpanded={keepSummaryWhenExpanded}
       resetKey={resetKey}
       headerAction={headerAction}
       onHeaderLayoutEvent={onHeaderLayout ? handleHeaderLayout : undefined}
@@ -123,6 +128,7 @@ function CollapsibleSectionInternal({
   summary,
   summaryAccessibilityLabel,
   hideTitleWhenCollapsed,
+  keepSummaryWhenExpanded,
   resetKey,
   headerAction,
   onHeaderLayoutEvent,
@@ -136,6 +142,7 @@ function CollapsibleSectionInternal({
   summary?: string | ReactElement | null;
   summaryAccessibilityLabel?: string;
   hideTitleWhenCollapsed: boolean;
+  keepSummaryWhenExpanded: boolean;
   resetKey?: number;
   headerAction?: ReactNode;
   // Internal prop takes the raw LayoutChangeEvent; the public `onHeaderLayout`
@@ -214,8 +221,8 @@ function CollapsibleSectionInternal({
     transform: [{ rotate: `${chevronRotation.value * 180}deg` }],
   }));
 
-  const renderCollapsedSummary = () => {
-    if (expanded || !summary) {
+  const renderSummary = () => {
+    if ((expanded && !keepSummaryWhenExpanded) || !summary) {
       return null;
     }
     if (typeof summary === 'string') {
@@ -259,7 +266,7 @@ function CollapsibleSectionInternal({
               {title}
             </Text>
           )}
-          {renderCollapsedSummary()}
+          {renderSummary()}
         </PressableSurface>
         {headerAction}
         <PressableSurface

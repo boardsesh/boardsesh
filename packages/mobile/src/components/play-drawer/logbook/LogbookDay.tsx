@@ -15,12 +15,10 @@ type LogbookDayProps = {
   showMirrorTag: boolean;
   /**
    * Prints the day's try count beside the day. Callers pass true only when the
-   * angle has more than one day: with a single day the count repeats the line
-   * under the verdict.
+   * angle has more than one day: with a single day the count repeats the
+   * angle's own line.
    */
   showDayTries: boolean;
-  /** Rows shown before the rest collapse into one caption. Omit to show them all. */
-  maxEntries?: number;
   /** The climb's board; see `LogbookEntryRow`. */
   boardName?: string | null;
 };
@@ -31,15 +29,12 @@ export const LogbookDay = memo(function LogbookDay({
   dayLabel,
   showMirrorTag,
   showDayTries,
-  maxEntries,
   boardName,
 }: LogbookDayProps) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
 
   const triesLabel = showDayTries ? t('mobile.logbook.tries', { count: day.totalTries }) : null;
-  const shownEntries = maxEntries === undefined ? day.entries : day.entries.slice(0, maxEntries);
-  const hiddenCount = day.entries.length - shownEntries.length;
 
   return (
     <View testID="logbook-day">
@@ -53,14 +48,9 @@ export const LogbookDay = memo(function LogbookDay({
           </Text>
         ) : null}
       </View>
-      {shownEntries.map((entry) => (
+      {day.entries.map((entry) => (
         <LogbookEntryRow key={entry.uuid} entry={entry} showMirrorTag={showMirrorTag} boardName={boardName} />
       ))}
-      {hiddenCount > 0 ? (
-        <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.more}>
-          {t('mobile.logbook.moreLogsThatDay', { count: hiddenCount })}
-        </Text>
-      ) : null}
     </View>
   );
 });
@@ -73,8 +63,5 @@ const styles = StyleSheet.create({
     alignItems: 'baseline',
     justifyContent: 'space-between',
     columnGap: spacing[2],
-  },
-  more: {
-    paddingTop: 6,
   },
 });
