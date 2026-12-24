@@ -1,5 +1,5 @@
 {
-  "id": "c55ab376-603e-4a67-a2fc-6d5e1ea53c5f",
+  "id": "dbaa4acb-7288-471a-a2a7-a08801fc0140",
   "prevId": "8ecf3a8c-90a4-4062-8216-3da7091ec8a7",
   "version": "7",
   "dialect": "postgresql",
@@ -31532,12 +31532,12 @@
           "notNull": true,
           "default": 0
         },
-        "worker_hidden": {
-          "name": "worker_hidden",
+        "worker_confirmed": {
+          "name": "worker_confirmed",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": true
         }
       },
       "indexes": {
@@ -31653,7 +31653,7 @@
             }
           ],
           "isUnique": false,
-          "where": "(\"hosted_beta_videos\".\"hidden_at\" IS NOT NULL AND NOT \"hosted_beta_videos\".\"worker_hidden\") OR (\"hosted_beta_videos\".\"hidden_at\" IS NULL AND \"hosted_beta_videos\".\"worker_hidden\")",
+          "where": "NOT \"hosted_beta_videos\".\"worker_confirmed\"",
           "concurrently": false,
           "method": "btree",
           "with": {}

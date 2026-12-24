@@ -1,4 +1,4 @@
-import { and, count, eq, exists, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, count, eq, exists, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import {
   boardClimbs,
@@ -14,7 +14,7 @@ import { transactionWithAfterCommit, type DbTransaction } from '../../../db/afte
 import { ONE_DAY } from '../../../services/hosted-beta/lifecycle';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { lockVideo, waitingReports } from '../../../services/hosted-beta/reports';
-import { describeRemoval, tellWorkerNow } from '../../../services/hosted-beta/take-down';
+import { describeRemoval, hide, tellWorkerNow } from '../../../services/hosted-beta/take-down';
 import { logger } from '../../../utils/logger';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { refusal } from './access';
@@ -56,10 +56,13 @@ async function hidesAtOnce(
   const [unconfirmed] = await tx
     .select({ reports: count() })
     .from(reports)
+    .innerJoin(videos, eq(videos.id, reports.videoId))
     .where(
       and(
         eq(reports.reporterId, reporterId),
         eq(reports.hidVideo, true),
+        // The owner of the wall wanted it gone too, whatever an admin answered.
+        or(isNull(videos.hiddenReason), ne(videos.hiddenReason, 'WALL_OWNER')),
         or(isNull(reports.outcome), and(eq(reports.outcome, 'LEAVE_UP'), lately)),
       ),
     );
@@ -127,7 +130,7 @@ export const climbVideoReportMutations = {
         .set({
           reviewSince: video.reviewSince ?? now,
           reviewRevision: video.reviewRevision + 1,
-          ...(hidVideo && { hiddenAt: now, hiddenReason: reason }),
+          ...(hidVideo && { ...hide(video, now), hiddenReason: reason }),
         })
         .where(eq(videos.id, id));
       if (hidVideo) {
@@ -208,8 +211,10 @@ export const climbVideoReportMutations = {
       await tx
         .update(videos)
         .set({
-          hiddenAt: video.hiddenAt ?? now,
-          takenDownAt: video.takenDownAt ?? now,
+          ...hide(video, now),
+          // Not the day we took it down. That can be long ago while an appeal waited,
+          // and then the files would go before its climber hears of this.
+          takenDownAt: now,
           hiddenReason: 'WALL_OWNER',
           // No answer to an appeal can put it back on their wall. Admins still see
           // what was reported, because it can say something about the climber.

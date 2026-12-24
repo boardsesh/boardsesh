@@ -176,6 +176,8 @@ describe('a decision', () => {
     await world.report(id, 'NOT_THE_CLIMB', stranger());
     await world.decide(id, 'LEAVE_UP');
     await expect(world.noticesOf(world.people.owner)).resolves.toEqual([]);
+    // Nor to the Worker, which never heard that it was in question.
+    expect(world.worker.calls).toEqual([]);
   });
 
   it('does not count for a report the admin has not seen', async () => {
@@ -202,10 +204,9 @@ describe('a decision', () => {
     expect(outcomes.map(({ status }) => status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(outcomes.find(({ status }) => status === 'rejected')).toMatchObject({ reason: changed });
     await expect(world.noticesOf(world.people.stranger)).resolves.toHaveLength(1);
-    const { hiddenAt, workerHidden, takenDownAt } = await world.row(id);
-    expect([hiddenAt !== null, takenDownAt !== null, world.worker.jobs.get(id)!.hidden]).toEqual(
-      Array(3).fill(workerHidden),
-    );
+    const { hiddenAt, takenDownAt, workerConfirmed } = await world.row(id);
+    expect([takenDownAt !== null, world.worker.jobs.get(id)!.hidden]).toEqual(Array(2).fill(hiddenAt !== null));
+    expect(workerConfirmed).toBe(true);
     // Nothing waits any more, so there is nothing to decide either.
     await expect(resolve({ id, decision: 'TAKE_DOWN', revision: revision + 1 })).rejects.toMatchObject(changed);
   });

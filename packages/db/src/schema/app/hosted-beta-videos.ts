@@ -66,9 +66,11 @@ export const hostedBetaVideos = pgTable(
     reviewSince: timestamp('review_since', { withTimezone: true }),
     reviewRevision: integer('review_revision').default(0).notNull(),
 
-    // What the Worker was last told. The sweep tells it again until this is the same
-    // as `hidden_at`, because only the Worker can end links that are already out.
-    workerHidden: boolean('worker_hidden').default(false).notNull(),
+    // Whether the Worker has confirmed what `hidden_at` says now. False from every
+    // change until it answers, and the sweep tells it until then: only the Worker can
+    // end links that are out. It does not say what the Worker was told last, because
+    // the Worker can have acted on a call whose answer was lost.
+    workerConfirmed: boolean('worker_confirmed').default(true).notNull(),
   },
   (table) => [
     index('hosted_beta_videos_owner_idx').on(table.userId, table.boardName, table.climbUuid),
@@ -82,13 +84,10 @@ export const hostedBetaVideos = pgTable(
     index('hosted_beta_videos_review_idx')
       .on(table.reviewSince, table.id)
       .where(sql`${table.reviewSince} IS NOT NULL`),
-    // Two more things the sweep looks for every minute. The first is the same words as
-    // in take-down.ts. With a plain `<>` Postgres expects half the table and reads all of it.
+    // Two more things the sweep looks for every minute.
     index('hosted_beta_videos_untold_idx')
       .on(table.id)
-      .where(
-        sql`(${table.hiddenAt} IS NOT NULL AND NOT ${table.workerHidden}) OR (${table.hiddenAt} IS NULL AND ${table.workerHidden})`,
-      ),
+      .where(sql`NOT ${table.workerConfirmed}`),
     index('hosted_beta_videos_taken_down_idx')
       .on(table.takenDownAt)
       .where(sql`${table.takenDownAt} IS NOT NULL`),

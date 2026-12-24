@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte, not, or, sql } from 'drizzle-orm';
 import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
 import type { ClimbVideo } from '@boardsesh/shared-schema/generated';
 import { db } from '../../db/client';
@@ -63,9 +63,20 @@ export async function releaseTakenDownVideos(now: Date) {
     );
 }
 
-// The words of `hosted_beta_videos_untold_idx`, so that the sweep can use it.
-const isUntold = sql`((${videos.hiddenAt} IS NOT NULL AND NOT ${videos.workerHidden})
-  OR (${videos.hiddenAt} IS NULL AND ${videos.workerHidden}))`;
+/** The part of an update that hides a video. The Worker does not know yet. */
+export const hide = ({ hiddenAt }: RemovalRow, now: Date) =>
+  hiddenAt ? {} : { hiddenAt: now, workerConfirmed: false };
+
+/** The part of an update that puts a video back, as if nothing had happened to it. */
+export const bringBack = ({ hiddenAt }: RemovalRow) => ({
+  hiddenAt: null,
+  hiddenReason: null,
+  takenDownAt: null,
+  appealedAt: null,
+  appealNote: null,
+  appealClosedAt: null,
+  ...(hiddenAt && { workerConfirmed: false }),
+});
 
 /**
  * Makes the Worker agree with the row about whether a video is hidden. The backend
@@ -81,11 +92,16 @@ export async function tellWorker(id: string) {
     const [untold] = await tx
       .select({ hiddenAt: videos.hiddenAt })
       .from(videos)
-      .where(and(eq(videos.id, id), isUntold));
+      .where(and(eq(videos.id, id), not(videos.workerConfirmed)));
     if (untold) {
-      const workerHidden = untold.hiddenAt !== null;
-      await setHidden(id, workerHidden);
-      await tx.update(videos).set({ workerHidden }).where(eq(videos.id, id));
+      const isHidden = untold.hiddenAt !== null;
+      await setHidden(id, isHidden);
+      // When it changed during the call, the answer is about something else by now.
+      const isStillSo = isHidden ? isNotNull(videos.hiddenAt) : isNull(videos.hiddenAt);
+      await tx
+        .update(videos)
+        .set({ workerConfirmed: true })
+        .where(and(eq(videos.id, id), isStillSo));
     }
   });
 }
@@ -102,7 +118,7 @@ export async function tellWorkerWhatIsHidden() {
     .select({ id: videos.id })
     .from(videos)
     // A video without an owner is about to be deleted there.
-    .where(and(isUntold, isNotNull(videos.userId)))
+    .where(and(not(videos.workerConfirmed), isNotNull(videos.userId)))
     .orderBy(sql`random()`)
     .limit(TELL_LIMIT);
   const failures = await workThrough(untold, ({ id }) => tellWorker(id), TELL_AT_ONCE);

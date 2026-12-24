@@ -27,6 +27,17 @@ function cutOff(...actions: string[]) {
   return () => world.worker.fetch.mockImplementation(real);
 }
 
+/** Until some other connection waits for a lock. */
+const untilOneWaits = () =>
+  vi.waitFor(
+    async () => {
+      const waiting = await db.execute(sql`SELECT 1 FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`);
+      expect(waiting).not.toHaveLength(0);
+    },
+    { timeout: 10_000 },
+  );
+
 beforeEach(async () => {
   world = await climbVideoReviewWorld();
 });
@@ -47,14 +58,14 @@ describe('telling the Worker', () => {
     await expect(world.canWatch(id, follower())).resolves.toBe(false);
     expect(world.worker.opens(hlsUrl)).toBe(true);
     await runHostedBetaCleanup();
-    expect(await world.row(id)).toMatchObject({ workerHidden: false });
+    expect(await world.row(id)).toMatchObject({ workerConfirmed: false });
 
     reconnect();
     // It is the row that says so, so this needs none of the switches.
     vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await runHostedBetaCleanup();
     expect(world.worker.opens(hlsUrl)).toBe(false);
-    expect(await world.row(id)).toMatchObject({ workerHidden: true });
+    expect(await world.row(id)).toMatchObject({ workerConfirmed: true });
 
     const calls = world.worker.calls.length;
     await runHostedBetaCleanup();
@@ -65,10 +76,54 @@ describe('telling the Worker', () => {
     const id = await world.addVideo();
     world.worker.loseNextReply('hide');
     await world.report(id, 'ABUSE', stranger());
-    expect(await world.row(id)).toMatchObject({ workerHidden: false });
+    expect(await world.row(id)).toMatchObject({ workerConfirmed: false });
     await runHostedBetaCleanup();
-    expect(await world.row(id)).toMatchObject({ workerHidden: true });
-    expect(world.worker.calls.filter((call) => call === 'hide')).toHaveLength(2);
+    expect(await world.row(id)).toMatchObject({ workerConfirmed: true });
+    expect(world.worker.calls).toEqual(['hide', 'hide']);
+  });
+
+  it('is made up for when the answer was lost and the video comes back', async () => {
+    const id = await world.addVideo();
+    const { hlsUrl } = await world.playback(id, follower());
+    world.worker.loseNextReply('hide');
+    await world.report(id, 'ABUSE', stranger());
+    expect(world.worker.opens(hlsUrl)).toBe(false);
+    // Up again, as before the call that nobody heard back from. The Worker is not.
+    await world.decide(id, 'LEAVE_UP');
+    expect(world.worker.opens(hlsUrl)).toBe(true);
+    expect(await world.row(id)).toMatchObject({ hiddenAt: null, workerConfirmed: true });
+  });
+
+  it.each<[string, (id: string) => Promise<unknown>]>([
+    ['a report', (id) => world.report(id, 'CHILD_OR_PRIVATE', viewer(world.people.insider))],
+    ['the owner of the wall', (id) => world.takeOffWall(id)],
+    [
+      'an admin',
+      async (id) => {
+        await world.report(id, 'NOT_THE_CLIMB', viewer(world.people.insider));
+        await world.decide(id, 'TAKE_DOWN');
+      },
+    ],
+  ])('is made up for when the answer was lost and %s hides the video again', async (_who, hideAgain) => {
+    const member = viewer(world.people.member);
+    const id = await world.addVideo({}, await world.addClimb(world.onWall));
+    const { hlsUrl } = await world.playback(id, viewer(world.people.setter));
+    await world.report(id, 'ABUSE', member);
+    world.worker.loseNextReply('show');
+    await world.decide(id, 'LEAVE_UP');
+    expect(world.worker.opens(hlsUrl)).toBe(true);
+    await hideAgain(id);
+    expect(world.worker.opens(hlsUrl)).toBe(false);
+    expect(await world.row(id)).toMatchObject({ hiddenAt: expect.any(Date), workerConfirmed: true });
+  });
+
+  it('happens once for as long as the video stays hidden', async () => {
+    const id = await world.addVideo();
+    await world.report(id, 'ABUSE', stranger());
+    await world.decide(id, 'TAKE_DOWN');
+    await world.appeal(id);
+    await world.decide(id, 'TAKE_DOWN');
+    expect(world.worker.calls).toEqual(['hide']);
   });
 
   it('is made up for when a video comes back', async () => {
@@ -103,7 +158,7 @@ describe('telling the Worker', () => {
     arrive();
     await Promise.all([reported, decided]);
     expect(world.worker.jobs.get(id)!.hidden).toBeFalsy();
-    expect(await world.row(id)).toMatchObject({ hiddenAt: null, workerHidden: false });
+    expect(await world.row(id)).toMatchObject({ hiddenAt: null, workerConfirmed: true });
   });
 });
 
@@ -146,6 +201,19 @@ describe('thirty days after a take-down', () => {
     await expect(isGone(id)).resolves.toBe(false);
     await runHostedBetaCleanup(inDays(60));
     await expect(isGone(id)).resolves.toBe(true);
+  });
+
+  it('an appeal that comes at that very moment is not promised another look', async () => {
+    const id = await takenDown();
+    const { hostedBetaVideos: videos } = schema;
+    let appealed: Promise<unknown> = Promise.resolve();
+    await db.transaction(async (tx) => {
+      await tx.update(videos).set({ userId: null }).where(eq(videos.id, id));
+      appealed = world.appeal(id).catch((error: unknown) => error);
+      await untilOneWaits();
+    });
+    await expect(appealed).resolves.toMatchObject(unavailable);
+    expect(await world.row(id)).toMatchObject({ appealedAt: null, reviewSince: null });
   });
 
   it('they are tried again when the Worker is out of reach', async () => {
@@ -222,6 +290,22 @@ describe('the owner of a wall', () => {
     expect((await world.heardBy(world.people.owner)).filter(([type]) => type === 'climb_video_restored')).toEqual([]);
   });
 
+  it('gives the climber thirty days from then, also after a long wait for our answer', async () => {
+    const id = await world.addVideo({}, onWall);
+    await world.report(id, 'ABUSE', member());
+    await world.decide(id, 'TAKE_DOWN');
+    await world.appeal(id);
+    await db.update(schema.hostedBetaVideos).set({ takenDownAt: inDays(-40) });
+    const before = Date.now();
+    await world.takeOffWall(id);
+    const { removedUntil } = (await world.ownView(id))!;
+    expect(Date.parse(removedUntil!)).toBeGreaterThanOrEqual(before + 30 * DAY);
+    await runHostedBetaCleanup(inDays(29.9));
+    expect(await world.row(id)).toMatchObject({ userId: world.people.owner });
+    await runHostedBetaCleanup(inDays(30.1));
+    expect(await world.row(id)).toBeUndefined();
+  });
+
   it('has a say over nothing else', async () => {
     const id = await world.addVideo({}, onWall);
     const elsewhere = await world.addVideo();
@@ -274,11 +358,7 @@ describe('a video that goes while its reports wait', () => {
     await db.transaction(async (tx) => {
       await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('update');
       decided = world.decide(id, 'TAKE_DOWN').catch((error: unknown) => error);
-      await vi.waitFor(async () => {
-        const waiting = await db.execute(sql`SELECT 1 FROM pg_stat_activity
-          WHERE datname = current_database() AND wait_event_type = 'Lock'`);
-        expect(waiting).not.toHaveLength(0);
-      });
+      await untilOneWaits();
       await tx.update(videos).set({ userId: null }).where(eq(videos.userId, userId));
       await tx.delete(users).where(eq(users.id, userId));
     });
@@ -289,9 +369,7 @@ describe('a video that goes while its reports wait', () => {
     await expect(decided).resolves.toBe(true);
     await expect(world.ownView(id)).resolves.toMatchObject({ removedReason: 'ABUSE' });
     const { climbVideoNotices: notices } = schema;
-    await expect(db.select().from(notices).where(eq(notices.videoId, id))).resolves.toMatchObject([
-      { removedReason: 'CHECKING' },
-      { removedReason: 'ABUSE' },
-    ]);
+    const about = db.select().from(notices).where(eq(notices.videoId, id)).orderBy(notices.removedReason);
+    await expect(about).resolves.toMatchObject([{ removedReason: 'ABUSE' }, { removedReason: 'CHECKING' }]);
   });
 });

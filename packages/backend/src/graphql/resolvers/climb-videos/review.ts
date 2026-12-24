@@ -22,7 +22,7 @@ import { transactionWithAfterCommit } from '../../../db/after-commit';
 import { sendVideoNotices } from '../../../services/hosted-beta/notices';
 import { canSignPlayback, signPlayback } from '../../../services/hosted-beta/playback-links';
 import { lockVideo, tellReporters } from '../../../services/hosted-beta/reports';
-import { describeRemoval, tellWorkerNow } from '../../../services/hosted-beta/take-down';
+import { bringBack, describeRemoval, hide, tellWorkerNow } from '../../../services/hosted-beta/take-down';
 import { logger } from '../../../utils/logger';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { requireAdmin } from '../social/roles';
@@ -168,15 +168,6 @@ const DecisionSchema = z.object({
   reason: ReportReasonSchema.nullish(),
 });
 
-const nothingHidden = {
-  hiddenAt: null,
-  hiddenReason: null,
-  takenDownAt: null,
-  appealedAt: null,
-  appealNote: null,
-  appealClosedAt: null,
-};
-
 export const climbVideoReviewMutations = {
   resolveClimbVideoReports: async (_: unknown, args: unknown, ctx: ConnectionContext): Promise<boolean> => {
     await requireAdmin(ctx);
@@ -211,7 +202,7 @@ export const climbVideoReviewMutations = {
       } else if (isLeftUp) {
         await tx
           .update(videos)
-          .set({ ...review, ...nothingHidden })
+          .set({ ...review, ...bringBack(video) })
           .where(eq(videos.id, id));
         // Somebody whose video never went away hears nothing about the report.
         await sendVideoNotices(tx, video, video.hiddenAt ? [{ recipientId, type: 'climb_video_restored' }] : []);
@@ -222,7 +213,7 @@ export const climbVideoReviewMutations = {
           .update(videos)
           .set({
             ...review,
-            hiddenAt: video.hiddenAt ?? now,
+            ...hide(video, now),
             takenDownAt: video.takenDownAt ?? now,
             hiddenReason: removedReason,
             appealClosedAt: isAppeal ? now : video.appealClosedAt,

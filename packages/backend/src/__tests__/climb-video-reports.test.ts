@@ -134,7 +134,7 @@ describe('reportClimbVideo', () => {
     const id = await world.addVideo();
     vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
     await expect(world.report(id, 'ABUSE', stranger())).resolves.toBe(true);
-    expect(await world.row(id)).toMatchObject({ hiddenReason: 'ABUSE', workerHidden: true });
+    expect(await world.row(id)).toMatchObject({ hiddenReason: 'ABUSE', workerConfirmed: true });
   });
 });
 
@@ -185,10 +185,32 @@ describe('the instant hide', () => {
     await expect(world.report(second, 'ABUSE', stranger())).resolves.toBe(true);
     expect(await world.row(second)).toMatchObject({ hiddenAt: null, reviewSince: expect.any(Date) });
     expect(await world.reportsOf(second)).toMatchObject([{ hidVideo: false }]);
+    // Anybody else still hides it.
+    await world.report(second, 'ABUSE', follower());
+    expect(await world.row(second)).toMatchObject({ hiddenReason: 'ABUSE' });
 
     await world.decide(first, 'TAKE_DOWN');
     await world.report(others[4], 'ABUSE', stranger());
     expect(await world.row(others[4])).toMatchObject({ hiddenReason: 'ABUSE' });
+  });
+
+  it('is not used up by a video that the owner of the wall took off', async () => {
+    const onWall = await world.addClimb(world.onWall);
+    const [first, second, third, ...others] = await Promise.all(
+      Array.from({ length: 7 }, () => world.addVideo({}, onWall)),
+    );
+    const { member } = world.people;
+    const open = { reporterId: member, reason: 'ABUSE', hidVideo: true } as const;
+    await db.insert(schema.climbVideoReports).values(others.map((videoId) => ({ ...open, videoId })));
+    // These two would be the fifth and the sixth, before and after our answer.
+    for (const id of [first, second]) {
+      await world.report(id, 'CHILD_OR_PRIVATE', viewer(member));
+      expect(await world.row(id)).toMatchObject({ hiddenReason: 'CHILD_OR_PRIVATE' });
+      await world.takeOffWall(id);
+    }
+    await world.decide(first, 'LEAVE_UP');
+    await world.report(third, 'CHILD_OR_PRIVATE', viewer(member));
+    expect(await world.row(third)).toMatchObject({ hiddenReason: 'CHILD_OR_PRIVATE' });
   });
 
   it('comes back a month after a report that was wrong', async () => {

@@ -149,10 +149,10 @@ It never lets anyone keep footage. `mp4Url` is `video-1080.mp4` when the short s
 **Taking a video down** is `hidden_at` in the table plus the Worker action `hide`. Both are needed: the
 row stops new links and the Worker, which checks on every file, stops the ones that are out. `show`
 undoes it, and the files stay. The backend tells the Worker right after a report or a decision. When the
-Worker is out of reach, or older than these actions, the cleanup job tries every minute until
-`worker_hidden` agrees with `hidden_at`. The links of the climber and of the admins' queue to a hidden
-video have the role `review` instead of `play`, which works while it is hidden. Who can hide a video, and
-what follows, is in [video-moderation.md](../product/video-moderation.md).
+Worker is out of reach, or older than these actions, the cleanup job tries every minute until it has
+confirmed, which is what `worker_confirmed` says. The links of the climber and of the admins' queue to a
+hidden video have the role `review` instead of `play`, which works while it is hidden. Who can hide a
+video, and what follows, is in [video-moderation.md](../product/video-moderation.md).
 
 **An audience per video** is not there yet. The condition does read `content_privacy` for the type
 `beta` with the id of the video as its key, and `followers` and `only_me` work. No client can write

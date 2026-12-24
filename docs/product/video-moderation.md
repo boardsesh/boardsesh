@@ -40,7 +40,8 @@ can't be taken back. So the first three reasons hide first, with two limits:
   queue. One of the other two reasons does hide it, because nobody has looked for that yet.
 - **A climber can have five of these open or turned down.** That counts reports that hid a video and still
   wait, and those of the last 30 days where the video was left up. Beyond five their reports go to the queue
-  without hiding anything. A report that ends in a take-down no longer counts.
+  without hiding anything. A report that ends in a take-down no longer counts, and neither does one of a video
+  that the owner of the wall took off, whatever an admin answers.
 
 ## What happens to a video
 
@@ -78,19 +79,25 @@ is the last answer.
 else. It is their wall, so there is no reason to pick and nothing to appeal. An admin can't undo it either:
 leaving the video up then only answers the reports. For their own video they have delete.
 
+The 30 days start when the owner takes it off, also when we had taken it down before. A climber can have waited
+longer than that for our answer to an appeal, and still gets the time to save their video.
+
 A gym's staff can't do this unless they own the wall. They can report. Nothing stops the climber posting
 another video there, so an owner who wants that has to take them off the wall.
 
 ## Hiding it at the Worker
 
 The row decides, and the backend gives no new links from that moment. Links that are out work for up to two
-hours, and only the Worker can end them. `worker_hidden` holds what the Worker was last told.
+hours, and only the Worker can end them. `worker_confirmed` says whether the Worker has confirmed what the row says
+now. Every change of `hidden_at` sets it to false in the same update (`hide` and `bringBack` in `take-down.ts`). A
+change by hand has to do that too.
 
 - Right after a report or decision the backend tells the Worker, and waits for the answer.
-- When that fails, the sweep tries again every minute for each row where the two differ, until the Worker has
-  confirmed.
+- When that fails, the sweep tries again every minute until the Worker has confirmed.
+- An answer that gets lost counts as no answer. The Worker can have acted on the call, so it is told again, also
+  when the video went back to how it was in between.
 - One call at a time per video, and each reads the row when it is its turn. A slow `hide` can't overtake the
-  `show` that undid it.
+  `show` that undid it, and its answer doesn't count for the row that changed meanwhile.
 
 A phone may keep the small cover picture on its screen for an hour after a take-down.
 

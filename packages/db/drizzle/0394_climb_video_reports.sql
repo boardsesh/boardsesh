@@ -37,7 +37,7 @@ ALTER TABLE "hosted_beta_videos" ADD COLUMN "appeal_note" text;--> statement-bre
 ALTER TABLE "hosted_beta_videos" ADD COLUMN "appeal_closed_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "hosted_beta_videos" ADD COLUMN "review_since" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "hosted_beta_videos" ADD COLUMN "review_revision" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
-ALTER TABLE "hosted_beta_videos" ADD COLUMN "worker_hidden" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "hosted_beta_videos" ADD COLUMN "worker_confirmed" boolean DEFAULT true NOT NULL;--> statement-breakpoint
 ALTER TABLE "climb_video_notices" ADD CONSTRAINT "climb_video_notices_notification_uuid_notifications_uuid_fk" FOREIGN KEY ("notification_uuid") REFERENCES "public"."notifications"("uuid") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "climb_video_posting_stops" ADD CONSTRAINT "climb_video_posting_stops_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "climb_video_posting_stops" ADD CONSTRAINT "climb_video_posting_stops_stopped_by_users_id_fk" FOREIGN KEY ("stopped_by") REFERENCES "public"."users"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -48,5 +48,5 @@ CREATE UNIQUE INDEX "climb_video_reports_video_reporter_idx" ON "climb_video_rep
 CREATE INDEX "climb_video_reports_video_idx" ON "climb_video_reports" USING btree ("video_id","created_at");--> statement-breakpoint
 CREATE INDEX "climb_video_reports_reporter_idx" ON "climb_video_reports" USING btree ("reporter_id");--> statement-breakpoint
 CREATE INDEX "hosted_beta_videos_review_idx" ON "hosted_beta_videos" USING btree ("review_since","id") WHERE "hosted_beta_videos"."review_since" IS NOT NULL;--> statement-breakpoint
-CREATE INDEX "hosted_beta_videos_untold_idx" ON "hosted_beta_videos" USING btree ("id") WHERE ("hosted_beta_videos"."hidden_at" IS NOT NULL AND NOT "hosted_beta_videos"."worker_hidden") OR ("hosted_beta_videos"."hidden_at" IS NULL AND "hosted_beta_videos"."worker_hidden");--> statement-breakpoint
+CREATE INDEX "hosted_beta_videos_untold_idx" ON "hosted_beta_videos" USING btree ("id") WHERE NOT "hosted_beta_videos"."worker_confirmed";--> statement-breakpoint
 CREATE INDEX "hosted_beta_videos_taken_down_idx" ON "hosted_beta_videos" USING btree ("taken_down_at") WHERE "hosted_beta_videos"."taken_down_at" IS NOT NULL;
