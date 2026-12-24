@@ -27,6 +27,7 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Climbs on compatible Kilter boards pick up the setter’s latest holds after the next catalog sync. Drafts stay private until published. ([#9114](https://github.com/boardsesh/boardsesh/pull/9114))
 - Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel. ([#9123](https://github.com/boardsesh/boardsesh/pull/9123))
 - Tap Mirror to switch the lit holds while the board stays still. ([#9091](https://github.com/boardsesh/boardsesh/pull/9091))
 - Importing MoonBoard attempts keeps your newer stars and cleared ratings intact. ([#9099](https://github.com/boardsesh/boardsesh/pull/9099))

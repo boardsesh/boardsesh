@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-24T17:54:52.241Z",
+  "generatedAt": "2026-12-24T22:06:24.398Z",
   "entries": [
+    {
+      "prNumber": 9114,
+      "category": "fixed",
+      "title": "Climbs on compatible Kilter boards pick up the setter’s latest holds after the next catalog sync. Drafts stay private until published.",
+      "mergedAt": "2026-12-24T20:32:09Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9114"
+    },
     {
       "prNumber": 9120,
       "category": "new",
