@@ -12,6 +12,8 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Block a climber from the ⋯ on their profile. You won't see each other's comments or profiles. ([#9120](https://github.com/boardsesh/boardsesh/pull/9120))
+  Settings › Privacy has everyone you blocked, with Unblock.
 - Your logbook on a climb now shows the whole project, day by day ([#9102](https://github.com/boardsesh/boardsesh/pull/9102))
   Add a note to any old log, not just the newest
 - Open your Boardsesh invitation and verify your email on the website, even if you usually climb with the app. ([#9003](https://github.com/boardsesh/boardsesh/pull/9003))

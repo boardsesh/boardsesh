@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-24T16:20:00.733Z",
+  "generatedAt": "2026-12-24T17:54:52.241Z",
   "entries": [
+    {
+      "prNumber": 9120,
+      "category": "new",
+      "title": "Block a climber from the ⋯ on their profile. You won't see each other's comments or profiles.",
+      "mergedAt": "2026-12-24T17:47:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9120",
+      "body": "Settings › Privacy has everyone you blocked, with Unblock."
+    },
     {
       "prNumber": 9123,
       "category": "fixed",
