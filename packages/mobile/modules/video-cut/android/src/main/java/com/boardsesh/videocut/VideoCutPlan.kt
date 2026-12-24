@@ -21,15 +21,19 @@ internal fun noPictureError() = rangeError("There is no video between the start 
 
 internal fun cancelledError() = VideoCutException("ERR_CANCELLED", "The cut was cancelled")
 
-/** A full disk surfaces as the message of an IOException deep inside the muxer's error. */
-internal fun cutError(failure: Throwable): VideoCutException {
-    if (failure is VideoCutException) return failure
+/**
+ * A full disk surfaces as the message of an IOException deep inside the muxer's error. `plain` is the
+ * code for a failure without one of its own: a picture that cannot be drawn must not blame the clip.
+ */
+internal fun cutError(failure: Throwable, plain: String = "ERR_CUT"): VideoCutException {
     val chain = generateSequence(failure) { it.cause }.take(MAX_CAUSES).toList()
+    // A layer that breaks while the video is being drawn comes back inside media3's own error.
+    chain.firstNotNullOfOrNull { it as? VideoCutException }?.let { return it }
     val diskFull = chain.any { cause ->
         cause.message?.let { "ENOSPC" in it || "No space left" in it } == true
     }
     if (diskFull) return VideoCutException("ERR_NO_SPACE", "Not enough free space to write the video", failure)
-    return VideoCutException("ERR_CUT", failure.message ?: "The video could not be exported", failure)
+    return VideoCutException(plain, failure.message ?: failure.toString(), failure)
 }
 
 /** A video file. `lengthUs` is that of its longest track, and width and height are upright. */
@@ -115,9 +119,9 @@ private const val MICROS = 1_000_000.0
 
 /** Clip lengths reach JS rounded, so an end this far past the clip means "to the end". */
 private const val END_TOLERANCE_SECONDS = 0.1
-private const val MAX_SHORT_EDGE = 1080.0
+internal const val MAX_SHORT_EDGE = 1080.0
 
 /** The box of the iOS 1080p export preset, so both platforms return the same size. */
-private const val MAX_LONG_EDGE = 1920.0
+internal const val MAX_LONG_EDGE = 1920.0
 private const val ROUNDING = 1e-6
 private const val MAX_CAUSES = 10

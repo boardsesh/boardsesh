@@ -2,7 +2,7 @@
   "name": "@boardsesh/video-cut-module",
   "version": "0.1.0",
   "private": true,
-  "description": "Cuts a local video to a start and end point on the phone and writes an H.264 copy",
+  "description": "Cuts a local video on the phone, draws pictures onto it and writes an H.264 copy",
   "license": "MIT",
   "main": "src/index.ts",
   "peerDependencies": {
