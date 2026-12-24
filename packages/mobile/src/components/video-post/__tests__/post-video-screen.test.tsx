@@ -53,7 +53,10 @@ vi.mock('posthog-react-native', () => ({
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 // The editor has its own tests. This phone's build is from before it could draw.
-vi.mock('../../../../modules/video-cut/src', () => ({ VideoCutError: Error }));
+vi.mock('../../../../modules/video-cut/src', () => ({
+  VideoCutError: Error,
+  isVideoEditAvailable: () => false,
+}));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V3', gradeFormat: 'v' }),

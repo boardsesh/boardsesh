@@ -47,6 +47,7 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
   cutVideo: async () => ({ uri: 'cut.mp4' }),
   isVideoCutAvailable: () => phone.canCut,
+  isVideoEditAvailable: () => false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({

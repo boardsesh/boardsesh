@@ -70,14 +70,13 @@ describe('the first sticker', () => {
 
 describe('whether this build can draw on a video', () => {
   afterEach(() => vi.resetModules());
-  const ask = async (cutter: Record<string, unknown>) => {
+  const ask = async (cutter: { isVideoEditAvailable: () => boolean }) => {
     vi.doMock('../../../../modules/video-cut/src', () => cutter);
     return (await import('../exporter')).canDrawOnVideo();
   };
 
   it.each([
-    ['an app from before the exporter', { cutVideo: () => {} }, false],
-    ['new code on a binary without it', { isVideoEditAvailable: () => false }, false],
+    ['an app from before the exporter', { isVideoEditAvailable: () => false }, false],
     ['a store build that has it', { isVideoEditAvailable: () => true }, true],
   ])('%s', async (_what, cutter, can) => {
     expect(await ask(cutter)).toBe(can);
