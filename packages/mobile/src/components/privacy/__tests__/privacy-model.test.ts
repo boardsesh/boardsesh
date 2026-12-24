@@ -39,6 +39,7 @@ function makeInput(overrides: Partial<PrivacyModelInput> = {}): PrivacyModelInpu
     onAnonymousOnForeignBoardsChange: vi.fn(),
     onOpenFollowRequests: vi.fn(),
     onOpenFollowers: vi.fn(),
+    onOpenBlockedClimbers: vi.fn(),
     onReviewBoards: vi.fn(),
     onAnalyticsChange: vi.fn(),
     onSessionRecordingChange: vi.fn(),
@@ -74,7 +75,7 @@ describe('buildPrivacyModel — which sections show', () => {
 
   it('signed in and loading: a busy status row ahead of the local controls', () => {
     const input = makeInput({ settings: undefined, settingsLoading: true });
-    expect(sectionKeys(input)).toEqual(['status', 'analytics', 'policy']);
+    expect(sectionKeys(input)).toEqual(['status', 'people', 'analytics', 'policy']);
     expect(findRow(input, 'loading', 'value').busy).toBe(true);
   });
 
@@ -92,7 +93,7 @@ describe('buildPrivacyModel — which sections show', () => {
 
   it('server controls off: a note instead of the account switch, and the anonymity switch still works', () => {
     const input = makeInput({ settings: { ...SERVER, enabled: false } });
-    expect(sectionKeys(input)).toEqual(['account', 'boards', 'analytics', 'policy']);
+    expect(sectionKeys(input)).toEqual(['account', 'people', 'boards', 'analytics', 'policy']);
     expect(findRow(input, 'accountControlsLater', 'info').body).toBe('settings:privacy.accountControlsLater');
     expect(rowKeys(input)).not.toContain('privateAccount');
     expect(findRow(input, 'anonymousOnForeignBoards', 'toggle').disabled).toBe(false);
@@ -103,12 +104,31 @@ describe('buildPrivacyModel — which sections show', () => {
       buildPrivacyModel(makeInput()).sections.map((section) => [section.key, section.rows.map((row) => row.key)]),
     ).toEqual([
       ['account', ['privateAccount']],
-      ['people', ['followers']],
+      ['people', ['followers', 'blockedClimbers']],
       ['sessionDefault', ['sessionDefault']],
       ['boards', ['anonymousOnForeignBoards', 'reviewBoards']],
       ['analytics', ['analytics', 'sessionRecording']],
       ['policy', ['privacyPolicy']],
     ]);
+  });
+
+  // Blocking is no part of the account controls, so nothing about those may take the way to Unblock away.
+  it.each([
+    ['the settings are here', {}],
+    ['they load', { settings: undefined, settingsLoading: true }],
+    ['they did not load', { settings: undefined, settingsLoadFailed: true }],
+    ['the account controls are off', { settings: { ...SERVER, enabled: false } }],
+    ['the phone is offline', { offline: true }],
+  ])('has a way to the blocked climbers once, while %s', (_when, overrides) => {
+    const onOpenBlockedClimbers = vi.fn();
+    const input = makeInput({ ...overrides, onOpenBlockedClimbers });
+    expect(rowKeys(input).filter((key) => key === 'blockedClimbers')).toHaveLength(1);
+    findRow(input, 'blockedClimbers', 'nav').onPress();
+    expect(onOpenBlockedClimbers).toHaveBeenCalledOnce();
+  });
+
+  it('has nobody blocked for someone who is signed out', () => {
+    expect(rowKeys(makeInput({ signedIn: false }))).not.toContain('blockedClimbers');
   });
 
   it('never offers export, which lives on Account', () => {

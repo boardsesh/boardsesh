@@ -89,6 +89,8 @@ describe('asking how it is doing', () => {
 describe('explainTrouble', () => {
   it.each([
     ['CLIMB_VIDEO_LIMIT', { kind: 'refused', reason: 'limit' }],
+    ['CLIMB_VIDEO_RULES', { kind: 'refused', reason: 'rules' }],
+    ['CLIMB_VIDEO_POSTING_STOPPED', { kind: 'refused', reason: 'stopped' }],
     ['CLIMB_VIDEO_ID_REUSED', { kind: 'refused', reason: 'internal' }],
     ['CLIMB_VIDEO_UNAVAILABLE', { kind: 'refused', reason: 'unavailable' }],
     ['GRAPHQL_VALIDATION_FAILED', { kind: 'refused', reason: 'unavailable' }],

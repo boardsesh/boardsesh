@@ -7,6 +7,8 @@ import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
 type Question = { title: string; message?: string; confirmLabel: string };
 type Get = { id: string; use: (file: VideoFile) => Promise<void> };
 
+type TrustRequest = 'reportClimbVideo' | 'appealClimbVideo' | 'removeClimbVideoFromWall' | 'blockUser' | 'unblockUser';
+
 const untouched = () => ({
   account: 1,
   focused: true,
@@ -30,11 +32,25 @@ const untouched = () => ({
   dismissed: 'dismissed',
   still: null as string | null,
   me: { username: 'Robin', avatarUrl: 'robin.jpg' },
+  isOffline: false,
+  /** What only has an OK. */
+  told: [] as string[],
+  /** What was asked of the server about reports and blocks, and how each of them ends. */
+  sent: [] as unknown[][],
+  server: {} as Partial<Record<TrustRequest, () => Promise<unknown>>>,
+  wall: null as { uuid: string; name: string; ownerId: string } | null,
 });
 
 /** What the player's tests read back from the app around it, and what they set in it. */
 export const app = untouched();
 export const resetApp = () => void Object.assign(app, untouched());
+
+const request =
+  (name: TrustRequest) =>
+  async (...asked: unknown[]) => {
+    app.sent.push([name, ...asked]);
+    return (await app.server[name]?.()) ?? true;
+  };
 
 /** Stand-ins for the modules around the player, by what they are. */
 export const modules = {
@@ -83,6 +99,36 @@ export const modules = {
       app.asked.push(question);
       return app.answers.shift() ?? false;
     },
+    useChoose: () => async (words: { title: string }) => void app.told.push(words.title),
+  },
+  reportRequests: {
+    reportClimbVideo: request('reportClimbVideo'),
+    appealClimbVideo: request('appealClimbVideo'),
+    removeClimbVideoFromWall: request('removeClimbVideoFromWall'),
+  },
+  blockRequests: { blockUser: request('blockUser'), unblockUser: request('unblockUser') },
+  walls: {
+    useSprayWallForActions: (layoutId: number | null) =>
+      layoutId !== null && app.wall
+        ? { wallUuid: app.wall.uuid, whereabouts: { ownerId: app.wall.ownerId } }
+        : undefined,
+  },
+  boards: {
+    useBoard: (uuid: string | null) => ({ data: uuid !== null && app.wall ? { name: app.wall.name } : undefined }),
+  },
+  /** Report, Block and the rest have a test of their own, which leaves this one out. */
+  trust: {
+    useVideoTrust: () => ({
+      report: null,
+      block: null,
+      takeOffWall: null,
+      seeWhy: () => app.done.push('see why'),
+      seeRules: () => app.done.push('see the rules'),
+      working: null,
+      isHidden: false,
+      isCovered: false,
+      sheets: null,
+    }),
   },
   topBar: {
     CompareTopBar: ({ title, subtitle, menu, onClose }: CompareTopBarProps) => (

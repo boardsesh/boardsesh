@@ -16,10 +16,7 @@ const markGroupMutate = vi.hoisted(() => vi.fn());
 const openPlayDrawer = vi.hoisted(() => vi.fn());
 const openClimbInPlayDrawer = vi.hoisted(() => vi.fn());
 const openCommentThread = vi.hoisted(() => vi.fn());
-const state = vi.hoisted(() => ({
-  moderationEnabled: true,
-  directoryReportsEnabled: true,
-}));
+const state = vi.hoisted(() => ({ moderationEnabled: true, directoryReportsEnabled: true }));
 
 vi.mock('expo-router', () => ({
   useRouter: () => routerMock,
@@ -45,6 +42,8 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 vi.mock('../../../lib/open-climb-in-play-drawer', () => ({ openClimbInPlayDrawer }));
 const explainDirectoryNotice = vi.hoisted(() => vi.fn());
 vi.mock('../explain-directory-notice', () => ({ explainDirectoryNotice }));
+// In video-notice-navigation.test.tsx.
+vi.mock('../use-open-video-notice', () => ({ useOpenVideoNotice: () => () => {} }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 const activateBoard = vi.hoisted(() => vi.fn(async () => {}));
 const activateOptions = vi.hoisted(() => ({ value: undefined as unknown }));

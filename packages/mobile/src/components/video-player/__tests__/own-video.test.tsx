@@ -87,6 +87,7 @@ vi.mock('../ShareReelStep', () => ({
     );
   },
 }));
+vi.mock('../use-video-trust', async () => (await import('./fake-app')).modules.trust);
 vi.mock('../use-compare-video', () => ({
   useCompareVideo: () => ({ start: app.compare, isGetting: false, cancel: () => {} }),
 }));
@@ -94,6 +95,7 @@ vi.mock('../use-compare-video', () => ({
 import { defaultEdit } from '@boardsesh/video-edit';
 import { myRow, post, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
+import { takenDown } from '../../../dev/fixtures/videos';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
 import type { PostView } from '../../../lib/video-post/post-views';
@@ -242,12 +244,16 @@ describe('their own video, before it is live', () => {
     expect(app.linksAsked).toBe(1);
   });
 
-  it('that was taken down says so, and can only be deleted', async () => {
-    await open({ ...shownRow(myRow()), stage: { kind: 'taken-down' } });
+  it('that was taken down says so, and is only theirs to watch, keep or delete', async () => {
+    await open({ ...shownRow(myRow()), stage: takenDown('DID_NOT_AGREE') });
     expect(text()).toContain('This video was taken down.');
-    expect(buttons()).toEqual(['Close', 'Delete']);
+    expect(app.linksAsked).toBe(1);
+    // Not to share: somebody in it may not want it seen.
+    expect(buttons().slice(0, 4)).toEqual(['Close', 'Save video', 'Delete', 'See why']);
     // Read with the screen, not once more by the stage.
     expect(native.said).toEqual([]);
+    await press('See why');
+    expect(app.done).toEqual(['see why']);
   });
 
   it('that they deleted on another phone says just that, and leaves without a question', async () => {

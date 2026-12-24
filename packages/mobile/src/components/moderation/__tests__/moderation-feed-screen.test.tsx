@@ -99,7 +99,8 @@ vi.mock('../../../lib/graphql/hooks/use-browse-proposals', () => ({
   },
 }));
 
-vi.mock('../../../lib/spray/use-spray-moderation', () => ({ useSprayModerationAccess: () => ({ canReview: false }) }));
+// In moderation-queue-links.test.tsx.
+vi.mock('../ModerationQueueLinks', () => ({ ModerationQueueLinks: () => createElement('p', null, 'the queues') }));
 
 vi.mock('../../../providers/feature-flags-provider', () => ({
   useClimbModerationEnabled: () => state.moderationEnabled,
@@ -284,6 +285,8 @@ describe('ModerationFeedScreen kill switch', () => {
 
     expect(queryByText('mobile.moderation.unavailable.title')).not.toBeNull();
     expect(queryByText('mobile.moderation.unavailable.subtitle')).not.toBeNull();
+    // Reports on videos have no switch, so their admins keep the way in.
+    expect(queryByText('the queues')).not.toBeNull();
     // No feed rendered, and both proposals queries gated off, so no
     // `browseProposals` request leaves the device.
     expect(container.querySelector('[data-list]')).toBeNull();

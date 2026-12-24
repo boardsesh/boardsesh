@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   pending: false,
   privacy: undefined as { canViewActivity: boolean; isPrivate: boolean } | undefined,
   offline: false,
+  blocked: false as boolean | undefined,
 }));
 const seen = vi.hoisted(() => ({
   screens: [] as Array<Record<string, unknown>>,
@@ -63,6 +64,11 @@ vi.mock('../../ShareIconButton', () => ({ ShareIconButton: () => null }));
 vi.mock('../../EmptyState', () => ({
   EmptyState: ({ title }: { title: string }) => createElement('p', null, title),
 }));
+vi.mock('../../../lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => state.blocked }));
+vi.mock('../../user-blocks/BlockedProfile', () => ({ BlockedProfile: () => createElement('p', null, 'blocked') }));
+vi.mock('../../user-blocks/use-block-climber', () => ({ useBlockClimber: () => ({}) }));
+vi.mock('../../AppMenu', () => ({ AppMenu: () => null }));
+vi.mock('../../../theme/top-bar', () => ({}));
 vi.mock('../../Button', () => ({ Button: () => null }));
 vi.mock('../../ActivityIndicator', () => ({ ActivityIndicator: () => null }));
 vi.mock('../../OfflineState', () => ({ OfflineState: () => createElement('p', null, 'offline') }));
@@ -91,6 +97,7 @@ beforeEach(() => {
   state.pending = false;
   state.privacy = { canViewActivity: true, isPrivate: false };
   state.offline = false;
+  state.blocked = false;
   seen.screens = [];
   seen.options = [];
   seen.headers = [];
@@ -120,6 +127,27 @@ describe('PublicProfileSummaryScreen', () => {
     expect(getByText('privacy.privateAccount')).toBeTruthy();
     expect(seen.headers.at(-1)).toMatchObject({ profile: { id: 'priya' }, currentUserId: 'me' });
     expect(seen.screens).toEqual([]);
+  });
+
+  it('is about the block, and nothing of theirs, for a climber they blocked', () => {
+    state.blocked = true;
+    // The server answers like for a private profile. That one has a Follow button.
+    state.privacy = { canViewActivity: false, isPrivate: false };
+    const { getByText } = render(<PublicProfileSummaryScreen userId="priya" />);
+    expect(getByText('blocked')).toBeTruthy();
+    expect([seen.headers, seen.screens]).toEqual([[], []]);
+  });
+
+  it('does not call a profile private before it knows whether they blocked it', () => {
+    state.blocked = undefined;
+    state.privacy = { canViewActivity: false, isPrivate: true };
+    const { getByText, queryByText, rerender } = render(<PublicProfileSummaryScreen userId="priya" />);
+    expect(getByText('skeleton')).toBeTruthy();
+    expect(queryByText('privacy.privateAccount')).toBeNull();
+    // One that is open to them can't be blocked, so it does not wait.
+    state.privacy = { canViewActivity: true, isPrivate: false };
+    rerender(<PublicProfileSummaryScreen userId="priya" />);
+    expect(getByText('profile')).toBeTruthy();
   });
 
   it('shows the offline placard instead of a spinner that never ends', () => {

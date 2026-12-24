@@ -10,6 +10,9 @@ vi.mock('../../components/video-post/use-climb-video-access', () => ({
 vi.mock('../../components/video-post/use-pick-video-to-post', () => ({
   usePickVideoToPost: () => ({ picking: false, pick }),
 }));
+vi.mock('../../components/video-post/use-video-rules', () => ({
+  useVideoRules: () => ({ rulesAccepted: true, ask: () => {}, sheet: null, isOpen: false }),
+}));
 vi.mock('../../components/video-post/use-reel-link-sheet', () => ({
   useReelLinkSheet: () => ({ open: () => {}, sheet: null, isOpen: false }),
 }));

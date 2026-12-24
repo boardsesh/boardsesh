@@ -344,15 +344,28 @@ describe('what the server decides', () => {
     expect(app.view(id)?.status).toMatchObject({ kind: 'failed', reason: 'expired' });
   });
 
-  it('tries a video that was not taken for a while again when the app is opened', async () => {
+  it.each(['unavailable', 'rules'] as const)(
+    'tries one refused for "%s" again when the app is opened',
+    async (reason) => {
+      const before = signedIn();
+      before.server.trouble = [new Refused({ kind: 'refused', reason })];
+      const id = await before.engine.post(before.pick());
+      await settle();
+      expect(before.view(id)?.status).toEqual({ kind: 'failed', reason, canTryAgain: true });
+      const app = restart(before);
+      await wait(PART_MS);
+      expect(app.status(id)).toBe('almost-live');
+    },
+  );
+
+  it('leaves it at that for an account that may not post', async () => {
     const before = signedIn();
-    before.server.trouble = [new Refused({ kind: 'refused', reason: 'unavailable' })];
+    before.server.trouble = [new Refused({ kind: 'refused', reason: 'stopped' })];
     const id = await before.engine.post(before.pick());
     await settle();
-    expect(before.view(id)?.status).toEqual({ kind: 'failed', reason: 'unavailable', canTryAgain: true });
     const app = restart(before);
     await wait(PART_MS);
-    expect(app.status(id)).toBe('almost-live');
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'stopped', canTryAgain: false });
   });
 
   it('waits as long as the server asks, without counting it', async () => {

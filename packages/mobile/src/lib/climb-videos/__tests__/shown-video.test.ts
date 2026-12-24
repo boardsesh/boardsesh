@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
 import type { PostStatus } from '../../video-post/post-queue';
-import { isUnfinished, shownPost, shownRow } from '../shown-video';
+import { isOnServer, isUnfinished, shownPost, shownRow } from '../shown-video';
 import { myRow, post, row, UPLOADING } from './fixture';
 
 describe('a video as a card shows it', () => {
@@ -98,6 +98,16 @@ describe('where a video is', () => {
       canTryAgain: false,
     });
     expect(shownRow(myRow({ state: 'FAILED', failure: null })).stage).toMatchObject({ reason: 'internal' });
+  });
+
+  it('is taken down when the server says why, whatever this phone still has of it', () => {
+    const until = '2027-01-19T10:00:00.000Z';
+    const listed = myRow({ removedReason: 'ABUSE', removedUntil: until, appeal: 'AVAILABLE' });
+    const stage = { kind: 'taken-down', because: 'ABUSE', until, appeal: 'AVAILABLE' };
+    expect(shownRow(listed).stage).toEqual(stage);
+    expect(shownPost(post({ status: { kind: 'live' } }), listed).stage).toEqual(stage);
+    // The server still has it, and nobody else sees it.
+    expect([isOnServer(shownRow(listed)), isUnfinished(shownRow(listed))]).toEqual([true, true]);
   });
 
   it('is unfinished until it is live', () => {

@@ -138,7 +138,7 @@ vi.mock('../../../lib/graphql/hooks/use-notifications', () => ({
 // The approved-board row binds the board; the bind's own graph is native.
 vi.mock('../../../lib/boards/use-activate-board', () => ({ useActivateBoard: () => vi.fn() }));
 vi.mock('../../../lib/graphql/hooks/fetch-board-by-uuid', () => ({ fetchBoardByUuid: vi.fn() }));
-
+vi.mock('../use-open-video-notice', () => ({ useOpenVideoNotice: () => openPlayDrawer }));
 vi.mock('../../../hooks/use-offline-query-state', () => ({ useOfflineQueryState: () => state.offline }));
 vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({ scrollBottomPadding: 0 }),

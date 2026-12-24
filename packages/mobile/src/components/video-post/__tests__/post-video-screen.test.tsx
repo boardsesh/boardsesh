@@ -26,6 +26,7 @@ const { phone } = vi.hoisted(() => ({
     /** Tells the screen that Instagram opened with the video. */
     opened: () => {},
     focused: true,
+    askRules: () => {},
   },
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
@@ -101,6 +102,7 @@ vi.mock('../use-reel-handoff', () => ({
   useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
   useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
 }));
+vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: phone.askRules, sheet: null }) }));
 vi.mock('../use-reel-link-sheet', () => ({
   useReelLinkSheet: () => ({ open: (to: unknown) => phone.links.push(to), sheet: null, isAdded: false }),
 }));
@@ -383,6 +385,16 @@ describe('On its way', () => {
     rerender(<PostVideoScreen id="draft" onClose={onClose} />);
     expect(screen.getByTestId('post-status').textContent).toBe('Next up. You can close this.');
     expect(phone.done).toEqual(['again one']);
+  });
+
+  it('has the rules to read, in place of Try again, for one that waits for those', async () => {
+    phone.askRules = vi.fn();
+    await send({ kind: 'failed', reason: 'rules', canTryAgain: true });
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    await tap('See the rules');
+    expect(phone.askRules).toHaveBeenCalledOnce();
+    // It goes on by itself once they agree.
+    expect(phone.done).toEqual([]);
   });
 
   it('has no Try again where that can not help, and always a way to take it back', async () => {

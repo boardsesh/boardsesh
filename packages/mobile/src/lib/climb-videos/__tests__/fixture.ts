@@ -24,6 +24,9 @@ export const row = (changes: Partial<ClimbVideo> = {}): ClimbVideo => ({
   height: 1280,
   hasAudio: true,
   posterUrl: 'https://videos/video-1.jpg?signed',
+  removedReason: null,
+  removedUntil: null,
+  appeal: null,
   ...changes,
 });
 
