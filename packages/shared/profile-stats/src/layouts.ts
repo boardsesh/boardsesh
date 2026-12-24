@@ -140,35 +140,41 @@ export const getLayoutDisplayName = (
     }
   }
 
-  // A spray wall the viewer can see arrives here with its owner's wall name:
-  // label it the way the epic asks (`Spray wall · <name>`), leading with WHAT
-  // it is, matching `boardRowSubtitle` in @boardsesh/board-config. The "Spray
-  // wall" kind is deliberately untranslated, so composing it here keeps the
-  // package i18n-free.
-  if (boardType === 'spray' && boardName) {
-    return `${formatBoardDisplayName(boardType)} · ${boardName}`;
+  if (boardType === 'spray' && boardName?.trim()) {
+    return `${formatBoardDisplayName(boardType)} · ${boardName.trim()}`;
   }
 
   return `${formatBoardDisplayName(boardType)} (Layout ${layoutId})`;
 };
 
-/**
- * Map from layoutKey to the wall's own name, taken from ticks that carry a
- * `boardDisplayName` (first non-null per layout). Chart builders use it to
- * label runtime-created walls; every layoutKey the ticks produce is a key in
- * this map only when some tick on it knew its wall's name.
- */
-export const buildLayoutNameLookup = (allBoardsTicks: Record<string, LogbookEntry[]>): Map<string, string> => {
+// Resets keep the wall name and get a new layout. Qualify only repeated
+// names so their series stay distinguishable even when the time filter changes.
+export function buildLayoutNameLookup(allBoardsTicks: Record<string, LogbookEntry[]>): Map<string, string> {
   const names = new Map<string, string>();
-  for (const [boardType, entries] of Object.entries(allBoardsTicks)) {
-    for (const entry of entries) {
-      if (entry.boardDisplayName == null || entry.boardDisplayName === '') continue;
-      const key = getLayoutKey(boardType, entry.layoutId);
-      if (!names.has(key)) names.set(key, entry.boardDisplayName);
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { layoutId, boardDisplayName } of allBoardsTicks.spray ?? []) {
+    const name = boardDisplayName?.trim();
+    if (layoutId == null || !name) {
+      continue;
+    }
+    const key = getLayoutKey('spray', layoutId);
+    if (names.has(key)) {
+      continue;
+    }
+    names.set(key, name);
+    if (seen.has(name)) {
+      repeated.add(name);
+    }
+    seen.add(name);
+  }
+  for (const [key, name] of names) {
+    if (repeated.has(name)) {
+      names.set(key, `${name} (Layout ${parseLayoutKey(key).layoutId})`);
     }
   }
   return names;
-};
+}
 
 /** Parse a `${boardType}-${layoutId}` key back into its parts. */
 export const parseLayoutKey = (layoutKey: string): { boardType: string; layoutId: number | null } => {

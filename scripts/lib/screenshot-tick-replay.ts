@@ -12,7 +12,8 @@ export function replayUserTicksWithoutGrades(request: string, recorded: string, 
   const nameSelection = ' layoutId boardDisplayName }';
   const addName = request.split(nameSelection).length === 2 && !recorded.includes('boardDisplayName');
   const withoutName = addName ? request.replace(nameSelection, ' layoutId }') : request;
-  const removeGrades = recorded.split(recordedFields).length === 2 && recorded.replace(recordedFields, requestedFields) === withoutName;
+  const removeGrades =
+    recorded.split(recordedFields).length === 2 && recorded.replace(recordedFields, requestedFields) === withoutName;
   if (!removeGrades && (!addName || recorded !== withoutName)) {
     return null;
   }
@@ -21,7 +22,11 @@ export function replayUserTicksWithoutGrades(request: string, recorded: string, 
   }
   const userTicks: Record<string, unknown>[] = [];
   for (const tick of response.data.userTicks) {
-    if (!isObjectRow(tick) || (addName && 'boardDisplayName' in tick) || (removeGrades && (!('boardseshDifficulty' in tick) || !('boardseshConfidence' in tick)))) {
+    if (
+      !isObjectRow(tick) ||
+      (addName && 'boardDisplayName' in tick) ||
+      (removeGrades && (!('boardseshDifficulty' in tick) || !('boardseshConfidence' in tick)))
+    ) {
       return null;
     }
     const { boardseshDifficulty: _difficulty, boardseshConfidence: _confidence, ...selected } = tick;

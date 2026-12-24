@@ -43,7 +43,15 @@ describe('recorded logbooks', () => {
     const recorded = fixture(rows);
     const original = structuredClone(recorded);
     expect(replayCompatibleFixtureResponse(GET_USER_TICKS, recorded)).toEqual({
-      response: { data: { userTicks: [{ ...tick, boardDisplayName: null }, { ...tick, angle: 30, boardDisplayName: null }] }, errors },
+      response: {
+        data: {
+          userTicks: [
+            { ...tick, boardDisplayName: null },
+            { ...tick, angle: 30, boardDisplayName: null },
+          ],
+        },
+        errors,
+      },
     });
     expect(recorded).toEqual(original);
   });

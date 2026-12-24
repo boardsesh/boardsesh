@@ -2291,14 +2291,17 @@ mobile's `useSprayLabelOptions`): `formatBoardDisplayName` is deliberately Engli
 because it spells brand names, and "Spray wall" is the one value it returns that
 is not a brand. www passes nothing and keeps the English default.
 
-**Profile charts name the wall the same way (#5487).** The bundled catalogue
-cannot name a layout created at runtime, so charts used to read `Spray wall
-(Layout 941)`. `userTicks` returns `Tick.boardDisplayName`, the wall's
-`user_boards.name`, behind the same `boardIdentityVisibleCondition` gate as the
-ascent feeds: the climber always sees it, anyone else only when the board's
-policy names it to them. `getLayoutDisplayName` composes `Spray wall · <name>`
-for spray only and keeps the old label when the name is null. Catalogue boards
-keep their layout names.
+**Profile charts and Logbook rows name the wall (#5487).** The bundled
+catalogue cannot name a layout created at runtime. For spray walls,
+`getLayoutDisplayName` uses the visible board name to show `Spray wall · Garage`.
+Charts append the layout number when resets or different walls share a name.
+Catalogue boards keep their layout names.
+
+`userTicks` returns `Tick.boardDisplayName` from `user_boards.name` when requested.
+The climber sees their own board name. Other viewers need permission under
+`boardIdentityVisibleCondition`, as in the ascent feeds. A spray tick with
+no visible layout gets no name. When the name is missing, the label falls
+back to the layout number or the unknown-layout label.
 
 **An empty wall is not an empty search.** `shouldShowUnsetWallEmptyState` puts
 "No one's set on this wall yet" and the door to the first climb on the Climbs tab

@@ -132,7 +132,7 @@ describe('buildLayoutNameLookup', () => {
     });
     expect(lookup.get('spray-941')).toBe('Garage');
     expect(lookup.get('spray-942')).toBe('Cave');
-    expect(lookup.get('kilter-1')).toBe('Home Kilter');
+    expect(lookup.has('kilter-1')).toBe(false);
   });
 
   it('skips ticks without a name and takes the first one that has it', () => {
