@@ -95,8 +95,10 @@ Only Instagram reels get the ⋯. TikTok has a save button of its own, so it cou
 - The two videos are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
   (`KEPT_WITH_VIDEOS`). Older pairs, and any the system clears, keep their moves and ask for the
   videos again.
-- Signing out, deleting the account, or another account signing in removes all of it. A session that
-  only expired does not (`account-files.ts`).
+- Signing out or deleting the account removes all of it. A session that only expired does not. Another
+  account signing in removes what the one before left, and never its own pairs, also when the clean-up
+  comes late. The videos in the upload queue follow the same rule, in the same place
+  (`packages/mobile/src/lib/account-files.ts`). `VideoPostRuntime` asks for it at every sign-in and start.
 - PostHog session recordings mask images but not videos, so the stage and the filmstrips sit in a
   `PostHogMaskView`. Any new view that shows a frame needs the same.
 

@@ -14,7 +14,7 @@ import {
   setPreference,
 } from '../preference-store';
 import type { ComparedVideo, Comparison } from './comparison';
-import { parseComparison } from './parse-comparison';
+import { ownerAndFiles, parseComparison } from './parse-comparison';
 
 const KEY_PREFIX = 'boardsesh_comparison:';
 const FOLDER = 'compared-videos';
@@ -43,6 +43,24 @@ function removeQuietly(file: File) {
   } catch {
     // Still in the cache folder, so the system can reclaim it.
   }
+}
+
+/** Copies whose record is still being written. Nothing names them until it is. */
+const arriving = new Set<string>();
+
+/**
+ * The video copies that can go if no record names them. Ask before reading the records: a pair that
+ * is saved in the meantime is not in here, so it can't be taken for one that nobody wants.
+ */
+function settledVideos(): File[] {
+  const directory = folder();
+  const entries = directory.exists ? directory.list() : [];
+  return entries.flatMap((entry) => (entry instanceof File && !arriving.has(entry.name) ? [entry] : []));
+}
+
+function removeAllBut(videos: readonly File[], names: readonly string[]) {
+  const wanted = new Set(names);
+  videos.filter(({ name }) => !wanted.has(name)).forEach(removeQuietly);
 }
 
 /** Takes a picked video over from the picker's cache. */
@@ -106,6 +124,7 @@ export async function addComparison(
   const take = (side: Side): ComparedVideo => {
     const file = keepVideo(uris[side]);
     kept.push(file);
+    arriving.add(file.name);
     return { ...videos[side], file: file.name };
   };
   try {
@@ -120,6 +139,8 @@ export async function addComparison(
     // Nothing names them, and a phone without room for the record needs theirs back.
     kept.forEach(removeQuietly);
     throw error;
+  } finally {
+    kept.forEach(({ name }) => arriving.delete(name));
   }
 }
 
@@ -144,22 +165,19 @@ export function comparedVideosSize(comparisons: readonly Comparison[]): number {
 
 /** Deletes video copies nobody's recent comparison uses, including ones left by an app that was closed mid-pick. */
 export async function dropOldVideos(): Promise<void> {
-  const directory = folder();
-  if (!directory.exists) {
+  const copies = settledVideos();
+  if (copies.length === 0) {
     return;
   }
   const recent = (await allComparisons()).slice(0, KEPT_WITH_VIDEOS);
-  const wanted = new Set(recent.flatMap(({ videos }) => SIDES.map((side) => videos[side].file)));
-  for (const entry of directory.list()) {
-    if (entry instanceof File && !wanted.has(entry.name)) {
-      removeQuietly(entry);
-    }
-  }
+  removeAllBut(
+    copies,
+    recent.flatMap(({ videos }) => SIDES.map((side) => videos[side].file)),
+  );
   tellEveryone();
 }
 
-/** Takes every comparison and video copy off this phone. */
-export function clearComparisons(): void {
+async function clearEveryones(): Promise<void> {
   try {
     const directory = folder();
     if (directory.exists) {
@@ -168,7 +186,29 @@ export function clearComparisons(): void {
   } catch {
     // The records below go either way, so nothing names the files any more.
   }
-  removePreferencesMatching(isComparisonKey)
-    .catch(() => {})
-    .finally(tellEveryone);
+  await removePreferencesMatching(isComparisonKey);
+}
+
+async function clearAllBut(keep: string): Promise<void> {
+  const copies = settledVideos();
+  const keys = await listPreferenceKeys(isComparisonKey);
+  const records = await Promise.all(
+    keys.map(async (key) => ({ key, ...ownerAndFiles(await getPreference<unknown>(key)) })),
+  );
+  const own = records.filter(({ owner }) => owner === keep);
+  const others = new Set(records.filter(({ owner }) => owner !== keep).map(({ key }) => key));
+  // The records go last: closed in between, the next check finds them and clears up the rest.
+  removeAllBut(
+    copies,
+    own.flatMap(({ files }) => files),
+  );
+  await removePreferencesMatching((key) => others.has(key));
+}
+
+/**
+ * Takes comparisons and their videos off this phone. `keep` is the account that is signed in by now,
+ * if any: its own have nothing to do with the one that left.
+ */
+export function clearComparisons(keep: string | null): void {
+  (keep === null ? clearEveryones() : clearAllBut(keep)).catch(() => {}).finally(tellEveryone);
 }

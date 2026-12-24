@@ -22,4 +22,4 @@ export const saveComparison = async (_comparison: Comparison): Promise<void> => 
 export const updateComparison = async (_comparison: Comparison): Promise<void> => {};
 export const deleteComparison = async (_comparison: Comparison): Promise<void> => {};
 export const dropOldVideos = async (): Promise<void> => {};
-export function clearComparisons(): void {}
+export function clearComparisons(_keep: string | null): void {}

@@ -1,4 +1,4 @@
-import { usableMoves, type LinedUpMove, type Side } from '@boardsesh/video-compare';
+import { SIDES, usableMoves, type LinedUpMove, type Side } from '@boardsesh/video-compare';
 import type { ComparedClimb, ComparedVideo, ComparedWith, Comparison, VideoCrop } from './comparison';
 
 type Fields = Record<string, unknown>;
@@ -61,6 +61,16 @@ function parseClimb(stored: unknown): ComparedClimb | null {
 
 const parseOther = ({ kind, name, reel }: Fields): ComparedWith =>
   kind === 'climber' ? { kind, name: textOrNull(name), reel: textOrNull(reel) } : { kind: 'try' };
+
+/**
+ * Whose record this is and which videos it names. Also for one this version can't open, because a
+ * newer one may have written it.
+ */
+export function ownerAndFiles(stored: unknown): { owner: string | null; files: string[] } {
+  const saved = fields(stored);
+  const videos = fields(saved?.videos);
+  return { owner: textOrNull(saved?.owner), files: SIDES.map((side) => fields(videos?.[side])?.file).filter(text) };
+}
 
 /** A stored comparison, or null when it is not one this version can open. */
 export function parseComparison(stored: unknown): Comparison | null {

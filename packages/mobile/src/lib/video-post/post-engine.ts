@@ -20,7 +20,7 @@ import {
 } from './post-queue';
 import { uploadPost, type UploadOutcome } from './post-upload';
 import { startWork, stopWork } from './posts-at-work';
-import { filesToKeep, forgetAccounts, toSave, uploadingIds } from './saved-posts';
+import { filesToKeep, toSave, uploadingIds } from './saved-posts';
 import { MAX_BYTES, type PhoneState, type PostStage, type VideoPost } from './video-post';
 
 const SECOND = 1_000;
@@ -363,14 +363,6 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
       pump();
     });
 
-  /** Whoever else posted from this phone is not signed in any more, so nobody can open or send those videos. */
-  const forgetOthers = async (signedIn: string) => {
-    const hasOthers = io.storage.owners().some((each) => each !== signedIn);
-    if (hasOthers && (await io.isOwner(signedIn)) && owner === signedIn) {
-      forgetAccounts(io, signedIn);
-    }
-  };
-
   function setOwner(next: string | null): void {
     if (next === owner) {
       return;
@@ -393,9 +385,6 @@ export function createPostEngine(io: PostEngineIO): PostEngine {
     });
     followPhone();
     pump();
-    if (next !== null) {
-      forgetOthers(next).catch(io.report);
-    }
   }
 
   return {

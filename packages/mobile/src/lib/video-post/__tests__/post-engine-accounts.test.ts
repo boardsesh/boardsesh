@@ -192,7 +192,7 @@ describe('the next account on this phone', () => {
   it('removes the videos of the one before, and keeps what the server has to hear', async () => {
     const { app, taken, halfway } = await leftByAlex();
     app.signIn('kim');
-    await settle();
+    clear(app, 'kim');
     expect(filesLeft(app)).toEqual([]);
     expect(app.disk.records.get('alex')).toContain(taken);
     expect(app.disk.records.get('alex')).not.toContain(halfway);
@@ -200,15 +200,6 @@ describe('the next account on this phone', () => {
     app.signIn('alex');
     await settle();
     expect(app.server.removed).toEqual([taken]);
-  });
-
-  it('removes nothing while the token still belongs to the one before', async () => {
-    const { app, halfway } = await leftByAlex();
-    app.signedIn = 'alex';
-    app.engine.setOwner('kim');
-    await settle();
-    expect(app.disk.kept.has(`alex/${halfway}.mp4`)).toBe(true);
-    expect(app.disk.records.get('alex')).toContain(halfway);
   });
 
   it('keeps its own upload when the check for the one before comes late', async () => {

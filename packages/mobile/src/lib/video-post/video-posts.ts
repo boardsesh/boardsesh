@@ -4,7 +4,7 @@
 import { randomUUID } from 'expo-crypto';
 import { Platform } from 'react-native';
 import { reportHandledError } from '../error-reporting';
-import { readLocalUserId } from '../local-user-id';
+import { isSignedInAs } from '../is-signed-in-as';
 import { climbVideoServer, explainTrouble } from './climb-video-server';
 import { keptVideo, keptVideos } from './kept-videos';
 import { watchPhone } from './phone-state';
@@ -20,8 +20,7 @@ export const videoPosts = createPostEngine({
   systemCarriesOn: Platform.OS === 'ios',
   server: climbVideoServer,
   explain: explainTrouble,
-  // From the token itself, which is what the request is signed with, never from a cached profile.
-  isOwner: async (owner) => (await readLocalUserId().catch(() => undefined)) === owner,
+  isOwner: isSignedInAs,
   watchPhone,
   makeId: randomUUID,
   now: () => Date.now(),
