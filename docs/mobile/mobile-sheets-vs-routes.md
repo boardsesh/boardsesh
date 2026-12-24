@@ -427,14 +427,14 @@ that key, re-reading it on every settings change, and storing `null` for the def
 a later release's ids still need a home.
 
 Any section can be the peek at the fold, so each says something while collapsed: Active
-holds the climb's holds by role, Logbook your ticks at this angle (plus crew and other angles), Climber logs the crew counts,
+holds the climb's holds by role, Logbook your ticks at this angle (plus crew and other angles), Climbers how many others logged it,
 Setter's notes their first line, Beta Videos a count or "None yet", Boardsesh grade its
 grade, Community the angle with the most sends, Similar climbs the closest match by name
 (or that the board needs downloading). `CollapsibleSection`'s `summary` also takes a React
 node for a line that draws itself. Only the on-screen peek may ask for what its line needs,
 once the climb has settled; a section further down shows a line only from what is cached
-and asks for nothing until the climber scrolls to it. The Climber logs card straight under
-a Logbook peek keeps its head start.
+and asks for nothing until the climber scrolls to it. The Climbers card asks for nothing
+before that either.
 
 The sheet has two tabs, **Below the climb** (these sections) and **Buttons** (the player's buttons, Previous and
 next, and whether the controls sit below or above the board). The buttons, their layout rule, storage and the ⋯

@@ -86,6 +86,8 @@ unfolds one. Until then a 96 pt placeholder holds its place.
   `LogbookFullSheet`, the only place with your own grade, stars, mirror tag and time,
   and every angle, day and try count. Until the climb's history has loaded, the row
   names no number.
+- Likes and replies on that log, when it has any ("3 likes · 1 reply"). The line opens the
+  log's thread. The counts come with the logbook rows, so offline the line can be missing.
 - Untried: a line saying so and "Log a try", which opens the sheet the tick button
   opens (`use-play-tick-opener.ts`). A log waiting to sync shows its waiting line instead.
 - Signed out, offline, failed (tap to retry) and loading each keep their own line.
@@ -117,6 +119,59 @@ The choices (which log, whether there is a gap, which starters, which send the q
 line keeps) are in `logbook-note.ts`, and the sentences in `log-lines.ts`. `Logbook Note Prompt Seen` and `Logbook Note Saved` are in
 `POSTHOG_INVENTORY.md`; neither carries the note.
 
+## The player's Climbers card
+
+The drawer's `climberLogs` section, titled "Climbers", is everybody else's logs on the
+climb (`packages/mobile/src/components/play-drawer/climbers/`). What the server answers,
+and why the list opens on everybody, is in
+[everyone's logs on a climb](../../product/climb-logs.md).
+
+- It always opens on everybody, newest first. "You follow" and "14 shared sends" are marks
+  on a row. They never decide who is listed or in what order.
+- The header carries how many other climbers logged it, for a screen reader too.
+- Two notes, or three when you have not logged the climb. Each has the climber, result,
+  the log's own angle, their grade and their stars, then the note.
+- "Climb like you": up to two climbers who share sends with you, with the number.
+- A climb with no notes shows its newest four logs two to a line.
+- Nobody is listed twice, and your own log is not listed. It has the card above.
+- "See all N climbers" opens the Everyone list.
+
+The card asks for nothing until the climb has settled and the section is on screen. Then
+three requests go out together: the newest logs with the count, the newest logs with a
+note, and the climbers like you. Only the first can hold the card back. Without the second,
+notes come from the first page. Without the third, "Climb like you" is not there. The third
+is not sent signed out or on a spray wall.
+
+### The Everyone list
+
+`EveryoneSheet.tsx` is a virtualized list. It opens with no chip on, and one end reach asks
+for one page. Climbers with a note come first, then "Everyone else" two to a line, or one
+at large text sizes. The second read starts only when the notes have no more pages.
+
+- Chips: Like you, With notes, the board's angle, and Sends only. They filter on the
+  server, and they are off again the next time the list opens. "Like you" is hidden signed
+  out, on a spray wall and on an older server.
+- A climber who shares sends with you and is not followed gets a Follow button. A private
+  climber's button then says you asked.
+- The list, its chips and its thread belong to one climb. When the climb on show changes,
+  the sheet closes.
+
+### A log's thread
+
+Tapping a log anywhere opens `LogThreadSheet.tsx`: the app's comment sheet with the log on
+top. Any log has one, with a note or without. The heart sits on the row as well.
+
+- iOS presents one sheet per presenter. From the card the thread is a sheet of the player;
+  from the Everyone list it is mounted inside that list, with the list as its parent.
+- Opening a profile, or signing in, closes the sheets first and then moves on. A route
+  pushed under an open sheet cannot be seen.
+- Signed out, rows and replies are readable. The heart and the reply line go to sign-in.
+- On an older server, or when a climber on a spray wall is anonymous, there is no thread.
+  On an older server a tap opens the climber's profile instead.
+
+`Climb Log Thread Opened` is in `POSTHOG_INVENTORY.md`. It says where the thread was opened
+from and whether the log has a note, and nothing about who or which climb.
+
 ## Logging and editing
 
 `packages/mobile/src/components/LogAscentSheet.tsx` hosts the tick form. Its
@@ -140,4 +195,4 @@ User-initiated export is a separate settings task documented in
 - `deleteTick` / `DELETE_TICK` -- Deletes a tick in Boardsesh. The app explains [what stays in the original board app](../../data/ascents-and-attempts.md#deleting-an-entry-from-a-connected-board) for connected board types.
 - `attachBetaLink` -- Attaches a beta video URL to a tick.
 - `followingClimbAscents` / `GET_FOLLOWING_CLIMB_ASCENTS` -- The 100 newest logs from followed users on a specific climb, plus `hasMore` and a `summary` of climber and sender counts (overall and per angle) that covers all of them. Signed-in only, 120 requests a minute.
-- `climbLogs` / `GET_CLIMB_LOGS` -- Everyone's logs on a specific climb, newest first, 1 to 50 per page with a keyset cursor. Optional filters: angle, notes only, sends only, one row per climber, and (signed in) leaving out your own logs and the people you follow. Public, 60 requests a minute.
+- `climbLogs` / `GET_CLIMB_LOGS` -- Everyone's logs on a specific climb, newest first, 1 to 50 per page with a keyset cursor. Optional filters: angle, notes only, sends only, one row per climber, and (signed in) leaving out your own logs and the people you follow, or `likeMe` for the climbers who share sends with you. Each row has its likes, your vote and its replies; the first page has `climberCount`. Public, 60 requests a minute.

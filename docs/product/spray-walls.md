@@ -1220,7 +1220,7 @@ never mentions `board_climbs` — `userProfileStats` shares one condition list
 across three aggregates, one of which selects distinct climb uuids straight off
 `boardsesh_ticks`.
 
-`followingClimbAscents` (the play drawer's "Climber logs") takes the predicate
+`followingClimbAscents` (the crew counts in the player's Logbook summary) takes the predicate
 from `climbLogConditions` in
 `packages/backend/src/graphql/resolvers/social/climb-log-query.ts`, which is the
 one array both its list query and its count query spread. That is deliberate: a
