@@ -26,10 +26,15 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     INTERNAL
   }
 
-  "What the signed-in climber can do with beta videos right now. Both are false when signed out."
+  "What this viewer can do with beta videos right now. Signed out, only watching can be open."
   type ClimbVideoAccess {
+    "Posting is open to this climber. They may still have to accept the rules first."
     canPost: Boolean!
     canWatch: Boolean!
+    "Whether they accepted the rules for videos that count now."
+    rulesAccepted: Boolean!
+    "The version that counts now. Send it with acceptClimbVideoRules."
+    rulesVersion: Int!
   }
 
   """
@@ -58,6 +63,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
   type ClimbVideoUpload {
     id: ID!
     state: ClimbVideoState!
+    "Null unless FAILED."
+    failure: ClimbVideoFailure
     "Bytes in every part but the last."
     partSize: Int!
     "One link per part, in order. Empty once nothing is left to send."
@@ -123,9 +130,16 @@ export const climbVideosTypeDefs = /* GraphQL */ `
     """
     Post a video to a climb, or ask how that is going. Send the same input again to
     get fresh links and the parts that are there. The server finishes the video by
-    itself once the last part arrives.
+    itself once the last part arrives. A new video fails with CLIMB_VIDEO_RULES until
+    the climber accepted the rules: show them, then send the same input again.
     """
     postClimbVideo(input: PostClimbVideoInput!): ClimbVideoUpload!
+    """
+    The climber read the rules for videos and agrees. Once per version, and true
+    again after that. Fails with CLIMB_VIDEO_RULES for any version but the one that
+    counts now: ask climbVideoAccess again.
+    """
+    acceptClimbVideoRules(version: Int!): Boolean!
     "Delete your video for good. Also true when there is nothing to delete."
     deleteClimbVideo(id: ID!): Boolean!
   }

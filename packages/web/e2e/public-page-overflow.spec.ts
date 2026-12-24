@@ -33,6 +33,7 @@ const PUBLIC_PAGES = [
   '/support',
   '/legal',
   '/privacy',
+  '/video-rules',
   '/bring-your-logbook',
   '/gyms',
   '/playlists',

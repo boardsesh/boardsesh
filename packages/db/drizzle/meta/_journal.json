@@ -2766,6 +2766,13 @@
       "when": 1798120070310,
       "tag": "0394_climb_video_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 395,
+      "version": "7",
+      "when": 1798121518953,
+      "tag": "0395_climb_video_rules",
+      "breakpoints": true
     }
   ]
 }

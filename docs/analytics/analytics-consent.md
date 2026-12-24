@@ -304,6 +304,8 @@ PostHog `/flags` for the `developer-console` flag, whatever the consent answer,
 as www's server flags do. It creates no event and no person, and carries no
 other person data and no GeoIP
 ([integration-platform.md](../integrations/integration-platform.md#what-the-backend-does-today-f12)).
+The switches for videos on a climb send the same request while one of them is on for some accounts only
+([hosted-beta.md](../operations/hosted-beta.md#switches)).
 
 Live Activity events (and their `... Attribution Gap` twins) carry
 `sessionHash` instead of the party-session id, and widget navigation adds

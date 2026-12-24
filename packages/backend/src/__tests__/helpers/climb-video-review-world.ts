@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { asc, eq } from 'drizzle-orm';
 import { vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import type {
   ClimbVideoReportReason,
   ClimbVideoReviewItem,
@@ -10,7 +11,7 @@ import type {
 import { db } from '../../db/client';
 import { climbVideoMutations, climbVideoQueries } from '../../graphql/resolvers/climb-videos';
 import { socialNotificationQueries } from '../../graphql/resolvers/social/notifications';
-import { climbVideoWorld, letWatch, videoOrigin, viewer } from './climb-video-world';
+import { climbVideoWorld, switchVideosOn, videoOrigin, viewer } from './climb-video-world';
 import { fakeVideoWorker } from './fake-video-worker';
 
 type Video = typeof schema.hostedBetaVideos.$inferInsert;
@@ -31,7 +32,7 @@ export async function climbVideoReviewWorld() {
   vi.stubGlobal('fetch', worker.fetch);
   const adminId = await addPerson('admin');
   await db.insert(schema.communityRoles).values({ userId: adminId, role: 'admin' });
-  letWatch([...Object.values(world.people), adminId]);
+  switchVideosOn();
   const admin = viewer(adminId);
   const on = await world.addClimb();
 
@@ -76,7 +77,7 @@ export async function climbVideoReviewWorld() {
     climbVideoMutations.appealClimbVideo(null, { id, note }, ctx);
   const takeOffWall = (id: string, ctx: Context = viewer(world.people.setter)) =>
     climbVideoMutations.removeClimbVideoFromWall(null, { id }, ctx);
-  const playback = (id: string, ctx: Context) => climbVideoQueries.climbVideoPlayback(null, { id }, ctx);
+  const playback = (id: string, ctx: ConnectionContext) => climbVideoQueries.climbVideoPlayback(null, { id }, ctx);
   const canWatch = (id: string, ctx: Context) =>
     playback(id, ctx).then(
       () => true,

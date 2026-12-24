@@ -17,12 +17,15 @@ export function workerConfig() {
   return { origin: url.origin, token };
 }
 
+/** The switch above all others for our own videos. Deleting, reporting and the sweep never ask for it. */
+export const isVideoHostingOn = () => process.env.HOSTED_BETA_ENABLED === 'true' && workerConfig() !== null;
+
+/** The pilot screens, for the accounts in the list. Videos on a climb have switches of their own (switches.ts). */
 export function hostedBetaEnabled(userId?: string | null): boolean {
   return Boolean(
     userId &&
-    process.env.HOSTED_BETA_ENABLED === 'true' &&
     process.env.HOSTED_BETA_USER_IDS?.split(',').some((allowedId) => allowedId.trim() === userId) &&
-    workerConfig(),
+    isVideoHostingOn(),
   );
 }
 

@@ -2,10 +2,18 @@ import { randomUUID } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { canSignPlayback, signPlayback } from '../services/hosted-beta/playback-links';
-import { climbVideoWorld, letWatch, videoOrigin, viewer, type ClimbVideoWorld } from './helpers/climb-video-world';
+import {
+  climbVideoWorld,
+  signedOut,
+  switchVideosOn,
+  videoOrigin,
+  viewer,
+  type ClimbVideoWorld,
+} from './helpers/climb-video-world';
 
 const videos = schema.hostedBetaVideos;
 type Target = { boardName: string; climbUuid: string };
@@ -15,8 +23,8 @@ const workerCalls = vi.fn();
 
 const watcher = () => viewer(world.people.stranger);
 const climber = () => viewer(world.people.owner);
-const onClimb = (ctx = watcher()) => climbVideoQueries.climbVideos(null, on, ctx);
-const onProfile = (page: { limit?: number | null; offset?: number | null } = {}, ctx = watcher()) =>
+const onClimb = (ctx: ConnectionContext = watcher()) => climbVideoQueries.climbVideos(null, on, ctx);
+const onProfile = (page: { limit?: number | null; offset?: number | null } = {}, ctx: ConnectionContext = watcher()) =>
   climbVideoQueries.userVideos(null, { userId: world.people.owner, ...page }, ctx);
 const playback = (id: string, ctx = watcher()) => climbVideoQueries.climbVideoPlayback(null, { id }, ctx);
 const unavailable = { message: 'Video unavailable', extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } };
@@ -27,7 +35,7 @@ beforeEach(async () => {
   await db.delete(videos);
   world = await climbVideoWorld();
   on = await world.addClimb();
-  letWatch(Object.values(world.people));
+  switchVideosOn();
   workerCalls.mockReset();
   vi.stubGlobal('fetch', workerCalls);
 });
@@ -143,6 +151,21 @@ describe('a list of climb videos', () => {
     expect(select).toHaveBeenCalledTimes(2);
     expect(workerCalls).not.toHaveBeenCalled();
   });
+
+  it('answers one address 300 times a minute, both lists together', async () => {
+    const from = (clientIp: string) => ({ ...signedOut(), clientIp });
+    const gym = () => from('203.0.113.90');
+    await world.addVideo(on);
+    const lists = await Promise.all(Array.from({ length: 150 }, () => [onClimb(gym()), onProfile({}, gym())]).flat());
+    expect(lists.every((list) => list.length === 1)).toBe(true);
+    const select = vi.spyOn(db, 'select');
+    const tooMany = { extensions: { code: 'RATE_LIMITED' } };
+    await expect(onClimb(gym())).rejects.toMatchObject(tooMany);
+    await expect(onProfile({}, gym())).rejects.toMatchObject(tooMany);
+    expect(select).not.toHaveBeenCalled();
+    await expect(onClimb(from('203.0.113.91'))).resolves.toHaveLength(1);
+    await expect(onClimb(watcher())).resolves.toHaveLength(1);
+  });
 });
 
 describe('a playback link', () => {
@@ -213,34 +236,19 @@ describe('a playback link', () => {
   });
 });
 
-describe('when nobody may watch', () => {
-  async function expectNothing(id: string, ctx: Parameters<typeof playback>[1], canPost: boolean) {
-    const access = { canPost, canWatch: false, postingStopped: false };
-    await expect(climbVideoQueries.climbVideoAccess(null, {}, ctx!)).resolves.toEqual(access);
-    await expect(onClimb(ctx)).resolves.toEqual([]);
-    await expect(onProfile({}, ctx)).resolves.toEqual([]);
-    await expect(playback(id, ctx)).rejects.toMatchObject(unavailable);
-  }
-
-  it('is closed for everyone who is not a tester, also for their own', async () => {
+// The switches themselves are in climb-video-switches.test.ts.
+describe('without a good key for the links', () => {
+  it.each([undefined, '', ' '.repeat(40), 'k'.repeat(31)])('nobody can watch, with %j', async (key) => {
     const id = await world.addVideo(on);
-    await expect(climbVideoQueries.climbVideoAccess(null, {}, watcher())).resolves.toMatchObject({
-      canPost: true,
-      canWatch: true,
-    });
     await expect(onClimb()).resolves.toHaveLength(1);
-    await expectNothing(id, { ...watcher(), isAuthenticated: false }, false);
-    letWatch([world.people.stranger]);
-    await expectNothing(id, climber(), false);
-    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
-    await expectNothing(id, watcher(), false);
-  });
-
-  it.each([undefined, '', ' '.repeat(40), 'k'.repeat(31)])('is closed for all with the key %j', async (key) => {
-    const id = await world.addVideo(on);
     vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', key);
     expect(canSignPlayback()).toBe(false);
-    await expectNothing(id, watcher(), true);
-    await expectNothing(id, climber(), true);
+    for (const ctx of [watcher(), climber()]) {
+      const access = await climbVideoQueries.climbVideoAccess(null, {}, ctx);
+      expect(access).toMatchObject({ canPost: true, canWatch: false });
+      await expect(onClimb(ctx)).resolves.toEqual([]);
+      await expect(onProfile({}, ctx)).resolves.toEqual([]);
+      await expect(playback(id, ctx)).rejects.toMatchObject(unavailable);
+    }
   });
 });

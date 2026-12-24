@@ -82,3 +82,4 @@ export * from './year-recap-pushes';
 export * from './comps';
 export * from './hosted-beta-videos';
 export * from './climb-video-reports';
+export * from './climb-video-rules';

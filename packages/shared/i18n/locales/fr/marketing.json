@@ -18,6 +18,10 @@
       "title": "Politique légale et de propriété intellectuelle",
       "description": "Politique légale et de propriété intellectuelle de Boardsesh : notre position sur les données de blocs, l'interopérabilité et l'usage des marques."
     },
+    "videoRules": {
+      "title": "Règles pour les vidéos",
+      "description": "Ce que tu peux publier en vidéo sur un bloc, qui peut la voir et comment en signaler une."
+    },
     "privacy": {
       "title": "Politique de confidentialité",
       "description": "Politique de confidentialité de Boardsesh - comment nous gérons vos données."
@@ -300,6 +304,12 @@
       "p4End": "sont des fichiers SQLite publics des catalogues de blocs, peu coûteux à servir pour nous, et vous êtes libres de les utiliser. Nous sommes aussi ouverts à discuter d'une synchronisation des données non liées aux utilisateurs, comme les blocs et les cotations, vers un service alternatif.",
       "contact": "Questions sur cette politique :"
     },
+    "videos": {
+      "title": "Vidéos sur les blocs",
+      "post": "Tu peux publier une vidéo sur un bloc une fois que tu as accepté les règles pour les vidéos. La vidéo reste à toi. En la publiant, tu autorises Boardsesh à la stocker, à la convertir et à la montrer aux personnes qui peuvent la voir, jusqu’à ce que tu la supprimes.",
+      "takeDown": "Nous retirons les vidéos qui ne respectent pas les règles et nous pouvons empêcher un compte de publier. Tu peux signaler une vidéo dans l’app. Pas de compte, ou c’est ta vidéo que quelqu’un d’autre a publiée ? Écris-nous :",
+      "rulesLink": "Lire les règles pour les vidéos"
+    },
     "trademark": {
       "title": "Usage des marques",
       "body": "Nous utilisons les noms de boards et de produits (par exemple « Kilter Board », « MoonBoard », « Tension Board ») uniquement pour décrire la compatibilité matérielle et l'interopérabilité. Ces noms sont des marques déposées de leurs propriétaires respectifs. Ce projet n'est ni affilié à, ni approuvé ou sponsorisé par Aurora Climbing, Moon Climbing ou tout autre fabricant de boards."
@@ -331,11 +341,61 @@
       "licenseLink": "CC BY 4.0",
       "copyright": ". Copyright 2024 Fonticons, Inc."
     },
-    "footer": "Ce document est fourni à titre informatif et ne constitue pas un avis juridique. Dernière mise à jour : 08-10-2026"
+    "footer": "Ce document est fourni à titre informatif et ne constitue pas un avis juridique. Dernière mise à jour : 24-12-2026"
+  },
+  "videoRules": {
+    "title": "Règles pour les vidéos",
+    "version": "Version {{version}}, 24 décembre 2026",
+    "intro": "Sur Boardsesh, tu peux publier une vidéo sur un bloc. Tu acceptes ces règles une fois, avant ta première vidéo. S’il y a quelque chose de nouveau à accepter, nous te redemandons avant la suivante.",
+    "opening": "Nous ouvrons les vidéos à quelques grimpeurs à la fois : tu ne les vois peut-être pas encore dans ton app.",
+    "post": {
+      "title": "Quoi publier",
+      "climb": "De la grimpe, sur le bloc où tu publies. Les essais comptent aussi.",
+      "yours": "Des vidéos que tu as le droit de partager. Si quelqu’un d’autre a filmé, demande-lui d’abord.",
+      "people": "Demande à toutes les personnes reconnaissables. Pour un enfant, demande à un parent ou à son tuteur."
+    },
+    "avoid": {
+      "title": "Ce que nous retirons",
+      "children": "Tout ce qui sexualise, blesse ou met en danger un enfant",
+      "abuse": "Nudité, sexe, haine, menaces ou harcèlement",
+      "violence": "Violence, cruauté et tout ce qui est contraire à la loi",
+      "details": "Des informations privées, comme une adresse ou un numéro de téléphone",
+      "agreed": "Des vidéos de quelqu’un qui n’a pas donné son accord pour y figurer",
+      "taken": "Les vidéos de quelqu’un d’autre, publiées sans demander",
+      "offTopic": "Des vidéos d’un autre bloc, des vidéos sans rapport avec la grimpe, de la pub et du spam"
+    },
+    "watch": {
+      "title": "Qui peut les voir",
+      "everyone": "Les vidéos sont publiques. Toute personne qui peut ouvrir le bloc peut les voir, avec ou sans compte.",
+      "account": "Ton compte est privé ? Alors seuls les abonnés que tu as acceptés peuvent les voir.",
+      "wall": "Sur un Spraywall privé, seules les personnes qui voient le Spraywall peuvent les voir. Si la personne à qui il appartient le rend public, tout le monde peut les voir, sauf si ton compte est privé.",
+      "remove": "Tu peux supprimer ta vidéo quand tu veux. Si quelqu’un en a gardé une copie, nous ne pouvons pas la supprimer.",
+      "contact": "Tu ne trouves pas ta vidéo dans l’app ? Écris-nous depuis l’adresse e-mail de ton compte et nous la supprimons pour toi :"
+    },
+    "report": {
+      "title": "Signaler une vidéo",
+      "how": "Dans l’app, tu peux signaler une vidéo qui ne respecte pas ces règles, ou une vidéo où tu apparais sans avoir donné ton accord. Tu ne verras plus cette vidéo.",
+      "hide": "Si tu y apparais sans avoir donné ton accord, ou si elle montre de la nudité, de la haine, des abus, un enfant ou des informations privées, nous la cachons en général à tout le monde jusqu’à ce qu’un admin l’ait regardée.",
+      "who": "Un admin regarde chaque signalement. Nous ne disons pas à la personne qui a publié la vidéo qui l’a signalée.",
+      "contact": "Pas de compte ? Écris-nous en précisant le bloc et qui a publié la vidéo :"
+    },
+    "after": {
+      "title": "Si ta vidéo ne respecte pas une règle",
+      "tell": "Nous la retirons et nous te disons pourquoi.",
+      "again": "Tu peux nous demander une fois de la revoir.",
+      "delete": "Nous la supprimons 30 jours après l’avoir retirée. Si tu nous as demandé de la revoir, nous la gardons au moins jusqu’à notre réponse.",
+      "stop": "Si c’est grave, ou si cela se reproduit, nous pouvons t’empêcher de publier des vidéos.",
+      "wall": "La personne à qui appartient un Spraywall peut en retirer ta vidéo. C’est sa décision, nous ne pouvons donc pas la remettre. Nous la supprimons 30 jours plus tard."
+    },
+    "rights": {
+      "title": "Ta vidéo reste à toi",
+      "body": "En la publiant, tu autorises Boardsesh à la stocker, à la convertir et à la montrer aux personnes qui peuvent la voir, jusqu’à ce que tu la supprimes. Un admin peut la regarder pour traiter un signalement. Nous ne l’utilisons pour rien d’autre.",
+      "privacy": "Ce que nous gardons et combien de temps"
+    }
   },
   "privacy": {
     "title": "Politique de confidentialité",
-    "lastUpdated": "Dernière mise à jour : 18 novembre 2026",
+    "lastUpdated": "Dernière mise à jour : 24 décembre 2026",
     "intro1": "Boardsesh est une app open source pour piloter les boards d'entraînement (Kilter, Tension, MoonBoard) en Bluetooth. Cette politique explique quelles données nous collectons, pourquoi, et ce que nous en faisons.",
     "intro2ProductAnalytics": "La version courte : nous collectons uniquement ce qui est nécessaire au fonctionnement de l'app. Nous ne vendons pas vos données, il n'y a pas de publicité dans Boardsesh, et nous ne partageons pas vos données avec des courtiers en données. Nous faisons de la pub pour Boardsesh sur Reddit et Instagram, et sur notre site les statistiques incluent la mesure de ces pubs avec Meta et Reddit, comme expliqué plus bas.",
     "collect": {
@@ -369,6 +429,15 @@
       "body3": "L'interrupteur est activé quand tu ajoutes un Spraywall, et tu peux le modifier à ce moment-là ou plus tard dans « Modifier la board ». Les Spraywalls ajoutés avant l'arrivée de l'interrupteur, ou avec une version de l'app qui ne l'affiche pas, commencent avec l'interrupteur désactivé. Nous entraînons avec un Spraywall dont l'interrupteur est activé au titre de l'intérêt légitime pour améliorer la détection des prises ; le désactiver est ta façon de t'y opposer, avec l'effet décrit plus bas.",
       "body4": "Si tu le désactives, supprimes le Spraywall ou supprimes ton compte, le Spraywall sort sous 24 heures du jeu de données d'entraînement que nous stockons. Une copie déjà téléchargée pour un entraînement peut encore servir pendant 7 jours au plus, et elle est supprimée au prochain téléchargement de ce jeu de données. Les modèles déjà entraînés gardent ce qu'ils ont appris, mais n'ont aucune copie de ta photo.",
       "body5": "Si un Spraywall est signalé, un admin Boardsesh peut voir sa photo pour traiter le signalement, quel que soit le réglage de l'interrupteur. Quand tu supprimes un Spraywall, nous supprimons sa photo au bout de 30 jours. Quand tu supprimes ton compte, les photos de tes Spraywalls sont supprimées avec lui ; la copie d'entraînement sort dans les délais indiqués plus haut. Quand tu réinitialises un Spraywall, l'ancien est conservé avec sa photo comme Spraywall archivé jusqu'à ce que tu le supprimes aussi. Désactiver l'interrupteur sur l'un des deux vaut pour les deux."
+    },
+    "videos": {
+      "title": "Vidéos que tu publies",
+      "stored": "Quand tu publies une vidéo sur un bloc, nous stockons la vidéo, son image de couverture, sa taille et sa durée, ainsi que le son si tu ne le coupes pas. Nous gardons avec elle ton compte, le bloc, l’angle et l’heure de publication. Le fichier envoyé par ton téléphone peut contenir davantage, comme un passage que tu as coupé ou l’endroit où elle a été filmée. Nous fabriquons la vidéo à partir de ce fichier, puis nous le supprimons en une semaine environ. Ces informations ne sont pas dans la vidéo finale, et personne ne peut voir le fichier d’origine.",
+      "watch": "Les vidéos sont publiques : toute personne qui peut ouvrir le bloc peut voir la tienne, même sans compte. Si ton compte est privé, seuls les abonnés que tu as acceptés le peuvent. Sur un Spraywall privé, seules les personnes qui voient le Spraywall le peuvent. Si la personne à qui il appartient le rend public, tout le monde peut voir ta vidéo, sauf si ton compte est privé. Si tu rends ton compte privé plus tard, une vidéo que quelqu’un a déjà ouverte peut rester lisible pour cette personne pendant deux heures au plus.",
+      "reports": "Si quelqu’un signale une vidéo, les admins Boardsesh peuvent la voir, lire le signalement et savoir qui l’a envoyé. Nous ne disons pas de qui il vient à la personne qui a publié la vidéo. Nous gardons un signalement aussi longtemps que la vidéo. Si tu supprimes ton compte, tes signalements restent, sans ton nom. Si tu nous demandes de revoir une vidéo que nous avons retirée, nous ne gardons pas ce que tu as écrit plus longtemps que la vidéo. Si nous t’empêchons de publier des vidéos, nous gardons cette information et sa date jusqu’à ce que nous te laissions publier de nouveau ou que tu supprimes ton compte.",
+      "deletion": "Quand tu supprimes une vidéo, plus personne ne peut la lire et nous supprimons ses fichiers. Un téléphone qui a déjà affiché la couverture peut garder cette image pendant une heure au plus. Une vidéo que nous avons retirée, ou que la personne à qui appartient un Spraywall en a retirée, est supprimée au bout de 30 jours, ou après notre réponse si tu nous as demandé de la revoir et que cela a pris plus de temps. Si tu supprimes ton compte, tes vidéos sont supprimées avec lui.",
+      "rules": "Nous gardons la version des règles pour les vidéos que tu as acceptée et la date. Nous comptons les vidéos publiées, prêtes, en échec, signalées et retirées, sans noter qui, quelle vidéo ni quel bloc.",
+      "processing": "Cloudflare stocke et convertit les vidéos pour nous. La base juridique pour montrer ta vidéo est l’exécution du service que tu demandes. Nous traitons les signalements au titre de notre intérêt légitime à garder Boardsesh sûr."
     },
     "connectedApps": {
       "title": "Les apps que tu connectes",

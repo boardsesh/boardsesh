@@ -168,7 +168,8 @@ function usesCopy({ path }: Route, namespace: string, section: string) {
           (guide || path === '/boards' || path === '/bring-your-logbook' || path.startsWith('/gyms')))
       );
     }
-    if (section === 'metadata.support') {
+    // The edge keeps neither of these pages.
+    if (['metadata.support', 'videoRules', 'metadata.videoRules'].includes(section)) {
       return false;
     }
     if (section === 'funding') {

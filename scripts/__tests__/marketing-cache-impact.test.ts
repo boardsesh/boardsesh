@@ -62,6 +62,15 @@ describe('marketing deployment scope', () => {
       ),
     ).toEqual(['marketing-en-US-apps-kilter', 'marketing-fr-about']);
   });
+  it('leaves every page alone when only the video rules change', () => {
+    const affected = changedMarketingTags(['packages/shared/i18n/locales/de/marketing.json'], (file) => {
+      const catalog = JSON.parse(readFileSync(file, 'utf8'));
+      catalog.videoRules = {};
+      catalog.metadata.videoRules = {};
+      return JSON.stringify(catalog);
+    });
+    expect(affected).toEqual([]);
+  });
   it('tracks shared gym labels and home support links without invalidating unrelated languages', () => {
     const affected = changedMarketingTags(
       ['packages/shared/i18n/locales/es/gyms.json', 'packages/shared/i18n/locales/it/marketing.json'],

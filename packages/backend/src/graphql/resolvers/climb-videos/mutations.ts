@@ -1,26 +1,22 @@
 import { and, count, eq, gt, isNotNull, ne } from 'drizzle-orm';
 import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideoUpload } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
+import { captureBackendEvent } from '../../../services/analytics/posthog';
 import { admitUpload, readableClimbQuery } from '../../../services/hosted-beta/admission';
 import { ONE_DAY, isOverdue, removeOwnVideo, settlePostedVideo } from '../../../services/hosted-beta/lifecycle';
-import {
-  PART_BYTES,
-  beginEditedUpload,
-  getStatus,
-  hostedBetaEnabled,
-  partCount,
-  removeVideo,
-} from '../../../services/hosted-beta/worker';
+import { acceptRules, acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
+import { PART_BYTES, beginEditedUpload, getStatus, partCount, removeVideo } from '../../../services/hosted-beta/worker';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { isPostingStopped, isTester, refusal } from './access';
+import { isPostingOpen, isPostingStopped, refusal } from './access';
 import { ClimbVideoIdSchema, PostClimbVideoInputSchema, type PostedClip } from './input';
 
 const MAX_VIDEOS = 200;
 const MAX_STARTED_A_DAY = 20;
 // Failed and deleted videos leave room for others, but each can have cost a run
-// of the encoder that everybody shares.
+// of the encoder that everybody shares. Twice what may stay, so that every video
+// of a full day can be redone once. What 40 cost: docs/operations/hosted-beta.md#limits.
 const MAX_TRIES_A_DAY = 40;
 
 async function findVideo(database: Pick<typeof db, 'select'>, id: string): Promise<HostedBetaRow | undefined> {
@@ -49,6 +45,10 @@ async function reserveVideo(
   if (known) {
     return known;
   }
+  // Only for a new video. One that the server has came in under the rules of its day.
+  if (!countsAsAccepted(await acceptedRulesVersion(userId))) {
+    throw refusal('CLIMB_VIDEO_RULES');
+  }
   // Only the Worker still knows an id once its row is cleared away. Ask before
   // the climb and the limits, which could be in the way of saying so.
   const { status } = await getStatus(clip.id).catch(() => {
@@ -64,7 +64,7 @@ async function reserveVideo(
     // The same request can have been here a moment earlier.
     const earlier = await findVideo(tx, clip.id);
     if (earlier) {
-      return { video: earlier };
+      return { video: earlier, isNew: false };
     }
     await requireRoom(tx, userId);
     const postedAt = new Date();
@@ -75,10 +75,13 @@ async function reserveVideo(
       .onConflictDoNothing()
       .returning();
     // Somebody else holds this id since a moment ago.
-    return { video: created ?? (await findVideo(tx, clip.id)) };
+    return { video: created ?? (await findVideo(tx, clip.id)), isNew: Boolean(created) };
   });
   if (!reserved) {
     throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+  }
+  if (reserved.isNew) {
+    captureBackendEvent('Climb Video Posted');
   }
   return reserved.video;
 }
@@ -92,13 +95,17 @@ function isSameVideo(video: HostedBetaRow, clip: PostedClip, userId: string) {
   );
 }
 
-const nothingToSend = (id: string, bytes: number, state: ClimbVideoUpload['state']): ClimbVideoUpload => ({
+type Verdict = Pick<HostedBetaRow, 'status' | 'failureReason'>;
+
+/** Without a verdict the video is gone, and nothing is left to say why. */
+const nothingToSend = ({ id, bytes }: PostedClip, verdict?: Verdict): ClimbVideoUpload => ({
   id,
-  state,
+  state: verdict?.status ?? 'REMOVED',
+  failure: verdict?.status === 'FAILED' ? verdict.failureReason : null,
   partSize: PART_BYTES,
   urls: [],
   uploadedParts:
-    state === 'FAILED' || state === 'REMOVED' ? [] : Array.from({ length: partCount(bytes) }, (_, index) => index + 1),
+    !verdict || verdict.status === 'FAILED' ? [] : Array.from({ length: partCount(bytes) }, (_, index) => index + 1),
 });
 
 /** Links for what is missing, or how the video is doing once all of it is there. */
@@ -114,7 +121,7 @@ async function describeUpload(video: HostedBetaRow, clip: PostedClip, userId: st
     });
     if (upload && upload.uploadedParts.length < upload.partUrls.length) {
       const { partUrls: urls, uploadedParts } = upload;
-      return { id, state: 'UPLOADING', partSize: PART_BYTES, urls, uploadedParts };
+      return { id, state: 'UPLOADING', failure: null, partSize: PART_BYTES, urls, uploadedParts };
     }
     isAllThere = upload !== null;
   }
@@ -129,7 +136,7 @@ async function describeUpload(video: HostedBetaRow, clip: PostedClip, userId: st
   if (latest?.status === 'UPLOADING' && !isAllThere) {
     throw refusal('CLIMB_VIDEO_ID_REUSED');
   }
-  return nothingToSend(id, bytes, latest?.status ?? 'REMOVED');
+  return nothingToSend(clip, latest);
 }
 
 export const climbVideoMutations = {
@@ -137,7 +144,7 @@ export const climbVideoMutations = {
   // lost reply, two calls at once or a call that died halfway change nothing.
   postClimbVideo: async (_: unknown, { input }: { input: unknown }, ctx: ConnectionContext) => {
     requireAuthenticated(ctx);
-    if (!ctx.userId || !isTester(ctx)) {
+    if (!ctx.userId || !(await isPostingOpen(ctx))) {
       throw refusal('CLIMB_VIDEO_UNAVAILABLE');
     }
     await applyRateLimit(ctx, 60, 'climb-video-post');
@@ -147,12 +154,23 @@ export const climbVideoMutations = {
     const clip = validateInput(PostClimbVideoInputSchema, input);
     const video = await reserveVideo(clip, ctx.userId, ctx);
     if (!video?.userId) {
-      return nothingToSend(clip.id, clip.bytes, 'REMOVED');
+      return nothingToSend(clip);
     }
     if (!isSameVideo(video, clip, ctx.userId)) {
       throw refusal('CLIMB_VIDEO_ID_REUSED');
     }
     return describeUpload(video, clip, ctx.userId);
+  },
+
+  acceptClimbVideoRules: async (_: unknown, { version }: { version: number }, ctx: ConnectionContext) => {
+    requireAuthenticated(ctx);
+    await applyRateLimit(ctx, 10, 'climb-video-rules');
+    // Nobody can agree to rules they were not shown, an older version or one to come.
+    if (version !== CLIMB_VIDEO_RULES_VERSION) {
+      throw refusal('CLIMB_VIDEO_RULES');
+    }
+    await acceptRules(ctx.userId!, version);
+    return true;
   },
 
   // Deleting never depends on who may post. The phone asks until it hears true.
@@ -164,7 +182,8 @@ export const climbVideoMutations = {
     }
     await applyRateLimit(ctx, 60, 'climb-video-delete');
     const isRemoved = await removeOwnVideo(videoId, ctx.userId);
-    if (isRemoved || !hostedBetaEnabled(ctx.userId)) {
+    // Nobody posts before they agreed to the rules, so then there is nothing on its way.
+    if (isRemoved || (await acceptedRulesVersion(ctx.userId)) === null) {
       return true;
     }
     if (!(await findVideo(db, videoId))) {

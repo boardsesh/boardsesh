@@ -2,13 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { boardClimbs, hostedBetaVideos as videos, users } from '@boardsesh/db/schema';
-import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { CLIMB_VIDEO_RULES_VERSION, type ConnectionContext } from '@boardsesh/shared-schema';
 import type { ClimbVideoUpload, PostClimbVideoInput } from '@boardsesh/shared-schema/generated';
 import { db } from '../db/client';
 import { hostedBetaMutations, hostedBetaQueries } from '../graphql/resolvers/beta-videos/hosted';
-import { climbVideoMutations, climbVideoQueries } from '../graphql/resolvers/climb-videos';
+import { climbVideoMutations } from '../graphql/resolvers/climb-videos';
 import { deleteClimbDependentRows } from '../graphql/resolvers/climbs/climb-cleanup';
 import { runHostedBetaCleanup } from '../services/hosted-beta/lifecycle';
+import { acceptRules } from '../services/hosted-beta/rules';
 import { MAX_VIDEO_BYTES, PART_BYTES } from '../services/hosted-beta/worker';
 import { fakeVideoWorker } from './helpers/fake-video-worker';
 
@@ -38,7 +39,6 @@ let worker = fakeVideoWorker(origin);
 const post = (input: PostClimbVideoInput, ctx: ConnectionContext = owner): Promise<ClimbVideoUpload> =>
   climbVideoMutations.postClimbVideo(null, { input }, ctx);
 const remove = (id: string, ctx: ConnectionContext = owner) => climbVideoMutations.deleteClimbVideo(null, { id }, ctx);
-const access = (ctx: ConnectionContext) => climbVideoQueries.climbVideoAccess(null, {}, ctx);
 const stored = async (id: string) => (await db.select().from(videos).where(eq(videos.id, id)))[0];
 const refusedWith = (code: string) => ({ extensions: { code } });
 /** So many finished videos, all posted `ageMs` ago. */
@@ -50,20 +50,29 @@ async function haveReady(amount: number, ageMs: number) {
   await db.insert(videos).values(rows);
   return rows;
 }
-const removed = (id: string) => ({ id, state: 'REMOVED', partSize: PART_BYTES, urls: [], uploadedParts: [] });
+const removed = (id: string) => ({
+  id,
+  state: 'REMOVED',
+  failure: null,
+  partSize: PART_BYTES,
+  urls: [],
+  uploadedParts: [],
+});
 
 beforeEach(async () => {
   owner = account();
   other = account();
   worker = fakeVideoWorker(origin);
   vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
-  vi.stubEnv('HOSTED_BETA_USER_IDS', [owner.userId, other.userId].join(','));
+  vi.stubEnv('HOSTED_BETA_USER_IDS', owner.userId);
+  vi.stubEnv('FEATURE_FLAG_OVERRIDES', 'climb-video-posting,climb-video-watching');
   vi.stubEnv('HOSTED_BETA_WORKER_URL', origin);
   vi.stubEnv('HOSTED_BETA_SERVICE_TOKEN', 'a'.repeat(32));
   vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', 'b'.repeat(32));
   vi.stubGlobal('fetch', worker.fetch);
   await db.delete(videos);
   await db.insert(users).values([owner, other].map(({ userId }) => ({ id: userId, email: userId + '@example.test' })));
+  await Promise.all([owner, other].map(({ userId }) => acceptRules(userId, CLIMB_VIDEO_RULES_VERSION)));
   await db.delete(boardClimbs).where(eq(boardClimbs.uuid, climbUuid));
   await db.insert(boardClimbs).values({
     uuid: climbUuid,
@@ -88,6 +97,7 @@ describe('postClimbVideo', () => {
     expect(upload).toEqual({
       id: input.id,
       state: 'UPLOADING',
+      failure: null,
       partSize: PART_BYTES,
       urls: [1, 2].map((part) => [origin, 'part', input.id, part].join('/')),
       uploadedParts: [],
@@ -187,7 +197,7 @@ describe('postClimbVideo', () => {
     await post(input);
     const yesterday = new Date(Date.now() - 1000);
     await db.update(videos).set({ cleanupAfter: yesterday }).where(eq(videos.id, input.id));
-    const over = { state: 'FAILED', urls: [], uploadedParts: [] };
+    const over = { state: 'FAILED', failure: 'EXPIRED', urls: [], uploadedParts: [] };
     // The answer does not wait for the Worker to clear the parts away.
     worker.loseNextReply('delete');
     await expect(post(input)).resolves.toMatchObject(over);
@@ -236,29 +246,6 @@ describe('postClimbVideo', () => {
       await expect(post(makeInput(change))).rejects.toThrow();
     }
     expect(worker.calls).toEqual([]);
-  });
-
-  it('is for testers, while it is switched on', async () => {
-    vi.stubEnv('HOSTED_BETA_USER_IDS', owner.userId);
-    const signedOut = { ...owner, isAuthenticated: false };
-    await expect(access(owner)).resolves.toMatchObject({ canPost: true, canWatch: true });
-    await expect(access(other)).resolves.toMatchObject({ canPost: false, canWatch: false });
-    await expect(access(signedOut)).resolves.toMatchObject({ canPost: false, canWatch: false });
-    // Both have an account and may open this climb, so nothing else can be in the way.
-    const input = makeInput();
-    const unavailable = refusedWith('CLIMB_VIDEO_UNAVAILABLE');
-    await expect(post(input, other)).rejects.toMatchObject(unavailable);
-    await expect(post(input, signedOut)).rejects.toThrow('Authentication');
-    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
-    await expect(access(owner)).resolves.toMatchObject({ canPost: false, canWatch: false });
-    await expect(post(input)).rejects.toMatchObject(unavailable);
-    // Nor can their delete leave a mark at the Worker for a video it never had.
-    await expect(remove(input.id)).resolves.toBe(true);
-    vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
-    await expect(remove(input.id, other)).resolves.toBe(true);
-    expect(worker.calls).toEqual([]);
-    expect(await stored(input.id)).toBeUndefined();
-    await expect(post(input)).resolves.toMatchObject({ state: 'UPLOADING' });
   });
 
   it('needs a climb that the climber can open, also to go on', async () => {
@@ -335,12 +322,10 @@ describe('deleteClimbVideo', () => {
     const input = makeInput();
     await post(input);
     vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
-    vi.stubEnv('HOSTED_BETA_USER_IDS', '');
     worker.fetch.mockRejectedValueOnce(new Error('outage'));
     await expect(remove(input.id)).resolves.toBe(true);
     expect((await stored(input.id)).userId).toBeNull();
     vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
-    vi.stubEnv('HOSTED_BETA_USER_IDS', owner.userId);
     await expect(post(input)).resolves.toEqual(removed(input.id));
     await runHostedBetaCleanup();
     expect(await stored(input.id)).toBeUndefined();
@@ -368,7 +353,10 @@ describe('deleteClimbVideo', () => {
       await post(early);
       return select().from(videos).where(eq(videos.id, early.id));
     };
-    vi.spyOn(db, 'select').mockReturnValueOnce({ from: () => ({ where: lookLater }) } as never);
+    vi.spyOn(db, 'select')
+      // Whether they ever agreed to the rules.
+      .mockImplementationOnce(select as never)
+      .mockReturnValueOnce({ from: () => ({ where: lookLater }) } as never);
     await expect(remove(early.id)).resolves.toBe(true);
 
     const real = worker.fetch.getMockImplementation()!;
