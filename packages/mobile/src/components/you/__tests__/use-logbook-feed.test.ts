@@ -21,7 +21,11 @@ const feeds = vi.hoisted(() => ({
 const flags = vi.hoisted(() => ({ groupingKill: undefined as boolean | undefined }));
 const pending = vi.hoisted(() => ({ uuids: new Set<string>() }));
 
-vi.mock('../../../hooks/use-end-reached-while-focused');
+const tab = vi.hoisted(() => ({ focused: true }));
+vi.mock('expo-router', () => {
+  const navigation = { isFocused: () => tab.focused };
+  return { useNavigation: () => navigation, useFocusEffect: () => {} };
+});
 vi.mock('../../../lib/graphql/hooks', () => ({
   useUserAscentsFeed: (userId: string | undefined, input: Record<string, unknown>, options?: { enabled?: boolean }) => {
     feeds.flatCalls.push({ userId, input, enabled: options?.enabled });
@@ -103,6 +107,7 @@ beforeEach(() => {
   feeds.flat = feedResult([flatPage(42, tick('flat-1', '2026-06-15T14:00:00.000Z'))]);
   flags.groupingKill = undefined;
   pending.uuids = new Set();
+  tab.focused = true;
 });
 
 describe('useLogbookFeed', () => {
@@ -218,6 +223,14 @@ describe('useLogbookFeed', () => {
       hasMore: true,
     });
     await expect(result.current.loadMoreEntries()).rejects.toThrow('offline');
+    expect(feeds.grouped.fetchNextPage).not.toHaveBeenCalled();
+  });
+
+  it('asks for no page while another tab hides the list', () => {
+    feeds.grouped.hasNextPage = true;
+    const { result } = renderFeed();
+    tab.focused = false;
+    act(() => result.current.handleEndReached());
     expect(feeds.grouped.fetchNextPage).not.toHaveBeenCalled();
   });
 
