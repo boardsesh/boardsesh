@@ -98,11 +98,13 @@ leave posted videos out.
 | `CLIMB_VIDEO_LIMIT` | 200 videos in total, or 20 started in 24 hours. Failed and deleted ones do not count. Also after 40 tries to start one between midnight and midnight UTC, whatever became of them, because each can use the encoder |
 | `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
 | `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
+| `CLIMB_VIDEO_POSTING_STOPPED` | An admin stopped this climber posting, see [video-moderation.md](../product/video-moderation.md#for-admins) |
 
 `climbVideoAccess` tells the app whether the climber can post and watch. Both follow the tester list
 in `HOSTED_BETA_ENABLED` and `HOSTED_BETA_USER_IDS`. `canWatch` also needs the playback key, so a
 tester with `canPost: true` and `canWatch: false` means that Railway has no good
-`HOSTED_BETA_PLAYBACK_KEY`.
+`HOSTED_BETA_PLAYBACK_KEY`. `postingStopped` is true when an admin stopped the climber, and then
+`canPost` is false.
 
 A phone can send one part twice at once. The Durable Object counts the copies and gives each a
 part number of its own. It writes down the first that lands and names only that one when it
@@ -125,7 +127,8 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
 | Of a private account | Approved followers |
 | On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name and the grade of the climb, to delete it |
 | On a climb that is hidden, unlisted, a draft or withdrawn | Its climber. On a spray wall, drafts are shared with everyone who can see the wall |
-| Taken down (`hidden_at`) | Its climber |
+| Being checked or taken down (`hidden_at`) | Its climber. Admins see it in their queue only |
+| Reported by the viewer | Everyone else as above. Never again the climber who reported it |
 | Unfinished or failed | Nobody. Its climber sees the row |
 | A pilot clip (no `posted_at`), or the account is gone | Nobody, through these queries |
 
@@ -145,8 +148,11 @@ It never lets anyone keep footage. `mp4Url` is `video-1080.mp4` when the short s
 
 **Taking a video down** is `hidden_at` in the table plus the Worker action `hide`. Both are needed: the
 row stops new links and the Worker, which checks on every file, stops the ones that are out. `show`
-undoes it, and the files stay. The climber's own links to a video that is taken down have the role
-`review` instead of `play`, which works while the video is hidden. Nothing calls `hide` or `show` yet.
+undoes it, and the files stay. The backend tells the Worker right after a report or a decision. When the
+Worker is out of reach, or older than these actions, the cleanup job tries every minute until
+`worker_hidden` agrees with `hidden_at`. The links of the climber and of the admins' queue to a hidden
+video have the role `review` instead of `play`, which works while it is hidden. Who can hide a video, and
+what follows, is in [video-moderation.md](../product/video-moderation.md).
 
 **An audience per video** is not there yet. The condition does read `content_privacy` for the type
 `beta` with the id of the video as its key, and `followers` and `only_me` work. No client can write
@@ -330,12 +336,12 @@ The other way around works too: a new Worker with an old backend serves the pilo
 Turn off `HOSTED_BETA_ENABLED` to deny new uploads, fresh upload links and playback grants.
 Disable the mobile flag to hide the controls. Links to watch that are out still work: up to two
 hours for a video on a climb, five minutes for a pilot clip. Keep the Worker, both secrets and the
-backend cleanup job running so queued work can finish and account erasure still works. The delete mutation checks
-ownership independently of the rollout switches.
+backend cleanup job running so queued work can finish, account erasure still works and a video that is
+taken down stays down. Deleting, reporting and the admins' queue don't ask for the rollout switches.
 
 **The switch does not stop an upload whose links are out.** The Worker completes and encodes it
 without asking the backend, until a day after it began. The same goes for a climber who is taken
-off the tester list, or who loses access to the climb halfway. To stop those too:
+off the tester list or stopped by an admin, or who loses access to the climb halfway. To stop those too:
 
 - For one video, delete it.
 - For all of them, change `HOSTED_BETA_SERVICE_TOKEN` on the Worker and on the backend. Every link to
@@ -355,11 +361,11 @@ key may have leaked. For one video, delete it.
   in case the backend could not. It sweeps sources and unused renditions one day after
   processing. The backend rechecks a pilot clip in processing after an hour and
   marks failed uploads for removal after seven days. Its cleanup job runs every minute, and
-  only calls the Worker when there is something to finish or remove.
-- Owner deletion, account erasure and climb deletion detach the database row. Cleanup
-  retries until Cloudflare confirms removal. The Durable Object retains a deletion marker
-  and runs a second sweep for late writes. If R2 is unavailable, the sweep retries every
-  five minutes. Check backend `[HostedBeta]` warnings if rows linger.
+  only calls the Worker when there is something to finish, hide, show or remove.
+- Owner deletion, account erasure, climb deletion and thirty days of being taken down detach the
+  database row. Cleanup retries until Cloudflare confirms removal. The Durable Object retains a
+  deletion marker and runs a second sweep for late writes. If R2 is unavailable, the sweep retries
+  every five minutes. Check backend `[HostedBeta]` warnings if rows linger.
 - Watch container runtime, backlog, R2 bytes and operations during the pilot. The
   [instance](https://developers.cloudflare.com/containers/platform/limits/) is `standard-3`
   with 2 vCPUs and 8 GiB. Each attempt has a ten-minute request timeout. Inside it the
@@ -378,7 +384,8 @@ vp exec python3 -B -m unittest discover -s infra/video/encoder -v
 
 On the native release branch, also run `vp test run --project mobile hosted-beta --reporter=agent`.
 
-`climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer.
+`climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer. The tests of
+reports, the queue and take-downs are listed in [video-moderation.md](../product/video-moderation.md#where-it-is).
 `hosted-beta-worker-play.test.ts` signs links with the backend's own code and opens them with the
 Worker's. The Worker tests simulate bindings and container transfers. The Python tests exercise
 FFmpeg and ffprobe. The [encoder CI job](../../.github/workflows/hosted-beta-video.yml)

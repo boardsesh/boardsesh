@@ -41,5 +41,6 @@ a production rollout or a physical-device result.
 | [Spray recognition: homelab rollout](spray-recognition-rollout.md) | `spray-recognition-rollout.md` |
 | [Spray walls](spray-walls.md) | `spray-walls.md` |
 | [Climbing data exports](user-data-exports.md) | `user-data-exports.md` |
+| [Reporting and taking down climb videos](video-moderation.md) | `video-moderation.md` |
 | [Workout catalogue depth](workout-catalogue-depth.md) | `workout-catalogue-depth.md` |
 | [Workout stages](workout-stages.md) | `workout-stages.md` |
