@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import androidx.annotation.OptIn
+import androidx.media3.common.Effect
 import androidx.media3.common.GlObjectsProvider
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.common.util.Size
@@ -128,6 +129,24 @@ class LayerEffectsTest {
 
         painter.close()
         assertThrows(Exception::class.java) { overlay.getBitmap(520_000) }
+    }
+
+    @Test
+    fun `gives the export the layers, last and after the stills`() {
+        val clip = VideoClip(1, 0, 1, 1920, 1080, hasSound = false)
+        val frame = VideoFrame(1080, 1920, fills = true, focusX = 0.5, focusY = 0.5)
+        val layers = listOf(layer(sticker()))
+        val overlay = LayerOverlay(LayerPainter(layers, WIDTH, HEIGHT, folders), leadUs = 0)
+        fun kinds(effects: List<Effect>) = effects.map { it.javaClass.simpleName }
+
+        assertEquals(listOf("FitCutSize"), kinds(videoEffects(VideoEdit(), clip)))
+        assertEquals(listOf("FrameFit"), kinds(videoEffects(VideoEdit(frame), clip)))
+        assertEquals(listOf("FitCutSize", "OverlayEffect"), kinds(videoEffects(VideoEdit(null, layers), clip, overlay)))
+        assertEquals(
+            listOf("FrameFit", "RepeatFrames", "OverlayEffect"),
+            kinds(videoEffects(VideoEdit(frame, layers), clip, overlay, listOf(RepeatedFrame(100_000, 400_000)))),
+        )
+        assertThrows(IllegalStateException::class.java) { videoEffects(VideoEdit(frame, layers), clip) }
     }
 
     @Test

@@ -13,7 +13,6 @@ import androidx.media3.common.util.Clock
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MatrixTransformation
-import androidx.media3.effect.OverlayEffect
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
@@ -64,12 +63,11 @@ internal class VideoCutter(private val context: Context) {
         val range = cutRange(start, end, clip)
         val reading = withContext(Dispatchers.IO) { readingRange(context, source, clip, range) }
         val timing = cutTiming(clip, range, reading)
-        val fit = edit.frame?.let { FrameFit(it, clip) } ?: FitCutSize
         suspend fun export(effects: List<Effect>) = export(
             composition(source, reading, effects, keepSound = clip.hasSound && !muted), output, timing, onProgress
         )
         if (edit.layers.isEmpty()) {
-            export(listOf(fit))
+            export(videoEffects(edit, clip))
         } else {
             val (width, height) = edit.frame?.let { it.width to it.height } ?: cutSize(clip.width, clip.height)
             val painter = withContext(Dispatchers.IO) { LayerPainter(edit.layers, width, height, ownFolders(context)) }
@@ -82,8 +80,7 @@ internal class VideoCutter(private val context: Context) {
                     }
                     repeatedFrames(context, source, range, reading, edit.layers)
                 }
-                val overlay = OverlayEffect(listOf(LayerOverlay(painter, timing.pictureLeadUs)))
-                export(if (repeats.isEmpty()) listOf(fit, overlay) else listOf(fit, RepeatFrames(repeats), overlay))
+                export(videoEffects(edit, clip, LayerOverlay(painter, timing.pictureLeadUs), repeats))
             } finally {
                 painter.close()
             }

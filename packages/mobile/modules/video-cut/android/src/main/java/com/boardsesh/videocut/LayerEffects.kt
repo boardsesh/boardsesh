@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.GlObjectsProvider
 import androidx.media3.common.GlTextureInfo
 import androidx.media3.common.VideoFrameProcessingException
@@ -17,9 +18,20 @@ import androidx.media3.effect.BitmapOverlay
 import androidx.media3.effect.GlEffect
 import androidx.media3.effect.GlShaderProgram
 import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.PassthroughShaderProgram
 import kotlin.math.abs
 import kotlin.math.max
+
+/** All that happens to the picture, in order. Fails when `edit` has layers and there is no overlay to draw them. */
+internal fun videoEffects(
+    edit: VideoEdit, clip: VideoClip, overlay: LayerOverlay? = null, repeats: List<RepeatedFrame> = emptyList()
+): List<Effect> {
+    val fit = edit.frame?.let { FrameFit(it, clip) } ?: FitCutSize
+    if (edit.layers.isEmpty()) return listOf(fit)
+    val repeat = if (repeats.isEmpty()) null else RepeatFrames(repeats)
+    return listOfNotNull(fit, repeat, OverlayEffect(listOf(checkNotNull(overlay) { "Nothing draws the layers" })))
+}
 
 /** Puts the upright clip in its place in the frame. What stays empty is black. */
 internal class FrameFit(private val frame: VideoFrame, private val clip: VideoClip) : MatrixTransformation {
