@@ -48,10 +48,10 @@ export function useUserVideos(userId: string | null | undefined, pageSize?: numb
   const loadMore = useCallback(() => {
     if (!hasMoreRows) {
       loadMoreLinks();
-    } else if (!isFetchingNextPage) {
-      void fetchNextPage();
+    } else {
+      void fetchNextPage({ cancelRefetch: false });
     }
-  }, [hasMoreRows, isFetchingNextPage, fetchNextPage, loadMoreLinks]);
+  }, [hasMoreRows, fetchNextPage, loadMoreLinks]);
   const refetch = useCallback(() => {
     refetchLinks();
     if (canWatch) {

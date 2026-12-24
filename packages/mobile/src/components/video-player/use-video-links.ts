@@ -21,7 +21,7 @@ type LinksState = {
 };
 
 export type VideoLinks = LinksState & {
-  /** The player stopped. After it played, that is most likely links that ran out: it goes on with new ones. */
+  /** The player stopped. After it played, or a long time away, those are links that ran out: it goes on with new ones. */
   onBroke: (hadPlayed: boolean) => void;
   tryAgain: () => void;
 };
@@ -68,7 +68,6 @@ export function useVideoLinks(id: string, isWanted: boolean): VideoLinks {
   );
 
   const { links, serial } = state;
-  const hasLinks = links !== null;
   useEffect(() => {
     if (isWanted) {
       void ask(false);
@@ -107,13 +106,15 @@ export function useVideoLinks(id: string, isWanted: boolean): VideoLinks {
   }, [ask]);
   const onBroke = useCallback(
     (hadPlayed: boolean) => {
-      if (hasLinks && hadPlayed && Date.now() - answeredAt.current > STILL_NEW) {
+      const now = Date.now();
+      const mayHaveRunOut = hadPlayed || (expiresAt !== undefined && now > Date.parse(expiresAt));
+      if (mayHaveRunOut && now - answeredAt.current > STILL_NEW) {
         tryAgain();
       } else {
         setState((last) => ({ ...last, problem: 'failed' }));
       }
     },
-    [hasLinks, tryAgain],
+    [expiresAt, tryAgain],
   );
   return { ...state, onBroke, tryAgain };
 }
