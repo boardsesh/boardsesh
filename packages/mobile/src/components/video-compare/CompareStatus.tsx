@@ -1,10 +1,12 @@
 import { memo, useCallback, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { cameraMoved, type LinedUpMove } from '@boardsesh/video-compare';
 import { announceQueued } from '../../lib/announce-queued';
 import type { CompareMode } from '../../lib/video-compare/comparison';
+import { textFontScale } from '../../theme/dynamic-type';
 import { spacing } from '../../theme/tokens';
+import { textStyles } from '../../theme/typography';
 import { storyColors } from '../story-player/story-palette';
 import { TextAction } from '../TextAction';
 import { COMPARE_TEXT_SCALE } from './compare-styles';
@@ -22,6 +24,19 @@ type CompareStatusProps = {
   onMoves: (moves: LinedUpMove[]) => void;
 };
 
+const MIN_ROW = 44;
+
+/**
+ * Room for two lines, which is the most any language needs. At the larger text
+ * sizes one state wraps and the next doesn't, and the videos would change size
+ * with the row while the climber scrubs past a move.
+ */
+function useRowHeight(): number {
+  const { fontScale } = useWindowDimensions();
+  const scale = Math.min(textFontScale('subheadline', fontScale, Platform.OS), COMPARE_TEXT_SCALE);
+  return Math.max(MIN_ROW, 2 * textStyles.subheadline.lineHeight * scale);
+}
+
 /** How well the videos are lined up, and the way to line up more. */
 export const CompareStatus = memo(function CompareStatus({
   mode,
@@ -33,6 +48,7 @@ export const CompareStatus = memo(function CompareStatus({
   onMoves,
 }: CompareStatusProps) {
   const { t } = useTranslation('video');
+  const minHeight = useRowHeight();
   // Kept with what it left behind: any other change to the moves makes Undo wrong. A flip
   // too, and after the only move is gone there is nothing in the list to see that by.
   const [removed, setRemoved] = useState<{ before: LinedUpMove[]; left: LinedUpMove[]; mirrored: boolean } | null>(
@@ -70,7 +86,7 @@ export const CompareStatus = memo(function CompareStatus({
   };
   return (
     <View>
-      <View style={styles.row}>
+      <View style={[styles.row, { minHeight }]}>
         <View style={styles.status} accessibilityLiveRegion="polite">
           <CompareText variant="footnote" color={storyColors.secondaryLabel}>
             {status()}
@@ -94,9 +110,11 @@ export const CompareStatus = memo(function CompareStatus({
       </View>
       {/* On a line of its own. Beside the buttons it wraps differently on every move, and the videos resize with it. */}
       {mode === 'ghost' && cameraMoved(moves) ? (
-        <CompareText variant="footnote" color={storyColors.secondaryLabel} style={styles.camera}>
-          {t('lineUp.cameraMoved')}
-        </CompareText>
+        <View style={styles.camera}>
+          <CompareText variant="footnote" color={storyColors.secondaryLabel}>
+            {t('lineUp.cameraMoved')}
+          </CompareText>
+        </View>
       ) : null}
     </View>
   );
@@ -104,7 +122,6 @@ export const CompareStatus = memo(function CompareStatus({
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -112,8 +129,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
   },
   status: { flexShrink: 1 },
-  // Up into the room under the words above it.
-  camera: { marginTop: -spacing[2], paddingHorizontal: spacing[4] },
+  // Up into the room under the words above it, and over the buttons' lower edge, so touches go through.
+  camera: { marginTop: -spacing[2], paddingHorizontal: spacing[4], pointerEvents: 'none' },
   // One under the other at the largest text sizes.
   actions: { flexShrink: 0, maxWidth: '60%', flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[6] },
 });

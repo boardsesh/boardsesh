@@ -30,6 +30,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
   AccessibilityInfo: { announceForAccessibility: () => {} },
   BackHandler: { addEventListener: () => ({ remove: () => {} }) },
+  useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('react-native-reanimated', async () => (await import('./fake-reanimated')).reanimated);
 vi.mock('expo-video', async () => (await import('./fake-video')).expoVideo);

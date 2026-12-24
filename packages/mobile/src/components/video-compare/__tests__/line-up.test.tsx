@@ -12,7 +12,11 @@ import {
 } from '@boardsesh/video-compare';
 import type { SyncedPlayers } from '../use-synced-players';
 
-const { back, said } = vi.hoisted(() => ({ back: new Set<() => boolean>(), said: [] as string[] }));
+const { back, said, phone } = vi.hoisted(() => ({
+  back: new Set<() => boolean>(),
+  said: [] as string[],
+  phone: { fontScale: 1 },
+}));
 
 vi.mock('react-native', () => ({
   AccessibilityInfo: { announceForAccessibility: (words: string) => said.push(words) },
@@ -24,7 +28,10 @@ vi.mock('react-native', () => ({
   },
   Platform: { OS: 'android', select: (choices: { default?: unknown }) => choices.default },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  useWindowDimensions: () => ({ fontScale: phone.fontScale }),
+  View: ({ children, style }: { children?: ReactNode; style?: object | object[] }) => (
+    <div style={Object.assign({}, ...[style].flat())}>{children}</div>
+  ),
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
@@ -229,6 +236,34 @@ describe('CompareStatus', () => {
     fireEvent.click(screen.getByText('flip'));
     expect(screen.queryByText('lineUp.undo')).toBeNull();
     expect(screen.queryByText('lineUp.removed')).toBeNull();
+  });
+});
+
+describe('the room CompareStatus takes', () => {
+  const row = (dot: number | null, moves = MOVES) => (
+    <CompareStatus mode="ghost" moves={moves} mirrored={false} dot={dot} ready onLineUp={() => {}} onMoves={() => {}} />
+  );
+  const height = (words: string) => screen.getByText(words).parentElement?.parentElement?.style.minHeight;
+  afterEach(() => {
+    phone.fontScale = 1;
+  });
+
+  it('keeps two lines free at the larger text sizes, so the videos never change size with the words', () => {
+    render(row(null));
+    expect(height('lineUp.onMoves 2')).toBe('44px');
+    cleanup();
+    phone.fontScale = 3;
+    const { rerender } = render(row(null));
+    // Two lines of 20 at the most this screen's words grow to.
+    expect(height('lineUp.onMoves 2')).toBe('64px');
+    rerender(row(0));
+    expect(height('lineUp.onMove 1 2')).toBe('64px');
+  });
+
+  it('lets touches on the buttons through the note about the camera', () => {
+    const drifted = [MOVES[0], { ...MOVES[1], ghost: { ...GHOST_AT_REST, x: 0.3 } }];
+    render(row(null, drifted));
+    expect(screen.getByText('lineUp.cameraMoved').parentElement?.style.pointerEvents).toBe('none');
   });
 });
 
