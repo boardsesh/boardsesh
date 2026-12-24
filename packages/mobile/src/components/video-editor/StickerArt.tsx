@@ -14,6 +14,8 @@ import { useStickerNames } from './use-sticker-names';
 // also why it takes one type scale for both platforms, and not the theme's.
 
 const SCRIM = 'rgba(0, 0, 0, 0.6)';
+/** Darker, so the wall in the video doesn't show between the holds. */
+const BOARD_GROUND = 'rgba(0, 0, 0, 0.85)';
 /** Behind and on top of what the climber wrote. */
 export const TEXT_LOOK: Record<TextLook, { ground: string; ink: string }> = {
   white: { ground: SCRIM, ink: '#FFFFFF' },
@@ -133,7 +135,7 @@ const Result = ({ icon, words }: { icon?: ReactNode; words: string }) => (
 );
 
 const styles = StyleSheet.create({
-  board: { width: 168, alignItems: 'center', gap: 8, padding: 12, borderRadius: 20, backgroundColor: SCRIM },
+  board: { width: 168, alignItems: 'center', gap: 8, padding: 12, borderRadius: 20, backgroundColor: BOARD_GROUND },
   boardName: { ...textStyles.title3, width: '100%', textAlign: 'center' },
   boardLine: { ...textStyles.title2, width: '100%', textAlign: 'center' },
   nameGrade: {
