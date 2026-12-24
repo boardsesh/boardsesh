@@ -37,7 +37,14 @@ export const PostClimbVideoInputSchema = ClipSchema.extend({
     'The trim must end after it starts and keep at most 61 seconds',
   );
 
-export const ReportNoteSchema = z.string().nullish().transform(normalizeReportNote);
+/**
+ * Without NULs, which Postgres refuses. One in a note would lose the report, and the
+ * failed query goes to the error log with everything in it, also who reported whom.
+ */
+export const ReportNoteSchema = z
+  .string()
+  .nullish()
+  .transform((note) => normalizeReportNote(note?.replaceAll('\0', '')));
 export const ReportReasonSchema = z.enum(CLIMB_VIDEO_REPORT_REASONS);
 
 // The length of a note, and what "something else" needs, are the same as for the

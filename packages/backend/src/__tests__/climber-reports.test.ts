@@ -104,6 +104,17 @@ describe('reportClimber', () => {
     await expect(world.report(reporter, { reason: 'OTHER', note: 'Ten or more' })).resolves.toBe(true);
   });
 
+  it('keeps a note that has a NUL in it, which the database refuses', async () => {
+    await expect(world.report(reporter, { reason: 'OTHER', note: 'Sam \0wrote this' })).resolves.toBe(true);
+    const [{ id, note }] = await world.reports();
+    expect(note).toBe('Sam wrote this');
+    await world.resolve({ upTo: String(id), decision: 'DEALT_WITH', note: 'Wrote\0 to Sam' });
+    expect(await world.reports()).toMatchObject([{ adminNote: 'Wrote to Sam' }]);
+    // And it doesn't count as a letter.
+    const other = await world.addPerson();
+    await expect(world.report(other, { reason: 'OTHER', note: 'short' + '\0'.repeat(9) })).rejects.toThrow('Say what');
+  });
+
   it('has one that waits per pair, and takes a new one after an answer', async () => {
     await world.report(reporter);
     await expect(world.report(reporter, { reason: 'PRETENDING' })).resolves.toBe(true);
