@@ -43,6 +43,7 @@ a production rollout or a physical-device result.
 | [Offline reads: where a screen's data comes from](offline-reads.md) | `offline-reads.md` |
 | [Offline write delivery evidence](offline-write-delivery.md) | `offline-write-delivery.md` |
 | [Offline sync architecture](offline-sync.md) | `offline-sync.md` |
+| [Offline catalogue storage checks](offline-storage.md) | `offline-storage.md` |
 | [Playlist grade summaries](playlist-grade-summaries.md) | `playlist-grade-summaries.md` |
 | [Recommendation and generated-playlist research](recommendation-research-2026-12-11.md) | `recommendation-research-2026-12-11.md` |
 | [First-log discovery evaluation](recommendation-discovery-followup-2026-12-12.md) | `recommendation-discovery-followup-2026-12-12.md` |
