@@ -66,13 +66,6 @@ export const DIRECTORY_SETUP_SUGGESTIONS_FLAG = 'directory-setup-suggestions';
 /** The fixed id PostHog evaluates `directory-setup-suggestions` for, on the backend and here. Not a person. */
 export const DIRECTORY_SETUP_SUGGESTIONS_FLAG_DISTINCT_ID = 'system:directory-setup-suggestions';
 
-// The full-viewport gym map on `/gyms` and its three facet routes (epic #8961,
-// slice 6). Read per visitor with `allowAnonymous: true`, so a QA rollout targets
-// testers by `distinct_id` and signed-out visitors share one answer. Fails closed:
-// off, unresolved or PostHog down, the directory renders today's list page. See
-// `resolveGymFinderV2Web`.
-export const GYM_FINDER_V2_WEB_FLAG = 'gym-finder-v2-web';
-
 // Keys resolved server-side by `getServerFeatureFlag`, which gate whether a
 // route renders at all — a different gate from the client keys above (see
 // docs/operations/feature-flags.md). Deliberately kept out of FEATURE_FLAG_KEYS: the
@@ -82,6 +75,5 @@ export const SERVER_FEATURE_FLAG_KEYS = [
   CNC_PACKS_FLAG,
   DIRECTORY_REPORTS_FLAG,
   DIRECTORY_SETUP_SUGGESTIONS_FLAG,
-  GYM_FINDER_V2_WEB_FLAG,
   ...getBoardLaunchFlags(),
 ] as const;

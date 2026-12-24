@@ -40,8 +40,7 @@ test.describe('Create a gym from the directory', () => {
     });
 
     await loginAs(page, '/gyms');
-    await page.getByTestId('gym-directory-map').getByRole('button', { name: 'Zoom in', exact: true }).click();
-    await page.getByRole('link', { name: 'Create gym', exact: true }).first().click();
+    await page.getByRole('link', { name: 'Not listed? Add your gym', exact: true }).click();
     await expect(page.getByRole('heading', { name: 'Add your gym' })).toBeVisible();
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', /noindex/);
     await page.getByLabel('Gym Name').fill(gymName);

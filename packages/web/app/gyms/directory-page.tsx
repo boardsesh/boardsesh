@@ -47,7 +47,6 @@ import GymDirectoryNearMe from './gym-directory-near-me';
 import GymDirectoryPagination from './gym-directory-pagination';
 import GymDirectorySearchTracker from './gym-directory-search-tracker';
 import { toMapPins } from './near-me-model';
-import { resolveGymFinderV2Web } from './finder/finder-flag';
 import { renderGymFinderPage } from './finder/finder-page';
 
 export type DirectoryRouteProps = {
@@ -89,6 +88,11 @@ export async function generateGymDirectoryMetadata(
 /**
  * The one renderer behind `/gyms`, `/gyms/kilter`, `/gyms/moonboard` and
  * `/gyms/tension`. Each route file is a four-line delegate to this.
+ *
+ * The page is the full-viewport gym map (`finder/finder-page.tsx`), except in
+ * claim mode (`?claim=1`), which keeps the list: its search card, the claim
+ * button on each unclaimed result and the `claim=1` its links and forms carry
+ * are the whole claim flow, and the map has none of them.
  */
 export async function renderGymDirectory(facet: DirectoryFacet, props: DirectoryRouteProps) {
   const searchParams = await props.searchParams;
@@ -103,13 +107,12 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
   const edgeFill = Object.keys(searchParams).length === 0 && isMarketingDirectoryCandidate();
   const viewerPromise = getPosthogDistinctId();
   const visibilityPromise = viewerPromise.then(getBoardDirectoryVisibility);
-  const finderPromise = viewerPromise.then(resolveGymFinderV2Web);
   const requestedTypes = Array.isArray(searchParams.boardType) ? searchParams.boardType : [searchParams.boardType];
   const hasGatedFilter = requestedTypes.some(
     (boardType) => boardType !== undefined && !isBoardTypeVisible(boardType.trim().toLowerCase()),
   );
   // Ordinary directory queries do not depend on the rollout. Start them alongside
-  // the session/flag read; only a requested gated type needs that decision first.
+  // the session read; only a requested gated type needs that decision first.
   const [
     { t, locale },
     distinctId,
@@ -117,7 +120,6 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     storeButtonLabels,
     facetCountsResult,
     ordinaryPage,
-    finder,
   ] = await Promise.all([
     getServerTranslation('gyms'),
     viewerPromise,
@@ -125,12 +127,9 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     getStoreButtonLabels(),
     fetchFacetCounts(edgeFill),
     hasGatedFilter ? Promise.resolve(null) : fetchDirectoryPage(queryWithoutRollout, { fresh: edgeFill }),
-    finderPromise,
   ]);
   const query = parseDirectoryQuery(facet, searchParams, visibilityFlags);
   const pageResult = ordinaryPage ?? (await fetchDirectoryPage(query));
-  // Claim mode focuses the search and puts a claim button on unclaimed gyms.
-  const claimMode = query.claimMode === true;
   const claimSearchHref = `${buildDirectoryHref(facet, { ...query, claimMode: true }, 1)}#gym-directory-search`;
 
   // Either fetch failing means we cannot state the counts the body copy is
@@ -187,9 +186,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
     notFound();
   }
 
-  // A flag answer PostHog did not give (an outage) must not become the shared page;
-  // a missing flag is PostHog's answer and renders today's page, so it may.
-  if (edgeFill && distinctId === null && shareable && finder.shareable) {
+  if (edgeFill && distinctId === null && shareable) {
     approveMarketingDirectory(FACET_BASE_PATHS[facet]);
   }
   const numberFormat = new Intl.NumberFormat(locale);
@@ -209,10 +206,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
   // `getPosthogDistinctId` is the session read: it returns `users.id` or null,
   // which is both "is anyone signed in" and the person the funnel events land on.
   const viewerState: GymClaimViewerState = distinctId !== null ? 'signed-in' : 'signed-out';
-  // Claim mode stays on today's directory, flag or not: its search card, the
-  // claim button on each unclaimed result and the `claim=1` its links and
-  // forms carry are the whole claim flow, and the finder has none of them.
-  if (finder.enabled && !claimMode) {
+  if (query.claimMode !== true) {
     return renderGymFinderPage({
       facet,
       query,
@@ -266,7 +260,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
           searchForm={{
             facet,
             query,
-            focusSearch: claimMode,
+            focusSearch: true,
             children: (
               <GymDirectoryFilters
                 facet={facet}
@@ -285,7 +279,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
           searchQuery={query.query}
           locale={locale}
           browsePins={toMapPins(visibleGyms)}
-          claim={claimMode ? { viewerState } : undefined}
+          claim={{ viewerState }}
         >
           <Typography
             variant="subtitle1"
@@ -297,11 +291,9 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
               formattedCount: formatNumber(pageResult.totalCount),
             })}
           </Typography>
-          {claimMode && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: -1, mb: 1.5 }}>
-              {t('claim.modeHint')}
-            </Typography>
-          )}
+          <Typography variant="body2" color="text.secondary" sx={{ mt: -1, mb: 1.5 }}>
+            {t('claim.modeHint')}
+          </Typography>
 
           {visibleGyms.length === 0 ? (
             /* A legitimate 200 on page one, so it gets a designed answer rather
@@ -344,13 +336,7 @@ export async function renderGymDirectory(facet: DirectoryFacet, props: Directory
               }}
             >
               {visibleGyms.map((gym) => (
-                <GymDirectoryCard
-                  key={gym.uuid}
-                  gym={gym}
-                  origin={origin}
-                  locale={locale}
-                  claim={claimMode ? { viewerState } : undefined}
-                />
+                <GymDirectoryCard key={gym.uuid} gym={gym} origin={origin} locale={locale} claim={{ viewerState }} />
               ))}
             </Box>
           )}

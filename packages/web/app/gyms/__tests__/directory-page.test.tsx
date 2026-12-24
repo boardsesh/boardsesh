@@ -33,9 +33,6 @@ vi.mock('@/app/lib/gym-funnel-analytics', () => ({
   viewerStateFrom: (isAuthenticated: boolean) => (isAuthenticated ? 'signed-in' : 'signed-out'),
 }));
 
-const resolveGymFinderV2Web = vi.hoisted(() => vi.fn());
-vi.mock('../finder/finder-flag', () => ({ resolveGymFinderV2Web }));
-
 const { renderGymDirectory } = await import('../directory-page');
 
 const props = { searchParams: Promise.resolve({}) };
@@ -46,7 +43,6 @@ beforeEach(() => {
   isMarketingDirectoryCandidate.mockReturnValue(true);
   getBoardDirectoryVisibility.mockResolvedValue({ flags: {}, shareable: true });
   getPosthogDistinctId.mockReset().mockResolvedValue('user-uuid-1');
-  resolveGymFinderV2Web.mockReset().mockResolvedValue({ enabled: false, shareable: true });
   fetchDirectoryPage.mockReset().mockResolvedValue({ ok: true, gyms: [], totalCount: 0 });
   fetchFacetCounts
     .mockReset()
@@ -138,10 +134,18 @@ describe('claim search entry', () => {
 });
 
 describe('reachability', () => {
-  it('offers gym creation in every directory header and empty state', async () => {
+  it('offers gym creation on every map page', async () => {
     for (const facet of ['all', 'kilter', 'moonboard', 'tension'] as const) {
       const markup = JSON.stringify(await renderGymDirectory(facet, props));
-      expect(markup.match(/"href":"\/gyms\/new"/g)?.length).toBe(2);
+      expect(markup.match(/"href":"\/gyms\/new"/g)?.length, facet).toBe(1);
+    }
+  });
+
+  it("offers gym creation in claim mode's empty state too", async () => {
+    for (const facet of ['all', 'kilter', 'moonboard', 'tension'] as const) {
+      const claim = { searchParams: Promise.resolve({ claim: '1' }) };
+      const markup = JSON.stringify(await renderGymDirectory(facet, claim));
+      expect(markup.match(/"href":"\/gyms\/new"/g)?.length, facet).toBe(2);
       expect(markup).toContain('Create gym');
     }
   });
@@ -265,9 +269,9 @@ describe('the closing claim prompt', () => {
     boardSummaries: [],
   };
 
-  // `viewerState` is the claim prompt's only prop, and nothing else on the page
-  // carries one any more — so counting it counts the prompt.
-  const claimPrompts = (markup: string) => (markup.match(/"viewerState"/g) ?? []).length;
+  // The map page's rows link to gym pages; only the claim prompt links into
+  // claim mode, so counting that link counts the prompt.
+  const claimPrompts = (markup: string) => (markup.match(/claim=1#gym-directory-search/g) ?? []).length;
 
   it('renders once for the page, not once per unclaimed row', async () => {
     fetchDirectoryPage.mockResolvedValue({
@@ -286,37 +290,26 @@ describe('the closing claim prompt', () => {
   });
 });
 
-describe('gym-finder-v2-web', () => {
+describe('the map page', () => {
   const newlyListed = (markup: string) => markup.includes('Newly listed gyms');
 
-  it("keeps today's directory while the flag is off", async () => {
-    const markup = JSON.stringify(await renderGymDirectory('all', props));
-
-    expect(newlyListed(markup)).toBe(false);
-    expect(markup).toContain('Create gym');
-  });
-
-  it('renders the map page for every facet when the flag is on', async () => {
-    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+  it('renders the map page for every facet', async () => {
     for (const facet of ['all', 'kilter', 'moonboard', 'tension'] as const) {
       const markup = JSON.stringify(await renderGymDirectory(facet, props));
       expect(newlyListed(markup), facet).toBe(true);
     }
-    // Same h1 as the list page, so search snippets and the crawl contract do not move.
+    // Same h1 as the list page had, so search snippets and the crawl contract do not move.
     expect(JSON.stringify(await renderGymDirectory('kilter', props))).toContain('Gyms with a Kilter board');
   });
 
-  it('keeps claim mode on the directory, whose search card the claim link lands on', async () => {
-    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
-
+  it('keeps claim mode on the list, whose search card the claim link lands on', async () => {
     const markup = JSON.stringify(await renderGymDirectory('all', { searchParams: Promise.resolve({ claim: '1' }) }));
 
     expect(newlyListed(markup)).toBe(false);
     expect(markup).toContain('"claimMode":true');
   });
 
-  it('points the finder page’s claim prompt at claim mode', async () => {
-    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+  it('points the claim prompt at claim mode', async () => {
     fetchDirectoryPage.mockResolvedValue({
       ok: true,
       gyms: [
@@ -331,32 +324,15 @@ describe('gym-finder-v2-web', () => {
     expect(markup).toContain('"href":"/gyms?claim=1#gym-directory-search"');
   });
 
-  it('asks the flag for the person the session names', async () => {
-    await renderGymDirectory('all', props);
-
-    expect(resolveGymFinderV2Web).toHaveBeenCalledWith('user-uuid-1');
-  });
-
-  it('never shares a page whose flag answer PostHog did not give', async () => {
-    getPosthogDistinctId.mockResolvedValue(null);
-    resolveGymFinderV2Web.mockResolvedValue({ enabled: false, shareable: false });
-
-    await renderGymDirectory('all', props);
-
-    expect(approveMarketingDirectory).not.toHaveBeenCalled();
-  });
-
   it('shares the map page at the edge for an anonymous base path', async () => {
     getPosthogDistinctId.mockResolvedValue(null);
-    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
 
     await renderGymDirectory('tension', props);
 
     expect(approveMarketingDirectory).toHaveBeenLastCalledWith('/gyms/tension');
   });
 
-  it('keeps the outage page when the list fails, flag or not', async () => {
-    resolveGymFinderV2Web.mockResolvedValue({ enabled: true, shareable: true });
+  it('keeps the outage page when the list fails', async () => {
     fetchDirectoryPage.mockResolvedValue({ ok: false });
 
     const markup = JSON.stringify(await renderGymDirectory('all', props));
