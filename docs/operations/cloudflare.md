@@ -14,6 +14,8 @@ the `boardsesh-docs` Pages project before applying that DNS entry.
 
 - `boardsesh-user-media` serves public user media at `media.boardsesh.com`.
 - `boardsesh-user-private` holds exports and OCR submissions without a domain.
+- [Private climbing videos](hosted-beta.md) use `boardsesh-beta-sources` and `boardsesh-beta-playback`.
+  Both buckets stay private. Wrangler manages the Worker domain, Queues bindings, Durable Object and encoder separately.
 - [Marketing videos](../marketing/video-workflow.md) keep sources and review records private in
   `boardsesh-video-assets` and `boardsesh-video-state`. Public cuts use `boardsesh-video-previews`
   at `video-previews.boardsesh.com` for 30 days and `boardsesh-videos` at `videos.boardsesh.com` permanently.

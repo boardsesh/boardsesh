@@ -9,6 +9,7 @@ import { userMutations } from '../graphql/resolvers/users/mutations';
 import { retryAccountDeletion, withdrawDeletedAccountContent } from '../graphql/resolvers/users/delete-account-privacy';
 import { betaPrivacyCondition } from '../graphql/resolvers/shared/activity-privacy';
 import { canAccessResource, canViewContent, setContentPrivacy } from '../services/privacy';
+import { getPostgresErrorCode } from '../utils/postgres-errors';
 
 const context = (userId: string) => ({ isAuthenticated: true, userId, connectionId: userId }) as ConnectionContext;
 
@@ -233,6 +234,28 @@ describe('account deletion preserves privacy', () => {
       .from(schema.resourcePrivacy)
       .where(eq(schema.resourcePrivacy.resourceId, sessionId));
     expect(policy).toMatchObject({ ownerId: null, audience: 'only_me' });
+  });
+
+  it('blocks new upload reservations on drafts before cleaning up their dependent rows', async () => {
+    const { userId, climbUuid } = await seedAccount(false);
+    const draft = randomUUID();
+    await db.insert(schema.boardClimbs).values({ uuid: draft, userId, boardType: 'spray', layoutId: 1, isDraft: true });
+    // A second connection asks for the same lock as hosted video admission.
+    const reserve = (uuid: string) =>
+      db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL lock_timeout = '150ms'`);
+        return tx
+          .select({ uuid: schema.boardClimbs.uuid })
+          .from(schema.boardClimbs)
+          .where(eq(schema.boardClimbs.uuid, uuid))
+          .for('key share');
+      });
+    await db.transaction(async (transaction) => {
+      await withdrawDeletedAccountContent(transaction, userId);
+      expect(await reserve(climbUuid)).toEqual([{ uuid: climbUuid }]);
+      expect(await reserve(draft).catch(getPostgresErrorCode)).toBe('55P03');
+    });
+    expect(await reserve(draft)).toEqual([{ uuid: draft }]);
   });
 
   it('rolls withdrawal back if the enclosing account deletion fails', async () => {

@@ -1,0 +1,36 @@
+{
+  "name": "boardsesh-hosted-beta",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "video.boardsesh.com", "custom_domain": true }],
+  "vars": { "WORKER_ORIGIN": "https://video.boardsesh.com" },
+  "observability": { "enabled": false },
+  "r2_buckets": [
+    { "binding": "SOURCES", "bucket_name": "boardsesh-beta-sources" },
+    { "binding": "PLAYBACK", "bucket_name": "boardsesh-beta-playback" }
+  ],
+  "queues": {
+    "producers": [{ "binding": "ENCODE", "queue": "boardsesh-beta-encode" }],
+    "consumers": [
+      {
+        "queue": "boardsesh-beta-encode",
+        "max_batch_size": 1,
+        "max_concurrency": 2,
+        "max_retries": 3,
+        "retry_delay": 15,
+        "dead_letter_queue": "boardsesh-beta-failures"
+      }
+    ]
+  },
+  "durable_objects": { "bindings": [{ "name": "VIDEOS", "class_name": "VideoJob" }] },
+  "exports": { "VideoJob": { "type": "durable-object", "storage": "sqlite" } },
+  "containers": [
+    {
+      "class_name": "VideoJob",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./encoder/Dockerfile" } }
+    }
+  ]
+}

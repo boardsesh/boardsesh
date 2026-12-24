@@ -26,6 +26,7 @@ import { startMoonBoardOpinionRepair } from './services/moonboard-opinion-repair
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
 import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
+import { startHostedBetaCleanup } from './services/hosted-beta/lifecycle';
 import { startCompStaleSweep } from './services/comp-stale-sweep';
 import { startCompLogbookWorker } from './services/comp-logbook/worker';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
@@ -123,6 +124,9 @@ async function main() {
   // Not fatal: without it no year recap push goes out until a replica registers it.
   await startYearRecapPushSweep(jobQueue).catch((error: unknown) => {
     logger.error('[YearRecapPush] Could not register the sweep job', { error });
+  });
+  await startHostedBetaCleanup(jobQueue).catch((error: unknown) => {
+    logger.error('[HostedBeta] Could not register cleanup', { error });
   });
   // Not fatal: without it a comp category nobody ended stays live until a host ends it.
   await startCompStaleSweep(jobQueue).catch((error: unknown) => {
