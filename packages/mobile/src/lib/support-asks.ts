@@ -26,9 +26,9 @@
  *   where a climber lands between climbs, and the card must not sit between
  *   them and the wall).
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { getSetting, setSetting, useSetting } from '../settings/hooks';
-import { useDonationLinksAllowed } from './donation-links';
+import { useDonationLinksAccess, useDonationLinksAllowed, type DonationLinksAccess } from './donation-links';
 
 /** Both gates the Account row and the Home card share. */
 export function useSupportAsksAllowed(): boolean {
@@ -38,18 +38,46 @@ export function useSupportAsksAllowed(): boolean {
 }
 
 /**
- * Whether Account draws its Support Boardsesh row. The row sits at the top, so
- * one that arrives late pushes the whole menu down. The store answer is taken
- * when Account opens: a "yes" that lands later waits for the next open, a "no"
- * still removes the row at once. The climber's own switch stays live, because
- * Settings opens inside Account on iOS. `SupportAsksWarmup` asks ahead of time
- * so the answer is normally there on the first open.
+ * The store answer, remembered on the phone (`supportRowExpected`) each time it
+ * is a definite yes or no, so the next launch can hold the row's place while it
+ * asks again.
  */
-export function useAccountSupportRowShown(): boolean {
-  const linksAllowed = useDonationLinksAllowed();
-  const [linksAllowedAtOpen] = useState(linksAllowed);
+export function useRememberedDonationLinksAccess(): DonationLinksAccess {
+  const access = useDonationLinksAccess();
+  useEffect(() => {
+    if (access === 'checking') {
+      return;
+    }
+    const expected = access === 'allowed';
+    if (getSetting('supportRowExpected') !== expected) {
+      setSetting('supportRowExpected', expected);
+    }
+  }, [access]);
+  return access;
+}
+
+/** `checking` draws the row dimmed and inert, holding its place. */
+export type AccountSupportRow = 'hidden' | 'checking' | 'ready';
+
+/**
+ * How Account draws its Support Boardsesh row. The row sits at the top, so one
+ * that arrives late pushes the whole menu down. While the store answer is still
+ * out, a phone that last got a yes shows the row dimmed and it turns on in
+ * place; the memory never makes it tappable. A phone with no yes on record
+ * leaves it out, and a yes that lands later waits for the next open. A "no"
+ * removes the row at once. The climber's own switch stays live, because Settings
+ * opens inside Account on iOS.
+ */
+export function useAccountSupportRow(): AccountSupportRow {
+  const access = useRememberedDonationLinksAccess();
+  const [hasPlace] = useState(
+    () => access === 'allowed' || (access === 'checking' && getSetting('supportRowExpected')),
+  );
   const [shown] = useSetting('supportAsksShown');
-  return linksAllowedAtOpen && linksAllowed && shown;
+  if (!hasPlace || !shown || access === 'denied') {
+    return 'hidden';
+  }
+  return access === 'allowed' ? 'ready' : 'checking';
 }
 
 /** The last day of each month the card may show on. */

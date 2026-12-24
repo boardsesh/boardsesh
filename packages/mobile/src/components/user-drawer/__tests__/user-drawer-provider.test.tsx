@@ -88,7 +88,7 @@ const profileState = vi.hoisted(() => ({ isTester: false, loaded: true }));
 const drawerState = vi.hoisted(() => ({ climbModerationEnabled: true, isAuthenticated: true }));
 const signOutFailureAlertMock = vi.hoisted(() => vi.fn());
 // The Account support row: one answer from lib/support-asks.ts, covered by its own suite.
-const supportState = vi.hoisted(() => ({ allowed: false }));
+const supportState = vi.hoisted(() => ({ row: 'hidden' as 'hidden' | 'checking' | 'ready' }));
 const localeState = vi.hoisted(() => ({ language: 'en-US' }));
 const supportAnalytics = vi.hoisted(() => ({ trackSupportLinkTapped: vi.fn() }));
 
@@ -255,7 +255,7 @@ vi.mock('../../../settings', () => ({
 vi.mock('../../../settings/hooks', () => ({
   useSetting: (key: string) => [key === 'qaVerdictSubmittedKey' ? qaState.verdictSubmittedKey : null, vi.fn()],
 }));
-vi.mock('../../../lib/support-asks', () => ({ useAccountSupportRowShown: () => supportState.allowed }));
+vi.mock('../../../lib/support-asks', () => ({ useAccountSupportRow: () => supportState.row }));
 vi.mock('../SupportAsksWarmup', () => ({ SupportAsksWarmup: () => createElement('i', { 'data-warmup': '' }) }));
 // donation-links probes the Storefront native module at import; only its URL builder runs here.
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
@@ -302,11 +302,13 @@ vi.mock('../../Icon', () => ({
 }));
 vi.mock('../../ListRow', () => ({
   ListRow: ({
+    disabled,
     leading,
     onPress,
     title,
     trailing,
   }: {
+    disabled?: boolean;
     leading?: ReactNode;
     onPress?: () => void;
     title: string;
@@ -317,7 +319,7 @@ vi.mock('../../ListRow', () => ({
     }
     return createElement(
       'button',
-      { 'data-row-title': title, onClick: onPress, type: 'button' },
+      { 'data-row-title': title, disabled, onClick: onPress, type: 'button' },
       leading,
       title,
       trailing,
@@ -405,7 +407,7 @@ beforeEach(() => {
   profileState.loaded = true;
   drawerState.climbModerationEnabled = true;
   drawerState.isAuthenticated = true;
-  supportState.allowed = false;
+  supportState.row = 'hidden';
   localeState.language = 'en-US';
   vi.stubEnv('EXPO_PUBLIC_CHINESE_TERMINOLOGY_FORM_URL', undefined);
   supportAnalytics.trackSupportLinkTapped.mockClear();
@@ -858,13 +860,11 @@ describe('browser sign-out discoverability', () => {
   it.each([true, false])('places Sign out before every menu row with profile loaded: %s', (loaded) => {
     platform.OS = 'web';
     profileState.loaded = loaded;
-    supportState.allowed = true;
+    supportState.row = 'ready';
     const { container } = render(<Harness showScreen />);
 
-    const rowTitles = Array.from(container.querySelectorAll('[data-row-title]')).map((row) =>
-      row.getAttribute('data-row-title'),
-    );
-    expect(rowTitles[0]).toBe('Sign out');
+    const titles = rowTitles(container);
+    expect(titles[0]).toBe('Sign out');
     expect(screen.getAllByText('Sign out')).toHaveLength(1);
     expect(screen.queryByText('Log out')).toBeNull();
     if (loaded) {
@@ -887,10 +887,8 @@ describe('browser sign-out discoverability', () => {
     platform.OS = platformName;
     const { container } = render(<Harness showScreen />);
 
-    const rowTitles = Array.from(container.querySelectorAll('[data-row-title]')).map((row) =>
-      row.getAttribute('data-row-title'),
-    );
-    expect(rowTitles.at(-1)).toBe('Log out');
+    const titles = rowTitles(container);
+    expect(titles.at(-1)).toBe('Log out');
     expect(screen.queryByText('Sign out')).toBeNull();
   });
 });
@@ -899,13 +897,11 @@ describe('user-drawer route Discord CTA', () => {
   it('renders Join Discord directly below Report a bug and opens the invite after the route unmounts', () => {
     const { container, rerender } = render(<Harness showScreen />);
 
-    const rowTitles = Array.from(container.querySelectorAll('[data-row-title]')).map((row) =>
-      row.getAttribute('data-row-title'),
-    );
-    const reportBugIndex = rowTitles.indexOf('Report a bug');
+    const titles = rowTitles(container);
+    const reportBugIndex = titles.indexOf('Report a bug');
 
     expect(reportBugIndex).toBeGreaterThan(-1);
-    expect(rowTitles[reportBugIndex + 1]).toBe('Join Discord');
+    expect(titles[reportBugIndex + 1]).toBe('Join Discord');
 
     fireEvent.click(screen.getByText('Join Discord'));
 
@@ -1075,11 +1071,11 @@ describe('user-drawer route defers each action until the route unmounts', () => 
 });
 
 // My gyms and Moderation moved here from Settings, which is now settings only.
-describe('user-drawer library rows', () => {
-  function rowTitles(container: HTMLElement): (string | null)[] {
-    return Array.from(container.querySelectorAll('[data-row-title]')).map((row) => row.getAttribute('data-row-title'));
-  }
+function rowTitles(container: HTMLElement): (string | null)[] {
+  return Array.from(container.querySelectorAll('[data-row-title]')).map((row) => row.getAttribute('data-row-title'));
+}
 
+describe('user-drawer library rows', () => {
   it('lists My gyms and Moderation directly under My playlists', () => {
     const { container } = render(<Harness showScreen />);
     const titles = rowTitles(container);
@@ -1114,10 +1110,6 @@ describe('user-drawer library rows', () => {
 describe('user-drawer Chinese translation row', () => {
   const formUrl = 'https://docs.google.com/forms/d/e/1FAIpQLSewiiQkpQG5bT2UVYEdqDRmeSSs26h50xJLrR-rYORuZIj17g/viewform';
 
-  function rowTitles(container: HTMLElement): (string | null)[] {
-    return Array.from(container.querySelectorAll('[data-row-title]')).map((row) => row.getAttribute('data-row-title'));
-  }
-
   it('shows translation help first for Chinese while donations are unavailable', () => {
     localeState.language = 'zh-CN';
     const { container } = render(<Harness showScreen />);
@@ -1134,7 +1126,7 @@ describe('user-drawer Chinese translation row', () => {
 
   it('keeps donation and translation rows together above Change board', () => {
     localeState.language = 'zh-CN';
-    supportState.allowed = true;
+    supportState.row = 'ready';
     const { container } = render(<Harness showScreen />);
     expect(rowTitles(container).slice(0, 3)).toEqual(['Support Boardsesh', 'Help translate', 'Change board']);
   });
@@ -1152,7 +1144,7 @@ describe('user-drawer Chinese translation row', () => {
 
   it('honors an explicitly disabled form without hiding permitted donations', () => {
     localeState.language = 'zh-CN';
-    supportState.allowed = true;
+    supportState.row = 'ready';
     vi.stubEnv('EXPO_PUBLIC_CHINESE_TERMINOLOGY_FORM_URL', '');
     render(<Harness showScreen />);
     expect(screen.queryByText('Help translate')).toBeNull();
@@ -1178,7 +1170,7 @@ describe('user-drawer Chinese translation row', () => {
   it('shares the native browser in-flight guard across translation and donation rows', async () => {
     localeState.language = 'zh-CN';
     platform.OS = 'ios';
-    supportState.allowed = true;
+    supportState.row = 'ready';
     let finishBrowser = () => {};
     browser.openBrowserAsync.mockImplementationOnce(
       () =>
@@ -1259,10 +1251,6 @@ describe('user-drawer Chinese translation row', () => {
 });
 
 describe('user-drawer Support Boardsesh row', () => {
-  function rowTitles(container: HTMLElement): (string | null)[] {
-    return Array.from(container.querySelectorAll('[data-row-title]')).map((row) => row.getAttribute('data-row-title'));
-  }
-
   it('is absent wherever support asks are not allowed (Android, non-US iPhones, the switch off)', () => {
     const { container } = render(<Harness showScreen />);
     expect(rowTitles(container)).not.toContain('Support Boardsesh');
@@ -1270,14 +1258,21 @@ describe('user-drawer Support Boardsesh row', () => {
   });
 
   it('is the first row, above Change board, where support asks are allowed', () => {
-    supportState.allowed = true;
+    supportState.row = 'ready';
     const { container } = render(<Harness showScreen />);
     expect(rowTitles(container).slice(0, 2)).toEqual(['Support Boardsesh', 'Change board']);
   });
 
+  it('holds its place, inert, while the store answer is still out', () => {
+    supportState.row = 'checking';
+    const { container } = render(<Harness showScreen />);
+    expect(rowTitles(container).slice(0, 2)).toEqual(['Support Boardsesh', 'Change board']);
+    expect(screen.getByText('Support Boardsesh').hasAttribute('disabled')).toBe(true);
+  });
+
   it.each(['ios', 'android', 'web'])('opens support after the %s drawer unmounts', (platformName) => {
     platform.OS = platformName;
-    supportState.allowed = true;
+    supportState.row = 'ready';
     const { rerender } = render(<Harness showScreen />);
 
     fireEvent.click(screen.getByText('Support Boardsesh'));
@@ -1291,7 +1286,7 @@ describe('user-drawer Support Boardsesh row', () => {
 
   it('opens support above iOS Account without dismissing its native sheet', () => {
     platform.OS = 'ios';
-    supportState.allowed = true;
+    supportState.row = 'ready';
     render(
       <UserDrawerProvider>
         <AccountMenu presentation="account" />
@@ -1311,7 +1306,7 @@ describe('user-drawer Support Boardsesh row', () => {
 
   it.each(['closed', 'failed'])('allows support retry after the iOS browser is %s', async (outcome) => {
     platform.OS = 'ios';
-    supportState.allowed = true;
+    supportState.row = 'ready';
     let finishBrowser = () => {};
     browser.openBrowserAsync.mockImplementationOnce(
       () =>
@@ -1340,7 +1335,7 @@ describe('user-drawer Support Boardsesh row', () => {
 
   it.each(['unmounted', 'closing', 'unfocused'])('ignores support presses from %s iOS Account', (boundary) => {
     platform.OS = 'ios';
-    supportState.allowed = true;
+    supportState.row = 'ready';
     const { unmount } = render(
       <UserDrawerProvider>
         <AccountMenu presentation="account" />
@@ -1372,10 +1367,6 @@ describe('user-drawer Support Boardsesh row', () => {
 // user on a binary that can actually load a PR preview — the tester role gates
 // the cold-start prompt, not the menu entry.
 describe('user-drawer crowdsourced-QA rows', () => {
-  function rowTitles(container: HTMLElement): (string | null)[] {
-    return Array.from(container.querySelectorAll('[data-row-title]')).map((row) => row.getAttribute('data-row-title'));
-  }
-
   it('shows nothing for a tester on a build that cannot surf', () => {
     // The one reason left to hide the row: the app physically cannot load a
     // preview here, so offering it would be a lie.

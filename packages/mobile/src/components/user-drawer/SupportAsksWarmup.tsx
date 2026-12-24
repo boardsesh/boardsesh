@@ -1,8 +1,8 @@
-import { useSupportAsksAllowed } from '../../lib/support-asks';
+import { useRememberedDonationLinksAccess } from '../../lib/support-asks';
 import { useAuth } from '../../providers/auth-provider';
 
 /**
- * Draws nothing. Asks whether support asks are allowed (App Store storefront
+ * Draws nothing. Asks whether donation links are allowed (App Store storefront
  * and admin lookup) before Account opens, so its Support Boardsesh row is there
  * from the first frame. Its own component so an answer never re-renders the
  * provider. Signed in only: the admin lookup needs an account, and asking
@@ -14,6 +14,6 @@ export function SupportAsksWarmup() {
 }
 
 function SupportAsksRead() {
-  useSupportAsksAllowed();
+  useRememberedDonationLinksAccess();
   return null;
 }

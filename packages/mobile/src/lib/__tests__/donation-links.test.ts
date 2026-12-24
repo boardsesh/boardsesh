@@ -18,9 +18,9 @@ vi.mock('react-native', () => ({ Platform: platformMock }));
 vi.mock('../../providers/feature-flags-provider', () => ({
   useFeatureFlag: (key: string) => flagsMock[key],
 }));
-const adminMock = { isAdmin: false };
+const adminMock = { isAdmin: false, isAnswered: true };
 vi.mock('../graphql/hooks/use-is-admin', () => ({
-  useIsAdmin: () => ({ isAdmin: adminMock.isAdmin, isLoading: false }),
+  useIsAdmin: () => ({ ...adminMock, isLoading: false }),
 }));
 
 async function loadDonationLinks() {
@@ -46,6 +46,7 @@ beforeEach(() => {
     delete flagsMock[key];
   }
   adminMock.isAdmin = false;
+  adminMock.isAnswered = true;
 });
 
 describe('useDonationLinksAllowed for an admin (QA)', () => {
@@ -88,6 +89,40 @@ describe('useDonationLinksAllowed for an admin (QA)', () => {
     storefrontMock = { getCountryCode: vi.fn().mockResolvedValue('AUS') };
 
     expect(await renderAllowed()).toBe(false);
+  });
+});
+
+describe('useDonationLinksAccess', () => {
+  async function renderAccess() {
+    const { useDonationLinksAccess } = await loadDonationLinks();
+    return renderHook(() => useDonationLinksAccess()).result;
+  }
+
+  it('is checking until the flag has an answer, and denied once it is off', async () => {
+    expect((await renderAccess()).current).toBe('checking');
+    flagsMock['donation-links-v2'] = false;
+    expect((await renderAccess()).current).toBe('denied');
+  });
+
+  it('is checking until the storefront read lands', async () => {
+    flagsMock['donation-links-v2'] = true;
+    storefrontMock = { getCountryCode: vi.fn().mockResolvedValue('AUS') };
+    const result = await renderAccess();
+    expect(result.current).toBe('checking');
+    await waitFor(() => expect(result.current).toBe('denied'));
+  });
+
+  it('settles on denied when the storefront module is missing', async () => {
+    flagsMock['donation-links-v2'] = true;
+    const result = await renderAccess();
+    await waitFor(() => expect(result.current).toBe('denied'));
+  });
+
+  it('stays checking while the admin lookup has no answer (loading, offline or failed)', async () => {
+    platformMock.OS = 'android';
+    flagsMock['donation-links-v2'] = true;
+    adminMock.isAnswered = false;
+    expect((await renderAccess()).current).toBe('checking');
   });
 });
 

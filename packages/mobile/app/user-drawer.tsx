@@ -1,5 +1,5 @@
 import { PressableSurface } from '../src/components/PressableSurface';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Stack, router, useNavigation, type NativeStackNavigationProp } from 'expo-router';
@@ -12,11 +12,10 @@ import { useProfile } from '../src/lib/graphql/hooks';
 import { useAuth } from '../src/providers/auth-provider';
 import { useTheme } from '../src/providers/theme-provider';
 import { spacing, borderRadius, shadows, overlays } from '../src/theme/tokens';
-import type { IconName } from '../src/components/icon-map';
 import { Avatar } from '../src/components/Avatar';
 import { Text } from '../src/components/Text';
 import { Icon } from '../src/components/Icon';
-import { ListRow } from '../src/components/ListRow';
+import { DrawerRow } from '../src/components/user-drawer/DrawerRow';
 import { useUserDrawer } from '../src/components/user-drawer/UserDrawerProvider';
 import { latestEntryDate } from '../src/lib/changelog';
 import { getLastSeenChangelogDate, hasUnseenChangelog } from '../src/lib/changelog-seen';
@@ -29,7 +28,7 @@ import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until
 import { trackSupportLinkTapped } from '../src/lib/analytics-support-link';
 import { supportUrlFor } from '../src/lib/donation-links';
 import { openExternalUrl } from '../src/lib/open-url';
-import { useAccountSupportRowShown } from '../src/lib/support-asks';
+import { useAccountSupportRow } from '../src/lib/support-asks';
 
 const DRAWER_MAX_WIDTH = 320;
 const DRAWER_SCREEN_FRACTION = 0.86;
@@ -122,7 +121,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
   // without the marker the drawer would keep offering to finish testing something
   // already signed off.
   const { show: showQaRows, prNumber: qaPrNumber } = useQaMenu();
-  const supportRowShown = useAccountSupportRowShown();
+  const supportRow = useAccountSupportRow();
   const terminologyFormUrl = isChineseTranslationLocale(i18n.language)
     ? getChineseTerminologyFormUrl(process.env.EXPO_PUBLIC_CHINESE_TERMINOLOGY_FORM_URL)
     : null;
@@ -356,14 +355,15 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       ) : null}
 
       {/* Translation help follows the active language independently of donation availability. */}
-      {supportRowShown || terminologyFormUrl ? (
+      {supportRow !== 'hidden' || terminologyFormUrl ? (
         <View style={[styles.menuGroup, { backgroundColor: systemColors.elevatedSurface }]}>
-          {supportRowShown ? (
+          {supportRow !== 'hidden' ? (
             <DrawerRow
               icon="favorite.fill"
               title={t('mobile.supportAsks.accountRow')}
               tintColor={brandColors.primary}
               onPress={handleSupport}
+              disabled={supportRow === 'checking'}
               showSeparator={!!terminologyFormUrl}
             />
           ) : null}
@@ -578,33 +578,6 @@ function ProfileHeaderBody({ avatarUrl, displayName, email }: ProfileHeaderBodyP
   );
 }
 
-type DrawerRowProps = {
-  icon: IconName;
-  title: string;
-  onPress: () => void;
-  showSeparator?: boolean;
-  tintColor?: string;
-  trailing?: ReactNode;
-};
-
-function DrawerRow({ icon, title, onPress, showSeparator = true, tintColor, trailing }: DrawerRowProps) {
-  const { systemColors } = useTheme();
-  const iconColor = tintColor ?? systemColors.label;
-  return (
-    <ListRow
-      title={title}
-      leading={<Icon name={icon} size={22} color={iconColor} />}
-      trailing={trailing}
-      showChevron
-      showSeparator={showSeparator}
-      separatorInset={16}
-      onPress={onPress}
-      accessibilityLabel={title}
-      style={styles.drawerRow}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -641,9 +614,6 @@ const styles = StyleSheet.create({
   menuGroup: {
     borderRadius: borderRadius.lg,
     overflow: 'hidden',
-  },
-  drawerRow: {
-    minHeight: 48,
   },
   newPill: {
     paddingHorizontal: spacing[2],

@@ -72,6 +72,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   playlistSearchRecentsV1: null,
   playlistSortsV1: null,
   supportAsksShown: true,
+  supportRowExpected: false,
   supportCardV1: null,
   locationAskSnoozedUntil: null,
   moonboardImportInviteSeenBy: [],

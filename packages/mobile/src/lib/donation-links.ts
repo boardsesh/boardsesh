@@ -105,7 +105,8 @@ let storefrontCountryPromise: Promise<string | null> | null = null;
 // The resolved answer, kept beside the promise so a remount can read it
 // synchronously. Without it, leaving Acknowledgements and coming back would
 // start every visit on the fallback text and flip to the button a frame later.
-let resolvedStorefrontCountry: string | null = null;
+// `undefined` until the read lands; null once it landed without a country.
+let resolvedStorefrontCountry: string | null | undefined;
 
 /**
  * The App Store storefront country, resolved once per app run.
@@ -122,12 +123,9 @@ let resolvedStorefrontCountry: string | null = null;
  * this file exists to answer with null.
  */
 function readStorefrontCountry(): Promise<string | null> {
-  if (!storefrontNative) {
-    return Promise.resolve(null);
-  }
   storefrontCountryPromise ??= (async () => {
     try {
-      return await storefrontNative.getCountryCode();
+      return (await storefrontNative?.getCountryCode()) ?? null;
     } catch {
       return null;
     }
@@ -139,22 +137,35 @@ function readStorefrontCountry(): Promise<string | null> {
 }
 
 /**
- * Whether a tappable donation link may be rendered on this install.
+ * - `allowed`: a tappable donation link may be rendered.
+ * - `denied`: every check has answered, and the answer is no.
+ * - `checking`: no yes yet, and a check is still out (or failed). Never a
+ *   reason to render a link.
+ */
+export type DonationLinksAccess = 'allowed' | 'denied' | 'checking';
+
+/** Whether a tappable donation link may be rendered on this install. */
+export function useDonationLinksAllowed(): boolean {
+  return useDonationLinksAccess() === 'allowed';
+}
+
+/**
+ * The same answer, with "no" told apart from "not known yet".
  *
  * Deliberately does NOT wait on `useFeatureFlagsResolved`: the default render is
  * already the safe one, so there is nothing to protect against an unresolved
  * first frame. The link simply appears a beat later where it is allowed.
  */
-export function useDonationLinksAllowed(): boolean {
-  const flagEnabled = useFeatureFlag('donation-links-v2') === true;
+export function useDonationLinksAccess(): DonationLinksAccess {
+  const flag = useFeatureFlag('donation-links-v2');
+  const flagEnabled = flag === true;
   const webKilled = useFeatureFlag('donation-links-web-kill') === true;
   // Only asked once the flag is on, so a killed flag costs no request.
-  const { isAdmin } = useIsAdmin({ enabled: flagEnabled });
-  // Seeded from the module-level answer, which is null until the first read
-  // lands. So the very first mount of the app starts on the fallback and every
-  // later one starts on the truth — and "not read yet" and "not the US" are the
-  // same answer anyway, so neither needs a special case.
-  const [storefrontCountry, setStorefrontCountry] = useState<string | null>(resolvedStorefrontCountry);
+  const { isAdmin, isAnswered: adminAnswered } = useIsAdmin({ enabled: flagEnabled });
+  // Seeded from the module-level answer, which is undefined until the first read
+  // lands. So the very first mount of the app starts on `checking` and every
+  // later one starts on the truth.
+  const [storefrontCountry, setStorefrontCountry] = useState(resolvedStorefrontCountry);
 
   useEffect(() => {
     if (!flagEnabled || Platform.OS !== 'ios') {
@@ -174,19 +185,23 @@ export function useDonationLinksAllowed(): boolean {
   // The Expo browser app: no store, so no store rule, and its own kill switch
   // (see the header).
   if (Platform.OS === 'web') {
-    return !webKilled;
+    return webKilled ? 'denied' : 'allowed';
   }
   if (!flagEnabled) {
-    return false;
+    return flag === undefined ? 'checking' : 'denied';
   }
   // QA: the maintainer's admin account, on a phone, whatever the region.
   if (isAdmin && (Platform.OS === 'ios' || Platform.OS === 'android')) {
-    return true;
+    return 'allowed';
   }
-  if (Platform.OS === 'ios') {
-    return storefrontCountry === US_STOREFRONT_COUNTRY;
+  if (Platform.OS === 'ios' && storefrontCountry === US_STOREFRONT_COUNTRY) {
+    return 'allowed';
   }
-  // Android: never, whatever the flag says (see the header). Anything else: no
-  // way to know the reader's region. Stay on the unlinked copy.
-  return false;
+  if (!adminAnswered || (Platform.OS === 'ios' && storefrontCountry === undefined)) {
+    return 'checking';
+  }
+  // Not the US storefront, or Android: never, whatever the flag says (see the
+  // header). Anything else: no way to know the reader's region. Stay on the
+  // unlinked copy.
+  return 'denied';
 }
