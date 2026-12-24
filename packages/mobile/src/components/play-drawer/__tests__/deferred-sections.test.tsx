@@ -168,6 +168,7 @@ vi.mock('../../climb-videos/use-beta-videos', () => ({
     return { items: lineQueries.beta.data ?? [], inTheLine: null, isKnown: lineQueries.beta.data !== undefined };
   },
 }));
+vi.mock('../../climb-videos/use-video-news', () => ({ useVideoNews: () => {} }));
 vi.mock('../BetaVideosSection', () => ({
   BetaVideosSection: () => createElement('div', { 'data-testid': 'beta-videos' }),
 }));
@@ -249,9 +250,7 @@ vi.mock('../../../lib/graphql/hooks/use-followed-authors', () => ({
   },
 }));
 
-vi.mock('../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({ gradeFormat: 'v_grade' }),
-}));
+vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v_grade' }) }));
 
 import { DeferredSections } from '../DeferredSections';
 import type { ClimbersCardActions } from '../climbers/use-climbers-sheets';

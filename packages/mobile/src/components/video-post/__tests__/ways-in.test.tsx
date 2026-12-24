@@ -18,6 +18,7 @@ const { phone } = vi.hoisted(() => ({
 }));
 vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
 vi.mock('expo-haptics', () => ({ selectionAsync: async () => {} }));
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { primary: '#000000' } }),

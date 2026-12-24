@@ -26,6 +26,8 @@ export function useHostedOnClimb(boardName: string, climbUuid: string, enabled: 
     canWatch,
     /** The first failure is enough to go on without them: the retries can take a while. */
     isWaiting: isAsking || (canWatch && isLoading && failureCount === 0),
+    /** The list is in, or there is none to come. */
+    isKnown: !isAsking && (!canWatch || data !== undefined),
     isError: canWatch && isError,
     isRefetching: canWatch && isRefetching,
     refetch,

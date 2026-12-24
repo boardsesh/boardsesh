@@ -226,9 +226,22 @@ describe('their own video, before it is live', () => {
   });
 
   it('that was taken down says so, and can only be deleted', async () => {
-    await open(shownRow(myRow({ state: 'REMOVED' })));
+    await open({ ...shownRow(myRow()), stage: { kind: 'taken-down' } });
     expect(text()).toContain('This video was taken down.');
     expect(buttons()).toEqual(['Close', 'Delete']);
+    // Read with the screen, not once more by the stage.
+    expect(native.said).toEqual([]);
+  });
+
+  it('that they deleted on another phone says just that, and leaves without a question', async () => {
+    const { again } = await openPost({ kind: 'almost-live' });
+    becomesNow({ kind: 'failed', reason: 'removed', canTryAgain: false });
+    again();
+    expect(text()).toContain('This video was deleted.');
+    expect(text()).not.toContain('taken down');
+    expect(native.said).toEqual(['This video was deleted.']);
+    await press('Remove this video');
+    expect([app.asked, app.done]).toEqual([[], ['discard video-1']]);
   });
 });
 

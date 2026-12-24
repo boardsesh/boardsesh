@@ -92,6 +92,7 @@ describe('the stories of the video cards', () => {
     ['live', '0:24You'],
     ['failed', 'Yours didn’t post.Try again'],
     ['too-long', 'Yours didn’t post.See why'],
+    ['deleted', 'Yours was deleted.Remove this video'],
     ['taken-down', 'Yours was taken down.See why'],
     ['shelf', 'Left Hand First'],
     ['grid', 'Posting, 43%'],

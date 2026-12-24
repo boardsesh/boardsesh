@@ -178,7 +178,7 @@
       "timeout": "Das Vorbereiten hat zu lange gedauert. Versuch es mit einem kürzeren.",
       "expired": "Das Hochladen hat zu lange gedauert.",
       "internal": "Bei uns ist etwas schiefgelaufen.",
-      "removed": "Dieses Video wurde entfernt.",
+      "removed": "Dieses Video wurde gelöscht.",
       "unavailable": "Videos posten geht gerade nicht.",
       "limit": "Du hast das Limit für Videos erreicht. Versuch es morgen wieder oder lösch ein älteres.",
       "keptDropping": "Die Verbindung ist immer wieder abgebrochen.",
@@ -230,6 +230,7 @@
     "askMobileData": "{{size}} mobile Daten nutzen?",
     "almostLive": "Fast fertig. Du kannst Boardsesh schließen.",
     "failed": "Deins wurde nicht gepostet.",
+    "deleted": "Deins wurde gelöscht.",
     "takenDown": "Deins wurde entfernt.",
     "seeWhy": "Grund ansehen",
     "empty": "Noch keine Videos. Getoppt?",
@@ -244,6 +245,7 @@
       "paused": "Pausiert",
       "waiting": "Wartet",
       "almostLive": "Fast fertig",
+      "deleted": "Gelöscht",
       "takenDown": "Entfernt"
     }
   },
@@ -255,6 +257,7 @@
     "profile": "Profil von {{name}}",
     "deleteTitle": "Dieses Video löschen?",
     "deleteBody": "Es ist dann bei {{climb}} für alle weg. Dein Reel und dein Original bleiben.",
+    "takenDown": "Dieses Video wurde entfernt.",
     "takenDownBody": "Dein Reel und dein Original bleiben.",
     "stop": "Posten abbrechen",
     "stopTitle": "Posten abbrechen?",

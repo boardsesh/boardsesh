@@ -107,6 +107,32 @@ describe('the videos of a climb', () => {
     expect([result.current.isError, result.current.isLoading]).toEqual([true, false]);
   });
 
+  it('are not counted before the links are in, whichever comes first', async () => {
+    phone.links = { data: undefined, isLoading: true, isError: false };
+    const { result, rerender } = renderHook(() => useBetaVideos('kilter', 'climb-1'), { wrapper });
+    await settled();
+    expect([result.current.items.length, result.current.isKnown]).toEqual([1, false]);
+    phone.links = { data: [reel('aaa'), reel('bbb'), reel('ccc')], isLoading: false, isError: false };
+    rerender();
+    expect([result.current.items.length, result.current.isKnown]).toEqual([4, true]);
+    // The links that did not load again are not on the climb either.
+    phone.links = { ...phone.links, isError: true };
+    rerender();
+    expect([result.current.items.length, result.current.isKnown]).toEqual([1, false]);
+  });
+
+  it('are not counted while the ones posted here are asked for again, or were never asked for', async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 50 } } });
+    server.climbVideos.mockRejectedValueOnce(new Error('offline'));
+    const result = onClimb();
+    await settled();
+    expect([result.current.items.length, result.current.isKnown]).toEqual([1, false]);
+    await act(async () => void (await new Promise((resolve) => setTimeout(resolve, 80))));
+    expect([result.current.items.length, result.current.isKnown]).toEqual([2, true]);
+    client.clear();
+    expect(onClimb(false).current.isKnown).toBe(false);
+  });
+
   it('start with their own from this phone, also without a signal', () => {
     phone.posts = [post({ status: UPLOADING })];
     phone.links = { data: undefined, isLoading: true, isError: false };

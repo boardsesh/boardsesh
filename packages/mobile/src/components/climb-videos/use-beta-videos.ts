@@ -19,7 +19,7 @@ export type BetaVideos = {
   inTheLine: ShownVideo | null;
   /** Nothing to show yet, and something may come. */
   isLoading: boolean;
-  /** Everything that was asked for is in, so there is a count to say. */
+  /** Both lists are in, so there is a count to say. One on its own counts too few. */
   isKnown: boolean;
   isError: boolean;
   isRefetching: boolean;
@@ -43,6 +43,7 @@ export function useBetaVideos(boardName: string, climbUuid: string, enabled = tr
   );
   const inTheLine = useMemo(() => videoInTheLine(items), [items]);
 
+  const isError = linked.isError || hosted.isError;
   const { refetch: refetchLinks } = linked;
   const { refetch: refetchHosted } = hosted;
   const refetch = useCallback(() => {
@@ -55,8 +56,8 @@ export function useBetaVideos(boardName: string, climbUuid: string, enabled = tr
     items,
     inTheLine,
     isLoading: linked.isLoading || (enabled && isWaiting),
-    isKnown: !isWaiting && (linked.data !== undefined || rows.length > 0),
-    isError: linked.isError || hosted.isError,
+    isKnown: hosted.isKnown && linked.data !== undefined && !isError,
+    isError,
     isRefetching: linked.isRefetching || hosted.isRefetching,
     refetch,
   };

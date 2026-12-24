@@ -178,7 +178,7 @@
       "timeout": "It took too long to get ready. Try a shorter one.",
       "expired": "The upload took too long.",
       "internal": "Something broke on our side.",
-      "removed": "This video was taken down.",
+      "removed": "This video was deleted.",
       "unavailable": "Posting videos isn’t possible right now.",
       "limit": "You’ve reached the limit for videos. Try again tomorrow, or delete an older one.",
       "keptDropping": "The connection kept dropping.",
@@ -230,6 +230,7 @@
     "askMobileData": "Use {{size}} of mobile data?",
     "almostLive": "Almost live. You can close Boardsesh.",
     "failed": "Yours didn’t post.",
+    "deleted": "Yours was deleted.",
     "takenDown": "Yours was taken down.",
     "seeWhy": "See why",
     "empty": "No videos yet. Sent it?",
@@ -244,6 +245,7 @@
       "paused": "Paused",
       "waiting": "Waiting",
       "almostLive": "Almost live",
+      "deleted": "Deleted",
       "takenDown": "Taken down"
     }
   },
@@ -255,6 +257,7 @@
     "profile": "{{name}}’s profile",
     "deleteTitle": "Delete this video?",
     "deleteBody": "It comes off {{climb}} for everyone. Your reel and your original stay.",
+    "takenDown": "This video was taken down.",
     "takenDownBody": "Your reel and your original stay.",
     "stop": "Stop posting",
     "stopTitle": "Stop posting?",

@@ -30,7 +30,7 @@ export function useOwnWords({ id, stage, post, isMine }: ShownVideo, follow: (id
   const isLive = stage.kind === 'live';
   const read = () => {
     if (stage.kind === 'taken-down') {
-      return { line: t('sent.reason.removed'), note: null, spoken: t('sent.reason.removed') };
+      return { line: t('player.takenDown'), note: null, spoken: t('player.takenDown') };
     }
     // The size belongs to the question, and a video on another phone has nothing to say but that.
     if (stage.kind === 'mobile-data-question' || stage.kind === 'elsewhere') {

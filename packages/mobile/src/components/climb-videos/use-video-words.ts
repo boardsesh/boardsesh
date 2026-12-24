@@ -4,7 +4,7 @@ import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { formatBytes } from '../../lib/format-bytes';
 
 /** What can be done about it right there, without opening the video. */
-export type VideoLineAction = 'try-again' | 'post-now' | 'see-why';
+export type VideoLineAction = 'try-again' | 'post-now' | 'see-why' | 'remove';
 
 export type VideoWords = {
   /** For the line above the cards on a climb. It counts up while a video goes up. */
@@ -57,6 +57,10 @@ export function useVideoWords(): (video: Pick<ShownVideo, 'stage' | 'post'>) => 
         case 'almost-live':
           return say(t('card.almostLive'), t('card.short.almostLive'));
         case 'failed':
+          if (stage.reason === 'removed') {
+            // Nothing went wrong, so there is no why. What is left is the copy on this phone.
+            return say(t('card.deleted'), t('card.short.deleted'), { action: post ? 'remove' : null });
+          }
           return say(t('card.failed'), t('sent.failed'), { action: stage.canTryAgain ? 'try-again' : 'see-why' });
         case 'taken-down':
           return say(t('card.takenDown'), t('card.short.takenDown'), { action: 'see-why' });

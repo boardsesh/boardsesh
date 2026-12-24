@@ -111,7 +111,7 @@ function Grid() {
     <View style={styles.grid}>
       {videos.map((video, index) => (
         <View key={index} style={styles.cell}>
-          <VideoGridCell item={{ kind: 'video', key: video.id, video }} isNamed onOpen={noop} />
+          <VideoGridCell item={{ kind: 'video', key: video.id, video }} areLinksNamed onOpen={noop} />
         </View>
       ))}
     </View>
@@ -140,6 +140,7 @@ const stories: StoryModule = {
     live: yours('live', { kind: 'live' }),
     failed: yours('did not post', FAILED, 43),
     tooLong: yours('can not be posted', { kind: 'failed', reason: 'too-long', canTryAgain: false }),
+    deleted: yours('deleted on another phone', { kind: 'failed', reason: 'removed', canTryAgain: false }),
     takenDown: yours('taken down', { kind: 'taken-down' }),
     shelf: {
       name: 'On a profile',

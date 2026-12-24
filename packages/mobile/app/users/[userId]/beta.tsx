@@ -55,7 +55,7 @@ export default function UserBetaScreen() {
   }, [navigation, t]);
 
   const renderItem = useCallback(
-    ({ item }: { item: UserVideoItem }) => <VideoGridCell item={item} isNamed={canWatch} onOpen={open} />,
+    ({ item }: { item: UserVideoItem }) => <VideoGridCell item={item} areLinksNamed={canWatch} onOpen={open} />,
     [canWatch],
   );
 

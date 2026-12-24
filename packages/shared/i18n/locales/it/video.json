@@ -178,7 +178,7 @@
       "timeout": "La preparazione è durata troppo. Prova con uno più corto.",
       "expired": "Il caricamento è durato troppo.",
       "internal": "Qualcosa è andato storto da parte nostra.",
-      "removed": "Questo video è stato rimosso.",
+      "removed": "Questo video è stato eliminato.",
       "unavailable": "Ora non si possono pubblicare video.",
       "limit": "Hai raggiunto il limite di video. Riprova domani o eliminane uno più vecchio.",
       "keptDropping": "La connessione continuava a cadere.",
@@ -230,6 +230,7 @@
     "askMobileData": "Usare {{size}} di dati mobili?",
     "almostLive": "Quasi online. Puoi chiudere Boardsesh.",
     "failed": "Il tuo non è stato pubblicato.",
+    "deleted": "Il tuo è stato eliminato.",
     "takenDown": "Il tuo è stato rimosso.",
     "seeWhy": "Scopri perché",
     "empty": "Ancora nessun video. L’hai chiuso?",
@@ -244,6 +245,7 @@
       "paused": "In pausa",
       "waiting": "In attesa",
       "almostLive": "Quasi online",
+      "deleted": "Eliminato",
       "takenDown": "Rimosso"
     }
   },
@@ -255,6 +257,7 @@
     "profile": "Profilo di {{name}}",
     "deleteTitle": "Eliminare questo video?",
     "deleteBody": "Sparisce da {{climb}} per tutti. Il tuo reel e il tuo originale restano.",
+    "takenDown": "Questo video è stato rimosso.",
     "takenDownBody": "Il tuo reel e il tuo originale restano.",
     "stop": "Interrompi la pubblicazione",
     "stopTitle": "Interrompere la pubblicazione?",

@@ -170,8 +170,29 @@ describe("the card of the climber's own video on its way", () => {
     expect(words()).toBe('video0:20You');
   });
 
+  it('gets no check when the card is given another video, which was live all along', () => {
+    vi.useFakeTimers();
+    const { rerender } = show(mineIs({ kind: 'almost-live' }));
+    const next = (video: ShownVideo) => rerender(<HostedVideoCard video={video} on={ON_CLIMB} onOpen={opened} />);
+    next(shownRow(row({ id: 'kims' })));
+    expect(words()).toBe('0:12Kim');
+    // Nor when it scrolls away in the moment of its own check, and comes back later.
+    next(mineIs({ kind: 'almost-live' }));
+    next(mineIs({ kind: 'live' }));
+    expect(words()).toContain('check.small');
+    next(shownRow(row({ id: 'kims' })));
+    act(() => void vi.advanceTimersByTime(2_000));
+    next(mineIs({ kind: 'live' }));
+    expect(words()).toBe('video0:20You');
+  });
+
+  it('says that it was deleted, which is not what we do', () => {
+    show(mineIs({ kind: 'failed', reason: 'removed', canTryAgain: false }));
+    expect(label()).toBe('Your video, Yours was deleted., 20 seconds');
+  });
+
   it('is marked when it was taken down', () => {
-    show(shownRow(myRow({ state: 'REMOVED' })));
+    show({ ...shownRow(myRow()), stage: { kind: 'taken-down' }, seconds: null });
     expect(label()).toBe('Your video, Yours was taken down.');
     expect(words()).toContain('visibility.off');
   });
@@ -199,8 +220,8 @@ describe('a card in the See all grid', () => {
     key: 'reel',
     link: { climbName: 'Proud Mary', betaLink: { angle: 30, link: 'https://www.instagram.com/reel/aaa/' } },
   } as UserVideoItem;
-  const cell = (item: UserVideoItem, isNamed = true) =>
-    render(<VideoGridCell item={item} isNamed={isNamed} onOpen={opened} />).container.textContent;
+  const cell = (item: UserVideoItem, areLinksNamed = true) =>
+    render(<VideoGridCell item={item} areLinksNamed={areLinksNamed} onOpen={opened} />).container.textContent;
 
   it('has its climb under it, once', () => {
     expect(cell(hosted(shownRow(row())))).toBe('0:12Floats Your BoatV3 · 40°');
@@ -213,10 +234,19 @@ describe('a card in the See all grid', () => {
     cleanup();
     expect(cell(hosted(mineIs({ kind: 'waiting-for-wifi' })))).toContain('Waiting');
     cleanup();
-    expect(cell(hosted(shownRow(myRow({ state: 'REMOVED' }))))).toContain('Taken down');
+    expect(cell(hosted({ ...shownRow(myRow()), stage: { kind: 'taken-down' } }))).toContain('Taken down');
+    cleanup();
+    expect(cell(hosted(mineIs({ kind: 'failed', reason: 'removed', canTryAgain: false })))).toContain('Deleted');
   });
 
   it('stays as it was for whoever only gets links', () => {
     expect(cell(reel, false)).toBe('the reel');
+  });
+
+  it('says it of their own as well when they can post and not watch', () => {
+    expect(cell(hosted(mineIs(UPLOADING)), false)).toContain('Floats Your BoatPosting, 43%');
+    cleanup();
+    const failed: PostStatus = { kind: 'failed', reason: 'expired', canTryAgain: true };
+    expect(cell(hosted(mineIs(failed)), false)).toContain('Floats Your BoatDidn’t post');
   });
 });

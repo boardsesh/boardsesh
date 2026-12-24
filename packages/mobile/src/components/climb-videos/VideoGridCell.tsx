@@ -17,13 +17,16 @@ const ON_THEIR_PAGE = { page: 'climber', isNamedBelow: true } as const;
 
 type VideoGridCellProps = {
   item: UserVideoItem;
-  /** Which climb goes under each card. Off for whoever only gets links here, whose grid stays as it was. */
-  isNamed: boolean;
+  /**
+   * Which climb goes under a link too. Off for whoever only gets links here, whose grid stays as it was. A
+   * video posted here always says it, because its card leaves that to the words under it.
+   */
+  areLinksNamed: boolean;
   onOpen: (video: ShownVideo) => void;
 };
 
 /** One card of the See all grid, with its climb under it. */
-export const VideoGridCell = memo(function VideoGridCell({ item, isNamed, onOpen }: VideoGridCellProps) {
+export const VideoGridCell = memo(function VideoGridCell({ item, areLinksNamed, onOpen }: VideoGridCellProps) {
   return (
     <View style={styles.cell}>
       {item.kind === 'video' ? (
@@ -31,7 +34,7 @@ export const VideoGridCell = memo(function VideoGridCell({ item, isNamed, onOpen
       ) : (
         <BetaVideoCard link={item.link.betaLink} />
       )}
-      {isNamed ? <Below item={item} /> : null}
+      {areLinksNamed || item.kind === 'video' ? <Below item={item} /> : null}
     </View>
   );
 });

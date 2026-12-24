@@ -4,6 +4,8 @@ import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { AddVideoButton } from '../climb-videos/AddVideoButton';
 import { useAddVideo } from '../climb-videos/use-add-video';
+import { useBetaVideos } from '../climb-videos/use-beta-videos';
+import { useVideoNews } from '../climb-videos/use-video-news';
 import { Text } from '../Text';
 import { BetaVideosSection } from './BetaVideosSection';
 import type { PlayerSidePanelClimb } from './play-drawer-types';
@@ -21,6 +23,7 @@ export function PanelBetaVideos({ displayed, onOpenClimberProfile }: PanelBetaVi
   const { climb, boardName, layoutId, sizeId, setIds, angle, isMirrored } = displayed;
   const board = { boardName, layoutId, sizeId, setIds, angle };
   const addVideo = useAddVideo(climb, board, isMirrored);
+  useVideoNews(climb.uuid, useBetaVideos(boardName, climb.uuid));
   return (
     <>
       {addVideo ? (

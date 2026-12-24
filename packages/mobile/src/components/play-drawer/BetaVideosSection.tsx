@@ -37,8 +37,9 @@ type BetaVideosSectionProps = BoardConfig & {
 const SKELETON_COUNT = 3;
 const CARD_GAP = spacing[3];
 
-// The "+" is in the section's header (BetaVideosCard and PlayerSidePanel put it
-// there). This is the line, the cards and the states between them.
+// The "+" is in the section's header (BetaVideosCard and PanelBetaVideos put it
+// there, and read out what changes). This is the line, the cards and the states
+// between them.
 export const BetaVideosSection = memo(function BetaVideosSection({
   climb,
   boardName,
@@ -188,8 +189,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   };
   return (
     <View>
-      {/* Its own for each climb, or the first news about the next one would be read out. */}
-      {hasContent && <VideosLine key={climb.uuid} {...videos} onOpen={open} />}
+      {hasContent && <VideosLine {...videos} onOpen={open} />}
       {resolveBetaVideosSection()}
       {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
     </View>

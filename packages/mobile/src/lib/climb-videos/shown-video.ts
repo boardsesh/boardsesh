@@ -9,7 +9,7 @@ export type VideoStage =
   | PostStatus
   /** Being sent by another phone of theirs, or by this one before the app was installed again. */
   | { kind: 'elsewhere' }
-  /** Taken off the climb by us. Only its own climber still sees it. */
+  /** Taken off the climb by us. Only its own climber still sees it. The app does not ask the server about this yet. */
   | { kind: 'taken-down' };
 
 /**
@@ -39,9 +39,13 @@ export type ShownVideo = {
   post: PostView | null;
 };
 
+/** `REMOVED` is a video that was deleted, by its climber on another phone for one. One we took down stays `READY`. */
+const DELETED: VideoStage = { kind: 'failed', reason: 'removed', canTryAgain: false };
+
 function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
+  // Before anything a list says: an older one can still have it as live.
   if (row?.state === 'REMOVED' || (post?.status.kind === 'failed' && post.status.reason === 'removed')) {
-    return { kind: 'taken-down' };
+    return DELETED;
   }
   // Whoever hears it first is right: the queue asks every few seconds, a list only now and then.
   if (row?.state === 'READY') {

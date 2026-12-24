@@ -11,7 +11,7 @@ export const POST_FAILURES = [
   'timeout',
   'expired',
   'internal',
-  /** Taken off the climb before it was live. */
+  /** Deleted, by its climber on another phone for one, or the server no longer knows it. */
   'removed',
   /** The server does not take this video now: not on this climb, not from this account, or none at all. */
   'unavailable',

@@ -58,6 +58,7 @@ describe('a video as a card shows it', () => {
 
 describe('where a video is', () => {
   const failed: PostStatus = { kind: 'failed', reason: 'expired', canTryAgain: true };
+  const deleted: PostStatus = { kind: 'failed', reason: 'removed', canTryAgain: false };
   it.each([
     [
       'still going up says how far, whatever a list from minutes ago says',
@@ -78,13 +79,10 @@ describe('where a video is', () => {
       myRow({ state: 'FAILED', failure: 'EXPIRED' }),
       failed,
     ],
-    ['is taken down when the server says so', post(), myRow({ state: 'REMOVED' }), { kind: 'taken-down' }],
-    [
-      'is taken down when the queue heard it',
-      post({ status: { kind: 'failed', reason: 'removed', canTryAgain: false } }),
-      undefined,
-      { kind: 'taken-down' },
-    ],
+    // Not taken down by us: that one stays READY, and its climber has not deleted it.
+    ['is deleted when the server says so', post(), myRow({ state: 'REMOVED' }), deleted],
+    ['is deleted when the queue heard it', post({ status: deleted }), undefined, deleted],
+    ['is deleted while an older list still has it as live', post({ status: deleted }), myRow(), deleted],
   ])('%s', (_name, queued, listed, stage) => {
     expect(shownPost(queued, listed).stage).toEqual(stage);
   });
@@ -92,7 +90,7 @@ describe('where a video is', () => {
   it('is only known roughly when another phone is sending it', () => {
     expect(shownRow(myRow({ state: 'UPLOADING' })).stage).toEqual({ kind: 'elsewhere' });
     expect(shownRow(myRow({ state: 'PROCESSING' })).stage).toEqual({ kind: 'almost-live' });
-    expect(shownRow(myRow({ state: 'REMOVED' })).stage).toEqual({ kind: 'taken-down' });
+    expect(shownRow(myRow({ state: 'REMOVED' })).stage).toEqual(deleted);
     // The file is on the other phone, so there is nothing to try again with here.
     expect(shownRow(myRow({ state: 'FAILED', failure: 'TOO_LONG' })).stage).toEqual({
       kind: 'failed',

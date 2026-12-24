@@ -34,21 +34,22 @@ type HostedVideoCardProps = {
   onOpen: (video: ShownVideo) => void;
 };
 
-function useJustWentLive(isLive: boolean): boolean {
-  const [isShown, setShown] = useState(false);
-  const wasLive = useRef(isLive);
+/** By id, because a grid gives a card that scrolled away another video, and that one was live all along. */
+function useJustWentLive(id: string, isLive: boolean): boolean {
+  const [liveId, setLiveId] = useState<string | null>(null);
+  const last = useRef({ id, isLive });
   useEffect(() => {
-    if (isLive === wasLive.current) {
+    const before = last.current;
+    last.current = { id, isLive };
+    if (before.id !== id || before.isLive || !isLive) {
+      setLiveId(null);
       return;
     }
-    wasLive.current = isLive;
-    setShown(isLive);
-    if (isLive) {
-      const timer = setTimeout(() => setShown(false), JUST_LIVE_MS);
-      return () => clearTimeout(timer);
-    }
-  }, [isLive]);
-  return isShown;
+    setLiveId(id);
+    const timer = setTimeout(() => setLiveId(null), JUST_LIVE_MS);
+    return () => clearTimeout(timer);
+  }, [id, isLive]);
+  return liveId === id;
 }
 
 /** The card of a video posted here. It opens our own player, so it is a button. */
@@ -64,7 +65,7 @@ export const HostedVideoCard = memo(function HostedVideoCard({
   const words = useVideoWords()(video);
   const { climb, stage, isMine, climber, seconds, posterUrl, post, id } = video;
   const isLive = stage.kind === 'live';
-  const justWentLive = useJustWentLive(isLive);
+  const justWentLive = useJustWentLive(id, isLive);
 
   const still = useOwnStill(post);
   const picture = useMemo<VideoCardPicture | null>(() => {

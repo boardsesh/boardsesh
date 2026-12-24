@@ -21,11 +21,14 @@ vi.mock('../../../lib/video-post/use-video-posts', () => ({
   videoPostActions: {
     tryAgain: (id: string) => phone.done.push(`again ${id}`),
     allowMobileData: (id: string) => phone.done.push(`mobile data for ${id}`),
+    discard: (id: string) => phone.done.push(`discard ${id}`),
   },
 }));
 vi.mock('../../Text', () => ({
-  Text: ({ children, accessibilityLabel }: { children: string; accessibilityLabel?: string }) => (
-    <p aria-label={accessibilityLabel}>{children}</p>
+  Text: ({ children, accessibilityLabel, numberOfLines }: TextGiven) => (
+    <p aria-label={accessibilityLabel} data-lines={numberOfLines}>
+      {children}
+    </p>
   ),
 }));
 vi.mock('../../TextAction', () => ({
@@ -40,7 +43,10 @@ import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
 import type { PostStatus } from '../../../lib/video-post/post-queue';
 import type { PostView } from '../../../lib/video-post/post-views';
 import { native, resetNative } from '../../video-post/__tests__/fake-native';
+import { useVideoNews } from '../use-video-news';
 import { VideosLine } from '../VideosLine';
+
+type TextGiven = { children: string; accessibilityLabel?: string; numberOfLines?: number };
 
 const opened = vi.fn();
 const refetch = vi.fn();
@@ -86,7 +92,8 @@ describe('the line above the cards', () => {
     [mine({ kind: 'almost-live' }), 'Almost live. You can close Boardsesh.', null],
     [mine({ kind: 'failed', reason: 'expired', canTryAgain: true }), 'Yours didn’t post.', 'Try again'],
     [mine({ kind: 'failed', reason: 'too-long', canTryAgain: false }), 'Yours didn’t post.', 'See why'],
-    [{ rows: [myRow({ state: 'REMOVED' })] }, 'Yours was taken down.', 'See why'],
+    [mine({ kind: 'failed', reason: 'removed', canTryAgain: false }), 'Yours was deleted.', 'Remove this video'],
+    [{ rows: [myRow({ state: 'REMOVED' })] }, 'Yours was deleted.', null],
     [{ rows: [myRow({ state: 'UPLOADING' })] }, 'Yours is on its way.', null],
     [mine({ kind: 'live' }), '2 videos', null],
   ])('replaces the count while theirs is on its way: %#', (shown, words, action) => {
@@ -104,6 +111,18 @@ describe('the line above the cards', () => {
     rerender(line(mine({ kind: 'failed', reason: 'unreadable', canTryAgain: false })));
     fireEvent.click(screen.getByRole('button'));
     expect(opened.mock.calls[0]?.[0]).toMatchObject({ id: 'video-1' });
+    rerender(line(mine({ kind: 'failed', reason: 'removed', canTryAgain: false })));
+    fireEvent.click(screen.getByRole('button'));
+    expect(phone.done.at(-1)).toBe('discard video-1');
+  });
+
+  it('never cuts a sentence, at any text size', () => {
+    for (const fontScale of [1, 1.35, 3]) {
+      native.fontScale = fontScale;
+      render(line(mine({ kind: 'mobile-data-question' }, { bytes: 142_000_000 })));
+      expect(screen.getByRole('paragraph').getAttribute('data-lines')).toBeNull();
+      cleanup();
+    }
   });
 
   it('says when some did not load, and asks again', () => {
@@ -116,33 +135,50 @@ describe('the line above the cards', () => {
 
 describe('what a screen reader hears', () => {
   const heard = () => native.said.splice(0);
+  /** Whatever holds the line, whether the line is there or not. */
+  function Host({ posts = [], rows = [row({ id: 'kims' })], climbUuid = 'climb-1' }: Shown & { climbUuid?: string }) {
+    const items = mergeVideos({ posts, rows, gone: new Set(), links: [], linkKey: () => '' });
+    useVideoNews(climbUuid, { items, inTheLine: videoInTheLine(items) });
+    return null;
+  }
 
   it('is the news, and never a percentage', () => {
-    const { rerender } = render(line(mine({ kind: 'queued' })));
+    const { rerender } = render(<Host {...mine({ kind: 'queued' })} />);
     // What was there when the screen opened is read with it.
     expect(heard()).toEqual([]);
-    rerender(line(mine(UPLOADING, { percent: 1 })));
+    rerender(<Host {...mine(UPLOADING, { percent: 1 })} />);
     expect(heard()).toEqual(['Posting yours.']);
-    rerender(line(mine(UPLOADING, { percent: 60 })));
+    rerender(<Host {...mine(UPLOADING, { percent: 60 })} />);
     expect(heard()).toEqual([]);
-    expect(screen.getByRole('paragraph').getAttribute('aria-label')).toBe('Posting yours.');
-    rerender(line(mine({ kind: 'almost-live' })));
-    rerender(line(mine({ kind: 'live' })));
+    rerender(<Host {...mine({ kind: 'almost-live' })} />);
+    rerender(<Host {...mine({ kind: 'live' })} />);
     expect(heard()).toEqual(['Almost live. You can close Boardsesh.', 'It’s on the climb.']);
   });
 
+  it('is the line without its percentage', () => {
+    render(line(mine(UPLOADING, { percent: 60 })));
+    expect(screen.getByRole('paragraph').getAttribute('aria-label')).toBe('Posting yours.');
+  });
+
   it('is nothing when their video was deleted', () => {
-    const { rerender } = render(line(mine(UPLOADING)));
-    rerender(line({}));
+    const { rerender } = render(<Host {...mine(UPLOADING)} />);
+    rerender(<Host />);
+    expect(heard()).toEqual([]);
+  });
+
+  it('is nothing for a video that was there before this screen heard of it, or for another climb', () => {
+    const { rerender } = render(<Host />);
+    rerender(<Host {...mine(UPLOADING)} />);
+    rerender(<Host {...mine({ kind: 'almost-live' })} climbUuid="climb-2" />);
     expect(heard()).toEqual([]);
   });
 
   it('comes from the screen in front, not from the climb under it', () => {
-    const { rerender } = render(line(mine(UPLOADING)));
+    const { rerender } = render(<Host {...mine(UPLOADING)} />);
     phone.focused = false;
-    rerender(line(mine({ kind: 'almost-live' })));
+    rerender(<Host {...mine({ kind: 'almost-live' })} />);
     phone.focused = true;
-    rerender(line(mine({ kind: 'almost-live' })));
+    rerender(<Host {...mine({ kind: 'almost-live' })} />);
     expect(heard()).toEqual([]);
   });
 });

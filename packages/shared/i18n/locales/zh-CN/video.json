@@ -178,7 +178,7 @@
       "timeout": "处理时间太长。请换一段更短的。",
       "expired": "上传时间太长。",
       "internal": "我们这边出了问题。",
-      "removed": "这段视频已被移除。",
+      "removed": "这段视频已被删除。",
       "unavailable": "目前无法发布视频。",
       "limit": "你的视频数量已达上限。请明天再试，或删除一段旧视频。",
       "keptDropping": "网络一直中断。",
@@ -230,6 +230,7 @@
     "askMobileData": "使用 {{size}} 移动数据？",
     "almostLive": "马上就好，可以关闭 Boardsesh。",
     "failed": "你的视频未能发布。",
+    "deleted": "你的视频已被删除。",
     "takenDown": "你的视频已被移除。",
     "seeWhy": "查看原因",
     "empty": "还没有视频。完攀了吗？",
@@ -244,6 +245,7 @@
       "paused": "已暂停",
       "waiting": "等待中",
       "almostLive": "马上就好",
+      "deleted": "已删除",
       "takenDown": "已移除"
     }
   },
@@ -255,6 +257,7 @@
     "profile": "{{name}} 的个人主页",
     "deleteTitle": "删除这段视频？",
     "deleteBody": "所有人都不会再在 {{climb}} 看到它。你的短视频和原视频会保留。",
+    "takenDown": "这段视频已被移除。",
     "takenDownBody": "你的短视频和原视频会保留。",
     "stop": "停止发布",
     "stopTitle": "停止发布？",

@@ -58,11 +58,16 @@ const here = vi.hoisted(() => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }),
 }));
-vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
-vi.mock('../../../lib/announce-queued', () => ({ announceQueued: () => {} }));
 vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
-  useHostedOnClimb: () => ({ rows: [], canWatch: false, isWaiting: false, isError: false, isRefetching: false }),
+  useHostedOnClimb: () => ({
+    rows: [],
+    canWatch: false,
+    isWaiting: false,
+    isKnown: true,
+    isError: false,
+    isRefetching: false,
+  }),
 }));
 vi.mock('../../climb-videos/use-add-video', () => ({ useAddVideo: () => here.addVideo }));
 vi.mock('../../climb-videos/HostedVideoCard', () => ({

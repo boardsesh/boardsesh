@@ -178,7 +178,7 @@
       "timeout": "La préparation a pris trop de temps. Essaie avec une vidéo plus courte.",
       "expired": "Le transfert a pris trop de temps.",
       "internal": "Un problème est survenu de notre côté.",
-      "removed": "Cette vidéo a été retirée.",
+      "removed": "Cette vidéo a été supprimée.",
       "unavailable": "Impossible de publier des vidéos pour le moment.",
       "limit": "Tu as atteint la limite de vidéos. Réessaie demain, ou supprimes-en une plus ancienne.",
       "keptDropping": "La connexion n’a pas arrêté de couper.",
@@ -230,6 +230,7 @@
     "askMobileData": "Utiliser {{size}} de données mobiles ?",
     "almostLive": "Presque en ligne. Tu peux fermer Boardsesh.",
     "failed": "La tienne n’a pas été publiée.",
+    "deleted": "La tienne a été supprimée.",
     "takenDown": "La tienne a été retirée.",
     "seeWhy": "Voir pourquoi",
     "empty": "Pas encore de vidéo. Tu l’as enchaîné ?",
@@ -244,6 +245,7 @@
       "paused": "En pause",
       "waiting": "En attente",
       "almostLive": "Presque en ligne",
+      "deleted": "Supprimée",
       "takenDown": "Retirée"
     }
   },
@@ -255,6 +257,7 @@
     "profile": "Profil de {{name}}",
     "deleteTitle": "Supprimer cette vidéo ?",
     "deleteBody": "Elle disparaît de {{climb}} pour tout le monde. Ton reel et ton original restent.",
+    "takenDown": "Cette vidéo a été retirée.",
     "takenDownBody": "Ton reel et ton original restent.",
     "stop": "Arrêter la publication",
     "stopTitle": "Arrêter la publication ?",
