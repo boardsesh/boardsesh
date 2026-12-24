@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildTimeline,
@@ -12,10 +12,12 @@ import {
 } from '@boardsesh/video-compare';
 import type { SyncedPlayers } from '../use-synced-players';
 
+type OnLayout = (event: { nativeEvent: { layout: { height: number } } }) => void;
+
 const { back, said, phone } = vi.hoisted(() => ({
   back: new Set<() => boolean>(),
   said: [] as string[],
-  phone: { fontScale: 1 },
+  phone: { fontScale: 1, os: 'android', actionsHeight: 20 },
 }));
 
 vi.mock('react-native', () => ({
@@ -26,12 +28,18 @@ vi.mock('react-native', () => ({
       return { remove: () => back.delete(listener) };
     },
   },
-  Platform: { OS: 'android', select: (choices: { default?: unknown }) => choices.default },
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+    select: (choices: { default?: unknown }) => choices.default,
+  },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
   useWindowDimensions: () => ({ fontScale: phone.fontScale }),
-  View: ({ children, style }: { children?: ReactNode; style?: object | object[] }) => (
-    <div style={Object.assign({}, ...[style].flat())}>{children}</div>
-  ),
+  View: ({ children, style, onLayout }: { children?: ReactNode; style?: object | object[]; onLayout?: OnLayout }) => {
+    useLayoutEffect(() => onLayout?.({ nativeEvent: { layout: { height: phone.actionsHeight } } }));
+    return <div style={Object.assign({}, ...[style].flat())}>{children}</div>;
+  },
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
@@ -42,8 +50,10 @@ vi.mock('react-i18next', () => ({
 }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
 vi.mock('../../TextAction', () => ({
-  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
-    <button onClick={onPress}>{label}</button>
+  TextAction: ({ label, onPress, reach }: { label: string; onPress: () => void; reach?: string }) => (
+    <button onClick={onPress} data-reach={reach}>
+      {label}
+    </button>
   ),
 }));
 
@@ -244,20 +254,43 @@ describe('the room CompareStatus takes', () => {
     <CompareStatus mode="ghost" moves={moves} mirrored={false} dot={dot} ready onLineUp={() => {}} onMoves={() => {}} />
   );
   const height = (words: string) => screen.getByText(words).parentElement?.parentElement?.style.minHeight;
+  const reach = (label: string) => screen.getByText(label).getAttribute('data-reach');
   afterEach(() => {
-    phone.fontScale = 1;
+    Object.assign(phone, { fontScale: 1, os: 'android', actionsHeight: 20 });
   });
 
   it('keeps two lines free at the larger text sizes, so the videos never change size with the words', () => {
+    // Two lines of 20 with 8 between them.
     render(row(null));
-    expect(height('lineUp.onMoves 2')).toBe('44px');
+    expect(height('lineUp.onMoves 2')).toBe('48px');
     cleanup();
-    phone.fontScale = 3;
+    phone.fontScale = 2;
+    // Android stops the letters at 1.6 times their size, and lets the lines grow on.
     const { rerender } = render(row(null));
-    // Two lines of 20 at the most this screen's words grow to.
-    expect(height('lineUp.onMoves 2')).toBe('64px');
+    expect(height('lineUp.onMoves 2')).toBe('88px');
     rerender(row(0));
-    expect(height('lineUp.onMove 1 2')).toBe('64px');
+    expect(height('lineUp.onMove 1 2')).toBe('88px');
+    cleanup();
+    phone.os = 'ios';
+    phone.fontScale = 3;
+    render(row(null));
+    expect(height('lineUp.onMoves 2')).toBe('72px');
+  });
+
+  it('keeps the touches of two buttons apart when one stands on the other', () => {
+    const { rerender } = render(row(0));
+    expect(reach('lineUp.remove')).toBe('even');
+    expect(reach('lineUp.change')).toBe('even');
+    phone.actionsHeight = 48;
+    rerender(row(1));
+    expect(reach('lineUp.remove')).toBe('up');
+    expect(reach('lineUp.change')).toBe('down');
+  });
+
+  it('gives a button on its own the same reach on both sides', () => {
+    phone.actionsHeight = 48;
+    render(row(null));
+    expect(reach('lineUp.start')).toBe('even');
   });
 
   it('lets touches on the buttons through the note about the camera', () => {

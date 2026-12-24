@@ -1,5 +1,5 @@
 import { memo, useCallback, useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { cameraMoved, type LinedUpMove } from '@boardsesh/video-compare';
 import { announceQueued } from '../../lib/announce-queued';
@@ -25,16 +25,21 @@ type CompareStatusProps = {
 };
 
 const MIN_ROW = 44;
+/** Between two buttons on top of each other. Each one's touch area leans away from the other (`TextActionReach`). */
+const STACK_GAP = spacing[2];
 
 /**
  * Room for two lines, which is the most any language needs. At the larger text
  * sizes one state wraps and the next doesn't, and the videos would change size
  * with the row while the climber scrubs past a move.
  */
-function useRowHeight(): number {
+function useRowSize(): { line: number; minHeight: number } {
   const { fontScale } = useWindowDimensions();
-  const scale = Math.min(textFontScale('subheadline', fontScale, Platform.OS), COMPARE_TEXT_SCALE);
-  return Math.max(MIN_ROW, 2 * textStyles.subheadline.lineHeight * scale);
+  const grown = textFontScale('subheadline', fontScale, Platform.OS);
+  // Android stops the letters at the cap but not the line they stand on.
+  const scale = Platform.OS === 'android' ? grown : Math.min(grown, COMPARE_TEXT_SCALE);
+  const line = textStyles.subheadline.lineHeight * scale;
+  return { line, minHeight: Math.max(MIN_ROW, 2 * line + STACK_GAP) };
 }
 
 /** How well the videos are lined up, and the way to line up more. */
@@ -48,7 +53,14 @@ export const CompareStatus = memo(function CompareStatus({
   onMoves,
 }: CompareStatusProps) {
   const { t } = useTranslation('video');
-  const minHeight = useRowHeight();
+  const { line, minHeight } = useRowSize();
+  // Whether they fit side by side depends on the language, the text size and the phone.
+  const [actionsHeight, setActionsHeight] = useState(0);
+  const measureActions = useCallback(
+    ({ nativeEvent }: LayoutChangeEvent) => setActionsHeight(nativeEvent.layout.height),
+    [],
+  );
+  const stacked = actionsHeight > 1.5 * line;
   // Kept with what it left behind: any other change to the moves makes Undo wrong. A flip
   // too, and after the only move is gone there is nothing in the list to see that by.
   const [removed, setRemoved] = useState<{ before: LinedUpMove[]; left: LinedUpMove[]; mirrored: boolean } | null>(
@@ -75,6 +87,7 @@ export const CompareStatus = memo(function CompareStatus({
     removed.left.length === moves.length &&
     moves.every((move, index) => move === removed.left[index]);
   const canUndo = untouched && dot === null;
+  const paired = stacked && (canUndo || dot !== null);
   const status = () => {
     if (canUndo) {
       return t('lineUp.removed');
@@ -93,15 +106,26 @@ export const CompareStatus = memo(function CompareStatus({
           </CompareText>
         </View>
         {ready ? (
-          <View style={styles.actions}>
+          <View style={styles.actions} onLayout={measureActions}>
             {canUndo ? (
-              <TextAction maxFontSizeMultiplier={COMPARE_TEXT_SCALE} label={t('lineUp.undo')} onPress={undo} />
+              <TextAction
+                maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
+                reach={paired ? 'up' : 'even'}
+                label={t('lineUp.undo')}
+                onPress={undo}
+              />
             ) : null}
             {dot === null ? null : (
-              <TextAction maxFontSizeMultiplier={COMPARE_TEXT_SCALE} label={t('lineUp.remove')} onPress={remove} />
+              <TextAction
+                maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
+                reach={paired ? 'up' : 'even'}
+                label={t('lineUp.remove')}
+                onPress={remove}
+              />
             )}
             <TextAction
               maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
+              reach={paired ? 'down' : 'even'}
               label={dot === null ? t('lineUp.start') : t('lineUp.change')}
               onPress={onLineUp}
             />
@@ -132,5 +156,12 @@ const styles = StyleSheet.create({
   // Up into the room under the words above it, and over the buttons' lower edge, so touches go through.
   camera: { marginTop: -spacing[2], paddingHorizontal: spacing[4], pointerEvents: 'none' },
   // One under the other at the largest text sizes.
-  actions: { flexShrink: 0, maxWidth: '60%', flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[6] },
+  actions: {
+    flexShrink: 0,
+    maxWidth: '60%',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: spacing[6],
+    rowGap: STACK_GAP,
+  },
 });
