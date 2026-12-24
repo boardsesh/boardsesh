@@ -7,7 +7,7 @@ import type { AppMenuAction } from '../AppMenu.types';
 import { ChromeIconButton } from '../ChromeIconButton';
 import { SHEET_TOP_BAR_HEIGHT } from '../SheetTopBar';
 import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
+import { CompareText } from './CompareText';
 
 export type CompareMenuAction = AppMenuAction & { onSelect: () => void };
 
@@ -28,13 +28,13 @@ export const CompareTopBar = memo(function CompareTopBar({ title, subtitle, menu
         <ChromeIconButton icon="close" onPress={onClose} accessibilityLabel={common('actions.close')} />
       </View>
       <View style={styles.titles} accessible accessibilityRole="header">
-        <Text variant="headline" color={storyColors.label} numberOfLines={1}>
+        <CompareText variant="headline" color={storyColors.label} numberOfLines={1}>
           {title}
-        </Text>
+        </CompareText>
         {subtitle ? (
-          <Text variant="footnote" color={storyColors.secondaryLabel} numberOfLines={1}>
+          <CompareText variant="footnote" color={storyColors.secondaryLabel} numberOfLines={1}>
             {subtitle}
-          </Text>
+          </CompareText>
         ) : null}
       </View>
       <View style={[styles.side, styles.trailing]}>

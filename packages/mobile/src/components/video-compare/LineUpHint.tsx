@@ -5,8 +5,7 @@ import { announceQueued } from '../../lib/announce-queued';
 import type { CompareMode } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
-import { STEP_TEXT_SCALE } from './compare-styles';
+import { CompareText } from './CompareText';
 
 type LineUpHintProps = {
   mode: CompareMode;
@@ -32,25 +31,15 @@ export function LineUpHint({ mode, problem }: LineUpHintProps) {
         accessibilityElementsHidden={problem !== null}
         importantForAccessibility={problem ? 'no-hide-descendants' : 'auto'}
       >
-        <Text
-          variant="subheadline"
-          color={storyColors.secondaryLabel}
-          style={styles.text}
-          maxFontSizeMultiplier={STEP_TEXT_SCALE}
-        >
+        <CompareText variant="subheadline" color={storyColors.secondaryLabel} style={styles.text}>
           {hint}
-        </Text>
+        </CompareText>
       </View>
       {problem ? (
         <View style={styles.problem}>
-          <Text
-            variant="subheadline"
-            color={storyColors.error}
-            style={styles.text}
-            maxFontSizeMultiplier={STEP_TEXT_SCALE}
-          >
+          <CompareText variant="subheadline" color={storyColors.error} style={styles.text}>
             {problem}
-          </Text>
+          </CompareText>
         </View>
       ) : null}
     </View>

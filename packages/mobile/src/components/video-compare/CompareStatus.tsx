@@ -6,8 +6,9 @@ import { announceQueued } from '../../lib/announce-queued';
 import type { CompareMode } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
 import { TextAction } from '../TextAction';
+import { COMPARE_TEXT_SCALE } from './compare-styles';
+import { CompareText } from './CompareText';
 
 type CompareStatusProps = {
   mode: CompareMode;
@@ -71,23 +72,31 @@ export const CompareStatus = memo(function CompareStatus({
     <View>
       <View style={styles.row}>
         <View style={styles.status} accessibilityLiveRegion="polite">
-          <Text variant="footnote" color={storyColors.secondaryLabel}>
+          <CompareText variant="footnote" color={storyColors.secondaryLabel}>
             {status()}
-          </Text>
+          </CompareText>
         </View>
         {ready ? (
           <View style={styles.actions}>
-            {canUndo ? <TextAction label={t('lineUp.undo')} onPress={undo} /> : null}
-            {dot === null ? null : <TextAction label={t('lineUp.remove')} onPress={remove} />}
-            <TextAction label={dot === null ? t('lineUp.start') : t('lineUp.change')} onPress={onLineUp} />
+            {canUndo ? (
+              <TextAction maxFontSizeMultiplier={COMPARE_TEXT_SCALE} label={t('lineUp.undo')} onPress={undo} />
+            ) : null}
+            {dot === null ? null : (
+              <TextAction maxFontSizeMultiplier={COMPARE_TEXT_SCALE} label={t('lineUp.remove')} onPress={remove} />
+            )}
+            <TextAction
+              maxFontSizeMultiplier={COMPARE_TEXT_SCALE}
+              label={dot === null ? t('lineUp.start') : t('lineUp.change')}
+              onPress={onLineUp}
+            />
           </View>
         ) : null}
       </View>
       {/* On a line of its own. Beside the buttons it wraps differently on every move, and the videos resize with it. */}
       {mode === 'ghost' && cameraMoved(moves) ? (
-        <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.camera}>
+        <CompareText variant="footnote" color={storyColors.secondaryLabel} style={styles.camera}>
           {t('lineUp.cameraMoved')}
-        </Text>
+        </CompareText>
       ) : null}
     </View>
   );

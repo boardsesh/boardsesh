@@ -16,8 +16,7 @@ import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
-import { STEP_TEXT_SCALE } from './compare-styles';
+import { CompareText } from './CompareText';
 import { formatMoment } from './format-clock';
 import { FRAME_SECONDS, lastFrameOf } from './frames';
 import { useScrub } from './use-scrub';
@@ -89,19 +88,12 @@ export const VideoStrip = memo(function VideoStrip({
   return (
     <View>
       <View style={styles.names}>
-        <Text
-          variant="footnote"
-          emphasized
-          color={storyColors.label}
-          numberOfLines={1}
-          style={styles.name}
-          maxFontSizeMultiplier={STEP_TEXT_SCALE}
-        >
+        <CompareText variant="footnote" emphasized color={storyColors.label} numberOfLines={1} style={styles.name}>
           {name}
-        </Text>
-        <Text variant="footnote" numeric color={storyColors.secondaryLabel} maxFontSizeMultiplier={STEP_TEXT_SCALE}>
+        </CompareText>
+        <CompareText variant="footnote" numeric color={storyColors.secondaryLabel}>
           {formatMoment(at)}
-        </Text>
+        </CompareText>
       </View>
       <View style={styles.row}>
         <Arrow icon="chevron.left" label={t('lineUp.frameBack', { name })} by={-FRAME_SECONDS} onNudge={nudge} />

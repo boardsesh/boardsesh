@@ -4,7 +4,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
+import { CompareText } from './CompareText';
 import { formatClock } from './format-clock';
 import { useScrub } from './use-scrub';
 
@@ -86,12 +86,12 @@ export const CompareScrubber = memo(function CompareScrubber({
         </View>
       </GestureDetector>
       <View style={styles.clock}>
-        <Text variant="caption1" numeric color={storyColors.secondaryLabel}>
+        <CompareText variant="caption1" numeric color={storyColors.secondaryLabel}>
           {formatClock(elapsed)}
-        </Text>
-        <Text variant="caption1" numeric color={storyColors.secondaryLabel}>
+        </CompareText>
+        <CompareText variant="caption1" numeric color={storyColors.secondaryLabel}>
           {formatClock(total)}
-        </Text>
+        </CompareText>
       </View>
     </View>
   );

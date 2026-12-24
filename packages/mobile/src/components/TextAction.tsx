@@ -20,6 +20,8 @@ export type TextActionProps = {
    * header leans `down`.
    */
   reach?: TextActionReach;
+  /** Defaults to 0, no limit. Set it only where the label shares a screen with something that can't scroll. */
+  maxFontSizeMultiplier?: number;
   testID?: string;
 };
 
@@ -140,6 +142,7 @@ export function TextAction({
   accessibilityLabel,
   chevron = false,
   reach = 'even',
+  maxFontSizeMultiplier = 0,
   testID,
 }: TextActionProps) {
   const { systemColors, variant } = useTheme();
@@ -156,7 +159,13 @@ export function TextAction({
         style={[styles.action, look.hitAreas[reach]]}
         testID={testID}
       >
-        <Text variant={look.textVariant} emphasized={look.emphasized} color={systemColors.accent} numberOfLines={1}>
+        <Text
+          variant={look.textVariant}
+          emphasized={look.emphasized}
+          color={systemColors.accent}
+          numberOfLines={1}
+          maxFontSizeMultiplier={maxFontSizeMultiplier}
+        >
           {label}
         </Text>
         {chevron ? <Icon maxFontSizeMultiplier={1} name="chevron.right" size={12} color={systemColors.accent} /> : null}
