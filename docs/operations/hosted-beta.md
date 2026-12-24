@@ -77,6 +77,30 @@ for a failed one. Clips encoded before this existed have neither `media` nor MP4
 - Manage all private videos from any accessible climb to remove an incomplete clip or a
   clip on a wall whose access has changed. Losing access prevents new playback grants.
 
+## How the phone keeps an upload going
+
+`packages/mobile/src/lib/video-post/` holds the queue for posting a video to a climb. It is built
+ahead of its screen (#9072), so nothing in the app adds to it yet. The private list above still
+uploads its own way.
+
+- The queue is one saved record per account and one copy of each video, in the app's documents
+  folder. It sends one video at a time, in the order they were posted. The upload links are never saved.
+- The phone makes the video's id and asks `postClimbVideo` with it. The same request again answers
+  which parts arrived, with fresh links. That one request covers a lost answer, an app that was
+  closed and links that ran out. The server finishes the upload itself when the last part lands.
+- **iPhone:** every part that is left is written to a file and handed to the system at once, so it
+  carries on while the climber is in another app. Swiping Boardsesh away stops it until the next
+  start. After a restart only the server knows which parts landed, so the queue asks, and waits
+  while the number still grows.
+- **Android:** nothing runs in the background. The upload pauses, two parts at a time, and carries on
+  when the app is back on screen.
+- **Mobile data:** with over 50 MiB left to send, the climber is asked first. After "Wait for Wi-Fi"
+  an iPhone gets no parts to send alone, because it would finish them over mobile data.
+- **Signing out** removes the queue and its videos. A session that ran out keeps them for the same
+  account, and another account signing in removes them.
+- A connection that drops is tried again after 1, 3, 8, 20, 45 and 60 seconds. If no part lands in
+  any of them, the video shows as failed, and **Try again** or the next start picks it up.
+
 ## Run it on your machine
 
 `dev:video` and the backend can run independently of the app. For the phone steps,
