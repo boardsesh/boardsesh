@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-24T02:59:14.818Z",
+  "generatedAt": "2026-12-24T03:32:40.440Z",
   "entries": [
+    {
+      "prNumber": 6080,
+      "category": "new",
+      "title": "New here? Climbs opens on a real board with its most sent climb lit.",
+      "mergedAt": "2026-12-24T03:29:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/6080",
+      "body": "Scroll the top 30, or search a climb by name, before you pick your board."
+    },
     {
       "prNumber": 7890,
       "category": "fixed",

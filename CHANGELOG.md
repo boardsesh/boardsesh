@@ -6,6 +6,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-24
 
+### New
+
+- New here? Climbs opens on a real board with its most sent climb lit. ([#6080](https://github.com/boardsesh/boardsesh/pull/6080))
+  Scroll the top 30, or search a climb by name, before you pick your board.
+
 ### Fixed
 
 - Your Garmin finds your sessions after an expired login without pairing again. ([#7890](https://github.com/boardsesh/boardsesh/pull/7890))
