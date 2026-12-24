@@ -1,6 +1,6 @@
 import { and, eq, getTableName, sql, type SQL } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
-import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
+import { notBlockedCondition, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { boardClimbs, setterFollows, userBoardMappings, userFollows } from '@boardsesh/db/schema';
 
 const publicationText = sql`COALESCE(NULLIF(${boardClimbs.publishedAt}, ''), NULLIF(${boardClimbs.createdAt}, ''))`;
@@ -76,6 +76,9 @@ function followedClimbsSelect(viewerId: string) {
     eq(boardClimbs.isListed, true),
     eq(boardClimbs.isDraft, false),
     eq(boardClimbs.isHidden, false),
+    // A block removes the follows, but the author's setter name can be followed
+    // again: the catalogue is public, a card naming them in this feed is not.
+    notBlockedCondition(boardClimbs.userId, viewerId),
   );
   const setterClimbs = queryBuilder
     .select(columns)

@@ -8,7 +8,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY encode.py server.py ./
+COPY source.py encode.py server.py ./
 USER 65534:65534
 EXPOSE 8080
 ENTRYPOINT ["python3", "-B", "server.py"]

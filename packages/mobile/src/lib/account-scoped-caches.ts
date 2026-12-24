@@ -5,6 +5,7 @@ import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearHeaderProfile } from './header-profile-store';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
+import { forgetKeptAccess } from './video-post/kept-access';
 
 /**
  * The synchronous per-account caches `clearPersistedUserStores` (auth-provider)
@@ -29,4 +30,6 @@ export function clearAccountScopedCaches(): void {
   clearRememberedProfileSummary();
   // The name and photo the header avatar opens with.
   clearHeaderProfile();
+  // Whether this account may post videos: the next one is asked about itself.
+  forgetKeptAccess();
 }

@@ -12,6 +12,8 @@ import {
   type AccessoryPresentationEvent,
 } from '../../src/components/queue-control/accessory-presentation';
 import { QueueBottomAccessory } from '../../src/components/queue-control/QueueBottomAccessory';
+import { CompareReelHost } from '../../src/components/video-compare/CompareReelHost';
+import { VideoPostHost } from '../../src/components/video-post/VideoPostHost';
 import { useAccessoryHostRoute } from '../../src/hooks/use-accessory-host-route';
 import { useClimbsTabBarSearch, useClimbsTabBarSearchAvailable } from '../../src/hooks/use-climbs-tab-bar-search';
 import { useTabChrome } from '../../src/hooks/use-bottom-accessory';
@@ -213,31 +215,35 @@ export default function TabLayout() {
   const showRichWallSurface = showWallColumn || showWallStrip;
 
   return (
-    <TabLayoutView
-      nativeTabBar={nativeTabBar}
-      deviceLayout={deviceLayout}
-      showRecordBadge={showRecordBadge}
-      hasLiveSession={hasLiveSession}
-      tabBarMinimizeBehavior={tabBarMinimizeBehavior}
-      accessoryNativeProps={accessoryNativeProps}
-      prominentClimbsTab={prominentClimbsTab}
-      climbsSearchTab={climbsSearchTab}
-      showDetailPane={showDetailPane}
-      showWallColumn={showWallColumn}
-      wallDisplayOpen={wallDisplayOpen}
-      playPaneWidth={playPaneWidth}
-      paneBottomClearance={Platform.OS === 'web' ? jsQueueReserve : 0}
-      renderTabBar={renderMaterialTabBar}
-      sidebar={<TabletSidebar showWallCell={!showRichWallSurface} />}
-      detailPane={<IpadPlayPane />}
-      wallColumn={<IpadWallColumn />}
-      accessory={
-        accessoryHostMounted ? (
-          <AccessoryPresentationContext.Provider value={accessoryPresentation}>
-            <QueueBottomAccessory />
-          </AccessoryPresentationContext.Provider>
-        ) : null
-      }
-    />
+    <CompareReelHost isPane>
+      <VideoPostHost isPane>
+        <TabLayoutView
+          nativeTabBar={nativeTabBar}
+          deviceLayout={deviceLayout}
+          showRecordBadge={showRecordBadge}
+          hasLiveSession={hasLiveSession}
+          tabBarMinimizeBehavior={tabBarMinimizeBehavior}
+          accessoryNativeProps={accessoryNativeProps}
+          prominentClimbsTab={prominentClimbsTab}
+          climbsSearchTab={climbsSearchTab}
+          showDetailPane={showDetailPane}
+          showWallColumn={showWallColumn}
+          wallDisplayOpen={wallDisplayOpen}
+          playPaneWidth={playPaneWidth}
+          paneBottomClearance={Platform.OS === 'web' ? jsQueueReserve : 0}
+          renderTabBar={renderMaterialTabBar}
+          sidebar={<TabletSidebar showWallCell={!showRichWallSurface} />}
+          detailPane={<IpadPlayPane />}
+          wallColumn={<IpadWallColumn />}
+          accessory={
+            accessoryHostMounted ? (
+              <AccessoryPresentationContext.Provider value={accessoryPresentation}>
+                <QueueBottomAccessory />
+              </AccessoryPresentationContext.Provider>
+            ) : null
+          }
+        />
+      </VideoPostHost>
+    </CompareReelHost>
   );
 }

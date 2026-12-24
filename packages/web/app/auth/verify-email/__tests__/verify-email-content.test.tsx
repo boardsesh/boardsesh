@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   router: { replace: vi.fn() },
   guardedFetch: vi.fn(),
 }));
-vi.mock('next-auth/react', () => ({ useSession: mocks.session }));
+vi.mock('@/app/components/providers/session-provider', () => ({ useBrowserSession: mocks.session }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({ useWsAuthToken: mocks.wsToken }));
 vi.mock('@/app/lib/i18n/use-locale-router', () => ({ useLocaleRouter: () => mocks.router }));
 vi.mock('@/app/lib/backend-url', () => ({ getBackendHttpUrl: () => 'https://api.example.com' }));

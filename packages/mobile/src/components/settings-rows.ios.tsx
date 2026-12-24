@@ -109,6 +109,7 @@ const IOS_SF_SYMBOL: Record<MoreIconName, SystemImageName> = {
   // The Discover tab's own glyph.
   discover: 'bookmark',
   timers: 'timer',
+  videos: 'video',
   // Sparkles for features not everyone has yet.
   earlyAccess: 'sparkles',
   // `hammer` drew larger than the other glyphs in the column.

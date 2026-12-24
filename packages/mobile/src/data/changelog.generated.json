@@ -1,6 +1,13 @@
 {
-  "generatedAt": "2026-12-24T09:09:47.568Z",
+  "generatedAt": "2026-12-24T16:20:00.733Z",
   "entries": [
+    {
+      "prNumber": 9123,
+      "category": "fixed",
+      "title": "Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel.",
+      "mergedAt": "2026-12-24T15:18:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9123"
+    },
     {
       "prNumber": 9102,
       "category": "new",
@@ -12107,6 +12114,56 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T14:08:10Z",
+      "sha": "9aa4a2a26fcd98acc219317ff6db87ad03d6b72c",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "04490cb7293e33f0ee76ea3b591d14273ab274bb",
+        "ios": "8c55ad8b79e3398985f6c0e4fc5ce4e8e9dace67"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T12:54:32Z",
+      "sha": "3c551b9bc6496257dc6ba2abcdc34264ecc68c9a",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "2c2079cd808124582953d3815a5dc5f597bd1c3b",
+        "ios": "b684a3ae8fd4404d96a0a9cf027b1c26903b888d"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T11:58:27Z",
+      "sha": "df950bd9704f5faf25053208e4abb2930912f27a",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "17a0bbb0901a11777942db75a248ccaad19e0f79"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T10:35:43Z",
+      "sha": "04a6a265ea14bd1aa3e96f94f4323767915328e2",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "226a919714994cd64f0837c2362932d7b54db20f",
+        "ios": "6c6aa4bfecbef758504daf57501152c9c1755e31"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-21T16:49:30+11:00",

@@ -2752,6 +2752,13 @@
       "when": 1798099823917,
       "tag": "0392_user_blocks",
       "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1798119955693,
+      "tag": "0393_climb_videos",
+      "breakpoints": true
     }
   ]
 }

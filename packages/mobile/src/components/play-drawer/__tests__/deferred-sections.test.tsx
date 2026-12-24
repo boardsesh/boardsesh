@@ -83,28 +83,9 @@ vi.mock('react-i18next', async () => {
     'en-US': (await import('../../../../../shared/i18n/locales/en-US/session.json')).default,
     de: (await import('../../../../../shared/i18n/locales/de/session.json')).default,
   };
-  const lookup = (catalog: unknown, key: string): string | undefined => {
-    let node = catalog;
-    for (const part of key.split('.')) {
-      if (typeof node !== 'object' || node === null) {
-        return undefined;
-      }
-      node = (node as Record<string, unknown>)[part];
-    }
-    return typeof node === 'string' ? node : undefined;
-  };
-  const t = (key: string, opts?: Record<string, unknown>) => {
-    if (!i18n.locale) {
-      return key;
-    }
-    const catalog = catalogs[i18n.locale];
-    const plural = typeof opts?.count === 'number' ? `${key}_${opts.count === 1 ? 'one' : 'other'}` : key;
-    const template = lookup(catalog, plural) ?? lookup(catalog, key) ?? key;
-    return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
-      const value = opts?.[name];
-      return typeof value === 'string' || typeof value === 'number' ? `${value}` : '';
-    });
-  };
+  const { translateFromCatalog } = await import('./helpers/translate-from-catalog');
+  const t = (key: string, opts?: Record<string, unknown>) =>
+    i18n.locale ? translateFromCatalog(catalogs[i18n.locale], key, opts) : key;
   return { useTranslation: () => ({ t }) };
 });
 vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
@@ -190,6 +171,7 @@ vi.mock('../BetaVideosSection', () => ({
 }));
 
 const logbookSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+vi.mock('../../video-compare/CompareOffer', () => ({ CompareOffer: () => null }));
 vi.mock('../LogbookSection', () => ({
   LogbookSection: (props: Record<string, unknown>) => {
     logbookSection.props = props;

@@ -34,6 +34,7 @@ import { controllerTypeDefs } from './controller';
 import { feedbackTypeDefs } from './feedback';
 import { qaTypeDefs } from './qa';
 import { hostedBetaTypeDefs } from './hosted-beta';
+import { climbVideosTypeDefs } from './climb-videos';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
 import { syncTypeDefs } from './sync';
@@ -61,6 +62,7 @@ import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
 import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
+import { userBlocksTypeDefs } from './user-blocks';
 import { compsTypeDefs } from './comps';
 import { compLiveTypeDefs } from './comp-live';
 import { compEntriesTypeDefs } from './comp-entries';
@@ -100,6 +102,7 @@ export const typeDefs = [
   publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,
   hostedBetaTypeDefs,
+  climbVideosTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
   locationSyncAdminTypeDefs,
@@ -133,6 +136,7 @@ export const typeDefs = [
   newBenchmarksTypeDefs,
   logbookImportTypeDefs,
   logbookSessionsTypeDefs,
+  userBlocksTypeDefs,
   compsTypeDefs,
   compLiveTypeDefs,
   compEntriesTypeDefs,

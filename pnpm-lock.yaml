@@ -986,6 +986,12 @@ importers:
       '@boardsesh/velvet-tokens':
         specifier: workspace:*
         version: link:../shared/velvet-tokens
+      '@boardsesh/video-compare':
+        specifier: workspace:*
+        version: link:../shared/video-compare
+      '@boardsesh/video-edit':
+        specifier: workspace:*
+        version: link:../shared/video-edit
       '@boardsesh/watch-pairing':
         specifier: workspace:*
         version: link:../shared/watch-pairing
@@ -2194,6 +2200,30 @@ importers:
         version: 7.0.2
 
   packages/shared/velvet-tokens:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.9.5
+        version: 25.9.5
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@25.9.5)(@vitest/browser-preview@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(@voidzero-dev/vite-plus-core@1.6.0(@types/node@25.9.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))(happy-dom@20.11.6(bufferutil@4.1.0))(jsdom@28.1.0(@noble/hashes@2.4.0)(canvas@3.2.3)(supports-color@8.1.1))
+
+  packages/shared/video-compare:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.9.5
+        version: 25.9.5
+      typescript:
+        specifier: ~7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@25.9.5)(@vitest/browser-preview@5.1.0)(@vitest/coverage-v8@5.1.0)(@vitest/ui@5.1.0)(@voidzero-dev/vite-plus-core@1.6.0(@types/node@25.9.5)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.50.0)(tsx@4.23.12)(typescript@7.0.2)(yaml@2.9.1))(happy-dom@20.11.6(bufferutil@4.1.0))(jsdom@28.1.0(@noble/hashes@2.4.0)(canvas@3.2.3)(supports-color@8.1.1))
+
+  packages/shared/video-edit:
     devDependencies:
       '@types/node':
         specifier: ^25.9.5

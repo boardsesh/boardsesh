@@ -20,12 +20,12 @@ import {
  */
 export const SETTINGS_ROOT_ORDER = [
   { key: 'app', pages: ['general', 'privacy', 'account', 'integrations'] },
-  { key: 'climbing', pages: ['board', 'climbs', 'home', 'discover', 'timers'] },
+  { key: 'climbing', pages: ['board', 'climbs', 'home', 'discover', 'timers', 'videos'] },
   { key: 'testing', pages: ['earlyAccess', 'developer'] },
 ] as const satisfies readonly { key: string; pages: readonly SettingsRootPage[] }[];
 
 /** The pages that only show for some climbers, builds or flags. Every other page always shows. */
-export type SettingsRootConditionalPage = 'account' | 'earlyAccess' | 'developer';
+export type SettingsRootConditionalPage = 'account' | 'videos' | 'earlyAccess' | 'developer';
 
 export type SettingsRootModelInput = {
   t: SettingsTranslate;
@@ -41,7 +41,7 @@ export type SettingsRootModelInput = {
 };
 
 function isConditionalPage(page: SettingsRootPage): page is SettingsRootConditionalPage {
-  return page === 'account' || page === 'earlyAccess' || page === 'developer';
+  return page === 'account' || page === 'videos' || page === 'earlyAccess' || page === 'developer';
 }
 
 /**

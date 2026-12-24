@@ -11,6 +11,7 @@ import {
   privacySubscriptions,
 } from './privacy';
 import { boardShareLinkMutations, boardShareLinkQueries } from './privacy/board-share-links';
+import { userBlockMutations, userBlockProfileFields, userBlockQueries } from './privacy/user-blocks';
 import { notificationDeviceMutations } from './social/notification-devices';
 // eslint-disable-next-line import/no-named-as-default -- `graphql-type-json` exports both default and named `GraphQLJSON`; default is the canonical scalar.
 import GraphQLJSON from 'graphql-type-json';
@@ -132,6 +133,7 @@ import { partnerWebhookMutations, partnerWebhookQueries } from './oauth-clients/
 import { appWorkoutMutations, appWorkoutQueries } from './app-workouts';
 import { connectedAppsMutations, connectedAppsQueries } from './connected-apps/connected-apps';
 import { hostedBetaQueries, hostedBetaMutations } from './beta-videos/hosted';
+import { climbVideoQueries, climbVideoMutations } from './climb-videos';
 import { betaLinkQueries } from './beta-videos/queries';
 import { instagramBetaImportQueries } from './beta-videos/instagram-beta-import';
 import { syncQueries } from './sync/queries';
@@ -152,6 +154,7 @@ export const resolvers = {
   Query: {
     ...mobileReleaseStatusQueries,
     ...privacyQueries,
+    ...userBlockQueries,
     ...boardShareLinkQueries,
     ...sessionQueries,
     ...partnerSessionHistoryQueries,
@@ -219,6 +222,7 @@ export const resolvers = {
     ...newClimbSubscriptionResolvers.Query,
     ...betaLinkQueries,
     ...hostedBetaQueries,
+    ...climbVideoQueries,
     ...instagramBetaImportQueries,
     ...boardPresenceResolvers.Query,
     ...integrationQueries,
@@ -240,6 +244,7 @@ export const resolvers = {
   Mutation: {
     ...offlineWriteDeliveryMutations,
     ...privacyMutations,
+    ...userBlockMutations,
     ...boardShareLinkMutations,
     ...sessionMutations,
     ...holdOutlineMutations,
@@ -252,6 +257,7 @@ export const resolvers = {
     ...queueMutations,
     ...tickMutations,
     ...hostedBetaMutations,
+    ...climbVideoMutations,
     ...climbMutations,
     ...deleteClimbMutations,
     ...userMutations,
@@ -326,7 +332,7 @@ export const resolvers = {
 
   ...boardSessionPrivacyResolvers,
   UserBoard: { ...boardSessionPrivacyResolvers.UserBoard, ...userBoardSetupSourceResolvers },
-  PublicUserProfile: privacyProfileFields,
+  PublicUserProfile: { ...privacyProfileFields, ...userBlockProfileFields },
   SetterProfile: setterProfileFieldResolvers,
   Playlist: playlistFieldResolvers,
   DiscoverablePlaylist: discoverablePlaylistFieldResolvers,

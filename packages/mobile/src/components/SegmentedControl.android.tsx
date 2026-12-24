@@ -14,19 +14,24 @@
 // for other native Android controls (Button.android.tsx's own doc comment; see the
 // paper-removal endgame in #3273), so this isn't introducing a new pattern.
 //
-// `tint` (a data-coded override) recolours the selected segment via a scoped Paper
-// theme override — `secondaryContainer` is the fill, `onSecondaryContainer` the
-// on-fill label/check, derived to stay readable on the given fill. The default
-// (purple) needs no override — it's already the brand `secondaryContainer` from
-// buildPaperTheme (mirrors SegmentedControl.web.tsx's reasoning exactly).
+// The colours come from our own theme rather than Paper's provider, which is
+// mounted once at the root and so keeps the phone's light scheme inside
+// `AlwaysDark`: the unselected label was near-black on black there. Everywhere
+// else the two are the same palette (`buildPaperTheme`).
+//
+// `tint` (a data-coded override) recolours the selected segment on top of that —
+// `secondaryContainer` is the fill, `onSecondaryContainer` the on-fill label/check,
+// derived to stay readable on the given fill.
 //
 // `accessibilityLabel` (the group name, e.g. "Warm-up") IS forwarded here — unlike
 // the retired Compose version, Paper's `SegmentedButtons` exposes no group-label
 // semantics of its own, so it's carried by a wrapping `radiogroup` View (mirrors the
 // pre-@expo/ui Material implementation this restores).
 
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SegmentedButtons } from 'react-native-paper';
+import { useTheme } from '../providers/theme-provider';
 import { readableTextColor } from './grade/grade-chip-colors';
 import { makeSelectHandler } from './SegmentedControl.logic';
 import type { SegmentedControlProps } from './SegmentedControl.types';
@@ -39,6 +44,13 @@ export function SegmentedControl<K extends string = string>({
   tint,
   accessibilityLabel,
 }: SegmentedControlProps<K>) {
+  const { m3 } = useTheme();
+  const paperTheme = useMemo(
+    () => ({
+      colors: tint ? { ...m3, secondaryContainer: tint, onSecondaryContainer: readableTextColor(tint) } : m3,
+    }),
+    [m3, tint],
+  );
   const handleSelect = makeSelectHandler(onSelect, disabledKeys);
 
   const control = (
@@ -46,10 +58,7 @@ export function SegmentedControl<K extends string = string>({
       value={selectedKey}
       onValueChange={(next) => handleSelect(next as K)}
       style={styles.row}
-      // A scoped colour override so the selected segment fills with `tint` and its
-      // label/check stay readable on that fill. Omitted (undefined) for the default
-      // purple — already the brand `secondaryContainer` from buildPaperTheme.
-      theme={tint ? { colors: { secondaryContainer: tint, onSecondaryContainer: readableTextColor(tint) } } : undefined}
+      theme={paperTheme}
       buttons={options.map((option) => ({
         value: option.key,
         label: option.label,

@@ -46,10 +46,11 @@ export const PLAYER_SCROLL_HANDOFF_TTL_MS = 2000;
 
 /**
  * Who reports the route busy: the player itself (its tick composer, sheets and
- * sub-drawers) and the `/play` route around it (its own queue sheet and the
- * Bluetooth device picker it hosts). Busy while either has something open.
+ * sub-drawers), the `/play` route around it (its own queue sheet and the
+ * Bluetooth device picker it hosts), and between the two the "Compare with this
+ * reel" sheet and posting a video. Busy while any of them has something open.
  */
-export type RoutePlayerBusySource = 'player' | 'route';
+export type RoutePlayerBusySource = 'player' | 'route' | 'compare' | 'post';
 
 let readRoutePlayer: (() => RoutePlayerSnapshot) | null = null;
 const busySources = new Set<RoutePlayerBusySource>();

@@ -14,7 +14,14 @@ import {
   inventoryScopeTooLarge,
   validCollectionHeader,
 } from './gym-inventory';
-import { fitKey, playlistObjects, readFits, readGymPicks, type PickBoard } from './gym-picks-read';
+import {
+  fitKey,
+  playlistObjects,
+  readFits,
+  readGymPicks,
+  readPicksBehindBlock,
+  type PickBoard,
+} from './gym-picks-read';
 import { readOptionsPage } from './gym-pick-options';
 import { requireReportingUser, type GymReportingTransaction } from './gym-reporting';
 import { lockGymSettings } from './gym-reporting-settings';
@@ -161,8 +168,8 @@ async function savePicks(viewerId: string, request: z.infer<typeof saveInput>): 
     const playlists = request.picks.length
       ? await readPickedPlaylists(tx, gym.id, viewerId, [...new Set(request.picks.map((pick) => pick.playlistUuid))])
       : new Map<string, PickedPlaylist>();
-    const rows: (typeof picks.$inferInsert)[] = [];
-    for (const [position, pick] of request.picks.entries()) {
+    const rows: Omit<typeof picks.$inferInsert, 'position'>[] = [];
+    for (const pick of request.picks) {
       const board = boards.get(pick.boardUuid)!;
       const playlist = playlists.get(pick.playlistUuid);
       if (!playlist) {
@@ -176,14 +183,20 @@ async function savePicks(viewerId: string, request: z.infer<typeof saveInput>): 
         gymId: gym.id,
         boardId: board.id,
         playlistId: playlist.id,
-        position,
         addedByUserId: kept ? kept.addedByUserId : viewerId,
         createdAt: kept?.createdAt,
       });
     }
+    const sent = new Set(rows.map((row) => fitKey(row.boardId, row.playlistId)));
+    // First to last, so each lands on the place it had among the rows sent.
+    for (const hidden of await readPicksBehindBlock(tx, gym.id, viewerId)) {
+      if (!sent.has(fitKey(hidden.boardId, hidden.playlistId))) {
+        rows.splice(hidden.position, 0, hidden);
+      }
+    }
     await tx.delete(picks).where(eq(picks.gymId, gym.id));
     if (rows.length > 0) {
-      await tx.insert(picks).values(rows);
+      await tx.insert(picks).values(rows.map((row, position) => ({ ...row, position })));
     }
     return gym.id;
   });

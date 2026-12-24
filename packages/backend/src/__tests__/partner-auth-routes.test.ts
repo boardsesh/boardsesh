@@ -1429,9 +1429,9 @@ describe('partner OAuth routes on the API host', () => {
           bodyReadDeadlineMs: 30_000,
         });
         try {
-          // 32 addresses at their cap of 8, opened in small groups.
+          // 32 different addresses at their cap of 8, in small groups. Two alike would leave slots free.
           for (let addressIndex = 0; addressIndex < 32; addressIndex += 1) {
-            const clientIp = randomClientIp();
+            const clientIp = `192.0.2.${addressIndex + 1}`;
             for (let readIndex = 0; readIndex < 8; readIndex += 1) {
               slowHost.openEndlessPost(TOKEN_PATH, clientIp).catch(() => undefined);
             }

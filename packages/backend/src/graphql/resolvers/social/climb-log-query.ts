@@ -138,9 +138,8 @@ export function sentStatusCondition(ticks: TicksTable = dbSchema.boardseshTicks)
  * `boardClimbRatings` via `boardClimbRatingsJoinCondition` (left). All three are
  * tied to the unaliased `boardseshTicks`.
  *
- * No vote or comment-count columns on purpose. The comment count is a per-row
- * subquery (`tickCommentCountExpr`); keeping it out of the base means a paged
- * reader cannot pull it in by accident.
+ * No vote or comment-count columns on purpose: a reader that shows them counts
+ * them for its whole page at once (`countComments`, `climbLogSocialCounts`).
  */
 export const climbLogBaseSelection = {
   tick: dbSchema.boardseshTicks,

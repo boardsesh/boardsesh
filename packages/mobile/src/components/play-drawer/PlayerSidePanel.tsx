@@ -12,6 +12,7 @@ import type { QueueItemRowBoard } from '../QueueItemRow';
 import { Text } from '../Text';
 import { SwitchBoardFooter } from '../board-presence/SwitchBoardFooter';
 import { QueueListBody } from './QueueListBody';
+import { CompareOffer } from '../video-compare/CompareOffer';
 import { LogbookSection } from './LogbookSection';
 import { BetaVideosSection } from './BetaVideosSection';
 import { PLAYER_SIDE_PANEL_WIDTH } from './play-drawer-layout';
@@ -129,19 +130,31 @@ export const PlayerSidePanel = memo(
             showsVerticalScrollIndicator={false}
           >
             {segment === 'logbook' ? (
-              <LogbookSection
-                climbUuid={displayed.climb.uuid}
-                boardName={displayed.boardName as BoardName}
-                layoutId={displayed.layoutId}
-                angle={displayed.angle}
-                isMirrored={displayed.isMirrored}
-                userAscents={displayed.climb.userAscents}
-                userAttempts={displayed.climb.userAttempts}
-                onOpenFullLogbook={displayed.onOpenFullLogbook}
-                cardActions={displayed.logbookCardActions}
-              />
+              <>
+                <LogbookSection
+                  climbUuid={displayed.climb.uuid}
+                  boardName={displayed.boardName as BoardName}
+                  layoutId={displayed.layoutId}
+                  angle={displayed.angle}
+                  isMirrored={displayed.isMirrored}
+                  userAscents={displayed.climb.userAscents}
+                  userAttempts={displayed.climb.userAttempts}
+                  onOpenFullLogbook={displayed.onOpenFullLogbook}
+                  cardActions={displayed.logbookCardActions}
+                />
+                <CompareOffer
+                  climb={displayed.climb}
+                  boardName={displayed.boardName as BoardName}
+                  layoutId={displayed.layoutId}
+                  sizeId={displayed.sizeId}
+                  setIds={displayed.setIds}
+                  angle={displayed.angle}
+                  isMirrored={displayed.isMirrored}
+                  style={styles.offer}
+                />
+              </>
             ) : (
-              <BetaVideosSection climbUuid={displayed.climb.uuid} boardName={displayed.boardName} />
+              <BetaVideosSection climb={displayed.climb} boardName={displayed.boardName} angle={displayed.angle} />
             )}
           </ScrollView>
         ) : null}
@@ -209,6 +222,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing[16],
   },
+  offer: { paddingTop: spacing[3] },
   scrollContent: {
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],

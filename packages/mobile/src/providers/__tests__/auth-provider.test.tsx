@@ -480,6 +480,7 @@ import { GATED_PATHS, READ_ONLY_PATHS } from '../../lib/routing/__tests__/read-o
 // The real store behind the start-up choice (only the settings barrel is
 // stubbed above), so `getAppEntryHref()` reads what the test wrote.
 import { setSetting } from '../../settings/hooks';
+import { startWork, stopWork } from '../../lib/video-post/posts-at-work';
 
 function accountDeletionIntentForCurrentOwner() {
   const userId = 'deletion-owner';
@@ -1935,8 +1936,8 @@ describe('AuthProvider.signOut mutation-queue drain gating', () => {
     getOutboxSummaryMock.mockResolvedValue(outbox(0));
   });
 
-  async function signOutWithQueueState(pendingCount: number, deadLetterCount = 0) {
-    getDatabaseHandleMock.mockReturnValue({ tag: 'db' });
+  async function signOutWithQueueState(pendingCount: number, deadLetterCount = 0, database: unknown = { tag: 'db' }) {
+    getDatabaseHandleMock.mockReturnValue(database);
     getOutboxSummaryMock.mockResolvedValue(outbox(pendingCount, deadLetterCount));
 
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -1998,23 +1999,20 @@ describe('AuthProvider.signOut mutation-queue drain gating', () => {
   });
 
   it('skips both counts and the drain when there is no local database', async () => {
-    getDatabaseHandleMock.mockReturnValue(null);
-    getOutboxSummaryMock.mockResolvedValue(outbox(5, 5));
-
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={queryClient}>
-        <AuthProvider>{children}</AuthProvider>
-      </QueryClientProvider>
-    );
-    const { result } = renderHook(() => useAuth(), { wrapper });
-    await waitFor(() => expect(result.current.isAuthenticated).toBe(true));
-    await act(async () => {
-      await result.current.signOut();
-    });
-
+    await signOutWithQueueState(5, 5, null);
     expect(getOutboxSummaryMock).not.toHaveBeenCalled();
     expect(drainMutationQueueMock).not.toHaveBeenCalled();
+  });
+
+  // Only this account can have the server delete them, and only while it has its token.
+  it('takes back the videos that are on their way before the token goes', async () => {
+    const takeBack = vi.fn(async () => expect(authSignOutMock).not.toHaveBeenCalled());
+    const setOwner = () => {};
+    startWork({ owner: 'user-1', setOwner, takeBack, leftToSend: () => 1 });
+    await signOutWithQueueState(0);
+    stopWork(setOwner);
+    expect(takeBack).toHaveBeenCalledTimes(1);
+    expect(authSignOutMock).toHaveBeenCalledTimes(1);
   });
 
   // Issue #4315. clearUserData DELETEs pending_mutations wholesale, and the
@@ -2265,6 +2263,7 @@ describe('AuthProvider sign-out offline data wipe', () => {
     await waitFor(() => expect(deactivateNotificationDevice).toHaveBeenCalled());
     await act(async () => {
       // The real interceptor advances the generation before it notifies the provider.
+      captureAuthCredentialGenerationMock.mockReturnValue(2);
       isAuthCredentialGenerationCurrentMock.mockReturnValue(false);
       forceSignOut?.();
       await Promise.resolve();
@@ -2276,8 +2275,7 @@ describe('AuthProvider sign-out offline data wipe', () => {
 
     await waitFor(() => expect(purgeLocalDataForSignOutMock).toHaveBeenCalledTimes(1));
     expect(clearUserDataMock).not.toHaveBeenCalled();
-    const logoutEvents = trackMock.mock.calls.slice(trackCallsBefore).filter(([name]) => name === 'Logout');
-    expect(logoutEvents.length).toBe(1);
+    expect(trackMock.mock.calls.slice(trackCallsBefore).filter(([name]) => name === 'Logout')).toHaveLength(1);
   });
 
   // The guard that matters most: a failed token refresh is not a decision the user

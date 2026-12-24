@@ -10,6 +10,7 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput, resolveClimbNoMatch } from '../shared/helpers';
 import { NewClimbFeedInputSchema, NewClimbSubscriptionInputSchema } from '../../../validation/schemas';
+import { notBlockedCondition } from '../../../services/privacy';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../../../db/queries/util/climb-stats-join';
 import { isSprayBoardType, sprayLayoutIsReadable } from '../climbs/spray-read-access';
 
@@ -42,7 +43,8 @@ export const newClimbSubscriptionResolvers = {
 
       // A published, listed climb is public whoever set it, and so is who set
       // it: every viewer gets the account's name and avatar, a private
-      // account's included.
+      // account's included. Only a viewer in a block with the setter reads the
+      // name on the climb instead of the account behind it.
       const climbs = await db
         .select({
           uuid: dbSchema.boardClimbs.uuid,
@@ -60,7 +62,13 @@ export const newClimbSubscriptionResolvers = {
           difficultyName: dbSchema.boardDifficultyGrades.boulderName,
         })
         .from(dbSchema.boardClimbs)
-        .leftJoin(dbSchema.users, eq(dbSchema.boardClimbs.userId, dbSchema.users.id))
+        .leftJoin(
+          dbSchema.users,
+          and(
+            eq(dbSchema.boardClimbs.userId, dbSchema.users.id),
+            notBlockedCondition(dbSchema.users.id, ctx.isAuthenticated ? ctx.userId : null),
+          ),
+        )
         .leftJoin(dbSchema.userProfiles, eq(dbSchema.users.id, dbSchema.userProfiles.userId))
         .leftJoin(dbSchema.boardClimbStats, and(...climbStatsJoinConditions()))
         .leftJoin(

@@ -1,0 +1,91 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Climb } from '@boardsesh/shared-schema';
+
+const { sticker } = vi.hoisted(() => ({ sticker: { highlight: { climbUuid: 'abc' } as unknown } }));
+vi.mock('../../../lib/climb-share-target', () => ({
+  climbShareTarget: (_climb: unknown, { boardName }: { boardName: string }) =>
+    boardName === 'spray' ? null : { highlight: sticker.highlight },
+}));
+import { audienceOf } from '../audience';
+import { grabAt } from '../strip-grab';
+import { videoPostTarget } from '../video-post-target';
+
+const climb = {
+  uuid: 'abc',
+  name: 'Floats Your Boat',
+  difficulty: '6a/V3',
+  setter_username: 'sam',
+} as unknown as Climb;
+const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
+
+beforeEach(() => {
+  sticker.highlight = { climbUuid: 'abc' };
+});
+
+describe('videoPostTarget', () => {
+  it('takes along everything the screen says, and the way the climb was shown', () => {
+    const target = videoPostTarget(climb, board, true);
+    expect(target).toMatchObject({
+      climb: { boardName: 'kilter', uuid: 'abc', name: 'Floats Your Boat', angle: 40, isMirror: true },
+      difficulty: '6a/V3',
+      isHidden: false,
+      sticker: { climbUuid: 'abc' },
+    });
+    expect(target.caption).toContain('Floats Your Boat');
+  });
+
+  it('has no sticker on a spray wall: that art is a photo of the wall', () => {
+    expect(videoPostTarget(climb, { ...board, boardName: 'spray' }, false).sticker).toBeNull();
+  });
+
+  it('knows a climb that is not in the lists', () => {
+    expect(videoPostTarget({ ...climb, is_draft: true } as Climb, board, false).isHidden).toBe(true);
+    expect(videoPostTarget({ ...climb, is_hidden: true } as Climb, board, false).isHidden).toBe(true);
+  });
+});
+
+describe('audienceOf', () => {
+  const target = (changes = {}, boardName = 'kilter') => ({
+    climb: videoPostTarget(climb, { ...board, boardName }, false).climb,
+    isHidden: false,
+    ...changes,
+  });
+  const open = { enabled: true, isPrivate: false };
+
+  it('never says everyone before the account has answered', () => {
+    expect(audienceOf(target(), undefined)).toBe('unknown');
+    expect(audienceOf(target(), open)).toBe('everyone');
+  });
+
+  it('goes by the smallest circle', () => {
+    expect(audienceOf(target(), { enabled: true, isPrivate: true })).toBe('followers');
+    expect(audienceOf(target({}, 'spray'), open)).toBe('wall');
+    expect(audienceOf(target({}, 'spray'), { enabled: true, isPrivate: true })).toBe('followers');
+    expect(audienceOf(target({ isHidden: true }), open)).toBe('owner');
+  });
+
+  it('takes an account for public where private accounts do not exist yet', () => {
+    expect(audienceOf(target(), { enabled: false, isPrivate: true })).toBe('everyone');
+  });
+});
+
+describe('grabAt', () => {
+  const trim = { startMs: 20_000, endMs: 60_000 };
+  // 300 points for a minute and a half: the handles are at 67 and 200.
+  const grab = (x: number, tool: 'trim' | 'cover' = 'trim') => grabAt(x, 300, 90_000, trim, tool);
+
+  it('takes the handle under the thumb, and looks around anywhere else', () => {
+    expect([grab(60), grab(98), grab(190), grab(231)]).toEqual(['start', 'start', 'end', 'end']);
+    expect([grab(10), grab(130), grab(280)]).toEqual(['playhead', 'playhead', 'playhead']);
+  });
+
+  it('tells two handles on top of each other apart by the side of the thumb', () => {
+    const short = { startMs: 30_000, endMs: 31_000 };
+    expect(grabAt(98, 300, 90_000, short, 'trim')).toBe('start');
+    expect(grabAt(106, 300, 90_000, short, 'trim')).toBe('end');
+  });
+
+  it('moves the cover from wherever the thumb lands', () => {
+    expect([grab(10, 'cover'), grab(190, 'cover')]).toEqual(['cover', 'cover']);
+  });
+});

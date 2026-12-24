@@ -9,14 +9,21 @@ import tempfile
 import time
 from urllib.parse import urlsplit
 
-from encode import MAX_BYTES, InvalidMedia, encode, remaining
+from encode import encode
+from source import MAX_BYTES, InvalidMedia, parse_edit, remaining
 
 
 MIME_TYPES = {
     ".ts": "video/mp2t",
+    ".mp4": "video/mp4",
     ".jpg": "image/jpeg",
     ".m3u8": "application/vnd.apple.mpegurl",
 }
+# The Worker gives up on an attempt after ten minutes. Transfers have their own
+# share, so a slow network can never look like a video that takes too long.
+ATTEMPT_SECONDS = 9 * 60
+DOWNLOAD_SECONDS = 90
+ENCODE_SECONDS = 7 * 60
 
 
 class InvalidJob(Exception):
@@ -39,12 +46,12 @@ def download(connection: http.client.HTTPConnection, path: str, destination: Pat
         if response.status != 200:
             raise OSError
         if response.length is not None and response.length > MAX_BYTES:
-            raise InvalidMedia
+            raise InvalidMedia("too_large")
         with destination.open("xb") as target:
             while block := response.read(256 * 1024):
                 remaining(deadline)
                 if target.tell() + len(block) > MAX_BYTES:
-                    raise InvalidMedia
+                    raise InvalidMedia("too_large")
                 target.write(block)
         if response.length:
             raise OSError
@@ -62,7 +69,7 @@ def upload(connection: http.client.HTTPConnection, base: str, file: Path):
             response.read()
 
 
-def execute(job: dict) -> list[str]:
+def execute(job: dict) -> dict:
     origin = os.environ["WORKER_ORIGIN"].rstrip("/")
     worker = urlsplit(origin)
     if worker.scheme != "https" or not worker.netloc or worker.path or worker.query or worker.fragment:
@@ -71,25 +78,29 @@ def execute(job: dict) -> list[str]:
         raise InvalidJob
     source_path = transfer_path(job.get("sourceUrl"), origin)
     output_base = transfer_path(job.get("outputBaseUrl"), origin, base=True).rstrip("/")
-    deadline = time.monotonic() + 9 * 60
+    try:
+        edit = parse_edit(job.get("edit"))
+    except ValueError as exc:
+        raise InvalidJob from exc
+    started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="beta-") as scratch:
         root = Path(scratch)
         source = root / "source"
         connection = http.client.HTTPSConnection(worker.netloc, timeout=25)
         try:
-            download(connection, source_path, source, deadline)
+            download(connection, source_path, source, started + DOWNLOAD_SECONDS)
         finally:
             connection.close()
 
-        files = encode(source, root / "output", deadline)
+        files, media = encode(source, root / "output", edit, time.monotonic() + ENCODE_SECONDS)
         connection = http.client.HTTPSConnection(worker.netloc, timeout=25)
         try:
             for file in files:
-                remaining(deadline)
+                remaining(started + ATTEMPT_SECONDS)
                 upload(connection, output_base, file)
         finally:
             connection.close()
-        return [file.name for file in files]
+        return {"files": [file.name for file in files], "media": media}
 
 
 class Encoder(BaseHTTPRequestHandler):
@@ -121,14 +132,14 @@ class Encoder(BaseHTTPRequestHandler):
         except (InvalidJob, ValueError):
             return self.reply(400, {})
         try:
-            files = execute(job)
+            result = execute(job)
         except InvalidJob:
             return self.reply(400, {})
-        except InvalidMedia:
-            return self.reply(422, {})
+        except InvalidMedia as rejection:
+            return self.reply(422, {"reason": rejection.reason})
         except Exception:
             return self.reply(503, {})
-        self.reply(200, {"files": files})
+        self.reply(200, result)
 
 
 if __name__ == "__main__":

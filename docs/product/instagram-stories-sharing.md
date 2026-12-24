@@ -71,6 +71,12 @@ With a Board or Text sticker, **Choose video for Instagram** comes before **Copy
 
 On Android or when you choose **None**, Boardsesh copies the caption when you open Instagram. After posting, share the reel to Boardsesh or paste its link at the top of the sheet.
 
+### From a video on its way to Boardsesh
+
+Climbers who can post a video to a climb get **Share to Reels** right after they tap Post, with the same
+video, the Board or Text sticker, and the caption to copy. On an iPhone the caption is copied after
+Instagram has opened, for the reason above.
+
 ## Full-screen cards
 
 Give each type of share its own portrait layout with the [dark violet Boardsesh palette](../design/ai-design-guidelines.md), large type and a prominent diagram or chart. Keep the visual sticker’s stats and add the details below.
@@ -127,9 +133,64 @@ Build new iOS and Android binaries to include the Expo module, editor discovery 
 
 The phone requests a fresh image before each handoff, including after picking a video. Image and clip files stay in app cache only for handoff. On Android the receiving editor can open them while Boardsesh is backgrounded and for 60 seconds after it returns. The picker cleanup only targets its temporary copies.
 
+### Native methods
+
+The `BoardseshInstagramShare` module opens the Instagram editors. The app calls it through [`instagram-share.ts`](../../packages/mobile/src/lib/instagram-share.ts).
+
+| Method | Editor | Sticker | Caption to paste |
+| --- | --- | --- | --- |
+| `open` | Stories, or Reels when it gets a video | Required for Reels | No |
+| `openReelWithCaption` | Reels | Required | Required |
+| `openReel` | Reels | Optional | Optional |
+
+For a Reel, Meta requires an app ID and media: a video on [iOS](https://developers.facebook.com/documentation/ios/sharing-to-reels-instagram), or a video or image on [Android](https://developers.facebook.com/documentation/android/sharing-to-reels-instagram). The sticker is optional on both. Boardsesh always sends a video. Without a sticker, iOS leaves its item off the pasteboard and Android grants Instagram read access to the video alone.
+
+Store builds from before `openReel` don’t have the method. On those builds, and when Instagram isn’t installed, `isReelVideoAvailable()` returns false and `openReelVideo()` returns `unavailable` without opening anything. No screen sends a video on its own yet.
+
+The video and sticker must be files in the app cache. Meta asks for a video of 3 to 60 seconds, and recommends under 50 MB on iOS. The native methods don’t check either limit. On iOS the whole video is written to the clipboard and loaded into memory on the way, so a screen that sends one should bring it within those limits first.
+
+Instagram can clear the iPhone clipboard while it imports a video, so a screen that offers a caption also needs a way to copy it again.
+
+## Cutting a clip on the phone
+
+`packages/mobile/modules/video-cut` writes a trimmed copy of a local video, so Instagram can receive the part the climber picked. No screen uses it yet. The original file is never changed.
+
+- **Input.** A video in the app's cache or documents folder, plus a start and end in seconds. A link that leads out of those folders is refused.
+- **Output.** A new H.264 and AAC `.mp4` in the cache folder `video-cut`, inside 1080 × 1920 either way up and never enlarged. Sound is dropped when muted. The location and other metadata of the original are left out. The caller deletes the file. A failed or cancelled cut removes its own, but if the app is killed halfway, a partial file stays until the phone clears the cache.
+- **Accuracy.** Every cut is re-encoded, so it starts and ends within one frame of the request. On Android it opens on the frame that was on screen at the start, and the sound can run up to 27 ms past the end because AAC comes in fixed blocks. Sound that starts before the picture or outlasts it is left out. That avoids black at either end, but the result can be shorter than asked for.
+- **Still parts.** When a cut ends on a frame that stays up, as in a screen recording, that frame is held to the end. A range that starts or lies inside such a still works too.
+- **HDR.** Clips become standard range. On Android this needs Android 10 and a graphics driver with `GL_EXT_YUV_target`. Without either, an HDR clip fails with `ERR_CUT`. The Android emulator has no such driver, so test HDR on a phone.
+- **Limits.** Keep the app open while cutting. iOS stops the export when the app goes to the background, which also ends in `ERR_CUT`. Clips above 60 frames a second keep their frame rate.
+- **Older builds.** `isVideoCutAvailable()` is false in a browser and in binaries without the module. Hide the feature there.
+
+Android uses `androidx.media3:media3-transformer` at the version `expo-audio` pins. Gradle picks the newest media3 it finds for each library, so move them together or the app mixes versions. `video-cut-module.test.ts` checks this. The module adds four Android libraries, about 1.2 MB before shrinking.
+
+### Drawing on the clip
+
+The same module can put the clip in a frame of another shape and burn pictures into it. This is for the video editor (#9080), and no screen uses it yet. The editor previews with React Native views over a player. For the finished copy, each sticker is handed over as a picture of the view the climber saw, so the cutter never draws text or boards itself.
+
+- **Frame.** `cutVideo` takes a size of at most 1080 × 1920 either way up. `fill` crops the clip around a focus point, `fit` shows all of it on black.
+- **Layers.** Up to 20 see-through PNGs, each with a place, width, turn, and start and end time. They are drawn in order, the last one on top. Times count from the start of the cut. A layer whose time lies outside the cut is not drawn, and one that hangs over the edge of the frame is cropped.
+- **Errors.** `ERR_FRAME` is a bad size or focus. `ERR_LAYER` is a picture that is missing, damaged or outside the app's folders, or numbers that make no sense. The cut then fails. It never leaves a sticker out in silence.
+- **Pictures of views.** `snapshotView(ref, { width })` writes one mounted view to a PNG in the cache folder `view-snapshot`, at any width up to 4096 pixels. The view may sit outside the screen. Give it `collapsable={false}`, wait for its images' `onDisplay`, and use `boxShadow` for shadows: Android's `elevation` is left out. A view that holds a video, a GPU view or a blur is refused with `ERR_SNAPSHOT`. That is also the code when the picture cannot be drawn or written. The caller deletes the file.
+- **Older builds.** `isVideoEditAvailable()` is false in a binary that can only cut. Such a binary answers a frame or layers with `ERR_UNAVAILABLE`.
+
+Without a frame and layers, a cut takes the path described above.
+
+Why it is built this way:
+
+- **Colours.** The pictures' sRGB values go into the video unchanged, so grey 128 is stored as 127 or 128. Players differ in how they show a video's midtones, so a sticker always matches the footage around it, not the screen's own colours.
+- **iOS** draws the layers in its own `AVVideoCompositing` class. Apple's `AVVideoCompositionCoreAnimationTool` changed the colours of the video itself, stored grey 128 as 135, and took about twice as long.
+- **Android** paints all layers into one picture as large as the frame and paints it again only when a layer comes or goes. media3 takes at most 15 pictures in one effect. It also multiplies colours by their alpha itself, while Android's bitmaps already are multiplied, so the picture is converted first. Otherwise half see-through edges come out too dark.
+- **Pictures of views on iOS.** `CALayer.render(in:)` ignores `zPosition`, which React Native uses to put a view's background and border behind its children. It also leaves out a layer that is only a shadow, which is how React Native draws `boxShadow`. So the module orders the layers and draws those shadows itself, and puts everything back before the screen is drawn again.
+- **Stills.** A screen recording can hold one frame for seconds. When a layer comes or goes in that time, the cut gets an extra frame to show it on.
+
+The Swift tests run on a Mac without a simulator, and the Android tests run with Robolectric. Neither covers OpenGL, a phone's own encoder or a real React Native view, so check those on phones before a release. Include a sticker with text, a border and a `boxShadow`.
+
 ## Release checks
 
 - On an iPhone and an Android phone, verify that the configured Meta app ID opens each Instagram editor. Check that a sticker moves independently of the climber’s video. Opening the editor must never post automatically.
+- When a screen sends a video on its own, open it on both phones with and without a caption. Check that the video arrives with no sticker layer and that the caption pastes.
 - For all six content types, compare the card and each available sticker with the selected item. Check the climb angle, board holds, grade format and recap period where relevant.
 - Save a card and each sticker style. Copy Board and Text stickers and paste each over a clip in an editor with PNG paste support. Check that the Boardsesh name is legible and the PNGs retain transparency over light and dark footage.
 - Check a private crew recap with a hidden participant. Verify the totals, silhouette and absence of names. Revoke access and confirm that the former participant cannot create another export.

@@ -607,7 +607,7 @@ vi.mock('../../../lib/haptics', () => ({
 }));
 vi.mock('../../../lib/announce-queued', () => ({ announceQueued }));
 
-const { PlayDrawer } = await import('../PlayDrawer');
+const { PlayCore: PlayDrawer } = await import('../PlayCore');
 const { formatRenderBoardLabel } = await import('../../../lib/boards/climb-render-board');
 const { setSetting, resetAllSettings } = await import('../../../settings');
 const { resetWallCleared } = await import('../../ble/wall-cleared-store');

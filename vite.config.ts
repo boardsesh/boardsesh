@@ -103,7 +103,6 @@ export default defineConfig({
           // Hermes ships an incomplete Intl: RelativeTimeFormat and ListFormat
           // are missing on device, so any use crashes mobile release builds
           // while tests pass on Node's full Intl (see the drafts-list crash).
-          // Use dayjs relativeTime via @boardsesh/profile-stats instead.
           'no-restricted-properties': [
             'error',
             {
@@ -179,6 +178,8 @@ export default defineConfig({
       './packages/shared/board-art-geometry/vite.config.ts',
       './packages/shared/hold-detection/vite.config.ts',
       './packages/shared/spray-wall-geometry/vite.config.ts',
+      './packages/shared/video-compare/vite.config.ts',
+      './packages/shared/video-edit/vite.config.ts',
       './packages/shared/board-look/vite.config.ts',
       './packages/shared/board-render/vite.config.ts',
       './packages/shared/frosted-bokeh/vite.config.ts',
@@ -256,8 +257,7 @@ export default defineConfig({
     // Anything that can change what /api/internal/board-render draws has to move
     // the committed `&v=` constant with it, or Cloudflare keeps serving the old
     // pixels `immutable` for a year (#4773). Broad globs on purpose: the generator
-    // derives its inputs from the board catalogue, so a narrow paths list here
-    // would be a guard that silently stops guarding.
+    // derives its inputs from the board catalogue, so a narrow list would miss some.
     //
     // `board-look` holds the Aura tuning the projection reads (glow reach, the
     // seam crossfade, the veil buckets), and the traced-art shards are hashed

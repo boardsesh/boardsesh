@@ -223,6 +223,9 @@ export const iconMap = {
   circle: { ios: 'circle', android: 'circle-outline' },
   'play.fill': { ios: 'play.fill', android: 'play' },
   pause: { ios: 'pause', android: 'pause' },
+  'pause.fill': { ios: 'pause.fill', android: 'pause' },
+  'sound.on': { ios: 'speaker.wave.2.fill', android: 'volume-high' },
+  'sound.off': { ios: 'speaker.slash.fill', android: 'volume-off' },
   'minus.circle': { ios: 'minus.circle', android: 'minus-circle-outline' },
   'end.session': { ios: 'stop.circle', android: 'stop-circle-outline' },
   // Dropping out of a session without ending it — deliberately a door-out

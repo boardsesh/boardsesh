@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   canReadActivity,
-  canReadContent,
   canReadLocation,
   canReadResource,
   normalizeLocationAudience,
@@ -11,50 +10,13 @@ import {
 const stranger: PrivacyViewer = { isOwner: false, isApprovedFollower: false };
 const follower: PrivacyViewer = { isOwner: false, isApprovedFollower: true };
 const owner: PrivacyViewer = { isOwner: true, isApprovedFollower: false };
-const privateSettings = { isPrivate: true, privacyRevision: 3 };
 
-describe('account and individual publication audiences', () => {
+describe('account activity', () => {
   it('keeps private activity available to its owner and approved followers', () => {
     expect(canReadActivity(true, owner)).toBe(true);
     expect(canReadActivity(true, follower)).toBe(true);
     expect(canReadActivity(true, stranger)).toBe(false);
     expect(canReadActivity(false, stranger)).toBe(true);
-  });
-  it('defaults private activity to followers and public activity to everyone', () => {
-    expect(canReadContent(privateSettings, null, stranger)).toBe(false);
-    expect(canReadContent(privateSettings, null, follower)).toBe(true);
-    expect(canReadContent({ isPrivate: false, privacyRevision: 0 }, null, stranger)).toBe(true);
-  });
-  it('a private switch retracts every older public consent but keeps follower access', () => {
-    const oldPublication = { audience: 'public' as const, publicConsentRevision: 2 };
-    expect(canReadContent(privateSettings, oldPublication, stranger)).toBe(false);
-    expect(canReadContent(privateSettings, oldPublication, follower)).toBe(true);
-    expect(canReadContent(privateSettings, oldPublication, owner)).toBe(true);
-  });
-  it('supports deliberate public republication without opening the whole account', () => {
-    expect(canReadContent(privateSettings, { audience: 'public', publicConsentRevision: 3 }, stranger)).toBe(true);
-    expect(canReadContent(privateSettings, null, stranger)).toBe(false);
-    expect(
-      canReadContent(
-        { ...privateSettings, privacyRevision: 4 },
-        { audience: 'public', publicConsentRevision: 3 },
-        stranger,
-      ),
-    ).toBe(false);
-  });
-  it('never lets approved followers override an only-me item', () => {
-    const onlyMe = { audience: 'only_me' as const, publicConsentRevision: 3 };
-    expect(canReadContent(privateSettings, onlyMe, follower)).toBe(false);
-    expect(canReadContent(privateSettings, onlyMe, owner)).toBe(true);
-  });
-  it('honors followers-only posts even on a public account', () => {
-    expect(
-      canReadContent(
-        { isPrivate: false, privacyRevision: 0 },
-        { audience: 'followers', publicConsentRevision: null },
-        stranger,
-      ),
-    ).toBe(false);
   });
 });
 

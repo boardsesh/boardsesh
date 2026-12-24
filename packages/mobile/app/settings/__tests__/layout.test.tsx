@@ -160,6 +160,7 @@ const SETTINGS_PAGES = [
   'home',
   'discover',
   'timers',
+  'videos',
   'early-access',
   'developer',
   'climb-list',

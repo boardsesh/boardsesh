@@ -15,7 +15,7 @@ vi.mock('../../PressableSurface', async () => {
 import { createElement, type ReactNode } from 'react';
 import { render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BetaLink } from '@boardsesh/shared-schema';
+import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 
 // Regression guard for the Android nested-scroll fix (issue #3506): the play
 // drawer's outer scroll is a react-native-gesture-handler ScrollView, so the
@@ -82,14 +82,15 @@ vi.mock('../../../theme/tokens', () => ({
 vi.mock('../../privacy/ContentAudienceControl', () => ({
   ContentAudienceControl: () => createElement('button', null, 'Change audience'),
 }));
-vi.mock('../BetaVideoCard', () => ({
-  BETA_CARD_WIDTH: 108,
-  BETA_CARD_HEIGHT: 192,
-  BetaVideoCard: ({ link }: { link: BetaLink }) =>
+vi.mock('../BetaVideoCard', () => ({ BETA_CARD_WIDTH: 108, BETA_CARD_HEIGHT: 192 }));
+vi.mock('../../video-compare/ReelCard', () => ({
+  ReelCard: ({ link }: { link: BetaLink }) =>
     createElement('div', { 'data-testid': 'beta-card', 'data-link': link.link }),
 }));
 
 import { BetaVideosSection } from '../BetaVideosSection';
+
+const climb = { uuid: 'climb-1', name: 'Proud Mary' } as Climb;
 
 function betaLink(url: string): BetaLink {
   return {
@@ -117,7 +118,7 @@ describe('BetaVideosSection', () => {
     betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/'), betaLink('https://www.tiktok.com/@u/video/1')];
 
     const { getByTestId, queryByTestId, getAllByTestId } = render(
-      createElement(BetaVideosSection, { climbUuid: 'climb-1', boardName: 'kilter' }),
+      createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }),
     );
 
     expect(getByTestId('rngh-scroll')).toBeTruthy();
@@ -129,7 +130,7 @@ describe('BetaVideosSection', () => {
     betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
 
     const { getByTestId, queryByRole } = render(
-      createElement(BetaVideosSection, { climbUuid: 'climb-1', boardName: 'kilter' }),
+      createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }),
     );
 
     expect(getByTestId('beta-card')).toBeTruthy();
@@ -139,7 +140,7 @@ describe('BetaVideosSection', () => {
   it('renders the video count in the scheme-aware secondary label', () => {
     betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/')];
 
-    const { getByText } = render(createElement(BetaVideosSection, { climbUuid: 'climb-1', boardName: 'kilter' }));
+    const { getByText } = render(createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }));
 
     expect(getByText('mobile.betaVideos.videoCount').getAttribute('data-color')).toBe('theme-secondary-label');
   });
@@ -148,7 +149,7 @@ describe('BetaVideosSection', () => {
     betaLinks.isError = true;
 
     const { container, getByText } = render(
-      createElement(BetaVideosSection, { climbUuid: 'climb-1', boardName: 'kilter' }),
+      createElement(BetaVideosSection, { climb, boardName: 'kilter', angle: 40 }),
     );
 
     expect(container.querySelector('i[data-icon="error"]')?.getAttribute('data-color')).toBe('theme-error');

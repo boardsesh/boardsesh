@@ -14,6 +14,7 @@ import {
   type SerialPlanDb,
 } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
+import { isBlockedBetween } from '../../../services/block-checks';
 import { canViewUserActivity } from '../../../services/privacy';
 import { fetchOwnerBoards } from './render-board';
 
@@ -115,7 +116,7 @@ export function userClimbsWhereCondition({
 /**
  * Published climbs set directly or under the owner's linked board logins, or,
  * with `visibility: 'DRAFT'`, the owner's own drafts, last edited first (empty
- * for every other viewer).
+ * for every other viewer). Empty across a block.
  */
 export async function fetchUserClimbs(
   {
@@ -140,8 +141,10 @@ export async function fetchUserClimbs(
   const viewerUserId = ctx.isAuthenticated ? ctx.userId : null;
   const isSelf = !!viewerUserId && viewerUserId === userId;
   const draftsOnly = visibility === 'DRAFT';
-  // Drafts are owner-only: answer everyone else without touching the table.
-  if (draftsOnly && !isSelf) {
+  // Drafts are owner-only: answer everyone else without touching the table. The
+  // climbs themselves stay public across a block, but this list is asked for by
+  // account, and the account on the other side is not there.
+  if ((draftsOnly && !isSelf) || (await isBlockedBetween(viewerUserId, userId))) {
     return { climbs: [], totalCount: 0, hasMore: false };
   }
   const includeLinkedLogins = !draftsOnly && (isSelf || (await canViewUserActivity(viewerUserId, userId)));

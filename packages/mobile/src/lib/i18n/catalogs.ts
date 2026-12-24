@@ -85,10 +85,15 @@ import compsDe from '@boardsesh/i18n/locales/de/comps.json';
 import compsIt from '@boardsesh/i18n/locales/it/comps.json';
 
 import gymFinderEn from '@boardsesh/i18n/locales/en-US/gymFinder.json';
+import videoEn from '@boardsesh/i18n/locales/en-US/video.json';
 import gymFinderEs from '@boardsesh/i18n/locales/es/gymFinder.json';
+import videoEs from '@boardsesh/i18n/locales/es/video.json';
 import gymFinderFr from '@boardsesh/i18n/locales/fr/gymFinder.json';
+import videoFr from '@boardsesh/i18n/locales/fr/video.json';
 import gymFinderDe from '@boardsesh/i18n/locales/de/gymFinder.json';
+import videoDe from '@boardsesh/i18n/locales/de/video.json';
 import gymFinderIt from '@boardsesh/i18n/locales/it/gymFinder.json';
+import videoIt from '@boardsesh/i18n/locales/it/video.json';
 
 import commonZh from '@boardsesh/i18n/locales/zh-CN/common.json';
 import consentZh from '@boardsesh/i18n/locales/zh-CN/consent.json';
@@ -105,6 +110,7 @@ import boardsZh from '@boardsesh/i18n/locales/zh-CN/boards.json';
 import auroraZh from '@boardsesh/i18n/locales/zh-CN/aurora.json';
 import compsZh from '@boardsesh/i18n/locales/zh-CN/comps.json';
 import gymFinderZh from '@boardsesh/i18n/locales/zh-CN/gymFinder.json';
+import videoZh from '@boardsesh/i18n/locales/zh-CN/video.json';
 
 export const resources = {
   'zh-CN': {
@@ -123,6 +129,7 @@ export const resources = {
     aurora: auroraZh,
     comps: compsZh,
     gymFinder: gymFinderZh,
+    video: videoZh,
   },
   'en-US': {
     common: commonEn,
@@ -140,6 +147,7 @@ export const resources = {
     aurora: auroraEn,
     comps: compsEn,
     gymFinder: gymFinderEn,
+    video: videoEn,
   },
   es: {
     common: commonEs,
@@ -157,6 +165,7 @@ export const resources = {
     aurora: auroraEs,
     comps: compsEs,
     gymFinder: gymFinderEs,
+    video: videoEs,
   },
   fr: {
     common: commonFr,
@@ -174,6 +183,7 @@ export const resources = {
     aurora: auroraFr,
     comps: compsFr,
     gymFinder: gymFinderFr,
+    video: videoFr,
   },
   de: {
     common: commonDe,
@@ -191,6 +201,7 @@ export const resources = {
     aurora: auroraDe,
     comps: compsDe,
     gymFinder: gymFinderDe,
+    video: videoDe,
   },
   it: {
     common: commonIt,
@@ -208,5 +219,6 @@ export const resources = {
     aurora: auroraIt,
     comps: compsIt,
     gymFinder: gymFinderIt,
+    video: videoIt,
   },
 } as const;

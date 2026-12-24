@@ -1,0 +1,67 @@
+import { and, eq } from 'drizzle-orm';
+import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
+import { hostedBetaVideos as videos } from '@boardsesh/db/schema';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
+import type { ClimbVideo, ClimbVideoPlayback } from '@boardsesh/shared-schema/generated';
+import { db } from '../../../db/client';
+import { signPlayback } from '../../../services/hosted-beta/playback-links';
+import { applyRateLimit, validateInput } from '../shared/helpers';
+import { canWatch, isTester, refusal } from './access';
+import { ClimbTargetSchema, ClimbVideoIdSchema } from './input';
+import { listVideos } from './list';
+
+const PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 100;
+
+const viewerOf = ({ isAuthenticated, userId }: ConnectionContext) => (isAuthenticated && userId ? userId : null);
+
+export const climbVideoQueries = {
+  climbVideoAccess: (_: unknown, _args: unknown, ctx: ConnectionContext) => ({
+    canPost: isTester(ctx),
+    canWatch: canWatch(ctx),
+  }),
+
+  climbVideos: async (_: unknown, args: unknown, ctx: ConnectionContext): Promise<ClimbVideo[]> => {
+    if (!canWatch(ctx)) {
+      return [];
+    }
+    const { boardName, climbUuid } = validateInput(ClimbTargetSchema, args);
+    const onClimb = and(eq(videos.boardName, boardName), eq(videos.climbUuid, climbUuid));
+    return listVideos(viewerOf(ctx), onClimb, { limit: PAGE_SIZE });
+  },
+
+  userVideos: async (
+    _: unknown,
+    { userId, limit, offset }: { userId: string; limit?: number | null; offset?: number | null },
+    ctx: ConnectionContext,
+  ): Promise<ClimbVideo[]> => {
+    if (!canWatch(ctx)) {
+      return [];
+    }
+    return listVideos(viewerOf(ctx), eq(videos.userId, userId), {
+      limit: Math.min(Math.max(limit ?? PAGE_SIZE, 1), MAX_PAGE_SIZE),
+      offset: Math.max(offset ?? 0, 0),
+    });
+  },
+
+  // One answer for every video this viewer can't watch, also one that never was.
+  climbVideoPlayback: async (
+    _: unknown,
+    { id }: { id: string },
+    ctx: ConnectionContext,
+  ): Promise<ClimbVideoPlayback> => {
+    if (!canWatch(ctx)) {
+      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+    }
+    await applyRateLimit(ctx, 120, 'climb-video-playback');
+    const [video] = await db
+      .select()
+      .from(videos)
+      .where(and(eq(videos.id, validateInput(ClimbVideoIdSchema, id)), climbVideoWatchableCondition(viewerOf(ctx))));
+    if (!video) {
+      throw refusal('CLIMB_VIDEO_UNAVAILABLE');
+    }
+    const { hlsUrl, mp4Url, posterUrl, expiresAt } = signPlayback(video);
+    return { hlsUrl, mp4Url, posterUrl, expiresAt };
+  },
+};
