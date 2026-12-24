@@ -36,7 +36,7 @@ async function askAboutId(post: VideoPost, server: Server): Promise<CheckOutcome
     case 'READY':
       return settled({ type: 'live', id });
     case 'FAILED':
-      return settled({ type: 'failed', id, reason: 'internal' });
+      return settled({ type: 'failed', id, reason: ticket.failure ?? 'internal' });
     case 'REMOVED':
       return settled({ type: 'failed', id, reason: 'removed' });
     case 'PROCESSING':

@@ -299,6 +299,16 @@ describe('what the server decides', () => {
     expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: failure, canTryAgain });
   });
 
+  it('says why it failed while the lists of videos are turned off', async () => {
+    const app = signedIn();
+    vi.spyOn(app.server, 'find').mockResolvedValue(null);
+    const id = await app.engine.post(app.pick());
+    await wait(PART_MS);
+    app.server.finish(id, { state: 'FAILED', failure: 'unreadable' });
+    await wait(60_000);
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'unreadable', canTryAgain: false });
+  });
+
   it('starts again under a new id when the old one is used up, and deletes the old one', async () => {
     const app = signedIn();
     const id = await app.engine.post(app.pick());
@@ -332,6 +342,33 @@ describe('what the server decides', () => {
     app.server.finish(again.id, { state: 'FAILED', failure: 'expired' });
     await wait(4_000);
     expect(app.view(again.id)?.status).toEqual({ kind: 'failed', reason: 'expired', canTryAgain: true });
+  });
+
+  it('can still send a video that the server cleared away before all of it was there', async () => {
+    const before = signedIn();
+    const id = await before.engine.post(before.pick());
+    await wait(PART_MS / 2);
+    // Closed for more than a week.
+    before.server.rows.delete(id);
+    before.server.removed.push(id);
+    const app = restart(before);
+    await wait(4_000 + PART_MS);
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'expired', canTryAgain: true });
+    const newId = app.engine.tryAgain(id);
+    await wait(PART_MS);
+    expect(app.status(newId)).toBe('almost-live');
+  });
+
+  it('says it was deleted when there is no copy left to send', async () => {
+    const before = signedIn();
+    const id = await before.engine.post(before.pick());
+    await wait(PART_MS / 2);
+    before.server.rows.delete(id);
+    before.server.removed.push(id);
+    before.disk.kept.clear();
+    const app = restart(before);
+    await wait(4_000 + PART_MS);
+    expect(app.view(id)?.status).toEqual({ kind: 'failed', reason: 'removed', canTryAgain: false });
   });
 
   it('says that it ran out of time when there is no copy left to start over with', async () => {
