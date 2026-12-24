@@ -11,6 +11,7 @@ import { deriveCrewCounts } from './climber-logs';
 import { CollapsibleSection } from '../CollapsibleSection';
 import { Icon } from '../Icon';
 import { LogbookSection } from './LogbookSection';
+import { DeferredLogbookBody } from './logbook/DeferredLogbookBody';
 import { ClimberLogsSection } from './ClimberLogsSection';
 import { SimilarClimbsSection } from './SimilarClimbsSection';
 import { SimilarClimbsPeekRequest, type SimilarClimbsPeek } from './SimilarClimbsPeekRequest';
@@ -430,7 +431,11 @@ export const DeferredSections = memo(function DeferredSections({
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
             >
-              {readyToRender ? (
+              <DeferredLogbookBody
+                climbUuid={climb.uuid}
+                sectionsReady={readyToRender}
+                peeksOntoFirstScreen={enabled && isFirst}
+              >
                 <LogbookSection
                   climbUuid={climb.uuid}
                   boardName={boardName}
@@ -442,9 +447,7 @@ export const DeferredSections = memo(function DeferredSections({
                   onOpenFullLogbook={onOpenFullLogbook}
                   cardActions={logbookCardActions}
                 />
-              ) : (
-                <View testID="logbook-placeholder" style={styles.logbookPlaceholder} />
-              )}
+              </DeferredLogbookBody>
             </CollapsibleSection>
           );
           break;
@@ -589,6 +592,7 @@ export const DeferredSections = memo(function DeferredSections({
       );
     },
     [
+      enabled,
       firstSectionId,
       readyToRender,
       onFirstSectionHeaderLayout,
@@ -648,11 +652,6 @@ export const DeferredSections = memo(function DeferredSections({
 });
 
 const styles = StyleSheet.create({
-  // Holds the open card's place until its body mounts: one log with the gap
-  // under it, so the sections below move little when the body arrives.
-  logbookPlaceholder: {
-    minHeight: 96,
-  },
   container: {
     gap: spacing[3],
     paddingHorizontal: spacing[4],

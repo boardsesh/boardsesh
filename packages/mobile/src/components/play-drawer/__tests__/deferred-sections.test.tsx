@@ -134,7 +134,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../hooks/use-deferred-after-interactions', () => ({
   useDeferredAfterInteractions: (active: boolean, resetKey?: string | number) => {
     deferred.calls.push({ active, resetKey });
-    return deferred.ready;
+    return active && deferred.ready;
   },
 }));
 
@@ -361,10 +361,10 @@ describe('DeferredSections', () => {
     vi.unstubAllEnvs();
   });
 
-  it('hands the Logbook card the board angle and the full-logbook opener', () => {
+  it('fills in the first-screen Logbook card before any scroll, with the angle and the full-logbook opener', () => {
     const onOpenFullLogbook = vi.fn();
     deferred.ready = true;
-    renderSections({ onOpenFullLogbook, contentEnabled: true });
+    renderSections({ onOpenFullLogbook, contentEnabled: false });
 
     expect(logbookSection.props).toMatchObject({ climbUuid: 'climb-1', angle: 40, onOpenFullLogbook });
   });
@@ -377,7 +377,7 @@ describe('DeferredSections', () => {
     expect(screen.queryByTestId('beta-videos')).toBeNull();
     expect(screen.queryByTestId('community')).toBeNull();
     expect(screen.queryByTestId('similar-climbs')).toBeNull();
-    expect(deferred.calls.at(-1)).toEqual({ active: false, resetKey: 'climb-1' });
+    expect(deferred.calls[0]).toEqual({ active: false, resetKey: 'climb-1' });
   });
 
   it('still waits for the interaction defer after the content is requested', () => {

@@ -69,8 +69,10 @@ shows the same card on the side panel's Logbook tab.
 
 The header keeps its summary ("40° · 2 sends · 3 of your crew sent it") while the card
 is open, through `keepSummaryWhenExpanded` on `CollapsibleSection`: on a phone the
-header is all the first screen shows. The body mounts with the other sections, once the
-climber scrolls or unfolds one; until then a 96 pt placeholder holds its place.
+header and the top of the card are all the first screen shows. When Logbook is the first
+section its body mounts once the climb has settled and the thread is idle, without a
+scroll. Further down it mounts with the other sections, once the climber scrolls or
+unfolds one. Until then a 96 pt placeholder holds its place.
 
 - The newest log at any angle: flash, send or try in words and glyph, then its
   angle and day. A send and tries saved in the same minute count the send as newest.
