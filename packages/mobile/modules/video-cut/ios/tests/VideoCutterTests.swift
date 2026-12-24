@@ -24,15 +24,25 @@ func scratchFolder(_ name: String) throws -> URL {
 
 /// 4 seconds, landscape samples flagged as portrait, one keyframe, with a tone when asked.
 /// A frame left out of `frames` keeps the one before it on screen, or delays the start of the picture.
+/// `shown` is the part of the stored picture that players show, if not all of it. The rest is white.
 func makeClip(
-    in folder: URL, sound: Bool, frames: [Int] = Array(0..<clipFrames), colour: [String: String] = [:]
+    in folder: URL, sound: Bool, frames: [Int] = Array(0..<clipFrames), colour: [String: String] = [:],
+    shown: CGRect? = nil
 ) async throws -> URL {
     let url = folder.appendingPathComponent("\(sound ? "with sound" : "silent") \(UUID().uuidString).mp4")
     let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
-    let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
+    var settings: [String: Any] = [
         AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
         AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: clipFrames],
-    ].merging(colour.isEmpty ? [:] : [AVVideoColorPropertiesKey: colour]) { old, _ in old })
+    ]
+    if !colour.isEmpty { settings[AVVideoColorPropertiesKey] = colour }
+    if let shown {
+        settings[AVVideoCleanApertureKey] = [
+            AVVideoCleanApertureWidthKey: shown.width, AVVideoCleanApertureHeightKey: shown.height,
+            AVVideoCleanApertureHorizontalOffsetKey: shown.midX - 160, AVVideoCleanApertureVerticalOffsetKey: shown.midY - 120,
+        ]
+    }
+    let picture = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
     picture.transform = CGAffineTransform(rotationAngle: .pi / 2)
     let pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: picture, sourcePixelBufferAttributes: [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
@@ -57,7 +67,7 @@ func makeClip(
         while !picture.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
-        fill(buffer!, brightness: brightness(ofFrame: frame))
+        fill(buffer!, brightness: brightness(ofFrame: frame), in: shown ?? CGRect(x: 0, y: 0, width: 320, height: 240))
         expect(pixels.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: frameRate)), "append")
     }
     picture.markAsFinished()
@@ -68,11 +78,15 @@ func makeClip(
     return url
 }
 
-private func fill(_ buffer: CVPixelBuffer, brightness: UInt8) {
+private func fill(_ buffer: CVPixelBuffer, brightness: UInt8, in shown: CGRect) {
     CVPixelBufferLockBaseAddress(buffer, [])
-    for (plane, byte) in [(0, brightness), (1, UInt8(128))] {
+    for (plane, byte) in [(0, UInt8(235)), (1, UInt8(128))] {
         let bytes = CVPixelBufferGetBytesPerRowOfPlane(buffer, plane) * CVPixelBufferGetHeightOfPlane(buffer, plane)
         memset(CVPixelBufferGetBaseAddressOfPlane(buffer, plane)!, Int32(byte), bytes)
+    }
+    let light = CVPixelBufferGetBaseAddressOfPlane(buffer, 0)!
+    for row in Int(shown.minY)..<Int(shown.maxY) {
+        memset(light + row * CVPixelBufferGetBytesPerRowOfPlane(buffer, 0) + Int(shown.minX), Int32(brightness), Int(shown.width))
     }
     CVPixelBufferUnlockBaseAddress(buffer, [])
 }
@@ -176,6 +190,12 @@ private func testErrors() {
     expect(VideoCutError.from(nested).code == "ERR_NO_SPACE", "a nested full disk")
     expect(VideoCutError.from(NSError(domain: AVFoundationErrorDomain, code: -11800)).code == "ERR_CUT", "a plain failure")
     expect(VideoCutError.from(nil).code == "ERR_CUT", "no error at all")
+    let plain = NSError(domain: NSCocoaErrorDomain, code: NSFileWriteNoPermissionError)
+    for (failure, want) in [(plain, "ERR_SNAPSHOT"), (nested, "ERR_NO_SPACE"), (VideoCutError.source(""), "ERR_SOURCE")]
+        as [(Error, String)] {
+        let got = VideoCutError.from(failure, else: VideoCutError.snapshot).code
+        expect(got == want, "\(failure) gave \(got)")
+    }
 }
 
 private func testCut() async throws {

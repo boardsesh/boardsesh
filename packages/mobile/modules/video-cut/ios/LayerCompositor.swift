@@ -108,7 +108,10 @@ final class LayerCompositor: NSObject, AVVideoCompositing {
               let output = request.renderContext.newPixelBuffer()
         else { throw VideoCutError.cut("A frame of the video could not be read") }
         let bounds = CGRect(origin: .zero, size: edit.frame)
-        let clip = CIImage(cvPixelBuffer: source, options: Self.raw)
+        // A clip can store more of the picture than players show. `clipSize` is only the part they show.
+        let shown = CVImageBufferGetCleanRect(source)
+        let clip = CIImage(cvPixelBuffer: source, options: Self.raw).cropped(to: shown)
+            .transformed(by: CGAffineTransform(translationX: -shown.minX, y: -shown.minY))
         // Core Image counts up from the bottom, and a clip may be stored with pixels that are not square.
         let place = CGAffineTransform(
             a: edit.clipSize.width / clip.extent.width, b: 0, c: 0, d: -edit.clipSize.height / clip.extent.height,

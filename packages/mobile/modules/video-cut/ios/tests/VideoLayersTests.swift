@@ -183,6 +183,17 @@ func testLayers() async throws {
     let bare = try await cut(clip, 1, 1.5, frame: VideoFrame(width: 640, height: 360, fills: true, focus: .zero), [])
     expect(bare.colour(3, 0.02, 0.02).isNear(.clip(33)) && bare.colour(3, 0.98, 0.98).isNear(.clip(33)), "the clip does not fill")
 
+    // A clip that stores more than players show. The edges are white: none of them may come into view.
+    let trimmed = try await makeClip(in: folder, sound: false, shown: CGRect(x: 60, y: 12, width: 240, height: 200))
+    for layers in [[], [layer(sticker)]] {
+        let seen = try await cut(trimmed, 1, 1.5, layers)
+        expect(CVPixelBufferGetWidth(seen.pictures[0]) == 200, "\(CVPixelBufferGetWidth(seen.pictures[0])) wide")
+        for (x, y) in [(0.03, 0.03), (0.97, 0.03), (0.03, 0.97), (0.97, 0.97)] {
+            let got = seen.colour(3, x, y)
+            expect(got.isNear(.clip(33)), "with \(layers.count) layers, a hidden edge at \(x), \(y): \(got)")
+        }
+    }
+
     // Frame 29 stays up from 1 s to 3 s: a layer still comes and goes on time.
     let still = try await makeClip(in: folder, sound: false, frames: Array(0..<30) + Array(90..<120))
     let held = try await cut(still, 0, 3.5, [layer(sticker, from: 1.5, to: 2)])
