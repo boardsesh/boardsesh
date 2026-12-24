@@ -14,23 +14,28 @@ import { useVideoWords } from './use-video-words';
 const LINE_HEIGHT = 20;
 
 type VideosLineProps = Pick<BetaVideos, 'items' | 'inTheLine' | 'isKnown' | 'isError' | 'refetch'> & {
+  /** The video they just picked is on its way out of the phone's photos. */
+  getting: string | null;
   onSeeWhy: (video: ShownVideo) => void;
 };
 
 /**
- * One line above a climb's cards: how many videos there are, or how the climber's own is doing. The words
- * replace the count, so the cards under it stay where they are. Words that need more room than one line
- * take it, because a cut sentence says less than cards that move.
+ * One line above a climb's cards: how many videos there are, or how the climber's own is doing, or the one
+ * they just picked. The words replace the count, so the cards under it stay where they are. Words that need
+ * more room than one line take it, because a cut sentence says less than cards that move.
  */
-export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onSeeWhy }: VideosLineProps) {
+export function VideosLine({ items, inTheLine, isKnown, isError, refetch, getting, onSeeWhy }: VideosLineProps) {
   const { t } = useTranslation('session');
   const { t: video } = useTranslation('video');
   const { systemColors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const wordsFor = useVideoWords();
-  const words = inTheLine && wordsFor(inTheLine);
+  const words = inTheLine && getting === null ? wordsFor(inTheLine) : null;
 
   const resolveAction = (): { label: string; onPress: () => void } | null => {
+    if (getting !== null) {
+      return null;
+    }
     if (!inTheLine || !words) {
       return isError ? { label: t('mobile.betaVideos.retry'), onPress: refetch } : null;
     }
@@ -57,7 +62,7 @@ export function VideosLine({ items, inTheLine, isKnown, isError, refetch, onSeeW
     <View style={[styles.row, hasHosted && { minHeight: LINE_HEIGHT * fontScale }]}>
       <View style={styles.words}>
         <Text variant="footnote" numeric color={systemColors.secondaryLabel} accessibilityLabel={words?.spoken}>
-          {words?.line ?? failed ?? count}
+          {getting ?? words?.line ?? failed ?? count}
         </Text>
       </View>
       {action ? (

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
@@ -57,10 +57,12 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
     generation,
     isDrawn: onTop === 'drawn',
   });
+  const { uri: keptUri, edit: keptEdit } = post ?? {};
+  const kept = useMemo(() => (keptUri && keptEdit ? { uri: keptUri, edit: keptEdit } : null), [keptUri, keptEdit]);
   const { rows, sheet } = useReelRows({
     target,
     pickedUri: video.uri,
-    keptUri: post?.uri ?? null,
+    kept,
     edit: sent.edit,
     clipMs: video.seconds * 1000,
     bytes,
@@ -109,7 +111,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
         }
         mobileData={
           status.kind === 'mobile-data-question' || status.kind === 'waiting-for-wifi'
-            ? { size: formatBytes(bytes, i18n.language), waits: status.kind === 'waiting-for-wifi' }
+            ? { size: formatBytes(post?.bytes ?? bytes, i18n.language), waits: status.kind === 'waiting-for-wifi' }
             : null
         }
         failed={status.kind === 'failed' ? status : null}

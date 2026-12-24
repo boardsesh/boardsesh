@@ -2,6 +2,8 @@ import { toPostInput, trimLength, type VideoEdit } from '@boardsesh/video-edit';
 
 /** Meta's limits for a video that another app hands to Reels. */
 const SHORTEST_REEL_MS = 3_000;
+/** A cut of three seconds can measure a frame less. */
+const SHORT_BY_A_FRAME_MS = 50;
 const LONGEST_REEL_MS = 60_000;
 /** On iPhone the whole file goes through the clipboard, and Meta asks for less than this. */
 const IPHONE_LARGEST_BYTES = 50 * 1024 * 1024;
@@ -44,7 +46,7 @@ export function reelPlan(
   const cut = canCut && (isDrawn || isTrimmed || muted || (isIphone && bytes >= IPHONE_LARGEST_BYTES));
   const sentMs = cut ? trimLength(edit) : clipMs;
   const fit = () => {
-    if (sentMs < SHORTEST_REEL_MS) {
+    if (sentMs < SHORTEST_REEL_MS - SHORT_BY_A_FRAME_MS) {
       return 'too-short';
     }
     return sentMs > LONGEST_REEL_MS ? 'too-long' : 'ok';

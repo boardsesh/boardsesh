@@ -11,6 +11,7 @@ const { phone } = vi.hoisted(() => ({
     /** What happens once they agree to the rules. Null until they are asked. */
     agree: null as (() => void) | null,
     picking: false,
+    takesLong: false,
     picked: [] as unknown[],
     busy: [] as unknown[],
     attached: [] as unknown[],
@@ -55,7 +56,7 @@ vi.mock('../use-climb-video-access', () => ({
   useClimbVideoAccess: () => ({ canPost: phone.canPost, canWatch: true }),
 }));
 vi.mock('../use-pick-video-to-post', () => ({
-  usePickVideoToPost: () => ({ picking: phone.picking, pick }),
+  usePickVideoToPost: () => ({ picking: phone.picking, takesLong: phone.takesLong, pick }),
 }));
 vi.mock('../use-video-rules', () => ({
   useVideoRules: () => ({
@@ -164,6 +165,7 @@ beforeEach(() => {
     rulesAccepted: true,
     agree: null,
     picking: false,
+    takesLong: false,
     picked: [],
     busy: [],
     attached: [],
@@ -220,8 +222,18 @@ describe('for a climber who can', () => {
 
   it('waits while a video is on its way out of the picker, and holds the player open', () => {
     phone.picking = true;
-    render(player);
-    expect(screen.getByRole('button', { name: 'Add video' }).hasAttribute('disabled')).toBe(true);
+    const { rerender } = render(player);
+    const disabled = (name: string) => screen.getByRole('button', { name }).hasAttribute('disabled');
+    expect(disabled('Getting your video from Photos')).toBe(true);
+    phone.takesLong = true;
+    rerender(
+      <VideoPostHost>
+        <Player />
+      </VideoPostHost>,
+    );
+    expect(
+      disabled('Getting your video from Photos. A long video can take a minute. One in iCloud downloads first.'),
+    ).toBe(true);
     expect(phone.busy.at(-1)).toEqual(['post', true, true]);
   });
 

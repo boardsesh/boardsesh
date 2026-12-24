@@ -11,6 +11,8 @@ const { phone } = vi.hoisted(() => ({
     posts: [] as unknown[],
     rows: [] as unknown[],
     links: { data: [] as { link: string }[] | undefined, isLoading: false, isError: false },
+    /** What they picked is still on its way out of the phone's photos. */
+    posting: null as { picking: boolean; takesLong: boolean } | null,
   },
 }));
 vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
@@ -58,6 +60,7 @@ vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
 vi.mock('../BetaVideoCard', () => ({ BETA_CARD_WIDTH: 108, BETA_CARD_HEIGHT: 192 }));
 vi.mock('../../video-compare/ReelCard', () => ({ ReelCard: () => <i>a reel</i> }));
 vi.mock('../../video-player/open-video', () => ({ openVideo: () => {} }));
+vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => phone.posting }));
 vi.mock('../../video-post/PostingStoppedLine', () => ({ PostingStoppedLine: () => null }));
 vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
@@ -101,6 +104,7 @@ beforeEach(() => {
     focused: true,
     posts: [],
     rows: [],
+    posting: null,
     links: { data: [reel('aaa'), reel('bbb')], isLoading: false, isError: false },
   });
 });
@@ -123,6 +127,18 @@ describe('Beta Videos while it is folded', () => {
     render(card());
     expect(header().textContent).toBe('title2 videos');
     expect(header().getAttribute('aria-label')).toBe('title. 2 videos');
+  });
+
+  it.each([
+    ['ios', 'Getting your video from Photos. A long video can take a minute. One in iCloud downloads first.'],
+    ['android', 'Getting your video. A long video can take a minute.'],
+  ] as const)('says that the video they just picked is on its way, before anything else: %s', (os, spoken) => {
+    native.os = os;
+    mineIs(UPLOADING);
+    phone.posting = { picking: true, takesLong: true };
+    render(card());
+    expect(header().textContent).toBe('titleGetting your video');
+    expect(header().getAttribute('aria-label')).toBe(`title. ${spoken}`);
   });
 
   it('says nothing when some did not load, which is not the same as none', () => {

@@ -18,14 +18,21 @@ import { PostVideo, VideoPicture } from './PostVideo';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import type { PostProblem } from './use-posting';
 import { useReelHandoff, useReelPlan } from './use-reel-handoff';
+import type { MakingCopy } from './use-smaller-copy';
 import { useVideoEdit } from './use-video-edit';
+
+/** A second tap on Cancel within this was still for the copy. */
+const STILL_FOR_THE_COPY_MS = 600;
 
 type PostStepProps = {
   draft: VideoDraft;
   audience: Audience;
   isPosting: boolean;
+  making: MakingCopy | null;
   problem: PostProblem | null;
   onPost: (edit: VideoEdit, player: VideoPlayer) => void;
+  /** Stops the smaller copy, and leaves the page as it is. */
+  onStop: () => void;
   onClose: () => void;
 };
 
@@ -38,12 +45,39 @@ function useProblemWords(problem: PostProblem | null): string | null {
         'file-gone': t('sent.reason.fileGone'),
         'too-large': t('sent.reason.tooLarge'),
         'phone-full': t('sent.reason.phoneFull'),
+        'not-smaller': t('post.notSmaller'),
         unknown: t('post.failed'),
       }[problem];
 }
 
+/**
+ * Cancel, and Android's Back: stops the copy while it is being made, and leaves the page otherwise. Not right
+ * after the copy, whether that was stopped or failed by itself. Leaving gives up the video, and a large one
+ * takes a minute to get out of Photos again.
+ */
+function useWayOut(making: MakingCopy | null, onStop: () => void, onLeave: () => void) {
+  const isMaking = making !== null;
+  const copyEndedAt = useRef(-Infinity);
+  useEffect(() => {
+    if (!isMaking) {
+      return;
+    }
+    return () => {
+      copyEndedAt.current = Date.now();
+    };
+  }, [isMaking]);
+  const canStop = making?.canStop === true;
+  return useCallback(() => {
+    if (canStop) {
+      onStop();
+    } else if (Date.now() - copyEndedAt.current > STILL_FOR_THE_COPY_MS) {
+      onLeave();
+    }
+  }, [canStop, onStop, onLeave]);
+}
+
 /** The picked video, playing and being trimmed, here or in the editor. Its player goes when this does. */
-export function PostStep({ draft, audience, isPosting, problem, onPost, onClose }: PostStepProps) {
+export function PostStep({ draft, audience, isPosting, making, problem, onPost, onStop, onClose }: PostStepProps) {
   const { target, video, bytes } = draft;
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
@@ -82,6 +116,7 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
   const closeEditor = useCallback(() => setEditing(false), []);
 
   const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: editor.isEdited, busy: isPosting, onClose });
+  const cancel = useWayOut(making, onStop, requestClose);
   const isFocused = useIsFocused();
   useEffect(() => {
     // The editor takes Back for itself.
@@ -90,11 +125,11 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
     }
     // Android's Back is the same as Cancel, and asks the same question.
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
-      void requestClose();
+      cancel();
       return true;
     });
     return () => back.remove();
-  }, [isFocused, isEditing, requestClose]);
+  }, [isFocused, isEditing, cancel]);
 
   const post = useCallback(() => {
     pause();
@@ -147,8 +182,9 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
       }
       stills={stills}
       isPosting={isPosting}
+      making={making}
       problem={problemWords}
-      onCancel={requestClose}
+      onCancel={cancel}
       onEdit={tabs.length > 0 ? openEditor : null}
       onPost={post}
     />

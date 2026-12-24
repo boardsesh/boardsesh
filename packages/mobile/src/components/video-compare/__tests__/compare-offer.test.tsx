@@ -10,6 +10,7 @@ import type { SavedComparison } from '../use-comparisons';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
+    os: 'ios',
     on: true as boolean | undefined,
     wanted: true,
     saved: [] as SavedComparison[] | null,
@@ -23,7 +24,11 @@ const { phone } = vi.hoisted(() => ({
   },
 }));
 vi.mock('react-native', () => ({
-  Platform: { OS: 'ios' },
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+  },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('expo-router', () => ({ router: { push: (to: unknown) => phone.pushed.push(to) } }));
@@ -42,8 +47,8 @@ vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemC
 vi.mock('../../../settings', () => ({ useSetting: () => [phone.wanted, () => {}] }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
 vi.mock('../../CardActionRow', () => ({
-  CardActionRow: ({ leading, primary, secondary }: CardActionRowProps) => (
-    <div>
+  CardActionRow: ({ leading, leadingBeside, primary, secondary }: CardActionRowProps) => (
+    <div data-testid="row" data-beside={leadingBeside}>
       {leading}
       {[secondary, primary].map((action) =>
         action ? (
@@ -90,8 +95,9 @@ const board = { layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
 const show = () => render(<CompareOffer climb={climb} boardName="kilter" {...board} isMirrored style={null} />);
 const buttons = () => screen.queryAllByRole('button').map((each) => [each.textContent, each.dataset.variant]);
 /** Someone who can post a video here. */
-const canPost = (picking = false): VideoPosting => ({
+const canPost = (picking = false, takesLong = false): VideoPosting => ({
   picking,
+  takesLong,
   pick: (target) => void phone.posted.push(target),
   addLink: () => {},
 });
@@ -99,6 +105,7 @@ const button = (name = 'offer.compare') => screen.queryByRole('button', { name }
 
 beforeEach(() => {
   Object.assign(phone, {
+    os: 'ios',
     on: true,
     wanted: true,
     saved: [],
@@ -222,12 +229,49 @@ describe('CompareOffer for a climber who can post a video', () => {
   it('opens one picker at a time', () => {
     phone.posting = canPost(true);
     show();
-    expect(button('post.getting')?.hasAttribute('disabled')).toBe(true);
+    // The same words as the line, for VoiceOver, which comes back to the button.
+    expect(button('post.gettingFromPhotos')?.hasAttribute('disabled')).toBe(true);
     expect(button()?.hasAttribute('disabled')).toBe(true);
     cleanup();
     Object.assign(phone, { posting: canPost(), picking: true });
     show();
     expect(button('offer.addVideo')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('tells VoiceOver what is going on as well as why it takes long', () => {
+    phone.posting = canPost(true, true);
+    show();
+    expect(button('post.gettingFromPhotos. post.gettingLongFromPhotos')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it.each([
+    ['ios', 'post.gettingFromPhotos', 'post.gettingLongFromPhotos'],
+    ['android', 'post.getting', 'post.gettingLong'],
+  ])('says beside Add video that the picked one is on its way, on %s', (os, first, later) => {
+    Object.assign(phone, { os, posting: canPost(true) });
+    show();
+    const beside = () => screen.getByTestId('row').dataset.beside;
+    expect(screen.getByText(first)).toBeTruthy();
+    // After a try, Add video is the quieter of the two.
+    expect(beside()).toBe('secondary');
+    cleanup();
+    phone.posting = canPost(true, true);
+    phone.logbook = [logged('2026-12-23 18:00:00', { isSend: true })];
+    show();
+    expect(screen.getByText(later)).toBeTruthy();
+    expect(screen.queryByText(first)).toBeNull();
+    expect(beside()).toBe('primary');
+    cleanup();
+    phone.posting = canPost();
+    show();
+    expect(beside()).toBeUndefined();
+  });
+
+  it('says nothing about the picked video in a row without a button for it', () => {
+    Object.assign(phone, { logbook: [], posting: canPost(true), saved: [{ comparison: tries(), playable: true }] });
+    show();
+    expect(screen.getByText('lineUp.onMoves 1')).toBeTruthy();
+    expect(button()?.hasAttribute('disabled')).toBe(true);
   });
 
   it('offers only the video where comparing is off', () => {

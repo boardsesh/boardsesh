@@ -55,6 +55,7 @@ vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 // The editor has its own tests. This phone's build is from before it could draw.
 vi.mock('../../../../modules/video-cut/src', () => ({
   VideoCutError: Error,
+  isVideoCutAvailable: () => false,
   isVideoEditAvailable: () => false,
 }));
 vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
@@ -177,8 +178,8 @@ const inQueue = (status: PostStatus, changes: Partial<PostView> = {}) => {
   ];
 };
 /** From Post to On its way, with the queue saying `status`. */
-async function send(status: PostStatus) {
-  inQueue(status);
+async function send(status: PostStatus, changes?: Partial<PostView>) {
+  inQueue(status, changes);
   const view = open();
   becomes('try.mov', 'readyToPlay', 19);
   await tap('Post');
@@ -368,10 +369,10 @@ describe('On its way', () => {
     expect(native.said).toEqual(['Uploading. You can close this.', 'It’s on the climb. Everyone can watch.']);
   });
 
-  it('asks about mobile data with the size of the video', async () => {
-    await send({ kind: 'mobile-data-question' });
+  it('asks about mobile data with the size of what is sent, not of what was picked', async () => {
+    await send({ kind: 'mobile-data-question' }, { bytes: 44_000_000 });
     expect(screen.getByText('Use mobile data?')).toBeTruthy();
-    expect(screen.getByText(/^This video is \d+(\.\d+)? MB\.$/)).toBeTruthy();
+    expect(screen.getByText(/^This video is 4\d(\.\d+)? MB\.$/)).toBeTruthy();
     await tap('Wait for Wi-Fi');
     await tap('Post now');
     expect(phone.done).toEqual(['Wi-Fi for one', 'mobile data for one']);

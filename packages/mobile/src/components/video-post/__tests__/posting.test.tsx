@@ -15,6 +15,7 @@ const { phone } = vi.hoisted(() => ({
     reported: 0,
   },
 }));
+vi.mock('../../../lib/video-post/phone-copy', () => ({ isCopiedSmaller: () => false, makeSmallerCopyHere: () => {} }));
 vi.mock('../../../lib/error-reporting', () => ({
   reportHandledError: () => {
     phone.reported += 1;

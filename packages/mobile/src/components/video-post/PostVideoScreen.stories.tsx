@@ -12,6 +12,7 @@ import { PostForm } from './PostForm';
 import { ReelLinkSheetView } from './ReelLinkSheet';
 import type { ReelShare } from './use-reel-share';
 import { useSentWords } from './use-sent-words';
+import type { MakingCopy } from './use-smaller-copy';
 import { useVideoEdit } from './use-video-edit';
 import { VideoFrame } from './VideoFrame';
 import type { VideoPostTarget } from './video-post-target';
@@ -37,9 +38,21 @@ const styles = StyleSheet.create({ footage: { width: '100%', height: '100%', bac
 const flat = () => <View style={styles.footage} />;
 const footage = <VideoFrame aspect={PORTRAIT}>{flat()}</VideoFrame>;
 
-type PostStoryProps = { on?: VideoPostTarget; audience?: Audience; clipMs?: number; isDrawn?: boolean };
+type PostStoryProps = {
+  on?: VideoPostTarget;
+  audience?: Audience;
+  clipMs?: number;
+  isDrawn?: boolean;
+  making?: MakingCopy;
+};
 
-function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000, isDrawn = false }: PostStoryProps) {
+function PostStory({
+  on = ON_KILTER,
+  audience = 'everyone',
+  clipMs = 24_000,
+  isDrawn = false,
+  making,
+}: PostStoryProps) {
   const editor = useVideoEdit(clipMs, noop);
   const playhead = useSharedValue(editor.edit.trim.startMs);
   return (
@@ -57,7 +70,8 @@ function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000, isD
         }}
         video={footage}
         stills={flat}
-        isPosting={false}
+        isPosting={making !== undefined}
+        making={making ?? null}
         problem={null}
         onCancel={noop}
         onEdit={noop}
@@ -166,6 +180,11 @@ const stories: StoryModule = {
       name: 'Post: with stickers for Instagram',
       layout: 'fullscreen',
       render: () => <PostStory isDrawn />,
+    },
+    smaller: {
+      name: 'Post: making a smaller copy',
+      layout: 'fullscreen',
+      render: () => <PostStory making={{ percent: 43, canStop: true }} />,
     },
     uploading: {
       name: 'On its way: 62%',

@@ -26,15 +26,17 @@ function OpenDraft({ id, draft, onClose }: { id: string; draft: VideoDraft; onCl
   const [generation] = useState(captureAuthCredentialGeneration);
   const { data: account } = usePrivacySettings();
   const audience = audienceOf(draft.target, account);
-  const { sent, isPosting, problem, post, markHandedOver } = usePosting(id, draft, generation);
+  const { sent, isPosting, making, problem, post, stop, markHandedOver } = usePosting(id, draft, generation);
   if (!sent) {
     return (
       <PostStep
         draft={draft}
         audience={audience}
         isPosting={isPosting}
+        making={making}
         problem={problem}
         onPost={post}
+        onStop={stop}
         onClose={onClose}
       />
     );

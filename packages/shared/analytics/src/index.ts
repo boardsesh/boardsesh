@@ -428,3 +428,12 @@ export {
   type CompareSource,
   type CompareSurface,
 } from './video-events';
+
+// A climber's own video on a climb (mobile). Out of SHARED_EVENTS: www posts none.
+export {
+  VIDEO_POST_EVENTS,
+  videoMadeSmaller,
+  type VideoMadeSmallerOutcome,
+  type VideoMadeSmallerProps,
+  type VideoPostEventName,
+} from './video-post-events';

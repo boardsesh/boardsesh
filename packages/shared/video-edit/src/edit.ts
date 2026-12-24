@@ -53,6 +53,18 @@ export function moveCover(edit: VideoEdit, toMs: number): VideoEdit {
   return coverAtMs === edit.coverAtMs ? edit : { ...edit, coverAtMs };
 }
 
+/**
+ * The edit for a copy that holds only what this one keeps, and is `copyMs` long: all of the copy, with the
+ * cover on the same picture. Stickers stay as they are. They show at the start or at the end of what is
+ * kept, or all along, and never name a moment of the clip.
+ */
+export function editOfCut(edit: VideoEdit, copyMs: number): VideoEdit {
+  // An exact cut of 60 seconds can measure a frame more.
+  const endMs = Math.min(wholeLength(copyMs), LONGEST_MS);
+  const coverAtMs = edit.coverAtMs === null ? null : clamp(edit.coverAtMs - edit.trim.startMs, 0, endMs);
+  return { ...edit, trim: { startMs: 0, endMs }, coverAtMs };
+}
+
 /** Where a control is now. */
 export function controlTime(edit: VideoEdit, control: EditControl): number {
   if (control === 'cover') {

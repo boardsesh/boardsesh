@@ -8,12 +8,15 @@ import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
 import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
+import { ReadableColumn } from '../ReadableColumn';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
 import type { Audience } from './audience';
 import { EditPanel, type EditPlayback } from './EditPanel';
+import { MakingSmaller } from './MakingSmaller';
 import { PostPage } from './PostPage';
+import type { MakingCopy } from './use-smaller-copy';
 import type { VideoEditor } from './use-video-edit';
 import type { VideoPostTarget } from './video-post-target';
 
@@ -33,9 +36,12 @@ export type PostFormProps = {
   /** The video itself, and its stills for the strip. */
   video: ReactNode;
   stills: (width: number) => ReactNode;
-  /** The video is being copied into the app. A moment, and nothing can be changed meanwhile. */
+  /** The video is being copied into the app, and nothing can be changed meanwhile. */
   isPosting: boolean;
+  /** The smaller copy of a large video, which takes longer than a moment. */
+  making: MakingCopy | null;
   problem: string | null;
+  /** While a smaller copy is being made it stops that, and otherwise it leaves. */
   onCancel: () => void;
   /** Null when there is nothing more to change than what is here. */
   onEdit: (() => void) | null;
@@ -53,6 +59,7 @@ export function PostForm({
   video,
   stills,
   isPosting,
+  making,
   problem,
   onCancel,
   onEdit,
@@ -89,12 +96,12 @@ export function PostForm({
       bar={{
         title: name,
         subtitle: [line, who.inBar].filter(Boolean).join(' · ') || undefined,
-        leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting },
+        leading: { kind: 'cancel', onPress: onCancel, disabled: isPosting && !making?.canStop },
         trailing: { kind: 'send', label: t('post.post'), prominent: true, loading: isPosting, onPress: onPost },
       }}
+      status={making ? <MakingSmaller percent={making.percent} /> : <WhyNotPosted problem={problem} />}
       isHeld={isPosting}
     >
-      <InlineSheetError message={problem} visible scope="post" />
       <View style={styles.video}>{video}</View>
       <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
       <InsetGroupedList>
@@ -119,8 +126,20 @@ export function PostForm({
   );
 }
 
+/** Where the percentage was, so it is in sight for whoever scrolled down to the trim. */
+function WhyNotPosted({ problem }: { problem: string | null }) {
+  return (
+    <ReadableColumn>
+      <View style={styles.problem}>
+        <InlineSheetError message={problem} visible scope="post" />
+      </View>
+    </ReadableColumn>
+  );
+}
+
 const styles = StyleSheet.create({
   // Takes the room the rest leaves, and scrolls away with it when that is too little to see anything.
   video: { flexGrow: 1, flexShrink: 0, flexBasis: 240 },
   note: { paddingHorizontal: spacing[1] },
+  problem: { paddingHorizontal: spacing[4] },
 });

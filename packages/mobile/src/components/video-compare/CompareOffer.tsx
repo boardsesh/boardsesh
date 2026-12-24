@@ -11,6 +11,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { useSetting } from '../../settings';
 import { CardActionRow, type CardAction } from '../CardActionRow';
 import { Text } from '../Text';
+import { useGettingWords } from '../video-post/use-getting-words';
 import { videoPostTarget } from '../video-post/video-post-target';
 import { useVideoPosting, type VideoPosting } from '../video-post/video-posting';
 import { openCompare } from './open-compare';
@@ -94,16 +95,22 @@ function Offer({
     openCompare(last.id, false);
   }, [last, pick]);
 
-  const isAdding = posting?.picking === true;
+  const getting = useGettingWords();
+  const isAdding = getting !== null;
   const add = useCallback(
     () => posting?.pick(videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored)),
     [posting, climb, boardName, layoutId, sizeId, setIds, angle, isMirrored],
   );
+  // Only the row with the button for it says how their own video is doing.
+  const isGetting = getting !== null && lately !== null;
 
   if (!comparisons || !(last || lately || picking)) {
     return null;
   }
   const line = () => {
+    if (getting && isGetting) {
+      return getting.whyLong ?? getting.line;
+    }
     if (picking) {
       return t('offer.getting');
     }
@@ -130,7 +137,7 @@ function Offer({
           onPress: add,
           loading: isAdding,
           disabled: picking,
-          accessibilityLabel: isAdding && Platform.OS === 'ios' ? t('post.getting') : undefined,
+          accessibilityLabel: getting && Platform.OS === 'ios' ? getting.spoken : undefined,
         }
       : null;
   // A send is for showing. A try is for working out the next one.
@@ -140,14 +147,20 @@ function Offer({
   if (!primary) {
     return null;
   }
+  const besideAdd = primary === addAction ? 'primary' : 'secondary';
   return (
     <View style={style}>
       <CardActionRow
         leading={
-          <Text variant="subheadline" color={systemColors.secondaryLabel} accessibilityLiveRegion="polite">
+          <Text
+            variant={isGetting ? 'footnote' : 'subheadline'}
+            color={systemColors.secondaryLabel}
+            accessibilityLiveRegion="polite"
+          >
             {words}
           </Text>
         }
+        leadingBeside={isGetting ? besideAdd : undefined}
         leadingKey={words}
         secondary={secondary ? { ...secondary, variant: 'text', size: 'small' } : undefined}
         primary={{ ...primary, variant: 'tonal', size: 'small' }}

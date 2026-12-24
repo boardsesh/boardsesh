@@ -13,6 +13,7 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { TextAction } from '../TextAction';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { useKeptHeight } from '../../hooks/use-kept-height';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { hapticSelection } from '../../lib/haptics';
 import type { BoardConfig } from '../../providers/drawer-host-provider';
@@ -26,6 +27,7 @@ import { ReelCard } from '../video-compare/ReelCard';
 import { openVideo } from '../video-player/open-video';
 import { PostingStoppedLine } from '../video-post/PostingStoppedLine';
 import { ReelLinkLine } from '../video-post/ReelLinkLine';
+import { useGettingWords } from '../video-post/use-getting-words';
 import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 
 type BetaVideosSectionProps = BoardConfig & {
@@ -72,6 +74,10 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     [boardName, layoutId, sizeId, setIds, angle],
   );
   const addVideo = useAddVideo(climb, board, isMirrored);
+  const getting = useGettingWords();
+  const whyLong = getting?.whyLong ?? null;
+  const underCards = useKeptHeight(whyLong !== null);
+  const inPlaceOfCards = useKeptHeight(getting !== null);
 
   const handleRetry = useCallback(() => {
     hapticSelection();
@@ -99,33 +105,19 @@ export const BetaVideosSection = memo(function BetaVideosSection({
 
   const hasContent = items.length > 0;
 
-  const resolveBetaVideosSection = () => {
-    // Their own video shows at once, whatever is still on its way from the server.
-    if (isLoading && !hasContent) {
+  /** The row in place of the cards. */
+  const resolveRowWithoutCards = () => {
+    if (getting) {
       return (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.scrollContent}
-          scrollEnabled={false}
-        >
-          {Array.from({
-            length: SKELETON_COUNT,
-          }).map((_, index) => (
-            <View
-              key={`skeleton-${index}`}
-              style={[
-                styles.skeletonCard,
-                {
-                  backgroundColor: systemColors.fill,
-                },
-              ]}
-            />
-          ))}
-        </ScrollView>
+        <View style={styles.emptyContainer}>
+          <Icon name="video" size={20} color={systemColors.secondaryLabel} />
+          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
+            {getting.line}
+          </Text>
+        </View>
       );
     }
-    if (effectiveOffline && !hasContent) {
+    if (effectiveOffline) {
       return (
         // Nothing can reach us, so a red error glyph and a Retry that cannot
         // possibly work are noise in a drawer that is otherwise happily offline
@@ -138,7 +130,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
         </View>
       );
     }
-    if (isError && !hasContent) {
+    if (isError) {
       return (
         <View style={styles.errorContainer}>
           <Icon name="error" size={20} color={systemColors.error} />
@@ -169,24 +161,53 @@ export const BetaVideosSection = memo(function BetaVideosSection({
         </View>
       );
     }
-    if (!hasContent) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Icon name="video" size={20} color={systemColors.secondaryLabel} />
+        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
+          {addVideo ? tVideo('card.empty') : t('mobile.betaVideos.empty')}
+        </Text>
+        {addVideo ? (
+          <TextAction
+            label={tVideo('offer.addVideo')}
+            onPress={() => {
+              hapticSelection();
+              addVideo.press();
+            }}
+          />
+        ) : null}
+      </View>
+    );
+  };
+
+  const resolveBetaVideosSection = () => {
+    // Their own video shows at once, whatever is still on its way from the server.
+    if (isLoading && !hasContent) {
       return (
-        <View style={styles.emptyContainer}>
-          <Icon name="video" size={20} color={systemColors.secondaryLabel} />
-          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
-            {addVideo ? tVideo('card.empty') : t('mobile.betaVideos.empty')}
-          </Text>
-          {addVideo ? (
-            <TextAction
-              label={tVideo('offer.addVideo')}
-              onPress={() => {
-                hapticSelection();
-                addVideo.press();
-              }}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.scrollContent}
+          scrollEnabled={false}
+        >
+          {Array.from({
+            length: SKELETON_COUNT,
+          }).map((_, index) => (
+            <View
+              key={`skeleton-${index}`}
+              style={[
+                styles.skeletonCard,
+                {
+                  backgroundColor: systemColors.fill,
+                },
+              ]}
             />
-          ) : null}
-        </View>
+          ))}
+        </ScrollView>
       );
+    }
+    if (!hasContent) {
+      return <View {...inPlaceOfCards}>{resolveRowWithoutCards()}</View>;
     }
     return (
       <FlatList
@@ -210,10 +231,19 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   };
   return (
     <View>
-      {hasContent && <VideosLine {...videos} onSeeWhy={seeWhy} />}
+      {hasContent && <VideosLine {...videos} getting={getting?.line ?? null} onSeeWhy={seeWhy} />}
       {resolveBetaVideosSection()}
       <PostingStoppedLine />
-      {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
+      <View {...underCards}>
+        {whyLong !== null && (
+          <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.whyLong}>
+            {whyLong}
+          </Text>
+        )}
+        {whyLong === null && !effectiveOffline && (
+          <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />
+        )}
+      </View>
     </View>
   );
 });
@@ -237,6 +267,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
   },
   emptyText: { flexShrink: 1 },
+  // It may hang over the room under it. Two lines are then no taller than the line they stand in for.
+  whyLong: { marginBottom: -spacing[2] },
   errorContainer: {
     flexDirection: 'row',
     alignItems: 'center',

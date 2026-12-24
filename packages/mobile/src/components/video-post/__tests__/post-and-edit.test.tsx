@@ -5,7 +5,9 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { VideoEdit } from '@boardsesh/video-edit';
 import type { ClimbHighlight } from '../../../lib/climb-share-target';
+import type { PostView } from '../../../lib/video-post/post-views';
 import type { ReelShare, ReelSource } from '../use-reel-share';
 
 const { phone } = vi.hoisted(() => ({
@@ -13,6 +15,8 @@ const { phone } = vi.hoisted(() => ({
     canDraw: true,
     hasInstagram: true,
     posted: [] as { edit: unknown }[],
+    /** What the queue says about it. */
+    post: null as Partial<PostView> | null,
     /** What On its way asked to share, the last time. */
     source: null as ReelSource | null,
     /** How that goes. */
@@ -55,7 +59,7 @@ vi.mock('../../../lib/instagram-share', () => ({
 vi.mock('../../../lib/temporary-share-image', () => ({ releaseClip: () => {} }));
 vi.mock('../../../lib/video-edit/exporter', () => ({ canDrawOnVideo: () => phone.canDraw }));
 vi.mock('../../../lib/video-post/use-video-posts', () => ({
-  useVideoPost: () => null,
+  useVideoPost: () => phone.post,
   useVideoPosts: () => [],
   videoPostActions: {
     post: async (input: { edit: unknown }) => {
@@ -154,7 +158,7 @@ beforeEach(() => {
   onClose.mockClear();
   setSetting('videoFirstSticker', 'board');
   editorTabsStore.restoreDefaults();
-  Object.assign(phone, { canDraw: true, hasInstagram: true, posted: [], source: null, reel: {}, made: 0 });
+  Object.assign(phone, { canDraw: true, hasInstagram: true, posted: [], post: null, source: null, reel: {}, made: 0 });
 });
 afterEach(cleanup);
 
@@ -255,6 +259,19 @@ describe('what Instagram gets', () => {
     setSetting('videoFirstSticker', first);
     await open();
     expect(await post()).toEqual({ startsWith, isDrawn: false });
+  });
+
+  it('is the picked video with their edit, or the queue’s copy with the queue’s own', async () => {
+    // Of a large video the queue has only the part that was kept.
+    const edit = { ...PLAIN, trim: { startMs: 0, endMs: 8_000 }, coverAtMs: 5_000 } as VideoEdit;
+    phone.post = { uri: 'kept.mp4', edit, status: { kind: 'queued' } };
+    await open();
+    await tap('Post');
+    expect(phone.source).toMatchObject({
+      pickedUri: 'try.mov',
+      edit: { trim: { startMs: 0, endMs: 19_000 }, coverAtMs: null },
+      kept: { uri: 'kept.mp4', edit },
+    });
   });
 
   describe('for a climb on a spray wall, which has no sticker there to move around', () => {

@@ -46,6 +46,8 @@ describe('what Instagram gets', () => {
     expect(plan(edit(0, 2_900)).fit).toBe('ok');
     expect(plan(edit(0, 2_500), { clipMs: 2_500 }).fit).toBe('too-short');
     expect(plan(edit(0, 3_000), { clipMs: 3_000 }).fit).toBe('ok');
+    // The queue's own copy of a trim to 3 seconds, as long as it turned out.
+    expect(plan(edit(0, 2_990), { clipMs: 2_990.7 }).fit).toBe('ok');
   });
 
   it('can not be the whole of a long video', () => {

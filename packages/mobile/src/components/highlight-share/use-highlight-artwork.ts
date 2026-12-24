@@ -6,6 +6,7 @@ import { useGradeFormat } from '../../hooks/use-grade-format';
 import type { HighlightTarget } from '../../hooks/use-highlight-share';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { isBetaReelAvailable, isInstagramAvailable, shareInstagramArtwork } from '../../lib/instagram-share';
+import { markVideosPicked } from '../../lib/picked-videos';
 import { stagePickedClip, withTemporaryShareImage } from '../../lib/temporary-share-image';
 import { renderInstagramArtwork } from './render-artwork';
 
@@ -138,6 +139,7 @@ export function useHighlightArtwork(
     let handedOff = false;
     try {
       if (action === 'reel') {
+        markVideosPicked();
         const result = await launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: 60 });
         if (result.canceled) {
           return;

@@ -42,7 +42,9 @@ function WithPosters({ onReady, onError, children }: Ready & { children: ReactNo
   return children;
 }
 
-function OnAClimb({ videos }: { videos: readonly ShownVideo[] }) {
+type OnAClimbProps = { videos: readonly ShownVideo[]; getting?: string };
+
+function OnAClimb({ videos, getting }: OnAClimbProps) {
   const items = [
     ...videos.map((video) => ({ kind: 'video' as const, key: video.id, video })),
     { kind: 'link' as const, key: reel.link, link: reel },
@@ -55,6 +57,7 @@ function OnAClimb({ videos }: { videos: readonly ShownVideo[] }) {
         isKnown
         isError={false}
         refetch={noop}
+        getting={getting ?? null}
         onSeeWhy={noop}
       />
       <View style={styles.cards}>
@@ -70,12 +73,12 @@ function OnAClimb({ videos }: { videos: readonly ShownVideo[] }) {
   );
 }
 
-const onAClimb = (name: string, videos: readonly ShownVideo[]): ComponentStory => ({
+const onAClimb = (name: string, videos: readonly ShownVideo[], getting?: string): ComponentStory => ({
   name,
   readiness: 'explicit',
   render: (controls) => (
     <WithPosters {...controls}>
-      <OnAClimb videos={videos} />
+      <OnAClimb videos={videos} getting={getting} />
     </WithPosters>
   ),
 });
@@ -134,6 +137,7 @@ const stories: StoryModule = {
   stories: {
     visitor: onAClimb('What a visitor sees', [theirs, steeper]),
     noPicture: onAClimb('A poster that did not load', [withoutPicture]),
+    getting: onAClimb('Getting the one they picked', [theirs, steeper], 'Getting your video from Photos'),
     queued: yours('up next', { kind: 'queued' }),
     posting: yours('posting, 43%', POSTING, 43),
     paused: yours('paused', { kind: 'paused' }, 43),

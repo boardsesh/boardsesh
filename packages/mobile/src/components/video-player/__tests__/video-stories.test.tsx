@@ -87,6 +87,7 @@ describe('the stories of the video cards', () => {
   it.each([
     ['visitor', '50°1:11Morgan'],
     ['no-picture', '0:24Morgan'],
+    ['getting', 'Getting your video from Photos'],
     ['queued', 'Yours is next up.'],
     ['posting', 'Posting yours, 43%'],
     ['paused', 'Paused'],

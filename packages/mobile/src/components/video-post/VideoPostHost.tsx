@@ -14,7 +14,7 @@ import { VideoPostingContext } from './video-posting';
  */
 export function VideoPostHost({ isPane = false, children }: { isPane?: boolean; children: ReactNode }) {
   const { canPost } = useClimbVideoAccess();
-  const { picking, pick: openPicker } = usePickVideoToPost();
+  const { picking, takesLong, pick: openPicker } = usePickVideoToPost();
   const { rulesAccepted, ask, sheet: rules, isOpen: isAskingRules } = useVideoRules();
   const { open: addLink, sheet, isOpen } = useReelLinkSheet();
   useReportRoutePlayerBusy('post', picking || isOpen || isAskingRules, !isPane);
@@ -22,7 +22,10 @@ export function VideoPostHost({ isPane = false, children }: { isPane?: boolean; 
     (target: VideoPostTarget) => (rulesAccepted ? void openPicker(target) : ask(() => void openPicker(target))),
     [rulesAccepted, openPicker, ask],
   );
-  const posting = useMemo(() => (canPost ? { picking, pick, addLink } : null), [canPost, picking, pick, addLink]);
+  const posting = useMemo(
+    () => (canPost ? { picking, takesLong, pick, addLink } : null),
+    [canPost, picking, takesLong, pick, addLink],
+  );
   return (
     <VideoPostingContext value={posting}>
       {children}

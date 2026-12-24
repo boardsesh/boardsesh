@@ -4,17 +4,21 @@ import { cutVideo } from '../../../modules/video-cut/src';
 import { copyClipForSharing, releaseClip } from '../../lib/temporary-share-image';
 import { keptVideos } from '../../lib/video-post/kept-videos';
 
-/** Makes the copy with everything from the editor on it, and gives back its file. */
+/** Makes the copy with everything from the editor on it, and gives back its file. `edit` is the one for that source. */
 export type DrawClip = (
   sourceUri: string,
+  edit: VideoEdit,
   options: { signal: AbortSignal; onProgress: (fraction: number) => void },
 ) => Promise<string>;
+
+/** The queue's own copy. Of a large video that is only the part that was kept, so it has its own trim. */
+export type KeptClip = { uri: string; edit: VideoEdit };
 
 type ReelClipSource = {
   /** The picker's file, in the cache. It stays for as long as the screen does. */
   pickedUri: string;
-  /** The queue's own copy, for when the phone has cleared the cache. */
-  keptUri: string | null;
+  /** For when the phone has cleared the cache. */
+  kept: KeptClip | null;
   edit: VideoEdit;
   /** The account that posts. Whatever is made here never outlives its sign-out. */
   generation: number;
@@ -25,7 +29,7 @@ export type ReelClipKind = 'drawn' | 'cut' | 'whole';
 type Made = { kind: ReelClipKind; uri: string; release: (handedOver: boolean) => void };
 
 /** The file that Instagram gets, and its clean-up. */
-export function useReelClip({ pickedUri, keptUri, edit, generation, draw }: ReelClipSource) {
+export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelClipSource) {
   // Made once and used again for "Open Instagram again".
   const made = useRef<Made | null>(null);
   /** Android's Instagram can still be reading it. */
@@ -51,7 +55,11 @@ export function useReelClip({ pickedUri, keptUri, edit, generation, draw }: Reel
         made.current = null;
       }
       const isPickedHere = keptVideos.sizeOf(pickedUri) !== null;
-      const from = isPickedHere || keptUri === null ? pickedUri : keptUri;
+      const { uri: from, edit: fitting } =
+        isPickedHere || kept === null
+          ? { uri: pickedUri, edit }
+          : // The queue knows nothing of what is only for Instagram.
+            { uri: kept.uri, edit: { ...edit, trim: kept.edit.trim, coverAtMs: kept.edit.coverAtMs } };
       if (kind === 'whole' && isPickedHere) {
         return pickedUri;
       }
@@ -67,13 +75,13 @@ export function useReelClip({ pickedUri, keptUri, edit, generation, draw }: Reel
               setPercent(Math.floor(done * 100));
             }
           };
-          const uri = await draw(from, { signal, onProgress });
+          const uri = await draw(from, fitting, { signal, onProgress });
           return { uri, release: release(uri) };
         }
         if (kind === 'whole') {
           return copyClipForSharing(from, generation);
         }
-        const { trim, muted } = edit;
+        const { trim, muted } = fitting;
         const { uri } = await cutVideo(
           { sourceUri: from, startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted },
           { signal },
@@ -88,7 +96,7 @@ export function useReelClip({ pickedUri, keptUri, edit, generation, draw }: Reel
       made.current = { kind, ...copy };
       return copy.uri;
     },
-    [pickedUri, keptUri, edit, generation, draw],
+    [pickedUri, kept, edit, generation, draw],
   );
   const markHandedOver = useCallback(() => {
     wasHandedOver.current = true;

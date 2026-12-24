@@ -29,8 +29,8 @@ from the next header's.
 
 ## `CardActionRow`
 
-**`CardActionRow`** `{ primary, secondary?, leading?, leadingKey?, style?, testID? }`: a card's own buttons, at its
-trailing edge, where the thumb rests. `primary` and `secondary` take every `Button` prop except
+**`CardActionRow`** `{ primary, secondary?, leading?, leadingBeside?, leadingKey?, style?, testID? }`: a card's own
+buttons, at its trailing edge, where the thumb rests. `primary` and `secondary` take every `Button` prop except
 `style`, because the row owns the layout. The primary goes last and a quieter action ("Not now",
 "Lighting settings") sits just before it, 8pt apart. Trailing is logical: the row is `flex-end` in
 its own direction, so a right-to-left layout puts the buttons on the left, and no style names a
@@ -58,6 +58,13 @@ rule. With a leading line, small buttons' tap targets hang over the room around 
 of growing the card: 8pt each way on iOS, where a 44pt frame surrounds a capsule about 26pt tall,
 and 4dp on Android, where Compose's 48dp target surrounds a 40dp button. Stacked at a large text
 size they keep the full target. A card with a ✕ in the corner keeps the row below the ✕.
+
+**A line about one of the buttons.** `leadingBeside: 'primary' | 'secondary'` is for while that button is at work
+and the line says how it is going. The line wraps beside it and the other button makes way. The row keeps its
+height and the button its place from top to bottom: where the line was above the buttons, the words go to the top
+and the button stays at the bottom. The words can use the 8pt around the row too, and only more than that makes it
+taller. Unset it, and both buttons are back without being measured again. Stacked, nothing makes way. The **Filmed
+it?** row uses it while the phone hands over a video.
 
 **Accessibility.** Each button keeps its own label, role and target. iOS floors every `Button` at
 44pt and Compose reserves a 48dp target; in the browser the row raises the 40px Material button to

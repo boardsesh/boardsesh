@@ -8,7 +8,8 @@ import { useStickerSheet } from './use-sticker-sheet';
 
 type DrawnClip = {
   target: VideoPostTarget;
-  edit: VideoEdit;
+  /** Only its stickers matter here: what to cut comes with each `draw`. */
+  edit: Pick<VideoEdit, 'layers'>;
   aspect: number;
   generation: number;
   /** Nothing is laid out for a video that goes along as it is. */
@@ -25,9 +26,9 @@ export function useDrawnClip({ target, edit, aspect, generation, isDrawn }: Draw
   const climb = useStickerClimb(target);
   const { sheet, waitForStickers } = useStickerSheet(isDrawn ? edit : NOTHING_ON_IT, climb);
   const draw = useCallback<DrawClip>(
-    (sourceUri, { signal, onProgress }) =>
-      drawClip({ sourceUri, edit, aspect, generation, waitForStickers, signal, onProgress }),
-    [edit, aspect, generation, waitForStickers],
+    (sourceUri, fitting, { signal, onProgress }) =>
+      drawClip({ sourceUri, edit: fitting, aspect, generation, waitForStickers, signal, onProgress }),
+    [aspect, generation, waitForStickers],
   );
   return isDrawn ? { draw, sheet } : { draw: null, sheet: null };
 }
