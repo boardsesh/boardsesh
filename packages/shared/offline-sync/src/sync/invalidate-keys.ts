@@ -43,6 +43,8 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   //   re-graded climb in the band it just left.
   // ['sessionWorkouts'] — a session's workout blocks (#6903) are tallied from
   //   its ticks on read, so a tick landing, edited or deleted moves them.
+  // ['climbLogs'] — everyone's logs on a climb hold the viewer's own row, so a
+  //   queued save changes it once the server has it.
   boardsesh_ticks: [
     ['logbook'],
     ['localTicks'],
@@ -54,6 +56,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['infiniteSearchClimbs'],
     ['searchClimbsCount'],
     ['sessionWorkouts'],
+    ['climbLogs'],
     ['smartPlaylist', 'RECOMMENDED_AT_LEVEL'],
     ['smartPlaylist', 'RECOMMENDED_CROWD_FAVORITES'],
     ['smartPlaylist', 'RECOMMENDED_HIDDEN_GEMS'],

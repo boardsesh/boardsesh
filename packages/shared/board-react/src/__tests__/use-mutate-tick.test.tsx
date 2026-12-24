@@ -28,6 +28,8 @@ const TICK_DEPENDENT_KEYS = [
   'myBoards',
   'activityFeed',
   'crewFeed',
+  // Everyone's logs on the climb hold the viewer's own row, note and all.
+  'climbLogs',
   'betaLinks',
 ];
 

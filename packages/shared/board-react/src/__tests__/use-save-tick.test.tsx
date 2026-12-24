@@ -560,9 +560,9 @@ describe('useSaveTick (shared)', () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'RECOMMENDED_AT_LEVEL'] });
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ['smartPlaylist', 'PROJECTS'] });
     expect(roots).toContain('mySmartPlaylistCounts');
-    expect(roots).toContain('userAscentsFeed');
-    expect(roots).toContain('sessionGroupedFeed');
-    expect(roots).toContain('sessionDetail');
+    expect(roots).toEqual(expect.arrayContaining(['userAscentsFeed', 'sessionGroupedFeed', 'sessionDetail']));
+    // One more climber on the climb's own list.
+    expect(roots).toContain('climbLogs');
     // The climb list itself: mobile reads ['infiniteSearchClimbs'] and its
     // ['searchClimbsCount'], other surfaces the paged ['searchClimbs']. A tick
     // at a new angle changes the grade those rows show (issue #4798).
