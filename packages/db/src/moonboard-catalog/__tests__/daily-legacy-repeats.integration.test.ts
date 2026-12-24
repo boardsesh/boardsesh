@@ -183,3 +183,20 @@ void test('a stored title edit invalidates the legacy repeat rehearsal and rolls
     assert.equal(Number(row.upstream_ascensionist_count), 10);
   });
 });
+
+void test('a stored title that differs only in punctuation and spacing still refreshes repeats', { skip }, async () => {
+  await legacy(async ({ db, run }) => {
+    // The old export wrote "BISH, BASH, BOSH!" where MoonBoard says "Bish Bash Bosh".
+    await db`UPDATE board_climbs SET name = 'LIBRARY, DRY-RUN!'`;
+    const dry = await run();
+    assert.equal(dry.outcome, 'completed', dry.report.error);
+    assert.deepEqual(dry.daily!.written, { ...none, stats: 1 });
+  });
+});
+
+void test('a stored title with different words still blocks a legacy repeat refresh', { skip }, async () => {
+  await legacy(async ({ db, run }) => {
+    await db`UPDATE board_climbs SET name = 'Library Dry Runs'`;
+    assert.equal((await run()).outcome, 'failed');
+  });
+});
