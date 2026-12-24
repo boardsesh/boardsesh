@@ -5,8 +5,8 @@ import { videoPostTarget } from '../video-post/video-post-target';
 import { useVideoPosting } from '../video-post/video-posting';
 
 /**
- * The same from a climb's menu, which knows the climb and its board only once it is tapped. Null for
- * whoever can't post one here: their menu opens the sheet it always opened.
+ * The phone's picker for a climb's menu, which knows the climb and its board only once it is tapped. Null
+ * for whoever can't post a video here: their menu opens the sheet it always opened.
  */
 export function usePickVideoFor(): ((climb: Climb, board: BoardConfig) => void) | null {
   const pick = useVideoPosting()?.pick;
