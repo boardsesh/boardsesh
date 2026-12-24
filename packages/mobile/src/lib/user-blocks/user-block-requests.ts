@@ -1,21 +1,32 @@
-import { unavailable } from '../video-post/request-unavailable';
+// Every request about blocking.
 
-// Every request about blocking, as the server understands them (#9075). Not connected yet. Until then each
-// one answers like a server that has nobody blocked and can't block.
-// Replace the bodies below and nothing else has to change.
+import {
+  BLOCK_USER,
+  GET_BLOCKED_USERS,
+  UNBLOCK_USER,
+  type BlockedUser,
+  type BlockedUsersResponse,
+  type BlockUserResponse,
+  type UnblockUserResponse,
+} from '@boardsesh/graphql/operations/user-blocks';
+import { getHttpClient } from '../graphql/client';
 
-/** `BlockedUser`. */
-export type BlockedUser = { id: string; displayName: string | null; avatarUrl: string | null; blockedAt: string };
+export type { BlockedUser };
 
-/** `query blockedUsers`. Everyone the signed-in climber blocks, latest first, all of them at once. */
-export const blockedUsers = async (): Promise<readonly BlockedUser[]> => [];
+/** Everyone the signed-in climber blocks, latest first, all of them at once. */
+export async function blockedUsers(): Promise<readonly BlockedUser[]> {
+  const answer = await getHttpClient().request<BlockedUsersResponse>(GET_BLOCKED_USERS);
+  return answer.blockedUsers;
+}
 
-/** `mutation blockUser(userId)`. True again for somebody who is blocked already. */
-export const blockUser = async (_userId: string): Promise<boolean> => {
-  throw unavailable('blockUser');
-};
+/** True again for somebody who is blocked already. */
+export async function blockUser(userId: string): Promise<boolean> {
+  const answer = await getHttpClient().request<BlockUserResponse>(BLOCK_USER, { userId });
+  return answer.blockUser;
+}
 
-/** `mutation unblockUser(userId)`. Lifts only their own block, and brings nothing back that it took away. */
-export const unblockUser = async (_userId: string): Promise<boolean> => {
-  throw unavailable('unblockUser');
-};
+/** Lifts only their own block, and brings nothing back that it took away. */
+export async function unblockUser(userId: string): Promise<boolean> {
+  const answer = await getHttpClient().request<UnblockUserResponse>(UNBLOCK_USER, { userId });
+  return answer.unblockUser;
+}
