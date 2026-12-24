@@ -30,7 +30,9 @@ export function currentGarminFunction(path: string, name: string, scope: Scope, 
   // BsRefreshFlight and BsRequest both have onResponse. Select its class
   // explicitly rather than accidentally replaying the first method by name.
   const start = className ? source.indexOf(`class ${className} {`) : 0;
-  if (start < 0) throw new Error(`Garmin class absent: ${className}`);
+  if (start < 0) {
+    throw new Error(`Garmin class absent: ${className}`);
+  }
   return replayGarminFunction(source.slice(start), `current:${path}`, name, scope);
 }
 
