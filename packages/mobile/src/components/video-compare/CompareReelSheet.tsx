@@ -41,23 +41,33 @@ export default function CompareReelSheet({
   const { t } = useTranslation('video');
   const { systemColors } = useTheme();
   const { picked, busy, failure, pick, compare } = useReelPair(reel, owner, onKept);
-  const [unopened, setUnopened] = useState(false);
-  const openReel = useCallback(async () => setUnopened(!(await openValidatedUrl(reel.link, isBetaVideoUrl))), [reel]);
+  const [unopened, setUnopened] = useState<ReelToCompare | null>(null);
+  const openReel = useCallback(async () => {
+    setUnopened(null);
+    if (!(await openValidatedUrl(reel.link, isBetaVideoUrl))) {
+      setUnopened(reel);
+    }
+  }, [reel]);
   const pickReel = useCallback(() => void pick('b'), [pick]);
   const pickOwn = useCallback(() => void pick('a'), [pick]);
 
-  const problem = () => {
-    if (failure) {
-      return failure === 'unreadable' ? t('reel.unreadable') : t('reel.failed');
-    }
-    return unopened ? t('reel.unopened') : null;
-  };
-  const line = (side: Side, before: string) => {
-    if (busy === side) {
-      return t('reel.getting');
-    }
-    const video = picked[side];
-    return video ? t('reel.picked', { length: formatClock(video.seconds) }) : before;
+  const video = (side: Side, how: string) => {
+    const failed = failure?.at === side;
+    const kept = picked[side];
+    const outcome = () => {
+      if (failed) {
+        return failure.reason === 'unreadable' ? t('reel.unreadable') : t('reel.failed');
+      }
+      return kept && busy !== side ? t('reel.picked', { length: formatClock(kept.seconds) }) : null;
+    };
+    return {
+      line: busy === side ? t('reel.getting') : how,
+      news: outcome(),
+      failed,
+      done: kept !== null,
+      busy: busy === side,
+      disabled: busy !== null,
+    };
   };
   const saving = busy === 'both';
   return (
@@ -84,12 +94,18 @@ export default function CompareReelSheet({
       }
     >
       <View style={styles.body}>
-        <InlineSheetError message={problem()} visible={visible} scope={reel.link} />
+        <InlineSheetError
+          message={failure?.at === 'both' ? t('reel.failed') : null}
+          visible={visible}
+          scope={reel.link}
+        />
         <InsetGroupedList>
           <ReelStep
             number={1}
             title={t('reel.save')}
             line={t('reel.saveHow')}
+            news={unopened === reel ? t('reel.unopened') : null}
+            failed={unopened === reel}
             icon="open.external"
             done={picked.b !== null}
             onPress={() => void openReel()}
@@ -98,20 +114,16 @@ export default function CompareReelSheet({
           <ReelStep
             number={2}
             title={t('reel.theirs')}
-            line={line('b', t('reel.theirsHow'))}
+            {...video('b', t('reel.theirsHow'))}
             icon="chevron.right"
-            done={picked.b !== null}
-            busy={busy === 'b'}
             onPress={pickReel}
             testID="compare-reel-theirs"
           />
           <ReelStep
             number={3}
             title={t('reel.yours')}
-            line={line('a', t('reel.yoursHow', { climb: reel.climb.name }))}
+            {...video('a', t('reel.yoursHow', { climb: reel.climb.name }))}
             icon="chevron.right"
-            done={picked.a !== null}
-            busy={busy === 'a'}
             onPress={pickOwn}
             testID="compare-reel-yours"
           />

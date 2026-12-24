@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, type ReactNode } from 'react';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
+import { isSameOther } from '../../lib/video-compare/comparison';
+import { useReportRoutePlayerBusy } from '../play-drawer/route-player-handoff';
 import { openCompare } from './open-compare';
 import { trackOpened } from './track-opened';
 import { useCompareReelSheet } from './use-compare-reel-sheet';
@@ -17,18 +19,19 @@ export const useCompareReel = () => useContext(CompareReelContext);
  * another climb settles, and someone in the crew can put one up while this
  * climber is over in Instagram.
  */
-export function CompareReelHost({ children }: { children: ReactNode }) {
+export function CompareReelHost({ isPane, children }: { isPane: boolean; children: ReactNode }) {
   const on = useCompareTriesOn() === true;
   const { userId } = useStoredUserId(on);
   const saved = useComparisons(on ? userId : undefined);
-  const { open, sheet } = useCompareReelSheet(userId, 'reel', openCompare);
+  const { open, sheet, isOpen } = useCompareReelSheet(userId, 'reel', openCompare);
+  // Unfolding an iPhone Duo closes the player route, and the picked videos with it.
+  useReportRoutePlayerBusy('compare', isOpen, !isPane);
   const compare = useCallback(
     (reel: ReelToCompare) => {
       const last = saved?.find(
         ({ comparison: { climb, other }, playable }) =>
           playable &&
-          other.kind === 'climber' &&
-          other.reel === reel.link &&
+          isSameOther(other, { kind: 'climber', name: reel.name, reel: reel.link }) &&
           climb.uuid === reel.climb.uuid &&
           climb.boardName === reel.climb.boardName,
       )?.comparison;

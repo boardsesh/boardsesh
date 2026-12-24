@@ -1,5 +1,12 @@
 import type { Side } from '@boardsesh/video-compare';
-import { CENTRED_CROP, type ComparedClimb, type ComparedVideo, type ComparedWith, type Comparison } from './comparison';
+import {
+  CENTRED_CROP,
+  isSameOther,
+  type ComparedClimb,
+  type ComparedVideo,
+  type ComparedWith,
+  type Comparison,
+} from './comparison';
 
 /** A video as the phone's picker hands it over: a copy in the app's cache, measured the way it is watched. */
 export type PickedVideo = {
@@ -62,14 +69,16 @@ export function comparisonFor({ id, owner, climb, picked, other, known, now }: N
   const own = other.kind === 'try';
   // Which of two tries came first says nothing. Whose video is whose does.
   const orders = own ? [asPicked, { a: second, b: first }] : [asPicked];
-  const onThisClimb = known.filter(
-    (saved) => saved.climb.uuid === climb.uuid && saved.climb.boardName === climb.boardName,
+  // Plenty of reels are exactly 15 or 30 seconds long, so the same length doesn't make it the same reel.
+  const candidates = known.filter(
+    (saved) =>
+      saved.climb.uuid === climb.uuid && saved.climb.boardName === climb.boardName && isSameOther(saved.other, other),
   );
-  for (const saved of onThisClimb) {
+  for (const saved of candidates) {
     const pair = orders.find(({ a, b }) => isSameVideo(saved.videos.a, a) && isSameVideo(saved.videos.b, b));
     if (pair) {
       return {
-        comparison: { ...saved, other: own ? saved.other : other, climb, savedAt: now },
+        comparison: { ...saved, other, climb, savedAt: now },
         pair,
         restored: true,
       };

@@ -6,7 +6,7 @@ export { SHARED_BROWSE_LATCH_RELEASE_MS, type PlayDrawerOpenOptions, type PlayDr
 /** Route and persistent pane share one authoritative player core. */
 export function PlayDrawer(props: PlayDrawerProps) {
   return (
-    <CompareReelHost>
+    <CompareReelHost isPane={props.presentation === 'pane'}>
       <PlayCore {...props} />
     </CompareReelHost>
   );

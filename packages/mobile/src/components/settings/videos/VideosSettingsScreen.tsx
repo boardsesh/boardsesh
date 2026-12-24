@@ -57,7 +57,7 @@ function VideosSettings() {
         id,
         climbName: climb.name,
         climbLine: climbLine(climb, formatGrade, t),
-        other: other.kind === 'climber' ? other.name : null,
+        other: other.kind === 'climber' ? (other.name ?? t('video:compare.otherClimber')) : null,
         moves: moves.length,
         playable,
       })) ?? null,

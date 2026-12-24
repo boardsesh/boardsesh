@@ -11,8 +11,9 @@ export const COMPARE_EVENTS = {
   // that were only just picked, `restored` the same with the moves of an earlier
   // visit found again, `saved` a pair that was still on the phone.
   Opened: 'Compare Opened',
-  // "Compare with this reel" was tapped. Set against `Compare Opened` from the
-  // `reel` surface, it says how many get through saving it in Instagram first.
+  // The "Compare with this reel" sheet was opened: from the ⋯ on a reel, or from
+  // "Pick other videos" on a pair that has one. Set against `Compare Opened` from
+  // the `reel` surface, the first says how many get through saving it in Instagram.
   ReelStarted: 'Compare Reel Started',
   // A move was lined up and saved.
   MoveLinedUp: 'Compare Move Lined Up',
@@ -55,6 +56,15 @@ export function compareOpened({ surface, source, against, mode, moves }: Compare
   properties: CompareOpenedProps;
 } {
   return { name: COMPARE_EVENTS.Opened, properties: { surface, source, against, mode, moves: countOf(moves) } };
+}
+
+export type CompareReelStartedProps = { surface: Extract<CompareSurface, 'reel' | 'compare'> };
+
+export function compareReelStarted({ surface }: CompareReelStartedProps): {
+  name: typeof COMPARE_EVENTS.ReelStarted;
+  properties: CompareReelStartedProps;
+} {
+  return { name: COMPARE_EVENTS.ReelStarted, properties: { surface } };
 }
 
 /** `moves` counts them all, this one included. */

@@ -1,5 +1,6 @@
-import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useEffect } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import { announceQueued } from '../../lib/announce-queued';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
@@ -12,11 +13,17 @@ import { Text } from '../Text';
 type ReelStepProps = {
   number: number;
   title: string;
+  /** What to do, or that it is being done. */
   line: string;
+  /** What came of the last tap. It takes the line's place, and is read out. */
+  news?: string | null;
+  failed?: boolean;
   /** What a tap does: `open.external` leaves the app, `chevron.right` opens the picker. */
   icon: IconName;
   done: boolean;
   busy?: boolean;
+  /** Another step has to finish first. */
+  disabled?: boolean;
   onPress: () => void;
   testID: string;
 };
@@ -26,21 +33,31 @@ export const ReelStep = memo(function ReelStep({
   number,
   title,
   line,
+  news = null,
+  failed = false,
   icon,
   done,
   busy = false,
+  disabled = false,
   onPress,
   testID,
 }: ReelStepProps) {
   const { systemColors, selection } = useTheme();
+  useEffect(() => {
+    // Android reads the line itself, as a live region.
+    if (news && Platform.OS === 'ios') {
+      announceQueued(`${title}. ${news}`);
+    }
+  }, [title, news]);
+  const shown = news ?? line;
   return (
     <PressableSurface
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={`${number}. ${title}. ${line}`}
-      accessibilityState={{ busy }}
+      accessibilityLabel={`${number}. ${title}. ${shown}`}
+      accessibilityState={{ busy, checked: done || undefined }}
       onPress={onPress}
-      disabled={busy}
+      disabled={busy || disabled}
       feedback="opacity"
       style={insetGroupedRowStyles.row}
     >
@@ -57,8 +74,12 @@ export const ReelStep = memo(function ReelStep({
       </View>
       <View style={insetGroupedRowStyles.text}>
         <Text variant="body">{title}</Text>
-        <Text variant="subheadline" color={systemColors.secondaryLabel}>
-          {line}
+        <Text
+          variant="subheadline"
+          color={failed ? systemColors.error : systemColors.secondaryLabel}
+          accessibilityLiveRegion="polite"
+        >
+          {shown}
         </Text>
       </View>
       {busy ? <ActivityIndicator size="small" /> : <Icon name={icon} size={16} color={systemColors.tertiaryLabel} />}

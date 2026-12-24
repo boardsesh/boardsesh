@@ -13,7 +13,7 @@ const { phone } = vi.hoisted(() => ({
     saved: [] as SavedComparison[],
     account: 1,
     /** What each visit to the picker comes back with. */
-    picks: [] as (Asset[] | Error)[],
+    picks: [] as (Asset[] | Promise<Asset[]> | Error)[],
     limits: [] as number[],
     /** Whether links open, and the ones that were asked for. */
     opens: true,
@@ -26,12 +26,19 @@ const { phone } = vi.hoisted(() => ({
     tracked: [] as unknown[],
     pushed: [] as unknown[],
     dismissed: () => {},
+    os: 'android',
+    spoken: [] as string[],
   },
 }));
 type HostProps = { children?: ReactNode };
 vi.mock('react-native', () => ({
   View: ({ children }: HostProps) => <div>{children}</div>,
-  Platform: { OS: 'android', select: (choices: { default?: unknown }) => choices.default },
+  Platform: {
+    get OS() {
+      return phone.os;
+    },
+    select: (choices: { default?: unknown }) => choices.default,
+  },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
 vi.mock('react-i18next', () => {
@@ -44,7 +51,7 @@ vi.mock('expo-image-picker', () => ({
   UIImagePickerPreferredAssetRepresentationMode: { Current: 'current' },
   launchImageLibraryAsync: async ({ selectionLimit }: { selectionLimit: number }) => {
     phone.limits.push(selectionLimit);
-    const assets = phone.picks.shift() ?? null;
+    const assets = await (phone.picks.shift() ?? null);
     if (assets instanceof Error) {
       throw assets;
     }
@@ -60,6 +67,7 @@ vi.mock('../../../hooks/use-privacy-scoped-state', async () => {
 vi.mock('../../../lib/analytics', () => ({
   track: (...event: unknown[]) => phone.tracked.push(event),
 }));
+vi.mock('../../../lib/announce-queued', () => ({ announceQueued: (message: string) => phone.spoken.push(message) }));
 vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => phone.account,
   isAuthCredentialGenerationCurrent: (account: number) => account === phone.account,
@@ -167,6 +175,7 @@ vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on })
 vi.mock('../use-comparisons', () => ({ useComparisons: (owner?: string) => (owner ? phone.saved : null) }));
 
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
+import { resetRoutePlayerHandoffForTests, useRoutePlayerBusy } from '../../play-drawer/route-player-handoff';
 import { CompareReelHost } from '../CompareReelHost';
 import { ReelCard } from '../ReelCard';
 
@@ -176,8 +185,8 @@ const beta = (link = REEL, foreign_username: string | null = 'samclimbs') => ({ 
 const mine: Asset = { uri: 'mine.mov', width: 1080, height: 1920, duration: 12000 };
 const theirs: Asset = { uri: 'reel.mp4', width: 720, height: 1280, duration: 21000 };
 
-const page = (link = beta()) => (
-  <CompareReelHost>
+const page = (link = beta(), isPane = false) => (
+  <CompareReelHost isPane={isPane}>
     <ReelCard link={link} climb={climb} boardName="kilter" angle={40} />
   </CompareReelHost>
 );
@@ -187,10 +196,10 @@ const press = (which: HTMLElement | null) =>
   act(async () => {
     fireEvent.click(which as HTMLElement);
   });
-const step = (name: 'save' | 'theirs' | 'yours') => screen.getByTestId(`compare-reel-${name}`);
+const step = (name: 'save' | 'theirs' | 'yours') => screen.getByTestId<HTMLButtonElement>(`compare-reel-${name}`);
 const compare = () => screen.getByText<HTMLButtonElement>('compare');
-async function openSheet() {
-  const view = render(page());
+async function openSheet(shown = page()) {
+  const view = render(shown);
   await press(more());
   await screen.findByTestId('sheet');
   return view;
@@ -216,9 +225,14 @@ beforeEach(() => {
     discarded: [],
     tracked: [],
     pushed: [],
+    os: 'android',
+    spoken: [],
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetRoutePlayerHandoffForTests();
+});
 
 describe('a reel on the beta shelf', () => {
   it('can be compared, by the name of whoever posted it', () => {
@@ -284,7 +298,7 @@ describe('Compare with this reel', () => {
     expect(phone.pushed).toEqual([{ pathname: '/compare', params: { id: 'new', lineUp: '1' } }]);
     expect(phone.discarded).toEqual([]);
     expect(phone.tracked).toEqual([
-      ['Compare Reel Started'],
+      ['Compare Reel Started', { surface: 'reel' }],
       ['Compare Opened', { surface: 'reel', source: 'new', against: 'climber', mode: 'split', moves: 0 }],
     ]);
   });
@@ -306,7 +320,10 @@ describe('Compare with this reel', () => {
     phone.opens = false;
     await openSheet();
     await press(step('save'));
-    expect(screen.getByRole('alert').textContent).toBe('reel.unopened');
+    expect(step('save').textContent).toContain('reel.unopened');
+    phone.opens = true;
+    await press(step('save'));
+    expect(step('save').textContent).toContain('reel.saveHow');
   });
 
   it('swaps a video for the one picked instead, and lets go of both when the sheet is closed', async () => {
@@ -329,16 +346,19 @@ describe('Compare with this reel', () => {
     phone.picks = [[mine], [{ ...theirs, duration: null }], new Error('no signal')];
     await press(step('yours'));
     await press(step('theirs'));
-    expect(screen.getByRole('alert').textContent).toBe('reel.unreadable');
+    // On the row that was tapped: at large text sizes the top of the sheet is out of view.
+    expect(step('theirs').textContent).toContain('reel.unreadable');
+    expect(step('yours').textContent).toContain('reel.picked 0:12');
     expect(phone.discarded).toEqual(['reel.mp4']);
     await press(step('theirs'));
-    expect(screen.getByRole('alert').textContent).toBe('reel.failed');
+    expect(step('theirs').textContent).toContain('reel.failed');
     expect(phone.tracked.slice(1)).toEqual([
       ['Compare Pick Failed', { reason: 'unreadable' }],
       ['Compare Pick Failed', { reason: 'error' }],
     ]);
     phone.picks = [[theirs]];
     await press(step('theirs'));
+    expect(step('theirs').textContent).toContain('reel.picked 0:21');
     expect(screen.queryByRole('alert')).toBeNull();
     expect(compare().disabled).toBe(false);
   });
@@ -367,7 +387,56 @@ describe('Compare with this reel', () => {
     await act(async () => stored());
     expect(phone.kept).toHaveLength(1);
     // Nobody is there to see it.
-    expect(phone.tracked).toEqual([['Compare Reel Started']]);
+    expect(phone.tracked).toEqual([['Compare Reel Started', { surface: 'reel' }]]);
+  });
+
+  it('lets nothing else be picked while a video is on its way', async () => {
+    await openSheet();
+    let arrive = (_asset: Asset) => {};
+    phone.picks = [new Promise<Asset[]>((resolve) => (arrive = (asset) => resolve([asset])))];
+    await press(step('theirs'));
+    expect(step('theirs').textContent).toContain('reel.getting');
+    expect([step('theirs').disabled, step('yours').disabled]).toEqual([true, true]);
+    expect(step('save').disabled).toBe(false);
+    await act(async () => arrive(theirs));
+    expect([step('theirs').disabled, step('yours').disabled]).toEqual([false, false]);
+  });
+
+  it('starts empty when it is opened again before it has slid away', async () => {
+    await openSheet();
+    await pickBoth();
+    await press(screen.getByText('cancel'));
+    await press(more());
+    expect(phone.discarded).toEqual(['mine.mov', 'reel.mp4']);
+    expect(step('theirs').textContent).toContain('reel.theirsHow');
+    expect(compare().disabled).toBe(true);
+  });
+
+  it('reads out what became of a video on an iPhone, where nothing does so by itself', async () => {
+    phone.os = 'ios';
+    await openSheet();
+    phone.picks = [[theirs], [{ ...mine, duration: null }]];
+    await press(step('theirs'));
+    await press(step('yours'));
+    expect(phone.spoken).toEqual(['reel.theirs. reel.picked 0:21', 'reel.yours. reel.unreadable']);
+  });
+
+  it('keeps the player open under it when an iPhone Duo is unfolded, and only the player', async () => {
+    const Busy = () => <output>{useRoutePlayerBusy(true) ? 'busy' : 'idle'}</output>;
+    const player = (isPane: boolean) => (
+      <>
+        <Busy />
+        {page(beta(), isPane)}
+      </>
+    );
+    await openSheet(player(false));
+    expect(screen.getByRole('status').textContent).toBe('busy');
+    await press(screen.getByText('cancel'));
+    act(() => phone.dismissed());
+    expect(screen.getByRole('status').textContent).toBe('idle');
+    cleanup();
+    await openSheet(player(true));
+    expect(screen.getByRole('status').textContent).toBe('idle');
   });
 
   it("saves nothing for the last climber once someone else's account is in use", async () => {

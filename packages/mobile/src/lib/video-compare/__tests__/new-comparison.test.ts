@@ -6,9 +6,13 @@ import { comparison } from './comparison-fixture';
 const { climb } = comparison();
 const first: PickedVideo = { uri: 'cache/1.mov', seconds: 12.5, width: 1080, height: 1920, bytes: 25_000_000 };
 const second: PickedVideo = { uri: 'cache/2.mov', seconds: 17, width: 1080, height: 1920, bytes: 34_000_000 };
-const REEL: ComparedWith = { kind: 'climber', name: '@alex', reel: 'https://www.instagram.com/reel/bbb/' };
-const make = (picked: readonly [PickedVideo, PickedVideo], known = [saved()], other: ComparedWith = { kind: 'try' }) =>
-  comparisonFor({ id: 'new', owner: 'me', climb, picked, other, known, now: 2000 });
+const REEL = { kind: 'climber', name: '@alex', reel: 'https://www.instagram.com/reel/bbb/' } as const;
+const TRY: ComparedWith = { kind: 'try' };
+const make = (
+  picked: readonly [PickedVideo, PickedVideo],
+  known = [saved({ other: TRY })],
+  other: ComparedWith = TRY,
+) => comparisonFor({ id: 'new', owner: 'me', climb, picked, other, known, now: 2000 });
 
 /** An earlier comparison of the same two videos, with its second one flipped. */
 function saved(changes: Parameters<typeof comparison>[0] = {}) {
@@ -46,7 +50,7 @@ describe('comparisonFor', () => {
     for (const picked of [[first, second] as const, [second, first] as const]) {
       const { comparison: made, pair, restored } = make(picked);
       expect(restored).toBe(true);
-      expect(made).toEqual({ ...saved(), savedAt: 2000 });
+      expect(made).toEqual({ ...saved(), other: TRY, savedAt: 2000 });
       // Each file goes back to the side its moves were lined up on.
       expect(pair).toEqual({ a: first, b: second });
     }
@@ -70,17 +74,30 @@ describe('comparisonFor', () => {
   });
 
   it('finds the moves of a reel again, but never with the two climbers swapped', () => {
-    const again = make([first, second], [saved()], REEL);
+    const known = [saved({ other: { ...REEL, name: '@alex.old', reel: 'https://instagram.com/reel/bbb?igsh=1' } })];
+    const again = make([first, second], known, REEL);
     expect(again.restored).toBe(true);
-    // Whoever is named on the reel now.
+    // Whoever is named on the reel now, by the link it has now.
     expect(again.comparison).toEqual({ ...saved(), other: REEL, savedAt: 2000 });
-    expect(make([second, first], [saved()], REEL).restored).toBe(false);
+    expect(make([second, first], known, REEL).restored).toBe(false);
+  });
+
+  it('leaves a pair with another reel alone, and one of your own tries, whatever their length', () => {
+    for (const known of [saved(), saved({ other: TRY })]) {
+      expect(make([first, second], [known], REEL)).toMatchObject({
+        restored: false,
+        comparison: { id: 'new', other: REEL, moves: [] },
+      });
+    }
+    expect(make([first, second], [saved()]).comparison).toMatchObject({ id: 'new', other: TRY });
   });
 
   it('starts over for another video, another climb or another board', () => {
     expect(make([first, { ...second, seconds: 17.1 }]).restored).toBe(false);
     expect(make([first, { ...second, width: 720, height: 1280 }]).restored).toBe(false);
-    expect(make([first, second], [saved({ climb: { ...climb, uuid: 'other' } })]).restored).toBe(false);
-    expect(make([first, second], [saved({ climb: { ...climb, boardName: 'tension' } })]).restored).toBe(false);
+    expect(make([first, second], [saved({ other: TRY, climb: { ...climb, uuid: 'other' } })]).restored).toBe(false);
+    expect(make([first, second], [saved({ other: TRY, climb: { ...climb, boardName: 'tension' } })]).restored).toBe(
+      false,
+    );
   });
 });

@@ -59,9 +59,9 @@ Two tries of your own open in Ghost, because they were most likely filmed from a
 A reel opens in Split.
 
 Picking the same two videos again finds their lined-up moves. `comparisonFor` matches on climb, board,
-and each video's length, dimensions and size in bytes. Two tries match in either order, a reel only on
-its own side. When the phone doesn't say how large a file is, it starts a new comparison: two clips cut
-to the same length would look the same.
+and each video's length, dimensions and size in bytes. Two tries match in either order. A reel matches
+only on its own side, and only a pair with that same reel: plenty of reels are exactly 15 or 30 seconds
+long. When the phone doesn't say how large a file is, it starts a new comparison.
 
 ## Comparing with a reel
 
@@ -71,7 +71,8 @@ theirs. The comparison remembers the reel's link (`other.reel`), and nothing els
 
 **Instagram does the download. We never do**, not on the phone and not on a server. App Review
 guideline 5.2.3 bars apps that save media from another service without its permission. Instagram has
-Download on public reels, unless the poster turned it off. The sheet says so.
+Download on many public reels, but not all: the poster can turn it off, and it is only in the Instagram
+app, not on its website. We can't tell which it is, so the sheet names both and blames nobody.
 
 Only Instagram reels get the ⋯. TikTok has a save button of its own, so it could follow.
 
@@ -79,6 +80,8 @@ Only Instagram reels get the ⋯. TikTok has a save button of its own, so it cou
   climb settles, and the crew can put one up while the climber is over in Instagram.
 - `/compare` opens once the sheet is fully gone. iOS drops a screen opened over a closing sheet.
 - "Pick other videos" on a comparison with a reel comes back to this sheet.
+- An open sheet keeps the player route busy (`useReportRoutePlayerBusy`). Otherwise unfolding an iPhone
+  Duo would close the player, the sheet and the videos picked so far.
 
 ## What is saved, and where
 
@@ -118,8 +121,9 @@ drift. That is a limit of placing by hand.
 `Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
 Closed values and small counts only: no climb, climber, reel, file or length.
 
-`Compare Reel Started` against `Compare Opened` from the `reel` surface (source `new` or `restored`)
-says how many get through the detour to Instagram.
+`Compare Reel Started` carries where the sheet was opened (`reel` or `compare`). From `reel`, set against
+`Compare Opened` from that surface (source `new` or `restored`), it says how many get through the detour
+to Instagram.
 
 ## Not proven yet
 

@@ -145,6 +145,14 @@ describe('Settings › Videos', () => {
     expect(phone.deleted).toHaveLength(45);
   });
 
+  it('does not pass a reel off as your own try when nobody knows who posted it', () => {
+    phone.saved = [
+      { comparison: comparison({ other: { kind: 'climber', name: null, reel: 'https://x' } }), playable: true },
+    ];
+    render(<VideosSettingsScreen />);
+    expect(row('nav', 'one').subtitle).toContain(' · video:compare.otherClimber · ');
+  });
+
   it('opens a pair, and counts that only when its videos are there', () => {
     render(<VideosSettingsScreen />);
     row('nav', 'one').onPress();

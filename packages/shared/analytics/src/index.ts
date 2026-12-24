@@ -416,6 +416,7 @@ export {
   compareMoveLinedUp,
   compareOpened,
   comparePickFailed,
+  compareReelStarted,
   type CompareAgainst,
   type CompareEventName,
   type CompareModeProperty,
@@ -423,6 +424,7 @@ export {
   type CompareOpenedProps,
   type ComparePickFailedProps,
   type ComparePickFailure,
+  type CompareReelStartedProps,
   type CompareSource,
   type CompareSurface,
 } from './video-events';

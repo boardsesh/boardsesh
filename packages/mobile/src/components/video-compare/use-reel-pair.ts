@@ -21,6 +21,8 @@ export type ReelToCompare = {
 
 export type KeptPair = { comparison: Comparison; restored: boolean };
 
+type Failure = { at: Side | 'both'; reason: ComparePickFailure };
+
 /** `a` is the climber's own try, `b` the reel. */
 type Picked = Record<Side, PickedVideo | null>;
 const NOTHING: Picked = { a: null, b: null };
@@ -28,26 +30,29 @@ const NOTHING: Picked = { a: null, b: null };
 const giveUp = (picked: Picked) => SIDES.forEach((side) => picked[side] && discardVideo(picked[side].uri));
 
 /** The two videos behind "Compare with this reel". Each is picked on its own, so we know whose is whose. */
-export function useReelPair({ climb, link, name }: ReelToCompare, owner: string, onKept: (kept: KeptPair) => void) {
+export function useReelPair(reel: ReelToCompare, owner: string, onKept: (kept: KeptPair) => void) {
   const [picked, setPicked] = useState(NOTHING);
   const [busy, setBusy] = useState<Side | 'both' | null>(null);
-  const [failure, setFailure] = useState<ComparePickFailure | null>(null);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [account] = useState(captureAuthCredentialGeneration);
   const files = useRef(NOTHING);
   const working = useRef(false);
-  const here = useRef(true);
+  /** Which opening of the sheet this is. Null once it is gone. */
+  const shown = useRef<ReelToCompare | null>(null);
   const hold = useCallback((next: Picked) => {
     files.current = next;
     setPicked(next);
   }, []);
+  // Every opening brings its own `reel`, and one can come before the last has slid away.
   useEffect(() => {
-    here.current = true;
+    shown.current = reel;
     return () => {
-      here.current = false;
+      shown.current = null;
       giveUp(files.current);
-      files.current = NOTHING;
+      hold(NOTHING);
+      setFailure(null);
     };
-  }, []);
+  }, [reel, hold]);
 
   const run = useCallback(async (what: Side | 'both', work: () => Promise<ComparePickFailure | null>) => {
     if (working.current) {
@@ -62,8 +67,8 @@ export function useReelPair({ climb, link, name }: ReelToCompare, owner: string,
     });
     working.current = false;
     setBusy(null);
-    setFailure(failed);
     if (failed) {
+      setFailure({ at: what, reason: failed });
       const event = comparePickFailed(failed);
       track(event.name, event.properties);
     }
@@ -77,7 +82,7 @@ export function useReelPair({ climb, link, name }: ReelToCompare, owner: string,
           return null;
         }
         const video = usableVideo(asset);
-        if (!video || !here.current) {
+        if (!video || shown.current !== reel) {
           discardVideo(asset.uri);
           return video ? null : 'unreadable';
         }
@@ -85,7 +90,7 @@ export function useReelPair({ climb, link, name }: ReelToCompare, owner: string,
         hold({ ...files.current, [side]: video });
         return null;
       }),
-    [run, hold],
+    [run, hold, reel],
   );
 
   const compare = useCallback(
@@ -99,13 +104,14 @@ export function useReelPair({ climb, link, name }: ReelToCompare, owner: string,
         // The comparison's from here, so a sheet that goes away meanwhile doesn't delete them halfway.
         files.current = NOTHING;
         try {
+          const { climb, link, name } = reel;
           const other = { kind: 'climber', name, reel: link } as const;
           const stillWanted = () => isAuthCredentialGenerationCurrent(account);
           const kept = await keepPair({ owner, climb, picked: [a, b], other, stillWanted });
           if (!kept) {
             giveUp(pair);
             hold(NOTHING);
-          } else if (here.current) {
+          } else if (shown.current === reel) {
             onKept(kept);
           }
         } catch (error) {
@@ -116,7 +122,7 @@ export function useReelPair({ climb, link, name }: ReelToCompare, owner: string,
         }
         return null;
       }),
-    [run, hold, account, owner, climb, name, link, onKept],
+    [run, hold, account, owner, reel, onKept],
   );
   return { picked, busy, failure, pick, compare };
 }

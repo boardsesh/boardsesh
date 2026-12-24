@@ -141,6 +141,7 @@ describe('useCompareTries', () => {
   it('goes straight to the videos when their moves were lined up before', async () => {
     const { videos } = comparison();
     const known = comparison({
+      other: { kind: 'try' },
       videos: { a: { ...videos.a, seconds: 12, file: 'old' }, b: { ...videos.b, seconds: 15, file: 'old' } },
     });
     phone.known = [known];
@@ -152,7 +153,7 @@ describe('useCompareTries', () => {
     expect(saved.moves).toEqual(known.moves);
     expect(uris).toEqual({ a: '1.mov', b: '2.mov' });
     expect(phone.tracked).toEqual([
-      ['Compare Opened', { surface: 'logbook', source: 'restored', against: 'climber', mode: 'split', moves: 1 }],
+      ['Compare Opened', { surface: 'logbook', source: 'restored', against: 'try', mode: 'split', moves: 1 }],
     ]);
   });
 
