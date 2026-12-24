@@ -14,6 +14,8 @@ const { phone } = vi.hoisted(() => ({
     done: [] as string[],
     /** What the queue does with a new video, when it does not just take it. */
     copy: null as (() => Promise<string>) | null,
+    /** A frame of the copy in the queue. */
+    ownStill: null as string | null,
     pushed: [] as { params: { id: string } }[],
     released: [] as unknown[],
     questions: [] as string[],
@@ -86,6 +88,7 @@ vi.mock('../../../providers/dialog-provider', () => {
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
 }));
+vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: (post: unknown) => (post ? phone.ownStill : null) }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../use-reel-share', () => ({
   useReelShare: ({ onOpened }: { onOpened: () => void }) => {
@@ -183,6 +186,7 @@ beforeEach(() => {
     posted: [],
     done: [],
     copy: null,
+    ownStill: null,
     pushed: [],
     released: [],
     questions: [],
@@ -290,6 +294,12 @@ describe('Post', () => {
     await tap('Post');
     expect(screen.getAllByTestId('frames')).toHaveLength(1);
     expect(allMasked()).toBe(true);
+  });
+
+  it('shows the picture of its own copy when no frame could be read before Post', async () => {
+    phone.ownStill = 'read later';
+    await send(UPLOADING);
+    expect(screen.getAllByTestId('frames')).toHaveLength(1);
   });
 
   it('says it when this phone can not play the video, and still lets it be posted', async () => {

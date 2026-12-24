@@ -7,6 +7,7 @@ import { formatBytes } from '../../lib/format-bytes';
 import { hapticSuccess } from '../../lib/haptics';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
+import { useOwnStill } from '../climb-videos/use-own-still';
 import { aspectOf } from '../video-compare/stage-layout';
 import type { Audience } from './audience';
 import { OnItsWay } from './OnItsWay';
@@ -36,6 +37,9 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   const { i18n } = useTranslation('video');
   const { post, follow } = useFollowedPost(sent.id, target.climb);
   const status = post?.status ?? QUEUED;
+  // Posting doesn't wait for a phone that is slow to read a frame. Its own copy has the same one.
+  const ownStill = useOwnStill(sent.still ? null : post);
+  const still = sent.still ?? ownStill;
   const { rows, sheet } = useReelRows({
     target,
     pickedUri: video.uri,
@@ -75,7 +79,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
         words={words}
         still={
           <VideoFrame aspect={aspectOf(video)}>
-            {sent.still ? <Image source={sent.still} style={styles.still} contentFit="cover" /> : null}
+            {still ? <Image source={still} style={styles.still} contentFit="cover" /> : null}
           </VideoFrame>
         }
         mobileData={
