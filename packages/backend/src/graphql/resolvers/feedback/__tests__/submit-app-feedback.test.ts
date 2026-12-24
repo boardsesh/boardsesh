@@ -190,6 +190,32 @@ describe('submitAppFeedback', () => {
     });
   });
 
+  it('saves the report when optional context contains invalid PostgreSQL text', async () => {
+    const reporter = await freshReporter();
+    const input = bugInput({
+      boardName: 'board\u0000name',
+      appVersion: '2\u0000.3',
+      context: {
+        climbName: 'Orbit 🧗',
+        sessionName: 'session\udc00',
+        diagnostics: { reportId: 'bad\u0000id', launchId: 'bad\ud800', previousLaunchCrashed: false },
+      },
+      releaseContext: { channel: 'preview', branch: 'bad\u0000branch' },
+    });
+
+    await feedbackMutations.submitAppFeedback(null, { input }, authCtx(reporter));
+
+    const row = await readLatestRow();
+    expect(row.comment).toBe(input.comment);
+    expect(row.context).toEqual({
+      climbName: 'Orbit 🧗',
+      diagnostics: { previousLaunchCrashed: false },
+      releaseContext: expect.objectContaining({ channel: 'preview', branch: null }),
+    });
+    expect(issuePayload().boardName).toBeNull();
+    expect(issuePayload().appVersion).toBeNull();
+  });
+
   it('stores a bug report, opens an issue, and writes the issue link back onto the row', async () => {
     const reporter = await freshReporter();
 

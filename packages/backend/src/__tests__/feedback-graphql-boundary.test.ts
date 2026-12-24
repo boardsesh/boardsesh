@@ -74,6 +74,17 @@ const cases: GraphQLCase[] = [
     },
   },
   {
+    name: 'drops strings PostgreSQL cannot store while preserving valid Unicode and false flags',
+    diagnostics: {
+      reportId: 'report\u0000id',
+      launchId: 'launch\ud800',
+      previousLaunchId: '\udc00previous',
+      otaBranch: '  preview-🧗  ',
+      otaIsEmbedded: false,
+    },
+    expectedDiagnostics: { otaBranch: 'preview-🧗', otaIsEmbedded: false },
+  },
+  {
     name: 'discards a non-object diagnostics value without losing the report',
     diagnostics: 'broken',
   },

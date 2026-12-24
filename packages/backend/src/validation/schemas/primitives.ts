@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { AURORA_BOARDS, SUPPORTED_BOARDS, SESSION_NOTES_MAX_LENGTH } from '@boardsesh/shared-schema';
 
+// PostgreSQL rejects NUL and unpaired surrogates in jsonb strings. Unicode
+// mode treats valid surrogate pairs as one code point, preserving emoji.
+export const PostgresTextSchema = z.string().refine((text) => !text.includes('\0') && !/\p{Cs}/u.test(text));
+
 /**
  * UUID validation schema
  */
