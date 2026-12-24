@@ -85,13 +85,19 @@ export function useLogbookNoteSheet({
     seen.current = { climbUuid: displayedClimbUuid, reported: false };
   }
 
+  // Read when a log is tapped, so the actions keep their identity while the
+  // player moves on: the closed full logbook stays mounted, and must not redraw
+  // its rows for every climb.
+  const shown = useRef({ climb: displayedClimb, boardName, angle });
+  shown.current = { climb: displayedClimb, boardName, angle };
   const openFrom = useCallback(
     (entry: LogbookEntry, surface: LogbookNoteSurface) => {
-      if (displayedClimb && entry.climb_uuid === displayedClimb.uuid) {
-        setOpened({ entry, climb: displayedClimb, boardName, angle, surface });
+      const { climb, ...boardShown } = shown.current;
+      if (climb && entry.climb_uuid === climb.uuid) {
+        setOpened({ entry, climb, ...boardShown, surface });
       }
     },
-    [displayedClimb, boardName, angle, setOpened],
+    [setOpened],
   );
   const reportSeenOn = useCallback((entry: LogbookEntry, surface: LogbookNoteSurface) => {
     if (seen.current.reported || entry.climb_uuid !== seen.current.climbUuid) {
@@ -106,6 +112,8 @@ export function useLogbookNoteSheet({
     track(event.name, event.properties);
   }, []);
   const close = useCallback(() => setOpened(null), [setOpened]);
+  // New for every climb, on purpose. The card's body can lag a climb behind, and
+  // a prompt it reports then is turned away: a new identity makes it report again.
   const cardActions = useMemo<LogbookCardActions>(
     () => ({
       onWriteNote: (entry) => openFrom(entry, cardSurface),
@@ -113,7 +121,7 @@ export function useLogbookNoteSheet({
       onLogTry,
       onOpenThread,
     }),
-    [openFrom, reportSeenOn, cardSurface, onLogTry, onOpenThread],
+    [openFrom, reportSeenOn, cardSurface, onLogTry, onOpenThread, displayedClimbUuid],
   );
   const fullLogbookActions = useMemo<FullLogbookActions>(
     () => ({

@@ -16,6 +16,8 @@ type LogbookDayProps = Pick<
   'boardName' | 'dayLabel' | 'onNotePromptSeen' | 'onWriteNote' | 'showMirrorTag'
 > & {
   day: TimelineDay<LogbookEntry>;
+  /** False until the whole history is here: the number could still change. */
+  numbered: boolean;
   /** The one log whose note is asked for, or null. */
   promptUuid: string | null;
   /** Large text: the day's number goes over its logs, not beside them. */
@@ -26,6 +28,7 @@ type LogbookDayProps = Pick<
 export const LogbookDay = memo(function LogbookDay({
   day,
   dayLabel,
+  numbered,
   promptUuid,
   stacked,
   showMirrorTag,
@@ -35,29 +38,44 @@ export const LogbookDay = memo(function LogbookDay({
 }: LogbookDayProps) {
   const { t } = useTranslation('session');
   const { brandColors, systemColors } = useTheme();
-  const dayNumberLabel = t('mobile.logbook.project.dayNumber', { day: day.dayNumber });
+  const dayNumberLabel = numbered ? t('mobile.logbook.project.dayNumber', { day: day.dayNumber }) : null;
+
+  const renderNumber = () => {
+    if (stacked) {
+      return dayNumberLabel === null ? null : (
+        <Text variant="footnote" color={systemColors.secondaryLabel}>
+          {dayNumberLabel}
+        </Text>
+      );
+    }
+    const backgroundColor = day.sent ? brandColors.success : systemColors.fill;
+    if (!numbered) {
+      return (
+        <View style={styles.unnumbered}>
+          <View style={[styles.dot, { backgroundColor }]} />
+        </View>
+      );
+    }
+    return (
+      <View style={[styles.number, { backgroundColor }]}>
+        <Text
+          emphasized
+          numeric
+          variant="subheadline"
+          maxFontSizeMultiplier={COUNT_BADGE_MAX_FONT_SCALE}
+          color={day.sent ? readableTextColor(brandColors.success) : systemColors.label}
+        >
+          {day.dayNumber}
+        </Text>
+      </View>
+    );
+  };
 
   return (
     <View testID="logbook-day" style={stacked ? styles.stacked : styles.beside}>
       {/* The first log says the day's number, so a screen reader hears it once. */}
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        {stacked ? (
-          <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {dayNumberLabel}
-          </Text>
-        ) : (
-          <View style={[styles.number, { backgroundColor: day.sent ? brandColors.success : systemColors.fill }]}>
-            <Text
-              emphasized
-              numeric
-              variant="subheadline"
-              maxFontSizeMultiplier={COUNT_BADGE_MAX_FONT_SCALE}
-              color={day.sent ? readableTextColor(brandColors.success) : systemColors.label}
-            >
-              {day.dayNumber}
-            </Text>
-          </View>
-        )}
+        {renderNumber()}
       </View>
       <View style={stacked ? styles.logs : [styles.logs, styles.logsBeside]}>
         {day.entries.map((entry, index) => (
@@ -94,6 +112,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     width: LOGBOOK_GUTTER,
     height: LOGBOOK_GUTTER,
+    borderRadius: borderRadius.full,
+  },
+  // The number's own room, so the logs stay put when it arrives.
+  unnumbered: {
+    alignItems: 'center',
+    width: LOGBOOK_GUTTER,
+    paddingTop: 5,
+  },
+  dot: {
+    width: 10,
+    height: 10,
     borderRadius: borderRadius.full,
   },
   // Room for the 44pt target of "Add a note" between two logs of one day.

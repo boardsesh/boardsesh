@@ -365,6 +365,7 @@
       },
       "project": {
         "title": "Ton carnet",
+        "loading": "Chargement de tes entrées",
         "notSent_one": "{{count}} jour dessus, pas encore enchaîné",
         "notSent_other": "{{count}} jours dessus, pas encore enchaîné",
         "triesOverWeeks_one": "{{tries}} sur {{count}} semaine",

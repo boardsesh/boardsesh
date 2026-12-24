@@ -6,11 +6,19 @@ import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { LogbookFullSheetView } from './logbook/LogbookFullSheetView';
 import { LogbookNoteSheetView } from './logbook/LogbookNoteSheetView';
+import type { ProjectHistory } from './logbook/LogbookProjectHeader';
 import { ledgerDayKeys } from './logbook/day-label';
-import { formatClimbSubtitle, formatLogPlace, formatLogResult, formatNoteQuestion } from './logbook/log-lines';
+import {
+  formatClimbSubtitle,
+  formatLogPlace,
+  formatLogResult,
+  formatNoteQuestion,
+  formatNoteStarters,
+} from './logbook/log-lines';
 import { isNoteMissing, logStatus, newestLog, noteText } from './logbook/logbook-note';
 
 const noop = () => {};
+const COMPLETE: ProjectHistory = { kind: 'complete' };
 
 // A fixed "now", so a capture reads the same on any day.
 const DAY_KEYS = ledgerDayKeys(Date.parse('2026-11-23T12:00:00Z'));
@@ -81,17 +89,24 @@ const MIRROR = [
   log('2026-11-14', 3, { is_mirror: true }),
   send('2026-11-21', 2, { is_mirror: true, quality: 3 }),
 ];
+// A one-try send has no dot, so its note shows on the tick itself.
+const NOTED_REPEATS = [
+  log('2026-11-05', 4),
+  send('2026-11-10', 3, { comment: 'Swing into the pinch.' }),
+  send('2026-11-14', 1),
+  send('2026-11-21', 1, { comment: 'Felt easy with a rest.' }),
+];
 
 type ProjectProps = StoryRenderControls & {
   logs: readonly LogbookEntry[];
   mirror?: boolean;
-  offline?: boolean;
+  history?: ProjectHistory;
   /** Opens the composer over the list as soon as the list is up. */
   writing?: boolean;
 };
 
 /** The sheet with the container's own rules, minus the account behind it. */
-function Project({ onReady, logs, mirror = false, offline = false, writing = false }: ProjectProps) {
+function Project({ onReady, logs, mirror = false, history = COMPLETE, writing = false }: ProjectProps) {
   const { t } = useTranslation('session');
   const sheetRef = useRef<ManagedSheetHandle>(null);
   const [visible, setVisible] = useState(true);
@@ -125,7 +140,7 @@ function Project({ onReady, logs, mirror = false, offline = false, writing = fal
       boardAngle={40}
       boardName="tension"
       showMirrorTag={mirror}
-      missingHistory={offline ? { offline, onRetry: noop } : null}
+      history={history}
       promptUuid={newest && isNoteMissing(newest) ? newest.uuid : null}
       openedDays={opened}
       dayKeys={DAY_KEYS}
@@ -154,7 +169,7 @@ function Project({ onReady, logs, mirror = false, offline = false, writing = fal
           text={text}
           onChangeText={setText}
           audience={t('mobile.logbook.note.audiencePublic')}
-          starters={[{ id: 'crux', text: t('mobile.logbook.note.starterCrux') }]}
+          starters={formatNoteStarters('V7', t)}
           onInsertStarter={setText}
           canSave={text.length > 0}
           saving={false}
@@ -192,7 +207,12 @@ const stories: StoryModule = {
     twoAngles: projectStory('Sent at one angle, tried at another', { logs: TWO_ANGLES }),
     fortyDays: projectStory('Forty days: the chart keeps the newest', { logs: FORTY_DAYS }),
     mirror: projectStory('A board that mirrors', { logs: MIRROR, mirror: true }),
-    offline: projectStory('Older logs that need signal', { logs: TWO_ANGLES, offline: true }),
+    notedRepeats: projectStory('One-try sends, with and without a note', { logs: NOTED_REPEATS }),
+    offline: projectStory('Older logs that need signal', {
+      logs: TWO_ANGLES,
+      history: { kind: 'missing', offline: true, onRetry: noop },
+    }),
+    loading: projectStory('The newest logs, while the rest load', { logs: TWO_ANGLES, history: { kind: 'loading' } }),
     composer: projectStory('The note composer over the list', { logs: LONG_SENT, writing: true }),
   },
 };

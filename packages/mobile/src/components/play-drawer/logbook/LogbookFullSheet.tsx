@@ -15,6 +15,7 @@ import { boardSupportsMirroring } from '@boardsesh/board-config';
 import { deriveClimbTimeline, parseTickTime } from '@boardsesh/profile-stats';
 import { LogbookFullSheetView } from './LogbookFullSheetView';
 import { LogbookNoteSheet } from './LogbookNoteSheet';
+import type { ProjectHistory } from './LogbookProjectHeader';
 import { ledgerDayKeys } from './day-label';
 import { isNoteMissing, logStatus, newestLog, noteText } from './logbook-note';
 import { useClimbLedger } from './use-climb-ledger';
@@ -42,6 +43,9 @@ type LogbookFullSheetProps = {
 };
 
 const NO_DAYS: ReadonlySet<string> = new Set();
+const COMPLETE: ProjectHistory = { kind: 'complete' };
+const LOADING: ProjectHistory = { kind: 'loading' };
+const ignorePrompt = () => {};
 const TIMELINE_OPTIONS = {
   statusOf: logStatus,
   hasNote: (entry: LogbookEntry) => noteText(entry) !== null,
@@ -80,11 +84,15 @@ export function LogbookFullSheet({
     return newest && isNoteMissing(newest) ? newest.uuid : null;
   }, [ledger]);
 
-  const historyMissing = visible && !fetched && (offline || error !== null);
-  const missingHistory = useMemo(
-    () => (historyMissing ? { offline, onRetry: retry } : null),
-    [historyMissing, offline, retry],
-  );
+  // Also while the sheet animates out, so its rows do not move under the climber.
+  const failed = error !== null;
+  const history = useMemo<ProjectHistory>(() => {
+    // Nothing to wait for before the first open, or after a board switch.
+    if (fetched || climbUuid === null) {
+      return COMPLETE;
+    }
+    return offline || failed ? { kind: 'missing', offline, onRetry: retry } : LOADING;
+  }, [fetched, climbUuid, offline, failed, retry]);
 
   // Days the climber opened stay open while the sheet does. Tagged with the
   // climb, so another climb's list never starts with days open.
@@ -116,11 +124,15 @@ export function LogbookFullSheet({
     },
     [openDays, onWriteNote],
   );
-  // The composer goes first; the coordinator holds the list's dismissal until it has.
-  const closeBoth = useCallback(() => {
-    onCloseNote();
+  // The composer goes first; the coordinator holds the list's dismissal until it
+  // has. Only the composer over this list: the card's own can be what displaced it.
+  const writing = noteTarget !== null;
+  const closeSheet = useCallback(() => {
+    if (writing) {
+      onCloseNote();
+    }
     onClose();
-  }, [onCloseNote, onClose]);
+  }, [writing, onCloseNote, onClose]);
 
   return (
     <LogbookFullSheetView
@@ -132,14 +144,16 @@ export function LogbookFullSheet({
       boardAngle={angle}
       boardName={boardName}
       showMirrorTag={boardSupportsMirroring(boardName, layoutId)}
-      missingHistory={missingHistory}
+      history={history}
       promptUuid={promptUuid}
       openedDays={openedDays}
       dayKeys={ledgerDayKeys(nowMs())}
       onOpenDays={openDays}
       onWriteNote={writeNote}
-      onNotePromptSeen={onNotePromptSeen}
-      onClose={closeBoth}
+      // A closed sheet keeps its rows, and nobody sees them. The switch back also
+      // makes the question measure itself again on the next open.
+      onNotePromptSeen={visible ? onNotePromptSeen : ignorePrompt}
+      onClose={closeSheet}
       onFullyDismissed={forgetOpenedDays}
     >
       {mountNote ? (

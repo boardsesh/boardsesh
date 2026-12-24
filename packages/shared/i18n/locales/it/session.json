@@ -365,6 +365,7 @@
       },
       "project": {
         "title": "Il tuo diario",
+        "loading": "Caricamento delle tue salite",
         "notSent_one": "{{count}} giorno di tentativi, non ancora chiuso",
         "notSent_other": "{{count}} giorni di tentativi, non ancora chiuso",
         "triesOverWeeks_one": "{{tries}} in {{count}} settimana",

@@ -23,10 +23,10 @@ function makeEntry(uuid: string, angle: number, climbedAt: string, comment = '')
   };
 }
 
-function itemsFor(entries: LogbookEntry[], openedDays: ReadonlySet<string> = new Set()) {
+function itemsFor(entries: LogbookEntry[], openedDays: ReadonlySet<string> = new Set(), complete = true) {
   const ledger = deriveClimbLedger(entries, { currentAngle: 40, statusOf: logStatus });
   const timeline = deriveClimbTimeline(ledger, { statusOf: logStatus, hasNote: (entry) => noteText(entry) !== null });
-  return buildFullLogbookItems(timeline, openedDays, ledger.angles);
+  return buildFullLogbookItems(timeline, openedDays, ledger.angles, complete);
 }
 const keys = (...args: Parameters<typeof itemsFor>) => itemsFor(...args).map((item) => item.key);
 
@@ -61,5 +61,12 @@ describe('buildFullLogbookItems', () => {
       'angle:40',
       'angle:45',
     ]);
+  });
+
+  it('folds nothing and sums up no angle until the whole history is here', () => {
+    const entries = [...SEVEN_DAYS, makeEntry('steeper', 45, '2026-06-01T13:00:00')];
+    expect(itemsFor(entries, new Set(), false).map((item) => item.kind)).toEqual(
+      Array.from({ length: 7 }, () => 'day'),
+    );
   });
 });

@@ -365,6 +365,7 @@
       },
       "project": {
         "title": "你的攀爬日志",
+        "loading": "正在加载你的记录",
         "notSent_one": "磕了 {{count}} 天，尚未完攀",
         "notSent_other": "磕了 {{count}} 天，尚未完攀",
         "triesOverWeeks_one": "{{count}} 周内 {{tries}}",

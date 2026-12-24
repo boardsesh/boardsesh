@@ -365,6 +365,7 @@
       },
       "project": {
         "title": "Your logbook",
+        "loading": "Loading your logs",
         "notSent_one": "{{count}} day on it, not sent yet",
         "notSent_other": "{{count}} days on it, not sent yet",
         "triesOverWeeks_one": "{{tries}} over {{count}} week",

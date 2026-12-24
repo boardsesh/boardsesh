@@ -2,7 +2,6 @@
 // The full logbook over a logbook in memory. The days, the rows, the project's
 // headline and the chart are the real ones; the native sheet, its virtualised
 // list and the note composer are stood in.
-import { useImperativeHandle, type ReactNode, type Ref } from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
@@ -10,123 +9,15 @@ import type { LogbookEntry } from '@boardsesh/board-react';
 import type { NoteDrafts } from '../use-note-drafts';
 import type { LogbookNoteTarget } from '../use-logbook-note-sheet';
 import { makeEntry, onDay, SENT } from './helpers/entries';
-
-vi.mock('react-native', async () => (await import('../../climbers/__tests__/helpers/native-stubs')).reactNative);
-vi.mock('react-i18next', () => import('../../climbers/__tests__/helpers/english'));
-vi.mock('../../../Text', async () => (await import('../../climbers/__tests__/helpers/native-stubs')).text);
-vi.mock('../../../Icon', async () => (await import('../../climbers/__tests__/helpers/native-stubs')).icon);
-vi.mock(
-  '../../../PressableSurface',
-  async () => (await import('../../climbers/__tests__/helpers/native-stubs')).pressable,
-);
-vi.mock('../../../../providers/theme-provider', () => ({
-  useTheme: () => ({
-    variant: 'liquidGlass',
-    brandColors: { primary: '#9784FF', success: '#34D399' },
-    systemColors: { label: '#fff', secondaryLabel: '#aaa', tertiaryLabel: '#666', fill: '#333', accent: '#9784FF' },
-  }),
-}));
-vi.mock(
-  '../../../../hooks/use-grade-format',
-  async () => (await import('../../climbers/__tests__/helpers/native-stubs')).gradeFormat,
-);
-vi.mock('../../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 34 }));
-vi.mock('../../../../hooks/use-local-climb-ticks', () => ({ useLocalClimbTicks: () => undefined }));
-vi.mock('../../../../lib/clock', () => ({ nowMs: () => Date.parse('2026-06-22T12:00:00Z') }));
-const connectivity = vi.hoisted(() => ({ offline: false }));
-vi.mock('../../../../lib/connectivity/use-connectivity', () => ({ useConnectivityField: () => connectivity.offline }));
-// Every question on screen reports itself at once.
-vi.mock('../../../../lib/offline-nudges/use-viewport-exposure', async () => {
-  const { useEffect } = await import('react');
-  return {
-    useViewportExposure: (enabled: boolean, onExposed: () => void) => {
-      useEffect(() => {
-        if (enabled) {
-          onExposed();
-        }
-      }, [enabled, onExposed]);
-      return { viewRef: null, onLayout: () => {} };
-    },
-  };
-});
-
-type ListProps = {
-  data: Array<{ key: string }>;
-  renderItem: (info: { item: { key: string } }) => ReactNode;
-  keyExtractor: (item: { key: string }) => string;
-  ListHeaderComponent?: ReactNode;
-  contentContainerStyle?: unknown;
-};
-const list = vi.hoisted(() => ({ props: null as unknown as ListProps }));
-vi.mock('@expo/ui/community/bottom-sheet', () => ({
-  BottomSheetFlatList: (props: ListProps) => {
-    list.props = props;
-    return (
-      <div data-testid="list">
-        {props.ListHeaderComponent}
-        {props.data.map((item) => (
-          <div key={props.keyExtractor(item)}>{props.renderItem({ item })}</div>
-        ))}
-      </div>
-    );
-  },
-}));
-type SheetProps = {
-  ref?: Ref<unknown>;
-  header: ReactNode;
-  children: ReactNode;
-  visible: boolean;
-  snapPoints: string[];
-  bodyClearsBottomInset?: boolean;
-  onClose: () => void;
-  onFullyDismissed?: () => void;
-};
-const sheet = vi.hoisted(() => ({ props: null as unknown as SheetProps }));
-vi.mock('../../../ModalSheet', () => ({
-  ModalSheet: (props: SheetProps) => {
-    sheet.props = props;
-    useImperativeHandle(props.ref, () => ({ sheetId: 'full-logbook-sheet' }));
-    return (
-      <section>
-        {props.header}
-        {props.children}
-      </section>
-    );
-  },
-}));
-vi.mock('../../../SheetTopBar', () => ({
-  SheetTopBar: (props: { title: string; subtitle?: string; leading: { kind: string; onPress: () => void } }) => (
-    <header>
-      <button type="button" onClick={props.leading.onPress}>
-        {props.leading.kind}
-      </button>
-      <h1>{props.title}</h1>
-      <p>{props.subtitle}</p>
-    </header>
-  ),
-}));
-type ComposerProps = { target: LogbookNoteTarget | null; parentSheetId?: string; drafts: NoteDrafts };
-const composer = vi.hoisted(() => ({ props: null as ComposerProps | null }));
-vi.mock('../LogbookNoteSheet', () => ({
-  LogbookNoteSheet: (props: ComposerProps) => {
-    composer.props = props;
-    return null;
-  },
-}));
-
-const logbookState = vi.hoisted(() => ({
-  logbook: [] as unknown[],
-  fetchedUuids: new Set<string>(['climb-1', 'climb-2']) as ReadonlySet<string>,
-  error: null as Error | null,
-  refetch: vi.fn(),
-}));
-const asked = vi.hoisted(() => ({ climbUuids: [] as string[] }));
-vi.mock('@boardsesh/board-react', () => ({
-  useLogbook: (_boardName: string, climbUuids: string[]) => {
-    asked.climbUuids.push(...climbUuids);
-    return logbookState;
-  },
-}));
+import {
+  asked,
+  composer,
+  connectivity,
+  list,
+  logbookState,
+  resetFullSheetStubs,
+  sheet,
+} from './helpers/full-sheet-stubs';
 
 import { LogbookFullSheet } from '../LogbookFullSheet';
 
@@ -175,13 +66,8 @@ const EIGHT_DAYS = Array.from({ length: 8 }, (_, index) =>
 );
 
 beforeEach(() => {
-  asked.climbUuids = [];
-  composer.props = null;
-  logbookState.logbook = [];
-  logbookState.fetchedUuids = new Set(['climb-1', 'climb-2']);
-  logbookState.error = null;
-  connectivity.offline = false;
-  for (const mock of [onWriteNote, onNotePromptSeen, onClose, onCloseNote, logbookState.refetch]) {
+  resetFullSheetStubs();
+  for (const mock of [onWriteNote, onNotePromptSeen, onClose, onCloseNote]) {
     mock.mockClear();
   }
 });
@@ -211,6 +97,12 @@ describe('the full logbook as a project', () => {
   it('tells the angles apart at the end only when there is more than one', () => {
     show([onDay(1, { angle: 45 }), onDay(2)]);
     expect(text()).toMatch(/By angle40° · board is here · .*45° · /);
+    cleanup();
+    // The headline numbers days over every angle, so an angle's line names none.
+    show([onDay(1, { angle: 45 }), onDay(2, { angle: 45 }), onDay(3), onDay(4, { ...SENT, tries: 2 })]);
+    expect(screen.getByText('Sent on day 4')).toBeTruthy();
+    expect(text()).toContain('40° · board is here · Sent · 3 tries over 2 days');
+    expect(text()).toContain('45° · No send yet · 2 tries over 2 days');
     cleanup();
     show([onDay(1), onDay(2)]);
     expect(text()).not.toContain('By angle');
@@ -319,7 +211,16 @@ describe('notes', () => {
     });
 
     fireEvent.click(screen.getByText('close'));
+    expect(onCloseNote).toHaveBeenCalledTimes(1);
     expect(onCloseNote.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  // "See all", then the card's own gap before the list has covered it.
+  it("leaves the card's composer alone when that is what displaced the list", () => {
+    show([onDay(1)]);
+    act(() => sheet.props.onClose());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCloseNote).not.toHaveBeenCalled();
   });
 
   it('gives the list the same row renderer when a note opens or a day unfolds', () => {
@@ -331,33 +232,71 @@ describe('notes', () => {
   });
 });
 
-describe('the sheet around it', () => {
-  it('is tall, runs under the bottom edge, and closes from its top bar or a pan down', () => {
-    show([onDay(1)]);
-    expect(sheet.props).toMatchObject({ visible: true, snapPoints: ['90%'], bodyClearsBottomInset: true });
-    expect(list.props.contentContainerStyle).not.toMatchObject({ paddingBottom: 16 });
-    fireEvent.click(screen.getByText('close'));
-    act(() => sheet.props.onClose());
-    expect(onClose).toHaveBeenCalledTimes(2);
+describe('while part of the history is missing', () => {
+  const partial = [onDay(1, { ...SENT, angle: 45 }), onDay(2), onDay(3), onDay(4), onDay(5), onDay(6), onDay(7)];
+  const statesNothing = () => {
+    expect(text()).not.toMatch(/Sent on day|Flashed|not sent yet|over \d|Day \d|Days \d|By angle/);
+    expect(screen.queryByLabelText(/Day \d/)).toBeNull();
+    expect(screen.queryByTestId('logbook-tries-chart')).toBeNull();
+    // Every log that is here can still be read.
+    expect(keys()).toHaveLength(7);
+    expect(text()).toContain('Sent in 1 at 45°');
+  };
+
+  it('says it is loading and states no result until the rest is here', () => {
+    logbookState.fetchedUuids = new Set();
+    const { rerender } = show(partial);
+    expect(screen.getByText('Loading your logs')).toBeTruthy();
+    statesNothing();
+
+    logbookState.fetchedUuids = new Set(['climb-1']);
+    logbookState.logbook = [...partial, makeEntry({ uuid: 'long-ago', climbed_at: '2026-05-01T12:00:00' })];
+    rerender(element());
+    expect(screen.queryByText('Loading your logs')).toBeNull();
+    expect(screen.getByText('Sent on day 2')).toBeTruthy();
+    expect(screen.getByLabelText(/^Day 8, /)).toBeTruthy();
   });
 
-  // The day numbers count what is here, so a missing stretch has to be said.
-  it('says when older logs are missing, and nothing once they are here', () => {
+  it('says so with nothing on the phone yet either', () => {
+    logbookState.fetchedUuids = new Set();
+    show([]);
+    expect(screen.getByText('Loading your logs')).toBeTruthy();
+  });
+
+  it('says why the rest will not load, and tries again on a tap', () => {
     logbookState.fetchedUuids = new Set();
     connectivity.offline = true;
-    const { rerender } = show([onDay(1)]);
-    expect(text()).toContain('Your earlier logs on this climb need signal to load.');
+    const { rerender } = show(partial);
+    expect(screen.getByText('Your earlier logs on this climb need signal to load.')).toBeTruthy();
+    statesNothing();
 
     connectivity.offline = false;
     logbookState.error = new Error('500');
     rerender(element());
-    fireEvent.click(screen.getByLabelText(/Tap to try again|try again/i));
+    statesNothing();
+    fireEvent.click(screen.getByLabelText(/try again/i));
     expect(logbookState.refetch).toHaveBeenCalledTimes(1);
+  });
 
-    logbookState.fetchedUuids = new Set(['climb-1']);
-    logbookState.error = null;
-    rerender(element());
-    expect(screen.queryByLabelText(/try again/i)).toBeNull();
+  it('keeps that line while the sheet animates out', () => {
+    logbookState.fetchedUuids = new Set();
+    connectivity.offline = true;
+    const { rerender } = show(partial);
+    const before = text();
+    rerender(element({ climb: null }));
+    expect(text()).toBe(before);
+  });
+});
+
+describe('the sheet around it', () => {
+  it('is tall, runs under the bottom edge, and closes from its top bar or a pan down', () => {
+    show([onDay(1)]);
+    expect(sheet.props).toMatchObject({ visible: true, snapPoints: ['90%'], bodyClearsBottomInset: true });
+    // Its own 16pt, plus the 34pt home indicator the sheet no longer clears.
+    expect(Object.assign({}, ...[list.props.contentContainerStyle].flat())).toMatchObject({ paddingBottom: 50 });
+    fireEvent.click(screen.getByText('close'));
+    act(() => sheet.props.onClose());
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   // The player hands the sheet null the moment it closes, including when the

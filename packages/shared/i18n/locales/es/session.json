@@ -365,6 +365,7 @@
       },
       "project": {
         "title": "Tu registro",
+        "loading": "Cargando tus registros",
         "notSent_one": "{{count}} día probándolo, aún sin encadenar",
         "notSent_other": "{{count}} días probándolo, aún sin encadenar",
         "triesOverWeeks_one": "{{tries}} en {{count}} semana",

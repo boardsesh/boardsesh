@@ -16,20 +16,29 @@ export type FullLogbookItem =
   | { kind: 'anglesHeading'; key: string }
   | { kind: 'angle'; key: string; section: LedgerAngleSection<LogbookEntry> };
 
+function dayItem(day: TimelineDay<LogbookEntry>): FullLogbookItem {
+  return { kind: 'day', key: `day:${day.dayKey}`, day };
+}
+
 /**
  * The climb's days, newest first, then how each angle went when there is more
  * than one. No caps here; the list only mounts what is on screen. A run is keyed
  * by its newest day, so a day beside it opening or closing does not remount it.
+ *
+ * Until the whole history is here nothing folds and no angle is summed up: a run
+ * is named by its day numbers, and both would change when the rest lands.
  */
 export function buildFullLogbookItems(
   timeline: ClimbTimeline<LogbookEntry>,
   openedDays: ReadonlySet<string>,
   angles: readonly LedgerAngleSection<LogbookEntry>[],
+  complete: boolean,
 ): FullLogbookItem[] {
+  if (!complete) {
+    return timeline.days.map(dayItem);
+  }
   const items: FullLogbookItem[] = foldTimeline(timeline, openedDays).map((row) =>
-    row.kind === 'day'
-      ? { kind: 'day', key: `day:${row.day.dayKey}`, day: row.day }
-      : { kind: 'run', key: `run:${row.dayKeys[0]}`, run: row },
+    row.kind === 'day' ? dayItem(row.day) : { kind: 'run', key: `run:${row.dayKeys[0]}`, run: row },
   );
   if (angles.length > 1) {
     items.push({ kind: 'anglesHeading', key: 'angles' });

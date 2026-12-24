@@ -365,6 +365,7 @@
       },
       "project": {
         "title": "Dein Routenbuch",
+        "loading": "Deine Einträge werden geladen",
         "notSent_one": "{{count}} Tag dran, noch nicht getoppt",
         "notSent_other": "{{count}} Tage dran, noch nicht getoppt",
         "triesOverWeeks_one": "{{tries}} über {{count}} Woche",

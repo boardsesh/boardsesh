@@ -20,8 +20,8 @@ export type LogbookEntryRowProps = {
   showMirrorTag: boolean;
   /** The climb's board, so the grade reads on that board's scale (MoonBoard's 6A is V2). */
   boardName?: string | null;
-  /** "Day 14". Spoken only: the day beside the log prints it. */
-  dayNumberLabel: string;
+  /** "Day 14". Spoken only: the day beside the log prints it. Null while the number is not certain. */
+  dayNumberLabel: string | null;
   /** "Today", "Yesterday" or a date. */
   dayLabel: string;
   /** Prints the date on this log's line: the first log of the day does. */

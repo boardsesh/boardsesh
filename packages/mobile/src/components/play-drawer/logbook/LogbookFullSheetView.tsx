@@ -1,5 +1,5 @@
-import { forwardRef, useCallback, useMemo, type ComponentType, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, type FlatListProps } from 'react-native';
+import { forwardRef, useCallback, useMemo, useRef, type ComponentRef, type ComponentType, type ReactNode } from 'react';
+import { StyleSheet, View, useWindowDimensions, type FlatListProps } from 'react-native';
 import { BottomSheetFlatList } from '@expo/ui/community/bottom-sheet';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
@@ -11,7 +11,7 @@ import { Text } from '../../Text';
 import { LogbookAngleLine } from './LogbookAngleLine';
 import { LogbookDay } from './LogbookDay';
 import { LogbookDayRun } from './LogbookDayRun';
-import { LogbookProjectHeader, type MissingHistory } from './LogbookProjectHeader';
+import { LogbookProjectHeader, type ProjectHistory } from './LogbookProjectHeader';
 import { formatLedgerDayLabel, type LedgerDayKeys } from './day-label';
 import { buildFullLogbookItems, type FullLogbookItem } from './full-logbook-items';
 import { useWindowBottomInset } from '../../../hooks/use-window-bottom-inset';
@@ -38,7 +38,7 @@ export type LogbookFullSheetViewProps = {
   boardAngle: number;
   boardName: string;
   showMirrorTag: boolean;
-  missingHistory: MissingHistory | null;
+  history: ProjectHistory;
   /** The one log whose note is asked for with its question, or null. */
   promptUuid: string | null;
   /** Days the climber opened, by day key. */
@@ -73,7 +73,7 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
       boardAngle,
       boardName,
       showMirrorTag,
-      missingHistory,
+      history,
       promptUuid,
       openedDays,
       dayKeys: { todayKey, yesterdayKey },
@@ -94,13 +94,20 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
     const bottomInset = useWindowBottomInset();
     const listContentStyle = useMemo(() => withSheetBottomInset(styles.listContent, bottomInset), [bottomInset]);
     // Tells the question under the newest log when it scrolls into view.
-    const viewport = useNudgeViewport();
+    const listRef = useRef<ComponentRef<typeof View>>(null);
+    const viewport = useNudgeViewport(listRef);
+    // Again once the sheet has settled: it can be laid out while still on its way up.
+    const handlePresented = useCallback(() => {
+      viewport.onScroll();
+      onPresented?.();
+    }, [viewport, onPresented]);
 
-    const items = useMemo(() => buildFullLogbookItems(timeline, openedDays, angles), [timeline, openedDays, angles]);
-    const header = useMemo(
-      () => <LogbookProjectHeader timeline={timeline} missingHistory={missingHistory} />,
-      [timeline, missingHistory],
+    const complete = history.kind === 'complete';
+    const items = useMemo(
+      () => buildFullLogbookItems(timeline, openedDays, angles, complete),
+      [timeline, openedDays, angles, complete],
     );
+    const header = useMemo(() => <LogbookProjectHeader timeline={timeline} history={history} />, [timeline, history]);
 
     // Strings, so `renderItem` keeps its identity until the calendar day turns.
     const todayLabel = t('mobile.logbook.dayToday');
@@ -113,6 +120,7 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
               <LogbookDay
                 day={item.day}
                 dayLabel={formatLedgerDayLabel(item.day.dayKey, { todayKey, yesterdayKey, todayLabel, yesterdayLabel })}
+                numbered={complete}
                 promptUuid={promptUuid}
                 stacked={stacked}
                 showMirrorTag={showMirrorTag}
@@ -136,6 +144,7 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
       [
         boardAngle,
         boardName,
+        complete,
         onNotePromptSeen,
         onOpenDays,
         onWriteNote,
@@ -159,7 +168,7 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
         snapPoints={SNAP_POINTS}
         onClose={onClose}
         onFullyDismissed={onFullyDismissed}
-        onPresented={onPresented}
+        onPresented={handlePresented}
         header={
           <SheetTopBar
             title={t('mobile.logbook.project.title')}
@@ -169,16 +178,18 @@ export const LogbookFullSheetView = forwardRef<ManagedSheetHandle, LogbookFullSh
         }
       >
         <NudgeViewport.Provider value={viewport}>
-          <SheetFlatList
-            data={items}
-            renderItem={renderItem}
-            keyExtractor={keyExtractor}
-            ListHeaderComponent={header}
-            onScroll={viewport.onScroll}
-            style={styles.list}
-            contentContainerStyle={listContentStyle}
-            showsVerticalScrollIndicator={false}
-          />
+          <View ref={listRef} collapsable={false} style={styles.list}>
+            <SheetFlatList
+              data={items}
+              renderItem={renderItem}
+              keyExtractor={keyExtractor}
+              ListHeaderComponent={header}
+              onScroll={viewport.onScroll}
+              style={styles.list}
+              contentContainerStyle={listContentStyle}
+              showsVerticalScrollIndicator={false}
+            />
+          </View>
         </NudgeViewport.Provider>
         {children}
       </ModalSheet>
