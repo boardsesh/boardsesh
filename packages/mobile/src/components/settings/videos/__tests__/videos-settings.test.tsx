@@ -127,6 +127,24 @@ describe('Settings › Videos', () => {
     expect(row('value', 'size').value).toBe(formatStorageSize(160_000_000));
   });
 
+  it('lists a long history a page at a time, and still counts and deletes all of it', async () => {
+    phone.saved = Array.from({ length: 45 }, (_, at) => ({
+      comparison: comparison({ id: `pair-${at}` }),
+      playable: at < 5,
+    }));
+    render(<VideosSettingsScreen />);
+    const keys = () => phone.model?.sections.find(({ key }) => key === 'pairs')?.rows.map(({ key }) => key);
+    const upTo = (count: number) => Array.from({ length: count }, (_, at) => `pair-${at}`);
+    expect(keys()).toEqual([...upTo(20), 'showMore']);
+    expect(row('value', 'size').value).toBe(formatStorageSize(45 * 80_000_000));
+    act(() => row('button', 'showMore').onPress());
+    expect(keys()).toEqual([...upTo(40), 'showMore']);
+    act(() => row('button', 'showMore').onPress());
+    expect(keys()).toEqual(upTo(45));
+    await act(async () => row('button', 'deleteAll').onPress());
+    expect(phone.deleted).toHaveLength(45);
+  });
+
   it('opens a pair, and counts that only when its videos are there', () => {
     render(<VideosSettingsScreen />);
     row('nav', 'one').onPress();

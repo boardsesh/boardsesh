@@ -24,11 +24,11 @@ function parseVideo(stored: unknown): ComparedVideo | null {
   if (!video || !crop || !text(video.file) || !/^[\w-]+\.[a-z\d]+$/i.test(video.file)) {
     return null;
   }
-  const { file, seconds, width, height, flipped } = video;
+  const { file, seconds, width, height, bytes, flipped } = video;
   if (!finite(seconds) || seconds <= 0 || !finite(width) || width <= 0 || !finite(height) || height <= 0) {
     return null;
   }
-  return { file, seconds, width, height, flipped: flipped === true, crop };
+  return { file, seconds, width, height, bytes: finite(bytes) ? bytes : null, flipped: flipped === true, crop };
 }
 
 function parseMove(stored: unknown): LinedUpMove[] {

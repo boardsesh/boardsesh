@@ -1,6 +1,6 @@
 import { KEPT_WITH_VIDEOS } from '../../../lib/video-compare/comparison-store';
 import { formatStorageSize } from '../../../lib/format-storage-size';
-import type { MoreFormModel, MoreNavRow, MoreSection } from '../../MoreForm.types';
+import type { MoreFormModel, MoreNavRow, MoreRow, MoreSection } from '../../MoreForm.types';
 import type { SettingsTranslate } from '../root/settings-pages';
 
 export type SavedPair = {
@@ -18,6 +18,9 @@ export type VideosModelInput = {
   offer: { shown: boolean; onChange: (shown: boolean) => void };
   /** Newest first. Null until they are read from the phone. */
   pairs: readonly SavedPair[] | null;
+  /** How many of them to list. The phone never forgets one by itself, so there can be a lot. */
+  listed: number;
+  onShowMore: () => void;
   bytes: number;
   deleting: boolean;
   onOpen: (id: string) => void;
@@ -26,7 +29,7 @@ export type VideosModelInput = {
 
 /** Settings › Videos: the Logbook's Compare tries row, and every pair of videos compared on this phone. */
 export function buildVideosModel(input: VideosModelInput): MoreFormModel {
-  const { t, offer, pairs, bytes, deleting, onOpen, onDeleteAll } = input;
+  const { t, offer, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll } = input;
   const pairRow = ({ id, climbName, climbLine, moves, playable }: SavedPair): MoreNavRow => {
     const linedUp = moves === 0 ? t('video:lineUp.atStart') : t('video:lineUp.onMoves', { count: moves });
     return {
@@ -58,12 +61,17 @@ export function buildVideosModel(input: VideosModelInput): MoreFormModel {
       rows: [{ kind: 'info', key: 'none', label: t('video:settings.none'), body: t('video:settings.noneBody') }],
     });
   } else if (pairs) {
+    const rows: MoreRow[] = pairs.slice(0, listed).map(pairRow);
+    if (pairs.length > listed) {
+      const label = t('video:settings.showMore');
+      rows.push({ kind: 'button', key: 'showMore', label, emphasis: 'subtle', onPress: onShowMore });
+    }
     sections.push(
       {
         key: 'pairs',
         title: t('video:settings.saved'),
         footer: t('video:settings.savedFooter', { kept: KEPT_WITH_VIDEOS }),
-        rows: pairs.map(pairRow),
+        rows,
       },
       {
         key: 'room',

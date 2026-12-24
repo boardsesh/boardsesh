@@ -2,20 +2,33 @@ import type { Side } from '@boardsesh/video-compare';
 import { CENTRED_CROP, type ComparedClimb, type ComparedVideo, type Comparison } from './comparison';
 
 /** A video as the phone's picker hands it over: a copy in the app's cache, measured the way it is watched. */
-export type PickedVideo = { uri: string; seconds: number; width: number; height: number };
+export type PickedVideo = {
+  uri: string;
+  seconds: number;
+  width: number;
+  height: number;
+  /** How large the file is, or null when the phone doesn't say. */
+  bytes: number | null;
+};
 
 /** The same file reads the same every time. This only covers rounding on the way through storage. */
 const SAME_LENGTH = 0.02;
 
-type PickerAsset = { uri: string; width: number; height: number; duration?: number | null };
+type PickerAsset = { uri: string; width: number; height: number; duration?: number | null; fileSize?: number | null };
 
 /** A picked file as a video to compare, or null when it has no length or size to go by. */
-export function usableVideo({ uri, width, height, duration }: PickerAsset): PickedVideo | null {
+export function usableVideo({ uri, width, height, duration, fileSize }: PickerAsset): PickedVideo | null {
   const seconds = (duration ?? 0) / 1000;
-  return seconds > 0 && width > 0 && height > 0 ? { uri, seconds, width, height } : null;
+  return seconds > 0 && width > 0 && height > 0 ? { uri, seconds, width, height, bytes: fileSize || null } : null;
 }
 
+/**
+ * The size in bytes tells apart two clips that were cut to the same length. Without it we can't be
+ * sure, and a new comparison is better than moves that were lined up on other footage.
+ */
 const isSameVideo = (saved: ComparedVideo, picked: PickedVideo) =>
+  saved.bytes !== null &&
+  saved.bytes === picked.bytes &&
   Math.abs(saved.seconds - picked.seconds) <= SAME_LENGTH &&
   saved.width === picked.width &&
   saved.height === picked.height;
@@ -57,11 +70,12 @@ export function comparisonFor({ id, owner, climb, picked, known, now }: NewCompa
       return { comparison: { ...saved, climb, savedAt: now }, pair, restored: true };
     }
   }
-  const video = ({ seconds, width, height }: PickedVideo): ComparedVideo => ({
+  const video = ({ seconds, width, height, bytes }: PickedVideo): ComparedVideo => ({
     file: '',
     seconds,
     width,
     height,
+    bytes,
     flipped: false,
     crop: CENTRED_CROP,
   });

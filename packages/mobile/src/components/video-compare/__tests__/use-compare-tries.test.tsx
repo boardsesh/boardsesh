@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Comparison } from '../../../lib/video-compare/comparison';
 import type { ConfirmOptions } from '../../../providers/dialog-provider';
 
-type Asset = { uri: string; width: number; height: number; duration: number | null };
+type Asset = { uri: string; width: number; height: number; duration: number | null; fileSize: number };
 const { phone } = vi.hoisted(() => ({
   phone: {
     /** What each visit to the picker comes back with. */
@@ -84,7 +84,13 @@ vi.mock('../open-compare', () => ({ openCompare: (...to: unknown[]) => phone.ope
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
 import { useCompareTries } from '../use-compare-tries';
 
-const asset = (uri: string, duration: number | null = 12000): Asset => ({ uri, duration, width: 1080, height: 1920 });
+const asset = (uri: string, duration: number | null = 12000): Asset => ({
+  uri,
+  duration,
+  width: 1080,
+  height: 1920,
+  fileSize: 40_000_000,
+});
 const { climb } = comparison();
 
 function start(owner: string | undefined = 'me') {

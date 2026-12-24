@@ -2,7 +2,7 @@ import { GHOST_AT_REST } from '@boardsesh/video-compare';
 import { CENTRED_CROP, type Comparison } from '../comparison';
 
 export function comparison(changes: Partial<Comparison> = {}): Comparison {
-  const video = { seconds: 20, width: 1080, height: 1920, flipped: false, crop: CENTRED_CROP };
+  const video = { seconds: 20, width: 1080, height: 1920, bytes: 40_000_000, flipped: false, crop: CENTRED_CROP };
   return {
     version: 1,
     id: 'one',

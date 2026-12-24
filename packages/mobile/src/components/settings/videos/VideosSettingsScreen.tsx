@@ -19,6 +19,9 @@ import { useCompareTriesOn } from '../../video-compare/use-compare-tries-on';
 import { useComparisons } from '../../video-compare/use-comparisons';
 import { buildVideosModel } from './videos-model';
 
+/** Android draws a whole section at once, so a long history comes in pages. */
+const PAGE = 20;
+
 /** Hiding the row in Settings is not a guard: a link reaches this page directly. */
 export function VideosSettingsScreen() {
   const on = useCompareTriesOn();
@@ -39,6 +42,8 @@ function VideosSettings() {
   const saved = useComparisons(userId);
   const [offerShown, setOfferShown] = useSetting('logbookCompareOfferShown');
   const [deleting, setDeleting] = useState(false);
+  const [listed, setListed] = useState(PAGE);
+  const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
 
   const onOfferChange = useCallback(
     (shown: boolean) => {
@@ -108,6 +113,8 @@ function VideosSettings() {
           t,
           offer: { shown: offerShown, onChange: onOfferChange },
           pairs,
+          listed,
+          onShowMore,
           bytes,
           deleting,
           onOpen,
@@ -115,7 +122,7 @@ function VideosSettings() {
         }),
         'videos',
       ),
-    [t, offerShown, onOfferChange, pairs, bytes, deleting, onOpen, onDeleteAll],
+    [t, offerShown, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
   );
   return <MoreForm model={model} />;
 }

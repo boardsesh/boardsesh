@@ -3,8 +3,8 @@ import { comparisonFor, usableVideo, type PickedVideo } from '../new-comparison'
 import { comparison } from './comparison-fixture';
 
 const { climb } = comparison();
-const first: PickedVideo = { uri: 'cache/1.mov', seconds: 12.5, width: 1080, height: 1920 };
-const second: PickedVideo = { uri: 'cache/2.mov', seconds: 17, width: 1080, height: 1920 };
+const first: PickedVideo = { uri: 'cache/1.mov', seconds: 12.5, width: 1080, height: 1920, bytes: 25_000_000 };
+const second: PickedVideo = { uri: 'cache/2.mov', seconds: 17, width: 1080, height: 1920, bytes: 34_000_000 };
 const make = (picked: readonly [PickedVideo, PickedVideo], known = [saved()]) =>
   comparisonFor({ id: 'new', owner: 'me', climb, picked, known, now: 2000 });
 
@@ -13,8 +13,8 @@ function saved(changes: Parameters<typeof comparison>[0] = {}) {
   const { videos } = comparison();
   return comparison({
     videos: {
-      a: { ...videos.a, seconds: 12.5, file: 'old-1.mov' },
-      b: { ...videos.b, seconds: 17, file: 'old-2.mov', flipped: true },
+      a: { ...videos.a, seconds: 12.5, bytes: first.bytes, file: 'old-1.mov' },
+      b: { ...videos.b, seconds: 17, bytes: second.bytes, file: 'old-2.mov', flipped: true },
     },
     ...changes,
   });
@@ -22,12 +22,10 @@ function saved(changes: Parameters<typeof comparison>[0] = {}) {
 
 describe('usableVideo', () => {
   it('reads the length in seconds, and refuses a file without a length or a size', () => {
-    expect(usableVideo({ uri: 'one', width: 1080, height: 1920, duration: 12500 })).toEqual({
-      uri: 'one',
-      seconds: 12.5,
-      width: 1080,
-      height: 1920,
-    });
+    const asset = { uri: 'one', width: 1080, height: 1920, duration: 12500 };
+    const video = { uri: 'one', seconds: 12.5, width: 1080, height: 1920 };
+    expect(usableVideo({ ...asset, fileSize: 900 })).toEqual({ ...video, bytes: 900 });
+    expect(usableVideo(asset)).toEqual({ ...video, bytes: null });
     expect(usableVideo({ uri: 'one', width: 1080, height: 1920, duration: null })).toBeNull();
     expect(usableVideo({ uri: 'one', width: 0, height: 0, duration: 12500 })).toBeNull();
   });
@@ -50,6 +48,17 @@ describe('comparisonFor', () => {
       // Each file goes back to the side its moves were lined up on.
       expect(pair).toEqual({ a: first, b: second });
     }
+  });
+
+  it('starts over for other footage that was cut to the same length, and when it can not tell', () => {
+    expect(make([first, { ...second, bytes: 34_000_001 }]).restored).toBe(false);
+    expect(make([first, { ...second, bytes: null }]).restored).toBe(false);
+    const { videos } = saved();
+    const unknown = saved({ videos: { ...videos, b: { ...videos.b, bytes: null } } });
+    expect(make([first, { ...second, bytes: null }], [unknown])).toMatchObject({
+      restored: false,
+      comparison: { id: 'new', moves: [] },
+    });
   });
 
   it('starts over for another video, another climb or another board', () => {

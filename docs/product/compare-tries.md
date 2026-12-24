@@ -52,8 +52,9 @@ climber who comes back without picking any is where they were.
 
 Two tries of your own open in Ghost, because they were most likely filmed from about the same spot.
 
-Picking the same two videos again finds their lined-up moves. `comparisonFor` matches on climb,
-board, size and length, in either order.
+Picking the same two videos again finds their lined-up moves. `comparisonFor` matches on climb, board,
+and each video's length, dimensions and size in bytes, in either order. When the phone doesn't say how
+large a file is, it starts a new comparison: two clips cut to the same length would look the same.
 
 ## What is saved, and where
 

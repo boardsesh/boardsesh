@@ -31,6 +31,12 @@ describe('parseComparison', () => {
     }
   });
 
+  it('does not know the size of a video whose record leaves it out', () => {
+    const { videos } = comparison();
+    const { bytes: _bytes, ...b } = videos.b;
+    expect(parseComparison(stored({ videos: { ...videos, b } }))?.videos.b.bytes).toBeNull();
+  });
+
   it('never follows a file name out of its folder', () => {
     const { videos } = comparison();
     for (const file of ['../secret.db', '/etc/passwd.txt', 'a/b.mp4', '..', 'clip']) {

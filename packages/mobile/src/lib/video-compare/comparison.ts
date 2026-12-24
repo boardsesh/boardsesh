@@ -13,6 +13,8 @@ export type ComparedVideo = {
   seconds: number;
   width: number;
   height: number;
+  /** Tells it apart from another video of the same length. Null when the phone didn't say. */
+  bytes: number | null;
   flipped: boolean;
   crop: VideoCrop;
 };
