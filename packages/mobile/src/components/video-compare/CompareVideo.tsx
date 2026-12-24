@@ -126,7 +126,12 @@ export const CompareVideo = memo(function CompareVideo({
         onAccessibilityAction={onAction}
         pointerEvents={ghost ? 'none' : 'auto'}
       >
-        <Animated.View style={[styles.video, videoStyle]}>
+        <Animated.View
+          style={[styles.video, videoStyle]}
+          // Android fades every layer by itself, so the player's black backing would hide the video underneath.
+          // Always on: it costs nothing at full strength, and Android ignores a change until the next redraw.
+          needsOffscreenAlphaCompositing
+        >
           <VideoView
             player={player}
             style={[styles.fill, flipped ? styles.flipped : null]}

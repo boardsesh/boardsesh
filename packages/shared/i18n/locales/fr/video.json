@@ -10,7 +10,6 @@
     "secondTry": "Essai 2",
     "waiting": "en attente",
     "fade": "Intensité de {{name}}",
-    "fadeYours": "Intensité de ta vidéo",
     "fadeValue": "{{percent}} %",
     "angle": "{{angle}}°",
     "options": "Options",

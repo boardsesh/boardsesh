@@ -15,8 +15,8 @@ type CompareNamesProps = {
   mode: CompareMode;
   names: Record<Side, string>;
   waiting: Side | null;
+  /** How strongly the first video shows over the second, 0 to 1. */
   fade: SharedValue<number>;
-  fadeLabel: string;
 };
 
 const FADE_STEP = 0.1;
@@ -36,18 +36,19 @@ const fadeNotch = (level: number) => {
 };
 const stepFade = (level: number, direction: 1 | -1) => Math.min(1, Math.max(0, level + direction * FADE_STEP));
 
-/** Who is who, who is waiting, and in Ghost how strongly the top video shows. */
-export const CompareNames = memo(function CompareNames({ mode, names, waiting, fade, fadeLabel }: CompareNamesProps) {
+/** Who is who, who is waiting, and in Ghost a slider between the two: towards a name shows that climber. */
+export const CompareNames = memo(function CompareNames({ mode, names, waiting, fade }: CompareNamesProps) {
   const { t } = useTranslation('video');
   const reduceMotion = useReduceMotion();
   const { fontScale } = useWindowDimensions();
   const lineBelow = BELOW * Math.min(COMPARE_TEXT_SCALE, Math.max(1, fontScale));
   // Takes no room, so the name stays level with the slider, as long as the word fits there.
   const below = { height: lineBelow, marginBottom: fontScale > LARGE_TEXT ? 0 : -lineBelow };
-  const [level, setLevel] = useState(() => fade.get());
+  // The second name is at the slider's far end, so the slider holds how strongly that one shows.
+  const [level, setLevel] = useState(() => 1 - fade.get());
   const change = useCallback(
     (next: number) => {
-      fade.value = next;
+      fade.value = 1 - next;
       setLevel(next);
     },
     [fade],
@@ -92,7 +93,7 @@ export const CompareNames = memo(function CompareNames({ mode, names, waiting, f
           onLiveChange={change}
           onCommit={change}
           reduceMotion={reduceMotion}
-          accessibilityLabel={fadeLabel}
+          accessibilityLabel={t('compare.fade', { name: names.b })}
           touchTargetHeight={44}
           format={(value) => t('compare.fadeValue', { percent: Math.round(value * 100) })}
         />

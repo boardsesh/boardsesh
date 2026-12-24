@@ -10,7 +10,6 @@
     "secondTry": "Intento 2",
     "waiting": "esperando",
     "fade": "Intensidad de {{name}}",
-    "fadeYours": "Intensidad de tu vídeo",
     "fadeValue": "{{percent}} %",
     "angle": "{{angle}}°",
     "options": "Opciones",

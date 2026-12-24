@@ -10,7 +10,6 @@
     "secondTry": "Versuch 2",
     "waiting": "wartet",
     "fade": "Deckkraft von {{name}}",
-    "fadeYours": "Deckkraft deines Videos",
     "fadeValue": "{{percent}} %",
     "angle": "{{angle}}°",
     "options": "Optionen",

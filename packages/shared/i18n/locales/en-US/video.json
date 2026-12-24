@@ -10,7 +10,6 @@
     "secondTry": "Try 2",
     "waiting": "waiting",
     "fade": "How strongly {{name}} shows",
-    "fadeYours": "How strongly your video shows",
     "fadeValue": "{{percent}}%",
     "angle": "{{angle}}°",
     "options": "Options",

@@ -10,7 +10,6 @@
     "secondTry": "第 2 次",
     "waiting": "等待中",
     "fade": "{{name}} 的显示强度",
-    "fadeYours": "你的视频的显示强度",
     "fadeValue": "{{percent}}%",
     "angle": "{{angle}}°",
     "options": "选项",

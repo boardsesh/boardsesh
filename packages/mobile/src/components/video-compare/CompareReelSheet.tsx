@@ -75,6 +75,8 @@ export default function CompareReelSheet({
     <ModalSheet
       visible={visible}
       snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // Half an Android screen cuts the note off.
+      androidContentSized
       onClose={onClose}
       onFullyDismissed={onFullyDismissed}
       enablePanDownToClose={!saving}

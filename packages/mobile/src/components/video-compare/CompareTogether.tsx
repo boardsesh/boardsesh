@@ -58,7 +58,7 @@ export function CompareTogether({
   opensLiningUp,
 }: CompareTogetherProps) {
   const { t } = useTranslation('video');
-  const { mode, moves, other, videos } = comparison;
+  const { mode, moves, videos } = comparison;
   const [opening] = useState(() => place.current);
   const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening);
   const { deck, players, ghost, failed, lost, ready, view } = synced;
@@ -178,13 +178,7 @@ export function CompareTogether({
         />
       ) : (
         <>
-          <CompareNames
-            mode={mode}
-            names={names}
-            waiting={view.waiting}
-            fade={fade}
-            fadeLabel={other.kind === 'climber' ? t('compare.fadeYours') : t('compare.fade', { name: names.a })}
-          />
+          <CompareNames mode={mode} names={names} waiting={view.waiting} fade={fade} />
           <CompareStatus
             mode={mode}
             moves={synced.moves}
