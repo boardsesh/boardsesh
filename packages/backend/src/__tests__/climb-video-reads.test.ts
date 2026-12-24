@@ -68,6 +68,9 @@ describe('a list of climb videos', () => {
       height: 1920,
       hasAudio: true,
       posterUrl: expect.stringMatching(/\/play\/.*\/poster-small\.jpg$/),
+      removedReason: null,
+      removedUntil: null,
+      appeal: null,
     });
     await expect(onProfile()).resolves.toEqual([video]);
     await expect(onClimb(climber())).resolves.toEqual([{ ...video, isMine: true }]);
@@ -212,7 +215,8 @@ describe('a playback link', () => {
 
 describe('when nobody may watch', () => {
   async function expectNothing(id: string, ctx: Parameters<typeof playback>[1], canPost: boolean) {
-    expect(climbVideoQueries.climbVideoAccess(null, {}, ctx!)).toEqual({ canPost, canWatch: false });
+    const access = { canPost, canWatch: false, postingStopped: false };
+    await expect(climbVideoQueries.climbVideoAccess(null, {}, ctx!)).resolves.toEqual(access);
     await expect(onClimb(ctx)).resolves.toEqual([]);
     await expect(onProfile({}, ctx)).resolves.toEqual([]);
     await expect(playback(id, ctx)).rejects.toMatchObject(unavailable);
@@ -220,7 +224,10 @@ describe('when nobody may watch', () => {
 
   it('is closed for everyone who is not a tester, also for their own', async () => {
     const id = await world.addVideo(on);
-    expect(climbVideoQueries.climbVideoAccess(null, {}, watcher())).toEqual({ canPost: true, canWatch: true });
+    await expect(climbVideoQueries.climbVideoAccess(null, {}, watcher())).resolves.toMatchObject({
+      canPost: true,
+      canWatch: true,
+    });
     await expect(onClimb()).resolves.toHaveLength(1);
     await expectNothing(id, { ...watcher(), isAuthenticated: false }, false);
     letWatch([world.people.stranger]);

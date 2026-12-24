@@ -17,7 +17,7 @@ import { gymVisibleCondition } from '../social/gym-visibility';
 import { DIRECTORY_NOTICE_TYPES } from '../social/directory-reports/notice-types';
 import { entityActorVisibilityCondition } from './actor-visibility';
 import { commentPrivacyCondition } from './comment-privacy';
-import { NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE } from './notification-feed-types';
+import { alwaysShownCondition, NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE } from './notification-feed-types';
 import {
   contentVisibilityCondition,
   entityOwnerCondition,
@@ -463,7 +463,7 @@ export function notificationPrivacyCondition(
         ),
     );
   return or(
-    and(eq(notification.type, 'new_follower'), notBlockedCondition(notification.actorId, viewerId)),
+    alwaysShownCondition(notification, viewerId),
     // A directory notice (a report, a staff action on a board) about a board or
     // gym that has since been deleted stays with the people it went to: they
     // could read it when it was sent, which is when the sender checked

@@ -14,7 +14,7 @@ import {
   removeVideo,
 } from '../../../services/hosted-beta/worker';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { isTester, refusal } from './access';
+import { isPostingStopped, isTester, refusal } from './access';
 import { ClimbVideoIdSchema, PostClimbVideoInputSchema, type PostedClip } from './input';
 
 const MAX_VIDEOS = 200;
@@ -141,6 +141,9 @@ export const climbVideoMutations = {
       throw refusal('CLIMB_VIDEO_UNAVAILABLE');
     }
     await applyRateLimit(ctx, 60, 'climb-video-post');
+    if (await isPostingStopped(ctx.userId)) {
+      throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
+    }
     const clip = validateInput(PostClimbVideoInputSchema, input);
     const video = await reserveVideo(clip, ctx.userId, ctx);
     if (!video?.userId) {

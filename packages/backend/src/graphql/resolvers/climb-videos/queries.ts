@@ -2,11 +2,11 @@ import { and, eq } from 'drizzle-orm';
 import { climbVideoWatchableCondition } from '@boardsesh/db/queries';
 import { hostedBetaVideos as videos } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import type { ClimbVideo, ClimbVideoPlayback } from '@boardsesh/shared-schema/generated';
+import type { ClimbVideo, ClimbVideoAccess, ClimbVideoPlayback } from '@boardsesh/shared-schema/generated';
 import { db } from '../../../db/client';
 import { signPlayback } from '../../../services/hosted-beta/playback-links';
 import { applyRateLimit, validateInput } from '../shared/helpers';
-import { canWatch, isTester, refusal } from './access';
+import { canWatch, isPostingStopped, isTester, refusal } from './access';
 import { ClimbTargetSchema, ClimbVideoIdSchema } from './input';
 import { listVideos } from './list';
 
@@ -16,10 +16,11 @@ const MAX_PAGE_SIZE = 100;
 const viewerOf = ({ isAuthenticated, userId }: ConnectionContext) => (isAuthenticated && userId ? userId : null);
 
 export const climbVideoQueries = {
-  climbVideoAccess: (_: unknown, _args: unknown, ctx: ConnectionContext) => ({
-    canPost: isTester(ctx),
-    canWatch: canWatch(ctx),
-  }),
+  climbVideoAccess: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<ClimbVideoAccess> => {
+    const viewerId = viewerOf(ctx);
+    const postingStopped = viewerId !== null && (await isPostingStopped(viewerId));
+    return { canPost: isTester(ctx) && !postingStopped, canWatch: canWatch(ctx), postingStopped };
+  },
 
   climbVideos: async (_: unknown, args: unknown, ctx: ConnectionContext): Promise<ClimbVideo[]> => {
     if (!canWatch(ctx)) {

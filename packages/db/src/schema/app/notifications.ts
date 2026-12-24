@@ -53,6 +53,13 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   // One per climber and recap year: the yearly recap is ready
   // (docs/product/year-recap-push.md). Push only, like the one above.
   'year_recap_ready',
+  // Reports about a video on a climb (docs/product/video-moderation.md). The first
+  // four go to the climber who posted it, the last one to everybody who reported it.
+  'climb_video_hidden',
+  'climb_video_taken_down',
+  'climb_video_stays_down',
+  'climb_video_restored',
+  'climb_video_report_resolved',
 ]);
 
 export const notifications = pgTable(
@@ -123,4 +130,9 @@ export type NotificationType =
   | 'gym_claim_denied'
   | 'board_setup_changed_by_climber'
   | 'logbook_import_arrived'
-  | 'year_recap_ready';
+  | 'year_recap_ready'
+  | 'climb_video_hidden'
+  | 'climb_video_taken_down'
+  | 'climb_video_stays_down'
+  | 'climb_video_restored'
+  | 'climb_video_report_resolved';

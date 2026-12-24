@@ -18,11 +18,12 @@ export const GET_CLIMB_VIDEO_ACCESS = gql`
     climbVideoAccess {
       canPost
       canWatch
+      postingStopped
     }
   }
 `;
 
-const CLIMB_VIDEO_FIELDS = gql`
+export const CLIMB_VIDEO_FIELDS = gql`
   fragment ClimbVideoFields on ClimbVideo {
     id
     boardName
@@ -45,6 +46,9 @@ const CLIMB_VIDEO_FIELDS = gql`
     height
     hasAudio
     posterUrl
+    removedReason
+    removedUntil
+    appeal
   }
 `;
 

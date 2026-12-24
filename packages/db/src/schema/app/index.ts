@@ -81,3 +81,4 @@ export * from './logbook-imports';
 export * from './year-recap-pushes';
 export * from './comps';
 export * from './hosted-beta-videos';
+export * from './climb-video-reports';

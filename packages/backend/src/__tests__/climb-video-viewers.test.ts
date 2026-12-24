@@ -93,6 +93,7 @@ type Case = {
   audience?: 'followers' | 'only_me';
   /** The climber was let on the wall. */
   isMember?: boolean;
+  reportedBy?: keyof ClimbVideoWorld['people'];
   expected: Partial<Record<Person, Sight>>;
 };
 const unfinished = { generation: null, width: null, height: null, durationMs: null, hasAudio: null };
@@ -128,7 +129,18 @@ describe('who sees a climb video', () => {
       'a climb on a board that is not released',
       { climb: { boardType: 'quantum', layoutId: 999_999 }, expected: watchedBy('owner') },
     ],
-    ['a video that is taken down', { video: { hiddenAt: new Date() }, expected: watchedBy('owner') }],
+    ['a video that is hidden while we check', { video: { hiddenAt: new Date() }, expected: watchedBy('owner') }],
+    [
+      'a video that is taken down',
+      { video: { hiddenAt: new Date(), takenDownAt: new Date() }, expected: watchedBy('owner') },
+    ],
+    [
+      'a video that one climber reported',
+      {
+        reportedBy: 'follower',
+        expected: watchedBy('signedOut', 'stranger', 'pending', 'member', 'insider', 'setter', 'owner'),
+      },
+    ],
     ['an unfinished video', { video: { ...unfinished, status: 'PROCESSING' }, expected: onlyListed }],
     ['a video that is not done, with files', { video: { status: 'PROCESSING' }, expected: onlyListed }],
     ['a failed video', { video: { ...unfinished, status: 'FAILED', failureReason: 'NO_VIDEO' }, expected: onlyListed }],
@@ -139,7 +151,7 @@ describe('who sees a climb video', () => {
     ['a ready video of unknown size', { video: { width: null, height: null }, expected: onlyListed }],
     ['a video whose climb is on another board', { video: { boardName: 'tension' }, expected: onlyListed }],
     ['a clip from the pilot', { video: { postedAt: null }, expected: {} }],
-  ])('%s', async (_name, { video, climb, onWall, isPrivate, audience, isMember, expected }) => {
+  ])('%s', async (_name, { video, climb, onWall, isPrivate, audience, isMember, reportedBy, expected }) => {
     const on = await world.addClimb({ ...(onWall && world.onWall), ...climb });
     on.boardName = video?.boardName ?? on.boardName;
     const id = await world.addVideo(on, video);
@@ -151,6 +163,10 @@ describe('who sees a climb video', () => {
     }
     if (isMember) {
       await world.letOnWall([world.people.owner]);
+    }
+    if (reportedBy) {
+      const reporterId = world.people[reportedBy];
+      await db.insert(schema.climbVideoReports).values({ videoId: id, reporterId, reason: 'NOT_THE_CLIMB' });
     }
     await expectSight(id, on, expected);
   });

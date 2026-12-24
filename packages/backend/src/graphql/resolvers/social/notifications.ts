@@ -9,7 +9,7 @@ import { batchEnrichUserProfiles } from './helpers';
 import { pubsub } from '../../../pubsub/index';
 import { createEagerAsyncIterator } from '../shared/async-iterators';
 import { enrichSprayNotificationTargets } from './spray-notification-targets';
-import { enrichDirectoryNotices } from './directory-reports/notices';
+import { enrichReportNotices } from './report-notices';
 import { withSubscriptionCleanup } from '../shared/managed-subscription';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
@@ -200,7 +200,7 @@ export const socialNotificationQueries = {
 
     const notifications = rows.map(mapNotificationRow);
     await enrichSprayNotificationTargets(notifications, userId);
-    await enrichDirectoryNotices(notifications, userId);
+    await enrichReportNotices(notifications, userId);
     const totalCount = rows.length > 0 ? Number(rows[0].totalCount) : 0;
     const unreadCount = rows.length > 0 ? Number(rows[0].unreadCount) : 0;
 
@@ -625,7 +625,7 @@ export const socialNotificationQueries = {
     }
 
     await enrichSprayNotificationTargets(groups, userId);
-    await enrichDirectoryNotices(groups, userId);
+    await enrichReportNotices(groups, userId);
 
     // Unread count (individual notifications, not groups)
     const unreadCountResult = await db

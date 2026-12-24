@@ -8,6 +8,7 @@ type Job = {
   parts: Set<number>;
   count: number;
   report?: Record<string, unknown>;
+  hidden?: boolean;
 };
 
 export const media = { width: 1080, height: 1920, durationMs: 4000, hasAudio: true };
@@ -44,6 +45,12 @@ export function fakeVideoWorker(origin: string) {
       }
       case 'status':
         return { status: job?.status ?? 'missing', ...job?.report };
+      case 'hide':
+      case 'show':
+        if (job) {
+          job.hidden = action === 'hide';
+        }
+        return { status: job?.status ?? 'missing' };
       case 'delete':
         jobs.set(id, { status: 'deleted', parts: new Set(), count: 0 });
         return { status: 'deleted' };
@@ -78,6 +85,16 @@ export function fakeVideoWorker(origin: string) {
     },
     fail(id: string, reason?: string) {
       Object.assign(jobs.get(id)!, { status: 'failed', report: { reason } });
+    },
+    /** A posted video that is done, as the Worker remembers it. */
+    knows(id: string) {
+      jobs.set(id, { status: 'ready', parts: new Set(), count: 1 });
+    },
+    /** Whether a link that is out still opens the video. The Worker asks this for every file. */
+    opens(link: string) {
+      const [role, id] = new URL(link).pathname.split('/').slice(1);
+      const job = jobs.get(id);
+      return job?.status === 'ready' && (role === 'review' || !job.hidden);
     },
     /** The Worker acts on the next call to `action`, but its answer never arrives. */
     loseNextReply(action: string) {
