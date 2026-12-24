@@ -87,8 +87,7 @@ const profileState = vi.hoisted(() => ({ isTester: false, loaded: true }));
 // The moderation kill switch and the sign-in state, mutable per test.
 const drawerState = vi.hoisted(() => ({ climbModerationEnabled: true, isAuthenticated: true }));
 const signOutFailureAlertMock = vi.hoisted(() => vi.fn());
-// The Account support row: the store rules and the Show support asks switch are
-// one answer from lib/support-asks.ts, covered by its own suite.
+// The Account support row: one answer from lib/support-asks.ts, covered by its own suite.
 const supportState = vi.hoisted(() => ({ allowed: false }));
 const localeState = vi.hoisted(() => ({ language: 'en-US' }));
 const supportAnalytics = vi.hoisted(() => ({ trackSupportLinkTapped: vi.fn() }));
@@ -256,7 +255,8 @@ vi.mock('../../../settings', () => ({
 vi.mock('../../../settings/hooks', () => ({
   useSetting: (key: string) => [key === 'qaVerdictSubmittedKey' ? qaState.verdictSubmittedKey : null, vi.fn()],
 }));
-vi.mock('../../../lib/support-asks', () => ({ useSupportAsksAllowed: () => supportState.allowed }));
+vi.mock('../../../lib/support-asks', () => ({ useAccountSupportRowShown: () => supportState.allowed }));
+vi.mock('../SupportAsksWarmup', () => ({ SupportAsksWarmup: () => null }));
 // donation-links probes the Storefront native module at import; only its URL
 // builder runs here.
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));

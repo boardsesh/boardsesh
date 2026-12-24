@@ -29,7 +29,7 @@ import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until
 import { trackSupportLinkTapped } from '../src/lib/analytics-support-link';
 import { supportUrlFor } from '../src/lib/donation-links';
 import { openExternalUrl } from '../src/lib/open-url';
-import { useSupportAsksAllowed } from '../src/lib/support-asks';
+import { useAccountSupportRowShown } from '../src/lib/support-asks';
 
 const DRAWER_MAX_WIDTH = 320;
 const DRAWER_SCREEN_FRACTION = 0.86;
@@ -122,7 +122,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
   // without the marker the drawer would keep offering to finish testing something
   // already signed off.
   const { show: showQaRows, prNumber: qaPrNumber } = useQaMenu();
-  const supportAsksAllowed = useSupportAsksAllowed();
+  const supportRowShown = useAccountSupportRowShown();
   const terminologyFormUrl = isChineseTranslationLocale(i18n.language)
     ? getChineseTerminologyFormUrl(process.env.EXPO_PUBLIC_CHINESE_TERMINOLOGY_FORM_URL)
     : null;
@@ -356,9 +356,9 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
       ) : null}
 
       {/* Translation help follows the active language independently of donation availability. */}
-      {supportAsksAllowed || terminologyFormUrl ? (
+      {supportRowShown || terminologyFormUrl ? (
         <View style={[styles.menuGroup, { backgroundColor: systemColors.elevatedSurface }]}>
-          {supportAsksAllowed ? (
+          {supportRowShown ? (
             <DrawerRow
               icon="favorite.fill"
               title={t('mobile.supportAsks.accountRow')}

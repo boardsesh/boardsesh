@@ -22,6 +22,7 @@ import {
   planSupportCard,
   readSupportCardRecord,
   supportCardMonth,
+  useAccountSupportRowShown,
   useSupportAsksAllowed,
   useSupportCard,
   type SupportCardInput,
@@ -140,6 +141,40 @@ describe('useSupportAsksAllowed', () => {
     const { result } = renderHook(() => useSupportAsksAllowed());
     act(() => setSetting('supportAsksShown', false));
     expect(result.current).toBe(false);
+  });
+});
+
+describe('useAccountSupportRowShown', () => {
+  it('shows the row from the first render when the answer is already in', () => {
+    const { result } = renderHook(() => useAccountSupportRowShown());
+    expect(result.current).toBe(true);
+  });
+
+  it('holds a late yes until Account is opened again', () => {
+    links.allowed = false;
+    const { result, rerender, unmount } = renderHook(() => useAccountSupportRowShown());
+    links.allowed = true;
+    rerender();
+    expect(result.current).toBe(false);
+    unmount();
+
+    const reopened = renderHook(() => useAccountSupportRowShown());
+    expect(reopened.result.current).toBe(true);
+  });
+
+  it('drops the row at once when links stop being allowed', () => {
+    const { result, rerender } = renderHook(() => useAccountSupportRowShown());
+    links.allowed = false;
+    rerender();
+    expect(result.current).toBe(false);
+  });
+
+  it('follows the Show support asks switch both ways while Account stays open', () => {
+    const { result } = renderHook(() => useAccountSupportRowShown());
+    act(() => setSetting('supportAsksShown', false));
+    expect(result.current).toBe(false);
+    act(() => setSetting('supportAsksShown', true));
+    expect(result.current).toBe(true);
   });
 });
 

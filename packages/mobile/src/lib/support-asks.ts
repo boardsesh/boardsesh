@@ -37,6 +37,21 @@ export function useSupportAsksAllowed(): boolean {
   return linksAllowed && shown;
 }
 
+/**
+ * Whether Account draws its Support Boardsesh row. The row sits at the top, so
+ * one that arrives late pushes the whole menu down. The store answer is taken
+ * when Account opens: a "yes" that lands later waits for the next open, a "no"
+ * still removes the row at once. The climber's own switch stays live, because
+ * Settings opens inside Account on iOS. `SupportAsksWarmup` asks ahead of time
+ * so the answer is normally there on the first open.
+ */
+export function useAccountSupportRowShown(): boolean {
+  const linksAllowed = useDonationLinksAllowed();
+  const [linksAllowedAtOpen] = useState(linksAllowed);
+  const [shown] = useSetting('supportAsksShown');
+  return linksAllowedAtOpen && linksAllowed && shown;
+}
+
 /** The last day of each month the card may show on. */
 export const SUPPORT_CARD_LAST_DAY = 7;
 

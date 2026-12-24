@@ -8,6 +8,7 @@ import { useConfirmSignOut } from '../../hooks/use-confirm-sign-out';
 import type { ManagedSheetHandle } from '../../providers/sheet-presentation-provider';
 import { FeedbackSheet, type FeedbackSheetMode } from './FeedbackSheet';
 import { QaVerdictSheet } from './QaVerdictSheet';
+import { SupportAsksWarmup } from './SupportAsksWarmup';
 
 type BoardReturnTo = '/(tabs)/discover' | '/(tabs)/climbs';
 
@@ -220,6 +221,7 @@ export function UserDrawerProvider({ children }: { children: ReactNode }) {
   return (
     <UserDrawerContext.Provider value={contextValue}>
       {children}
+      <SupportAsksWarmup />
       {/* FeedbackSheet stays mounted at the provider ROOT — NOT inside the
           user-drawer route. @expo/ui native sheets present off the root window's
           view controller, so a sheet rendered inside the transparentModal drawer
