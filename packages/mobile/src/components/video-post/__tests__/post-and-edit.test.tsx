@@ -363,9 +363,15 @@ describe('making that copy', () => {
     expect(stop).toHaveBeenCalledOnce();
   });
 
-  it.each([['drawing' as const], ['phone-full' as const]])('offers it plain when it fails: %s', async (failure) => {
+  it.each([
+    ['drawing', /Try again, or share it without them/],
+    ['phone-full', /This phone is full/],
+    // They asked for it without them, and that didn't work either.
+    ['clip', /ready for Instagram/],
+    ['instagram', /Instagram didn’t open/],
+  ] as const)('offers it plain, or once more with them, when it fails: %s', async (failure, words) => {
     await follow({ drawn, failure });
-    expect(says(failure === 'drawing' ? /Try again, or share it without them/ : /This phone is full/)).toBe(true);
+    expect(says(words)).toBe(true);
     await tap('Try again');
     expect(share).toHaveBeenCalled();
     drawn.sharePlain.mockClear();

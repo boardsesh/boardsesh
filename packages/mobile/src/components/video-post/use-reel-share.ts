@@ -56,6 +56,8 @@ export type ReelSource = {
 
 /** What goes to Instagram this time. */
 type Load = { clip: ReelClipKind; hasSticker: boolean };
+/** One go at it. `takeBack` is for a choice that only counts once Instagram has opened. */
+type Flight = { controller: AbortController; takeBack?: () => void };
 
 function failureOf(error: unknown, { clip }: Load): ReelFailure {
   if (error instanceof VideoCutError && error.code === 'ERR_NO_SPACE') {
@@ -69,7 +71,7 @@ const wasCancelled = (error: unknown) => error instanceof VideoCutError && error
 export function useReelShare(source: ReelSource): ReelShare {
   const { target, pickedUri, kept, edit, clipMs, bytes, generation, onOpened } = source;
   const { startsWith = 'beta', draw = null } = source;
-  // Once they shared it without their stickers it is a video like any other.
+  // Once Instagram opened with it, without their stickers, it is a video like any other.
   const [isPlain, setPlain] = useState(false);
   const isDrawn = draw !== null && !isPlain;
   const { state, choices, alone } = useReelHandoff(target, isDrawn);
@@ -94,10 +96,10 @@ export function useReelShare(source: ReelSource): ReelShare {
     generation,
     draw,
   });
-  const flight = useRef<AbortController | null>(null);
+  const flight = useRef<Flight | null>(null);
   useEffect(
     () => () => {
-      flight.current?.abort();
+      flight.current?.controller.abort();
       flight.current = null;
     },
     [],
@@ -145,12 +147,12 @@ export function useReelShare(source: ReelSource): ReelShare {
 
   const canShare = reelObstacle(state, plan) === null;
   const start = useCallback(
-    (load: Load) => {
+    (load: Load, takeBack?: () => void) => {
       if (flight.current || !canShare) {
         return;
       }
       const controller = new AbortController();
-      flight.current = controller;
+      flight.current = { controller, takeBack };
       setFailure(null);
       setSharing(true);
       void run(load, controller.signal).then((failed) => {
@@ -158,8 +160,10 @@ export function useReelShare(source: ReelSource): ReelShare {
           return;
         }
         flight.current = null;
-        clearPercent();
         setSharing(false);
+        if (failed !== null) {
+          takeBack?.();
+        }
         setFailure(failed);
         if (failed === null) {
           markHandedOver();
@@ -170,7 +174,7 @@ export function useReelShare(source: ReelSource): ReelShare {
         }
       });
     },
-    [canShare, run, target, clearPercent, markHandedOver, onOpened],
+    [canShare, run, target, markHandedOver, onOpened],
   );
   const plainClip = plainPlan.cut ? 'cut' : 'whole';
   const share = useCallback(
@@ -183,11 +187,17 @@ export function useReelShare(source: ReelSource): ReelShare {
     }
     setPlain(true);
     setWanted('none');
-    start({ clip: plainClip, hasSticker: false });
-  }, [start, plainClip]);
+    // The video is posted, so nobody can put the stickers on again. They are only off once it went without them.
+    start({ clip: plainClip, hasSticker: false }, () => {
+      setPlain(false);
+      setFailure(failure);
+    });
+  }, [start, plainClip, failure]);
   const stop = useCallback(() => {
-    flight.current?.abort();
+    const stopped = flight.current;
     flight.current = null;
+    stopped?.controller.abort();
+    stopped?.takeBack?.();
     clearPercent();
     setSharing(false);
   }, [clearPercent]);

@@ -116,15 +116,17 @@ export function useReelClip({ pickedUri, kept, edit, generation, draw }: ReelCli
         if (!copyIt) {
           throw new Error('There is nothing to draw with');
         }
+        // Gone as soon as the file is there: its Cancel would stop nothing while Instagram is being opened.
+        const tell = (now: number | null) => {
+          if (!signal.aborted) {
+            setPercent(now);
+          }
+        };
         const uri = await tellHowFar(
           (onProgress) => copyIt(from, fitting, { signal, onProgress }),
           kind === 'cut' ? WORTH_SAYING_MS : 0,
-          (now) => {
-            if (!signal.aborted) {
-              setPercent(now);
-            }
-          },
-        );
+          tell,
+        ).finally(() => tell(null));
         return { uri, release: (handedOver: boolean) => releaseClip(uri, generation, handedOver) };
       };
       const copy = await make();

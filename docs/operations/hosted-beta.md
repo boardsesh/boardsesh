@@ -353,8 +353,9 @@ screen below adds to it.
   large video is not made twice. The queue remembers that it got one (`isCut`), and Instagram gets a copy of that
   file, here and in the player. The queue deletes its own in its own time. When it has, the picked video is cut.
 - **Making your video.** A cut that takes longer than a second gets a row with how far it is and **Cancel**, and
-  the phone doesn't lock meanwhile. iOS stops the work when the climber answers a message. It starts over when
-  they are back, at most twice.
+  the phone doesn't lock meanwhile. The row goes when the file is ready: Cancel would stop nothing while Instagram
+  is being opened. iOS stops the work when the climber answers a message. It starts over when they are back, at
+  most twice.
 - **What a build can hand over.** Sending a video without a sticker needs `openReelVideo`, and sending
   only the kept part needs the `VideoCut` module. Both are checked when the screen opens. Without the
   first there is no **None**, and no sharing from a spray wall or a draft, because those have no
@@ -363,12 +364,13 @@ screen below adds to it.
   closes, but never while the queue is copying it. The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
   that clears its cache takes both. Sharing again then uses the queue's own copy, with the queue's own edit:
-  of a large video that copy is only the part that was kept. An app that is killed leaves the picked file behind.
-  A start at least an hour later deletes it, unless another video has been picked by then
-  (`sweep-clip-leftovers.ts`).
+  of a large video that copy is only the part that was kept. An app that is killed leaves the picked file and the
+  one for Instagram behind. A start at least an hour later deletes them. A picked video, and a copy in
+  `boardsesh-reel-clips`, then stay if another video has been picked by then (`sweep-clip-leftovers.ts`).
 - **A copy with stickers in it** is made on this phone when they tap Share to Reels, not before. It has the
   same row, from the start. When it fails, also because the climber went to another app, the screen offers **Try
-  again** and **Share without them**: a video never goes to Instagram silently missing its stickers.
+  again** and **Share without them**: a video never goes to Instagram silently missing its stickers. Going without
+  them only sticks once Instagram has opened. After Cancel, or when that fails too, both are on offer again.
 
 ### A large video
 

@@ -35,6 +35,18 @@ describe('sweepClipLeftovers', () => {
     expect(namesIn('cache/view-snapshot')).toEqual([]);
   });
 
+  it('takes away the copies for Instagram of an app that was killed after a share', async () => {
+    __seedFileSystem({
+      'cache/boardsesh-reel-clips': {
+        'shared.mp4': { size: 123_000_000, lastModified: NOW - 61 * MINUTE_MS },
+        'picked.MOV': { size: 40_000_000, lastModified: NOW - 61 * MINUTE_MS },
+        'handed-over.mp4': { size: 18_000_000, lastModified: NOW - 5 * MINUTE_MS },
+      },
+    });
+    expect(await sweepClipLeftovers()).toBe(163_000_000);
+    expect(namesIn('cache/boardsesh-reel-clips')).toEqual(['handed-over.mp4']);
+  });
+
   it('takes away the picked videos of a screen that was killed, and no photo of another one', async () => {
     const old = NOW - 61 * MINUTE_MS;
     __seedFileSystem({
@@ -51,9 +63,14 @@ describe('sweepClipLeftovers', () => {
 
   it('leaves them all once a video was picked, because that one can be as old as the climb', async () => {
     picked.any = true;
-    __seedFileSystem({ 'cache/ImagePicker': { 'filmed.mov': { size: 1, lastModified: NOW - 9_999 * MINUTE_MS } } });
+    const filmed = { size: 1, lastModified: NOW - 9_999 * MINUTE_MS };
+    __seedFileSystem({
+      'cache/ImagePicker': { 'filmed.mov': filmed },
+      'cache/boardsesh-reel-clips': { 'on-its-way-to-instagram.mov': filmed },
+    });
     expect(await sweepClipLeftovers()).toBe(0);
     expect(namesIn('cache/ImagePicker')).toEqual(['filmed.mov']);
+    expect(namesIn('cache/boardsesh-reel-clips')).toEqual(['on-its-way-to-instagram.mov']);
   });
 
   it('has nothing to do on a phone that never made a clip', async () => {

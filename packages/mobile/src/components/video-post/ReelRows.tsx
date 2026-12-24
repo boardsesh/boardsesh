@@ -99,7 +99,8 @@ export const ReelRows = memo(function ReelRows({
     }[failure];
   };
   const wrong = canShare ? problem() : null;
-  const isStuck = canShare && drawn !== undefined && (failure === 'drawing' || failure === 'phone-full');
+  // Also when it was on its way without the stickers: until Instagram has it, both are still possible.
+  const isStuck = canShare && drawn !== undefined && failure !== null;
   return (
     <View style={styles.rows}>
       {canShare && choices.length > 1 ? (

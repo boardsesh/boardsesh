@@ -21,6 +21,8 @@ const { phone } = vi.hoisted(() => ({
     copies: [] as string[],
     canCopy: true,
     opened: [] as string[],
+    /** Whether Instagram opens. On an iPhone the whole video goes on the clipboard first. */
+    opening: null as (() => Promise<'opened' | 'unavailable'>) | null,
     released: [] as [uri: string, handedOver: boolean][],
     reported: 0,
   },
@@ -57,7 +59,7 @@ vi.mock('../../../lib/instagram-share', () => ({
   isBetaReelAvailable: async () => true,
   openReelVideo: async ({ videoUri }: { videoUri: string }) => {
     phone.opened.push(videoUri);
-    return 'opened';
+    return phone.opening ? phone.opening() : 'opened';
   },
 }));
 vi.mock('../../../../modules/video-cut/src', () => {
@@ -83,6 +85,7 @@ vi.mock('../../../../modules/video-cut/src', () => {
 });
 
 import { cleanEdit, defaultEdit, editOfCut, type VideoEdit } from '@boardsesh/video-edit';
+import type { DrawClip } from '../use-reel-clip';
 import { useReelShare, type ReelShare, type ReelSource } from '../use-reel-share';
 import type { VideoPostTarget } from '../video-post-target';
 import { appGoes, resetNative } from './fake-native';
@@ -132,6 +135,7 @@ beforeEach(() => {
   resetNative();
   const files = new Set(['picked.mov', 'kept.mp4']);
   Object.assign(phone, { files, cuts: [], copies: [], canCopy: true, opened: [], released: [], reported: 0 });
+  phone.opening = null;
 });
 afterEach(() => {
   cleanup();
@@ -237,6 +241,76 @@ describe('a cut that still has to be made', () => {
     expect([phone.opened, phone.released, now().making]).toEqual([[], [['cut-1.mp4', false]], null]);
     await share();
     expect([phone.cuts.length, now().isSharing]).toEqual([2, true]);
+  });
+});
+
+describe('Cancel, while Instagram is being opened with a copy', () => {
+  it.each([
+    ['of only the kept part', false],
+    ['with stickers', true],
+  ])('is gone, because it would stop nothing: one %s', async (_what, isDrawn) => {
+    let opens = (_how: 'opened') => {};
+    phone.opening = () => new Promise((resolve) => (opens = resolve));
+    const draw: DrawClip = async (_from, _edit, { onProgress }) => {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      onProgress(1);
+      phone.files.add('drawn.mp4');
+      return 'drawn.mp4';
+    };
+    const { now, share } = await open(TRIMMED, isDrawn ? { draw } : {});
+    await share();
+    await wait(1_000);
+    expect(now().making).not.toBeNull();
+    await act(async () => (isDrawn ? vi.advanceTimersByTime(1_000) : lastCut().done()));
+    expect(phone.opened).toEqual([isDrawn ? 'drawn.mp4' : 'cut-1.mp4']);
+    expect(now()).toMatchObject({ making: null, isSharing: true, hasOpened: false });
+    await act(async () => opens('opened'));
+    expect(now()).toMatchObject({ making: null, isSharing: false, hasOpened: true });
+  });
+});
+
+describe('going without the stickers, when those can not be put on', () => {
+  async function openWithout() {
+    const draw = vi.fn<DrawClip>(() => Promise.reject(new Error('codec')));
+    const { now, share } = await open(TRIMMED, { draw });
+    await share();
+    await act(async () => now().drawn?.sharePlain());
+    await wait(1_000);
+    expect([draw.mock.calls.length, phone.cuts.length, now().drawn]).toEqual([1, 1, undefined]);
+    return { now, share, draw };
+  }
+
+  it('is off again after Cancel: the next one has them, and both can still be picked', async () => {
+    const { now, share, draw } = await openWithout();
+    act(() => now().making?.stop());
+    expect(now()).toMatchObject({ drawn: {}, failure: 'drawing', choices: ['none'], making: null, isSharing: false });
+    await share();
+    expect([draw.mock.calls.length, phone.cuts.length, phone.opened]).toEqual([2, 1, []]);
+  });
+
+  it.each([
+    ['clip', () => lastCut().fail('ERR_CUT')],
+    ['phone-full', () => lastCut().fail('ERR_NO_SPACE')],
+    ['instagram', () => lastCut().done()],
+  ])('is off again when that does not work either: %s', async (failure, ends) => {
+    phone.opening = async () => 'unavailable';
+    const { now, share, draw } = await openWithout();
+    await act(async () => ends());
+    expect(now()).toMatchObject({ drawn: {}, failure, making: null, isSharing: false, hasOpened: false });
+    await share();
+    expect([draw.mock.calls.length, phone.cuts.length]).toEqual([2, 1]);
+  });
+
+  it('stays that way once Instagram has opened, also after a Cancel later on', async () => {
+    const { now, share, draw } = await openWithout();
+    await act(async () => lastCut().done());
+    expect([phone.opened, now().drawn]).toEqual([['cut-1.mp4'], undefined]);
+    // The phone cleared its cache while they were there.
+    phone.files.delete('cut-1.mp4');
+    await share();
+    await wait(1_000);
+    act(() => now().making?.stop());
+    expect([now().drawn, now().failure, draw.mock.calls.length, phone.cuts.length]).toEqual([undefined, null, 1, 2]);
   });
 });
 
