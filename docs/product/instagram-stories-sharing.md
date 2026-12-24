@@ -154,10 +154,10 @@ Instagram can clear the iPhone clipboard while it imports a video, so a screen t
 
 ## Cutting a clip on the phone
 
-`packages/mobile/modules/video-cut` writes a trimmed copy of a local video, so Instagram can receive the part the climber picked. No screen uses it yet. The original file is never changed.
+`packages/mobile/modules/video-cut` writes a trimmed copy of a local video, so Instagram can receive the part the climber picked. The original file is never changed.
 
 - **Input.** A video in the app's cache or documents folder, plus a start and end in seconds. A link that leads out of those folders is refused.
-- **Output.** A new H.264 and AAC `.mp4` in the cache folder `video-cut`, inside 1080 × 1920 either way up and never enlarged. Sound is dropped when muted. The location and other metadata of the original are left out. The caller deletes the file. A failed or cancelled cut removes its own, but if the app is killed halfway, a partial file stays until the phone clears the cache.
+- **Output.** A new H.264 and AAC `.mp4` in the cache folder `video-cut`, inside 1080 × 1920 either way up and never enlarged. Sound is dropped when muted. The location and other metadata of the original are left out. The caller deletes the file. A failed or cancelled cut removes its own, but an app that is killed halfway, or right after handing a video over, leaves its file there. The next launch deletes what is over an hour old (`sweep-clip-leftovers.ts`).
 - **Accuracy.** Every cut is re-encoded, so it starts and ends within one frame of the request. On Android it opens on the frame that was on screen at the start, and the sound can run up to 27 ms past the end because AAC comes in fixed blocks. Sound that starts before the picture or outlasts it is left out. That avoids black at either end, but the result can be shorter than asked for.
 - **Still parts.** When a cut ends on a frame that stays up, as in a screen recording, that frame is held to the end. A range that starts or lies inside such a still works too.
 - **HDR.** Clips become standard range. On Android this needs Android 10 and a graphics driver with `GL_EXT_YUV_target`. Without either, an HDR clip fails with `ERR_CUT`. The Android emulator has no such driver, so test HDR on a phone.
@@ -168,7 +168,7 @@ Android uses `androidx.media3:media3-transformer` at the version `expo-audio` pi
 
 ### Drawing on the clip
 
-The same module can put the clip in a frame of another shape and burn pictures into it. This is for the video editor (#9080), and no screen uses it yet. The editor previews with React Native views over a player. For the finished copy, each sticker is handed over as a picture of the view the climber saw, so the cutter never draws text or boards itself.
+The same module can put the clip in a frame of another shape and burn pictures into it. This is for the video editor (#9080). The editor previews with React Native views over a player. For the finished copy, each sticker is handed over as a picture of the view the climber saw, so the cutter never draws text or boards itself.
 
 - **Frame.** `cutVideo` takes a size of at most 1080 × 1920 either way up. `fill` crops the clip around a focus point, `fit` shows all of it on black.
 - **Layers.** Up to 20 see-through PNGs, each with a place, width, turn, and start and end time. They are drawn in order, the last one on top. Times count from the start of the cut. A layer whose time lies outside the cut is not drawn, and one that hangs over the edge of the frame is cropped.
