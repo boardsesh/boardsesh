@@ -75,7 +75,8 @@ On Android or when you choose **None**, Boardsesh copies the caption when you op
 
 Climbers who can post a video to a climb get **Share to Reels** right after they tap Post, with the same
 video, the Board or Text sticker, and the caption to copy. On an iPhone the caption is copied after
-Instagram has opened, for the reason above.
+Instagram has opened, for the reason above. See
+[Posting a video from a climb](../operations/hosted-beta.md#posting-a-video-from-a-climb).
 
 ## Full-screen cards
 
