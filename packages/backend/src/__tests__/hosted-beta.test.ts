@@ -54,6 +54,8 @@ beforeEach(async () => {
   vi.stubEnv('HOSTED_BETA_WORKER_URL', origin);
   vi.stubEnv('HOSTED_BETA_SERVICE_TOKEN', token);
   vi.stubGlobal('fetch', worker.mockReset());
+  // The sweep looks at every account's videos.
+  await db.delete(videos);
   await db.insert(users).values([owner, other].map(({ userId }) => ({ id: userId, email: userId + '@example.test' })));
   await db.insert(boardClimbs).values({
     uuid: clip.climbUuid,
@@ -193,11 +195,10 @@ describe('Hosted upload lifecycle', () => {
     expect(worker).toHaveBeenCalledTimes(2);
     respond({ status: 'processing' });
     await expect(playback(id)).rejects.toThrow('Video unavailable');
-    // The Worker also says what it encoded. Nothing here stores that yet.
     respond({ status: 'ready', generation: id, media: { width: 720, height: 1280, durationMs: 4000, hasAudio: true } });
     await expect(list()).resolves.toMatchObject([{ id, status: 'READY', angle: 40, isMirror: true }]);
-    await reconcileVideo(uploading, 'processing');
-    expect((await stored(id)).status).toBe('READY');
+    await reconcileVideo(uploading, { status: 'processing' });
+    expect(await stored(id)).toMatchObject({ status: 'READY', generation: id, durationMs: 4000, postedAt: null });
     const url = origin + '/playlist.m3u8?token=short-lived';
     respond({ url });
     await expect(playback(id)).resolves.toEqual({ url });
@@ -267,6 +268,45 @@ describe('Hosted upload lifecycle', () => {
     expect(draftRows).toEqual([{ uuid: clip.climbUuid }]);
     expect(result).toMatchObject({ extensions: { code: 'HOSTED_BETA_UNAVAILABLE' } });
     expect(worker).not.toHaveBeenCalled();
+  });
+
+  it('keeps showing finished clips when the Worker is down or fails on one clip', async () => {
+    const { id } = await start();
+    const [ready, processing] = [randomUUID(), randomUUID()];
+    const clips = [
+      { id: ready, status: 'READY' as const },
+      { id: processing, status: 'PROCESSING' as const },
+    ];
+    await db.insert(videos).values(clips.map((row) => ({ ...clip, ...row, userId: owner.userId })));
+    const statuses = async () => Object.fromEntries((await list()).map((video) => [video.id, video.status]));
+    worker.mockImplementation(async (url) => {
+      if (typeof url === 'string' && url.includes(id)) {
+        throw new Error('outage');
+      }
+      return Response.json({ status: 'ready', generation: processing });
+    });
+    await expect(statuses()).resolves.toEqual({ [id]: 'UPLOADING', [ready]: 'READY', [processing]: 'READY' });
+    worker.mockReset().mockRejectedValue(new Error('outage'));
+    await expect(statuses()).resolves.toEqual({ [id]: 'UPLOADING', [ready]: 'READY', [processing]: 'READY' });
+  });
+
+  it('leaves videos on a climb out of the private screens and their limits', async () => {
+    const posted = Array.from({ length: 20 }, () => ({
+      ...clip,
+      id: randomUUID(),
+      userId: owner.userId,
+      status: 'UPLOADING' as const,
+      postedAt: new Date(),
+      cleanupAfter: new Date(Date.now() + 60_000),
+    }));
+    await db.insert(videos).values(posted);
+    await expect(list()).resolves.toEqual([]);
+    await expect(hostedBetaQueries.myHostedBetaVideos(null, {}, owner)).resolves.toEqual([]);
+    for (const attempt of [resume, finish, playback]) {
+      await expect(attempt(posted[0].id)).rejects.toThrow('Video unavailable');
+    }
+    expect(worker).not.toHaveBeenCalled();
+    await expect(start()).resolves.toHaveProperty('id');
   });
 
   it('limits retained clips across all climbs before asking for any grants', async () => {

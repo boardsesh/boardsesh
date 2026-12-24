@@ -2355,6 +2355,37 @@ export type ClimbStatsHistoryEntry = {
   qualityAverage?: Maybe<Scalars['Float']['output']>;
 };
 
+/** What the signed-in climber can do with beta videos right now. Both are false when signed out. */
+export type ClimbVideoAccess = {
+  __typename?: 'ClimbVideoAccess';
+  canPost: Scalars['Boolean']['output'];
+  canWatch: Scalars['Boolean']['output'];
+};
+
+export type ClimbVideoState =
+  | 'FAILED'
+  /** All of the file is there and is being prepared. */
+  | 'PROCESSING'
+  /** Ready to watch. */
+  | 'READY'
+  /** Deleted. This id never comes back. */
+  | 'REMOVED'
+  /** Parts of the file are still missing. */
+  | 'UPLOADING';
+
+/** Where the parts go. The links work for a day and give access, so never save them. */
+export type ClimbVideoUpload = {
+  __typename?: 'ClimbVideoUpload';
+  id: Scalars['ID']['output'];
+  /** Bytes in every part but the last. */
+  partSize: Scalars['Int']['output'];
+  state: ClimbVideoState;
+  /** Numbers of the parts that arrived, counted from 1. */
+  uploadedParts: Array<Scalars['Int']['output']>;
+  /** One link per part, in order. Empty once nothing is left to send. */
+  urls: Array<Scalars['String']['output']>;
+};
+
 /**
  * One order as an administrator sees it: the buyer's own view, plus the three
  * fields that view deliberately withholds.
@@ -7057,6 +7088,8 @@ export type Mutation = {
    * notifications, and other climbers' favourites and playlist entries.
    */
   deleteClimb: Scalars['Boolean']['output'];
+  /** Delete your video for good. Also true when there is nothing to delete. */
+  deleteClimbVideo: Scalars['Boolean']['output'];
   /** Delete a comment (soft-delete if it has replies). */
   deleteComment: Scalars['Boolean']['output'];
   /** Draft categories only. */
@@ -7277,6 +7310,12 @@ export type Mutation = {
    * Only playlists the user can access (own or public) may be pinned.
    */
   pinPlaylist: Scalars['Boolean']['output'];
+  /**
+   * Post a video to a climb, or ask how that is going. Send the same input again to
+   * get fresh links and the parts that are there. The server finishes the video by
+   * itself once the last part arrives.
+   */
+  postClimbVideo: ClimbVideoUpload;
   /** finished to published: the results are final. Hosts only. */
   publishCompCategory: CompControlResult;
   /**
@@ -8235,6 +8274,11 @@ export type MutationDeleteClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationDeleteClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationDeleteCommentArgs = {
   commentUuid: Scalars['ID']['input'];
 };
@@ -8504,6 +8548,11 @@ export type MutationPinBoardArgs = {
 /** Root mutation type for all write operations. */
 export type MutationPinPlaylistArgs = {
   input: PinPlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationPostClimbVideoArgs = {
+  input: PostClimbVideoInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -10326,6 +10375,28 @@ export type PopularBoardConfigsInput = {
   offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/**
+ * A video and where it goes. Times are milliseconds on the clip's own clock. The
+ * part that is kept can be 60 seconds, measured generously as 61.
+ */
+export type PostClimbVideoInput = {
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  /** Size of the file the phone will send. */
+  bytes: Scalars['Int']['input'];
+  climbUuid: Scalars['String']['input'];
+  /** The picture for the cover. Null lets the server choose. */
+  coverAtMs?: InputMaybe<Scalars['Int']['input']>;
+  /** Made by the phone: a lower-case UUID. The same id with the same input is the same video. */
+  id: Scalars['ID']['input'];
+  isMirror: Scalars['Boolean']['input'];
+  muted: Scalars['Boolean']['input'];
+  /** Null is the end of the clip. */
+  trimEndMs?: InputMaybe<Scalars['Int']['input']>;
+  /** Null is the start of the clip. */
+  trimStartMs?: InputMaybe<Scalars['Int']['input']>;
+};
+
 export type PrivacyAudience = 'followers' | 'only_me' | 'public';
 
 export type PrivacyContentAudience = {
@@ -11428,6 +11499,7 @@ export type Query = {
   climbStatsHistory: Array<ClimbStatsHistoryEntry>;
   /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
   climbUpdateReceipt?: Maybe<UpdateClimbResult>;
+  climbVideoAccess: ClimbVideoAccess;
   /**
    * Everything Boardsesh sells a CNC build pack for, with prices and the
    * manufacturing choices each wall allows. Public: the configurator renders
@@ -19056,6 +19128,35 @@ export type ClimbStatsHistoryQuery = {
     createdAt: string;
   }>;
 };
+
+export type ClimbVideoAccessQueryVariables = Exact<{ [key: string]: never }>;
+
+export type ClimbVideoAccessQuery = {
+  __typename?: 'Query';
+  climbVideoAccess: { __typename?: 'ClimbVideoAccess'; canPost: boolean; canWatch: boolean };
+};
+
+export type PostClimbVideoMutationVariables = Exact<{
+  input: PostClimbVideoInput;
+}>;
+
+export type PostClimbVideoMutation = {
+  __typename?: 'Mutation';
+  postClimbVideo: {
+    __typename?: 'ClimbVideoUpload';
+    id: string;
+    state: ClimbVideoState;
+    partSize: number;
+    urls: Array<string>;
+    uploadedParts: Array<number>;
+  };
+};
+
+export type DeleteClimbVideoMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type DeleteClimbVideoMutation = { __typename?: 'Mutation'; deleteClimbVideo: boolean };
 
 export type GetGlobalCommentFeedQueryVariables = Exact<{
   input?: InputMaybe<GlobalCommentFeedInput>;
@@ -26736,6 +26837,111 @@ export const ClimbStatsHistoryDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbStatsHistoryQuery, ClimbStatsHistoryQueryVariables>;
+export const ClimbVideoAccessDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoAccess' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoAccess' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'canPost' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'canWatch' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoAccessQuery, ClimbVideoAccessQueryVariables>;
+export const PostClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'PostClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'PostClimbVideoInput' } },
+          },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'postClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'partSize' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'urls' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'uploadedParts' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<PostClimbVideoMutation, PostClimbVideoMutationVariables>;
+export const DeleteClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'DeleteClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'deleteClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<DeleteClimbVideoMutation, DeleteClimbVideoMutationVariables>;
 export const GetGlobalCommentFeedDocument = {
   kind: 'Document',
   definitions: [

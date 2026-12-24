@@ -2358,6 +2358,37 @@ export type ClimbStatsHistoryEntry = {
   qualityAverage?: Maybe<Scalars['Float']['output']>;
 };
 
+/** What the signed-in climber can do with beta videos right now. Both are false when signed out. */
+export type ClimbVideoAccess = {
+  __typename?: 'ClimbVideoAccess';
+  canPost: Scalars['Boolean']['output'];
+  canWatch: Scalars['Boolean']['output'];
+};
+
+export type ClimbVideoState =
+  | 'FAILED'
+  /** All of the file is there and is being prepared. */
+  | 'PROCESSING'
+  /** Ready to watch. */
+  | 'READY'
+  /** Deleted. This id never comes back. */
+  | 'REMOVED'
+  /** Parts of the file are still missing. */
+  | 'UPLOADING';
+
+/** Where the parts go. The links work for a day and give access, so never save them. */
+export type ClimbVideoUpload = {
+  __typename?: 'ClimbVideoUpload';
+  id: Scalars['ID']['output'];
+  /** Bytes in every part but the last. */
+  partSize: Scalars['Int']['output'];
+  state: ClimbVideoState;
+  /** Numbers of the parts that arrived, counted from 1. */
+  uploadedParts: Array<Scalars['Int']['output']>;
+  /** One link per part, in order. Empty once nothing is left to send. */
+  urls: Array<Scalars['String']['output']>;
+};
+
 /**
  * One order as an administrator sees it: the buyer's own view, plus the three
  * fields that view deliberately withholds.
@@ -7060,6 +7091,8 @@ export type Mutation = {
    * notifications, and other climbers' favourites and playlist entries.
    */
   deleteClimb: Scalars['Boolean']['output'];
+  /** Delete your video for good. Also true when there is nothing to delete. */
+  deleteClimbVideo: Scalars['Boolean']['output'];
   /** Delete a comment (soft-delete if it has replies). */
   deleteComment: Scalars['Boolean']['output'];
   /** Draft categories only. */
@@ -7280,6 +7313,12 @@ export type Mutation = {
    * Only playlists the user can access (own or public) may be pinned.
    */
   pinPlaylist: Scalars['Boolean']['output'];
+  /**
+   * Post a video to a climb, or ask how that is going. Send the same input again to
+   * get fresh links and the parts that are there. The server finishes the video by
+   * itself once the last part arrives.
+   */
+  postClimbVideo: ClimbVideoUpload;
   /** finished to published: the results are final. Hosts only. */
   publishCompCategory: CompControlResult;
   /**
@@ -8238,6 +8277,11 @@ export type MutationDeleteClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationDeleteClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationDeleteCommentArgs = {
   commentUuid: Scalars['ID']['input'];
 };
@@ -8507,6 +8551,11 @@ export type MutationPinBoardArgs = {
 /** Root mutation type for all write operations. */
 export type MutationPinPlaylistArgs = {
   input: PinPlaylistInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationPostClimbVideoArgs = {
+  input: PostClimbVideoInput;
 };
 
 /** Root mutation type for all write operations. */
@@ -10329,6 +10378,28 @@ export type PopularBoardConfigsInput = {
   offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
+/**
+ * A video and where it goes. Times are milliseconds on the clip's own clock. The
+ * part that is kept can be 60 seconds, measured generously as 61.
+ */
+export type PostClimbVideoInput = {
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  /** Size of the file the phone will send. */
+  bytes: Scalars['Int']['input'];
+  climbUuid: Scalars['String']['input'];
+  /** The picture for the cover. Null lets the server choose. */
+  coverAtMs?: InputMaybe<Scalars['Int']['input']>;
+  /** Made by the phone: a lower-case UUID. The same id with the same input is the same video. */
+  id: Scalars['ID']['input'];
+  isMirror: Scalars['Boolean']['input'];
+  muted: Scalars['Boolean']['input'];
+  /** Null is the end of the clip. */
+  trimEndMs?: InputMaybe<Scalars['Int']['input']>;
+  /** Null is the start of the clip. */
+  trimStartMs?: InputMaybe<Scalars['Int']['input']>;
+};
+
 export type PrivacyAudience = 'followers' | 'only_me' | 'public';
 
 export type PrivacyContentAudience = {
@@ -11431,6 +11502,7 @@ export type Query = {
   climbStatsHistory: Array<ClimbStatsHistoryEntry>;
   /** Confirm an edit without reapplying it. Only the current setter with wall access may read the receipt. */
   climbUpdateReceipt?: Maybe<UpdateClimbResult>;
+  climbVideoAccess: ClimbVideoAccess;
   /**
    * Everything Boardsesh sells a CNC build pack for, with prices and the
    * manufacturing choices each wall allows. Public: the configurator renders
@@ -18211,6 +18283,9 @@ export type ResolversTypes = ResolversObject<{
   ClimbStatsForAngle: ResolverTypeWrapper<ClimbStatsForAngle>;
   ClimbStatsForClimb: ResolverTypeWrapper<ClimbStatsForClimb>;
   ClimbStatsHistoryEntry: ResolverTypeWrapper<ClimbStatsHistoryEntry>;
+  ClimbVideoAccess: ResolverTypeWrapper<ClimbVideoAccess>;
+  ClimbVideoState: ClimbVideoState;
+  ClimbVideoUpload: ResolverTypeWrapper<ClimbVideoUpload>;
   CncAdminOrder: ResolverTypeWrapper<CncAdminOrder>;
   CncArtworkInput: CncArtworkInput;
   CncArtworkKind: CncArtworkKind;
@@ -18595,6 +18670,7 @@ export type ResolversTypes = ResolversObject<{
   PopularBoardConfig: ResolverTypeWrapper<PopularBoardConfig>;
   PopularBoardConfigConnection: ResolverTypeWrapper<PopularBoardConfigConnection>;
   PopularBoardConfigsInput: PopularBoardConfigsInput;
+  PostClimbVideoInput: PostClimbVideoInput;
   PrivacyAudience: PrivacyAudience;
   PrivacyContentAudience: ResolverTypeWrapper<PrivacyContentAudience>;
   PrivacyContentType: PrivacyContentType;
@@ -19072,6 +19148,8 @@ export type ResolversParentTypes = ResolversObject<{
   ClimbStatsForAngle: ClimbStatsForAngle;
   ClimbStatsForClimb: ClimbStatsForClimb;
   ClimbStatsHistoryEntry: ClimbStatsHistoryEntry;
+  ClimbVideoAccess: ClimbVideoAccess;
+  ClimbVideoUpload: ClimbVideoUpload;
   CncAdminOrder: CncAdminOrder;
   CncArtworkInput: CncArtworkInput;
   CncArtworkRules: CncArtworkRules;
@@ -19386,6 +19464,7 @@ export type ResolversParentTypes = ResolversObject<{
   PopularBoardConfig: PopularBoardConfig;
   PopularBoardConfigConnection: PopularBoardConfigConnection;
   PopularBoardConfigsInput: PopularBoardConfigsInput;
+  PostClimbVideoInput: PostClimbVideoInput;
   PrivacyContentAudience: PrivacyContentAudience;
   PrivacyFollowRequest: PrivacyFollowRequest;
   PrivacyPublicationInput: PrivacyPublicationInput;
@@ -21020,6 +21099,27 @@ export type ClimbStatsHistoryEntryResolvers<
   difficultyAverage?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   displayDifficulty?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   qualityAverage?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoAccessResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoAccess'] = ResolversParentTypes['ClimbVideoAccess'],
+> = ResolversObject<{
+  canPost?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  canWatch?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ClimbVideoUploadResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['ClimbVideoUpload'] = ResolversParentTypes['ClimbVideoUpload'],
+> = ResolversObject<{
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  partSize?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['ClimbVideoState'], ParentType, ContextType>;
+  uploadedParts?: Resolver<Array<ResolversTypes['Int']>, ParentType, ContextType>;
+  urls?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -23721,6 +23821,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationDeleteClimbArgs, 'boardType' | 'uuid'>
   >;
+  deleteClimbVideo?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationDeleteClimbVideoArgs, 'id'>
+  >;
   deleteComment?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -24012,6 +24118,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationPinPlaylistArgs, 'input'>
+  >;
+  postClimbVideo?: Resolver<
+    ResolversTypes['ClimbVideoUpload'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationPostClimbVideoArgs, 'input'>
   >;
   publishCompCategory?: Resolver<
     ResolversTypes['CompControlResult'],
@@ -26400,6 +26512,7 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryClimbUpdateReceiptArgs, 'boardType' | 'clientMutationId' | 'climbUuid'>
   >;
+  climbVideoAccess?: Resolver<ResolversTypes['ClimbVideoAccess'], ParentType, ContextType>;
   cncCatalog?: Resolver<ResolversTypes['CncCatalog'], ParentType, ContextType>;
   cncComputation?: Resolver<
     Maybe<ResolversTypes['CncComputation']>,
@@ -29398,6 +29511,8 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   ClimbStatsForAngle?: ClimbStatsForAngleResolvers<ContextType>;
   ClimbStatsForClimb?: ClimbStatsForClimbResolvers<ContextType>;
   ClimbStatsHistoryEntry?: ClimbStatsHistoryEntryResolvers<ContextType>;
+  ClimbVideoAccess?: ClimbVideoAccessResolvers<ContextType>;
+  ClimbVideoUpload?: ClimbVideoUploadResolvers<ContextType>;
   CncAdminOrder?: CncAdminOrderResolvers<ContextType>;
   CncArtworkRules?: CncArtworkRulesResolvers<ContextType>;
   CncArtworkValidation?: CncArtworkValidationResolvers<ContextType>;

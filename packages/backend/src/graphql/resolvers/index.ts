@@ -133,6 +133,7 @@ import { partnerWebhookMutations, partnerWebhookQueries } from './oauth-clients/
 import { appWorkoutMutations, appWorkoutQueries } from './app-workouts';
 import { connectedAppsMutations, connectedAppsQueries } from './connected-apps/connected-apps';
 import { hostedBetaQueries, hostedBetaMutations } from './beta-videos/hosted';
+import { climbVideoQueries, climbVideoMutations } from './climb-videos';
 import { betaLinkQueries } from './beta-videos/queries';
 import { instagramBetaImportQueries } from './beta-videos/instagram-beta-import';
 import { syncQueries } from './sync/queries';
@@ -221,6 +222,7 @@ export const resolvers = {
     ...newClimbSubscriptionResolvers.Query,
     ...betaLinkQueries,
     ...hostedBetaQueries,
+    ...climbVideoQueries,
     ...instagramBetaImportQueries,
     ...boardPresenceResolvers.Query,
     ...integrationQueries,
@@ -255,6 +257,7 @@ export const resolvers = {
     ...queueMutations,
     ...tickMutations,
     ...hostedBetaMutations,
+    ...climbVideoMutations,
     ...climbMutations,
     ...deleteClimbMutations,
     ...userMutations,

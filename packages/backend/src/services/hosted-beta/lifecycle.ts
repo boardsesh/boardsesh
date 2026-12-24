@@ -1,4 +1,4 @@
-import { and, eq, isNull, lte, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, lte, or, sql } from 'drizzle-orm';
 import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
 import { HOSTED_BETA_CLEANUP_QUEUE } from '@boardsesh/db/job-queue-schema';
 import type { PgBoss } from 'pg-boss';
@@ -9,9 +9,13 @@ import { getStatus, removeVideo } from './worker';
 export const ONE_DAY = 24 * 60 * 60 * 1000;
 const RETAIN_FAILED_MS = 7 * ONE_DAY;
 const PROCESSING_RECHECK_MS = 60 * 60 * 1000;
-type WorkerStatus = Awaited<ReturnType<typeof getStatus>>['status'];
+// A run has to end before the next minute, also when every call times out.
+const SETTLE_MS = 40_000;
+const SETTLE_LIMIT = 500;
+const SETTLE_AT_ONCE = 8;
+type WorkerReport = Awaited<ReturnType<typeof getStatus>>;
 
-const videoStatus: Record<WorkerStatus, HostedBetaRow['status']> = {
+const videoStatus: Record<WorkerReport['status'], HostedBetaRow['status']> = {
   uploading: 'UPLOADING',
   processing: 'PROCESSING',
   ready: 'READY',
@@ -20,10 +24,42 @@ const videoStatus: Record<WorkerStatus, HostedBetaRow['status']> = {
   missing: 'FAILED',
 };
 
+// What a posted video becomes is written down with what the encoder said. An
+// older backend writes the status alone, so that row is asked about once more.
+function isSettled({ postedAt, status, generation, failureReason }: HostedBetaRow) {
+  return postedAt ? Boolean(generation ?? failureReason) : status === 'READY' || status === 'FAILED';
+}
+
+function encoderFacts({ status, generation, media, reason }: WorkerReport): Partial<HostedBetaRow> {
+  if (status === 'ready') {
+    return { generation, ...media };
+  }
+  if (status === 'processing') {
+    return {};
+  }
+  const known = videos.failureReason.enumValues.find((failure) => failure === reason?.toUpperCase());
+  return { failureReason: known ?? 'INTERNAL' };
+}
+
 // Compare-and-set prevents a delayed poll from undoing a finish or deletion.
+async function changeVideo(row: HostedBetaRow, change: Partial<HostedBetaRow>) {
+  if (!row.userId) {
+    return row;
+  }
+  const owned = and(eq(videos.id, row.id), eq(videos.userId, row.userId));
+  const [updated] = await db
+    .update(videos)
+    .set(change)
+    .where(and(owned, eq(videos.status, row.status)))
+    .returning();
+  // Another poll may have advanced the clip already. Never expose a detached one.
+  return updated ?? (await db.select().from(videos).where(owned))[0];
+}
+
 // If a begin request was lost in transit, the client can safely resume it.
-export async function reconcileVideo(row: HostedBetaRow, status: WorkerStatus) {
-  if (!row.userId || row.status === 'READY' || row.status === 'FAILED') {
+export async function reconcileVideo(row: HostedBetaRow, report: WorkerReport) {
+  const { status } = report;
+  if (!row.userId || isSettled(row)) {
     return row;
   }
   if (
@@ -40,22 +76,53 @@ export async function reconcileVideo(row: HostedBetaRow, status: WorkerStatus) {
     status === 'ready'
       ? null
       : new Date(Date.now() + (status === 'processing' ? PROCESSING_RECHECK_MS : RETAIN_FAILED_MS));
-  const owned = and(eq(videos.id, row.id), eq(videos.userId, row.userId));
-  const [updated] = await db
-    .update(videos)
-    .set({ status: videoStatus[status], cleanupAfter })
-    .where(and(owned, eq(videos.status, row.status)))
-    .returning();
-  // Another poll may have advanced the clip already. Never expose a detached one.
-  return updated ?? (await db.select().from(videos).where(owned))[0];
+  return changeVideo(row, { status: videoStatus[status], cleanupAfter, ...encoderFacts(report) });
 }
 
 export async function refreshVideo(row: HostedBetaRow) {
-  if (row.status === 'READY' || row.status === 'FAILED') {
+  return isSettled(row) ? row : reconcileVideo(row, await getStatus(row.id));
+}
+
+/** Nobody finished this upload in time. */
+export function isOverdue({ status, cleanupAfter }: HostedBetaRow) {
+  return status === 'UPLOADING' && cleanupAfter !== null && cleanupAfter.getTime() <= Date.now();
+}
+
+/**
+ * Asks the Worker how a posted video is doing and writes that down. Undefined
+ * when the video is deleted.
+ */
+export async function settlePostedVideo(row: HostedBetaRow) {
+  if (!row.userId || isSettled(row)) {
     return row;
   }
-  const { status } = await getStatus(row.id);
-  return reconcileVideo(row, status);
+  const report = await getStatus(row.id);
+  if (isOverdue(row) && ['uploading', 'missing', 'deleted'].includes(report.status)) {
+    // The Worker forgets it first. A last part landing right now must not make a
+    // video out of what we call expired.
+    await removeVideo(row.id);
+    const cleanupAfter = new Date(Date.now() + RETAIN_FAILED_MS);
+    return changeVideo(row, { status: 'FAILED', failureReason: 'EXPIRED', cleanupAfter });
+  }
+  if (report.status === 'deleted') {
+    // Taken back before this row was written.
+    await removeOwnVideo(row.id, row.userId);
+    return undefined;
+  }
+  return reconcileVideo(row, report);
+}
+
+/** Detaches the video, then removes the files. False when this climber has no such video. */
+export async function removeOwnVideo(id: string, userId: string) {
+  const [detached] = await db
+    .update(videos)
+    .set({ userId: null })
+    .where(and(eq(videos.id, id), eq(videos.userId, userId)))
+    .returning({ id: videos.id });
+  if (detached) {
+    await purgeDetachedVideo(detached.id);
+  }
+  return Boolean(detached);
 }
 
 // A detached owner is the durable work item. An interrupted request or an
@@ -70,11 +137,51 @@ export async function purgeDetachedVideo(id: string) {
   }
 }
 
+// Moves every posted video on that the Worker is done with, so nobody has to
+// keep the app open for it. One slow or failing video must not hold up the rest.
+async function settlePostedVideos() {
+  const waiting = await db
+    .select()
+    .from(videos)
+    .where(
+      and(
+        isNotNull(videos.postedAt),
+        isNull(videos.generation),
+        isNull(videos.failureReason),
+        isNotNull(videos.userId),
+      ),
+    )
+    // When there is no time for all of them, let others go first the next minute.
+    .orderBy(sql`random()`)
+    .limit(SETTLE_LIMIT);
+  const deadline = Date.now() + SETTLE_MS;
+  let failures = 0;
+  const settleSome = async () => {
+    for (let row = waiting.pop(); row && Date.now() < deadline; row = waiting.pop()) {
+      await settlePostedVideo(row).catch(() => {
+        failures += 1;
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: SETTLE_AT_ONCE }, settleSome));
+  if (failures > 0) {
+    logger.warn('[HostedBeta] Could not check every posted video', { failures });
+  }
+}
+
 export async function runHostedBetaCleanup(now = new Date()) {
+  await settlePostedVideos();
   const rows = await db
     .select()
     .from(videos)
-    .where(or(isNull(videos.userId), lte(videos.cleanupAfter, now)))
+    .where(
+      or(
+        isNull(videos.userId),
+        // Posted videos end above, where the climber hears why. Only their
+        // failures are left to clear away.
+        and(lte(videos.cleanupAfter, now), or(isNull(videos.postedAt), eq(videos.status, 'FAILED'))),
+      ),
+    )
     // Give every pending deletion a turn even when earlier files keep failing.
     .orderBy(sql`random()`)
     .limit(8);
@@ -107,7 +214,7 @@ export async function runHostedBetaCleanup(now = new Date()) {
 }
 
 export async function startHostedBetaCleanup(boss: PgBoss) {
-  await boss.schedule(HOSTED_BETA_CLEANUP_QUEUE, '*/5 * * * *', null, { tz: 'UTC' });
+  await boss.schedule(HOSTED_BETA_CLEANUP_QUEUE, '* * * * *', null, { tz: 'UTC' });
   await boss.work(HOSTED_BETA_CLEANUP_QUEUE, async () => {
     await runHostedBetaCleanup();
   });
