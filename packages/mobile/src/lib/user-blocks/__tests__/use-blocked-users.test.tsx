@@ -15,6 +15,7 @@ vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthent
 vi.mock('../../error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../user-block-requests', () => ({
   blockUser: async () => true,
+  unblockUser: async () => true,
   blockedUsers: () => {
     phone.asked += 1;
     return phone.answer();
@@ -22,15 +23,15 @@ vi.mock('../user-block-requests', () => ({
 }));
 
 import { goneVideos } from '../../climb-videos/gone-videos';
-import { block } from '../blocked-users';
+import { block, unblock } from '../blocked-users';
 import { useIsBlocked } from '../use-blocked-users';
 
 let client = new QueryClient();
+const wrapper = ({ children }: { children: ReactNode }) => (
+  <QueryClientProvider client={client}>{children}</QueryClientProvider>
+);
 const isBlocked = (userId: string | undefined) => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
   return renderHook(() => useIsBlocked(userId), { wrapper });
 };
 /** Long enough for an answer to come in, and for the query to tell the page about it. */
@@ -67,6 +68,28 @@ describe('whether they block somebody', () => {
     const { result } = isBlocked('sam');
     await settled();
     expect(result.current).toBe(false);
+  });
+
+  it.each([
+    ['had not come yet', () => new Promise<never>(() => {})],
+    [
+      'does not come',
+      async () => {
+        throw new Error('no signal');
+      },
+    ],
+  ])('is yes after a block on this phone when the list %s, and no after an unblock', async (_, answer) => {
+    phone.answer = answer;
+    const { result } = isBlocked('sam');
+    const other = renderHook(() => useIsBlocked('kim'), { wrapper });
+    await settled();
+    await act(async () => void (await block(client, { id: 'sam', displayName: 'Sam', avatarUrl: null })));
+    await settled();
+    expect(result.current).toBe(true);
+    expect(other.result.current).not.toBe(true);
+    await act(async () => void (await unblock(client, 'sam')));
+    await settled();
+    expect(result.current).not.toBe(true);
   });
 
   it('is no without asking when nobody is signed in', () => {

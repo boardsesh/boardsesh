@@ -1,15 +1,13 @@
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo } from 'react';
 import { betaLinkIdentity, type BetaLink } from '@boardsesh/shared-schema';
-import { goneVideos } from '../../lib/climb-videos/gone-videos';
 import { mergeVideos, videoInTheLine, type VideoCardItem } from '../../lib/climb-videos/merge-videos';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { useBetaLinks } from '../../lib/graphql/hooks';
 import { useVideoPosts } from '../../lib/video-post/use-video-posts';
 import { useHostedOnClimb } from './use-hosted-on-climb';
 
 const NO_LINKS: readonly BetaLink[] = [];
-
-export const useGoneVideos = () => useSyncExternalStore(goneVideos.subscribe, goneVideos.get, goneVideos.get);
 
 const linkKey = ({ link }: BetaLink) => betaLinkIdentity(link);
 

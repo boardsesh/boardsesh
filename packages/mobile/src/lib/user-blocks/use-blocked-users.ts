@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useAuth } from '../../providers/auth-provider';
 import { goneVideos } from '../climb-videos/gone-videos';
+import { useGoneVideos } from '../climb-videos/use-gone-videos';
 import { blockedUsersKey } from './blocked-users';
 import { blockedUsers } from './user-block-requests';
 
@@ -35,8 +36,13 @@ export function useBlockedUsers({ refetchOnMount = true }: { refetchOnMount?: bo
  */
 export function useIsBlocked(userId: string | undefined): boolean | undefined {
   const { data, isLoading } = useBlockedUsers();
+  const gone = useGoneVideos();
   if (data) {
     return data.some(({ id }) => id === userId);
+  }
+  // Blocked on this phone while the list was not there: their videos went at once, and so does the rest.
+  if (userId !== undefined && gone.has(userId)) {
+    return true;
   }
   return isLoading ? undefined : false;
 }

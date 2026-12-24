@@ -4,12 +4,12 @@ import { betaLinkIdentity } from '@boardsesh/shared-schema';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { mergeVideos, type VideoCardItem } from '../../lib/climb-videos/merge-videos';
+import { useGoneVideos } from '../../lib/climb-videos/use-gone-videos';
 import { userVideosKey, VIDEO_LIST_STALE_MS } from '../../lib/climb-videos/video-lists';
 import { useUserBetaLinks, type RecentBetaVideo } from '../../lib/graphql/hooks';
 import { userVideos } from '../../lib/video-post/climb-video-requests';
 import { useAllVideoPosts } from '../../lib/video-post/use-video-posts';
 import { useClimbVideoAccess } from '../video-post/use-climb-video-access';
-import { useGoneVideos } from './use-beta-videos';
 import { NO_ROWS } from './use-hosted-on-climb';
 
 const linkKey = ({ betaLink }: RecentBetaVideo) => betaLinkIdentity(betaLink.link);
