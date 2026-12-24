@@ -2359,6 +2359,8 @@ export type ClimbStatsHistoryEntry = {
 export type ClimbVideo = {
   __typename?: 'ClimbVideo';
   angle: Scalars['Int']['output'];
+  /** Null unless the video is taken down. Also null when the wall's owner took it off. */
+  appeal?: Maybe<ClimbVideoAppeal>;
   boardName: Scalars['String']['output'];
   /** Null when the viewer can't open the climb, such as an own video on a wall that is private now. */
   climbName?: Maybe<Scalars['String']['output']>;
@@ -2378,6 +2380,17 @@ export type ClimbVideo = {
   postedAt: Scalars['String']['output'];
   /** A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch. */
   posterUrl?: Maybe<Scalars['String']['output']>;
+  /**
+   * Set when nobody else sees the video any more. It is still READY, and its
+   * climber can still play and save it. Null for everybody but its climber, and
+   * in the admins' queue.
+   */
+  removedReason?: Maybe<ClimbVideoRemovedReason>;
+  /**
+   * When the files of a video that is taken down are deleted. Null while we check a
+   * report and while an appeal waits.
+   */
+  removedUntil?: Maybe<Scalars['String']['output']>;
   state: ClimbVideoState;
   width?: Maybe<Scalars['Int']['output']>;
 };
@@ -2387,7 +2400,17 @@ export type ClimbVideoAccess = {
   __typename?: 'ClimbVideoAccess';
   canPost: Scalars['Boolean']['output'];
   canWatch: Scalars['Boolean']['output'];
+  /** An admin stopped this climber posting. canPost is false too. */
+  postingStopped: Scalars['Boolean']['output'];
 };
+
+/** Whether the climber can ask us to look again at a video that is taken down. */
+export type ClimbVideoAppeal =
+  | 'AVAILABLE'
+  /** We looked again and it stays down. There is no second time. */
+  | 'DECLINED'
+  /** They asked, and we haven't answered. Nothing is deleted until we have. */
+  | 'WAITING';
 
 export type ClimbVideoClimber = {
   __typename?: 'ClimbVideoClimber';
@@ -2395,6 +2418,8 @@ export type ClimbVideoClimber = {
   displayName?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
 };
+
+export type ClimbVideoDecision = 'LEAVE_UP' | 'TAKE_DOWN';
 
 /** Why a video failed. EXPIRED: not all of the file arrived within a day. INTERNAL: our fault. */
 export type ClimbVideoFailure =
@@ -2406,6 +2431,17 @@ export type ClimbVideoFailure =
   | 'TOO_LONG'
   | 'UNREADABLE';
 
+/** What a climb_video_* notification is about. The climb is in the notification itself. */
+export type ClimbVideoNotice = {
+  __typename?: 'ClimbVideoNotice';
+  /** For the climber who posted. As it was then, so ask for the video to see how it is now. */
+  removedReason?: Maybe<ClimbVideoRemovedReason>;
+  /** For somebody who reported it. */
+  reportOutcome?: Maybe<ClimbVideoReportOutcome>;
+  /** Find the video with climbVideos on the climb of the notification. It can be gone by now. */
+  videoId: Scalars['ID']['output'];
+};
+
 /** Links to one video. They give access until they end, so never save or share them. */
 export type ClimbVideoPlayback = {
   __typename?: 'ClimbVideoPlayback';
@@ -2416,6 +2452,93 @@ export type ClimbVideoPlayback = {
   /** One file in the largest size up to 1080, for saving or for playing two videos side by side. */
   mp4Url: Scalars['String']['output'];
   posterUrl: Scalars['String']['output'];
+};
+
+export type ClimbVideoPostingStop = {
+  __typename?: 'ClimbVideoPostingStop';
+  climber: ClimbVideoClimber;
+  stoppedAt: Scalars['String']['output'];
+};
+
+/** Why nobody else sees a video. */
+export type ClimbVideoRemovedReason =
+  | 'ABUSE'
+  /** Hidden for now, while we check a report. What the report says stays with us. */
+  | 'CHECKING'
+  | 'CHILD_OR_PRIVATE'
+  | 'DID_NOT_AGREE'
+  | 'NOT_THEIRS'
+  | 'NOT_THE_CLIMB'
+  | 'OTHER'
+  /** The owner of the Spraywall took it off their wall. */
+  | 'WALL_OWNER';
+
+/** One climber's report. For admins. */
+export type ClimbVideoReport = {
+  __typename?: 'ClimbVideoReport';
+  createdAt: Scalars['String']['output'];
+  /** This report hid the video from everyone at once. */
+  hidVideo: Scalars['Boolean']['output'];
+  id: Scalars['ID']['output'];
+  note?: Maybe<Scalars['String']['output']>;
+  /** Null while the report waits. */
+  outcome?: Maybe<ClimbVideoDecision>;
+  reason: ClimbVideoReportReason;
+  /** Null when the reporter deleted their account. */
+  reporter?: Maybe<ClimbVideoClimber>;
+  resolvedAt?: Maybe<Scalars['String']['output']>;
+};
+
+export type ClimbVideoReportOutcome =
+  /** The video was gone before anybody decided: its climber or the wall's owner took it away. */
+  'GONE' | 'LEFT_UP' | 'TAKEN_DOWN';
+
+/**
+ * What is wrong with a video. The first three hide it for everyone until an admin
+ * has looked. All of them hide it from the reporter for good.
+ */
+export type ClimbVideoReportReason =
+  /** Nudity, hate or abuse. */
+  | 'ABUSE'
+  /** Shows a child or private details. */
+  | 'CHILD_OR_PRIVATE'
+  /** The reporter is in it and didn't agree. */
+  | 'DID_NOT_AGREE'
+  /** Somebody else's video. */
+  | 'NOT_THEIRS'
+  /** The wrong climb, or not climbing. */
+  | 'NOT_THE_CLIMB'
+  /** Something else. Needs a note. */
+  | 'OTHER';
+
+/** A video that waits for an admin, because of a report or because its climber asked for another look. */
+export type ClimbVideoReviewItem = {
+  __typename?: 'ClimbVideoReviewItem';
+  /** What the climber wrote with an appeal that waits. Their video.appeal is WAITING, also without a note. */
+  appealNote?: Maybe<Scalars['String']['output']>;
+  /** Links that give access until they end, so never save or share them. Null while links can't be made. */
+  playback?: Maybe<ClimbVideoPlayback>;
+  /** An admin stopped this climber posting. */
+  postingStopped: Scalars['Boolean']['output'];
+  /** The ones that wait first, then the newest. At most 50. */
+  reports: Array<ClimbVideoReport>;
+  /** Pass this with the decision. It goes up with every report, appeal and decision. */
+  revision: Scalars['Int']['output'];
+  /** Its cover and playback work here also when it is hidden. removedReason is null when it is up. */
+  video: ClimbVideo;
+  /** How many climbers wait for an answer. 0 for an appeal alone. */
+  waitingReports: Scalars['Int']['output'];
+  /** The first report or appeal that nobody has answered yet. */
+  waitingSince: Scalars['String']['output'];
+};
+
+export type ClimbVideoReviewPage = {
+  __typename?: 'ClimbVideoReviewPage';
+  items: Array<ClimbVideoReviewItem>;
+  /** For the next page. Null on the last one. */
+  nextCursor?: Maybe<Scalars['String']['output']>;
+  /** Everything that waits, on all pages. */
+  totalCount: Scalars['Int']['output'];
 };
 
 export type ClimbVideoState =
@@ -5248,6 +5371,7 @@ export type GroupedNotification = {
   climbName?: Maybe<Scalars['String']['output']>;
   /** Climb UUID */
   climbUuid?: Maybe<Scalars['String']['output']>;
+  climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body */
   commentBody?: Maybe<Scalars['String']['output']>;
   /** When the most recent notification was created */
@@ -6944,6 +7068,12 @@ export type Mutation = {
   adminUpdateBoard: AdminBoard;
   /** The live rung is done and the next rung that is not skipped goes live. Hosts only. */
   advanceCompRung: CompControlResult;
+  /**
+   * Ask us to look again at your video that is taken down. Works once. Asking again
+   * while we haven't answered changes nothing. CLIMB_VIDEO_APPEAL_CLOSED otherwise.
+   * The note is optional, at most 500 characters.
+   */
+  appealClimbVideo: Scalars['Boolean']['output'];
   approveFollowRequest: Scalars['Boolean']['output'];
   /** Owner only. Lets a waiting request in; on a board, tells the climber (board_access_approved). */
   approveResourceAccess: Scalars['Boolean']['output'];
@@ -7467,6 +7597,8 @@ export type Mutation = {
   registerNotificationDevice: Scalars['Boolean']['output'];
   /** Remove a climb from a playlist. */
   removeClimbFromPlaylist: Scalars['Boolean']['output'];
+  /** Take somebody's video off your Spraywall for good. Also true when it is off already. */
+  removeClimbVideoFromWall: Scalars['Boolean']['output'];
   /** Only while the category is draft or ready. */
   removeCompEntrant: CompSetup;
   /** Remove a judge. Hosts only. */
@@ -7546,6 +7678,13 @@ export type Mutation = {
    * (one vote + one comment per user) or opens one.
    */
   reportClimb: ReportClimbResult;
+  /**
+   * Report a video. It leaves the reporter's sight at once. Reporting it again
+   * changes nothing and is true as well. CLIMB_VIDEO_UNAVAILABLE for one they can't
+   * see, CLIMB_VIDEO_OWN for their own. A note has at most 500 characters, and at
+   * least 10 for OTHER.
+   */
+  reportClimbVideo: Scalars['Boolean']['output'];
   /** Report a problem with a gym listing. Same rules as reportBoard. */
   reportGym: DirectoryReportSubmitResult;
   /**
@@ -7670,6 +7809,13 @@ export type Mutation = {
    * connects and stay aligned with board-scoped ticks.
    */
   resolveBoardForUuid: ResolvedBoard;
+  /**
+   * For admins. Answers every report and the appeal that wait for this video.
+   * CLIMB_VIDEO_REVIEW_CHANGED when something came in since the revision, or when
+   * another admin was first: load the queue again. reason is what the climber is
+   * told, for TAKE_DOWN. Without it that is the gravest of the reports.
+   */
+  resolveClimbVideoReports: Scalars['Boolean']['output'];
   /** Close a report. See ResolveDirectoryReportInput.outcome for who may close it how. */
   resolveDirectoryReport: DirectoryReport;
   /** Resolve a proposal (admin/leader only). */
@@ -7745,6 +7891,8 @@ export type Mutation = {
    */
   setAnonymousOnForeignBoards: PrivacySettings;
   setClimbFromLedPositions: ClimbMatchResult;
+  /** For admins. Stop a climber posting videos, or allow it again. Videos that are up stay up. */
+  setClimbVideoPosting: Scalars['Boolean']['output'];
   /** Set a community setting (admin/leader only). */
   setCommunitySettings: CommunitySetting;
   /**
@@ -8110,6 +8258,12 @@ export type MutationAdminUpdateBoardArgs = {
 /** Root mutation type for all write operations. */
 export type MutationAdvanceCompRungArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationAppealClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
 };
 
 /** Root mutation type for all write operations. */
@@ -8715,6 +8869,11 @@ export type MutationRemoveClimbFromPlaylistArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationRemoveClimbVideoFromWallArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationRemoveCompEntrantArgs = {
   entrantUuid: Scalars['ID']['input'];
 };
@@ -8824,6 +8983,13 @@ export type MutationReportClimbArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationReportClimbVideoArgs = {
+  id: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+  reason: ClimbVideoReportReason;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationReportGymArgs = {
   input: ReportGymInput;
 };
@@ -8923,6 +9089,14 @@ export type MutationResolveBoardForSerialArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResolveBoardForUuidArgs = {
   boardUuid: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResolveClimbVideoReportsArgs = {
+  decision: ClimbVideoDecision;
+  id: Scalars['ID']['input'];
+  reason?: InputMaybe<ClimbVideoReportReason>;
+  revision: Scalars['Int']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9052,6 +9226,12 @@ export type MutationSetClimbFromLedPositionsArgs = {
   frames?: InputMaybe<Scalars['String']['input']>;
   positions?: InputMaybe<Array<LedCommandInput>>;
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationSetClimbVideoPostingArgs = {
+  allowed: Scalars['Boolean']['input'];
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9618,6 +9798,7 @@ export type Notification = {
   climbName?: Maybe<Scalars['String']['output']>;
   /** UUID of the climb (for navigation) */
   climbUuid?: Maybe<Scalars['String']['output']>;
+  climbVideoNotice?: Maybe<ClimbVideoNotice>;
   /** Preview of comment body (for comment notifications) */
   commentBody?: Maybe<Scalars['String']['output']>;
   /** When the notification was created (ISO 8601) */
@@ -9697,6 +9878,16 @@ export type NotificationType =
   | 'board_report_opened'
   | 'board_report_resolved'
   | 'board_setup_changed_by_climber'
+  /** To the climber: hidden for now, while we check a report. */
+  | 'climb_video_hidden'
+  /** To everyone who reported it: what came of it. */
+  | 'climb_video_report_resolved'
+  /** To the climber: we looked, and it is up again. */
+  | 'climb_video_restored'
+  /** To the climber: we looked again, and it stays down. */
+  | 'climb_video_stays_down'
+  /** To the climber: taken down, with the reason. Also when the wall's owner did it. */
+  | 'climb_video_taken_down'
   | 'comment_on_board'
   | 'comment_on_climb'
   | 'comment_on_gym'
@@ -11558,6 +11749,10 @@ export type Query = {
   climbVideoAccess: ClimbVideoAccess;
   /** Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason. */
   climbVideoPlayback: ClimbVideoPlayback;
+  /** For admins. Climbers who were stopped posting, the latest first. 50 at a time, at most 100. */
+  climbVideoPostingStops: Array<ClimbVideoPostingStop>;
+  /** For admins. The longest waiting first, 20 at a time, at most 50. */
+  climbVideoReports: ClimbVideoReviewPage;
   /** Videos on a climb: your own that are not ready first, then the newest. At most 50. */
   climbVideos: Array<ClimbVideo>;
   /**
@@ -12781,6 +12976,18 @@ export type QueryClimbUpdateReceiptArgs = {
 /** Root query type for all read operations. */
 export type QueryClimbVideoPlaybackArgs = {
   id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoPostingStopsArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+};
+
+/** Root query type for all read operations. */
+export type QueryClimbVideoReportsArgs = {
+  cursor?: InputMaybe<Scalars['String']['input']>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
 };
 
 /** Root query type for all read operations. */
@@ -19209,11 +19416,135 @@ export type ClimbStatsHistoryQuery = {
   }>;
 };
 
+export type ReportClimbVideoMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  reason: ClimbVideoReportReason;
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ReportClimbVideoMutation = { __typename?: 'Mutation'; reportClimbVideo: boolean };
+
+export type AppealClimbVideoMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  note?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type AppealClimbVideoMutation = { __typename?: 'Mutation'; appealClimbVideo: boolean };
+
+export type RemoveClimbVideoFromWallMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+}>;
+
+export type RemoveClimbVideoFromWallMutation = { __typename?: 'Mutation'; removeClimbVideoFromWall: boolean };
+
+export type ClimbVideoReportsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  cursor?: InputMaybe<Scalars['String']['input']>;
+}>;
+
+export type ClimbVideoReportsQuery = {
+  __typename?: 'Query';
+  climbVideoReports: {
+    __typename?: 'ClimbVideoReviewPage';
+    nextCursor?: string | null;
+    totalCount: number;
+    items: Array<{
+      __typename?: 'ClimbVideoReviewItem';
+      revision: number;
+      waitingSince: string;
+      waitingReports: number;
+      appealNote?: string | null;
+      postingStopped: boolean;
+      video: {
+        __typename?: 'ClimbVideo';
+        id: string;
+        boardName: string;
+        climbUuid: string;
+        climbName?: string | null;
+        difficulty?: string | null;
+        angle: number;
+        isMirror: boolean;
+        state: ClimbVideoState;
+        failure?: ClimbVideoFailure | null;
+        isMine: boolean;
+        postedAt: string;
+        durationMs?: number | null;
+        width?: number | null;
+        height?: number | null;
+        hasAudio?: boolean | null;
+        posterUrl?: string | null;
+        removedReason?: ClimbVideoRemovedReason | null;
+        removedUntil?: string | null;
+        appeal?: ClimbVideoAppeal | null;
+        climber: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        };
+      };
+      playback?: {
+        __typename?: 'ClimbVideoPlayback';
+        hlsUrl: string;
+        mp4Url: string;
+        posterUrl: string;
+        expiresAt: string;
+      } | null;
+      reports: Array<{
+        __typename?: 'ClimbVideoReport';
+        id: string;
+        reason: ClimbVideoReportReason;
+        note?: string | null;
+        hidVideo: boolean;
+        createdAt: string;
+        outcome?: ClimbVideoDecision | null;
+        resolvedAt?: string | null;
+        reporter?: {
+          __typename?: 'ClimbVideoClimber';
+          id: string;
+          displayName?: string | null;
+          avatarUrl?: string | null;
+        } | null;
+      }>;
+    }>;
+  };
+};
+
+export type ResolveClimbVideoReportsMutationVariables = Exact<{
+  id: Scalars['ID']['input'];
+  decision: ClimbVideoDecision;
+  revision: Scalars['Int']['input'];
+  reason?: InputMaybe<ClimbVideoReportReason>;
+}>;
+
+export type ResolveClimbVideoReportsMutation = { __typename?: 'Mutation'; resolveClimbVideoReports: boolean };
+
+export type ClimbVideoPostingStopsQueryVariables = Exact<{
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
+}>;
+
+export type ClimbVideoPostingStopsQuery = {
+  __typename?: 'Query';
+  climbVideoPostingStops: Array<{
+    __typename?: 'ClimbVideoPostingStop';
+    stoppedAt: string;
+    climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
+  }>;
+};
+
+export type SetClimbVideoPostingMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+  allowed: Scalars['Boolean']['input'];
+}>;
+
+export type SetClimbVideoPostingMutation = { __typename?: 'Mutation'; setClimbVideoPosting: boolean };
+
 export type ClimbVideoAccessQueryVariables = Exact<{ [key: string]: never }>;
 
 export type ClimbVideoAccessQuery = {
   __typename?: 'Query';
-  climbVideoAccess: { __typename?: 'ClimbVideoAccess'; canPost: boolean; canWatch: boolean };
+  climbVideoAccess: { __typename?: 'ClimbVideoAccess'; canPost: boolean; canWatch: boolean; postingStopped: boolean };
 };
 
 export type ClimbVideoFieldsFragment = {
@@ -19234,6 +19565,9 @@ export type ClimbVideoFieldsFragment = {
   height?: number | null;
   hasAudio?: boolean | null;
   posterUrl?: string | null;
+  removedReason?: ClimbVideoRemovedReason | null;
+  removedUntil?: string | null;
+  appeal?: ClimbVideoAppeal | null;
   climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
 };
 
@@ -19262,6 +19596,9 @@ export type ClimbVideosQuery = {
     height?: number | null;
     hasAudio?: boolean | null;
     posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
   }>;
 };
@@ -19292,6 +19629,9 @@ export type UserVideosQuery = {
     height?: number | null;
     hasAudio?: boolean | null;
     posterUrl?: string | null;
+    removedReason?: ClimbVideoRemovedReason | null;
+    removedUntil?: string | null;
+    appeal?: ClimbVideoAppeal | null;
     climber: { __typename?: 'ClimbVideoClimber'; id: string; displayName?: string | null; avatarUrl?: string | null };
   }>;
 };
@@ -24429,6 +24769,9 @@ export const ClimbVideoFieldsFragmentDoc = {
           { kind: 'Field', name: { kind: 'Name', value: 'height' } },
           { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
           { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
         ],
       },
     },
@@ -26978,6 +27321,462 @@ export const ClimbStatsHistoryDocument = {
     },
   ],
 } as unknown as DocumentNode<ClimbStatsHistoryQuery, ClimbStatsHistoryQueryVariables>;
+export const ReportClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ReportClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoReportReason' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'reportClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reason' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ReportClimbVideoMutation, ReportClimbVideoMutationVariables>;
+export const AppealClimbVideoDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'AppealClimbVideo' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'appealClimbVideo' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'note' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'note' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<AppealClimbVideoMutation, AppealClimbVideoMutationVariables>;
+export const RemoveClimbVideoFromWallDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'RemoveClimbVideoFromWall' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'removeClimbVideoFromWall' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<RemoveClimbVideoFromWallMutation, RemoveClimbVideoFromWallMutationVariables>;
+export const ClimbVideoReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'String' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'limit' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'cursor' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'cursor' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'video' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [{ kind: 'FragmentSpread', name: { kind: 'Name', value: 'ClimbVideoFields' } }],
+                        },
+                      },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'playback' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'hlsUrl' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'mp4Url' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'expiresAt' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'revision' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingSince' } },
+                      {
+                        kind: 'Field',
+                        name: { kind: 'Name', value: 'reports' },
+                        selectionSet: {
+                          kind: 'SelectionSet',
+                          selections: [
+                            { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'reason' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'note' } },
+                            {
+                              kind: 'Field',
+                              name: { kind: 'Name', value: 'reporter' },
+                              selectionSet: {
+                                kind: 'SelectionSet',
+                                selections: [
+                                  { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                                  { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                                ],
+                              },
+                            },
+                            { kind: 'Field', name: { kind: 'Name', value: 'hidVideo' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'createdAt' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'outcome' } },
+                            { kind: 'Field', name: { kind: 'Name', value: 'resolvedAt' } },
+                          ],
+                        },
+                      },
+                      { kind: 'Field', name: { kind: 'Name', value: 'waitingReports' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'appealNote' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'nextCursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'totalCount' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'FragmentDefinition',
+      name: { kind: 'Name', value: 'ClimbVideoFields' },
+      typeCondition: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideo' } },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'boardName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'climbName' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'isMine' } },
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climber' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+              ],
+            },
+          },
+          { kind: 'Field', name: { kind: 'Name', value: 'postedAt' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'durationMs' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'width' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'height' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoReportsQuery, ClimbVideoReportsQueryVariables>;
+export const ResolveClimbVideoReportsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'ResolveClimbVideoReports' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+          type: {
+            kind: 'NonNullType',
+            type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoDecision' } },
+          },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'revision' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbVideoReportReason' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'resolveClimbVideoReports' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'id' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'id' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'decision' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'decision' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'revision' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'revision' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'reason' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'reason' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ResolveClimbVideoReportsMutation, ResolveClimbVideoReportsMutationVariables>;
+export const ClimbVideoPostingStopsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'ClimbVideoPostingStops' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'offset' } },
+          type: { kind: 'NamedType', name: { kind: 'Name', value: 'Int' } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbVideoPostingStops' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'limit' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'limit' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'offset' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'offset' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'climber' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'stoppedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<ClimbVideoPostingStopsQuery, ClimbVideoPostingStopsQueryVariables>;
+export const SetClimbVideoPostingDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'SetClimbVideoPosting' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'allowed' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'Boolean' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'setClimbVideoPosting' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'allowed' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'allowed' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<SetClimbVideoPostingMutation, SetClimbVideoPostingMutationVariables>;
 export const ClimbVideoAccessDocument = {
   kind: 'Document',
   definitions: [
@@ -26996,6 +27795,7 @@ export const ClimbVideoAccessDocument = {
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'canPost' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'canWatch' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'postingStopped' } },
               ],
             },
           },
@@ -27084,6 +27884,9 @@ export const ClimbVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'height' } },
           { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
           { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
         ],
       },
     },
@@ -27179,6 +27982,9 @@ export const UserVideosDocument = {
           { kind: 'Field', name: { kind: 'Name', value: 'height' } },
           { kind: 'Field', name: { kind: 'Name', value: 'hasAudio' } },
           { kind: 'Field', name: { kind: 'Name', value: 'posterUrl' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedReason' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'removedUntil' } },
+          { kind: 'Field', name: { kind: 'Name', value: 'appeal' } },
         ],
       },
     },

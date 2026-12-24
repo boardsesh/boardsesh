@@ -241,16 +241,16 @@ describe('postClimbVideo', () => {
   it('is for testers, while it is switched on', async () => {
     vi.stubEnv('HOSTED_BETA_USER_IDS', owner.userId);
     const signedOut = { ...owner, isAuthenticated: false };
-    expect(access(owner)).toEqual({ canPost: true, canWatch: true });
-    expect(access(other)).toEqual({ canPost: false, canWatch: false });
-    expect(access(signedOut)).toEqual({ canPost: false, canWatch: false });
+    await expect(access(owner)).resolves.toMatchObject({ canPost: true, canWatch: true });
+    await expect(access(other)).resolves.toMatchObject({ canPost: false, canWatch: false });
+    await expect(access(signedOut)).resolves.toMatchObject({ canPost: false, canWatch: false });
     // Both have an account and may open this climb, so nothing else can be in the way.
     const input = makeInput();
     const unavailable = refusedWith('CLIMB_VIDEO_UNAVAILABLE');
     await expect(post(input, other)).rejects.toMatchObject(unavailable);
     await expect(post(input, signedOut)).rejects.toThrow('Authentication');
     vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
-    expect(access(owner)).toEqual({ canPost: false, canWatch: false });
+    await expect(access(owner)).resolves.toMatchObject({ canPost: false, canWatch: false });
     await expect(post(input)).rejects.toMatchObject(unavailable);
     // Nor can their delete leave a mark at the Worker for a video it never had.
     await expect(remove(input.id)).resolves.toBe(true);

@@ -47,8 +47,15 @@ type Documents = {
   '\n  subscription ClimbStatsUpdated($boardType: String!, $layoutId: Int!) {\n    climbStatsUpdated(boardType: $boardType, layoutId: $layoutId) {\n      boardType\n      layoutId\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsUpdatedDocument;
   '\n  query ClimbStatsForClimbs($boardName: String!, $climbUuids: [ID!]!) {\n    climbStatsForClimbs(boardName: $boardName, climbUuids: $climbUuids) {\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsForClimbsDocument;
   '\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n': typeof types.ClimbStatsHistoryDocument;
-  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n    }\n  }\n': typeof types.ClimbVideoAccessDocument;
-  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n  }\n': typeof types.ClimbVideoFieldsFragmentDoc;
+  '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n': typeof types.ReportClimbVideoDocument;
+  '\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n': typeof types.AppealClimbVideoDocument;
+  '\n  mutation RemoveClimbVideoFromWall($id: ID!) {\n    removeClimbVideoFromWall(id: $id)\n  }\n': typeof types.RemoveClimbVideoFromWallDocument;
+  '\n  query ClimbVideoReports($limit: Int, $cursor: String) {\n    climbVideoReports(limit: $limit, cursor: $cursor) {\n      items {\n        video {\n          ...ClimbVideoFields\n        }\n        playback {\n          hlsUrl\n          mp4Url\n          posterUrl\n          expiresAt\n        }\n        revision\n        waitingSince\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          hidVideo\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        appealNote\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n  \n': typeof types.ClimbVideoReportsDocument;
+  '\n  mutation ResolveClimbVideoReports(\n    $id: ID!\n    $decision: ClimbVideoDecision!\n    $revision: Int!\n    $reason: ClimbVideoReportReason\n  ) {\n    resolveClimbVideoReports(id: $id, decision: $decision, revision: $revision, reason: $reason)\n  }\n': typeof types.ResolveClimbVideoReportsDocument;
+  '\n  query ClimbVideoPostingStops($limit: Int, $offset: Int) {\n    climbVideoPostingStops(limit: $limit, offset: $offset) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      stoppedAt\n    }\n  }\n': typeof types.ClimbVideoPostingStopsDocument;
+  '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n': typeof types.SetClimbVideoPostingDocument;
+  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n    }\n  }\n': typeof types.ClimbVideoAccessDocument;
+  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n  }\n': typeof types.ClimbVideoFieldsFragmentDoc;
   '\n  query ClimbVideos($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.ClimbVideosDocument;
   '\n  query UserVideos($userId: ID!, $limit: Int, $offset: Int) {\n    userVideos(userId: $userId, limit: $limit, offset: $offset) {\n      ...ClimbVideoFields\n    }\n  }\n  \n': typeof types.UserVideosDocument;
   '\n  query ClimbVideoPlayback($id: ID!) {\n    climbVideoPlayback(id: $id) {\n      hlsUrl\n      mp4Url\n      posterUrl\n      expiresAt\n    }\n  }\n': typeof types.ClimbVideoPlaybackDocument;
@@ -326,9 +333,23 @@ const documents: Documents = {
     types.ClimbStatsForClimbsDocument,
   '\n  query ClimbStatsHistory($boardName: String!, $climbUuid: ID!) {\n    climbStatsHistory(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      createdAt\n    }\n  }\n':
     types.ClimbStatsHistoryDocument,
-  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n    }\n  }\n':
+  '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n':
+    types.ReportClimbVideoDocument,
+  '\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n':
+    types.AppealClimbVideoDocument,
+  '\n  mutation RemoveClimbVideoFromWall($id: ID!) {\n    removeClimbVideoFromWall(id: $id)\n  }\n':
+    types.RemoveClimbVideoFromWallDocument,
+  '\n  query ClimbVideoReports($limit: Int, $cursor: String) {\n    climbVideoReports(limit: $limit, cursor: $cursor) {\n      items {\n        video {\n          ...ClimbVideoFields\n        }\n        playback {\n          hlsUrl\n          mp4Url\n          posterUrl\n          expiresAt\n        }\n        revision\n        waitingSince\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          hidVideo\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        appealNote\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n  \n':
+    types.ClimbVideoReportsDocument,
+  '\n  mutation ResolveClimbVideoReports(\n    $id: ID!\n    $decision: ClimbVideoDecision!\n    $revision: Int!\n    $reason: ClimbVideoReportReason\n  ) {\n    resolveClimbVideoReports(id: $id, decision: $decision, revision: $revision, reason: $reason)\n  }\n':
+    types.ResolveClimbVideoReportsDocument,
+  '\n  query ClimbVideoPostingStops($limit: Int, $offset: Int) {\n    climbVideoPostingStops(limit: $limit, offset: $offset) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      stoppedAt\n    }\n  }\n':
+    types.ClimbVideoPostingStopsDocument,
+  '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n':
+    types.SetClimbVideoPostingDocument,
+  '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n    }\n  }\n':
     types.ClimbVideoAccessDocument,
-  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n  }\n':
+  '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n  }\n':
     types.ClimbVideoFieldsFragmentDoc,
   '\n  query ClimbVideos($boardName: String!, $climbUuid: String!) {\n    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      ...ClimbVideoFields\n    }\n  }\n  \n':
     types.ClimbVideosDocument,
@@ -958,14 +979,56 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n    }\n  }\n',
-): (typeof documents)['\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n    }\n  }\n'];
+  source: '\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n',
+): (typeof documents)['\n  mutation ReportClimbVideo($id: ID!, $reason: ClimbVideoReportReason!, $note: String) {\n    reportClimbVideo(id: $id, reason: $reason, note: $note)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n  }\n',
-): (typeof documents)['\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n  }\n'];
+  source: '\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n',
+): (typeof documents)['\n  mutation AppealClimbVideo($id: ID!, $note: String) {\n    appealClimbVideo(id: $id, note: $note)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation RemoveClimbVideoFromWall($id: ID!) {\n    removeClimbVideoFromWall(id: $id)\n  }\n',
+): (typeof documents)['\n  mutation RemoveClimbVideoFromWall($id: ID!) {\n    removeClimbVideoFromWall(id: $id)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbVideoReports($limit: Int, $cursor: String) {\n    climbVideoReports(limit: $limit, cursor: $cursor) {\n      items {\n        video {\n          ...ClimbVideoFields\n        }\n        playback {\n          hlsUrl\n          mp4Url\n          posterUrl\n          expiresAt\n        }\n        revision\n        waitingSince\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          hidVideo\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        appealNote\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n  \n',
+): (typeof documents)['\n  query ClimbVideoReports($limit: Int, $cursor: String) {\n    climbVideoReports(limit: $limit, cursor: $cursor) {\n      items {\n        video {\n          ...ClimbVideoFields\n        }\n        playback {\n          hlsUrl\n          mp4Url\n          posterUrl\n          expiresAt\n        }\n        revision\n        waitingSince\n        reports {\n          id\n          reason\n          note\n          reporter {\n            id\n            displayName\n            avatarUrl\n          }\n          hidVideo\n          createdAt\n          outcome\n          resolvedAt\n        }\n        waitingReports\n        appealNote\n        postingStopped\n      }\n      nextCursor\n      totalCount\n    }\n  }\n  \n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ResolveClimbVideoReports(\n    $id: ID!\n    $decision: ClimbVideoDecision!\n    $revision: Int!\n    $reason: ClimbVideoReportReason\n  ) {\n    resolveClimbVideoReports(id: $id, decision: $decision, revision: $revision, reason: $reason)\n  }\n',
+): (typeof documents)['\n  mutation ResolveClimbVideoReports(\n    $id: ID!\n    $decision: ClimbVideoDecision!\n    $revision: Int!\n    $reason: ClimbVideoReportReason\n  ) {\n    resolveClimbVideoReports(id: $id, decision: $decision, revision: $revision, reason: $reason)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbVideoPostingStops($limit: Int, $offset: Int) {\n    climbVideoPostingStops(limit: $limit, offset: $offset) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      stoppedAt\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbVideoPostingStops($limit: Int, $offset: Int) {\n    climbVideoPostingStops(limit: $limit, offset: $offset) {\n      climber {\n        id\n        displayName\n        avatarUrl\n      }\n      stoppedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n',
+): (typeof documents)['\n  mutation SetClimbVideoPosting($userId: ID!, $allowed: Boolean!) {\n    setClimbVideoPosting(userId: $userId, allowed: $allowed)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n    }\n  }\n',
+): (typeof documents)['\n  query ClimbVideoAccess {\n    climbVideoAccess {\n      canPost\n      canWatch\n      postingStopped\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n  }\n',
+): (typeof documents)['\n  fragment ClimbVideoFields on ClimbVideo {\n    id\n    boardName\n    climbUuid\n    climbName\n    difficulty\n    angle\n    isMirror\n    state\n    failure\n    isMine\n    climber {\n      id\n      displayName\n      avatarUrl\n    }\n    postedAt\n    durationMs\n    width\n    height\n    hasAudio\n    posterUrl\n    removedReason\n    removedUntil\n    appeal\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

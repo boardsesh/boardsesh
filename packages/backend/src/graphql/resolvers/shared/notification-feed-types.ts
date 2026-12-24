@@ -1,3 +1,6 @@
+import { and, eq, inArray, or, type SQLWrapper } from 'drizzle-orm';
+import { notBlockedCondition } from '@boardsesh/db/queries';
+
 /**
  * Notification types the feed's default visibility rule (the last branch of
  * `notificationPrivacyCondition`) never matches. The first four have their
@@ -15,3 +18,25 @@ export const NOTIFICATION_TYPES_OUTSIDE_DEFAULT_RULE = [
   'logbook_import_arrived',
   'year_recap_ready',
 ] as const;
+
+/**
+ * What climbers hear about reports on a video (services/hosted-beta/notices.ts).
+ * They name nobody, and their only entity is the id of the video.
+ */
+export const CLIMB_VIDEO_NOTICE_TYPES = [
+  'climb_video_hidden',
+  'climb_video_taken_down',
+  'climb_video_stays_down',
+  'climb_video_restored',
+  'climb_video_report_resolved',
+] as const;
+
+/**
+ * Notifications that show to whoever they were sent to: there is no item with an audience to ask.
+ * Only a new follower names somebody, and goes once either of the two blocks the other.
+ */
+export const alwaysShownCondition = (sent: { type: SQLWrapper; actorId: SQLWrapper }, viewerId: string) =>
+  or(
+    and(eq(sent.type, 'new_follower'), notBlockedCondition(sent.actorId, viewerId)),
+    inArray(sent.type, [...CLIMB_VIDEO_NOTICE_TYPES]),
+  );

@@ -26,7 +26,7 @@ export function hostedBetaEnabled(userId?: string | null): boolean {
   );
 }
 
-type Action = 'begin' | 'finish' | 'status' | 'playback' | 'delete';
+type Action = 'begin' | 'finish' | 'status' | 'playback' | 'hide' | 'show' | 'delete';
 /** What the climber chose, in whole milliseconds on the clip's own clock. */
 type VideoEdit = { trimStartMs: number; trimEndMs: number | null; muted: boolean; coverAtMs: number | null };
 
@@ -107,6 +107,7 @@ export function finishUpload(id: string, etags: string[]) {
 
 const measure = z.number().int().positive();
 const mediaFacts = z.object({ width: measure, height: measure, durationMs: measure, hasAudio: z.boolean() });
+const jobStatus = z.enum(['uploading', 'processing', 'ready', 'failed', 'deleted', 'missing']);
 
 export function getStatus(id: string) {
   return callWorker(
@@ -114,7 +115,7 @@ export function getStatus(id: string) {
     'status',
     null,
     z.object({
-      status: z.enum(['uploading', 'processing', 'ready', 'failed', 'deleted', 'missing']),
+      status: jobStatus,
       generation: z.uuid().optional(),
       media: mediaFacts.optional(),
       reason: z.string().optional(),
@@ -124,6 +125,11 @@ export function getStatus(id: string) {
 
 export function playbackGrant(id: string) {
   return callWorker(id, 'playback', null, z.object({ url: grantUrl }));
+}
+
+/** Hiding ends every link that is out, but for the climber's own. The files stay, so it can be undone. */
+export function setHidden(id: string, isHidden: boolean) {
+  return callWorker(id, isHidden ? 'hide' : 'show', null, z.object({ status: jobStatus }));
 }
 
 export function removeVideo(id: string) {

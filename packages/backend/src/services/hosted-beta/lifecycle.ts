@@ -4,15 +4,15 @@ import { HOSTED_BETA_CLEANUP_QUEUE } from '@boardsesh/db/job-queue-schema';
 import type { PgBoss } from 'pg-boss';
 import { db } from '../../db/client';
 import { logger } from '../../utils/logger';
+import { forgetVideo } from './reports';
+import { releaseTakenDownVideos, tellWorkerWhatIsHidden } from './take-down';
+import { workThrough } from './work-through';
 import { getStatus, removeVideo } from './worker';
 
 export const ONE_DAY = 24 * 60 * 60 * 1000;
 const RETAIN_FAILED_MS = 7 * ONE_DAY;
 const PROCESSING_RECHECK_MS = 60 * 60 * 1000;
-// A run has to end before the next minute, also when every call times out.
-const SETTLE_MS = 40_000;
 const SETTLE_LIMIT = 500;
-const SETTLE_AT_ONCE = 8;
 type WorkerReport = Awaited<ReturnType<typeof getStatus>>;
 
 const videoStatus: Record<WorkerReport['status'], HostedBetaRow['status']> = {
@@ -138,14 +138,14 @@ export async function removeOwnVideo(id: string, userId: string) {
 export async function purgeDetachedVideo(id: string) {
   try {
     await removeVideo(id);
-    await db.delete(videos).where(and(eq(videos.id, id), isNull(videos.userId)));
+    await forgetVideo(id);
   } catch {
     logger.warn('[HostedBeta] Remote clip removal pending', { videoId: id });
   }
 }
 
 // Moves every posted video on that the Worker is done with, so nobody has to
-// keep the app open for it. One slow or failing video must not hold up the rest.
+// keep the app open for it.
 async function settlePostedVideos() {
   const waiting = await db
     .select()
@@ -161,23 +161,15 @@ async function settlePostedVideos() {
     // When there is no time for all of them, let others go first the next minute.
     .orderBy(sql`random()`)
     .limit(SETTLE_LIMIT);
-  const deadline = Date.now() + SETTLE_MS;
-  let failures = 0;
-  const settleSome = async () => {
-    for (let row = waiting.pop(); row && Date.now() < deadline; row = waiting.pop()) {
-      await settlePostedVideo(row).catch(() => {
-        failures += 1;
-      });
-    }
-  };
-  await Promise.all(Array.from({ length: SETTLE_AT_ONCE }, settleSome));
+  const failures = await workThrough(waiting, settlePostedVideo);
   if (failures > 0) {
     logger.warn('[HostedBeta] Could not check every posted video', { failures });
   }
 }
 
 export async function runHostedBetaCleanup(now = new Date()) {
-  await settlePostedVideos();
+  await Promise.all([settlePostedVideos(), tellWorkerWhatIsHidden()]);
+  await releaseTakenDownVideos(now);
   const rows = await db
     .select()
     .from(videos)

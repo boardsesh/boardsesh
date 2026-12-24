@@ -2,6 +2,16 @@ import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 import { users } from '../auth/users';
 
+/** What can be wrong with a climb video. The first three hide it for everyone until an admin has looked. */
+export const CLIMB_VIDEO_REPORT_REASONS = [
+  'DID_NOT_AGREE',
+  'ABUSE',
+  'CHILD_OR_PRIVATE',
+  'NOT_THEIRS',
+  'NOT_THE_CLIMB',
+  'OTHER',
+] as const;
+
 // Never store upload or playback grants here. A null owner is a durable deletion
 // request, including when account erasure clears the FK.
 export const hostedBetaVideos = pgTable(
@@ -41,9 +51,26 @@ export const hostedBetaVideos = pgTable(
       enum: ['TOO_LONG', 'TOO_LARGE', 'UNREADABLE', 'NO_VIDEO', 'TIMEOUT', 'EXPIRED', 'INTERNAL'],
     }),
 
-    // Taken down.
+    // Nobody but its climber sees it (docs/product/video-moderation.md). Without
+    // `taken_down_at` that is only until an admin has looked at the reports. The
+    // files go 30 days after it, or later while the climber's appeal is open.
     hiddenAt: timestamp('hidden_at', { withTimezone: true }),
-    hiddenReason: text('hidden_reason'),
+    hiddenReason: text('hidden_reason', { enum: [...CLIMB_VIDEO_REPORT_REASONS, 'WALL_OWNER'] }),
+    takenDownAt: timestamp('taken_down_at', { withTimezone: true }),
+    appealedAt: timestamp('appealed_at', { withTimezone: true }),
+    appealNote: text('appeal_note'),
+    appealClosedAt: timestamp('appeal_closed_at', { withTimezone: true }),
+
+    // Since when a report or an appeal waits for an admin. The revision goes up with
+    // every report, appeal and decision, so nobody decides on what they did not see.
+    reviewSince: timestamp('review_since', { withTimezone: true }),
+    reviewRevision: integer('review_revision').default(0).notNull(),
+
+    // Whether the Worker has confirmed what `hidden_at` says now. False from every
+    // change until it answers, and the sweep tells it until then: only the Worker can
+    // end links that are out. It does not say what the Worker was told last, because
+    // the Worker can have acted on a call whose answer was lost.
+    workerConfirmed: boolean('worker_confirmed').default(true).notNull(),
   },
   (table) => [
     index('hosted_beta_videos_owner_idx').on(table.userId, table.boardName, table.climbUuid),
@@ -53,6 +80,17 @@ export const hostedBetaVideos = pgTable(
     index('hosted_beta_videos_unsettled_idx')
       .on(table.postedAt)
       .where(sql`${table.postedAt} IS NOT NULL AND ${table.generation} IS NULL AND ${table.failureReason} IS NULL`),
+    // The admin queue, oldest first.
+    index('hosted_beta_videos_review_idx')
+      .on(table.reviewSince, table.id)
+      .where(sql`${table.reviewSince} IS NOT NULL`),
+    // Two more things the sweep looks for every minute.
+    index('hosted_beta_videos_untold_idx')
+      .on(table.id)
+      .where(sql`NOT ${table.workerConfirmed}`),
+    index('hosted_beta_videos_taken_down_idx')
+      .on(table.takenDownAt)
+      .where(sql`${table.takenDownAt} IS NOT NULL`),
   ],
 );
 

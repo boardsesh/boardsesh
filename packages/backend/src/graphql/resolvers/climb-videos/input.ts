@@ -1,3 +1,5 @@
+import { normalizeReportNote, reportNoteProblem } from '@boardsesh/directory-moderation';
+import { CLIMB_VIDEO_REPORT_REASONS } from '@boardsesh/db/schema';
 import { z } from 'zod';
 import { MAX_VIDEO_BYTES } from '../../../services/hosted-beta/worker';
 import { BoardNameSchema, ClimbUuidSchema, isBoardAngleSupported } from '../../../validation/schemas';
@@ -34,5 +36,21 @@ export const PostClimbVideoInputSchema = ClipSchema.extend({
       trimEndMs === null || (trimEndMs > trimStartMs && trimEndMs - trimStartMs <= MAX_TRIM_MS),
     'The trim must end after it starts and keep at most 61 seconds',
   );
+
+const Note = z.string().nullish().transform(normalizeReportNote);
+export const ReportReasonSchema = z.enum(CLIMB_VIDEO_REPORT_REASONS);
+
+// The length of a note, and what "something else" needs, are the same as for the
+// reports about boards and gyms.
+export const ReportClimbVideoSchema = z
+  .object({ id: ClimbVideoIdSchema, reason: ReportReasonSchema, note: Note })
+  .refine(
+    ({ reason, note }) => reportNoteProblem(reason.toLowerCase(), note) === null,
+    'Say what is wrong, in 10 to 500 characters',
+  );
+
+export const AppealClimbVideoSchema = z
+  .object({ id: ClimbVideoIdSchema, note: Note })
+  .refine(({ note }) => reportNoteProblem('appeal', note) === null, 'A note can have 500 characters');
 
 export type PostedClip = z.infer<typeof PostClimbVideoInputSchema>;
