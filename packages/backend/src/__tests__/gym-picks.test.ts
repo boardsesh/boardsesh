@@ -7,6 +7,7 @@ import { gymPicksMutations, gymPicksQueries } from '../graphql/resolvers/social/
 import { moveGymPicksToMergedBoard } from '../graphql/resolvers/social/gym-picks-board-merge';
 import { resetGymPicksFlagForTests } from '../services/gym-picks-flag';
 import {
+  AUTHOR,
   board,
   climb,
   code,
@@ -15,6 +16,7 @@ import {
   gym,
   OWNER,
   options,
+  type PickAnswer,
   playlist,
   read,
   save,
@@ -229,6 +231,77 @@ describe('gym picks', () => {
     await expect(save(home.uuid, [{ boardUuid: second.uuid, playlistUuid: other.uuid }])).rejects.toEqual(
       code('PLAYLIST_NOT_PUBLIC'),
     );
+  });
+
+  describe('when a staff member and the author of a picked list block each other', () => {
+    const block = (blockerId: string, blockedId: string) =>
+      db.execute(sql`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (${blockerId}, ${blockedId})`);
+    const uuids = (picks: PickAnswer[]) => picks.map(({ playlist }) => playlist.uuid);
+    afterEach(() => db.execute(sql`DELETE FROM user_blocks`));
+
+    /** The author's list picked between two of the owner's. */
+    async function pickedBetween() {
+      const { home, wall, list } = await world();
+      const own = async (name: string) => playlist([{ uuid: await climb() }], { owner: OWNER, name });
+      const [first, last] = [await own('First'), await own('Last')];
+      const pick = (chosen: { uuid: string }) => ({ boardUuid: wall.uuid, playlistUuid: chosen.uuid });
+      await save(home.uuid, [first, list, last].map(pick));
+      return { home, wall, list, first, last, own, pick };
+    }
+
+    it.each([
+      ['the staff member blocked', OWNER, AUTHOR],
+      ['the author blocked', AUTHOR, OWNER],
+    ])(
+      'keeps it for climbers, in its place, through a save that cannot show it (%s)',
+      async (_who, blocker, blocked) => {
+        const { home, list, first, last, own, pick } = await pickedBetween();
+        await block(blocker, blocked);
+        expect(uuids(await read(home.uuid, OWNER))).toEqual([first.uuid, last.uuid]);
+        const added = await own('Added');
+        const saved = await save(home.uuid, [last, first, added].map(pick));
+        expect(uuids(saved)).toEqual([last.uuid, first.uuid, added.uuid]);
+        for (const viewer of [STRANGER, null]) {
+          expect(uuids(await read(home.uuid, viewer))).toEqual([last.uuid, list.uuid, first.uuid, added.uuid]);
+        }
+        // Taking every pick they can see away takes only those.
+        expect(await save(home.uuid, [])).toEqual([]);
+        expect(uuids(await read(home.uuid))).toEqual([list.uuid]);
+      },
+    );
+
+    it('takes an editor opened before the block as it is, without doubling the list', async () => {
+      const { home, list, first, pick } = await pickedBetween();
+      await block(OWNER, AUTHOR);
+      await save(home.uuid, [list, first].map(pick));
+      expect(uuids(await read(home.uuid))).toEqual([list.uuid, first.uuid]);
+    });
+
+    it('still lets another staff member remove it', async () => {
+      const { home, first, last, pick } = await pickedBetween();
+      await db.execute(sql`INSERT INTO gym_members (gym_id, user_id, role) VALUES (${home.id}, ${EDITOR}, 'editor')`);
+      await block(OWNER, AUTHOR);
+      await save(home.uuid, [first, last].map(pick), EDITOR);
+      expect(uuids(await read(home.uuid))).toEqual([first.uuid, last.uuid]);
+    });
+
+    it('does not keep it past its board', async () => {
+      const { home, wall } = await pickedBetween();
+      await block(OWNER, AUTHOR);
+      await db.execute(sql`UPDATE user_boards SET deleted_at = now() WHERE id = ${wall.id}`);
+      await save(home.uuid, []);
+      const left = await db.execute(sql`SELECT 1 FROM gym_featured_playlists WHERE gym_id = ${home.id}`);
+      expect(rowsFromResult(left)).toEqual([]);
+    });
+
+    it('does not keep a list its author has hidden from everyone', async () => {
+      const { home, list, first, pick } = await pickedBetween();
+      await block(OWNER, AUTHOR);
+      await db.execute(sql`UPDATE playlists SET is_public = false WHERE id = ${list.id}`);
+      await save(home.uuid, [first].map(pick));
+      await db.execute(sql`UPDATE playlists SET is_public = true WHERE id = ${list.id}`);
+      expect(uuids(await read(home.uuid))).toEqual([first.uuid]);
+    });
   });
 
   it('drops a pick whose board was deleted or left the gym, and the next save clears the row', async () => {

@@ -61,6 +61,7 @@ import { directoryReportsTypeDefs } from './directory-reports';
 import { newBenchmarksTypeDefs } from './new-benchmarks';
 import { logbookImportTypeDefs } from './logbook-import';
 import { logbookSessionsTypeDefs } from './logbook-sessions';
+import { userBlocksTypeDefs } from './user-blocks';
 import { compsTypeDefs } from './comps';
 import { compLiveTypeDefs } from './comp-live';
 import { compEntriesTypeDefs } from './comp-entries';
@@ -133,6 +134,7 @@ export const typeDefs = [
   newBenchmarksTypeDefs,
   logbookImportTypeDefs,
   logbookSessionsTypeDefs,
+  userBlocksTypeDefs,
   compsTypeDefs,
   compLiveTypeDefs,
   compEntriesTypeDefs,

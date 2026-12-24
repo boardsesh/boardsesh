@@ -19,26 +19,6 @@ export interface PrivacyViewer {
 export function canReadActivity(isPrivate: boolean, viewer: PrivacyViewer): boolean {
   return viewer.isOwner || !isPrivate || viewer.isApprovedFollower;
 }
-export function canReadContent(
-  settings: Pick<PrivacySettings, 'isPrivate' | 'privacyRevision'>,
-  content: { audience: PrivacyAudience; publicConsentRevision: number | null } | null,
-  viewer: PrivacyViewer,
-): boolean {
-  if (viewer.isOwner) {
-    return true;
-  }
-  const audience = content?.audience ?? (settings.isPrivate ? 'followers' : 'public');
-  if (audience === 'only_me') {
-    return false;
-  }
-  if (audience === 'followers') {
-    return viewer.isApprovedFollower;
-  }
-  if (!settings.isPrivate || content?.publicConsentRevision === settings.privacyRevision) {
-    return true;
-  }
-  return viewer.isApprovedFollower;
-}
 export function canReadResource(
   audience: PrivacyResourceAudience,
   viewer: PrivacyViewer & { hasApprovedGrant: boolean; hasRevokedGrant: boolean; inheritFollowers: boolean },

@@ -31,6 +31,7 @@ import {
 } from './feed-fanout';
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import crypto from 'crypto';
+import { isBlockedBetween } from '../services/block-checks';
 import { canViewUserActivity } from '../services/privacy';
 import { canReadSocialEntity, canSeeActorOnEntity } from '../graphql/resolvers/shared/activity-privacy';
 
@@ -67,25 +68,23 @@ export async function resolveNotificationActor(
   entityId: string,
   commentUuid?: string,
 ): Promise<NotificationActorDecision> {
-  // Guard: don't notify yourself
   if (recipientId === actorId) {
     return { send: false };
   }
 
   // A follower is telling the recipient about themselves, so the recipient
   // seeing their name is the point, whatever the actor's own activity privacy
-  // says. Follow requests are written by handleFollowRequested, not here.
+  // says. Unless one of them has blocked the other since. Follow requests are
+  // written by handleFollowRequested, not here.
   if (type === 'new_follower') {
-    return { send: true, storedActorId: actorId };
+    return (await isBlockedBetween(recipientId, actorId)) ? { send: false } : { send: true, storedActorId: actorId };
   }
 
   // The owner of the item hears about every comment and like on it, private
   // commenters included: `canReadSocialEntity` admits the owner of a
   // commented item, and `canSeeActorOnEntity` the owner of a liked one.
-  // On a published, listed climb its author is public with it, so a new
-  // climb names its setter's account to every recipient. Any other row about
-  // a climb is activity and keeps its actor's account privacy, the author's
-  // own included.
+  // A published, listed climb names its author to every recipient. Any other
+  // row about a climb keeps its actor's account privacy, the author's included.
   let canSeeActor: boolean;
   if (commentUuid) {
     canSeeActor = await canReadSocialEntity('comment', commentUuid, recipientId, 'listed');

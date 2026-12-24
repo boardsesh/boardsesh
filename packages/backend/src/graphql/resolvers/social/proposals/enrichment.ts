@@ -1,4 +1,4 @@
-import { eq, and, sql, inArray, count, isNull } from 'drizzle-orm';
+import { eq, and, sql, inArray } from 'drizzle-orm';
 import { db } from '../../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import {
@@ -8,13 +8,16 @@ import {
 } from '@boardsesh/db/queries';
 import { resolveCommunitySetting, DEFAULTS } from '../community-settings';
 import { resolveClimbNoMatch } from '../../shared/helpers';
+import { countComments } from '../../shared/comment-counts';
+import { commentNotBlockedCondition } from '../../shared/comment-privacy';
 
 /**
  * Enrich a single proposal with proposer info, vote counts, climb data, and stats.
  * Independent queries are parallelised with Promise.all to minimise round-trip latency.
  *
  * A proposal is moderation content on a published climb, so its reason, votes
- * and comment count read for everyone the climb reads for. The proposer's and
+ * and comment count read for everyone the climb reads for. Only comments across
+ * a block leave the count, with their row in the thread. The proposer's and
  * resolver's identities follow their account privacy: a private account the
  * viewer cannot see comes back with no id, name or avatar.
  */
@@ -31,7 +34,7 @@ export async function enrichProposal(
   //   • comment count (reporters' reasons live here)
   //
   // Stats need climb.angle when proposal.angle is null, so they run in a second batch.
-  const [proposerRows, voteRows, threshold, climbRows, myVoteRows, commentCountRows] = await Promise.all([
+  const [proposerRows, voteRows, threshold, climbRows, myVoteRows, commentsByProposal] = await Promise.all([
     db
       .select({
         id: dbSchema.users.id,
@@ -111,23 +114,14 @@ export async function enrichProposal(
           .limit(1)
       : Promise.resolve([] as { value: number }[]),
 
-    db
-      .select({ commentCount: count() })
-      .from(dbSchema.comments)
-      .where(
-        and(
-          eq(dbSchema.comments.entityType, 'proposal'),
-          eq(dbSchema.comments.entityId, proposal.uuid),
-          isNull(dbSchema.comments.deletedAt),
-        ),
-      ),
+    countComments('proposal', [proposal.uuid], commentNotBlockedCondition(authenticatedUserId)),
   ]);
 
   const proposer = proposerRows.find((profile) => profile.id === proposal.proposerId);
   const climb = climbRows[0];
   const requiredUpvotes = parseInt(threshold, 10) || 5;
   const userVote = myVoteRows[0]?.value || 0;
-  const commentCount = Number(commentCountRows[0]?.commentCount || 0);
+  const commentCount = commentsByProposal.get(proposal.uuid) ?? 0;
 
   let weightedUpvotes = 0;
   let weightedDownvotes = 0;
@@ -300,20 +294,11 @@ export async function batchEnrichProposals(
   // Query 2b: Batch comment counts for every proposal in one grouped query —
   // the reporters' reasons hang off the proposal as comments, so the count is
   // "how many people said something", and a per-proposal query would be an N+1.
-  const proposalUuids = proposals.map((p) => p.uuid);
-  const commentCountRows = await db
-    .select({ entityId: dbSchema.comments.entityId, commentCount: count() })
-    .from(dbSchema.comments)
-    .where(
-      and(
-        eq(dbSchema.comments.entityType, 'proposal'),
-        inArray(dbSchema.comments.entityId, proposalUuids),
-        isNull(dbSchema.comments.deletedAt),
-      ),
-    )
-    .groupBy(dbSchema.comments.entityId);
-
-  const commentCountMap = new Map(commentCountRows.map((row) => [row.entityId, Number(row.commentCount || 0)]));
+  const commentsByProposal = await countComments(
+    'proposal',
+    proposals.map((p) => p.uuid),
+    commentNotBlockedCondition(authenticatedUserId),
+  );
 
   // Query 3: Batch climb data (name, frames, layoutId, setterUsername, angle)
   const uniqueClimbUuids = [...new Set(proposals.map((p) => p.climbUuid))];
@@ -534,7 +519,7 @@ export async function batchEnrichProposals(
           : undefined,
       climbIsNoMatch: resolveClimbNoMatch(proposal.boardType, climb?.characteristics, climb?.description),
       upvoterCount: votes.upvoterCount,
-      commentCount: commentCountMap.get(proposal.uuid) ?? 0,
+      commentCount: commentsByProposal.get(proposal.uuid) ?? 0,
       climbIsHidden: climb?.isHidden ?? false,
     };
   });

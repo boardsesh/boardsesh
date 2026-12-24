@@ -19,6 +19,7 @@ import {
 import { isHideProposalEvent, notifiesWithoutActor, resolveNotificationActor } from './notification-worker';
 import { resolveClimbNoMatch } from '../graphql/resolvers/shared/helpers';
 import { logger } from '../utils/logger';
+import { userIdsNotBlockedWith } from '../services/block-checks';
 import { writeFollowRequestNotification } from './follow-request-notifications';
 import { climbStatsJoinConditions, resolvedClimbAngleSql } from '../db/queries/util/climb-stats-join';
 
@@ -236,10 +237,15 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
           event.actorId,
         );
         const followerIds = new Set(followerRecipients.map((r) => r.recipientId));
-        const recipients = [
+        const candidates = [
           ...followerRecipients,
           ...subscriberRecipients.filter((r) => !followerIds.has(r.recipientId)),
         ].filter((r) => r.recipientId !== event.actorId);
+        const mayHear = await userIdsNotBlockedWith(
+          event.actorId,
+          candidates.map((candidate) => candidate.recipientId),
+        );
+        const recipients = candidates.filter((candidate) => mayHear.has(candidate.recipientId));
 
         if (recipients.length === 0) {
           await fanoutNewClimbFeedItems(event);
@@ -261,7 +267,7 @@ async function createInlineNotification(event: SocialEvent): Promise<void> {
 
         // The actor is the climb's setter, and who set a published, listed
         // climb is public with it: every recipient is told who, the same as
-        // the notification worker.
+        // the notification worker. A block between the two was filtered above.
         for (const recipient of recipients) {
           const uuid = crypto.randomUUID();
           await db.insert(dbSchema.notifications).values({

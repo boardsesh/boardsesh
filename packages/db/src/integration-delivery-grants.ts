@@ -69,6 +69,6 @@ export const INTEGRATION_DELIVERY_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'resource_grants', privileges: ['SELECT'], columns: ['kind', 'resource_id', 'user_id', 'status'] },
   { table: 'board_session_participants', privileges: ['SELECT'], columns: ['session_id', 'user_id'] },
   { table: 'user_follows', privileges: ['SELECT'], columns: ['id', 'follower_id', 'following_id'] },
-  // A host's session closes to a climber either of them blocks.
+  // A host's session closes to a climber either of them blocks (docs/product/blocking.md).
   { table: 'user_blocks', privileges: ['SELECT'], columns: ['blocker_id', 'blocked_id'] },
 ];

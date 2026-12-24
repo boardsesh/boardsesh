@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm';
 import { boardClimbs } from '@boardsesh/db/schema';
-import { publicClimbCondition } from '@boardsesh/db/queries';
+import { notBlockedCondition, publicClimbCondition } from '@boardsesh/db/queries';
 import { type ConnectionContext, type NewClimbCreatedEvent, SUPPORTED_BOARDS } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
 import { pubsub } from '../../../pubsub/index';
@@ -62,9 +62,13 @@ export const newClimbFeedSubscription = {
         // so a hidden climb never announces itself here. Read on the primary,
         // so a replica that has not caught up with the hide cannot let it
         // through. The event goes out as published, with the account's name
-        // and avatar: who set a published climb is public with it.
+        // and avatar: who set a published climb is public with it, except to
+        // someone in a block with them, who gets the name on the climb.
         const [stillAnnounced] = await db
-          .select({ uuid: boardClimbs.uuid })
+          .select({
+            setterUsername: boardClimbs.setterUsername,
+            authorShown: notBlockedCondition(boardClimbs.userId, ctx.isAuthenticated ? ctx.userId : null),
+          })
           .from(boardClimbs)
           .where(
             and(
@@ -78,7 +82,14 @@ export const newClimbFeedSubscription = {
         if (!stillAnnounced) {
           continue;
         }
-        yield { newClimbCreated: event };
+        yield {
+          newClimbCreated: stillAnnounced.authorShown
+            ? event
+            : {
+                ...event,
+                climb: { ...event.climb, setterDisplayName: stillAnnounced.setterUsername, setterAvatarUrl: null },
+              },
+        };
       }
     }),
   },

@@ -959,6 +959,19 @@ export type BetaLinkPreview = {
   username?: Maybe<Scalars['String']['output']>;
 };
 
+/** Someone the signed-in climber blocks. */
+export type BlockedUser = {
+  __typename?: 'BlockedUser';
+  /** Avatar URL */
+  avatarUrl?: Maybe<Scalars['String']['output']>;
+  /** When the block was made (ISO 8601) */
+  blockedAt: Scalars['String']['output'];
+  /** Display name */
+  displayName?: Maybe<Scalars['String']['output']>;
+  /** User ID */
+  id: Scalars['ID']['output'];
+};
+
 /**
  * One board sharing a (non-unique) BLE serial, shown to the user when a serial
  * maps to more than one board so they can pick which wall they're at. Location
@@ -6864,6 +6877,14 @@ export type Mutation = {
   authorizeControllerForSession: Scalars['Boolean']['output'];
   banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
   beginHostedBetaUpload: HostedBetaUpload;
+  /**
+   * Block a climber: neither sees the other anywhere, and follows and follow
+   * requests between the two are removed. They are not told. Blocking someone
+   * already blocked is fine, and removes whatever is left between the two.
+   * BAD_USER_INPUT for yourself, NOT_FOUND for an account whose profile the
+   * caller cannot open, BLOCK_LIMIT_REACHED for one more than 1,000.
+   */
+  blockUser: Scalars['Boolean']['output'];
   /** Cancel a draft or scheduled comp. Hosts only. */
   cancelComp: CompSetup;
   cancelFollowRequest: Scalars['Boolean']['output'];
@@ -7784,6 +7805,11 @@ export type Mutation = {
   toggleFavorite: ToggleFavoriteResult;
   unbanPartnerDeveloper: AdminPartnerDeveloperModerationResult;
   /**
+   * Lift a block. The follows it removed do not come back. True whether or not
+   * there was a block.
+   */
+  unblockUser: Scalars['Boolean']['output'];
+  /**
    * Put back the setup a climber's change replaced. For global admins, the
    * board's creator (not for a synced board) and the owner and admins of the
    * board's gym. Only while the board still has the climber's setup: a change
@@ -8033,6 +8059,11 @@ export type MutationBanPartnerDeveloperArgs = {
 /** Root mutation type for all write operations. */
 export type MutationBeginHostedBetaUploadArgs = {
   input: BeginHostedBetaUploadInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationBlockUserArgs = {
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -9088,6 +9119,11 @@ export type MutationToggleFavoriteArgs = {
 /** Root mutation type for all write operations. */
 export type MutationUnbanPartnerDeveloperArgs = {
   input: UnbanPartnerDeveloperInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationUnblockUserArgs = {
+  userId: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11011,6 +11047,12 @@ export type PublicUserProfile = {
   id: Scalars['ID']['output'];
   /** Instagram profile URL, if the user has set one */
   instagramUrl?: Maybe<Scalars['String']['output']>;
+  /**
+   * Whether the signed-in climber blocks this one. The profile then carries only
+   * a name and a picture. A climber who blocks the viewer reads as a missing
+   * profile, so this never says anything about the other direction.
+   */
+  isBlockedByMe: Scalars['Boolean']['output'];
   /** Whether the current user follows this user */
   isFollowedByMe: Scalars['Boolean']['output'];
   isPrivate: Scalars['Boolean']['output'];
@@ -11183,6 +11225,8 @@ export type Query = {
    * Caches thumbnails to our S3 bucket on first read.
    */
   betaLinks: Array<BetaLink>;
+  /** The climbers the signed-in climber blocks, latest first. Requires authentication. */
+  blockedUsers: Array<BlockedUser>;
   /** Get a board by UUID. */
   board?: Maybe<UserBoard>;
   /**
@@ -23783,6 +23827,31 @@ export type TickBoardOptionsQuery = {
     }>;
   };
 };
+
+export type BlockedUsersQueryVariables = Exact<{ [key: string]: never }>;
+
+export type BlockedUsersQuery = {
+  __typename?: 'Query';
+  blockedUsers: Array<{
+    __typename?: 'BlockedUser';
+    id: string;
+    displayName?: string | null;
+    avatarUrl?: string | null;
+    blockedAt: string;
+  }>;
+};
+
+export type BlockUserMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+}>;
+
+export type BlockUserMutation = { __typename?: 'Mutation'; blockUser: boolean };
+
+export type UnblockUserMutationVariables = Exact<{
+  userId: Scalars['ID']['input'];
+}>;
+
+export type UnblockUserMutation = { __typename?: 'Mutation'; unblockUser: boolean };
 
 export type UserDataExportStatusFieldsFragment = {
   __typename?: 'UserDataExportStatus';
@@ -38666,6 +38735,100 @@ export const TickBoardOptionsDocument = {
     },
   ],
 } as unknown as DocumentNode<TickBoardOptionsQuery, TickBoardOptionsQueryVariables>;
+export const BlockedUsersDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'BlockedUsers' },
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'blockedUsers' },
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                { kind: 'Field', name: { kind: 'Name', value: 'id' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'displayName' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'avatarUrl' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'blockedAt' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<BlockedUsersQuery, BlockedUsersQueryVariables>;
+export const BlockUserDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'BlockUser' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'blockUser' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<BlockUserMutation, BlockUserMutationVariables>;
+export const UnblockUserDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'mutation',
+      name: { kind: 'Name', value: 'UnblockUser' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'unblockUser' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'userId' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'userId' } },
+              },
+            ],
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<UnblockUserMutation, UnblockUserMutationVariables>;
 export const GetUserDataExportDocument = {
   kind: 'Document',
   definitions: [
