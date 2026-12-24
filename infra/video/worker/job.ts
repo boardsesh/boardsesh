@@ -1,20 +1,35 @@
 import { DurableObject } from 'cloudflare:workers';
-import { ATTEMPT_MS, DAY, type Env, PART_SIZE, sourceKey } from './env';
+import { ATTEMPT_MS, DAY, type Env, PART_LINK_MS, PART_SIZE, sourceKey, UPLOAD_MS } from './env';
 import { issue } from './grants';
 import { type Edit, sameEdit } from './edit';
 import { encode, type FailureReason, type Media } from './encode';
 import { listPlaybackObjects } from './playback';
 
-// Objects stored before edits, media and reasons existed lack those fields.
-type Upload = { status: 'uploading'; uploadId: string; sizeBytes: number; grant: string; edit?: Edit | null };
-type State = { id: string } & (
+// What began the video. Kept until deletion, so a begin or a part that comes
+// again later still finds its video. Objects stored before this, edits, media
+// and reasons existed lack those fields.
+type Begun = { id: string; sizeBytes?: number; edit?: Edit | null; grant?: string };
+type Upload = Begun & {
+  status: 'uploading';
+  uploadId: string;
+  sizeBytes: number;
+  grant: string;
+  expires?: number;
+  parts?: Record<number, R2UploadedPart>;
+};
+type State =
   | Upload
-  | { status: 'processing'; since: number; attempts: number; edit?: Edit | null }
-  | { status: 'ready'; generation: string; media?: Media }
-  | { status: 'failed'; reason?: FailureReason }
-  | { status: 'deleted' }
-);
+  | (Begun & { status: 'processing'; since: number; attempts: number })
+  | (Begun & { status: 'ready'; generation: string; media?: Media })
+  | (Begun & { status: 'failed'; reason?: FailureReason })
+  | (Begun & { status: 'deleted' });
+
+const begun = ({ id, sizeBytes, edit, grant }: State): Begun => ({ id, sizeBytes, edit, grant });
+const partCount = (sizeBytes: number) => Math.ceil(sizeBytes / PART_SIZE);
+const partsOf = ({ parts }: Upload) => Object.keys(parts ?? {}).map(Number);
+const isWhole = (upload: Upload) => partsOf(upload).length === partCount(upload.sizeBytes);
 const DISPATCH_RETRY = 15_000;
+const COMPLETE_RETRY = 15_000;
 const CLEANUP_RETRY = 5 * 60_000;
 const WATCHDOG = ATTEMPT_MS + 120_000;
 
@@ -34,32 +49,71 @@ export class VideoJob extends DurableObject<Env> {
     });
   }
 
+  // Asking again changes nothing. It answers with fresh links and what is there.
   async begin(id: string, sizeBytes: number, edit: Edit | null) {
     return this.ctx.blockConcurrencyWhile(async () => {
       let state = await this.state();
       if (!state) {
-        const upload = await this.env.SOURCES.createMultipartUpload(sourceKey(id));
-        state = { id, status: 'uploading', sizeBytes, edit, uploadId: upload.uploadId, grant: crypto.randomUUID() };
-        await this.save(state, DAY);
+        const { uploadId } = await this.env.SOURCES.createMultipartUpload(sourceKey(id));
+        const grant = crypto.randomUUID();
+        state = { id, status: 'uploading', sizeBytes, edit, uploadId, grant, expires: Date.now() + UPLOAD_MS };
+        await this.save(state, UPLOAD_MS);
       }
-      if (state.status !== 'uploading' || state.sizeBytes !== sizeBytes || !sameEdit(state.edit ?? null, edit)) {
+      if (
+        state.status === 'deleted' ||
+        !state.grant ||
+        state.sizeBytes !== sizeBytes ||
+        !sameEdit(state.edit ?? null, edit)
+      ) {
         return null;
       }
-      const base = await issue(this.env, 'part', id, state.grant, 3600000);
+      const base = await issue(this.env, 'part', id, state.grant, PART_LINK_MS);
+      const numbers = Array.from({ length: partCount(sizeBytes) }, (_, index) => index + 1);
       return {
-        partUrls: Array.from({ length: Math.ceil(sizeBytes / PART_SIZE) }, (_, index) => base + '/' + (index + 1)),
+        partUrls: numbers.map((part) => base + '/' + part),
+        uploadedParts: state.status === 'uploading' ? partsOf(state) : numbers,
       };
     });
   }
 
-  async uploadSession(grant: string) {
+  /** Where a part goes, or the tag of the copy that is here already. Null when nobody may send it. */
+  async partSession(grant: string, part: number) {
     const state = await this.state();
-    return state?.status === 'uploading' && state.grant === grant
-      ? { uploadId: state.uploadId, sizeBytes: state.sizeBytes }
-      : null;
+    if (!state || state.status === 'deleted' || state.grant !== grant || !state.sizeBytes) {
+      return null;
+    }
+    const { sizeBytes } = state;
+    if (state.status !== 'uploading') {
+      return { sizeBytes, etag: 'complete' };
+    }
+    const stored = state.parts?.[part];
+    return stored ? { sizeBytes, etag: stored.etag } : { sizeBytes, uploadId: state.uploadId };
   }
 
-  async finish(etags: string[]) {
+  /** Remember a stored part. The last one completes the upload, so the phone has nothing left to say. */
+  async recordPart(part: number, stored: R2UploadedPart) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const state = await this.state();
+      if (!state || state.status === 'deleted') {
+        return false;
+      }
+      if (state.status !== 'uploading' || state.parts?.[part]) {
+        return true;
+      }
+      const upload = { ...state, parts: { ...state.parts, [part]: stored } };
+      if (!isWhole(upload)) {
+        await this.ctx.storage.put('video', upload);
+        return true;
+      }
+      // Arm the retry first. The phone gets its answer for this part either way,
+      // and an error thrown in here would restart the whole object.
+      await this.save(upload, COMPLETE_RETRY);
+      await this.complete(upload).catch(() => undefined);
+      return true;
+    });
+  }
+
+  async finish() {
     return this.ctx.blockConcurrencyWhile(async () => {
       const state = await this.state();
       if (!state || state.status === 'deleted') {
@@ -68,26 +122,24 @@ export class VideoJob extends DurableObject<Env> {
       if (state.status !== 'uploading') {
         return { status: state.status };
       }
-      if (etags.length !== Math.ceil(state.sizeBytes / PART_SIZE)) {
-        return null;
-      }
-      const key = sourceKey(state.id);
-      // Completion may have succeeded before the previous invocation stopped.
-      const object =
-        (await this.env.SOURCES.head(key)) ??
-        (await this.env.SOURCES.resumeMultipartUpload(key, state.uploadId).complete(
-          etags.map((etag, index) => ({ partNumber: index + 1, etag: etag.replace(/^"|"$/g, '') })),
-        ));
-      if (object.size !== state.sizeBytes) {
-        await this.save({ id: state.id, status: 'failed', reason: 'internal' }, DAY);
-        return { status: 'failed' };
-      }
-      // Persist the retry alarm before dispatch so a lost response is safe.
-      const { edit } = state;
-      await this.save({ id: state.id, status: 'processing', since: Date.now(), attempts: 0, edit }, DISPATCH_RETRY);
-      await this.dispatch(state.id);
-      return { status: 'processing' };
+      return isWhole(state) ? this.complete(state) : null;
     });
+  }
+
+  private async complete(upload: Upload) {
+    const key = sourceKey(upload.id);
+    // Completion may have succeeded before the previous invocation stopped.
+    const object =
+      (await this.env.SOURCES.head(key)) ??
+      (await this.env.SOURCES.resumeMultipartUpload(key, upload.uploadId).complete(Object.values(upload.parts ?? {})));
+    if (object.size !== upload.sizeBytes) {
+      await this.save({ ...begun(upload), status: 'failed', reason: 'internal' }, DAY);
+      return { status: 'failed' };
+    }
+    // Persist the retry alarm before dispatch so a lost response is safe.
+    await this.save({ ...begun(upload), status: 'processing', since: Date.now(), attempts: 0 }, DISPATCH_RETRY);
+    await this.dispatch(upload.id);
+    return { status: 'processing' };
   }
 
   private async dispatch(id: string) {
@@ -134,7 +186,7 @@ export class VideoJob extends DurableObject<Env> {
         return;
       }
       if (state.attempts >= 4) {
-        await this.save({ id: state.id, status: 'failed', reason: 'internal' }, DAY);
+        await this.save({ ...begun(state), status: 'failed', reason: 'internal' }, DAY);
         return;
       }
       const next = { ...state, attempts: state.attempts + 1 };
@@ -156,9 +208,9 @@ export class VideoJob extends DurableObject<Env> {
         return;
       }
       if (result.status === 'ready') {
-        await this.save({ id: job.id, status: 'ready', generation, media: result.media }, DAY);
+        await this.save({ ...begun(job), status: 'ready', generation, media: result.media }, DAY);
       } else {
-        await this.save({ id: job.id, status: 'failed', reason: result.reason }, DAY);
+        await this.save({ ...begun(job), status: 'failed', reason: result.reason }, DAY);
       }
     });
   }
@@ -198,12 +250,17 @@ export class VideoJob extends DurableObject<Env> {
         return;
       }
       if (state.status === 'uploading') {
-        await this.remove(state.id, state);
+        if (isWhole(state) && Date.now() < (state.expires ?? 0)) {
+          await this.ctx.storage.setAlarm(Date.now() + COMPLETE_RETRY);
+          await this.complete(state).catch(() => undefined);
+        } else {
+          await this.remove(state.id, state);
+        }
         return;
       }
       if (state.status === 'processing') {
         if (state.attempts >= 4 || Date.now() - state.since > DAY) {
-          await this.save({ id: state.id, status: 'failed', reason: 'internal' }, DAY);
+          await this.save({ ...begun(state), status: 'failed', reason: 'internal' }, DAY);
         } else {
           await this.ctx.storage.setAlarm(Date.now() + DISPATCH_RETRY);
           await this.dispatch(state.id);

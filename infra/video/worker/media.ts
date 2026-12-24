@@ -11,22 +11,49 @@ const MIME_TYPES: Record<string, string> = {
   m3u8: 'application/vnd.apple.mpegurl',
 };
 
-async function uploadPart(request: Request, env: Env, id: string, grant: string, file: string) {
-  if (request.method !== 'PUT' || !request.body || !/^[1-9]\d?$/.test(file)) {
+// Every request stores its bytes under a part number of its own. A phone can send
+// the same part twice at once, and R2 then keeps only the copy it stored last,
+// which need not be the one we heard about last. Completion names the first copy
+// of each part, and R2 drops the rest. R2 allows 10,000 numbers, with gaps.
+const COPIES = 300;
+const storedAs = (part: number) => (part - 1) * COPIES + 1 + Math.floor(Math.random() * COPIES);
+
+async function storePart(env: Env, id: string, grant: string, part: number, request: Request) {
+  if (!request.body) {
     return denied();
   }
-  const session = await env.VIDEOS.getByName(id).uploadSession(grant);
-  if (!session) {
+  const job = env.VIDEOS.getByName(id);
+  const upload = await job.partSession(grant, part);
+  if (!upload) {
     return denied();
   }
-  const partNumber = Number(file);
-  const size = Math.min(PART_SIZE, session.sizeBytes - (partNumber - 1) * PART_SIZE);
+  const size = Math.min(PART_SIZE, upload.sizeBytes - (part - 1) * PART_SIZE);
   if (size <= 0 || request.headers.get('content-length') !== String(size)) {
     return new Response(null, { status: 400 });
   }
-  const multipart = env.SOURCES.resumeMultipartUpload(sourceKey(id), session.uploadId);
-  const part = await multipart.uploadPart(partNumber, request.body);
-  return new Response(null, { headers: { ETag: '"' + part.etag + '"' } });
+  const accepted = (etag: string) => new Response(null, { headers: { ETag: '"' + etag + '"' } });
+  if (upload.etag !== undefined) {
+    await request.body.pipeTo(new WritableStream());
+    return accepted(upload.etag);
+  }
+  try {
+    const { partNumber, etag } = await env.SOURCES.resumeMultipartUpload(sourceKey(id), upload.uploadId).uploadPart(
+      storedAs(part),
+      request.body,
+    );
+    return (await job.recordPart(part, { partNumber, etag })) ? accepted(etag) : denied();
+  } catch (error) {
+    // Another copy of this part may have completed the upload in the meantime,
+    // and R2 takes nothing after that.
+    const now = await job.partSession(grant, part);
+    if (!now) {
+      return denied();
+    }
+    if (now.etag === undefined) {
+      throw error;
+    }
+    return accepted(now.etag);
+  }
 }
 
 async function unsatisfiable(bucket: R2Bucket, key: string, headers: Headers) {
@@ -103,7 +130,9 @@ export async function serveMedia(env: Env, request: Request, path: string[]) {
     return denied();
   }
   if (role === 'part') {
-    return uploadPart(request, env, id, generation, file);
+    return request.method === 'PUT' && /^[1-9]\d?$/.test(file)
+      ? storePart(env, id, generation, Number(file), request)
+      : denied();
   }
   if (role === 'source' && file === 'input') {
     return read(request, env.SOURCES, sourceKey(id), 'application/octet-stream');
