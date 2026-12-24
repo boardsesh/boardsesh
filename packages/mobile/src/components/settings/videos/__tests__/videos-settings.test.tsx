@@ -11,6 +11,8 @@ const { phone } = vi.hoisted(() => ({
     model: null as MoreFormModel | null,
     saved: null as SavedComparison[] | null,
     shown: true,
+    posts: false,
+    asking: false,
     sure: true,
     broken: false,
     deleted: [] as string[],
@@ -71,6 +73,9 @@ vi.mock('../../../MoreForm', () => ({
 }));
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
+vi.mock('../../../video-post/use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ canPost: phone.posts, isAsking: phone.asking }),
+}));
 
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
 import { formatStorageSize } from '../../../../lib/format-storage-size';
@@ -95,6 +100,8 @@ beforeEach(() => {
       { comparison: comparison({ id: 'old', other: { kind: 'try' }, moves: [] }), playable: false },
     ],
     shown: true,
+    posts: false,
+    asking: false,
     sure: true,
     broken: false,
     deleted: [],
@@ -107,11 +114,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Settings › Videos', () => {
-  it('sends a link back to Settings when this climber can not compare videos, once that is known', () => {
+  it('sends a link back to Settings when this climber can do nothing with videos, once that is known', () => {
     phone.on = undefined;
     const { container, rerender } = render(<VideosSettingsScreen />);
     expect([container.textContent, phone.model]).toEqual(['', null]);
-    phone.on = false;
+    Object.assign(phone, { on: false, asking: true });
+    rerender(<VideosSettingsScreen />);
+    expect([container.textContent, phone.model]).toEqual(['', null]);
+    phone.asking = false;
     rerender(<VideosSettingsScreen />);
     expect([container.textContent, phone.model]).toEqual(['to /settings', null]);
   });
@@ -143,6 +153,24 @@ describe('Settings › Videos', () => {
     expect(keys()).toEqual(upTo(45));
     await act(async () => row('button', 'deleteAll').onPress());
     expect(phone.deleted).toHaveLength(45);
+  });
+
+  it('names everything its switch hides in the Logbook', () => {
+    const { rerender } = render(<VideosSettingsScreen />);
+    expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offer');
+    phone.posts = true;
+    rerender(<VideosSettingsScreen />);
+    expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offerVideos');
+  });
+
+  it('has only the switch for Add video for someone who can not compare', () => {
+    Object.assign(phone, { on: false, posts: true });
+    render(<VideosSettingsScreen />);
+    expect(phone.model?.sections).toMatchObject([
+      { key: 'offer', footer: 'video:settings.offerAddVideoFooter', rows: [{ label: 'video:settings.offerAddVideo' }] },
+    ]);
+    act(() => row('toggle', 'logbookCompareOfferShown').onValueChange(false));
+    expect(phone.shown).toBe(false);
   });
 
   it('does not pass a reel off as your own try when nobody knows who posted it', () => {

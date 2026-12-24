@@ -98,9 +98,9 @@ vi.mock('../../../src/hooks/use-bottom-chrome-metrics', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }));
-
 vi.mock('../../../src/lib/integrations/use-pending-board-sync-poll', () => ({ usePendingBoardSyncPoll: vi.fn() }));
 vi.mock('../../../src/components/video-compare/CompareReelHost', () => ({ CompareReelHost: 'reel-host' }));
+vi.mock('../../../src/components/video-post/VideoPostHost', () => ({ VideoPostHost: 'post-host' }));
 
 vi.mock('../../../src/lib/ble/bluetooth-status-store', () => ({
   useBluetoothConnectedStatus: () => cfg.bluetoothConnected,
@@ -892,7 +892,7 @@ describe('TabLayout', () => {
 
     const { container } = render(<TabLayout />);
 
-    expect(container.querySelector('reel-host [data-tablet-sidebar="true"]')).not.toBeNull();
+    expect(container.querySelector('reel-host post-host [data-tablet-sidebar="true"]')).not.toBeNull();
     expect(container.querySelector('[data-ipad-play-pane="true"]')).toBeNull();
     // No room for a wall column at this width either — the wall stays the sidebar cell.
     expect(container.querySelector('[data-ipad-wall-column="true"]')).toBeNull();
@@ -916,7 +916,7 @@ describe('TabLayout', () => {
     // The detail pane mounts alongside the list and the dedicated wall column — the
     // pixel widths of each are covered by size-class.test.ts (resolveDetailPaneWidth,
     // WALL_COLUMN_WIDTH), so assert the surfaces are present, not their arithmetic.
-    expect(container.querySelector('reel-host [data-ipad-play-pane="true"]')).not.toBeNull();
+    expect(container.querySelector('reel-host post-host [data-ipad-play-pane="true"]')).not.toBeNull();
   });
 
   it('shows the dedicated wall column on a landscape Android tablet with a bound board', () => {

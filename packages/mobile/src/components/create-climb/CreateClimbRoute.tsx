@@ -1,6 +1,6 @@
 import { useIsBoardConfigVisible } from '../../hooks/use-board-visibility';
 import { useEffect, useMemo, useRef } from 'react';
-import { Platform, View, StyleSheet, useWindowDimensions } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { getBoardCapabilities, WOODS_ANGLES, WOODS_LAYOUTS, woodsSizeIdToDimension } from '@boardsesh/board-config';
@@ -15,8 +15,7 @@ import { createClimbScreenKey } from '../../lib/create-climb-screen-key';
 import { useUnsupportedBoardExit } from '../../lib/routing/use-unsupported-board-exit';
 import { useSprayWallToken } from '../../lib/spray/use-spray-wall-token';
 import { useSprayWallArchiveSettled, useSprayWallIsArchived } from '../../lib/spray/use-spray-wall-archive';
-import { resolveCreateClimbPresentation, type CreateClimbPresentation } from './create-climb-presentation';
-import type { PlatformOS } from '../../theme/size-class';
+import { useCreateClimbPresentation } from './use-create-climb-presentation';
 
 type CreateClimbParams = {
   boardName?: string | string[];
@@ -177,22 +176,6 @@ function editorSwapIdentity(params: CreateClimbParams, board: EditorBoard | null
   }
   const draftOpen = typeof params.draftOpen === 'string' ? params.draftOpen : '';
   return `${board.boardName}:${board.layoutId}:${board.sizeId}:${board.setIds}|${draftOpen}`;
-}
-
-/** The route's presentation for the live window (see create-climb-presentation.ts). */
-function useCreateClimbPresentation(): CreateClimbPresentation {
-  const { width, height } = useWindowDimensions();
-  return useMemo(
-    () =>
-      resolveCreateClimbPresentation({
-        platformOS: Platform.OS as PlatformOS,
-        isPad: Platform.OS === 'ios' && Platform.isPad === true,
-        width,
-        height,
-        screenShortSide: Math.min(width, height),
-      }),
-    [width, height],
-  );
 }
 
 /**

@@ -17,8 +17,9 @@ export type SavedPair = {
 
 export type VideosModelInput = {
   t: SettingsTranslate;
-  offer: { shown: boolean; onChange: (shown: boolean) => void };
-  /** Newest first. Null until they are read from the phone. */
+  /** The Logbook's last row. `compares` and `adds` are the buttons it has: Compare tries, Add video. */
+  offer: { shown: boolean; compares: boolean; adds: boolean; onChange: (shown: boolean) => void };
+  /** Newest first. Null until they are read from the phone, and without Compare tries. */
   pairs: readonly SavedPair[] | null;
   /** How many of them to list. The phone never forgets one by itself, so there can be a lot. */
   listed: number;
@@ -29,7 +30,7 @@ export type VideosModelInput = {
   onDeleteAll: () => void;
 };
 
-/** Settings › Videos: the Logbook's Compare tries row, and every pair of videos compared on this phone. */
+/** Settings › Videos: the Logbook's row for videos, and every pair of videos compared on this phone. */
 export function buildVideosModel(input: VideosModelInput): MoreFormModel {
   const { t, offer, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll } = input;
   const pairRow = ({ id, climbName, climbLine, other, moves, playable }: SavedPair): MoreNavRow => {
@@ -44,15 +45,21 @@ export function buildVideosModel(input: VideosModelInput): MoreFormModel {
       onPress: () => onOpen(id),
     };
   };
+  const offerLabel = () => {
+    if (!offer.compares) {
+      return t('video:settings.offerAddVideo');
+    }
+    return offer.adds ? t('video:settings.offerVideos') : t('video:settings.offer');
+  };
   const sections: MoreSection[] = [
     {
       key: 'offer',
-      footer: t('video:settings.offerFooter'),
+      footer: offer.compares ? t('video:settings.offerFooter') : t('video:settings.offerAddVideoFooter'),
       rows: [
         {
           kind: 'toggle',
           key: 'logbookCompareOfferShown',
-          label: t('video:settings.offer'),
+          label: offerLabel(),
           value: offer.shown,
           onValueChange: offer.onChange,
         },

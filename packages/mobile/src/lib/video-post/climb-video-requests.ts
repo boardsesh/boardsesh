@@ -1,5 +1,6 @@
-// The three requests the queue makes, as the server understands them. Not connected yet: the
-// operations come with #9070. Replace the bodies below and nothing else has to change.
+// Every request about climb videos, as the server understands them. Not connected yet: the operations
+// come with #9070. Until then each one answers like a server with the feature switched off. Replace
+// the bodies below and nothing else has to change.
 
 /**
  * `PostClimbVideoInput`. The same input again, with the same id, is how an upload resumes. The id of a
@@ -40,19 +41,29 @@ export type ClimbVideoUpload = {
 /** The part of `ClimbVideo` the queue reads. */
 export type ClimbVideoProgress = { id: string; state: ClimbVideoState; failure: ClimbVideoFailure | null };
 
-const notConnected = (operation: string) => new Error(`${operation} is not connected to the server yet`);
+/** `ClimbVideoAccess`. */
+export type ClimbVideoAccess = { canPost: boolean; canWatch: boolean };
+
+/** What a refused request looks like from the GraphQL client. */
+const unavailable = (operation: string) => {
+  const message = `${operation}: climb videos are not available`;
+  return Object.assign(new Error(message), {
+    response: { status: 200, errors: [{ message, extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } }] },
+  });
+};
+
+/** `query climbVideoAccess`. Whether the signed-in climber may post and watch. */
+export const climbVideoAccess = async (): Promise<ClimbVideoAccess> => ({ canPost: false, canWatch: false });
 
 /** `mutation postClimbVideo(input)` */
 export const postClimbVideo = async (_input: PostClimbVideoInput): Promise<ClimbVideoUpload> => {
-  throw notConnected('postClimbVideo');
+  throw unavailable('postClimbVideo');
 };
 
 /** `query climbVideos(boardName, climbUuid) { id state failure }` */
-export const climbVideos = async (_boardName: string, _climbUuid: string): Promise<readonly ClimbVideoProgress[]> => {
-  throw notConnected('climbVideos');
-};
+export const climbVideos = async (_boardName: string, _climbUuid: string): Promise<readonly ClimbVideoProgress[]> => [];
 
 /** `mutation deleteClimbVideo(id)`. True for an id the server does not know, too: then nothing is left to delete. */
 export const deleteClimbVideo = async (_id: string): Promise<boolean> => {
-  throw notConnected('deleteClimbVideo');
+  throw unavailable('deleteClimbVideo');
 };

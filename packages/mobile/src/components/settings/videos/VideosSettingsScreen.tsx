@@ -14,8 +14,8 @@ import { useSetting } from '../../../settings';
 import { MoreForm } from '../../MoreForm';
 import { climbLine } from '../../video-compare/climb-line';
 import { trackOpened } from '../../video-compare/track-opened';
-import { useCompareTriesOn } from '../../video-compare/use-compare-tries-on';
 import { useComparisons } from '../../video-compare/use-comparisons';
+import { useVideosPage, type VideosPage } from './use-videos-page';
 import { buildVideosModel } from './videos-model';
 
 /** Android draws a whole section at once, so a long history comes in pages. */
@@ -23,15 +23,15 @@ const PAGE = 20;
 
 /** Hiding the row in Settings is not a guard: a link reaches this page directly. */
 export function VideosSettingsScreen() {
-  const on = useCompareTriesOn();
-  if (on === false) {
+  const page = useVideosPage();
+  if (page === null) {
     return <Redirect href="/settings" />;
   }
-  return on ? <VideosSettings /> : null;
+  return page ? <VideosSettings {...page} /> : null;
 }
 
 /** Settings › Videos. Everything listed here is on this phone only. */
-function VideosSettings() {
+function VideosSettings({ compares, adds }: VideosPage) {
   const { t } = useTranslation('common');
   const { formatGrade } = useGradeFormat();
   const confirm = useConfirm();
@@ -109,8 +109,9 @@ function VideosSettings() {
       withSettingTracking(
         buildVideosModel({
           t,
-          offer: { shown: offerShown, onChange: onOfferChange },
-          pairs,
+          offer: { shown: offerShown, compares, adds, onChange: onOfferChange },
+          // Someone who can only add videos has nothing to compare, so nothing about comparing either.
+          pairs: compares ? pairs : null,
           listed,
           onShowMore,
           bytes,
@@ -120,7 +121,7 @@ function VideosSettings() {
         }),
         'videos',
       ),
-    [t, offerShown, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
+    [t, offerShown, compares, adds, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
   );
   return <MoreForm model={model} />;
 }

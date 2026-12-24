@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
   Platform,
@@ -8,25 +8,20 @@ import {
   type LayoutChangeEvent,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { Image } from 'expo-image';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import type { VideoPlayer } from 'expo-video';
 import { spacing } from '../../theme/tokens';
-import { Icon } from '../Icon';
-import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { CompareText } from './CompareText';
 import { formatMoment } from './format-clock';
 import { FRAME_SECONDS, lastFrameOf } from './frames';
+import { StripArrow } from './StripArrow';
+import { STRIP_HEIGHT, stillsAcross, StripStills } from './StripStills';
 import { useScrub } from './use-scrub';
 import { useStripFrames } from './use-strip-frames';
 
-const HEIGHT = 56;
 const PLAYHEAD = 3;
-const MOST_FRAMES = 24;
-/** Holding an arrow runs on, a frame at a time. */
-const RUN_EVERY_MS = 90;
 const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
 const NO_STOPS: readonly number[] = [];
 
@@ -53,8 +48,8 @@ export const VideoStrip = memo(function VideoStrip({
   const { t } = useTranslation('video');
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const count = width > 0 ? Math.min(MOST_FRAMES, Math.ceil(width / (HEIGHT * aspect))) : 0;
-  const stills = useStripFrames(player, seconds, count, HEIGHT);
+  const count = stillsAcross(width, aspect);
+  const stills = useStripFrames(player, seconds, count, STRIP_HEIGHT);
 
   const last = lastFrameOf(seconds);
   const place = useSharedValue(at);
@@ -83,7 +78,6 @@ export const VideoStrip = memo(function VideoStrip({
   const playheadStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: seconds > 0 ? (place.value / seconds) * width : 0 }],
   }));
-  const tiles = useMemo(() => Array.from({ length: count }, (_, index) => index), [count]);
 
   return (
     <View>
@@ -96,7 +90,7 @@ export const VideoStrip = memo(function VideoStrip({
         </CompareText>
       </View>
       <View style={styles.row}>
-        <Arrow icon="chevron.left" label={t('lineUp.frameBack', { name })} by={-FRAME_SECONDS} onNudge={nudge} />
+        <StripArrow icon="chevron.left" label={t('lineUp.frameBack', { name })} by={-FRAME_SECONDS} onNudge={nudge} />
         <GestureDetector gesture={gesture}>
           <View
             style={styles.touch}
@@ -109,62 +103,20 @@ export const VideoStrip = memo(function VideoStrip({
             accessibilityActions={ACTIONS}
             onAccessibilityAction={step}
           >
-            <View style={styles.strip}>
-              {tiles.map((index) => (
-                <Image
-                  key={index}
-                  source={stills[index]}
-                  style={[styles.still, flipped ? styles.flipped : null]}
-                  contentFit="cover"
-                  transition={120}
-                />
-              ))}
-            </View>
+            <StripStills stills={stills} count={count} flipped={flipped} />
             <Animated.View style={[styles.playhead, playheadStyle]} />
           </View>
         </GestureDetector>
-        <Arrow icon="chevron.right" label={t('lineUp.frameForward', { name })} by={FRAME_SECONDS} onNudge={nudge} />
+        <StripArrow
+          icon="chevron.right"
+          label={t('lineUp.frameForward', { name })}
+          by={FRAME_SECONDS}
+          onNudge={nudge}
+        />
       </View>
     </View>
   );
 });
-
-function Arrow({
-  icon,
-  label,
-  by,
-  onNudge,
-}: {
-  icon: 'chevron.left' | 'chevron.right';
-  label: string;
-  by: number;
-  onNudge: (by: number) => void;
-}) {
-  const running = useRef<ReturnType<typeof setInterval> | null>(null);
-  const stop = useCallback(() => {
-    if (running.current) {
-      clearInterval(running.current);
-      running.current = null;
-    }
-  }, []);
-  useEffect(() => stop, [stop]);
-  return (
-    <PressableSurface
-      onPress={() => onNudge(by)}
-      onLongPress={() => {
-        stop();
-        running.current = setInterval(() => onNudge(by), RUN_EVERY_MS);
-      }}
-      onPressOut={stop}
-      feedback="opacity"
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={styles.arrow}
-    >
-      <Icon name={icon} size={22} weight="medium" color={storyColors.label} maxFontSizeMultiplier={1} />
-    </PressableSurface>
-  );
-}
 
 const styles = StyleSheet.create({
   names: {
@@ -176,17 +128,7 @@ const styles = StyleSheet.create({
   },
   name: { flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing[1] },
-  arrow: { width: 44, height: HEIGHT, alignItems: 'center', justifyContent: 'center' },
-  touch: { flex: 1, height: HEIGHT },
-  strip: {
-    flex: 1,
-    flexDirection: 'row',
-    borderRadius: 8,
-    overflow: 'hidden',
-    backgroundColor: storyColors.quiet,
-  },
-  still: { flex: 1 },
-  flipped: { transform: [{ scaleX: -1 }] },
+  touch: { flex: 1, height: STRIP_HEIGHT },
   playhead: {
     position: 'absolute',
     left: -PLAYHEAD / 2,

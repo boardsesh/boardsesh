@@ -17,6 +17,7 @@ import { useIsOffline } from '../../hooks/use-is-offline';
 import { useTheme } from '../../providers/theme-provider';
 import { opacity, spacing, borderRadius } from '../../theme/tokens';
 import { ReelCard } from '../video-compare/ReelCard';
+import { ReelLinkLine } from '../video-post/ReelLinkLine';
 import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 
 type BetaVideosSectionProps = {
@@ -28,7 +29,7 @@ type BetaVideosSectionProps = {
 const SKELETON_COUNT = 3;
 const CARD_GAP = spacing[3];
 
-// The "+" add button now lives in the section header (DeferredSections passes it
+// The "+" add button now lives in the section header (BetaVideosCard passes it
 // as the CollapsibleSection headerAction, so it sits to the right of the "Beta
 // Videos" title). This component just renders the count + carousel + states.
 export const BetaVideosSection = memo(function BetaVideosSection({ climb, boardName, angle }: BetaVideosSectionProps) {
@@ -154,6 +155,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({ climb, boardN
       )}
 
       {resolveBetaVideosSection()}
+      {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
     </View>
   );
 });

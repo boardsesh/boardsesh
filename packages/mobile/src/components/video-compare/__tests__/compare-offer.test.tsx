@@ -3,7 +3,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
+import type { CardActionRowProps } from '../../CardActionRow';
 import type { Comparison } from '../../../lib/video-compare/comparison';
+import type { VideoPosting } from '../../video-post/video-posting';
 import type { SavedComparison } from '../use-comparisons';
 
 const { phone } = vi.hoisted(() => ({
@@ -11,11 +13,13 @@ const { phone } = vi.hoisted(() => ({
     on: true as boolean | undefined,
     wanted: true,
     saved: [] as SavedComparison[] | null,
-    logbook: [] as { climb_uuid: string; climbed_at: string }[],
+    logbook: [] as { climb_uuid: string; climbed_at: string; is_ascent: boolean }[],
     picking: false,
     picks: 0,
     pushed: [] as unknown[],
     tracked: [] as unknown[],
+    posting: null as VideoPosting | null,
+    posted: [] as unknown[],
   },
 }));
 vi.mock('react-native', () => ({
@@ -38,20 +42,28 @@ vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemC
 vi.mock('../../../settings', () => ({ useSetting: () => [phone.wanted, () => {}] }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
 vi.mock('../../CardActionRow', () => ({
-  CardActionRow: ({
-    leading,
-    primary,
-  }: {
-    leading: ReactNode;
-    primary: { title: string; onPress: () => void; loading: boolean; accessibilityLabel?: string };
-  }) => (
+  CardActionRow: ({ leading, primary, secondary }: CardActionRowProps) => (
     <div>
       {leading}
-      <button onClick={primary.onPress} disabled={primary.loading} aria-label={primary.accessibilityLabel}>
-        {primary.title}
-      </button>
+      {[secondary, primary].map((action) =>
+        action ? (
+          <button
+            key={action.title}
+            onClick={action.onPress}
+            disabled={action.loading || action.disabled}
+            aria-label={action.accessibilityLabel}
+            data-variant={action.variant}
+          >
+            {action.title}
+          </button>
+        ) : null,
+      )}
     </div>
   ),
+}));
+vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => phone.posting }));
+vi.mock('../../video-post/video-post-target', () => ({
+  videoPostTarget: ({ uuid }: Climb, board: unknown, isMirror: boolean) => ({ uuid, board, isMirror }),
 }));
 vi.mock('../use-compare-tries', () => ({
   useCompareTries: () => ({
@@ -69,8 +81,20 @@ import { CompareOffer } from '../CompareOffer';
 
 const tries = (changes: Partial<Comparison> = {}) => comparison({ other: { kind: 'try' }, ...changes });
 const climb = { uuid: 'abc', name: 'Proud Mary', difficulty: '6c/V5' } as Climb;
-const logged = (at: string, uuid = 'abc') => ({ climb_uuid: uuid, climbed_at: at });
-const show = () => render(<CompareOffer climb={climb} boardName="kilter" angle={40} style={null} />);
+const logged = (at: string, { uuid = 'abc', isSend = false } = {}) => ({
+  climb_uuid: uuid,
+  climbed_at: at,
+  is_ascent: isSend,
+});
+const board = { layoutId: 1, sizeId: 10, setIds: '1,20', angle: 40 };
+const show = () => render(<CompareOffer climb={climb} boardName="kilter" {...board} isMirrored style={null} />);
+const buttons = () => screen.queryAllByRole('button').map((each) => [each.textContent, each.dataset.variant]);
+/** Someone who can post a video here. */
+const canPost = (picking = false): VideoPosting => ({
+  picking,
+  pick: (target) => void phone.posted.push(target),
+  addLink: () => {},
+});
 const button = (name = 'offer.compare') => screen.queryByRole('button', { name });
 
 beforeEach(() => {
@@ -83,6 +107,8 @@ beforeEach(() => {
     picks: 0,
     pushed: [],
     tracked: [],
+    posting: null,
+    posted: [],
   });
 });
 afterEach(cleanup);
@@ -98,7 +124,7 @@ describe('CompareOffer', () => {
   });
 
   it('stays away from a climb logged longer ago, or not at all', () => {
-    phone.logbook = [logged('2026-12-10 18:00:00'), logged('2026-12-23 18:00:00', 'other')];
+    phone.logbook = [logged('2026-12-10 18:00:00'), logged('2026-12-23 18:00:00', { uuid: 'other' })];
     show();
     expect(button()).toBeNull();
   });
@@ -153,5 +179,74 @@ describe('CompareOffer', () => {
     Object.assign(phone, changes);
     show();
     expect(button()).toBeNull();
+  });
+
+  it('has nothing about posting for a climber who can not', () => {
+    phone.logbook = [logged('2026-12-23 18:00:00', { isSend: true })];
+    show();
+    expect(screen.getByText('offer.filmed')).toBeTruthy();
+    expect(buttons()).toEqual([['offer.compare', 'tonal']]);
+  });
+});
+
+describe('CompareOffer for a climber who can post a video', () => {
+  beforeEach(() => {
+    phone.posting = canPost();
+  });
+
+  it('puts the likelier one of the two last: the video after a send, the comparison after a try', () => {
+    phone.logbook = [logged('2026-12-22 18:00:00'), logged('2026-12-23 18:00:00', { isSend: true })];
+    show();
+    expect(screen.getByText('offer.filmedIt')).toBeTruthy();
+    expect(buttons()).toEqual([
+      ['offer.compare', 'text'],
+      ['offer.addVideo', 'tonal'],
+    ]);
+    cleanup();
+    // Another go after the send, whatever order the rows come in.
+    phone.logbook = [logged('2026-12-24 11:00:00'), logged('2026-12-23 18:00:00', { isSend: true })];
+    show();
+    expect(buttons()).toEqual([
+      ['offer.addVideo', 'text'],
+      ['offer.compare', 'tonal'],
+    ]);
+  });
+
+  it('goes to the picker with this climb, on this board, the way it is shown', () => {
+    show();
+    fireEvent.click(screen.getByText('offer.addVideo'));
+    expect(phone.posted).toEqual([{ uuid: 'abc', board: { boardName: 'kilter', ...board }, isMirror: true }]);
+    expect(phone.picks).toBe(0);
+  });
+
+  it('opens one picker at a time', () => {
+    phone.posting = canPost(true);
+    show();
+    expect(button('post.getting')?.hasAttribute('disabled')).toBe(true);
+    expect(button()?.hasAttribute('disabled')).toBe(true);
+    cleanup();
+    Object.assign(phone, { posting: canPost(), picking: true });
+    show();
+    expect(button('offer.addVideo')?.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('offers only the video where comparing is off', () => {
+    phone.on = false;
+    // What is on the phone from before is not offered either.
+    phone.saved = [{ comparison: tries(), playable: true }];
+    show();
+    expect(screen.getByText('offer.filmedIt')).toBeTruthy();
+    expect(buttons()).toEqual([['offer.addVideo', 'tonal']]);
+  });
+
+  it('has only the comparison long after the last log', () => {
+    phone.logbook = [logged('2026-12-01 18:00:00', { isSend: true })];
+    phone.saved = [{ comparison: tries(), playable: true }];
+    show();
+    expect(buttons()).toEqual([['offer.compare', 'tonal']]);
+    cleanup();
+    phone.on = false;
+    show();
+    expect(buttons()).toEqual([]);
   });
 });

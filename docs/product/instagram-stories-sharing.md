@@ -71,6 +71,12 @@ With a Board or Text sticker, **Choose video for Instagram** comes before **Copy
 
 On Android or when you choose **None**, Boardsesh copies the caption when you open Instagram. After posting, share the reel to Boardsesh or paste its link at the top of the sheet.
 
+### From a video on its way to Boardsesh
+
+Climbers who can post a video to a climb get **Share to Reels** right after they tap Post, with the same
+video, the Board or Text sticker, and the caption to copy. On an iPhone the caption is copied after
+Instagram has opened, for the reason above.
+
 ## Full-screen cards
 
 Give each type of share its own portrait layout with the [dark violet Boardsesh palette](../design/ai-design-guidelines.md), large type and a prominent diagram or chart. Keep the visual sticker’s stats and add the details below.

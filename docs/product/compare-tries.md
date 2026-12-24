@@ -29,15 +29,19 @@ a video, a file name or a moment. Keep it that way: it is what lets this ship be
   (`OFFERED_FOR_DAYS`), and for as long as a pair for that climb has its videos on the phone. It
   stays in view while the card is folded (`CollapsibleSection`'s `footer`). Climbers turn it off in
   Settings › Videos (`logbookCompareOfferShown`). Pairs with a reel don't count here: they would take
-  the place of picking two tries.
+  the place of picking two tries. Climbers who can post a video get **Add video** in the same row for
+  the same 7 days ([Private beta videos](../operations/hosted-beta.md)). The setting covers both, and is
+  named after the buttons this climber has. After a send, Add video is the main button of the two. After
+  a try, Compare tries is.
 - **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
   with that reel when its videos are still on the phone, and the sheet below when not.
-- **Settings › Videos** lists every saved pair.
+- **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
+  gets the page too, with only the switch for the Logbook row (`useVideosPage()`).
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
-The row, the ⋯ and the settings page need the flag, a signed-in climber and a build with the `ExpoVideo`
-native module: `useCompareTriesOn()`. An older build can receive the flag over the air, so it checks
+Compare tries in the row, the ⋯ and the list of pairs need the flag, a signed-in climber and a build
+with the `ExpoVideo` native module: `useCompareTriesOn()`. An older build can receive the flag over the air, so it checks
 the module too. The web never shows them.
 
 ## Picking

@@ -145,7 +145,11 @@ export const PlayerSidePanel = memo(
                 <CompareOffer
                   climb={displayed.climb}
                   boardName={displayed.boardName as BoardName}
+                  layoutId={displayed.layoutId}
+                  sizeId={displayed.sizeId}
+                  setIds={displayed.setIds}
                   angle={displayed.angle}
+                  isMirrored={displayed.isMirrored}
                   style={styles.offer}
                 />
               </>

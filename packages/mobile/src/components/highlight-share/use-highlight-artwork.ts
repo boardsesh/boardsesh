@@ -1,19 +1,13 @@
-import {
-  CREATE_INSTAGRAM_ARTWORK,
-  type CreateInstagramArtworkMutation,
-  type CreateInstagramArtworkMutationVariables,
-  type InstagramArtworkInput,
-  type InstagramArtworkStyle,
-} from '@boardsesh/graphql/operations';
+import type { InstagramArtworkInput, InstagramArtworkStyle } from '@boardsesh/graphql/operations';
 import { setImageAsync, setStringAsync } from 'expo-clipboard';
 import { launchImageLibraryAsync } from 'expo-image-picker';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import type { HighlightTarget } from '../../hooks/use-highlight-share';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
-import { getHttpClient } from '../../lib/graphql/client';
 import { isBetaReelAvailable, isInstagramAvailable, shareInstagramArtwork } from '../../lib/instagram-share';
-import { stagePickedClip, validateShareImage, withTemporaryShareImage } from '../../lib/temporary-share-image';
+import { stagePickedClip, withTemporaryShareImage } from '../../lib/temporary-share-image';
+import { renderInstagramArtwork } from './render-artwork';
 
 type Action = 'story' | 'reel' | 'save' | 'copySticker';
 type Feedback =
@@ -26,22 +20,6 @@ type Feedback =
   | 'failed'
   | 'saveFailed';
 type Preview = { input: InstagramArtworkInput; image: string | null };
-
-async function render(input: InstagramArtworkInput, generation: number, signal: AbortSignal) {
-  const result = await getHttpClient().request<CreateInstagramArtworkMutation, CreateInstagramArtworkMutationVariables>(
-    {
-      document: CREATE_INSTAGRAM_ARTWORK,
-      variables: { input },
-      signal,
-    },
-  );
-  const png = result.createInstagramArtwork;
-  if (!png) {
-    throw new Error('Artwork unavailable');
-  }
-  validateShareImage(png, generation);
-  return png;
-}
 
 export function useHighlightArtwork(
   target: HighlightTarget,
@@ -98,7 +76,7 @@ export function useHighlightArtwork(
       return;
     }
     const controller = new AbortController();
-    void render(input, generation, controller.signal).then(
+    void renderInstagramArtwork(input, generation, controller.signal).then(
       (image) => {
         if (!controller.signal.aborted) {
           setPreview({ input, image });
@@ -179,7 +157,11 @@ export function useHighlightArtwork(
       }
       // Recheck private access after preview and any time spent picking a clip.
       // Direct Stories must omit the wordmark. Saved artwork and Reel stickers carry it.
-      const fresh = await render({ ...input, branded: action !== 'story' }, generation, controller.signal);
+      const fresh = await renderInstagramArtwork(
+        { ...input, branded: action !== 'story' },
+        generation,
+        controller.signal,
+      );
       if (!current()) {
         return;
       }

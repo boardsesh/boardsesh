@@ -115,6 +115,7 @@ describe('root modal routes and the launch update gate', () => {
       'moonboard-import',
       'onboarding',
       'play',
+      'post-video',
       'privacy-consent',
       'profile-recap',
       'qa/brief',
