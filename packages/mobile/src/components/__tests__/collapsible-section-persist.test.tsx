@@ -142,6 +142,21 @@ describe('CollapsibleSection persistence', () => {
     expect(getByText(BODY)).toBeTruthy();
   });
 
+  it('says the count after the title, open or folded, to the eye and to a screen reader', () => {
+    const { container, getByRole } = render(
+      createElement(CollapsibleSection, {
+        title: 'Climbers',
+        titleDetail: '16',
+        defaultExpanded: false,
+        children: createElement('span', null, BODY),
+      }),
+    );
+    expect(container.textContent).toContain('Climbers  16');
+    fireEvent.click(getByRole('button', { name: 'Climbers, 16' }));
+    expect(container.textContent).toContain('Climbers  16');
+    expect(getByRole('button', { name: 'Climbers, 16' })).toBeTruthy();
+  });
+
   it('fires onToggle only on a user tap, with the next expanded state', () => {
     // This is the signal the play drawer keys its scroll-into-view off, so it
     // must fire on the tap (and NOT on mount / persisted reconciliation).

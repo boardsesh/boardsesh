@@ -39,7 +39,7 @@ vi.mock('../../CollapsibleSection', () => ({
     createElement('section', { 'data-title': title, 'data-summary': summary ?? undefined }),
 }));
 vi.mock('../LogbookSection', () => ({ LogbookSection: () => null }));
-vi.mock('../ClimberLogsSection', () => ({ ClimberLogsSection: () => null }));
+vi.mock('../climbers/ClimbersSection', () => ({ ClimbersSection: () => null }));
 vi.mock('../BetaVideosSection', () => ({ BetaVideosSection: () => null }));
 vi.mock('../CommunitySection', () => ({ CommunitySection: () => null }));
 vi.mock('../SimilarClimbsSection', () => ({ SimilarClimbsSection: () => null }));
@@ -72,7 +72,6 @@ vi.mock('../../../lib/graphql/hooks', async () => ({
   useBoardseshGrade: () => ({ data: undefined }),
   useClimbStatsHistory: () => ({ data: undefined }),
   useFollowingClimbLogs: () => ({ data: undefined }),
-  useClimbLogsPreview: () => ({ data: undefined }),
 }));
 
 const server = vi.hoisted(() => ({ request: vi.fn() }));

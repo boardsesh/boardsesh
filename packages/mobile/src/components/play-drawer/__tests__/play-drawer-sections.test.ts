@@ -24,7 +24,6 @@ const NO_SECTIONS: PlayDrawerSectionsVisibility = {
 const ELIGIBLE_INPUT = {
   sections: DEFAULT_PLAY_DRAWER_SECTIONS,
   order: DEFAULT_PLAY_DRAWER_SECTION_ORDER,
-  isAuthenticated: true,
   boardseshGradeEnabled: true,
   description: 'Start with your left hand on the sidepull.',
   boardName: 'moonboard' as BoardName,
@@ -92,11 +91,10 @@ describe('visiblePlayDrawerSections', () => {
       visiblePlayDrawerSections({
         ...ELIGIBLE_INPUT,
         order,
-        isAuthenticated: false,
         description: 'No match',
         boardseshGradeEnabled: false,
-      })[0],
-    ).toBe('logbook');
+      }),
+    ).toEqual(['climberLogs', 'logbook', 'betaVideos', 'community', 'similarClimbs']);
   });
 
   it('moves the first preview to the first eligible section after Logbook is hidden', () => {
@@ -109,9 +107,12 @@ describe('visiblePlayDrawerSections', () => {
       'community',
       'similarClimbs',
     ]);
-    expect(visiblePlayDrawerSections({ ...ELIGIBLE_INPUT, sections, isAuthenticated: false })[0]).toBe('setterNotes');
     expect(
-      visiblePlayDrawerSections({ ...ELIGIBLE_INPUT, sections, isAuthenticated: false, description: 'No match' })[0],
+      visiblePlayDrawerSections({
+        ...ELIGIBLE_INPUT,
+        sections: { ...sections, climberLogs: false },
+        description: 'No match',
+      })[0],
     ).toBe('betaVideos');
   });
 
@@ -129,10 +130,6 @@ describe('visiblePlayDrawerSections', () => {
     },
   );
 
-  it('omits Climber logs for an anonymous viewer', () => {
-    expect(visiblePlayDrawerSections({ ...ELIGIBLE_INPUT, isAuthenticated: false })).not.toContain('climberLogs');
-  });
-
   it('omits Boardsesh grade when its feature flag is disabled', () => {
     expect(visiblePlayDrawerSections({ ...ELIGIBLE_INPUT, boardseshGradeEnabled: false })).not.toContain(
       'boardseshGrade',
@@ -143,8 +140,7 @@ describe('visiblePlayDrawerSections', () => {
     expect(
       visiblePlayDrawerSections({
         ...ELIGIBLE_INPUT,
-        sections: { ...NO_SECTIONS, climberLogs: true, setterNotes: true, boardseshGrade: true },
-        isAuthenticated: false,
+        sections: { ...NO_SECTIONS, setterNotes: true, boardseshGrade: true },
         description: 'No match',
         boardseshGradeEnabled: false,
       }),

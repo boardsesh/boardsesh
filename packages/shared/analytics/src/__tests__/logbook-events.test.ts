@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SHARED_EVENTS } from '../events';
 import {
+  climbLogThreadOpened,
   LOGBOOK_OPEN_SOURCES,
   logbookFilterChanged,
   logbookNotePromptSeen,
@@ -80,6 +81,14 @@ describe('logbook events', () => {
     expect(logbookNoteSaved({ ...log, edited: false })).toEqual({
       name: 'Logbook Note Saved',
       properties: { ...log, edited: false },
+    });
+  });
+
+  it('pairs Climb Log Thread Opened with where it opened and whether the log has a note, and nothing about the log', () => {
+    const wider = { surface: 'everyone' as const, hasNote: true, tickUuid: 'log-1', userId: 'climber-1' };
+    expect(climbLogThreadOpened(wider)).toEqual({
+      name: 'Climb Log Thread Opened',
+      properties: { surface: 'everyone', hasNote: true },
     });
   });
 

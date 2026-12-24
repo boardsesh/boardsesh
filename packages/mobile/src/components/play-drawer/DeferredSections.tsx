@@ -7,12 +7,13 @@ import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useLogbook } from '@boardsesh/board-react';
 import { getBoardCapabilities } from '@boardsesh/board-config';
 import { deriveAngleTickCounts, deriveOtherAngleActivity, formatLogbookSummary } from './logbook-summary';
-import { deriveCrewCounts } from './climber-logs';
+import { deriveCrewCounts } from './crew-counts';
 import { CollapsibleSection } from '../CollapsibleSection';
 import { Icon } from '../Icon';
 import { LogbookSection } from './LogbookSection';
 import { DeferredLogbookBody } from './logbook/DeferredLogbookBody';
-import { ClimberLogsSection } from './ClimberLogsSection';
+import { ClimbersSection } from './climbers/ClimbersSection';
+import type { ClimbersCardActions } from './climbers/use-climbers-sheets';
 import { SimilarClimbsSection } from './SimilarClimbsSection';
 import { SimilarClimbsPeekRequest, type SimilarClimbsPeek } from './SimilarClimbsPeekRequest';
 import type { LogbookCardActions } from './logbook/use-logbook-note-sheet';
@@ -26,13 +27,7 @@ import { ActiveHoldsSection } from './ActiveHoldsSection';
 import { useAuth } from '../../providers/auth-provider';
 import { useBoardseshGradeEnabled } from '../../providers/feature-flags-provider';
 import { useTheme } from '../../providers/theme-provider';
-import {
-  useBetaLinks,
-  useBoardseshGrade,
-  useClimbLogsPreview,
-  useClimbStatsHistory,
-  useFollowingClimbLogs,
-} from '../../lib/graphql/hooks';
+import { useBetaLinks, useBoardseshGrade, useClimbStatsHistory, useFollowingClimbLogs } from '../../lib/graphql/hooks';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useFollowedAuthorsSnapshot } from '../../lib/graphql/hooks/use-followed-authors';
 import { useGradeFormat } from '../../hooks/use-grade-format';
@@ -82,15 +77,9 @@ type DeferredSectionsProps = {
   onOpenFullLogbook?: () => void;
   /** The Logbook card's note composer, prompt event and Log a try. */
   logbookCardActions?: LogbookCardActions;
-  /** Opens the full list from the Climber logs card's "See all logs" row. */
-  onOpenClimberLogs?: () => void;
-  /** Opens a climber's profile from a Climber logs row. */
-  onOpenClimberProfile?: (userId: string) => void;
-  /** Opens climber search from the Climber logs card's empty states. */
-  onFindClimbers?: () => void;
+  /** The Climbers card's way into the full list, a log's thread, a profile and sign-in. */
+  climbersCardActions?: ClimbersCardActions;
 };
-
-const noop = () => {};
 
 /**
  * The sections whose collapsed line needs a request, with the expand state their
@@ -107,24 +96,6 @@ type LineSectionId = keyof typeof LINE_SECTION_EXPANSION;
 function isLineSection(sectionId: BelowFoldSectionId | undefined): sectionId is LineSectionId {
   return sectionId !== undefined && sectionId in LINE_SECTION_EXPANSION;
 }
-
-/**
- * Sends the request for everyone's newest logs on a climb and renders nothing.
- * Its own component so the query's state changes re-render this, not the whole
- * of DeferredSections, which never reads the answer.
- */
-const ClimbLogsPreviewRequest = memo(function ClimbLogsPreviewRequest({
-  boardName,
-  climbUuid,
-  enabled,
-}: {
-  boardName: BoardName;
-  climbUuid: string;
-  enabled: boolean;
-}) {
-  useClimbLogsPreview({ boardName, climbUuid, enabled });
-  return null;
-});
 
 /**
  * Below-fold deferred content for the play drawer.
@@ -149,9 +120,7 @@ export const DeferredSections = memo(function DeferredSections({
   onAddBetaVideo,
   onOpenFullLogbook,
   logbookCardActions,
-  onOpenClimberLogs,
-  onOpenClimberProfile,
-  onFindClimbers,
+  climbersCardActions,
 }: DeferredSectionsProps) {
   const { t } = useTranslation('session');
   const { t: tClimbs } = useTranslation('climbs');
@@ -164,12 +133,11 @@ export const DeferredSections = memo(function DeferredSections({
       visiblePlayDrawerSections({
         sections,
         order,
-        isAuthenticated,
         boardseshGradeEnabled,
         description: climb.description,
         boardName,
       }),
-    [sections, order, isAuthenticated, boardseshGradeEnabled, climb.description, boardName],
+    [sections, order, boardseshGradeEnabled, climb.description, boardName],
   );
   const visibleSectionSet = useMemo(() => new Set(visibleSections), [visibleSections]);
   const firstSectionId = visibleSections[0];
@@ -199,12 +167,6 @@ export const DeferredSections = memo(function DeferredSections({
   const isOnScreen = (sectionId: BelowFoldSectionId) =>
     enabled && visibleSectionSet.has(sectionId) && (firstSectionId === sectionId || readyToRender);
   const showLogbook = isOnScreen('logbook');
-  // The Climber logs card straight under a Logbook peek (the default layout)
-  // keeps the head start it has always had: the crew read behind the Logbook
-  // line decides whether the card's rows are needed at all.
-  const showClimberLogs =
-    isOnScreen('climberLogs') || (enabled && firstSectionId === 'logbook' && visibleSections[1] === 'climberLogs');
-  const crewWanted = showLogbook || showClimberLogs;
   // MoonBoard and Woods carry no crowd grade, so the Boardsesh-grade and
   // stats-history queries below have nothing to answer with — skip them for
   // both. (BoardseshGradeSection gates its own by-angle query the same way.)
@@ -226,32 +188,35 @@ export const DeferredSections = memo(function DeferredSections({
   // it never doubles up; it stays empty until it lands, and the summary just
   // drops the clause meanwhile.
   const { logbook } = useLogbook(showLogbook ? boardName : null, showLogbook ? [climb.uuid] : []);
-  const { otherAngleActivity, angleTickCounts } = useMemo(() => {
+  const { otherAngleActivity, angleTickCounts, hasLogs } = useMemo(() => {
     const entriesForClimb = logbook.filter((entry) => entry.climb_uuid === climb.uuid);
     return {
       otherAngleActivity: deriveOtherAngleActivity(entriesForClimb, angle),
       angleTickCounts: deriveAngleTickCounts(entriesForClimb, angle),
+      hasLogs: entriesForClimb.length > 0,
     };
   }, [logbook, climb.uuid, angle]);
+
+  // The list's own counts first: they are there before the logbook answers.
+  const viewerHasLogged = isAuthenticated && (hasLogs || (climb.userAscents ?? 0) > 0 || (climb.userAttempts ?? 0) > 0);
 
   // Logs on this climb from the climbers the viewer follows. Fetched ahead of
   // the scroll gate because the collapsed Logbook line above the fold mentions
   // them, but only once the open animation has settled, the climber has stayed
   // on the climb for a moment (a fast queue swipe sends nothing) and the phone's
   // own followed-authors snapshot says there is someone to ask about. An account
-  // that follows nobody never sends this request; everyone's newest logs are
-  // asked for instead, behind the same settle gate (`settled` is also handed
-  // to ClimberLogsSection, for its own copies of both queries). The
+  // that follows nobody never sends this request. `settled` is also handed to the
+  // Climbers card, which sends its own requests behind the same gate. The
   // snapshot is only read here: the root sync bridge keeps it fresh, so opening
   // the drawer costs no followed-authors request and no SQLite write. A missing
   // one loads behind the same settle gate.
-  const settled = useClimbSettled(enabled && (crewWanted || peekLineFetches), climb.uuid);
+  const settled = useClimbSettled(enabled && (showLogbook || isOnScreen('climberLogs') || peekLineFetches), climb.uuid);
   const peekMayFetch = (sectionId: LineSectionId) =>
     enabled && firstSectionId === sectionId && peekLineFetches && settled;
   // What a climber's own grade is compared against: only one that differs is worth a mention.
   const climbGradeId = getDifficultyIdForGradeName(climb.difficulty);
   const { data: followedAuthors, isError: followedAuthorsFailed } = useFollowedAuthorsSnapshot({
-    loadWhenMissing: crewWanted && isAuthenticated && settled,
+    loadWhenMissing: showLogbook && isAuthenticated && settled,
   });
   const resolveFollowState = (): 'none' | 'some' | 'unknown' | 'none-yet' => {
     if (followedAuthors) {
@@ -267,26 +232,9 @@ export const DeferredSections = memo(function DeferredSections({
   };
   const followState: 'none' | 'some' | 'unknown' | 'none-yet' = resolveFollowState();
   const { data: crewLogs } = useFollowingClimbLogs(boardName, climb.uuid, {
-    enabled: crewWanted && isAuthenticated && settled && (followState === 'some' || followState === 'unknown'),
+    enabled: showLogbook && isAuthenticated && settled && (followState === 'some' || followState === 'unknown'),
   });
-  // Everyone else's newest logs, for the Climber logs card's fall-through rows.
-  // The card mounts only once the climber scrolls, so asking from there starts
-  // the request late. Asked from here instead (`ClimbLogsPreviewRequest`, in the
-  // tree below), under the card's own rule: only once it is known that nobody
-  // followed has logged the climb. `none` knows at the settle gate; the rest
-  // wait for the followed-climbers answer above, and a failed or blocked one
-  // sends nothing. So a climb costs one request when somebody followed logged
-  // it, never a second one whose rows the card would not show. Same hook and
-  // key as the card's read: React Query sends one request for both, and the
-  // card alone decides whether the rows may show.
   const isOffline = useIsOffline();
-  const everyoneLogsWanted =
-    showClimberLogs &&
-    isAuthenticated &&
-    settled &&
-    !isOffline &&
-    followState !== 'none-yet' &&
-    (followState === 'none' || crewLogs?.summary.climberCount === 0);
   // A disabled query still hands back what it cached, so an account that has
   // since unfollowed everyone must not keep a crew mention from that answer.
   const crew = useMemo(
@@ -325,17 +273,6 @@ export const DeferredSections = memo(function DeferredSections({
       t,
     );
   }, [isAuthenticated, angleTickCounts, climb.userAscents, climb.userAttempts, angle, otherAngleActivity, crew, t]);
-
-  const climberLogsSummary = useMemo(
-    () =>
-      crew
-        ? t('mobile.climberLogs.collapsedSummary', {
-            logged: t('mobile.climberLogs.collapsedLogged', { count: crew.climbers }),
-            sent: t('mobile.climberLogs.sentCount', { count: crew.senders }),
-          })
-        : null,
-    [crew, t],
-  );
 
   // Grade shown next to the collapsed Boardsesh grade header. Lifted up here
   // (rather than read from BoardseshGradeSection) because that section
@@ -453,28 +390,19 @@ export const DeferredSections = memo(function DeferredSections({
           break;
         case 'climberLogs':
           section = (
-            <CollapsibleSection
-              title={t('mobile.climberLogs.title')}
-              summary={climberLogsSummary}
-              defaultExpanded
-              persistKey="climberLogs"
+            <ClimbersSection
+              climb={climb}
+              boardName={boardName}
+              angle={angle}
+              climbGradeId={climbGradeId}
+              isAuthenticated={isAuthenticated}
+              viewerHasLogged={viewerHasLogged}
+              bodyReady={readyToRender}
+              settled={settled}
+              actions={climbersCardActions}
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
-            >
-              {readyToRender && followState !== 'none-yet' && (
-                <ClimberLogsSection
-                  climbUuid={climb.uuid}
-                  boardName={boardName}
-                  angle={angle}
-                  climbGradeId={climbGradeId}
-                  followState={followState}
-                  settled={settled}
-                  onSeeAll={onOpenClimberLogs ?? noop}
-                  onPressClimber={onOpenClimberProfile ?? noop}
-                  onFindClimbers={onFindClimbers ?? noop}
-                />
-              )}
-            </CollapsibleSection>
+            />
           );
           break;
         case 'setterNotes':
@@ -607,12 +535,11 @@ export const DeferredSections = memo(function DeferredSections({
       setIds,
       angle,
       logbookSummary,
-      climberLogsSummary,
       betaVideosSummary,
       boardseshSummary,
       communitySummary,
       similarSummary,
-      followState,
+      viewerHasLogged,
       climbGradeId,
       settled,
       isAuthenticated,
@@ -620,9 +547,7 @@ export const DeferredSections = memo(function DeferredSections({
       onAddBetaVideo,
       handleAddBetaVideoPress,
       onOpenFullLogbook,
-      onOpenClimberLogs,
-      onOpenClimberProfile,
-      onFindClimbers,
+      climbersCardActions,
       onSimilarClimbPress,
     ],
   );
@@ -633,9 +558,6 @@ export const DeferredSections = memo(function DeferredSections({
 
   return (
     <View style={styles.container}>
-      {showClimberLogs && (
-        <ClimbLogsPreviewRequest boardName={boardName} climbUuid={climb.uuid} enabled={everyoneLogsWanted} />
-      )}
       {peekMayFetch('similarClimbs') && (
         <SimilarClimbsPeekRequest
           boardName={boardName}

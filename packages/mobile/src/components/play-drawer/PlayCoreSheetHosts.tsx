@@ -9,7 +9,9 @@ import { AddToPlaylistSheet } from '../AddToPlaylistSheet';
 import { LogbookFullSheet } from './logbook/LogbookFullSheet';
 import { LogbookNoteSheet } from './logbook/LogbookNoteSheet';
 import type { LogbookNoteTarget } from './logbook/use-logbook-note-sheet';
-import { ClimberLogsSheet } from './ClimberLogsSheet';
+import { EveryoneSheet } from './climbers/EveryoneSheet';
+import { LogThreadSheet } from './climbers/LogThreadSheet';
+import type { ClimbersSheets } from './climbers/use-climbers-sheets';
 import { statsAreFromAnotherSprayAngle } from './spray-stats-angle';
 import { ReportClimbSheet } from '../report-climb/ReportClimbSheet';
 import { AngleSelectorSheet } from './AngleSelectorSheet';
@@ -42,7 +44,9 @@ export type PlayCoreSheetHostsProps = {
   /** The log whose note is being written; null while the composer is closed. */
   noteTarget: LogbookNoteTarget | null;
   noteSurface: LogbookNoteSurface;
-  climberLogsOpen: boolean;
+  /** The Climbers card's full list and the thread under one log. */
+  climbersSheets: ClimbersSheets;
+  isAuthenticated: boolean;
   reportClimbOpen: boolean;
   angleSelectorVisible: boolean;
   isTickBarActive: boolean;
@@ -66,8 +70,6 @@ export type PlayCoreSheetHostsProps = {
   handleCloseAddToPlaylist: () => void;
   handleCloseFullLogbook: () => void;
   handleCloseNote: () => void;
-  handleCloseClimberLogs: () => void;
-  handleOpenClimberProfile: (userId: string) => void;
   handleCloseReportClimb: () => void;
   handleTickBarDismiss: () => void;
   handleCloseBleControl: () => void;
@@ -100,7 +102,8 @@ export function PlayCoreSheetHosts({
   fullLogbookClimbUuid,
   noteTarget,
   noteSurface,
-  climberLogsOpen,
+  climbersSheets,
+  isAuthenticated,
   reportClimbOpen,
   angleSelectorVisible,
   isTickBarActive,
@@ -122,8 +125,6 @@ export function PlayCoreSheetHosts({
   handleCloseAddToPlaylist,
   handleCloseFullLogbook,
   handleCloseNote,
-  handleCloseClimberLogs,
-  handleOpenClimberProfile,
   handleCloseReportClimb,
   handleTickBarDismiss,
   handleCloseBleControl,
@@ -136,7 +137,8 @@ export function PlayCoreSheetHosts({
   const fullLogbookOpen = fullLogbookClimbUuid !== null;
   const mountFullLogbook = useMountedOnFirstOpen(fullLogbookOpen);
   const mountNote = useMountedOnFirstOpen(noteTarget !== null);
-  const mountClimberLogs = useMountedOnFirstOpen(climberLogsOpen);
+  const mountEveryone = useMountedOnFirstOpen(climbersSheets.everyoneOpen);
+  const mountLogThread = useMountedOnFirstOpen(climbersSheets.thread !== null);
   const mountReportClimb = useMountedOnFirstOpen(reportClimbOpen);
   const mountAngleSelector = useMountedOnFirstOpen(angleSelectorVisible);
   const mountLogAscent = useMountedOnFirstOpen(isTickBarActive);
@@ -222,16 +224,33 @@ export function PlayCoreSheetHosts({
         />
       )}
 
-      {/* Sub-drawer: every followed climber's logs on this climb, opened from the
-          Climber logs card's "See all logs" row. Mounted on first open. */}
-      {mountClimberLogs && (
-        <ClimberLogsSheet
-          visible={climberLogsOpen}
+      {/* Sub-drawer: everybody who logged this climb, opened from the Climbers
+          card. A log opened from that list has its thread inside this sheet. */}
+      {mountEveryone && (
+        <EveryoneSheet
+          key={`climbers-${composerCredentialScope}`}
+          visible={climbersSheets.everyoneOpen}
           climb={displayedClimb ?? null}
           boardName={boardName}
           angle={angle}
-          onClose={handleCloseClimberLogs}
-          onOpenProfile={handleOpenClimberProfile}
+          isAuthenticated={isAuthenticated}
+          onClose={climbersSheets.closeEveryone}
+          onOpenProfile={climbersSheets.cardActions.onOpenProfile}
+          onSignIn={climbersSheets.cardActions.onSignIn}
+        />
+      )}
+
+      {/* Sub-drawer: one log's likes and replies, opened from the Climbers card
+          or from the climber's own Logbook card. Keyed like the composers: it
+          holds a half-written reply. */}
+      {mountLogThread && (
+        <LogThreadSheet
+          key={`thread-${composerCredentialScope}`}
+          target={climbersSheets.thread}
+          isAuthenticated={isAuthenticated}
+          onClose={climbersSheets.closeThread}
+          onOpenProfile={climbersSheets.cardActions.onOpenProfile}
+          onSignIn={climbersSheets.cardActions.onSignIn}
         />
       )}
 

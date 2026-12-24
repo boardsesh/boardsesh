@@ -34,6 +34,7 @@ import { NOTIFICATION_ACTORS_QUERY_KEY } from '../notification-actors-key';
 import { MY_DRAFT_CLIMBS_QUERY_KEY } from '../../my-climbs/my-climbs-drafts';
 import { useToggleAuthorFollow } from './use-followed-authors';
 import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
+import { patchTickSocial } from './tick-social-cache';
 import { updateUserFollowCaches } from './user-follow-cache';
 
 const SOCIAL_PAGE_SIZE = 30;
@@ -242,25 +243,53 @@ export function useMyDraftClimbs(userId: string | undefined, enabled = true) {
   });
 }
 
+type CastVoteInput = VoteMutationVariables['input'] & {
+  /**
+   * What the climber meant: true to like, false to take the like back. Kept off
+   * the wire. See `castVote`.
+   */
+  wantVoted?: boolean;
+};
+
+/**
+ * The server has no "like" and "unlike": sending the value already on record
+ * removes it. So a phone holding a stale vote (liked on another device, or in a
+ * list read a minute ago) would send a like and take one away. The answer says
+ * where the vote ended up, and when that is not what was asked for, the same
+ * request once more puts it right.
+ */
+async function castVote({ wantVoted, ...input }: CastVoteInput) {
+  const send = async () => (await getHttpClient().request<VoteMutationResponse>(VOTE, { input })).vote;
+  const summary = await send();
+  if (wantVoted === undefined || (summary.userVote === 1) === wantVoted) {
+    return summary;
+  }
+  return send();
+}
+
 /**
  * Cast a vote on a social entity (e.g. a session). Returns the updated
  * VoteSummary so the caller can reflect the new count/`userVote` locally, and
  * patches any cached bulk-vote-summary lists so recycled / re-scrolled rows
  * (which reset their optimistic state on remount) stay in sync — no feed-wide
- * refetch needed.
+ * refetch needed. A log's vote also goes into every climber log list.
  */
 export function useVote() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: VoteMutationVariables['input']) => {
-      const response = await getHttpClient().request<VoteMutationResponse>(VOTE, { input });
-      return response.vote;
-    },
-    onSuccess: (summary) => {
+    mutationFn: castVote,
+    onSuccess: (summary, variables) => {
       queryClient.setQueriesData<GetBulkVoteSummariesQueryResponse['bulkVoteSummaries']>(
         { queryKey: ['bulkVoteSummaries'] },
         (old) => old?.map((entry) => (entry.entityId === summary.entityId ? summary : entry)),
       );
+      if (variables.entityType === 'tick') {
+        patchTickSocial(queryClient, variables.entityId, {
+          upvotes: summary.upvotes,
+          downvotes: summary.downvotes,
+          userVote: summary.userVote,
+        });
+      }
     },
   });
 }
@@ -365,7 +394,7 @@ export function useComments(entityType: SocialEntityType, entityId: string | und
   });
 }
 
-/** Add a comment, refreshing the thread + the session feed's comment counts. */
+/** Add a comment, refreshing the thread and every reply count that shows it. */
 export function useAddComment() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -377,6 +406,9 @@ export function useAddComment() {
       void queryClient.invalidateQueries({ queryKey: ['comments', variables.entityType, variables.entityId] });
       void queryClient.invalidateQueries({ queryKey: ['activityFeed'] });
       void queryClient.invalidateQueries({ queryKey: ['sessionGroupedFeed'] });
+      if (variables.entityType === 'tick') {
+        patchTickSocial(queryClient, variables.entityId, { addedReplies: 1 });
+      }
     },
   });
 }

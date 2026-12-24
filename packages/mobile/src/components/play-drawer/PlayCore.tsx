@@ -37,6 +37,8 @@ import {
 import * as GestureHandler from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { scopedRouter as router } from '../../lib/routing/scoped-navigation';
+import { openSignIn } from '../../lib/routing/open-sign-in';
+import { useClimbersSheets } from './climbers/use-climbers-sheets';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
@@ -471,9 +473,6 @@ export function PlayCore({
   const [previewMirrorFlip, setPreviewMirrorFlip] = useState<{ climbUuid: string; mirrored: boolean } | null>(null);
   const [isTickBarActive, setIsTickBarActive] = useState(false);
   const [activeSubDrawer, setActiveSubDrawer] = useState<ActiveSubDrawer>('none');
-  // The climb whose full climber-logs list is open. Keyed on the uuid (like
-  // `previewMirrorFlip`) so moving to another climb closes the sheet without an effect.
-  const [climberLogsClimbUuid, setClimberLogsClimbUuid] = useState<string | null>(null);
   // Composer targets stay pinned while the climber types. A credential change
   // drops them and remounts the composers.
   // Keep the same target for a tick opened from the menu or FAB.
@@ -722,19 +721,11 @@ export function PlayCore({
       visiblePlayDrawerSections({
         sections,
         order: sectionOrder,
-        isAuthenticated,
         boardseshGradeEnabled: drawerGradeSectionEnabled,
         description: displayedClimb?.description,
         boardName: renderBoardConfig.boardName as BoardName,
       }),
-    [
-      sections,
-      sectionOrder,
-      isAuthenticated,
-      drawerGradeSectionEnabled,
-      displayedClimb?.description,
-      renderBoardConfig.boardName,
-    ],
+    [sections, sectionOrder, drawerGradeSectionEnabled, displayedClimb?.description, renderBoardConfig.boardName],
   );
   const firstSectionId = visibleSectionIds[0];
   const hasVisibleSections = sectionsReady && visibleSectionIds.length > 0;
@@ -2877,24 +2868,9 @@ export function PlayCore({
     open: handleOpenFullLogbook,
     close: handleCloseFullLogbook,
   } = useFullLogbookSheet(displayedClimbUuid);
-  // The same card's note composer, its prompt event and Log a try.
-  const noteSheet = useLogbookNoteSheet({
-    displayedClimb,
-    boardConfig: renderBoardConfig,
-    hasSidePanel,
-    onLogTry: handleLogTry,
-  });
-  // Climber logs card: "See all logs" opens the virtualised list; a row opens
-  // that climber's profile; the empty states lead to climber search. Both routes
-  // are plain cards on the root stack, and on iOS a card pushed while the
-  // `/play` modal is up lands beneath it (docs/mobile/mobile-sheets-vs-routes.md), so
-  // they leave through `usePushAfterPlayerDismiss`.
-  const handleOpenClimberLogs = useCallback(() => {
-    setClimberLogsClimbUuid(displayedClimbUuid ?? null);
-  }, [displayedClimbUuid]);
-  const handleCloseClimberLogs = useCallback(() => {
-    setClimberLogsClimbUuid(null);
-  }, []);
+  // Leaving for a plain card on the root stack: on iOS a card pushed while the
+  // `/play` modal is up lands beneath it (docs/mobile/mobile-sheets-vs-routes.md),
+  // so every one of these goes through `usePushAfterPlayerDismiss`.
   const pushAfterPlayerDismiss = usePushAfterPlayerDismiss(dismissPlayerAndWait);
   const handleOpenClimberProfile = useCallback(
     (userId: string) => {
@@ -2902,9 +2878,24 @@ export function PlayCore({
     },
     [pushAfterPlayerDismiss],
   );
-  const handleFindClimbers = useCallback(() => {
-    pushAfterPlayerDismiss(() => router.push('/users/search'));
-  }, [pushAfterPlayerDismiss]);
+  const handleSignIn = useCallback(() => {
+    pushAfterPlayerDismiss(() => (onSignIn ? onSignIn() : openSignIn(router, 'root')));
+  }, [pushAfterPlayerDismiss, onSignIn]);
+  // The Climbers card's full list, and the thread under any log on either card.
+  const climbersSheets = useClimbersSheets({
+    displayedClimb,
+    boardConfig: renderBoardConfig,
+    onOpenProfile: handleOpenClimberProfile,
+    onSignIn: handleSignIn,
+  });
+  // The Logbook card's note composer, its prompt event and Log a try.
+  const noteSheet = useLogbookNoteSheet({
+    displayedClimb,
+    boardConfig: renderBoardConfig,
+    hasSidePanel,
+    onLogTry: handleLogTry,
+    onOpenThread: climbersSheets.openOwnThread,
+  });
   // "Workout done" → See your workout: the Record tab's card, once the player is
   // out of the way (the pane has nothing to dismiss and goes straight there).
   const handleSeeWorkout = useCallback(() => {
@@ -3322,7 +3313,6 @@ export function PlayCore({
   const ascentCount = displayedClimb?.userAscents ?? 0;
 
   const angleSelectorVisible = activeSubDrawer === 'angleSelector';
-  const climberLogsOpen = climberLogsClimbUuid !== null && climberLogsClimbUuid === displayedClimbUuid;
 
   // The phone split swaps this route for the pane mid-read; the pane picks up the
   // same climb where the climber was, and waits while anything here is open (see
@@ -3336,7 +3326,7 @@ export function PlayCore({
     addToPlaylistOpen ||
     reportClimbOpen ||
     sectionsSettingsOpen ||
-    climberLogsOpen ||
+    climbersSheets.hasOpenSheet ||
     fullLogbookClimbUuid !== null ||
     noteSheet.target !== null ||
     bleControlVisible;
@@ -3900,9 +3890,7 @@ export function PlayCore({
                                 onAddBetaVideo={isAuthenticated ? betaComposer.openDisplayed : undefined}
                                 onOpenFullLogbook={handleOpenFullLogbook}
                                 logbookCardActions={noteSheet.cardActions}
-                                onOpenClimberLogs={handleOpenClimberLogs}
-                                onOpenClimberProfile={handleOpenClimberProfile}
-                                onFindClimbers={handleFindClimbers}
+                                climbersCardActions={climbersSheets.cardActions}
                               />
                             </NudgeViewport.Provider>
                           </CollapsibleSummaryStyleContext.Provider>
@@ -3939,7 +3927,8 @@ export function PlayCore({
           fullLogbookClimbUuid={fullLogbookClimbUuid}
           noteTarget={noteSheet.target}
           noteSurface={noteSheet.surface}
-          climberLogsOpen={climberLogsOpen}
+          climbersSheets={climbersSheets}
+          isAuthenticated={isAuthenticated}
           reportClimbOpen={reportClimbOpen}
           angleSelectorVisible={angleSelectorVisible}
           isTickBarActive={isTickBarActive}
@@ -3966,8 +3955,6 @@ export function PlayCore({
           handleCloseAddToPlaylist={handleCloseAddToPlaylist}
           handleCloseFullLogbook={handleCloseFullLogbook}
           handleCloseNote={noteSheet.close}
-          handleCloseClimberLogs={handleCloseClimberLogs}
-          handleOpenClimberProfile={handleOpenClimberProfile}
           handleCloseReportClimb={handleCloseReportClimb}
           handleTickBarDismiss={handleTickBarDismiss}
           handleCloseBleControl={handleCloseBleControl}

@@ -91,8 +91,8 @@ export const boardLiveSessionsQueryKey = (boardId: number | null, boardUuid: str
   [...LIVE_SESSIONS_QUERY_KEY, 'board', boardId, ...(boardUuid ? [boardUuid] : [])] as const;
 
 /**
- * Logs from climbers the viewer follows, for one climb (the play drawer's
- * "Climber logs" card and its full list).
+ * Logs from climbers the viewer follows, for one climb (the crew counts in the
+ * player's Logbook summary).
  *
  * Here because `use-followed-authors.ts` invalidates the root on every follow
  * and unfollow without importing the hook that writes under it. The root is a
@@ -107,24 +107,21 @@ export const followingClimbLogsQueryKey = (viewerId: string | undefined, boardNa
   [FOLLOWING_CLIMB_LOGS_QUERY_KEY, viewerId, boardName, climbUuid] as const;
 
 /**
- * Everyone's logs on one climb: the paged "Everyone" section of the Climber
- * logs list, and the few rows the card falls back to when nobody followed has
- * logged the climb.
+ * Everyone's logs on one climb: the Climbers card and its Everyone list, which
+ * read the same pages.
  *
- * Both roots are in `AUTHOR_QUERY_KEYS` too. The server leaves out the people
- * the viewer follows, so a follow or unfollow changes the answer.
- *
- * The list key carries everything the server filters on, so each chip
- * combination is its own set of pages. The preview key has no angle: it asks
- * for every angle, so turning the board refetches nothing.
+ * A follow or unfollow does not change the answer: nobody is left out for being
+ * followed. The list key carries everything the server filters on, so each chip
+ * combination is its own set of pages. A tick saved, edited or deleted does
+ * change it, and `['climbLogs']` is busted by name where those land.
  */
 export const CLIMB_LOGS_QUERY_KEY = 'climbLogs';
-export const CLIMB_LOGS_PREVIEW_QUERY_KEY = 'climbLogsPreview';
+export type ClimbLogsFilters = { angle: number | undefined; withNotes: boolean; sendsOnly: boolean };
 export const climbLogsQueryKey = (
   viewerId: string | undefined,
   boardName: string,
   climbUuid: string | null,
-  filters: { angle: number | undefined; withNotes: boolean; sendsOnly: boolean; excludeFollowed: boolean },
+  filters: ClimbLogsFilters,
 ) =>
   [
     CLIMB_LOGS_QUERY_KEY,
@@ -134,10 +131,14 @@ export const climbLogsQueryKey = (
     filters.angle ?? null,
     filters.withNotes,
     filters.sendsOnly,
-    filters.excludeFollowed,
   ] as const;
-export const climbLogsPreviewQueryKey = (viewerId: string | undefined, boardName: string, climbUuid: string | null) =>
-  [CLIMB_LOGS_PREVIEW_QUERY_KEY, viewerId, boardName, climbUuid] as const;
+/** The same logs ranked by shared sends. Under the same root, so a like reaches these rows too. */
+export const climbLogsLikeMeQueryKey = (
+  viewerId: string | undefined,
+  boardName: string,
+  climbUuid: string | null,
+  filters: ClimbLogsFilters,
+) => [...climbLogsQueryKey(viewerId, boardName, climbUuid, filters), 'likeMe'] as const;
 
 /**
  * A session's summary (start time and totals): the Session tab and Home's

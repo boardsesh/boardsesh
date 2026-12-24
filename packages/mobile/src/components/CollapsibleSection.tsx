@@ -13,6 +13,8 @@ import { timing } from '../theme/animations';
 
 type CollapsibleSectionProps = {
   title: string;
+  /** A quiet word right after the title, open or folded: how many there are. */
+  titleDetail?: string;
   defaultExpanded?: boolean;
   /**
    * When true the section header has no chevron and cannot be collapsed by
@@ -66,6 +68,7 @@ type CollapsibleSectionProps = {
 
 export function CollapsibleSection({
   title,
+  titleDetail,
   defaultExpanded = false,
   keepExpanded = false,
   summary,
@@ -105,6 +108,7 @@ export function CollapsibleSection({
   return (
     <CollapsibleSectionInternal
       title={title}
+      titleDetail={titleDetail}
       defaultExpanded={defaultExpanded}
       summary={summary}
       summaryAccessibilityLabel={summaryAccessibilityLabel}
@@ -124,6 +128,7 @@ export function CollapsibleSection({
 
 function CollapsibleSectionInternal({
   title,
+  titleDetail,
   defaultExpanded,
   summary,
   summaryAccessibilityLabel,
@@ -138,6 +143,7 @@ function CollapsibleSectionInternal({
   children,
 }: {
   title: string;
+  titleDetail?: string;
   defaultExpanded: boolean;
   summary?: string | ReactElement | null;
   summaryAccessibilityLabel?: string;
@@ -213,6 +219,7 @@ function CollapsibleSectionInternal({
     onToggle?.(next);
   }, [expanded, chevronRotation, persistKey, onToggle]);
 
+  const spokenTitle = titleDetail ? `${title}, ${titleDetail}` : title;
   // A summary that draws itself may stand in for the title while collapsed.
   const summaryReplacesTitle = hideTitleWhenCollapsed && !expanded && summary != null && typeof summary !== 'string';
   const summarySlotStyle = summaryReplacesTitle ? styles.summaryRow : styles.summarySlot;
@@ -257,13 +264,18 @@ function CollapsibleSectionInternal({
         <PressableSurface
           onPress={toggleExpanded}
           accessibilityRole="button"
-          accessibilityLabel={!expanded && summaryAccessibilityLabel ? `${title}. ${summaryAccessibilityLabel}` : title}
+          accessibilityLabel={
+            !expanded && summaryAccessibilityLabel ? `${spokenTitle}. ${summaryAccessibilityLabel}` : spokenTitle
+          }
           accessibilityState={{ expanded }}
           style={styles.headerPress}
         >
           {summaryReplacesTitle ? null : (
             <Text variant="headline" style={styles.title}>
               {title}
+              {titleDetail ? (
+                <Text variant="headline" tone="secondary" style={styles.titleDetail}>{`  ${titleDetail}`}</Text>
+              ) : null}
             </Text>
           )}
           {renderSummary()}
@@ -317,6 +329,9 @@ const styles = StyleSheet.create({
   // the title 0 wide and wrapping "Logbook" one letter per line.
   title: {
     flexShrink: 1,
+  },
+  titleDetail: {
+    fontWeight: '400',
   },
   // Basis 0, so the summary ellipsizes into the spare width instead of
   // squeezing the title. Right-aligned against the chevron, as before.

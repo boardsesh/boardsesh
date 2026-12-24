@@ -127,7 +127,6 @@ describe('play drawer section preferences', () => {
       visiblePlayDrawerSections({
         sections: result.current.sections,
         order: result.current.order,
-        isAuthenticated: true,
         boardseshGradeEnabled: true,
         description: 'Start left',
         boardName: 'moonboard' as const,

@@ -10,14 +10,12 @@ import { visibleSectionIds } from '../../lib/section-layout';
 export function visiblePlayDrawerSections({
   sections,
   order,
-  isAuthenticated,
   boardseshGradeEnabled,
   description,
   boardName,
 }: {
   sections: PlayDrawerSectionsVisibility;
   order: readonly BelowFoldSectionId[];
-  isAuthenticated: boolean;
   boardseshGradeEnabled: boolean;
   description: string | null | undefined;
   /** The board the displayed climb is drawn on. */
@@ -28,9 +26,6 @@ export function visiblePlayDrawerSections({
     // and a switch left on from a MoonBoard session never shows it on them.
     if (sectionId === 'activeHolds') {
       return isMoonboardBoardName(boardName);
-    }
-    if (sectionId === 'climberLogs') {
-      return isAuthenticated;
     }
     if (sectionId === 'setterNotes') {
       return Boolean(getDisplayDescription(description));

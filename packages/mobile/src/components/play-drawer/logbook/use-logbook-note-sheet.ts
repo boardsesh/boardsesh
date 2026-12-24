@@ -5,6 +5,7 @@ import { logbookNotePromptSeen, type LogbookNoteSurface } from '@boardsesh/analy
 import { usePrivacyScopedState } from '../../../hooks/use-privacy-scoped-state';
 import { track } from '../../../lib/analytics';
 import { nowMs } from '../../../lib/clock';
+import type { ClimberLog } from '../climbers/climber-log-model';
 import { logStatus, minutesSinceLog } from './logbook-note';
 
 /** What the Logbook card asks of the player around it. One object, so it travels as one prop. */
@@ -15,6 +16,8 @@ export type LogbookCardActions = {
   onNotePromptSeen: (entry: LogbookEntry) => void;
   /** Opens the sheet the player's tick button opens. */
   onLogTry: () => void;
+  /** Opens the likes and replies on this log. Without it the card shows none. */
+  onOpenThread?: (log: ClimberLog) => void;
 };
 
 export type LogbookNoteTarget = {
@@ -39,6 +42,7 @@ export function useLogbookNoteSheet({
   boardConfig,
   hasSidePanel,
   onLogTry,
+  onOpenThread,
 }: {
   displayedClimb: Climb | null | undefined;
   /** The board and angle the climb is drawn at. */
@@ -46,6 +50,7 @@ export function useLogbookNoteSheet({
   /** On a landscape iPad the card sits in the side panel, not in the player's column. */
   hasSidePanel: boolean;
   onLogTry: () => void;
+  onOpenThread?: (log: ClimberLog) => void;
 }): {
   target: LogbookNoteTarget | null;
   surface: LogbookNoteSurface;
@@ -98,8 +103,8 @@ export function useLogbookNoteSheet({
   );
   const close = useCallback(() => setOpened(null), [setOpened]);
   const cardActions = useMemo(
-    () => ({ onWriteNote, onNotePromptSeen, onLogTry }),
-    [onWriteNote, onNotePromptSeen, onLogTry],
+    () => ({ onWriteNote, onNotePromptSeen, onLogTry, onOpenThread }),
+    [onWriteNote, onNotePromptSeen, onLogTry, onOpenThread],
   );
 
   return { target: opened?.climb.uuid === displayedClimbUuid ? opened : null, surface, close, cardActions };

@@ -23,7 +23,7 @@ import {
 } from '../../../db/queries/followed-authors-local';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { getHttpClient } from '../client';
-import { CLIMB_LOGS_PREVIEW_QUERY_KEY, CLIMB_LOGS_QUERY_KEY, FOLLOWING_CLIMB_LOGS_QUERY_KEY } from '../query-keys';
+import { FOLLOWING_CLIMB_LOGS_QUERY_KEY } from '../query-keys';
 import { isOfflineEngineEnabled } from '../../offline-engine';
 import { isLaunchReloadPossible } from '../../launch-reload-window';
 import { updateUserFollowCaches } from './user-follow-cache';
@@ -31,11 +31,9 @@ import { FOLLOWING_CATALOGUE_QUERY_KEYS, invalidateFollowingCatalogueQueries } f
 
 const AUTHOR_FEED_QUERY_KEYS = [
   'crewFeed',
-  // The play drawer's "Climber logs" card: who you follow decides whose logs it shows.
+  // The player's Logbook line counts sends by the people you follow. Its Climbers
+  // list is everybody, whoever you follow, so that one is not here.
   FOLLOWING_CLIMB_LOGS_QUERY_KEY,
-  // Its "Everyone" rows leave out the people you follow, so they move too.
-  CLIMB_LOGS_QUERY_KEY,
-  CLIMB_LOGS_PREVIEW_QUERY_KEY,
 ] as const;
 
 export const AUTHOR_QUERY_KEYS = [

@@ -42,8 +42,13 @@ vi.mock('../logbook/LogbookNoteSheet', () => ({
     <SheetStub name="note" target={target} visible={target !== null} {...props} />
   ),
 }));
-vi.mock('../ClimberLogsSheet', () => ({
-  ClimberLogsSheet: (props: Record<string, unknown>) => <SheetStub name="climbers" {...props} />,
+vi.mock('../climbers/EveryoneSheet', () => ({
+  EveryoneSheet: (props: Record<string, unknown>) => <SheetStub name="climbers" {...props} />,
+}));
+vi.mock('../climbers/LogThreadSheet', () => ({
+  LogThreadSheet: ({ target, ...props }: Record<string, unknown>) => (
+    <SheetStub name="thread" target={target} visible={target !== null} {...props} />
+  ),
 }));
 vi.mock('../../report-climb/ReportClimbSheet', () => ({
   ReportClimbSheet: (props: Record<string, unknown>) => <SheetStub name="report" {...props} />,
@@ -98,6 +103,23 @@ const noteTarget: PlayCoreSheetHostsProps['noteTarget'] = {
   },
 };
 
+const thread: PlayCoreSheetHostsProps['climbersSheets']['thread'] = {
+  climb: pinnedClimb,
+  boardName: 'kilter',
+  angle: 40,
+  log: {
+    uuid: 'log-2',
+    userId: 'mika',
+    climbUuid: pinnedClimb.uuid,
+    angle: 40,
+    isMirror: false,
+    status: 'send',
+    attemptCount: 2,
+    comment: 'Heel hook.',
+    climbedAt: '2026-06-01T12:00:00',
+  },
+};
+
 function props(open: boolean): PlayCoreSheetHostsProps {
   return {
     displayedClimb: { ...pinnedClimb, uuid: 'current-climb', name: 'Current climb' },
@@ -113,7 +135,16 @@ function props(open: boolean): PlayCoreSheetHostsProps {
     fullLogbookClimbUuid: open ? pinnedClimb.uuid : null,
     noteTarget: open ? noteTarget : null,
     noteSurface: 'player_card',
-    climberLogsOpen: open,
+    climbersSheets: {
+      everyoneOpen: open,
+      closeEveryone: noAction,
+      thread: open ? thread : null,
+      closeThread: noAction,
+      openOwnThread: noAction,
+      cardActions: { onSeeAll: noAction, onOpenThread: noAction, onOpenProfile: noAction, onSignIn: noAction },
+      hasOpenSheet: open,
+    },
+    isAuthenticated: true,
     reportClimbOpen: open,
     angleSelectorVisible: open,
     isTickBarActive: open,
@@ -133,8 +164,6 @@ function props(open: boolean): PlayCoreSheetHostsProps {
     handleCloseAddToPlaylist: noAction,
     handleCloseFullLogbook: noAction,
     handleCloseNote: noAction,
-    handleCloseClimberLogs: noAction,
-    handleOpenClimberProfile: noAction,
     handleCloseReportClimb: noAction,
     handleTickBarDismiss: noAction,
     handleCloseBleControl: noAction,
@@ -165,13 +194,13 @@ beforeEach(() => {
 });
 
 describe('PlayCoreSheetHosts lifetime and ownership', () => {
-  it('mounts no sheets on opening, then retains all ten hosts through closing and reopening', () => {
-    // Sections, beta, playlist, logbook, note, climber logs, report, angle, tick, BLE.
+  it('mounts no sheets on opening, then retains all eleven hosts through closing and reopening', () => {
+    // Sections, beta, playlist, logbook, note, climbers, thread, report, angle, tick, BLE.
     const { container, rerender, getByLabelText, unmount } = render(<PlayCoreSheetHosts {...props(false)} />);
     expect(container.childElementCount).toBe(0);
     expect(recorded.mounts).not.toHaveBeenCalled();
     rerender(<PlayCoreSheetHosts {...props(true)} />);
-    expect(recorded.mounts).toHaveBeenCalledTimes(10);
+    expect(recorded.mounts).toHaveBeenCalledTimes(11);
     const inputs = [...container.children];
     fireEvent.change(getByLabelText('tick'), { target: { value: 'Keep my draft' } });
     rerender(<PlayCoreSheetHosts {...props(false)} />);
@@ -180,9 +209,9 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
     expect(recorded.unmounts).not.toHaveBeenCalled();
     rerender(<PlayCoreSheetHosts {...props(true)} />);
     expect(getByLabelText('tick')).toHaveProperty('value', 'Keep my draft');
-    expect(recorded.mounts).toHaveBeenCalledTimes(10);
+    expect(recorded.mounts).toHaveBeenCalledTimes(11);
     unmount();
-    expect(recorded.unmounts).toHaveBeenCalledTimes(10);
+    expect(recorded.unmounts).toHaveBeenCalledTimes(11);
   });
 
   // Spec B3: the board sheet's status line, from the player's wall control.
@@ -205,13 +234,16 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
     act(() => invalidateCredentialSnapshots());
     expect(recorded.unmounts.mock.calls.map(([name]) => name).sort()).toEqual([
       'beta',
+      'climbers',
       'note',
       'playlist',
       'report',
+      'thread',
       'tick',
     ]);
-    expect(recorded.mounts).toHaveBeenCalledTimes(15);
-    for (const name of ['beta', 'note', 'playlist', 'report', 'tick']) {
+    // A half-written reply belongs to the account that wrote it, in either sheet.
+    expect(recorded.mounts).toHaveBeenCalledTimes(18);
+    for (const name of ['beta', 'climbers', 'note', 'playlist', 'report', 'thread', 'tick']) {
       expect(getByLabelText(name)).toHaveProperty('value', '');
     }
     expect(recorded.props.get('tick')).toMatchObject({ climbUuid: 'current-climb', boardName: 'kilter' });
