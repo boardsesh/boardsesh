@@ -217,7 +217,9 @@ shown:
   every id that reads as it is in that list, and is labelled from those ids.
   When 5b was finished in the period and 5a before it, the V1 line is left out,
   because the setup's grade rows are not in the answer. In the Font format
-  every id is its own grade, so nothing is left out.
+  every id is its own grade, so nothing is left out. Only catalogue grades
+  enter this check: MoonBoard's 5+ and 6A finish V1 and V2 respectively,
+  without requiring the 5B/5C ids retained for rounded community-grade labels.
 - Grades on two setups are never merged. "Every V4 on the Kilter at 40°" and
   "every V4 on the Tension" are two lines.
 
