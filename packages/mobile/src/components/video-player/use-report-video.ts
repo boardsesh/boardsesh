@@ -1,5 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+import { useTell } from '../../hooks/use-tell';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { goneVideos } from '../../lib/climb-videos/gone-videos';
 import { reportTrouble } from '../../lib/climb-videos/report-video';
@@ -10,6 +12,7 @@ import { block } from '../../lib/user-blocks/blocked-users';
 import type { BlockTrouble } from '../../lib/user-blocks/block-trouble';
 import { reportClimbVideo } from '../../lib/video-post/climb-video-report-requests';
 import type { ClimbVideoReportReason } from '../../lib/video-post/climb-video-requests';
+import { useConfirm } from '../../providers/dialog-provider';
 
 export type VideoReport = { reason: ClimbVideoReportReason; note: string | null; alsoBlock: boolean };
 
@@ -27,16 +30,34 @@ const EMPTY: ReportState = { kind: 'writing', trouble: null };
  * can't be reported any more.
  */
 export function useReportVideo({ id, climber }: ShownVideo, generation: number, onGone: () => void) {
+  const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
+  const confirm = useConfirm();
+  const tell = useTell();
   const client = useQueryClient();
   const [isOpen, setOpen] = useState(false);
   const [state, setState] = useState(EMPTY);
   const isBusy = useRef(false);
-  /** Another sheet can push this one away while the report is on its way. */
+  /** Another sheet can push this one away while the report is on its way, and then the player can be closed. */
   const isShown = useRef(false);
+  const isHere = useRef(true);
+  useEffect(() => {
+    isHere.current = true;
+    return () => {
+      isHere.current = false;
+      isShown.current = false;
+    };
+  }, []);
   const settle = (sent: Extract<ReportState, { kind: 'sent' }>) => {
     setState(sent);
-    if (!isShown.current) {
+    if (isShown.current) {
+      return;
+    }
+    if (isHere.current) {
       onGone();
+    }
+    if (sent.block !== 'not-asked' && sent.block !== 'blocked') {
+      void tell(t('report.blockFailed'));
     }
   };
 
@@ -45,7 +66,20 @@ export function useReportVideo({ id, climber }: ShownVideo, generation: number, 
       ? 'not-asked'
       : ((await block(client, climber)) ?? 'blocked');
 
-  const send = async ({ reason, note, alsoBlock }: VideoReport) => {
+  /** With the sheet gone nobody would hear that it failed, and what they wrote went with it. */
+  const askToSendAgain = async (report: VideoReport, trouble: 'busy' | 'failed') => {
+    const isAgain = await confirm({
+      title: trouble === 'busy' ? t('report.busy') : t('report.failed'),
+      confirmLabel: t('sent.tryAgain'),
+      cancelLabel: common('actions.cancel'),
+    });
+    if (isAgain) {
+      await send(report);
+    }
+  };
+
+  const send = async (report: VideoReport) => {
+    const { reason, note, alsoBlock } = report;
     if (isBusy.current || !isAuthCredentialGenerationCurrent(generation)) {
       return;
     }
@@ -62,8 +96,11 @@ export function useReportVideo({ id, climber }: ShownVideo, generation: number, 
           reportHandledError(error, { tags: { source: 'climb-video', op: 'report' } });
         }
         goneVideos.show(id);
-        setState({ kind: 'writing', trouble });
+        setState(isShown.current ? { kind: 'writing', trouble } : EMPTY);
         isBusy.current = false;
+        if (!isShown.current && isAuthCredentialGenerationCurrent(generation)) {
+          await askToSendAgain(report, trouble);
+        }
         return;
       }
       wasGone = true;

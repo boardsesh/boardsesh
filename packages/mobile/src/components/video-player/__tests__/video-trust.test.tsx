@@ -1,176 +1,33 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Climb } from '@boardsesh/shared-schema';
-import { app, resetApp } from './fake-app';
-
-vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
-vi.mock('expo-router', () => ({
-  router: { push: () => {} },
-  useIsFocused: () => true,
-  useNavigation: () => ({
-    addListener: (_event: string, arrived: (event: object) => void) => {
-      arrived({ data: { closing: false } });
-      return () => {};
-    },
-  }),
-}));
-vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
-vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => app.account }));
-vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V3' }) }));
-vi.mock('../../../hooks/use-privacy-scoped-state', async () => {
-  const { useState } = await import('react');
-  return { usePrivacyScopedState: useState };
-});
-vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
-  useUnsavedSheetGuard: ({ onClose }: { onClose: () => void }) => ({ requestClose: onClose }),
-}));
-vi.mock('../../../hooks/use-viewer-user-id', () => ({ useViewerUserId: () => 'me' }));
-vi.mock('../../../lib/auth-store', async () => (await import('./fake-app')).modules.authStore);
-vi.mock('../../../lib/connectivity/use-connectivity', () => ({
-  useConnectivity: () => ({ effectiveOffline: app.isOffline }),
-}));
-vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => app.done.push('told Sentry') }));
-vi.mock('../../../lib/graphql/hooks', async () => (await import('./fake-app')).modules.boards);
-vi.mock('../../../lib/spray/use-spray-wall-archive', async () => (await import('./fake-app')).modules.walls);
-vi.mock('../../../lib/user-blocks/user-block-requests', async () => (await import('./fake-app')).modules.blockRequests);
-vi.mock('../../../lib/video-post/climb-video-requests', async () => (await import('./fake-app')).modules.requests);
-vi.mock(
-  '../../../lib/video-post/climb-video-report-requests',
-  async () => (await import('./fake-app')).modules.reportRequests,
-);
-vi.mock('../../../lib/video-post/use-video-posts', async () => (await import('./fake-app')).modules.posts);
-vi.mock('../../../providers/dialog-provider', async () => (await import('./fake-app')).modules.dialogs);
-vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {}, brandColors: {} }) }));
-vi.mock('../../climb-videos/use-get-video', async () => (await import('./fake-app')).modules.getVideo);
-vi.mock('../../climb-videos/use-hosted-on-climb', async () => (await import('./fake-app')).modules.hosted);
-vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => null }));
-vi.mock('../../create-climb/use-player-dismiss-and-wait', () => ({
-  usePlayerDismissAndWait: () => async () => ({ status: app.dismissed }),
-}));
-vi.mock('../../video-post/use-video-rules', () => ({
-  useVideoRules: () => ({ rulesAccepted: true, ask: () => {}, sheet: null, isOpen: false }),
-}));
-vi.mock('../../video-post/video-post-target', () => ({ videoPostTarget: () => null, targetWithoutClimb: () => null }));
-vi.mock('../../video-compare/ComparePage', async () => {
-  const { CompareTopBar } = (await import('./fake-app')).modules.topBar;
-  return {
-    CompareGetting: ({ words, ...bar }: { words: string } & Parameters<typeof CompareTopBar>[0]) => (
-      <>
-        <CompareTopBar {...bar} />
-        {words}
-      </>
-    ),
-  };
-});
-vi.mock('../../Button', async () => (await import('./fake-sheets')).sheets.Button);
-vi.mock(
-  '../../InlineSheetError',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.InlineSheetError,
-);
-vi.mock(
-  '../../InsetGroupedActionRow',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedActionRow,
-);
-vi.mock(
-  '../../InsetGroupedList',
-  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedList,
-);
-vi.mock('../../ModalSheet', async () => (await import('./fake-sheets')).sheets.ModalSheet);
-vi.mock('../../RadioGroup', async () => (await import('./fake-sheets')).sheets.RadioGroup);
-vi.mock('../../SheetTopBar', async () => (await import('../../../test/sheet-top-bar-stub')).sheetTopBarModule);
-vi.mock('../../SwitchRow', async () => (await import('./fake-sheets')).sheets.SwitchRow);
-vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
-vi.mock('../../tick', async () => (await import('./fake-sheets')).sheets.tick);
-vi.mock('../IdlePlayer', () => ({ IdlePlayer: () => <i data-testid="stage" /> }));
-vi.mock('../ShareReelStep', () => ({ ShareReelStep: () => null }));
-vi.mock('../WatchPage', async () => {
-  const { CompareTopBar } = (await import('./fake-app')).modules.topBar;
-  return {
-    WatchPage: ({ children, ...bar }: { children: ReactNode } & Parameters<typeof CompareTopBar>[0]) => (
-      <>
-        <CompareTopBar {...bar} />
-        {children}
-      </>
-    ),
-  };
-});
-vi.mock('../WatchPlayer', () => ({
-  WatchPlayer: ({ children }: { children: ReactNode }) => <div data-testid="stage">{children}</div>,
-}));
-vi.mock('../WhoseVideo', () => ({
-  WhoseVideo: ({ line, action }: { line?: string; action: { title: string; onPress: () => void } | null }) => (
-    <>
-      {line}
-      {action ? <button onClick={action.onPress}>{action.title}</button> : null}
-    </>
-  ),
-}));
-vi.mock('../use-compare-video', () => ({ useCompareVideo: () => ({ start: null, isGetting: false }) }));
-vi.mock('../use-share-video', () => ({ useShareVideoLink: () => null, saveVideo: async () => {} }));
-
-import { takenDown } from '../../../dev/fixtures/videos';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { app } from './fake-app';
+import {
+  board,
+  button,
+  climb,
+  closed,
+  held,
+  isListOld,
+  isWatching,
+  menu,
+  open,
+  refused,
+  tap,
+  text,
+} from './trust-harness';
 import { myRow, row } from '../../../lib/climb-videos/__tests__/fixture';
 import { goneVideos } from '../../../lib/climb-videos/gone-videos';
-import { shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
-import { climbVideosKey } from '../../../lib/climb-videos/video-lists';
-import { openVideo, type VideoToWatch } from '../open-video';
-import { VideoScreen } from '../VideoScreen';
+import { shownRow } from '../../../lib/climb-videos/shown-video';
 
-const board = { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2', angle: 40 };
 const sprayBoard = { ...board, boardName: 'spray', layoutId: 7 };
-const climb = { uuid: 'climb-1', name: 'Floats Your Boat' } as Climb;
-const LIST = climbVideosKey(1, 'kilter', 'climb-1');
-const closed = vi.fn();
-let client = new QueryClient();
-
-const refused = (code: string) => async () => {
-  const errors = [{ message: 'no', extensions: { code } }];
-  throw Object.assign(new Error('no'), { response: { status: 200, errors } });
-};
-/** A request that is on its way until the test lets it end. */
-function held() {
-  let end = (_result: Promise<unknown>) => {};
-  const wait = () => new Promise<unknown>((resolve) => (end = resolve));
-  return { wait, end: (result: Promise<unknown> = Promise.resolve(true)) => act(async () => end(result)) };
-}
-const settled = () => act(async () => await vi.dynamicImportSettled());
-const tap = async (name: string, role = 'button') => {
-  fireEvent.click(screen.getByRole(role, { name }));
-  await settled();
-};
-const text = () => document.body.textContent ?? '';
-const menu = () => screen.getAllByRole('button').map((each) => each.textContent);
-const isWatching = () => screen.queryByTestId('stage') !== null;
-const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
-
-async function open(video: ShownVideo, from: Partial<VideoToWatch> = { climb, board }) {
-  openVideo({ video, ...from });
-  render(
-    <QueryClientProvider client={client}>
-      <VideoScreen id="video-1" onClose={closed} />
-    </QueryClientProvider>,
-  );
-  await settled();
-}
 const theirs = () => shownRow(row());
 async function openReport(reason = 'It’s someone else’s video') {
-  await open(theirs());
+  const page = await open(theirs());
   await tap('Report video');
   await tap(reason, 'radio');
+  return page;
 }
-
-beforeEach(() => {
-  resetApp();
-  goneVideos.clear();
-  closed.mockClear();
-  client = new QueryClient();
-  client.setQueryData(LIST, []);
-  app.links = async () => ({ hlsUrl: 'https://videos/one.m3u8', mp4Url: '', posterUrl: '', expiresAt: '' });
-});
-afterEach(cleanup);
 
 describe('the ⋯ on somebody else’s video', () => {
   it('has Report and Block, and nothing for the owner of a Spraywall', async () => {
@@ -234,7 +91,7 @@ describe('reporting a video', () => {
     await end();
     expect(text()).toContain('Thanks. You won’t see this video again.');
     expect(app.sent).toEqual([['reportClimbVideo', 'video-1', 'NOT_THEIRS', null]]);
-    expect(client.getQueryState(LIST)?.isInvalidated).toBe(true);
+    expect(isListOld()).toBe(true);
     expect(closed).not.toHaveBeenCalled();
     await tap('Done');
     expect(closed).toHaveBeenCalledTimes(1);
@@ -284,11 +141,66 @@ describe('reporting a video', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
+  it('asks to send it again when it failed with the sheet pushed away, as they wrote it', async () => {
+    app.answers = [true];
+    const { wait, end } = held();
+    app.server.reportClimbVideo = wait;
+    await openReport('Shows a child or private details');
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'My address is on the wall.' } });
+    await tap('Send');
+    await tap('another sheet opens');
+    app.server = {};
+    await end(Promise.reject(new Error('offline')));
+    expect(app.asked).toEqual([
+      expect.objectContaining({ title: 'Your report didn’t go through. Try again.', confirmLabel: 'Try again' }),
+    ]);
+    const asWritten = ['reportClimbVideo', 'video-1', 'CHILD_OR_PRIVATE', 'My address is on the wall.'];
+    expect(app.sent).toEqual([asWritten, asWritten]);
+    expect([goneVideos.get().has('video-1'), closed.mock.calls.length]).toEqual([true, 1]);
+  });
+
+  it('leaves the video there when they don’t want to send it again, and starts over the next time', async () => {
+    const { wait, end } = held();
+    app.server.reportClimbVideo = wait;
+    await openReport();
+    await tap('Send');
+    await tap('another sheet opens');
+    await end(Promise.reject(new Error('offline')));
+    expect([app.asked.length, app.sent.length]).toEqual([1, 1]);
+    expect([goneVideos.get().size, isWatching(), closed.mock.calls.length]).toEqual([0, true, 0]);
+    await tap('Report video');
+    expect(text()).not.toContain('Your report didn’t go through.');
+  });
+
+  it('says so too when they closed the player meanwhile, and never closes the page under it', async () => {
+    app.answers = [true];
+    const { wait, end } = held();
+    app.server.reportClimbVideo = wait;
+    const { unmount } = await openReport();
+    await tap('Send');
+    unmount();
+    app.server = {};
+    await end(Promise.reject(new Error('offline')));
+    expect([app.asked.length, app.sent.length]).toEqual([1, 2]);
+    expect([goneVideos.get().has('video-1'), closed.mock.calls.length]).toEqual([true, 0]);
+  });
+
   it('does nothing for an account that signed out meanwhile', async () => {
     await openReport();
     app.account = 2;
     await tap('Send');
     expect([app.sent, goneVideos.get().size]).toEqual([[], 0]);
+  });
+
+  it('asks the next account nothing about a report that failed', async () => {
+    const { wait, end } = held();
+    app.server.reportClimbVideo = wait;
+    await openReport();
+    await tap('Send');
+    await tap('another sheet opens');
+    app.account = 2;
+    await end(Promise.reject(new Error('offline')));
+    expect(app.asked).toEqual([]);
   });
 });
 
@@ -324,6 +236,17 @@ describe('reporting and blocking at once', () => {
     await tap('Block Kim');
     expect(app.sent.map(([name]) => name)).toEqual(['reportClimbVideo', 'blockUser', 'blockUser']);
     expect(text()).toContain('Kim is blocked.');
+  });
+
+  it('says that the block failed when the sheet is not there to say it', async () => {
+    const { wait, end } = held();
+    app.server.blockUser = wait;
+    await openReport();
+    await tap('Also block Kim', 'switch');
+    await tap('Send');
+    await tap('another sheet opens');
+    await end(Promise.reject(new Error('offline')));
+    expect([closed.mock.calls.length, app.told]).toEqual([1, ['The block didn’t go through.']]);
   });
 });
 
@@ -404,63 +327,5 @@ describe('Take off my wall', () => {
     await tap('Take off my wall');
     expect(app.asked.at(-1)?.title).toBe('That didn’t work. Try again?');
     expect([goneVideos.get().size, closed.mock.calls.length]).toEqual([0, 0]);
-  });
-});
-
-describe('a video of their own that was taken down', () => {
-  const down = (...why: Parameters<typeof takenDown>): ShownVideo => ({
-    ...shownRow(myRow()),
-    stage: takenDown(...why),
-  });
-
-  it('says why, never who said so, and takes one appeal', async () => {
-    await open(down('DID_NOT_AGREE'));
-    await tap('See why');
-    expect(text()).toContain('Someone in it didn’t agree.');
-    await tap('Ask us to look again');
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'She said yes.' } });
-    await tap('Send');
-    expect(app.sent).toEqual([['appealClimbVideo', 'video-1', 'She said yes.']]);
-    expect(text()).toContain('We’re looking at it again.');
-    expect(screen.queryByRole('button', { name: 'Ask us to look again' })).toBeNull();
-    expect(client.getQueryState(LIST)?.isInvalidated).toBe(true);
-  });
-
-  it('keeps what they wrote when it did not send', async () => {
-    app.server.appealClimbVideo = async () => {
-      throw new Error('offline');
-    };
-    await open(down('ABUSE'));
-    await tap('See why');
-    await tap('Ask us to look again');
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Only me falling.' } });
-    await tap('Send');
-    expect(screen.getByRole('alert').textContent).toBe('That didn’t send. Try again.');
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox').value).toBe('Only me falling.');
-  });
-
-  it('does not say which report it is about while we are still checking', async () => {
-    await open(down('CHECKING'));
-    await tap('See why');
-    expect(text()).toContain('We’re checking a report. You’ll hear from us either way.');
-    expect(screen.queryByRole('button', { name: 'Ask us to look again' })).toBeNull();
-  });
-
-  it('can be deleted from there, once the sheet is gone', async () => {
-    app.answers = [true];
-    await open(down('OTHER'));
-    await tap('See why');
-    await tap('Delete now');
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(app.asked.map(({ title }) => title)).toEqual(['Delete this video?']);
-    expect(app.deleted).toEqual(['video-1']);
-  });
-
-  it('opens on the reason when they came from the notice, but not once it is up again', async () => {
-    await open(down('ABUSE'), { whyFirst: true });
-    expect(screen.getByRole('dialog').textContent).toContain('It shows nudity, hate or abuse.');
-    cleanup();
-    await open(shownRow(myRow()), { whyFirst: true });
-    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
