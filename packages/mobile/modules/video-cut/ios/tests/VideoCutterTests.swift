@@ -23,8 +23,11 @@ private func scratchFolder(_ name: String) throws -> URL {
 }
 
 /// 4 seconds, landscape samples flagged as portrait, one keyframe, with a tone when asked.
-private func makeClip(in folder: URL, sound: Bool) async throws -> URL {
-    let url = folder.appendingPathComponent(sound ? "with sound.mp4" : "silent.mp4")
+/// A frame left out of `frames` keeps the one before it on screen, or delays the start of the picture.
+private func makeClip(
+    in folder: URL, sound: Bool, frames: [Int] = Array(0..<clipFrames)
+) async throws -> URL {
+    let url = folder.appendingPathComponent("\(sound ? "with sound" : "silent") \(UUID().uuidString).mp4")
     let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
     let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
@@ -46,15 +49,16 @@ private func makeClip(in folder: URL, sound: Bool) async throws -> URL {
     expect(writer.startWriting(), "writer did not start: \(String(describing: writer.error))")
     writer.startSession(atSourceTime: .zero)
     for frame in 0..<clipFrames {
+        if sound, frame % 30 == 0 {
+            while !tone.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
+            expect(tone.append(try oneSecondTone(from: frame / 30)), "append sound")
+        }
+        guard frames.contains(frame) else { continue }
         while !picture.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
         var buffer: CVPixelBuffer?
         CVPixelBufferPoolCreatePixelBuffer(nil, pixels.pixelBufferPool!, &buffer)
         fill(buffer!, brightness: brightness(ofFrame: frame))
         expect(pixels.append(buffer!, withPresentationTime: CMTime(value: Int64(frame), timescale: frameRate)), "append")
-        if sound, frame % 30 == 0 {
-            while !tone.isReadyForMoreMediaData { try await Task.sleep(nanoseconds: 1_000_000) }
-            expect(tone.append(try oneSecondTone(from: frame / 30)), "append sound")
-        }
     }
     picture.markAsFinished()
     if sound { tone.markAsFinished() }
@@ -216,6 +220,44 @@ private func testCut() async throws {
     try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
 }
 
+/// Frames that do not simply follow each other 30 times a second from the start of the file.
+private func testUnevenPicture() async throws {
+    let folder = try scratchFolder("uneven")
+    func cut(_ source: URL, _ start: Double, _ end: Double) async throws -> VideoCutResult {
+        let request = VideoCutRequest(sourceUri: source.absoluteString, start: start, end: end, muted: false,
+                                      sourceRoots: [folder], outputFolder: folder.appendingPathComponent("video-cut"))
+        return try await VideoCutJob().run(request) { _ in }
+    }
+    func pictureSeconds(_ url: URL) async throws -> Double {
+        try await AVURLAsset(url: url).loadTracks(withMediaType: .video)[0].load(.timeRange).duration.seconds
+    }
+
+    // Frame 29 stays up from about 1 s until frame 90 replaces it at 3 s.
+    for sound in [true, false] {
+        let still = try await makeClip(in: folder, sound: sound, frames: Array(0..<30) + Array(90..<clipFrames))
+        for (start, end) in [(0.5, 2.5), (1.5, 2.55), (0.5, 3)] {
+            let result = try await cut(still, start, end)
+            let length = end - start
+            expect(abs(result.seconds - length) < 0.005, "\(start) to \(end) of a still was \(result.seconds)")
+            let picture = try await pictureSeconds(result.url)
+            expect(abs(picture - length) < 0.005, "\(start) to \(end) of a still has \(picture) of picture")
+            let frames = try await storedFrames(result.url)
+            expect(frames.count == Int((length * 30 - 0.01).rounded(.up)), "a still was written as \(frames.count) frames")
+            expect(abs(Int(frames.last!) - Int(brightness(ofFrame: 29))) <= 1, "the still became \(frames.last!)")
+        }
+    }
+
+    // The picture starts at 0.5 s, the sound at 0.
+    let late = try await makeClip(in: folder, sound: true, frames: Array(15..<clipFrames))
+    let result = try await cut(late, 0, 2)
+    expect(abs(result.seconds - 1.5) < 0.005, "a late picture gave \(result.seconds)")
+    let frames = try await storedFrames(result.url)
+    expect(abs(Int(frames[0]) - Int(brightness(ofFrame: 15))) <= 1, "a late picture opens on \(frames[0])")
+    let beforePicture = await code { _ = try await cut(late, 0, 0.4) }
+    expect(beforePicture == "ERR_RANGE", "a range before the picture gave \(beforePicture)")
+    try FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+}
+
 @main
 private struct VideoCutterTests {
     static func main() async throws {
@@ -224,6 +266,7 @@ private struct VideoCutterTests {
         try await testSourceFolder()
         testErrors()
         try await testCut()
+        try await testUnevenPicture()
         print("VideoCutterTests passed")
     }
 }

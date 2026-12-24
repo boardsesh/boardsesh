@@ -16,6 +16,8 @@ internal fun sourceError(message: String, cause: Throwable? = null) = VideoCutEx
 
 internal fun rangeError(message: String) = VideoCutException("ERR_RANGE", message)
 
+internal fun noPictureError() = rangeError("There is no video between the start and end")
+
 internal fun cancelledError() = VideoCutException("ERR_CANCELLED", "The cut was cancelled")
 
 /** A full disk surfaces as the message of an IOException deep inside the muxer's error. */
@@ -29,20 +31,34 @@ internal fun cutError(failure: Throwable): VideoCutException {
     return VideoCutException("ERR_CUT", failure.message ?: "The video could not be exported", failure)
 }
 
-/** What the source file says about itself, upright. */
-internal data class VideoClip(val seconds: Double, val width: Int, val height: Int, val hasSound: Boolean)
+/** A video file. `lengthUs` is that of its longest track, and width and height are upright. */
+internal data class VideoClip(
+    val lengthUs: Long,
+    val pictureStartUs: Long,
+    val pictureEndUs: Long,
+    val width: Int,
+    val height: Int,
+    val hasSound: Boolean,
+) {
+    val seconds get() = lengthUs / MICROS
+}
 
-/** `endUs` is null for "to the end of the clip". */
-internal data class CutRange(val startUs: Long, val endUs: Long?)
+internal data class CutRange(val startUs: Long, val endUs: Long)
 
-internal fun cutRange(start: Double, end: Double, clipSeconds: Double): CutRange {
+internal fun cutRange(start: Double, end: Double, clip: VideoClip): CutRange {
     if (!start.isFinite() || !end.isFinite() || start < 0 || end <= start) {
         throw rangeError("The start must be at or after 0 and before the end")
     }
-    if (start >= clipSeconds || end > clipSeconds + END_TOLERANCE_SECONDS) {
-        throw rangeError("The range is outside the $clipSeconds second clip")
+    if (start >= clip.seconds || end > clip.seconds + END_TOLERANCE_SECONDS) {
+        throw rangeError("The range is outside the ${clip.seconds} second clip")
     }
-    return CutRange((start * MICROS).toLong(), if (end < clipSeconds) (end * MICROS).toLong() else null)
+    // Sound can start before the picture or outlast it. Stay inside the picture, as on iOS.
+    val range = CutRange(
+        startUs = max((start * MICROS).toLong(), clip.pictureStartUs),
+        endUs = min((end * MICROS).toLong(), clip.pictureEndUs),
+    )
+    if (range.startUs >= range.endUs) throw noPictureError()
+    return range
 }
 
 /** Inside 1080 x 1920 either way up, never larger than the source, even on both edges as H.264 needs. */
@@ -66,7 +82,7 @@ internal fun localFile(rawUri: String, roots: List<File>): File {
     return file
 }
 
-private const val MICROS = 1_000_000
+private const val MICROS = 1_000_000.0
 
 /** Clip lengths reach JS rounded, so an end this far past the clip means "to the end". */
 private const val END_TOLERANCE_SECONDS = 0.1

@@ -25,8 +25,12 @@ dependencies {
   def androidxMedia3Version = "1.9.1"
   implementation "androidx.media3:media3-transformer:$androidxMedia3Version"
   implementation "androidx.media3:media3-effect:$androidxMedia3Version"
+  implementation "androidx.media3:media3-inspector:$androidxMedia3Version"
 
-  // JVM tests for the range, size, folder and error rules (VideoCutPlan.kt). Run
-  // via :…:testDebugUnitTest in .github/workflows/android-pr-rn.yml.
+  // JVM tests for the range, size, folder and error rules (VideoCutPlan.kt), and
+  // Robolectric for reading real files (VideoClipReader.kt). Run via
+  // :…:testDebugUnitTest in .github/workflows/android-pr-rn.yml.
   testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.14.1'
+  testImplementation 'androidx.test:core:1.6.1'
 }

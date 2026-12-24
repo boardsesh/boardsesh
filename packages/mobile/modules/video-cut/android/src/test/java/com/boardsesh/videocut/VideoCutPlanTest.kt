@@ -15,6 +15,13 @@ class VideoCutPlanTest {
 
     private fun codeOf(block: () -> Unit): String = assertThrows(VideoCutException::class.java) { block() }.code
 
+    private fun clip(seconds: Double, pictureStart: Double = 0.0, pictureEnd: Double = seconds) = VideoClip(
+        lengthUs = (seconds * 1_000_000).toLong(),
+        pictureStartUs = (pictureStart * 1_000_000).toLong(),
+        pictureEndUs = (pictureEnd * 1_000_000).toLong(),
+        width = 1080, height = 1920, hasSound = true,
+    )
+
     @Test
     fun `refuses a range that is empty, not a number or outside the clip`() {
         val bad = listOf(
@@ -22,15 +29,28 @@ class VideoCutPlanTest {
             1.0 to Double.POSITIVE_INFINITY, -0.1 to 2.0, 4.0 to 4.05, 1.0 to 4.2,
         )
         for ((start, end) in bad) {
-            assertEquals("$start to $end", "ERR_RANGE", codeOf { cutRange(start, end, clipSeconds = 4.0) })
+            assertEquals("$start to $end", "ERR_RANGE", codeOf { cutRange(start, end, clip(4.0)) })
         }
     }
 
     @Test
     fun `keeps the exact points and reads a rounded clip length as the end of the clip`() {
-        assertEquals(CutRange(1_250_000, 2_500_000), cutRange(1.25, 2.5, clipSeconds = 4.0))
-        assertEquals(CutRange(1_000_000, null), cutRange(1.0, 4.0, clipSeconds = 4.0))
-        assertEquals(CutRange(1_000_000, null), cutRange(1.0, 4.05, clipSeconds = 4.0))
+        assertEquals(CutRange(1_250_000, 2_500_000), cutRange(1.25, 2.5, clip(4.0)))
+        assertEquals(CutRange(1_000_000, 4_000_000), cutRange(1.0, 4.0, clip(4.0)))
+        assertEquals(CutRange(1_000_000, 4_000_000), cutRange(1.0, 4.05, clip(4.0)))
+    }
+
+    @Test
+    fun `stays inside the picture when the sound is longer`() {
+        val shortPicture = clip(4.0, pictureEnd = 2.0)
+        assertEquals("ERR_RANGE", codeOf { cutRange(3.0, 3.5, shortPicture) })
+        assertEquals("ERR_RANGE", codeOf { cutRange(2.0, 3.0, shortPicture) })
+        assertEquals("ERR_RANGE", codeOf { cutRange(1.0, 4.2, shortPicture) })
+        assertEquals(CutRange(1_000_000, 2_000_000), cutRange(1.0, 4.0, shortPicture))
+
+        val latePicture = clip(4.0, pictureStart = 0.5)
+        assertEquals("ERR_RANGE", codeOf { cutRange(0.0, 0.4, latePicture) })
+        assertEquals(CutRange(500_000, 2_000_000), cutRange(0.0, 2.0, latePicture))
     }
 
     @Test

@@ -65,7 +65,7 @@ class VideoCutModule : Module() {
             )
         } catch (failure: Throwable) {
             output.delete()
-            throw if (failure is CancellationException) cancelledError() else cutError(failure)
+            throw if (failure is CancellationException || job.isCancelled) cancelledError() else cutError(failure)
         } finally {
             jobs.remove(id)
         }

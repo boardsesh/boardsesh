@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 
 /**
  * - `ERR_SOURCE`: not a readable video inside the app's own cache or documents folder.
- * - `ERR_RANGE`: the start is not before the end, or the range is outside the clip.
+ * - `ERR_RANGE`: the start is not before the end, or the range is outside the clip or holds no picture.
  * - `ERR_CANCELLED`: the signal was aborted.
  * - `ERR_NO_SPACE`: the phone ran out of space while writing.
  * - `ERR_CUT`: the phone could not decode or encode this clip.
@@ -33,6 +33,7 @@ export type VideoCutOptions = {
 export type VideoCutResult = {
   /** A new .mp4 in the cache folder. The caller owns it and deletes it. */
   uri: string;
+  /** Shorter than the request when part of it had sound but no picture. */
   seconds: number;
   /** Upright size, so a portrait clip is taller than it is wide. */
   width: number;

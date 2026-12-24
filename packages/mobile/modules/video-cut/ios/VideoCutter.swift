@@ -119,6 +119,8 @@ final class VideoCutJob: @unchecked Sendable {
         session.outputURL = output
         session.outputFileType = .mp4
         session.videoComposition = edit.videoComposition
+        // Without this the file ends when AVFoundation thinks the last frame does, not at the requested end.
+        session.timeRange = CMTimeRange(start: .zero, duration: edit.composition.duration)
 
         let progress = Task {
             while true {
@@ -185,6 +187,9 @@ final class VideoCutJob: @unchecked Sendable {
 
 /// The requested stretch as an AVFoundation edit: upright, at most 1080 on the short edge.
 struct VideoCutEdit {
+    /// A frame up for longer than this is a still, not one frame of a moving picture.
+    private static let heldFrameSeconds = 0.05
+
     let composition = AVMutableComposition()
     let videoComposition = AVMutableVideoComposition()
 
@@ -202,12 +207,15 @@ struct VideoCutEdit {
             throw VideoCutError.source("The file could not be read as a video")
         }
         let track = clip.track
-        let (size, transform, trackRange) = try await track.load(.naturalSize, .preferredTransform, .timeRange)
-        let (minFrame, frameRate) = try await track.load(.minFrameDuration, .nominalFrameRate)
+        let (size, transform, minFrame) = try await track.load(.naturalSize, .preferredTransform, .minFrameDuration)
 
         let requested = try Self.range(start: request.start, end: request.end, clipSeconds: clip.seconds)
-        // Sound can outlast the picture. Stay inside the picture, so no black frames lead or trail.
-        let window = requested.intersection(trackRange)
+        // Sound can start before the picture or outlast it. Stay inside the picture, so no black
+        // frames lead or trail. The track's own time range counts an empty lead-in as picture.
+        let picture = try await track.load(.segments).filter { !$0.isEmpty }.map(\.timeMapping.target)
+        let window = requested.intersection(
+            CMTimeRange(start: picture.first?.start ?? .zero, end: picture.last?.end ?? .zero)
+        )
         guard window.isValid, window.duration > .zero else {
             throw VideoCutError.range("There is no video between the start and end")
         }
@@ -236,17 +244,31 @@ struct VideoCutEdit {
         )
         let instruction = AVMutableVideoCompositionInstruction()
         instruction.timeRange = CMTimeRange(start: .zero, duration: composition.duration)
+        let steadyFrame = CMTime(value: 1, timescale: 30)
+        videoComposition.frameDuration = minFrame.isNumeric
+            ? min(max(minFrame, CMTime(value: 1, timescale: 60)), steadyFrame) : steadyFrame
+        if try await Self.endsOnStill(track, end: window.end) {
+            // AVFoundation writes nothing after the last new frame, so the picture would stop
+            // before the sound. At a steady frame rate it repeats the still up to the end, but
+            // only when each frame differs from the one before: hence a fade too small to see.
+            layer.setOpacityRamp(fromStartOpacity: 1, toEndOpacity: 0.999, timeRange: instruction.timeRange)
+        } else {
+            // Keep the clip's own frame times. frameDuration is then only the fallback.
+            videoComposition.sourceTrackIDForFrameTiming = video.trackID
+        }
         instruction.layerInstructions = [layer]
         videoComposition.instructions = [instruction]
         videoComposition.renderSize = target
-        // Keep the clip's own frame times. frameDuration is only the fallback.
-        videoComposition.sourceTrackIDForFrameTiming = video.trackID
-        let fallbackRate = frameRate > 0 ? Double(frameRate) : 30
-        videoComposition.frameDuration = minFrame.isValid && minFrame > .zero
-            ? minFrame : CMTime(seconds: 1 / fallbackRate, preferredTimescale: 60_000)
         // No colour properties on purpose. The H.264 preset already turns HDR into
         // BT.709, and asking for BT.709 here as well leaves the first frame of an
         // HDR clip unconverted, which shows as a flash.
+    }
+
+    /// Whether the frame on screen at `end` came up well before it, as in a still part of a screen recording.
+    private static func endsOnStill(_ track: AVAssetTrack, end: CMTime) async throws -> Bool {
+        let time = try await track.loadSamplePresentationTime(forTrackTime: end - CMTime(value: 1, timescale: 60_000))
+        guard let frame = track.makeSampleCursor(presentationTimeStamp: time) else { return false }
+        return (time - frame.presentationTimeStamp).seconds > heldFrameSeconds
     }
 
     private func addSound(from asset: AVURLAsset, window: CMTimeRange) async throws {
