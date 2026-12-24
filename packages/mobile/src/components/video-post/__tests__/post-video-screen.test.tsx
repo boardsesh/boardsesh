@@ -490,14 +490,4 @@ describe('On its way', () => {
     await send(UPLOADING);
     expect([screen.queryByRole('radiogroup'), screen.queryByTestId('sticker')]).toEqual([null, null]);
   });
-
-  it('offers None for a sticker that did not load only on a phone that can do None', async () => {
-    phone.reel = { ...READY, stickerImage: null };
-    await send(UPLOADING);
-    expect(screen.getByText('The sticker didn’t load. Try again, or pick None.')).toBeTruthy();
-    cleanup();
-    phone.reel = { ...READY, stickerImage: null, choices: ['beta', 'text'] };
-    await send(UPLOADING);
-    expect(screen.getByText('The sticker didn’t load. Try again.')).toBeTruthy();
-  });
 });

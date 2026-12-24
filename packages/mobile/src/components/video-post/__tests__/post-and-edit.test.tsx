@@ -247,6 +247,19 @@ describe('what Instagram gets', () => {
     expect(await post()).toEqual({ startsWith, isDrawn: false });
   });
 
+  it.each([
+    ['The sticker didn’t load. Try again, or pick None.', ['beta', 'text', 'none']],
+    ['The sticker didn’t load. Try again.', ['beta', 'text']],
+  ] as const)(
+    'offers None for a sticker that did not load only on a phone that can do None: %s',
+    async (line, choices) => {
+      phone.reel = { choices, choice: 'beta', stickerImage: null };
+      await open();
+      await post();
+      expect(says(line)).toBe(true);
+    },
+  );
+
   it('is told apart on a phone without Instagram, where stickers would go nowhere', async () => {
     phone.hasInstagram = false;
     await open();
