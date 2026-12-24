@@ -52,7 +52,7 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { requireOptionalNativeModule } from 'expo-modules-core';
-import { useFeatureFlag } from '../providers/feature-flags-provider';
+import { useFeatureFlag, useFeatureFlagsFresh } from '../providers/feature-flags-provider';
 import { useIsAdmin } from './graphql/hooks/use-is-admin';
 
 type StorefrontNativeModule = {
@@ -139,8 +139,9 @@ function readStorefrontCountry(): Promise<string | null> {
 /**
  * - `allowed`: a tappable donation link may be rendered.
  * - `denied`: every check has answered, and the answer is no.
- * - `checking`: no yes yet, and a check is still out (or failed). Never a
- *   reason to render a link.
+ *   A storefront read that fails or names no country counts as a no.
+ * - `checking`: no yes yet, and a check is still out, or the admin lookup got
+ *   no answer. Never a reason to render a link.
  */
 export type DonationLinksAccess = 'allowed' | 'denied' | 'checking';
 
@@ -158,6 +159,7 @@ export function useDonationLinksAllowed(): boolean {
  */
 export function useDonationLinksAccess(): DonationLinksAccess {
   const flag = useFeatureFlag('donation-links-v2');
+  const flagsFresh = useFeatureFlagsFresh();
   const flagEnabled = flag === true;
   const webKilled = useFeatureFlag('donation-links-web-kill') === true;
   // Only asked once the flag is on, so a killed flag costs no request.
@@ -188,7 +190,8 @@ export function useDonationLinksAccess(): DonationLinksAccess {
     return webKilled ? 'denied' : 'allowed';
   }
   if (!flagEnabled) {
-    return flag === undefined ? 'checking' : 'denied';
+    // Missing from a fresh PostHog answer means the flag was deleted: that is a no.
+    return flag === undefined && !flagsFresh ? 'checking' : 'denied';
   }
   // QA: the maintainer's admin account, on a phone, whatever the region.
   if (isAdmin && (Platform.OS === 'ios' || Platform.OS === 'android')) {

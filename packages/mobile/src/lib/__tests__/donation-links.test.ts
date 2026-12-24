@@ -17,7 +17,9 @@ vi.mock('expo-modules-core', () => ({
 vi.mock('react-native', () => ({ Platform: platformMock }));
 vi.mock('../../providers/feature-flags-provider', () => ({
   useFeatureFlag: (key: string) => flagsMock[key],
+  useFeatureFlagsFresh: () => freshness.fresh,
 }));
+const freshness = { fresh: false };
 const adminMock = { isAdmin: false, isAnswered: true };
 vi.mock('../graphql/hooks/use-is-admin', () => ({
   useIsAdmin: () => ({ ...adminMock, isLoading: false }),
@@ -45,6 +47,7 @@ beforeEach(() => {
   for (const key of Object.keys(flagsMock)) {
     delete flagsMock[key];
   }
+  freshness.fresh = false;
   adminMock.isAdmin = false;
   adminMock.isAnswered = true;
 });
@@ -101,6 +104,11 @@ describe('useDonationLinksAccess', () => {
   it('is checking until the flag has an answer, and denied once it is off', async () => {
     expect((await renderAccess()).current).toBe('checking');
     flagsMock['donation-links-v2'] = false;
+    expect((await renderAccess()).current).toBe('denied');
+  });
+
+  it('is denied when a fresh PostHog answer no longer carries the flag', async () => {
+    freshness.fresh = true;
     expect((await renderAccess()).current).toBe('denied');
   });
 

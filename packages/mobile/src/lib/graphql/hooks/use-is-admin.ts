@@ -14,7 +14,10 @@ import { GET_PROFILE_ADMIN_FLAG, type GetProfileAdminFlagQueryResponse } from '.
 export function useIsAdmin(options?: { enabled?: boolean }): {
   isAdmin: boolean;
   isLoading: boolean;
-  /** The server has answered. False while offline or after an error, where `isAdmin: false` is only a default. */
+  /**
+   * The server has answered at least once; a failed refetch keeps that answer.
+   * False with no answer yet (offline, error), where `isAdmin: false` is only a default.
+   */
   isAnswered: boolean;
 } {
   const query = useQuery({
@@ -26,5 +29,5 @@ export function useIsAdmin(options?: { enabled?: boolean }): {
     // gate should settle to "no" quickly rather than spin.
     retry: 1,
   });
-  return { isAdmin: query.data ?? false, isLoading: query.isLoading, isAnswered: query.isSuccess };
+  return { isAdmin: query.data ?? false, isLoading: query.isLoading, isAnswered: query.data !== undefined };
 }
