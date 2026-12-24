@@ -1,5 +1,6 @@
 import { FEEDBACK_SCREENSHOT_KEY_PATTERN, FEEDBACK_SCREENSHOT_MAX_COUNT } from '@boardsesh/shared-schema';
 import { z } from 'zod';
+import { PostgresTextSchema } from './primitives';
 import { OptionalReleaseContextInputSchema } from './release-context';
 
 const RATING_SOURCES = ['prompt', 'drawer-feedback'] as const;
@@ -33,19 +34,22 @@ function bestEffort<T extends z.ZodType>(schema: T) {
   return schema.optional().nullable().catch(null);
 }
 
+const diagnosticText = PostgresTextSchema.trim().min(1);
+const diagnosticId = bestEffort(diagnosticText.max(200));
+
 const FeedbackDiagnosticsInputSchema = z.object({
   schemaVersion: bestEffort(z.literal(1)),
-  reportId: bestEffort(z.string().trim().min(1).max(200)),
-  launchId: bestEffort(z.string().trim().min(1).max(200)),
-  previousLaunchId: bestEffort(z.string().trim().min(1).max(200)),
-  nativeStartupId: bestEffort(z.string().trim().min(1).max(200)),
-  lastUserOperationId: bestEffort(z.string().trim().min(1).max(200)),
-  posthogDistinctId: bestEffort(z.string().trim().min(1).max(200)),
-  posthogSessionId: bestEffort(z.string().trim().min(1).max(200)),
-  easClientId: bestEffort(z.string().trim().min(1).max(200)),
-  otaUpdateId: bestEffort(z.string().trim().min(1).max(200)),
-  otaBranch: bestEffort(z.string().trim().min(1).max(100)),
-  otaRuntimeVersion: bestEffort(z.string().trim().min(1).max(200)),
+  reportId: diagnosticId,
+  launchId: diagnosticId,
+  previousLaunchId: diagnosticId,
+  nativeStartupId: diagnosticId,
+  lastUserOperationId: diagnosticId,
+  posthogDistinctId: diagnosticId,
+  posthogSessionId: diagnosticId,
+  easClientId: diagnosticId,
+  otaUpdateId: diagnosticId,
+  otaBranch: bestEffort(diagnosticText.max(100)),
+  otaRuntimeVersion: diagnosticId,
   previousLaunchCrashed: bestEffort(z.boolean()),
   otaIsEmbedded: bestEffort(z.boolean()),
 });
@@ -53,13 +57,13 @@ const FeedbackDiagnosticsInputSchema = z.object({
 // New scalar context fields must also be added to normalizeContext
 // in graphql/resolvers/feedback/mutations.ts so they are persisted.
 const FeedbackContextInputSchema = z.object({
-  climbUuid: bestEffort(z.string().max(64)),
-  climbName: bestEffort(z.string().max(200)),
-  difficulty: bestEffort(z.string().max(32)),
-  sessionId: bestEffort(z.string().max(64)),
-  sessionName: bestEffort(z.string().max(200)),
-  url: bestEffort(z.string().max(1000)),
-  userAgent: bestEffort(z.string().max(512)),
+  climbUuid: bestEffort(PostgresTextSchema.max(64)),
+  climbName: bestEffort(PostgresTextSchema.max(200)),
+  difficulty: bestEffort(PostgresTextSchema.max(32)),
+  sessionId: bestEffort(PostgresTextSchema.max(64)),
+  sessionName: bestEffort(PostgresTextSchema.max(200)),
+  url: bestEffort(PostgresTextSchema.max(1000)),
+  userAgent: bestEffort(PostgresTextSchema.max(512)),
   diagnostics: bestEffort(FeedbackDiagnosticsInputSchema),
 });
 // Deliberately NOT `.strict()`: an unknown key is a newer client talking to an
@@ -79,8 +83,8 @@ export const SubmitAppFeedbackInputSchema = z
       .nullable(),
     platform: z.enum(['ios', 'android', 'web']),
     source: z.enum([...RATING_SOURCES, ...BUG_SOURCES]),
-    appVersion: bestEffort(z.string().max(64)),
-    boardName: bestEffort(z.string().min(1).max(100)),
+    appVersion: bestEffort(PostgresTextSchema.max(64)),
+    boardName: bestEffort(PostgresTextSchema.min(1).max(100)),
     layoutId: bestEffort(z.number().int()),
     sizeId: bestEffort(z.number().int()),
     setIds: bestEffort(
