@@ -167,8 +167,8 @@ ACCOUNT_EMAIL_EVIDENCE_DATABASE_URL='postgresql://<role>@<standby-host>/boardses
     `auth_*` and `oauth_*`;
   - `user_climb_percentiles`, which is computed for everyone;
   - rows other people caused: feed and notification recipient, follows
-    received, follow requests received, community roles granted
-    (`community_roles.user_id`), and pending invites from someone else
+    received, follow requests received, blocks received, community roles
+    granted (`community_roles.user_id`), and pending invites from someone else
     (`resource_grants` rows that are `pending` with another user as
     `invited_by`).
 

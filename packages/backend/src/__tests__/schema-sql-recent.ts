@@ -50,4 +50,6 @@ export const recentMigrationsSQL = `
   ${migration('0389_native_climb_grade_totals')};
   DROP TABLE IF EXISTS hosted_beta_videos;
   ${migration('0390_hosted_beta_videos')};
+  DROP TABLE IF EXISTS user_blocks;
+  ${migration('0392_user_blocks')};
 `;

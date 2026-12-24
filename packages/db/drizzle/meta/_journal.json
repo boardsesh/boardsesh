@@ -2745,6 +2745,13 @@
       "when": 1798095957125,
       "tag": "0391_moonboard_attempt_rating_guard",
       "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1798099823917,
+      "tag": "0392_user_blocks",
+      "breakpoints": true
     }
   ]
 }
