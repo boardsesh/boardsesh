@@ -40,7 +40,8 @@ back out. Keep it that way.
   with that reel when its videos are still on the phone, and the sheet below when not.
 - **Compare in the player** of a video that was posted here, next to its climber's name.
 - **Settings › Videos** lists every saved pair. A climber who can post videos but has no Compare tries
-  gets the page too, with only the switch for the Logbook row (`useVideosPage()`).
+  gets the page too, with the switch for the Logbook row (`useVideosPage()`). Whoever can post videos also has
+  the [editor's](../operations/hosted-beta.md#the-editor) First sticker and its tabs there.
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
