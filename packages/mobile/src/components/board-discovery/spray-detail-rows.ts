@@ -25,7 +25,7 @@
 import { toBoardName } from '@boardsesh/board-config';
 import type { IconName } from '../icon-map';
 import { sprayHoldEditorHref, sprayResetWizardHref } from '../../lib/spray/spray-routes';
-import type { SprayWallArchiveState } from '../../lib/spray/spray-wall-registry';
+import type { RegisteredSprayWall, SprayWallArchiveState } from '../../lib/spray/spray-wall-registry';
 import {
   buildSprayWallPosterUrl,
   buildSprayWallShareUrl,
@@ -173,4 +173,37 @@ export function sprayDetailRows(
     });
   }
   return rows;
+}
+
+/** The foreground board refresh and the wall loader can finish in either order.
+ * A denial from either one wins. Use the registered slug and include the wall
+ * capability if either snapshot says the link needs it. */
+export function liveSprayWallActions(
+  board: SprayShareBoard | null,
+  viewerUserId: SprayDetailRowContext['viewerUserId'],
+  wall: RegisteredSprayWall | null,
+) {
+  if (!board || !wall || wall.wallUuid !== board.uuid || board.boardType !== 'spray') {
+    return { maintenanceRows: [], shareTarget: null, hiddenNotice: false };
+  }
+
+  const hidden = wall.hiddenAt != null;
+  const owner =
+    viewerOwnsSprayWall(board, viewerUserId) && (!wall.whereabouts || wall.whereabouts.ownerId === viewerUserId);
+  const maintenanceRows = sprayDetailRows(
+    { ...board, canEdit: board.canEdit === true && wall.viewerCanEdit },
+    { viewerUserId: owner && !hidden ? viewerUserId : null, archive: wall.archive },
+  );
+  const share = wall.share;
+  const canShare =
+    !hidden && share?.slug && sprayWallVisibility(board) !== 'private' && sprayWallVisibility(share) !== 'private';
+  const shareTarget = canShare
+    ? sprayShareTarget({
+        ...board,
+        slug: share.slug,
+        isPublic: board.isPublic && share.isPublic,
+        isUnlisted: board.isUnlisted || share.isUnlisted,
+      })
+    : null;
+  return { maintenanceRows, shareTarget, hiddenNotice: hidden && owner };
 }

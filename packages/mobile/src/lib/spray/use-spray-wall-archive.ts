@@ -11,7 +11,7 @@ import {
   ensureSprayWallLoaded,
   getSprayWallLoadState,
   sprayWallArchiveState,
-  sprayWallHiddenAt,
+  getSprayWall,
   subscribeToSprayWalls,
   type SprayWallArchiveState,
 } from './spray-wall-registry';
@@ -46,15 +46,16 @@ export function useSprayWallIsArchived(boardName: string | null | undefined, lay
   return useSprayWallArchiveState(boardName, layoutId)?.archivedAt != null;
 }
 
-/**
- * When an admin hid the wall behind a board config, or null. Only ever set for
- * the wall's owner (`SprayWall.hiddenAt` resolves for nobody else).
- */
-export function useSprayWallHiddenAt(boardName: string | null | undefined, layoutId: number | null): string | null {
-  const sprayLayoutId = boardName === 'spray' ? layoutId : null;
+/** The sheet needs a consistent snapshot of visibility, moderation and edit access. */
+export function useSprayWallForActions(layoutId: number | null) {
+  useEffect(() => {
+    if (layoutId != null) {
+      ensureSprayWallLoaded(layoutId);
+    }
+  }, [layoutId]);
   return useSyncExternalStore(
     subscribeToSprayWalls,
-    useCallback(() => (sprayLayoutId == null ? null : sprayWallHiddenAt('spray', sprayLayoutId)), [sprayLayoutId]),
+    useCallback(() => (layoutId == null ? null : getSprayWall(layoutId)), [layoutId]),
   );
 }
 

@@ -5,21 +5,22 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 import { sprayWallResetStarted } from '@boardsesh/analytics';
 import type { DismissAndWaitResult } from '../../providers/sheet-presentation-provider';
 import {
-  sprayDetailRows,
-  sprayShareTarget,
+  liveSprayWallActions,
   type SprayDetailRowKey,
   type SprayShareTarget,
 } from '../../components/board-discovery/spray-detail-rows';
 import { confirmSprayWallReset } from './confirm-spray-wall-reset';
-import { sprayWallArchiveState } from './spray-wall-registry';
+import { getSprayWall, sprayWallViewerGeneration, subscribeToSprayWalls } from './spray-wall-registry';
 import { trackSprayEvent } from './spray-telemetry';
 
 type ShareSnapshot = SprayShareTarget & { wallUuid: string; wallName: string };
 
-function boardActionSignature(board: UserBoard | null): string {
+function boardActionSignature(board: UserBoard | null, viewerUserId: string | null | undefined): string {
   return board
     ? JSON.stringify([
+        viewerUserId,
         board.uuid,
+        board.layoutId,
         board.boardType,
         board.canEdit,
         board.isPublic,
@@ -48,7 +49,7 @@ export function useSprayWallSheetActions(
   boardRef.current = board;
   const viewerUserIdRef = useRef(viewerUserId);
   viewerUserIdRef.current = viewerUserId;
-  const signature = useMemo(() => boardActionSignature(board), [board]);
+  const signature = useMemo(() => boardActionSignature(board, viewerUserId), [board, viewerUserId]);
   const signatureRef = useRef(signature);
   signatureRef.current = signature;
   const mountedRef = useRef(false);
@@ -75,29 +76,57 @@ export function useSprayWallSheetActions(
     };
   }, [cancelPendingAction]);
 
+  // The board panel is gone while the QR code is visible. Close a withdrawn
+  // link here, keeping its snapshot mounted through the closing animation.
+  useEffect(() => {
+    if (!shareVisible || !shareSnapshot || !board) {
+      return;
+    }
+    const checkShare = () => {
+      const { shareTarget } = liveSprayWallActions(board, viewerUserId, getSprayWall(board.layoutId));
+      if (shareTarget?.url !== shareSnapshot.url) {
+        setShareVisible(false);
+      }
+    };
+    const unsubscribe = subscribeToSprayWalls(checkShare);
+    checkShare();
+    return unsubscribe;
+  }, [board, viewerUserId, shareVisible, shareSnapshot]);
+
   const openAction = useCallback(
     async (wallUuid: string, action: SprayDetailRowKey | 'share') => {
       const activeWall = boardRef.current;
       if (pendingRef.current || !activeWall || activeWall.uuid !== wallUuid) {
         return;
       }
-      // Re-derived at the tap, from the registry as it is now: a wall archived
-      // since the sheet rendered must not open a door it no longer has.
-      const row =
-        action === 'share'
-          ? null
-          : sprayDetailRows(activeWall, {
-              viewerUserId: viewerUserIdRef.current,
-              archive: sprayWallArchiveState(activeWall.boardType, activeWall.layoutId),
-            }).find((candidate) => candidate.key === action);
-      const href = row?.href ?? null;
-      const target = action === 'share' ? sprayShareTarget(activeWall) : null;
-      if (action === 'share' ? !target : !href) {
+      const readActions = () =>
+        liveSprayWallActions(activeWall, viewerUserIdRef.current, getSprayWall(activeWall.layoutId));
+      const { maintenanceRows, shareTarget } = readActions();
+      const row = maintenanceRows.find((candidate) => candidate.key === action);
+      const href = row?.href;
+      const target = action === 'share' ? shareTarget : null;
+      if (!target && !href) {
         return;
       }
-      const snapshot = target ? { ...target, wallUuid, wallName: activeWall.name } : null;
       const startingSignature = signatureRef.current;
+      const viewerGeneration = sprayWallViewerGeneration();
       const request = ++requestRef.current;
+      // Registry changes do not necessarily rerender the host, and the panel
+      // unmounts during dismissal. Check again after each native transition.
+      const stillAllowed = () => {
+        if (
+          !mountedRef.current ||
+          request !== requestRef.current ||
+          startingSignature !== signatureRef.current ||
+          viewerGeneration !== sprayWallViewerGeneration()
+        ) {
+          return false;
+        }
+        const current = readActions();
+        return target
+          ? current.shareTarget?.url === target.url
+          : current.maintenanceRows.some((candidate) => candidate.key === action && candidate.href === href);
+      };
       pendingRef.current = true;
       try {
         if (row?.confirmsReset) {
@@ -107,12 +136,7 @@ export function useSprayWallSheetActions(
             start: t('sprayResetConfirm.start'),
             cancel: t('sprayResetConfirm.cancel'),
           });
-          if (
-            !confirmed ||
-            !mountedRef.current ||
-            request !== requestRef.current ||
-            startingSignature !== signatureRef.current
-          ) {
+          if (!confirmed || !stillAllowed()) {
             return;
           }
           // Once per confirm tap. Read against `Board Created` with `isReset`,
@@ -120,16 +144,11 @@ export function useSprayWallSheetActions(
           trackSprayEvent(sprayWallResetStarted('board_sheet'));
         }
         const result = await dismissAndWait();
-        if (
-          result.status !== 'dismissed' ||
-          !mountedRef.current ||
-          request !== requestRef.current ||
-          startingSignature !== signatureRef.current
-        ) {
+        if (result.status !== 'dismissed' || !stillAllowed()) {
           return;
         }
-        if (snapshot) {
-          setShareSnapshot(snapshot);
+        if (target) {
+          setShareSnapshot({ ...target, wallUuid, wallName: activeWall.name });
           setShareVisible(true);
         } else if (href) {
           router.push(href);

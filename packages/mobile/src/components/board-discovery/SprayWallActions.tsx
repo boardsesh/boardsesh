@@ -8,9 +8,9 @@ import { spacing, borderRadius } from '../../theme/tokens';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import type { IconName } from '../icon-map';
-import { useSprayWallArchiveState, useSprayWallHiddenAt } from '../../lib/spray/use-spray-wall-archive';
+import { useSprayWallForActions } from '../../lib/spray/use-spray-wall-archive';
 import { SprayWallArchivedBanner } from '../spray-wall/SprayWallArchivedBanner';
-import { sprayDetailRows, sprayShareTarget, viewerOwnsSprayWall, type SprayDetailRowKey } from './spray-detail-rows';
+import { liveSprayWallActions, type SprayDetailRowKey } from './spray-detail-rows';
 
 type SprayWallActionsProps = {
   board: UserBoard | null;
@@ -32,14 +32,12 @@ export const SprayWallActions = memo(function SprayWallActions({
 }: SprayWallActionsProps) {
   const { t } = useTranslation('boards');
   const { systemColors } = useTheme();
-  const archive = useSprayWallArchiveState(board?.boardType, board?.layoutId ?? null);
-  const hiddenAt = useSprayWallHiddenAt(board?.boardType, board?.layoutId ?? null);
-  const isOwner = board != null && viewerOwnsSprayWall(board, viewerUserId);
-  const maintenanceRows = useMemo(
-    () => sprayDetailRows(board, { viewerUserId, archive }),
-    [board, viewerUserId, archive],
-  );
-  const shareTarget = useMemo(() => sprayShareTarget(board), [board]);
+  const wall = useSprayWallForActions(board?.boardType === 'spray' ? board.layoutId : null);
+  const {
+    maintenanceRows,
+    shareTarget,
+    hiddenNotice: showHiddenNotice,
+  } = useMemo(() => liveSprayWallActions(board, viewerUserId, wall), [board, viewerUserId, wall]);
   const wallUuid = board?.uuid;
   const editHolds = useCallback(() => {
     if (wallUuid) {
@@ -59,21 +57,20 @@ export const SprayWallActions = memo(function SprayWallActions({
 
   // An admin hid the wall after a report: only the owner can still see it, and
   // a wall that quietly vanished for everyone else would read as data loss.
-  const hiddenNotice =
-    hiddenAt && isOwner ? (
-      <View
-        style={[styles.notice, { backgroundColor: systemColors.secondaryBackground }]}
-        accessible
-        accessibilityLabel={`${t('sprayHidden.title')}. ${t('sprayHidden.body')}`}
-      >
-        <Text variant="headline" color={systemColors.label}>
-          {t('sprayHidden.title')}
-        </Text>
-        <Text variant="subheadline" color={systemColors.secondaryLabel}>
-          {t('sprayHidden.body')}
-        </Text>
-      </View>
-    ) : null;
+  const hiddenNotice = showHiddenNotice ? (
+    <View
+      style={[styles.notice, { backgroundColor: systemColors.secondaryBackground }]}
+      accessible
+      accessibilityLabel={`${t('sprayHidden.title')}. ${t('sprayHidden.body')}`}
+    >
+      <Text variant="headline" color={systemColors.label}>
+        {t('sprayHidden.title')}
+      </Text>
+      <Text variant="subheadline" color={systemColors.secondaryLabel}>
+        {t('sprayHidden.body')}
+      </Text>
+    </View>
+  ) : null;
   const banner = (
     <>
       {hiddenNotice}
@@ -83,7 +80,7 @@ export const SprayWallActions = memo(function SprayWallActions({
   const showMaintenance = onOpenMaintenance != null && maintenanceRows.length > 0;
   const showShare = onShare != null && shareTarget != null;
   if (!showMaintenance && !showShare) {
-    return archive?.archivedAt || hiddenNotice ? <View style={styles.block}>{banner}</View> : null;
+    return wall?.archive.archivedAt || hiddenNotice ? <View style={styles.block}>{banner}</View> : null;
   }
 
   return (
