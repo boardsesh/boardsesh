@@ -25,6 +25,7 @@ void test('docs-only edits deploy docs without rebuilding either application or 
     'deploy/docs-subdomain/_headers',
     'deploy/docs-subdomain/_redirects',
     'deploy/docs-subdomain/_routes.json',
+    '.github/workflows/docs-pages-provision.yml',
   ]) {
     assert.deepEqual(
       classifyChangedFiles([filePath]),
@@ -40,6 +41,18 @@ void test('docs-only edits deploy docs without rebuilding either application or 
       filePath,
     );
   }
+});
+
+void test('Pages provisioning changes repair Docs and DNS without deploying either application', () => {
+  assert.deepEqual(classifyChangedFiles(['scripts/ensure-docs-pages.mjs']), {
+    web: false,
+    backend: false,
+    app: false,
+    ota: false,
+    cloudflare: true,
+    staticAssets: false,
+    docs: true,
+  });
 });
 
 void test('docs media uploads before docs deploys without rebuilding either application', () => {

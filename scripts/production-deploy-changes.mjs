@@ -119,7 +119,8 @@ function isCloudflareAffecting(filePath) {
     filePath === 'infra/ota/server.ts' ||
     sharedWebPolicy(filePath) ||
     filePath === 'scripts/cloudflare-apply.ts' ||
-    filePath === 'scripts/cloudflare-apply.test.ts'
+    filePath === 'scripts/cloudflare-apply.test.ts' ||
+    filePath === 'scripts/ensure-docs-pages.mjs'
   );
 }
 
@@ -143,6 +144,8 @@ function isStaticAssetsAffecting(filePath) {
 function isDocsAffecting(filePath) {
   return (
     filePath.startsWith('packages/docs/') ||
+    filePath === 'scripts/ensure-docs-pages.mjs' ||
+    filePath === '.github/workflows/docs-pages-provision.yml' ||
     filePath.startsWith('packages/shared/docs-links/') ||
     filePath.startsWith('packages/shared/developer-docs/') ||
     filePath.startsWith('packages/shared/auth-protocol/') ||
@@ -208,6 +211,7 @@ function isWebAffecting(filePath) {
     filePath.startsWith('packages/mobile/') ||
     filePath.startsWith('packages/docs/') ||
     filePath.startsWith('deploy/docs-subdomain/') ||
+    filePath === '.github/workflows/docs-pages-provision.yml' ||
     filePath.startsWith('docs/') ||
     filePath.endsWith('.md') ||
     filePath === 'scripts/production-backend-smoke.mjs' ||
