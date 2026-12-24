@@ -573,7 +573,8 @@ The [production workflow](../../.github/workflows/production-deploy.yml) runs da
 migrations before deploying the Railway backend. The Cloudflare job applies the bucket
 definitions with the existing Production account ID and API token. The
 [encoder workflow](../../.github/workflows/hosted-beta-video.yml) only builds and tests
-the image on pull requests. A merge leaves the video Worker and encoder undeployed.
+the image on pull requests. The Worker and the encoder deploy [by themselves](#how-the-video-server-deploys)
+after the production workflow.
 
 Before activating the pilot, check the following on the deployed revision.
 
@@ -599,7 +600,7 @@ belong in the app or backend.
    `HOSTED_BETA_SERVICE_TOKEN` and the other as `HOSTED_BETA_PLAYBACK_KEY`, each with the same
    value in the Railway backend and in the GitHub `Production` secrets. Set `HOSTED_BETA_WORKER_URL=https://video.boardsesh.com`
    on Railway. Keep `HOSTED_BETA_ENABLED=false` through the first deployment.
-3. Run [Deploy private beta videos](../../.github/workflows/deploy-hosted-beta.yml) from
+3. Run [Video Server Deploy](../../.github/workflows/deploy-hosted-beta.yml) from
    Actions on `main`. The job checks both private buckets and the hostname, applies and
    verifies the seven-day expiry, and creates missing queues. It stops on a conflicting
    DNS record or a paused queue. Wrangler deploys the
@@ -608,10 +609,8 @@ belong in the app or backend.
    verifies the custom domain, an unsigned rejection, an authenticated status request
    for an unused ID and that the Worker has its playback key. This does not test encoding, nor
    whether Railway has the same playback key: play one [video on a climb](#opening-videos-on-a-climb)
-   to see that. Repeat this workflow for Worker or encoder changes. If certificate issuance takes longer than the probe window, confirm
-   the custom domain is active and rerun the workflow.
-   When a change touches the Worker and the backend, run this right after the merge, because
-   it runs on `main` only and the merge deploys the backend.
+   to see that. If certificate issuance takes longer than the probe window, confirm
+   the custom domain is active and rerun the workflow. From here on every merge deploys what it changes.
 4. After the job passes, set `HOSTED_BETA_USER_IDS` on Railway to a comma-separated
    snapshot of the tester account IDs and set `HOSTED_BETA_ENABLED=true`. Deploy the settings.
    Check that a tester receives `hostedBetaEnabled: true` over GraphQL and a non-tester
@@ -623,15 +622,79 @@ belong in the app or backend.
 **Adding the playback key to a pilot that is running:**
 
 1. Save `HOSTED_BETA_PLAYBACK_KEY` in GitHub `Production` and on Railway before the merge.
-2. Merge. That deploys the backend. Until step 3 the old Worker turns down the links to videos on a
-   climb. Posting and the pilot go on.
-3. Run **Deploy private beta videos** from `main`. Pilot links that are out end here, and the player
-   asks for a new one on retry.
+2. Merge. That deploys the backend and after it the Worker. In between, the old Worker turns down the links to
+   videos on a climb. Posting and the pilot go on.
+3. Wait for "Video server deployed" in the Discord deploy channel. Pilot links that are out end here, and the
+   player asks for a new one on retry.
 4. Ask `{ climbVideoAccess { canPost canWatch } }`. Both are false until the [flags](#opening-videos-on-a-climb) are
    on. Until then nothing shows whether Railway and the Worker have the same playback key, because the Worker signs the
    links of the pilot itself.
 
 The other way around works too: a new Worker with an old backend serves the pilot.
+
+### How the video server deploys
+
+[Video Server Deploy](../../.github/workflows/deploy-hosted-beta.yml) starts after every
+[Production Deploy](production-deploy.md) that succeeded. It ships the commit that run shipped, so **the backend is
+always out first**. From the merge it takes as long as the production deploy, usually 12 to 40 minutes, and 5 more.
+Before anything changes it runs the encoder's tests in the image it is about to ship. Nothing happens when the Worker
+and the encoder are the same as in the last deploy that worked:
+
+- Everything in `infra/video` counts, but for `encoder/test_encoder.py` and `.gitignore`. No other file of this repo
+  ends up in the Worker or the encoder. The lockfile doesn't either.
+- The workflow itself counts, because it holds the version of Wrangler.
+- **ffmpeg doesn't count.** Every deploy installs the one that Debian has at that moment, also when only the Worker
+  changed. For a security fix in ffmpeg, start a deploy by hand. Or it waits for the next change to the Worker.
+
+`scripts/video-deploy-changes.ts` decides, and its test fails when the Worker starts to import something from
+elsewhere.
+
+| When | What follows |
+|---|---|
+| A production deploy fails or is cancelled | The video server waits. The next one that succeeds takes its changes along |
+| A video deploy fails | Discord hears it. The old or the new version can be live. The backend, www and the app updates have their own run and go on. The next production deploy that succeeds tries again, whatever it contains, so a revert goes out as well |
+| A secret is missing or wrong | The same, before anything changed. The log says which one |
+| The encoder fails its tests | The same, before anything changed |
+| Two deploys at once | The second waits for the first. None is dropped |
+| Somebody presses **Re-run** on an old run | It stops when a newer run has succeeded. Start a new one instead |
+
+**Deploying is safe at any time**, also while somebody uploads or a video is being encoded. The links stay good, and
+where a video is up to is in storage, never only in memory. A Durable Object that is busy keeps its old code until it
+has nothing to do, for
+[up to 15 minutes](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
+(`max_delay` in `wrangler.json`), and then restarts. That is longer than an encode may take:
+
+- **Uploading:** a part can get a 503 at that moment. The phone asks which parts are there and sends that one again.
+- **Encoding:** a container
+  [isn't replaced by a deploy](https://developers.cloudflare.com/containers/configuration/rollouts/), so one that is
+  running can finish. Cloudflare doesn't promise it. An encode that is cut off comes back from the queue and starts over,
+  which takes one of its [four attempts](#recovery-and-rollback).
+- **Watching:** a request can fail once at that moment.
+
+**What to keep in mind for a change to the Worker:**
+
+- **The backend and the app update of the same merge are out before the Worker.** Expect about 15 minutes, and until the
+  next deploy that works when this one fails. So both have to work with the old Worker. It answers 404 to what it
+  doesn't know. At the start of a post that is final: the backend says `CLIMB_VIDEO_ID_REUSED` and the phone doesn't try
+  again. When one of them needs something new, merge the Worker first and the rest after "Video server deployed".
+- For up to 15 minutes the new Worker talks to Durable Objects with the old code. What `index.ts` and `media.ts`
+  ask of `job.ts` has to work both ways. So does what `job.ts` stores, because the old code began the videos that
+  are halfway.
+- GitHub lets you merge while the encoder job is red. The deploy then stops at the same tests. What it doesn't try is an
+  encode on Cloudflare.
+
+**By hand:** **Run workflow** on `main` always deploys, and takes the newest commit. Check that its backend is out. You
+need this after changing a secret. You also need it when the last production deploy was started by its watchdog,
+because GitHub starts nothing after a run like that. Otherwise the next merge catches up. A deploy by hand doesn't wait
+for Durable Objects that are busy, because they would go on signing links with the old secret. An encode that is running
+starts over.
+
+**To hold it**, run `gh workflow disable deploy-hosted-beta.yml`, and `gh workflow enable` to go on. The next production
+deploy then takes along what was missed. Do this before you put an older version back in the Cloudflare dashboard, or the
+next change to the Worker goes over it. **To go back for good**, revert on `main`.
+
+A run that hangs at the approval gate of the `Production` environment holds up the ones after it, and nobody is told.
+The [watchdog](production-deploy.md#the-watchdog) doesn't look at this workflow.
 
 ### Opening videos on a climb
 
@@ -692,7 +755,7 @@ Next to those, at least once a day while a step is new:
 | Both, and the pilot | `HOSTED_BETA_ENABLED=false` | A restart of the backend |
 | One climber | `setClimbVideoPosting` | At once |
 | One video, with its links | Report it, then take it down in the queue | At once |
-| Every link that is out | [A new playback key](#recovery-and-rollback) | One run of the deploy workflow |
+| Every link that is out | [A new playback key](#recovery-and-rollback) | One run of [the deploy workflow](#how-the-video-server-deploys) by hand |
 | Uploads that are halfway | [A new service token](#recovery-and-rollback) | The same |
 
 Turning a switch off deletes nothing.
@@ -806,13 +869,13 @@ is turned off, for them or for everybody, and for a climber who is stopped by an
 halfway. To stop those too:
 
 - For one video, delete it.
-- For all of them, change `HOSTED_BETA_SERVICE_TOKEN` on the Worker and on the backend. Every link to
+- For all of them, change `HOSTED_BETA_SERVICE_TOKEN` on the Worker, with a deploy by hand, and on the backend. Every link to
   send a part ends at once, and so do those of the encoder, which tries again. Until both have the
   new token, posting answers `CLIMB_VIDEO_BUSY` and removals wait. Links to watch go on.
 
 **To end every link to watch at once**, change `HOSTED_BETA_PLAYBACK_KEY` in GitHub `Production`, run
-**Deploy private beta videos**, then change it on Railway. The links end when the Worker has the new
-key. Nobody can watch until the backend has it too. Uploads and removals go on. Do the same when the
+**Video Server Deploy** by hand, then change it on Railway. The links end when the Worker has the new
+key. A deploy that starts by itself takes a changed secret along too, so don't leave one on GitHub for later. Nobody can watch until the backend has it too. Uploads and removals go on. Do the same when the
 key may have leaked. For one video, delete it.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
@@ -839,7 +902,7 @@ key may have leaked. For one video, delete it.
 
 ```sh
 vp run typecheck:video-worker
-vp test run --project scripts scripts/__tests__/hosted-beta-worker scripts/cloudflare-apply.test.ts scripts/hosted-beta-deploy.test.ts scripts/dev-video.test.ts --reporter=agent
+vp test run --project scripts scripts/__tests__/hosted-beta-worker scripts/cloudflare-apply.test.ts scripts/hosted-beta-deploy.test.ts scripts/__tests__/video-deploy-changes.test.ts scripts/dev-video.test.ts --reporter=agent
 vp test run --project backend hosted-beta.test.ts climb-video --reporter=agent
 vp test run --project mobile video-post climb-videos video-player video-review user-blocks video-notice --reporter=agent
 vp exec python3 -B -m unittest discover -s infra/video/encoder -v

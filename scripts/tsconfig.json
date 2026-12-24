@@ -17,6 +17,9 @@
   "include": [
     "hosted-beta-deploy.ts",
     "hosted-beta-deploy.test.ts",
+    "production-deploy-changes.d.mts",
+    "video-deploy-changes.ts",
+    "__tests__/video-deploy-changes.test.ts",
     "mobile-store-crash-monitor.ts",
     "lib/apple-*.ts",
     "__tests__/apple-*.test.ts",
