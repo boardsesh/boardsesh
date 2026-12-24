@@ -11,6 +11,8 @@ const database = createDb();
 const LAYOUT_ID = 990_501;
 const PRODUCT = 'Psync Refresh Product';
 const LAYOUT = 'psync-refresh-plu';
+/** Another size of the same board, read only by the tests that list it. */
+const OTHER_LAYOUT = 'psync-refresh-plu-2';
 const HOLES = [990_511, 990_512, 990_513];
 const PLACEMENTS = [990_521, 990_522, 990_523];
 /** Every uuid here starts with this, stored the way Kilter first sent it. */
@@ -82,6 +84,7 @@ function change(row: ReturnType<typeof climb>, statistic?: ReturnType<typeof sta
 const kilter = {
   climbs: [] as unknown[],
   stats: [] as unknown[],
+  otherClimbs: [] as unknown[],
   changes: [] as unknown[],
   deleted: ['psync-refresh-deleted'] as string[] | null,
   paths: [] as string[],
@@ -98,6 +101,8 @@ function stubKilter() {
       const answers: Record<string, unknown> = {
         [`/api/climbs/all/${LAYOUT}`]: kilter.climbs,
         [`/api/climb-stat/all/${LAYOUT}`]: kilter.stats,
+        [`/api/climbs/all/${OTHER_LAYOUT}`]: kilter.otherClimbs,
+        [`/api/climb-stat/all/${OTHER_LAYOUT}`]: [],
         '/api/climbs/climbdetails/productName/edges': kilter.changes,
         '/api/climbs/delteduuids': kilter.deleted,
       };
@@ -106,15 +111,18 @@ function stubKilter() {
   );
 }
 
-const refresh = (mode: 'full' | 'incremental' | 'auto', options: { applyDeletions?: boolean } = {}) =>
+const refresh = (
+  mode: 'full' | 'incremental' | 'auto',
+  options: { applyDeletions?: boolean; reference?: KilterReferencePull } = {},
+) =>
   syncKilterCatalog({
-    ...options,
     db: database,
     transaction: (work) => database.transaction(work),
     tokenProvider: async () => 'token',
     reference,
     suppressNotifications: true,
     mode,
+    ...options,
   });
 
 type StatsRow = { uuid: string; upstream: number; total: number; grade: number | null; synced: string | null };
@@ -149,7 +157,7 @@ async function cleanup() {
   await database.execute(sql`DELETE FROM board_climb_aliases WHERE canonical_uuid LIKE ${uuids}`);
   await database.execute(sql`DELETE FROM board_climb_ingest_skips WHERE climb_uuid LIKE ${uuids}`);
   await database.execute(sql`DELETE FROM board_climbs WHERE uuid LIKE ${uuids}`);
-  await database.execute(sql`DELETE FROM board_layout_aliases WHERE layout_uuid = ${LAYOUT}`);
+  await database.execute(sql`DELETE FROM board_layout_aliases WHERE layout_uuid IN (${LAYOUT}, ${OTHER_LAYOUT})`);
   await database.execute(sql`DELETE FROM board_placements WHERE board_type = 'kilter' AND layout_id = ${LAYOUT_ID}`);
   await database.execute(sql`DELETE FROM board_holes WHERE board_type = 'kilter' AND product_id = ${LAYOUT_ID}`);
   await database.execute(sql`DELETE FROM board_layouts WHERE board_type = 'kilter' AND id = ${LAYOUT_ID}`);
@@ -174,6 +182,7 @@ beforeEach(async () => {
   Object.assign(kilter, {
     climbs: [climb(CLIMB), climb(DUPLICATE)],
     stats: [stat(CLIMB, 10), stat(DUPLICATE, 5, { currentDifficultyId: 25 })],
+    otherClimbs: [],
     changes: [],
     deleted: ['psync-refresh-deleted'],
     paths: [],
@@ -255,6 +264,27 @@ describe('a full Kilter import', () => {
     expect((await shownStats())[CLIMB].upstream).toBe(10);
   });
 
+  it('does not take a deleted duplicate back when Kilter goes on listing it', async () => {
+    await refresh('full');
+    kilter.deleted = [DUPLICATE];
+    // The change feed never says that a climb is deleted.
+    kilter.changes = [change(climb(DUPLICATE), stat(DUPLICATE, 6))];
+    await refresh('full', { applyDeletions: true });
+    expect((await shownStats())[CLIMB].upstream).toBe(10);
+    await refresh('incremental');
+    expect((await shownStats())[CLIMB].upstream).toBe(10);
+  });
+
+  it('keeps a count when another size of the board answers without statistics', async () => {
+    await refresh('full');
+    kilter.stats = [stat(CLIMB, 10)];
+    kilter.otherClimbs = [climb(DUPLICATE, { productLayoutUuid: OTHER_LAYOUT })];
+    const [layout] = reference.productLayouts;
+    const bothSizes = { ...reference, productLayouts: [layout, { ...layout, productLayoutUuid: OTHER_LAYOUT }] };
+    await refresh('full', { reference: bothSizes });
+    expect((await shownStats())[CLIMB].upstream).toBe(15);
+  });
+
   it('leaves a duplicate with the same climb when another one gets the same holds', async () => {
     kilter.climbs = [climb(CLIMB), climb(DUPLICATE), climb(LATER, { climbConcat: VIA_MIDDLE })];
     kilter.stats = [stat(CLIMB, 10), stat(DUPLICATE, 5), stat(LATER, 2)];
@@ -267,6 +297,21 @@ describe('a full Kilter import', () => {
     await refresh('full');
     const stats = await shownStats();
     expect([stats[CLIMB].upstream, stats[LATER].upstream]).toEqual([15, 2]);
+  });
+
+  it('leaves a duplicate with the climb it is saved under, when one with a lower uuid appears', async () => {
+    kilter.climbs = [climb(LATER), climb(DUPLICATE)];
+    kilter.stats = [stat(LATER, 2), stat(DUPLICATE, 5)];
+    await refresh('full');
+    await database.execute(sql`
+      INSERT INTO board_climbs (uuid, board_type, layout_id, setter_username, name, frames, frames_count,
+                                hold_fingerprint, is_listed, is_draft, synced)
+      SELECT ${CLIMB}, board_type, layout_id, setter_username, name, frames, frames_count, hold_fingerprint, true, false, true
+        FROM board_climbs WHERE uuid = ${LATER}`);
+    await refresh('full');
+    const stats = await shownStats();
+    expect(stats[LATER].upstream).toBe(7);
+    expect(stats[CLIMB]).toBeUndefined();
   });
 
   it('leaves the published baseline in use when a later import stops half way', async () => {
@@ -325,6 +370,18 @@ describe('an incremental Kilter refresh', () => {
     const stats = await shownStats();
     expect(stats[CLIMB].upstream).toBe(10);
     expect(stats[DUPLICATE].upstream).toBe(6);
+    const aliases = await database.execute<{ canonical: string }>(sql`
+      SELECT canonical_uuid AS canonical FROM board_climb_aliases WHERE alias_uuid = ${DUPLICATE}`);
+    expect(aliases.map((row) => row.canonical)).toEqual([DUPLICATE]);
+  });
+
+  it('never shows a statistic of a private draft', async () => {
+    const draft = climb(DRAFT, { climbConcat: MIDDLE_ONLY, isDraft: true, isListed: false });
+    kilter.changes = [change(draft, stat(DRAFT, 3))];
+    await refresh('incremental');
+    await refresh('incremental');
+    expect((await shownClimbs())[DRAFT].is_draft).toBe(true);
+    expect((await shownStats())[DRAFT]).toBeUndefined();
   });
 
   it('keeps Boardsesh ascents, and adds no row for an angle nobody has climbed', async () => {

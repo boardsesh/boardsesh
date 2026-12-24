@@ -242,9 +242,13 @@ Wire JSON is **camelCase**. Across 19 listed layouts the catalog is ~424k climbs
 
 **What a full import does at its end.** It asks for the changes since the previous checkpoint (or since its own start, the first time), zeroes the saved statistics Kilter no longer serves, recomputes every total, and only then publishes its baseline: the layouts, the mapping version and the checkpoint, in one transaction. Counts only rise until that recompute, because until then some contributions are not saved yet. It only zeroes a statistic when Kilter still returned that climb and its board layout's statistics: a climb on a layout that was unlisted, or that answered without statistics, keeps its count. If more than 5% of the counted statistics (and more than 1,000) are missing, it treats Kilter's answer as short and zeroes nothing. If the closing change request fails, or Kilter never described a layout, the import still counts but publishes no baseline.
 
-**Which climb a statistic counts towards.** Any climb of ours that is not a draft, or the climb its saved alias points to, whether or not Kilter still lists it: Kilter goes on serving statistics for unlisted climbs. When Kilter deletes a duplicate, its alias goes, and the next full or housekeeping refresh takes its ascents out. If two of our climbs have the same holds, a duplicate goes to the listed one, then to the lowest uuid, so both kinds of refresh pick the same climb. The first full import can move a duplicate's ascents once for this reason.
+**Which climb a statistic counts towards.** Any climb of ours that is not a draft, or the climb its saved alias points to, whether or not Kilter still lists it: Kilter goes on serving statistics for unlisted climbs. A duplicate stays with the climb it is saved under for as long as their holds match. Without a saved alias, it goes to the listed climb with those holds, then to the lowest uuid. A climb tagged with the wrong layout that folds onto another one is the exception: its statistics are not added (see [the reroute fallback](#mis-tagged-layouts-the-reroute-fallback)).
 
-**Edited names and descriptions** only arrive through a change request. Edits made before the first baseline are not picked up; a full import does not compare text.
+**Deleted duplicates.** When Kilter deletes a duplicate, its alias goes, and the same refresh takes its ascents out. Kilter goes on listing some deleted climbs, and its change feed never says that a climb is deleted. So a climb on the deletion list is never folded or inserted, and a refresh reads that list when a duplicate we dropped shows up again.
+
+**Counts Kilter does not serve.** A climb's count is the sum of the saved statistics. If Kilter serves none for a climb, its older count stays until a duplicate that has one folds onto it; from then on only the duplicate counts. The weekly repair did the same.
+
+**Edited names and descriptions** only arrive through a change request, and a full import does not compare text. So it misses edits made before the first baseline, edits made while the climb's layout was unlisted, and edits to climbs tagged with the wrong layout.
 
 **With the switch on, a refresh is full when:**
 
@@ -256,7 +260,7 @@ A full import that stops half way leaves the previous baseline in use. Another o
 
 **Checkpoint.** `kilter_catalog_control.confirmed_through` is the moment the last request was sent, never a climb's `updatedAt`: a changed count does not move that. Each request goes 5 minutes further back. The checkpoint moves in the refresh's last write, so a refresh that fails anywhere is asked for again. A row we cannot read fails the refresh for the same reason.
 
-**Housekeeping.** The first refresh after 00:00, 06:00, 12:00 and 18:00 UTC also reads the reference data, the deletion list, the Verified list and locations, and renews the freshness stamp on climbs with Boardsesh ascents. If PowerSync is down it uses the saved layouts, so climbs and counts keep moving. Other refreshes read the deletion list only when a climb we hide shows up as listed.
+**Housekeeping.** The first refresh after 00:00, 06:00, 12:00 and 18:00 UTC also reads the reference data, the deletion list, the Verified list and locations, and renews the freshness stamp on climbs with Boardsesh ascents. If PowerSync is down it uses the saved layouts, so climbs and counts keep moving. Other refreshes read the deletion list only when a climb we hide, or a duplicate we dropped, shows up as listed.
 
 **One writer.** `kilter_catalog_control` holds a two-minute lease, renewed every 30 seconds and checked inside every write. The scheduled job, the daemon, the CLI and `repair-stats --apply` all take it. The second one fails with `CatalogWriterLeaseLostError`; the job then retries after 5 minutes. A lease left behind by a killed worker expires by itself.
 
@@ -523,7 +527,7 @@ Kilter's catalog has duplicate climbs at different UUIDs with identical hold lay
 **Resolution, per incoming climb:**
 
 1. **UUID identity** — if the incoming UUID already exists in `board_climbs` (case-insensitive), it is its own canonical. (The dominant path: Grips inherited Aurora's UUIDs.)
-2. **Fingerprint hit** — a new UUID whose `(layout_id, fingerprint)` matches an existing or already-seen-this-run canonical becomes an alias (`board_climb_aliases`), not a new row.
+2. **Fingerprint hit** — a new UUID whose `(layout_id, fingerprint)` matches an existing or already-seen-this-run canonical becomes an alias (`board_climb_aliases`), not a new row. If its holds change, the alias moves with it.
 3. **Miss** — insert a new canonical row + a self-alias.
 
 ### Drafts and hold edits
@@ -567,7 +571,7 @@ Historical note: there used to be two upstream columns — `aurora_` (from the p
 
 A single Boardsesh layout maps to several Grips `product_layout_uuid`s (size variants). Before the `(source climb UUID, angle)` dedup landed, the catalog sync folded each repeated source stat once per variant, so `upstream_ascensionist_count` (and thus `ascensionist_count`) was inflated by the number of variants a climb appeared in. The fix prevents new inflation; existing rows need a one-time `repair-stats` pass (`stats-repair.ts`).
 
-`repair-stats` re-fetches every listed Grips layout, dedupes stats the same way the live sync now does, and **overwrites** `upstream_ascensionist_count` from the deduped value (also re-asserting Grips `display_difficulty / difficulty_average / quality_average` on canonical rows). Like the end of a full import, `repair-stats` is authoritative and may correct a count downward. The schedule no longer runs it: every full import now closes with the same correction from its saved copy of Kilter's statistics, matched to climbs by the same rule. It stays as a manual tool, and does not change that saved copy. It is idempotent — re-running converges and the second run is a no-op.
+`repair-stats` re-fetches every listed Grips layout, dedupes stats the same way the live sync now does, and **overwrites** `upstream_ascensionist_count` from the deduped value (also re-asserting Grips `display_difficulty / difficulty_average / quality_average` on canonical rows). Like the end of a full import, `repair-stats` is authoritative and may correct a count downward. The schedule no longer runs it: every full import now closes with the same correction from its saved copy of Kilter's statistics, matched to climbs by their saved aliases. It stays as a manual tool, and does not change that saved copy. It is idempotent — re-running converges and the second run is a no-op.
 
 - **Dry-run is the default and is read-only.** It reports `changedKilterRows`, `maxKilterDrop` / `maxKilterRise` (largest per-row decrease/increase), `statsDeduped`, `statsUnresolved`, and a `topBefore` list. Review these before applying — a large `maxKilterDrop` can also signal a partial Grips fetch (delisted climbs, rate-limit truncation), so treat it as a stop-and-investigate signal rather than blindly applying.
 - **`--apply` writes inside a single transaction** (overwrite + materialized-total recompute are atomic) and prints `topAfter`. A fetch error aborts before any write, since writes only run after the full fetch loop completes.

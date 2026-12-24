@@ -24,8 +24,8 @@ import { rowsFromResult } from '@boardsesh/db/client';
 import { boardClimbs, kilterWallSources, users } from '@boardsesh/db/schema';
 import { boardUuidForSource } from '@boardsesh/location-sync';
 
-import { loadKilterSelfAliasLower } from './catalog-index';
-import { flushKilterLayoutBatch } from './catalog-sync';
+import { flushKilterLayoutBatch } from './catalog-flush';
+import { loadKilterAliases } from './catalog-index';
 import { upsertKilterWallSources, type WallSourceMapping } from './locations-sync';
 import { upsertKilterStats, type KilterStatsUpsertRow } from './stats-upsert';
 
@@ -328,9 +328,10 @@ describeIntegration('kilter-sync skips no-op writes (real Postgres)', () => {
 
       // The run-wide self-alias load sees the canonical's own row (lowercased)
       // and not the pure alias.
-      const selfAliases = await loadKilterSelfAliasLower(tx);
+      const { selfAliasLower: selfAliases, canonicalByAlias } = await loadKilterAliases(tx);
       expect(selfAliases.has(canonical.toLowerCase())).toBe(true);
       expect(selfAliases.has(pureAlias.toLowerCase())).toBe(false);
+      expect(canonicalByAlias.get(pureAlias.toLowerCase())).toBe(canonical);
 
       await flushKilterLayoutBatch(tx, [], [], aliases);
       expect(await aliasCtid(canonical)).toBe(firstCanonical);

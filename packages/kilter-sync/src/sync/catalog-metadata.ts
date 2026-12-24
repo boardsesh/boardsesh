@@ -15,7 +15,7 @@ export type CatalogMetadataUpdate = { storedUuid: string; climb: KilterCatalogCl
  * Carry an edited name, description, setter or pace onto a climb Kilter owns.
  * Never touches holds, visibility or a climb authored in Boardsesh.
  *
- * Only an incremental refresh calls this, for climbs Kilter reports as changed.
+ * Only for climbs a change request returned, except the few tagged with the wrong layout.
  * A full import leaves stored text alone: every row it rewrote would be sent to
  * every offline client, and we have not measured how many of the 441k differ.
  */

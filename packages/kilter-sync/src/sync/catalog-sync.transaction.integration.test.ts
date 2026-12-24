@@ -28,7 +28,7 @@ import { describe, it, expect } from 'vitest';
 import { sql } from 'drizzle-orm';
 import { createDb, closePool, executeRows } from '@boardsesh/db/client';
 import type { NewBoardClimb } from '@boardsesh/db/schema';
-import { flushKilterLayoutBatch } from './catalog-sync';
+import { flushKilterLayoutBatch } from './catalog-flush';
 
 function localDatabaseUrl(): string | null {
   const databaseUrl = process.env.DATABASE_URL;
