@@ -1,10 +1,8 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Redirect, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { compareOpened } from '@boardsesh/analytics';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
-import { track } from '../../../lib/analytics';
 import { reportError } from '../../../lib/error-reporting';
 import { hapticLight, hapticSelection } from '../../../lib/haptics';
 import { withSettingTracking } from '../../../lib/settings-analytics';
@@ -15,6 +13,7 @@ import { useToast } from '../../../providers/toast-provider';
 import { useSetting } from '../../../settings';
 import { MoreForm } from '../../MoreForm';
 import { climbLine } from '../../video-compare/climb-line';
+import { trackOpened } from '../../video-compare/track-opened';
 import { useCompareTriesOn } from '../../video-compare/use-compare-tries-on';
 import { useComparisons } from '../../video-compare/use-comparisons';
 import { buildVideosModel } from './videos-model';
@@ -54,10 +53,11 @@ function VideosSettings() {
   );
   const pairs = useMemo(
     () =>
-      saved?.map(({ comparison: { id, climb, moves }, playable }) => ({
+      saved?.map(({ comparison: { id, climb, other, moves }, playable }) => ({
         id,
         climbName: climb.name,
         climbLine: climbLine(climb, formatGrade, t),
+        other: other.kind === 'climber' ? (other.name ?? t('video:compare.otherClimber')) : null,
         moves: moves.length,
         playable,
       })) ?? null,
@@ -73,9 +73,7 @@ function VideosSettings() {
       }
       hapticLight();
       if (pair.playable) {
-        const { mode, moves } = pair.comparison;
-        const opened = compareOpened({ surface: 'settings', source: 'saved', mode, moves: moves.length });
-        track(opened.name, opened.properties);
+        trackOpened('settings', 'saved', pair.comparison);
       }
       router.push({ pathname: '/compare', params: { id } });
     },

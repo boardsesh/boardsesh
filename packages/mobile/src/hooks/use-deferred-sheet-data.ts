@@ -18,16 +18,21 @@ export function useDeferredSheetData<T>(): {
 } {
   const [data, setData] = usePrivacyScopedState<T>(null);
   const [visible, setVisible] = useState(false);
-  const visibleRef = useRef(visible);
-  visibleRef.current = visible;
+  // Set along with the state, not from it: a sheet can report itself gone in the
+  // same tick it was closed in, before anything has rendered.
+  const visibleRef = useRef(false);
   const open = useCallback(
     (value: T) => {
+      visibleRef.current = true;
       setData(value);
       setVisible(true);
     },
     [setData],
   );
-  const close = useCallback(() => setVisible(false), []);
+  const close = useCallback(() => {
+    visibleRef.current = false;
+    setVisible(false);
+  }, []);
   const clearIfClosed = useCallback(() => {
     if (!visibleRef.current) {
       setData(null);

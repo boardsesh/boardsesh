@@ -12,7 +12,8 @@ onComparisonsChange(() => {
   known = null;
 });
 
-function readAll(owner: string): Promise<SavedComparison[]> {
+/** This climber's comparisons on this phone, newest first. */
+export function savedComparisons(owner: string): Promise<SavedComparison[]> {
   if (known?.owner !== owner) {
     const list = listComparisons(owner).then((saved) =>
       saved.map((comparison) => ({
@@ -28,7 +29,7 @@ function readAll(owner: string): Promise<SavedComparison[]> {
   return known.list;
 }
 
-/** This climber's comparisons on this phone, newest first. Null until they are read. */
+/** The same, kept up to date. Null until they are read. */
 export function useComparisons(owner: string | undefined): SavedComparison[] | null {
   const [read, setRead] = useState<{ owner: string; list: SavedComparison[] } | null>(null);
   useEffect(() => {
@@ -39,7 +40,7 @@ export function useComparisons(owner: string | undefined): SavedComparison[] | n
     const load = () => {
       asked += 1;
       const mine = asked;
-      readAll(owner)
+      savedComparisons(owner)
         .catch(() => [])
         .then((list) => {
           if (mine === asked) {

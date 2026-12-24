@@ -7,7 +7,7 @@ export function comparison(changes: Partial<Comparison> = {}): Comparison {
     version: 1,
     id: 'one',
     owner: 'me',
-    other: { kind: 'climber', name: '@samclimbs' },
+    other: { kind: 'climber', name: '@samclimbs', reel: 'https://www.instagram.com/reel/aaa/' },
     climb: { boardName: 'kilter', uuid: 'abc', name: 'Proud Mary', difficulty: '6c/V5', angle: 40 },
     mode: 'split',
     videos: { a: { ...video, file: 'mine.mov' }, b: { ...video, file: 'theirs.mp4' } },

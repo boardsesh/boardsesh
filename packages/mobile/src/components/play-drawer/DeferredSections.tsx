@@ -415,7 +415,7 @@ export const DeferredSections = memo(function DeferredSections({
                 ) : undefined
               }
             >
-              {readyToRender && <BetaVideosSection climbUuid={climb.uuid} boardName={boardName} />}
+              {readyToRender && <BetaVideosSection climb={climb} boardName={boardName} angle={angle} />}
             </CollapsibleSection>
           );
           break;

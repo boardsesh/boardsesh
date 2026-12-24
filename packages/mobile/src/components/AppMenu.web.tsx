@@ -262,7 +262,7 @@ export function AppMenu(props: AppMenuProps) {
           style={[
             styles.anchorLabel,
             {
-              color: labelColor,
+              color: props.iconColor ?? labelColor,
             },
           ]}
         >

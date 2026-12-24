@@ -275,7 +275,7 @@ export function AppMenu(props: AppMenuProps) {
         <Image
           systemName={iconMap[props.iconName].ios}
           size={ICON_ANCHOR_GLYPH_SIZE}
-          color={systemColors.label}
+          color={props.iconColor ?? systemColors.label}
           modifiers={glyphModifiers}
         />
       );

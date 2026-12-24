@@ -1,3 +1,4 @@
+import { betaLinkIdentity } from '@boardsesh/shared-schema';
 import type { LinedUpMove, Side } from '@boardsesh/video-compare';
 
 /** Which part of a video fills its half of the screen: a focus point as a share of the video, and a zoom. */
@@ -27,6 +28,25 @@ export type ComparedClimb = {
   angle: number | null;
 };
 
+/** Who is on side `b`: another try by the same climber, or somebody else. */
+export type ComparedWith =
+  | { kind: 'try' }
+  | {
+      kind: 'climber';
+      /** As it is shown: a reel's poster keeps their @. */
+      name: string | null;
+      /** The reel's own page, when their video was saved from one. */
+      reel: string | null;
+    };
+
+const reelIdentity = ({ reel }: { reel: string | null }) => (reel === null ? null : betaLinkIdentity(reel));
+
+/** Whether both are the climber's own tries, or both are of the same reel. */
+export const isSameOther = (one: ComparedWith, another: ComparedWith): boolean =>
+  one.kind === 'climber' && another.kind === 'climber'
+    ? reelIdentity(one) === reelIdentity(another)
+    : one.kind === another.kind;
+
 /**
  * Two videos of one climb and the moves lined up between them. It lives on this
  * phone only: neither the videos nor this record are ever sent anywhere.
@@ -36,8 +56,8 @@ export type Comparison = {
   id: string;
   /** The account that made it. Nobody else who signs in on this phone gets to see it. */
   owner: string;
-  /** Side `a` is always the climber's own try. `b` is another try, or someone else. */
-  other: { kind: 'try' } | { kind: 'climber'; name: string | null };
+  /** Side `a` is always the climber's own try. */
+  other: ComparedWith;
   climb: ComparedClimb;
   mode: CompareMode;
   videos: Record<Side, ComparedVideo>;

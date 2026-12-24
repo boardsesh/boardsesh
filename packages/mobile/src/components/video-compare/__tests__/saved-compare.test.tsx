@@ -16,6 +16,9 @@ const { phone } = vi.hoisted(() => ({
     deleted: [] as string[],
     writes: [] as Comparison[],
     ready: (_id: string, _lineUp: boolean) => {},
+    /** The sheet for a reel, and what it was opened with. */
+    reelOpen: false,
+    reels: [] as unknown[],
   },
 }));
 vi.mock('react-native', () => ({
@@ -94,6 +97,14 @@ vi.mock('../use-compare-tries', () => ({
   },
 }));
 
+vi.mock('../use-compare-reel-sheet', () => ({
+  useCompareReelSheet: (_owner: string, _surface: string, onReady: typeof phone.ready) => ({
+    open: (reel: unknown) => phone.reels.push(reel),
+    sheet: phone.reelOpen ? <button onClick={() => onReady('three', true)}>reel sheet</button> : null,
+    isOpen: phone.reelOpen,
+  }),
+}));
+
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
 import { SavedCompare } from '../SavedCompare';
 
@@ -119,7 +130,17 @@ const press = (name: string) =>
   });
 
 beforeEach(() => {
-  Object.assign(phone, { sure: true, asked: [], failures: 0, picking: false, picks: 0, deleted: [], writes: [] });
+  Object.assign(phone, {
+    sure: true,
+    asked: [],
+    failures: 0,
+    picking: false,
+    picks: 0,
+    deleted: [],
+    writes: [],
+    reelOpen: false,
+    reels: [],
+  });
 });
 afterEach(cleanup);
 
@@ -160,7 +181,7 @@ describe('SavedCompare', () => {
   });
 
   it('lets go of the videos while others are being picked, and opens those', async () => {
-    const { onPicked, again } = show();
+    const { onPicked, again } = show(comparison({ other: { kind: 'try' } }));
     await press('compare.pickOthers');
     expect(phone.picks).toBe(1);
     phone.picking = true;
@@ -172,7 +193,7 @@ describe('SavedCompare', () => {
   });
 
   it('asks for the videos again when the phone has cleared them, and says the moves are safe', async () => {
-    show(comparison(), null);
+    show(comparison({ other: { kind: 'try' } }), null);
     expect(screen.getByText('compare.missing')).toBeTruthy();
     expect(screen.getByText('compare.missingMoves')).toBeTruthy();
     await press('compare.pickAgain');
@@ -180,6 +201,25 @@ describe('SavedCompare', () => {
     cleanup();
     show(comparison({ moves: [] }), null);
     expect(screen.queryByText('compare.missingMoves')).toBeNull();
+  });
+
+  it('asks for the reel and the try apart when it was a reel, so it knows whose is whose', async () => {
+    const { climb } = comparison();
+    const reel = { climb, link: 'https://www.instagram.com/reel/aaa/', name: '@samclimbs' };
+    const { onPicked, again } = show();
+    await press('compare.pickOthers');
+    expect([phone.picks, phone.reels]).toEqual([0, [reel]]);
+    phone.reelOpen = true;
+    again();
+    // Both players let go of their videos under the sheet.
+    expect(screen.queryByTestId('videos')).toBeNull();
+    await press('reel sheet');
+    expect(onPicked).toHaveBeenCalledWith('three', true);
+    cleanup();
+    phone.reelOpen = false;
+    show(comparison(), null);
+    await press('compare.pickAgain');
+    expect([phone.picks, phone.reels]).toEqual([0, [reel, reel]]);
   });
 
   it('says it is getting the videos there too', () => {

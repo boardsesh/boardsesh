@@ -8,6 +8,8 @@ export type SavedPair = {
   climbName: string;
   /** Grade and angle. */
   climbLine: string | null;
+  /** Whose reel it was compared with. Null for two tries of the climber's own. */
+  other: string | null;
   moves: number;
   /** The phone keeps only the newest few pairs of videos, and may clear those when it runs out of room. */
   playable: boolean;
@@ -30,13 +32,15 @@ export type VideosModelInput = {
 /** Settings › Videos: the Logbook's Compare tries row, and every pair of videos compared on this phone. */
 export function buildVideosModel(input: VideosModelInput): MoreFormModel {
   const { t, offer, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll } = input;
-  const pairRow = ({ id, climbName, climbLine, moves, playable }: SavedPair): MoreNavRow => {
+  const pairRow = ({ id, climbName, climbLine, other, moves, playable }: SavedPair): MoreNavRow => {
     const linedUp = moves === 0 ? t('video:lineUp.atStart') : t('video:lineUp.onMoves', { count: moves });
     return {
       kind: 'nav',
       key: id,
       label: climbName,
-      subtitle: [climbLine, playable ? linedUp : t('video:settings.gone')].filter((part) => part !== null).join(' · '),
+      subtitle: [climbLine, other, playable ? linedUp : t('video:settings.gone')]
+        .filter((part) => part !== null)
+        .join(' · '),
       onPress: () => onOpen(id),
     };
   };

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Climb } from '@boardsesh/shared-schema';
+import type { Comparison } from '../../../lib/video-compare/comparison';
 import type { SavedComparison } from '../use-comparisons';
 
 const { phone } = vi.hoisted(() => ({
@@ -66,6 +67,7 @@ vi.mock('../use-comparisons', () => ({ useComparisons: () => phone.saved }));
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
 import { CompareOffer } from '../CompareOffer';
 
+const tries = (changes: Partial<Comparison> = {}) => comparison({ other: { kind: 'try' }, ...changes });
 const climb = { uuid: 'abc', name: 'Proud Mary', difficulty: '6c/V5' } as Climb;
 const logged = (at: string, uuid = 'abc') => ({ climb_uuid: uuid, climbed_at: at });
 const show = () => render(<CompareOffer climb={climb} boardName="kilter" angle={40} style={null} />);
@@ -103,23 +105,25 @@ describe('CompareOffer', () => {
 
   it('opens the pair that is on the phone, however long ago it was logged', () => {
     phone.logbook = [];
-    phone.saved = [{ comparison: comparison(), playable: true }];
+    phone.saved = [{ comparison: tries(), playable: true }];
     show();
     expect(screen.getByText('lineUp.onMoves 1')).toBeTruthy();
     fireEvent.click(screen.getByText('offer.compare'));
     expect(phone.picks).toBe(0);
     expect(phone.pushed).toEqual([{ pathname: '/compare', params: { id: 'one' } }]);
     expect(phone.tracked).toEqual([
-      ['Compare Opened', { surface: 'logbook', source: 'saved', mode: 'split', moves: 1 }],
+      ['Compare Opened', { surface: 'logbook', source: 'saved', against: 'try', mode: 'split', moves: 1 }],
     ]);
   });
 
   it('goes by this climb on this board, and by videos that are still there', () => {
     const { climb: compared } = comparison();
     phone.saved = [
-      { comparison: comparison({ climb: { ...compared, uuid: 'other' } }), playable: true },
-      { comparison: comparison({ climb: { ...compared, boardName: 'tension' } }), playable: true },
-      { comparison: comparison(), playable: false },
+      { comparison: tries({ climb: { ...compared, uuid: 'other' } }), playable: true },
+      { comparison: tries({ climb: { ...compared, boardName: 'tension' } }), playable: true },
+      { comparison: tries(), playable: false },
+      // With a reel. That one opens from the reel.
+      { comparison: comparison(), playable: true },
     ];
     show();
     fireEvent.click(screen.getByText('offer.compare'));

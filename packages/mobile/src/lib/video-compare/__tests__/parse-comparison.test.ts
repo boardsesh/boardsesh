@@ -12,6 +12,11 @@ describe('parseComparison', () => {
     }
   });
 
+  it('takes a climber whose video came from somewhere else than a reel', () => {
+    const { other } = parseComparison(stored({ other: { kind: 'climber', name: 7 } })) ?? {};
+    expect(other).toEqual({ kind: 'climber', name: null, reel: null });
+  });
+
   it('opens nothing it does not understand', () => {
     const { videos } = comparison();
     for (const unreadable of [
