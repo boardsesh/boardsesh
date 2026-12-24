@@ -368,8 +368,9 @@
       "title": "Quién puede verlos",
       "everyone": "Los vídeos son públicos. Los puede ver cualquiera que pueda abrir el bloque, con o sin cuenta.",
       "account": "¿Tu cuenta es privada? Entonces solo los ven los seguidores que has aceptado.",
-      "wall": "En un Spraywall privado, solo los ve quien puede ver el Spraywall.",
-      "remove": "Puedes eliminar tu vídeo cuando quieras. Si alguien guardó una copia, esa no la podemos borrar."
+      "wall": "En un Spraywall privado, solo los ve quien puede ver el Spraywall. Si quien es dueño del Spraywall lo hace público, los puede ver todo el mundo, salvo que tu cuenta sea privada.",
+      "remove": "Puedes eliminar tu vídeo cuando quieras. Si alguien guardó una copia, esa no la podemos borrar.",
+      "contact": "¿No encuentras tu vídeo en la app? Escríbenos desde el correo de tu cuenta y lo borramos por ti:"
     },
     "report": {
       "title": "Denunciar un vídeo",
@@ -384,7 +385,7 @@
       "again": "Puedes pedirnos una vez que lo revisemos de nuevo.",
       "delete": "Lo borramos 30 días después de retirarlo. Si nos pediste otra revisión, lo guardamos al menos hasta responderte.",
       "stop": "Si es grave, o vuelve a pasar, podemos impedir que publiques vídeos.",
-      "wall": "Quien es dueño de un Spraywall puede quitar tu vídeo de su Spraywall. Es su decisión, así que no podemos volver a ponerlo."
+      "wall": "Quien es dueño de un Spraywall puede quitar tu vídeo de su Spraywall. Es su decisión, así que no podemos volver a ponerlo. Lo borramos 30 días después."
     },
     "rights": {
       "title": "Tu vídeo sigue siendo tuyo",
@@ -431,10 +432,10 @@
     },
     "videos": {
       "title": "Vídeos que publicas",
-      "stored": "Cuando publicas un vídeo en un bloque, guardamos el vídeo, su portada, su tamaño y duración, y su sonido si no lo quitas. Junto a él guardamos tu cuenta, el bloque, el ángulo y la hora a la que lo publicaste. El archivo que envía tu teléfono puede contener más, como una parte que recortaste o el lugar donde se grabó. Hacemos el vídeo con ese archivo y lo borramos en una semana, más o menos. Esos datos no están en el vídeo final, y nadie puede ver el archivo original.",
-      "watch": "Los vídeos son públicos: cualquiera que pueda abrir el bloque puede ver el tuyo, también sin cuenta. Si tu cuenta es privada, solo pueden los seguidores que has aceptado. En un Spraywall privado, solo quien puede ver el Spraywall. Si más tarde haces privada tu cuenta, un vídeo que alguien ya abrió puede seguir reproduciéndose para esa persona hasta dos horas.",
-      "reports": "Si alguien denuncia un vídeo, los admins de Boardsesh pueden verlo, leer la denuncia y saber quién la envió. No le decimos quién fue a quien publicó el vídeo. Guardamos la denuncia mientras exista el vídeo. Si borras tu cuenta, tus denuncias se quedan sin tu nombre.",
-      "deletion": "Cuando eliminas un vídeo, nadie puede volver a reproducirlo y borramos sus archivos. Un teléfono que ya mostró la portada puede conservar esa imagen hasta una hora. Un vídeo que retiramos se borra a los 30 días, o cuando te hayamos respondido si pediste otra revisión y tardamos más. Si borras tu cuenta, tus vídeos se borran con ella.",
+      "stored": "Cuando publicas un vídeo en un bloque, guardamos el vídeo, su portada, su tamaño y duración, y su sonido si no lo quitas. Junto a él guardamos tu cuenta, el bloque, el ángulo y la hora a la que lo publicaste. El archivo que envía tu teléfono puede contener más, como una parte que recortaste o el lugar donde se grabó. Hacemos el vídeo con ese archivo y borramos el archivo en una semana, más o menos. Esos datos no están en el vídeo final, y nadie puede ver el archivo original.",
+      "watch": "Los vídeos son públicos: cualquiera que pueda abrir el bloque puede ver el tuyo, también sin cuenta. Si tu cuenta es privada, solo pueden los seguidores que has aceptado. En un Spraywall privado, solo quien puede ver el Spraywall. Si quien es dueño del Spraywall lo hace público, todo el mundo puede ver tu vídeo, salvo que tu cuenta sea privada. Si más tarde haces privada tu cuenta, un vídeo que alguien ya abrió puede seguir reproduciéndose para esa persona hasta dos horas.",
+      "reports": "Si alguien denuncia un vídeo, los admins de Boardsesh pueden verlo, leer la denuncia y saber quién la envió. No le decimos quién fue a quien publicó el vídeo. Guardamos la denuncia mientras exista el vídeo. Si borras tu cuenta, tus denuncias se quedan sin tu nombre. Si nos pides que revisemos de nuevo un vídeo que retiramos, guardamos lo que nos escribiste como máximo mientras exista el vídeo. Si te impedimos publicar vídeos, guardamos ese dato y su fecha hasta que te dejemos publicar de nuevo o borres tu cuenta.",
+      "deletion": "Cuando eliminas un vídeo, nadie puede volver a reproducirlo y borramos sus archivos. Un teléfono que ya mostró la portada puede conservar esa imagen hasta una hora. Un vídeo que retiramos, o que quien es dueño de un Spraywall quitó de su Spraywall, se borra a los 30 días, o cuando te hayamos respondido si pediste otra revisión y tardamos más. Si borras tu cuenta, tus vídeos se borran con ella.",
       "rules": "Guardamos qué versión de las normas para los vídeos aceptaste y cuándo. Contamos cuántos vídeos se publican, están listos, fallan, se denuncian y se retiran, sin guardar de quién, qué vídeo ni qué bloque.",
       "processing": "Cloudflare guarda y convierte los vídeos por nosotros. La base jurídica para mostrar tu vídeo es la prestación del servicio que solicitas. Tratamos las denuncias en virtud del interés legítimo de mantener Boardsesh seguro."
     },

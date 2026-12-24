@@ -368,8 +368,9 @@
       "title": "Wer sie sehen kann",
       "everyone": "Videos sind öffentlich. Alle, die den Boulder öffnen können, können sie ansehen, mit oder ohne Konto.",
       "account": "Dein Konto ist privat? Dann können nur Follower zuschauen, die du bestätigt hast.",
-      "wall": "Bei einer privaten Spraywall können nur Leute zuschauen, die die Spraywall sehen können.",
-      "remove": "Du kannst dein Video jederzeit löschen. Hat jemand eine Kopie gespeichert, können wir die nicht löschen."
+      "wall": "Bei einer privaten Spraywall können nur Leute zuschauen, die die Spraywall sehen können. Macht die Person, der sie gehört, die Spraywall öffentlich, können alle zuschauen, außer dein Konto ist privat.",
+      "remove": "Du kannst dein Video jederzeit löschen. Hat jemand eine Kopie gespeichert, können wir die nicht löschen.",
+      "contact": "Du findest dein Video nicht in der App? Schreib uns von der E-Mail-Adresse deines Kontos, dann löschen wir es für dich:"
     },
     "report": {
       "title": "Ein Video melden",
@@ -384,7 +385,7 @@
       "again": "Du kannst uns einmal bitten, noch einmal hinzusehen.",
       "delete": "Wir löschen es 30 Tage nach dem Entfernen. Hast du uns gebeten, noch einmal hinzusehen, behalten wir es mindestens, bis wir geantwortet haben.",
       "stop": "Ist es schwerwiegend oder passiert es noch einmal, können wir dich für das Posten von Videos sperren.",
-      "wall": "Die Person, der eine Spraywall gehört, kann dein Video dort herunternehmen. Das ist ihre Entscheidung, deshalb können wir es nicht zurückholen."
+      "wall": "Die Person, der eine Spraywall gehört, kann dein Video dort herunternehmen. Das ist ihre Entscheidung, deshalb können wir es nicht zurückholen. 30 Tage später löschen wir es."
     },
     "rights": {
       "title": "Dein Video bleibt deins",
@@ -432,9 +433,9 @@
     "videos": {
       "title": "Videos, die du postest",
       "stored": "Wenn du ein Video zu einem Boulder postest, speichern wir das Video, sein Titelbild, seine Größe und Länge und den Ton, wenn du ihn nicht ausschaltest. Dazu speichern wir dein Konto, den Boulder, den Winkel und die Zeit, zu der du es gepostet hast. Die Datei, die dein Handy schickt, kann mehr enthalten, zum Beispiel einen Teil, den du abgeschnitten hast, oder den Ort der Aufnahme. Aus dieser Datei machen wir das Video und löschen sie innerhalb von etwa einer Woche. Diese Angaben sind nicht im fertigen Video, und die Datei selbst kann niemand ansehen.",
-      "watch": "Videos sind öffentlich: Alle, die den Boulder öffnen können, können deins ansehen, auch ohne Konto. Ist dein Konto privat, können das nur Follower, die du bestätigt hast. Bei einer privaten Spraywall können es nur Leute, die die Spraywall sehen können. Stellst du dein Konto später auf privat, kann ein Video, das jemand schon geöffnet hat, dort noch bis zu zwei Stunden weiterlaufen.",
-      "reports": "Wenn jemand ein Video meldet, können Boardsesh-Admins es ansehen, die Meldung lesen und sehen, von wem sie kommt. Wer das Video gepostet hat, erfährt das von uns nicht. Wir behalten eine Meldung so lange wie das Video. Wenn du dein Konto löschst, bleiben deine Meldungen ohne deinen Namen erhalten.",
-      "deletion": "Wenn du ein Video löschst, kann es niemand mehr abspielen, und wir löschen seine Dateien. Ein Handy, das das Titelbild schon gezeigt hat, kann dieses Bild noch bis zu einer Stunde behalten. Ein Video, das wir entfernt haben, wird nach 30 Tagen gelöscht, oder nach unserer Antwort, wenn du uns gebeten hast, noch einmal hinzusehen, und das länger gedauert hat. Wenn du dein Konto löschst, werden deine Videos mit gelöscht.",
+      "watch": "Videos sind öffentlich: Alle, die den Boulder öffnen können, können deins ansehen, auch ohne Konto. Ist dein Konto privat, können das nur Follower, die du bestätigt hast. Bei einer privaten Spraywall können es nur Leute, die die Spraywall sehen können. Macht die Person, der sie gehört, die Spraywall öffentlich, können alle deins ansehen, außer dein Konto ist privat. Stellst du dein Konto später auf privat, kann ein Video, das jemand schon geöffnet hat, dort noch bis zu zwei Stunden weiterlaufen.",
+      "reports": "Wenn jemand ein Video meldet, können Boardsesh-Admins es ansehen, die Meldung lesen und sehen, von wem sie kommt. Wer das Video gepostet hat, erfährt das von uns nicht. Wir behalten eine Meldung so lange wie das Video. Wenn du dein Konto löschst, bleiben deine Meldungen ohne deinen Namen erhalten. Wenn du uns bittest, bei einem entfernten Video noch einmal hinzusehen, behalten wir das, was du geschrieben hast, höchstens so lange wie das Video. Wenn wir dich für das Posten von Videos sperren, speichern wir das und den Zeitpunkt, bis wir die Sperre aufheben oder du dein Konto löschst.",
+      "deletion": "Wenn du ein Video löschst, kann es niemand mehr abspielen, und wir löschen seine Dateien. Ein Handy, das das Titelbild schon gezeigt hat, kann dieses Bild noch bis zu einer Stunde behalten. Ein Video, das wir entfernt haben oder das die Person, der eine Spraywall gehört, dort heruntergenommen hat, wird nach 30 Tagen gelöscht, oder nach unserer Antwort, wenn du uns gebeten hast, noch einmal hinzusehen, und das länger gedauert hat. Wenn du dein Konto löschst, werden deine Videos mit gelöscht.",
       "rules": "Wir speichern, welcher Version der Regeln für Videos du zugestimmt hast und wann. Wir zählen, wie viele Videos gepostet, fertig, fehlgeschlagen, gemeldet und entfernt sind, ohne festzuhalten, von wem, welches Video oder welcher Boulder.",
       "processing": "Cloudflare speichert die Videos für uns und wandelt sie um. Rechtsgrundlage dafür, dein Video zu zeigen, ist die Erfüllung des Dienstes, den du nutzt. Meldungen bearbeiten wir auf Grundlage unseres berechtigten Interesses, Boardsesh sicher zu halten."
     },

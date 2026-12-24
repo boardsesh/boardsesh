@@ -52,7 +52,12 @@ describe('privacy policy, videos on climbs', () => {
     expect(screen.getByRole('heading', { name: 'Videos you post' })).toBeTruthy();
     expect(screen.getByText(/everyone who can open the climb can watch yours, also without an account/)).toBeTruthy();
     expect(screen.getByText(/can keep playing for them for up to two hours/)).toBeTruthy();
-    expect(screen.getByText(/A video that we took down is deleted after 30 days/)).toBeTruthy();
+    expect(screen.getByText(/If its owner makes the wall public, everyone can watch yours/)).toBeTruthy();
+    expect(
+      screen.getByText(/that we took down, or that the owner of a spray wall took off their wall, is deleted after 30/),
+    ).toBeTruthy();
+    expect(screen.getByText(/we keep what you wrote at most as long as the video/)).toBeTruthy();
+    expect(screen.getByText(/If we stop you posting videos, we store that and when we did it/)).toBeTruthy();
     expect(screen.getByText(/which version of the video rules you agreed to, and when/)).toBeTruthy();
     expect(screen.getByText(/Cloudflare stores and converts the videos for us/)).toBeTruthy();
   });

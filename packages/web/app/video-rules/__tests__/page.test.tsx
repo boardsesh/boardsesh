@@ -13,6 +13,8 @@ vi.mock('@/app/lib/i18n/server', () => ({
 
 const { default: VideoRulesPage, generateMetadata } = await import('@/app/(site)/video-rules/page');
 
+const writeTo = (sentence: RegExp) => screen.getByText(sentence).querySelector('a')?.getAttribute('href');
+
 describe('the video rules', () => {
   it('names the version that the app has a climber accept', async () => {
     render(await VideoRulesPage());
@@ -25,9 +27,21 @@ describe('the video rules', () => {
     expect(screen.getByRole('heading', { name: 'What we take down' })).toBeTruthy();
     expect(screen.getByText(/sexualises, hurts or endangers a child/)).toBeTruthy();
     expect(screen.getByText(/In the app you can report a video/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'legal@boardsesh.com' }).getAttribute('href')).toBe(
-      'mailto:legal@boardsesh.com',
-    );
+    expect(writeTo(/^No account\? Email us/)).toBe('mailto:legal@boardsesh.com');
+  });
+
+  // With watching switched off the app has no list of a climber's own videos.
+  it('has a way to delete a video that the app does not show', async () => {
+    render(await VideoRulesPage());
+    expect(screen.getByText(/You can delete your video whenever you want/)).toBeTruthy();
+    expect(writeTo(/^Can't find your video in the app\? Email us/)).toBe('mailto:legal@boardsesh.com');
+  });
+
+  // Somebody else decides both, so the climber who posts has to know.
+  it('says what the owner of a spray wall can do with a video on it', async () => {
+    render(await VideoRulesPage());
+    expect(screen.getByText(/If its owner makes the wall public, everyone can watch/)).toBeTruthy();
+    expect(screen.getByText(/take your video off their wall.*We delete it 30 days later/)).toBeTruthy();
   });
 
   it('shows every sentence there is for the page', async () => {

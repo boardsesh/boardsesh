@@ -45,9 +45,9 @@ export default async function VideoRulesPage() {
             {items.map((item) => (
               <li key={item}>{t(`videoRules.${section}.${item}`)}</li>
             ))}
-            {section === 'report' ? (
+            {section === 'watch' || section === 'report' ? (
               <li>
-                {t('videoRules.report.contact')} {/* i18n-ignore-next-line -- contact email, not translated */}
+                {t(`videoRules.${section}.contact`)} {/* i18n-ignore-next-line -- contact email, not translated */}
                 <MuiLink href="mailto:legal@boardsesh.com">legal@boardsesh.com</MuiLink>
               </li>
             ) : null}

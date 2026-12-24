@@ -368,8 +368,9 @@
       "title": "Chi può vederli",
       "everyone": "I video sono pubblici. Può vederli chiunque possa aprire il blocco, con o senza account.",
       "account": "Il tuo account è privato? Allora possono vederli solo i follower che hai approvato.",
-      "wall": "Su una Spraywall privata può vederli solo chi può vedere la Spraywall.",
-      "remove": "Puoi eliminare il tuo video quando vuoi. Se qualcuno ne ha salvato una copia, quella non possiamo eliminarla."
+      "wall": "Su una Spraywall privata può vederli solo chi può vedere la Spraywall. Se chi la possiede la rende pubblica, può vederli chiunque, a meno che il tuo account non sia privato.",
+      "remove": "Puoi eliminare il tuo video quando vuoi. Se qualcuno ne ha salvato una copia, quella non possiamo eliminarla.",
+      "contact": "Non trovi il tuo video nell’app? Scrivici dall’indirizzo email del tuo account e lo eliminiamo noi:"
     },
     "report": {
       "title": "Segnalare un video",
@@ -384,7 +385,7 @@
       "again": "Puoi chiederci una volta di riguardarlo.",
       "delete": "Lo eliminiamo 30 giorni dopo averlo rimosso. Se ci hai chiesto di riguardarlo, lo teniamo almeno finché non ti rispondiamo.",
       "stop": "Se è grave, o succede di nuovo, possiamo impedirti di pubblicare video.",
-      "wall": "Chi possiede una Spraywall può togliere il tuo video dalla sua Spraywall. La decisione è sua, quindi non possiamo rimetterlo."
+      "wall": "Chi possiede una Spraywall può togliere il tuo video dalla sua Spraywall. La decisione è sua, quindi non possiamo rimetterlo. Lo eliminiamo 30 giorni dopo."
     },
     "rights": {
       "title": "Il tuo video resta tuo",
@@ -431,10 +432,10 @@
     },
     "videos": {
       "title": "Video che pubblichi",
-      "stored": "Quando pubblichi un video su un blocco, conserviamo il video, la sua copertina, le dimensioni e la durata, e l’audio se non lo togli. Insieme conserviamo il tuo account, il blocco, l’angolo e l’ora in cui l’hai pubblicato. Il file che invia il tuo telefono può contenere altro, come una parte che hai tagliato o il luogo in cui è stato girato. Creiamo il video da quel file e lo eliminiamo entro circa una settimana. Questi dati non sono nel video finale, e nessuno può vedere il file originale.",
-      "watch": "I video sono pubblici: chiunque possa aprire il blocco può vedere il tuo, anche senza account. Se il tuo account è privato, possono farlo solo i follower che hai approvato. Su una Spraywall privata, solo chi può vedere la Spraywall. Se in seguito rendi privato il tuo account, un video che qualcuno ha già aperto può restare visibile per quella persona fino a due ore.",
-      "reports": "Se qualcuno segnala un video, gli admin di Boardsesh possono guardarlo, leggere la segnalazione e sapere chi l’ha inviata. Non lo diciamo a chi ha pubblicato il video. Conserviamo una segnalazione finché esiste il video. Se elimini il tuo account, le tue segnalazioni restano senza il tuo nome.",
-      "deletion": "Quando elimini un video, nessuno può più riprodurlo e ne eliminiamo i file. Un telefono che ha già mostrato la copertina può tenere quell’immagine fino a un’ora. Un video che abbiamo rimosso viene eliminato dopo 30 giorni, o dopo la nostra risposta se ci hai chiesto di riguardarlo e ci è voluto di più. Se elimini il tuo account, i tuoi video vengono eliminati con esso.",
+      "stored": "Quando pubblichi un video su un blocco, conserviamo il video, la sua copertina, le dimensioni e la durata, e l’audio se non lo togli. Insieme conserviamo il tuo account, il blocco, l’inclinazione e l’ora in cui l’hai pubblicato. Il file che invia il tuo telefono può contenere altro, come una parte che hai tagliato o il luogo in cui è stato girato. Creiamo il video da quel file ed eliminiamo il file entro circa una settimana. Questi dati non sono nel video finale, e nessuno può vedere il file originale.",
+      "watch": "I video sono pubblici: chiunque possa aprire il blocco può vedere il tuo, anche senza account. Se il tuo account è privato, possono farlo solo i follower che hai approvato. Su una Spraywall privata, solo chi può vedere la Spraywall. Se chi la possiede la rende pubblica, chiunque può vedere il tuo video, a meno che il tuo account non sia privato. Se in seguito rendi privato il tuo account, un video che qualcuno ha già aperto può restare visibile per quella persona fino a due ore.",
+      "reports": "Se qualcuno segnala un video, gli admin di Boardsesh possono guardarlo, leggere la segnalazione e sapere chi l’ha inviata. Non lo diciamo a chi ha pubblicato il video. Conserviamo una segnalazione finché esiste il video. Se elimini il tuo account, le tue segnalazioni restano senza il tuo nome. Se ci chiedi di riguardare un video che abbiamo rimosso, conserviamo quello che hai scritto al massimo finché esiste il video. Se ti impediamo di pubblicare video, conserviamo questa informazione e la data finché non ti permettiamo di nuovo di pubblicare o non elimini il tuo account.",
+      "deletion": "Quando elimini un video, nessuno può più riprodurlo e ne eliminiamo i file. Un telefono che ha già mostrato la copertina può tenere quell’immagine fino a un’ora. Un video che abbiamo rimosso, o che chi possiede una Spraywall ha tolto dalla sua Spraywall, viene eliminato dopo 30 giorni, o dopo la nostra risposta se ci hai chiesto di riguardarlo e ci è voluto di più. Se elimini il tuo account, i tuoi video vengono eliminati con esso.",
       "rules": "Conserviamo quale versione delle regole per i video hai accettato e quando. Contiamo quanti video vengono pubblicati, sono pronti, non riescono, vengono segnalati e rimossi, senza registrare di chi, quale video o quale blocco.",
       "processing": "Cloudflare conserva e converte i video per noi. La base giuridica per mostrare il tuo video è l’esecuzione del servizio che richiedi. Trattiamo le segnalazioni in base al legittimo interesse a mantenere Boardsesh sicuro."
     },

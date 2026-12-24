@@ -368,8 +368,9 @@
       "title": "Who can watch",
       "everyone": "Videos are public. Everyone who can open the climb can watch, with or without an account.",
       "account": "Is your account private? Then only followers you approved can watch.",
-      "wall": "On a private spray wall, only people who can see the wall can watch.",
-      "remove": "You can delete your video whenever you want. If somebody saved a copy, we can't delete that one."
+      "wall": "On a private spray wall, only people who can see the wall can watch. If its owner makes the wall public, everyone can watch, unless your account is private.",
+      "remove": "You can delete your video whenever you want. If somebody saved a copy, we can't delete that one.",
+      "contact": "Can't find your video in the app? Email us from the address of your account, and we delete it for you:"
     },
     "report": {
       "title": "Report a video",
@@ -384,7 +385,7 @@
       "again": "You can ask us once to look again.",
       "delete": "We delete it 30 days after taking it down. If you asked us to look again, we keep it at least until we've answered.",
       "stop": "If it is serious, or it happens again, we can stop you posting videos.",
-      "wall": "The owner of a spray wall can take your video off their wall. That is up to them, so we can't put it back."
+      "wall": "The owner of a spray wall can take your video off their wall. That is up to them, so we can't put it back. We delete it 30 days later."
     },
     "rights": {
       "title": "Your video stays yours",
@@ -432,9 +433,9 @@
     "videos": {
       "title": "Videos you post",
       "stored": "When you post a video to a climb, we store the video, its cover, its size and length, and its sound unless you turn that off. With it we store your account, the climb, the angle and the time you posted it. The file your phone sends can hold more, such as a part you cut off or the place where it was filmed. We make the video from that file and delete the file within about a week. Those details are not in the finished video, and nobody can watch the file itself.",
-      "watch": "Videos are public: everyone who can open the climb can watch yours, also without an account. If your account is private, only followers you approved can. On a private spray wall, only people who can see the wall can. If you make your account private later, a video that somebody has already opened can keep playing for them for up to two hours.",
-      "reports": "If somebody reports a video, Boardsesh admins can watch it, and read the report and who sent it. We don't tell the climber who posted the video who that was. We keep a report as long as the video. If you delete your account, your reports stay without your name.",
-      "deletion": "When you delete a video, nobody can play it any more and we delete its files. A phone that has already shown the cover can keep that picture for up to an hour. A video that we took down is deleted after 30 days, or once we've answered if you asked us to look again and that took longer. If you delete your account, your videos are deleted with it.",
+      "watch": "Videos are public: everyone who can open the climb can watch yours, also without an account. If your account is private, only followers you approved can. On a private spray wall, only people who can see the wall can. If its owner makes the wall public, everyone can watch yours, unless your account is private. If you make your account private later, a video that somebody has already opened can keep playing for them for up to two hours.",
+      "reports": "If somebody reports a video, Boardsesh admins can watch it, and read the report and who sent it. We don't tell the climber who posted the video who that was. We keep a report as long as the video. If you delete your account, your reports stay without your name. If you ask us to look again at a video that we took down, we keep what you wrote at most as long as the video. If we stop you posting videos, we store that and when we did it, until we let you post again or you delete your account.",
+      "deletion": "When you delete a video, nobody can play it any more and we delete its files. A phone that has already shown the cover can keep that picture for up to an hour. A video that we took down, or that the owner of a spray wall took off their wall, is deleted after 30 days, or once we've answered if you asked us to look again and that took longer. If you delete your account, your videos are deleted with it.",
       "rules": "We store which version of the video rules you agreed to, and when. We count how many videos are posted, ready, failed, reported and taken down, without who, which video or which climb.",
       "processing": "Cloudflare stores and converts the videos for us. The legal basis for showing your video is providing the service you ask for. We handle reports under legitimate interest to keep Boardsesh safe."
     },
