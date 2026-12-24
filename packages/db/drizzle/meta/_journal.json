@@ -2731,6 +2731,13 @@
       "when": 1798015076552,
       "tag": "0389_native_climb_grade_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1798022212852,
+      "tag": "0390_hosted_beta_videos",
+      "breakpoints": true
     }
   ]
 }

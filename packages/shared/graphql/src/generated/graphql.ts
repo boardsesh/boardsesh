@@ -919,6 +919,14 @@ export type BanPartnerDeveloperInput = {
   reason: Scalars['String']['input'];
 };
 
+export type BeginHostedBetaUploadInput = {
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  bytes: Scalars['Int']['input'];
+  climbUuid: Scalars['String']['input'];
+  isMirror: Scalars['Boolean']['input'];
+};
+
 /**
  * An external Instagram or TikTok beta link attached to a climb.
  * Thumbnail (when present) is served from our own S3 bucket.
@@ -6179,6 +6187,31 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+/** A short-lived HLS grant. Never store it in an offline cache. */
+export type HostedBetaPlayback = {
+  __typename?: 'HostedBetaPlayback';
+  url: Scalars['String']['output'];
+};
+
+/** One short-lived URL per part, in upload order. Do not persist these URLs. */
+export type HostedBetaUpload = {
+  __typename?: 'HostedBetaUpload';
+  id: Scalars['ID']['output'];
+  partSize: Scalars['Int']['output'];
+  urls: Array<Scalars['String']['output']>;
+};
+
+/** Private beta for the authenticated owner. The clip never changes the logbook. */
+export type HostedBetaVideo = {
+  __typename?: 'HostedBetaVideo';
+  angle: Scalars['Int']['output'];
+  bytes: Scalars['Int']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  isMirror: Scalars['Boolean']['output'];
+  status: Scalars['String']['output'];
+};
+
 export type ImportCompLadderInput = {
   categoryUuid: Scalars['ID']['input'];
   /** A playlist the caller can read. Its climbs are copied; later playlist edits do not change the comp. */
@@ -6830,6 +6863,7 @@ export type Mutation = {
   attachBoardToGym: Scalars['Boolean']['output'];
   authorizeControllerForSession: Scalars['Boolean']['output'];
   banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
+  beginHostedBetaUpload: HostedBetaUpload;
   /** Cancel a draft or scheduled comp. Hosts only. */
   cancelComp: CompSetup;
   cancelFollowRequest: Scalars['Boolean']['output'];
@@ -7031,6 +7065,7 @@ export type Mutation = {
    * nothing to remove.
    */
   deleteHoldOutlineOverride: Scalars['Boolean']['output'];
+  deleteHostedBetaVideo: Scalars['Boolean']['output'];
   /** Delete the signed-in developer's app and end every climber connection to it. False when there was no such app. */
   deleteOAuthClient: Scalars['Boolean']['output'];
   /** Delete a playlist (owner only). */
@@ -7119,6 +7154,7 @@ export type Mutation = {
   finaliseCncOrder: CncCheckoutSession;
   /** Queue the caller's opted-in exports after their device has saved the session's pending records. */
   finalizeIntegrationSession: Scalars['Boolean']['output'];
+  finishHostedBetaUpload: Scalars['Boolean']['output'];
   /** Follow a board. */
   followBoard: Scalars['Boolean']['output'];
   /** Follow a gym. */
@@ -7524,6 +7560,7 @@ export type Mutation = {
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
   resumeCompCategory: CompControlResult;
+  resumeHostedBetaUpload: HostedBetaUpload;
   /**
    * Update the triage status of a feedback row from the admin dashboard. Admin
    * only. Moving to `resolved`/`wont_fix` stamps the resolver + timestamp;
@@ -7994,6 +8031,11 @@ export type MutationBanPartnerDeveloperArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationBeginHostedBetaUploadArgs = {
+  input: BeginHostedBetaUploadInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationCancelCompArgs = {
   compUuid: Scalars['ID']['input'];
 };
@@ -8203,6 +8245,11 @@ export type MutationDeleteHoldOutlineOverrideArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationDeleteHostedBetaVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationDeleteOAuthClientArgs = {
   clientId: Scalars['ID']['input'];
 };
@@ -8278,6 +8325,12 @@ export type MutationFinaliseCncOrderArgs = {
 /** Root mutation type for all write operations. */
 export type MutationFinalizeIntegrationSessionArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationFinishHostedBetaUploadArgs = {
+  etags: Array<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8749,6 +8802,11 @@ export type MutationResolveProposalArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResumeCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResumeHostedBetaUploadArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11579,6 +11637,9 @@ export type Query = {
    * board). Read-only; the editor renders both and offers a revert.
    */
   holdOutlines: BoardHoldOutlines;
+  hostedBetaEnabled: Scalars['Boolean']['output'];
+  hostedBetaPlayback: HostedBetaPlayback;
+  hostedBetaVideos: Array<HostedBetaVideo>;
   incomingFollowRequests: Array<PrivacyFollowRequest>;
   /**
    * Resolve scraped Instagram posts against Boardsesh: which beta videos are
@@ -11666,6 +11727,8 @@ export type Query = {
    * Requires authentication.
    */
   myGyms: GymConnection;
+  /** Owner inventory for deletion. Refreshes the accessible pending upload when possible. */
+  myHostedBetaVideos: Array<HostedBetaVideo>;
   /**
    * Get the current user's new climb subscriptions.
    * Requires authentication.
@@ -12771,6 +12834,17 @@ export type QueryHoldHeatmapArgs = {
 /** Root query type for all read operations. */
 export type QueryHoldOutlinesArgs = {
   input: HoldOutlineConfigInput;
+};
+
+/** Root query type for all read operations. */
+export type QueryHostedBetaPlaybackArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryHostedBetaVideosArgs = {
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
 };
 
 /** Root query type for all read operations. */

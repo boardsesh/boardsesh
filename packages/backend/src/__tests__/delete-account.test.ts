@@ -18,6 +18,7 @@ import {
   authEmailReservationMembers,
   authEmailReservations,
   boardClimbs,
+  hostedBetaVideos,
   logbookChanges,
   users,
 } from '@boardsesh/db/schema';
@@ -319,9 +320,7 @@ describe('deleteAccount mutation', () => {
 
     await userMutations.deleteAccount({}, { input: { removeSetterName: false } }, makeAuthCtx());
 
-    // select drafts, delete stats, delete history, delete beta links, delete drafts, lock the
-    // partner apps, delete user, purge the logbook change rows.
-    // The dependent-row cleanup (3 deletes) must land between the select and the drafts delete.
+    // Delete stats, history and beta links, then detach hosted videos before deleting the drafts.
     expect(txCalls.map((call) => call.method)).toEqual([
       'execute',
       'execute',
@@ -333,6 +332,7 @@ describe('deleteAccount mutation', () => {
       'delete',
       'delete',
       'delete',
+      'update',
       'delete',
       'lockOwnedAppsForDeletion',
       'delete',
@@ -340,6 +340,10 @@ describe('deleteAccount mutation', () => {
     ]);
     const deleteCalls = txCalls.filter((call) => call.method === 'delete');
     expect(deleteCalls).toHaveLength(6);
+    expect(txCalls.find((call) => call.method === 'update')).toMatchObject({
+      table: hostedBetaVideos,
+      setArgs: { userId: null },
+    });
   });
 
   it('keeps a draft that was public once, or that another climber logged', async () => {
@@ -369,6 +373,7 @@ describe('deleteAccount mutation', () => {
     // 3 dependent-row deletes per board type (2 boards) + drafts + user + logbook change rows.
     const deleteCalls = txCalls.filter((call) => call.method === 'delete');
     expect(deleteCalls).toHaveLength(2 * 3 + 3);
+    expect(txCalls.filter((call) => call.table === hostedBetaVideos)).toHaveLength(2);
   });
 
   it('skips dependent-row cleanup when the user has no draft climbs', async () => {
@@ -379,6 +384,7 @@ describe('deleteAccount mutation', () => {
     // Only the (empty) drafts delete, the user delete and the logbook purge.
     const deleteCalls = txCalls.filter((call) => call.method === 'delete');
     expect(deleteCalls).toHaveLength(3);
+    expect(txCalls.filter((call) => call.table === hostedBetaVideos)).toHaveLength(0);
   });
 });
 

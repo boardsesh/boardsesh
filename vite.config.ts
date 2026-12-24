@@ -981,7 +981,7 @@ export default defineConfig({
       // changed to ship build tooling into production images.
       'typecheck:scripts': {
         command: 'tsc -p scripts/tsconfig.json',
-        dependsOn: ['codegen'],
+        dependsOn: ['codegen', 'typecheck:video-worker'],
       },
       'typecheck:shared': {
         command: 'pnpm --filter @boardsesh/shared-schema run typecheck',

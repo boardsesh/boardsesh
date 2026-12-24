@@ -5,8 +5,8 @@ import {
   OTA_SOURCEMAP_LIFECYCLE_RULE,
   OTA_BACKUP_LIFECYCLE_RULE,
   STORE_CREATIVES_CANDIDATE_LIFECYCLE_RULE,
-  VIDEO_PREVIEW_LIFECYCLE_RULE,
 } from './r2-lifecycle';
+import { videoBuckets } from './video-buckets';
 import {
   MARKETING_CACHE_PATHS,
   MARKETING_LOCALE_REDIRECT_PATHS,
@@ -1338,22 +1338,7 @@ export const desiredR2Buckets: readonly R2BucketDesired[] = [
     locationHint: 'oc',
     lifecycleRule: OTA_BACKUP_LIFECYCLE_RULE,
   },
-  // Asset import credentials must not be able to change a publication receipt.
-  { name: 'boardsesh-video-assets', customDomain: null, r2DevDomainEnabled: false },
-  { name: 'boardsesh-video-state', customDomain: null, r2DevDomainEnabled: false },
-  {
-    name: 'boardsesh-video-previews',
-    customDomain: 'video-previews.boardsesh.com',
-    r2DevDomainEnabled: false,
-    cors: PUBLIC_READ_CORS,
-    lifecycleRule: VIDEO_PREVIEW_LIFECYCLE_RULE,
-  },
-  {
-    name: 'boardsesh-videos',
-    customDomain: 'videos.boardsesh.com',
-    r2DevDomainEnabled: false,
-    cors: PUBLIC_READ_CORS,
-  },
+  ...videoBuckets(PUBLIC_READ_CORS),
   // Public review media; approved creatives and reviewed physical footage never expire.
   {
     name: 'boardsesh-store-creatives',
