@@ -196,7 +196,7 @@ async function cfRequest<TResult>(token: string, method: string, path: string, b
   return envelope.result;
 }
 
-async function resolveZoneId(token: string, zoneName: string): Promise<string> {
+export async function resolveZoneId(token: string, zoneName: string): Promise<string> {
   const fromEnv = process.env.CLOUDFLARE_ZONE_ID?.trim();
   if (fromEnv) {
     return fromEnv;
@@ -432,7 +432,7 @@ async function putR2Cors(token: string, accountId: string, bucketName: string, c
   console.log(`[cf-apply] set CORS on R2 bucket ${bucketName}`);
 }
 
-async function fetchR2LifecycleRules(
+export async function fetchR2LifecycleRules(
   token: string,
   accountId: string,
   bucketName: string,
@@ -1043,7 +1043,7 @@ export async function runCloudflareApply(
 }
 
 // Exported for docs/tests: the module can be imported without running the CLI.
-export { CF_API_BASE, SHARED_TOKEN_SCOPES, TOKEN_SCOPES, ZONE_NAME };
+export { CF_API_BASE, cfRequest, SHARED_TOKEN_SCOPES, TOKEN_SCOPES, ZONE_NAME };
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   runCloudflareApply()
