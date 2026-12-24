@@ -235,6 +235,22 @@ describe('an answer', () => {
     await expect(typesHeardBy(later)).resolves.toEqual(['climber_report_answered']);
   });
 
+  it('leaves waiting what the same climber reports while it is given', async () => {
+    await world.report(reporter);
+    let again: Promise<boolean> | undefined;
+    await db.transaction(async (tx) => {
+      const answered = { outcome: 'NOTHING_TO_DO', resolvedAt: new Date(), resolvedBy: world.admin } as const;
+      await tx.update(schema.climberReports).set(answered).where(eq(schema.climberReports.climberId, world.sam));
+      again = world.report(reporter, { reason: 'PRETENDING' });
+      await untilWaiting(1);
+    });
+    await expect(again).resolves.toBe(true);
+    expect(await world.reports()).toMatchObject([
+      { reason: 'BULLYING', outcome: 'NOTHING_TO_DO' },
+      { reason: 'PRETENDING', outcome: null },
+    ]);
+  });
+
   it('is given once, when two admins press at the same time', async () => {
     const other = await world.addAdmin();
     await world.report(reporter);
