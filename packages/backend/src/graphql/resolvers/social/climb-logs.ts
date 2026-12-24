@@ -3,6 +3,7 @@ import { aliasedTable } from 'drizzle-orm/alias';
 import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import type { ClimbLogsInput, ConnectionContext } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
+import { userActivityVisibilityCondition } from '@boardsesh/db/queries';
 import { db } from '../../../db/client';
 import { applyRateLimit, validateInput } from '../shared/helpers';
 import { isFieldSelected, selectedFieldNames, selectedFieldNamesAt } from '../shared/selected-fields';
@@ -15,7 +16,7 @@ import {
   sentStatusCondition,
   toClimbLogBase,
 } from './climb-log-query';
-import { climbLogSocialCounts, NO_CLIMB_LOG_SOCIAL } from './climb-log-social';
+import { climbLogSocialCounts, NO_CLIMB_LOG_SOCIAL, type ClimbLogSocial } from './climb-log-social';
 import { sharedSendsByClimber, SHARED_SENDS_LIST_SIZE } from './shared-sends';
 import { ClimbLogsInputSchema } from '../../../validation/schemas';
 import { decodeClimbLogsCursor, encodeClimbLogsCursor, type ClimbLogsCursor } from '../../../utils/climb-logs-cursor';
@@ -30,7 +31,11 @@ type ClimbLogFilters = {
   withNotes?: boolean | null;
   sendsOnly?: boolean | null;
   excludeFollowed?: boolean | null;
-  /** Only these climbers. Left out means everybody. */
+  /**
+   * Only these climbers, and only while the viewer may see their account at all.
+   * The list they come from is cached, so an account that has gone private since
+   * is dropped here, along with any log it republished on its own.
+   */
   climberIds?: readonly string[];
 };
 
@@ -57,7 +62,10 @@ function climbLogFilterConditions(
     conditions.push(sql`${ticks.comment} ~ '\\S'`);
   }
   if (climberIds) {
-    conditions.push(inArray(ticks.userId, [...climberIds]));
+    conditions.push(
+      inArray(ticks.userId, [...climberIds]),
+      userActivityVisibilityCondition(ticks.userId, viewerUserId),
+    );
   }
   // Needs somebody to exclude FOR: an anonymous caller follows nobody and has
   // no logs of their own, so the flag does nothing for them.
@@ -181,24 +189,42 @@ export function buildClimbLogsQuery({
     .orderBy(desc(ticks.climbedAt), desc(ticks.id));
 }
 
-/** How many climbers have a log on this climb that the viewer may read and that passes the filters. */
+/**
+ * How long the climber count may take. It reads every log on the climb, where
+ * the page beside it stops at one page.
+ */
+const CLIMBER_COUNT_TIMEOUT_MS = 2_000;
+
+/**
+ * How many climbers have a log on this climb that the viewer may read and that
+ * passes the filters. Null when the count failed or ran out of time: the logs
+ * must load without it.
+ */
 async function countClimbLogClimbers({
   boardType,
   canonicalClimbUuid,
   viewerUserId,
   filters,
-}: Pick<ClimbLogsQueryArgs, 'boardType' | 'canonicalClimbUuid' | 'viewerUserId' | 'filters'>): Promise<number> {
+}: Pick<ClimbLogsQueryArgs, 'boardType' | 'canonicalClimbUuid' | 'viewerUserId' | 'filters'>): Promise<number | null> {
   const ticks = dbSchema.boardseshTicks;
-  const [row] = await db
-    .select({ climbers: countDistinct(ticks.userId) })
-    .from(ticks)
-    .where(
-      and(
-        ...climbLogConditions({ boardType, canonicalClimbUuid, viewerUserId, ticks }),
-        ...climbLogFilterConditions(ticks, filters, viewerUserId),
-      ),
-    );
-  return Number(row?.climbers ?? 0);
+  try {
+    const [row] = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT set_config('statement_timeout', ${String(CLIMBER_COUNT_TIMEOUT_MS)}, true)`);
+      return tx
+        .select({ climbers: countDistinct(ticks.userId) })
+        .from(ticks)
+        .where(
+          and(
+            ...climbLogConditions({ boardType, canonicalClimbUuid, viewerUserId, ticks }),
+            ...climbLogFilterConditions(ticks, filters, viewerUserId),
+          ),
+        );
+    });
+    return Number(row?.climbers ?? 0);
+  } catch (error) {
+    logger.error('[climbLogs] climber count failed:', error);
+    return null;
+  }
 }
 
 /**
@@ -233,7 +259,17 @@ async function readClimbLogRows(args: ClimbLogsQueryArgs, likeMe: boolean) {
   }
   const { viewerUserId } = args;
   // Nobody to be like: a signed-out caller has no sends.
-  return viewerUserId ? readLogsLikeMe({ ...args, viewerUserId }) : { rows: [], sharedSends: null };
+  if (!viewerUserId) {
+    return { rows: [], sharedSends: null };
+  }
+  try {
+    return await readLogsLikeMe({ ...args, viewerUserId });
+  } catch (error) {
+    // An extra section: a client may ask for it beside the climb's logs, and
+    // those must load without it.
+    logger.error('[climbLogs] likeMe read failed:', error);
+    return { rows: [], sharedSends: null };
+  }
 }
 
 /**
@@ -333,7 +369,11 @@ export const climbLogsQueries = {
           pageRows.map((row) => row.tick.uuid),
           viewerUserId,
           selectedFieldNamesAt(info, ['items']),
-        ),
+        ).catch((error: unknown) => {
+          // Logs without their likes beat no logs.
+          logger.error('[climbLogs] likes and replies failed:', error);
+          return new Map<string, ClimbLogSocial>();
+        }),
       ]);
 
       return {

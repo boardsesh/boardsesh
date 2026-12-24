@@ -64,7 +64,8 @@ export async function climbLogSocialCounts(
       uuid,
       {
         upvotes: likesByUuid.get(uuid) ?? 0,
-        userVote: votesByUuid.get(uuid) ?? 0,
+        // A stored downvote is not a like, and logs have no downvotes to show.
+        userVote: votesByUuid.get(uuid) === 1 ? 1 : 0,
         commentCount: repliesByUuid.get(uuid) ?? 0,
       },
     ]),

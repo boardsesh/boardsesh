@@ -87,7 +87,7 @@ export const climbLogsTypeDefs = /* GraphQL */ `
     cursor: String
     "Whether another page exists"
     hasMore: Boolean!
-    "How many climbers have a log that passes the filters. Null past the first page and with likeMe."
+    "How many climbers have a log that passes the filters. Null past the first page, with likeMe, and when the count could not be read in time."
     climberCount: Int
   }
 `;

@@ -2000,7 +2000,7 @@ export type ClimbLogsInput = {
 /** One page of logs on a climb, newest first. */
 export type ClimbLogsResult = {
   __typename?: 'ClimbLogsResult';
-  /** How many climbers have a log that passes the filters. Null past the first page and with likeMe. */
+  /** How many climbers have a log that passes the filters. Null past the first page, with likeMe, and when the count could not be read in time. */
   climberCount?: Maybe<Scalars['Int']['output']>;
   /** Pass back as input.cursor for the next page. Null on the last page. */
   cursor?: Maybe<Scalars['String']['output']>;

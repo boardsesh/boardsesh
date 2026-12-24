@@ -17,7 +17,7 @@ on followed climbers opens empty.
   per climber: their newest log that passes the filters. A note can sit on an older
   log, so notes are read with `withNotes`, not by picking them out of the plain list.
 - **`climberCount`.** Climbers, not logs, with the same privacy rules and filters as
-  the page. First page only.
+  the page. First page only. It has a 2 s limit, and is null when it fails.
 - **`likeMe`.** Climbers on this climb who share sends with the caller, most first, at
   most 50, no cursor. `sharedSends` is set on this read only. A client that wants
   "14 shared sends" on another row looks the climber up in this answer.
@@ -54,14 +54,24 @@ popular climb per page read 127,000 buffers for a climber with 656 sends.
 
 Measured on the homelab replica on 2026-12-24, one climber each. Cold times are not
 measured; a cold page has cost 30 ms and more ([query costs](../operations/postgres-query-costs.md)).
-So the read has a 5 s limit, then compares the newest 100 sends instead, and at most
-two lists are built at once per process. Whatever fails, the answer is an empty
-section, never an error on the climb's logs.
+So the read has a 5 s limit, then compares the newest 100 sends instead. A list cut
+short like that is kept for ten minutes, not 12 hours. At most two lists are built at
+once per process, and a third climber waits up to 2 s.
+
+Whatever fails here, in `climberCount` or in the likes and replies, the logs still
+load: an empty section, no count, or zero likes.
+
+A climb is matched on the uuid the log carries. Two of 660,000 sends sat under a uuid
+merged into another climb (replica, 2026-12-24), and those are not matched.
 
 Privacy:
 
-- A log its author keeps to followers or to themselves is never counted.
-- A private climber is listed only for people they let follow them.
+- A log its author keeps to followers or to themselves is not counted. A count made
+  before they hid it can stand for up to 12 hours. It is a number, and the hidden log
+  itself disappears at once.
+- A private climber is listed only for people they let follow them. This is checked
+  again on every read, so going private or removing a follower takes effect at once.
+- Somebody else's draft is never compared, so a log on it cannot show who sent it.
 - A row still needs a log on this climb that the caller may read.
 - Spray walls have no shared sends. All walls are one board type, so a count would
   add up sends from walls where that climber asked not to be named.
