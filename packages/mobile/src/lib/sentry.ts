@@ -229,15 +229,14 @@ if (isSentryEnabled) {
 
 // Keep bounded operation snapshots in the native-synchronized global scope. A
 // sink failure is contained here and by the recorder; diagnostics cannot fail a flow.
-setDiagnosticSink((snapshot, breadcrumb) => {
+setDiagnosticSink((context, breadcrumb) => {
   if (!isSentryEnabled) {
     return;
   }
   try {
-    const { breadcrumbs: _breadcrumbs, ...context } = snapshot;
     Sentry.setContext('mobile_diagnostics', context);
-    if (snapshot.launch.launchId) {
-      Sentry.setTag('launch_id', snapshot.launch.launchId);
+    if (context.launch.launchId) {
+      Sentry.setTag('launch_id', context.launch.launchId);
     }
     if (nativeMobileDiagnostics?.nativeStartupId) {
       Sentry.setTag('native_startup_id', nativeMobileDiagnostics.nativeStartupId);

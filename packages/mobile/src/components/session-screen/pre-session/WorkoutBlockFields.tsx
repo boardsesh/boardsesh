@@ -5,7 +5,7 @@
 // container that already insets it 16pt (a Card does), and the grade rail
 // bleeds back out to that container's edges.
 
-import { useCallback, useMemo } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, View, type Insets } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { BoardName, Grade } from '@boardsesh/shared-schema';
@@ -48,6 +48,35 @@ export function warmUpLengthLabel(warmUpType: WarmUpStageType, t: Translate): st
 export function blockTypeName(type: WorkoutBlockType, t: Translate): string {
   return type === 'setAngle' ? t('mobile.session.preGeneratorSetAngle') : workoutStageName(type, t);
 }
+
+type BlockTypeChipProps = {
+  type: WorkoutBlockType;
+  selected: boolean;
+  groupLabel: string;
+  onTypeChange: (type: WorkoutBlockType) => void;
+};
+
+// Memoized: every edit of a block re-renders its fields, and only the chips
+// whose selection moved have anything new to draw.
+const BlockTypeChip = memo(function BlockTypeChip({ type, selected, groupLabel, onTypeChange }: BlockTypeChipProps) {
+  const { t } = useTranslation('session');
+  const label = blockTypeName(type, t);
+  return (
+    // Only the selected chip exposes this optional instrumentation anchor.
+    <ShowcaseAnchorView name="workout-type" enabled={selected}>
+      <Chip
+        label={label}
+        selected={selected}
+        onPress={() => onTypeChange(type)}
+        hitSlop={CHIP_HIT_SLOP}
+        accessibilityLabel={t('mobile.session.preGeneratorOptionAccessibilityLabel', {
+          group: groupLabel,
+          value: label,
+        })}
+      />
+    </ShowcaseAnchorView>
+  );
+});
 
 export type WorkoutBlockFieldsProps = {
   block: WorkoutBlockSpec;
@@ -98,7 +127,6 @@ export function WorkoutBlockFieldsView({
   onBlockChange,
   onFiltersChange,
 }: WorkoutBlockFieldsProps & { presentation: WorkoutPresentation }) {
-  const { t } = useTranslation('session');
   const blockTypes = blockTypesProp ?? WORKOUT_BLOCK_TYPES;
   const selectedType = blockType(block);
 
@@ -134,25 +162,15 @@ export function WorkoutBlockFieldsView({
   return (
     <View style={styles.fields}>
       <View style={generatorControlStyles.chipRow}>
-        {blockTypes.map((type) => {
-          const label = blockTypeName(type, t);
-          const selected = selectedType === type;
-          return (
-            // Only the selected chip exposes this optional instrumentation anchor.
-            <ShowcaseAnchorView key={type} name="workout-type" enabled={selected}>
-              <Chip
-                label={label}
-                selected={selected}
-                onPress={() => onTypeChange(type)}
-                hitSlop={CHIP_HIT_SLOP}
-                accessibilityLabel={t('mobile.session.preGeneratorOptionAccessibilityLabel', {
-                  group: groupLabel,
-                  value: label,
-                })}
-              />
-            </ShowcaseAnchorView>
-          );
-        })}
+        {blockTypes.map((type) => (
+          <BlockTypeChip
+            key={type}
+            type={type}
+            selected={selectedType === type}
+            groupLabel={groupLabel}
+            onTypeChange={onTypeChange}
+          />
+        ))}
       </View>
 
       {renderBlockFields()}

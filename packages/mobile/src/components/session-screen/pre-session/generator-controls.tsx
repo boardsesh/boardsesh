@@ -77,10 +77,16 @@ type ChipProps = {
 // branch's reanimated hooks stay unconditional across a runtime variant flip.
 export const Chip = createVariantComponent('Chip', { liquidGlass: ChipGlass, material: ChipMaterial });
 
+// Paper animates a chip's elevation from JS on every press, on a flat chip from
+// 0 to 0. Each frame of that commits the whole mounted view tree, hidden tabs
+// included, while the tap's own work waits. The ripple is native and stays.
+const NO_ELEVATION_ANIMATION = { animation: { scale: 0 } };
+
 function ChipMaterial({ label, selected, onPress, accessibilityLabel, hitSlop, disabled = false }: ChipProps) {
   const { m3 } = useTheme();
   return (
     <PaperChip
+      theme={NO_ELEVATION_ANIMATION}
       mode="flat"
       selected={selected}
       // Paper's automatic selected check bypasses its configured icon renderer.
