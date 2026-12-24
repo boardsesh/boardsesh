@@ -5,6 +5,7 @@ import type { SectionLayoutRecord } from '../lib/section-layout';
 import type { PlayerButtonsPosition } from '../lib/player-buttons';
 import type { ClimbListLayoutPreference } from '../components/climb-list-thumbnail-metrics';
 import type { SupportCardRecord } from '../lib/support-asks';
+import type { FirstSticker } from '../lib/video-edit/first-sticker';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { KeepLightingChoice } from '../lib/keep-lighting';
 import type {
@@ -359,6 +360,10 @@ export type AppSettings = {
   miniPlayerButtonsV1: SectionLayoutRecord | null;
   /** The Logbook card's "Compare tries" row. Only offered with `compare-tries` on. */
   logbookCompareOfferShown: boolean;
+  /** The video editor's tabs. `null` while they match the defaults. ONLY through `editorTabsStore`. */
+  videoEditorTabsV1: SectionLayoutRecord | null;
+  /** What is on a video before anything is added. Read through `sanitiseFirstSticker`. */
+  videoFirstSticker: FirstSticker;
   /** The player's ⏮ and ⏭. Off frees their slots for other actions; swiping still moves. */
   playerPreviousNext: boolean;
   /** The mirror's best result at this angle, drawn on the player's Mirror button. On by default. */

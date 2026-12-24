@@ -26,16 +26,22 @@ export function reelObstacle(state: ReelState, { fit }: Pick<ReelPlan, 'fit'>): 
   return fit === 'ok' ? null : fit;
 }
 
-type Picked = { edit: VideoEdit; clipMs: number; bytes: number };
+type Picked = {
+  edit: VideoEdit;
+  clipMs: number;
+  bytes: number;
+  /** Stickers, text or a layout are drawn into the copy, so there is always a copy. */
+  isDrawn?: boolean;
+};
 
 /** What Instagram gets for this video on this phone, and whether it takes it. */
 export function reelPlan(
-  { edit, clipMs, bytes }: Picked,
+  { edit, clipMs, bytes, isDrawn = false }: Picked,
   { canCut, isIphone }: { canCut: boolean; isIphone: boolean },
 ): ReelPlan {
   const { trimEndMs, muted } = toPostInput(edit, clipMs);
   const isTrimmed = trimEndMs !== null;
-  const cut = canCut && (isTrimmed || muted || (isIphone && bytes >= IPHONE_LARGEST_BYTES));
+  const cut = canCut && (isDrawn || isTrimmed || muted || (isIphone && bytes >= IPHONE_LARGEST_BYTES));
   const sentMs = cut ? trimLength(edit) : clipMs;
   const fit = () => {
     if (sentMs < SHORTEST_REEL_MS) {

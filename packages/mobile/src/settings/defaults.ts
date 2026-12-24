@@ -61,6 +61,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   miniPlayerButtonsV1: null,
   playerPreviousNext: DEFAULT_PLAYER_PREVIOUS_NEXT,
   logbookCompareOfferShown: true,
+  videoEditorTabsV1: null,
+  videoFirstSticker: 'board',
   playerMirrorBadge: true,
   playerButtonsPosition: 'below',
   homeSectionsV1: null,

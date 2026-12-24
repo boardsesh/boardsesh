@@ -15,6 +15,7 @@ import { MoreForm } from '../../MoreForm';
 import { climbLine } from '../../video-compare/climb-line';
 import { trackOpened } from '../../video-compare/track-opened';
 import { useComparisons } from '../../video-compare/use-comparisons';
+import { useEditorSettings } from './use-editor-settings';
 import { useVideosPage, type VideosPage } from './use-videos-page';
 import { buildVideosModel } from './videos-model';
 
@@ -43,6 +44,7 @@ function VideosSettings({ compares, adds }: VideosPage) {
   const [deleting, setDeleting] = useState(false);
   const [listed, setListed] = useState(PAGE);
   const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
+  const editor = useEditorSettings();
 
   const onOfferChange = useCallback(
     (shown: boolean) => {
@@ -123,5 +125,10 @@ function VideosSettings({ compares, adds }: VideosPage) {
       ),
     [t, offerShown, compares, adds, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
   );
-  return <MoreForm model={model} />;
+  const whole = useMemo(() => {
+    const [offer, ...rest] = model.sections;
+    // The editor's rows report their own changes, so they stay out of what does that for the others.
+    return adds ? { ...model, sections: [offer, ...editor, ...rest] } : model;
+  }, [model, editor, adds]);
+  return <MoreForm model={whole} />;
 }

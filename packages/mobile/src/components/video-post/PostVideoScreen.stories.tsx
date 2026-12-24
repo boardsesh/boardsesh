@@ -37,9 +37,9 @@ const styles = StyleSheet.create({ footage: { width: '100%', height: '100%', bac
 const flat = () => <View style={styles.footage} />;
 const footage = <VideoFrame aspect={PORTRAIT}>{flat()}</VideoFrame>;
 
-type PostStoryProps = { on?: VideoPostTarget; audience?: Audience; clipMs?: number };
+type PostStoryProps = { on?: VideoPostTarget; audience?: Audience; clipMs?: number; isDrawn?: boolean };
 
-function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000 }: PostStoryProps) {
+function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000, isDrawn = false }: PostStoryProps) {
   const editor = useVideoEdit(clipMs, noop);
   const playhead = useSharedValue(editor.edit.trim.startMs);
   return (
@@ -52,13 +52,15 @@ function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000 }: P
         playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop }}
         reel={{
           state: 'ready',
-          plan: reelPlan({ edit: editor.edit, clipMs, bytes: 1 }, { canCut: true, isIphone: true }),
+          plan: reelPlan({ edit: editor.edit, clipMs, bytes: 1, isDrawn }, { canCut: true, isIphone: true }),
+          isDrawn,
         }}
         video={footage}
         stills={flat}
         isPosting={false}
         problem={null}
         onCancel={noop}
+        onEdit={noop}
         onPost={noop}
       />
     </AlwaysDark>
@@ -69,23 +71,30 @@ type SentStoryProps = Pick<StoryRenderControls, 'onReady' | 'onError'> & {
   status: PostStatus;
   percent?: number;
   hasOpened?: boolean;
+  /** The copy with their stickers in it: how far it is, or that it failed. */
+  drawn?: number | 'failed';
 };
 
-function SentStory({ status, percent = 100, hasOpened = false, onReady, onError }: SentStoryProps) {
+function SentStory({ status, percent = 100, hasOpened = false, drawn, onReady, onError }: SentStoryProps) {
   // The sticker is an image, so it has to be there before the picture is taken.
   useEffect(() => Image.getSize(FLAT, onReady, onError), [onReady, onError]);
-  const [choice, choose] = useState<ReelShare['choice']>('beta');
+  const [choice, choose] = useState<ReelShare['choice']>(drawn === undefined ? 'beta' : 'none');
   const reel: ReelShare = {
     state: 'ready',
-    choices: ['beta', 'text', 'none'],
+    // What is drawn into it can't be moved or swapped any more.
+    choices: drawn === undefined ? ['beta', 'text', 'none'] : ['none'],
     choice,
     choose,
     stickerImage: FLAT,
     plan: { cut: true, extra: 'none', fit: 'ok' },
-    isSharing: false,
-    failure: null,
+    isSharing: typeof drawn === 'number',
+    failure: drawn === 'failed' ? 'drawing' : null,
     hasOpened,
     share: noop,
+    drawn:
+      drawn === undefined
+        ? undefined
+        : { percent: typeof drawn === 'number' ? drawn : null, stop: noop, sharePlain: noop },
   };
   return (
     <AlwaysDark>
@@ -153,6 +162,11 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       render: () => <PostStory on={ON_A_WALL} audience="wall" />,
     },
+    stickers: {
+      name: 'Post: with stickers for Instagram',
+      layout: 'fullscreen',
+      render: () => <PostStory isDrawn />,
+    },
     uploading: {
       name: 'On its way: 62%',
       layout: 'fullscreen',
@@ -184,6 +198,18 @@ const stories: StoryModule = {
       render: (controls) => (
         <SentStory {...controls} status={{ kind: 'failed', reason: 'kept-dropping', canTryAgain: true }} percent={62} />
       ),
+    },
+    making: {
+      name: 'On its way: making the copy with stickers',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} drawn={42} />,
+    },
+    stuck: {
+      name: 'On its way: the stickers could not be added',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} drawn="failed" />,
     },
     link: {
       name: 'Add a reel link',

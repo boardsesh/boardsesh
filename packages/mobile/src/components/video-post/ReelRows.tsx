@@ -1,10 +1,13 @@
-import { memo } from 'react';
+import { memo, useEffect } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useKeepAwakeWhile } from '../../hooks/use-keep-awake-while';
+import { announceQueued } from '../../lib/announce-queued';
 import { reelObstacle } from '../../lib/video-post/reel-plan';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { StickerPreview } from '../highlight-share/StickerPreview';
+import { CardActionRow } from '../CardActionRow';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { SegmentedControl } from '../SegmentedControl';
@@ -38,7 +41,7 @@ export function useReelShareAction({
 }
 
 /** What Instagram gets, in plain words. We can only open it: whether they share it there we never know. */
-function useReelLine({ state, plan }: ReelShare): string | null {
+function useReelLine({ state, plan, drawn }: ReelShare): string | null {
   const { t } = useTranslation('video');
   const obstacle = reelObstacle(state, plan);
   if (obstacle !== null) {
@@ -49,6 +52,9 @@ function useReelLine({ state, plan }: ReelShare): string | null {
       'too-short': t('sent.tooShort'),
       'too-long': t('sent.tooLong'),
     }[obstacle];
+  }
+  if (drawn) {
+    return t('sent.drawn');
   }
   return {
     none: t('sent.tapShare'),
@@ -69,7 +75,7 @@ export const ReelRows = memo(function ReelRows({
 }: ReelRowsProps) {
   const { t } = useTranslation('video');
   const { brandColors } = useTheme();
-  const { state, choices, choice, choose, stickerImage, plan, failure, hasOpened, isSharing, share } = reel;
+  const { state, choices, choice, choose, stickerImage, plan, failure, hasOpened, isSharing, share, drawn } = reel;
   const canShare = reelObstacle(state, plan) === null;
   const line = useReelLine(reel);
   const names: Record<StickerChoice, string> = {
@@ -86,11 +92,14 @@ export const ReelRows = memo(function ReelRows({
     }
     return {
       clip: t('sent.clipFailed'),
+      drawing: t('sent.drawFailed'),
       'phone-full': t('sent.reason.phoneFull'),
       instagram: t('reel.unopened'),
     }[failure];
   };
   const wrong = canShare ? problem() : null;
+  const isMaking = isSharing && drawn !== undefined && drawn.percent !== null;
+  const isStuck = canShare && drawn !== undefined && (failure === 'drawing' || failure === 'phone-full');
   return (
     <View style={styles.rows}>
       {canShare && choices.length > 1 ? (
@@ -114,10 +123,17 @@ export const ReelRows = memo(function ReelRows({
           {line}
         </Text>
       ) : null}
+      {isMaking ? <MakingRow percent={drawn.percent ?? 0} onStop={drawn.stop} /> : null}
       {wrong ? (
         <Text variant="footnote" color={brandColors.error} accessibilityRole="alert">
           {wrong}
         </Text>
+      ) : null}
+      {isStuck ? (
+        <InsetGroupedList>
+          <InsetGroupedActionRow icon="refresh" label={t('sent.tryAgain')} onPress={share} />
+          <InsetGroupedActionRow icon="instagram" label={t('sent.sharePlain')} onPress={drawn.sharePlain} />
+        </InsetGroupedList>
       ) : null}
       <InsetGroupedList>
         {canShare ? (
@@ -151,5 +167,26 @@ export const ReelRows = memo(function ReelRows({
     </View>
   );
 });
+
+/** The copy with the stickers on it, on its way. It stops when the phone locks, so the screen stays on. */
+function MakingRow({ percent, onStop }: { percent: number; onStop: () => void }) {
+  const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
+  useKeepAwakeWhile(true, 'reel');
+  const spoken = t('sent.makingSpoken');
+  useEffect(() => announceQueued(spoken), [spoken]);
+  return (
+    <CardActionRow
+      leading={
+        <Text variant="subheadline" numeric color={storyColors.label}>
+          {t('sent.making', { percent })}
+        </Text>
+      }
+      leadingKey={spoken}
+      primary={{ title: common('actions.cancel'), onPress: onStop, variant: 'text', size: 'small' }}
+      testID="reel-making"
+    />
+  );
+}
 
 const styles = StyleSheet.create({ rows: { gap: spacing[3] } });

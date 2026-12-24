@@ -1,16 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
 import type { VideoPlayer } from 'expo-video';
-import type { VideoEdit } from '@boardsesh/video-edit';
+import { onTopOf, type VideoEdit } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
+import { shownTabs, useEditorTabs } from '../../lib/video-edit/editor-tabs';
+import { canDrawOnVideo } from '../../lib/video-edit/exporter';
+import { firstStickers, useFirstSticker } from '../../lib/video-edit/first-sticker';
 import { aspectOf } from '../video-compare/stage-layout';
+import { VideoEditor } from '../video-editor/VideoEditor';
 import type { Audience } from './audience';
 import type { VideoDraft } from './open-post-video';
 import { PlayerStills } from './PlayerStills';
 import { PostForm } from './PostForm';
-import { PostVideo } from './PostVideo';
+import { PostVideo, VideoPicture } from './PostVideo';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import type { PostProblem } from './use-posting';
 import { useReelHandoff, useReelPlan } from './use-reel-handoff';
@@ -38,18 +42,26 @@ function useProblemWords(problem: PostProblem | null): string | null {
       }[problem];
 }
 
-/** The picked video, playing and being trimmed. Its player goes when this does. */
+/** The picked video, playing and being trimmed, here or in the editor. Its player goes when this does. */
 export function PostStep({ draft, audience, isPosting, problem, onPost, onClose }: PostStepProps) {
   const { target, video, bytes } = draft;
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
+  const aspect = aspectOf(video);
+  const [canDraw] = useState(canDrawOnVideo);
+  const tabs = shownTabs(useEditorTabs(), canDraw);
+  const firstSticker = useFirstSticker();
+  const [first] = useState(() =>
+    firstStickers(firstSticker, { canDraw, hasBoard: target.sticker !== null && Boolean(target.frames) }),
+  );
   // The edit moves the video, and the video plays what the edit keeps.
   const show = useRef<PostPreview['showAt']>(() => {});
   const editor = useVideoEdit(
     clipMs,
     useCallback((atMs, isDone) => show.current(atMs, isDone), []),
+    first,
   );
-  const { read } = editor;
+  const { read, forget } = editor;
   const { player, isReady, hasFailed, isPlaying, playhead, toggle, pause, showAt } = usePostPreview(
     uri,
     clipMs,
@@ -58,10 +70,19 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
   );
   show.current = showAt;
 
+  const [isEditing, setEditing] = useState(false);
+  const openEditor = useCallback(() => {
+    // Undo in there goes back to how it was opened, and no further.
+    forget();
+    setEditing(true);
+  }, [forget]);
+  const closeEditor = useCallback(() => setEditing(false), []);
+
   const { requestClose } = useUnsavedSheetGuard({ visible: true, dirty: editor.isEdited, busy: isPosting, onClose });
   const isFocused = useIsFocused();
   useEffect(() => {
-    if (!isFocused) {
+    // The editor takes Back for itself.
+    if (!isFocused || isEditing) {
       return;
     }
     // Android's Back is the same as Cancel, and asks the same question.
@@ -70,15 +91,15 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
       return true;
     });
     return () => back.remove();
-  }, [isFocused, requestClose]);
+  }, [isFocused, isEditing, requestClose]);
 
   const post = useCallback(() => {
     pause();
     onPost(read(), player);
   }, [pause, onPost, read, player]);
-  const aspect = aspectOf(video);
-  const { state } = useReelHandoff(target);
-  const plan = useReelPlan({ edit: editor.edit, clipMs, bytes });
+  const isDrawn = canDraw && onTopOf(editor.edit, aspect) === 'drawn';
+  const { state } = useReelHandoff(target, isDrawn);
+  const plan = useReelPlan({ edit: editor.edit, clipMs, bytes, isDrawn });
   const playback = useMemo(
     () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt }),
     [isPlaying, hasFailed, playhead, toggle, showAt],
@@ -89,6 +110,24 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
     ),
     [player, isReady, seconds, aspect],
   );
+  const problemWords = useProblemWords(problem);
+  const picture = <VideoPicture player={player} isReady={isReady} hasFailed={hasFailed} />;
+  if (isEditing) {
+    return (
+      <VideoEditor
+        target={target}
+        clipMs={clipMs}
+        aspect={aspect}
+        editor={editor}
+        playback={playback}
+        tabs={tabs}
+        canDraw={canDraw}
+        video={picture}
+        stills={stills}
+        onDone={closeEditor}
+      />
+    );
+  }
   return (
     <PostForm
       target={target}
@@ -96,12 +135,17 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
       clipMs={clipMs}
       editor={editor}
       playback={playback}
-      reel={{ state, plan }}
-      video={<PostVideo player={player} aspect={aspect} isReady={isReady} hasFailed={hasFailed} onToggle={toggle} />}
+      reel={{ state, plan, isDrawn }}
+      video={
+        <PostVideo aspect={aspect} canPlay={isReady} onToggle={toggle}>
+          {picture}
+        </PostVideo>
+      }
       stills={stills}
       isPosting={isPosting}
-      problem={useProblemWords(problem)}
+      problem={problemWords}
       onCancel={requestClose}
+      onEdit={tabs.length > 0 ? openEditor : null}
       onPost={post}
     />
   );

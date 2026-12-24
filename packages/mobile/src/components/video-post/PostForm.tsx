@@ -24,7 +24,11 @@ export type PostFormProps = {
   editor: VideoEditor;
   playback: EditPlayback;
   /** What the next step will say about Reels, so this one promises nothing else. */
-  reel: { state: ReelState; plan: ReelPlan };
+  reel: {
+    state: ReelState;
+    plan: ReelPlan;
+    /** Something from the editor is drawn into that copy. */ isDrawn: boolean;
+  };
   /** The video itself, and its stills for the strip. */
   video: ReactNode;
   stills: (width: number) => ReactNode;
@@ -32,6 +36,8 @@ export type PostFormProps = {
   isPosting: boolean;
   problem: string | null;
   onCancel: () => void;
+  /** Null when there is nothing more to change than what is here. */
+  onEdit: (() => void) | null;
   onPost: () => void;
 };
 
@@ -48,6 +54,7 @@ export function PostForm({
   isPosting,
   problem,
   onCancel,
+  onEdit,
   onPost,
 }: PostFormProps) {
   const { t } = useTranslation('video');
@@ -63,13 +70,14 @@ export function PostForm({
     unknown: { inBar: null, inRow: t('post.climbers', { climb: name }) },
   }[audience];
   const obstacle = reelObstacle(reel.state, reel.plan);
+  const onward = reel.isDrawn ? t('post.nextDrawn') : t('post.next');
   const next =
     obstacle === null
-      ? t('post.next')
+      ? onward
       : {
           checking: null,
-          // Not worth a word to someone without Instagram.
-          'no-instagram': null,
+          // Not worth a word to someone without Instagram, unless they made something for it.
+          'no-instagram': reel.isDrawn ? t('post.drawnNowhere') : null,
           'old-app': t('sent.oldApp'),
           'too-short': t('sent.tooShort'),
           'too-long': t('post.tooLong'),
@@ -87,7 +95,7 @@ export function PostForm({
     >
       <InlineSheetError message={problem} visible scope="post" />
       <View style={styles.video}>{video}</View>
-      <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} />
+      <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={stills} onEdit={onEdit} />
       <InsetGroupedList>
         <View style={insetGroupedRowStyles.row} accessible testID="post-audience">
           <View style={insetGroupedRowStyles.leading}>
