@@ -10,6 +10,7 @@ on:
       - 'scripts/ci-offline-write-qa.sh'
       - 'scripts/mobile-offline-write-qa.ts'
       - 'scripts/lib/offline-write-qa*.ts'
+      - 'scripts/lib/metro-prewarm.ts'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'

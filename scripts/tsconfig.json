@@ -355,6 +355,7 @@
     "lib/ios-build-export.ts",
     "lib/metro-host.ts",
     "lib/metro-dev-server.ts",
+    "lib/metro-prewarm.ts",
     "lib/mobile-stories.ts",
     "lib/android-dev-client.ts",
     "mobile-ios-run.ts",
