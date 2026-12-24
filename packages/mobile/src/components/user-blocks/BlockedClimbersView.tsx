@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { memo, useCallback } from 'react';
 import { View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +22,7 @@ type RowProps = {
   onUnblock: (climber: BlockedUser) => void;
 };
 
-function BlockedClimberRow({ climber, disabled, isBusy, onUnblock }: RowProps) {
+const BlockedClimberRow = memo(function BlockedClimberRow({ climber, disabled, isBusy, onUnblock }: RowProps) {
   const { t } = useTranslation('settings');
   const words = useBlockWords(climber.displayName);
   return (
@@ -35,7 +35,7 @@ function BlockedClimberRow({ climber, disabled, isBusy, onUnblock }: RowProps) {
       onAction={onUnblock}
     />
   );
-}
+});
 
 export type BlockedClimbersViewProps = {
   climbers: readonly BlockedUser[];
