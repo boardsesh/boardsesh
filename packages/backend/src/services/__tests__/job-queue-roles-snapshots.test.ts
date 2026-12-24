@@ -304,6 +304,22 @@ describe('export-board-snapshots under the batch login', () => {
       await expect(
         restricted`SELECT created_by_user_id, tick_uuid, board_id FROM board_beta_links LIMIT 1`,
       ).resolves.toBeDefined();
+      // Which links are off, to leave them out. Not whose log one hung on, not the
+      // admin, and nothing that anybody reported.
+      await expect(
+        restricted`SELECT video_identity, board_type, climb_uuid, reason FROM beta_link_removals LIMIT 1`,
+      ).resolves.toBeDefined();
+      for (const [table, column] of [
+        ['beta_link_removals', 'tick_uuid'],
+        ['beta_link_removals', 'removed_by'],
+        ['beta_link_reports', 'link'],
+        ['climber_reports', 'reason'],
+      ]) {
+        await expect(restricted`SELECT ${restricted(column)} FROM ${restricted(table)} LIMIT 1`).rejects.toThrow(
+          'permission denied',
+        );
+      }
+      await expect(restricted`DELETE FROM beta_link_removals WHERE false`).rejects.toThrow('permission denied');
       await expect(restricted`UPDATE board_layouts SET name = name WHERE false`).rejects.toThrow('permission denied');
       await expect(restricted`DELETE FROM board_climb_stats WHERE false`).rejects.toThrow('permission denied');
     } finally {

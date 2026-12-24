@@ -1,4 +1,5 @@
 import { PgBoss } from 'pg-boss';
+import { BOARD_SNAPSHOT_GRANTS } from './board-snapshot-grants';
 import { CLIMB_STATS_SELF_HEAL_GRANTS } from './climb-stats-worker-grants';
 import { INTEGRATION_DELIVERY_GRANTS } from './integration-delivery-grants';
 import {
@@ -572,43 +573,7 @@ export const WORKER_ROLE_DATA_GRANTS: Record<BackgroundWorkerRole, readonly Work
     { table: 'board_climb_neighbors', privileges: ['SELECT', 'INSERT', 'DELETE'] },
     { table: 'board_climb_neighbor_runs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
     { table: 'board_climb_neighbor_group_runs', privileges: ['SELECT', 'INSERT', 'UPDATE'] },
-    // export-board-snapshots writes nothing. The per-layout artifacts read
-    // board_climbs, board_climb_stats and board_climb_grades (above); the
-    // catalogue artifact reads every CATALOG_SNAPSHOT_TABLES entry. Its deletion
-    // replay observer also needs pg_read_all_stats, a predefined role this
-    // migrator cannot grant: the admin grants it when provisioning the login
-    // (docs/backend/background-workers.md).
-    { table: 'board_products', privileges: ['SELECT'] },
-    { table: 'board_layouts', privileges: ['SELECT'] },
-    { table: 'board_product_sizes', privileges: ['SELECT'] },
-    { table: 'board_placement_roles', privileges: ['SELECT'] },
-    { table: 'board_leds', privileges: ['SELECT'] },
-    { table: 'board_kits', privileges: ['SELECT'] },
-    { table: 'board_difficulty_grades', privileges: ['SELECT'] },
-    { table: 'board_attempts', privileges: ['SELECT'] },
-    // Origin columns let the exporter exclude user-attached links from the
-    // immutable public catalogue. They stay outside CATALOG_SNAPSHOT_COLUMNS.
-    // A newly approved output column also needs a grant here or the export
-    // fails. job-queue-roles-snapshots.test.ts checks the restricted projection.
-    {
-      table: 'board_beta_links',
-      privileges: ['SELECT'],
-      columns: [
-        'board_type',
-        'climb_uuid',
-        'link',
-        'foreign_username',
-        'angle',
-        'thumbnail',
-        'is_listed',
-        'created_at',
-        'shortcode',
-        'video_identity',
-        'created_by_user_id',
-        'tick_uuid',
-        'board_id',
-      ],
-    },
+    ...BOARD_SNAPSHOT_GRANTS,
     ...COMMUNITY_MONTHLY_STATS_GRANTS,
   ],
 };

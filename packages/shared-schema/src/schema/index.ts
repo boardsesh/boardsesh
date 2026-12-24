@@ -36,6 +36,7 @@ import { qaTypeDefs } from './qa';
 import { hostedBetaTypeDefs } from './hosted-beta';
 import { climbVideosTypeDefs } from './climb-videos';
 import { climbVideoReportsTypeDefs } from './climb-video-reports';
+import { reportNoticesTypeDefs } from './report-notices';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
 import { syncTypeDefs } from './sync';
@@ -105,6 +106,7 @@ export const typeDefs = [
   hostedBetaTypeDefs,
   climbVideosTypeDefs,
   climbVideoReportsTypeDefs,
+  reportNoticesTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
   locationSyncAdminTypeDefs,

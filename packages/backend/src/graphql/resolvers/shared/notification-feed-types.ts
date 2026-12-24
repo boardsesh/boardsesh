@@ -32,11 +32,22 @@ export const CLIMB_VIDEO_NOTICE_TYPES = [
 ] as const;
 
 /**
+ * What climbers hear about reports on a climber or a beta link. They name nobody,
+ * and have no entity type: what they are about can be gone or hidden by now.
+ */
+export const REPORT_ANSWER_NOTICE_TYPES = [
+  'climber_report_answered',
+  'beta_link_taken_off',
+  'beta_link_report_taken_off',
+  'beta_link_report_left_on',
+] as const;
+
+/**
  * Notifications that show to whoever they were sent to: there is no item with an audience to ask.
  * Only a new follower names somebody, and goes once either of the two blocks the other.
  */
 export const alwaysShownCondition = (sent: { type: SQLWrapper; actorId: SQLWrapper }, viewerId: string) =>
   or(
     and(eq(sent.type, 'new_follower'), notBlockedCondition(sent.actorId, viewerId)),
-    inArray(sent.type, [...CLIMB_VIDEO_NOTICE_TYPES]),
+    inArray(sent.type, [...CLIMB_VIDEO_NOTICE_TYPES, ...REPORT_ANSWER_NOTICE_TYPES]),
   );

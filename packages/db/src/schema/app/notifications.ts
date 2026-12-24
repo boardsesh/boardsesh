@@ -60,6 +60,12 @@ export const notificationTypeEnum = pgEnum('notification_type', [
   'climb_video_stays_down',
   'climb_video_restored',
   'climb_video_report_resolved',
+  // Reports about a climber or a beta link. `beta_link_taken_off` goes to whoever
+  // added the link, the other three to everybody who reported.
+  'climber_report_answered',
+  'beta_link_taken_off',
+  'beta_link_report_taken_off',
+  'beta_link_report_left_on',
 ]);
 
 export const notifications = pgTable(
@@ -135,4 +141,8 @@ export type NotificationType =
   | 'climb_video_taken_down'
   | 'climb_video_stays_down'
   | 'climb_video_restored'
-  | 'climb_video_report_resolved';
+  | 'climb_video_report_resolved'
+  | 'climber_report_answered'
+  | 'beta_link_taken_off'
+  | 'beta_link_report_taken_off'
+  | 'beta_link_report_left_on';

@@ -275,7 +275,10 @@ each); both are released before the vacuum starts.
 
 **Grants.** `batch=<login>` in `MIGRATION_WORKER_ROLES` adds SELECT on `board_climbs`,
 `board_climb_stats`, `board_climb_grades` and the catalogue tables, with `board_beta_links` limited to
-the approved public columns and the three fields used to exclude personal links. The replay observer also needs `pg_read_all_stats`, which the
+the approved public columns and the three fields used to exclude personal links, and
+`beta_link_removals` (links that an admin took off) limited to the link, the climb and the reason. The
+exporter doesn't read that last table yet: the right comes first, because the worker is deployed apart from
+the migrator. The replay observer also needs `pg_read_all_stats`, which the
 migrator cannot grant (it is not a superuser, and predefined roles never go in a migration). The admin
 grants it once when provisioning the login:
 

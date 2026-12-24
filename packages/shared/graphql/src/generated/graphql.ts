@@ -9889,6 +9889,12 @@ export type NotificationEvent = {
 
 export type NotificationType =
   | 'app_feedback_reply'
+  /** To everyone who reported a link: it stays on, and they still don't see it. */
+  | 'beta_link_report_left_on'
+  /** To everyone who reported a link: we took it off. */
+  | 'beta_link_report_taken_off'
+  /** To whoever added a link: we took it off. Never that somebody reported it. */
+  | 'beta_link_taken_off'
   | 'board_access_approved'
   | 'board_access_requested'
   | 'board_deleted_by_staff'
@@ -9907,6 +9913,8 @@ export type NotificationType =
   | 'climb_video_stays_down'
   /** To the climber: taken down, with the reason. Also when the wall's owner did it. */
   | 'climb_video_taken_down'
+  /** To everyone who reported a climber: we looked at it. Never what we did. */
+  | 'climber_report_answered'
   | 'comment_on_board'
   | 'comment_on_climb'
   | 'comment_on_gym'
