@@ -8,7 +8,7 @@ import React, {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { View, StyleSheet, type ColorValue } from 'react-native';
+import { Platform, View, StyleSheet, type ColorValue } from 'react-native';
 import { Image } from 'expo-image';
 import type { ImageErrorEventData } from 'expo-image';
 import { useIsAppBackgrounded } from '../lib/app-visibility';
@@ -532,7 +532,7 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     [backgroundOpacityStyle],
   );
   if (hidden) {
-    return <View style={[styles.stack, mirrored && styles.mirrored]} />;
+    return <View style={[styles.layer, mirrored && styles.mirrored]} />;
   }
 
   const resolveTransition = () => {
@@ -547,7 +547,12 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
     return 150 as const;
   };
   return (
-    <View style={[styles.stack, mirrored && styles.mirrored]}>
+    // Without a transform Fabric can flatten this parent. Reparenting the
+    // Android TextureView on mirror would drop its surface and flash the bare board.
+    <View
+      collapsable={liveOverlay === undefined || Platform.OS !== 'android'}
+      style={[styles.layer, mirrored && styles.mirrored]}
+    >
       {baseLayerStyle && backgroundPaths.length > 0 && (
         <View
           testID="layered-climb-image-base"
@@ -741,13 +746,6 @@ const LayeredClimbImage = React.memo(function LayeredClimbImage({
 export { LayeredClimbImage };
 
 const styles = StyleSheet.create({
-  stack: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
   layer: {
     position: 'absolute',
     top: 0,
