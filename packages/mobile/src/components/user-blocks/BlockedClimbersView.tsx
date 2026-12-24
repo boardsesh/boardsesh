@@ -1,4 +1,4 @@
-import { memo, useCallback } from 'react';
+import { useCallback } from 'react';
 import { View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
@@ -7,15 +7,12 @@ import type { BlockTrouble } from '../../lib/user-blocks/block-trouble';
 import type { BlockedUser } from '../../lib/user-blocks/user-block-requests';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
-import { Avatar } from '../Avatar';
-import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
-import { ListRow } from '../ListRow';
-import { PeopleCardEdge, PeopleCardRow, PeopleCardSeparator, peoplePage } from '../privacy/PeopleCard';
+import { PeopleActionRow } from '../privacy/PeopleActionRow';
+import { PeopleCardEdge, PeopleCardSeparator, peoplePage } from '../privacy/PeopleCard';
 import { Text } from '../Text';
 import { useBlockWords } from './use-block-words';
 
-const AVATAR_SIZE = 36;
 const keyOf = ({ id }: BlockedUser) => id;
 
 type RowProps = {
@@ -25,31 +22,20 @@ type RowProps = {
   onUnblock: (climber: BlockedUser) => void;
 };
 
-const BlockedClimberRow = memo(function BlockedClimberRow({ climber, disabled, isBusy, onUnblock }: RowProps) {
+function BlockedClimberRow({ climber, disabled, isBusy, onUnblock }: RowProps) {
   const { t } = useTranslation('settings');
-  const { displayName, avatarUrl } = climber;
-  const words = useBlockWords(displayName);
+  const words = useBlockWords(climber.displayName);
   return (
-    <PeopleCardRow>
-      <ListRow
-        title={displayName?.trim() || t('privacy.climber')}
-        showSeparator={false}
-        leading={<Avatar uri={avatarUrl} name={displayName} size={AVATAR_SIZE} />}
-        trailing={
-          <Button
-            title={t('block.unblock')}
-            accessibilityLabel={words.unblock}
-            variant="text"
-            size="small"
-            disabled={disabled}
-            loading={isBusy}
-            onPress={() => onUnblock(climber)}
-          />
-        }
-      />
-    </PeopleCardRow>
+    <PeopleActionRow
+      person={climber}
+      action={t('block.unblock')}
+      actionLabel={words.unblock}
+      disabled={disabled}
+      isBusy={isBusy}
+      onAction={onUnblock}
+    />
   );
-});
+}
 
 export type BlockedClimbersViewProps = {
   climbers: readonly BlockedUser[];

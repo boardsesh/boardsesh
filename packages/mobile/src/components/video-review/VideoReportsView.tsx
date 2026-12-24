@@ -1,4 +1,4 @@
-import { useCallback, type ReactElement } from 'react';
+import { useCallback, useMemo, type ReactElement, type ReactNode } from 'react';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useTranslation } from 'react-i18next';
@@ -7,20 +7,39 @@ import type { ReviewItem } from '../../lib/video-review/review-queue';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { ActivityIndicator } from '../ActivityIndicator';
-import { Avatar } from '../Avatar';
-import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
-import { InsetGroupedList } from '../InsetGroupedList';
-import { ListRow } from '../ListRow';
+import { PeopleActionRow } from '../privacy/PeopleActionRow';
+import { PeopleCardEdge, PeopleCardRow, PeopleCardSeparator } from '../privacy/PeopleCard';
 import { readableColumnStyle } from '../ReadableColumn';
 import { Text } from '../Text';
 import { VideoReviewCard, type ReviewActions, type ReviewState } from './VideoReviewCard';
 
-const AVATAR_SIZE = 36;
-
 export type ReviewRow = { item: ReviewItem; state: ReviewState };
-const keyOf = ({ item }: ReviewRow) => item.video.id;
+
+/** One list for the cards and the climbers under them, so only what is near the screen is mounted. */
+type ListItem =
+  | { kind: 'review'; row: ReviewRow }
+  | { kind: 'placard' | 'loading' | 'stops-title' | 'stops-end' }
+  | { kind: 'stop'; climber: ClimbVideoPostingStop['climber']; isFirst: boolean };
+
+const typeOf = ({ kind }: ListItem) => kind;
+const keyOf = (listItem: ListItem) => {
+  switch (listItem.kind) {
+    case 'review':
+      return `video:${listItem.row.item.video.id}`;
+    case 'stop':
+      return `climber:${listItem.climber.id}`;
+    default:
+      return listItem.kind;
+  }
+};
+
+const Column = ({ children }: { children: ReactNode }) => (
+  <View style={styles.gutter}>
+    <View style={readableColumnStyle}>{children}</View>
+  </View>
+);
 
 export type VideoReportsViewProps = ReviewActions & {
   rows: readonly ReviewRow[];
@@ -61,28 +80,113 @@ export function VideoReportsView({
   onLeaveUp,
   onSetPosting,
 }: VideoReportsViewProps) {
-  const { t } = useTranslation('video');
   const { systemColors, brandColors } = useTheme();
-  const renderRow = useCallback(
-    ({ item: { item, state } }: { item: ReviewRow }) => (
-      <VideoReviewCard
-        item={item}
-        state={state}
-        isOffline={isOffline}
-        onWatch={onWatch}
-        onTakeDown={onTakeDown}
-        onLeaveUp={onLeaveUp}
-        onSetPosting={onSetPosting}
-      />
-    ),
-    [isOffline, onWatch, onTakeDown, onLeaveUp, onSetPosting],
+  const { t } = useTranslation('video');
+  const hasStops = stops.length > 0 || hasMoreStops;
+  const list = useMemo<ListItem[]>(
+    () => [
+      ...(rows.length === 0 ? [{ kind: 'placard' } as const] : rows.map((row) => ({ kind: 'review', row }) as const)),
+      ...(isLoadingMore ? [{ kind: 'loading' } as const] : []),
+      ...(hasStops
+        ? [
+            { kind: 'stops-title' } as const,
+            ...stops.map(({ climber }, index) => ({ kind: 'stop', climber, isFirst: index === 0 }) as const),
+            { kind: 'stops-end' } as const,
+          ]
+        : []),
+    ],
+    [rows, isLoadingMore, stops, hasStops],
+  );
+  const renderItem = useCallback(
+    ({ item: listItem }: { item: ListItem }) => {
+      switch (listItem.kind) {
+        case 'review':
+          return (
+            <Column>
+              <VideoReviewCard
+                item={listItem.row.item}
+                state={listItem.row.state}
+                isOffline={isOffline}
+                onWatch={onWatch}
+                onTakeDown={onTakeDown}
+                onLeaveUp={onLeaveUp}
+                onSetPosting={onSetPosting}
+              />
+            </Column>
+          );
+        case 'placard':
+          return (
+            <Column>{placard ?? <EmptyState size="section" icon="check.small" title={t('review.empty')} />}</Column>
+          );
+        case 'loading':
+          return <ActivityIndicator />;
+        case 'stops-title':
+          return (
+            <>
+              <Column>
+                <Text variant="headline" accessibilityRole="header" style={styles.stopsTitle}>
+                  {t('review.stops')}
+                </Text>
+              </Column>
+              <PeopleCardEdge edge="top" />
+            </>
+          );
+        case 'stop': {
+          const { climber, isFirst } = listItem;
+          return (
+            <>
+              {isFirst ? null : <PeopleCardSeparator />}
+              <PeopleActionRow
+                person={climber}
+                action={t('review.allowShort')}
+                actionLabel={t('review.allow', { name: climber.displayName?.trim() || t('compare.climber') })}
+                disabled={isOffline || busyClimberId !== null}
+                isBusy={busyClimberId === climber.id}
+                onAction={onAllowPosting}
+              />
+            </>
+          );
+        }
+        case 'stops-end':
+          return (
+            <>
+              {hasMoreStops ? (
+                <PeopleCardRow>
+                  <InsetGroupedActionRow
+                    label={t('settings.showMore')}
+                    disabled={isOffline}
+                    loading={isLoadingStops}
+                    onPress={onMoreStops}
+                  />
+                </PeopleCardRow>
+              ) : null}
+              <PeopleCardEdge edge="bottom" />
+            </>
+          );
+      }
+    },
+    [
+      t,
+      placard,
+      isOffline,
+      busyClimberId,
+      hasMoreStops,
+      isLoadingStops,
+      onWatch,
+      onTakeDown,
+      onLeaveUp,
+      onSetPosting,
+      onAllowPosting,
+      onMoreStops,
+    ],
   );
   return (
     <View style={[styles.page, { backgroundColor: systemColors.groupedBackground }]}>
       <FlashList
-        data={rows}
+        data={list}
         keyExtractor={keyOf}
-        renderItem={renderRow}
+        getItemType={typeOf}
+        renderItem={renderItem}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.list}
         refreshControl={
@@ -90,51 +194,6 @@ export function VideoReportsView({
         }
         onEndReached={onEndReached}
         onEndReachedThreshold={0.5}
-        ListEmptyComponent={placard ?? <EmptyState size="section" icon="check.small" title={t('review.empty')} />}
-        ListFooterComponent={
-          <>
-            {isLoadingMore ? <ActivityIndicator /> : null}
-            {stops.length > 0 || hasMoreStops ? (
-              <View style={styles.stops}>
-                <Text variant="headline" accessibilityRole="header">
-                  {t('review.stops')}
-                </Text>
-                <InsetGroupedList>
-                  {stops.map(({ climber }) => {
-                    const name = climber.displayName?.trim() || t('compare.climber');
-                    return (
-                      <ListRow
-                        key={climber.id}
-                        title={name}
-                        showSeparator={false}
-                        leading={<Avatar uri={climber.avatarUrl} name={climber.displayName} size={AVATAR_SIZE} />}
-                        trailing={
-                          <Button
-                            title={t('review.allowShort')}
-                            accessibilityLabel={t('review.allow', { name })}
-                            variant="text"
-                            size="small"
-                            disabled={isOffline || busyClimberId !== null}
-                            loading={busyClimberId === climber.id}
-                            onPress={() => onAllowPosting(climber)}
-                          />
-                        }
-                      />
-                    );
-                  })}
-                  {hasMoreStops ? (
-                    <InsetGroupedActionRow
-                      label={t('settings.showMore')}
-                      disabled={isOffline}
-                      loading={isLoadingStops}
-                      onPress={onMoreStops}
-                    />
-                  ) : null}
-                </InsetGroupedList>
-              </View>
-            ) : null}
-          </>
-        }
       />
     </View>
   );
@@ -142,6 +201,7 @@ export function VideoReportsView({
 
 const styles = StyleSheet.create({
   page: { flex: 1 },
-  list: { ...readableColumnStyle, padding: spacing[4], paddingBottom: spacing[8] },
-  stops: { gap: spacing[2] },
+  list: { paddingTop: spacing[4], paddingBottom: spacing[8] },
+  gutter: { paddingHorizontal: spacing[4] },
+  stopsTitle: { paddingBottom: spacing[2] },
 });
