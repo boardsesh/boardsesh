@@ -1,7 +1,7 @@
 import { MOONBOARD_LAYOUTS, formatBoardDisplayName, SUPPORTED_BOARDS as PICKER_BOARDS } from '@boardsesh/board-config';
 import { getLayout, ORPHANED_KILTER_LAYOUT_DEFAULTS } from '@boardsesh/board-constants/product-sizes';
 import { SUPPORTED_BOARDS, type BoardName } from '@boardsesh/shared-schema';
-import type { RawLayoutPercentage } from './types';
+import type { LogbookEntry, RawLayoutPercentage } from './types';
 
 /**
  * Board types charted on the profile — the SCHEMA list, every board that can
@@ -88,7 +88,24 @@ export const getLayoutKey = (boardType: string, layoutId: number | null | undefi
   return `${boardType}-${layoutId}`;
 };
 
-export const getLayoutDisplayName = (boardType: string, layoutId: number | null | undefined): string => {
+/**
+ * Chart label for a `(boardType, layoutId)` pair.
+ *
+ * `boardName` is the wall's own name when the caller has one — the tick's
+ * `boardDisplayName` (`user_boards.name`), threaded through
+ * {@link buildLayoutNameLookup}. It is used only for spray walls: their layout
+ * row is created at runtime when the owner photographs the wall, so no
+ * catalogue table can name it, and without this they fall through to
+ * `Spray wall (Layout 941)` (#5487). A bare `Spray wall` is not the fix — two
+ * walls would share a label while their keys stay distinct. Catalogue boards
+ * ignore the name: an owner's "My Kilter" must never replace "Kilter Original"
+ * on a chart.
+ */
+export const getLayoutDisplayName = (
+  boardType: string,
+  layoutId: number | null | undefined,
+  boardName?: string | null,
+): string => {
   if (layoutId === null || layoutId === undefined) {
     return `${formatBoardDisplayName(boardType)} (Unknown Layout)`;
   }
@@ -123,8 +140,41 @@ export const getLayoutDisplayName = (boardType: string, layoutId: number | null 
     }
   }
 
+  if (boardType === 'spray' && boardName?.trim()) {
+    return `${formatBoardDisplayName(boardType)} · ${boardName.trim()}`;
+  }
+
   return `${formatBoardDisplayName(boardType)} (Layout ${layoutId})`;
 };
+
+// Resets keep the wall name and get a new layout. Qualify only repeated
+// names so their series stay distinguishable even when the time filter changes.
+export function buildLayoutNameLookup(allBoardsTicks: Record<string, LogbookEntry[]>): Map<string, string> {
+  const names = new Map<string, string>();
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const { layoutId, boardDisplayName } of allBoardsTicks.spray ?? []) {
+    const name = boardDisplayName?.trim();
+    if (layoutId == null || !name) {
+      continue;
+    }
+    const key = getLayoutKey('spray', layoutId);
+    if (names.has(key)) {
+      continue;
+    }
+    names.set(key, name);
+    if (seen.has(name)) {
+      repeated.add(name);
+    }
+    seen.add(name);
+  }
+  for (const [key, name] of names) {
+    if (repeated.has(name)) {
+      names.set(key, `${name} (Layout ${parseLayoutKey(key).layoutId})`);
+    }
+  }
+  return names;
+}
 
 /** Parse a `${boardType}-${layoutId}` key back into its parts. */
 export const parseLayoutKey = (layoutKey: string): { boardType: string; layoutId: number | null } => {

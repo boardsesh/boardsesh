@@ -70,9 +70,9 @@ export const LogbookSessionTickRow = memo(function LogbookSessionTickRow({
     (part): part is string => !!part,
   );
   const angleLabel = `${ascent.angle}°`;
-  const boardAngleLabel = `${getLayoutDisplayName(ascent.boardType, ascent.layoutId)} · ${angleLabel}`;
-  // The angle leads the detail line: the climb row shows no angle of its own.
-  const climbDetailParts = [angleLabel, ...detailParts];
+  const boardAngleLabel = `${getLayoutDisplayName(ascent.boardType, ascent.layoutId, ascent.boardDisplayName)} · ${angleLabel}`;
+  const namedSpray = ascent.boardType === 'spray' && ascent.layoutId != null && ascent.boardDisplayName?.trim();
+  const climbDetailParts = [namedSpray ? boardAngleLabel : angleLabel, ...detailParts];
   // The grade this ascent carries, as the flat Logbook row shows it. The climb
   // row's leaves draw it, never the live stats or the viewer's own grade.
   const { gradeLabel, gradeColor, consensusGradeLabel } = resolveLogbookTickGrade(ascent, boardseshActive, {

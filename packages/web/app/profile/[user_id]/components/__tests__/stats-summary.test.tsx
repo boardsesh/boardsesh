@@ -145,6 +145,23 @@ describe('StatsSummary', () => {
     expect(screen.getByText('Classic 29%')).toBeTruthy();
   });
 
+  it('keeps multiword spray names alongside the compact catalogue labels', () => {
+    const props = createDefaultProps();
+    const { layoutPercentages } = props.statisticsSummary;
+    layoutPercentages[1] = {
+      ...layoutPercentages[1],
+      layoutKey: 'spray-62',
+      boardType: 'spray',
+      layoutId: 62,
+      displayName: 'Spray wall · North Garage',
+    };
+    render(<StatsSummary {...props} />);
+    expect(screen.getByText('Original 71%')).toBeTruthy();
+    expect(screen.getByText('Spray wall · North Garage').parentElement?.textContent).toBe(
+      'Spray wall · North Garage 29%',
+    );
+  });
+
   it('does not render percentage bar with single layout', () => {
     const props = createDefaultProps({
       statisticsSummary: {

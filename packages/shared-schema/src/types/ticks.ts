@@ -68,6 +68,8 @@ export type Tick = {
   auroraSyncedAt: string | null;
   layoutId: number | null;
   boardId?: number | null;
+  // Visible board name returned by userTicks and updateTick.
+  boardDisplayName?: string | null;
   // Social aggregates are populated only by read queries (the `ticks`
   // resolver joins `vote_counts` and counts `comments`). Mutation resolvers
   // like `saveTick` / `updateTick` don't compute them, so these stay optional

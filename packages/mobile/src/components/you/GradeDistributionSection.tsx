@@ -28,6 +28,7 @@ export const GradeDistributionSection = memo(function GradeDistributionSection({
   const legend = useMemo<ChartLegendItem[] | undefined>(
     () =>
       stackedBars?.legend.map((entry) => ({
+        key: entry.key,
         label: entry.label,
         color: layoutChartColor(entry.key, colorScheme),
       })),

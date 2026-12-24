@@ -1,21 +1,25 @@
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore';
-import { formatGradeByDifficultyId, type GradeDisplayFormat } from '@boardsesh/play-view';
+import type { GradeDisplayFormat } from '@boardsesh/play-view';
 import { parseTickTime, tickTimeMs } from './format-tick-time';
 import { getDifficultyMapping, sortGrades } from './grade-mapping';
-import { BOARD_TYPES, getLayoutKey, getLayoutDisplayName, parseLayoutKey, sortLayoutKeys } from './layouts';
+import {
+  BOARD_TYPES,
+  buildLayoutNameLookup,
+  getLayoutKey,
+  getLayoutDisplayName,
+  parseLayoutKey,
+  sortLayoutKeys,
+} from './layouts';
 import type {
   LogbookEntry,
   UnifiedTimeframeType,
-  ProfileStatsData,
   RawBar,
   RawStackedBars,
   RawGroupedBar,
   RawVPointsTimeline,
   RawVPointsSeries,
-  RawStatisticsSummary,
-  RawLayoutPercentage,
   RawActivityDay,
   RawActivityHeatmap,
   PeriodComparisonMode,
@@ -86,6 +90,8 @@ export function buildAggregatedStackedBars(
   toDate?: string,
   now: dayjs.Dayjs = dayjs(),
 ): RawStackedBars | null {
+  // Wall names for layouts the bundled catalogue cannot name (spray walls).
+  const layoutNames = buildLayoutNameLookup(allBoardsTicks);
   const layoutGradeClimbs: Record<string, Record<string, Set<string>>> = {};
   const allGrades = new Set<string>();
   const allLayouts = new Set<string>();
@@ -125,7 +131,7 @@ export function buildAggregatedStackedBars(
 
   const legend = sortedLayouts.map((layoutKey) => {
     const { boardType, layoutId } = parseLayoutKey(layoutKey);
-    return { key: layoutKey, label: getLayoutDisplayName(boardType, layoutId) };
+    return { key: layoutKey, label: getLayoutDisplayName(boardType, layoutId, layoutNames.get(layoutKey)) };
   });
 
   const bars: RawBar[] = sortedGrades.map((grade) => ({
@@ -136,7 +142,7 @@ export function buildAggregatedStackedBars(
       return {
         value: layoutGradeClimbs[layoutKey]?.[grade]?.size || 0,
         key: layoutKey,
-        label: getLayoutDisplayName(boardType, layoutId),
+        label: getLayoutDisplayName(boardType, layoutId, layoutNames.get(layoutKey)),
       };
     }),
   }));
@@ -343,6 +349,7 @@ export function buildVPointsTimeline(
 ): RawVPointsTimeline | null {
   // Collect entries per layout, filter by timeframe, exclude attempts
   const entriesByLayout: Record<string, LogbookEntry[]> = {};
+  const layoutNames = buildLayoutNameLookup(allBoardsTicks);
 
   BOARD_TYPES.forEach((boardType) => {
     const ticks = allBoardsTicks[boardType] || [];
@@ -436,7 +443,7 @@ export function buildVPointsTimeline(
 
     return {
       layoutKey,
-      displayName: getLayoutDisplayName(boardType, layoutId),
+      displayName: getLayoutDisplayName(boardType, layoutId, layoutNames.get(layoutKey)),
       data,
     };
   });
@@ -455,75 +462,7 @@ export function buildVPointsTimeline(
   return { weekLabels, series: nonEmptySeries, totalPoints };
 }
 
-// ── Statistics summary (layout percentages) ─────────────────────────
-
-export function buildStatisticsSummary(
-  profileStats: ProfileStatsData | null,
-  gradeFormat: GradeDisplayFormat = 'v-grade',
-): RawStatisticsSummary {
-  if (!profileStats) {
-    return { totalAscents: 0, layoutPercentages: [] };
-  }
-
-  const totalAscents = profileStats.totalDistinctClimbs;
-
-  const layoutsWithExactPercentages = profileStats.layoutStats
-    .map((stats) => {
-      const exactPercentage = totalAscents > 0 ? (stats.distinctClimbCount / totalAscents) * 100 : 0;
-      const mapping = getDifficultyMapping(gradeFormat, stats.boardType);
-      const grades: Record<string, number> = {};
-      let hardestDifficulty: number | null = null;
-      stats.gradeCounts.forEach(({ grade, count }) => {
-        const difficultyNum = Number(grade);
-        if (grade.trim() !== '' && Number.isInteger(difficultyNum) && count > 0) {
-          const gradeName = mapping[difficultyNum];
-          if (gradeName) {
-            grades[gradeName] = (grades[gradeName] || 0) + count;
-            if (hardestDifficulty == null || difficultyNum > hardestDifficulty) {
-              hardestDifficulty = difficultyNum;
-            }
-          }
-        }
-      });
-      return {
-        layoutKey: stats.layoutKey,
-        boardType: stats.boardType,
-        layoutId: stats.layoutId,
-        displayName: getLayoutDisplayName(stats.boardType, stats.layoutId),
-        count: stats.distinctClimbCount,
-        grades,
-        hardestSend:
-          hardestDifficulty == null
-            ? null
-            : {
-                difficulty: hardestDifficulty,
-                label:
-                  formatGradeByDifficultyId(hardestDifficulty, gradeFormat, stats.boardType) ??
-                  mapping[hardestDifficulty],
-                status: 'send' as const,
-              },
-        exactPercentage,
-        percentage: Math.floor(exactPercentage),
-        remainder: exactPercentage - Math.floor(exactPercentage),
-      };
-    })
-    .filter((layout) => layout.count > 0)
-    .sort((a, b) => b.count - a.count || a.layoutKey.localeCompare(b.layoutKey));
-
-  // Distribute remaining percentage points using largest remainder method
-  const totalFloored = layoutsWithExactPercentages.reduce((sum, l) => sum + l.percentage, 0);
-  const remaining = 100 - totalFloored;
-  const sortedByRemainder = [...layoutsWithExactPercentages].sort((a, b) => b.remainder - a.remainder);
-  for (let i = 0; i < remaining && i < sortedByRemainder.length; i++) {
-    sortedByRemainder[i].percentage += 1;
-  }
-
-  const layoutPercentages: RawLayoutPercentage[] = layoutsWithExactPercentages.map(
-    ({ exactPercentage: _exactPercentage, remainder: _remainder, ...rest }) => rest,
-  );
-
-  return { totalAscents, layoutPercentages };
-}
+export { buildStatisticsSummary } from './statistics-summary';
 
 // ── Activity heatmap (GitHub-style calendar) ────────────────────────
 

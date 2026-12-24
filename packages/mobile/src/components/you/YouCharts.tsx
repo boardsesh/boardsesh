@@ -62,7 +62,7 @@ const MAX_LABEL_FONT_SCALE = 1.5;
 // gifted-charts reserves this much height under the plot per x-axis line.
 const GIFTED_AXIS_LINE_HEIGHT = 18;
 
-export type ChartLegendItem = { color: string; label: string };
+export type ChartLegendItem = { key?: string; color: string; label: string };
 
 // Keep only ~MAX_X_LABELS evenly-spaced labels; blank the rest so a dense
 // 52-week axis stays legible.
@@ -149,7 +149,7 @@ function Legend({ items }: { items: ChartLegendItem[] }) {
   return (
     <View style={styles.legend}>
       {items.map((item) => (
-        <View key={item.label} style={styles.legendItem}>
+        <View key={item.key ?? item.label} style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: item.color }]} />
           <Text variant="caption2" color={systemColors.secondaryLabel}>
             {item.label}

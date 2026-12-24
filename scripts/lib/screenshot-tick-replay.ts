@@ -1,5 +1,5 @@
 // Both documents have already passed through normalizeDocument. Only the
-// paired grade fields disappeared from the original logbook selection.
+// paired grade fields and the nullable wall name may differ from the recording.
 const recordedFields = 'effectiveDifficulty boardseshDifficulty boardseshConfidence climbedAt';
 const requestedFields = 'effectiveDifficulty climbedAt';
 
@@ -9,7 +9,12 @@ function isObjectRow(row: unknown): row is Record<string, unknown> {
 
 /** Project the pinned logbook response without modifying fixture bytes or inventing grades. */
 export function replayUserTicksWithoutGrades(request: string, recorded: string, response: unknown) {
-  if (recorded.split(recordedFields).length !== 2 || recorded.replace(recordedFields, requestedFields) !== request) {
+  const nameSelection = ' layoutId boardDisplayName }';
+  const addName = request.split(nameSelection).length === 2 && !recorded.includes('boardDisplayName');
+  const withoutName = addName ? request.replace(nameSelection, ' layoutId }') : request;
+  const removeGrades =
+    recorded.split(recordedFields).length === 2 && recorded.replace(recordedFields, requestedFields) === withoutName;
+  if (!removeGrades && (!addName || recorded !== withoutName)) {
     return null;
   }
   if (!isObjectRow(response) || !isObjectRow(response.data) || !Array.isArray(response.data.userTicks)) {
@@ -17,11 +22,16 @@ export function replayUserTicksWithoutGrades(request: string, recorded: string, 
   }
   const userTicks: Record<string, unknown>[] = [];
   for (const tick of response.data.userTicks) {
-    if (!isObjectRow(tick) || !('boardseshDifficulty' in tick) || !('boardseshConfidence' in tick)) {
+    if (
+      !isObjectRow(tick) ||
+      (addName && 'boardDisplayName' in tick) ||
+      (removeGrades && (!('boardseshDifficulty' in tick) || !('boardseshConfidence' in tick)))
+    ) {
       return null;
     }
     const { boardseshDifficulty: _difficulty, boardseshConfidence: _confidence, ...selected } = tick;
-    userTicks.push(selected);
+    const projected = removeGrades ? selected : tick;
+    userTicks.push(addName ? { ...projected, boardDisplayName: null } : projected);
   }
   return { response: { ...response, data: { ...response.data, userTicks } } };
 }

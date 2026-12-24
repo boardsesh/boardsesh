@@ -151,7 +151,15 @@
   transition: width 300ms ease;
 }
 
+.percentageName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .percentageLabel {
+  display: flex;
+  min-width: 0;
+  gap: 4px;
   color: white;
   font-size: 12px;
   font-weight: 600;

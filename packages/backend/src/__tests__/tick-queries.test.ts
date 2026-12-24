@@ -7,6 +7,16 @@ import { AscentFeedInputSchema } from '../validation/schemas';
 import { parse, type FieldNode, type GraphQLResolveInfo, type OperationDefinitionNode } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { GET_USER_TICKS } from '@boardsesh/graphql/operations/ticks';
+import {
+  TEST_USER_ID,
+  OTHER_USER_ID,
+  CLIMB_PREFIX,
+  insertUser,
+  insertClimb,
+  insertTick,
+  insertPrivateBoard,
+  insertOwnedBoard,
+} from './tick-query-fixtures';
 
 /**
  * Integration tests for the tick query resolvers, covering the three behavior
@@ -17,10 +27,6 @@ import { GET_USER_TICKS } from '@boardsesh/graphql/operations/ticks';
  *   3. `userGroupedAscentsFeed` paginates groups in SQL with the correct
  *      totalCount and bucket-by-day grouping (no UTC timezone shifts).
  */
-
-const TEST_USER_ID = 'tick-queries-test-user';
-const OTHER_USER_ID = 'tick-queries-other-user';
-const CLIMB_PREFIX = 'tick-queries-test-climb-';
 
 type FeedItem = {
   uuid: string;
@@ -140,6 +146,7 @@ const callUserTicks = (userId: string, boardType: string) =>
   >;
 
 type SelectedUserTick = {
+  boardDisplayName: string | null;
   climbUuid: string;
   effectiveDifficulty: number | null;
   effectiveQuality: number | null;
@@ -160,85 +167,6 @@ const callUserTicksSelecting = (userId: string, boardType: string, document: str
 
 const callUserTickCountsByBoard = (userId: string) =>
   tickQueries.userTickCountsByBoard(undefined, { userId }) as Promise<Array<{ boardType: string; count: number }>>;
-
-const insertUser = async (id: string) => {
-  await db.execute(sql`
-    INSERT INTO "users" (id, email, name, created_at, updated_at)
-    VALUES (${id}, ${id + '@test.com'}, ${'Test ' + id}, now(), now())
-    ON CONFLICT (id) DO NOTHING
-  `);
-};
-
-const insertClimb = async (
-  uuid: string,
-  name: string,
-  options: {
-    boardType?: string;
-    layoutId?: number;
-    setterUsername?: string | null;
-    isDraft?: boolean;
-    authorId?: string;
-  } = {},
-) => {
-  const boardType = options.boardType ?? 'kilter';
-  const layoutId = options.layoutId ?? 1;
-  const setterUsername = options.setterUsername === undefined ? 'test-setter' : options.setterUsername;
-  await db.execute(sql`
-    INSERT INTO board_climbs (uuid, board_type, layout_id, setter_username, user_id, name, frames, frames_count, is_draft, is_listed, edge_left, edge_right, edge_bottom, edge_top, created_at)
-    VALUES (${uuid}, ${boardType}, ${layoutId}, ${setterUsername}, ${options.authorId ?? null}, ${name}, 'p1r1', 1, ${options.isDraft ?? false}, true, 0, 100, 0, 150, '2024-01-01')
-    ON CONFLICT (uuid) DO NOTHING
-  `);
-};
-
-const insertTick = async (params: {
-  uuid: string;
-  userId?: string;
-  climbUuid: string;
-  climbedAt: string;
-  status: 'flash' | 'send' | 'attempt';
-  attemptCount?: number;
-  boardType?: string;
-  difficulty?: number;
-  angle?: number;
-  boardId?: number;
-  quality?: number;
-}) => {
-  const userId = params.userId ?? TEST_USER_ID;
-  const attemptCount = params.attemptCount ?? 1;
-  const boardType = params.boardType ?? 'kilter';
-  const angle = params.angle ?? 40;
-  await db.execute(sql`
-    INSERT INTO boardsesh_ticks (uuid, user_id, board_type, climb_uuid, angle, status, attempt_count, difficulty, quality, climbed_at, board_id)
-    VALUES (${params.uuid}, ${userId}, ${boardType}, ${params.climbUuid}, ${angle}, ${params.status}, ${attemptCount}, ${params.difficulty ?? null}, ${params.quality ?? null}, ${params.climbedAt}, ${params.boardId ?? null})
-  `);
-};
-
-const insertPrivateBoard = async (name: string): Promise<number> => {
-  const rows = (await db.execute(sql`
-    INSERT INTO user_boards (uuid, slug, owner_id, board_type, layout_id, size_id, set_ids, name, is_public)
-    VALUES (${`${CLIMB_PREFIX}board-${name}`}, ${`${CLIMB_PREFIX}slug-${name}`}, ${TEST_USER_ID}, 'kilter', 1, 1, '1', ${name}, false)
-    RETURNING id
-  `)) as unknown as Array<{ id: number }>;
-  return Number(rows[0].id);
-};
-
-/** A board the test user owns, with a real Kilter layout-1 size/set combo. */
-const insertOwnedBoard = async (params: {
-  name: string;
-  sizeId: number;
-  setIds?: string;
-  isPublic?: boolean;
-}): Promise<number> => {
-  const rows = (await db.execute(sql`
-    INSERT INTO user_boards (uuid, slug, owner_id, board_type, layout_id, size_id, set_ids, name, is_public)
-    VALUES (
-      ${`${CLIMB_PREFIX}board-${params.name}`}, ${`${CLIMB_PREFIX}slug-${params.name}`}, ${TEST_USER_ID},
-      'kilter', 1, ${params.sizeId}, ${params.setIds ?? '1,20'}, ${params.name}, ${params.isPublic ?? true}
-    )
-    RETURNING id
-  `)) as unknown as Array<{ id: number }>;
-  return Number(rows[0].id);
-};
 
 /** A climb whose denormalised fit columns say which sizes can display it. */
 const insertClimbWithFit = async (uuid: string, name: string, compatibleSizeIds: number[]) => {
@@ -2060,6 +1988,49 @@ describe('tickQueries — behavior fixes', () => {
       expect(trimmed?.boardseshDifficulty).toBeNull();
     });
 
+    it('names a private board only for the climber and keeps ticks when the name is omitted', async () => {
+      const climbUuid = CLIMB_PREFIX + 'private-wall';
+      const boardId = await insertPrivateBoard('Secret Garage');
+      await insertClimb(climbUuid, 'Garage climb');
+      await insertTick({
+        uuid: 'private-wall-tick',
+        climbUuid,
+        climbedAt: '2026-06-01 10:00:00',
+        status: 'send',
+        boardId,
+      });
+      const args = { userId: TEST_USER_ID, boardType: 'kilter' };
+      expect(await tickQueries.userTicks({}, args, viewerContext(TEST_USER_ID))).toMatchObject([
+        { boardDisplayName: 'Secret Garage' },
+      ]);
+      for (const viewer of [OTHER_USER_ID, null]) {
+        expect(await tickQueries.userTicks({}, args, viewerContext(viewer))).toMatchObject([
+          { boardDisplayName: null },
+        ]);
+      }
+      expect(
+        await callUserTicksSelecting(TEST_USER_ID, 'kilter', '{ userTicks { climbUuid layoutId } }'),
+      ).toMatchObject([{ climbUuid }]);
+    });
+
+    it('returns the public wall name with the actual profile selection and null for an unassociated tick', async () => {
+      const climbUuid = CLIMB_PREFIX + 'public-wall';
+      const boardId = await insertOwnedBoard({ name: 'Bergen Wall', sizeId: 1 });
+      await insertClimb(climbUuid, 'Public climb');
+      await insertTick({
+        uuid: 'public-wall-tick',
+        climbUuid,
+        climbedAt: '2026-06-02 10:00:00',
+        status: 'send',
+        boardId,
+      });
+      await insertTick({ uuid: 'no-wall-tick', climbUuid, climbedAt: '2026-06-01 10:00:00', status: 'send' });
+      expect(await callUserTicksSelecting(TEST_USER_ID, 'kilter', GET_USER_TICKS)).toMatchObject([
+        { boardDisplayName: 'Bergen Wall' },
+        { boardDisplayName: null },
+      ]);
+    });
+
     it('userGroupedAscentsFeed: bestQuality reflects the synced rating for a null-quality tick', async () => {
       const climbUuid = CLIMB_PREFIX + 'rating-grouped';
       await insertClimb(climbUuid, 'Rating Grouped');
@@ -2365,14 +2336,26 @@ describe('tickQueries — behavior fixes', () => {
       const seedWall = async (name: string, layoutId: number, isPublic: boolean, setterUsername: string) => {
         const wallUuid = `${CLIMB_PREFIX}wall-${name}`;
         const climbUuid = `${CLIMB_PREFIX}wall-climb-${name}`;
-        await db.execute(sql`
-          INSERT INTO user_boards (uuid, slug, owner_id, board_type, layout_id, size_id, set_ids, name, is_public, has_leds)
-          VALUES (${wallUuid}, ${wallUuid}, ${TEST_USER_ID}, 'spray', ${layoutId}, ${layoutId}, '1', ${name}, ${isPublic}, false)
-        `);
+        const [board] = await db
+          .insert(dbSchema.userBoards)
+          .values({
+            uuid: wallUuid,
+            slug: wallUuid,
+            ownerId: TEST_USER_ID,
+            boardType: 'spray',
+            layoutId,
+            sizeId: layoutId,
+            setIds: '1',
+            name,
+            isPublic,
+            hasLeds: false,
+          })
+          .returning({ id: dbSchema.userBoards.id });
         await db.execute(sql`INSERT INTO spray_walls (board_uuid, layout_id) VALUES (${wallUuid}, ${layoutId})`);
         await insertClimb(climbUuid, `Wall climb ${name}`, { boardType: 'spray', layoutId, setterUsername });
         await insertTick({
           uuid: `wall-tick-${name}`,
+          boardId: board.id,
           climbUuid,
           climbedAt: '2026-03-19 10:00:00',
           status: 'send',
@@ -2381,6 +2364,15 @@ describe('tickQueries — behavior fixes', () => {
       };
       await seedWall('private', 566101, false, 'garage-setter');
       await seedWall('public', 566102, true, 'shared-wall-setter');
+
+      const ownTicks = await tickQueries.userTicks(
+        {},
+        { userId: TEST_USER_ID, boardType: 'spray' },
+        viewerContext(TEST_USER_ID),
+      );
+      expect(ownTicks).toContainEqual(expect.objectContaining({ layoutId: 566101, boardDisplayName: 'private' }));
+      const publicTicks = await callUserTicksSelecting(TEST_USER_ID, 'spray', GET_USER_TICKS);
+      expect(publicTicks).toMatchObject([{ layoutId: 566102, boardDisplayName: 'public' }]);
 
       const asOwner = await callUserLoggedSetters(TEST_USER_ID, {}, TEST_USER_ID);
       expect(asOwner.map((row) => row.setterUsername)).toEqual(['garage-setter', 'shared-wall-setter']);

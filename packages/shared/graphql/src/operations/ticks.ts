@@ -1,7 +1,7 @@
 import { gql } from 'graphql-request';
 import type { Tick, SaveTickInput, RenderBoardConfig } from '@boardsesh/shared-schema';
 import type { TickReportingTimeInput, TickOpinionIntent } from '@boardsesh/shared-schema';
-import type { UpdateTickInput as GeneratedUpdateTickInput } from '../generated/graphql';
+import type { GetUserTicksQuery, UpdateTickInput as GeneratedUpdateTickInput } from '../generated/graphql';
 
 export * from './tick-opinions';
 
@@ -16,6 +16,7 @@ export const GET_USER_TICKS = gql`
       effectiveDifficulty
       climbedAt
       layoutId
+      boardDisplayName
     }
   }
 `;
@@ -58,10 +59,7 @@ export const SAVE_TICK = gql`
 `;
 
 // Partial types matching the fields each query actually requests
-type TickFromGetUserTicks = Pick<
-  Tick,
-  'climbUuid' | 'angle' | 'status' | 'attemptCount' | 'difficulty' | 'effectiveDifficulty' | 'climbedAt' | 'layoutId'
->;
+type TickFromGetUserTicks = Pick<Tick, Exclude<keyof GetUserTicksQuery['userTicks'][number], '__typename'>>;
 type TickFromSaveTick = Pick<
   Tick,
   | 'uuid'
