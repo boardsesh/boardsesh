@@ -156,7 +156,8 @@ export const ROUTINE_PROVIDER_EXTRA_GRANTS: readonly WorkerTableGrant[] = [
   { table: 'board_beta_links', privileges: CATALOG_WRITE },
   { table: 'board_attempts', privileges: CATALOG_WRITE },
   { table: 'board_kits', privileges: CATALOG_WRITE },
-  { table: 'board_climb_holds', privileges: CATALOG_WRITE },
+  // Kilter replaces a climb's hold rows atomically on edits and draft publication.
+  { table: 'board_climb_holds', privileges: PROVIDER_SYNC_WRITE },
   // Quantum seeds the fixed grade reference before importing climbs. The
   // upsert reads and updates the labels and listing status, and keeps the key.
   { table: 'board_difficulty_grades', privileges: ['SELECT'], columns: ['route_name', 'is_listed'] },
