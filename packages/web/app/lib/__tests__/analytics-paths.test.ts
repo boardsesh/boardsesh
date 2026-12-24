@@ -82,7 +82,7 @@ describe('isPartnerOAuthAnalyticsUrl', () => {
 });
 
 describe('isProductAnalyticsFreeUrl', () => {
-  it.each(['confirm-email', 'confirm-first-password'])('excludes the browser-only %s link', (name) => {
+  it.each(['verify-email', 'confirm-email', 'confirm-first-password'])('excludes the browser-only %s link', (name) => {
     expect(isProductAnalyticsFreeUrl(`/api/links/auth/${name}#token=private`)).toBe(true);
     expect(isProductAnalyticsFreeUrl(`/api/links/auth/${name}-other`)).toBe(false);
   });

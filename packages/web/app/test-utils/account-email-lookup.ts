@@ -39,7 +39,9 @@ export function fakeAccountEmailLookup(stored: () => readonly StoredAccount[]) {
     return resolveAccountEmail(typedEmail, rows);
   });
   return {
-    accountEmailProofsEnabled: () => ['required', 'drain'].includes(process.env.ACCOUNT_EMAIL_VERIFICATION ?? ''),
+    accountEmailOptional: () => process.env.ACCOUNT_EMAIL_VERIFICATION === 'optional',
+    accountEmailProofsEnabled: () =>
+      ['required', 'optional', 'drain'].includes(process.env.ACCOUNT_EMAIL_VERIFICATION ?? ''),
     accountEmailRequired: () => process.env.ACCOUNT_EMAIL_VERIFICATION === 'required',
     findAccountsByEmail,
     lockAccountEmailSnapshot: vi.fn(async (_transaction: unknown, snapshot: Pick<AccountEmailRow, 'id' | 'email'>) =>

@@ -107,12 +107,13 @@ describe.each(['legacy', 'current-store', 'better-auth'] as const)('required pro
   });
 
   if (writer !== 'legacy') {
-    it.each(['required', 'drain'])(
+    it.each(['required', 'optional', 'drain'])(
       'requires inbox recovery before a pre-link password can sign in (%s)',
       async (mode) => {
         const { database } = environment;
+        vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', mode);
         await enforce(writer);
-        const policy = { ...authority, emailVerificationEnabled: true };
+        const policy = { ...authority, emailVerificationEnabled: mode === 'required' };
         const command = () =>
           ({ protocolVersion: AUTH_PROTOCOL_VERSION, requestId: randomUUID(), issuedAt: Date.now() }) as const;
         const login = (password: string) =>
@@ -128,10 +129,20 @@ describe.each(['legacy', 'current-store', 'better-auth'] as const)('required pro
           operation: 'register',
           payload: { email, password: original },
         });
-        expect(registration.outcome).toBe('created');
+        if (registration.outcome !== 'created') {
+          throw new Error('Expected password registration');
+        }
+        expect(registration.requiresVerification).toBe(mode === 'required');
+        expect(await accountEmailProof(database, registration.userId, email)).toBeNull();
+        if (mode !== 'required') {
+          expect(await login(original)).toMatchObject({
+            outcome: 'authenticated',
+            user: { id: registration.userId },
+            verification: { required: false },
+          });
+        }
         const linkedId = await native(false, email, true);
-        expect(linkedId).toBeTruthy();
-        vi.stubEnv('ACCOUNT_EMAIL_VERIFICATION', mode);
+        expect(linkedId).toBe(registration.userId);
         expect((await login(original)).outcome).toBe('invalid_credentials');
         const recovery = await requestPasswordRecovery(database, policy, {
           ...command(),

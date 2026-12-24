@@ -1,6 +1,6 @@
 # Email verification and address changes
 
-A password registration or explicit password login needs proof for the exact account
+In required mode a password registration or explicit password login needs proof for the exact account
 and its current normalized address. Session renewal, offline sync, and linked Apple
 or Google subjects keep working. An old `users.emailVerified` date alone is
 insufficient. Older signups could set it without the climber opening a message.
@@ -63,12 +63,62 @@ and verification messages to five per 15 minutes per address. A website request
 without our zone's proof uses a separate limit per ingress hop or a shared
 fallback when the hop is unknown. It cannot consume a proven visitor's budget.
 
+## Voluntary website verification
+
+Use `ACCOUNT_EMAIL_VERIFICATION=optional` for an invitation period before
+requiring proof at login. Keep `EMAIL_VERIFICATION_ENABLED` unset or false on
+**both** services. A staged password login still follows the backend's policy.
+Existing password logins continue, subject to the first-provider-proof reset
+rule above. Address changes stay off until required mode.
+
+1. The first email opens `https://www.boardsesh.com/api/links/auth/verify-email`.
+   The URL is the same for everyone. It contains no address, account ID or secret.
+2. Sign in if prompted. Check the address shown and switch accounts if necessary.
+   The page reads the signed-in account directly from the backend. Opening the
+   invitation never sends mail or verifies an address.
+3. Select **Send verification link**. The backend checks that the signed-in
+   account still owns the displayed address and applies the usual send limits.
+   A matching Apple or Google proof skips this step.
+4. Open the second email and select **Verify email** on the website. The link
+   expires after an hour. The latest resend replaces it. A different browser
+   session cannot change the account the link confirms.
+
+### Invitation batches
+
+From the repo root, use `vp exec tsx packages/backend/src/scripts/account-email-invitations.ts plan`
+with the documented read-only replica tunnel and `BOARDSESH_READONLY_DATABASE_URL`.
+This returns counts only. All commands require a fresh standby and disabled SQL
+logging. Eligible accounts have a password, lack proof for the current address,
+and have a unique, usable address. Skip deleted accounts, reserved test addresses
+and accounts with outstanding requests. Use the latest active device language
+where available, with English as the fallback.
+
+Test the complete flow with a controlled account first. Review translations,
+audience, sending limits and bounce handling before approving any batch.
+Verify both deployed policies independently. The script checks local settings
+and cannot determine whether a deployment completed.
+
+1. On one operator machine, use a private directory outside any repository,
+   `~/Private/boardsesh-verification-invitations` (0700). Keep it for the
+   entire campaign. Run the command above with `prepare` instead of `plan`
+   once to freeze account, address and message digests in `audience.json`
+   (0600). Treat these files as private account data. This sends nothing.
+2. After approval, use `send --limit 5` for a small first batch with the
+   optional policy and SMTP credentials in the operator environment. This can
+   reach any eligible member of the frozen audience. Never use it for a test
+   to a particular inbox. The command accepts 1–25 messages and rechecks the
+   audience against the standby at the start of each batch.
+3. Check deliveries, bounces, verification completions and support reports
+   before authorizing another batch. The script never schedules another send.
+   Each recipient is claimed before SMTP. On failure the batch stops. Preserve
+   all claims, including uncertain sends, to prevent duplicate invitations.
+
 ## Before activation
 
 Merging this change leaves verification and email changes off by default.
 The app preview talks to production. Sign in with an existing test account and
 check that Settings → Account shows the email under Edit profile without an
-error. An idle account has no Change email row in legacy or drain mode. A
+error. An idle account has no Change email row in legacy, drain or optional mode. A
 pending change can still be cancelled in drain mode.
 
 Deploy the www pages before updating a backend that already sends verification
@@ -115,7 +165,11 @@ shows an invalid link. In legacy browser mode the first-password page returns
    Set `ACCOUNT_EMAIL_VERIFICATION=drain` on both services to record incoming
    evidence. This keeps the old sign-in policy except for passwords that
    predate a first Apple or Google proof. Those need an inbox reset immediately.
-   Retain the grants in both required and drain modes.
+   Retain the grants in all proof-recording modes. For a
+   [voluntary invitation period](#voluntary-website-verification) first check the
+   new page is deployed, then switch the backend and www to `optional` in that
+   order. Check the signed-out and wrong-account flows before sending invitations.
+   Starting invitations does not schedule enforcement.
 5. Enable `ACCOUNT_EMAIL_VERIFICATION=required` on the backend then www in a
    coordinated cutover. Retire old workers before declaring enforcement.
    This overrides `EMAIL_VERIFICATION_ENABLED`. Staged www refuses old password

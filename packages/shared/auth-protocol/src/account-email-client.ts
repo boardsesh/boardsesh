@@ -22,6 +22,8 @@ export const passwordEmailDecision = z
 
 export type AccountEmailRequest =
   | { action: 'resend'; email: string; locale?: string }
+  | { action: 'verification-status' }
+  | { action: 'verify-current'; email: string; locale?: string }
   | { action: 'change'; email: string; password: string; newEmail: string; locale?: string }
   | { action: 'status' | 'cancel' }
   | { action: 'confirm'; token: string };
@@ -50,7 +52,7 @@ const replySchema = z.object({
 
 export type AccountEmailReply = z.infer<typeof replySchema>;
 
-/** Use the platform's session guard in Settings. Login and confirmation have no session. */
+/** Settings and current-address verification use the session guard. Login and confirmation have no session. */
 export async function requestAccountEmail(
   backendUrl: string | null,
   request: AccountEmailRequest,

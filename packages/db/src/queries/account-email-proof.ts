@@ -7,17 +7,25 @@ import { users } from '../schema/auth/users';
 type Database = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 type Reader = Pick<Database, 'select'>;
 
-export function accountEmailRequired(): boolean {
-  const mode = process.env.ACCOUNT_EMAIL_VERIFICATION;
-  if (mode && mode !== 'legacy' && mode !== 'drain' && mode !== 'required') {
+function verificationMode(environment: Readonly<Record<string, string | undefined>> = process.env) {
+  const mode = environment.ACCOUNT_EMAIL_VERIFICATION || 'legacy';
+  if (mode !== 'legacy' && mode !== 'drain' && mode !== 'optional' && mode !== 'required') {
     throw new Error('Invalid ACCOUNT_EMAIL_VERIFICATION');
   }
-  return mode === 'required';
+  return mode;
+}
+
+export function accountEmailRequired(): boolean {
+  return verificationMode() === 'required';
+}
+
+export function accountEmailOptional(): boolean {
+  return verificationMode() === 'optional';
 }
 
 // During rollback keep recording proof and honoring already issued links.
-export function accountEmailProofsEnabled(): boolean {
-  return accountEmailRequired() || process.env.ACCOUNT_EMAIL_VERIFICATION === 'drain';
+export function accountEmailProofsEnabled(environment?: Readonly<Record<string, string | undefined>>): boolean {
+  return verificationMode(environment) !== 'legacy';
 }
 
 /** Registration and an address change must serialize on the same normalized key. */
