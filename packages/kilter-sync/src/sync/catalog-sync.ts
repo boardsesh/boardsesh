@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardClimbs, boardLayoutAliases, boardPlacements, type NewBoardClimb } from '@boardsesh/db/schema';
 import { isSyncFenceError } from '@boardsesh/db/queries';
@@ -48,7 +48,7 @@ import {
   isPublishedCatalogClimb,
   shouldNotifyForNewCanonical,
 } from './catalog-climb';
-import { flushKilterLayoutBatch, processBatches, type NewAliasRow, type NewHoldRow } from './catalog-flush';
+import { flushKilterLayoutBatch, relistCanonicals, type NewAliasRow, type NewHoldRow } from './catalog-flush';
 import { loadDraftUuids, refreshCatalogHolds } from './catalog-hold-refresh';
 import { fingerprintFromHolds } from './fingerprint';
 import { createSetterSyncNotifications, type NewClimbInfo } from './notifications';
@@ -616,35 +616,6 @@ export function stageCatalogClimb(
 }
 
 /**
- * Re-list synced canonicals that the current catalog pull proves are on the
- * wall. The isNull(userId) + is_listed guards belt-and-suspenders the
- * classifier, so a user-authored or already-listed row is never touched.
- * Returns how many canonicals were requested.
- */
-async function relistCanonicals(db: DrizzleDb, canonicalUuids: string[]): Promise<number> {
-  await processBatches(canonicalUuids, async (chunk) => {
-    await db
-      .update(boardClimbs)
-      .set({ isListed: true })
-      .where(
-        and(
-          eq(boardClimbs.boardType, KILTER),
-          isNull(boardClimbs.userId),
-          eq(boardClimbs.isBoardseshAuthored, false),
-          sql`${boardClimbs.isDraft} IS NOT TRUE`,
-          // IS NOT TRUE, not `= false`: is_listed is nullable and search filters
-          // on `is_listed = true`, so a NULL row is just as invisible as a false
-          // one. shouldRelistFoldedCanonical classifies NULL as re-listable; a
-          // strict `= false` here would silently skip those rows.
-          sql`${boardClimbs.isListed} IS NOT TRUE`,
-          inArray(boardClimbs.uuid, chunk),
-        ),
-      );
-  });
-  return canonicalUuids.length;
-}
-
-/**
  * Sync every Grips layout that maps to one board_layouts.id. Existing climbs
  * for the layout are loaded once (uuid identity + fingerprint maps) so dedup is
  * fully in-memory; new canonicals + their holds + aliases are flushed per Grips
@@ -917,6 +888,7 @@ type IngestRerouteCandidatesArgs = {
   deletedLowerUuids: ReadonlySet<string> | null;
   holeToPlacementByLayout: ReadonlyMap<number, Map<number, number>>;
   existingSelfAliasLower: Set<string>;
+  canonicalByAlias: ReadonlyMap<string, string>;
   log: (message: string) => void;
   applyStats: CatalogPassArgs['applyStats'];
   /** An incremental refresh fails instead of degrading, so its checkpoint stays put. */
@@ -966,6 +938,7 @@ async function ingestRerouteCandidates(args: IngestRerouteCandidatesArgs): Promi
         openSkips: args.openSkips,
         deletedLowerUuids: args.deletedLowerUuids,
         existingSelfAliasLower: args.existingSelfAliasLower,
+        canonicalByAlias: args.canonicalByAlias,
         log: args.log,
         applyStats: args.applyStats,
       });
@@ -995,6 +968,7 @@ async function ingestRerouteCandidatesForLayout(input: {
   openSkips: Map<string, string>;
   deletedLowerUuids: ReadonlySet<string> | null;
   existingSelfAliasLower: Set<string>;
+  canonicalByAlias: ReadonlyMap<string, string>;
   log: (message: string) => void;
   applyStats: CatalogPassArgs['applyStats'];
 }): Promise<GroupResult> {
@@ -1053,6 +1027,7 @@ async function ingestRerouteCandidatesForLayout(input: {
     layoutId: targetLayoutId,
     climbRows: [...targetRowsByLowerUuid.values()],
     existingSelfAliasLower,
+    canonicalByAlias: input.canonicalByAlias,
     holeToPlacement,
   });
 
@@ -1269,13 +1244,15 @@ export async function runCatalogPass(args: CatalogPassArgs): Promise<KilterCatal
   // reconcileDeletions at the end. A failed or empty fetch leaves it null, which
   // disables both — an absent list is not evidence that nothing was deleted.
   //
-  // A changed climb we hide or dropped may be back, and only the list can say it
-  // was not deleted. The checkpoint moves past the row, so a delta pass cannot skip it.
+  // A changed climb we hide may be back, and only the list can say it was not
+  // deleted. The checkpoint moves past the row, so a delta pass cannot skip it.
+  // An unknown climb may be a deleted duplicate, but one folded without the list
+  // goes again at the next housekeeping, so it does not hold up everything else.
   const hiddenClimbs = args.delta ? await loadHiddenDeltaClimbs(args.db, args.delta) : null;
   let deletedUuids: string[] | null = null;
   let deletedListError: string | null = null;
   try {
-    if (housekeeping || hiddenClimbs?.needsDeletionList) {
+    if (housekeeping || hiddenClimbs?.mayBeShown || hiddenClimbs?.hasUnknown) {
       deletedUuids = await withToken(state, (token) => fetchDeletedClimbUuids(token, state.signal));
     }
   } catch (error) {
@@ -1284,7 +1261,7 @@ export async function runCatalogPass(args: CatalogPassArgs): Promise<KilterCatal
     // parks the catalog slot and the donor for it instead of moving on to
     // every layout request during the hold.
     const isRateLimit = error instanceof KilterApiError && error.code === 'rate_limited';
-    if (isRateLimit || hiddenClimbs?.needsDeletionList) {
+    if (isRateLimit || hiddenClimbs?.mayBeShown) {
       throw error;
     }
     deletedListError = error instanceof Error ? error.message : String(error);
@@ -1388,6 +1365,7 @@ export async function runCatalogPass(args: CatalogPassArgs): Promise<KilterCatal
     deletedLowerUuids,
     holeToPlacementByLayout,
     existingSelfAliasLower,
+    canonicalByAlias,
     log,
     applyStats: args.applyStats,
     failOnError: args.delta !== undefined,

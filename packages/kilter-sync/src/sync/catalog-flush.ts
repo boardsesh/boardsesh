@@ -1,4 +1,4 @@
-import { isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
 import { boardClimbAliases, boardClimbHolds, boardClimbs, type NewBoardClimb } from '@boardsesh/db/schema';
 import { mergeCatalogCharacteristicsSql, populateDenormalizedColumns } from '@boardsesh/db/queries';
@@ -9,7 +9,7 @@ type DrizzleDb = PgDatabase<PgQueryResultHKT, Record<string, unknown>>;
 const KILTER = 'kilter';
 const BATCH = 1000;
 
-export async function processBatches<T>(rows: T[], fn: (chunk: T[]) => Promise<void>): Promise<void> {
+async function processBatches<T>(rows: T[], fn: (chunk: T[]) => Promise<void>): Promise<void> {
   for (let i = 0; i < rows.length; i += BATCH) {
     await fn(rows.slice(i, i + BATCH));
   }
@@ -105,7 +105,9 @@ export async function flushKilterLayoutBatch(
       });
     }
     if (aliasRows.length > 0) {
-      await processBatches(aliasRows, async (chunk) => {
+      // One statement cannot update the same alias twice.
+      const byAlias = new Map(aliasRows.map((row) => [row.aliasUuid, row]));
+      await processBatches([...byAlias.values()], async (chunk) => {
         await tx
           .insert(boardClimbAliases)
           .select(aliasUpsertSelect(chunk))
@@ -138,4 +140,33 @@ export async function flushKilterLayoutBatch(
       );
     }
   });
+}
+
+/**
+ * Re-list synced canonicals that the current catalog pull proves are on the
+ * wall. The isNull(userId) + is_listed guards belt-and-suspenders the
+ * classifier, so a user-authored or already-listed row is never touched.
+ * Returns how many canonicals were requested.
+ */
+export async function relistCanonicals(db: DrizzleDb, canonicalUuids: string[]): Promise<number> {
+  await processBatches(canonicalUuids, async (chunk) => {
+    await db
+      .update(boardClimbs)
+      .set({ isListed: true })
+      .where(
+        and(
+          eq(boardClimbs.boardType, KILTER),
+          isNull(boardClimbs.userId),
+          eq(boardClimbs.isBoardseshAuthored, false),
+          sql`${boardClimbs.isDraft} IS NOT TRUE`,
+          // IS NOT TRUE, not `= false`: is_listed is nullable and search filters
+          // on `is_listed = true`, so a NULL row is just as invisible as a false
+          // one. shouldRelistFoldedCanonical classifies NULL as re-listable; a
+          // strict `= false` here would silently skip those rows.
+          sql`${boardClimbs.isListed} IS NOT TRUE`,
+          inArray(boardClimbs.uuid, chunk),
+        ),
+      );
+  });
+  return canonicalUuids.length;
 }

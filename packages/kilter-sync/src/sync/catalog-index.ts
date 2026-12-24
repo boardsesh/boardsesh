@@ -1,6 +1,6 @@
-import { and, eq, inArray, notExists, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { PgDatabase, PgQueryResultHKT } from 'drizzle-orm/pg-core';
-import { boardClimbAliases, boardClimbs, kilterCatalogSourceStats } from '@boardsesh/db/schema';
+import { boardClimbAliases, boardClimbs } from '@boardsesh/db/schema';
 
 import type { KilterCatalogClimb } from '../api/kilter-rest';
 import { catalogClimbColumns, isPublishedCatalogClimb, type DraftDetails } from './catalog-climb';
@@ -80,19 +80,24 @@ export function claimFingerprint(
 /**
  * The climb of ours an incoming climb with these holds is a duplicate of. One it
  * is already saved under stays its canonical while the holds still match, so its
- * ascents never move between two climbs that share them (639 of 8,466 folded
- * climbs have such a choice, 2026-12-24).
+ * ascents do not move between two climbs that share them (639 of 8,466 folded
+ * climbs have such a choice, 2026-12-24). A hidden climb gives way to a listed
+ * one: folding onto it would list it again next to its twin.
  */
 export function canonicalForHolds(
   index: LayoutCatalogIndex,
   lowerUuid: string,
   fingerprint: string,
 ): string | undefined {
+  const preferredUuid = index.fingerprintToCanonical.get(fingerprint);
   const savedUuid = index.canonicalByAlias.get(lowerUuid);
   const saved = savedUuid === undefined ? undefined : index.existingCanonicalMeta.get(savedUuid);
-  return saved && !saved.isDraft && saved.fingerprint === fingerprint
-    ? saved.uuid
-    : index.fingerprintToCanonical.get(fingerprint);
+  if (!saved || saved.isDraft || saved.fingerprint !== fingerprint) {
+    return preferredUuid;
+  }
+  const preferredIsListed =
+    preferredUuid !== undefined && index.existingCanonicalMeta.get(preferredUuid)?.isListed === true;
+  return saved.isListed === true || !preferredIsListed ? saved.uuid : preferredUuid;
 }
 
 /**
@@ -289,14 +294,14 @@ export async function loadDeltaCatalogIndex(
 
 /**
  * What a delta needs to know about climbs we do not show: its drafts, and whether
- * Kilter now lists one we hide, or a duplicate whose alias a deletion removed.
- * The change feed never says that a climb is deleted, so those need the deletion
- * list. A dropped duplicate leaves only its saved statistics behind.
+ * to read Kilter's deletion list, because the change feed never says that a climb
+ * is deleted. `mayBeShown`: Kilter lists a climb we hide. `hasUnknown`: it lists
+ * one we have neither as a climb nor as an alias, so it is new or was deleted.
  */
 export async function loadHiddenDeltaClimbs(
   db: DrizzleDb,
   delta: ReadonlyMap<string, { climbs: KilterCatalogClimb[] }>,
-): Promise<{ draftUuids: Set<string>; needsDeletionList: boolean }> {
+): Promise<{ draftUuids: Set<string>; mayBeShown: boolean; hasUnknown: boolean }> {
   const climbs = [...delta.values()].flatMap((layout) => layout.climbs);
   const ownRows = await lookupInBatches(storedUuidCasings(climbs.map((climb) => climb.climbUuid)), (chunk) =>
     db
@@ -304,38 +309,22 @@ export async function loadHiddenDeltaClimbs(
       .from(boardClimbs)
       .where(and(eq(boardClimbs.boardType, KILTER), inArray(boardClimbs.uuid, chunk))),
   );
-  const ownByLowerUuid = new Map(ownRows.map((row) => [row.uuid.toLowerCase(), row]));
-  const draftUuids = new Set(ownRows.filter((row) => row.isDraft).map((row) => row.uuid.toLowerCase()));
-  const published = climbs.filter(isPublishedCatalogClimb).map((climb) => climb.climbUuid.toLowerCase());
-  const isHidden = (lowerUuid: string) => {
-    const own = ownByLowerUuid.get(lowerUuid);
-    return own !== undefined && (own.isDraft === true || own.isListed !== true);
-  };
-  if (published.some(isHidden)) {
-    return { draftUuids, needsDeletionList: true };
-  }
-  const withoutRow = [...new Set(published.filter((lowerUuid) => !ownByLowerUuid.has(lowerUuid)))];
-  const droppedRows = await lookupInBatches(withoutRow, (chunk) =>
-    db
-      .select({ sourceUuid: kilterCatalogSourceStats.sourceUuid })
-      .from(kilterCatalogSourceStats)
-      .where(
-        and(
-          inArray(kilterCatalogSourceStats.sourceUuid, chunk),
-          notExists(
-            db
-              .select({ uuid: boardClimbAliases.aliasUuid })
-              .from(boardClimbAliases)
-              .where(
-                and(
-                  eq(boardClimbAliases.boardType, KILTER),
-                  sql`${boardClimbAliases.aliasUuid} IN (${kilterCatalogSourceStats.sourceUuid}, upper(${kilterCatalogSourceStats.sourceUuid}))`,
-                ),
-              ),
-          ),
-        ),
-      )
-      .limit(1),
+  const known = new Set(ownRows.map((row) => row.uuid.toLowerCase()));
+  const hidden = new Set(
+    ownRows.filter((row) => row.isDraft === true || row.isListed !== true).map((row) => row.uuid.toLowerCase()),
   );
-  return { draftUuids, needsDeletionList: droppedRows.length > 0 };
+  const published = [...new Set(climbs.filter(isPublishedCatalogClimb).map((climb) => climb.climbUuid.toLowerCase()))];
+  const withoutRow = published.filter((lowerUuid) => !known.has(lowerUuid));
+  const aliasRows = await lookupInBatches(storedUuidCasings(withoutRow), (chunk) =>
+    db
+      .select({ aliasUuid: boardClimbAliases.aliasUuid })
+      .from(boardClimbAliases)
+      .where(and(eq(boardClimbAliases.boardType, KILTER), inArray(boardClimbAliases.aliasUuid, chunk))),
+  );
+  const aliased = new Set(aliasRows.map((row) => row.aliasUuid.toLowerCase()));
+  return {
+    draftUuids: new Set(ownRows.filter((row) => row.isDraft).map((row) => row.uuid.toLowerCase())),
+    mayBeShown: published.some((lowerUuid) => hidden.has(lowerUuid)),
+    hasUnknown: withoutRow.some((lowerUuid) => !aliased.has(lowerUuid)),
+  };
 }

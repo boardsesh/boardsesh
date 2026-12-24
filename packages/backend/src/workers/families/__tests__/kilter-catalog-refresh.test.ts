@@ -275,6 +275,25 @@ describe('a full Kilter import', () => {
     expect((await shownStats())[CLIMB].upstream).toBe(10);
   });
 
+  it('does not take in a duplicate that was deleted before the first import', async () => {
+    kilter.deleted = [DUPLICATE];
+    kilter.changes = [change(climb(DUPLICATE), stat(DUPLICATE, 6))];
+    await refresh('full', { applyDeletions: true });
+    expect((await shownStats())[CLIMB].upstream).toBe(10);
+  });
+
+  it('keeps refreshing counts while the deletion list is down, also with a new climb', async () => {
+    await refresh('full');
+    kilter.deleted = null;
+    kilter.changes = [
+      change(climb(CLIMB), stat(CLIMB, 11)),
+      change(climb(LATER, { climbConcat: VIA_MIDDLE }), stat(LATER, 2)),
+    ];
+    await refresh('incremental');
+    const stats = await shownStats();
+    expect([stats[CLIMB].upstream, stats[LATER].upstream]).toEqual([16, 2]);
+  });
+
   it('keeps a count when another size of the board answers without statistics', async () => {
     await refresh('full');
     kilter.stats = [stat(CLIMB, 10)];
@@ -312,6 +331,14 @@ describe('a full Kilter import', () => {
     const stats = await shownStats();
     expect(stats[LATER].upstream).toBe(7);
     expect(stats[CLIMB]).toBeUndefined();
+
+    // Folding onto a hidden climb would list it again, next to its listed twin.
+    await database.execute(sql`UPDATE board_climbs SET is_listed = false WHERE uuid = ${LATER}`);
+    kilter.climbs = [climb(DUPLICATE)];
+    kilter.deleted = [LATER];
+    await refresh('full', { applyDeletions: true });
+    expect((await shownClimbs())[LATER].is_listed).toBe(false);
+    expect((await shownStats())[CLIMB].upstream).toBe(5);
   });
 
   it('leaves the published baseline in use when a later import stops half way', async () => {
