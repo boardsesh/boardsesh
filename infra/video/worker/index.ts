@@ -1,3 +1,4 @@
+import { parseEdit } from './edit';
 import { type Env, MAX_SIZE, VIDEO_ID } from './env';
 import { equal } from './grants';
 import { serveMedia } from './media';
@@ -17,11 +18,12 @@ async function internal(env: Env, request: Request, path: string[]) {
   const job = env.VIDEOS.getByName(id);
   switch (action) {
     case 'begin': {
-      const { sizeBytes } = await request.json<{ sizeBytes: number }>();
-      if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SIZE) {
+      const { sizeBytes, edit: requested } = await request.json<{ sizeBytes: number; edit?: unknown }>();
+      const edit = parseEdit(requested);
+      if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SIZE || edit === undefined) {
         return null;
       }
-      return job.begin(id, sizeBytes);
+      return job.begin(id, sizeBytes, edit);
     }
     case 'finish': {
       const { etags } = await request.json<{ etags: string[] }>();

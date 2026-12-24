@@ -18,10 +18,9 @@ adds a clip to a feed. Existing links and the web experience keep working.
    only the ID to a Queue. An alarm retries a failed dispatch after 15 seconds.
    Two queue consumers can run concurrently. Each job starts a Cloudflare Container
    with temporary transfer URLs, runs FFmpeg and stops the container.
-4. The encoder validates the file, strips metadata, converts HDR to SDR and writes relative
-   HLS playlists, four-second MPEG-TS segments and a JPEG poster. Renditions go up to
-   360, 720 and 1080 pixels wide, without upscaling. A high frame rate source keeps up to
-   60 fps on its largest rendition. Each attempt uses a fresh output directory.
+4. The encoder validates the file, applies the climber's edit, strips metadata, converts HDR
+   to SDR and writes the files in [What the encoder writes](#what-the-encoder-writes).
+   Each attempt uses a fresh output directory.
 5. GraphQL grants playback only to the owner while they can still see the climb. The player
    gets a five-minute bearer URL covering the output directory. Anyone holding that URL
    can fetch its files until expiry or removal. Never paste grants into logs, traces or tickets.
@@ -32,10 +31,48 @@ bindings. Upload, encoder input, encoder output and playback grants have separat
 roles. A playback request never needs the encoder running. Separate the public delivery
 surface and its permissions before introducing public sharing or caching.
 
+### What the encoder writes
+
+| File | What it is |
+|---|---|
+| `master.m3u8` | HLS master with `CODECS`, `BANDWIDTH` and `AVERAGE-BANDWIDTH`. The 720 size is first, because players open the first one |
+| `v360.m3u8`, `v720.m3u8`, `v1080.m3u8` and `.ts` | One playlist per size, in segments of about four seconds |
+| `video-720.mp4` | The largest size up to 720, as a fast-start MP4. Always there |
+| `video-1080.mp4` | The largest size, only when its short side is over 720 |
+| `poster.jpg`, `poster-small.jpg` | The cover at full size, and at 400 pixels on the short side |
+
+- Sizes are the short side: 360, 720 and 1080, never upscaled, with a long side up to 1920.
+  Portrait, landscape and square all work.
+- Every size has a keyframe each second and a constant 30 fps. A source of 48 fps or more
+  keeps 60 fps on its largest size.
+- The MP4s hold the same encoded video as the HLS segments. There is no second encode.
+- A full minute at 1080 makes 53 files and about 108 MiB. One file may be up to 64 MiB.
+
+**The edit** goes from `begin` through the Durable Object to the encoder, in whole milliseconds
+on the source's own clock: `trimStartMs`, `trimEndMs`, `muted` and `coverAtMs`. No edit means
+the whole clip. A cut starts on the exact picture with its sound in step. A cut past the end
+stops at the end. One shorter than a picture is encoded as 33 ms. Removing sound leaves no audio
+track. A cover outside the cut uses its nearest edge. When sound starts before the first picture,
+that picture is held so the sound is kept.
+
+**The answer** is kept in the Durable Object. `status` returns `generation` and `media` (displayed
+width and height of the largest size, `durationMs`, `hasAudio`) for a ready clip, and `reason`
+for a failed one. Clips encoded before this existed have neither `media` nor MP4s.
+
+| Reason | When |
+|---|---|
+| `too_long` | More than 61 seconds kept, or a source over 30 minutes. Up to 61 is accepted and cut at 60, because an exact cut measures a little longer |
+| `too_large` | Over 250 MiB, over 4096 pixels on a side or over 8.8 megapixels |
+| `unreadable` | Broken, not MP4 or MOV, not H.264 or HEVC, under 128 pixels, stretched pixels or over 480 fps |
+| `no_video` | No video track, or a cut with no picture in it |
+| `timeout` | Seven minutes of encoding were not enough. Another attempt would not be either |
+| `internal` | Four attempts failed, or the stored upload had the wrong size |
+
 ### Pilot limits
 
 - One unfinished upload per account, ten starts per day and twenty retained clips.
 - Portrait MP4 or MOV, H.264 or HEVC, up to 60 seconds and 250 MiB. Trim before selecting.
+  The pilot screens set the portrait and 60-second limits. The encoder accepts more.
 - Playback starts muted. The native player handles seeking and sound.
 - Manage all private videos from any accessible climb to remove an incomplete clip or a
   clip on a wall whose access has changed. Losing access prevents new playback grants.
@@ -138,8 +175,9 @@ queued work can finish and account erasure still works. The delete mutation chec
 ownership independently of the rollout switches.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
-  at most four encode attempts. A 12-minute alarm recovers lost work. Unsupported input
-  fails immediately. Verify the Worker and image, then ask the tester to replace a failed clip.
+  at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder
+  rejects fails immediately, including a clip that takes too long to encode. Verify the
+  Worker and image, then ask the tester to replace a failed clip.
 - The Worker aborts unfinished uploads after 24 hours and sweeps sources and unused
   renditions one day after processing. The backend rechecks processing after an hour,
   marks failed uploads for removal after seven days and runs cleanup every five minutes.
@@ -149,8 +187,10 @@ ownership independently of the rollout switches.
   five minutes. Check backend `[HostedBeta]` warnings if rows linger.
 - Watch container runtime, backlog, R2 bytes and operations during the pilot. The
   [instance](https://developers.cloudflare.com/containers/platform/limits/) is `standard-3`
-  with 2 vCPUs and 8 GiB. Each attempt has a ten-minute request timeout. Local tests
-  give no guarantee of live throughput or monthly spend.
+  with 2 vCPUs and 8 GiB. Each attempt has a ten-minute request timeout. Inside it the
+  encoder allows 90 seconds for the download and seven minutes for encoding. A slow transfer
+  is retried. In CI, on two CPUs, a minute of 4K 30 fps HDR encoded in 107 seconds and
+  36 seconds at 60 fps in 112. That gives no guarantee of live throughput or monthly spend.
 
 ## Local verification
 
@@ -166,3 +206,5 @@ On the native release branch, also run `vp test run --project mobile hosted-beta
 The Worker tests simulate bindings and container transfers. The Python tests exercise
 FFmpeg and ffprobe. The [encoder CI job](../../.github/workflows/hosted-beta-video.yml)
 runs those tests in the deployed image using synthetic footage with networking disabled.
+The image has FFmpeg 7.1, which fails on some filter orders a newer local FFmpeg accepts, and
+Homebrew's FFmpeg skips the HDR test. Trust the CI job over a local pass.

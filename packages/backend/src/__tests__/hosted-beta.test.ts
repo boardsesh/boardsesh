@@ -193,7 +193,8 @@ describe('Hosted upload lifecycle', () => {
     expect(worker).toHaveBeenCalledTimes(2);
     respond({ status: 'processing' });
     await expect(playback(id)).rejects.toThrow('Video unavailable');
-    respond({ status: 'ready' });
+    // The Worker also says what it encoded. Nothing here stores that yet.
+    respond({ status: 'ready', generation: id, media: { width: 720, height: 1280, durationMs: 4000, hasAudio: true } });
     await expect(list()).resolves.toMatchObject([{ id, status: 'READY', angle: 40, isMirror: true }]);
     await reconcileVideo(uploading, 'processing');
     expect((await stored(id)).status).toBe('READY');

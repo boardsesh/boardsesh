@@ -1,8 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { videoBuckets } from '../../infra/cloudflare/video-buckets';
 import worker, { VideoJob } from '../../infra/video/worker';
-import { type Env, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
+import { type Env, MAX_OUTPUT_SIZE, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
 import config from '../../infra/video/wrangler.json';
 
 vi.mock('cloudflare:workers', () => ({
@@ -23,7 +24,9 @@ afterEach(() => vi.restoreAllMocks());
 const id = '5652e778-f426-4f24-bba9-a67603aa2038';
 const origin = config.vars.WORKER_ORIGIN;
 const token = 'test-only'.repeat(5);
-const files = ['master.m3u8', 'poster.jpg', 'v360.m3u8', 'v360_000.ts'];
+const files = ['master.m3u8', 'poster.jpg', 'poster-small.jpg', 'v360.m3u8', 'v360_000.ts', 'video-720.mp4'];
+const media = { width: 720, height: 1280, durationMs: 4000, hasAudio: true };
+const edit = { trimStartMs: 1500, trimEndMs: 5500, muted: true, coverAtMs: null };
 
 function bucket(pageSize = 1000) {
   const contents = new Map<string, string>();
@@ -102,12 +105,12 @@ function fixture(pageSize?: number) {
     deleteAlarm: vi.fn(),
     transaction: (action: (transaction: unknown) => Promise<void>) => action(storage),
   };
-  const transcode = vi.fn(async (source: string, output: string) => {
+  const transcode = vi.fn(async (source: string, output: string, _edit: unknown) => {
     expect(await (await request(source)).text()).toBe('clip');
     for (const name of files) {
       expect((await put(output + '/' + name, name)).status).toBe(204);
     }
-    return Response.json({ files });
+    return Response.json({ files, media });
   });
   const container = {
     images: { base: 'base' },
@@ -124,8 +127,8 @@ function fixture(pageSize?: number) {
         if (url.endsWith('/health')) {
           return new Response(null);
         }
-        const { sourceUrl, outputBaseUrl } = JSON.parse(options.body);
-        return transcode(sourceUrl, outputBaseUrl);
+        const { sourceUrl, outputBaseUrl, edit: requested } = JSON.parse(options.body);
+        return transcode(sourceUrl, outputBaseUrl, requested);
       },
     }),
   };
@@ -153,11 +156,11 @@ function fixture(pageSize?: number) {
   function put(url: string, body: string) {
     return request(url, { method: 'PUT', headers: { 'Content-Length': String(body.length) }, body });
   }
-  async function begin(sizeBytes = 4): Promise<string[]> {
-    return (await (await call('begin', { sizeBytes })).json()).partUrls;
+  async function begin(sizeBytes = 4, requested?: unknown): Promise<string[]> {
+    return (await (await call('begin', { sizeBytes, edit: requested })).json()).partUrls;
   }
-  async function finish() {
-    const [url] = await begin();
+  async function finish(requested?: unknown) {
+    const [url] = await begin(4, requested);
     const uploaded = await put(url, 'clip');
     expect(uploaded.status).toBe(200);
     const response = await call('finish', { etags: [uploaded.headers.get('etag')] });
@@ -248,6 +251,8 @@ describe('private beta Worker', () => {
     expect(partial.status).toBe(206);
     expect(await partial.text()).toBe('36');
     expect((await request(segment, { method: 'HEAD' })).headers.get('content-type')).toBe('video/mp2t');
+    const movie = await request(new URL('video-720.mp4', url).href, { headers: { Range: 'bytes=1-2' } });
+    expect([movie.status, movie.headers.get('content-type')]).toEqual([206, 'video/mp4']);
     expect((await put(segment, 'clip')).status).toBe(404);
     expect((await request(url.replace('/play/', '/source/'))).status).toBe(404);
     await job.alarm();
@@ -267,14 +272,93 @@ describe('private beta Worker', () => {
     expect(storage.setAlarm.mock.lastCall?.[0]).toBeLessThanOrEqual(Date.now() + 15_000);
     await job.alarm();
     expect(send).toHaveBeenCalledTimes(2);
-    transcode.mockResolvedValueOnce(Response.json({ files }));
+    transcode.mockResolvedValueOnce(Response.json({ files, media }));
     await expect(consume()).rejects.toThrow('Missing output');
     expect(ack).not.toHaveBeenCalled();
     expect(container.destroy).toHaveBeenCalledOnce();
-    transcode.mockResolvedValueOnce(new Response(null, { status: 422 }));
+    transcode.mockResolvedValueOnce(Response.json({ reason: 'too_long' }, { status: 422 }));
     await consume();
-    expect(await (await call('status')).json()).toEqual({ status: 'failed' });
+    expect(await (await call('status')).json()).toEqual({ status: 'failed', reason: 'too_long' });
     expect((await call('playback')).status).toBe(404);
+  });
+
+  it('hands the edit to the encoder and reports what came back', async () => {
+    const { finish, consume, call, transcode, playback } = fixture();
+    await finish(edit);
+    await consume();
+    expect(transcode.mock.lastCall?.[2]).toEqual(edit);
+    const status = await (await call('status')).json();
+    expect(status).toEqual({ status: 'ready', generation: expect.any(String), media });
+    expect(playback.contents.has([id, status.generation, 'video-720.mp4'].join('/'))).toBe(true);
+  });
+
+  it('encodes the whole clip without an edit and refuses a changed or malformed one', async () => {
+    const { finish, consume, begin, call, transcode } = fixture();
+    for (const malformed of [
+      {},
+      'all of it',
+      { ...edit, trimStartMs: -1 },
+      { ...edit, trimEndMs: edit.trimStartMs },
+      { ...edit, trimEndMs: undefined },
+      { ...edit, muted: null },
+      { ...edit, coverAtMs: 0.5 },
+    ]) {
+      expect((await call('begin', { sizeBytes: 4, edit: malformed })).status).toBe(404);
+    }
+    expect(await begin()).toHaveLength(1);
+    expect((await call('begin', { sizeBytes: 4, edit })).status).toBe(404);
+    await finish(null);
+    await consume();
+    expect(transcode.mock.lastCall?.[2]).toBeNull();
+  });
+
+  it('stores a full minute at 1080 and has the same file limit as the encoder', async () => {
+    const { finish, consume, request, transcode } = fixture();
+    await finish();
+    const statuses: number[] = [];
+    transcode.mockImplementationOnce(async (_source, output) => {
+      for (const size of [34 * 1024 * 1024, 64 * 1024 * 1024 + 1]) {
+        const headers = { 'Content-Length': String(size) };
+        statuses.push((await request(output + '/video-1080.mp4', { method: 'PUT', headers, body: 'movie' })).status);
+      }
+      return Response.json({ reason: 'unreadable' }, { status: 422 });
+    });
+    await consume();
+    expect(statuses).toEqual([204, 413]);
+    const encoder = readFileSync(new URL('../../infra/video/encoder/encode.py', import.meta.url), 'utf8');
+    const [, factors] = /^MAX_OBJECT_BYTES = ([\d* ]+)$/m.exec(encoder)!;
+    expect(factors.split('*').reduce((product, factor) => product * Number(factor), 1)).toBe(MAX_OUTPUT_SIZE);
+  });
+
+  it('never publishes output that does not match its description', async () => {
+    const { finish, consume, transcode, call } = fixture();
+    await finish();
+    for (const output of [
+      { files },
+      { files, media: { ...media, durationMs: 0 } },
+      { files, media: { ...media, width: 1080, height: 1920 } },
+      { files: files.filter((name) => name !== 'poster-small.jpg'), media },
+    ]) {
+      transcode.mockResolvedValueOnce(Response.json(output));
+      await expect(consume()).rejects.toThrow('Invalid output manifest');
+    }
+    await consume();
+    expect(await (await call('status')).json()).toEqual({ status: 'failed', reason: 'internal' });
+  });
+
+  it('keeps working with state stored before edits, media and reasons', async () => {
+    const { consume, call, storage, sources, transcode } = fixture();
+    storage.state = { id, status: 'ready', generation: id };
+    expect(await (await call('status')).json()).toEqual({ status: 'ready', generation: id });
+    storage.state = { id, status: 'failed' };
+    expect(await (await call('status')).json()).toEqual({ status: 'failed' });
+    storage.state = { id, status: 'uploading', uploadId: 'multipart', sizeBytes: 4, grant: id };
+    expect((await call('begin', { sizeBytes: 4 })).status).toBe(200);
+    sources.contents.set('uploads/' + id, 'clip');
+    storage.state = { id, status: 'processing', since: Date.now(), attempts: 0 };
+    await consume();
+    expect(transcode.mock.lastCall?.[2]).toBeNull();
+    expect(await (await call('status')).json()).toMatchObject({ status: 'ready', media });
   });
 
   it('plays suffix ranges and distinguishes an invalid seek from an R2 outage', async () => {
@@ -302,7 +386,7 @@ describe('private beta Worker', () => {
     const { finish, consume, call, job, playback } = fixture(2);
     await finish();
     await consume();
-    expect(await job.status()).toEqual({ status: 'ready' });
+    expect(await job.status()).toMatchObject({ status: 'ready' });
     const activeFiles = [...playback.contents.keys()];
     playback.contents.set(id + '/earlier/poster.jpg', 'old output');
     await job.alarm();
@@ -337,7 +421,7 @@ describe('private beta Worker', () => {
       for (const name of files) {
         playback.contents.set(prefix + '/' + name, name);
       }
-      return Response.json({ files });
+      return Response.json({ files, media });
     });
     await consume();
     expect(await (await call('status')).json()).toEqual({ status: 'deleted' });
