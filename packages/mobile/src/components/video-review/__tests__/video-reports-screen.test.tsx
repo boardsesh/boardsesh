@@ -72,6 +72,10 @@ vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Button', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.Button);
 vi.mock('../../EmptyState', async () => (await import('../../video-player/__tests__/fake-sheets')).sheets.EmptyState);
 vi.mock(
+  '../../InsetGroupedActionRow',
+  async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedActionRow,
+);
+vi.mock(
   '../../InsetGroupedList',
   async () => (await import('../../video-post/__tests__/fake-native')).controls.InsetGroupedList,
 );
@@ -302,5 +306,28 @@ describe('climbers who can’t post', () => {
     await tap('Let Robin post');
     expect(server.setClimbVideoPosting).toHaveBeenCalledWith('robin', true);
     expect([app.asked, text().includes('Robin')]).toEqual([[], false]);
+  });
+
+  it('come a page at a time, and nobody is skipped after one of them can post again', async () => {
+    let stopped = Array.from({ length: 30 }, (_none, index) => ({
+      climber: { id: `climber-${index}`, displayName: `Climber ${index}`, avatarUrl: null },
+      stoppedAt: '2026-12-20T10:00:00.000Z',
+    }));
+    server.climbVideoPostingStops.mockImplementation(async (limit: number, offset: number) =>
+      stopped.slice(offset, offset + limit),
+    );
+    server.setClimbVideoPosting.mockImplementation(async (id: string) => {
+      stopped = stopped.filter(({ climber }) => climber.id !== id);
+      return true;
+    });
+    const listed = () => screen.getAllByRole('button', { name: /^Let Climber \d+ post$/ }).length;
+    await open();
+    expect(listed()).toBe(25);
+    await tap('Let Climber 3 post');
+    expect(listed()).toBe(24);
+    await tap('Show more');
+    expect(listed()).toBe(29);
+    expect(screen.getByRole('button', { name: 'Let Climber 25 post' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Show more' })).toBeNull();
   });
 });

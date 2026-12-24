@@ -45,6 +45,8 @@ const queue = (name: string, changes: Partial<VideoReportsViewProps> = {}): Comp
     <VideoReportsView
       rows={rows}
       stops={[STOPPED]}
+      hasMoreStops={false}
+      isLoadingStops={false}
       busyClimberId={null}
       isOffline={false}
       isRefreshing={false}
@@ -52,6 +54,7 @@ const queue = (name: string, changes: Partial<VideoReportsViewProps> = {}): Comp
       placard={null}
       onRefresh={noop}
       onEndReached={noop}
+      onMoreStops={noop}
       onAllowPosting={noop}
       onWatch={noop}
       onTakeDown={noop}

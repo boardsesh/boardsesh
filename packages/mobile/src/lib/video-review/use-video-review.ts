@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import {
   climbVideoPostingStops,
@@ -22,8 +22,16 @@ import {
 
 const QUEUE = 'climbVideoReports';
 const STOPS = 'climbVideoPostingStops';
-/** As many as the server gives at once. */
-const MOST_STOPS = 100;
+const STOPS_AT_ONCE = 25;
+
+/** `isFull`: there can be more after it. Not read from the length, which changes with what the admin does. */
+type StopsPage = { stops: readonly ClimbVideoPostingStop[]; isFull: boolean };
+type StopsData = InfiniteData<StopsPage, number>;
+
+async function loadStops(offset: number): Promise<StopsPage> {
+  const stops = await climbVideoPostingStops(STOPS_AT_ONCE, offset);
+  return { stops, isFull: stops.length === STOPS_AT_ONCE };
+}
 
 /** The queue, longest waiting first, a page at a time. Nothing of it is kept once the page is closed. */
 export function useVideoReviewQueue(isAllowed: boolean) {
@@ -46,17 +54,40 @@ export function useVideoReviewQueue(isAllowed: boolean) {
   return { ...queue, items };
 }
 
-/** The climbers who can't post, latest first. */
+/** The climbers who can't post, latest first, a page at a time. */
 export function usePostingStops(isAllowed: boolean) {
   const generation = useAuthGeneration();
-  return useQuery({
+  const query = useInfiniteQuery({
     queryKey: [STOPS, generation],
-    queryFn: () => climbVideoPostingStops(MOST_STOPS, 0),
+    queryFn: ({ pageParam }) => loadStops(pageParam),
+    initialPageParam: 0,
+    // As many as are here now. Whoever was let back in is off the server's list too.
+    getNextPageParam: ({ isFull }, pages) => (isFull ? pages.reduce((sum, { stops }) => sum + stops.length, 0) : null),
     enabled: isAllowed,
     gcTime: 0,
     staleTime: 0,
   });
+  const { data } = query;
+  const stops = useMemo(() => {
+    // Another admin can have stopped somebody since the page before, and then its last one comes again.
+    const byId = new Map((data?.pages ?? []).flatMap((page) => page.stops.map((stop) => [stop.climber.id, stop])));
+    return [...byId.values()];
+  }, [data]);
+  return { ...query, stops };
 }
+
+/** Takes the climber off, and puts them on top when they are stopped. */
+const withPosting =
+  (climber: ClimbVideoPostingStop['climber'], allowed: boolean) =>
+  (data: StopsData | undefined): StopsData | undefined =>
+    data && {
+      ...data,
+      pages: data.pages.map((page, index) => {
+        const others = page.stops.filter((stop) => stop.climber.id !== climber.id);
+        const isTop = index === 0 && !allowed;
+        return { ...page, stops: isTop ? [{ climber, stoppedAt: new Date().toISOString() }, ...others] : others };
+      }),
+    };
 
 /** What an admin can do. Both resolve why it did not work, or null. */
 export function useVideoDecisions() {
@@ -109,10 +140,7 @@ export function useVideoDecisions() {
       change((items) =>
         items.map((item) => (item.video.climber.id === climber.id ? { ...item, postingStopped: !allowed } : item)),
       );
-      client.setQueriesData<readonly ClimbVideoPostingStop[]>({ queryKey: [STOPS] }, (stops) => {
-        const others = stops?.filter((stop) => stop.climber.id !== climber.id);
-        return others && (allowed ? others : [{ climber, stoppedAt: new Date().toISOString() }, ...others]);
-      });
+      client.setQueriesData<StopsData>({ queryKey: [STOPS] }, withPosting(climber, allowed));
       return null;
     },
     [client, change],

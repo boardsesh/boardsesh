@@ -23,7 +23,6 @@ import { VideoReportsView, type ReviewRow } from './VideoReportsView';
 import type { ReviewState } from './VideoReviewCard';
 
 const NO_STATES: ReadonlyMap<string, ReviewState> = new Map();
-const NO_STOPS: readonly ClimbVideoPostingStop[] = [];
 /** The same object each time: the player asks again when it is another one. */
 const REVIEW = { askForLinks: askForReviewLinks };
 
@@ -52,7 +51,7 @@ export function VideoReportsScreen() {
   const { isAdmin: canReview, isLoading: isAsking } = useIsAdmin();
   const queue = useVideoReviewQueue(canReview);
   const { items, refetch, hasNextPage, isFetchingNextPage, isRefetching, fetchNextPage } = queue;
-  const { data: stops = NO_STOPS, refetch: refetchStops } = usePostingStops(canReview);
+  const { stops, refetch: refetchStops, ...stopped } = usePostingStops(canReview);
   const offline = useOfflineQueryState(queue);
   const { decide, setPosting } = useVideoDecisions();
 
@@ -174,6 +173,8 @@ export function VideoReportsScreen() {
       <VideoReportsView
         rows={rows}
         stops={stops}
+        hasMoreStops={stopped.hasNextPage}
+        isLoadingStops={stopped.isFetchingNextPage}
         busyClimberId={busyClimberId}
         isOffline={effectiveOffline}
         isRefreshing={isRefetching && !isFetchingNextPage}
@@ -181,6 +182,7 @@ export function VideoReportsScreen() {
         placard={placard()}
         onRefresh={refresh}
         onEndReached={loadMore}
+        onMoreStops={() => void stopped.fetchNextPage()}
         onAllowPosting={allowPosting}
         onWatch={watch}
         onTakeDown={startTakeDown}

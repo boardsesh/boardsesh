@@ -1,4 +1,5 @@
 import type { Query, QueryClient } from '@tanstack/react-query';
+import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { goneVideos } from '../climb-videos/gone-videos';
 import { reportHandledError } from '../error-reporting';
 import { isTouchedByOwnChange, refreshAfterOwnPrivacyChange } from '../privacy/privacy-cache';
@@ -29,8 +30,8 @@ async function forgetThem(client: Client, userId: string): Promise<void> {
 }
 
 /** One block or unblock changes nearly every list there is, so everything on screen is asked for again. */
-function setBlocked(client: Client, change: (blocked: Blocked) => Blocked): void {
-  client.setQueriesData<Blocked>({ queryKey: [ROOT] }, (blocked) => blocked && change(blocked));
+function setBlocked(client: Client, account: number, change: (blocked: Blocked) => Blocked): void {
+  client.setQueriesData<Blocked>({ queryKey: blockedUsersKey(account) }, (blocked) => blocked && change(blocked));
   void refreshAfterOwnPrivacyChange(client);
 }
 
@@ -47,14 +48,18 @@ async function troubleWith(op: 'block' | 'unblock', request: Promise<boolean>): 
   }
 }
 
+// Somebody else can have signed in by the time the server answers. The block is still the first account's, and
+// nothing on this phone changes for the next one.
+
 /** Resolves why it did not work, or null once they are blocked and off every screen. */
 export async function block(client: Client, climber: Omit<BlockedUser, 'blockedAt'>): Promise<BlockTrouble | null> {
   const { id } = climber;
+  const account = captureAuthCredentialGeneration();
   const trouble = await troubleWith('block', blockUser(id));
-  if (trouble === null) {
+  if (trouble === null && isAuthCredentialGenerationCurrent(account)) {
     goneVideos.hideClimber(id);
     await forgetThem(client, id);
-    setBlocked(client, (blocked) => [
+    setBlocked(client, account, (blocked) => [
       { ...climber, blockedAt: new Date().toISOString() },
       ...blocked.filter((each) => each.id !== id),
     ]);
@@ -64,13 +69,14 @@ export async function block(client: Client, climber: Omit<BlockedUser, 'blockedA
 
 /** Resolves why it did not work, or null once they are unblocked. */
 export async function unblock(client: Client, id: string): Promise<BlockTrouble | null> {
+  const account = captureAuthCredentialGeneration();
   const trouble = await troubleWith('unblock', unblockUser(id));
-  if (trouble === null) {
+  if (trouble === null && isAuthCredentialGenerationCurrent(account)) {
     goneVideos.show(id);
     await forgetThem(client, id);
     // Their open profile first: with the answer from before, it would look like a private one.
     await client.refetchQueries({ type: 'active', predicate: isAbout(id) });
-    setBlocked(client, (blocked) => blocked.filter((each) => each.id !== id));
+    setBlocked(client, account, (blocked) => blocked.filter((each) => each.id !== id));
   }
   return trouble;
 }

@@ -6,7 +6,12 @@ const server = vi.hoisted(() => ({
   unblockUser: vi.fn(async (_id: string) => true),
   reported: vi.fn(),
 }));
+const signedIn = vi.hoisted(() => ({ as: 1 }));
 vi.mock('../user-block-requests', () => server);
+vi.mock('../../auth-store', () => ({
+  captureAuthCredentialGeneration: () => signedIn.as,
+  isAuthCredentialGenerationCurrent: (account: number) => account === signedIn.as,
+}));
 vi.mock('../../error-reporting', () => ({ reportHandledError: server.reported }));
 
 import { goneVideos } from '../../climb-videos/gone-videos';
@@ -35,6 +40,7 @@ beforeEach(() => {
   server.blockUser.mockResolvedValue(true);
   server.unblockUser.mockResolvedValue(true);
   goneVideos.clear();
+  signedIn.as = 1;
   client = new QueryClient();
   client.setQueryData(LIST, [kim]);
 });
@@ -130,5 +136,32 @@ describe('unblocking a climber', () => {
     server.unblockUser.mockImplementation(refused('INTERNAL_SERVER_ERROR'));
     expect(await unblock(client, 'kim')).toBe('failed');
     expect([names(), goneVideos.get().has('kim')]).toEqual([['kim'], true]);
+  });
+});
+
+describe('an account that signs in before the server has answered', () => {
+  const switchAccounts = async () => {
+    signedIn.as = 2;
+    return true;
+  };
+  beforeEach(() => {
+    client.setQueryData(blockedUsersKey(2), [kim]);
+    client.setQueryData(['activityFeed'], ['sam', 'kim']);
+    client.setQueryData(['publicProfile', 'sam'], { displayName: 'Sam' });
+    goneVideos.hide(['kim']);
+  });
+  const theirs = () => client.getQueryData<BlockedUser[]>(blockedUsersKey(2))?.map(({ id }) => id);
+
+  it('keeps its own list, videos and pages after a block', async () => {
+    server.blockUser.mockImplementation(switchAccounts);
+    expect(await block(client, sam)).toBeNull();
+    expect([theirs(), [...goneVideos.get()], isOld(['activityFeed'])]).toEqual([['kim'], ['kim'], false]);
+    expect(client.getQueryData(['publicProfile', 'sam'])).toBeDefined();
+  });
+
+  it('keeps them after an unblock', async () => {
+    server.unblockUser.mockImplementation(switchAccounts);
+    expect(await unblock(client, 'kim')).toBeNull();
+    expect([theirs(), [...goneVideos.get()], isOld(['activityFeed'])]).toEqual([['kim'], ['kim'], false]);
   });
 });

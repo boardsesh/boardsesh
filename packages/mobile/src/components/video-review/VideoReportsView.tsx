@@ -10,6 +10,7 @@ import { ActivityIndicator } from '../ActivityIndicator';
 import { Avatar } from '../Avatar';
 import { Button } from '../Button';
 import { EmptyState } from '../EmptyState';
+import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { ListRow } from '../ListRow';
 import { readableColumnStyle } from '../ReadableColumn';
@@ -25,6 +26,8 @@ export type VideoReportsViewProps = ReviewActions & {
   rows: readonly ReviewRow[];
   /** Climbers who can't post. */
   stops: readonly ClimbVideoPostingStop[];
+  hasMoreStops: boolean;
+  isLoadingStops: boolean;
   /** Whose posting is being changed. */
   busyClimberId: string | null;
   isOffline: boolean;
@@ -34,6 +37,7 @@ export type VideoReportsViewProps = ReviewActions & {
   placard: ReactElement | null;
   onRefresh: () => void;
   onEndReached: () => void;
+  onMoreStops: () => void;
   onAllowPosting: (climber: ClimbVideoPostingStop['climber']) => void;
 };
 
@@ -41,6 +45,8 @@ export type VideoReportsViewProps = ReviewActions & {
 export function VideoReportsView({
   rows,
   stops,
+  hasMoreStops,
+  isLoadingStops,
   busyClimberId,
   isOffline,
   isRefreshing,
@@ -48,6 +54,7 @@ export function VideoReportsView({
   placard,
   onRefresh,
   onEndReached,
+  onMoreStops,
   onAllowPosting,
   onWatch,
   onTakeDown,
@@ -87,7 +94,7 @@ export function VideoReportsView({
         ListFooterComponent={
           <>
             {isLoadingMore ? <ActivityIndicator /> : null}
-            {stops.length > 0 ? (
+            {stops.length > 0 || hasMoreStops ? (
               <View style={styles.stops}>
                 <Text variant="headline" accessibilityRole="header">
                   {t('review.stops')}
@@ -115,6 +122,14 @@ export function VideoReportsView({
                       />
                     );
                   })}
+                  {hasMoreStops ? (
+                    <InsetGroupedActionRow
+                      label={t('settings.showMore')}
+                      disabled={isOffline}
+                      loading={isLoadingStops}
+                      onPress={onMoreStops}
+                    />
+                  ) : null}
                 </InsetGroupedList>
               </View>
             ) : null}
