@@ -28,8 +28,8 @@ A note has at most 500 characters. The rules for it are those of the board and g
 - Your own video is `CLIMB_VIDEO_OWN`. A video that you can't see gets the same `CLIMB_VIDEO_UNAVAILABLE` as
   one that never was, so a report never tells whether a video exists.
 - Five reports a minute and 30 a day.
-- None of this asks for the switches or the tester list. Reports, appeals, the queue and the sweep keep
-  working while posting and watching are off.
+- None of this asks for the [switches](../operations/hosted-beta.md#switches). Reports, appeals, the queue and the
+  sweep keep working while posting and watching are off.
 
 ### Keeping the instant hide honest
 
@@ -163,6 +163,10 @@ An admin's own videos are in the queue as well, with who reported them. There ar
 
 A climber can delete their video while it waits. Then it leaves the queue, and the reports go with it. The log keeps
 `Video reported` with the video, who posted it and the reason, but never who reported it.
+
+Reports and take-downs are [counted](../operations/hosted-beta.md#what-to-watch) by reason, without the video, the climb
+or anybody's account. A take-down counts once, so turning down an appeal adds nothing, and neither does the wall's owner
+taking off a video that was down already.
 
 ## Where it is
 
