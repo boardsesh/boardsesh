@@ -343,10 +343,11 @@
     "declined": "Nous avons vérifié à nouveau, et elle reste retirée.",
     "ask": "Demander une nouvelle vérification",
     "askTitle": "Nouvelle vérification",
-    "note": "Pourquoi devrait-elle rester ? (facultatif)",
+    "note": "Pourquoi devrait-elle revenir en ligne ? (facultatif)",
     "askNote": "L’équipe Boardsesh lit ce message.",
     "askFailed": "Ça n’est pas parti. Réessaie.",
     "closed": "C’est déjà réglé. Ferme cette fenêtre pour voir où ça en est.",
+    "backUp": "Ta vidéo est de nouveau en ligne.",
     "offline": "Connecte-toi à internet pour l’envoyer.",
     "deleteNow": "Supprimer maintenant"
   },

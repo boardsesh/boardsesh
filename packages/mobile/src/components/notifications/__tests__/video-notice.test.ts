@@ -55,7 +55,7 @@ describe('what a notice about a video says', () => {
     [
       'climb_video_report_resolved',
       { videoId, reportOutcome: 'LEFT_UP' },
-      "We checked the video you reported on Floats Your Boat. It stays up, but you won't see it",
+      "We checked the video you reported on Floats Your Boat. It's up, but you won't see it",
     ],
     [
       'climb_video_report_resolved',
@@ -70,6 +70,15 @@ describe('what a notice about a video says', () => {
       expect(words).not.toMatch(/^items\.|\{\{|null|undefined/);
     }
   });
+
+  // Blocking the climber can close their wall, and with it the name of the climb.
+  it.each([
+    ['TAKEN_DOWN', 'We took down the video you reported'],
+    ['LEFT_UP', "We checked the video you reported. It's up, but you won't see it"],
+    ['GONE', 'The video you reported is gone'],
+  ] as const)('says what became of a report without the climb: %s', (reportOutcome, words) =>
+    expect(read('climb_video_report_resolved', { climb: null, videoId, reportOutcome })).toBe(words),
+  );
 
   it.each(VIDEO_NOTICE_TYPES)('%s never names anybody, whatever the feed sends along', (type) => {
     const actors = [{ id: 'sam', displayName: 'Sam', avatarUrl: null }];

@@ -347,6 +347,7 @@
     "askNote": "Lo lee el equipo de Boardsesh.",
     "askFailed": "No se ha enviado. Inténtalo de nuevo.",
     "closed": "Este ya está decidido. Cierra esto para ver cómo ha quedado.",
+    "backUp": "Tu vídeo vuelve a estar publicado.",
     "offline": "Conéctate para enviarlo.",
     "deleteNow": "Eliminar ahora"
   },

@@ -114,8 +114,11 @@
     "climbVideoRestored": "你在 {{climb}} 上的视频已恢复显示",
     "climbVideoRestoredGeneric": "你的视频已恢复显示",
     "climbVideoReportTakenDown": "我们移除了你在 {{climb}} 上举报的视频",
-    "climbVideoReportLeftUp": "我们审核了你在 {{climb}} 上举报的视频。它会保留，但你不会再看到",
+    "climbVideoReportTakenDownGeneric": "我们移除了你举报的视频",
+    "climbVideoReportLeftUp": "我们审核了你在 {{climb}} 上举报的视频。它现在正常显示，但你不会看到",
+    "climbVideoReportLeftUpGeneric": "我们审核了你举报的视频。它现在正常显示，但你不会看到",
     "climbVideoReportGone": "你在 {{climb}} 上举报的视频已经不在了",
+    "climbVideoReportGoneGeneric": "你举报的视频已经不在了",
     "climbVideoReportGeneric": "我们审核了你举报的视频"
   },
   "followRequest": {
@@ -181,6 +184,8 @@
     "ok": "好的",
     "videoGoneTitle": "这段视频已经不在了",
     "videoGoneBody": "它已被删除，没有内容可看了。",
+    "videoNotNowTitle": "暂时无法显示这段视频",
+    "videoNotNowBody": "请稍后再试。",
     "videoFailedTitle": "未能打开",
     "videoFailedBody": "请检查网络后重试。"
   }

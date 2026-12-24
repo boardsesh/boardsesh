@@ -6,9 +6,32 @@ import type { GroupedNotification } from '@boardsesh/shared-schema';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { shownRow } from '../../lib/climb-videos/shown-video';
 import { climbVideosKey } from '../../lib/climb-videos/video-lists';
-import { climbVideos } from '../../lib/video-post/climb-video-requests';
+import { reportHandledError } from '../../lib/error-reporting';
+import { readLocalUserId } from '../../lib/local-user-id';
+import { climbVideoAccess, climbVideos, userVideos, type ClimbVideo } from '../../lib/video-post/climb-video-requests';
 import { openVideo } from '../video-player/open-video';
 import { videoIdOf } from './video-notice';
+
+/** As many as the server gives at once. */
+const PAGE_SIZE = 100;
+
+/**
+ * One of the climber's own videos, from the list of all of them. The list of a climb stops at 50, and one
+ * that was taken down has no place of its own in it.
+ */
+async function findMine(videoId: string): Promise<ClimbVideo | undefined> {
+  const userId = await readLocalUserId();
+  if (!userId) {
+    throw new Error('Nobody to look up videos for');
+  }
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    const rows = await userVideos(userId, PAGE_SIZE, offset);
+    const row = rows.find(({ id }) => id === videoId);
+    if (row || rows.length < PAGE_SIZE) {
+      return row;
+    }
+  }
+}
 
 /**
  * Opens the climber's own video from a notice about it, straight on why it is off the climb when it is.
@@ -36,21 +59,24 @@ export function useOpenVideoNotice(): (notification: GroupedNotification, isSupe
     const isLate = () => !isOpen.current || isSuperseded() || !isAuthCredentialGenerationCurrent(account);
     const say = (title: string, body: string) => Alert.alert(title, body, [{ text: t('explain.ok') }]);
     try {
-      const rows = await client.fetchQuery({
-        queryKey: climbVideosKey(account, boardType, climbUuid),
-        queryFn: () => climbVideos(boardType, climbUuid),
-        staleTime: 0,
-      });
+      // Not through a query: without a signal that one waits for it, and opens the video whenever it is back.
+      const rows = await climbVideos(boardType, climbUuid);
+      const row = rows.find(({ id }) => id === videoId) ?? (await findMine(videoId));
+      // Whoever can't watch videos gets empty lists, also of their own. Then nobody knows that it is gone.
+      const isKnown = row !== undefined || (await climbVideoAccess()).canWatch;
       if (isLate()) {
         return;
       }
-      const row = rows.find(({ id }) => id === videoId);
+      client.setQueryData(climbVideosKey(account, boardType, climbUuid), rows);
       if (row) {
         openVideo({ video: shownRow(row), whyFirst: true });
-      } else {
+      } else if (isKnown) {
         say(t('explain.videoGoneTitle'), t('explain.videoGoneBody'));
+      } else {
+        say(t('explain.videoNotNowTitle'), t('explain.videoNotNowBody'));
       }
-    } catch {
+    } catch (error) {
+      reportHandledError(error, { tags: { source: 'climb-video', op: 'open-notice' } });
       if (!isLate()) {
         say(t('explain.videoFailedTitle'), t('explain.videoFailedBody'));
       }

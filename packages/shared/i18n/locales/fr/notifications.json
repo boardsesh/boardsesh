@@ -114,8 +114,11 @@
     "climbVideoRestored": "Ta vidéo sur {{climb}} est de nouveau en ligne",
     "climbVideoRestoredGeneric": "Ta vidéo est de nouveau en ligne",
     "climbVideoReportTakenDown": "Nous avons retiré la vidéo que tu as signalée sur {{climb}}",
-    "climbVideoReportLeftUp": "Nous avons vérifié la vidéo que tu as signalée sur {{climb}}. Elle reste, mais tu ne la verras pas",
+    "climbVideoReportTakenDownGeneric": "Nous avons retiré la vidéo que tu as signalée",
+    "climbVideoReportLeftUp": "Nous avons vérifié la vidéo que tu as signalée sur {{climb}}. Elle est en ligne, mais tu ne la verras pas",
+    "climbVideoReportLeftUpGeneric": "Nous avons vérifié la vidéo que tu as signalée. Elle est en ligne, mais tu ne la verras pas",
     "climbVideoReportGone": "La vidéo que tu as signalée sur {{climb}} n'est plus là",
+    "climbVideoReportGoneGeneric": "La vidéo que tu as signalée n'est plus là",
     "climbVideoReportGeneric": "Nous avons vérifié la vidéo que tu as signalée"
   },
   "followRequest": {
@@ -181,6 +184,8 @@
     "ok": "OK",
     "videoGoneTitle": "Cette vidéo n'est plus là",
     "videoGoneBody": "Elle a été supprimée, il n'y a plus rien à voir.",
+    "videoNotNowTitle": "Nous ne pouvons pas afficher cette vidéo pour l'instant",
+    "videoNotNowBody": "Réessaie plus tard.",
     "videoFailedTitle": "Ça ne s'est pas ouvert",
     "videoFailedBody": "Vérifie ton réseau et réessaie."
   }

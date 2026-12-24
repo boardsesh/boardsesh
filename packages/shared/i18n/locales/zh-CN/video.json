@@ -347,6 +347,7 @@
     "askNote": "Boardsesh 团队会看到这段话。",
     "askFailed": "未能发送，请重试。",
     "closed": "这段视频已有结果。关闭此页查看最新状态。",
+    "backUp": "你的视频已恢复显示。",
     "offline": "请联网后发送。",
     "deleteNow": "立即删除"
   },

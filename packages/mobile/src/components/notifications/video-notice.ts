@@ -65,13 +65,21 @@ export function videoNoticeCopy(type: VideoNoticeType, notification: WithVideoNo
         ? { textI18nKey: 'items.climbVideoRestored', params: { climb } }
         : { textI18nKey: 'items.climbVideoRestoredGeneric', params: {} };
     case 'climb_video_report_resolved':
-      switch (climb === null ? null : notice?.reportOutcome) {
+      // Often without the climb: whoever reports a video can block its climber too, and lose their wall.
+      switch (notice?.reportOutcome) {
         case 'TAKEN_DOWN':
-          return { textI18nKey: 'items.climbVideoReportTakenDown', params: { climb: climb ?? '' } };
+          return climb
+            ? { textI18nKey: 'items.climbVideoReportTakenDown', params: { climb } }
+            : { textI18nKey: 'items.climbVideoReportTakenDownGeneric', params: {} };
         case 'LEFT_UP':
-          return { textI18nKey: 'items.climbVideoReportLeftUp', params: { climb: climb ?? '' } };
+          // It can follow on a TAKEN_DOWN, after an appeal, so the words may not say that it stayed up.
+          return climb
+            ? { textI18nKey: 'items.climbVideoReportLeftUp', params: { climb } }
+            : { textI18nKey: 'items.climbVideoReportLeftUpGeneric', params: {} };
         case 'GONE':
-          return { textI18nKey: 'items.climbVideoReportGone', params: { climb: climb ?? '' } };
+          return climb
+            ? { textI18nKey: 'items.climbVideoReportGone', params: { climb } }
+            : { textI18nKey: 'items.climbVideoReportGoneGeneric', params: {} };
         default:
           return { textI18nKey: 'items.climbVideoReportGeneric', params: {} };
       }

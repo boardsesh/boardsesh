@@ -114,8 +114,11 @@
     "climbVideoRestored": "Your video on {{climb}} is back up",
     "climbVideoRestoredGeneric": "Your video is back up",
     "climbVideoReportTakenDown": "We took down the video you reported on {{climb}}",
-    "climbVideoReportLeftUp": "We checked the video you reported on {{climb}}. It stays up, but you won't see it",
+    "climbVideoReportTakenDownGeneric": "We took down the video you reported",
+    "climbVideoReportLeftUp": "We checked the video you reported on {{climb}}. It's up, but you won't see it",
+    "climbVideoReportLeftUpGeneric": "We checked the video you reported. It's up, but you won't see it",
     "climbVideoReportGone": "The video you reported on {{climb}} is gone",
+    "climbVideoReportGoneGeneric": "The video you reported is gone",
     "climbVideoReportGeneric": "We checked the video you reported"
   },
   "followRequest": {
@@ -181,6 +184,8 @@
     "ok": "OK",
     "videoGoneTitle": "This video is gone",
     "videoGoneBody": "It was deleted, so there's nothing left to see.",
+    "videoNotNowTitle": "We can't show this video right now",
+    "videoNotNowBody": "Try again later.",
     "videoFailedTitle": "That didn't open",
     "videoFailedBody": "Check your signal and try again."
   }

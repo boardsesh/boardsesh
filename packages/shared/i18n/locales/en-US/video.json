@@ -347,6 +347,7 @@
     "askNote": "The Boardsesh team reads this.",
     "askFailed": "That didn’t send. Try again.",
     "closed": "This one is settled already. Close this to see how it stands.",
+    "backUp": "Your video is back up.",
     "offline": "Connect to send this.",
     "deleteNow": "Delete now"
   },
