@@ -61,6 +61,8 @@ it('leaves out what an admin took off, as far as it reaches', async () => {
   await db.insert(betaLinkRemovals).values([
     { ...here, videoIdentity: 'instagram:everywhere', reason: 'SPAM' },
     { ...here, videoIdentity: 'instagram:one-climb', reason: 'NOT_THE_CLIMB' },
+    // The same id on another board is another climb.
+    { boardType: 'tension', climbUuid: THERE, videoIdentity: 'instagram:one-climb', reason: 'NOT_THE_CLIMB' },
     { ...here, videoIdentity: 'raw:https://vm.tiktok.com/ZMabc123/', reason: 'OTHER' },
   ]);
   const link = 'https://www.instagram.com/reel/reported/';

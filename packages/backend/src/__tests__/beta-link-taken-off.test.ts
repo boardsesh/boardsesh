@@ -29,7 +29,7 @@ import {
 } from '../graphql/resolvers/beta-videos/queries';
 import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
-import { fetchUserBetaClimbKeys } from '../graphql/resolvers/ticks/user-beta-climb-keys';
+import { tickQueries } from '../graphql/resolvers/ticks/queries';
 
 const { betaLinkRemovals, betaLinkReports, boardBetaLinks, boardseshTicks } = schema;
 
@@ -60,6 +60,12 @@ const contextOf = (viewer: string | null) =>
   viewer ? signedIn(viewer) : ({ isAuthenticated: false, connectionId: 'nobody' } as ConnectionContext);
 
 const climbs = (rows: { climbUuid: string }[]) => rows.map(({ climbUuid }) => climbUuid);
+type LogItem = { climbUuid: string; hasBetaVideo: boolean };
+/** The logs themselves always stay. */
+function withVideoMark(logs: LogItem[]): string[] {
+  expect(climbs(logs).sort()).toEqual(CLIMBS);
+  return climbs(logs.filter(({ hasBetaVideo }) => hasBetaVideo));
+}
 async function feedCards(viewer: string | null, sessionsNamed: string) {
   const { sessions } = await sessionFeedQueries.sessionGroupedFeed(
     null,
@@ -88,8 +94,14 @@ const PLACES: Record<string, (viewer: string | null) => Promise<string[]>> = {
         ({ betaLink }) => betaLink,
       ),
     ),
-  'the video mark in a logbook': async (viewer) =>
-    [...(await fetchUserBetaClimbKeys(AUTHOR, CLIMBS, [], viewer))].map((key) => key.replace('kilter:', '')),
+  'the video mark in a logbook': async (viewer) => {
+    const { items } = await tickQueries.userAscentsFeed(null, { userId: AUTHOR }, contextOf(viewer));
+    return withVideoMark(items as LogItem[]);
+  },
+  'the video mark in a logbook by day': async (viewer) => {
+    const { groups } = await tickQueries.userGroupedAscentsFeed(null, { userId: AUTHOR }, contextOf(viewer));
+    return withVideoMark((groups as { items: LogItem[] }[]).flatMap(({ items }) => items));
+  },
   'a session page': async (viewer) => {
     const pages = SESSIONS.map((sessionId) => sessionFeedQueries.sessionDetail(null, { sessionId }, contextOf(viewer)));
     return climbs(
@@ -256,11 +268,36 @@ describe('recent beta', () => {
   });
 });
 
-describe('adding a video that is off', () => {
-  const NEW_CLIMB = 'taken-off-without';
-  const attach = (climbUuid: string, link = LINKS[SECOND]) =>
-    tickMutations.attachBetaLink(null, { input: { boardType: 'kilter', climbUuid, link, angle: 40 } }, signedIn(OTHER));
+const NEW_CLIMB = 'taken-off-without';
+const attach = (climbUuid: string, link = LINKS[SECOND]) =>
+  tickMutations.attachBetaLink(null, { input: { boardType: 'kilter', climbUuid, link, angle: 40 } }, signedIn(OTHER));
 
+/** Logs a send with the video on it. Gives back how many logs that left, which is one. */
+async function logWithVideo(climbUuid: string): Promise<number> {
+  const uuid = randomUUID();
+  await tickMutations.saveTick(
+    null,
+    {
+      input: {
+        uuid,
+        boardType: 'kilter',
+        climbUuid,
+        angle: 40,
+        isMirror: false,
+        status: 'send',
+        attemptCount: 1,
+        isBenchmark: false,
+        comment: '',
+        climbedAt: '2026-10-03T10:00:00.000Z',
+        videoUrl: LINKS[FIRST],
+      },
+    },
+    signedIn(OTHER),
+  );
+  return (await db.select().from(boardseshTicks).where(eq(boardseshTicks.uuid, uuid))).length;
+}
+
+describe('adding a video that is off', () => {
   beforeEach(async () => {
     // Only the rules about removals are in the way, not "it is on another climb already".
     await db.delete(boardBetaLinks);
@@ -290,27 +327,34 @@ describe('adding a video that is off', () => {
 
   it.each<[Reason]>([['SPAM'], ['NOT_THE_CLIMB']])('never costs a climber the log: %s', async (reason) => {
     await takeOff(reason);
-    const uuid = randomUUID();
-    await tickMutations.saveTick(
-      null,
-      {
-        input: {
-          uuid,
-          boardType: 'kilter',
-          climbUuid: FIRST,
-          angle: 40,
-          isMirror: false,
-          status: 'send',
-          attemptCount: 1,
-          isBenchmark: false,
-          comment: '',
-          climbedAt: '2026-10-03T10:00:00.000Z',
-          videoUrl: LINKS[FIRST],
-        },
-      },
-      signedIn(OTHER),
-    );
-    expect(await db.select().from(boardseshTicks).where(eq(boardseshTicks.uuid, uuid))).toHaveLength(1);
+    expect(await logWithVideo(FIRST)).toBe(1);
     expect(await db.select().from(boardBetaLinks)).toEqual([]);
+  });
+
+  it('goes on a climb of another board that has the same id', async () => {
+    await db.insert(betaLinkRemovals).values({
+      videoIdentity: VIDEO,
+      boardType: 'tension',
+      climbUuid: FIRST,
+      reason: 'NOT_THE_CLIMB',
+    });
+    await attach(FIRST);
+    expect(await db.select().from(boardBetaLinks)).toMatchObject([{ boardType: 'kilter', climbUuid: FIRST }]);
+  });
+});
+
+// Taking a link off leaves its row, and nobody sees that row. So it may not answer for
+// the video: "already on another climb" would name a climb where the link isn't, and it
+// makes saving a log fail.
+describe('adding a video that is off, while its old row is still there', () => {
+  it('says that it was taken off, not that it is on another climb', async () => {
+    await takeOff('SPAM');
+    await expect(attach(NEW_CLIMB)).rejects.toMatchObject({ extensions: { code: 'BETA_LINK_TAKEN_OFF' } });
+  });
+
+  it('saves the log on another climb', async () => {
+    await takeOff('SPAM');
+    expect(await logWithVideo(NEW_CLIMB)).toBe(1);
+    expect(climbs(await db.select().from(boardBetaLinks)).sort()).toEqual(CLIMBS);
   });
 });
