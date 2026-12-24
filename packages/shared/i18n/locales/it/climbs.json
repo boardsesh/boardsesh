@@ -318,6 +318,18 @@
         "subtitle": "Scegli il pannello su cui scali per sfogliarne i blocchi e illuminarli.",
         "cta": "Trova il mio pannello"
       },
+      "noBoardPreview": {
+        "heroEyebrow": "Il blocco più ripetuto sul {{board}} Board a {{angle}}°",
+        "heroEyebrow_moonboard": "Il blocco più ripetuto sulla MoonBoard a {{angle}}°",
+        "heroHint": "Apre la scelta del pannello. Scegli il tuo pannello per illuminare il blocco in parete.",
+        "boardTypeGroup": "Tipo di pannello",
+        "rowHint": "Apre la scelta del pannello. Scegli il tuo pannello per aprire questo blocco.",
+        "footer": "Ecco i primi {{shown}} blocchi. Trova il tuo pannello per vederli tutti.",
+        "searchTitle": "Blocchi che corrispondono a «{{name}}»",
+        "searchEmpty": "Nessun blocco chiamato «{{name}}» su questo pannello.",
+        "loadError": "Impossibile caricare questi blocchi.",
+        "retry": "Riprova"
+      },
       "noClimbs": {
         "title": "Nessun blocco trovato",
         "subtitle": "Prova a modificare le impostazioni del pannello"

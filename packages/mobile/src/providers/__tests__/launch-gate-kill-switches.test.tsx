@@ -15,6 +15,7 @@ import {
   FeatureFlagsProvider,
   useConnectivityBannerEnabled,
   useFirstBoardPickerEnabled,
+  useNoBoardPreviewEnabled,
   useFirstConnectCtaEnabled,
   usePlayerSwapLookEnabled,
   usePngWallFadeEnabled,
@@ -36,6 +37,7 @@ const KILL_SWITCHES = [
   { key: 'qa-tester-gate-kill', useEnabled: useQaTesterGateEnabled },
   { key: 'send-recovery-gate-kill', useEnabled: useSendRecoveryGateEnabled },
   { key: 'first-board-picker-kill', useEnabled: useFirstBoardPickerEnabled },
+  { key: 'no-board-preview-kill', useEnabled: useNoBoardPreviewEnabled },
   { key: 'first-connect-cta-kill', useEnabled: useFirstConnectCtaEnabled },
   // Not a launch surface, but the same direction: the #4979 hold is on until
   // PostHog says `true` (docs/product/current-climb-outside-queue.md, section 8).

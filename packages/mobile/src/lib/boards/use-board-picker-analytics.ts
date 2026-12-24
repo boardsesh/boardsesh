@@ -6,6 +6,7 @@ import type { LocationPermission, LocationStatus } from '../use-device-location'
 import { boardReturnToRoute, type BoardReturnTo } from './board-return-to';
 import type { FirstBoardGymState } from './first-board-gym-state';
 import type { BoundBoard } from './use-activate-board';
+import type { NoBoardPickerTrigger } from './first-board-mode';
 
 /**
  * Which screen is measuring.
@@ -69,6 +70,7 @@ type PickerAnalyticsOptions = {
   surface?: PickerSurface;
   /** Opened from Climbs' "Pick your board" empty state (`source=no_board`). */
   fromNoBoard?: boolean;
+  trigger?: NoBoardPickerTrigger | null;
   /**
    * Location as the picker knows it, reported on the opening as it stands
    * then. Absent where there is no Near you (the gym finder).
@@ -98,6 +100,7 @@ export function useBoardPickerAnalytics({
   fromOnboarding,
   surface = 'picker',
   fromNoBoard = false,
+  trigger = null,
   locationStatus,
   locationPermission,
   locationPending = false,
@@ -133,6 +136,7 @@ export function useBoardPickerAnalytics({
       returnTo: analyticsReturnTo,
       hadActiveBoard: activeBoard === undefined ? null : activeBoard !== null,
       restoreFailed,
+      trigger,
       // As known at the opening, once the "already allowed?" read is back.
       locationStatus,
       locationPermission,
@@ -143,6 +147,7 @@ export function useBoardPickerAnalytics({
     analyticsReturnTo,
     source,
     trackOpened,
+    trigger,
     locationStatus,
     locationPermission,
     locationPending,

@@ -88,6 +88,7 @@ import {
   BUILDER_PRESET_PARAM_VALUE,
   isFirstBoardMode,
   isNoBoardEntry,
+  noBoardPickerTrigger,
   type FirstBoardEntry,
 } from '../../src/lib/boards/first-board-mode';
 import { deriveLocalOnly, pickerNoticeKey } from '../../src/lib/boards/local-only';
@@ -207,6 +208,7 @@ export default function BoardSelection() {
     returnTo,
     source,
     firstBoard,
+    trigger,
     board: linkedBoardParam,
     details: linkedDetailsParam,
     review: linkedReviewParam,
@@ -216,6 +218,7 @@ export default function BoardSelection() {
     returnTo?: string;
     source?: string;
     firstBoard?: string;
+    trigger?: string;
     /**
      * A board to open on arrival, from a notification or the Climbs menu's
      * About this board: `details=1` opens its detail sheet, `review=1` its
@@ -234,14 +237,9 @@ export default function BoardSelection() {
   // Arriving from the first-run framing screen: this is the activation flow, so
   // pre-resolve location, show the framing header, and tag the board-bind.
   const fromOnboarding = source === 'onboarding';
-  // Opened by the launch gate for a new account with no board (#5654): "Where do
-  // you climb?" and three ways to a board instead of the row of discovery tiles.
-  // Still an onboarding pick (`fromOnboarding`), so the bind closes out first-run
-  // and lands on Climbs exactly as the old board step did.
+  // Only the launch gate picker closes first-run on bind.
   const firstBoardMode = isFirstBoardMode({ source, firstBoard });
-  // Climbs' "Pick your board" empty state (#5654). The same "Where do you
-  // climb?" block, for a climber with no boards at all, but an ordinary board
-  // switch rather than onboarding: see `firstBoardChoiceEntry` below.
+  // The no-board entry shows the same choices but binds as an ordinary switch.
   const fromNoBoard = isNoBoardEntry({ source });
   const { t } = useTranslation('boards');
   const preferredWorkoutBoard = usePendingWorkout()?.spec.preferredBoard;
@@ -735,6 +733,7 @@ export default function BoardSelection() {
     returnTo: boardReturnTo,
     fromOnboarding,
     fromNoBoard,
+    trigger: noBoardPickerTrigger({ source, trigger }),
     locationStatus: location.status,
     locationPermission: location.permission,
     // Outside "Where do you climb?" the picker reads the permission on open;

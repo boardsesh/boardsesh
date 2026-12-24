@@ -1259,7 +1259,7 @@ export const ClimbListItemContentView = React.memo(function ClimbListItemContent
   );
 });
 
-export { ClimbListItemContent };
+export { ClimbListItemContent, LiveClimbGrade, LiveClimbSubtitle };
 
 const styles = StyleSheet.create({
   // Sized at the call site from `useClimbListThumbnailSize`.

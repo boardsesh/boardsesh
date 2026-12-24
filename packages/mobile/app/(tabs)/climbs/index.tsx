@@ -66,7 +66,7 @@ import { useOfflineCatalogState } from '../../../src/offline/use-offline-catalog
 import { OfflineCatalogCta } from '../../../src/components/offline/OfflineCatalogCta';
 import { shouldShowUnsetWallEmptyState } from '../../../src/lib/spray/unset-wall-empty-state';
 import { useSprayWallIsArchived } from '../../../src/lib/spray/use-spray-wall-archive';
-import { NO_BOARD_PICKER_HREF } from '../../../src/lib/boards/first-board-mode';
+import { NoBoardState } from '../../../src/components/no-board/NoBoardState';
 import { FollowedAuthorsUnavailableError } from '../../../src/lib/followed-authors-error';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
 import { ClimbsListHeaderCards } from '../../../src/components/climbs/ClimbsListHeaderCards';
@@ -472,7 +472,7 @@ function ClimbListInner() {
     fieldRef: tabBarFieldRef,
     placeholder: t('search.placeholders.climbs'),
     name,
-    searchReady,
+    searchReady: searchReady || (isBoardResolved && activeBoard === null),
     readPendingName,
     onChangeText: handleBarNameChange,
     onSubmit: handleBarNameSubmit,
@@ -524,11 +524,8 @@ function ClimbListInner() {
     ],
   );
 
-  // The list-clip wrapper's style (see the render below): full-bleed on Liquid
-  // Glass, clipped below the measured chrome on Material. Its sides clear the
-  // side safe area, so the grade column and ⋮ never sit under iPhone Duo's tab
-  // rail; the rows keep their own 16pt gutter. Memoized so Android doesn't
-  // allocate a new style array on every render of this screen.
+  // Both lists clear the side rail. Only the main list clips below the
+  // measured Material chrome. Rows keep their own 16pt gutter.
   // Must stay above the no-board early return: a hook below it changes the
   // hook count when the board config resolves (BOARDSESH-K1 / BOARDSESH-K2).
   const { left: listClipLeft, right: listClipRight } = horizontalSafeArea;
@@ -572,29 +569,9 @@ function ClimbListInner() {
       <>
         <Stack.Screen options={stackOptions} />
         {nativeRootHeader ? <NativeRootHeader titleHidden onHeightChange={handleChromeHeightChange} /> : null}
-        <EmptyState
-          size="screen"
-          style={{ paddingTop: 120 }}
-          icon="boards"
-          title={t('mobile.emptyState.noBoard.title')}
-          body={t('mobile.emptyState.noBoard.subtitle')}
-          // Board selection is a modal now. When BLE serial auto-detect lands it
-          // calls useSetActiveBoard(); useActiveBoard() then flips this screen to
-          // the climb list with no extra wiring here.
-          actions={
-            <Button
-              title={t('mobile.emptyState.noBoard.cta')}
-              // The picker's no-board entry (#5654): a climber with no boards at all
-              // gets "Where do you climb?" there, with the gym search, the builder
-              // and the Bluetooth scan; one whose active board was only cleared gets
-              // their list. Deliberately NOT tagged as onboarding: this empty state
-              // shows any time no board is bound, not just first-run, so a bind from
-              // it must not fire the activation event or arm the reveal banner.
-              onPress={() => router.push(NO_BOARD_PICKER_HREF)}
-              variant="filled"
-            />
-          }
-        />
+        <View style={{ flex: 1, marginLeft: listClipLeft, marginRight: listClipRight }}>
+          <NoBoardState tabBarSearchName={tabBarSearch ? name : undefined} />
+        </View>
       </>
     );
   }

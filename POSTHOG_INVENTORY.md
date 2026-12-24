@@ -769,6 +769,32 @@ Reading it:
 - **Saved away from the wall**: `Favorite Toggle` with `action = 'added'` and `connected = false`.
   Always filter on `action = 'added'`; a removal is the same event.
 
+## No-board climbs preview
+
+Signed-in climbers with no boards can preview up to 30 climbs on a popular setup.
+The most sent climb lights up on the board. Tapping the board, a row or **Find my board**
+opens the picker. A name search replaces the board with matching rows. Devices without
+tab-bar search show a field above the list. The preview never binds a board.
+
+| Event | Properties | Emit site | Volume |
+| --- | --- | --- | --- |
+| `Climbs No Board State Viewed` | `variant` (`placard` / `preview`), `owned_board_count` (null when the board list could not be read), `account_age_hours` (null when the profile could not), `preview_board_type` (the board type listed first; null on a placard), `fallback_reason` (null on a preview; `kill_switch` / `signed_out` / `offline` / `boards_unknown` / `has_boards` / `no_config` / `search_error` / `no_climbs`) | `NoBoardState.tsx` | Once per variant per mount of Climbs' no-board state, while Climbs is focused |
+| `No Board Preview Climb Tapped` | `board_type`, `row_index` (0-based place among the climbs shown: `0` is the lit board at the top, rows run `1` to `29` under it; a name search has no board, so its rows start at `0`) | `NoBoardState.tsx` | Per tap on the board or a row |
+| `Board Picker Opened` (changed) | adds `trigger` (`cta` = Find my board, `preview_hero` = the lit board at the top of the preview, `preview_row` = a row under it; null outside `source = no_board`) | `use-board-picker-analytics.ts` | Unchanged |
+
+- Count exposures only while Climbs is focused. The launch picker can cover the screen before
+  the climber sees it. A preview counts once the first page has climbs.
+- Each variant reports at most once per mount. A failed first search can show the placard
+  before a reconnect restores the preview. The live kill switch or a newly added board
+  can also replace a preview with the placard.
+- Once climbs have loaded, a failed chip selection shows **Try again** within the preview.
+- To measure binds, filter for `owned_board_count = 0` and group by `variant`. Count people
+  with `Board Picker Selection Completed`, `Onboarding Board Activated`, `Board Created` or
+  `Board Create Reused Existing` within seven days. Use a window with the kill switch on
+  for a measured baseline.
+- Check how often a picker opening with `trigger = preview_row` or `preview_hero` ends without
+  a pick. Climbers may have expected to see the climb.
+
 ## Board account linking
 
 Mobile Connected apps emits `Board Account Link Started` on credential submission,

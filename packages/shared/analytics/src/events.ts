@@ -1068,6 +1068,9 @@ export const SHARED_EVENTS = {
   // unknown), crossBoard (true when the draft is on a different board type or
   // layout than the active board) }.
   ClimbDraftOpened: 'Climb Draft Opened',
+  // No-board exposure and tap properties are documented in POSTHOG_INVENTORY.md.
+  ClimbsNoBoardStateViewed: 'Climbs No Board State Viewed',
+  NoBoardPreviewClimbTapped: 'No Board Preview Climb Tapped',
   BetaVideoAdded: 'Beta Video Added',
   // Board ENTITY creation — adding a wall to your boards (distinct from the
   // board-presence events below, which are about being on one). Added with
@@ -1284,15 +1287,10 @@ export const SHARED_EVENTS = {
   // add-a-board wizard's Whose board? reached from Manage boards or an old
   // link; reached from the picker it reports no opening, the picker did).
   // hadActiveBoard is null when storage could not be read, not false.
-  // locationStatus (from 2026-11): idle | loading | granted | denied |
-  // unavailable, as known at the opening. Until the location re-ask OTA it was
-  // sent before the "already allowed?" read came back, so it always read idle;
-  // since then the opening waits for that read (outside "Where do you climb?",
-  // which reads nothing on open), so an allowed climber reads loading or
-  // granted and everyone else idle. locationPermission (from the same OTA):
-  // unknown | ask | blocked | granted, the read itself; unknown under "Where
-  // do you climb?" or when the read failed. The gym finder's own opening
-  // carries neither.
+  // locationStatus and locationPermission are sampled after the opening
+  // permission check. The gym finder omits both, and the first-board picker
+  // skips the check (idle and unknown). Older clients sampled before the read.
+  // Mobile no_board trigger = cta, preview_row or preview_hero.
   BoardPickerOpened: 'Board Picker Opened',
   // Existing-board selection in that picker, only after a successful write.
   // sameBoard compares UUIDs; sameConfig compares board type/layout/size/sets.

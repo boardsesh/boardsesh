@@ -239,6 +239,12 @@ export const FEATURE_FLAG_DEFINITIONS = [
       "Emergency kill switch for the board picker's In range slot scanning over Bluetooth on open. With it on, the slot waits for a tap on its Scan button instead; nothing else changes, and the Bluetooth question is still only asked from a tap. Unresolved reads as enabled.",
   },
   {
+    key: 'no-board-preview-kill',
+    label: 'Disable the no-board climbs preview',
+    description:
+      'Emergency kill switch for the read-only climbs preview Climbs shows an account with no boards. With it on, everyone with no board bound gets the "Pick your board" placard again; Find my board and the picker keep working, and the exposure event keeps firing. Unresolved reads as enabled, but Climbs waits for flags to resolve before it swaps the placard for the preview.',
+  },
+  {
     key: 'first-connect-cta-kill',
     label: 'Disable the connect step',
     description:

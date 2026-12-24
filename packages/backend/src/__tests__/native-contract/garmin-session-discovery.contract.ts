@@ -145,7 +145,9 @@ describe('current Garmin session discovery through the real GraphQL transport', 
       { errors: 'not-an-array' },
       null,
     ];
-    for (const reply of controls) expect(watchReplay().needsRefresh(200, reply)).toBe(false);
+    for (const reply of controls) {
+      expect(watchReplay().needsRefresh(200, reply)).toBe(false);
+    }
     for (const code of [-104, 400, 429, 503]) {
       expect(watchReplay().needsRefresh(code, { errors: [identityError] })).toBe(false);
     }
