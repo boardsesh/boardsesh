@@ -1,8 +1,9 @@
 import { timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { videoBuckets } from '../../infra/cloudflare/video-buckets';
 import worker, { VideoJob } from '../../infra/video/worker';
-import { type Env, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
+import { type Env, MAX_OUTPUT_SIZE, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
 import config from '../../infra/video/wrangler.json';
 
 vi.mock('cloudflare:workers', () => ({
@@ -309,6 +310,24 @@ describe('private beta Worker', () => {
     await finish(null);
     await consume();
     expect(transcode.mock.lastCall?.[2]).toBeNull();
+  });
+
+  it('stores a full minute at 1080 and has the same file limit as the encoder', async () => {
+    const { finish, consume, request, transcode } = fixture();
+    await finish();
+    const statuses: number[] = [];
+    transcode.mockImplementationOnce(async (_source, output) => {
+      for (const size of [34 * 1024 * 1024, 64 * 1024 * 1024 + 1]) {
+        const headers = { 'Content-Length': String(size) };
+        statuses.push((await request(output + '/video-1080.mp4', { method: 'PUT', headers, body: 'movie' })).status);
+      }
+      return Response.json({ reason: 'unreadable' }, { status: 422 });
+    });
+    await consume();
+    expect(statuses).toEqual([204, 413]);
+    const encoder = readFileSync(new URL('../../infra/video/encoder/encode.py', import.meta.url), 'utf8');
+    const [, factors] = /^MAX_OBJECT_BYTES = ([\d* ]+)$/m.exec(encoder)!;
+    expect(factors.split('*').reduce((product, factor) => product * Number(factor), 1)).toBe(MAX_OUTPUT_SIZE);
   });
 
   it('never publishes output that does not match its description', async () => {

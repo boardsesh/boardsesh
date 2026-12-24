@@ -14,8 +14,9 @@ from threading import Thread
 import unittest
 from unittest.mock import patch
 
+from encode import MAX_OBJECT_BYTES, ladder
 from server import Encoder
-from source import MAX_BYTES
+from source import MAX_BYTES, MAX_SECONDS, Clip
 
 
 WORKER = "https://video.example.test"
@@ -34,7 +35,7 @@ class MockStorage(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             self.wfile.write(self.server.clip)
-        except BrokenPipeError:
+        except ConnectionError:
             # The encoder may stop reading a clip it has already refused.
             pass
 
@@ -146,6 +147,13 @@ def tone_starts(files, name):
     with scratch(files) as directory:
         samples = array("h", ffmpeg("-i", name, "-vn", "-ac", 1, "-ar", SAMPLE_RATE, "-f", "s16le", "-", cwd=directory))
     return next(index for index, sample in enumerate(samples) if abs(sample) > 1000) / SAMPLE_RATE
+
+
+def colour(files, name):
+    """The red, green and blue of a picture that is one flat colour."""
+    with scratch(files) as directory:
+        return ffmpeg("-i", name, "-frames:v", 1, "-vf", "crop=2:2,scale=1:1,format=rgb24", "-f", "rawvideo", "-",
+                      cwd=directory)
 
 
 class EncoderTest(unittest.TestCase):
@@ -260,10 +268,25 @@ class TestOutput(EncoderTest):
             stream = self.encode(clip).streams("video-720.mp4")[0]
             self.assertEqual((stream["avg_frame_rate"], stream["r_frame_rate"]), (rate, rate))
 
-    def test_audio_leading_the_picture_preserves_the_full_timeline(self):
-        reply = self.encode(fixture(duration=4, audio=5, video_delay=1))
-        self.assertIn(b"#EXTINF:4.000000,", reply.files["v216.m3u8"])
-        self.assertIn(b"#EXTINF:1.000000,", reply.files["v216.m3u8"])
+    def test_sound_recorded_before_the_first_picture_is_kept(self):
+        # The second cut is far enough in to seek, but not past the first picture.
+        for delay, start in ((1, 0), (2.5, 1200)):
+            with self.subTest(delay=delay):
+                tone = f"volume=0:enable='not(between(t,{delay - 0.3},{delay - 0.2}))'"
+                source = fixture(duration=4, audio=delay + 4, video_delay=delay, extra=["-af", tone])
+                reply = self.encode(source, cut=edit(start))
+                self.assertEqual(reply.body["media"]["durationMs"], (delay + 4) * 1000 - start)
+                for name in ("video-720.mp4", "v216.m3u8"):
+                    self.assertAlmostEqual(tone_starts(reply.files, name), delay - 0.3 - start / 1000, delta=0.06)
+
+    def test_posters_have_the_colours_of_the_video(self):
+        for matrix in ("bt709", "smpte170m"):
+            paint = f"drawbox=t=fill:color=0x00BC56,setparams=colorspace={matrix}"
+            files = self.encode(fixture(size="432x768", extra=["-vf", paint])).files
+            expected = colour(files, "video-720.mp4")
+            for poster in ("poster.jpg", "poster-small.jpg"):
+                for channel, wanted in zip(colour(files, poster), expected, strict=True):
+                    self.assertAlmostEqual(channel, wanted, delta=5, msg=(matrix, poster))
 
     @unittest.skipUnless(" zscale " in FILTERS, "requires the FFmpeg build in the encoder image")
     def test_hdr_converts_to_sdr(self):
@@ -295,6 +318,11 @@ class TestEdit(EncoderTest):
     def test_trim_past_the_end_stops_at_the_end(self):
         reply = self.encode(numbered(), cut=edit(5000, 90_000))
         self.assertEqual(reply.body["media"]["durationMs"], 1000)
+
+    def test_cut_shorter_than_a_picture_keeps_one(self):
+        # Without sound, because that is what stalls when the length is wrong.
+        reply = self.encode(fixture(fps=60), cut=edit(500, 510))
+        self.assertEqual(reply.body["media"]["durationMs"], 33)
 
     def test_removed_sound_leaves_no_track(self):
         reply = self.encode(fixture(size="432x768", audio=1), cut=edit(muted=True))
@@ -346,6 +374,7 @@ class TestRejections(EncoderTest):
         self.assert_rejected("unreadable", fixture(size="96x128"))
         self.assert_rejected("no_video", sound)
         self.assert_rejected("no_video", fixture(), cut=edit(5000))
+        self.assert_rejected("no_video", fixture(audio=2, video_delay=1), cut=edit(0, 1000))
         self.assert_rejected("too_large", fixture(size="4320x7680", duration=0.1))
         self.assert_rejected("too_large", b"", size=MAX_BYTES + 1)
         with patch("source.MAX_SOURCE_SECONDS", 3):
@@ -358,6 +387,15 @@ class TestRejections(EncoderTest):
                 self.assert_rejected("timeout", clip)
         with patch("server.DOWNLOAD_SECONDS", 0):
             self.assertEqual(self.request(clip).status, 503)
+
+    def test_file_limit_has_room_for_a_full_minute(self):
+        portrait = Clip(1080, 1920, start=0, seconds=60, first_picture=0, high_fps=True, hdr=False, video=0, audio=1)
+        kbps = ladder(portrait)[-1].kbps + 96
+        # Containers and short bursts add a few percent. Real output was 33.3 MiB.
+        self.assertGreater(MAX_OBJECT_BYTES, 1.1 * kbps * 1000 / 8 * MAX_SECONDS)
+        with patch("encode.MAX_OBJECT_BYTES", 1000):
+            reply = self.request(fixture())
+            self.assertEqual((reply.status, reply.files), (503, {}))
 
     def test_rejects_cross_origin_grants(self):
         for key in ("sourceUrl", "outputBaseUrl"):

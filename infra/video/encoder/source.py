@@ -14,6 +14,8 @@ MAX_SECONDS = 60
 # A clip cut to exactly 60 s can measure a frame or two longer, and its sound
 # longer still. Accept that and stop writing at 60.
 MAX_KEPT_SECONDS = 61
+# One picture. FFmpeg 7.1 sometimes stalls for good when told to write less.
+MIN_SECONDS = 1 / 30
 # Only the kept part is decoded, so a long source costs little. This bounds its index.
 MAX_SOURCE_SECONDS = 30 * 60
 MAX_PIXELS = 4096 * 2160
@@ -44,6 +46,8 @@ class Clip:
     # The first timestamp in the file. FFmpeg counts from here, players from zero.
     start: float
     seconds: float
+    # Counted from the start. Sound can begin well before it.
+    first_picture: float
     high_fps: bool
     hdr: bool
     video: int
@@ -157,7 +161,7 @@ def probe(source: Path, deadline: float) -> Clip:
         # spatial sound track that nothing here can read.
         audio = next((stream["index"] for stream in streams
                       if stream["codec_type"] == "audio" and stream.get("codec_name")), None)
-        return Clip(width, height, start, seconds, fps >= 48, hdr, video["index"], audio)
+        return Clip(width, height, start, seconds, offset, fps >= 48, hdr, video["index"], audio)
     except (KeyError, ValueError, ZeroDivisionError, subprocess.CalledProcessError) as exc:
         raise InvalidMedia("unreadable") from exc
 
@@ -168,9 +172,9 @@ def kept_part(clip: Clip, edit: Edit) -> Part:
     if edit.end_ms is not None:
         end = min(end, edit.end_ms / 1000 - clip.start)
     # The cut begins after the last picture, or ends before the first.
-    if end <= start:
+    if end <= max(start, clip.first_picture):
         raise InvalidMedia("no_video")
     if end - start > MAX_KEPT_SECONDS:
         raise InvalidMedia("too_long")
     cover = None if edit.cover_ms is None else max(0.0, edit.cover_ms / 1000 - clip.start - start)
-    return Part(start, min(end - start, MAX_SECONDS), cover)
+    return Part(start, min(max(end - start, MIN_SECONDS), MAX_SECONDS), cover)

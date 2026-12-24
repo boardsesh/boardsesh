@@ -102,12 +102,17 @@ def filters(clip: Clip, variants: list[Variant], sound: bool) -> str:
 
 def transcode(source: Path, directory: Path, clip: Clip, part: Part, variants: list[Variant],
               movies: dict[Variant, str], sound: bool, deadline: float):
-    lead = min(part.start, LEAD_SECONDS)
+    seek = part.start - LEAD_SECONDS
+    # Seeking to a picture also skips the sound before it. A cut near the first
+    # picture may need that sound, so read the file from the top.
+    if seek <= max(0, clip.first_picture):
+        seek = 0
     arguments = [
         "ffmpeg", "-nostdin", "-v", "error", "-xerror", *DEMUXER_OPTIONS, "-max_pixels", str(MAX_PIXELS),
         # Land on a keyframe and keep every picture from there. Zero is then the
         # exact cut, and the filters drop what lies before it.
-        "-noaccurate_seek", "-itsoffset", f"{-lead:.6f}", "-ss", f"{part.start - lead:.6f}", "-i", str(source),
+        "-itsoffset", f"{seek - part.start:.6f}", *(["-noaccurate_seek", "-ss", f"{seek:.6f}"] if seek else []),
+        "-i", str(source),
         "-filter_complex_threads", "2", "-filter_complex", filters(clip, variants, sound),
     ]
     for variant in variants:
@@ -197,9 +202,12 @@ def write_posters(directory: Path, movie: str, variant: Variant, seconds: float,
     shrink = min(1, POSTER_SIDE / variant.side)
     width, height = (round(edge * shrink / 2) * 2 for edge in (variant.width, variant.height))
     image = ["-frames:v", "1", "-map_metadata", "-1", "-q:v", "3"]
+    # A JPEG is always read as BT.601. Without this the holds change colour
+    # when the poster gives way to a BT.709 video.
+    colours = "scale=out_color_matrix=bt601:out_range=pc"
     run([
         "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-f", "mov",
-        *seek, "-i", movie, "-filter_complex", f"[0:v]split[full][in];[in]scale={width}:{height}[small]",
+        *seek, "-i", movie, "-filter_complex", f"[0:v]{colours},split[full][in];[in]scale={width}:{height}[small]",
         "-map", "[full]", *image, "poster.jpg", "-map", "[small]", *image, "poster-small.jpg",
     ], directory, deadline)
     posters = [directory / "poster.jpg", directory / "poster-small.jpg"]

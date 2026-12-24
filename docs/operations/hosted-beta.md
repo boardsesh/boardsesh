@@ -51,7 +51,9 @@ surface and its permissions before introducing public sharing or caching.
 **The edit** goes from `begin` through the Durable Object to the encoder, in whole milliseconds
 on the source's own clock: `trimStartMs`, `trimEndMs`, `muted` and `coverAtMs`. No edit means
 the whole clip. A cut starts on the exact picture with its sound in step. A cut past the end
-stops at the end. Removing sound leaves no audio track. A cover outside the cut uses its nearest edge.
+stops at the end. One shorter than a picture is encoded as 33 ms. Removing sound leaves no audio
+track. A cover outside the cut uses its nearest edge. When sound starts before the first picture,
+that picture is held so the sound is kept.
 
 **The answer** is kept in the Durable Object. `status` returns `generation` and `media` (displayed
 width and height of the largest size, `durationMs`, `hasAudio`) for a ready clip, and `reason`
