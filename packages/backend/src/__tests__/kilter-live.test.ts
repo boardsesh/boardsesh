@@ -88,9 +88,8 @@ beforeEach(async () => {
     sizeId: 10,
     setIds: '1,2',
   });
-  await db
-    .insert(schema.boardClimbs)
-    .values({ uuid: climbUuid, boardType: 'kilter', layoutId: 1, name: 'Catalog climb', frames: 'p1r12' });
+  const climb = { uuid: climbUuid, boardType: 'kilter', layoutId: 1, name: 'Catalog climb', frames: 'p1r12' };
+  await db.insert(schema.boardClimbs).values(climb);
   await db
     .insert(schema.auroraCredentials)
     .values({ userId: linkedUser, boardType: 'kilter', encryptedRefreshToken: 'test-ciphertext' })
@@ -384,12 +383,13 @@ describe('Kilter history integration', () => {
     expect(await publisher.ttl(`board:${boardId}:kilter-history`)).toBeGreaterThan(600_000);
   });
 
-  it('keeps distinct occurrences, skips unknown climbs, and ignores cancelled work', async () => {
+  it('keeps distinct occurrences and skips unknown, draft and cancelled displays', async () => {
     const wall = (await matchKilterWall(boardId))!;
-    expect(
-      await importKilterDisplays(wall, [display(), display(), display({ climbUuid: 'missing' })], async () => true),
-    ).toBe(2);
+    const displays = [display(), display(), display({ climbUuid: 'missing' })];
+    expect(await importKilterDisplays(wall, displays, async () => true)).toBe(2);
     expect(await importKilterDisplays(wall, [display()], async () => false)).toBe(0);
+    await db.update(schema.boardClimbs).set({ isDraft: true }).where(eq(schema.boardClimbs.uuid, climbUuid));
+    expect(await importKilterDisplays(wall, [display()], async () => true)).toBe(0);
     expect((await readBoardHistoryPage(boardId)).entries).toHaveLength(2);
   });
 

@@ -30,7 +30,7 @@ The backend currently uses standalone Redis. The two-key ownership/cooldown scri
 
 ## Merge and persistence
 
-The parser accepts timezone-qualified display timestamps, normalizes them to UTC with microsecond precision, and prefers `derivativeAngle`. Deleted, reported, malformed, or unresolvable catalog entries are skipped. Climb aliases resolve into Boardsesh catalog IDs; name, setter, frames, and grade come from that catalog. Only `liveBoardUsername` supplies optional external attribution. Setter names and upstream user UUIDs are never mapped to Boardsesh senders.
+The parser accepts timezone-qualified display timestamps, normalizes them to UTC with microsecond precision, and prefers `derivativeAngle`. Drafts and deleted, reported, malformed or unresolvable catalog entries are skipped. Climb aliases resolve into Boardsesh catalog IDs; name, setter, frames, and grade come from that catalog. Only `liveBoardUsername` supplies optional external attribution. Setter names and upstream user UUIDs are never mapped to Boardsesh senders.
 
 Name, setter, and frames are shared across angles. An occurrence without catalog statistics at its displayed angle is retained with a null grade; it never borrows another angle's grade. Board/layout or wall-binding validation failures log their reason once per import batch. Duplicate occurrences and normal cancellation do not produce warnings.
 
