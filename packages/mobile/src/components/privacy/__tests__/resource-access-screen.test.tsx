@@ -60,6 +60,7 @@ vi.mock('@shopify/flash-list', () => ({
     </div>
   ),
 }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({ useLocalSearchParams: () => ({ kind: 'board', resourceId: 'board-1' }) }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/theme-provider', () => ({

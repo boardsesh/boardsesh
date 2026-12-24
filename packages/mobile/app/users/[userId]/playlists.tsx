@@ -12,6 +12,7 @@ import { ActivityIndicator } from '../../../src/components/ActivityIndicator';
 import { OfflineState } from '../../../src/components/OfflineState';
 import { PlaylistListRow, PlaylistListRowSeparator } from '../../../src/components/playlist';
 import { useUserPublicPlaylists } from '../../../src/lib/playlists/use-user-public-playlists';
+import { useEndReachedWhileFocused } from '../../../src/hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
 import { useTheme } from '../../../src/providers/theme-provider';
@@ -51,11 +52,11 @@ export default function UserPlaylistsScreen() {
     });
   }, [navigation, t]);
 
-  const loadMore = useCallback(() => {
+  const loadMore = useEndReachedWhileFocused(() => {
     if (hasNextPage && !isFetchingNextPage) {
       void fetchNextPage();
     }
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
+  });
   const retry = useCallback(() => void refetch(), [refetch]);
 
   const renderItem = useCallback(

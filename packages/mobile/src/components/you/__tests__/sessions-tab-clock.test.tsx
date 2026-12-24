@@ -101,6 +101,7 @@ vi.mock('../../../lib/feed-time-buckets', () => ({
 // Run the focus effect once on mount (mirrors first focus, runs after render —
 // not during it — so a setNow inside the effect can't loop). The test asserts
 // on the refresh-driven change.
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: vi.fn(), navigate: vi.fn() }),
   useFocusEffect: (effect: () => void | (() => void)) => {

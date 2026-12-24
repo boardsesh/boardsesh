@@ -6,6 +6,7 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useHideOnScroll } from '../../hooks/use-hide-on-scroll';
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
@@ -213,11 +214,11 @@ export function SessionsTab({ userId, topInset = 0, scrollEdge }: SessionsTabPro
     [router],
   );
 
-  const handleEndReached = useCallback(() => {
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (feed.hasNextPage && !feed.isFetchingNextPage) {
       void feed.fetchNextPage();
     }
-  }, [feed]);
+  });
 
   const renderItem = useCallback(
     ({ item: row }: { item: FeedRow }) => {

@@ -26,6 +26,7 @@ vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
 vi.mock('@shopify/flash-list', () => ({ FlashList: () => createElement('div', { 'data-list': 'true' }) }));
+vi.mock('../../../src/hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({
   Stack: {
     Screen: ({ options }: { options: Record<string, unknown> }) => {

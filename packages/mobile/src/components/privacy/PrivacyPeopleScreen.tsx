@@ -14,6 +14,7 @@ import { useConfirm } from '../../providers/dialog-provider';
 import { useConnectivity } from '../../lib/connectivity/use-connectivity';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useFollowers, useProfile } from '../../lib/graphql/hooks';
 import {
@@ -217,11 +218,11 @@ export function PrivacyPeopleScreen() {
   );
 
   // One page per end-reach; never drains the list.
-  const loadNextPage = useCallback(() => {
+  const loadNextPage = useEndReachedWhileFocused(() => {
     if (mode === 'follower' && hasNextPage && !isFetchingNextPage) {
       void fetchNextPage();
     }
-  }, [mode, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  });
 
   const title = mode === 'request' ? t('privacy.requests') : t('privacy.followers');
   const screenOptions = <Stack.Screen options={{ title }} />;

@@ -130,6 +130,7 @@ vi.mock('@shopify/flash-list', () => ({
 }));
 const translation = vi.hoisted(() => ({ t: (key: string) => key, i18n: { language: 'en-US' } }));
 vi.mock('react-i18next', () => ({ useTranslation: () => translation }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({
   useLocalSearchParams: () => state.params,
   useRouter: () => ({ push: vi.fn() }),

@@ -9,6 +9,7 @@ import {
   type LogbookSortState,
 } from '@boardsesh/logbook';
 import { useCallback, useMemo, useRef } from 'react';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useUserAscentsFeed, useUserGroupedAscentsFeed } from '../../lib/graphql/hooks';
 import { useFeatureFlag } from '../../providers/feature-flags-provider';
@@ -199,11 +200,11 @@ export function useLogbookFeed({
 
   // Not while the last results stand in for a new filter's (sessions on): the
   // next page would continue a list that is about to be replaced.
-  const handleEndReached = useCallback(() => {
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (feed.hasNextPage && !feed.isFetchingNextPage && !feed.isPlaceholderData) {
       void feed.fetchNextPage();
     }
-  }, [feed.hasNextPage, feed.isFetchingNextPage, feed.isPlaceholderData, feed.fetchNextPage]);
+  });
 
   const handleRetry = useCallback(() => {
     void feed.refetch();

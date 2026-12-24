@@ -67,6 +67,7 @@ vi.mock('@shopify/flash-list', () => ({
   },
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }) }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({ useRouter: () => ({}) }));
 vi.mock('../../../hooks/use-native-root-header', () => ({ useNativeRootHeader: () => state.native }));
 vi.mock('../../../providers/theme-provider', () => ({

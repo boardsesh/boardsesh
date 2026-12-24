@@ -4,8 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { SettingsChange } from '../../../../src/settings/hooks';
 
-// Home's sections, mounted by the real layout: each card is a recorder, so a
-// card that never mounts never ran its hooks, and never asked for anything.
+// Home's sections, mounted by the real layout: a card that never mounts never ran its hooks or asked for anything.
 const recorded = vi.hoisted(() => ({
   crewFeedEnabled: [] as boolean[],
   sessionFeedEnabled: [] as boolean[],
@@ -35,6 +34,7 @@ const settings = vi.hoisted(() => ({
 }));
 
 // The workout data (#6903) has its own suites; these sessions carry no workout.
+vi.mock('../../../../src/hooks/use-end-reached-while-focused');
 vi.mock('../../../../src/components/session/workout/use-session-workout-view', () => ({
   useSessionWorkoutView: () => undefined,
   useSessionWorkoutHeadlines: () => new Map(),

@@ -21,6 +21,7 @@ const feeds = vi.hoisted(() => ({
 const flags = vi.hoisted(() => ({ groupingKill: undefined as boolean | undefined }));
 const pending = vi.hoisted(() => ({ uuids: new Set<string>() }));
 
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('../../../lib/graphql/hooks', () => ({
   useUserAscentsFeed: (userId: string | undefined, input: Record<string, unknown>, options?: { enabled?: boolean }) => {
     feeds.flatCalls.push({ userId, input, enabled: options?.enabled });

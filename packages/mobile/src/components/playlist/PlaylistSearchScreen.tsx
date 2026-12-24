@@ -7,6 +7,7 @@ import { usePlaylistSearch } from '@boardsesh/playlists-react';
 import type { DiscoverablePlaylist, PlaylistCreator } from '@boardsesh/graphql/operations/playlists';
 import { PlaylistSearchView, type PlaylistSearchFooter, type PlaylistSearchListState } from './PlaylistSearchView';
 import { SEARCH_QUERY_MIN_LENGTH, useDebouncedSearchQuery } from '../../hooks/use-debounced-search-query';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useOfflineQueryState } from '../../hooks/use-offline-query-state';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
 import { useAvailableCatalogBoards } from '../../hooks/use-board-catalog';
@@ -347,11 +348,11 @@ export function PlaylistSearchScreen() {
   const footer: PlaylistSearchFooter = resolveFooter();
   const loadMore = pagedSearch?.loadMore;
   const retryLoadMore = pagedSearch?.retryLoadMore;
-  const handleEndReached = useCallback(() => {
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (showResults) {
       loadMore?.();
     }
-  }, [showResults, loadMore]);
+  });
   const handleRetryLoadMore = useCallback(() => retryLoadMore?.(), [retryLoadMore]);
   const refetchPlaylists = playlistsSearch.refetch;
   const refetchMixes = mixesSearch.refetch;

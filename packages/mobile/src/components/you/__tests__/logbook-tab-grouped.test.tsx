@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-// The list-play hook has its own suite; here the logbook only has to hand it
-// its rows, in order, and wire its tap onto every row.
+// The list-play hook has its own suite; here it only gets the rows, in order, and its tap goes on every row.
 vi.mock('../../../lib/playlists/use-tick-list-activation', () => ({
   useTickListActivation: (options: TickListOptions) => {
     tickList.options = options;
@@ -222,6 +221,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
 }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: vi.fn() }), useFocusEffect: () => {} }));
 vi.mock('../../../lib/tick-to-climb', () => ({ tickToClimb: vi.fn() }));
 vi.mock('../../../lib/playlists/board-details-for-playlist', () => ({ getBoardConfigForPlaylist: vi.fn() }));

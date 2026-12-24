@@ -213,6 +213,7 @@ vi.mock('../../../providers/theme-provider', () => ({
   useOptionalTheme: () => null,
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
 }));
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: vi.fn() }),
   useFocusEffect: (callback: () => void) => {
@@ -232,8 +233,7 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 vi.mock('../../../providers/feature-flags-provider', () => ({ useFeatureFlag: () => undefined }));
 
-// use-logbook-search, use-today and @boardsesh/logbook run for real, so the
-// test asserts the real wiring from a capsule to the feed input.
+// use-logbook-search, use-today and @boardsesh/logbook run for real: this is the wiring from capsule to feed input.
 import { LogbookTab } from '../LogbookTab';
 import { loadLogbookPrefs, saveLogbookPrefs } from '../../../lib/logbook-prefs-store';
 import { emitLogbookSetterSelection } from '../../../lib/logbook-setter-handoff';

@@ -51,6 +51,7 @@ vi.mock('../../../lib/feed-time-buckets', () => ({
   dedupeSessionsById: (sessions: unknown[]) => sessions,
 }));
 
+vi.mock('../../../hooks/use-end-reached-while-focused');
 vi.mock('expo-router', () => ({
   useRouter: () => ({ push: vi.fn(), navigate: vi.fn() }),
   useFocusEffect: (effect: () => void | (() => void)) => {
