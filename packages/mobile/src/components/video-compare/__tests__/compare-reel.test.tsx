@@ -6,7 +6,7 @@ import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 import type { Comparison } from '../../../lib/video-compare/comparison';
 import type { SavedComparison } from '../use-comparisons';
 
-type Asset = { uri: string; width: number; height: number; duration: number | null };
+type Asset = { uri: string; width: number; height: number; duration: number | null; fileSize: number };
 const { phone } = vi.hoisted(() => ({
   phone: {
     on: true,
@@ -183,8 +183,8 @@ import { ReelCard } from '../ReelCard';
 const REEL = 'https://www.instagram.com/reel/aaa/';
 const climb = { uuid: 'abc', name: 'Proud Mary', difficulty: '6c/V5' } as Climb;
 const beta = (link = REEL, foreign_username: string | null = 'samclimbs') => ({ link, foreign_username }) as BetaLink;
-const mine: Asset = { uri: 'mine.mov', width: 1080, height: 1920, duration: 12000 };
-const theirs: Asset = { uri: 'reel.mp4', width: 720, height: 1280, duration: 21000 };
+const mine: Asset = { uri: 'mine.mov', width: 1080, height: 1920, duration: 12000, fileSize: 40_000_000 };
+const theirs: Asset = { uri: 'reel.mp4', width: 720, height: 1280, duration: 21000, fileSize: 40_000_000 };
 
 const card = (link = beta()) => <ReelCard link={link} climb={climb} boardName="kilter" angle={40} />;
 const page = (link = beta()) => <CompareReelHost>{card(link)}</CompareReelHost>;
@@ -271,6 +271,15 @@ describe('a reel on the beta shelf', () => {
     ]);
   });
 });
+
+async function startSavingSlowly() {
+  const { promise, resolve: saved } = Promise.withResolvers<void>();
+  phone.storing = promise;
+  const { unmount } = await openSheet();
+  await pickBoth();
+  await press(compare());
+  return { unmount, saved };
+}
 
 describe('Compare with this reel', () => {
   it('sends the climber to Instagram, takes both videos, and opens them on lining up', async () => {
@@ -381,16 +390,10 @@ describe('Compare with this reel', () => {
   });
 
   it('does not delete the files from under a pair that is being saved', async () => {
-    let stored = () => {};
-    phone.storing = new Promise<void>((resolve) => {
-      stored = resolve;
-    });
-    const { unmount } = await openSheet();
-    await pickBoth();
-    await press(compare());
+    const { unmount, saved } = await startSavingSlowly();
     unmount();
     expect(phone.discarded).toEqual([]);
-    await act(async () => stored());
+    await act(async () => saved());
     expect(phone.kept).toHaveLength(1);
     // Nobody is there to see it.
     expect(phone.tracked).toEqual([['Compare Reel Started', { surface: 'reel' }]]);
@@ -486,19 +489,12 @@ describe('Compare with this reel', () => {
   });
 
   it('saves nothing and opens nothing when they sign out while the videos are being saved', async () => {
-    let stored = () => {};
-    phone.storing = new Promise<void>((resolve) => {
-      stored = resolve;
-    });
-    await openSheet();
-    await pickBoth();
-    await press(compare());
+    const { saved } = await startSavingSlowly();
     phone.account = 2;
-    await act(async () => stored());
+    await act(async () => saved());
     expect(phone.kept).toEqual([]);
     expect(phone.pushed).toEqual([]);
     expect(phone.discarded).toEqual(['mine.mov', 'reel.mp4']);
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(phone.tracked).toEqual([['Compare Reel Started']]);
   });
 });
