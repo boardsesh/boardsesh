@@ -1,4 +1,4 @@
-import { and, eq, exists, isNotNull, isNull, not, notInArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { and, eq, exists, isNotNull, isNull, notInArray, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
@@ -10,7 +10,6 @@ import {
   playlistClimbEntityPlaylistUuid,
   sessionCoMemberTickCondition,
   sprayClimbVisibilityCondition,
-  unavailableCatalogClimbCondition,
 } from '@boardsesh/db/queries';
 import { playlistVisibilityCondition } from '../playlists/helpers/enrichment';
 import { gymVisibleCondition } from '../social/gym-visibility';
@@ -58,7 +57,7 @@ function readableClimbCondition(
  * unlisted climb stays out of browse surfaces, so everything about it does
  * too; only its own page, read by reference, shows its logs and thread.
  */
-function listedClimbCondition(
+export function listedClimbCondition(
   climb: { userId: SQLWrapper; isDraft: SQLWrapper; isListed: SQLWrapper; boardType: SQLWrapper; layoutId: SQLWrapper },
   viewerId: string | null | undefined,
 ): SQL {
@@ -162,56 +161,6 @@ export function sessionTickVisibleCondition(
   } = schema.boardseshTicks,
 ): SQL {
   return tickPrivacyCondition(viewerId, ticks, false, 'listed', sessionCoMemberTickCondition(ticks, viewerId));
-}
-
-/**
- * Beta follows its author, its tick and its climb. The board it was filmed on
- * never hides it; readers blank `boardId` instead (`visibleBoardIdentityIds`).
- */
-export function betaPrivacyCondition(
-  viewerId: string | null | undefined,
-  beta: {
-    boardType: SQLWrapper;
-    climbUuid: SQLWrapper;
-    link: SQLWrapper;
-    createdByUserId: SQLWrapper;
-    tickUuid: SQLWrapper;
-  } = schema.boardBetaLinks,
-): SQL {
-  const tick = alias(schema.boardseshTicks, 'privacy_beta_tick');
-  const climb = alias(schema.boardClimbs, 'privacy_beta_climb');
-  return and(
-    contentVisibilityCondition(
-      'beta',
-      sql`${beta.boardType} || ':' || ${beta.climbUuid} || ':' || ${beta.link}`,
-      beta.createdByUserId,
-      viewerId,
-    ),
-    or(
-      isNull(beta.tickUuid),
-      exists(
-        queryBuilder
-          .select({ id: tick.id })
-          .from(tick)
-          .where(and(eq(tick.uuid, beta.tickUuid), tickPrivacyCondition(viewerId, tick))),
-      ),
-    ),
-    exists(
-      queryBuilder
-        .select({ uuid: climb.uuid })
-        .from(climb)
-        .where(
-          and(
-            eq(climb.uuid, beta.climbUuid),
-            eq(climb.boardType, beta.boardType),
-            not(unavailableCatalogClimbCondition(sql`privacy_beta_climb.`)),
-            // Beta is listed (recent beta, profiles, the climb's own section):
-            // an unlisted climb's beta stays out like its logs.
-            listedClimbCondition(climb, viewerId),
-          ),
-        ),
-    ),
-  )!;
 }
 
 /**

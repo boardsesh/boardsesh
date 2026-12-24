@@ -8,8 +8,8 @@ import { tickQueries } from '../graphql/resolvers/ticks/queries';
 import { socialCommentQueries } from '../graphql/resolvers/social/comments';
 import { socialNotificationQueries } from '../graphql/resolvers/social/notifications';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { betaPrivacyCondition } from '../graphql/resolvers/shared/beta-privacy';
 import {
-  betaPrivacyCondition,
   canReadSocialEntity,
   canReadDeletedComment,
   commentPrivacyCondition,

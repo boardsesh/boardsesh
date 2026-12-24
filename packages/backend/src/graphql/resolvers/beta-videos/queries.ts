@@ -1,5 +1,5 @@
 import { alias } from 'drizzle-orm/pg-core';
-import { betaPrivacyCondition } from '../shared/activity-privacy';
+import { betaPrivacyCondition } from '../shared/beta-privacy';
 import { canViewUserActivity, visibleBoardIdentityIds } from '../../../services/privacy';
 import { GraphQLError } from 'graphql';
 import { db } from '../../../db/client';
