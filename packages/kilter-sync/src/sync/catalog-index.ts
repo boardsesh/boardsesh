@@ -37,7 +37,7 @@ export type LayoutCatalogIndex = {
   layoutId: number;
   /** lower(uuid) → uuid as stored. */
   existingByLowerUuid: Map<string, string>;
-  /** hold_fingerprint → canonical uuid. The first row seen for a fingerprint wins. */
+  /** hold_fingerprint → canonical uuid. {@link claimFingerprint} picks between climbs that share one. */
   fingerprintToCanonical: Map<string, string>;
   /** canonical uuid (as stored) → listing/ownership/draft state. */
   existingCanonicalMeta: Map<string, LayoutCatalogClimbRow>;
@@ -50,6 +50,31 @@ export type LayoutCatalogIndex = {
   /** hole_id → placement_id on this layout. */
   holeToPlacement: Map<number, number>;
 };
+
+/**
+ * Make `row` the canonical for its holds, unless a better one has them already.
+ * Two of our climbs can share holds (639 folded Kilter climbs could go to either,
+ * 2026-12-24), and a duplicate's ascents follow this choice. So it must not depend
+ * on the order rows were loaded in, or a full import and a refresh would move
+ * those ascents back and forth: a listed climb wins, then the lowest uuid.
+ */
+export function claimFingerprint(
+  index: Pick<LayoutCatalogIndex, 'fingerprintToCanonical' | 'existingCanonicalMeta'>,
+  row: LayoutCatalogClimbRow,
+): void {
+  if (row.isDraft || !row.fingerprint) {
+    return;
+  }
+  const currentUuid = index.fingerprintToCanonical.get(row.fingerprint);
+  if (currentUuid !== undefined) {
+    const currentIsListed = index.existingCanonicalMeta.get(currentUuid)?.isListed === true;
+    const isListed = row.isListed === true;
+    if (currentIsListed === isListed ? currentUuid.toLowerCase() <= row.uuid.toLowerCase() : currentIsListed) {
+      return;
+    }
+  }
+  index.fingerprintToCanonical.set(row.fingerprint, row.uuid);
+}
 
 /**
  * Build a layout index from already-loaded rows. Pure + exported so staging can
@@ -67,9 +92,7 @@ export function buildLayoutCatalogIndex(input: {
   for (const row of input.climbRows) {
     existingByLowerUuid.set(row.uuid.toLowerCase(), row.uuid);
     existingCanonicalMeta.set(row.uuid, row);
-    if (!row.isDraft && row.fingerprint && !fingerprintToCanonical.has(row.fingerprint)) {
-      fingerprintToCanonical.set(row.fingerprint, row.uuid);
-    }
+    claimFingerprint({ fingerprintToCanonical, existingCanonicalMeta }, row);
   }
   return {
     layoutId: input.layoutId,
@@ -160,7 +183,10 @@ export function storedUuidCasings(uuids: Iterable<string>): string[] {
   return [...casings];
 }
 
-async function lookupInBatches<Row>(keys: string[], lookup: (chunk: string[]) => Promise<Row[]>): Promise<Row[]> {
+export async function lookupInBatches<Row>(
+  keys: string[],
+  lookup: (chunk: string[]) => Promise<Row[]>,
+): Promise<Row[]> {
   const rows: Row[] = [];
   for (let start = 0; start < keys.length; start += LOOKUP_BATCH) {
     rows.push(...(await lookup(keys.slice(start, start + LOOKUP_BATCH))));

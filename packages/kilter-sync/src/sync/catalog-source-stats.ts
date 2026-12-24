@@ -22,14 +22,10 @@ const KILTER = 'kilter';
 const WRITE_BATCH = 2000;
 /** Rows compared with the saved copy per read, outside any transaction. */
 const DIFF_BATCH = 5000;
-const SCAN_PAGE = 5000;
 const RESTAMP_AGE_MS = 24 * 60 * 60_000;
-/** Above both, a shortfall looks like a bad response rather than deleted climbs. */
-const MISSING_SOURCES_FLOOR = 1000;
-const MISSING_SOURCES_SHARE = 0.05;
 
 // Canonical uuids keep their stored casing; only Kilter's source uuids are lowered.
-const canonicalAngleKey = (canonicalUuid: string, angle: number): string => `${canonicalUuid}|${angle}`;
+export const canonicalAngleKey = (canonicalUuid: string, angle: number): string => `${canonicalUuid}|${angle}`;
 
 const finiteOrNull = (candidate: number | null | undefined): number | null =>
   typeof candidate === 'number' && Number.isFinite(candidate) ? candidate : null;
@@ -109,7 +105,7 @@ function emptyAccum({ canonicalUuid, angle }: CanonicalAngle): StatAccum {
 }
 
 /** Rewrite board_climb_stats for these keys from every saved contribution. */
-async function recomputeFromCache(
+export async function recomputeFromCache(
   transaction: CatalogDatabase,
   affected: ReadonlyMap<string, CanonicalAngle>,
   options: CatalogStatsWriteOptions,
@@ -376,65 +372,4 @@ export async function restampUnchangedStats(
     canonicals.map((entry) => entry.canonicalUuid),
     confirmedAt,
   );
-}
-
-/**
- * Zero the saved contributions Kilter no longer serves, given every key a full
- * import saw. The caller replays all totals afterwards. Too many missing means a
- * short response: nothing is touched and `refused` is set.
- */
-export async function zeroMissingSources(
-  db: CatalogDatabase,
-  write: CatalogWriteRunner,
-  servedKeys: ReadonlySet<string>,
-): Promise<{ missing: number; counted: number; refused: boolean }> {
-  const missing: Array<{ sourceUuid: string; angle: number }> = [];
-  let counted = 0;
-  let cursor: { sourceUuid: string; angle: number } | null = null;
-  for (;;) {
-    const page: Array<{ sourceUuid: string; angle: number }> = await db
-      .select({ sourceUuid: kilterCatalogSourceStats.sourceUuid, angle: kilterCatalogSourceStats.angle })
-      .from(kilterCatalogSourceStats)
-      .where(
-        and(
-          sql`(${kilterCatalogSourceStats.payload}->>'ascentCount')::bigint > 0`,
-          cursor
-            ? sql`(${kilterCatalogSourceStats.sourceUuid}, ${kilterCatalogSourceStats.angle}) > (${cursor.sourceUuid}, ${cursor.angle}::integer)`
-            : undefined,
-        ),
-      )
-      .orderBy(kilterCatalogSourceStats.sourceUuid, kilterCatalogSourceStats.angle)
-      .limit(SCAN_PAGE);
-    counted += page.length;
-    missing.push(...page.filter((row) => !servedKeys.has(`${row.sourceUuid}|${row.angle}`)));
-    cursor = page.at(-1) ?? null;
-    if (page.length < SCAN_PAGE) {
-      break;
-    }
-  }
-  if (missing.length > Math.max(MISSING_SOURCES_FLOOR, counted * MISSING_SOURCES_SHARE)) {
-    return { missing: missing.length, counted, refused: true };
-  }
-  for (let start = 0; start < missing.length; start += WRITE_BATCH) {
-    const chunk = missing.slice(start, start + WRITE_BATCH);
-    await write(async (transaction) => {
-      await transaction
-        .update(kilterCatalogSourceStats)
-        .set({
-          payload: sql`jsonb_set(${kilterCatalogSourceStats.payload}, '{ascentCount}', '0')`,
-          updatedAt: sql`clock_timestamp()`,
-        })
-        .where(
-          or(
-            ...chunk.map((row) =>
-              and(
-                eq(kilterCatalogSourceStats.sourceUuid, row.sourceUuid),
-                eq(kilterCatalogSourceStats.angle, row.angle),
-              ),
-            ),
-          ),
-        );
-    });
-  }
-  return { missing: missing.length, counted, refused: false };
 }

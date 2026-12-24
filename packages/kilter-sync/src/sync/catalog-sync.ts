@@ -38,6 +38,7 @@ import {
 } from './catalog-index';
 import { refreshImportedMetadata, type CatalogMetadataUpdate } from './catalog-metadata';
 import { catalogStatSourceKey } from './catalog-stat-fold';
+import { canonicalForReroutedStats, routeCatalogStats } from './catalog-stat-routing';
 import { decodeGripsClimbConcat, findUniqueDecodableLayout, type GripsDecodeResult } from './catalog-parse';
 import {
   buildSkipRow,
@@ -170,6 +171,11 @@ export type CatalogPassArgs = Omit<SyncKilterCatalogArgs, 'mode' | 'onTelemetry'
   applyStats: (rows: CatalogSourceStat[]) => Promise<{ sent: number; written: number }>;
   /** Told about every statistic Kilter served, including those of climbs the pass leaves out. */
   onServedStats?: (stats: KilterCatalogStat[]) => void;
+  /**
+   * Told every climb Kilter returned for a board layout (lowercased uuids, listed or
+   * not), unless a product layout sent climbs without statistics. Full passes only.
+   */
+  onClimbsRead?: (climbUuids: ReadonlySet<string>) => void;
   /** Changed climbs and statistics by Grips layout uuid. Unset, the pass reads every layout in full. */
   delta?: ReadonlyMap<string, { climbs: KilterCatalogClimb[]; stats: KilterCatalogStat[] }>;
   /** Also apply the Verified list, locations and deletions. Default true. */
@@ -800,6 +806,7 @@ type SyncBoardLayoutGroupArgs = {
   delta: CatalogPassArgs['delta'];
   applyStats: CatalogPassArgs['applyStats'];
   onServedStats: CatalogPassArgs['onServedStats'];
+  onClimbsRead: CatalogPassArgs['onClimbsRead'];
 };
 
 async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<GroupResult> {
@@ -844,6 +851,7 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
     count: number;
   }[] = [];
   const drafts: KilterCatalogClimb[] = [];
+  const returnedUuids = new Set<string>();
   for (const gripsLayoutUuid of gripsLayoutUuids) {
     const climbs = delta
       ? (delta.get(gripsLayoutUuid)?.climbs ?? [])
@@ -852,6 +860,7 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
     const listed = climbs.filter(isPublishedCatalogClimb);
     result.climbsSeen += listed.length;
     for (const climb of climbs) {
+      returnedUuids.add(climb.climbUuid.toLowerCase());
       if (climb.isDraft === true) {
         drafts.push(climb);
       }
@@ -939,29 +948,34 @@ async function syncBoardLayoutGroup(args: SyncBoardLayoutGroupArgs): Promise<Gro
 
   // Stats for the whole group (after every climb is in climbUuidToCanonical).
   // Several Grips layouts serve the same row, so keep one per source and angle.
-  const sourceStats = new Map<string, CatalogSourceStat>();
-  for (const gripsLayoutUuid of gripsLayoutUuids) {
+  const servedStats = new Map<string, KilterCatalogStat>();
+  let everyLayoutHadStats = true;
+  for (const [position, gripsLayoutUuid] of gripsLayoutUuids.entries()) {
     const stats = delta
       ? (delta.get(gripsLayoutUuid)?.stats ?? [])
       : await withToken(state, (token) => fetchLayoutClimbStats(token, gripsLayoutUuid, state.signal));
     args.onServedStats?.(stats);
+    if (stats.length === 0 && deferred[position].count > 0) {
+      everyLayoutHadStats = false;
+    }
     for (const stat of stats) {
-      const lowerStatUuid = stat.climbUuid.toLowerCase();
-      const canonicalUuid = climbUuidToCanonical.get(lowerStatUuid);
-      if (!canonicalUuid) {
-        // A climb held for the reroute pass has no canonical yet. Its stats are
-        // only served from this (wrongly-tagged) layout, so carry them along or
-        // they're lost when the climb lands on the layout it belongs to.
-        reroute.candidates.get(lowerStatUuid)?.stats.push(stat);
-        continue; // otherwise: a stat for a filtered/unknown climb
-      }
       const sourceKey = catalogStatSourceKey(stat);
-      if (!sourceStats.has(sourceKey)) {
-        sourceStats.set(sourceKey, { stat, canonicalUuid });
+      if (!servedStats.has(sourceKey)) {
+        servedStats.set(sourceKey, stat);
       }
     }
   }
-  const statsOutcome = await args.applyStats([...sourceStats.values()]);
+  const sourceStats = await routeCatalogStats({
+    db,
+    layoutId: boardLayoutId,
+    stats: servedStats.values(),
+    climbUuidToCanonical,
+    rerouteCandidates: reroute.candidates,
+  });
+  if (!delta && everyLayoutHadStats) {
+    args.onClimbsRead?.(returnedUuids);
+  }
+  const statsOutcome = await args.applyStats(sourceStats);
   result.statsUpserted += statsOutcome.sent;
   result.statsWritten += statsOutcome.written;
 
@@ -1007,21 +1021,6 @@ function mergeGroupResult(into: GroupResult, from: GroupResult): void {
   into.newCanonicals.push(...from.newCanonicals);
   into.skips.push(...from.skips);
   into.resolvedSkipUuids.push(...from.resolvedSkipUuids);
-}
-
-/**
- * Where a rerouted climb's stats may be written: only when the climb is its own
- * canonical on the target layout. If it folded onto an existing canonical there,
- * that canonical's own Grips stat row is authoritative, and replaying the
- * duplicate's grade/quality/FA over it would clobber real data — the same
- * distinction foldCatalogStat makes between an own row and a merged one. Pure +
- * exported for unit testing.
- */
-export function canonicalForReroutedStats(climbLowerUuid: string, canonicalUuid: string | undefined): string | null {
-  if (!canonicalUuid) {
-    return null;
-  }
-  return canonicalUuid.toLowerCase() === climbLowerUuid ? canonicalUuid : null;
 }
 
 /** Record the skip row the source group deliberately didn't write. */
@@ -1491,6 +1490,7 @@ export async function runCatalogPass(args: CatalogPassArgs): Promise<KilterCatal
       delta: args.delta,
       applyStats: args.applyStats,
       onServedStats: args.onServedStats,
+      onClimbsRead: args.onClimbsRead,
     });
     summary.gripsLayoutsProcessed += gripsLayoutUuids.length;
     addGroupResult(summary, collected, groupResult);

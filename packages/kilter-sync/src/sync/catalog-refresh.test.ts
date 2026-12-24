@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   advanceCheckpoint: vi.fn(),
   saveCatalogSourceStats: vi.fn(),
   zeroMissingSources: vi.fn(),
+  dropUnlinkedSources: vi.fn(),
   replayAllCatalogStats: vi.fn(),
   restampUnchangedStats: vi.fn(),
   recomputeMaterializedTotals: vi.fn(),
@@ -29,9 +30,12 @@ vi.mock('./layout-resolver', () => ({ buildLayoutResolver: async () => ({ source
 vi.mock('./stats-repair', () => ({ recomputeMaterializedTotals: mocks.recomputeMaterializedTotals }));
 vi.mock('./catalog-source-stats', () => ({
   saveCatalogSourceStats: mocks.saveCatalogSourceStats,
-  zeroMissingSources: mocks.zeroMissingSources,
   replayAllCatalogStats: mocks.replayAllCatalogStats,
   restampUnchangedStats: mocks.restampUnchangedStats,
+}));
+vi.mock('./catalog-source-removal', () => ({
+  dropUnlinkedSources: mocks.dropUnlinkedSources,
+  zeroMissingSources: mocks.zeroMissingSources,
 }));
 vi.mock('./catalog-control', () => ({
   readCatalogProgress: mocks.readCatalogProgress,
@@ -99,6 +103,7 @@ beforeEach(() => {
   mocks.readCatalogProgress.mockResolvedValue(progress());
   mocks.readStoredLayouts.mockResolvedValue(stored);
   mocks.zeroMissingSources.mockResolvedValue({ missing: 0, counted: 0, refused: false });
+  mocks.dropUnlinkedSources.mockResolvedValue({ sent: 0, written: 0 });
   mocks.saveCatalogSourceStats.mockResolvedValue({ sent: 0, written: 0 });
   mocks.replayAllCatalogStats.mockResolvedValue({ sent: 0, written: 0 });
   mocks.restampUnchangedStats.mockResolvedValue({ sent: 0, written: 0 });
@@ -112,7 +117,6 @@ describe('choosing full or incremental', () => {
   it('is full unless a caller asks for something else', async () => {
     await run({ mode: undefined });
     expect(wasFull()).toBe(true);
-    expect(mocks.readCatalogProgress).not.toHaveBeenCalled();
   });
 
   it('starts with a full import when none has finished', async () => {
@@ -209,6 +213,7 @@ describe('an incremental refresh', () => {
     mocks.readCatalogProgress.mockResolvedValue(housekeepingProgress());
     await run();
     expect(passes()[0]).toMatchObject({ housekeeping: true, layouts: { resolver: { source: 'received' } } });
+    expect(mocks.dropUnlinkedSources).toHaveBeenCalledTimes(1);
     expect(mocks.restampUnchangedStats).toHaveBeenCalledTimes(1);
     expect(mocks.advanceCheckpoint).toHaveBeenCalledTimes(1);
   });
@@ -286,10 +291,11 @@ describe('an incremental refresh', () => {
 describe('a full import', () => {
   const full = (args: Partial<SyncKilterCatalogArgs> = {}) => run({ mode: 'full', ...args });
 
-  it('closes with a change request from its own start, then publishes what that confirmed', async () => {
+  it('closes with a change request, then publishes what that confirmed', async () => {
     mocks.runCatalogPass.mockImplementationOnce(async (args: CatalogPassArgs) => {
       await args.applyStats([]);
       args.onServedStats?.([{ climbUuid: 'ABC', angle: 40 } as never]);
+      args.onClimbsRead?.(new Set(['abc']));
       vi.setSystemTime(NOW.getTime() + 80 * 60_000);
       return summary({ climbsSeen: 5 });
     });
@@ -301,10 +307,13 @@ describe('a full import', () => {
 
     const confirmedThrough = new Date(NOW.getTime() + 80 * 60_000);
     expect(mocks.recordBaselineStart).toHaveBeenCalledWith(expect.any(Function), NOW);
-    expect(mocks.fetchCatalogDelta.mock.calls[0][1].lastUpdatedAt).toBe('2026-12-25T07:03:00.000Z');
+    expect(mocks.fetchCatalogDelta.mock.calls[0][1].lastUpdatedAt).toBe('2026-12-25T06:48:00.000Z');
     // Raise-only until every contribution is saved.
     expect(mocks.saveCatalogSourceStats.mock.calls[0][3]).toEqual({ policy: 'raise-only', confirmedAt: null });
-    expect(mocks.zeroMissingSources.mock.calls[0][2]).toEqual(new Set(['abc|40', 'def|45']));
+    expect(mocks.zeroMissingSources.mock.calls[0][2]).toEqual({
+      servedKeys: new Set(['abc|40', 'def|45']),
+      readClimbs: new Set(['abc']),
+    });
     expect(mocks.replayAllCatalogStats.mock.calls[0][2]).toBe(confirmedThrough.toISOString());
     expect(mocks.publishBaseline).toHaveBeenCalledWith(expect.any(Function), {
       layouts: stored,
@@ -312,10 +321,17 @@ describe('a full import', () => {
       confirmedThrough,
     });
     const order = (step: keyof typeof mocks) => mocks[step].mock.invocationCallOrder[0];
-    expect(order('zeroMissingSources')).toBeLessThan(order('replayAllCatalogStats'));
+    expect(order('zeroMissingSources')).toBeLessThan(order('dropUnlinkedSources'));
+    expect(order('dropUnlinkedSources')).toBeLessThan(order('replayAllCatalogStats'));
     expect(order('replayAllCatalogStats')).toBeLessThan(order('recomputeMaterializedTotals'));
     expect(order('recomputeMaterializedTotals')).toBeLessThan(order('publishBaseline'));
     expect(result.climbsSeen).toBe(7);
+  });
+
+  it('asks for changes from its own start when there is no checkpoint to continue from', async () => {
+    mocks.readCatalogProgress.mockResolvedValue({ baselineStartedAt: null, coverage: null });
+    await full();
+    expect(mocks.fetchCatalogDelta.mock.calls[0][1].lastUpdatedAt).toBe('2026-12-25T07:03:00.000Z');
   });
 
   it('still finishes, without publishing, when the closing change request fails', async () => {
@@ -364,6 +380,7 @@ describe('a full import', () => {
       'recordBaselineStart',
       'fetchCatalogDelta',
       'zeroMissingSources',
+      'dropUnlinkedSources',
       'replayAllCatalogStats',
       'publishBaseline',
     ] as const) {

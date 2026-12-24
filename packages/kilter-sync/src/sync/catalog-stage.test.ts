@@ -263,14 +263,17 @@ void describe('stageCatalogClimb — dedup and insert', () => {
     expect(context.result.selfAliasesBackfilled).toBe(0);
   });
 
-  it('keeps the first canonical seen for a fingerprint', () => {
+  it.each(['as loaded', 'reversed'])('picks the listed climb, then the lowest uuid, for shared holds (%s)', (order) => {
     const fingerprint = fingerprintFor(SOURCE_CONCAT, SOURCE_REMAP, 1);
-    const context = stagingContext({
-      climbRows: [catalogRow({ uuid: 'FIRST', fingerprint }), catalogRow({ uuid: 'SECOND', fingerprint })],
-    });
+    const climbRows = [
+      catalogRow({ uuid: 'A-UNLISTED', fingerprint, isListed: false }),
+      catalogRow({ uuid: 'b-listed', fingerprint }),
+      catalogRow({ uuid: 'C-LISTED', fingerprint }),
+    ];
+    const context = stagingContext({ climbRows: order === 'reversed' ? climbRows.reverse() : climbRows });
 
     stageCatalogClimb(catalogClimb({ climbUuid: 'NEW' }), context);
-    expect(context.batch.aliasRows[0]?.canonicalUuid).toBe('FIRST');
+    expect(context.batch.aliasRows[0]?.canonicalUuid).toBe('b-listed');
   });
 
   it('stamps an open backlog row resolved once the climb ingests', () => {

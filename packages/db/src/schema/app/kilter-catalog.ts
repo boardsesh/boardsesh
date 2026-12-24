@@ -24,7 +24,7 @@ export const kilterCatalogControl = pgTable('kilter_catalog_control', {
   baselineStartedAt: timestamp('baseline_started_at', { withTimezone: true }),
   /** End of the last full import that finished. Null: no incremental refresh may run. */
   baselineCompletedAt: timestamp('baseline_completed_at', { withTimezone: true }),
-  /** Every change Kilter recorded before this moment is saved here. */
+  /** Climbs and counts are complete up to this moment; the next change request starts from it. */
   confirmedThrough: timestamp('confirmed_through', { withTimezone: true }),
   /** Hash of the layouts and placements that full import used. */
   mappingVersion: text('mapping_version'),

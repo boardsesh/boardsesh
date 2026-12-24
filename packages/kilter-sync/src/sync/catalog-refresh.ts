@@ -28,11 +28,11 @@ import {
   type CatalogDelta,
   type CatalogPlacement,
 } from './catalog-plan';
+import { dropUnlinkedSources, zeroMissingSources } from './catalog-source-removal';
 import {
   replayAllCatalogStats,
   restampUnchangedStats,
   saveCatalogSourceStats,
-  zeroMissingSources,
   type CatalogSourceStatsResult,
   type CatalogStatsWriteOptions,
 } from './catalog-source-stats';
@@ -202,7 +202,10 @@ function addPass(summary: KilterCatalogSummary, pass: KilterCatalogSummary): voi
 function runPass(
   context: RefreshContext,
   stats: CatalogStatsWriteOptions,
-  pass: Pick<Parameters<typeof runCatalogPass>[0], 'layouts' | 'delta' | 'housekeeping' | 'onServedStats'>,
+  pass: Pick<
+    Parameters<typeof runCatalogPass>[0],
+    'layouts' | 'delta' | 'housekeeping' | 'onServedStats' | 'onClimbsRead'
+  >,
 ): Promise<KilterCatalogSummary> {
   const { args, write, signal, tokens } = context;
   const { mode: _mode, onTelemetry: _onTelemetry, ...passArgs } = args;
@@ -224,18 +227,31 @@ async function runFullRefresh(context: RefreshContext, preloaded?: CatalogLayout
   const { args, write, signal, log, report, startedAt } = context;
   const { db } = args;
   const partial = args.layoutUuids !== undefined;
+  // Only the change request carries edited names, descriptions and setters. Ask
+  // from the previous checkpoint, or edits made between it and this start are lost.
+  const previous = partial ? null : (await readCatalogProgress(db)).coverage?.confirmedThrough;
+  const changesSince = previous && previous < startedAt ? previous : startedAt;
   if (!partial) {
     await recordBaselineStart(write, startedAt);
   }
   const layouts = preloaded ?? (await loadLayouts(context));
   const servedKeys = new Set<string>();
+  const readClimbs = new Set<string>();
   const onServedStats: Parameters<typeof runPass>[2]['onServedStats'] = (stats) => {
     for (const stat of stats) {
       servedKeys.add(catalogStatSourceKey(stat));
     }
   };
   const raiseOnly: CatalogStatsWriteOptions = { policy: 'raise-only', confirmedAt: null };
-  const summary = await runPass(context, raiseOnly, { layouts, onServedStats });
+  const summary = await runPass(context, raiseOnly, {
+    layouts,
+    onServedStats,
+    onClimbsRead: (climbUuids) => {
+      for (const climbUuid of climbUuids) {
+        readClimbs.add(climbUuid);
+      }
+    },
+  });
   if (partial) {
     return summary;
   }
@@ -248,7 +264,7 @@ async function runFullRefresh(context: RefreshContext, preloaded?: CatalogLayout
     report(new Error(`Kilter sent no definition for layout(s) ${undefinedLayouts.join(', ')}`));
   } else {
     try {
-      const changes = await fetchDelta(context, definitions, startedAt);
+      const changes = await fetchDelta(context, definitions, changesSince);
       addPass(
         summary,
         await runPass(context, raiseOnly, {
@@ -274,10 +290,11 @@ async function runFullRefresh(context: RefreshContext, preloaded?: CatalogLayout
   }
 
   signal.throwIfAborted();
-  const zeroed = await zeroMissingSources(db, write, servedKeys);
+  const zeroed = await zeroMissingSources(db, write, { servedKeys, readClimbs });
   if (zeroed.refused) {
     report(new Error(`Kilter left out ${zeroed.missing} of ${zeroed.counted} counted statistics; keeping them`));
   }
+  addStats(summary, await dropUnlinkedSources(db, write));
   addStats(summary, await replayAllCatalogStats(db, write, (completeThrough ?? startedAt).toISOString()));
   const totalsRepaired = await write((transaction) => recomputeMaterializedTotals(transaction));
   signal.throwIfAborted();
@@ -338,6 +355,8 @@ async function runIncrementalRefresh(
     throw new Error('Kilter climbs that could not be imported were not recorded; keeping the checkpoint');
   }
   if (housekeeping) {
+    // Housekeeping is what applies Kilter's deletions, which can unlink a duplicate.
+    addStats(summary, await dropUnlinkedSources(args.db, write));
     addStats(summary, await restampUnchangedStats(args.db, write, confirmedAt));
   }
   signal.throwIfAborted();

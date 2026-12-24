@@ -14,7 +14,12 @@ import {
   shouldNotifyForNewCanonical,
 } from './catalog-climb';
 import { decodeGripsClimbConcat } from './catalog-parse';
-import { storedUuidCasings, type LayoutCatalogClimbRow, type LayoutCatalogIndex } from './catalog-index';
+import {
+  claimFingerprint,
+  storedUuidCasings,
+  type LayoutCatalogClimbRow,
+  type LayoutCatalogIndex,
+} from './catalog-index';
 import type { CatalogWriteRunner } from './catalog-sync';
 import { fingerprintFromHolds, type HoldTuple } from './fingerprint';
 import type { NewClimbInfo } from './notifications';
@@ -252,19 +257,17 @@ function updateIndex(index: LayoutCatalogIndex, changed: LayoutCatalogClimbRow[]
     index.existingCanonicalMeta.set(row.uuid, row);
     index.existingByLowerUuid.set(row.uuid.toLowerCase(), row.uuid);
   }
-  // A legacy duplicate can still own the old fingerprint. Preserve the first
-  // matching canonical, including when two upstream climbs exchanged holds.
+  // A legacy duplicate can still own the old fingerprint, including when two
+  // upstream climbs exchanged holds.
   if (missing.size) {
     for (const row of index.existingCanonicalMeta.values()) {
-      if (!row.isDraft && row.fingerprint && missing.delete(row.fingerprint)) {
-        index.fingerprintToCanonical.set(row.fingerprint, row.uuid);
+      if (row.fingerprint && missing.has(row.fingerprint)) {
+        claimFingerprint(index, row);
       }
     }
   }
   for (const row of changed) {
-    if (!row.isDraft && row.fingerprint && !index.fingerprintToCanonical.has(row.fingerprint)) {
-      index.fingerprintToCanonical.set(row.fingerprint, row.uuid);
-    }
+    claimFingerprint(index, row);
   }
 }
 

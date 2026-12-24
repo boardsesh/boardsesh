@@ -106,8 +106,9 @@ function stubKilter() {
   );
 }
 
-const refresh = (mode: 'full' | 'incremental' | 'auto') =>
+const refresh = (mode: 'full' | 'incremental' | 'auto', options: { applyDeletions?: boolean } = {}) =>
   syncKilterCatalog({
+    ...options,
     db: database,
     transaction: (work) => database.transaction(work),
     tokenProvider: async () => 'token',
@@ -209,11 +210,63 @@ describe('a full Kilter import', () => {
     await refresh('full');
     await database.execute(sql`
       INSERT INTO kilter_catalog_source_stats (source_uuid, angle, canonical_uuid, payload)
-      SELECT 'psync-refresh-' || series, 40, ${CLIMB},
-             jsonb_build_object('climbUuid', 'psync-refresh-' || series, 'angle', 40, 'ascentCount', 1)
-        FROM generate_series(1, 1001) AS series`);
+      SELECT ${DUPLICATE.toLowerCase()}, series, ${CLIMB},
+             jsonb_build_object('climbUuid', ${DUPLICATE.toLowerCase()}::text, 'angle', series, 'ascentCount', 1)
+        FROM generate_series(1001, 2001) AS series`);
     await refresh('full');
-    expect((await shownStats())[CLIMB].upstream).toBe(1016);
+    const [{ kept }] = await database.execute<{ kept: number }>(sql`
+      SELECT sum(upstream_ascensionist_count)::int AS kept FROM board_climb_stats
+       WHERE climb_uuid = ${CLIMB} AND angle > 1000`);
+    expect(kept).toBe(1001);
+  });
+
+  it('keeps counting a duplicate Kilter no longer lists, also when nothing was saved for it yet', async () => {
+    await refresh('full');
+    await database.execute(sql`TRUNCATE kilter_catalog_source_stats`);
+    kilter.climbs = [climb(CLIMB), climb(DUPLICATE, { isListed: false })];
+    await refresh('full');
+    expect((await shownStats())[CLIMB].upstream).toBe(15);
+
+    kilter.changes = [change(climb(DUPLICATE, { isListed: false }), stat(DUPLICATE, 8))];
+    await refresh('incremental');
+    expect((await shownStats())[CLIMB].upstream).toBe(18);
+  });
+
+  it.each([
+    ['its layout answers without statistics', { stats: [] }],
+    ['its climb is not in the answer', { climbs: [climb(CLIMB)], stats: [stat(CLIMB, 10)] }],
+  ])('keeps a count when %s', async (_case, answer) => {
+    await refresh('full');
+    Object.assign(kilter, answer);
+    await refresh('full');
+    expect((await shownStats())[CLIMB].upstream).toBe(15);
+  });
+
+  it.each(['full', 'incremental'] as const)('drops the ascents of a deleted duplicate (%s)', async (mode) => {
+    await refresh('full');
+    // Kilter goes on serving the climb and its statistic after deleting it.
+    kilter.climbs = [climb(CLIMB), climb(DUPLICATE, { isDeleted: true })];
+    kilter.deleted = [DUPLICATE];
+    await database.execute(sql`
+      UPDATE kilter_catalog_control SET confirmed_through = confirmed_through - interval '7 hours'`);
+    await refresh(mode, { applyDeletions: true });
+    expect((await shownStats())[CLIMB]).toMatchObject({ upstream: 10, total: 10, grade: 20 });
+    await refresh('full');
+    expect((await shownStats())[CLIMB].upstream).toBe(10);
+  });
+
+  it('leaves a duplicate with the same climb when another one gets the same holds', async () => {
+    kilter.climbs = [climb(CLIMB), climb(DUPLICATE), climb(LATER, { climbConcat: VIA_MIDDLE })];
+    kilter.stats = [stat(CLIMB, 10), stat(DUPLICATE, 5), stat(LATER, 2)];
+    await refresh('full');
+    kilter.climbs = [climb(CLIMB), climb(DUPLICATE), climb(LATER)];
+    await refresh('full');
+    // Rewriting the row moves it behind the other one in the table.
+    await database.execute(sql`UPDATE board_climbs SET name = name || '!' WHERE uuid = ${CLIMB}`);
+    kilter.climbs = [climb(LATER), climb(DUPLICATE), climb(CLIMB)];
+    await refresh('full');
+    const stats = await shownStats();
+    expect([stats[CLIMB].upstream, stats[LATER].upstream]).toEqual([15, 2]);
   });
 
   it('leaves the published baseline in use when a later import stops half way', async () => {
