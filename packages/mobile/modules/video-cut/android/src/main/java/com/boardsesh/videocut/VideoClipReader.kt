@@ -22,24 +22,37 @@ internal fun readClip(context: Context, file: File): VideoClip = inspect(context
     val width = format.getInteger(MediaFormat.KEY_WIDTH)
     val height = format.getInteger(MediaFormat.KEY_HEIGHT)
     val sideways = format.getInteger(MediaFormat.KEY_ROTATION) % 180 != 0
+    val sound = tracks.firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
     VideoClip(
         lengthUs = tracks.filter { it.containsKey(MediaFormat.KEY_DURATION) }.maxOf { it.getLong(MediaFormat.KEY_DURATION) },
         pictureStartUs = extractor.sampleTime,
         pictureEndUs = format.getLong(MediaFormat.KEY_DURATION),
         width = if (sideways) height else width,
         height = if (sideways) width else height,
-        hasSound = tracks.any { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true },
+        hasSound = sound != null,
+        soundRunInUs = sound?.let {
+            it.getInteger(MediaFormat.KEY_ENCODER_DELAY) * 1_000_000L / it.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+        } ?: 0,
     )
 }
 
-/**
- * Whether Transformer will find a frame in the range. It only takes frames that start
- * inside, and without one it waits 10 seconds before it gives up.
- */
-internal fun hasFrame(context: Context, file: File, range: CutRange): Boolean = inspect(context, file) { extractor, _ ->
-    extractor.seekTo(range.startUs, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
-    while (extractor.sampleTrackIndex >= 0 && extractor.sampleTime < range.startUs) extractor.advance()
-    extractor.sampleTrackIndex >= 0 && extractor.sampleTime < range.endUs
+/** The rule and the reasons are in VideoCutPlan.kt. */
+internal fun readingRange(context: Context, file: File, clip: VideoClip, range: CutRange): CutRange =
+    inspect(context, file) { extractor, _ ->
+        readingRange(range, clip.soundRunInUs, extractor.timesAround(range.startUs), extractor.timesAround(range.endUs))
+    }
+
+/** Frame times as stored, from the keyframe before `timeUs` until every frame up to `timeUs` has passed. */
+private fun MediaExtractorCompat.timesAround(timeUs: Long): List<Long> {
+    seekTo(timeUs, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)
+    val times = mutableListOf<Long>()
+    var later = 0
+    while (sampleTrackIndex >= 0 && later <= MAX_REORDERED_FRAMES) {
+        times += sampleTime
+        if (sampleTime > timeUs) later++
+        advance()
+    }
+    return times
 }
 
 /** Runs `read` with the first video track selected. */
@@ -62,3 +75,6 @@ private fun <Value> inspect(context: Context, file: File, read: (MediaExtractorC
         extractor.release()
     }
 }
+
+/** H.264 and HEVC never store a frame behind more than 16 later ones. */
+private const val MAX_REORDERED_FRAMES = 16

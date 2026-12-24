@@ -15,11 +15,13 @@ class VideoCutPlanTest {
 
     private fun codeOf(block: () -> Unit): String = assertThrows(VideoCutException::class.java) { block() }.code
 
-    private fun clip(seconds: Double, pictureStart: Double = 0.0, pictureEnd: Double = seconds) = VideoClip(
+    private fun clip(
+        seconds: Double, pictureStart: Double = 0.0, pictureEnd: Double = seconds, soundRunInUs: Long = 0
+    ) = VideoClip(
         lengthUs = (seconds * 1_000_000).toLong(),
         pictureStartUs = (pictureStart * 1_000_000).toLong(),
         pictureEndUs = (pictureEnd * 1_000_000).toLong(),
-        width = 1080, height = 1920, hasSound = true,
+        width = 1080, height = 1920, hasSound = true, soundRunInUs = soundRunInUs,
     )
 
     @Test
@@ -38,6 +40,8 @@ class VideoCutPlanTest {
         assertEquals(CutRange(1_250_000, 2_500_000), cutRange(1.25, 2.5, clip(4.0)))
         assertEquals(CutRange(1_000_000, 4_000_000), cutRange(1.0, 4.0, clip(4.0)))
         assertEquals(CutRange(1_000_000, 4_000_000), cutRange(1.0, 4.05, clip(4.0)))
+        // 4.1 times a million is 4099999.9999999995, when the frame before the one at 4.1 s is still up.
+        assertEquals(CutRange(4_100_000, 5_000_000), cutRange(4.1, 5.0, clip(8.0)))
     }
 
     @Test
@@ -51,6 +55,33 @@ class VideoCutPlanTest {
         val latePicture = clip(4.0, pictureStart = 0.5)
         assertEquals("ERR_RANGE", codeOf { cutRange(0.0, 0.4, latePicture) })
         assertEquals(CutRange(500_000, 2_000_000), cutRange(0.0, 2.0, latePicture))
+    }
+
+    @Test
+    fun `reads from the frame on screen at the start`() {
+        val range = CutRange(1_250_000, 4_000_000)
+        fun start(vararg times: Long) = readingRange(range, 0, times.toList(), emptyList()).startUs
+        assertEquals(1_250_000, start(1_000_000, 1_250_000, 1_300_000))
+        assertEquals("a still that came up earlier", 400_000, start(300_000, 400_000, 3_000_000))
+        assertEquals("stored out of order", 1_200_000, start(1_000_000, 1_400_000, 1_200_000, 1_100_000, 1_300_000))
+    }
+
+    @Test
+    fun `reads on until every frame before the end has passed`() {
+        val range = CutRange(0, 2_000_000)
+        fun end(vararg times: Long, runIn: Long = 0) = readingRange(range, runIn, emptyList(), times.toList()).endUs
+        assertEquals(2_000_000, end(1_900_000, 2_000_000, 2_100_000))
+        // The frame at 2.2 s is stored before the ones at 1.8 s and 1.9 s that need it.
+        assertEquals(2_200_001, end(1_700_000, 2_200_000, 1_900_000, 1_800_000, 2_100_000, 2_000_000, 2_500_000))
+        assertEquals("the end of the sound", 2_044_000, end(1_900_000, 2_000_000, runIn = 44_000))
+    }
+
+    @Test
+    fun `moves the sound back by its run-in unless Transformer does`() {
+        val iphone = clip(4.0, soundRunInUs = 44_000)
+        val range = CutRange(1_250_000, 2_500_000)
+        assertEquals(CutTiming(50_000, 94_000, 1_250_000), cutTiming(iphone, range, CutRange(1_200_000, 2_544_000)))
+        assertEquals(CutTiming(1_250_000, 1_250_000, 1_250_000), cutTiming(iphone, range, CutRange(0, 2_544_000)))
     }
 
     @Test

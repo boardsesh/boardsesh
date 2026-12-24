@@ -35,7 +35,9 @@ class VideoClipReaderTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     /** One file with a frame every 100 ms at `pictureTenths` and sound every 100 ms at `soundTenths`. */
-    private fun clip(pictureTenths: Iterable<Int>, soundTenths: Iterable<Int>, rotation: Int = 0): File {
+    private fun clip(
+        pictureTenths: Iterable<Int>, soundTenths: Iterable<Int>, rotation: Int = 0, onlyFirstIsKey: Boolean = false
+    ): File {
         val file = folder.newFile()
         val muxer = Mp4Muxer.Builder(SeekableMuxerOutput.of(FileOutputStream(file))).build()
         muxer.addMetadataEntry(Mp4OrientationData(rotation))
@@ -46,9 +48,9 @@ class VideoClipReaderTest {
         for ((format, tenths) in listOf(picture to pictureTenths, sound to soundTenths)) {
             if (tenths.none()) continue
             val track = muxer.addTrack(format)
-            for (tenth in tenths) {
-                val time = tenth * 100_000L
-                muxer.writeSampleData(track, ByteBuffer.wrap(SAMPLE), BufferInfo(time, SAMPLE.size, C.BUFFER_FLAG_KEY_FRAME))
+            for ((index, tenth) in tenths.withIndex()) {
+                val flags = if (onlyFirstIsKey && format === picture && index > 0) 0 else C.BUFFER_FLAG_KEY_FRAME
+                muxer.writeSampleData(track, ByteBuffer.wrap(SAMPLE), BufferInfo(tenth * 100_000L, SAMPLE.size, flags))
             }
         }
         muxer.close()
@@ -82,14 +84,21 @@ class VideoClipReaderTest {
     }
 
     @Test
-    fun `finds a frame only where a new one starts`() {
+    fun `reads from the still on screen and past frames stored out of order`() {
+        fun reading(pictureTenths: List<Int>, start: Long, end: Long): CutRange {
+            val file = clip(pictureTenths, soundTenths = 0 until 60, onlyFirstIsKey = true)
+            return readingRange(context, file, readClip(context, file), CutRange(start, end))
+        }
         // The frame at 0.9 s stays up until 3 s.
-        val still = clip(pictureTenths = (0 until 10) + (30 until 40), soundTenths = 0 until 60)
-        fun found(start: Long, end: Long) = hasFrame(context, still, CutRange(start, end))
-        assertTrue(found(450_000, 550_000))
-        assertTrue(found(1_200_000, 3_050_000))
-        assertFalse(found(1_200_000, 2_800_000))
-        assertFalse(found(3_950_000, 6_000_000))
+        val still = (0 until 10) + (30 until 40)
+        assertMicros(900_000, reading(still, 1_200_000, 2_800_000).startUs)
+        assertMicros(2_800_000, reading(still, 1_200_000, 2_800_000).endUs)
+        assertMicros(3_900_000, reading(still, 3_950_000, 4_000_000).startUs)
+
+        val withBFrames = listOf(0) + (0 until 10).flatMap { group -> listOf(4, 2, 1, 3).map { group * 4 + it } }
+        assertMicros(1_000_000, reading(withBFrames, 1_050_000, 2_950_000).startUs)
+        // The frame at 3.2 s is stored before the one at 2.9 s.
+        assertMicros(3_200_000, reading(withBFrames, 1_050_000, 2_950_000).endUs)
     }
 
     @Test

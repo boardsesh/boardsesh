@@ -6,6 +6,7 @@ import java.net.URI
 import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToLong
 
 // The rules of a cut, without any Android media API, so plain JVM tests cover them.
 
@@ -39,6 +40,8 @@ internal data class VideoClip(
     val width: Int,
     val height: Int,
     val hasSound: Boolean,
+    /** How much run-in the sound track holds before its real start. An iPhone recording has 44 ms. */
+    val soundRunInUs: Long = 0,
 ) {
     val seconds get() = lengthUs / MICROS
 }
@@ -54,11 +57,37 @@ internal fun cutRange(start: Double, end: Double, clip: VideoClip): CutRange {
     }
     // Sound can start before the picture or outlast it. Stay inside the picture, as on iOS.
     val range = CutRange(
-        startUs = max((start * MICROS).toLong(), clip.pictureStartUs),
-        endUs = min((end * MICROS).toLong(), clip.pictureEndUs),
+        startUs = max((start * MICROS).roundToLong(), clip.pictureStartUs),
+        endUs = min((end * MICROS).roundToLong(), clip.pictureEndUs),
     )
     if (range.startUs >= range.endUs) throw noPictureError()
     return range
+}
+
+/**
+ * What Transformer has to read to get every frame and all the sound of `range`, given the frame
+ * times around both ends in the order they are stored. It skips a frame that came up before its
+ * start, even one still on screen. It also stops at the first stored frame past its end, while a
+ * clip with B-frames can have earlier frames stored after that one.
+ */
+internal fun readingRange(
+    range: CutRange, soundRunInUs: Long, aroundStart: List<Long>, aroundEnd: List<Long>
+): CutRange {
+    val upToLastShown = aroundEnd.take(aroundEnd.indexOfLast { it < range.endUs } + 1)
+    return CutRange(
+        startUs = aroundStart.filter { it <= range.startUs }.maxOrNull() ?: range.startUs,
+        endUs = max(range.endUs + soundRunInUs, (upToLastShown.maxOrNull() ?: 0) + 1),
+    )
+}
+
+/** How far picture and sound move back from where Transformer puts them, and where the cut ends. */
+internal data class CutTiming(val pictureLeadUs: Long, val soundLeadUs: Long, val lengthUs: Long)
+
+internal fun cutTiming(clip: VideoClip, range: CutRange, reading: CutRange): CutTiming {
+    val lead = range.startUs - reading.startUs
+    // Transformer takes the run-in off itself, but only when it reads from the very start.
+    val runIn = if (reading.startUs > 0) clip.soundRunInUs else 0
+    return CutTiming(pictureLeadUs = lead, soundLeadUs = lead + runIn, lengthUs = range.endUs - range.startUs)
 }
 
 /** Inside 1080 x 1920 either way up, never larger than the source, even on both edges as H.264 needs. */

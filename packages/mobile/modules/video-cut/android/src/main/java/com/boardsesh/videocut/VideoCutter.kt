@@ -48,17 +48,17 @@ internal class VideoCutter(private val context: Context) {
     ): VideoCutResult {
         val clip = withContext(Dispatchers.IO) { readClip(context, source) }
         val range = cutRange(start, end, clip)
-        if (!withContext(Dispatchers.IO) { hasFrame(context, source, range) }) throw noPictureError()
-        val composition = composition(source, range, keepSound = clip.hasSound && !muted)
-        export(composition, output, lengthUs = range.endUs - range.startUs, onProgress)
+        val reading = withContext(Dispatchers.IO) { readingRange(context, source, clip, range) }
+        val composition = composition(source, reading, keepSound = clip.hasSound && !muted)
+        export(composition, output, cutTiming(clip, range, reading), onProgress)
         return VideoCutResult(output, withContext(Dispatchers.IO) { readClip(context, output) })
     }
 
     @OptIn(UnstableApi::class)
-    private fun composition(source: File, range: CutRange, keepSound: Boolean): Composition {
+    private fun composition(source: File, reading: CutRange, keepSound: Boolean): Composition {
         val clipping = MediaItem.ClippingConfiguration.Builder()
-            .setStartPositionUs(range.startUs)
-            .setEndPositionUs(range.endUs)
+            .setStartPositionUs(reading.startUs)
+            .setEndPositionUs(reading.endUs)
             .build()
         val item = EditedMediaItem.Builder(
             MediaItem.Builder().setUri(Uri.fromFile(source)).setClippingConfiguration(clipping).build()
@@ -82,15 +82,16 @@ internal class VideoCutter(private val context: Context) {
 
     /** Transformer is bound to the thread it is built on, so every call to it stays in this block. */
     @OptIn(UnstableApi::class)
-    private suspend fun export(composition: Composition, output: File, lengthUs: Long, onProgress: (Double) -> Unit) =
+    private suspend fun export(composition: Composition, output: File, timing: CutTiming, onProgress: (Double) -> Unit) =
         withContext(transformerThread) {
             val finished = CompletableDeferred<Unit>()
+            // The muxer copies the source's metadata, which can hold where it was filmed.
+            // Without a length, a still at the end stays up only as long as the frame before it.
+            val muxers = InAppMp4Muxer.Factory { entries -> entries.clear() }.setVideoDurationUs(timing.lengthUs)
             val transformer = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
-                // The muxer copies the source's metadata, which can hold where it was filmed.
-                // Without a length, a still at the end stays up only as long as the frame before it.
-                .setMuxerFactory(InAppMp4Muxer.Factory { entries -> entries.clear() }.setVideoDurationUs(lengthUs))
+                .setMuxerFactory(CutMuxer.Factory(muxers, timing))
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                         finished.complete(Unit)

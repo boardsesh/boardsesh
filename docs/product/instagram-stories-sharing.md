@@ -151,9 +151,9 @@ Instagram can clear the iPhone clipboard while it imports a video, so a screen t
 
 - **Input.** A video in the app's cache or documents folder, plus a start and end in seconds. A link that leads out of those folders is refused.
 - **Output.** A new H.264 and AAC `.mp4` in the cache folder `video-cut`, inside 1080 × 1920 either way up and never enlarged. Sound is dropped when muted. The location and other metadata of the original are left out. The caller deletes the file. A failed or cancelled cut removes its own, but if the app is killed halfway, a partial file stays until the phone clears the cache.
-- **Accuracy.** Every cut is re-encoded, so it starts and ends within one frame of the request. Sound that starts before the picture or outlasts it is left out. That avoids black at either end, but the result can be shorter than asked for.
-- **Still parts.** When a cut ends on a frame that stays up, as in a screen recording, that frame is held to the end. A range inside such a still works on iOS. Android needs a new frame in the range and refuses with `ERR_RANGE` otherwise.
-- **HDR.** Clips become standard range. On Android this needs Android 10. On Android 7 to 9 an HDR clip fails with `ERR_CUT`.
+- **Accuracy.** Every cut is re-encoded, so it starts and ends within one frame of the request. On Android it opens on the frame that was on screen at the start, and the sound can run up to 27 ms past the end because AAC comes in fixed blocks. Sound that starts before the picture or outlasts it is left out. That avoids black at either end, but the result can be shorter than asked for.
+- **Still parts.** When a cut ends on a frame that stays up, as in a screen recording, that frame is held to the end. A range that starts or lies inside such a still works too.
+- **HDR.** Clips become standard range. On Android this needs Android 10 and a graphics driver with `GL_EXT_YUV_target`. Without either, an HDR clip fails with `ERR_CUT`. The Android emulator has no such driver, so test HDR on a phone.
 - **Limits.** Keep the app open while cutting. iOS stops the export when the app goes to the background, which also ends in `ERR_CUT`. Clips above 60 frames a second keep their frame rate.
 - **Older builds.** `isVideoCutAvailable()` is false in a browser and in binaries without the module. Hide the feature there.
 
