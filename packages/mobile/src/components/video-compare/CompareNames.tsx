@@ -109,7 +109,8 @@ export const CompareNames = memo(function CompareNames({ mode, names, waiting, f
 const styles = StyleSheet.create({
   row: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
   half: { flex: 1, gap: spacing[2], paddingHorizontal: spacing[4] },
-  ghost: { gap: spacing[3], paddingHorizontal: spacing[4] },
+  // The slider counts from left to right in every language, so its names may not trade places.
+  ghost: { direction: 'ltr', gap: spacing[3], paddingHorizontal: spacing[4] },
   // Shares of the row, so the slider never moves under a thumb when a name or "waiting" changes.
   slider: { flex: 4 },
   beside: { flex: 3 },

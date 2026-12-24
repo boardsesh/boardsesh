@@ -9,7 +9,7 @@
     "firstTry": "Intento 1",
     "secondTry": "Intento 2",
     "waiting": "esperando",
-    "fade": "Intensidad de {{name}}",
+    "fade": "Visibilidad: {{name}}",
     "fadeValue": "{{percent}} %",
     "angle": "{{angle}}°",
     "options": "Opciones",

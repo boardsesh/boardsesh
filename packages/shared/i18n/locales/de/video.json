@@ -9,7 +9,7 @@
     "firstTry": "Versuch 1",
     "secondTry": "Versuch 2",
     "waiting": "wartet",
-    "fade": "Deckkraft von {{name}}",
+    "fade": "Sichtbarkeit: {{name}}",
     "fadeValue": "{{percent}} %",
     "angle": "{{angle}}°",
     "options": "Optionen",

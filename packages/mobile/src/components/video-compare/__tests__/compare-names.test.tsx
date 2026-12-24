@@ -9,7 +9,9 @@ const { drawn } = vi.hoisted(() => ({ drawn: { slider: null as unknown } }));
 
 vi.mock('react-native', () => ({
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({ children, style }: { children?: ReactNode; style?: { direction?: string }[] }) => (
+    <div dir={Array.isArray(style) ? style.find((part) => part.direction)?.direction : undefined}>{children}</div>
+  ),
   useWindowDimensions: () => ({ fontScale: 1 }),
 }));
 vi.mock('react-i18next', () => ({
@@ -48,6 +50,8 @@ it('shows the climber whose name the slider is dragged to', () => {
   const row = container.innerHTML;
   expect(row.indexOf('You')).toBeLessThan(row.indexOf('<hr>'));
   expect(row.indexOf('<hr>')).toBeLessThan(row.indexOf('@samclimbs'));
+  // Also on a phone that reads right to left, where the slider itself does not turn round.
+  expect(container.firstElementChild?.getAttribute('dir')).toBe('ltr');
   expect(slider().value).toBe(0.25);
   expect(slider().accessibilityLabel).toContain('@samclimbs');
 
