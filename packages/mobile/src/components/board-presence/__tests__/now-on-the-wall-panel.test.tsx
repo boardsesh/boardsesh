@@ -319,11 +319,17 @@ import {
   clearSprayWallRegistry,
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
   registerSprayWall,
+  sprayWallViewerGeneration,
   type SprayWallArchiveState,
 } from '../../../lib/spray/spray-wall-registry';
 
 /** Register a spray wall in the real registry, so the sheet knows whether it is archived. */
-function registerSprayWallFixture(layoutId: number, wallUuid: string, archive: Partial<SprayWallArchiveState> = {}) {
+function registerSprayWallFixture(
+  layoutId: number,
+  wallUuid: string,
+  archive: Partial<SprayWallArchiveState> = {},
+  hiddenAt: string | null = null,
+) {
   registerSprayWall(layoutId, {
     wallUuid,
     angle: 40,
@@ -335,6 +341,9 @@ function registerSprayWallFixture(layoutId: number, wallUuid: string, archive: P
     photoThumbUrl: null,
     photoExpiresAt: '2099-01-01T00:00:00.000Z',
     holds: [],
+    viewerAccess: { canEdit: true, generation: sprayWallViewerGeneration() },
+    hiddenAt,
+    share: hiddenAt ? null : { slug: 'garage', isPublic: true, isUnlisted: false },
     archive: { ...LIVE_SPRAY_WALL_ARCHIVE_STATE, ...archive },
   });
 }
@@ -518,25 +527,16 @@ describe('NowOnTheWallPanel', () => {
   // that quietly vanished for everyone else would read as data loss.
   it('tells the owner, and only the owner, that their wall is hidden', () => {
     clearSprayWallRegistry();
-    registerSprayWall(sprayWall.layoutId, {
-      wallUuid: sprayWall.uuid,
-      angle: 40,
-      version: 1,
-      versionId: 1,
-      photoWidth: 100,
-      photoHeight: 100,
-      photoUrl: 'https://example.invalid/wall.jpg',
-      photoThumbUrl: null,
-      photoExpiresAt: '2099-01-01T00:00:00.000Z',
-      holds: [],
-      hiddenAt: '2026-10-02T09:00:00.000Z',
-    });
-    const { getByText, queryByText, rerender } = render(
-      panelElement({ activeBoard: sprayWall, onOpenSprayMaintenance: vi.fn(), viewerUserId: 'owner-1' }),
-    );
+    registerSprayWallFixture(sprayWall.layoutId, sprayWall.uuid, {}, '2026-10-02T09:00:00.000Z');
+    const callbacks = { onOpenSprayMaintenance: vi.fn(), onShareSprayWall: vi.fn() };
+    const props = { activeBoard: sprayWall, ...callbacks, viewerUserId: 'owner-1' };
+    const { getByText, queryByText, queryByLabelText, rerender } = render(panelElement(props));
+    expect(queryByLabelText('mobile.boardDetail.spray.editHolds')).toBeTruthy();
+    expect(queryByLabelText('mobile.boardDetail.spray.shareLink')).toBeNull();
+    expect(queryByLabelText('mobile.boardDetail.spray.resetWall')).toBeNull();
     expect(getByText('sprayHidden.title')).toBeTruthy();
     expect(getByText('sprayHidden.body')).toBeTruthy();
-    rerender(panelElement({ activeBoard: sprayWall, onOpenSprayMaintenance: vi.fn(), viewerUserId: 'gym-admin' }));
+    rerender(panelElement({ ...props, viewerUserId: 'gym-admin' }));
     expect(queryByText('sprayHidden.title')).toBeNull();
   });
 

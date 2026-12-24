@@ -708,18 +708,6 @@ export function setSprayWallArchiveState(layoutId: number, wallUuid: string, arc
   notify();
 }
 
-/**
- * When an admin hid the wall a board config points at, or null. Only the owner
- * is ever told (`hiddenAt` resolves for nobody else). A string, so it is safe as
- * a `useSyncExternalStore` snapshot as it stands.
- */
-export function sprayWallHiddenAt(boardName: string, layoutId: number): string | null {
-  if (boardName !== SPRAY_BOARD_NAME) {
-    return null;
-  }
-  return walls.get(layoutId)?.hiddenAt ?? null;
-}
-
 /** The registered wall with this uuid, or `null`. Linear in the walls this session holds. */
 export function findRegisteredSprayWallByUuid(wallUuid: string): RegisteredSprayWall | null {
   for (const wall of walls.values()) {

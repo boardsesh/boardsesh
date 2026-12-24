@@ -8,6 +8,8 @@ import {
   clearSprayWallRegistry,
   LIVE_SPRAY_WALL_ARCHIVE_STATE,
   registerSprayWall,
+  sprayWallViewerGeneration,
+  unregisterSprayWall,
   type SprayWallArchiveState,
 } from '../spray-wall-registry';
 
@@ -50,7 +52,10 @@ function deferredDismiss() {
   return { dismiss: vi.fn(() => promise), finish };
 }
 
-function registerWall(archive: SprayWallArchiveState = LIVE_SPRAY_WALL_ARCHIVE_STATE) {
+function registerWall(
+  archive: SprayWallArchiveState = LIVE_SPRAY_WALL_ARCHIVE_STATE,
+  overrides: Partial<Parameters<typeof registerSprayWall>[1]> = {},
+) {
   registerSprayWall(wall.layoutId, {
     wallUuid: wall.uuid,
     angle: wall.angle,
@@ -63,6 +68,9 @@ function registerWall(archive: SprayWallArchiveState = LIVE_SPRAY_WALL_ARCHIVE_S
     photoExpiresAt: '2099-01-01T00:00:00.000Z',
     holds: [],
     archive,
+    viewerAccess: { canEdit: true, generation: sprayWallViewerGeneration() },
+    share: { slug: wall.slug, isPublic: true, isUnlisted: false },
+    ...overrides,
   });
 }
 
@@ -216,6 +224,106 @@ describe('live spray wall sheet actions', () => {
     });
     expect(confirmReset).not.toHaveBeenCalled();
     expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('closes a withdrawn QR link but keeps its snapshot until dismissal settles', async () => {
+    const { dismiss, finish } = deferredDismiss();
+    const { result } = renderHook(() => useSprayWallSheetActions(wall, dismiss, 'owner-1'));
+    act(() => result.current.openShare(wall.uuid));
+    await act(async () => finish({ status: 'dismissed' }));
+    const snapshot = result.current.shareSnapshot;
+    act(() => registerWall());
+    expect(result.current.shareVisible).toBe(true);
+    act(() => registerWall(undefined, { share: { slug: wall.slug, isPublic: false, isUnlisted: false } }));
+    expect(result.current.shareVisible).toBe(false);
+    expect(result.current.shareSnapshot).toBe(snapshot);
+    act(() => result.current.clearShareSnapshot());
+    expect(result.current.shareSnapshot).toBeNull();
+  });
+
+  it('uses the updated slug and unlisted link when the active board still says public', async () => {
+    const { dismiss, finish } = deferredDismiss();
+    const { result } = renderHook(() => useSprayWallSheetActions(wall, dismiss, 'owner-1'));
+    registerWall(undefined, { share: { slug: 'renamed', isPublic: false, isUnlisted: true } });
+    act(() => result.current.openShare(wall.uuid));
+    await act(async () => finish({ status: 'dismissed' }));
+    expect(result.current.shareSnapshot?.url).toContain('/b/renamed/30/list?wall=wall-1');
+  });
+
+  it('ignores stale taps on a hidden wall', () => {
+    const { dismiss } = deferredDismiss();
+    const { result } = renderHook(() => useSprayWallSheetActions(wall, dismiss, 'owner-1'));
+    registerWall(undefined, { hiddenAt: '2026-10-02T09:00:00Z' });
+    act(() => {
+      result.current.openShare(wall.uuid);
+      result.current.openMaintenance(wall.uuid, 'resetWall');
+    });
+    expect(dismiss).not.toHaveBeenCalled();
+    expect(confirmReset).not.toHaveBeenCalled();
+  });
+
+  it('checks moderation again when reset confirmation returns', async () => {
+    const { dismiss } = deferredDismiss();
+    const { result } = renderHook(() => useSprayWallSheetActions(wall, dismiss, 'owner-1'));
+    await act(async () => {
+      result.current.openMaintenance(wall.uuid, 'resetWall');
+      registerWall(undefined, { hiddenAt: '2026-10-02T09:00:00Z' });
+    });
+    expect(confirmReset).toHaveBeenCalledOnce();
+    expect(trackSpray).not.toHaveBeenCalled();
+    expect(dismiss).not.toHaveBeenCalled();
+  });
+
+  it('cancels a confirmed reset if the viewer changes before dismissal', async () => {
+    const { dismiss, finish } = deferredDismiss();
+    const { result, rerender } = renderHook((viewer) => useSprayWallSheetActions(wall, dismiss, viewer), {
+      initialProps: 'owner-1',
+    });
+    await act(async () => result.current.openMaintenance(wall.uuid, 'resetWall'));
+    expect(dismiss).toHaveBeenCalledOnce();
+    rerender('someone');
+    await act(async () => finish({ status: 'dismissed' }));
+    expect(navigation.push).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'share',
+      'private',
+      () => registerWall(undefined, { share: { slug: wall.slug, isPublic: false, isUnlisted: false } }),
+    ],
+    [
+      'share',
+      'unlisted',
+      () => registerWall(undefined, { share: { slug: wall.slug, isPublic: false, isUnlisted: true } }),
+    ],
+    ['share', 'removed', () => unregisterSprayWall(wall.layoutId)],
+    [
+      'editHolds',
+      'revoked',
+      () => registerWall(undefined, { viewerAccess: { canEdit: false, generation: sprayWallViewerGeneration() } }),
+    ],
+    [
+      'editHolds',
+      'archived',
+      () => registerWall({ ...LIVE_SPRAY_WALL_ARCHIVE_STATE, archivedAt: '2026-10-02T09:00:00Z' }),
+    ],
+    ['resetWall', 'hidden', () => registerWall(undefined, { hiddenAt: '2026-10-02T09:00:00Z' })],
+  ] as const)('cancels %s when the wall becomes %s during dismissal', async (action, _change, update) => {
+    const { dismiss, finish } = deferredDismiss();
+    const { result } = renderHook(() => useSprayWallSheetActions(wall, dismiss, 'owner-1'));
+    await act(async () => {
+      if (action === 'share') {
+        result.current.openShare(wall.uuid);
+      } else {
+        result.current.openMaintenance(wall.uuid, action);
+      }
+    });
+    expect(dismiss).toHaveBeenCalledOnce();
+    update();
+    await act(async () => finish({ status: 'dismissed' }));
+    expect(navigation.push).not.toHaveBeenCalled();
+    expect(result.current.shareSnapshot).toBeNull();
   });
 
   it('shares an unlisted wall without edit access, but offers no private link', async () => {
