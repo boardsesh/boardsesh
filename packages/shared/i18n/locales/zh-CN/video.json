@@ -32,5 +32,38 @@
     "missing": "这两段视频已不在这部手机上。",
     "climber": "岩友",
     "oneAtATime": "这部手机一次只能播放一段视频。"
+  },
+  "lineUp": {
+    "title": "对齐一个动作",
+    "titleChange": "修改动作 {{number}}",
+    "hint": "让两段视频停在同一个动作上。",
+    "hintGhost": "让两段视频停在同一个动作上，再拖动半透明的视频，直到岩点重合。",
+    "tooClose": "这里离动作 {{number}} 太近，请换一个时刻。",
+    "wrongOrder": "动作 {{number}} 在两段视频里的先后顺序不一致。",
+    "save": "保存这个动作",
+    "atStart": "从开头对齐",
+    "onMoves_one": "已对齐 {{count}} 个动作",
+    "onMoves_other": "已对齐 {{count}} 个动作",
+    "onMove": "动作 {{number}}，共 {{total}} 个",
+    "start": "对齐",
+    "change": "修改",
+    "remove": "移除",
+    "removed": "已移除动作",
+    "undo": "撤销",
+    "cameraMoved": "有镜头移动过，重影在动作之间可能会偏移。",
+    "moment": "{{name}} 的时刻",
+    "frameBack": "{{name}}，后退一帧",
+    "frameForward": "{{name}}，前进一帧",
+    "placed": "横向 {{across}}%，纵向 {{down}}%，大小 {{size}}%，旋转 {{turn}}°",
+    "nudge": {
+      "left": "左移",
+      "right": "右移",
+      "up": "上移",
+      "down": "下移",
+      "bigger": "放大",
+      "smaller": "缩小",
+      "turnLeft": "向左旋转",
+      "turnRight": "向右旋转"
+    }
   }
 }

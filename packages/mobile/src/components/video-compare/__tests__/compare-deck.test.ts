@@ -53,7 +53,7 @@ describe('CompareDeck', () => {
     const { deck, log, views } = openDeck();
     deck.load(timeline);
     expect(log).toEqual(['a pause', 'b pause', 'a to 0.00', 'b to 0.00']);
-    expect(views).toEqual([{ phase: 'paused', waiting: null, rate: 1, loop: null, elapsed: 0 }]);
+    expect(views).toEqual([{ phase: 'paused', waiting: null, rate: 1, loop: null, dot: null, elapsed: 0 }]);
   });
 
   it('starts a player before it sets its speed, because iOS plays a paused one when the speed changes', () => {
@@ -135,6 +135,38 @@ describe('CompareDeck', () => {
     deck.toggle();
     vi.advanceTimersByTime(SEEK_PATIENCE_MS);
     expect(log).toContain('b at 0.25x');
+  });
+
+  it('says which lined-up move it is stopped on, and only while it is stopped', () => {
+    const { deck, views, land } = openDeck();
+    deck.load(timeline);
+    deck.seek(20);
+    land(14, 20);
+    expect(views.at(-1)?.dot).toBe(1);
+    deck.nudge(-0.5);
+    expect(views.at(-1)?.dot).toBeNull();
+    deck.seek(10);
+    land(10, 10);
+    expect(views.at(-1)?.dot).toBe(0);
+    deck.toggle();
+    expect(views.at(-1)?.dot).toBeNull();
+  });
+
+  it('lets go of both players on stand-by, and remembers where they stood', () => {
+    const { deck, log, land } = openDeck();
+    deck.load(timeline);
+    deck.setRate(0.5);
+    deck.seek(12);
+    land(12, 12);
+    deck.toggle();
+    deck.standBy();
+    expect(log.slice(-2)).toEqual(['a pause', 'b pause']);
+    log.length = 0;
+    // Moved by hand meanwhile. None of this is the deck's business.
+    land(3, 19);
+    deck.toggle();
+    expect(log).toEqual([]);
+    expect([deck.playhead, deck.rate]).toEqual([12, 0.5]);
   });
 
   it('does nothing after it is thrown away', () => {

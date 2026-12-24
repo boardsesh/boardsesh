@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SIDES, type Side } from '@boardsesh/video-compare';
+import { mirrorGhosts, SIDES, type Side } from '@boardsesh/video-compare';
 import type { ComparedVideo } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
@@ -11,10 +11,12 @@ import { FROM_THE_START, type Opening } from './compare-deck';
 import { CompareTogether, type CompareBodyProps } from './CompareTogether';
 import { CompareTopBar, type CompareMenuAction } from './CompareTopBar';
 
-export type CompareViewProps = CompareBodyProps & {
+export type CompareViewProps = Omit<CompareBodyProps, 'bar'> & {
   title: string;
   subtitle: string | null;
   onClose: () => void;
+  /** Opens on the line-up step, for two videos that were only just picked. */
+  startLiningUp?: boolean;
 };
 
 /** Mirrors the crop as well, so whoever was in the frame stays in it. */
@@ -25,7 +27,7 @@ const flip = ({ flipped, crop, ...video }: ComparedVideo): ComparedVideo => ({
 });
 
 /** Two videos of one climb. Both at once, or one at a time on a phone that can't manage two. */
-export function CompareView({ title, subtitle, onClose, ...body }: CompareViewProps) {
+export function CompareView({ title, subtitle, onClose, startLiningUp = false, ...body }: CompareViewProps) {
   const { t } = useTranslation('video');
   const insets = useSafeAreaInsets();
   const [oneAtATime, setOneAtATime] = useState(false);
@@ -33,7 +35,7 @@ export function CompareView({ title, subtitle, onClose, ...body }: CompareViewPr
   const [{ count, opening }, setVisit] = useState({ count: 0, opening: FROM_THE_START });
   const reopen = useCallback((at: Opening) => setVisit((last) => ({ count: last.count + 1, opening: at })), []);
   const { comparison, names, onChange } = body;
-  const { other, videos } = comparison;
+  const { moves, other, videos } = comparison;
   const menu = useMemo<CompareMenuAction[]>(() => {
     const flipLabel = (side: Side) => {
       if (other.kind === 'climber' && (side === 'a' || other.name === null)) {
@@ -45,16 +47,28 @@ export function CompareView({ title, subtitle, onClose, ...body }: CompareViewPr
       label: flipLabel(side),
       systemIcon: 'arrow.left.and.right.righttriangle.left.righttriangle.right',
       selected: videos[side].flipped,
-      onSelect: () => onChange({ videos: { [side]: flip(videos[side]) } }),
+      onSelect: () =>
+        onChange({
+          videos: { [side]: flip(videos[side]) },
+          moves: side === 'b' ? mirrorGhosts(moves) : moves,
+        }),
     }));
-  }, [t, names, other, videos, onChange]);
+  }, [t, names, other, videos, moves, onChange]);
+  const bar = <CompareTopBar title={title} subtitle={subtitle} menu={menu} onClose={onClose} />;
   return (
     <View style={[styles.page, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, spacing[2]) }]}>
-      <CompareTopBar title={title} subtitle={subtitle} menu={menu} onClose={onClose} />
       {oneAtATime ? (
-        <CompareAlone {...body} />
+        <CompareAlone {...body} bar={bar} />
       ) : (
-        <CompareTogether key={count} {...body} opening={opening} onFailed={fallBack} onLost={reopen} />
+        <CompareTogether
+          key={count}
+          {...body}
+          bar={bar}
+          opening={opening}
+          onFailed={fallBack}
+          onLost={reopen}
+          startLiningUp={startLiningUp && count === 0}
+        />
       )}
     </View>
   );

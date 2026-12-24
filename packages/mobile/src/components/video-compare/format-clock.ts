@@ -3,3 +3,9 @@ export function formatClock(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds + 0.001));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }
+
+/** 0:07.4, for telling frames apart. */
+export function formatMoment(seconds: number): string {
+  const tenths = Math.max(0, Math.round(seconds * 10));
+  return `${formatClock(Math.floor(tenths / 10))}.${tenths % 10}`;
+}

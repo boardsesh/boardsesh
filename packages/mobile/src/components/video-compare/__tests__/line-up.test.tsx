@@ -1,0 +1,175 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { useState, type ReactNode } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildTimeline, GHOST_AT_REST, playheadFor, timesAt, type LinedUpMove } from '@boardsesh/video-compare';
+import type { SyncedPlayers } from '../use-synced-players';
+
+const { back } = vi.hoisted(() => ({ back: new Set<() => boolean>() }));
+
+vi.mock('react-native', () => ({
+  BackHandler: {
+    addEventListener: (_event: string, listener: () => boolean) => {
+      back.add(listener);
+      return { remove: () => back.delete(listener) };
+    },
+  },
+  Platform: { OS: 'android', select: (choices: { default?: unknown }) => choices.default },
+  StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
+vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${Object.values(values).join(' ')}` : key),
+  }),
+}));
+vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
+
+import { CompareDeck, OPENING_VIEW } from '../compare-deck';
+import { CompareStatus } from '../CompareStatus';
+import { useLineUp } from '../use-line-up';
+
+const seconds = { a: 16, b: 23 };
+const move = (id: string, a: number, b: number): LinedUpMove => ({ id, at: { a, b }, ghost: GHOST_AT_REST });
+const MOVES = [move('hold', 5, 6), move('top', 14, 20)];
+
+function setUp({ at, dot = null }: { at: number; dot?: number | null }) {
+  const player = () => ({ currentTime: 0, playbackRate: 1, play: vi.fn(), pause: vi.fn() });
+  const players = { a: player(), b: player() };
+  const timeline = buildTimeline({ seconds, moves: MOVES });
+  const deck = new CompareDeck(players, { onView: () => {}, onClock: () => {} });
+  deck.load(timeline, { at, rate: 1 });
+  let placed = GHOST_AT_REST;
+  const ghost = {
+    get: () => placed,
+    set value(next: typeof placed) {
+      placed = next;
+    },
+  };
+  const resume = vi.fn<SyncedPlayers['resume']>();
+  const saved = vi.fn<(moves: LinedUpMove[]) => void>();
+  const synced = {
+    deck,
+    timeline,
+    players,
+    ghost,
+    resume,
+    moves: MOVES,
+    view: {
+      ...OPENING_VIEW,
+      dot,
+    },
+    standBy: () => deck.standBy(),
+  } as unknown as SyncedPlayers;
+  const { result } = renderHook(() => useLineUp(synced, saved));
+  act(() => result.current.open());
+  const step = () => {
+    const { lineUp } = result.current;
+    if (!lineUp) {
+      throw new Error('not lining up');
+    }
+    return lineUp;
+  };
+  return { result, step, players, timeline, ghost, resume, saved };
+}
+
+afterEach(() => {
+  cleanup();
+  back.clear();
+});
+
+describe('useLineUp', () => {
+  it('starts from the moment on screen and saves where each video was stopped', () => {
+    const { result, step, players, timeline, ghost, resume, saved } = setUp({ at: 12 });
+    const start = timesAt(timeline, 12);
+    expect(step().draft.at).toEqual(start);
+    expect([players.a.currentTime, players.b.currentTime]).toEqual([start.a, start.b]);
+
+    act(() => step().seek.a(9));
+    act(() => step().seek.b(13));
+    expect([players.a.currentTime, players.b.currentTime]).toEqual([9, 13]);
+    const over = { x: 0.1, y: 0, scale: 1.2, turn: 3 };
+    ghost.value = over;
+    act(() => step().save());
+
+    const added = { id: 'new', at: { a: 9, b: 13 }, ghost: over };
+    expect(saved).toHaveBeenCalledWith([MOVES[0], added, MOVES[1]]);
+    expect(result.current.lineUp).toBeNull();
+    // On from the move that was just saved, playing.
+    const [place, play] = resume.mock.calls[0];
+    const next = buildTimeline({ seconds, moves: [MOVES[0], added, MOVES[1]] });
+    expect(place(next)).toBeCloseTo(playheadFor(next, 'a', 9));
+    expect(play).toBe(true);
+  });
+
+  it('changes the move it is stopped on', () => {
+    const { step, saved } = setUp({ at: 20, dot: 1 });
+    expect(step().changing).toBe(2);
+    expect(step().draft.at).toEqual({ a: 14, b: 20 });
+    act(() => step().seek.b(21));
+    act(() => step().save());
+    expect(saved).toHaveBeenCalledWith([MOVES[0], { ...MOVES[1], at: { a: 14, b: 21 } }]);
+  });
+
+  it('says which move is in the way, and saves nothing until it is not', () => {
+    const { step, saved } = setUp({ at: 12 });
+    act(() => step().seek.a(5));
+    act(() => step().seek.b(6));
+    expect(step().clash).toEqual({ number: 1, reason: 'close' });
+    // Before the top in one video, after it in the other.
+    act(() => step().seek.a(10));
+    act(() => step().seek.b(22));
+    expect(step().clash).toEqual({ number: 2, reason: 'order' });
+    act(() => step().save());
+    expect(saved).not.toHaveBeenCalled();
+    act(() => step().seek.b(13));
+    expect(step().clash).toBeNull();
+  });
+
+  it('leaves everything as it was on Cancel, which is what Back does first', () => {
+    const { result, step, timeline, resume, saved } = setUp({ at: 12 });
+    act(() => step().seek.a(1));
+    const [goBack] = back;
+    let handled = false;
+    act(() => {
+      handled = goBack();
+    });
+    expect(handled).toBe(true);
+    expect(result.current.lineUp).toBeNull();
+    expect(saved).not.toHaveBeenCalled();
+    const [place, play] = resume.mock.calls[0];
+    expect([place(timeline), play]).toEqual([12, false]);
+    // The next Back closes the screen.
+    expect(back.size).toBe(0);
+  });
+});
+
+describe('CompareStatus', () => {
+  it('removes the move it is stopped on, and takes that back', () => {
+    const lineUp = vi.fn();
+    function Row({ dot }: { dot: number | null }) {
+      const [moves, setMoves] = useState(MOVES);
+      return <CompareStatus mode="split" moves={moves} dot={dot} ready onLineUp={lineUp} onMoves={setMoves} />;
+    }
+    const { rerender } = render(<Row dot={null} />);
+    expect(screen.getByText('lineUp.onMoves 2')).toBeTruthy();
+    fireEvent.click(screen.getByText('lineUp.start'));
+    expect(lineUp).toHaveBeenCalledOnce();
+
+    rerender(<Row dot={0} />);
+    expect(screen.getByText('lineUp.onMove 1 2')).toBeTruthy();
+    fireEvent.click(screen.getByText('lineUp.remove'));
+    rerender(<Row dot={null} />);
+    expect(screen.getByText('lineUp.removed')).toBeTruthy();
+    fireEvent.click(screen.getByText('lineUp.undo'));
+    expect(screen.getByText('lineUp.onMoves 2')).toBeTruthy();
+    expect(screen.queryByText('lineUp.undo')).toBeNull();
+  });
+});

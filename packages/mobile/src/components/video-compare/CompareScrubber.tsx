@@ -1,19 +1,16 @@
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useState } from 'react';
 import { StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { hapticSelection } from '../../lib/haptics';
+import { GestureDetector } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { formatClock } from './format-clock';
+import { useScrub } from './use-scrub';
 
 const THUMB = 14;
 const DOT = 12;
-/** A finger this close to a lined-up move means that move. */
-const DOT_REACH = 10;
-/** Seeking on every frame of a drag asks more of a decoder than it can show. */
-const SEEK_EVERY_MS = 60;
+const GUTTER = spacing[4];
 const ACTIONS = [{ name: 'increment' }, { name: 'decrement' }];
 
 type CompareScrubberProps = {
@@ -42,56 +39,27 @@ export const CompareScrubber = memo(function CompareScrubber({
 }: CompareScrubberProps) {
   const [width, setWidth] = useState(0);
   const measure = useCallback(({ nativeEvent }: LayoutChangeEvent) => setWidth(nativeEvent.layout.width), []);
-  const lastSeek = useSharedValue(0);
-  const lastDot = useSharedValue(-1);
-
-  const gesture = useMemo(() => {
-    const seekTo = (x: number, always: boolean) => {
-      'worklet';
-      if (width <= 0) {
-        return;
-      }
-      const at = Math.min(width, Math.max(0, x));
-      const dot = dots.findIndex((time) => Math.abs((time / total) * width - at) <= DOT_REACH);
-      if (dot !== -1 && dot !== lastDot.value) {
-        runOnJS(hapticSelection)();
-      }
-      lastDot.value = dot;
-      const now = Date.now();
-      if (always || now - lastSeek.value >= SEEK_EVERY_MS) {
-        lastSeek.value = now;
-        runOnJS(onSeek)(dot === -1 ? (at / width) * total : dots[dot]);
-      }
-    };
-    const drag = Gesture.Pan()
-      .activeOffsetX([-4, 4])
-      .onStart(({ x }) => {
-        runOnJS(onGrab)();
-        seekTo(x, true);
-      })
-      .onUpdate(({ x }) => seekTo(x, false))
-      .onEnd(({ x }) => seekTo(x, true))
-      .onFinalize((_event, moved) => {
-        if (moved) {
-          runOnJS(onRelease)();
-        }
-      });
-    const tap = Gesture.Tap().onEnd(({ x }) => seekTo(x, true));
-    return Gesture.Race(drag, tap);
-  }, [width, dots, total, onGrab, onSeek, onRelease, lastDot, lastSeek]);
+  const gesture = useScrub({ gutter: GUTTER, width, total, stops: dots, onGrab, onSeek, onRelease });
 
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: total > 0 ? (playhead.value / total) * width : 0 }],
   }));
   const fillStyle = useAnimatedStyle(() => ({ width: total > 0 ? (playhead.value / total) * width : 0 }));
+  // A second at a time, stopping at any lined-up move on the way.
   const step = useCallback(
-    ({ nativeEvent }: AccessibilityActionEvent) => onSeek(elapsed + (nativeEvent.actionName === 'increment' ? 1 : -1)),
-    [elapsed, onSeek],
+    ({ nativeEvent }: AccessibilityActionEvent) => {
+      const now = playhead.get();
+      const onward = nativeEvent.actionName === 'increment';
+      const to = onward ? now + 1 : now - 1;
+      const passed = dots.filter((dot) => (onward ? dot > now + 0.05 && dot < to : dot < now - 0.05 && dot > to));
+      onSeek((onward ? passed[0] : passed.at(-1)) ?? to);
+    },
+    [playhead, dots, onSeek],
   );
   const place = (time: number) => (total > 0 ? (time / total) * width : 0);
 
   return (
-    <View style={styles.gutters}>
+    <View>
       <GestureDetector gesture={gesture}>
         <View
           style={styles.touch}
@@ -103,16 +71,18 @@ export const CompareScrubber = memo(function CompareScrubber({
           onAccessibilityAction={step}
           testID="compare-scrubber"
         >
-          <View style={styles.track} onLayout={measure}>
-            <Animated.View style={[styles.played, fillStyle]} />
-            {loop ? (
-              <View style={[styles.loop, { left: place(loop[0]), width: place(loop[1]) - place(loop[0]) }]} />
-            ) : null}
+          <View style={styles.rail} onLayout={measure}>
+            <View style={styles.track}>
+              <Animated.View style={[styles.played, fillStyle]} />
+              {loop ? (
+                <View style={[styles.loop, { left: place(loop[0]), width: place(loop[1]) - place(loop[0]) }]} />
+              ) : null}
+            </View>
+            {dots.map((time) => (
+              <View key={time} style={[styles.dot, { left: place(time) - DOT / 2 }]} />
+            ))}
+            <Animated.View style={[styles.thumb, thumbStyle]} />
           </View>
-          {dots.map((time) => (
-            <View key={time} style={[styles.dot, { left: place(time) - DOT / 2 }]} />
-          ))}
-          <Animated.View style={[styles.thumb, thumbStyle]} />
         </View>
       </GestureDetector>
       <View style={styles.clock}>
@@ -128,8 +98,8 @@ export const CompareScrubber = memo(function CompareScrubber({
 });
 
 const styles = StyleSheet.create({
-  gutters: { paddingHorizontal: spacing[4] },
-  touch: { height: 44, justifyContent: 'center' },
+  touch: { height: 44, paddingHorizontal: GUTTER },
+  rail: { flex: 1, justifyContent: 'center' },
   track: { height: 4, borderRadius: 2, backgroundColor: storyColors.quiet, overflow: 'hidden' },
   played: { height: 4, backgroundColor: storyColors.progress },
   loop: { position: 'absolute', height: 4, backgroundColor: storyColors.accent },
@@ -150,5 +120,5 @@ const styles = StyleSheet.create({
     borderRadius: THUMB / 2,
     backgroundColor: storyColors.progress,
   },
-  clock: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -spacing[2] },
+  clock: { flexDirection: 'row', justifyContent: 'space-between', marginTop: -spacing[2], paddingHorizontal: GUTTER },
 });

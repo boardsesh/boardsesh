@@ -32,5 +32,38 @@
     "missing": "These videos aren’t on this phone any more.",
     "climber": "Climber",
     "oneAtATime": "This phone plays one video at a time."
+  },
+  "lineUp": {
+    "title": "Line up a move",
+    "titleChange": "Change move {{number}}",
+    "hint": "Stop both videos on the same move.",
+    "hintGhost": "Stop both on the same move. Then drag the faded video until the holds meet.",
+    "tooClose": "That’s right next to move {{number}}. Pick another moment.",
+    "wrongOrder": "Move {{number}} comes first in one video and second in the other.",
+    "save": "Save this move",
+    "atStart": "Lined up at the start",
+    "onMoves_one": "Lined up on {{count}} move",
+    "onMoves_other": "Lined up on {{count}} moves",
+    "onMove": "Move {{number}} of {{total}}",
+    "start": "Line up",
+    "change": "Change",
+    "remove": "Remove",
+    "removed": "Move removed",
+    "undo": "Undo",
+    "cameraMoved": "A camera moved, so the ghost can drift between moves.",
+    "moment": "Moment in {{name}}",
+    "frameBack": "{{name}}, back one frame",
+    "frameForward": "{{name}}, forward one frame",
+    "placed": "{{across}}% across, {{down}}% down, size {{size}}%, turned {{turn}}°",
+    "nudge": {
+      "left": "Move left",
+      "right": "Move right",
+      "up": "Move up",
+      "down": "Move down",
+      "bigger": "Make bigger",
+      "smaller": "Make smaller",
+      "turnLeft": "Turn left",
+      "turnRight": "Turn right"
+    }
   }
 }

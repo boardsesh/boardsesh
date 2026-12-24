@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useVideoPlayer, type VideoPlayer } from 'expo-video';
 import {
@@ -10,6 +10,7 @@ import {
   type LinedUpMove,
   type Side,
   type SideTimes,
+  type Timeline,
 } from '@boardsesh/video-compare';
 import type { Opening } from './compare-deck';
 import { GLIDE, preparePlayer, useDeck, type Playback } from './use-deck';
@@ -17,7 +18,17 @@ import { GLIDE, preparePlayer, useDeck, type Playback } from './use-deck';
 export type SyncedPlayers = Playback & {
   players: Record<Side, VideoPlayer>;
   ghost: SharedValue<GhostPlacement>;
+  /** The saved moves that fit these videos, one for each dot. */
+  moves: readonly LinedUpMove[];
+  /** How long each video really is. */
+  seconds: SideTimes;
+  /** Pauses both and lets go of them, so each can be moved on its own. */
+  standBy: () => void;
+  /** Back on one clock, where `place` says, with whatever moves there are by then. */
+  resume: (place: (timeline: Timeline) => number, play: boolean) => void;
 };
+
+type Start = { place: (timeline: Timeline) => number; rate: number; play: boolean };
 
 /** Both videos at once, on one clock. */
 export function useSyncedPlayers(
@@ -43,17 +54,35 @@ export function useSyncedPlayers(
   const { deck, ready } = playback;
 
   const { a: secondsA, b: secondsB } = { ...stated, ...measured };
-  const { usable, timeline } = useMemo(() => {
-    const seconds = { a: secondsA, b: secondsB };
-    const kept = usableMoves({ seconds, moves });
-    return { usable: kept, timeline: buildTimeline({ seconds, moves: kept }) };
+  const { seconds, usable, timeline } = useMemo(() => {
+    const lengths = { a: secondsA, b: secondsB };
+    const kept = usableMoves({ seconds: lengths, moves });
+    return { seconds: lengths, usable: kept, timeline: buildTimeline({ seconds: lengths, moves: kept }) };
   }, [secondsA, secondsB, moves]);
+
+  const [aside, setAside] = useState(false);
+  const next = useRef<Start>({ place: () => opening.at, rate: opening.rate, play: false });
   useEffect(() => {
     placements.current = { moves: usable, dots: timeline.dots };
-    if (ready) {
-      deck.load(timeline, opening);
+    if (!ready || aside) {
+      return;
     }
-  }, [ready, deck, usable, timeline, opening]);
+    const { place, rate, play } = next.current;
+    deck.load(timeline, { at: place(timeline), rate });
+    if (play) {
+      next.current.play = false;
+      deck.send({ type: 'play' });
+    }
+  }, [ready, aside, deck, usable, timeline]);
+  const standBy = useCallback(() => {
+    deck.standBy();
+    next.current.rate = deck.rate;
+    setAside(true);
+  }, [deck]);
+  const resume = useCallback((place: (timeline: Timeline) => number, play: boolean) => {
+    next.current = { ...next.current, place, play };
+    setAside(false);
+  }, []);
 
-  return { ...playback, players, timeline, ghost };
+  return { ...playback, players, timeline, ghost, moves: usable, seconds, standBy, resume };
 }

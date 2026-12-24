@@ -32,5 +32,38 @@
     "missing": "Estos vídeos ya no están en este teléfono.",
     "climber": "Escalador",
     "oneAtATime": "Este teléfono reproduce un vídeo a la vez."
+  },
+  "lineUp": {
+    "title": "Alinear un movimiento",
+    "titleChange": "Cambiar el movimiento {{number}}",
+    "hint": "Detén los dos vídeos en el mismo movimiento.",
+    "hintGhost": "Detén los dos en el mismo movimiento. Luego arrastra el vídeo transparente hasta que coincidan las presas.",
+    "tooClose": "Está pegado al movimiento {{number}}. Elige otro momento.",
+    "wrongOrder": "El movimiento {{number}} va antes en un vídeo y después en el otro.",
+    "save": "Guardar este movimiento",
+    "atStart": "Alineados desde el principio",
+    "onMoves_one": "Alineados en {{count}} movimiento",
+    "onMoves_other": "Alineados en {{count}} movimientos",
+    "onMove": "Movimiento {{number}} de {{total}}",
+    "start": "Alinear",
+    "change": "Cambiar",
+    "remove": "Quitar",
+    "removed": "Movimiento quitado",
+    "undo": "Deshacer",
+    "cameraMoved": "Una cámara se movió, así que el fantasma puede desviarse entre movimientos.",
+    "moment": "Momento en {{name}}",
+    "frameBack": "{{name}}, retroceder un fotograma",
+    "frameForward": "{{name}}, avanzar un fotograma",
+    "placed": "{{across}} % en horizontal, {{down}} % en vertical, tamaño {{size}} %, giro {{turn}}°",
+    "nudge": {
+      "left": "Mover a la izquierda",
+      "right": "Mover a la derecha",
+      "up": "Mover hacia arriba",
+      "down": "Mover hacia abajo",
+      "bigger": "Agrandar",
+      "smaller": "Reducir",
+      "turnLeft": "Girar a la izquierda",
+      "turnRight": "Girar a la derecha"
+    }
   }
 }

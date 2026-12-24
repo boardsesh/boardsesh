@@ -32,5 +32,38 @@
     "missing": "Diese Videos sind nicht mehr auf diesem Handy.",
     "climber": "Kletterer*in",
     "oneAtATime": "Dieses Handy spielt immer nur ein Video ab."
+  },
+  "lineUp": {
+    "title": "Zug abgleichen",
+    "titleChange": "Zug {{number}} ändern",
+    "hint": "Halte beide Videos beim gleichen Zug an.",
+    "hintGhost": "Halte beide beim gleichen Zug an. Zieh dann das durchsichtige Video, bis die Griffe aufeinanderliegen.",
+    "tooClose": "Das ist direkt neben Zug {{number}}. Wähl einen anderen Moment.",
+    "wrongOrder": "Zug {{number}} kommt in einem Video davor und im anderen danach.",
+    "save": "Diesen Zug speichern",
+    "atStart": "Am Start abgeglichen",
+    "onMoves_one": "Bei {{count}} Zug abgeglichen",
+    "onMoves_other": "Bei {{count}} Zügen abgeglichen",
+    "onMove": "Zug {{number}} von {{total}}",
+    "start": "Abgleichen",
+    "change": "Ändern",
+    "remove": "Entfernen",
+    "removed": "Zug entfernt",
+    "undo": "Rückgängig",
+    "cameraMoved": "Eine Kamera hat sich bewegt, deshalb kann der Geist zwischen den Zügen verrutschen.",
+    "moment": "Moment in {{name}}",
+    "frameBack": "{{name}}, ein Bild zurück",
+    "frameForward": "{{name}}, ein Bild vor",
+    "placed": "{{across}} % seitlich, {{down}} % nach unten, Größe {{size}} %, gedreht um {{turn}}°",
+    "nudge": {
+      "left": "Nach links",
+      "right": "Nach rechts",
+      "up": "Nach oben",
+      "down": "Nach unten",
+      "bigger": "Größer",
+      "smaller": "Kleiner",
+      "turnLeft": "Nach links drehen",
+      "turnRight": "Nach rechts drehen"
+    }
   }
 }

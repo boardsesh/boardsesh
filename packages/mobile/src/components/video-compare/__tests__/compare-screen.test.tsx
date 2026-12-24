@@ -39,10 +39,17 @@ vi.mock('react-native', () => ({
     },
   },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
+  BackHandler: { addEventListener: () => ({ remove: () => {} }) },
 }));
 vi.mock('react-native-reanimated', () => ({
   Easing: { linear: (progress: number) => progress },
-  useSharedValue: <Value,>(initial: Value) => useState(() => ({ value: initial }))[0],
+  useSharedValue: <Value,>(initial: Value) =>
+    useState(() => ({
+      value: initial,
+      get() {
+        return this.value;
+      },
+    }))[0],
   withTiming: (target: unknown) => target,
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
@@ -130,6 +137,33 @@ vi.mock('../CompareVideo', () => ({
   ),
 }));
 vi.mock('../CompareNames', () => ({ CompareNames: () => null }));
+vi.mock('../LineUpStrips', () => ({
+  LineUpStrips: ({ onSeek }: { onSeek: Record<'a' | 'b', (to: number) => void> }) => (
+    <button
+      onClick={() => {
+        onSeek.a(12);
+        onSeek.b(15);
+      }}
+    >
+      stop both
+    </button>
+  ),
+}));
+vi.mock('../../TextAction', () => ({
+  TextAction: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button onClick={onPress}>{label}</button>
+  ),
+}));
+vi.mock('../../SheetTopBar', () => ({
+  SheetTopBar: ({ title, trailing }: { title: string; trailing: { label: string; onPress: () => void } }) => (
+    <div>
+      <h1>{title}</h1>
+      <button onClick={trailing.onPress}>{trailing.label}</button>
+    </div>
+  ),
+}));
+vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
+vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
 vi.mock('../CompareScrubber', () => ({
   CompareScrubber: ({
     total,
@@ -340,6 +374,34 @@ describe('CompareScreen', () => {
     fireEvent.click(screen.getByText('drag to the end'));
     expect(screen.queryByRole('button', { name: 'running' })).toBeNull();
     expect(newest('theirs.mp4').at).toBeCloseTo(20);
+  });
+
+  it('lines up a move, keeps it, and plays on from there', async () => {
+    await open(comparison());
+    becomes('mine.mov', 'readyToPlay');
+    becomes('theirs.mp4', 'readyToPlay');
+    fireEvent.click(screen.getByRole('button', { name: 'lineUp.start' }));
+    expect(screen.getByRole('heading', { name: 'lineUp.title' })).toBeTruthy();
+    // The same players, moved one by one.
+    fireEvent.click(screen.getByText('stop both'));
+    expect([newest('mine.mov').at, newest('theirs.mp4').at]).toEqual([12, 15]);
+    fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
+    expect(phone.writes.at(-1)).toMatchObject({ moves: [{ at: { a: 5, b: 7 } }, { id: 'new', at: { a: 12, b: 15 } }] });
+    expect(screen.getByRole('heading', { name: 'Proud Mary' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'running' })).toBeTruthy();
+    expect(phone.players).toHaveLength(2);
+    expect([newest('mine.mov').at, newest('theirs.mp4').at]).toEqual([12, 15]);
+  });
+
+  it('opens on lining up when it is asked to, once', async () => {
+    phone.saved = comparison();
+    render(<CompareScreen id="one" startLiningUp onClose={() => {}} />);
+    await waitFor(() => expect(phone.players.map(({ heard }) => heard)).toEqual([true, true]));
+    becomes('mine.mov', 'readyToPlay');
+    becomes('theirs.mp4', 'readyToPlay');
+    fireEvent.click(screen.getByText('stop both'));
+    fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
+    expect(screen.queryByText('stop both')).toBeNull();
   });
 
   it('keeps both videos out of session recordings', async () => {

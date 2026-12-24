@@ -9,7 +9,7 @@ export {
   type Leg,
   type Timeline,
 } from './timeline';
-export { cameraMoved, CLOSEST_MOVES, ghostAt, placeMove, usableMoves, type PlacedMove } from './moves';
+export { cameraMoved, CLOSEST_MOVES, ghostAt, mirrorGhosts, placeMove, usableMoves, type PlacedMove } from './moves';
 export {
   openAt,
   playheadOf,

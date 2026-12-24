@@ -9,10 +9,11 @@ import { AlwaysDark } from '../src/providers/theme-provider';
 
 /**
  * Two videos of one climb, opened by the id of a comparison saved on this phone.
+ * `lineUp=1` starts on lining up their first move.
  * A full-screen cover (`fullScreenCovers`), dark whatever the phone is set to.
  */
 function CompareRoute() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, lineUp } = useLocalSearchParams<{ id?: string; lineUp?: string }>();
   const router = useRouter();
   const close = useCallback(() => {
     if (router.canGoBack()) {
@@ -25,7 +26,7 @@ function CompareRoute() {
     <View style={styles.backing}>
       <SystemBars style="light" />
       <AlwaysDark>
-        <CompareScreen id={typeof id === 'string' ? id : null} onClose={close} />
+        <CompareScreen id={typeof id === 'string' ? id : null} startLiningUp={lineUp === '1'} onClose={close} />
       </AlwaysDark>
     </View>
   );

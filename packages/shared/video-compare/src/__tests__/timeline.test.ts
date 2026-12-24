@@ -6,6 +6,7 @@ import {
   ghostAt,
   loopAround,
   matchingTime,
+  mirrorGhosts,
   placeMove,
   playheadFor,
   timesAt,
@@ -105,13 +106,13 @@ describe('placeMove', () => {
   });
 
   it('names the move it would cross', () => {
-    expect(placeMove(placed, move('new', 12, 8))).toEqual({ ok: false, clash: placed[0] });
-    expect(placeMove(placed, move('new', 15, 15))).toEqual({ ok: false, clash: placed[1] });
+    expect(placeMove(placed, move('new', 12, 8))).toEqual({ ok: false, clash: placed[0], reason: 'order' });
+    expect(placeMove(placed, move('new', 15, 15))).toEqual({ ok: false, clash: placed[1], reason: 'order' });
   });
 
   it('refuses a move on top of another one in either video', () => {
-    expect(placeMove(placed, move('new', 10.1, 14)).ok).toBe(false);
-    expect(placeMove(placed, move('new', 12, 10)).ok).toBe(false);
+    expect(placeMove(placed, move('new', 10.1, 14))).toEqual({ ok: false, clash: placed[0], reason: 'close' });
+    expect(placeMove(placed, move('new', 12, 10))).toEqual({ ok: false, clash: placed[0], reason: 'close' });
   });
 });
 
@@ -119,6 +120,17 @@ describe('usableMoves', () => {
   it('drops saved moves that no longer fit the videos', () => {
     const moves = [move('hold', 10, 10), move('back', 12, 8), move('late', 14, 20)];
     expect(usableMoves({ seconds: { a: 15, b: 15 }, moves }).map((each) => each.id)).toEqual(['hold']);
+  });
+});
+
+describe('mirrorGhosts', () => {
+  it('mirrors the placements, and twice puts them back', () => {
+    const moves = [move('hold', 1, 1, { x: 0.2, y: 0.1, scale: 1.1, turn: 4 }), move('top', 5, 5)];
+    expect(mirrorGhosts(moves).map(({ ghost }) => ghost)).toEqual([
+      { x: -0.2, y: 0.1, scale: 1.1, turn: -4 },
+      GHOST_AT_REST,
+    ]);
+    expect(mirrorGhosts(mirrorGhosts(moves))).toEqual(moves);
   });
 });
 
