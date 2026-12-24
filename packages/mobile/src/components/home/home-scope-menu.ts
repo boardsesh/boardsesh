@@ -1,9 +1,9 @@
 // Home's scope menu: "My crew" (default), the home gym/board, any other owned
 // boards, "Everyone", and "Find a gym near you". The active scope carries a
 // checkmark and doubles as the large title. `onSelectIndex` runs the tapped
-// item. With the full-screen map on (`useGymFinderV2`: the `gym-finder-v2`
-// flag, iOS only for now), "Find a gym near you" leads the menu (#8961):
-// the full-screen map is where a climber goes looking for a wall.
+// item. Where the full-screen map is served (`useFullScreenGymMap`, iOS only
+// for now), "Find a gym near you" leads the menu (#8961): the full-screen map
+// is where a climber goes looking for a wall.
 
 import type { UserBoard } from '@boardsesh/shared-schema';
 import type { AppMenuAction } from '../AppMenu';

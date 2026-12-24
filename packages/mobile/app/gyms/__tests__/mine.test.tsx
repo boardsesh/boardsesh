@@ -14,7 +14,7 @@ const openUrl = vi.hoisted(() => ({ openValidatedUrl: vi.fn().mockResolvedValue(
 const setKioskHintSeen = vi.hoisted(() => vi.fn());
 const refetch = vi.hoisted(() => vi.fn());
 const fetchNextPage = vi.hoisted(() => vi.fn());
-const gymFinderV2 = vi.hoisted(() => ({ value: undefined as boolean | undefined }));
+const platform = vi.hoisted(() => ({ OS: 'android' }));
 
 // Mutable per-test state driving the mocked hooks.
 const state = vi.hoisted(() => ({
@@ -29,7 +29,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('react-native', () => ({
-  Platform: { OS: 'ios' },
+  Platform: platform,
   View: ({ children }: Children) => createElement('div', null, children),
   ScrollView: ({ children }: Children) => createElement('div', null, children),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, hairlineWidth: 1 },
@@ -128,7 +128,7 @@ vi.mock('../../../src/settings', () => ({
   useSetting: () => [state.kioskHintSeen, setKioskHintSeen],
 }));
 vi.mock('../../../src/lib/haptics', () => ({ hapticSelection: vi.fn() }));
-vi.mock('../../../src/providers/feature-flags-provider', () => ({ useFeatureFlag: () => gymFinderV2.value }));
+vi.mock('../../../src/providers/feature-flags-provider', () => ({ useFeatureFlag: () => undefined }));
 vi.mock('../../../src/lib/open-external-link', () => openUrl);
 vi.mock('../../../src/lib/env', () => ({ WEB_BASE_URL: 'https://www.boardsesh.com' }));
 vi.mock('../../../src/theme/tokens', () => ({
@@ -201,7 +201,7 @@ describe('MyGymsScreen', () => {
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the empty state and routes to the wall finder', () => {
+  it('shows the empty state and routes to the wall finder on Android', () => {
     state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
     const { getByText } = render(<MyGymsScreen />);
     expect(getByText('No gyms yet')).toBeTruthy();
@@ -209,14 +209,14 @@ describe('MyGymsScreen', () => {
     expect(routerMock.push).toHaveBeenCalledWith('/gyms');
   });
 
-  it('opens the full-screen gym map directly with gym-finder-v2 on', () => {
-    gymFinderV2.value = true;
+  it('opens the full-screen gym map directly on iOS', () => {
+    platform.OS = 'ios';
     state.myGyms = { data: { gyms: [] }, isLoading: false, isError: false };
     const { getByText } = render(<MyGymsScreen />);
     fireEvent.click(getByText('Find your gym'));
     expect(routerMock.push).toHaveBeenCalledWith('/gym-map');
     expect(routerMock.push).not.toHaveBeenCalledWith('/gyms');
-    gymFinderV2.value = undefined;
+    platform.OS = 'android';
   });
 
   it("lists gyms and opens the gym's page when a row is tapped", () => {

@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 //
-// Pick B1 (#8961): with `gym-finder-v2` on iOS, the picker's ways to the gym map
+// Pick B1 (#8961): on iOS, the picker's ways to the gym map
 // (Near you's Map, In range's Search gyms, the in-sheet card's Expand) open
 // the full-screen `/gym-map`: a root cover over the picker's sheet, which
 // stays intact under it. A board used there leaves for the picker's own tab
 // (`dismissTo(returnTo)` closes both); ✕ goes back to the picker. Android
-// keeps the in-sheet map whatever the flag says (use-gym-finder-v2.ts).
+// and the web keep the in-sheet map (use-full-screen-gym-map.ts).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +15,6 @@ import type { UserBoard } from '@boardsesh/shared-schema';
 type ActivateOptions = { source?: 'onboarding'; returnTo: string };
 type AnalyticsOptions = { surface?: string; returnTo: string };
 
-const flags = vi.hoisted(() => ({ gymFinderV2: false as boolean | undefined }));
 const platform = vi.hoisted(() => ({ OS: 'ios' }));
 const routerMock = vi.hoisted(() => ({
   push: vi.fn(),
@@ -31,9 +30,6 @@ const captured = vi.hoisted(() => ({
 
 vi.mock('expo-router', () => ({ useRouter: () => routerMock }));
 vi.mock('react-native', () => ({ Platform: platform }));
-vi.mock('../../../providers/feature-flags-provider', () => ({
-  useFeatureFlag: (key: string) => (key === 'gym-finder-v2' ? flags.gymFinderV2 : undefined),
-}));
 vi.mock('../../../lib/graphql/use-active-board', () => ({ useActiveBoard: () => ({ data: null, isError: false }) }));
 vi.mock('../../../lib/boards/use-activate-board', () => ({
   useActivateBoard: (options: ActivateOptions) => {
@@ -65,7 +61,6 @@ function openedRoute(): { pathname: string; params: Record<string, string> } {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  flags.gymFinderV2 = false;
   platform.OS = 'ios';
   routerMock.canGoBack.mockReturnValue(true);
   captured.activateOptions = null;
@@ -73,8 +68,7 @@ beforeEach(() => {
 });
 
 describe("the picker's way to the gym map", () => {
-  it('opens the full-screen cover, with the picker return and source, once the flag is on (iOS)', () => {
-    flags.gymFinderV2 = true;
+  it('opens the full-screen cover on iOS, with the picker return and source', () => {
     const { result } = renderHook(() => useOpenGymMap(router, '/(tabs)/discover', 'onboarding'));
     act(() => result.current());
     expect(openedRoute()).toEqual({
@@ -83,27 +77,11 @@ describe("the picker's way to the gym map", () => {
     });
   });
 
-  it.each([false, undefined])('keeps the in-sheet map while the flag is %s', (flag) => {
-    flags.gymFinderV2 = flag;
-    const { result } = renderHook(() => useOpenGymMap(router, '/(tabs)/climbs', undefined));
-    act(() => result.current());
-    expect(openedRoute()).toEqual({ pathname: '/boards/gyms', params: { returnTo: '/(tabs)/climbs', from: 'picker' } });
-  });
-
-  it.each(['android', 'web'])('keeps the in-sheet map on %s with the flag on', (os) => {
+  it.each(['android', 'web'])('keeps the in-sheet map on %s', (os) => {
     platform.OS = os;
-    flags.gymFinderV2 = true;
     const { result } = renderHook(() => useOpenGymMap(router, '/(tabs)/climbs', undefined));
     act(() => result.current());
     expect(openedRoute()).toEqual({ pathname: '/boards/gyms', params: { returnTo: '/(tabs)/climbs', from: 'picker' } });
-  });
-
-  it('reads the flag at the tap, so a flag that resolves late still opens the cover', () => {
-    const { result, rerender } = renderHook(() => useOpenGymMap(router, '/(tabs)/climbs', undefined));
-    flags.gymFinderV2 = true;
-    rerender();
-    act(() => result.current());
-    expect(openedRoute().pathname).toBe('/gym-map');
   });
 });
 

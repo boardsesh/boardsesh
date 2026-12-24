@@ -46,7 +46,7 @@ import {
   SESSION_SUMMARY_QUERY_KEY,
 } from '../../../src/lib/graphql/query-keys';
 import { hapticLight } from '../../../src/lib/haptics';
-import { useGymFinderV2, useOpenGymFinder } from '../../../src/lib/gym-map/use-gym-finder-v2';
+import { useFullScreenGymMap, useOpenGymFinder } from '../../../src/lib/gym-map/use-full-screen-gym-map';
 import { useHomeSectionLayout, visibleTopHomeSections } from '../../../src/lib/home-sections';
 import { useTickListActivation } from '../../../src/lib/playlists/use-tick-list-activation';
 import { useScopedRouter as useRouter } from '../../../src/lib/routing/scoped-navigation';
@@ -431,7 +431,7 @@ export default function HomeTab() {
   );
 
   // The scope menu (home-scope-menu.ts). The full-screen map puts "Find a gym near you" first.
-  const findGymFirst = useGymFinderV2();
+  const findGymFirst = useFullScreenGymMap();
   const scopeMenu = useMemo(
     () =>
       buildHomeScopeMenu({

@@ -197,7 +197,7 @@ describe('mapCardHeight', () => {
     expect(mapCardHeight(1200)).toBe(240);
   });
 
-  it("sizes the picker's large card (gym-finder-v2) at 42% of the page, 220 to 360 pt", () => {
+  it("sizes the picker's large card (iOS) at 42% of the page, 220 to 360 pt", () => {
     expect(mapCardHeight(400, 'large')).toBe(220);
     // An iPhone 16 Pro picker sheet: 810 pt of page gives the 340 pt card.
     expect(mapCardHeight(810, 'large')).toBe(340);

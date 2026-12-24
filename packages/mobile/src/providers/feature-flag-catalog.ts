@@ -341,13 +341,6 @@ export const FEATURE_FLAG_DEFINITIONS = [
       'Comps on the gym page (#8916): the Comps section, and for gym staff the setup screens (comp, categories, climbs from a playlist, roster, judges). The backend has its own gym-comps flag; with that off the section stays empty and setup writes are refused. A POSITIVE rollout flag: unresolved or off hides everything comp-related.',
     defaultEnabled: false,
   },
-  {
-    key: 'gym-finder-v2',
-    label: 'Full-screen gym map',
-    description:
-      "The new gym map (#8961): Home's Find a gym and Gyms you run open a full-screen map of every listed gym, with board-letter pins, a panel you drag or tap between three heights, and a place card per gym with where each board's setup came from. iOS only for now: Android's map markers can't take the pin colours yet, so Android and the web keep today's gym map. Off or unresolved keeps today's gym map.",
-    defaultEnabled: false,
-  },
 ] as const satisfies readonly FeatureFlagDefinition[];
 
 // The literal key union (e.g. `'garmin-watch'`), preserved via the

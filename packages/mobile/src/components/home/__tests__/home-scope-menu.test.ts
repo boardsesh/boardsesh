@@ -35,7 +35,7 @@ describe('buildHomeScopeMenu', () => {
     ]);
   });
 
-  it('puts Find a gym near you first with gym-finder-v2, and the tap still finds the gym', () => {
+  it('puts Find a gym near you first with the full-screen map, and the tap still finds the gym', () => {
     const onFindGym = vi.fn();
     const menu = buildHomeScopeMenu(input({ findGymFirst: true, onFindGym }));
     expect(labels(menu)).toEqual(['Find a gym near you', 'My crew', 'The Arch', 'Garage', 'Everyone']);

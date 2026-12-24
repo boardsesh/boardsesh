@@ -34,7 +34,7 @@ export type AddBoardRouteContext = {
    */
   fromPicker?: boolean;
   /**
-   * The full-screen map is on (`useGymFinderV2`): the gym map is `/gym-map`, a
+   * The full-screen map is served here (`useFullScreenGymMap`): the gym map is `/gym-map`, a
    * root cover over the picker (#8961, pick B1), not the picker's in-sheet copy.
    */
   fullScreenMap?: boolean;
