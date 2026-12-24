@@ -1,5 +1,5 @@
 import { act } from '@testing-library/react';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, type ReactNode, type Ref } from 'react';
 import type { CardActionRowProps } from '../../CardActionRow';
 import type { InsetGroupedActionRowProps } from '../../InsetGroupedActionRow';
 import type { SegmentedControlProps } from '../../SegmentedControl.types';
@@ -24,8 +24,17 @@ export const appGoes = (state: 'active' | 'background') =>
 /** Android's Back. The listener that was added last goes first. */
 export const pressBack = () => act(() => void native.back.at(-1)?.());
 
+type Style = Record<string, unknown> | null | undefined;
+/** One style, or a list of them. The last one that sets something wins, as it does on the phone. */
+const flat = (style: Style | readonly Style[]): Record<string, unknown> => Object.assign({}, ...[style].flat());
+/** The style that a box, or the words, were last drawn with. */
+export const styleOf = (drawn: Element | null): Record<string, unknown> =>
+  JSON.parse(drawn?.getAttribute('data-style') ?? '{}');
+
 type BoxProps = {
+  ref?: Ref<HTMLDivElement>;
   children?: ReactNode;
+  style?: Style | readonly Style[];
   testID?: string;
   pointerEvents?: string;
   accessible?: boolean;
@@ -39,7 +48,9 @@ type BoxProps = {
 
 /** A box of 300 by 400. One that a screen reader can adjust gets a button for each way, and for each named action. */
 export function Box({
+  ref,
   children,
+  style,
   testID,
   pointerEvents,
   accessibilityRole,
@@ -53,7 +64,9 @@ export function Box({
   const perform = (actionName: string) => onAccessibilityAction?.({ nativeEvent: { actionName } });
   return (
     <div
+      ref={ref}
       data-testid={testID}
+      data-style={JSON.stringify(flat(style))}
       data-touch={pointerEvents}
       data-role={accessibilityRole}
       aria-label={accessibilityLabel}
@@ -75,8 +88,11 @@ export function Box({
   );
 }
 
-const Words = ({ children, testID }: { children?: ReactNode; testID?: string }) => (
-  <span data-testid={testID}>{children}</span>
+type WordsProps = { children?: ReactNode; testID?: string; numberOfLines?: number; adjustsFontSizeToFit?: boolean };
+const Words = ({ children, testID, numberOfLines, adjustsFontSizeToFit }: WordsProps) => (
+  <span data-testid={testID} data-lines={numberOfLines} data-shrinks={adjustsFontSizeToFit}>
+    {children}
+  </span>
 );
 
 type Pressed = {

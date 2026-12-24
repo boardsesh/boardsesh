@@ -1,5 +1,5 @@
-import { memo, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { AppState, StyleSheet, View, type LayoutChangeEvent, type ViewInstance } from 'react-native';
 import { DESIGN_FRAME, stickersOf, type Sticker, type VideoEdit } from '@boardsesh/video-edit';
 import type { StandingSticker, WaitForStickers } from '../../lib/video-edit/draw-clip';
 import type { StickerClimb } from './sticker-climb';
@@ -37,12 +37,25 @@ export function useStickerSheet(
     standing.current.hasFailed = true;
     waiting.current?.();
   }, []);
+  const startOver = useCallback(() => {
+    standing.current = nothingYet();
+    setRound((before) => before + 1);
+  }, []);
+  useEffect(() => {
+    // The board lets go of its pictures there, and says so to nobody. New stickers have to load them again,
+    // and a picture that is asked for of an old one fails, because that one is gone.
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'background') {
+        startOver();
+      }
+    });
+    return () => subscription.remove();
+  }, [startOver]);
 
   const waitForStickers = useCallback<WaitForStickers>(
     (signal) => {
       if (standing.current.hasFailed) {
-        standing.current = nothingYet();
-        setRound((before) => before + 1);
+        startOver();
       }
       return new Promise((resolve, reject) => {
         const settle = (finish: () => void) => {
@@ -66,7 +79,7 @@ export function useStickerSheet(
         look();
       });
     },
-    [stickers, onFailed],
+    [stickers, onFailed, startOver],
   );
   const sheet = (
     <View

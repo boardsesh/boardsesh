@@ -34,6 +34,7 @@ vi.mock('../../highlight-share/HighlightBoardThumbnail', () => ({
 import { newSticker, type Sticker } from '@boardsesh/video-edit';
 import type { StandingSticker } from '../../../lib/video-edit/draw-clip';
 import type { StickerClimb } from '../sticker-climb';
+import { appGoes } from '../../video-post/__tests__/fake-native';
 import { useStickerSheet } from '../use-sticker-sheet';
 
 const LONG_NAME = 'The one by the door that everybody falls off';
@@ -44,6 +45,8 @@ const CLIMB: StickerClimb = {
 };
 const TWO = [newSticker('sent', { kind: 'flash' }), newSticker('board', { kind: 'board' })];
 
+/** The stickers that were ready last, to take pictures of. */
+let ready: Readonly<Record<string, StandingSticker>>;
 let wait: (signal: AbortSignal) => Promise<Readonly<Record<string, StandingSticker>>>;
 function Sheet({ layers }: { layers: readonly Sticker[] }) {
   const { sheet, waitForStickers } = useStickerSheet({ layers: [...layers] }, CLIMB);
@@ -55,7 +58,10 @@ async function follow(signal = new AbortController().signal) {
   const told = { ids: null as string[] | null, error: null as string | null };
   await act(async () => {
     wait(signal).then(
-      (standing) => void (told.ids = Object.keys(standing)),
+      (standing) => {
+        ready = standing;
+        told.ids = Object.keys(standing);
+      },
       (error: Error) => void (told.error = error.message),
     );
   });
@@ -97,6 +103,34 @@ describe('waiting for the stickers', () => {
     expect(board.shown).toHaveLength(2);
     await act(async () => board.shown[1]());
     expect(again).toEqual({ ids: ['sent', 'board'], error: null });
+  });
+
+  it('starts over when the app goes away, because the board lets go of its pictures then', async () => {
+    render(<Sheet layers={TWO} />);
+    act(() => board.shown[0]());
+    const before = await follow();
+    expect(before.ids).toEqual(['sent', 'board']);
+    const { view } = ready.board;
+    expect(view.current).not.toBeNull();
+    appGoes('background');
+    // Someone who still has the old ones can't take a picture of an empty board.
+    expect(view.current).toBeNull();
+    appGoes('active');
+    const after = await follow();
+    expect(after.ids).toBeNull();
+    expect(board.shown).toHaveLength(2);
+    await act(async () => board.shown[1]());
+    expect(after).toEqual({ ids: ['sent', 'board'], error: null });
+  });
+
+  it('goes on waiting for a board that was on its way when the app went away', async () => {
+    render(<Sheet layers={TWO} />);
+    const told = await follow();
+    appGoes('background');
+    appGoes('active');
+    expect(told).toEqual({ ids: null, error: null });
+    await act(async () => board.shown[1]());
+    expect(told.ids).toEqual(['sent', 'board']);
   });
 
   it('gives up on a board that says nothing at all', async () => {
