@@ -146,17 +146,17 @@ export function deriveDirectionStatuses<T extends Pick<LogbookEntry, 'climbed_at
   return { original: tallyResult(original), mirror: tallyResult(mirror) };
 }
 
-function defaultStatusOf(entry: LogbookEntry): LedgerStatus {
+export function defaultStatusOf(entry: LogbookEntry): LedgerStatus {
   return entry.status ?? 'attempt';
 }
 
-function isSent(status: LedgerStatus): boolean {
+export function isSent(status: LedgerStatus): boolean {
   return status === 'flash' || status === 'send';
 }
 
 // A flash is one try whatever the row's `tries` says. Imported ticks can carry
 // zero tries: floor at 1.
-function triesOf(status: LedgerStatus, tries: number): number {
+export function triesOf(status: LedgerStatus, tries: number): number {
   return status === 'flash' ? 1 : Math.max(1, tries);
 }
 
