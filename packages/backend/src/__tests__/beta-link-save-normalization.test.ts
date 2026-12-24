@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // param. `betaInsert` is set whenever an inserted row carries a `link` field.
 const { betaInsert, selectMock } = vi.hoisted(() => ({
   betaInsert: { current: null as Record<string, unknown> | null },
-  // Two different SELECTs run through this mock, so `from()` answers both call
-  // shapes and both resolve empty:
+  // Three different SELECTs run through this mock, so `from()` answers every call
+  // shape and all resolve empty:
+  //   * findCoveringRemoval — from().where(), awaited as it is. Empty = no admin
+  //     took the video off.
   //   * findBetaLinkIdentityConflict — from().leftJoin().where(), leftJoining
   //     board_climbs for the conflicting climb's name. Empty = no conflict.
   //   * resolveCanonicalClimbUuid — from().where().limit(); saveTick resolves an
@@ -17,7 +19,7 @@ const { betaInsert, selectMock } = vi.hoisted(() => ({
   selectMock: vi.fn(() => ({
     from: () => ({
       leftJoin: () => ({ where: () => Promise.resolve([]) }),
-      where: () => ({ limit: () => Promise.resolve([]) }),
+      where: () => Object.assign(Promise.resolve([]), { limit: () => Promise.resolve([]) }),
     }),
   })),
 }));

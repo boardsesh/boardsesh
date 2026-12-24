@@ -277,8 +277,7 @@ each); both are released before the vacuum starts.
 `board_climb_stats`, `board_climb_grades` and the catalogue tables, with `board_beta_links` limited to
 the approved public columns and the three fields used to exclude personal links, and
 `beta_link_removals` (links that an admin took off) limited to the link, the climb and the reason. The
-exporter doesn't read that last table yet: the right comes first, because the worker is deployed apart from
-the migrator. The replay observer also needs `pg_read_all_stats`, which the
+replay observer also needs `pg_read_all_stats`, which the
 migrator cannot grant (it is not a superuser, and predefined roles never go in a migration). The admin
 grants it once when provisioning the login:
 
@@ -1841,7 +1840,10 @@ The exporter selects only the reviewed columns in `CATALOG_SNAPSHOT_COLUMNS` in
 grant stops publication. Review the projection and the batch role together when changing it.
 
 The public catalogue includes eligible imported beta. The exporter excludes personal links
-and omits `created_by_user_id`, `tick_uuid` and `board_id`. The dev image skips
+and omits `created_by_user_id`, `tick_uuid` and `board_id`. It leaves out the links that an admin
+took off (`beta_link_removals`): the video wherever it is, or, for the reason `NOT_THE_CLIMB`, on that
+climb only. An artifact that is already out keeps such a link until the prune. A climber's report
+alone takes nothing out. The dev image skips
 `board_beta_links` entirely because it cannot independently verify ownership without those
 fields. Use `vp run seed:beta-links` for local beta fixtures.
 

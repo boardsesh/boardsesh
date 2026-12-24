@@ -7,7 +7,7 @@ import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { userMutations } from '../graphql/resolvers/users/mutations';
 import { retryAccountDeletion, withdrawDeletedAccountContent } from '../graphql/resolvers/users/delete-account-privacy';
-import { betaPrivacyCondition } from '../graphql/resolvers/shared/activity-privacy';
+import { betaPrivacyCondition } from '../graphql/resolvers/shared/beta-privacy';
 import { canAccessResource, canViewContent, setContentPrivacy } from '../services/privacy';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 

@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNotNull, or, sql, type SQL } from 'drizzle-orm';
 import type { ConnectionContext, InstagramBetaScanInput, InstagramBetaScanResult } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
-import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
+import { linkNotTakenOff, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { dbRead } from '../../../db/client';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 import { InstagramBetaScanInputSchema } from '../../../validation/schemas';
@@ -100,14 +100,16 @@ export const instagramBetaImportQueries = {
     }
 
     // Dedup: pull existing links for every board seen and reduce to the set of
-    // IG shortcodes already attached, with a representative climb per shortcode.
+    // IG shortcodes already attached, with a representative climb per shortcode. A
+    // link that an admin took off is on no climb, whatever its row says: the video may
+    // go on the climb it shows, and attachBetaLink refuses one that may not come back.
     const existingLinks = await dbRead
       .select({
         climbUuid: dbSchema.boardBetaLinks.climbUuid,
         link: dbSchema.boardBetaLinks.link,
       })
       .from(dbSchema.boardBetaLinks)
-      .where(inArray(dbSchema.boardBetaLinks.boardType, boardsSeen));
+      .where(and(inArray(dbSchema.boardBetaLinks.boardType, boardsSeen), linkNotTakenOff(dbSchema.boardBetaLinks)));
 
     const { shortcodes, climbByShortcode } = existingShortcodeSet(existingLinks);
 
