@@ -53,13 +53,23 @@ describe('buildFullLogbookItems', () => {
     ]);
   });
 
-  it('closes with a line per angle, only when there is more than one', () => {
-    expect(keys([makeEntry('a', 40, '2026-06-01T12:00:00')])).toEqual(['day:2026-06-01']);
-    expect(keys([makeEntry('a', 40, '2026-06-01T12:00:00'), makeEntry('b', 45, '2026-06-01T12:30:00')])).toEqual([
+  it('closes with a line per angle when there is more than one', () => {
+    const atForty = makeEntry('a', 40, '2026-06-01T12:00:00');
+    const steeper = makeEntry('b', 45, '2026-06-01T12:30:00');
+    expect(keys([atForty])).toEqual(['day:2026-06-01']);
+    expect(keys([atForty, steeper, makeEntry('c', 45, '2026-06-01T12:40:00')])).toEqual([
       'day:2026-06-01',
       'angles',
       'angle:40',
       'angle:45',
+    ]);
+    expect(keys([atForty, steeper, makeEntry('c', 45, '2026-06-02T12:00:00')])).toContain('angles');
+  });
+
+  it('leaves the angles out when each has one log, which its own row already tells', () => {
+    expect(keys([makeEntry('a', 40, '2026-06-01T12:00:00'), makeEntry('b', 25, '2026-06-02T12:00:00')])).toEqual([
+      'day:2026-06-02',
+      'day:2026-06-01',
     ]);
   });
 

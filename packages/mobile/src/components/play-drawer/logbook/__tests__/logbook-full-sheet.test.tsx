@@ -95,7 +95,7 @@ describe('the full logbook as a project', () => {
   });
 
   it('tells the angles apart at the end only when there is more than one', () => {
-    show([onDay(1, { angle: 45 }), onDay(2)]);
+    show([onDay(1, { angle: 45 }), onDay(2), onDay(3)]);
     expect(text()).toMatch(/By angle40° · board is here · .*45° · /);
     cleanup();
     // The headline numbers days over every angle, so an angle's line names none.

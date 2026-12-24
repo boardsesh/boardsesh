@@ -20,9 +20,14 @@ function dayItem(day: TimelineDay<LogbookEntry>): FullLogbookItem {
   return { kind: 'day', key: `day:${day.dayKey}`, day };
 }
 
+/** With one log at each angle, a line per angle would only repeat the rows above it. */
+function anglesAddUp(angles: readonly LedgerAngleSection<LogbookEntry>[]): boolean {
+  return angles.length > 1 && angles.some(({ days }) => days.length > 1 || days.some((day) => day.entries.length > 1));
+}
+
 /**
  * The climb's days, newest first, then how each angle went when there is more
- * than one. No caps here; the list only mounts what is on screen. A run is keyed
+ * than one and it says something the days do not. No caps here; the list only mounts what is on screen. A run is keyed
  * by its newest day, so a day beside it opening or closing does not remount it.
  *
  * Until the whole history is here nothing folds and no angle is summed up: a run
@@ -40,7 +45,7 @@ export function buildFullLogbookItems(
   const items: FullLogbookItem[] = foldTimeline(timeline, openedDays).map((row) =>
     row.kind === 'day' ? dayItem(row.day) : { kind: 'run', key: `run:${row.dayKeys[0]}`, run: row },
   );
-  if (angles.length > 1) {
+  if (anglesAddUp(angles)) {
     items.push({ kind: 'anglesHeading', key: 'angles' });
     for (const section of angles) {
       items.push({ kind: 'angle', key: `angle:${section.angle}`, section });

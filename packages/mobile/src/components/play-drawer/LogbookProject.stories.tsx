@@ -76,6 +76,10 @@ const TWO_ANGLES = [
   log('2026-11-18', 6, { angle: 50 }),
   send('2026-11-22', 1),
 ];
+const TWO_FLASHES = [
+  send('2024-12-09', 1, { status: 'flash', quality: 5, difficulty: 20, climbed_at: '2024-12-09T02:11:00' }),
+  send('2025-08-02', 1, { status: 'flash', quality: 5, difficulty: 18, angle: 25, climbed_at: '2025-08-02T08:08:00' }),
+];
 const FORTY_DAYS = Array.from({ length: 40 }, (_, index) => {
   const day = new Date(Date.UTC(2026, 6, 1 + index * 3)).toISOString().slice(0, 10);
   const angle = index % 9 < 6 ? 40 : 45;
@@ -205,6 +209,7 @@ const stories: StoryModule = {
     oneDay: projectStory('One day, two logs', { logs: ONE_DAY }),
     flash: projectStory('A flash', { logs: FLASH }),
     twoAngles: projectStory('Sent at one angle, tried at another', { logs: TWO_ANGLES }),
+    twoFlashes: projectStory('Two flashes, one at each angle', { logs: TWO_FLASHES, mirror: true }),
     fortyDays: projectStory('Forty days: the chart keeps the newest', { logs: FORTY_DAYS }),
     mirror: projectStory('A board that mirrors', { logs: MIRROR, mirror: true }),
     notedRepeats: projectStory('One-try sends, with and without a note', { logs: NOTED_REPEATS }),

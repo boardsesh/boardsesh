@@ -149,9 +149,10 @@ reorder them.
   offers neither.
 - Logs with the same time: the send first, then the steeper angle. The question follows the
   same order, so it is always on the log at the top.
-- A line per angle at the end, when there is more than one: "Sent", "Flashed" or "No send
-  yet", then the tries and days there. No day number, because days are numbered over every
-  angle.
+- A line per angle at the end, when there is more than one and at least one of them has two
+  logs or more: "Sent", "Flashed" or "No send yet", then the tries and days there. With one
+  log at each angle the lines would repeat the rows. No day number, because days are numbered
+  over every angle.
 - Until the whole history is here there is no headline, chart, day number, fold or line per
   angle, because each could be wrong. The logs that did load are listed under a quiet
   "Loading your logs", or under a line saying that the earlier ones need signal or did not
