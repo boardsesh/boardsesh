@@ -1,6 +1,35 @@
 {
-  "generatedAt": "2026-12-24T04:57:33.555Z",
+  "generatedAt": "2026-12-24T07:50:29.310Z",
   "entries": [
+    {
+      "prNumber": 9098,
+      "category": "new",
+      "title": "Like and reply to any climber's log, right from the climb",
+      "mergedAt": "2026-12-24T07:47:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9098",
+      "body": "See everyone who logged a climb, and who climbs like you"
+    },
+    {
+      "prNumber": 9090,
+      "category": "new",
+      "title": "Say what made it go: add a note to your newest log right from the climb",
+      "mergedAt": "2026-12-24T06:42:54Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9090"
+    },
+    {
+      "prNumber": 9089,
+      "category": "fixed",
+      "title": "New MoonBoard 2024 problems show up again, with up-to-date grades and repeats",
+      "mergedAt": "2026-12-24T05:35:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9089"
+    },
+    {
+      "prNumber": 9085,
+      "category": "fixed",
+      "title": "Your stars and grades stay in sync when you import a MoonBoard logbook. Climbs created in Boardsesh keep their own star ratings after a Kilter sync.",
+      "mergedAt": "2026-12-24T05:28:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9085"
+    },
     {
       "prNumber": 9061,
       "category": "fixed",
