@@ -25,7 +25,7 @@ END $rating_lock$;
 --> statement-breakpoint
 
 CREATE FUNCTION public.guard_moonboard_attempt_rating() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog AS $guard$
+LANGUAGE plpgsql SECURITY INVOKER SET search_path = public, pg_catalog AS $guard$
 DECLARE
   source_day timestamp := date_trunc('day', NEW.created_at);
   receipt_time timestamptz := transaction_timestamp();
