@@ -34,6 +34,7 @@ import { controllerTypeDefs } from './controller';
 import { feedbackTypeDefs } from './feedback';
 import { qaTypeDefs } from './qa';
 import { hostedBetaTypeDefs } from './hosted-beta';
+import { climbVideosTypeDefs } from './climb-videos';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
 import { syncTypeDefs } from './sync';
@@ -101,6 +102,7 @@ export const typeDefs = [
   publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,
   hostedBetaTypeDefs,
+  climbVideosTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
   locationSyncAdminTypeDefs,

@@ -8,14 +8,15 @@ adds a clip to a feed. Existing links and the web experience keep working.
 ## How the pilot works
 
 1. GraphQL in `packages/backend` checks authentication, rollout access and climb visibility.
-   Migration `0390_hosted_beta_videos` stores the owner, climb, angle, mirror setting, byte count,
+   Table `hosted_beta_videos` stores the owner, climb, angle, mirror setting, byte count,
    status and cleanup deadline in Postgres. Media and signed URLs stay out of Postgres.
 2. The phone sends 8 MiB parts through the Worker straight to multipart R2 storage.
-   The Worker checks each part's expected length. Upload grants last one hour.
+   The Worker checks each part's expected length. Upload grants last 24 hours.
    Resume requests fresh grants and keeps completed ETags while the private video list remains open.
    After leaving the list, delete an incomplete upload and start again.
-3. A Durable Object per video completes the parts, checks the stored size and dispatches
-   only the ID to a Queue. An alarm retries a failed dispatch after 15 seconds.
+3. A Durable Object per video writes down every part that lands. The last one makes it
+   put the file together, check the stored size and dispatch only the ID to a Queue. No other
+   call is needed. An alarm retries a failed step after 15 seconds.
    Two queue consumers can run concurrently. Each job starts a Cloudflare Container
    with temporary transfer URLs, runs FFmpeg and stops the container.
 4. The encoder validates the file, applies the climber's edit, strips metadata, converts HDR
@@ -67,6 +68,45 @@ for a failed one. Clips encoded before this existed have neither `media` nor MP4
 | `no_video` | No video track, or a cut with no picture in it |
 | `timeout` | Seven minutes of encoding were not enough. Another attempt would not be either |
 | `internal` | Four attempts failed, or the stored upload had the wrong size |
+
+### Videos on a climb
+
+`postClimbVideo` posts a video to a climb, where everyone who can open the climb may watch it. It
+shares the table, the Worker and the encoder with the pilot. No app screen uses it yet, and there is
+no query to watch these videos yet. A row with
+`posted_at` is a video on a climb. A row without it is a pilot clip. Only `postClimbVideo` sets
+`posted_at`, and only on a row it creates, so a private clip never becomes public. The pilot screens
+leave posted videos out.
+
+1. The phone makes the id and sends the same input every time. A lost reply, two calls at once or
+   a call that died before it reached the Worker all lead to the same video. The answer has
+   fresh links and the numbers of the parts that are there.
+2. The server does the rest. Each minute the backend asks the Worker about posted videos that are
+   not finished, and stores the status with `generation`, the `media` facts or the
+   `failure_reason`. The app can stay closed.
+3. An upload that misses a part after 24 hours ends as `FAILED` with `EXPIRED`. Then the Worker
+   forgets it, and a late part cannot bring it back. A video whose last part just made it stays.
+   Failed rows are cleared away after seven days.
+4. `deleteClimbVideo` works for the owner with every switch off. An unknown id can belong to a post
+   that is still on its way, so the Worker notes it as deleted and the answer is true. When the
+   Worker is out of reach the answer is `CLIMB_VIDEO_BUSY`, and the phone asks again.
+   A deleted id answers `REMOVED` for good, because the Worker remembers it after the row is gone.
+
+| Code | When |
+|---|---|
+| `CLIMB_VIDEO_UNAVAILABLE` | Not a tester, or the climber cannot open this climb |
+| `CLIMB_VIDEO_LIMIT` | 200 videos in total, or 20 started in 24 hours. Failed and deleted ones do not count. Also after 40 tries to start one between midnight and midnight UTC, whatever became of them, because each can use the encoder |
+| `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
+| `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
+
+`climbVideoAccess` tells the app whether the climber can post and watch. Both follow the tester list
+in `HOSTED_BETA_ENABLED` and `HOSTED_BETA_USER_IDS`.
+
+A phone can send one part twice at once. The Durable Object counts the copies and gives each a
+part number of its own. It writes down the first that lands and names only that one when it
+completes the upload, so R2 drops the others. Part numbers in R2 therefore have gaps and are not the
+numbers the phone uses. If R2 ever says that a part it stored is gone (error 10025), the Durable
+Object forgets which parts it has, and the next `postClimbVideo` asks the phone for all of them.
 
 ### Pilot limits
 
@@ -189,6 +229,8 @@ in the app or backend.
    for an unused ID. This does not test encoding. Repeat this workflow for Worker or
    encoder changes. If certificate issuance takes longer than the probe window, confirm
    the custom domain is active and rerun the workflow.
+   When a change touches the Worker and the backend, run this first: the backend reads
+   what the new Worker answers.
 4. After the job passes, set `HOSTED_BETA_USER_IDS` on Railway to a comma-separated
    snapshot of the tester account IDs and set `HOSTED_BETA_ENABLED=true`. Deploy the settings.
    Check that a tester receives `hostedBetaEnabled: true` over GraphQL and a non-tester
@@ -208,19 +250,30 @@ in the app or backend.
 
 ## Recovery and rollback
 
-Turn off `HOSTED_BETA_ENABLED` to deny new uploads, completion and playback grants.
+Turn off `HOSTED_BETA_ENABLED` to deny new uploads, fresh upload links and playback grants.
 Disable the mobile flag to hide the controls. Existing signed links still work until expiry
 or object removal. Keep the Worker, service token and backend cleanup job running so
 queued work can finish and account erasure still works. The delete mutation checks
 ownership independently of the rollout switches.
 
+**The switch does not stop an upload whose links are out.** The Worker completes and encodes it
+without asking the backend, until a day after it began. The same goes for a climber who is taken
+off the tester list, or who loses access to the climb halfway. To stop those too:
+
+- For one video, delete it.
+- For all of them, change `HOSTED_BETA_SERVICE_TOKEN` on the Worker and on the backend. Every upload
+  and playback link signed with the old token ends at once. Until both have the new token,
+  posting answers `CLIMB_VIDEO_BUSY` and removals wait.
+
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder
   rejects fails immediately, including a clip that takes too long to encode. Verify the
   Worker and image, then ask the tester to replace a failed clip.
-- The Worker aborts unfinished uploads after 24 hours and sweeps sources and unused
-  renditions one day after processing. The backend rechecks processing after an hour,
-  marks failed uploads for removal after seven days and runs cleanup every five minutes.
+- The backend ends unfinished uploads after 24 hours. The Worker aborts them itself after 25,
+  in case the backend could not. It sweeps sources and unused renditions one day after
+  processing. The backend rechecks a pilot clip in processing after an hour and
+  marks failed uploads for removal after seven days. Its cleanup job runs every minute, and
+  only calls the Worker when there is something to finish or remove.
 - Owner deletion, account erasure and climb deletion detach the database row. Cleanup
   retries until Cloudflare confirms removal. The Durable Object retains a deletion marker
   and runs a second sweep for late writes. If R2 is unavailable, the sweep retries every
@@ -236,8 +289,8 @@ ownership independently of the rollout switches.
 
 ```sh
 vp run typecheck:video-worker
-vp test run --project scripts scripts/__tests__/hosted-beta-worker.test.ts scripts/cloudflare-apply.test.ts scripts/hosted-beta-deploy.test.ts scripts/dev-video.test.ts --reporter=agent
-vp test run --project backend hosted-beta.test.ts --reporter=agent
+vp test run --project scripts scripts/__tests__/hosted-beta-worker scripts/cloudflare-apply.test.ts scripts/hosted-beta-deploy.test.ts scripts/dev-video.test.ts --reporter=agent
+vp test run --project backend hosted-beta.test.ts climb-videos --reporter=agent
 vp exec python3 -B -m unittest discover -s infra/video/encoder -v
 ```
 

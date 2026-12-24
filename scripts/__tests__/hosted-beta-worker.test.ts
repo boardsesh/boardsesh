@@ -1,10 +1,9 @@
-import { timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { videoBuckets } from '../../infra/cloudflare/video-buckets';
-import worker, { VideoJob } from '../../infra/video/worker';
-import { type Env, MAX_OUTPUT_SIZE, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
+import { DAY, MAX_OUTPUT_SIZE, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
 import config from '../../infra/video/wrangler.json';
+import { edit, files, fixture, id, media } from './fixtures/video-worker';
 
 vi.mock('cloudflare:workers', () => ({
   DurableObject: class {
@@ -15,179 +14,7 @@ vi.mock('cloudflare:workers', () => ({
   },
 }));
 
-beforeAll(() => {
-  Object.defineProperty(crypto.subtle, 'timingSafeEqual', { configurable: true, value: timingSafeEqual });
-});
-afterAll(() => Reflect.deleteProperty(crypto.subtle, 'timingSafeEqual'));
 afterEach(() => vi.restoreAllMocks());
-
-const id = '5652e778-f426-4f24-bba9-a67603aa2038';
-const origin = config.vars.WORKER_ORIGIN;
-const token = 'test-only'.repeat(5);
-const files = ['master.m3u8', 'poster.jpg', 'poster-small.jpg', 'v360.m3u8', 'v360_000.ts', 'video-720.mp4'];
-const media = { width: 720, height: 1280, durationMs: 4000, hasAudio: true };
-const edit = { trimStartMs: 1500, trimEndMs: 5500, muted: true, coverAtMs: null };
-
-function bucket(pageSize = 1000) {
-  const contents = new Map<string, string>();
-  const parts = new Map<number, string>();
-  const head = (key: string) => (contents.has(key) ? { size: contents.get(key)!.length, key } : null);
-  const multipart = {
-    abort: vi.fn(async () => parts.clear()),
-    async uploadPart(partNumber: number, stream: ReadableStream) {
-      parts.set(partNumber, await new Response(stream).text());
-      return { etag: 't'.repeat(170) + partNumber };
-    },
-    async complete(handles: { partNumber: number; etag: string }[]) {
-      const payload = handles
-        .map(({ partNumber, etag }) => {
-          if (!parts.has(partNumber) || etag !== 't'.repeat(170) + partNumber) {
-            throw new Error('Bad part');
-          }
-          return parts.get(partNumber);
-        })
-        .join('');
-      contents.set('uploads/' + id, payload);
-      return { size: payload.length };
-    },
-  };
-  return {
-    contents,
-    multipart,
-    createMultipartUpload: () => ({ uploadId: 'multipart' }),
-    resumeMultipartUpload: () => multipart,
-    head,
-    get(key: string, options: { range?: Headers }) {
-      const body = contents.get(key);
-      if (!body) {
-        return null;
-      }
-      if (options.range?.get('range') === 'bytes=1-2') {
-        return { ...head(key), range: { offset: 1, length: 2 }, body: body.slice(1, 3) };
-      }
-      if (options.range?.get('range') === 'bytes=-2') {
-        return { ...head(key), range: { offset: body.length - 2, length: 2 }, body: body.slice(-2) };
-      }
-      if (options.range?.get('range') === 'bytes=999-') {
-        throw new Error('The requested range is not satisfiable (10039)');
-      }
-      return { ...head(key), body };
-    },
-    async put(key: string, body: ReadableStream) {
-      contents.set(key, await new Response(body).text());
-    },
-    list({ prefix, cursor }: { prefix: string; cursor?: string }) {
-      const keys = [...contents.keys()].filter((key) => key.startsWith(prefix));
-      const start = Number(cursor ?? 0);
-      const next = start + pageSize;
-      return { objects: keys.slice(start, next).map(head), truncated: next < keys.length, cursor: String(next) };
-    },
-    delete(keys: string | string[]) {
-      for (const key of [keys].flat()) {
-        contents.delete(key);
-      }
-    },
-  };
-}
-
-function fixture(pageSize?: number) {
-  const sources = bucket();
-  const playback = bucket(pageSize);
-  const send = vi.fn(async (_id: string) => {});
-  const ack = vi.fn();
-  const storage = {
-    state: undefined as unknown,
-    get: () => storage.state,
-    put(_key: string, state: unknown) {
-      storage.state = state;
-    },
-    setAlarm: vi.fn(),
-    deleteAlarm: vi.fn(),
-    transaction: (action: (transaction: unknown) => Promise<void>) => action(storage),
-  };
-  const transcode = vi.fn(async (source: string, output: string, _edit: unknown) => {
-    expect(await (await request(source)).text()).toBe('clip');
-    for (const name of files) {
-      expect((await put(output + '/' + name, name)).status).toBe(204);
-    }
-    return Response.json({ files, media });
-  });
-  const container = {
-    images: { base: 'base' },
-    start() {
-      container.running = true;
-    },
-    running: false,
-    destroy: vi.fn(() => {
-      container.running = false;
-    }),
-    setInactivityTimeout: vi.fn(),
-    getTcpPort: () => ({
-      fetch(url: string, options: { body: string }) {
-        if (url.endsWith('/health')) {
-          return new Response(null);
-        }
-        const { sourceUrl, outputBaseUrl, edit: requested } = JSON.parse(options.body);
-        return transcode(sourceUrl, outputBaseUrl, requested);
-      },
-    }),
-  };
-  const env = {
-    WORKER_ORIGIN: origin,
-    HOSTED_BETA_SERVICE_TOKEN: token,
-    SOURCES: sources,
-    PLAYBACK: playback,
-    VIDEOS: { getByName: () => job },
-    ENCODE: { send },
-  } as unknown as Env;
-  const ctx = { storage, container, blockConcurrencyWhile: (action: () => unknown) => action() };
-  const Job = VideoJob as unknown as new (context: typeof ctx, bindings: Env) => VideoJob;
-  const job = new Job(ctx, env);
-  function request(url: string, init?: RequestInit) {
-    return worker.fetch(new Request(url, init), env);
-  }
-  function call(action: string, payload = {}, credential = token) {
-    return request(origin + '/internal/videos/' + id + '/' + action, {
-      method: 'POST',
-      headers: { Authorization: 'Bearer ' + credential },
-      body: JSON.stringify(payload),
-    });
-  }
-  function put(url: string, body: string) {
-    return request(url, { method: 'PUT', headers: { 'Content-Length': String(body.length) }, body });
-  }
-  async function begin(sizeBytes = 4, requested?: unknown): Promise<string[]> {
-    return (await (await call('begin', { sizeBytes, edit: requested })).json()).partUrls;
-  }
-  async function finish(requested?: unknown) {
-    const [url] = await begin(4, requested);
-    const uploaded = await put(url, 'clip');
-    expect(uploaded.status).toBe(200);
-    const response = await call('finish', { etags: [uploaded.headers.get('etag')] });
-    expect(await response.json()).toEqual({ status: 'processing' });
-    return url;
-  }
-  function consume() {
-    return worker.queue({ messages: [{ body: id, ack }] } as unknown as Parameters<typeof worker.queue>[0], env);
-  }
-  return {
-    ack,
-    begin,
-    call,
-    consume,
-    container,
-    env,
-    finish,
-    job,
-    playback,
-    put,
-    request,
-    send,
-    sources,
-    storage,
-    transcode,
-  };
-}
 
 describe('private beta Worker', () => {
   it('binds only the declared private buckets and keeps the queue bounded', () => {
@@ -225,17 +52,19 @@ describe('private beta Worker', () => {
     expect(urls).toHaveLength(2);
     expect((await request(urls[0])).status).toBe(404);
     expect((await put(urls[0], 'clip')).status).toBe(400);
-    expect((await put(urls[1], 'clip')).headers.get('etag')).toBe('"' + 't'.repeat(170) + '2"');
+    expect((await put(urls[1], 'clip')).headers.get('etag')).toMatch(/^"t{170}\d+"$/);
     expect((await call('finish', { etags: ['tag-2'] })).status).toBe(404);
     expect((await put(urls[1].replace('/part/', '/output/'), 'clip')).status).toBe(404);
-    vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 3_601_000);
+    const now = Date.now();
+    vi.spyOn(Date, 'now').mockReturnValue(now + DAY - 1000);
+    expect((await put(urls[1], 'clip')).status).toBe(200);
+    vi.spyOn(Date, 'now').mockReturnValue(now + DAY + 1000);
     expect((await put(urls[1], 'clip')).status).toBe(404);
   });
 
   it('completes once, plays relative HLS URLs with ranges, and expires access', async () => {
     const { finish, put, call, consume, send, request, transcode, ack, sources, job, playback } = fixture();
-    const part = await finish();
-    expect((await put(part, 'clip')).status).toBe(404);
+    await finish();
     expect((await call('finish', { etags: ['tag-1'] })).status).toBe(200);
     expect((await call('playback')).status).toBe(404);
     expect(send).toHaveBeenCalledExactlyOnceWith(id);

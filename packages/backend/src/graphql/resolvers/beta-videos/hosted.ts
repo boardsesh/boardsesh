@@ -1,31 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
-import { climbReferenceReadableCondition, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
-import { boardClimbs, hostedBetaVideos as videos, users, type HostedBetaRow } from '@boardsesh/db/schema';
+import { hostedBetaVideos as videos, type HostedBetaRow } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
-import { ONE_DAY, purgeDetachedVideo, reconcileVideo, refreshVideo } from '../../../services/hosted-beta/lifecycle';
+import { admitUpload, readableClimbQuery } from '../../../services/hosted-beta/admission';
+import { ONE_DAY, reconcileVideo, refreshVideo, removeOwnVideo } from '../../../services/hosted-beta/lifecycle';
 import {
-  MAX_VIDEO_BYTES,
-  PART_BYTES,
   beginUpload,
   finishUpload,
   hostedBetaEnabled,
+  partCount,
   playbackGrant,
 } from '../../../services/hosted-beta/worker';
-import { BoardNameSchema, ClimbUuidSchema, UUIDSchema, isBoardAngleSupported } from '../../../validation/schemas';
+import { UUIDSchema } from '../../../validation/schemas';
+import { ClimbTargetSchema, ClipSchema, isKnownAngle } from '../climb-videos/input';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
 
-const target = z.object({ boardName: BoardNameSchema, climbUuid: ClimbUuidSchema });
-const beginInput = target
-  .extend({
-    angle: z.number().int().min(-90).max(90),
-    isMirror: z.boolean(),
-    bytes: z.number().int().positive().max(MAX_VIDEO_BYTES),
-  })
-  .refine((input) => isBoardAngleSupported(input.boardName, input.angle));
+const beginInput = ClipSchema.refine(isKnownAngle);
 const MAX_CLIPS = 20;
 const UPLOADS_PER_DAY = 10;
 
@@ -42,30 +35,15 @@ async function requireOwner(ctx: ConnectionContext, operation: 'read' | 'write' 
   return ctx.userId;
 }
 
-function readableClimbQuery(
-  database: Pick<typeof db, 'select'>,
-  { boardName, climbUuid }: { boardName: string; climbUuid: string },
-  userId: string,
-) {
-  return database
-    .select({ uuid: boardClimbs.uuid })
-    .from(boardClimbs)
-    .where(
-      and(
-        eq(boardClimbs.boardType, boardName),
-        eq(boardClimbs.uuid, climbUuid),
-        climbReferenceReadableCondition({ boardType: boardClimbs.boardType, climbUuid: boardClimbs.uuid }, userId),
-        sprayClimbVisibilityCondition(boardClimbs, userId),
-      ),
-    )
-    .limit(1);
-}
+// Videos on a climb have their own API in ../climb-videos. These screens say
+// "only you can watch", which is not true for those.
+const ownClips = (userId: string) => and(eq(videos.userId, userId), isNull(videos.postedAt));
 
 async function ownedVideo(id: string, userId: string) {
   const [video] = await db
     .select()
     .from(videos)
-    .where(and(eq(videos.id, validateInput(UUIDSchema, id)), eq(videos.userId, userId)));
+    .where(and(eq(videos.id, validateInput(UUIDSchema, id)), ownClips(userId)));
   if (!video || !(await readableClimbQuery(db, video, userId)).length) {
     throw unavailable();
   }
@@ -73,23 +51,8 @@ async function ownedVideo(id: string, userId: string) {
 }
 
 async function reserveUpload(input: z.infer<typeof beginInput>, userId: string) {
-  return db.transaction(async (tx) => {
-    // Serialize quota decisions across replicas and concurrent device requests.
-    // The lock is released before talking to the Worker.
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(${0x42455441}, hashtext(${userId}))`);
-    // Acquire the owner's FK lock before the climb, matching account deletion.
-    // Otherwise an upload on the owner's own draft could deadlock with erasure.
-    const [owner] = await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for('key share');
-    if (!owner) {
-      throw unavailable();
-    }
-    // deleteClimb and deleteDraftClimb lock this row before detaching clips.
-    // Either the upload is included in that cleanup or admission sees no climb.
-    const [climb] = await readableClimbQuery(tx, input, userId).for('key share');
-    if (!climb) {
-      throw unavailable();
-    }
-    const existing = await tx.select().from(videos).where(eq(videos.userId, userId)).limit(MAX_CLIPS);
+  const reservation = await admitUpload(input, userId, async (tx) => {
+    const existing = await tx.select().from(videos).where(ownClips(userId)).limit(MAX_CLIPS);
     if (existing.some((row) => row.status === 'UPLOADING')) {
       throw new GraphQLError('Another upload is active', { extensions: { code: 'HOSTED_BETA_ACTIVE_UPLOAD' } });
     }
@@ -106,7 +69,15 @@ async function reserveUpload(input: z.infer<typeof beginInput>, userId: string) 
     });
     return id;
   });
+  if (!reservation) {
+    throw unavailable();
+  }
+  return reservation;
 }
+
+// Finished clips and deletion stay available when the Worker is unreachable, or
+// fails on one clip.
+const latestKnown = (row: HostedBetaRow) => refreshVideo(row).catch(() => row);
 
 function serializeVideo({ id, status, angle, isMirror, bytes, createdAt }: HostedBetaRow) {
   return { id, status, angle, isMirror, bytes, createdAt: createdAt.toISOString() };
@@ -124,15 +95,14 @@ export const hostedBetaQueries = {
     const rows = await db
       .select()
       .from(videos)
-      .where(eq(videos.userId, userId))
+      .where(ownClips(userId))
       .orderBy(desc(videos.createdAt))
       .limit(MAX_CLIPS);
     const pending = rows.find((row) => row.status === 'UPLOADING');
     if (!pending || !(await readableClimbQuery(db, pending, userId)).length) {
       return rows.map(serializeVideo);
     }
-    // Keep deletion available even when the Worker is unreachable.
-    const latest = await refreshVideo(pending).catch(() => pending);
+    const latest = await latestKnown(pending);
     return rows.flatMap((row) => {
       if (row.id !== pending.id) {
         return [serializeVideo(row)];
@@ -143,19 +113,17 @@ export const hostedBetaQueries = {
 
   hostedBetaVideos: async (_: unknown, args: unknown, ctx: ConnectionContext) => {
     const userId = await requireOwner(ctx, 'read');
-    const climb = validateInput(target, args);
+    const climb = validateInput(ClimbTargetSchema, args);
     if (!(await readableClimbQuery(db, climb, userId)).length) {
       return [];
     }
     const rows = await db
       .select()
       .from(videos)
-      .where(
-        and(eq(videos.userId, userId), eq(videos.boardName, climb.boardName), eq(videos.climbUuid, climb.climbUuid)),
-      )
+      .where(and(ownClips(userId), eq(videos.boardName, climb.boardName), eq(videos.climbUuid, climb.climbUuid)))
       .orderBy(desc(videos.createdAt))
       .limit(MAX_CLIPS);
-    const latest = await Promise.all(rows.map(refreshVideo));
+    const latest = await Promise.all(rows.map(latestKnown));
     return latest.flatMap((row) => (row ? [serializeVideo(row)] : []));
   },
 
@@ -202,27 +170,17 @@ export const hostedBetaMutations = {
     if (!video.cleanupAfter || video.cleanupAfter.getTime() <= Date.now()) {
       throw unavailable();
     }
-    const orderedTags = validateInput(
-      z.array(z.string().min(1).max(512)).length(Math.ceil(video.bytes / PART_BYTES)),
-      etags,
-    );
+    const orderedTags = validateInput(z.array(z.string().min(1).max(512)).length(partCount(video.bytes)), etags);
     const result = await finishUpload(video.id, orderedTags);
     // A concurrent poll or deletion may already have superseded this reply.
-    const current = await reconcileVideo(video, result.status);
+    const current = await reconcileVideo(video, result);
     return current?.status === 'PROCESSING' || current?.status === 'READY';
   },
 
   // Removal remains available after a flag rollback or loss of wall access.
   deleteHostedBetaVideo: async (_: unknown, { id }: { id: string }, ctx: ConnectionContext) => {
     const userId = await requireOwner(ctx, 'delete');
-    const [detached] = await db
-      .update(videos)
-      .set({ userId: null })
-      .where(and(eq(videos.id, validateInput(UUIDSchema, id)), eq(videos.userId, userId)))
-      .returning({ id: videos.id });
-    if (detached) {
-      await purgeDetachedVideo(detached.id);
-    }
+    await removeOwnVideo(validateInput(UUIDSchema, id), userId);
     return true;
   },
 };

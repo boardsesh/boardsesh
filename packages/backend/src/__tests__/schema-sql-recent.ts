@@ -52,4 +52,5 @@ export const recentMigrationsSQL = `
   ${migration('0390_hosted_beta_videos')};
   DROP TABLE IF EXISTS user_blocks;
   ${migration('0392_user_blocks')};
+  ${migration('0393_climb_videos')};
 `;

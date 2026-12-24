@@ -25,16 +25,9 @@ async function internal(env: Env, request: Request, path: string[]) {
       }
       return job.begin(id, sizeBytes, edit);
     }
-    case 'finish': {
-      const { etags } = await request.json<{ etags: string[] }>();
-      if (
-        !Array.isArray(etags) ||
-        !etags.every((tag) => typeof tag === 'string' && tag.length > 0 && tag.length <= 512)
-      ) {
-        return null;
-      }
-      return job.finish(etags);
-    }
+    // The pilot screens still ask. The last part has usually done it already.
+    case 'finish':
+      return job.finish();
     case 'status':
       return job.status();
     case 'playback':
@@ -47,7 +40,7 @@ async function internal(env: Env, request: Request, path: string[]) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (
       url.origin !== env.WORKER_ORIGIN ||
@@ -59,7 +52,12 @@ export default {
     const path = url.pathname.slice(1).split('/');
     try {
       if (path[0] !== 'internal') {
-        return await serveMedia(env, request, path);
+        const answer = serveMedia(env, request, path);
+        if (path[0] === 'part') {
+          // A phone can hang up once its last byte is out. The part still counts.
+          ctx.waitUntil(answer.catch(() => undefined));
+        }
+        return await answer;
       }
       const result = await internal(env, request, path);
       if (!result) {
