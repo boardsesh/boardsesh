@@ -6,12 +6,13 @@ import { Icon } from '../../Icon';
 import { PressableSurface } from '../../PressableSurface';
 import { Text } from '../../Text';
 import type { ClimberEntry } from './climber-log-model';
-import type { LogWords } from './use-log-words';
+import { LOG_LINE_SEPARATOR, type LogWords } from './use-log-words';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 
 const AVATAR_SIZE = 44;
 const LIKE_GLYPH_SIZE = 12;
+const MIN_CELL_HEIGHT = 56;
 
 type ClimberCellProps = {
   entry: ClimberEntry;
@@ -21,17 +22,23 @@ type ClimberCellProps = {
 
 /**
  * A climber with nothing written down: a face, a name and one line, the climbs
- * they share with the viewer when there are any and how it went when not. No
- * buttons. A log that has likes shows how many, and the log itself opens from here.
+ * they share with the viewer when there are any and how it went when not, and
+ * whether the viewer follows them. No buttons. A log that has likes shows how
+ * many, and the log itself opens from here.
  */
 const ClimberCell = memo(function ClimberCell({ entry, words, onPress }: ClimberCellProps) {
   const { t } = useTranslation('session');
+  const { t: tCommon } = useTranslation('common');
   const { systemColors } = useTheme();
-  const { log, sharedSends, anonymous, social } = entry;
+  const { log, following, sharedSends, anonymous, social } = entry;
   const name = log.userDisplayName || t('mobile.climberLogs.unknownClimber');
-  const line = sharedSends === null ? words.result(log) : t('mobile.climberLogs.sharedSends', { count: sharedSends });
+  const result = words.result(log);
+  const shared = sharedSends === null ? null : t('mobile.climberLogs.sharedSends', { count: sharedSends });
+  const followingMark = following ? tCommon('follow.following') : null;
+  const line = [shared ?? result, followingMark].filter(Boolean).join(LOG_LINE_SEPARATOR);
   const likes = social ? (log.upvotes ?? 0) : 0;
-  const spoken = [line, likes > 0 ? t('mobile.climberLogs.likeCount', { count: likes }) : null]
+  // Spoken in full: there is room for how it went beside the shared sends.
+  const spoken = [shared, result, followingMark, likes > 0 ? t('mobile.climberLogs.likeCount', { count: likes }) : null]
     .filter(Boolean)
     .join(', ');
   const handlePress = useCallback(() => onPress(entry), [onPress, entry]);
@@ -117,9 +124,11 @@ const styles = StyleSheet.create({
   cell: {
     flex: 1,
     minWidth: 0,
-    minHeight: 56,
+    minHeight: MIN_CELL_HEIGHT,
+    paddingVertical: (MIN_CELL_HEIGHT - AVATAR_SIZE) / 2,
     flexDirection: 'row',
-    alignItems: 'center',
+    // From the top, so the names on one line stay level when one cell is taller.
+    alignItems: 'flex-start',
     gap: spacing[3],
   },
   emptyCell: {

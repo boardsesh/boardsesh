@@ -30,6 +30,11 @@ const ELIGIBLE_INPUT = {
 };
 
 describe('visiblePlayDrawerSections', () => {
+  it("leaves everyone's logs out when the server has none to give, and keeps the rest", () => {
+    const visible = visiblePlayDrawerSections({ ...ELIGIBLE_INPUT, climbLogsServed: false });
+    expect(visible).toEqual(visiblePlayDrawerSections(ELIGIBLE_INPUT).filter((id) => id !== 'climberLogs'));
+  });
+
   it('keeps the established section order when all sections are eligible', () => {
     expect(visiblePlayDrawerSections(ELIGIBLE_INPUT)).toEqual([
       'logbook',

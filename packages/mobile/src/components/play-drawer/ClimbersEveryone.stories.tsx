@@ -12,9 +12,9 @@ import {
   StoryLogSocial,
 } from '../../dev/stories/climber-log-fixtures';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
-import { Button } from '../Button';
 import { useClimberColumns } from './climbers/ClimbersCardView';
 import { EveryoneSheetView } from './climbers/EveryoneSheetView';
+import { FollowClimberButtonView } from './climbers/FollowClimberButtonView';
 import {
   buildEveryoneItems,
   NO_FILTERS,
@@ -26,6 +26,10 @@ import { useLogWords } from './climbers/use-log-words';
 
 const noop = () => {};
 const renderSocial = (entry: ClimberEntry) => <StoryLogSocial log={entry.log} />;
+const renderFollow = (entry: ClimberEntry) =>
+  !entry.following && entry.sharedSends !== null ? (
+    <FollowClimberButtonView name={entry.log.userDisplayName ?? ''} requested={false} loading={false} onPress={noop} />
+  ) : null;
 const NOBODY: readonly ClimberLog[] = [];
 const bySharedSends = (first: ClimberLog, second: ClimberLog) => (second.sharedSends ?? 0) - (first.sharedSends ?? 0);
 const LIKE_YOU_NOTED = NOTED_LOGS.filter((log) => log.sharedSends != null).sort(bySharedSends);
@@ -35,11 +39,11 @@ type ListProps = StoryRenderControls & {
   noted?: readonly ClimberLog[];
   others?: readonly ClimberLog[];
   empty?: boolean;
+  count?: number;
 };
 
-function List({ onReady, filters, noted = NOTED_LOGS, others = NOBODY, empty = false }: ListProps) {
+function List({ onReady, filters, noted = NOTED_LOGS, others = NOBODY, empty = false, count = 16 }: ListProps) {
   const { t } = useTranslation('session');
-  const { t: tYou } = useTranslation('you');
   const [visible, setVisible] = useState(true);
   const [chosen, setChosen] = useState<EveryoneFilters>({ ...NO_FILTERS, ...filters });
   const columns = useClimberColumns();
@@ -49,17 +53,11 @@ function List({ onReady, filters, noted = NOTED_LOGS, others = NOBODY, empty = f
     (filter: keyof EveryoneFilters) => setChosen((current) => ({ ...current, [filter]: !current[filter] })),
     [],
   );
-  const renderFollow = useCallback(
-    (entry: ClimberEntry) =>
-      !entry.following && entry.sharedSends !== null ? (
-        <Button title={tYou('mobile.social.followAction')} variant="tonal" size="small" minHeight={44} onPress={noop} />
-      ) : null,
-    [tYou],
-  );
+  const clear = useCallback(() => setChosen(NO_FILTERS), []);
   return (
     <EveryoneSheetView
       visible={visible}
-      count={16}
+      count={count}
       subtitle={STORY_SUBTITLE}
       items={buildEveryoneItems({ noted, others, viewerId: undefined, columns, context: STORY_CONTEXT })}
       filters={chosen}
@@ -69,6 +67,7 @@ function List({ onReady, filters, noted = NOTED_LOGS, others = NOBODY, empty = f
       words={words}
       footer="none"
       emptyText={empty ? t('mobile.climberLogs.filterEmpty') : null}
+      onClearFilters={empty ? clear : undefined}
       onToggleFilter={toggle}
       onPressEntry={noop}
       renderSocial={renderSocial}
@@ -106,7 +105,7 @@ const stories: StoryModule = {
       render: (controls) => <List {...controls} filters={{ withNotes: true }} />,
     },
     emptyFilter: {
-      name: 'Chips that match nobody',
+      name: 'Chips that match nobody, and the way out',
       layout: 'fullscreen',
       readiness: 'explicit',
       render: (controls) => (

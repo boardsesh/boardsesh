@@ -93,6 +93,18 @@ describe('toClimberEntry', () => {
     expect(toClimberEntry(serverLog('b'), context({ sharedSendsByUser })).sharedSends).toBeNull();
   });
 
+  it('is the same entry while the log and what is known about its climber stay the same', () => {
+    const log = serverLog('a');
+    const entry = toClimberEntry(log, context());
+    expect(toClimberEntry(log, context({ sharedSendsByUser: new Map([['b', 3]]) }))).toBe(entry);
+
+    const followed = toClimberEntry(log, context({ followedUserIds: new Set(['a']) }));
+    expect(followed).not.toBe(entry);
+    expect(followed.following).toBe(true);
+    expect(toClimberEntry(log, context({ sharedSendsByUser: new Map([['a', 3]]) })).sharedSends).toBe(3);
+    expect(toClimberEntry({ ...log, upvotes: 1 }, context()).log.upvotes).toBe(1);
+  });
+
   it('offers likes and replies only when the server serves them', () => {
     const { upvotes: _upvotes, ...older } = serverLog('a');
     expect(toClimberEntry(serverLog('a'), context()).social).toBe(true);

@@ -8,7 +8,7 @@ import {
   formatLogResult,
   formatNoteAudience,
   formatNoteQuestion,
-  formatNoteSubtitle,
+  formatClimbSubtitle,
   formatStoryLine,
 } from '../log-lines';
 import { logStatus, newestLog } from '../logbook-note';
@@ -69,10 +69,10 @@ describe('formatLogHeadline', () => {
   });
 });
 
-describe('formatNoteSubtitle', () => {
+describe('formatClimbSubtitle', () => {
   it('leads with the grade, so a long name cannot push it off the line', () => {
-    expect(formatNoteSubtitle('Guessing Games', 'V5')).toBe('V5 · Guessing Games');
-    expect(formatNoteSubtitle('Guessing Games', null)).toBe('Guessing Games');
+    expect(formatClimbSubtitle('Guessing Games', 'V5')).toBe('V5 · Guessing Games');
+    expect(formatClimbSubtitle('Guessing Games', null)).toBe('Guessing Games');
   });
 });
 

@@ -17,7 +17,7 @@ export type LogbookCardActions = {
   /** Opens the sheet the player's tick button opens. */
   onLogTry: () => void;
   /** Opens the likes and replies on this log. Without it the card shows none. */
-  onOpenThread?: (log: ClimberLog) => void;
+  onOpenThread?: (log: ClimberLog, drawnClimbUuid: string) => void;
 };
 
 export type LogbookNoteTarget = {
@@ -50,7 +50,7 @@ export function useLogbookNoteSheet({
   /** On a landscape iPad the card sits in the side panel, not in the player's column. */
   hasSidePanel: boolean;
   onLogTry: () => void;
-  onOpenThread?: (log: ClimberLog) => void;
+  onOpenThread?: (log: ClimberLog, drawnClimbUuid: string) => void;
 }): {
   target: LogbookNoteTarget | null;
   surface: LogbookNoteSurface;

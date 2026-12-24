@@ -17,6 +17,7 @@ import { CommentSheetView, type CommentSheetComment } from '../you/CommentSheetV
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { LogThreadLead } from './climbers/LogThreadLead';
 import type { ClimberLog } from './climbers/climber-log-model';
+import { formatClimbSubtitle } from './logbook/log-lines';
 import { useLogWords } from './climbers/use-log-words';
 
 const noop = () => {};
@@ -54,15 +55,24 @@ const OWN_LOG = storyLog('Robin Kay', {
   upvotes: 3,
   commentCount: 1,
 });
+const LONG_NAME_LOG = storyLog('Wilhelmina van der Straaten-Oosterhuis', {
+  attemptCount: 12,
+  comment: 'Right hand to the far side of the sloper, then walk the feet.',
+  upvotes: 4,
+  commentCount: 2,
+});
+// The grade leads: a name this long is cut at its end, and the grade is whole.
+const LONG_NAME_SUBTITLE = formatClimbSubtitle('The Slow Unravelling of a Perfectly Good Heel Hook', 'V4');
 const OWN_REPLIES = [reply('Priya Nair', 'That heel worked for me too. Thanks!', OWN_LOG)];
 
 type ThreadProps = StoryRenderControls & {
   log: ClimberLog;
   replies?: readonly CommentSheetComment[];
   own?: boolean;
+  subtitle?: string;
 };
 
-function Thread({ onReady, log, replies = NO_REPLIES, own = false }: ThreadProps) {
+function Thread({ onReady, log, replies = NO_REPLIES, own = false, subtitle = STORY_SUBTITLE }: ThreadProps) {
   const { t } = useTranslation('session');
   const [visible, setVisible] = useState(true);
   const [draft, setDraft] = useState('');
@@ -74,7 +84,7 @@ function Thread({ onReady, log, replies = NO_REPLIES, own = false }: ThreadProps
       header={
         <SheetTopBar
           title={t('mobile.climberLogs.thread.title')}
-          subtitle={STORY_SUBTITLE}
+          subtitle={subtitle}
           leading={{ kind: 'close', onPress: close }}
         />
       }
@@ -121,6 +131,14 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: (controls) => <Thread {...controls} log={PLAIN_LOGS[0]} />,
+    },
+    longName: {
+      name: 'A climb and a climber with long names',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => (
+        <Thread {...controls} log={LONG_NAME_LOG} replies={REPLIES} subtitle={LONG_NAME_SUBTITLE} />
+      ),
     },
     ownLog: {
       name: 'Your own log',

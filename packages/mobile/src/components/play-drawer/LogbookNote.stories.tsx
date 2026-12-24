@@ -12,7 +12,7 @@ import {
   formatLogPlace,
   formatLogResult,
   formatNoteQuestion,
-  formatNoteSubtitle,
+  formatClimbSubtitle,
 } from './logbook/log-lines';
 import { insertStarter, logStatus, noteText } from './logbook/logbook-note';
 
@@ -144,7 +144,7 @@ function ComposerStory({ onReady, failed = false, climbName = 'Guessing Games' }
   return (
     <LogbookNoteSheetView
       visible={visible}
-      subtitle={formatNoteSubtitle(climbName, grade)}
+      subtitle={formatClimbSubtitle(climbName, grade)}
       status="send"
       result={formatLogResult(SEND, t)}
       place={formatLogPlace(SEND, DAY_KEYS, t)}

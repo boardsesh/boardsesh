@@ -53,20 +53,15 @@ vi.mock('../../../you/CommentSheet', () => ({
 }));
 const vote = vi.hoisted(() => ({ mutate: vi.fn() }));
 vi.mock('../../../../lib/graphql/hooks', () => ({ useVote: () => ({ mutate: vote.mutate, isPending: false }) }));
-const summaries = vi.hoisted(() => ({
-  data: [] as Array<{ entityId: string; upvotes: number; userVote: number }>,
-  calls: [] as Array<{ entityType: string; entityIds: string[]; enabled: boolean }>,
-}));
-vi.mock('../../../../lib/graphql/hooks/use-social', () => ({
-  useBulkVoteSummaries: (entityType: string, entityIds: string[], enabled: boolean) => {
-    summaries.calls.push({ entityType, entityIds, enabled });
-    return { data: summaries.data };
-  },
-}));
+// The likes are read by the real hook, from this server.
+const request = vi.hoisted(() => vi.fn());
+vi.mock('../../../../lib/graphql/client', () => ({ getHttpClient: () => ({ request }) }));
+vi.mock('../../../../lib/graphql/hooks/use-followed-authors', () => ({ useToggleAuthorFollow: () => ({}) }));
 vi.mock('../../../../hooks/use-current-user-id', () => ({
   useStoredUserId: (enabled: boolean) => ({ userId: enabled ? 'me' : undefined, isLoading: false }),
 }));
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LogThreadSheet } from '../LogThreadSheet';
 import type { LogThreadTarget } from '../use-climbers-sheets';
 import { serverLog } from './helpers/climb-logs-server';
@@ -78,12 +73,15 @@ const targetFor = (log = serverLog('Mika', { comment: 'Heel hook.', upvotes: 2 }
   boardName: 'kilter',
   angle: 40,
 });
+let client: QueryClient;
 type SheetProps = Partial<Parameters<typeof LogThreadSheet>[0]>;
 
 function renderThread(overrides: SheetProps = {}) {
   const handlers = { onClose: vi.fn(), onOpenProfile: vi.fn(), onSignIn: vi.fn() };
   const element = (props: SheetProps) => (
-    <LogThreadSheet target={targetFor()} isAuthenticated {...handlers} {...props} />
+    <QueryClientProvider client={client}>
+      <LogThreadSheet target={targetFor()} isAuthenticated {...handlers} {...props} />
+    </QueryClientProvider>
   );
   const view = render(element(overrides));
   return { ...view, ...handlers, update: (props: SheetProps) => view.rerender(element({ ...overrides, ...props })) };
@@ -91,16 +89,21 @@ function renderThread(overrides: SheetProps = {}) {
 
 beforeEach(() => {
   vote.mutate.mockReset();
-  summaries.data = [];
-  summaries.calls = [];
+  request.mockReset();
+  // No answer about the likes unless a test gives one: the tapped row's stand.
+  request.mockReturnValue(new Promise(() => {}));
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } } });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  client.clear();
+});
 
 describe('LogThreadSheet', () => {
   it('shows the log over its replies and names the climb', () => {
     renderThread();
     expect(comments.props).toMatchObject({ visible: true, entityType: 'tick', entityId: 'log-Mika', canComment: true });
-    expect(screen.getByText('Replies: Guessing Games · 6b/V4')).not.toBeNull();
+    expect(screen.getByText('Replies: 6b/V4 · Guessing Games')).not.toBeNull();
     expect(screen.getByText('Heel hook.')).not.toBeNull();
     expect(screen.getByText('No replies yet. Ask about their beta.')).not.toBeNull();
   });
@@ -116,10 +119,20 @@ describe('LogThreadSheet', () => {
     expect(screen.queryByRole('button', { name: /Open comments/ })).toBeNull();
   });
 
-  it('shows the likes the server has now, not the ones the list last read', () => {
-    summaries.data = [{ entityId: 'log-Mika', upvotes: 3, userVote: 1 }];
+  it('shows the likes the server has now, not the ones an earlier visit left behind', async () => {
+    const summary = { entityType: 'tick', entityId: 'log-Mika', downvotes: 0, voteScore: 0 };
+    let answer: (response: unknown) => void = () => {};
+    request.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    // Read a minute ago, when the log had one like. The row that was tapped says two.
+    client.setQueryData(['bulkVoteSummaries', 'tick', ['log-Mika']], [{ ...summary, upvotes: 1, userVote: 0 }], {
+      updatedAt: Date.now() - 60_000,
+    });
     renderThread();
-    fireEvent.click(screen.getByRole('button', { name: 'Remove like, 3 likes' }));
+    expect(screen.getByRole('button', { name: 'Like, 2 likes' })).not.toBeNull();
+    expect(request).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer({ bulkVoteSummaries: [{ ...summary, upvotes: 3, userVote: 1 }] }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove like, 3 likes' }));
     // A list that did not know about the like would have sent one more.
     expect(vote.mutate).toHaveBeenCalledWith(expect.objectContaining({ wantVoted: false }), expect.anything());
   });

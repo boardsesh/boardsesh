@@ -17,7 +17,7 @@ import { useClimbSubtitle } from './use-climb-subtitle';
 import { useLeaveAfterDismiss } from './use-leave-after-dismiss';
 import { useLogWords } from './use-log-words';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
-import { useBulkVoteSummaries } from '../../../lib/graphql/hooks/use-social';
+import { useFreshVoteSummary } from '../../../lib/graphql/hooks/use-social';
 import { getDifficultyIdForGradeName } from '../../../lib/grade-label';
 
 type LogThreadSheetProps = {
@@ -32,10 +32,9 @@ type LogThreadSheetProps = {
   onSignIn: () => void;
 };
 
-/** The log with the likes as the server has them now, not as the list last read them. */
+/** The log with the likes as the server has them now. Until it has said, as the tapped row had them. */
 function useFreshLikes(log: ClimberLog | null, enabled: boolean): ClimberLog | null {
-  const { data: summaries } = useBulkVoteSummaries('tick', log ? [log.uuid] : [], enabled && log !== null);
-  const summary = log ? summaries?.find((entry) => entry.entityId === log.uuid) : undefined;
+  const summary = useFreshVoteSummary('tick', log?.uuid ?? null, enabled);
   return log && summary ? { ...log, upvotes: summary.upvotes, userVote: summary.userVote } : log;
 }
 

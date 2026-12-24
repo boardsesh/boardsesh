@@ -8,7 +8,7 @@ import {
   formatLogResult,
   formatNoteAudience,
   formatNoteQuestion,
-  formatNoteSubtitle,
+  formatClimbSubtitle,
 } from './log-lines';
 import { insertStarter, isNoteChanged, logStatus, noteStarters, type NoteStarterId } from './logbook-note';
 import type { LogbookNoteTarget } from './use-logbook-note-sheet';
@@ -137,7 +137,7 @@ export function LogbookNoteSheet({ target, boardseshActive, surface, onClose }: 
   return (
     <LogbookNoteSheetView
       visible={visible}
-      subtitle={formatNoteSubtitle(shown.climb.name, grade)}
+      subtitle={formatClimbSubtitle(shown.climb.name, grade)}
       status={status}
       result={formatLogResult(entry, t)}
       place={formatLogPlace(entry, ledgerDayKeys(nowMs()), t)}

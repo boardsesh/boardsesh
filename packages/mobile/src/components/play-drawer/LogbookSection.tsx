@@ -145,6 +145,7 @@ export const LogbookSection = memo(function LogbookSection({
       <View style={styles.container}>
         {pendingRow}
         <NewestLog
+          climbUuid={climbUuid}
           newest={newest}
           ledger={ledger}
           complete={fetched}
@@ -225,12 +226,14 @@ export const LogbookSection = memo(function LogbookSection({
  * Every other log is in the virtualised full logbook.
  */
 function NewestLog({
+  climbUuid,
   newest: { entry, count },
   ledger,
   complete,
   onOpenFullLogbook,
   cardActions,
 }: {
+  climbUuid: string;
   newest: NewestLogEntry;
   ledger: ClimbLedger<LogbookEntry>;
   /** The climb's whole history has loaded, so `count` is every log. */
@@ -284,6 +287,7 @@ function NewestLog({
             displayName: profile.displayName ?? null,
             avatarUrl: profile.avatarUrl ?? null,
           }),
+          climbUuid,
         ),
     };
   };

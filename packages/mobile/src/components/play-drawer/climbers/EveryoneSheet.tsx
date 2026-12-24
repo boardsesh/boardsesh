@@ -79,6 +79,9 @@ export function EveryoneSheet({
     [climbUuid],
   );
 
+  const clearFilters = useCallback(() => setChosen(null), []);
+  const filtered = Object.values(filters).some(Boolean);
+
   const logs = useEveryoneLogs({ boardName, climbUuid, angle, filters, isAuthenticated, visible, columns });
 
   const sheetRef = useRef<ManagedSheetHandle>(null);
@@ -175,10 +178,10 @@ export function EveryoneSheet({
     if (filters.likeYou) {
       return t('mobile.climberLogs.likeYouEmpty');
     }
-    return filters.withNotes || filters.atAngle || filters.sendsOnly
-      ? t('mobile.climberLogs.filterEmpty')
-      : t('mobile.climberLogs.everyone.empty');
+    return filtered ? t('mobile.climberLogs.filterEmpty') : t('mobile.climberLogs.everyone.empty');
   };
+  // Only when the chips are why it is empty, not when nobody could be asked.
+  const chipsEmptiedIt = filtered && logs.exhausted && !logs.offline.isBlocked && !logs.offline.isOffline;
 
   return (
     <EveryoneSheetView
@@ -194,6 +197,7 @@ export function EveryoneSheet({
       words={words}
       footer={resolveFooter()}
       emptyText={resolveEmptyText()}
+      onClearFilters={chipsEmptiedIt ? clearFilters : undefined}
       onToggleFilter={toggleFilter}
       onPressEntry={pressEntry}
       renderSocial={renderSocial}

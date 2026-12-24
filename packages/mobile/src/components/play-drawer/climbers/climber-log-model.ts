@@ -59,10 +59,17 @@ export function isAnonymousLog(log: ClimberLog, boardName: string): boolean {
   return boardName === 'spray' && !log.userDisplayName;
 }
 
+/**
+ * The entry last made for each log. A row is redrawn when its entry is a new
+ * object, and one like rebuilds the whole list, so a log that says the same as
+ * before keeps the entry it had.
+ */
+const entriesByLog = new WeakMap<ClimberLog, ClimberEntry>();
+
 export function toClimberEntry(log: ClimberLog, context: EntryContext): ClimberEntry {
   const anonymous = isAnonymousLog(log, context.boardName);
   const sharedSends = anonymous ? null : (log.sharedSends ?? context.sharedSendsByUser.get(log.userId) ?? null);
-  return {
+  const entry: ClimberEntry = {
     log,
     note: noteOf(log),
     following: !anonymous && context.followedUserIds.has(log.userId),
@@ -71,6 +78,18 @@ export function toClimberEntry(log: ClimberLog, context: EntryContext): ClimberE
     // An older server leaves the counts out of the row altogether.
     social: !anonymous && log.upvotes !== undefined,
   };
+  const earlier = entriesByLog.get(log);
+  // The rest of an entry is read off the log itself.
+  if (
+    earlier &&
+    earlier.following === entry.following &&
+    earlier.sharedSends === entry.sharedSends &&
+    earlier.anonymous === entry.anonymous
+  ) {
+    return earlier;
+  }
+  entriesByLog.set(log, entry);
+  return entry;
 }
 
 /** Shared sends per climber, for the marks on rows that came from other reads. */

@@ -35,6 +35,8 @@ export type ClimbLogsServer = ReturnType<typeof createClimbLogsServer>;
 export function createClimbLogsServer(logs: ClimberLog[]) {
   const server = {
     logs,
+    /** Has the `climbLogs` query at all. */
+    known: true,
     /** Knows likes, replies and shared sends. */
     social: true,
     /** Requests to refuse, by what they ask for. */
@@ -48,6 +50,9 @@ export function createClimbLogsServer(logs: ClimberLog[]) {
       const { input } = variables;
       server.documents.push(document);
       server.inputs.push(input);
+      if (!server.known) {
+        throw new Error('Cannot query field "climbLogs" on type "Query".');
+      }
       if (!server.social && document === GET_CLIMB_LOGS) {
         throw new Error('Cannot query field "upvotes" on type "ClimbLogItem".');
       }

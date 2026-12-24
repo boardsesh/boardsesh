@@ -55,8 +55,17 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('../../Sheet', () => ({
-  Sheet: ({ header, children, footer }: { header?: ReactNode; children?: ReactNode; footer?: ReactNode }) =>
-    createElement('div', null, header, children, footer),
+  Sheet: ({
+    header,
+    children,
+    footer,
+    snapPoints,
+  }: {
+    header?: ReactNode;
+    children?: ReactNode;
+    footer?: ReactNode;
+    snapPoints?: string[];
+  }) => createElement('div', { 'data-snap-points': snapPoints?.join(',') }, header, children, footer),
 }));
 vi.mock('@expo/ui/community/bottom-sheet', () => ({
   BottomSheetTextInput: () => createElement('input', { 'data-testid': 'comment-input' }),
@@ -88,6 +97,13 @@ describe('CommentSheet about one log', () => {
     expect(container.textContent).toMatch(/^RepliesHeel hook\.No replies yet\./);
     // The title in the body would say it twice.
     expect(container.textContent).not.toContain('mobile.comments.title');
+  });
+
+  it('opens tall enough for the first reply under the log, and at half height without one', () => {
+    const detents = (element: React.ReactElement) =>
+      render(element).container.querySelector('[data-snap-points]')?.getAttribute('data-snap-points');
+    expect(detents(<CommentSheet {...thread} />)).toBe('90%');
+    expect(detents(<CommentSheet sheetRef={sheetRef} entityId="session-1" onClose={() => {}} />)).toBe('50%,90%');
   });
 
   it('makes the sign-in line a way to sign in when there is one', () => {

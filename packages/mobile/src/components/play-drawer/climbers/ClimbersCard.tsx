@@ -51,7 +51,10 @@ export const ClimbersCard = memo(function ClimbersCard({
   const onOpenProfile = actions?.onOpenProfile;
   const onSignIn = isAuthenticated ? undefined : actions?.onSignIn;
 
-  const openThread = useCallback((log: ClimberLog) => onOpenThread?.(log, 'card'), [onOpenThread]);
+  const openThread = useCallback(
+    (log: ClimberLog) => onOpenThread?.(log, 'card', climbUuid),
+    [onOpenThread, climbUuid],
+  );
   const pressEntry = useCallback(
     (entry: ClimberEntry) => {
       if (entry.social) {

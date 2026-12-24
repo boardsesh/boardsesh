@@ -12,6 +12,7 @@ import {
 } from '../../dev/stories/climber-log-fixtures';
 import type { StoryModule } from '../../dev/stories/types';
 import { CollapsibleSection } from '../CollapsibleSection';
+import { getCachedNumberFormat } from '../../lib/intl-formatter-cache';
 import { ClimbersCardView } from './climbers/ClimbersCardView';
 import { planClimbersCard, type ClimberEntry, type ClimberLog } from './climbers/climber-log-model';
 import { useLogWords } from './climbers/use-log-words';
@@ -38,7 +39,7 @@ function Card({
   viewerHasLogged = true,
   signedOut = false,
 }: CardProps) {
-  const { t } = useTranslation('session');
+  const { t, i18n } = useTranslation('session');
   const words = useLogWords(STORY_BOARD, STORY_ANGLE, STORY_GRADE_ID);
   const plan = planClimbersCard({
     everyone: [...noted, ...plain],
@@ -51,7 +52,7 @@ function Card({
   return (
     <CollapsibleSection
       title={t('mobile.climberLogs.title')}
-      titleDetail={count === null ? undefined : String(count)}
+      titleDetail={count === null ? undefined : getCachedNumberFormat(i18n.language).format(count)}
       defaultExpanded
     >
       <ClimbersCardView
@@ -72,7 +73,7 @@ const stories: StoryModule = {
   title: 'Play drawer / Climbers card',
   stories: {
     notes: { name: 'Notes, and climbers like you', render: () => <Card count={16} /> },
-    quiet: { name: 'Nobody has written anything', render: () => <Card noted={NOBODY} count={7} /> },
+    quiet: { name: 'Nobody has written anything, and you follow Ben', render: () => <Card noted={NOBODY} count={7} /> },
     notLogged: {
       name: 'You have not logged it: three notes',
       render: () => <Card count={16} viewerHasLogged={false} />,

@@ -247,6 +247,7 @@ describe('LogbookSection: likes and replies on the newest log', () => {
     fireEvent.click(social);
     expect(cardActions.onOpenThread).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ uuid: 'tick-1', userId: 'me', comment: 'Left heel.', upvotes: 3, commentCount: 1 }),
+      'climb-1',
     );
   });
 

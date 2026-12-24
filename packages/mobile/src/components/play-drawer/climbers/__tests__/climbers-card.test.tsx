@@ -35,7 +35,7 @@ const connectivity = vi.hoisted(() => ({
 }));
 vi.mock('../../../../lib/connectivity/use-connectivity', () => ({ useConnectivity: () => connectivity.snapshot }));
 
-import { resetClimbLogsSupportForTests } from '../../../../lib/graphql/hooks/climb-logs-support';
+import { climbLogsSupport, resetClimbLogsSupportForTests } from '../../../../lib/graphql/hooks/climb-logs-support';
 import { ClimbersCard } from '../ClimbersCard';
 import { createClimbLogsServer, serverLog, type ClimbLogsServer } from './helpers/climb-logs-server';
 
@@ -122,6 +122,27 @@ describe('the Climbers card', () => {
     expect(screen.getAllByRole('button', { name: /^Mika/ })).toHaveLength(1);
   });
 
+  it('says whether a climber with no note is followed, and how it went, on a cell too', async () => {
+    follows.userIds = ['Jonas', 'Sofia'];
+    server.logs = [serverLog('Jonas', { sharedSends: 38 }), serverLog('Sofia')];
+    renderCard();
+    // Jonas is on the card as one of the newest logs, with what he shares on the visible line.
+    expect(await screen.findByText('38 shared sends · Following')).not.toBeNull();
+    expect(screen.getByText('Sent in 2 · 40° · Following')).not.toBeNull();
+    expect(
+      screen.getByRole('button', { name: /^Jonas, 38 shared sends, Sent in 2 · 40°, Following\. / }),
+    ).not.toBeNull();
+  });
+
+  it('writes a large count the way the language does', async () => {
+    network.request = (async (...args: Parameters<ClimbLogsServer['request']>) => {
+      const answer = (await server.request(...args)) as { climbLogs: { climberCount: number } };
+      return { climbLogs: { ...answer.climbLogs, climberCount: 2164 } };
+    }) as unknown as typeof network.request;
+    renderCard();
+    expect(await screen.findByText('See all 2,164 climbers')).not.toBeNull();
+  });
+
   it("never lists the viewer's own log, and leaves it out of the count", async () => {
     server.logs = [serverLog('me', { comment: 'My words.' }), ...server.logs];
     renderCard();
@@ -156,9 +177,16 @@ describe('the Climbers card', () => {
     const { actions } = renderCard();
     fireEvent.click(await row('Mika'));
     fireEvent.click(screen.getAllByRole('button', { name: /^Open comments/ })[0]);
-    expect(actions.onOpenThread.mock.calls.map(([log, surface]) => [(log as { uuid: string }).uuid, surface])).toEqual([
-      ['log-Mika', 'card'],
-      ['log-Mika', 'card'],
+    // With the climb the row was drawn for, whatever uuid the log was saved under.
+    expect(
+      actions.onOpenThread.mock.calls.map(([log, surface, drawnFor]) => [
+        (log as { uuid: string }).uuid,
+        surface,
+        drawnFor,
+      ]),
+    ).toEqual([
+      ['log-Mika', 'card', 'climb-1'],
+      ['log-Mika', 'card', 'climb-1'],
     ]);
     expect(actions.onOpenProfile).not.toHaveBeenCalled();
   });
@@ -216,6 +244,21 @@ describe('the Climbers card on a server from before likes and replies', () => {
     await waitFor(() => expect(server.inputs.some((input) => input.climbUuid === 'climb-2')).toBe(true));
     await row('Mika');
     expect(server.documents.filter((document) => document === GET_CLIMB_LOGS)).toHaveLength(refusedSoFar);
+  });
+});
+
+describe('the Climbers card on a server with no climbLogs query', () => {
+  it('never says nobody has logged the climb', async () => {
+    server.known = false;
+    const view = renderCard();
+    await waitFor(() => expect(climbLogsSupport()).toBe('none'));
+    await act(async () => {});
+    expect(screen.queryByText('No one else has logged this yet.')).toBeNull();
+
+    // The same climb again once the answer has expired: the page it left behind says nothing either.
+    resetClimbLogsSupportForTests();
+    view.update({ angle: 45 });
+    expect(screen.queryByText('No one else has logged this yet.')).toBeNull();
   });
 });
 

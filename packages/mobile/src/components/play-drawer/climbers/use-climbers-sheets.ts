@@ -8,7 +8,11 @@ import { noteOf, type ClimberLog } from './climber-log-model';
 /** What the Climbers card asks of the player around it. One object, so it travels as one prop. */
 export type ClimbersCardActions = {
   onSeeAll: () => void;
-  onOpenThread: (log: ClimberLog, surface: ClimbLogThreadSurface) => void;
+  /**
+   * `drawnClimbUuid` is the climb the row was drawn for. The log's own uuid can be
+   * another one: a climb merged into this one keeps the uuid its logs were saved under.
+   */
+  onOpenThread: (log: ClimberLog, surface: ClimbLogThreadSurface, drawnClimbUuid: string) => void;
   onOpenProfile: (userId: string) => void;
   onSignIn: () => void;
 };
@@ -62,15 +66,18 @@ export function useClimbersSheets({
   const onSeeAll = useCallback(() => setEveryoneClimbUuid(displayedClimbUuid), [displayedClimbUuid]);
   const closeEveryone = useCallback(() => setEveryoneClimbUuid(null), []);
   const onOpenThread = useCallback(
-    (log: ClimberLog, surface: ClimbLogThreadSurface) => {
-      if (displayedClimb && log.climbUuid === displayedClimb.uuid) {
+    (log: ClimberLog, surface: ClimbLogThreadSurface, drawnClimbUuid: string) => {
+      if (displayedClimb && drawnClimbUuid === displayedClimb.uuid) {
         setThread({ log, climb: displayedClimb, boardName, angle });
         trackThreadOpened(log, surface);
       }
     },
     [displayedClimb, boardName, angle, setThread],
   );
-  const openOwnThread = useCallback((log: ClimberLog) => onOpenThread(log, 'own_log'), [onOpenThread]);
+  const openOwnThread = useCallback(
+    (log: ClimberLog, drawnClimbUuid: string) => onOpenThread(log, 'own_log', drawnClimbUuid),
+    [onOpenThread],
+  );
   const closeThread = useCallback(() => setThread(null), [setThread]);
   const cardActions = useMemo<ClimbersCardActions>(
     () => ({ onSeeAll, onOpenThread, onOpenProfile, onSignIn }),

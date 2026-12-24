@@ -13,6 +13,7 @@ import { ClimbersSkeleton } from './ClimbersSkeleton';
 import { EveryoneFilterChips } from './EveryoneFilterChips';
 import type { ClimberEntry, EveryoneFilters, EveryoneListItem } from './climber-log-model';
 import type { LogWords } from './use-log-words';
+import { getCachedNumberFormat } from '../../../lib/intl-formatter-cache';
 import type { ManagedSheetHandle } from '../../../providers/sheet-presentation-provider';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
@@ -36,7 +37,7 @@ export type EveryoneSheetViewProps = {
   visible: boolean;
   /** How many other climbers logged it, or null when there is no number. */
   count: number | null;
-  /** "Guessing Games · V4+". */
+  /** "V4+ · Guessing Games". */
   subtitle?: string;
   items: EveryoneListItem[];
   filters: EveryoneFilters;
@@ -47,6 +48,8 @@ export type EveryoneSheetViewProps = {
   footer: EveryoneListFooter;
   /** Why the list is empty, or null while that is not known yet. */
   emptyText: string | null;
+  /** The way out of an empty list the chips caused. Left out when they did not. */
+  onClearFilters?: () => void;
   onToggleFilter: (filter: keyof EveryoneFilters) => void;
   onPressEntry: (entry: ClimberEntry) => void;
   renderSocial?: (entry: ClimberEntry) => ReactNode;
@@ -82,6 +85,7 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
     words,
     footer,
     emptyText,
+    onClearFilters,
     onToggleFilter,
     onPressEntry,
     renderSocial,
@@ -96,8 +100,9 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
   },
   ref,
 ) {
-  const { t } = useTranslation('session');
+  const { t, i18n } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
+  const { t: tYou } = useTranslation('you');
   const { systemColors } = useTheme();
   const { likeYou } = filters;
 
@@ -192,11 +197,23 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
   const listEmpty = useMemo(
     () =>
       emptyText ? (
-        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.empty}>
-          {emptyText}
-        </Text>
+        <View style={styles.empty}>
+          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.emptyText}>
+            {emptyText}
+          </Text>
+          {onClearFilters ? (
+            <Button
+              title={tYou('mobile.logbook.clearFilters')}
+              variant="tonal"
+              over="glass"
+              size="small"
+              minHeight={MIN_TARGET}
+              onPress={onClearFilters}
+            />
+          ) : null}
+        </View>
       ) : null,
-    [emptyText, systemColors.secondaryLabel],
+    [emptyText, onClearFilters, systemColors.secondaryLabel, tYou],
   );
 
   return (
@@ -210,7 +227,14 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
       onPresented={onPresented}
       header={
         <SheetTopBar
-          title={count === null ? t('mobile.climberLogs.title') : t('mobile.climberLogs.climberCount', { count })}
+          title={
+            count === null
+              ? t('mobile.climberLogs.title')
+              : t('mobile.climberLogs.climberCount', {
+                  count,
+                  formattedCount: getCachedNumberFormat(i18n.language).format(count),
+                })
+          }
           subtitle={subtitle}
           leading={{ kind: 'close', onPress: onClose }}
         />
@@ -249,7 +273,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     columnGap: spacing[2],
     paddingTop: spacing[3],
-    paddingBottom: spacing[1],
+    paddingBottom: spacing[2],
   },
   headingHint: {
     flexShrink: 1,
@@ -268,7 +292,11 @@ const styles = StyleSheet.create({
     paddingVertical: spacing[3],
   },
   empty: {
+    alignItems: 'center',
+    gap: spacing[3],
     paddingVertical: spacing[6],
+  },
+  emptyText: {
     textAlign: 'center',
   },
 });

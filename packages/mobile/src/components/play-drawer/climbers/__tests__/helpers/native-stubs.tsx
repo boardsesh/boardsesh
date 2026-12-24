@@ -51,10 +51,10 @@ export const cardActionRow = {
 export const theme = {
   useTheme: () => ({ brandColors: { primary: '#primary', primaryFill: '#fill', error: '#error' }, systemColors: {} }),
 };
-export const gradeFormat = {
-  useGradeFormat: () => ({
-    gradeFormat: 'v-grade',
-    formatGrade: (difficulty: string | null | undefined) => difficulty ?? null,
-    formatGradeByDifficultyId: (id: number | null | undefined) => (id == null ? null : `V${id}`),
-  }),
+// One object, like the memoised one it stands in for: a new one each render would redraw every row.
+const vGrades = {
+  gradeFormat: 'v-grade',
+  formatGrade: (difficulty: string | null | undefined) => difficulty ?? null,
+  formatGradeByDifficultyId: (id: number | null | undefined) => (id == null ? null : `V${id}`),
 };
+export const gradeFormat = { useGradeFormat: () => vGrades };

@@ -1,7 +1,7 @@
 // Invented climbers for the Climbers stories. Nobody here is a real account.
 import { useState } from 'react';
-import type { ClimberLog } from '../../components/play-drawer/climbers/climber-log-model';
-import type { EntryContext } from '../../components/play-drawer/climbers/climber-log-model';
+import type { ClimberLog, EntryContext } from '../../components/play-drawer/climbers/climber-log-model';
+import { formatClimbSubtitle } from '../../components/play-drawer/logbook/log-lines';
 import { FeedSocialRowView } from '../../components/you/FeedSocialRowView';
 import { nowMs } from '../../lib/clock';
 
@@ -10,7 +10,7 @@ export const STORY_BOARD = 'kilter';
 export const STORY_ANGLE = 40;
 /** V4 on the shared difficulty scale: the grade the invented climb has. */
 export const STORY_GRADE_ID = 18;
-export const STORY_SUBTITLE = 'Guessing Games · V4';
+export const STORY_SUBTITLE = formatClimbSubtitle('Guessing Games', 'V4');
 
 const noop = () => {};
 
@@ -85,7 +85,7 @@ export const PLAIN_LOGS: readonly ClimberLog[] = [
 
 export const STORY_CONTEXT: EntryContext = {
   boardName: STORY_BOARD,
-  followedUserIds: new Set(['story-tomas-reyes']),
+  followedUserIds: new Set(['story-tomas-reyes', 'story-ben']),
   sharedSendsByUser: new Map(),
 };
 

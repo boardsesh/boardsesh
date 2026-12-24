@@ -44,7 +44,7 @@ describe('useClimbersSheets', () => {
 
   it('keeps the angle a thread was opened at, and drops the thread with its climb', () => {
     const { result, rerender } = renderSheets();
-    act(() => result.current.cardActions.onOpenThread(serverLog('Mika'), 'card'));
+    act(() => result.current.cardActions.onOpenThread(serverLog('Mika'), 'card', 'climb-1'));
     rerender({ displayedClimb: climb, angle: 45 });
     expect(result.current.thread).toMatchObject({ log: { uuid: 'log-Mika' }, angle: 40 });
     expect(result.current.hasOpenSheet).toBe(true);
@@ -56,15 +56,22 @@ describe('useClimbersSheets', () => {
   it('ignores a tap on a log from the climb that just left the screen', () => {
     const { result, rerender } = renderSheets();
     rerender({ displayedClimb: nextClimb });
-    act(() => result.current.cardActions.onOpenThread(serverLog('Mika'), 'card'));
+    act(() => result.current.cardActions.onOpenThread(serverLog('Mika'), 'card', 'climb-1'));
     expect(result.current.thread).toBeNull();
     expect(analytics.track).not.toHaveBeenCalled();
   });
 
+  it('opens a log saved under a climb that was merged into this one', () => {
+    const { result } = renderSheets();
+    const merged = serverLog('Mika', { climbUuid: 'climb-before-the-merge' });
+    act(() => result.current.cardActions.onOpenThread(merged, 'card', 'climb-1'));
+    expect(result.current.thread).toMatchObject({ log: { uuid: 'log-Mika' }, climb: { uuid: 'climb-1' } });
+  });
+
   it('says where a thread was opened from and whether the log has a note, and nothing else', () => {
     const { result } = renderSheets();
-    act(() => result.current.cardActions.onOpenThread(serverLog('Mika', { comment: 'Heel hook.' }), 'card'));
-    act(() => result.current.openOwnThread(serverLog('me')));
+    act(() => result.current.cardActions.onOpenThread(serverLog('Mika', { comment: 'Heel hook.' }), 'card', 'climb-1'));
+    act(() => result.current.openOwnThread(serverLog('me'), 'climb-1'));
     expect(analytics.track.mock.calls).toEqual([
       ['Climb Log Thread Opened', { surface: 'card', hasNote: true }],
       ['Climb Log Thread Opened', { surface: 'own_log', hasNote: false }],

@@ -13,7 +13,14 @@ vi.mock('react-native', async () => (await import('./helpers/native-stubs')).rea
 vi.mock('react-i18next', () => import('./helpers/english'));
 vi.mock('../../../Text', async () => (await import('./helpers/native-stubs')).text);
 vi.mock('../../../Icon', async () => (await import('./helpers/native-stubs')).icon);
-vi.mock('../../../Avatar', async () => (await import('./helpers/native-stubs')).avatar);
+// Every row and cell draws one, so this is the list of rows that were drawn.
+const drawn = vi.hoisted(() => [] as Array<string | null>);
+vi.mock('../../../Avatar', () => ({
+  Avatar: ({ name }: { name: string | null }) => {
+    drawn.push(name);
+    return null;
+  },
+}));
 vi.mock('../../../Button', async () => (await import('./helpers/native-stubs')).button);
 vi.mock('../../../PressableSurface', async () => (await import('./helpers/native-stubs')).pressable);
 vi.mock('../../../../providers/theme-provider', async () => (await import('./helpers/native-stubs')).theme);
@@ -131,7 +138,9 @@ const connectivity = vi.hoisted(() => ({
 }));
 vi.mock('../../../../lib/connectivity/use-connectivity', () => ({ useConnectivity: () => connectivity.snapshot }));
 
+import { patchTickSocial } from '../../../../lib/graphql/hooks/tick-social-cache';
 import { resetClimbLogsSupportForTests } from '../../../../lib/graphql/hooks/climb-logs-support';
+import { climbLogsQueryKey } from '../../../../lib/graphql/query-keys';
 import { EveryoneSheet } from '../EveryoneSheet';
 import { createClimbLogsServer, serverLog, type ClimbLogsServer } from './helpers/climb-logs-server';
 
@@ -231,6 +240,47 @@ describe('the Everyone list', () => {
     await row('Sofia');
     fireEvent.click(chip('With notes'));
     expect(await screen.findByText('No logs match these filters.')).not.toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(await row('Sofia')).not.toBeNull();
+    expect(isOn('With notes')).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it('offers no filters to clear on a climb nobody else has logged', async () => {
+    server.logs = [];
+    renderSheet();
+    expect(await screen.findByText('No one else has logged this yet.')).not.toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).toBeNull();
+  });
+
+  it('draws again only the row a like changed', async () => {
+    renderSheet();
+    await row('Sofia');
+    await row('Jonas');
+    await act(async () => {});
+    drawn.length = 0;
+    await act(async () => patchTickSocial(client, 'log-Mika', { upvotes: 1, userVote: 1 }));
+    expect(await screen.findByRole('button', { name: 'Remove like, 1 like' })).not.toBeNull();
+    expect(drawn).toEqual(['Mika']);
+
+    drawn.length = 0;
+    await act(async () => patchTickSocial(client, 'log-Sofia', { upvotes: 1, userVote: 1 }));
+    await waitFor(() => expect(drawn).toEqual(['Sofia']));
+  });
+
+  it('puts the count and the climb in the bar, the grade before the name', async () => {
+    server.logs = Array.from({ length: 25 }, (_, index) => serverLog(`climber-${index}`));
+    renderSheet();
+    await row('climber-0');
+    expect(screen.getByText('6b/V4 · Guessing Games')).not.toBeNull();
+    act(() => {
+      client.setQueryData(
+        climbLogsQueryKey('me', 'kilter', 'climb-1', { angle: undefined, withNotes: false, sendsOnly: false }),
+        { pages: [{ items: [], cursor: null, hasMore: false, climberCount: 2164 }], pageParams: [null] },
+      );
+    });
+    expect(await screen.findByRole('heading', { name: '2,164 climbers' })).not.toBeNull();
   });
 
   it('asks for one page per end reach, and runs the notes out before the rest', async () => {
@@ -304,6 +354,7 @@ describe('climbers like you', () => {
     await row('Sofia');
     fireEvent.click(chip('Like you'));
     expect(await screen.findByText('No one here has sent the same climbs as you yet.')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).not.toBeNull();
   });
 
   it.each([

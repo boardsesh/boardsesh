@@ -30,6 +30,7 @@ function translate(namespace: string, key: string, options: Record<string, unkno
   });
 }
 
+const ENGLISH = { language: 'en-US' };
 const translators = new Map<string, (key: string, options?: Record<string, unknown>) => string>();
 
 /** Stable per namespace, like the real one: a new `t` each render would hide a broken memo. */
@@ -39,5 +40,5 @@ export function useTranslation(namespace = 'common') {
     t = (key, options) => translate(namespace, key, options);
     translators.set(namespace, t);
   }
-  return { t };
+  return { t, i18n: ENGLISH };
 }

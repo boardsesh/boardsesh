@@ -5,6 +5,7 @@ import { CollapsibleSection } from '../../CollapsibleSection';
 import { ClimbersCard } from './ClimbersCard';
 import { useClimberCount } from './use-climber-count';
 import type { ClimbersCardActions } from './use-climbers-sheets';
+import { getCachedNumberFormat } from '../../../lib/intl-formatter-cache';
 
 type ClimbersSectionProps = {
   climb: Climb;
@@ -40,12 +41,12 @@ export const ClimbersSection = memo(function ClimbersSection({
   onHeaderLayout,
   onToggle,
 }: ClimbersSectionProps) {
-  const { t } = useTranslation('session');
+  const { t, i18n } = useTranslation('session');
   const count = useClimberCount(boardName, climb.uuid, isAuthenticated);
   return (
     <CollapsibleSection
       title={t('mobile.climberLogs.title')}
-      titleDetail={count === null || count === 0 ? undefined : String(count)}
+      titleDetail={count === null || count === 0 ? undefined : getCachedNumberFormat(i18n.language).format(count)}
       defaultExpanded
       persistKey="climberLogs"
       onHeaderLayout={onHeaderLayout}

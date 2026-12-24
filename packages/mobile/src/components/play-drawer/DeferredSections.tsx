@@ -29,13 +29,13 @@ import { useBoardseshGradeEnabled } from '../../providers/feature-flags-provider
 import { useTheme } from '../../providers/theme-provider';
 import { useBetaLinks, useBoardseshGrade, useClimbStatsHistory, useFollowingClimbLogs } from '../../lib/graphql/hooks';
 import { useIsOffline } from '../../hooks/use-is-offline';
+import { useClimbLogsServed } from '../../lib/graphql/hooks/climb-logs-support';
 import { useFollowedAuthorsSnapshot } from '../../lib/graphql/hooks/use-followed-authors';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { getDifficultyIdForGradeName } from '../../lib/grade-label';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { useDeferredAfterInteractions } from '../../hooks/use-deferred-after-interactions';
 import { useClimbSettled } from '../../hooks/use-climb-settled';
-import { BETA_SHELF_SECTION_KEY } from '../../lib/beta-shelf-collapse';
 import { useSectionExpanded } from '../../lib/section-expand-store';
 import {
   DEFAULT_PLAY_DRAWER_SECTION_ORDER,
@@ -43,6 +43,7 @@ import {
   type BelowFoldSectionId,
   type PlayDrawerSectionsVisibility,
 } from '../../lib/play-drawer-sections-preference';
+import { isLineSection, LINE_SECTION_EXPANSION, type LineSectionId } from './line-sections';
 import { visiblePlayDrawerSections } from './play-drawer-sections';
 
 type DeferredSectionsProps = {
@@ -82,22 +83,6 @@ type DeferredSectionsProps = {
 };
 
 /**
- * The sections whose collapsed line needs a request, with the expand state their
- * header starts in. Shared by the header and the peek's request gate, so the gate
- * reads the same saved state the header shows.
- */
-const LINE_SECTION_EXPANSION = {
-  betaVideos: { persistKey: BETA_SHELF_SECTION_KEY, defaultExpanded: true },
-  boardseshGrade: { persistKey: 'boardseshGrade', defaultExpanded: true },
-  community: { persistKey: 'community', defaultExpanded: true },
-  similarClimbs: { persistKey: 'similarClimbs', defaultExpanded: false },
-} as const satisfies Partial<Record<BelowFoldSectionId, { persistKey: string; defaultExpanded: boolean }>>;
-type LineSectionId = keyof typeof LINE_SECTION_EXPANSION;
-function isLineSection(sectionId: BelowFoldSectionId | undefined): sectionId is LineSectionId {
-  return sectionId !== undefined && sectionId in LINE_SECTION_EXPANSION;
-}
-
-/**
  * Below-fold deferred content for the play drawer.
  * Defers rendering until a frame paints and the JS thread has idle time.
  */
@@ -128,6 +113,7 @@ export const DeferredSections = memo(function DeferredSections({
   const { brandColors, systemColors } = useTheme();
   const { gradeFormat } = useGradeFormat();
   const boardseshGradeEnabled = useBoardseshGradeEnabled();
+  const climbLogsServed = useClimbLogsServed();
   const visibleSections = useMemo(
     () =>
       visiblePlayDrawerSections({
@@ -136,8 +122,9 @@ export const DeferredSections = memo(function DeferredSections({
         boardseshGradeEnabled,
         description: climb.description,
         boardName,
+        climbLogsServed,
       }),
-    [sections, order, boardseshGradeEnabled, climb.description, boardName],
+    [sections, order, boardseshGradeEnabled, climb.description, boardName, climbLogsServed],
   );
   const visibleSectionSet = useMemo(() => new Set(visibleSections), [visibleSections]);
   const firstSectionId = visibleSections[0];

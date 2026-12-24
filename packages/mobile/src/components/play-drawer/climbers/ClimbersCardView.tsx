@@ -8,6 +8,7 @@ import { ClimberCellLine } from './ClimberCell';
 import { ClimberNoteRow } from './ClimberNoteRow';
 import type { ClimberEntry, ClimbersCardPlan } from './climber-log-model';
 import type { LogWords } from './use-log-words';
+import { getCachedNumberFormat } from '../../../lib/intl-formatter-cache';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 
@@ -67,7 +68,7 @@ export const ClimbersCardView = memo(function ClimbersCardView({
   renderSocial,
   onSeeAll,
 }: ClimbersCardViewProps) {
-  const { t } = useTranslation('session');
+  const { t, i18n } = useTranslation('session');
   const { systemColors } = useTheme();
   const { notes, likeYou, quiet } = plan;
   const rule = { borderTopColor: systemColors.separator };
@@ -80,7 +81,13 @@ export const ClimbersCardView = memo(function ClimbersCardView({
     );
   }
 
-  const seeAll = count === null ? t('mobile.climberLogs.seeAll') : t('mobile.climberLogs.seeAllCount', { count });
+  const seeAll =
+    count === null
+      ? t('mobile.climberLogs.seeAll')
+      : t('mobile.climberLogs.seeAllCount', {
+          count,
+          formattedCount: getCachedNumberFormat(i18n.language).format(count),
+        });
   return (
     <View>
       {notes.map((entry) => (
@@ -94,7 +101,7 @@ export const ClimbersCardView = memo(function ClimbersCardView({
       ))}
       {quiet.length > 0 ? (
         <View testID="climbers-quiet">
-          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.quietLine}>
+          <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.blockHeading}>
             {t('mobile.climberLogs.quiet')}
           </Text>
           <CellBlock entries={quiet} words={words} onPressEntry={onPressEntry} />
@@ -102,7 +109,7 @@ export const ClimbersCardView = memo(function ClimbersCardView({
       ) : null}
       {likeYou.length > 0 ? (
         <View testID="climbers-like-you" style={[styles.ruled, rule]}>
-          <Text emphasized variant="subheadline" accessibilityRole="header">
+          <Text emphasized variant="subheadline" accessibilityRole="header" style={styles.blockHeading}>
             {t('mobile.climberLogs.likeYouHeading')}
           </Text>
           <CellBlock entries={likeYou} words={words} onPressEntry={onPressEntry} />
@@ -126,8 +133,8 @@ export const ClimbersCardView = memo(function ClimbersCardView({
 });
 
 const styles = StyleSheet.create({
-  quietLine: {
-    paddingBottom: spacing[1],
+  blockHeading: {
+    paddingBottom: spacing[2],
   },
   ruled: {
     marginTop: spacing[2],

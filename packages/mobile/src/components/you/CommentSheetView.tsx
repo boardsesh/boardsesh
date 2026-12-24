@@ -14,7 +14,7 @@ import { InlineSheetError } from '../InlineSheetError';
 import { spacing, borderRadius } from '../../theme/tokens';
 import type { PresenterGroup } from '../../providers/sheet-presentation-provider';
 import { useTheme } from '../../providers/theme-provider';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { LARGE_SNAP_POINTS, MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
 export type CommentSheetComment = NonNullable<ReturnType<typeof useComments>['data']>['comments'][number];
 export type CommentSheetViewProps = {
   sheetRef?: RefObject<BottomSheet | null>;
@@ -150,7 +150,8 @@ export function CommentSheetView({
       parentSheetId={parentSheetId}
       onFullyDismissed={onFullyDismissed}
       onPresented={onPresented}
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // What the thread is about takes the room the first reply needs at half height.
+      snapPoints={lead ? LARGE_SNAP_POINTS : MEDIUM_LARGE_SNAP_POINTS}
       scrollable
       onClose={onClose}
       footer={

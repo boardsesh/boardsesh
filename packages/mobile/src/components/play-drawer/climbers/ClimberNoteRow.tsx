@@ -93,8 +93,15 @@ export const ClimberNoteRow = memo(function ClimberNoteRow({
   const follow = renderFollow && !anonymous ? renderFollow(entry) : null;
   const socialRow = renderSocial && social ? renderSocial(entry) : null;
 
+  const resolveRowStyle = () => {
+    if (follow) {
+      return styles.rowWithFollow;
+    }
+    return socialRow ? undefined : styles.rowWithoutActions;
+  };
+
   return (
-    <View style={styles.row}>
+    <View style={resolveRowStyle()}>
       {anonymous ? (
         // Nothing to open: the author on this log is made up for the answer.
         <View accessible accessibilityLabel={`${name}, ${spoken}`} style={styles.identity}>
@@ -126,8 +133,14 @@ export const ClimberNoteRow = memo(function ClimberNoteRow({
 });
 
 const styles = StyleSheet.create({
-  row: {
-    paddingVertical: spacing[2],
+  // The gap to the next row is about 14 pt. Like and reply are 44 pt tall around
+  // a 16 pt glyph, so what they leave empty is that gap already. The Follow
+  // capsule fills more of its 44 pt, and a row with no buttons brings it all.
+  rowWithFollow: {
+    paddingBottom: spacing[2],
+  },
+  rowWithoutActions: {
+    paddingBottom: spacing[4],
   },
   identity: {
     flexDirection: 'row',

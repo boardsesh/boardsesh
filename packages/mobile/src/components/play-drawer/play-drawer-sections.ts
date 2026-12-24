@@ -13,6 +13,7 @@ export function visiblePlayDrawerSections({
   boardseshGradeEnabled,
   description,
   boardName,
+  climbLogsServed = true,
 }: {
   sections: PlayDrawerSectionsVisibility;
   order: readonly BelowFoldSectionId[];
@@ -20,6 +21,8 @@ export function visiblePlayDrawerSections({
   description: string | null | undefined;
   /** The board the displayed climb is drawn on. */
   boardName: BoardName;
+  /** False when the server has no list of everyone's logs to show. */
+  climbLogsServed?: boolean;
 }): BelowFoldSectionId[] {
   return visibleSectionIds({ order, visible: sections }, (sectionId) => {
     // MoonBoard only: other boards are too dense for a list of holds to help,
@@ -32,6 +35,9 @@ export function visiblePlayDrawerSections({
     }
     if (sectionId === 'boardseshGrade') {
       return boardseshGradeEnabled;
+    }
+    if (sectionId === 'climberLogs') {
+      return climbLogsServed;
     }
     return true;
   });

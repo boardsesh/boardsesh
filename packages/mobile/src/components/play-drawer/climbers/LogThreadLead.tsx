@@ -78,6 +78,7 @@ const styles = StyleSheet.create({
   block: {
     gap: spacing[2],
     marginHorizontal: spacing[4],
+    paddingTop: spacing[3],
     marginBottom: spacing[2],
     paddingBottom: spacing[1],
     borderBottomWidth: StyleSheet.hairlineWidth,

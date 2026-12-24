@@ -66,7 +66,10 @@ export function useClimbersCard({
     void refetchNoted();
   }, [refetchEveryone, refetchNoted]);
 
-  const everyonePages = withheld ? undefined : everyone.data?.pages;
+  // An answer kept from a server that had no logs to give says nothing about the
+  // climb. The section goes away while that server is the one the app talks to.
+  const unanswered = withheld || everyone.data?.pages[0]?.unsupported === true;
+  const everyonePages = unanswered ? undefined : everyone.data?.pages;
   // The card holds its placeholder until both reads have answered, so it settles
   // once. A failed or paused notes read counts as an answer.
   const notesAnswered = noted.data !== undefined || noted.isError || noted.fetchStatus === 'paused';

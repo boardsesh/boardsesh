@@ -1,6 +1,6 @@
 import { memo, useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button } from '../../Button';
+import { FollowClimberButtonView } from './FollowClimberButtonView';
 import type { ClimberLog } from './climber-log-model';
 import { useToggleUserFollow } from '../../../lib/graphql/hooks';
 import { hapticLight } from '../../../lib/haptics';
@@ -18,7 +18,6 @@ export const FollowClimberButton = memo(function FollowClimberButton({
   viewerId: string | undefined;
 }) {
   const { t } = useTranslation('session');
-  const { t: tYou } = useTranslation('you');
   const { mutate, isPending } = useToggleUserFollow(viewerId);
   const [requested, setRequested] = useState(false);
   const { userId } = log;
@@ -29,16 +28,5 @@ export const FollowClimberButton = memo(function FollowClimberButton({
     mutate({ userId, isFollowedByMe: false }, { onSuccess: ({ approved }) => setRequested(!approved) });
   }, [mutate, userId]);
 
-  return (
-    <Button
-      title={requested ? t('mobile.climberLogs.followRequested') : tYou('mobile.social.followAction')}
-      accessibilityLabel={requested ? undefined : tYou('mobile.social.followUser', { name })}
-      variant="tonal"
-      size="small"
-      minHeight={44}
-      disabled={requested}
-      loading={isPending}
-      onPress={follow}
-    />
-  );
+  return <FollowClimberButtonView name={name} requested={requested} loading={isPending} onPress={follow} />;
 });
