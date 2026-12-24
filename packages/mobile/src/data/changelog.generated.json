@@ -1,6 +1,14 @@
 {
-  "generatedAt": "2026-12-24T22:06:24.398Z",
+  "generatedAt": "2026-12-24T23:29:18.307Z",
   "entries": [
+    {
+      "prNumber": 9136,
+      "category": "fixed",
+      "title": "Post beta videos of any size, no trimming in Photos first",
+      "mergedAt": "2026-12-24T23:26:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9136",
+      "body": "Large videos get smaller on your phone before they upload, and you see how far along it is\nYou now see when your phone is still getting a video from Photos or iCloud"
+    },
     {
       "prNumber": 9114,
       "category": "fixed",

@@ -27,6 +27,9 @@ A new version shipped to the App Store and Play Store.
 
 ### Fixed
 
+- Post beta videos of any size, no trimming in Photos first ([#9136](https://github.com/boardsesh/boardsesh/pull/9136))
+  Large videos get smaller on your phone before they upload, and you see how far along it is
+  You now see when your phone is still getting a video from Photos or iCloud
 - Climbs on compatible Kilter boards pick up the setter’s latest holds after the next catalog sync. Drafts stay private until published. ([#9114](https://github.com/boardsesh/boardsesh/pull/9114))
 - Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel. ([#9123](https://github.com/boardsesh/boardsesh/pull/9123))
 - Tap Mirror to switch the lit holds while the board stays still. ([#9091](https://github.com/boardsesh/boardsesh/pull/9091))
