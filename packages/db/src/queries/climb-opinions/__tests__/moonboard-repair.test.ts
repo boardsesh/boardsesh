@@ -11,7 +11,6 @@ const local = { skip: !process.env.MIGRATION_REPLAY_DB_URL };
 const key = { userId: 'member', boardType: 'moonboard', climbUuid: 'problem', angle: 40 };
 
 async function setup(tx: JobDatabase) {
-  await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
   await tx.execute(sql`CREATE TEMP TABLE moonboard_logbook_entries (
     user_id text,account_id text,entry_id text,tick_uuid text,created_at timestamptz DEFAULT '2025-03-05T00:00Z')`);
   await tx.execute(sql`ALTER TABLE boardsesh_ticks ADD COLUMN edited_at timestamp`);
