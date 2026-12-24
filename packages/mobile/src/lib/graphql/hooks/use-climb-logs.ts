@@ -12,26 +12,33 @@ import { getHttpClient } from '../client';
 import { climbLogsLikeMeQueryKey, climbLogsQueryKey, type ClimbLogsFilters } from '../query-keys';
 import { climbLogsSupport, rememberClimbLogsSupport, supportFromClimbLogsError } from './climb-logs-support';
 
-export type ClimbLogsPage = GetClimbLogsQueryResponse['climbLogs'];
+export type ClimbLogsPage = GetClimbLogsQueryResponse['climbLogs'] & {
+  /** The server has no `climbLogs`: this page says nothing about who logged the climb. */
+  unsupported?: true;
+};
 
 const PAGE_SIZE = 20;
 /** The most the server ranks for `likeMe`. It hands them back in one answer, with no cursor. */
 const LIKE_ME_LIMIT = 50;
 const EMPTY_PAGE: ClimbLogsPage = { items: [], cursor: null, hasMore: false };
+const UNSUPPORTED_PAGE: ClimbLogsPage = { ...EMPTY_PAGE, unsupported: true };
 
 /**
  * One page of everyone's logs.
  *
  * An older server gets the document it knows: the logs come back without likes,
  * replies, shared sends or a climber count, and the caller shows none of those.
- * A server with no `climbLogs` at all answers with an empty page rather than an
- * error. What the server said is remembered, so the refused document is not sent
+ * A server with no `climbLogs` at all answers with an empty page, marked as such,
+ * rather than an error. What the server said is remembered, so the refused document is not sent
  * again on the next climb. Every other failure propagates.
  */
 async function requestClimbLogs(input: ClimbLogsInput): Promise<ClimbLogsPage> {
   const support = climbLogsSupport();
   // `likeMe` arrived with the social fields. Without them there is nobody to rank.
-  if (support === 'none' || (input.likeMe && support === 'basic')) {
+  if (support === 'none') {
+    return UNSUPPORTED_PAGE;
+  }
+  if (input.likeMe && support === 'basic') {
     return EMPTY_PAGE;
   }
   try {

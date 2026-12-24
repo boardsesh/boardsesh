@@ -207,7 +207,7 @@ describe('useClimbLogs', () => {
     const { result } = renderHook(() => useClimbLogs(listArgs()), { wrapper });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.pages).toEqual([{ items: [], cursor: null, hasMore: false }]);
+    expect(result.current.data?.pages).toEqual([{ items: [], cursor: null, hasMore: false, unsupported: true }]);
     expect(result.current.hasNextPage).toBe(false);
   });
 

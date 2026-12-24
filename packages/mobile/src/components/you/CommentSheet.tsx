@@ -58,7 +58,7 @@ export function CommentSheet({
   const draft = typed && typed.entityId === entityId ? typed.body : '';
   const privacy = usePublicationAudience(entityId ?? '', !!entityId);
 
-  const commentsQuery = useComments(entityType, entityId ?? undefined, !!entityId);
+  const commentsQuery = useComments(entityType, entityId ?? undefined, !!entityId, { freshOnOpen: true });
   const addComment = useAddComment();
   const comments = commentsQuery.data?.comments ?? [];
 

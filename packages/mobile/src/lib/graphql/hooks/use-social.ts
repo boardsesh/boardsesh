@@ -1,5 +1,5 @@
 import { REQUEST_FOLLOW, type PrivacyRelationship, type PrivacySettings } from '@boardsesh/graphql/operations/privacy';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   VOTE,
@@ -32,9 +32,15 @@ import { batchVoteSummaryEntityIds, type SocialEntityType } from '@boardsesh/sha
 import { getHttpClient } from '../client';
 import { NOTIFICATION_ACTORS_QUERY_KEY } from '../notification-actors-key';
 import { MY_DRAFT_CLIMBS_QUERY_KEY } from '../../my-climbs/my-climbs-drafts';
-import { useToggleAuthorFollow } from './use-followed-authors';
+import { invalidateAuthorQueries, useToggleAuthorFollow } from './use-followed-authors';
 import { FRIENDS_BOARDS_QUERY_KEY } from './use-friends-boards';
 import { patchTickSocial } from './tick-social-cache';
+import {
+  BULK_VOTE_SUMMARIES_QUERY_KEY,
+  knownVoteSummaries,
+  patchVoteSummary,
+  type BulkVoteSummaries,
+} from './vote-summary-cache';
 import { updateUserFollowCaches } from './user-follow-cache';
 
 const SOCIAL_PAGE_SIZE = 30;
@@ -144,20 +150,30 @@ export function useToggleUserFollow(currentUserId: string | undefined) {
         const response = await getHttpClient().request<{ requestFollow: PrivacyRelationship }>(REQUEST_FOLLOW, {
           userId,
         });
-        return { queued: false, viewerId: currentUserId, approved: response.requestFollow.isFollowing };
+        return {
+          queued: false,
+          requested: true,
+          viewerId: currentUserId,
+          approved: response.requestFollow.isFollowing,
+        };
       }
       return {
         ...(await authorFollow.mutateAsync({ kind: 'user', identifier: userId, follow: !isFollowedByMe })),
+        requested: false,
         approved: !isFollowedByMe,
       };
     },
-    onSuccess: async ({ queued, viewerId, approved }, variables) => {
+    onSuccess: async ({ queued, requested, viewerId, approved }, variables) => {
       const { readLocalUserId } = await import('../../local-user-id');
       if (!viewerId || (await readLocalUserId()) !== viewerId) {
         return;
       }
       updateUserFollowCaches(queryClient, variables.userId, approved, viewerId);
       void queryClient.invalidateQueries({ queryKey: ['privacyRelationship'] });
+      if (requested && approved) {
+        // The follow went in as a request, past the author follow that does this.
+        invalidateAuthorQueries(queryClient);
+      }
       if (queued) {
         return;
       }
@@ -279,10 +295,7 @@ export function useVote() {
   return useMutation({
     mutationFn: castVote,
     onSuccess: (summary, variables) => {
-      queryClient.setQueriesData<GetBulkVoteSummariesQueryResponse['bulkVoteSummaries']>(
-        { queryKey: ['bulkVoteSummaries'] },
-        (old) => old?.map((entry) => (entry.entityId === summary.entityId ? summary : entry)),
-      );
+      patchVoteSummary(queryClient, summary);
       if (variables.entityType === 'tick') {
         patchTickSocial(queryClient, variables.entityId, {
           upvotes: summary.upvotes,
@@ -293,8 +306,6 @@ export function useVote() {
     },
   });
 }
-
-type BulkVoteSummaries = GetBulkVoteSummariesQueryResponse['bulkVoteSummaries'];
 
 type BulkVoteSummaryChunkResult = {
   data: BulkVoteSummaries | undefined;
@@ -308,7 +319,7 @@ function bulkVoteSummaryChunkQuery(entityType: SocialEntityType, chunk: string[]
     // itself keeps the caller's order). Chunk boundaries still follow the
     // caller's order, which is what keeps an append-only feed's earlier
     // chunks cached as it pages.
-    queryKey: ['bulkVoteSummaries', entityType, [...chunk].sort()],
+    queryKey: [BULK_VOTE_SUMMARIES_QUERY_KEY, entityType, [...chunk].sort()],
     queryFn: async (): Promise<BulkVoteSummaries> => {
       const response = await getHttpClient().request<GetBulkVoteSummariesQueryResponse>(GET_BULK_VOTE_SUMMARIES, {
         input: { entityType, entityIds: chunk },
@@ -320,36 +331,13 @@ function bulkVoteSummaryChunkQuery(entityType: SocialEntityType, chunk: string[]
 }
 
 /**
- * Merges the per-chunk results into one summary list plus the chunks' own
- * `refetch` handles.
- *
- * Passing this to `useQueries` as `combine` is what keeps the merged value
- * referentially stable. Without a `combine`, `useQueries` hands back a
- * freshly mapped array on every render, so `.data` would change identity even
- * when no vote moved — which churns the Home feed's `summaryMap` and, through
- * FlashList `extraData`, re-invokes `renderItem` for every mounted row on any
- * unrelated parent render. With `combine`, react-query runs the merge through
- * `replaceEqualDeep` and hands back the previous value when nothing changed.
- *
- * Declared at module scope so its identity never changes: react-query re-runs
- * `combine` whenever the function itself does.
- */
-function combineVoteSummaryChunks(results: BulkVoteSummaryChunkResult[]) {
-  return {
-    summaries: results.flatMap((result) => result.data ?? []),
-    // Each `refetch` is bound to its chunk's observer and so is stable across
-    // renders, which lets `replaceEqualDeep` keep this array's identity too.
-    refetchChunks: results.map((result) => result.refetch),
-  };
-}
-
-/**
  * Accurate vote state (count + `userVote`) for a batch of entities. Chunks
  * internally so callers never need to worry about the backend's 100-ID cap
  * (`BulkVoteSummaryInputSchema`) — a caller handing this an unbounded,
  * paginating list (e.g. a feed) used to blow the cap outright once it passed
- * 100 rows, failing the whole query. A failed chunk contributes no rows
- * rather than blanking the ones that did load. `refetch` re-runs every
+ * 100 rows, failing the whole query. A chunk that is loading or has failed
+ * contributes what is already known about its entities, and never blanks the
+ * ones that did load. `refetch` re-runs every
  * chunk (e.g. for pull-to-refresh).
  *
  * Returns `{ data, refetch }` rather than a `UseQueryResult` — there is no
@@ -363,9 +351,31 @@ export function useBulkVoteSummaries(entityType: SocialEntityType, entityIds: st
   // since `useQueries` matches its observers by query hash either way, and the
   // feed screens that hand over the long lists already memoize them.
   const chunks = useMemo(() => batchVoteSummaryEntityIds(entityIds), [entityIds]);
+  const queryClient = useQueryClient();
+  // Merges the chunks into one list plus their own `refetch` handles.
+  //
+  // `combine` is what keeps the merged value referentially stable: react-query
+  // runs it through `replaceEqualDeep` and hands back the previous value when
+  // nothing changed. Without it `.data` would change identity on every render,
+  // which churns the Home feed's `summaryMap` and, through FlashList
+  // `extraData`, re-invokes `renderItem` for every mounted row. The function
+  // itself changes only with the chunks: react-query re-runs it when it does.
+  const combineChunks = useCallback(
+    (results: BulkVoteSummaryChunkResult[]) => ({
+      // A chunk with no answer of its own shows what other chunks have said.
+      summaries: results.flatMap(
+        (result, index) =>
+          result.data ?? (enabled ? knownVoteSummaries(queryClient, entityType, chunks[index] ?? []) : []),
+      ),
+      // Each `refetch` is bound to its chunk's observer and so is stable across
+      // renders, which lets `replaceEqualDeep` keep this array's identity too.
+      refetchChunks: results.map((result) => result.refetch),
+    }),
+    [queryClient, entityType, chunks, enabled],
+  );
   const { summaries, refetchChunks } = useQueries({
     queries: chunks.map((chunk) => bulkVoteSummaryChunkQuery(entityType, chunk, enabled)),
-    combine: combineVoteSummaryChunks,
+    combine: combineChunks,
   });
 
   // Callers keep this object in `useCallback`/`useMemo` deps (Home's
@@ -380,8 +390,34 @@ export function useBulkVoteSummaries(entityType: SocialEntityType, entityIds: st
   );
 }
 
-/** Comment thread for a social entity. */
-export function useComments(entityType: SocialEntityType, entityId: string | undefined, enabled = true) {
+/**
+ * One entity's votes as the server has them now, asked for each time this opens.
+ * Undefined until that answer is in: an earlier one can be minutes older than
+ * the row that was tapped to get here.
+ */
+export function useFreshVoteSummary(
+  entityType: SocialEntityType,
+  entityId: string | null,
+  enabled: boolean,
+): BulkVoteSummaries[number] | undefined {
+  const { data, isFetchedAfterMount, isError } = useQuery({
+    ...bulkVoteSummaryChunkQuery(entityType, entityId === null ? [] : [entityId], enabled && entityId !== null),
+    staleTime: 0,
+  });
+  return isFetchedAfterMount && !isError ? data?.find((summary) => summary.entityId === entityId) : undefined;
+}
+
+/**
+ * Comment thread for a social entity. `freshOnOpen` asks again each time it is
+ * enabled, whatever is cached: for a thread the climber opens to read, where an
+ * answer from minutes ago can be missing the reply they came for.
+ */
+export function useComments(
+  entityType: SocialEntityType,
+  entityId: string | undefined,
+  enabled = true,
+  { freshOnOpen = false }: { freshOnOpen?: boolean } = {},
+) {
   return useQuery({
     queryKey: ['comments', entityType, entityId],
     queryFn: async () => {
@@ -391,6 +427,7 @@ export function useComments(entityType: SocialEntityType, entityId: string | und
       return response.comments;
     },
     enabled: enabled && !!entityId,
+    ...(freshOnOpen ? { staleTime: 0 } : {}),
   });
 }
 

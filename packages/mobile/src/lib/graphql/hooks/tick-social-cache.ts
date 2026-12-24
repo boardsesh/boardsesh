@@ -1,7 +1,10 @@
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { CLIMB_LOGS_QUERY_KEY } from '../query-keys';
+import { patchQueries } from './patch-query-data';
 import type { ClimbLogsPage } from './use-climb-logs';
+
+const LOGBOOK_ROOT = ['logbook'];
 
 export type TickSocialPatch = {
   upvotes?: number;
@@ -11,33 +14,55 @@ export type TickSocialPatch = {
   addedReplies?: number;
 };
 
-type SocialCounts = { upvotes?: number; downvotes?: number; userVote?: number; commentCount?: number };
-
-function patchCounts<TRow extends SocialCounts>(row: TRow, patch: TickSocialPatch): TRow {
-  return {
-    ...row,
-    ...(patch.upvotes === undefined ? {} : { upvotes: patch.upvotes }),
-    ...(patch.addedReplies === undefined ? {} : { commentCount: (row.commentCount ?? 0) + patch.addedReplies }),
-  };
-}
-
-function patchPage(page: ClimbLogsPage, tickUuid: string, patch: TickSocialPatch): ClimbLogsPage {
-  if (!page.items.some((log) => log.uuid === tickUuid)) {
-    return page;
-  }
-  return {
-    ...page,
-    items: page.items.map((log) =>
-      // No count on record means the server does not serve one: leave the row as it is.
-      log.uuid === tickUuid && log.upvotes !== undefined
-        ? { ...patchCounts(log, patch), ...(patch.userVote === undefined ? {} : { userVote: patch.userVote }) }
-        : log,
-    ),
-  };
-}
+/** The counts a log carries, on a row of either list. */
+type SocialCounts = {
+  upvotes?: number;
+  downvotes?: number;
+  userVote?: number | null;
+  commentCount?: number;
+};
+type CountsPatch = (row: SocialCounts) => SocialCounts;
 
 function isInfinite(value: unknown): value is InfiniteData<ClimbLogsPage, string | null> {
   return typeof value === 'object' && value !== null && 'pages' in value;
+}
+
+/** The same array when it does not hold the log. */
+function patchRows<TRow extends { uuid: string }>(rows: TRow[], tickUuid: string, counts: CountsPatch): TRow[] {
+  if (!rows.some((row) => row?.uuid === tickUuid)) {
+    return rows;
+  }
+  return rows.map((row) => (row?.uuid === tickUuid ? { ...row, ...counts(row as SocialCounts) } : row));
+}
+
+function patchPage(page: ClimbLogsPage, tickUuid: string, counts: CountsPatch): ClimbLogsPage {
+  const items = patchRows(page.items, tickUuid, counts);
+  return items === page.items ? page : { ...page, items };
+}
+
+function patchClimbLogs(cached: unknown, tickUuid: string, counts: CountsPatch): unknown {
+  if (!isInfinite(cached)) {
+    return patchPage(cached as ClimbLogsPage, tickUuid, counts);
+  }
+  const pages = cached.pages.map((page) => patchPage(page, tickUuid, counts));
+  return pages.every((page, index) => page === cached.pages[index]) ? cached : { ...cached, pages };
+}
+
+/** Every copy of the log the phone holds, in any list. */
+function cachedCopies(queryClient: QueryClient, tickUuid: string): SocialCounts[] {
+  const lists: Array<ReadonlyArray<{ uuid: string }>> = [];
+  for (const [, cached] of queryClient.getQueriesData<unknown>({ queryKey: [CLIMB_LOGS_QUERY_KEY] })) {
+    if (cached) {
+      lists.push(...(isInfinite(cached) ? cached.pages : [cached as ClimbLogsPage]).map((page) => page.items));
+    }
+  }
+  for (const [, cached] of queryClient.getQueriesData<unknown>({ queryKey: LOGBOOK_ROOT })) {
+    // The logbook root holds coverage sets as well as rows.
+    if (Array.isArray(cached)) {
+      lists.push(cached as LogbookEntry[]);
+    }
+  }
+  return lists.flat().filter((row) => row?.uuid === tickUuid) as SocialCounts[];
 }
 
 /**
@@ -47,47 +72,35 @@ function isInfinite(value: unknown): value is InfiniteData<ClimbLogsPage, string
  * and refetching them all would put rows back in motion under the climber's
  * thumb.
  *
- * A `climbLogs` request already on its way was answered before the tap, so it is
- * asked for again rather than left to overwrite the new count.
+ * Only a list that holds the log is written to, and it stays as old as it was.
+ * A request already on its way, be it a first load, a refetch or the next page,
+ * is neither called off nor sent again. Its answer may have been read before the
+ * tap, so the change goes into that answer too when it lands.
  */
 export function patchTickSocial(queryClient: QueryClient, tickUuid: string, patch: TickSocialPatch): void {
-  queryClient.setQueriesData<ClimbLogsPage | InfiniteData<ClimbLogsPage, string | null>>(
-    { queryKey: [CLIMB_LOGS_QUERY_KEY] },
-    (cached) => {
-      if (!cached) {
-        return cached;
-      }
-      return isInfinite(cached)
-        ? { ...cached, pages: cached.pages.map((page) => patchPage(page, tickUuid, patch)) }
-        : patchPage(cached, tickUuid, patch);
-    },
-  );
-  void queryClient.invalidateQueries({
-    queryKey: [CLIMB_LOGS_QUERY_KEY],
-    predicate: (query) => query.state.fetchStatus !== 'idle',
+  const { upvotes, downvotes, userVote, addedReplies } = patch;
+  const replyCounts = addedReplies === undefined ? [] : cachedCopies(queryClient, tickUuid);
+  // A floor, not an addition: an answer on its way may count this reply already.
+  const repliesAtLeast = replyCounts.length
+    ? Math.max(...replyCounts.map((row) => row.commentCount ?? 0)) + (addedReplies ?? 0)
+    : null;
+  const shared: CountsPatch = (row) => ({
+    ...(upvotes === undefined ? {} : { upvotes }),
+    ...(repliesAtLeast === null ? {} : { commentCount: Math.max(row.commentCount ?? 0, repliesAtLeast) }),
   });
 
-  for (const [queryKey, cached] of queryClient.getQueriesData<unknown>({ queryKey: ['logbook'] })) {
-    // The logbook root holds coverage sets as well as rows.
-    if (!Array.isArray(cached)) {
-      continue;
-    }
-    const entries = cached as LogbookEntry[];
-    if (!entries.some((entry) => entry?.uuid === tickUuid)) {
-      continue;
-    }
-    queryClient.setQueryData<LogbookEntry[]>(
-      queryKey,
-      entries.map((entry) =>
-        entry.uuid === tickUuid
-          ? {
-              ...patchCounts(entry, patch),
-              ...(patch.downvotes === undefined ? {} : { downvotes: patch.downvotes }),
-            }
-          : entry,
-      ),
-      // The rows are as old as they were: a patch must not make them look freshly read.
-      { updatedAt: queryClient.getQueryState(queryKey)?.dataUpdatedAt },
-    );
-  }
+  patchQueries(queryClient, [CLIMB_LOGS_QUERY_KEY], (cached) =>
+    patchClimbLogs(cached, tickUuid, (row) =>
+      // No count on record means the server does not serve one: leave the row as it is.
+      row.upvotes === undefined ? {} : { ...shared(row), ...(userVote === undefined ? {} : { userVote }) },
+    ),
+  );
+  patchQueries(queryClient, LOGBOOK_ROOT, (cached) =>
+    Array.isArray(cached)
+      ? patchRows(cached as LogbookEntry[], tickUuid, (row) => ({
+          ...shared(row),
+          ...(downvotes === undefined ? {} : { downvotes }),
+        }))
+      : cached,
+  );
 }

@@ -137,10 +137,9 @@ describe('followed author invalidation', () => {
   it('retries only Following catalogue queries after the first author snapshot becomes available', async () => {
     const { client, wrapper } = createHarness();
     const queries = observeCatalogueQueries(client);
-    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY].map((queryHead) =>
+    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_QUERY_KEY].map((queryHead) =>
       observeFreshQuery(client, [queryHead, 'viewer']),
     );
-    const everyonesLogs = observeFreshQuery(client, [CLIMB_LOGS_QUERY_KEY, 'viewer']);
     const { result } = renderHook(() => useFollowedAuthors(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     await waitFor(() => expectCatalogueFetches(queries, { following: 1, ordinary: 0 }));
@@ -148,18 +147,15 @@ describe('followed author invalidation', () => {
     for (const feed of feeds) {
       expect(feed.fetch).toHaveBeenCalledTimes(1);
     }
-    // Everybody's logs do not depend on who the viewer follows.
-    expect(everyonesLogs.fetch).not.toHaveBeenCalled();
   });
 
   it('refreshes only Following catalogue queries and feeds when authors change', async () => {
     const { client, wrapper } = createHarness();
     client.setQueryData(['followedAuthors', 'viewer'], authors);
     const queries = observeCatalogueQueries(client);
-    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY].map((queryHead) =>
+    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_QUERY_KEY].map((queryHead) =>
       observeFreshQuery(client, [queryHead, 'viewer']),
     );
-    const everyonesLogs = observeFreshQuery(client, [CLIMB_LOGS_QUERY_KEY, 'viewer']);
     const { result } = renderHook(() => useFollowedAuthors(), { wrapper });
     request.mockResolvedValue({ followedAuthors: { setterUsernames: ['accountless', 'new-setter'], users: [] } });
 
@@ -172,8 +168,6 @@ describe('followed author invalidation', () => {
     for (const feed of feeds) {
       expect(feed.fetch).toHaveBeenCalledTimes(1);
     }
-    // Everybody's logs do not depend on who the viewer follows.
-    expect(everyonesLogs.fetch).not.toHaveBeenCalled();
   });
 
   it('keeps queries fresh when a refetch returns structurally equal authors', async () => {
@@ -240,14 +234,14 @@ describe('followed author invalidation', () => {
 
   // The Logbook card's crew line counts the logs of whoever you follow, so every
   // follow change has to drop what it cached. The Climbers card lists everybody,
-  // whoever you follow, so its rows stay where they are.
+  // but a private climber only for the people they let follow them.
   it.each([
     ['a user follow', 'user', true, false],
     ['a user unfollow', 'user', false, false],
     ['a queued user follow', 'user', true, true],
     ['a queued user unfollow', 'user', false, true],
     ['a setter follow', 'setter', true, false],
-  ] as const)('drops logs from followed climbers, and only those, after %s', async (_label, kind, follow, queued) => {
+  ] as const)('drops the logs a climb shows after %s', async (_label, kind, follow, queued) => {
     offline.enabled = queued;
     const { invalidate, wrapper } = createHarness();
     const { result } = renderHook(() => useToggleAuthorFollow(), { wrapper });
@@ -255,7 +249,7 @@ describe('followed author invalidation', () => {
       await result.current.mutateAsync({ kind, identifier: 'friend', follow });
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['followingClimbLogs'] });
-    expect(invalidate).not.toHaveBeenCalledWith({ queryKey: ['climbLogs'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['climbLogs'] });
   });
 
   it('leaves user profile invalidation to the outer social mutation', async () => {

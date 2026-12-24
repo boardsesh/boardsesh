@@ -110,10 +110,11 @@ export const followingClimbLogsQueryKey = (viewerId: string | undefined, boardNa
  * Everyone's logs on one climb: the Climbers card and its Everyone list, which
  * read the same pages.
  *
- * A follow or unfollow does not change the answer: nobody is left out for being
- * followed. The list key carries everything the server filters on, so each chip
- * combination is its own set of pages. A tick saved, edited or deleted does
- * change it, and `['climbLogs']` is busted by name where those land.
+ * The list key carries everything the server filters on, so each chip
+ * combination is its own set of pages. Two things change the answer, and
+ * `['climbLogs']` is busted by name where they land: a tick saved, edited or
+ * deleted, and a follow. Nobody is listed for being followed, but a private
+ * climber's logs are there only for the people they let follow them.
  */
 export const CLIMB_LOGS_QUERY_KEY = 'climbLogs';
 export type ClimbLogsFilters = { angle: number | undefined; withNotes: boolean; sendsOnly: boolean };

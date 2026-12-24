@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 /**
  * What this phone has learned about the server's `climbLogs` query.
  *
@@ -16,6 +18,7 @@ export type ClimbLogsSupport = 'social' | 'basic' | 'none';
 const REMEMBER_FOR_MS = 15 * 60_000;
 
 let learned: { support: ClimbLogsSupport; at: number } | null = null;
+const listeners = new Set<() => void>();
 
 export function climbLogsSupport(now: number = Date.now()): ClimbLogsSupport {
   if (!learned || now - learned.at >= REMEMBER_FOR_MS) {
@@ -26,6 +29,22 @@ export function climbLogsSupport(now: number = Date.now()): ClimbLogsSupport {
 
 export function rememberClimbLogsSupport(support: ClimbLogsSupport, now: number = Date.now()): void {
   learned = { support, at: now };
+  for (const notify of listeners) {
+    notify();
+  }
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * False once the server has said it has no `climbLogs` at all. There is nothing
+ * to list then, and "nobody has logged this" would be a guess.
+ */
+export function useClimbLogsServed(): boolean {
+  return useSyncExternalStore(subscribe, () => climbLogsSupport() !== 'none');
 }
 
 export function resetClimbLogsSupportForTests(): void {

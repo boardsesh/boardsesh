@@ -23,7 +23,7 @@ import {
 } from '../../../db/queries/followed-authors-local';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
 import { getHttpClient } from '../client';
-import { FOLLOWING_CLIMB_LOGS_QUERY_KEY } from '../query-keys';
+import { CLIMB_LOGS_QUERY_KEY, FOLLOWING_CLIMB_LOGS_QUERY_KEY } from '../query-keys';
 import { isOfflineEngineEnabled } from '../../offline-engine';
 import { isLaunchReloadPossible } from '../../launch-reload-window';
 import { updateUserFollowCaches } from './user-follow-cache';
@@ -31,9 +31,11 @@ import { FOLLOWING_CATALOGUE_QUERY_KEYS, invalidateFollowingCatalogueQueries } f
 
 const AUTHOR_FEED_QUERY_KEYS = [
   'crewFeed',
-  // The player's Logbook line counts sends by the people you follow. Its Climbers
-  // list is everybody, whoever you follow, so that one is not here.
+  // The player's Logbook line counts sends by the people you follow.
   FOLLOWING_CLIMB_LOGS_QUERY_KEY,
+  // Its Climbers list is everybody, but a private climber's logs are in it only
+  // for the people they let follow them.
+  CLIMB_LOGS_QUERY_KEY,
 ] as const;
 
 export const AUTHOR_QUERY_KEYS = [
