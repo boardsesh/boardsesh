@@ -635,8 +635,12 @@ reserved system users, and read `id`, plus `created_at` for the community
 recap below; never `name`, `email` or `image`. For `export-board-snapshots` it also reads the catalogue
 tables (`board_products`, `board_layouts`, `board_product_sizes`,
 `board_placement_roles`, `board_leds`, `board_kits`, `board_difficulty_grades`,
-`board_attempts`, and `board_beta_links` without `created_by_user_id`,
-`tick_uuid` and `board_id`). Its deletion replay observer needs
+`board_attempts`, and the approved columns of `board_beta_links`, with
+`created_by_user_id`, `tick_uuid` and `board_id` only to leave personal links
+out), and which beta links an admin took off: `video_identity`, `board_type`,
+`climb_uuid` and `reason` of `beta_link_removals`, never whose log a link hung
+on or which admin it was. That list is `BOARD_SNAPSHOT_GRANTS` in
+`packages/db/src/board-snapshot-grants.ts`. Its deletion replay observer needs
 `pg_read_all_stats` as well, which the migrator cannot grant: the admin runs
 `GRANT pg_read_all_stats TO boardsesh_worker_batch WITH ADMIN FALSE, INHERIT
 TRUE, SET FALSE` once when provisioning the login, and the family refuses to run
