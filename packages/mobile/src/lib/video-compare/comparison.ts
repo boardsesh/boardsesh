@@ -32,6 +32,8 @@ export type ComparedClimb = {
 export type Comparison = {
   version: 1;
   id: string;
+  /** The account that made it. Nobody else who signs in on this phone gets to see it. */
+  owner: string;
   /** Side `a` is always the climber's own try. `b` is another try, or someone else. */
   other: { kind: 'try' } | { kind: 'climber'; name: string | null };
   climb: ComparedClimb;
@@ -42,4 +44,6 @@ export type Comparison = {
 };
 
 /** What the climber can change while watching. */
-export type ComparisonChange = Partial<Pick<Comparison, 'mode' | 'moves' | 'videos'>>;
+export type ComparisonChange = Partial<Pick<Comparison, 'mode' | 'moves'>> & {
+  videos?: Partial<Comparison['videos']>;
+};

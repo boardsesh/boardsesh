@@ -1,4 +1,4 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -43,6 +43,22 @@ export const CompareVideo = memo(function CompareVideo({
   const pinch = useSharedValue(1);
   const moved = useSharedValue({ x: 0, y: 0 });
 
+  // A crop that did not come from these fingers, such as after a flip.
+  const own = useRef(crop);
+  useEffect(() => {
+    if (crop !== own.current) {
+      own.current = crop;
+      shown.value = crop;
+    }
+  }, [crop, shown]);
+  const keep = useCallback(
+    (next: VideoCrop) => {
+      own.current = next;
+      onCrop(next);
+    },
+    [onCrop],
+  );
+
   const gesture = useMemo(() => {
     const begin = () => {
       'worklet';
@@ -56,7 +72,7 @@ export const CompareVideo = memo(function CompareVideo({
     };
     const save = () => {
       'worklet';
-      runOnJS(onCrop)(shown.value);
+      runOnJS(keep)(shown.value);
     };
     // Every touch begins the pan, also the first finger of a pinch, so it takes the starting point for both.
     const pan = Gesture.Pan()
@@ -76,7 +92,7 @@ export const CompareVideo = memo(function CompareVideo({
       })
       .onEnd(save);
     return Gesture.Simultaneous(pan, zoom);
-  }, [frame, aspect, fills, onCrop, shown, start, pinch, moved]);
+  }, [frame, aspect, fills, keep, shown, start, pinch, moved]);
 
   const videoStyle = useAnimatedStyle(() => {
     const rect = fills ? fillFrame(frame, aspect, shown.value) : fitInside(frame, aspect);

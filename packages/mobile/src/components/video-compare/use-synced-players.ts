@@ -11,6 +11,7 @@ import {
   type Side,
   type SideTimes,
 } from '@boardsesh/video-compare';
+import type { Opening } from './compare-deck';
 import { GLIDE, preparePlayer, useDeck, type Playback } from './use-deck';
 
 export type SyncedPlayers = Playback & {
@@ -23,6 +24,7 @@ export function useSyncedPlayers(
   sources: Record<Side, string>,
   stated: SideTimes,
   moves: readonly LinedUpMove[],
+  opening: Opening,
 ): SyncedPlayers {
   const a = useVideoPlayer(sources.a, preparePlayer);
   const b = useVideoPlayer(sources.b, preparePlayer);
@@ -37,7 +39,8 @@ export function useSyncedPlayers(
     },
     [ghost],
   );
-  const { deck, view, ready, failed, measured, playhead } = useDeck(players, moveGhost);
+  const { measured, ...playback } = useDeck(players, moveGhost);
+  const { deck, ready } = playback;
 
   const { a: secondsA, b: secondsB } = { ...stated, ...measured };
   const { usable, timeline } = useMemo(() => {
@@ -48,9 +51,9 @@ export function useSyncedPlayers(
   useEffect(() => {
     placements.current = { moves: usable, dots: timeline.dots };
     if (ready) {
-      deck.load(timeline);
+      deck.load(timeline, opening);
     }
-  }, [ready, deck, usable, timeline]);
+  }, [ready, deck, usable, timeline, opening]);
 
-  return { players, deck, timeline, view, ready, failed, playhead, ghost };
+  return { ...playback, players, timeline, ghost };
 }

@@ -51,19 +51,32 @@ export function videoUri({ file }: Pick<ComparedVideo, 'file'>): string | null {
   return stored.exists ? stored.uri : null;
 }
 
-export async function readComparison(id: string): Promise<Comparison | null> {
-  return parseComparison(await getPreference<unknown>(`${KEY_PREFIX}${id}`));
+export async function readComparison(id: string, owner: string): Promise<Comparison | null> {
+  const saved = parseComparison(await getPreference<unknown>(`${KEY_PREFIX}${id}`));
+  return saved?.owner === owner ? saved : null;
 }
 
-/** Newest first. */
-export async function listComparisons(): Promise<Comparison[]> {
+/** Everyone's, newest first. */
+async function allComparisons(): Promise<Comparison[]> {
   const keys = await listPreferenceKeys(isComparisonKey);
   const saved = await Promise.all(keys.map(async (key) => parseComparison(await getPreference<unknown>(key))));
   return saved.filter((each) => each !== null).sort((left, right) => right.savedAt - left.savedAt);
 }
 
+/** Newest first. */
+export async function listComparisons(owner: string): Promise<Comparison[]> {
+  return (await allComparisons()).filter((saved) => saved.owner === owner);
+}
+
 export async function saveComparison(comparison: Comparison): Promise<void> {
   await setPreference(`${KEY_PREFIX}${comparison.id}`, comparison);
+}
+
+/** Saves a change, unless the comparison was deleted or signed out of in the meantime. */
+export async function updateComparison(comparison: Comparison): Promise<void> {
+  if (await readComparison(comparison.id, comparison.owner)) {
+    await saveComparison(comparison);
+  }
 }
 
 export async function deleteComparison({ id, videos }: Comparison): Promise<void> {
@@ -77,7 +90,7 @@ export async function dropOldVideos(): Promise<void> {
   if (!directory.exists) {
     return;
   }
-  const recent = (await listComparisons()).slice(0, KEPT_WITH_VIDEOS);
+  const recent = (await allComparisons()).slice(0, KEPT_WITH_VIDEOS);
   const wanted = new Set(recent.flatMap(({ videos }) => SIDES.map((side) => videos[side].file)));
   for (const entry of directory.list()) {
     if (entry instanceof File && !wanted.has(entry.name)) {
@@ -86,7 +99,7 @@ export async function dropOldVideos(): Promise<void> {
   }
 }
 
-/** Signing out takes every comparison and video copy with it. */
+/** Takes every comparison and video copy off this phone. */
 export function clearComparisons(): void {
   try {
     const directory = folder();

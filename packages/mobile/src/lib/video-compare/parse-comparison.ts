@@ -67,7 +67,10 @@ export function parseComparison(stored: unknown): Comparison | null {
   const climb = parseClimb(saved?.climb);
   const a = parseVideo(videos?.a);
   const b = parseVideo(videos?.b);
-  if (!saved || saved.version !== 1 || !text(saved.id) || !finite(saved.savedAt) || !climb || !a || !b || !other) {
+  if (!saved || saved.version !== 1 || !text(saved.id) || !text(saved.owner) || !finite(saved.savedAt)) {
+    return null;
+  }
+  if (!climb || !a || !b || !other) {
     return null;
   }
   const seconds: Record<Side, number> = { a: a.seconds, b: b.seconds };
@@ -75,6 +78,7 @@ export function parseComparison(stored: unknown): Comparison | null {
   return {
     version: 1,
     id: saved.id,
+    owner: saved.owner,
     other: other.kind === 'climber' ? { kind: 'climber', name: textOrNull(other.name) } : { kind: 'try' },
     climb,
     mode: saved.mode === 'ghost' ? 'ghost' : 'split',

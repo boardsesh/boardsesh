@@ -3,9 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Side } from '@boardsesh/video-compare';
+import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import type { Comparison, ComparisonChange } from '../../lib/video-compare/comparison';
-import { readComparison, saveComparison, videoUri } from '../../lib/video-compare/comparison-store';
+import { readComparison, updateComparison, videoUri } from '../../lib/video-compare/comparison-store';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
@@ -14,8 +15,8 @@ import { CompareView } from './CompareView';
 
 type Opened = { comparison: Comparison; sources: Record<Side, string> };
 
-async function openComparison(id: string | null): Promise<Opened | null> {
-  const comparison = id ? await readComparison(id) : null;
+async function openComparison(id: string | null, owner: string | undefined): Promise<Opened | null> {
+  const comparison = id && owner ? await readComparison(id, owner) : null;
   const a = comparison ? videoUri(comparison.videos.a) : null;
   const b = comparison ? videoUri(comparison.videos.b) : null;
   return comparison && a && b ? { comparison, sources: { a, b } } : null;
@@ -30,9 +31,13 @@ export function CompareScreen({ id, onClose }: CompareScreenProps) {
   const insets = useSafeAreaInsets();
   const [opened, setOpened] = useState<Opened | 'loading' | 'missing'>('loading');
 
+  const { userId, isLoading } = useStoredUserId(true);
   useEffect(() => {
+    if (isLoading) {
+      return;
+    }
     let current = true;
-    void openComparison(id)
+    void openComparison(id, userId)
       .catch(() => null)
       .then((found) => {
         if (current) {
@@ -42,18 +47,22 @@ export function CompareScreen({ id, onClose }: CompareScreenProps) {
     return () => {
       current = false;
     };
-  }, [id]);
+  }, [id, userId, isLoading]);
 
-  const change = useCallback((next: ComparisonChange) => {
-    setOpened((shown) =>
-      typeof shown === 'string' ? shown : { ...shown, comparison: { ...shown.comparison, ...next } },
-    );
+  const change = useCallback(({ videos, ...next }: ComparisonChange) => {
+    setOpened((shown) => {
+      if (typeof shown === 'string') {
+        return shown;
+      }
+      const { comparison: last } = shown;
+      return { ...shown, comparison: { ...last, ...next, videos: { ...last.videos, ...videos } } };
+    });
   }, []);
   const comparison = typeof opened === 'string' ? null : opened.comparison;
   useEffect(() => {
     if (comparison) {
       // What is on screen stays right if this fails. Only the next visit starts from the older one.
-      saveComparison(comparison).catch(() => {});
+      updateComparison(comparison).catch(() => {});
     }
   }, [comparison]);
 

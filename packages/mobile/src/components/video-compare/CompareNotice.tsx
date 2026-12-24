@@ -5,7 +5,7 @@ import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 
 /** Over the stage until there is something to watch. */
-export function CompareNotice({ failed }: { failed: boolean }) {
+export function CompareNotice({ failed, loading }: { failed: boolean; loading: string }) {
   const { t } = useTranslation('video');
   return (
     <View style={styles.notice}>
@@ -14,7 +14,7 @@ export function CompareNotice({ failed }: { failed: boolean }) {
           {t('compare.failed')}
         </Text>
       ) : (
-        <ActivityIndicator color={storyColors.label} accessibilityLabel={t('compare.loading')} />
+        <ActivityIndicator color={storyColors.label} accessibilityLabel={loading} />
       )}
     </View>
   );

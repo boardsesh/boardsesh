@@ -1,33 +1,33 @@
-import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { CENTRED_CROP } from '../../lib/video-compare/comparison';
-import { spacing } from '../../theme/tokens';
+import type { Side } from '@boardsesh/video-compare';
 import { SegmentedControl } from '../SegmentedControl';
-import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
-import { CompareControls } from './CompareControls';
-import { CompareNotice } from './CompareNotice';
+import { FROM_THE_START, type Opening } from './compare-deck';
 import type { CompareBodyProps } from './CompareTogether';
-import { CompareVideo } from './CompareVideo';
 import { compareStyles } from './compare-styles';
-import { aspectOf } from './stage-layout';
-import { useOnePlayer } from './use-one-player';
-import { useStageSize } from './use-stage-size';
+import { OneClimber, type OneClimberHandle } from './OneClimber';
 
-const ignore = () => {};
+type Visit = { count: number; side: Side; opening: Opening };
 
 /** For phones that can't play two videos at once: one climber, and a switch to the other at the same move. */
 export function CompareAlone({ comparison, sources, names }: Omit<CompareBodyProps, 'onChange'>) {
   const { t } = useTranslation('video');
-  const { moves, videos } = comparison;
-  const { player, side, show, ...playback } = useOnePlayer(
-    sources,
-    { a: videos.a.seconds, b: videos.b.seconds },
-    moves,
+  const [{ count, side, opening }, setVisit] = useState<Visit>({ count: 0, side: 'a', opening: FROM_THE_START });
+  const climber = useRef<OneClimberHandle>(null);
+  const reopen = useCallback(
+    (at: Opening) => setVisit((last) => ({ ...last, count: last.count + 1, opening: at })),
+    [],
   );
-  const { stage, measure } = useStageSize();
-  const frame = useMemo(() => (stage ? { left: 0, top: 0, ...stage } : null), [stage]);
+  const choose = useCallback(
+    (next: Side) => {
+      if (next !== side) {
+        const at = climber.current?.leave() ?? FROM_THE_START;
+        setVisit((last) => ({ count: last.count + 1, side: next, opening: at }));
+      }
+    },
+    [side],
+  );
   const climbers = useMemo(
     () => [
       { key: 'a' as const, label: names.a },
@@ -41,36 +41,20 @@ export function CompareAlone({ comparison, sources, names }: Omit<CompareBodyPro
         <SegmentedControl
           options={climbers}
           selectedKey={side}
-          onSelect={show}
+          onSelect={choose}
           accessibilityLabel={t('compare.climber')}
         />
       </View>
-      <View style={styles.stage} onLayout={measure}>
-        {frame ? (
-          <CompareVideo
-            player={player}
-            frame={frame}
-            aspect={aspectOf(videos[side])}
-            flipped={videos[side].flipped}
-            fills={false}
-            crop={CENTRED_CROP}
-            onCrop={ignore}
-            accessibilityLabel={names[side]}
-          />
-        ) : null}
-        {playback.ready ? null : <CompareNotice failed={playback.failed} />}
-      </View>
-      <View style={styles.why}>
-        <Text variant="footnote" color={storyColors.secondaryLabel}>
-          {t('compare.oneAtATime')}
-        </Text>
-      </View>
-      <CompareControls {...playback} />
+      <OneClimber
+        key={count}
+        ref={climber}
+        comparison={comparison}
+        side={side}
+        source={sources[side]}
+        name={names[side]}
+        opening={opening}
+        onLost={reopen}
+      />
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  stage: { flex: 1, overflow: 'hidden' },
-  why: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing[4] },
-});

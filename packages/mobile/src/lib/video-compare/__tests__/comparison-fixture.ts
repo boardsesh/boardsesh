@@ -6,6 +6,7 @@ export function comparison(changes: Partial<Comparison> = {}): Comparison {
   return {
     version: 1,
     id: 'one',
+    owner: 'me',
     other: { kind: 'climber', name: '@samclimbs' },
     climb: { boardName: 'kilter', uuid: 'abc', name: 'Proud Mary', difficulty: '6c/V5', angle: 40 },
     mode: 'split',

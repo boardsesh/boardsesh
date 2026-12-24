@@ -72,6 +72,7 @@ import {
   listComparisons,
   readComparison,
   saveComparison,
+  updateComparison,
   videoUri,
 } from '../comparison-store';
 import { comparison } from './comparison-fixture';
@@ -106,14 +107,14 @@ describe('comparisons on this phone', () => {
     expect(saved.videos.b.file).toMatch(/^copy-\d+\.mp4$/);
     expect([...files].filter((uri) => uri.includes('ImagePicker'))).toEqual([]);
     expect(videoUri(saved.videos.a)).toBe(`${FOLDER}/${saved.videos.a.file}`);
-    expect(await readComparison('one')).toEqual(saved);
+    expect(await readComparison('one', 'me')).toEqual(saved);
   });
 
   it('keeps the lined-up moves when the system reclaims the videos', async () => {
     const saved = await kept('one', 1);
     files.clear();
     expect(videoUri(saved.videos.a)).toBeNull();
-    expect((await readComparison('one'))?.moves).toHaveLength(1);
+    expect((await readComparison('one', 'me'))?.moves).toHaveLength(1);
   });
 
   it('lists the newest first and skips what it can not read', async () => {
@@ -121,7 +122,7 @@ describe('comparisons on this phone', () => {
     await kept('new', 2);
     preferences.set('boardsesh_comparison:broken', '{"version":9}');
     preferences.set('boardsesh_other', '{}');
-    expect((await listComparisons()).map(({ id }) => id)).toEqual(['new', 'old']);
+    expect((await listComparisons('me')).map(({ id }) => id)).toEqual(['new', 'old']);
   });
 
   it('gives up the video copies of older comparisons, and ones nobody saved', async () => {
@@ -134,16 +135,31 @@ describe('comparisons on this phone', () => {
     expect(videoUri(all[0].videos.a)).toBeNull();
     all.slice(1).forEach(({ videos }) => expect(videoUri(videos.b)).not.toBeNull());
     expect(files.has(`${FOLDER}/left-behind.mp4`)).toBe(false);
-    expect(await listComparisons()).toHaveLength(KEPT_WITH_VIDEOS + 1);
+    expect(await listComparisons('me')).toHaveLength(KEPT_WITH_VIDEOS + 1);
   });
 
   it('deletes one with its videos', async () => {
     const gone = await kept('gone', 1);
     const stays = await kept('stays', 2);
     await deleteComparison(gone);
-    expect(await readComparison('gone')).toBeNull();
+    expect(await readComparison('gone', 'me')).toBeNull();
     expect(videoUri(gone.videos.a)).toBeNull();
     expect(videoUri(stays.videos.a)).not.toBeNull();
+  });
+
+  it("keeps one climber's comparisons from the next one on this phone", async () => {
+    await kept('one', 1);
+    expect(await readComparison('one', 'someone-else')).toBeNull();
+    expect(await listComparisons('someone-else')).toEqual([]);
+  });
+
+  it('does not bring a comparison back that went away while it was open', async () => {
+    const open = await kept('one', 1);
+    await updateComparison({ ...open, mode: 'ghost' });
+    expect((await readComparison('one', 'me'))?.mode).toBe('ghost');
+    await deleteComparison(open);
+    await updateComparison(open);
+    expect([...preferences.keys()]).toEqual([]);
   });
 
   it('leaves nothing behind when the climber signs out', async () => {

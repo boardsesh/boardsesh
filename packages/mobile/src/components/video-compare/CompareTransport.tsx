@@ -49,7 +49,7 @@ function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled, selected }}
-      style={[styles.button, { width: target, height: target }, disabled ? styles.disabled : null]}
+      style={[styles.button, { width: target, height: target }]}
     >
       <LargeContentViewer title={label} onActivate={disabled ? undefined : onPress}>
         <Icon
@@ -96,7 +96,7 @@ export const CompareTransport = memo(function CompareTransport({
         accessibilityRole="button"
         accessibilityLabel={t('compare.speed')}
         accessibilityValue={{ text: speed }}
-        style={[styles.speed, disabled ? styles.disabled : null]}
+        style={styles.speed}
       >
         <Text variant="subheadline" emphasized numeric color={storyColors.label} maxFontSizeMultiplier={1.3}>
           {speed}
@@ -145,7 +145,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
   },
   button: { alignItems: 'center', justifyContent: 'center' },
-  disabled: { opacity: 0.4 },
   speed: {
     minWidth: 64,
     height: 44,

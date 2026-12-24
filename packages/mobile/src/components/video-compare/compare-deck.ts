@@ -36,6 +36,10 @@ export type DeckView = {
 
 export const OPENING_VIEW: DeckView = { phase: 'paused', waiting: null, rate: 1, loop: null, elapsed: 0 };
 
+/** Where a new deck starts. */
+export type Opening = { at: number; rate: number };
+export const FROM_THE_START: Opening = { at: 0, rate: 1 };
+
 type DeckListener = {
   /** Every report. `steady` is false when the playhead jumped or stands still. */
   onClock: (playhead: number, steady: boolean) => void;
@@ -60,7 +64,7 @@ export class CompareDeck {
    * Starts on a new line-up, paused, once the videos are loaded. A deck that was
    * already going stays on the frame it shows. A new one opens at `first`.
    */
-  load(timeline: Timeline, first = { at: 0, rate: 1 }) {
+  load(timeline: Timeline, first: Opening = FROM_THE_START) {
     const { state } = this;
     const leg = state && this.timeline?.legs[state.leg];
     const kept = leg && this.playhead > 0 ? playheadFor(timeline, leg.leader, state.time[leg.leader]) : 0;
@@ -77,6 +81,15 @@ export class CompareDeck {
 
   get playhead(): number {
     return this.timeline && this.state ? playheadOf(this.timeline, this.state) : 0;
+  }
+
+  get rate(): number {
+    return this.state?.rate ?? 1;
+  }
+
+  /** Whether this player was told to play and has not been stopped since. */
+  expects(side: Side): boolean {
+    return this.state?.going[side] ?? false;
   }
 
   toggle = () => this.send({ type: this.state?.phase === 'running' ? 'pause' : 'play' });
