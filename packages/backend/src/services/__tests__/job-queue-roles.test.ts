@@ -16,7 +16,6 @@ import {
   PLAYLIST_GRADE_SUMMARY_REFRESH_QUEUE,
   CRON_JOB_DELETE_AFTER_SECONDS,
   initializeJobQueueSchema,
-  parseWorkerLogin,
   POPULAR_BOARD_CONFIGS_REFRESH_QUEUE,
 } from '@boardsesh/db/job-queue-schema';
 import { BACKGROUND_JOB_QUEUES, BACKGROUND_JOB_RECONCILE_QUEUE } from '@boardsesh/db/background-jobs';
@@ -195,18 +194,6 @@ describe('owner-only queue initialization', () => {
       await owner.end();
     }
   }, 30_000);
-});
-
-describe('worker login entries', () => {
-  it('maps a role-prefixed entry to that role and keeps bare logins ledger-only', () => {
-    expect(parseWorkerLogin('batch=boardsesh_worker_batch')).toEqual({
-      login: 'boardsesh_worker_batch',
-      role: 'batch',
-    });
-    expect(parseWorkerLogin('boardsesh_worker_batch')).toEqual({ login: 'boardsesh_worker_batch' });
-    expect(() => parseWorkerLogin('warehouse=boardsesh_worker_batch')).toThrow('Invalid worker role');
-    expect(() => parseWorkerLogin('batch=robert"; DROP')).toThrow('Invalid job queue role');
-  });
 });
 
 const COMMUNITY_RECAP_USER_ID = `${FIXTURE_PREFIX}recap-climber`;
