@@ -168,7 +168,7 @@ describe('Quantum standard Aura path', () => {
     }
   });
 
-  it('preserves mirrored rendering for supported Tension climbs', () => {
+  it('keeps the view transform as a fallback when Tension geometry is unavailable', () => {
     render(
       createElement(BoardImageNative, {
         ...BOARD,
