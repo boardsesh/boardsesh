@@ -83,6 +83,8 @@ Only Instagram reels get the ⋯. TikTok has a save button of its own, so it cou
   folding the device takes the player away too, so that one wraps the tabs (`app/(tabs)/_layout.tsx`).
 - `/compare` opens once the sheet is fully gone. iOS drops a screen opened over a closing sheet.
 - "Pick other videos" on a comparison with a reel comes back to this sheet.
+- Compare is dark whatever the phone is set to, so its sheet has to be told. iOS paints a sheet's
+  background itself, and `ModalSheet` asks for a dark one inside `AlwaysDark` (`sheet-modifiers.ios.ts`).
 - An open sheet keeps the player route busy (`useReportRoutePlayerBusy`). Otherwise unfolding an iPhone
   Duo would close the player, the sheet and the videos picked so far.
 

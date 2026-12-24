@@ -209,7 +209,7 @@ export function AlwaysDark({ children }: { children: ReactNode }) {
       buildTheme({
         colorScheme: 'dark',
         variant,
-        fixedColors: true,
+        alwaysDark: true,
         preferences: { themeOverride, setThemeOverride, uiVariantPreference, setUiVariant },
       }),
     [variant, themeOverride, setThemeOverride, uiVariantPreference, setUiVariant],

@@ -208,6 +208,8 @@ export type Theme = {
   sectionCaption: SectionCaption;
   /** Per-variant feature / content-layout flags (what shows, and where), resolved once. */
   features: VariantFeatures;
+  /** Inside `AlwaysDark`: dark whatever the phone is set to. What iOS draws itself has to be told. */
+  alwaysDark: boolean;
 };
 
 /**
@@ -278,15 +280,15 @@ type ThemeInputs = {
   variant: UiVariant;
   preferences: ThemePreferences;
   /**
-   * Use plain colours instead of iOS's own, which follow the phone's appearance.
-   * For a screen that is dark whatever the phone is set to.
+   * For a screen that is dark whatever the phone is set to. It gets plain colours
+   * instead of iOS's own, which follow the phone's appearance.
    */
-  fixedColors?: boolean;
+  alwaysDark?: boolean;
 };
 
 /** Everything `useTheme()` returns, for one colour scheme and variant. */
-export function buildTheme({ colorScheme, variant, preferences, fixedColors = false }: ThemeInputs): Theme {
-  const resolvedSystemColors = resolveSystemColors(colorScheme, fixedColors ? 'material' : variant);
+export function buildTheme({ colorScheme, variant, preferences, alwaysDark = false }: ThemeInputs): Theme {
+  const resolvedSystemColors = resolveSystemColors(colorScheme, alwaysDark ? 'material' : variant);
   const resolvedBrandColors = resolveBrandColors(colorScheme);
   // Hoisted because `sheetSurface` reads from the same resolved palette: the
   // chart palette is the app's plain-string mirror of systemColors, which is
@@ -327,5 +329,6 @@ export function buildTheme({ colorScheme, variant, preferences, fixedColors = fa
     sheetSurface: resolvedChartColors.secondaryBackground,
     sectionCaption: sectionCaptionByVariant[variant],
     features: variantFeatures[variant],
+    alwaysDark,
   };
 }
