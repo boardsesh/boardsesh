@@ -83,9 +83,9 @@ unfolds one. Until then a 96 pt placeholder holds its place.
   field ("the gap"). A log still saving has no gap: it has no uuid to edit yet. The
   card shows three lines of a note; VoiceOver and the composer have all of it.
 - "See your log" for one log, "See all N logs" after that. Both open
-  `LogbookFullSheet`, the only place with your own grade, stars, mirror tag and time,
-  and every angle, day and try count. Until the climb's history has loaded, the row
-  names no number.
+  [the full logbook](#the-full-logbook-the-climb-as-a-project), the only place with your
+  own grade, stars, mirror tag and time, and every angle, day and try count. Until the
+  climb's history has loaded, the row names no number.
 - Likes and replies on that log, when it has any ("3 likes · 1 reply"). The line opens the
   log's thread. The counts come with the logbook rows, so offline the line can be missing.
 - Untried: a line saying so and "Log a try", which opens the sheet the tick button
@@ -93,8 +93,11 @@ unfolds one. Until then a 96 pt placeholder holds its place.
 - Signed out, offline, failed (tap to retry) and loading each keep their own line.
   None of them says the climb is untried.
 
-The gap and the note both open the note composer (`LogbookNoteSheet.tsx`), hosted by
-`PlayCoreSheetHosts` so it presents above `/play` and works from the side panel.
+The gap and the note both open the note composer (`LogbookNoteSheet.tsx`). `LogbookSheets`,
+mounted by `PlayCoreSheetHosts`, hosts it so it presents above `/play` and works from the
+side panel. It has a second home inside the full logbook, because iOS presents one sheet per
+presenter. The target's `surface` picks the home, so only one is ever open, and both share
+one store of unsaved words: a note begun on the card goes on in the full logbook.
 
 - Saving sends `useUpdateTick` with `comment` alone, so the result, date and grade
   stay as logged. Clearing the words removes the note.
@@ -118,6 +121,37 @@ The gap and the note both open the note composer (`LogbookNoteSheet.tsx`), hoste
 The choices (which log, whether there is a gap, which starters, which send the quiet
 line keeps) are in `logbook-note.ts`, and the sentences in `log-lines.ts`. `Logbook Note Prompt Seen` and `Logbook Note Saved` are in
 `POSTHOG_INVENTORY.md`; neither carries the note.
+
+### The full logbook: the climb as a project
+
+"Your logbook" (`logbook/LogbookFullSheet.tsx`, drawn by `LogbookFullSheetView.tsx`) tells
+your whole history on the climb, over every angle. Days are calendar days on the phone,
+numbered from 1, your first day on it at any angle. The angle the board is set to does not
+reorder them.
+
+- The headline: "Sent on day 14", "Flashed", or "14 days on it, not sent yet". Under it the
+  tries and how long they took, plus the sends when there is more than one. Within one week
+  it gives the tries alone. "Flashed" needs the flash to be the first log of all: a flash at
+  40° after a week at 45° is a send on a later day.
+- The chart, from three days up: a column per day, a dot per try, a tick on a day with a
+  send, and the angle under each run of days. A day at two angles counts for the angle it
+  went at, else the one with most tries. A day with a note has bright dots. A column stops
+  at five marks and gets a "+". Days that do not fit are left out from the oldest, and it
+  says so ("Last 14 of 32 days"). Screen readers get the chart as one sentence.
+- The days, newest first. The newest, those with a note and the day of the first send are
+  open; the rest fold into "Days 9 to 11 · 9 tries". Five days or fewer never fold. A tap
+  opens a run, and it stays open until the sheet closes, also after a note is saved or
+  cleared.
+- One question at most, under the newest log when it has no note. Every other open log
+  without one gets a quiet "Add a note". Any note opens the composer. A log still saving
+  offers neither.
+- A line per angle at the end, when there is more than one. These count days at that angle
+  only, so "Sent on day 2" there can be day 9 of the project.
+- When older logs have not loaded, a line says so, because the day numbers would be off.
+
+The numbering, folding and chart columns are pure functions beside the ledger, in
+`packages/shared/profile-stats/src/climb-timeline.ts` and `climb-timeline-chart.ts`. Every
+state has a story in `LogbookProject.stories.tsx`.
 
 ## The player's Climbers card
 
