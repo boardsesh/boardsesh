@@ -484,6 +484,8 @@
         "failedMessage_other": "{{count}} modifiche non si sono sincronizzate e uscendo vengono eliminate. Annulla e tocca Riprova la sincronizzazione prima, se vuoi tenerle.",
         "compTapsMessage_one": "1 tocco della gara non è ancora stato inviato. Resta su questo telefono e parte quando accedi di nuovo con questo account.",
         "compTapsMessage_other": "{{count}} tocchi della gara non sono ancora stati inviati. Restano su questo telefono e partono quando accedi di nuovo con questo account.",
+        "videosMessage_one": "1 video è ancora in viaggio verso un blocco. Se esci, si ferma. La tua copia resta su questo telefono.",
+        "videosMessage_other": "{{count}} video sono ancora in viaggio verso un blocco. Se esci, si fermano. Le tue copie restano su questo telefono.",
         "confirm": "Esci",
         "cancel": "Annulla",
         "downgradeMessage": "Questo telefono aspetta un aggiornamento dell'app prima di poter aprire i tuoi dati offline. Se qualcun altro accede qui prima di quell'aggiornamento, le ripetizioni ancora in attesa di sincronizzazione su questo telefono vanno perse.",
