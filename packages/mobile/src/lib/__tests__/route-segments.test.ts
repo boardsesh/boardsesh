@@ -110,6 +110,9 @@ describe('isAccessoryHostRoute', () => {
     expect(isAccessoryHostRoute(['wall-display', 'settings'])).toBe(true);
     // And under the monthly recap story, opened from the Profile tab.
     expect(isAccessoryHostRoute(['profile-recap'])).toBe(true);
+    expect(isAccessoryHostRoute(['compare'])).toBe(true);
+    expect(isAccessoryHostRoute(['video'])).toBe(true);
+    expect(isAccessoryHostRoute(['post-video'])).toBe(true);
     // And under the full-screen gym map and the gym page pushed inside it.
     expect(isAccessoryHostRoute(['gym-map'])).toBe(true);
     expect(isAccessoryHostRoute(['gym-map', 'gym', '[gym]'])).toBe(true);
@@ -144,6 +147,9 @@ describe('isAccessoryHostRoute', () => {
       ['wall-display'],
       ['wall-display', 'users', '[userId]'],
       ['profile-recap'],
+      ['compare'],
+      ['video'],
+      ['post-video'],
       ['gym-map'],
       ['gym-map', 'gym', '[gym]'],
     ];

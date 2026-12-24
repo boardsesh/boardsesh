@@ -5,13 +5,13 @@ import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
-import { tickPrivacyCondition } from '../shared/activity-privacy';
+import { commentPrivacyCondition, tickPrivacyCondition } from '../shared/activity-privacy';
+import { countComments } from '../shared/comment-counts';
 import { requireAuthenticated, applyRateLimit, validateInput, resolveClimbNoMatch } from '../shared/helpers';
 import {
   difficultyNameWithFallbackExpr,
   consensusGradeTable,
   consensusGradeJoinCondition,
-  tickCommentCountExpr,
   boardClimbRatingsJoinCondition,
 } from '../shared/sql-expressions';
 import { selectedFieldNames, isFieldSelected } from '../shared/selected-fields';
@@ -369,7 +369,6 @@ export const socialFeedQueries = {
           climbDescription: dbSchema.boardClimbs.description,
           upvotes: dbSchema.voteCounts.upvotes,
           downvotes: dbSchema.voteCounts.downvotes,
-          commentCount: tickCommentCountExpr,
         })
         .from(dbSchema.boardseshTicks)
         .innerJoin(dbSchema.userFollows, followedByMe)
@@ -420,6 +419,11 @@ export const socialFeedQueries = {
         : null;
 
       const [rows, summaryRows] = await Promise.all([itemsQuery, summaryQuery]);
+      const commentsByTick = await countComments(
+        'tick',
+        rows.map(({ tick }) => tick.uuid),
+        commentPrivacyCondition(myUserId),
+      );
       logSlowRead('followingClimbAscents', startedAt, {
         boardType: validatedInput.boardType,
         climbUuid: canonicalClimbUuid,
@@ -436,7 +440,7 @@ export const socialFeedQueries = {
         climbCurrentRevision: null,
         upvotes: Number(row.upvotes ?? 0),
         downvotes: Number(row.downvotes ?? 0),
-        commentCount: Number(row.commentCount ?? 0),
+        commentCount: commentsByTick.get(row.tick.uuid) ?? 0,
       }));
 
       if (!summaryRows) {

@@ -64,6 +64,22 @@ export {
   type LedgerStatus,
   type LedgerTotals,
 } from './climb-ledger';
+export {
+  compareNewestFirst,
+  deriveClimbTimeline,
+  foldTimeline,
+  type ClimbTimeline,
+  type TimelineDay,
+  type LogRecency,
+  type TimelineRow,
+  type TimelineSpan,
+} from './climb-timeline';
+export {
+  buildTimelineChart,
+  type TimelineChart,
+  type TimelineChartColumn,
+  type TimelineChartGroup,
+} from './climb-timeline-chart';
 export { deriveProfileViewModel, type DeriveProfileViewModelInput, type ProfileViewModel } from './derive-view-model';
 export {
   buildWeekSummary,

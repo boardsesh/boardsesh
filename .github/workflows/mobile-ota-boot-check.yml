@@ -23,12 +23,10 @@ on:
       ref:
         description: Commit whose staged update is under test. Empty means the newest staged commit.
         type: string
-        required: false
         default: ''
       branch:
         description: Update branch the binary is pinned to.
         type: string
-        required: false
         default: pr-staging
       receipt_json:
         description: >-
@@ -36,12 +34,14 @@ on:
           {"commitHash":"<sha>","platforms":{"ios":{"runtimeVersion":"…","updateId":"…"},"android":{…}}}.
           `ref` must be the same commit.
         type: string
-        required: false
+        default: ''
+      release_platform:
+        description: Only the trusted release publisher may narrow boot coverage to ios or android.
+        type: string
         default: ''
       called:
         description: Marks the run as a workflow_call. Leave it at its default.
         type: boolean
-        required: false
         default: true
     outputs:
       sha:
@@ -158,6 +158,7 @@ jobs:
           REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.ref }}
           EVENT_NAME: ${{ github.event_name }}
           RECEIPT_JSON: ${{ inputs.receipt_json }}
+          RELEASE_PLATFORM: ${{ inputs.release_platform }}
           # A person's dispatch on main or a release branch. Those runs write where
           # protected builds read, so they only build the run's own history and
           # artifacts that branch made. Check a PR preview on a branch: `--ref <branch>`.
@@ -168,6 +169,23 @@ jobs:
           if [ "$PROTECTED_DISPATCH" = true ] && [ -n "$RECEIPT_JSON" ]; then
             echo "::error::A dispatch on $GITHUB_REF_NAME takes no hand-written receipt. Dispatch on a branch instead: gh workflow run mobile-ota-boot-check.yml --ref <branch> ..."
             exit 1
+          fi
+          # A release merge has its own native source and a frozen single-platform export.
+          if [ -n "${RELEASE_PLATFORM:-}" ]; then
+            if [[ "$EVENT_NAME" != workflow_dispatch || "$GITHUB_REF" != refs/heads/main ||
+                  "$GITHUB_WORKFLOW_REF" != "$GITHUB_REPOSITORY/.github/workflows/mobile-release-ota.yml@refs/heads/main" ||
+                  ! "$RELEASE_PLATFORM" =~ ^(ios|android)$ || "$UPDATE_BRANCH" != "pr-release-$RELEASE_PLATFORM" ||
+                  -z "$REF" || -z "$RECEIPT_JSON" ]]; then
+              echo "::error::Single-platform boot requires a pinned release call from main."
+              exit 1
+            fi
+            jq -e --arg platform "$RELEASE_PLATFORM" '
+              .sourceArtifactId == null and (.platforms | keys) == [$platform] and
+              (.platforms[$platform] |
+                (.runtimeVersion | test("^[0-9a-f]{40}$")) and
+                (.bundleSha256 | test("^[0-9a-f]{64}$")) and
+                (.updateId | test("^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")))
+            ' <<<"$RECEIPT_JSON" > /dev/null
           fi
           if [ "$EVENT_NAME" = "pull_request" ]; then
             test -s receipt.json
@@ -187,10 +205,9 @@ jobs:
               exit 1
             fi
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > stage.zip
-            unzip -p stage.zip receipt.json > receipt.json
+            unzip -p stage.zip receipt.json > "$PWD/receipt.json"
           fi
-          # Only the PR resolver above validates release publication/source provenance.
-          # Hand-written and staged receipts always retain the two-platform gate.
+          # Only the PR resolver can attest the separate iOS-only preview case.
           ios_only_release=false
           if [ "$EVENT_NAME" = "pull_request" ] && jq -e '
             try (
@@ -237,6 +254,7 @@ jobs:
 
   ios:
     needs: resolve
+    if: inputs.release_platform != 'android'
     permissions:
       actions: read
       contents: read
@@ -246,37 +264,43 @@ jobs:
     outputs:
       passed: ${{ steps.check.outputs.passed }}
     env:
+      BOOT_PLATFORM: ios
+      SOURCE_BUNDLE: ${{ needs.resolve.outputs.ios_source_bundle }}
       # The binary takes the update's runtime version the way a store build takes
       # its own: as a literal, from this variable.
       EXPO_UPDATES_FINGERPRINT_OVERRIDE: ${{ needs.resolve.outputs.ios_runtime }}
     steps:
       # The native tree and the embedded bundle come from the commit under test,
       # so the binary is one a phone could hold when this update reaches it.
-      - name: Check out the commit under test
+      - &checkout-app
+        name: Check out the commit under test
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.resolve.outputs.commit }}
           persist-credentials: false
 
       # The check itself comes from this workflow's commit, which may be newer.
-      - name: Check out the boot check
+      - &checkout-boot-check
+        name: Check out the boot check
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           path: .boot-check
+          persist-credentials: false
           sparse-checkout: scripts
 
-      - name: Set up Node for generated source
+      - &setup-generated-source
+        name: Set up Node for generated source
         if: needs.resolve.outputs.source_artifact_id != ''
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22.x'
 
-      - name: Download attested generated source
+      - &download-source
+        name: Download attested generated source
         if: needs.resolve.outputs.source_artifact_id != ''
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_ARTIFACT_ID: ${{ needs.resolve.outputs.source_artifact_id }}
-          SOURCE_BUNDLE: ${{ needs.resolve.outputs.ios_source_bundle }}
         run: |
           set -euo pipefail
           printf '%s' "$SOURCE_ARTIFACT_ID" | grep -Eq '^[1-9][0-9]*$'
@@ -284,14 +308,15 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ARTIFACT_ID/zip" > "$RUNNER_TEMP/preview-source.zip"
           unzip -p "$RUNNER_TEMP/preview-source.zip" "$SOURCE_BUNDLE" > "$RUNNER_TEMP/candidate.bundle"
 
-      - name: Restore exact generated source
+      - &restore-source
+        name: Restore exact generated source
         if: needs.resolve.outputs.source_artifact_id != ''
         env:
           RECEIPT: ${{ needs.resolve.outputs.receipt }}
         run: |
           printf '%s' "$RECEIPT" > "$RUNNER_TEMP/generated-receipt.json"
           node --experimental-strip-types .boot-check/scripts/mobile-ota-preview-source.ts \
-            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/generated-receipt.json" ios "$RUNNER_TEMP/candidate.bundle"
+            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/generated-receipt.json" "$BOOT_PLATFORM" "$RUNNER_TEMP/candidate.bundle"
 
       - name: Compute the binary cache key
         id: key
@@ -305,7 +330,8 @@ jobs:
           key: ${{ steps.key.outputs.key }}
 
       # The check needs Node and nothing else; the toolchain is only for a build.
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - &setup-on-cache-hit
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.cache.outputs.cache-hit == 'true'
         with:
           node-version: '22.x'
@@ -392,7 +418,7 @@ jobs:
 
   android:
     needs: resolve
-    if: needs.resolve.outputs.ios_only_release != 'true'
+    if: inputs.release_platform != 'ios' && needs.resolve.outputs.ios_only_release != 'true'
     permissions:
       actions: read
       contents: read
@@ -402,50 +428,18 @@ jobs:
     outputs:
       passed: ${{ steps.verdict.outputs.passed }}
     env:
+      BOOT_PLATFORM: android
+      SOURCE_BUNDLE: ${{ needs.resolve.outputs.android_source_bundle }}
       EXPO_UPDATES_FINGERPRINT_OVERRIDE: ${{ needs.resolve.outputs.android_runtime }}
     steps:
-      - name: Check out the commit under test
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          ref: ${{ needs.resolve.outputs.commit }}
-          persist-credentials: false
-
-      - name: Check out the boot check
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          path: .boot-check
-          sparse-checkout: scripts
+      - *checkout-app
+      - *checkout-boot-check
+      - *setup-generated-source
+      - *download-source
+      - *restore-source
 
       # The branch is part of the key: an APK's manifest is compiled, so the
       # branch header is baked before Gradle runs and cannot be changed after.
-      - name: Set up Node for generated source
-        if: needs.resolve.outputs.source_artifact_id != ''
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22.x'
-
-      - name: Download attested generated source
-        if: needs.resolve.outputs.source_artifact_id != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_ARTIFACT_ID: ${{ needs.resolve.outputs.source_artifact_id }}
-          SOURCE_BUNDLE: ${{ needs.resolve.outputs.android_source_bundle }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$SOURCE_ARTIFACT_ID" | grep -Eq '^[1-9][0-9]*$'
-          case "$SOURCE_BUNDLE" in main.bundle|train.bundle) ;; *) exit 1 ;; esac
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ARTIFACT_ID/zip" > "$RUNNER_TEMP/preview-source.zip"
-          unzip -p "$RUNNER_TEMP/preview-source.zip" "$SOURCE_BUNDLE" > "$RUNNER_TEMP/candidate.bundle"
-
-      - name: Restore exact generated source
-        if: needs.resolve.outputs.source_artifact_id != ''
-        env:
-          RECEIPT: ${{ needs.resolve.outputs.receipt }}
-        run: |
-          printf '%s' "$RECEIPT" > "$RUNNER_TEMP/generated-receipt.json"
-          node --experimental-strip-types .boot-check/scripts/mobile-ota-preview-source.ts \
-            "$GITHUB_WORKSPACE" "$RUNNER_TEMP/generated-receipt.json" android "$RUNNER_TEMP/candidate.bundle"
-
       - name: Compute the binary cache key
         id: key
         run: echo "key=${{ runner.os }}-boot-check-android-v2-${{ env.UPDATE_BRANCH }}-${{ needs.resolve.outputs.android_runtime }}-${{ hashFiles('packages/mobile/app.config.ts', 'packages/mobile/plugins/**', 'packages/mobile/modules/**', 'packages/mobile/locales/**', 'packages/mobile/package.json', 'patches/**', 'package.json', 'pnpm-workspace.yaml', '.github/actions/android-rn-setup/**', 'scripts/mobile-ota-boot-fixture.gradle', 'scripts/lib/ota-boot-check.ts') }}" >> "$GITHUB_OUTPUT"
@@ -462,10 +456,7 @@ jobs:
         if: steps.cache.outputs.cache-hit != 'true'
         uses: ./.github/actions/android-rn-setup
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        if: steps.cache.outputs.cache-hit == 'true'
-        with:
-          node-version: '22.x'
+      - *setup-on-cache-hit
 
       - name: Pin the generated project to the branch
         if: steps.cache.outputs.cache-hit != 'true'
@@ -566,27 +557,36 @@ jobs:
     outputs:
       passed: ${{ steps.verdict.outputs.passed }}
     steps:
-      - name: Require both platforms
+      - name: Require every selected platform
         id: verdict
         env:
           RESOLVE_RESULT: ${{ needs.resolve.result }}
           EVENT_NAME: ${{ github.event_name }}
           IOS_ONLY_RELEASE: ${{ needs.resolve.outputs.ios_only_release }}
+          RELEASE_PLATFORM: ${{ inputs.release_platform }}
           IOS_RESULT: ${{ needs.ios.result }}
           ANDROID_RESULT: ${{ needs.android.result }}
           IOS_PASSED: ${{ needs.ios.outputs.passed }}
           ANDROID_PASSED: ${{ needs.android.outputs.passed }}
         run: |
-          if [ "$RESOLVE_RESULT" = "success" ] && [ "$IOS_RESULT" = "success" ] && [ "$IOS_PASSED" = "true" ]; then
-            if [ "$IOS_ONLY_RELEASE" = "true" ]; then
-              if [ "$EVENT_NAME" = "pull_request" ] && [ "$ANDROID_RESULT" = "skipped" ]; then
-                echo "passed=true" >> "$GITHUB_OUTPUT"
-                exit 0
-              fi
-            elif [ "$ANDROID_RESULT" = "success" ] && [ "$ANDROID_PASSED" = "true" ]; then
-              echo "passed=true" >> "$GITHUB_OUTPUT"
-              exit 0
+          if [ -n "${RELEASE_PLATFORM:-}" ]; then
+            [[ "$EVENT_NAME" = workflow_dispatch && "$RELEASE_PLATFORM" =~ ^(ios|android)$ ]] || exit 1
+          fi
+          if [ "$IOS_ONLY_RELEASE" = true ]; then
+            [ "$EVENT_NAME" = pull_request ] || exit 1
+            RELEASE_PLATFORM=ios
+          fi
+          platform_passed() {
+            if [[ -n "${RELEASE_PLATFORM:-}" && "$1" != "$RELEASE_PLATFORM" ]]; then
+              [ "$2" = skipped ]
+            else
+              [ "$2" = success ] && [ "$3" = true ]
             fi
+          }
+          if [ "$RESOLVE_RESULT" = success ] && platform_passed ios "$IOS_RESULT" "$IOS_PASSED" &&
+             platform_passed android "$ANDROID_RESULT" "$ANDROID_PASSED"; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "passed=false" >> "$GITHUB_OUTPUT"
           echo "::error::Boot check failed. resolve: '$RESOLVE_RESULT', ios: '$IOS_RESULT' (passed: '${IOS_PASSED:-not run}'), android: '$ANDROID_RESULT' (passed: '${ANDROID_PASSED:-not run}')."

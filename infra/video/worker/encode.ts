@@ -1,6 +1,24 @@
+import type { Edit } from './edit';
 import { type Env, ATTEMPT_MS, OUTPUT_FILE } from './env';
 import { issue } from './grants';
 import { listPlaybackObjects } from './playback';
+
+const REJECTIONS = ['too_long', 'too_large', 'unreadable', 'no_video', 'timeout'] as const;
+/** Why there is no video. Internal is ours: retries ran out, or a part went missing. */
+export type FailureReason = (typeof REJECTIONS)[number] | 'internal';
+
+/** The displayed size, length and sound of the largest rendition. */
+export type Media = { width: number; height: number; durationMs: number; hasAudio: boolean };
+type Outcome = { status: 'ready'; media: Media } | { status: 'failed'; reason: FailureReason };
+
+function parseMedia(input: unknown): Media | null {
+  const { width, height, durationMs, hasAudio } = (input ?? {}) as Record<string, unknown>;
+  const isCount = (count: unknown): count is number => Number.isSafeInteger(count) && Number(count) > 0;
+  if (!isCount(width) || !isCount(height) || !isCount(durationMs) || typeof hasAudio !== 'boolean') {
+    return null;
+  }
+  return { width, height, durationMs, hasAudio };
+}
 
 async function waitUntilReady(port: Fetcher) {
   for (let attempt = 0; attempt < 60; attempt++) {
@@ -18,7 +36,13 @@ async function waitUntilReady(port: Fetcher) {
   throw new Error('Encoder not ready');
 }
 
-export async function encode(env: Env, container: Container, id: string, generation: string) {
+export async function encode(
+  env: Env,
+  container: Container,
+  id: string,
+  generation: string,
+  edit: Edit | null,
+): Promise<Outcome> {
   if (container.running) {
     await container.destroy();
   }
@@ -38,20 +62,24 @@ export async function encode(env: Env, container: Container, id: string, generat
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: AbortSignal.timeout(ATTEMPT_MS),
-      body: JSON.stringify({ sourceUrl, outputBaseUrl }),
+      body: JSON.stringify({ sourceUrl, outputBaseUrl, edit }),
     });
     if (response.status === 422) {
-      return 'failed';
+      const { reason } = await response.json<{ reason?: unknown }>();
+      return { status: 'failed', reason: REJECTIONS.find((known) => known === reason) ?? 'internal' };
     }
     if (!response.ok) {
       throw new Error('Encoder unavailable');
     }
-    const { files } = await response.json<{ files: unknown }>();
+    const { files, media: described } = await response.json<{ files: unknown; media: unknown }>();
+    const media = parseMedia(described);
     if (
+      !media ||
       !Array.isArray(files) ||
       files.length > 128 ||
-      !files.includes('master.m3u8') ||
-      !files.includes('poster.jpg') ||
+      !['master.m3u8', 'poster.jpg', 'poster-small.jpg', 'video-720.mp4'].every((name) => files.includes(name)) ||
+      // Readers work out from the size alone whether the larger MP4 exists.
+      files.includes('video-1080.mp4') !== Math.min(media.width, media.height) > 720 ||
       !files.some((name: unknown) => typeof name === 'string' && name.endsWith('.ts')) ||
       !files.every((name: unknown) => typeof name === 'string' && OUTPUT_FILE.test(name))
     ) {
@@ -64,7 +92,7 @@ export async function encode(env: Env, container: Container, id: string, generat
     if (!files.every((name: string) => verified.has(prefix + name))) {
       throw new Error('Missing output');
     }
-    return 'ready';
+    return { status: 'ready', media };
   } finally {
     if (container.running) {
       await container.destroy();

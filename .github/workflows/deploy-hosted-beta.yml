@@ -30,6 +30,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           HOSTED_BETA_SERVICE_TOKEN: ${{ secrets.HOSTED_BETA_SERVICE_TOKEN }}
+          HOSTED_BETA_PLAYBACK_KEY: ${{ secrets.HOSTED_BETA_PLAYBACK_KEY }}
         run: vp exec tsx scripts/hosted-beta-deploy.ts prepare
       - name: Deploy the video Worker and encoder
         shell: bash
@@ -37,6 +38,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           HOSTED_BETA_SERVICE_TOKEN: ${{ secrets.HOSTED_BETA_SERVICE_TOKEN }}
+          HOSTED_BETA_PLAYBACK_KEY: ${{ secrets.HOSTED_BETA_PLAYBACK_KEY }}
           WRANGLER_SEND_METRICS: 'false'
         run: |
           set -euo pipefail
@@ -44,15 +46,19 @@ jobs:
           secret_file=$(mktemp --suffix=.json "$RUNNER_TEMP/hosted-beta.XXXXXXXX")
           trap 'rm -f -- "$secret_file"' EXIT
           node -e '
-            const secret = process.env.HOSTED_BETA_SERVICE_TOKEN;
-            if (!secret || !/^[!-~]{32,}$/.test(secret)) throw Error("Invalid video service secret");
-            require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ HOSTED_BETA_SERVICE_TOKEN: secret }));
+            const { HOSTED_BETA_SERVICE_TOKEN, HOSTED_BETA_PLAYBACK_KEY } = process.env;
+            const secrets = { HOSTED_BETA_SERVICE_TOKEN, HOSTED_BETA_PLAYBACK_KEY };
+            for (const [name, secret] of Object.entries(secrets)) {
+              if (!secret || !/^[!-~]{32,}$/.test(secret)) throw Error("Missing or invalid " + name);
+            }
+            require("node:fs").writeFileSync(process.argv[1], JSON.stringify(secrets));
           ' "$secret_file"
-          unset HOSTED_BETA_SERVICE_TOKEN
+          unset HOSTED_BETA_SERVICE_TOKEN HOSTED_BETA_PLAYBACK_KEY
           vp dlx -- wrangler@4.177.0 deploy --config infra/video/wrangler.json --secrets-file "$secret_file"
-      - name: Verify video hostname and authenticated Worker status
+      - name: Verify video hostname, authenticated Worker status and playback key
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           HOSTED_BETA_SERVICE_TOKEN: ${{ secrets.HOSTED_BETA_SERVICE_TOKEN }}
+          HOSTED_BETA_PLAYBACK_KEY: ${{ secrets.HOSTED_BETA_PLAYBACK_KEY }}
         run: vp exec tsx scripts/hosted-beta-deploy.ts verify

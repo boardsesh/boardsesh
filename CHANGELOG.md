@@ -6,8 +6,18 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ## 2026-12-24
 
+### App update
+
+A new version shipped to the App Store and Play Store.
+
 ### New
 
+- Your logbook on a climb now shows the whole project, day by day ([#9102](https://github.com/boardsesh/boardsesh/pull/9102))
+  Add a note to any old log, not just the newest
+- Open your Boardsesh invitation and verify your email on the website, even if you usually climb with the app. ([#9003](https://github.com/boardsesh/boardsesh/pull/9003))
+- Like and reply to any climber's log, right from the climb ([#9098](https://github.com/boardsesh/boardsesh/pull/9098))
+  See everyone who logged a climb, and who climbs like you
+- Say what made it go: add a note to your newest log right from the climb ([#9090](https://github.com/boardsesh/boardsesh/pull/9090))
 - Session invites show whose crew you’re joining and where to get Boardsesh. ([#6086](https://github.com/boardsesh/boardsesh/pull/6086))
   Join an open session even when everyone’s phone is asleep.
 - New here? Climbs opens on a real board with its most sent climb lit. ([#6080](https://github.com/boardsesh/boardsesh/pull/6080))
@@ -15,6 +25,11 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel. ([#9123](https://github.com/boardsesh/boardsesh/pull/9123))
+- Tap Mirror to switch the lit holds while the board stays still. ([#9091](https://github.com/boardsesh/boardsesh/pull/9091))
+- Importing MoonBoard attempts keeps your newer stars and cleared ratings intact. ([#9099](https://github.com/boardsesh/boardsesh/pull/9099))
+- New MoonBoard 2024 problems show up again, with up-to-date grades and repeats ([#9089](https://github.com/boardsesh/boardsesh/pull/9089))
+- Your stars and grades stay in sync when you import a MoonBoard logbook. Climbs created in Boardsesh keep their own star ratings after a Kilter sync. ([#9085](https://github.com/boardsesh/boardsesh/pull/9085))
 - Your spray wall’s board sheet hides Share and Reset when the wall is hidden. ([#9061](https://github.com/boardsesh/boardsesh/pull/9061))
 - Your recaps now include finished MoonBoard V1 and V2 benchmark grades. ([#8815](https://github.com/boardsesh/boardsesh/pull/8815))
 - Board downloads check for enough room to finish importing. ([#8672](https://github.com/boardsesh/boardsesh/pull/8672))

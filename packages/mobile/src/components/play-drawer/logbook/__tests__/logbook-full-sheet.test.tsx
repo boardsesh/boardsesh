@@ -1,290 +1,330 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
-import { createElement, type ReactNode } from 'react';
+// The full logbook over a logbook in memory. The days, the rows, the project's
+// headline and the chart are the real ones; the native sheet, its virtualised
+// list and the note composer are stood in.
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Climb } from '@boardsesh/shared-schema';
 import type { LogbookEntry } from '@boardsesh/board-react';
-
-vi.mock('react-native', () => ({
-  View: ({ children, testID }: { children?: ReactNode; testID?: string }) =>
-    createElement('div', { 'data-testid': testID }, children),
-  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
-  Platform: { OS: 'ios' },
-  DynamicColorIOS: (appearances: { light: string }) => appearances.light,
-  PlatformColor: (name: string) => name,
-}));
-
-// Stands in for the sheet-aware virtualised list. It records what it was handed
-// and renders through `renderItem`, so the test proves the rows reach the screen
-// by way of the list rather than a mapped ScrollView.
-type ListProps = {
-  data: Array<{ key: string }>;
-  renderItem: (info: { item: { key: string } }) => ReactNode;
-  keyExtractor: (item: { key: string }) => string;
-};
-const list = vi.hoisted(() => ({ renders: [] as Array<{ keys: string[] }> }));
-vi.mock('@expo/ui/community/bottom-sheet', () => ({
-  BottomSheetFlatList: ({ data, renderItem, keyExtractor }: ListProps) => {
-    list.renders.push({ keys: data.map(keyExtractor) });
-    return createElement(
-      'div',
-      { 'data-testid': 'sheet-flat-list' },
-      data.map((item) => createElement('div', { key: keyExtractor(item) }, renderItem({ item }))),
-    );
-  },
-}));
-
-const sheet = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
-vi.mock('../../../ModalSheet', () => ({
-  ModalSheet: (props: { children?: ReactNode; header?: ReactNode; visible?: boolean }) => {
-    sheet.props = props;
-    return createElement('section', { 'data-visible': String(props.visible) }, props.header, props.children);
-  },
-}));
-vi.mock('../../../Text', () => ({
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
-}));
-vi.mock('../../../Icon', () => ({ Icon: () => createElement('i', null) }));
-vi.mock('../../../PressableSurface', () => ({
-  PressableSurface: ({
-    children,
-    onPress,
-    accessibilityLabel,
-  }: {
-    children?: ReactNode;
-    onPress?: () => void;
-    accessibilityLabel?: string;
-  }) => createElement('button', { type: 'button', onClick: onPress, 'aria-label': accessibilityLabel }, children),
-}));
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, opts?: { count?: number; result?: string; session?: number }) => {
-      const detail = opts?.count ?? opts?.result ?? opts?.session;
-      return detail === undefined ? key : `${key}:${detail}`;
-    },
-  }),
-}));
-vi.mock('../../../../providers/theme-provider', () => ({
-  useTheme: () => ({
-    colorScheme: 'light',
-    brandColors: { primary: '#primary', primaryFill: '#primaryFill' },
-    systemColors: {},
-  }),
-}));
-vi.mock('../../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({ formatGradeByDifficultyId: () => null }),
-}));
-vi.mock('../../../../lib/clock', () => ({ nowMs: () => Date.parse('2026-06-22T12:00:00Z') }));
-vi.mock('../../../../lib/connectivity/use-connectivity', () => ({ useConnectivityField: () => false }));
-vi.mock('../../../../hooks/use-local-climb-ticks', () => ({ useLocalClimbTicks: () => undefined }));
-
-const rows = vi.hoisted(() => ({ uuids: [] as string[], mirrorTags: [] as boolean[] }));
-vi.mock('../../LogbookEntryRow', () => ({
-  LogbookEntryRow: ({ entry, showMirrorTag }: { entry: { uuid: string }; showMirrorTag: boolean }) => {
-    rows.uuids.push(entry.uuid);
-    rows.mirrorTags.push(showMirrorTag);
-    return createElement('div', { 'data-testid': 'entry-row' });
-  },
-}));
-
-const logbookState = vi.hoisted(() => ({
-  logbook: [] as unknown[],
-  fetchedUuids: new Set<string>(['climb-1']) as ReadonlySet<string>,
-  error: null,
-}));
-// Records which climbs the sheet asks the logbook for, on every render.
-const logbookCalls = vi.hoisted(() => ({ climbUuids: [] as string[][] }));
-vi.mock('@boardsesh/board-react', () => ({
-  useLogbook: (_boardName: string, climbUuids: string[]) => {
-    logbookCalls.climbUuids.push(climbUuids);
-    return logbookState;
-  },
-}));
+import type { NoteDrafts } from '../use-note-drafts';
+import type { LogbookNoteTarget } from '../use-logbook-note-sheet';
+import { makeEntry, onDay, SENT } from './helpers/entries';
+import {
+  asked,
+  composer,
+  connectivity,
+  list,
+  logbookState,
+  resetFullSheetStubs,
+  sheet,
+} from './helpers/full-sheet-stubs';
 
 import { LogbookFullSheet } from '../LogbookFullSheet';
 
-function makeEntry(overrides: Partial<LogbookEntry>): LogbookEntry {
-  return {
-    uuid: 'tick-1',
-    climb_uuid: 'climb-1',
-    angle: 40,
-    is_mirror: false,
-    tries: 1,
-    quality: null,
-    difficulty: null,
-    comment: '',
-    climbed_at: '2026-06-01T12:00:00',
-    is_ascent: false,
-    status: 'attempt',
-    upvotes: 0,
-    downvotes: 0,
-    commentCount: 0,
-    ...overrides,
-  };
-}
+type SheetOptions = Parameters<typeof LogbookFullSheet>[0];
+const climb = { uuid: 'climb-1', name: 'Slow Burn', difficulty: 'V7' } as unknown as Climb;
+const nextClimb = { uuid: 'climb-2', name: 'Next Climb', difficulty: 'V4' } as unknown as Climb;
+const onWriteNote = vi.fn();
+const onNotePromptSeen = vi.fn();
+const onClose = vi.fn();
+const onCloseNote = vi.fn();
+const noteActions = { onWriteNote, onNotePromptSeen };
+const noteDrafts = {} as NoteDrafts;
 
-type SheetOverrides = {
-  visible?: boolean;
-  climbUuid?: string | null;
-  boardName?: 'kilter' | 'tension';
-  onClose?: () => void;
+const element = (overrides: Partial<SheetOptions> = {}) => (
+  <LogbookFullSheet
+    climb={climb}
+    boardName="kilter"
+    layoutId={1}
+    angle={40}
+    noteTarget={null}
+    noteDrafts={noteDrafts}
+    noteActions={noteActions}
+    boardseshActive={false}
+    onClose={onClose}
+    onCloseNote={onCloseNote}
+    {...overrides}
+  />
+);
+const show = (logbook: LogbookEntry[], overrides: Partial<SheetOptions> = {}) => {
+  logbookState.logbook = logbook;
+  return render(element(overrides));
 };
-
-function sheetElement(overrides: SheetOverrides = {}) {
-  return createElement(LogbookFullSheet, {
-    visible: overrides.visible ?? true,
-    climbUuid: overrides.climbUuid === undefined ? 'climb-1' : overrides.climbUuid,
-    boardName: overrides.boardName ?? 'kilter',
-    layoutId: 1,
-    angle: 40,
-    onClose: overrides.onClose ?? vi.fn(),
-  });
-}
-
-function renderSheet(overrides: SheetOverrides = {}) {
-  return render(sheetElement(overrides));
-}
+const targetOn = (entry: LogbookEntry): LogbookNoteTarget => ({
+  entry,
+  climb,
+  boardName: 'kilter',
+  angle: 40,
+  surface: 'full_logbook',
+});
+const keys = () => list.props.data.map(list.props.keyExtractor);
+const text = () => screen.getByTestId('list').textContent ?? '';
+const addNoteButtons = () => screen.queryAllByTestId('logbook-add-note');
+/** Eight days: the newest without a note, 5 June with one. */
+const EIGHT_DAYS = Array.from({ length: 8 }, (_, index) =>
+  onDay(index + 1, index === 4 ? { comment: 'Heel first.' } : {}),
+);
 
 beforeEach(() => {
-  list.renders = [];
-  rows.uuids = [];
-  rows.mirrorTags = [];
-  logbookCalls.climbUuids = [];
-  sheet.props = null;
-  logbookState.logbook = [];
+  resetFullSheetStubs();
+  for (const mock of [onWriteNote, onNotePromptSeen, onClose, onCloseNote]) {
+    mock.mockClear();
+  }
+});
+afterEach(cleanup);
+
+describe('the full logbook as a project', () => {
+  it('says how the project went, over every angle', () => {
+    show([
+      onDay(1, { angle: 45, tries: 4 }),
+      onDay(10, { angle: 45, tries: 3 }),
+      onDay(20, { ...SENT, tries: 2 }),
+      makeEntry({ uuid: 'other-climb', climb_uuid: 'climb-2', tries: 50 }),
+    ]);
+    expect(screen.getByRole('heading').textContent).toBe('Your logbook');
+    expect(screen.getByText('V7 · Slow Burn')).toBeTruthy();
+    expect(screen.getByText('Sent on day 3')).toBeTruthy();
+    expect(screen.getByText('9 tries over 3 weeks')).toBeTruthy();
+  });
+
+  it('numbers the days over all angles, newest first, whatever the board is set to', () => {
+    show([onDay(1, { angle: 45 }), onDay(2), onDay(3, { angle: 45 })], { angle: 40 });
+    expect(keys()).toEqual(['day:2026-06-03', 'day:2026-06-02', 'day:2026-06-01', 'angles', 'angle:40', 'angle:45']);
+    expect(screen.getByLabelText(/^Day 3, .*1 try at 45°/)).toBeTruthy();
+    expect(screen.getByLabelText(/^Day 2, .*1 try at 40°/)).toBeTruthy();
+  });
+
+  it('tells the angles apart at the end only when there is more than one', () => {
+    show([onDay(1, { angle: 45 }), onDay(2), onDay(3)]);
+    expect(text()).toMatch(/By angle40° · board is here · .*45° · /);
+    cleanup();
+    // The headline numbers days over every angle, so an angle's line names none.
+    show([onDay(1, { angle: 45 }), onDay(2, { angle: 45 }), onDay(3), onDay(4, { ...SENT, tries: 2 })]);
+    expect(screen.getByText('Sent on day 4')).toBeTruthy();
+    expect(text()).toContain('40° · board is here · Sent · 3 tries over 2 days');
+    expect(text()).toContain('45° · No send yet · 2 tries over 2 days');
+    cleanup();
+    show([onDay(1), onDay(2)]);
+    expect(text()).not.toContain('By angle');
+  });
+
+  it('draws the chart as one element for a screen reader', () => {
+    show(EIGHT_DAYS);
+    expect(screen.getByTestId('logbook-tries-chart').getAttribute('aria-label')).toBe(
+      'Tries per day, 1 day with a note',
+    );
+  });
+
+  it('keeps what a log says: its result, grade, stars, direction and note', () => {
+    show([onDay(1, { ...SENT, tries: 3, difficulty: 23, quality: 4, is_mirror: true, comment: 'Hips in.' })], {
+      boardName: 'tension',
+    });
+    expect(text()).toContain('Sent in 3 at 40°');
+    expect(text()).toMatch(/V23 · 4★ · Mirror · /);
+    expect(screen.getByText('Hips in.')).toBeTruthy();
+  });
+
+  it('names no direction on a board that cannot mirror', () => {
+    show([onDay(1)]);
+    expect(text()).not.toMatch(/Mirror|Original/);
+  });
 });
 
-describe('LogbookFullSheet', () => {
-  it('shows every session and every log of a long day, through the virtualised list', () => {
-    logbookState.logbook = [
-      // Nine days at the board angle: three more than the card shows inline.
-      ...Array.from({ length: 9 }, (_, day) =>
-        makeEntry({ uuid: `day-${day}`, climbed_at: `2026-06-${String(day + 1).padStart(2, '0')}T12:00:00` }),
-      ),
-      // One 30-log day at another angle: the card would show four of them.
-      ...Array.from({ length: 30 }, (_, index) =>
-        makeEntry({
-          uuid: `long-${index}`,
-          angle: 45,
-          climbed_at: `2026-06-15T12:${String(index).padStart(2, '0')}:00`,
-        }),
-      ),
-      makeEntry({ uuid: 'other-climb', climb_uuid: 'climb-2' }),
-    ];
-    const { container, getByTestId, getAllByTestId } = renderSheet();
+describe('folded days', () => {
+  it('opens a run on a tap and keeps it open while the sheet is', () => {
+    const { rerender } = show(EIGHT_DAYS);
+    expect(keys()).toEqual(['day:2026-06-08', 'run:2026-06-07', 'day:2026-06-05', 'run:2026-06-04']);
+    expect(screen.getByText('Days 6 to 7 · 2 tries')).toBeTruthy();
 
-    const flatList = getByTestId('sheet-flat-list');
-    expect(getAllByTestId('logbook-day')).toHaveLength(10);
-    expect(flatList.querySelectorAll('[data-testid="logbook-day"]')).toHaveLength(10);
-    expect(rows.uuids).toHaveLength(39);
-    expect(rows.uuids).not.toContain('other-climb');
-    expect(container.textContent).not.toContain('mobile.logbook.moreLogsThatDay');
+    fireEvent.click(screen.getByLabelText('Days 6 to 7 · 2 tries'));
+    const opened = ['day:2026-06-08', 'day:2026-06-07', 'day:2026-06-06', 'day:2026-06-05', 'run:2026-06-04'];
+    expect(keys()).toEqual(opened);
 
-    // Board angle heading, its nine days, then the other angle and its day.
-    const { keys } = list.renders.at(-1) ?? { keys: [] };
-    expect(keys[0]).toBe('angle:40');
-    expect(keys[10]).toBe('angle:45');
-    expect(keys).toHaveLength(12);
-    expect(new Set(keys).size).toBe(keys.length);
+    // A saved note comes back as a new list of logs.
+    logbookState.logbook = EIGHT_DAYS.map((entry) =>
+      entry.uuid === 'day-7' ? { ...entry, comment: 'Closer.' } : { ...entry },
+    );
+    rerender(element());
+    expect(keys()).toEqual(opened);
   });
 
-  it('heads every angle in the sheet, the board angle included, with its story', () => {
-    logbookState.logbook = [makeEntry({}), makeEntry({ uuid: 'steeper', angle: 45 })];
-    const single = renderSheet();
-    const text = single.container.textContent ?? '';
-    expect(text).toContain('40° · mobile.logbook.angleBoardIsHere · mobile.logbook.angleLine');
-    expect(text).toContain('45° · mobile.logbook.angleLine');
+  // Its note was the only thing holding the day open.
+  it('keeps a day open after its note is cleared', () => {
+    const { rerender } = show(EIGHT_DAYS);
+    const before = keys();
+    fireEvent.click(screen.getByLabelText('Heel first.'));
+    logbookState.logbook = EIGHT_DAYS.map((entry) => ({ ...entry, comment: '' }));
+    rerender(element());
+    expect(keys()).toEqual(before);
   });
 
-  it('says how each angle went: the session the send came in, a flash, or no send', () => {
-    logbookState.logbook = [
-      makeEntry({ uuid: 'try-40', climbed_at: '2026-06-01T12:00:00' }),
-      makeEntry({ uuid: 'send-40', status: 'send', is_ascent: true, climbed_at: '2026-06-03T12:00:00' }),
-      makeEntry({ uuid: 'flash-30', angle: 30, status: 'flash', is_ascent: true }),
-      makeEntry({ uuid: 'try-45', angle: 45 }),
-    ];
-    const text = renderSheet().container.textContent ?? '';
-    expect(text).toContain('mobile.logbook.angleLine:mobile.logbook.angleSentInSession:2');
-    expect(text).toContain('30° · mobile.logbook.angleLine:mobile.logbook.angleFlashed');
-    expect(text).toContain('45° · mobile.logbook.angleLine:mobile.logbook.angleNoSend');
+  it('folds them again for the next time it opens', () => {
+    const { rerender } = show(EIGHT_DAYS);
+    fireEvent.click(screen.getByLabelText('Days 6 to 7 · 2 tries'));
+    rerender(element({ climb: null }));
+    // Still on its way out: the rows do not move.
+    expect(keys()).toHaveLength(5);
+    act(() => sheet.props.onFullyDismissed?.());
+    rerender(element());
+    expect(keys()).toHaveLength(4);
+  });
+});
+
+describe('notes', () => {
+  it('asks its question once, on the newest log, and offers a quiet action on the rest', () => {
+    show([onDay(1), onDay(2, { comment: 'Heel first.' }), onDay(3), onDay(4, SENT)]);
+    expect(screen.getAllByTestId('logbook-note-gap')).toHaveLength(1);
+    expect(screen.getByLabelText('What made it go?')).toBeTruthy();
+    expect(onNotePromptSeen.mock.calls.map(([entry]) => entry.uuid)).toEqual(['day-4']);
+    expect(addNoteButtons()).toHaveLength(2);
+
+    fireEvent.click(addNoteButtons()[0]);
+    expect(onWriteNote.mock.lastCall?.[0].uuid).toBe('day-3');
+    fireEvent.click(screen.getByLabelText('Heel first.'));
+    expect(onWriteNote.mock.lastCall?.[0].uuid).toBe('day-2');
   });
 
-  it.each([
-    ['kilter', false],
-    ['tension', true],
-  ] as const)('tags mirrored rows on %s: %s', (boardName, expected) => {
-    logbookState.logbook = [makeEntry({})];
-    renderSheet({ boardName });
-    expect(rows.mirrorTags).toEqual([expected]);
+  it('asks nothing when the newest log has its note', () => {
+    show([onDay(1), onDay(2, { comment: 'Heel first.' })]);
+    expect(screen.queryByTestId('logbook-note-gap')).toBeNull();
+    expect(onNotePromptSeen).not.toHaveBeenCalled();
+    expect(addNoteButtons()).toHaveLength(1);
   });
 
-  it('prints a day’s try count only under an angle with more than one day', () => {
-    logbookState.logbook = [
-      makeEntry({ uuid: 'day-1', tries: 3, climbed_at: '2026-06-01T12:00:00' }),
-      makeEntry({ uuid: 'day-2', tries: 2, climbed_at: '2026-06-02T12:00:00' }),
-      makeEntry({ uuid: 'steeper', angle: 45, tries: 7 }),
-    ];
-    const { container } = renderSheet();
-    const text = container.textContent ?? '';
-    expect(text).toContain('mobile.logbook.tries:3');
-    expect(text).toContain('mobile.logbook.tries:2');
-    expect(text).not.toContain('mobile.logbook.tries:7');
+  // It has no server row to write to yet.
+  it('offers nothing on a log that is still saving', () => {
+    show([onDay(1), onDay(2, { uuid: 'temp-2' })]);
+    expect(screen.queryByTestId('logbook-note-gap')).toBeNull();
+    expect(addNoteButtons()).toHaveLength(1);
   });
 
-  it('is a tall, solid sheet that reports a pan-down close', () => {
-    const onClose = vi.fn();
-    renderSheet({ onClose });
-    expect(sheet.props).toMatchObject({ visible: true, snapPoints: ['90%'], onClose });
+  it('opens the composer from its own native sheet, and takes it along when it closes', () => {
+    const entry = onDay(1);
+    const { rerender } = show([entry]);
+    expect(composer.props).toBeNull();
+    fireEvent.click(screen.getByTestId('logbook-note-gap'));
+    rerender(element({ noteTarget: targetOn(entry) }));
+    expect(composer.props).toMatchObject({
+      target: { entry },
+      parentSheetId: 'full-logbook-sheet',
+      drafts: noteDrafts,
+    });
+
+    fireEvent.click(screen.getByText('close'));
+    expect(onCloseNote).toHaveBeenCalledTimes(1);
+    expect(onCloseNote.mock.invocationCallOrder[0]).toBeLessThan(onClose.mock.invocationCallOrder[0] ?? 0);
   });
 
-  it('closes from the header button', () => {
-    const onClose = vi.fn();
-    const { getByLabelText } = renderSheet({ onClose });
-    fireEvent.click(getByLabelText('mobile.logbook.closeFullLogbook'));
+  // "See all", then the card's own gap before the list has covered it.
+  it("leaves the card's composer alone when that is what displaced the list", () => {
+    show([onDay(1)]);
+    act(() => sheet.props.onClose());
     expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onCloseNote).not.toHaveBeenCalled();
   });
 
-  // PlayDrawer hands the sheet null the moment it closes, including when the
+  it('gives the list the same row renderer when a note opens or a day unfolds', () => {
+    const { rerender } = show(EIGHT_DAYS);
+    const { renderItem } = list.props;
+    rerender(element({ noteTarget: targetOn(EIGHT_DAYS[7] as LogbookEntry) }));
+    fireEvent.click(screen.getByLabelText('Days 6 to 7 · 2 tries'));
+    expect(list.props.renderItem).toBe(renderItem);
+  });
+});
+
+describe('while part of the history is missing', () => {
+  const partial = [onDay(1, { ...SENT, angle: 45 }), onDay(2), onDay(3), onDay(4), onDay(5), onDay(6), onDay(7)];
+  const statesNothing = () => {
+    expect(text()).not.toMatch(/Sent on day|Flashed|not sent yet|over \d|Day \d|Days \d|By angle/);
+    expect(screen.queryByLabelText(/Day \d/)).toBeNull();
+    expect(screen.queryByTestId('logbook-tries-chart')).toBeNull();
+    // Every log that is here can still be read.
+    expect(keys()).toHaveLength(7);
+    expect(text()).toContain('Sent in 1 at 45°');
+  };
+
+  it('says it is loading and states no result until the rest is here', () => {
+    logbookState.fetchedUuids = new Set();
+    const { rerender } = show(partial);
+    expect(screen.getByText('Loading your logs')).toBeTruthy();
+    statesNothing();
+
+    logbookState.fetchedUuids = new Set(['climb-1']);
+    logbookState.logbook = [...partial, makeEntry({ uuid: 'long-ago', climbed_at: '2026-05-01T12:00:00' })];
+    rerender(element());
+    expect(screen.queryByText('Loading your logs')).toBeNull();
+    expect(screen.getByText('Sent on day 2')).toBeTruthy();
+    expect(screen.getByLabelText(/^Day 8, /)).toBeTruthy();
+  });
+
+  it('says so with nothing on the phone yet either', () => {
+    logbookState.fetchedUuids = new Set();
+    show([]);
+    expect(screen.getByText('Loading your logs')).toBeTruthy();
+  });
+
+  it('says why the rest will not load, and tries again on a tap', () => {
+    logbookState.fetchedUuids = new Set();
+    connectivity.offline = true;
+    const { rerender } = show(partial);
+    expect(screen.getByText('Your earlier logs on this climb need signal to load.')).toBeTruthy();
+    statesNothing();
+
+    connectivity.offline = false;
+    logbookState.error = new Error('500');
+    rerender(element());
+    statesNothing();
+    fireEvent.click(screen.getByLabelText(/try again/i));
+    expect(logbookState.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps that line while the sheet animates out', () => {
+    logbookState.fetchedUuids = new Set();
+    connectivity.offline = true;
+    const { rerender } = show(partial);
+    const before = text();
+    rerender(element({ climb: null }));
+    expect(text()).toBe(before);
+  });
+});
+
+describe('the sheet around it', () => {
+  it('is tall, runs under the bottom edge, and closes from its top bar or a pan down', () => {
+    show([onDay(1)]);
+    expect(sheet.props).toMatchObject({ visible: true, snapPoints: ['90%'], bodyClearsBottomInset: true });
+    // Its own 16pt, plus the 34pt home indicator the sheet no longer clears.
+    expect(Object.assign({}, ...[list.props.contentContainerStyle].flat())).toMatchObject({ paddingBottom: 50 });
+    fireEvent.click(screen.getByText('close'));
+    act(() => sheet.props.onClose());
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  // The player hands the sheet null the moment it closes, including when the
   // displayed climb changed under it.
-  it('keeps the rows of the climb it was opened for while it dismisses', () => {
-    logbookState.logbook = [makeEntry({}), makeEntry({ uuid: 'next-climb-tick', climb_uuid: 'climb-2' })];
-    const { rerender, getAllByTestId } = renderSheet();
+  it('keeps the climb it was opened for while it dismisses, and asks for no other while closed', () => {
+    const { rerender } = show([onDay(1), makeEntry({ uuid: 'next', climb_uuid: 'climb-2', comment: 'Other words' })]);
+    rerender(element({ climb: null }));
+    rerender(element({ climb: null }));
+    expect(sheet.props.visible).toBe(false);
+    expect(keys()).toEqual(['day:2026-06-01']);
+    expect(screen.getByText('V7 · Slow Burn')).toBeTruthy();
+    expect(new Set(asked.climbUuids)).toEqual(new Set(['climb-1']));
 
-    rerender(sheetElement({ visible: false, climbUuid: null }));
-    expect(sheet.props).toMatchObject({ visible: false });
-    expect(getAllByTestId('entry-row')).toHaveLength(1);
-    // Never the next climb's row, on any render.
-    expect(new Set(rows.uuids)).toEqual(new Set(['tick-1']));
-  });
-
-  it('asks the logbook for no other climb while it sits closed', () => {
-    const { rerender } = renderSheet();
-    rerender(sheetElement({ visible: false, climbUuid: null }));
-    rerender(sheetElement({ visible: false, climbUuid: null }));
-
-    expect(new Set(logbookCalls.climbUuids.flat())).toEqual(new Set(['climb-1']));
+    rerender(element({ climb: nextClimb }));
+    expect(screen.getByText('Other words')).toBeTruthy();
+    expect(screen.getByText('V4 · Next Climb')).toBeTruthy();
   });
 
   it('drops the held climb when the board changes while closed', () => {
-    const { rerender } = renderSheet();
-    rerender(sheetElement({ visible: false, climbUuid: null }));
-    logbookCalls.climbUuids = [];
-
-    rerender(sheetElement({ visible: false, climbUuid: null, boardName: 'tension' }));
-    expect(logbookCalls.climbUuids.flat()).toEqual([]);
-  });
-
-  it('switches to the new climb when reopened', () => {
-    logbookState.logbook = [makeEntry({}), makeEntry({ uuid: 'next-climb-tick', climb_uuid: 'climb-2' })];
-    const { rerender } = renderSheet();
-    rerender(sheetElement({ visible: false, climbUuid: null }));
-    rows.uuids = [];
-
-    rerender(sheetElement({ climbUuid: 'climb-2' }));
-    expect(rows.uuids).toEqual(['next-climb-tick']);
+    const { rerender } = show([onDay(1)]);
+    rerender(element({ climb: null }));
+    asked.climbUuids = [];
+    rerender(element({ climb: null, boardName: 'tension' }));
+    expect(asked.climbUuids).toEqual([]);
   });
 
   it('stays closed with no climb', () => {
-    renderSheet({ climbUuid: null });
-    expect(sheet.props).toMatchObject({ visible: false });
+    show([], { climb: null });
+    expect(sheet.props.visible).toBe(false);
   });
 });

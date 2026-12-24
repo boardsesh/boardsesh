@@ -89,9 +89,13 @@ vi.mock('../LogbookSection', () => ({
       createElement('button', { type: 'button', onClick: cardActions.onLogTry }, 'log a try'),
     ),
 }));
-vi.mock('../BetaVideosSection', () => ({
-  BetaVideosSection: ({ climbUuid }: { climbUuid: string }) =>
-    createElement('div', { 'data-testid': 'beta', 'data-climb': climbUuid }),
+vi.mock('../../video-compare/CompareOffer', () => ({
+  CompareOffer: ({ climb, boardName, angle }: { climb: Climb; boardName: string; angle: number }) =>
+    createElement('div', { 'data-testid': 'compare-offer' }, `${boardName} ${climb.uuid} ${angle}`),
+}));
+vi.mock('../PanelBetaVideos', () => ({
+  PanelBetaVideos: ({ displayed }: { displayed: PlayerSidePanelClimb }) =>
+    createElement('div', { 'data-testid': 'beta', 'data-climb': displayed.climb.uuid }),
 }));
 
 import { PlayerSidePanel, type PlayerSidePanelHandle } from '../PlayerSidePanel';
@@ -101,6 +105,8 @@ const displayed: PlayerSidePanelClimb = {
   climb: { uuid: 'climb-1', userAscents: 1, userAttempts: 3 } as Climb,
   boardName: 'kilter',
   layoutId: 1,
+  sizeId: 10,
+  setIds: '1,2',
   angle: 40,
   isMirrored: false,
   onOpenFullLogbook: vi.fn(),
@@ -156,6 +162,7 @@ describe('PlayerSidePanel', () => {
     expect(body.getAttribute('data-active')).toBe('false');
     expect(body.parentElement?.getAttribute('data-hidden')).toBe('true');
     const logbook = screen.getByTestId('logbook');
+    expect(screen.getByTestId('compare-offer').textContent).toBe('kilter climb-1 40');
     expect(logbook.getAttribute('data-climb')).toBe('climb-1');
     expect(logbook.getAttribute('data-angle')).toBe('40');
   });

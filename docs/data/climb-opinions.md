@@ -117,3 +117,11 @@ The pinned MoonBoard companion imports connected logbooks and the daily catalogu
 - Walk up to 2,000 receipt UUIDs per run. The private cursor wraps so late commits and busy accounts get another turn. Recheck each account under its tick lock. Limit writes to 200 keys per transaction, with a four-second statement timeout. No tick history is rewritten.
 - Recheck public stars and totals independently for MoonBoard and for manufacturer imports mapped to Boardsesh-owned Kilter climbs. An imported decision can displace a native decision without joining the public totals. The refresh protects manufacturer grades, send counts and first ascents.
 - Check the aggregate repair counts and repeat the standby comparison after the next catalogue run. A successful retry should write nothing when no inputs changed. Never log receipt identifiers or use a full historical backfill to repair new imports.
+
+### Standalone MoonBoard attempt stars
+
+The pinned companion stores rated attempts separately and compares row creation dates. The database guard checks its writes against the star decision while holding the row lock. It requires a receipt from the same transaction and an attempt at the same climb, angle, day and account. A matched competition attempt can keep its original tick origin. The stars remain imported. The guard preserves the grade, row creation date, newer stars and explicit withdrawals. It grants no access and leaves native writes alone.
+
+Use midnight UTC for ordinary source days. If the source day has begun in UTC+14 but has yet to reach UTC, use that day's earliest possible start (10 am UTC on the preceding date). This keeps consecutive imported days in order without placing a decision in the future. A later native edit or withdrawal still wins. Reject days beyond that window.
+
+The old client's conflict filter skips rows created on or after the supplied noon. For these rows the guard checks the same restricted view and saves eligible stars directly. The companion can count those saves as already rated. Check the stored opinions when reconciling its totals. Retire the guard after every companion writes and compares independent decision times itself.

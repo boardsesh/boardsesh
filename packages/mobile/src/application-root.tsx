@@ -14,6 +14,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { Platform, StyleSheet } from 'react-native';
 import { getPlayerRouteAnimation } from './lib/player-route-animation';
 import { RootNavigationStack } from './components/navigation/RootNavigationStack';
+import { fullScreenCovers } from './components/navigation/full-screen-covers';
 import {
   createClimbRouteAnimation,
   createClimbUsesModalCard,
@@ -39,7 +40,7 @@ import { ToastProvider } from './providers/toast-provider';
 import { ToastOffsetPublisher } from './components/ToastOffsetPublisher';
 import { QueueProvider } from './providers/queue-provider';
 import { QueueSnackbarProvider } from './providers/queue-snackbar-provider';
-import { DrawerHostProvider } from './providers/drawer-host-provider';
+import { ClimbMenuHosts } from './providers/climb-menu-hosts';
 import { BleControlSheetProvider } from './providers/ble-control-sheet-provider';
 import { DeepLinkProvider } from './providers/deep-link-provider';
 import { ShareTargetProvider } from './providers/share-target-provider';
@@ -364,7 +365,7 @@ function RootLayout() {
                                                           <BottomChromeMetricsProvider>
                                                             <LogbookDeleteProvider>
                                                               <ShareTargetProvider recordedSession={!!integrationSmoke}>
-                                                                <DrawerHostProvider>
+                                                                <ClimbMenuHosts>
                                                                   <IntegrationSmokeBoundary>
                                                                     <DeepLinkProvider>
                                                                       <TabBarHeightProvider>
@@ -615,37 +616,7 @@ function RootLayout() {
                                                                                   animation: 'none',
                                                                                 }}
                                                                               />
-                                                                              {/* The monthly recap story (#8682): a full-screen cover over the
-                                                      live tabs. transparentModal with the opaque backing
-                                                      app/profile-recap.tsx paints, NOT fullScreenModal (hard rule 2).
-                                                      Gesture off: the story takes taps, a hold and its own pull-down. */}
-                                                                              <Stack.Screen
-                                                                                name="profile-recap"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'fade',
-                                                                                }}
-                                                                              />
-                                                                              {/* The Wall display, the full-screen kiosk for an iPad
-                                                      mounted at the board (it replaced the iPad "On the Wall"
-                                                      tab). transparentModal like the player, NOT
-                                                      fullScreenModal (hard rule 2): it covers the sidebar, the
-                                                      tab bar and the bottom accessory while they stay live
-                                                      behind it, and paints its own opaque background. Its
-                                                      Settings and profile pages push inside its own Stack. */}
-                                                                              <Stack.Screen
-                                                                                name="wall-display"
-                                                                                options={{
-                                                                                  presentation: 'transparentModal',
-                                                                                  headerShown: false,
-                                                                                  // Exit is the way out; a stray swipe at the wall
-                                                                                  // must not close the kiosk.
-                                                                                  gestureEnabled: false,
-                                                                                  animation: 'fade',
-                                                                                }}
-                                                                              />
+                                                                              {fullScreenCovers}
                                                                               {/* New climb: a focused two-step task (set the holds, then
                                                       the details). Full screen on iPhone: transparentModal with the
                                                       opaque backing the editor paints, NOT fullScreenModal, which
@@ -788,7 +759,7 @@ function RootLayout() {
                                                                       <KeychainNamespaceMigration />
                                                                     </DeepLinkProvider>
                                                                   </IntegrationSmokeBoundary>
-                                                                </DrawerHostProvider>
+                                                                </ClimbMenuHosts>
                                                               </ShareTargetProvider>
                                                             </LogbookDeleteProvider>
                                                             {/* Carries the toast offset up to ToastProvider, whose

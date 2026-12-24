@@ -113,6 +113,12 @@ describe('AuthPageContent — through the real locale router', () => {
     expect(documentLocation.assign).not.toHaveBeenCalled();
   });
 
+  it('returns to the browser-only invitation without adding a locale prefix', async () => {
+    openLoginPage('callbackUrl=%2Fapi%2Flinks%2Fauth%2Fverify-email', 'es');
+    await waitFor(() => expect(nextRouter.push).toHaveBeenCalledWith('/api/links/auth/verify-email'));
+    expect(documentLocation.assign).not.toHaveBeenCalled();
+  });
+
   it('passes an absolute same-origin return URL straight through', async () => {
     const returnUrl = `${window.location.origin}/gym/bloclab/manage?claim=1`;
     openLoginPage(new URLSearchParams({ callbackUrl: returnUrl }).toString());

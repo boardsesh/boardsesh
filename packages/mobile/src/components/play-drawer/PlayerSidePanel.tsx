@@ -12,8 +12,9 @@ import type { QueueItemRowBoard } from '../QueueItemRow';
 import { Text } from '../Text';
 import { SwitchBoardFooter } from '../board-presence/SwitchBoardFooter';
 import { QueueListBody } from './QueueListBody';
+import { CompareOffer } from '../video-compare/CompareOffer';
 import { LogbookSection } from './LogbookSection';
-import { BetaVideosSection } from './BetaVideosSection';
+import { PanelBetaVideos } from './PanelBetaVideos';
 import { PLAYER_SIDE_PANEL_WIDTH } from './play-drawer-layout';
 import type { PlayerSidePanelClimb } from './play-drawer-types';
 import { useQueueData } from '../../providers/queue-provider';
@@ -43,6 +44,8 @@ type PlayerSidePanelProps = QueueRowHandlers & {
   displayed: PlayerSidePanelClimb | null;
   /** The queue's rows render against the stored active board; null before one resolves. */
   queueBoard: QueueItemRowBoard | null;
+  /** Closes the player and opens a climber's profile. */
+  onOpenClimberProfile?: (userId: string) => void;
 };
 
 /**
@@ -57,7 +60,7 @@ type PlayerSidePanelProps = QueueRowHandlers & {
  */
 export const PlayerSidePanel = memo(
   forwardRef<PlayerSidePanelHandle, PlayerSidePanelProps>(function PlayerSidePanel(
-    { displayed, queueBoard, onClimbPress, onOpenActions, onSuggestionPress, onTickHistory },
+    { displayed, queueBoard, onClimbPress, onOpenActions, onSuggestionPress, onTickHistory, onOpenClimberProfile },
     ref,
   ) {
     const { t } = useTranslation('session');
@@ -129,19 +132,31 @@ export const PlayerSidePanel = memo(
             showsVerticalScrollIndicator={false}
           >
             {segment === 'logbook' ? (
-              <LogbookSection
-                climbUuid={displayed.climb.uuid}
-                boardName={displayed.boardName as BoardName}
-                layoutId={displayed.layoutId}
-                angle={displayed.angle}
-                isMirrored={displayed.isMirrored}
-                userAscents={displayed.climb.userAscents}
-                userAttempts={displayed.climb.userAttempts}
-                onOpenFullLogbook={displayed.onOpenFullLogbook}
-                cardActions={displayed.logbookCardActions}
-              />
+              <>
+                <LogbookSection
+                  climbUuid={displayed.climb.uuid}
+                  boardName={displayed.boardName as BoardName}
+                  layoutId={displayed.layoutId}
+                  angle={displayed.angle}
+                  isMirrored={displayed.isMirrored}
+                  userAscents={displayed.climb.userAscents}
+                  userAttempts={displayed.climb.userAttempts}
+                  onOpenFullLogbook={displayed.onOpenFullLogbook}
+                  cardActions={displayed.logbookCardActions}
+                />
+                <CompareOffer
+                  climb={displayed.climb}
+                  boardName={displayed.boardName as BoardName}
+                  layoutId={displayed.layoutId}
+                  sizeId={displayed.sizeId}
+                  setIds={displayed.setIds}
+                  angle={displayed.angle}
+                  isMirrored={displayed.isMirrored}
+                  style={styles.offer}
+                />
+              </>
             ) : (
-              <BetaVideosSection climbUuid={displayed.climb.uuid} boardName={displayed.boardName} />
+              <PanelBetaVideos displayed={displayed} onOpenClimberProfile={onOpenClimberProfile} />
             )}
           </ScrollView>
         ) : null}
@@ -209,6 +224,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingVertical: spacing[16],
   },
+  offer: { paddingTop: spacing[3] },
   scrollContent: {
     paddingHorizontal: spacing[4],
     paddingVertical: spacing[3],

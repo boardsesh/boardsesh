@@ -1,7 +1,5 @@
 /**
- * The screenshot fixture set, checked against the operations the app actually
- * sends today.
- *
+ * Check screenshot fixtures against the operations the app sends today.
  * A recorded fixture is a frozen copy of what the backend answered months ago.
  * Nothing in the repo makes it rot loudly: a document that grew a field misses
  * its fixture only when a capture runs (on a macOS runner, on demand), and a

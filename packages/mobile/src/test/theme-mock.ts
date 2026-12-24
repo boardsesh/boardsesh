@@ -100,6 +100,7 @@ export function makeThemeMock(overrides: Partial<Theme> = {}): Theme {
     sheetSurface: resolvedChartColors.secondaryBackground,
     sectionCaption: sectionCaptionByVariant[variant],
     features: variantFeatures[variant],
+    alwaysDark: false,
   };
 
   return { ...base, ...overrides };

@@ -2,6 +2,7 @@ import { HighlightShareHost } from '../src/components/highlight-share/HighlightS
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { router } from 'expo-router';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { ScreenBackground } from '../src/components/ScreenBackground';
 import { PlayDrawer } from '../src/components/play-drawer';
@@ -21,6 +22,7 @@ import { useQueueActions, useQueueSessionControls } from '../src/providers/queue
 import { usePlayDrawerSurface } from '../src/hooks/use-play-drawer-surface';
 import { usePlayerDismissAndWait } from '../src/components/create-climb/use-player-dismiss-and-wait';
 import { usePlaySwipeDismiss } from '../src/components/play-drawer/use-play-swipe-dismiss';
+import { usePushAfterPlayerDismiss } from '../src/components/play-drawer/use-push-after-player-dismiss';
 import type { Climb } from '@boardsesh/shared-schema';
 import { dismissManagedSheetAndWait, type DismissAndWaitResult } from '../src/providers/sheet-presentation-provider';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
@@ -217,6 +219,11 @@ function PlayScreen() {
     requestCloseQueueSheet: keepPanelOpen,
     dismissQueueSheetAndWait: panelDismissed,
   });
+  const pushAfterPlayerDismiss = usePushAfterPlayerDismiss(dismissPlayerAndWait);
+  const openClimberProfile = useCallback(
+    (userId: string) => pushAfterPlayerDismiss(() => router.push({ pathname: '/users/[userId]', params: { userId } })),
+    [pushAfterPlayerDismiss],
+  );
   const renderSidePanel = useCallback(
     (displayed: PlayerSidePanelClimb | null) => (
       <PlayerSidePanel
@@ -227,9 +234,17 @@ function PlayScreen() {
         onOpenActions={handlePanelOpenActions}
         onSuggestionPress={handlePanelSuggestionPress}
         onTickHistory={handlePanelTickHistory}
+        onOpenClimberProfile={openClimberProfile}
       />
     ),
-    [queueBoard, handlePanelClimbPress, handlePanelOpenActions, handlePanelSuggestionPress, handlePanelTickHistory],
+    [
+      queueBoard,
+      handlePanelClimbPress,
+      handlePanelOpenActions,
+      handlePanelSuggestionPress,
+      handlePanelTickHistory,
+      openClimberProfile,
+    ],
   );
 
   return (

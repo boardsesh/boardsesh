@@ -9,6 +9,7 @@ import type { DownloadActivity } from '../../../sync/download-activity-store';
 const state = vi.hoisted(() => ({
   activity: null as DownloadActivity | null,
   pathname: '/you',
+  coversPlayer: false,
   hidden: false,
   boards: [{ boardType: 'kilter', layoutId: 8, sizeId: 1, name: 'Garage wall' }],
 }));
@@ -69,6 +70,9 @@ vi.mock('../../../lib/connectivity-banner-inset-store', () => ({
   publishBottomOverlayHeight: spies.publishHeight,
   useConnectivityCardHeight: () => 0,
 }));
+vi.mock('../../../hooks/use-root-overlays-cover-player', () => ({
+  useRootOverlaysCoverPlayer: () => state.coversPlayer,
+}));
 vi.mock('../../../hooks/use-bottom-chrome-metrics', () => ({
   useBottomChromeMetrics: () => ({ connectivityBannerBottom: 80 }),
 }));
@@ -126,6 +130,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('EXPO_PUBLIC_SCREENSHOT_MODE', '0');
   state.pathname = '/you';
+  state.coversPlayer = false;
   state.hidden = false;
   state.activity = activity();
   publishSheetVisibility(false);
@@ -175,6 +180,15 @@ describe('OfflineDownloadPill', () => {
 
   it.each(['/boards', '/boards/manage', '/boards/garage', '/play', '/play/climb'])('stays hidden on %s', (pathname) => {
     state.pathname = pathname;
+    render(<ReadyPill />);
+
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(spies.publishHeight).toHaveBeenCalledWith('download', 0);
+  });
+
+  it('stays off the player and Compare where it would draw over them', () => {
+    state.pathname = '/compare';
+    state.coversPlayer = true;
     render(<ReadyPill />);
 
     expect(screen.queryByRole('button')).toBeNull();

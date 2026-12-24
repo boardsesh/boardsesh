@@ -1,0 +1,73 @@
+import { betaLinkIdentity } from '@boardsesh/shared-schema';
+import type { LinedUpMove, Side } from '@boardsesh/video-compare';
+
+/** Which part of a video fills its half of the screen: a focus point as a share of the video, and a zoom. */
+export type VideoCrop = { x: number; y: number; zoom: number };
+
+export const CENTRED_CROP: VideoCrop = { x: 0.5, y: 0.5, zoom: 1 };
+
+export type CompareMode = 'split' | 'ghost';
+
+export type ComparedVideo = {
+  /** A name in the comparison folder, never a path: iOS moves the app's folder between updates. */
+  file: string;
+  seconds: number;
+  width: number;
+  height: number;
+  /** Tells it apart from another video of the same length. Null when the phone didn't say. */
+  bytes: number | null;
+  flipped: boolean;
+  crop: VideoCrop;
+};
+
+export type ComparedClimb = {
+  boardName: string;
+  uuid: string;
+  name: string;
+  difficulty: string | null;
+  angle: number | null;
+};
+
+/** Who is on side `b`: another try by the same climber, or somebody else. */
+export type ComparedWith =
+  | { kind: 'try' }
+  | {
+      kind: 'climber';
+      /** As it is shown: a reel's poster keeps their @. */
+      name: string | null;
+      /** The reel's own page, when their video was saved from one. */
+      reel: string | null;
+      /** The id of their video, when it was posted here. */
+      video?: string;
+    };
+
+const reelIdentity = ({ reel }: { reel: string | null }) => (reel === null ? null : betaLinkIdentity(reel));
+
+/** Whether both are the climber's own tries, or both are of the same video by somebody else. */
+export const isSameOther = (one: ComparedWith, another: ComparedWith): boolean =>
+  one.kind === 'climber' && another.kind === 'climber'
+    ? reelIdentity(one) === reelIdentity(another) && one.video === another.video
+    : one.kind === another.kind;
+
+/**
+ * Two videos of one climb and the moves lined up between them. It lives on this
+ * phone only: neither the videos nor this record are ever sent anywhere.
+ */
+export type Comparison = {
+  version: 1;
+  id: string;
+  /** The account that made it. Nobody else who signs in on this phone gets to see it. */
+  owner: string;
+  /** Side `a` is always the climber's own try. */
+  other: ComparedWith;
+  climb: ComparedClimb;
+  mode: CompareMode;
+  videos: Record<Side, ComparedVideo>;
+  moves: LinedUpMove[];
+  savedAt: number;
+};
+
+/** What the climber can change while watching. */
+export type ComparisonChange = Partial<Pick<Comparison, 'mode' | 'moves'>> & {
+  videos?: Partial<Comparison['videos']>;
+};

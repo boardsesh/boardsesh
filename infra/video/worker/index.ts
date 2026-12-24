@@ -1,4 +1,5 @@
-import { type Env, MAX_SIZE, VIDEO_ID } from './env';
+import { parseEdit } from './edit';
+import { type Env, isStrong, MAX_SIZE, VIDEO_ID } from './env';
 import { equal } from './grants';
 import { serveMedia } from './media';
 export { VideoJob } from './job';
@@ -17,26 +18,25 @@ async function internal(env: Env, request: Request, path: string[]) {
   const job = env.VIDEOS.getByName(id);
   switch (action) {
     case 'begin': {
-      const { sizeBytes } = await request.json<{ sizeBytes: number }>();
-      if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SIZE) {
+      const { sizeBytes, edit: requested } = await request.json<{ sizeBytes: number; edit?: unknown }>();
+      const edit = parseEdit(requested);
+      if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SIZE || edit === undefined) {
         return null;
       }
-      return job.begin(id, sizeBytes);
+      return job.begin(id, sizeBytes, edit);
     }
-    case 'finish': {
-      const { etags } = await request.json<{ etags: string[] }>();
-      if (
-        !Array.isArray(etags) ||
-        !etags.every((tag) => typeof tag === 'string' && tag.length > 0 && tag.length <= 512)
-      ) {
-        return null;
-      }
-      return job.finish(etags);
-    }
+    // The pilot screens still ask. The last part has usually done it already.
+    case 'finish':
+      return job.finish();
     case 'status':
       return job.status();
     case 'playback':
       return job.playback();
+    // A take-down that can be undone. The files stay.
+    case 'hide':
+      return job.setHidden(true);
+    case 'show':
+      return job.setHidden(false);
     case 'delete':
       return job.discard(id);
     default:
@@ -45,19 +45,20 @@ async function internal(env: Env, request: Request, path: string[]) {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (
-      url.origin !== env.WORKER_ORIGIN ||
-      !env.HOSTED_BETA_SERVICE_TOKEN ||
-      env.HOSTED_BETA_SERVICE_TOKEN.length < 32
-    ) {
+    if (url.origin !== env.WORKER_ORIGIN || !isStrong(env.HOSTED_BETA_SERVICE_TOKEN)) {
       return new Response(null, { status: 503 });
     }
     const path = url.pathname.slice(1).split('/');
     try {
       if (path[0] !== 'internal') {
-        return await serveMedia(env, request, path);
+        const answer = serveMedia(env, request, path);
+        if (path[0] === 'part') {
+          // A phone can hang up once its last byte is out. The part still counts.
+          ctx.waitUntil(answer.catch(() => undefined));
+        }
+        return await answer;
       }
       const result = await internal(env, request, path);
       if (!result) {

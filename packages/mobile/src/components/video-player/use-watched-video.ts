@@ -1,0 +1,19 @@
+import { isUnfinished, shownPost, shownRow, type ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useHostedOnClimb } from '../climb-videos/use-hosted-on-climb';
+import { useFollowedPost } from '../video-post/use-followed-post';
+
+/**
+ * The video on screen as it is now. The climber's own goes from this phone's queue to the server while
+ * they watch it, and one that starts over goes on under another id: `follow` takes that one.
+ */
+export function useWatchedVideo(opened: ShownVideo): { video: ShownVideo; follow: (id: string) => void } {
+  const { boardName, uuid } = opened.climb;
+  const { post, follow } = useFollowedPost(opened.id, { boardName, uuid });
+  // The queue hears about its own. Another phone's only shows up in the climb's list.
+  const { rows } = useHostedOnClimb(boardName, uuid, opened.isMine && isUnfinished(opened));
+  const row = rows.find(({ id }) => id === (post?.id ?? opened.id));
+  if (post) {
+    return { video: shownPost(post, row), follow };
+  }
+  return { video: row ? shownRow(row) : opened, follow };
+}

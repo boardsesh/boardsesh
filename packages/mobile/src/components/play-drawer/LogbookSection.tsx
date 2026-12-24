@@ -7,8 +7,8 @@ import { boardSupportsMirroring } from '@boardsesh/board-config';
 import type { ClimbDirection, ClimbLedger } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
-import { PressableSurface } from '../PressableSurface';
 import { LogbookHeadline } from './logbook/LogbookHeadline';
+import { LogbookHistoryLine } from './logbook/LogbookHistoryLine';
 import { LogbookNewestLog, type NewestLogNote, type NewestLogSocial } from './logbook/LogbookNewestLog';
 import { LogbookUntried } from './logbook/LogbookUntried';
 import { ledgerDayKeys } from './logbook/day-label';
@@ -114,30 +114,7 @@ export const LogbookSection = memo(function LogbookSection({
   // error, a rate limit, an expired session) gets a line that says so and a
   // tap to run the fetch again, since nothing else would until the card remounts.
   const historyUnavailable = !fetched && (error !== null || offline);
-  let historyLine: ReactNode = null;
-  if (historyUnavailable && offline) {
-    historyLine = (
-      <Text variant="subheadline" color={systemColors.secondaryLabel}>
-        {t('mobile.logbook.offlineEarlier')}
-      </Text>
-    );
-  } else if (historyUnavailable) {
-    const retryLabel = t('mobile.logbook.loadFailedRetry');
-    historyLine = (
-      <PressableSurface
-        onPress={retry}
-        feedback="opacity"
-        accessibilityRole="button"
-        accessibilityLabel={retryLabel}
-        style={styles.retryRow}
-      >
-        <Icon name="refresh" size={STATE_GLYPH_SIZE} color={systemColors.secondaryLabel} />
-        <Text variant="subheadline" color={systemColors.secondaryLabel} style={styles.flexText}>
-          {retryLabel}
-        </Text>
-      </PressableSurface>
-    );
-  }
+  const historyLine = historyUnavailable ? <LogbookHistoryLine offline={offline} onRetry={retry} /> : null;
 
   const newest = hasEntries ? newestLog(ledger) : null;
   if (newest) {
@@ -325,12 +302,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing[2],
-  },
-  retryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing[2],
-    minHeight: 44,
   },
   flexText: {
     flex: 1,

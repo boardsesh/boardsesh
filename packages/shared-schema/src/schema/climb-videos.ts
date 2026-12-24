@@ -1,0 +1,132 @@
+/**
+ * Beta videos posted to a climb (docs/operations/hosted-beta.md). Everyone who
+ * may see the climb may watch them, unless the climber's account is private.
+ */
+export const climbVideosTypeDefs = /* GraphQL */ `
+  enum ClimbVideoState {
+    "Parts of the file are still missing."
+    UPLOADING
+    "All of the file is there and is being prepared."
+    PROCESSING
+    "Ready to watch."
+    READY
+    FAILED
+    "Deleted. This id never comes back."
+    REMOVED
+  }
+
+  "Why a video failed. EXPIRED: not all of the file arrived within a day. INTERNAL: our fault."
+  enum ClimbVideoFailure {
+    TOO_LONG
+    TOO_LARGE
+    UNREADABLE
+    NO_VIDEO
+    TIMEOUT
+    EXPIRED
+    INTERNAL
+  }
+
+  "What the signed-in climber can do with beta videos right now. Both are false when signed out."
+  type ClimbVideoAccess {
+    canPost: Boolean!
+    canWatch: Boolean!
+  }
+
+  """
+  A video and where it goes. Times are milliseconds on the clip's own clock. The
+  part that is kept can be 60 seconds, measured generously as 61.
+  """
+  input PostClimbVideoInput {
+    "Made by the phone: a lower-case UUID. The same id with the same input is the same video."
+    id: ID!
+    boardName: String!
+    climbUuid: String!
+    angle: Int!
+    isMirror: Boolean!
+    "Size of the file the phone will send."
+    bytes: Int!
+    "Null is the start of the clip."
+    trimStartMs: Int
+    "Null is the end of the clip."
+    trimEndMs: Int
+    muted: Boolean!
+    "The picture for the cover. Null lets the server choose."
+    coverAtMs: Int
+  }
+
+  "Where the parts go. The links work for a day and give access, so never save them."
+  type ClimbVideoUpload {
+    id: ID!
+    state: ClimbVideoState!
+    "Bytes in every part but the last."
+    partSize: Int!
+    "One link per part, in order. Empty once nothing is left to send."
+    urls: [String!]!
+    "Numbers of the parts that arrived, counted from 1."
+    uploadedParts: [Int!]!
+  }
+
+  type ClimbVideoClimber {
+    id: ID!
+    displayName: String
+    avatarUrl: String
+  }
+
+  "A beta video on a climb. Only its own climber ever sees one that is not READY."
+  type ClimbVideo {
+    id: ID!
+    boardName: String!
+    climbUuid: String!
+    "Null when the viewer can't open the climb, such as an own video on a wall that is private now."
+    climbName: String
+    "The grade climbers gave the climb at this angle, such as 6c/V5. Null without one, or without the climb."
+    difficulty: String
+    angle: Int!
+    isMirror: Boolean!
+    state: ClimbVideoState!
+    "Null unless FAILED."
+    failure: ClimbVideoFailure
+    isMine: Boolean!
+    climber: ClimbVideoClimber!
+    postedAt: String!
+    "The part that was kept, once the video is READY. So are the sizes, which are of the largest file."
+    durationMs: Int
+    width: Int
+    height: Int
+    hasAudio: Boolean
+    "A small cover. The link gives access and ends, so never save it. Null when there is nothing to watch."
+    posterUrl: String
+  }
+
+  "Links to one video. They give access until they end, so never save or share them."
+  type ClimbVideoPlayback {
+    "For watching. Adapts to the connection."
+    hlsUrl: String!
+    "One file in the largest size up to 1080, for saving or for playing two videos side by side."
+    mp4Url: String!
+    posterUrl: String!
+    "At least an hour from now. Ask again after it. A video that is deleted or taken down ends its links sooner."
+    expiresAt: String!
+  }
+
+  extend type Query {
+    climbVideoAccess: ClimbVideoAccess!
+    "Videos on a climb: your own that are not ready first, then the newest. At most 50."
+    climbVideos(boardName: String!, climbUuid: String!): [ClimbVideo!]!
+    "A climber's videos in the same order. 50 at a time, at most 100."
+    userVideos(userId: ID!, limit: Int, offset: Int): [ClimbVideo!]!
+    "Fails with CLIMB_VIDEO_UNAVAILABLE when there is nothing to watch, for whatever reason."
+    climbVideoPlayback(id: ID!): ClimbVideoPlayback!
+  }
+
+  extend type Mutation {
+    """
+    Post a video to a climb, or ask how that is going. Send the same input again to
+    get fresh links and the parts that are there. The server finishes the video by
+    itself once the last part arrives.
+    """
+    postClimbVideo(input: PostClimbVideoInput!): ClimbVideoUpload!
+    "Delete your video for good. Also true when there is nothing to delete."
+    deleteClimbVideo(id: ID!): Boolean!
+  }
+`;

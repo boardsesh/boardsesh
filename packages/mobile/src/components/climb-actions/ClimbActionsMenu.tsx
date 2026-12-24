@@ -31,7 +31,8 @@ import { useIsClimbFavorited } from '../../hooks/use-is-climb-favorited';
 import { reportHandledError } from '../../lib/error-reporting';
 import { getCredentialGeneration } from '../../lib/privacy/privacy-cache';
 import { usePrivacyScopedState } from '../../hooks/use-privacy-scoped-state';
-import { getClimbActionPresenters, openPresentedClimbAction } from './climb-action-presenters';
+import { usePickVideoFor } from '../climb-videos/use-add-video';
+import { getClimbActionPresenters, openAfterSourceSheet, openPresentedClimbAction } from './climb-action-presenters';
 import { buildClimbMenuItems } from './climb-menu-items';
 import { useClimbActions, type ClimbActionId } from './use-climb-actions';
 import { useDeleteClimbAction, type RequestDeleteClimb } from './use-delete-climb-action';
@@ -279,6 +280,15 @@ function ClimbActionRunner({
     }
     onComplete();
   }, [openAddToPlaylist, target, onComplete, presenters]);
+  const pickVideo = usePickVideoFor();
+  const addBetaVideo = () => {
+    if (presenters) {
+      return () => openPresentedClimbAction(presenters, 'beta', target);
+    }
+    return pickVideo
+      ? () => openAfterSourceSheet(target, () => pickVideo(target.climb, target.boardConfig))
+      : undefined;
+  };
   const items = useClimbActions({
     ...target,
     currentUserId,
@@ -288,7 +298,7 @@ function ClimbActionRunner({
     resolveFavoriteOnAction: true,
     requestDeleteClimb,
     onTick: presenters ? () => openPresentedClimbAction(presenters, 'tick', target) : undefined,
-    onAddBetaVideo: presenters ? () => openPresentedClimbAction(presenters, 'beta', target) : undefined,
+    onAddBetaVideo: addBetaVideo(),
     onReportClimb: presenters ? () => openPresentedClimbAction(presenters, 'report', target) : undefined,
   });
   const executed = useRef(false);

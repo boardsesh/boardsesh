@@ -1,6 +1,6 @@
 # Mobile store release runbook
 
-Native and JavaScript work both target `main`. A native fingerprint change rebuilds
+Native work and shared JavaScript changes target `main`. See [OTA maintenance](mobile-ota-maintenance.md) for a requested fix to an earlier store release. A native fingerprint change rebuilds
 main's open marketing version with new store build numbers for the changed platforms.
 Unchanged platforms reuse their confirmed upload. A platform's version stays open until its store accepts it;
 the next native change on that platform opens the next unused patch. JavaScript-only changes keep the marketing
@@ -8,7 +8,7 @@ version and use the existing OTA deployment pipeline. Several native merges wait
 the coordinator share one current snapshot.
 
 Public store submission is manual. Merging a PR, completing a native build, creating
-an automatic store draft, or merging the retired release branch never submits the live
+an automatic store draft, or merging an OTA maintenance PR never submits the live
 app for review. TestFlight beta review is a separate, automatic tester-distribution step.
 
 Final public iOS App Review submission is always the release owner's click in
@@ -114,8 +114,8 @@ workflows from main with `force_native=true` and `source_sha` left blank.
 
 After a native fingerprint change, older binaries keep their last compatible OTA.
 Ordinary main publishes cannot deliver new JavaScript to those older runtimes until
-users install a compatible binary. Accepted release anchors and the explicit OTA
-backport workflow remain available for urgent older-fleet fixes. Keep the backend
+users install a compatible binary. For a named store-approved build, open a PR on
+its [protected platform release branch](mobile-ota-maintenance.md). Keep the backend
 compatible with installed apps.
 
 ## Text measurement during native navigation

@@ -21,6 +21,7 @@ import java.util.UUID
 private const val INSTAGRAM = "com.instagram.android"
 private const val STORY = "com.instagram.share.ADD_TO_STORY"
 private const val REEL = "com.instagram.share.ADD_TO_REEL"
+private const val MAX_IMAGE_BYTES = 10L * 1024 * 1024
 
 class InstagramShareModule : Module() {
     private val context: Context
@@ -39,58 +40,72 @@ class InstagramShareModule : Module() {
         }
 
         AsyncFunction("save") { imageUri: String ->
-            saveToPhotos(localFile(imageUri, 10L * 1024 * 1024))
+            saveToPhotos(localFile(imageUri, MAX_IMAGE_BYTES))
         }
 
         AsyncFunction("open") { appId: String, imageUri: String, sticker: Boolean, videoUri: String? ->
-            openInstagram(appId, imageUri, sticker, videoUri)
+            val image = imageAsset(imageUri)
+            val video = videoUri?.let { videoAsset(it) }
+            if (video == null) {
+                openStory(appId, image, sticker)
+            } else {
+                // This method always rejected a video without a sticker. openReel takes one.
+                require(sticker) { "Reels require a sticker" }
+                openReel(appId, video, image)
+            }
         }
 
         AsyncFunction("openReelWithCaption") { appId: String, imageUri: String, videoUri: String, caption: String ->
-            openInstagram(appId, imageUri, true, videoUri, caption)
+            val sticker = imageAsset(imageUri)
+            openReel(appId, videoAsset(videoUri), sticker, caption)
+        }
+
+        AsyncFunction("openReel") { appId: String, videoUri: String, stickerUri: String?, caption: String? ->
+            val sticker = stickerUri?.let { imageAsset(it) }
+            openReel(appId, videoAsset(videoUri), sticker, caption)
         }
     }
 
-    private fun openInstagram(
-        appId: String, imageUri: String, sticker: Boolean, videoUri: String?, caption: String? = null
-    ) {
-        val image = contentUri(localFile(imageUri, 10L * 1024 * 1024))
-        val video = videoUri?.let { contentUri(localFile(it)) }
-        val intent = if (video != null) {
-            require(sticker) { "Reels require a sticker" }
-            Intent(REEL).apply {
-                setDataAndType(video, "video/*")
-                putExtra(Intent.EXTRA_STREAM, video)
-                putExtra("source_application", context.packageName)
-                putExtra("com.instagram.platform.extra.APPLICATION_ID", appId)
-            }
-        } else {
-            Intent(STORY).apply {
-                putExtra("source_application", appId)
-                if (sticker) {
-                    type = "image/png"
-                    putExtra("top_background_color", "#302451")
-                    putExtra("bottom_background_color", "#181225")
-                } else {
-                    setDataAndType(image, "image/png")
-                }
+    private fun openStory(appId: String, image: Uri, sticker: Boolean) {
+        val intent = Intent(STORY).apply {
+            putExtra("source_application", appId)
+            if (sticker) {
+                type = "image/png"
+                putExtra("interactive_asset_uri", image)
+                putExtra("top_background_color", "#302451")
+                putExtra("bottom_background_color", "#181225")
+            } else {
+                setDataAndType(image, "image/png")
             }
         }
+        startEditor(intent, listOf(image))
+    }
 
-        if (sticker) intent.putExtra("interactive_asset_uri", image)
+    private fun openReel(appId: String, video: Uri, sticker: Uri?, caption: String? = null) {
+        val intent = Intent(REEL).apply {
+            setDataAndType(video, "video/*")
+            putExtra(Intent.EXTRA_STREAM, video)
+            putExtra("source_application", context.packageName)
+            putExtra("com.instagram.platform.extra.APPLICATION_ID", appId)
+            if (sticker != null) putExtra("interactive_asset_uri", sticker)
+        }
+        startEditor(intent, listOfNotNull(video, sticker), caption)
+    }
+
+    private fun startEditor(intent: Intent, assets: List<Uri>, caption: String? = null) {
         intent.setPackage(INSTAGRAM)
         // EXTRA_STREAM and interactive_asset_uri alone do not propagate read
-        // grants. ClipData covers both layers for the receiving activity's
+        // grants. ClipData covers every layer for the receiving activity's
         // lifetime without leaving persistent permissions behind.
-        intent.clipData = ClipData.newRawUri(null, video ?: image).apply {
-            if (video != null) addItem(ClipData.Item(image))
+        intent.clipData = ClipData.newRawUri(null, assets.first()).apply {
+            assets.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         check(intent.resolveActivity(context.packageManager) != null) { "Instagram editor unavailable" }
         val activity = appContext.throwingActivity
         // Leave the intent's ClipData exclusively for read grants. Copy the
         // caption for manual paste only after validating the assets and editor.
-        if (video != null && caption != null) {
+        if (caption != null) {
             val clip = ClipData.newPlainText(null, caption)
             clip.description.extras = PersistableBundle().apply {
                 putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true)
@@ -99,6 +114,10 @@ class InstagramShareModule : Module() {
         }
         activity.startActivity(intent)
     }
+
+    private fun imageAsset(uri: String): Uri = contentUri(localFile(uri, MAX_IMAGE_BYTES))
+
+    private fun videoAsset(uri: String): Uri = contentUri(localFile(uri))
 
     private fun localFile(rawUri: String, maxBytes: Long = Long.MAX_VALUE): File {
         val uri = Uri.parse(rawUri)

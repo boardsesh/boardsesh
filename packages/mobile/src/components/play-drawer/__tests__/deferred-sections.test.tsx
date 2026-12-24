@@ -1,8 +1,4 @@
 // @vitest-environment jsdom
-vi.mock('../../AccessibleTextInput', async () => {
-  const { TextInput } = await import('react-native');
-  return { AccessibleTextInput: TextInput };
-});
 vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
 vi.mock('../../PressableSurface', async () => {
   const { Pressable } = await import('react-native');
@@ -83,29 +79,10 @@ vi.mock('react-i18next', async () => {
     'en-US': (await import('../../../../../shared/i18n/locales/en-US/session.json')).default,
     de: (await import('../../../../../shared/i18n/locales/de/session.json')).default,
   };
-  const lookup = (catalog: unknown, key: string): string | undefined => {
-    let node = catalog;
-    for (const part of key.split('.')) {
-      if (typeof node !== 'object' || node === null) {
-        return undefined;
-      }
-      node = (node as Record<string, unknown>)[part];
-    }
-    return typeof node === 'string' ? node : undefined;
-  };
-  const t = (key: string, opts?: Record<string, unknown>) => {
-    if (!i18n.locale) {
-      return key;
-    }
-    const catalog = catalogs[i18n.locale];
-    const plural = typeof opts?.count === 'number' ? `${key}_${opts.count === 1 ? 'one' : 'other'}` : key;
-    const template = lookup(catalog, plural) ?? lookup(catalog, key) ?? key;
-    return template.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => {
-      const value = opts?.[name];
-      return typeof value === 'string' || typeof value === 'number' ? `${value}` : '';
-    });
-  };
-  return { useTranslation: () => ({ t }) };
+  const { translateFromCatalog } = await import('./helpers/translate-from-catalog');
+  const t = (key: string, opts?: Record<string, unknown>) =>
+    i18n.locale ? translateFromCatalog(catalogs[i18n.locale], key, opts) : key;
+  return { useTranslation: () => ({ t, i18n: { language: 'en-US' } }) };
 });
 vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
 const logbook = vi.hoisted(() => ({
@@ -185,11 +162,19 @@ vi.mock('../ActiveHoldsSection', () => ({
   },
 }));
 
+vi.mock('../../climb-videos/use-beta-videos', () => ({
+  useBetaVideos: (_boardName: string, climbUuid: string, enabled?: boolean) => {
+    lineQueries.beta.calls.push({ climbUuid, enabled });
+    return { items: lineQueries.beta.data ?? [], inTheLine: null, isKnown: lineQueries.beta.data !== undefined };
+  },
+}));
+vi.mock('../../climb-videos/use-video-news', () => ({ useVideoNews: () => {} }));
 vi.mock('../BetaVideosSection', () => ({
   BetaVideosSection: () => createElement('div', { 'data-testid': 'beta-videos' }),
 }));
 
 const logbookSection = vi.hoisted(() => ({ props: null as Record<string, unknown> | null }));
+vi.mock('../../video-compare/CompareOffer', () => ({ CompareOffer: () => null }));
 vi.mock('../LogbookSection', () => ({
   LogbookSection: (props: Record<string, unknown>) => {
     logbookSection.props = props;
@@ -236,10 +221,6 @@ vi.mock('../../../lib/graphql/hooks', () => ({
     lineQueries.history.calls.push({ climbUuid, enabled: options?.enabled });
     return { data: lineQueries.history.data };
   },
-  useBetaLinks: (_boardName: string, climbUuid: string, enabled?: boolean) => {
-    lineQueries.beta.calls.push({ climbUuid, enabled });
-    return { data: lineQueries.beta.data };
-  },
   useFollowingClimbLogs: (boardName: string, climbUuid: string | null, options?: { enabled?: boolean }) => {
     crewQuery.calls.push({ boardName, climbUuid, enabled: options?.enabled });
     return { data: crewQuery.data };
@@ -269,9 +250,7 @@ vi.mock('../../../lib/graphql/hooks/use-followed-authors', () => ({
   },
 }));
 
-vi.mock('../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({ gradeFormat: 'v_grade' }),
-}));
+vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v_grade' }) }));
 
 import { DeferredSections } from '../DeferredSections';
 import type { ClimbersCardActions } from '../climbers/use-climbers-sheets';

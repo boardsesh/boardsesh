@@ -1,0 +1,37 @@
+plugins {
+  id 'com.android.library'
+  // Canonical Expo local-module plugin: applies Kotlin + provides
+  // expo-modules-core (Module/ModuleDefinition API) on the compile classpath.
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.boardsesh'
+version = '0.1.0'
+
+android {
+  namespace 'com.boardsesh.videocut'
+
+  defaultConfig {
+    minSdk 24
+    // Required by expo-module-gradle-plugin's publication setup.
+    versionCode 1
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // The version expo-audio and expo-video use, so one media3 is on the classpath.
+  // src/lib/__tests__/video-cut-module.test.ts fails when they move apart.
+  def androidxMedia3Version = "1.9.1"
+  implementation "androidx.media3:media3-transformer:$androidxMedia3Version"
+  implementation "androidx.media3:media3-effect:$androidxMedia3Version"
+  implementation "androidx.media3:media3-inspector:$androidxMedia3Version"
+
+  // JVM tests for the range, size, folder and error rules (VideoCutPlan.kt) and for the frame and
+  // the layers (VideoLayerPlan.kt), and Robolectric for reading real files (VideoClipReader.kt),
+  // painting layers and refusing a view that cannot be drawn. Run via
+  // :…:testDebugUnitTest in .github/workflows/android-pr-rn.yml.
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.14.1'
+  testImplementation 'androidx.test:core:1.6.1'
+}

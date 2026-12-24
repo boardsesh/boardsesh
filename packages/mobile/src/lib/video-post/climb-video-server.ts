@@ -1,0 +1,73 @@
+import { hasGraphqlErrorCode, isPermanentRejection } from '@boardsesh/offline-sync/error-classification';
+import { toPostInput } from '@boardsesh/video-edit';
+import {
+  isExpectedAuthError,
+  isGraphqlValidationFailedError,
+  readGraphqlRateLimit,
+} from '../graphql/extract-error-message';
+import { climbVideos, deleteClimbVideo, postClimbVideo, type ClimbVideoUpload } from './climb-video-requests';
+import type { PostEngineIO, Trouble } from './post-engine-io';
+import type { UploadTicket } from './post-upload';
+import { serverFailures } from './server-failures';
+import type { VideoPost } from './video-post';
+
+const MINUTE = 60_000;
+
+/** Checks the reply before a single byte goes out: a wrong layout would send the wrong bytes to the wrong place. */
+export function readTicket({ id, bytes }: Pick<VideoPost, 'id' | 'bytes'>, upload: ClimbVideoUpload): UploadTicket {
+  const { state, partSize, urls, uploadedParts } = upload;
+  const isLaidOut =
+    urls.length === 0 ||
+    (Number.isSafeInteger(partSize) && partSize > 0 && urls.length === Math.ceil(bytes / partSize));
+  // The links are keys to the upload, so they may only travel encrypted.
+  if (upload.id !== id || !isLaidOut || urls.some((url) => !url.startsWith('https://'))) {
+    throw new Error('The server answered with another upload than this one');
+  }
+  return { state, partSize, urls, uploadedParts };
+}
+
+export const climbVideoServer: PostEngineIO['server'] = {
+  async post(post) {
+    const { id, climb, edit, clipMs, bytes } = post;
+    const upload = await postClimbVideo({
+      id,
+      boardName: climb.boardName,
+      climbUuid: climb.uuid,
+      angle: climb.angle,
+      isMirror: climb.isMirror,
+      bytes,
+      ...toPostInput(edit, clipMs),
+    });
+    return readTicket(post, upload);
+  },
+  async find({ id, climb }) {
+    const found = (await climbVideos(climb.boardName, climb.uuid)).find((video) => video.id === id);
+    return found ? { state: found.state, failure: found.failure && serverFailures[found.failure] } : null;
+  },
+  async remove({ id }) {
+    await deleteClimbVideo(id);
+  },
+};
+
+/** What a failed request says about the video it was for. Anything unclear counts as a broken connection. */
+export function explainTrouble(error: unknown): Trouble {
+  const rateLimit = readGraphqlRateLimit(error);
+  if (rateLimit) {
+    return { kind: 'later', ms: rateLimit.retryAfterSeconds === null ? MINUTE : rateLimit.retryAfterSeconds * 1_000 };
+  }
+  if (isExpectedAuthError(error)) {
+    return { kind: 'later', ms: MINUTE };
+  }
+  if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_LIMIT')) {
+    return { kind: 'refused', reason: 'limit' };
+  }
+  // The server knows this id as another video. Only a new id can help, which is what "internal" gets.
+  if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_ID_REUSED')) {
+    return { kind: 'refused', reason: 'internal' };
+  }
+  const isRefused =
+    hasGraphqlErrorCode(error, 'CLIMB_VIDEO_UNAVAILABLE') ||
+    isGraphqlValidationFailedError(error) ||
+    isPermanentRejection(error);
+  return isRefused ? { kind: 'refused', reason: 'unavailable' } : { kind: 'dropped' };
+}

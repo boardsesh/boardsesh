@@ -2,6 +2,7 @@ import { CompRuntime } from '../comp-console/CompRuntime';
 import { IntegrationSessionSync } from '../integrations/IntegrationSessionSync';
 import { DriveModeWatcher } from '../play-drawer/DriveModeWatcher';
 import { CrewHolderSuspicionSync } from '../../providers/crew-holder-suspicion';
+import { VideoPostRuntime } from '../video-post/VideoPostRuntime';
 import { LastPickWatcher } from './LastPickWatcher';
 import { RestTimerRuntime } from './RestTimerRuntime';
 import { WorkoutRunSessionSync } from './WorkoutRunSessionSync';
@@ -33,6 +34,9 @@ export function QueueRuntimes() {
       <LastPickWatcher />
       {/* Gym comps (#8916): the score outbox and the lighting follower. */}
       <CompRuntime />
+      {/* Climb videos (#9072): keeps uploads going with their screen closed.
+          Needs neither provider, but it belongs to no screen either. */}
+      <VideoPostRuntime />
     </>
   );
 }

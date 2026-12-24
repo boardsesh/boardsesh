@@ -1,87 +1,76 @@
-// RadioGroup — iOS implementation, real SwiftUI via @expo/ui/swift-ui.
+// RadioGroup, the iOS implementation: rows with a checkmark in an inset-grouped card, as iOS
+// Settings draws a choice.
 //
-// A single SwiftUI `Picker` in the `inline` style (a vertical list of options
-// with a checkmark on the selected row) inside its own `Host`. Each option is a
-// `Text` child carrying a `tag` modifier so SwiftUI maps selection to the option
-// value; the row styling, tap targets, single-choice picker a11y (announced as a
-// picker, not a pile of hand-rolled `radio` Pressables), and selection animation
-// come from the platform. We bridge the brand checkmark tint and wrap the Host in
-// the grouped-inset card the old hand-rolled control had.
-//
-// iOS limitation: the inline Picker can't express a per-option `disabled` or a
-// per-option `description` — both are dropped here (honoured on Android). The one
-// call site that used them (the status filter's signed-out "drafts" gating) now
-// handles that at the call site, so this is a graceful degrade, not a regression.
+// Not a SwiftUI `Picker`. Outside a `Form` or a `List` its `inline` style is a wheel, and a wheel
+// always has a row under its marker: with nothing chosen yet it looked as if the first option was,
+// and that one could only be picked by turning away from it and back. A `Form` would draw rows, but
+// it scrolls and can't size itself to its content inside a sheet.
 
-import { useMemo } from 'react';
-import { Host } from '@expo/ui';
-import { Picker, Text } from '@expo/ui/swift-ui';
-import { pickerStyle, tint, tag } from '@expo/ui/swift-ui/modifiers';
-import { StyleSheet } from 'react-native';
+import { memo, useCallback, useMemo } from 'react';
+import { View } from 'react-native';
 import { useTheme } from '../providers/theme-provider';
-import { brandControlTint } from '../theme/expo-ui-modifiers';
+import { Icon } from './Icon';
+import { InsetGroupedList, insetGroupedRowStyles } from './InsetGroupedList';
+import { PressableSurface } from './PressableSurface';
 import { makeRadioSelectHandler } from './RadioGroup.logic';
-import type { RadioGroupProps } from './RadioGroup.types';
+import type { RadioGroupProps, RadioOption } from './RadioGroup.types';
+import { Text } from './Text';
 
-// `matchContents={{ vertical: true }}` lets the Host track the inline Picker's
-// real height, so the rows grow with Dynamic Type instead of being clipped by a
-// hard frame (the proven AngleSlider / SwitchRow pattern for a content-sized
-// control — unlike SegmentedControl, whose intrinsic height is fixed). The
-// `minHeight` floor at row-count × ROW_HEIGHT only guards against the native Host
-// under-reporting at the default text size, so the card can't collapse. Each row
-// is ~44pt at the default size; under-report risk under very large Dynamic Type
-// is a known limitation to confirm on device.
-const ROW_HEIGHT = 44;
+type RadioRowProps = {
+  option: RadioOption<string>;
+  selected: boolean;
+  onSelect: (option: RadioOption<string>) => void;
+};
+
+const RadioRow = memo(function RadioRow({ option, selected, onSelect }: RadioRowProps) {
+  const { systemColors, selection } = useTheme();
+  const { label, description, disabled = false } = option;
+  const choose = useCallback(() => onSelect(option), [onSelect, option]);
+  return (
+    <PressableSurface
+      accessibilityRole="radio"
+      accessibilityState={{ checked: selected, disabled }}
+      accessibilityLabel={description ? `${label}, ${description}` : label}
+      onPress={choose}
+      disabled={disabled}
+      feedback="opacity"
+      style={selected ? [insetGroupedRowStyles.row, { backgroundColor: selection.fill }] : insetGroupedRowStyles.row}
+    >
+      <View style={insetGroupedRowStyles.text}>
+        <Text
+          variant="body"
+          emphasized={selected}
+          color={disabled ? systemColors.tertiaryLabel : (selected && selection.text) || undefined}
+        >
+          {label}
+        </Text>
+        {description ? (
+          <Text variant="subheadline" tone="secondary">
+            {description}
+          </Text>
+        ) : null}
+      </View>
+      {/* Laid out on every row, so a label never wraps differently once it is chosen. */}
+      <View style={selected ? undefined : HIDDEN}>
+        <Icon name="check.small" size={17} color={selection.checkmark} />
+      </View>
+    </PressableSurface>
+  );
+});
+
+const HIDDEN = { opacity: 0 } as const;
 
 export function RadioGroup<T extends string>({ options, value, onChange }: RadioGroupProps<T>) {
-  const { systemColors, brandColors } = useTheme();
-  // Memoize so a stable `onChange` doesn't push a new handler into the native Host
-  // (and re-render the SwiftUI tree) on every parent render.
-  const handleSelect = useMemo(() => makeRadioSelectHandler(onChange), [onChange]);
-
+  const select = useMemo(() => makeRadioSelectHandler(onChange), [onChange]);
+  // The rows only know that a value is a string. Each hands back the option it was given.
+  const selectRow = select as (option: RadioOption<string>) => void;
   return (
-    <Host
-      matchContents={{ vertical: true }}
-      style={[
-        styles.host,
-        { backgroundColor: systemColors.secondaryBackground, minHeight: options.length * ROW_HEIGHT },
-      ]}
-    >
-      <Picker
-        selection={value ?? undefined}
-        onSelectionChange={(selected) => {
-          // @expo/ui types the selection as the untyped Picker tag; our tags are
-          // always the string option values, so guard rather than blind-cast.
-          if (typeof selected !== 'string') {
-            return;
-          }
-          const option = options.find((candidate) => candidate.value === selected);
-          if (option) {
-            handleSelect(option);
-          }
-        }}
-        modifiers={[
-          pickerStyle('inline'),
-          // Brand checkmark on the selected row, sourced once via the theming bridge.
-          tint(brandControlTint(brandColors)),
-        ]}
-      >
+    <View accessibilityRole="radiogroup">
+      <InsetGroupedList separatorInset="gutter">
         {options.map((option) => (
-          <Text key={option.value} modifiers={[tag(option.value)]}>
-            {option.label}
-          </Text>
+          <RadioRow key={option.value} option={option} selected={option.value === value} onSelect={selectRow} />
         ))}
-      </Picker>
-    </Host>
+      </InsetGroupedList>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  host: {
-    width: '100%',
-    // Mirror the old grouped-inset card so the control still reads as a single
-    // rounded section inside the filter sheet's scroll view.
-    borderRadius: 10,
-    overflow: 'hidden',
-  },
-});

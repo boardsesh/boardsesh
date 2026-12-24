@@ -330,7 +330,6 @@
       "seeAllLogs_one": "Vedi tutte le {{count}} salite",
       "seeAllLogs_other": "Vedi tutte le {{count}} salite",
       "seeFullLogbookPlain": "Vedi tutto il diario",
-      "closeFullLogbook": "Chiudi il diario",
       "offlineEarlier": "Per caricare le tue registrazioni precedenti su questo blocco serve il segnale.",
       "loadFailedRetry": "Impossibile caricare le tue registrazioni precedenti. Tocca per riprovare.",
       "signedOut": "Accedi per vedere i tuoi tentativi su questo blocco.",
@@ -349,6 +348,7 @@
         "questionAttempt": "Quale movimento ti ha fermato?",
         "questionSend": "Cosa ha fatto la differenza?",
         "questionFlash": "Com'è da scalare?",
+        "add": "Aggiungi una nota",
         "addHint": "Aggiunge una nota a questa salita",
         "editHint": "Modifica la tua nota",
         "audiencePublic": "Chiunque apra questo blocco può leggerla.",
@@ -362,6 +362,27 @@
         "saveFailed": "Non salvata. La tua nota è ancora qui.",
         "lateFailureTitle": "Nota non salvata",
         "lateFailureMessage": "La tua nota su {{climb}} non è stata salvata."
+      },
+      "project": {
+        "title": "Il tuo diario",
+        "loading": "Caricamento delle tue salite",
+        "notSent_one": "{{count}} giorno di tentativi, non ancora chiuso",
+        "notSent_other": "{{count}} giorni di tentativi, non ancora chiuso",
+        "triesOverWeeks_one": "{{tries}} in {{count}} settimana",
+        "triesOverWeeks_other": "{{tries}} in {{count}} settimane",
+        "triesOverMonths_one": "{{tries}} in {{count}} mese",
+        "triesOverMonths_other": "{{tries}} in {{count}} mesi",
+        "triesOverYears_one": "{{tries}} in {{count}} anno",
+        "triesOverYears_other": "{{tries}} in {{count}} anni",
+        "chartA11y": "Tentativi al giorno",
+        "chartNotedDays_one": "{{count}} giorno con una nota",
+        "chartNotedDays_other": "{{count}} giorni con una nota",
+        "chartLegend": "Giorno con una nota",
+        "chartNewestDays": "Ultimi {{shown}} giorni su {{total}}",
+        "dayNumber": "Giorno {{day}}",
+        "dayRange": "Giorni da {{from}} a {{to}}",
+        "resultAtAngle": "{{result}} a {{angle}}°",
+        "byAngle": "Per inclinazione"
       }
     },
     "climberLogs": {

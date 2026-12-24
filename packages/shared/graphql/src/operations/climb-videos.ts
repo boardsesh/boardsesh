@@ -1,0 +1,98 @@
+import { gql } from 'graphql-request';
+
+export type {
+  ClimbVideo,
+  ClimbVideoAccess,
+  ClimbVideoFailure,
+  ClimbVideoPlayback,
+  ClimbVideoState,
+  ClimbVideoUpload,
+  PostClimbVideoInput,
+} from '../generated/graphql';
+
+// Beta videos posted to a climb (docs/operations/hosted-beta.md). An older backend
+// has none of these fields, so an app that asks for them needs the new one live.
+
+export const GET_CLIMB_VIDEO_ACCESS = gql`
+  query ClimbVideoAccess {
+    climbVideoAccess {
+      canPost
+      canWatch
+    }
+  }
+`;
+
+const CLIMB_VIDEO_FIELDS = gql`
+  fragment ClimbVideoFields on ClimbVideo {
+    id
+    boardName
+    climbUuid
+    climbName
+    difficulty
+    angle
+    isMirror
+    state
+    failure
+    isMine
+    climber {
+      id
+      displayName
+      avatarUrl
+    }
+    postedAt
+    durationMs
+    width
+    height
+    hasAudio
+    posterUrl
+  }
+`;
+
+export const GET_CLIMB_VIDEOS = gql`
+  query ClimbVideos($boardName: String!, $climbUuid: String!) {
+    climbVideos(boardName: $boardName, climbUuid: $climbUuid) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+export const GET_USER_VIDEOS = gql`
+  query UserVideos($userId: ID!, $limit: Int, $offset: Int) {
+    userVideos(userId: $userId, limit: $limit, offset: $offset) {
+      ...ClimbVideoFields
+    }
+  }
+  ${CLIMB_VIDEO_FIELDS}
+`;
+
+/** Ask when somebody presses play, and again once `expiresAt` has passed. */
+export const GET_CLIMB_VIDEO_PLAYBACK = gql`
+  query ClimbVideoPlayback($id: ID!) {
+    climbVideoPlayback(id: $id) {
+      hlsUrl
+      mp4Url
+      posterUrl
+      expiresAt
+    }
+  }
+`;
+
+/** The same input again resumes the upload: fresh links, and the parts that are there. */
+export const POST_CLIMB_VIDEO = gql`
+  mutation PostClimbVideo($input: PostClimbVideoInput!) {
+    postClimbVideo(input: $input) {
+      id
+      state
+      partSize
+      urls
+      uploadedParts
+    }
+  }
+`;
+
+export const DELETE_CLIMB_VIDEO = gql`
+  mutation DeleteClimbVideo($id: ID!) {
+    deleteClimbVideo(id: $id)
+  }
+`;

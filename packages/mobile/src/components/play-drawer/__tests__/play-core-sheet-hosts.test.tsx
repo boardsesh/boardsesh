@@ -35,8 +35,12 @@ vi.mock('../../AddToPlaylistSheet', () => ({
   AddToPlaylistSheet: (props: Record<string, unknown>) => <SheetStub name="playlist" {...props} />,
 }));
 vi.mock('../logbook/LogbookFullSheet', () => ({
-  LogbookFullSheet: (props: Record<string, unknown>) => <SheetStub name="logbook" {...props} />,
+  LogbookFullSheet: ({ climb, ...props }: Record<string, unknown>) => (
+    <SheetStub name="logbook" climb={climb} visible={climb !== null} {...props} />
+  ),
 }));
+// The words under both of the logbook's sheets; logbook-sheets.test.tsx has the real ones.
+vi.mock('../logbook/use-note-drafts', () => ({ useNoteDrafts: () => ({}) }));
 vi.mock('../logbook/LogbookNoteSheet', () => ({
   LogbookNoteSheet: ({ target, ...props }: Record<string, unknown>) => (
     <SheetStub name="note" target={target} visible={target !== null} {...props} />
@@ -86,6 +90,7 @@ const noteTarget: PlayCoreSheetHostsProps['noteTarget'] = {
   climb: pinnedClimb,
   boardName: 'kilter',
   angle: 40,
+  surface: 'player_card',
   entry: {
     uuid: 'log-1',
     climb_uuid: pinnedClimb.uuid,
@@ -134,7 +139,7 @@ function props(open: boolean): PlayCoreSheetHostsProps {
     addToPlaylistOpen: open,
     fullLogbookClimbUuid: open ? pinnedClimb.uuid : null,
     noteTarget: open ? noteTarget : null,
-    noteSurface: 'player_card',
+    fullLogbookActions: { onWriteNote: noAction, onNotePromptSeen: noAction },
     climbersSheets: {
       everyoneOpen: open,
       closeEveryone: noAction,
@@ -224,7 +229,7 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
   });
 
   it('remounts only composers for new credentials', () => {
-    const { getByLabelText, rerender } = render(<ScopedHosts open />);
+    const { getByLabelText, queryByLabelText, rerender } = render(<ScopedHosts open />);
     for (const name of ['beta', 'playlist', 'report', 'tick']) {
       fireEvent.change(getByLabelText(name), { target: { value: `Draft ${name}` } });
       expect(recorded.props.get(name)).toMatchObject({ climb: pinnedClimb, boardName: 'tension', angle: 35 });
@@ -235,6 +240,7 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
     expect(recorded.unmounts.mock.calls.map(([name]) => name).sort()).toEqual([
       'beta',
       'climbers',
+      'logbook',
       'note',
       'playlist',
       'report',
@@ -242,8 +248,10 @@ describe('PlayCoreSheetHosts lifetime and ownership', () => {
       'tick',
     ]);
     // A half-written reply belongs to the account that wrote it, in either sheet.
-    expect(recorded.mounts).toHaveBeenCalledTimes(18);
-    for (const name of ['beta', 'climbers', 'note', 'playlist', 'report', 'thread', 'tick']) {
+    // The logbook's two sheets mount again when they are next opened.
+    expect(recorded.mounts).toHaveBeenCalledTimes(17);
+    expect(queryByLabelText('note')).toBeNull();
+    for (const name of ['beta', 'climbers', 'playlist', 'report', 'thread', 'tick']) {
       expect(getByLabelText(name)).toHaveProperty('value', '');
     }
     expect(recorded.props.get('tick')).toMatchObject({ climbUuid: 'current-climb', boardName: 'kilter' });

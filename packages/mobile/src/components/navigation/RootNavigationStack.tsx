@@ -6,6 +6,9 @@ import { useDeviceLayout } from '../../hooks/use-device-layout';
 import { useHeaderBlurEffect } from '../../hooks/use-header-blur-effect';
 import { useTheme } from '../../providers/theme-provider';
 
+/** These paint a fixed dark page whatever the app's theme. */
+const DARK_PATHS = new Set(['/profile-recap', '/compare', '/video', '/post-video']);
+
 // Subscribe here, below SQLiteProvider's memo boundary. Android reapplies window
 // traits from attached underlying screens during transparent-modal rotation, so
 // every root scene must agree until fullscreen closes.
@@ -16,8 +19,7 @@ export function RootNavigationStack({ children }: { children: ReactNode }) {
   // Root-level pushed screens inherit the same blur gate as every glass stack.
   const headerBlurEffect = useHeaderBlurEffect();
   const isSprayFullscreen = pathname === '/spray-led-fullscreen';
-  // The recap story paints a fixed dark page whatever the app's theme.
-  const hasDarkGround = colorScheme === 'dark' || pathname === '/profile-recap';
+  const hasDarkGround = colorScheme === 'dark' || DARK_PATHS.has(pathname);
   const resolveOrientation = () => {
     if (isSprayFullscreen) {
       return 'all' as const;

@@ -49,7 +49,7 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
     const address = normalizeAccountEmail(input.email);
     const recipient = input.purpose === 'change' ? normalizeAccountEmail(input.newEmail) : address;
     let userId = input.purpose === 'change' ? input.password.userId : input.userId;
-    if (!userId) {
+    if (userId === undefined) {
       const found = await findAccountHoldersByEmail(transaction, input.email);
       if (found.rows.length !== 1) {
         return reply('sent');
@@ -61,15 +61,15 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
     }
     const owner = await lockEmailOwner(transaction, userId, authority);
     if (!owner || normalizeAccountEmail(owner.email) !== address) {
-      return reply(input.purpose === 'verify' ? 'sent' : 'invalid');
+      return reply(input.purpose === 'verify' && input.userId === undefined ? 'sent' : 'invalid');
     }
     if (input.purpose === 'verify') {
       if (owner.proofAt) {
-        return reply('sent');
+        return reply(input.userId === undefined ? 'sent' : 'confirmed');
       }
       const members = await registrationEmailHolders(transaction, address);
       if (members.length !== 1 || members[0].id !== userId) {
-        return reply('sent');
+        return reply(input.userId === undefined ? 'sent' : 'invalid');
       }
     } else {
       if (owner.requiresPasswordReset || (input.actorId ? input.actorId !== userId : owner.proofAt !== null)) {
@@ -104,6 +104,16 @@ export async function issueAccountEmail(database: DbInstance, input: SendInput):
         set: record,
       });
     return { reply: { status: 'sent' }, notice: { purpose: input.purpose, recipient, locale: input.locale, token } };
+  });
+}
+
+export function accountEmailVerificationStatus(database: DbInstance, userId: string): Promise<AccountEmailReply> {
+  return database.transaction(async (transaction) => {
+    const owner = await lockEmailOwner(transaction, userId, await emailAuthority(transaction));
+    if (!owner) {
+      return { status: 'invalid' };
+    }
+    return { status: owner.proofAt ? 'confirmed' : 'idle', email: owner.email };
   });
 }
 

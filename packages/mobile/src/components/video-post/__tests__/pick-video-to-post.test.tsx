@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Asset = { uri: string; width: number; height: number; duration: number | null; fileSize: number };
+const { phone } = vi.hoisted(() => ({
+  phone: {
+    picks: [] as (Asset[] | Error)[],
+    asked: 0,
+    sizes: {} as Record<string, number>,
+    generation: 1,
+    questions: [] as string[],
+    answers: [] as boolean[],
+    opened: [] as unknown[],
+    discarded: [] as string[],
+    /** Something that happens while the picker is open. */
+    meanwhile: () => {},
+  },
+}));
+vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+vi.mock('../../../lib/auth-store', () => ({
+  captureAuthCredentialGeneration: () => phone.generation,
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === phone.generation,
+}));
+vi.mock('../../../lib/error-reporting', () => ({ reportError: () => {} }));
+vi.mock('../../../lib/video-compare/comparison-store', () => ({
+  discardVideo: (uri: string) => phone.discarded.push(uri),
+}));
+vi.mock('../../../lib/video-post/kept-videos', () => ({
+  keptVideos: { sizeOf: (uri: string) => phone.sizes[uri] ?? null },
+}));
+vi.mock('../../../providers/dialog-provider', () => {
+  const confirm = async ({ title }: { title: string }) => {
+    phone.questions.push(title);
+    return phone.answers.shift() ?? false;
+  };
+  return { useConfirm: () => confirm };
+});
+vi.mock('../../video-compare/pick-videos', () => ({
+  pickVideos: async () => {
+    phone.asked += 1;
+    const picked = phone.picks.shift() ?? [];
+    phone.meanwhile();
+    if (picked instanceof Error) {
+      throw picked;
+    }
+    return picked;
+  },
+}));
+vi.mock('../open-post-video', () => ({ openPostVideo: (draft: unknown) => phone.opened.push(draft) }));
+
+import type { VideoPostTarget } from '../video-post-target';
+import { usePickVideoToPost } from '../use-pick-video-to-post';
+
+const MB = 1024 * 1024;
+const target = { climb: { uuid: 'abc' } } as VideoPostTarget;
+const asset = (uri: string, changes: Partial<Asset> = {}) => ({
+  uri,
+  width: 1080,
+  height: 1920,
+  duration: 19_000,
+  // The one in the photo library: not the size of the copy that was handed over.
+  fileSize: 44 * MB,
+  ...changes,
+});
+async function pick() {
+  const { result } = renderHook(() => usePickVideoToPost());
+  await act(() => result.current.pick(target));
+  return result;
+}
+
+beforeEach(() => {
+  Object.assign(phone, {
+    picks: [[asset('good.mov')]],
+    asked: 0,
+    sizes: { 'good.mov': 20 * MB, 'second.mov': 30 * MB, 'huge.mov': 251 * MB, 'limit.mov': 250 * MB },
+    generation: 1,
+    questions: [],
+    answers: [],
+    opened: [],
+    discarded: [],
+    meanwhile: () => {},
+  });
+});
+afterEach(cleanup);
+
+describe('usePickVideoToPost', () => {
+  it('goes from the picker to the Post screen, with the size of the file itself', async () => {
+    const result = await pick();
+    expect(phone.opened).toEqual([
+      {
+        target,
+        video: { uri: 'good.mov', seconds: 19, width: 1080, height: 1920, bytes: 44 * MB },
+        bytes: 20 * MB,
+      },
+    ]);
+    // The screen owns the file now.
+    expect([phone.discarded, phone.questions, result.current.picking]).toEqual([[], [], false]);
+  });
+
+  it('does nothing when the climber picks nothing', async () => {
+    phone.picks = [[]];
+    await pick();
+    expect([phone.opened, phone.questions]).toEqual([[], []]);
+  });
+
+  it('says no to more than 250 MB before anything is copied, and offers the picker again', async () => {
+    phone.picks = [[asset('huge.mov')], [asset('limit.mov')]];
+    phone.answers = [true];
+    await pick();
+    expect(phone.questions).toEqual(['That video is over 250 MB']);
+    expect(phone.discarded).toEqual(['huge.mov']);
+    expect(phone.opened).toMatchObject([{ video: { uri: 'limit.mov' } }]);
+  });
+
+  it.each([
+    ['a file that is gone', asset('gone.mov')],
+    ['a file without a length', asset('good.mov', { duration: null })],
+  ])('can not use %s, and leaves it at that when the climber does', async (_what, picked) => {
+    phone.picks = [[picked]];
+    await pick();
+    expect([phone.questions, phone.opened, phone.asked]).toEqual([['We can’t read that video'], [], 1]);
+    expect(phone.discarded).toEqual([picked.uri]);
+  });
+
+  it('says so when the picker breaks', async () => {
+    phone.picks = [new Error('iCloud'), [asset('good.mov')]];
+    phone.answers = [true];
+    await pick();
+    expect(phone.questions).toEqual(['That video didn’t open']);
+    expect(phone.opened).toHaveLength(1);
+  });
+
+  it('opens the picker once for two fast taps', async () => {
+    const { result } = renderHook(() => usePickVideoToPost());
+    await act(async () => {
+      void result.current.pick(target);
+      void result.current.pick(target);
+    });
+    expect([phone.asked, phone.opened.length]).toEqual([1, 1]);
+  });
+
+  it('never opens for the next account what the one before picked', async () => {
+    phone.meanwhile = () => {
+      phone.generation = 2;
+    };
+    await pick();
+    expect([phone.opened, phone.questions, phone.discarded]).toEqual([[], [], ['good.mov']]);
+  });
+});

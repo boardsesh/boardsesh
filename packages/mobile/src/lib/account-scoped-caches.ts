@@ -1,9 +1,11 @@
 import { clearDownloadRequestAttribution } from '../offline/download-request-telemetry';
 import { clearSprayWallArchives } from '../settings';
+import { goneVideos } from './climb-videos/gone-videos';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
+import { forgetKeptAccess } from './video-post/kept-access';
 
 /**
  * The synchronous per-account caches `clearPersistedUserStores` (auth-provider)
@@ -26,4 +28,8 @@ export function clearAccountScopedCaches(): void {
   clearProfileSummaryCache();
   // Which Profile it drew last (`profile-summary`): flags are per account.
   clearRememberedProfileSummary();
+  // Whether this account may post videos: the next one is asked about itself.
+  forgetKeptAccess();
+  // Which videos this account deleted: the next one's lists are asked for anew.
+  goneVideos.clear();
 }

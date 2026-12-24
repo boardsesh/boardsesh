@@ -1,6 +1,71 @@
 {
-  "generatedAt": "2026-12-24T04:57:33.555Z",
+  "generatedAt": "2026-12-24T16:20:00.733Z",
   "entries": [
+    {
+      "prNumber": 9123,
+      "category": "fixed",
+      "title": "Reporting a problem on iPhone: tap the reason from a list. No more spinning wheel.",
+      "mergedAt": "2026-12-24T15:18:37Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9123"
+    },
+    {
+      "prNumber": 9102,
+      "category": "new",
+      "title": "Your logbook on a climb now shows the whole project, day by day",
+      "mergedAt": "2026-12-24T08:55:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9102",
+      "body": "Add a note to any old log, not just the newest"
+    },
+    {
+      "prNumber": 9003,
+      "category": "new",
+      "title": "Open your Boardsesh invitation and verify your email on the website, even if you usually climb with the app.",
+      "mergedAt": "2026-12-24T08:41:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9003"
+    },
+    {
+      "prNumber": 9091,
+      "category": "fixed",
+      "title": "Tap Mirror to switch the lit holds while the board stays still.",
+      "mergedAt": "2026-12-24T08:40:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9091"
+    },
+    {
+      "prNumber": 9099,
+      "category": "fixed",
+      "title": "Importing MoonBoard attempts keeps your newer stars and cleared ratings intact.",
+      "mergedAt": "2026-12-24T08:06:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9099"
+    },
+    {
+      "prNumber": 9098,
+      "category": "new",
+      "title": "Like and reply to any climber's log, right from the climb",
+      "mergedAt": "2026-12-24T07:47:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9098",
+      "body": "See everyone who logged a climb, and who climbs like you"
+    },
+    {
+      "prNumber": 9090,
+      "category": "new",
+      "title": "Say what made it go: add a note to your newest log right from the climb",
+      "mergedAt": "2026-12-24T06:42:54Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9090"
+    },
+    {
+      "prNumber": 9089,
+      "category": "fixed",
+      "title": "New MoonBoard 2024 problems show up again, with up-to-date grades and repeats",
+      "mergedAt": "2026-12-24T05:35:23Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9089"
+    },
+    {
+      "prNumber": 9085,
+      "category": "fixed",
+      "title": "Your stars and grades stay in sync when you import a MoonBoard logbook. Climbs created in Boardsesh keep their own star ratings after a Kilter sync.",
+      "mergedAt": "2026-12-24T05:28:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9085"
+    },
     {
       "prNumber": 9061,
       "category": "fixed",
@@ -12049,6 +12114,56 @@
     }
   ],
   "nativeReleases": [
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T14:08:10Z",
+      "sha": "9aa4a2a26fcd98acc219317ff6db87ad03d6b72c",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "04490cb7293e33f0ee76ea3b591d14273ab274bb",
+        "ios": "8c55ad8b79e3398985f6c0e4fc5ce4e8e9dace67"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T12:54:32Z",
+      "sha": "3c551b9bc6496257dc6ba2abcdc34264ecc68c9a",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "2c2079cd808124582953d3815a5dc5f597bd1c3b",
+        "ios": "b684a3ae8fd4404d96a0a9cf027b1c26903b888d"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T11:58:27Z",
+      "sha": "df950bd9704f5faf25053208e4abb2930912f27a",
+      "platforms": [
+        "ios"
+      ],
+      "fingerprints": {
+        "ios": "17a0bbb0901a11777942db75a248ccaad19e0f79"
+      }
+    },
+    {
+      "kind": "native-release",
+      "date": "2026-12-24T10:35:43Z",
+      "sha": "04a6a265ea14bd1aa3e96f94f4323767915328e2",
+      "platforms": [
+        "android",
+        "ios"
+      ],
+      "fingerprints": {
+        "android": "226a919714994cd64f0837c2362932d7b54db20f",
+        "ios": "6c6aa4bfecbef758504daf57501152c9c1755e31"
+      }
+    },
     {
       "kind": "native-release",
       "date": "2026-12-21T16:49:30+11:00",

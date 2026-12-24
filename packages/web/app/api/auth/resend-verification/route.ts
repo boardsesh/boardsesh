@@ -7,6 +7,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { soleAccount } from '@boardsesh/auth-protocol/account-email';
 import {
+  accountEmailOptional,
   accountEmailRequired,
   findAccountsByEmail,
   lockAccountEmailSnapshot,
@@ -73,6 +74,12 @@ export async function POST(request: NextRequest) {
       const response = await resendVerificationWithCommand(request);
       await consistentDelay(startTime);
       return response;
+    }
+    // In staged mode the backend owns legacy verification. Only the local
+    // writer can use the website's flag to decide whether resend is needed.
+    if (accountEmailOptional() && process.env.EMAIL_VERIFICATION_ENABLED !== 'true') {
+      await consistentDelay(startTime);
+      return NextResponse.json({ message: genericMessage });
     }
 
     const body = await request.json();

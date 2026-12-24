@@ -17,6 +17,20 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'hosted-beta',
+    label: 'Videos on climbs',
+    description:
+      'Watch the videos climbers posted here on climbs and profiles, and post one from + on Beta Videos (#9083). Needs a build with the video player. The server decides who may watch and who may post.',
+    defaultEnabled: false,
+  },
+  {
+    key: 'compare-tries',
+    label: 'Compare tries',
+    description:
+      'Two videos from the phone side by side or as a ghost, lined up on the same moves (#9043). Adds "Compare tries" to the Logbook card for a week after a log and Settings › Videos. Nothing is uploaded. Needs a build with the video player; older builds and the web never show it. A POSITIVE rollout flag: unresolved or off hides every way in.',
+    defaultEnabled: false,
+  },
+  {
     key: QUANTUM_BOARD_FLAG,
     label: 'Quantum Board',
     description: 'Show Quantum Board in board discovery and setup. Off or unresolved keeps it hidden.',

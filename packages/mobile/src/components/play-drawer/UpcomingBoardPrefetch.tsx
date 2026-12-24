@@ -5,6 +5,7 @@ import { useNativeClimbRender } from '../../hooks/use-native-climb-render';
 type UpcomingBoardPrefetchProps = {
   /** Frames strings for the climbs just ahead in the queue, in swipe order. */
   frames: string[];
+  mirrored: boolean;
   boardName: BoardName;
   layoutId: number;
   sizeId: number;
@@ -27,6 +28,7 @@ type PrefetchedBoardRenderProps = Omit<UpcomingBoardPrefetchProps, 'frames'> & {
  */
 const PrefetchedBoardRender = React.memo(function PrefetchedBoardRender({
   frames,
+  mirrored,
   boardName,
   layoutId,
   sizeId,
@@ -36,6 +38,7 @@ const PrefetchedBoardRender = React.memo(function PrefetchedBoardRender({
 }: PrefetchedBoardRenderProps) {
   useNativeClimbRender({
     frames,
+    mirrored,
     boardName,
     layoutId,
     sizeId,
@@ -43,10 +46,7 @@ const PrefetchedBoardRender = React.memo(function PrefetchedBoardRender({
     // Every input that feeds the cache key has to match what the carousel will
     // ask for, or this warms a PNG nobody looks up: stroke-only (the play
     // board's default `filledStyle`, so it is left unset here) at the
-    // carousel's `overlayRenderWidth`. `mirrored` is not in the key — one PNG
-    // serves both orientations — and `backgroundVariant` picks the shared board
-    // photo rather than the overlay, but it is pinned to the play board's
-    // `full` anyway so a prefetch can't warm the wrong photo either.
+    // carousel's width and the same mirrored hold IDs as the visible climb.
     renderWidth,
     fieldColorOverride,
     backgroundVariant: 'full',
@@ -72,6 +72,7 @@ const PrefetchedBoardRender = React.memo(function PrefetchedBoardRender({
  */
 export const UpcomingBoardPrefetch = React.memo(function UpcomingBoardPrefetch({
   frames,
+  mirrored,
   boardName,
   layoutId,
   sizeId,
@@ -92,6 +93,7 @@ export const UpcomingBoardPrefetch = React.memo(function UpcomingBoardPrefetch({
           // instead of remounting it onto different frames.
           key={climbFrames}
           frames={climbFrames}
+          mirrored={mirrored}
           boardName={boardName}
           layoutId={layoutId}
           sizeId={sizeId}

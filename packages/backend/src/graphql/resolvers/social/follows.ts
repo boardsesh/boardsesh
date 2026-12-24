@@ -6,7 +6,8 @@ import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
 import { FollowInputSchema, FollowListInputSchema } from '../../../validation/schemas';
 import { batchEnrichUserProfiles } from './helpers';
-import { canViewUserActivity, getPrivacySettings } from '../../../services/privacy';
+import { blockStanding } from '../../../services/block-checks';
+import { canViewUserActivity, getPrivacySettings, notBlockedCondition } from '../../../services/privacy';
 
 export const socialFollowQueries = {
   /**
@@ -19,17 +20,21 @@ export const socialFollowQueries = {
   ) => {
     const validatedInput = validateInput(FollowListInputSchema, input, 'input');
     const userId = validatedInput.userId;
-    if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, userId))) {
+    const viewerId = ctx.isAuthenticated ? ctx.userId : null;
+    if (!(await canViewUserActivity(viewerId, userId))) {
       return { users: [], totalCount: 0, hasMore: false };
     }
     const limit = validatedInput.limit ?? 20;
     const offset = validatedInput.offset ?? 0;
 
+    // The list and its count leave out anyone in a block with the viewer.
+    const shownFollows = and(
+      eq(dbSchema.userFollows.followingId, userId),
+      notBlockedCondition(dbSchema.userFollows.followerId, viewerId),
+    );
+
     // Get total count
-    const countResult = await db
-      .select({ count: count() })
-      .from(dbSchema.userFollows)
-      .where(eq(dbSchema.userFollows.followingId, userId));
+    const countResult = await db.select({ count: count() }).from(dbSchema.userFollows).where(shownFollows);
 
     const totalCount = Number(countResult[0]?.count || 0);
 
@@ -45,7 +50,7 @@ export const socialFollowQueries = {
       .from(dbSchema.userFollows)
       .innerJoin(dbSchema.users, eq(dbSchema.userFollows.followerId, dbSchema.users.id))
       .leftJoin(dbSchema.userProfiles, eq(dbSchema.userFollows.followerId, dbSchema.userProfiles.userId))
-      .where(eq(dbSchema.userFollows.followingId, userId))
+      .where(shownFollows)
       .orderBy(dbSchema.userFollows.createdAt, dbSchema.userFollows.followerId, dbSchema.userFollows.followingId)
       .limit(limit)
       .offset(offset);
@@ -83,17 +88,21 @@ export const socialFollowQueries = {
   ) => {
     const validatedInput = validateInput(FollowListInputSchema, input, 'input');
     const userId = validatedInput.userId;
-    if (!(await canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, userId))) {
+    const viewerId = ctx.isAuthenticated ? ctx.userId : null;
+    if (!(await canViewUserActivity(viewerId, userId))) {
       return { users: [], totalCount: 0, hasMore: false };
     }
     const limit = validatedInput.limit ?? 20;
     const offset = validatedInput.offset ?? 0;
 
+    // The list and its count leave out anyone in a block with the viewer.
+    const shownFollows = and(
+      eq(dbSchema.userFollows.followerId, userId),
+      notBlockedCondition(dbSchema.userFollows.followingId, viewerId),
+    );
+
     // Get total count
-    const countResult = await db
-      .select({ count: count() })
-      .from(dbSchema.userFollows)
-      .where(eq(dbSchema.userFollows.followerId, userId));
+    const countResult = await db.select({ count: count() }).from(dbSchema.userFollows).where(shownFollows);
 
     const totalCount = Number(countResult[0]?.count || 0);
 
@@ -109,7 +118,7 @@ export const socialFollowQueries = {
       .from(dbSchema.userFollows)
       .innerJoin(dbSchema.users, eq(dbSchema.userFollows.followingId, dbSchema.users.id))
       .leftJoin(dbSchema.userProfiles, eq(dbSchema.userFollows.followingId, dbSchema.userProfiles.userId))
-      .where(eq(dbSchema.userFollows.followerId, userId))
+      .where(shownFollows)
       .orderBy(dbSchema.userFollows.createdAt, dbSchema.userFollows.followerId, dbSchema.userFollows.followingId)
       .limit(limit)
       .offset(offset);
@@ -180,10 +189,15 @@ export const socialFollowQueries = {
     }
 
     const user = users[0];
-    const [canViewActivity, privacy] = await Promise.all([
-      canViewUserActivity(ctx.isAuthenticated ? ctx.userId : null, userId),
+    const viewerId = ctx.isAuthenticated ? ctx.userId : null;
+    const [canViewActivity, privacy, { isBlockedByMe, isMissing }] = await Promise.all([
+      canViewUserActivity(viewerId, userId),
       getPrivacySettings(userId),
+      blockStanding(viewerId, userId),
     ]);
+    if (isMissing) {
+      return null;
+    }
 
     // Batch-fetch counts (single user, but uses same efficient pattern)
     const enrichments = await batchEnrichUserProfiles([userId], ctx.isAuthenticated ? ctx.userId : undefined);
@@ -199,6 +213,7 @@ export const socialFollowQueries = {
       isPrivate: privacy.isPrivate,
       canViewActivity,
       isFollowedByMe: enrichment?.isFollowedByMe ?? false,
+      isBlockedByMe,
     };
   },
 };

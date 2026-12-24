@@ -1,0 +1,19 @@
+import type { QueryClient } from '@tanstack/react-query';
+
+const ON_A_CLIMB = 'climbVideos';
+const OF_A_CLIMBER = 'userVideos';
+
+/** `generation` is `useAuthGeneration`'s: who may watch what depends on who is asking. */
+export const climbVideosKey = (generation: number, boardName: string, climbUuid: string) =>
+  [ON_A_CLIMB, generation, boardName, climbUuid] as const;
+export const userVideosKey = (generation: number, userId: string | null | undefined, pageSize: number) =>
+  [OF_A_CLIMBER, generation, userId, pageSize] as const;
+
+/** A list keeps small signed pictures, which run out, so it is never old for long. */
+export const VIDEO_LIST_STALE_MS = 5 * 60_000;
+
+/** Asks again for the lists of hosted videos that are on screen, and marks the others as old. */
+export function refreshVideoLists(client: Pick<QueryClient, 'invalidateQueries'>): void {
+  void client.invalidateQueries({ queryKey: [ON_A_CLIMB] });
+  void client.invalidateQueries({ queryKey: [OF_A_CLIMBER] });
+}

@@ -34,6 +34,12 @@ const DEVICE_TOKEN_HEADER_ASSIGNMENT = /(x-boardsesh-device-token["']?\s*[:=]\s*
 const DEVICE_TOKEN_FIELD_ASSIGNMENT = /(["']?deviceToken["']?\s*[:=]\s*["']?)[^\s;,"'<>\\]+/gi;
 /** The v1 device token itself (`v1.<22>.<issued-at>.<43>`), wherever it appears. */
 const DEVICE_TOKEN_TEXT = /\bv1\.[A-Za-z0-9_-]{22}\.[1-9]\d{0,11}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g;
+/**
+ * A signed link to a climb video (`infra/video/worker/grants.ts`): role, video, generation, expiry, signature.
+ * Whoever has one can send a part of somebody's video, or watch it, until it runs out. A phone's network
+ * breadcrumbs hold them whole. What is left still says which video and which request it was.
+ */
+const VIDEO_LINK_SIGNATURE = /(\/(?:play|source|output|part)\/[\w-]+\/[\w-]+\/\d{13}\/)[\w-]{32,}/g;
 const CUSTODY_COOKIE_PREFIXES = [
   '__host-boardsesh.browser-renewal',
   '__host-boardsesh.expired-binding',
@@ -88,8 +94,8 @@ function isSecretPairName(name: string): boolean {
 /**
  * A recognized recovery or verification URL loses its entire query/fragment,
  * including nested capabilities and attribution. Reserved prN_ and evN_
- * capabilities are also masked in free text. URLs carrying neither stay
- * byte-for-byte unchanged.
+ * capabilities are also masked in free text, and so is the signature of a
+ * climb video's link. URLs carrying none of these stay byte-for-byte unchanged.
  * No dynamic regex compilation, recursive interpretation or depth cap.
  */
 export function redactPasswordRecoveryUrls(text: string): string {
@@ -99,6 +105,7 @@ export function redactPasswordRecoveryUrls(text: string): string {
     .replace(DEVICE_TOKEN_HEADER_ASSIGNMENT, (_match, prefix: string) => `${prefix}${REDACTED}`)
     .replace(DEVICE_TOKEN_FIELD_ASSIGNMENT, (_match, prefix: string) => `${prefix}${REDACTED}`)
     .replace(DEVICE_TOKEN_TEXT, REDACTED)
+    .replace(VIDEO_LINK_SIGNATURE, (_match, path: string) => `${path}${REDACTED}`)
     .replace(RECOVERY_URL, (_match, path: string, marker: string) => `${path}${marker}${REDACTED}`)
     .replace(VERSIONED_SECRET, REDACTED);
 }

@@ -124,8 +124,8 @@ unbounded drain-until-`hasMore` loop quietly fetches and mounts the entire catal
   `BottomSheetFlatList` so the virtualization cooperates with the sheet's scroll gesture.
 - `packages/mobile/src/components/play-drawer/LogbookSection.tsx` sits inside the play drawer's plain
   `ScrollView`, so it draws one log, the newest, however many the climber has. The rest are behind
-  "See all logs" in `logbook/LogbookFullSheet.tsx`, a `BottomSheetFlatList`. Drawing the list here
-  would put a growable `.map()` back in the drawer.
+  "See all logs" in `logbook/LogbookFullSheetView.tsx`, a `BottomSheetFlatList` with one item per day
+  or folded run of days. Drawing the list here would put a growable `.map()` back in the drawer.
 - `packages/mobile/src/components/play-drawer/climbers/ClimbersCardView.tsx` sits inside the play
   drawer's plain `ScrollView`, so `planClimbersCard` caps what it draws however many climbers logged
   the climb: two or three notes, two "Climb like you" cells, or four cells on a climb with no notes.

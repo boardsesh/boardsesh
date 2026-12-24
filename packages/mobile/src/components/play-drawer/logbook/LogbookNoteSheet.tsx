@@ -1,7 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { LogbookNoteSurface } from '@boardsesh/analytics';
-import { LogbookNoteSheetView, type NoteStarter } from './LogbookNoteSheetView';
+import { LogbookNoteSheetView } from './LogbookNoteSheetView';
 import { ledgerDayKeys } from './day-label';
 import {
   formatLogPlace,
@@ -9,10 +8,11 @@ import {
   formatNoteAudience,
   formatNoteQuestion,
   formatClimbSubtitle,
+  formatNoteStarters,
 } from './log-lines';
-import { insertStarter, isNoteChanged, logStatus, noteStarters, type NoteStarterId } from './logbook-note';
+import { insertStarter, isNoteChanged, logStatus } from './logbook-note';
 import type { LogbookNoteTarget } from './use-logbook-note-sheet';
-import { useNoteDrafts } from './use-note-drafts';
+import type { NoteDrafts } from './use-note-drafts';
 import { statsAreFromAnotherSprayAngle } from '../spray-stats-angle';
 import { useGradeFormat } from '../../../hooks/use-grade-format';
 import { useUnsavedSheetGuard } from '../../../hooks/use-unsaved-sheet-guard';
@@ -23,8 +23,11 @@ import { useContentAudience } from '../../../lib/graphql/hooks/use-resource-priv
 type LogbookNoteSheetProps = {
   /** The log to write about; null while the sheet is closed. */
   target: LogbookNoteTarget | null;
+  /** Every log's unsaved words, shared by both places this sheet opens from. */
+  drafts: NoteDrafts;
+  /** Set when this is mounted inside another sheet: that sheet's managed id. */
+  parentSheetId?: string;
   boardseshActive: boolean;
-  surface: LogbookNoteSurface;
   onClose: () => void;
 };
 
@@ -33,11 +36,17 @@ type LogbookNoteSheetProps = {
  * it: the save sends `comment` alone, so the result, date and grade stay as
  * they were logged.
  *
- * The host keeps this mounted after its first open. Every log's unsaved words
- * are kept here (`useNoteDrafts`), so a crew's climb change that closes the
+ * The host keeps this mounted after its first open, and every log's unsaved
+ * words with it (`useNoteDrafts`), so a crew's climb change that closes the
  * sheet mid-sentence loses nothing: opening that log's note again brings them back.
  */
-export function LogbookNoteSheet({ target, boardseshActive, surface, onClose }: LogbookNoteSheetProps) {
+export function LogbookNoteSheet({
+  target,
+  drafts: { drafts, savingUuids, failedUuids, write, discard, save, attach },
+  parentSheetId,
+  boardseshActive,
+  onClose,
+}: LogbookNoteSheetProps) {
   const { t } = useTranslation('session');
   const { formatGrade } = useGradeFormat();
 
@@ -59,10 +68,11 @@ export function LogbookNoteSheet({ target, boardseshActive, surface, onClose }: 
     },
     [onClose],
   );
-  const { drafts, savingUuids, failedUuids, write, discard, save } = useNoteDrafts({
-    openUuid: target?.entry.uuid ?? null,
-    onSaved: handleSaved,
-  });
+  const openUuid = target?.entry.uuid ?? null;
+  useEffect(
+    () => (openUuid === null ? undefined : attach({ uuid: openUuid, onSaved: handleSaved })),
+    [openUuid, attach, handleSaved],
+  );
   const text = (uuid === null ? undefined : drafts[uuid]) ?? entry?.comment ?? '';
   const changed = entry !== null && isNoteChanged(text, entry);
   const saving = uuid !== null && savingUuids.has(uuid);
@@ -96,9 +106,9 @@ export function LogbookNoteSheet({ target, boardseshActive, surface, onClose }: 
   );
   const handleSave = useCallback(() => {
     if (target) {
-      void save(target, text, surface);
+      void save(target, text);
     }
-  }, [save, target, text, surface]);
+  }, [save, target, text]);
 
   // The climb's grade is the one it had where the composer was opened. A log at
   // another angle gets none rather than the wrong one, and so does a spray climb
@@ -114,21 +124,7 @@ export function LogbookNoteSheet({ target, boardseshActive, surface, onClose }: 
     return formatGrade(resolveTickDefaultGradeName(climb, boardseshActive, boardName) ?? climb.difficulty, boardName);
   };
   const grade = resolveGrade();
-  const starters = useMemo<NoteStarter[]>(() => {
-    const words = (id: NoteStarterId): string => {
-      switch (id) {
-        case 'crux':
-          return t('mobile.logbook.note.starterCrux');
-        case 'reachy':
-          return t('mobile.logbook.note.starterReachy');
-        case 'soft':
-          return t('mobile.logbook.note.starterSoft', { grade });
-        case 'nextTime':
-          return t('mobile.logbook.note.starterNextTime');
-      }
-    };
-    return noteStarters(grade).map((id) => ({ id, text: words(id) }));
-  }, [grade, t]);
+  const starters = useMemo(() => formatNoteStarters(grade, t), [grade, t]);
 
   if (!shown || !entry) {
     return null;
@@ -137,6 +133,8 @@ export function LogbookNoteSheet({ target, boardseshActive, surface, onClose }: 
   return (
     <LogbookNoteSheetView
       visible={visible}
+      presenterGroup={parentSheetId === undefined ? undefined : `logbook-note:${parentSheetId}`}
+      parentSheetId={parentSheetId}
       subtitle={formatClimbSubtitle(shown.climb.name, grade)}
       status={status}
       result={formatLogResult(entry, t)}

@@ -1,0 +1,114 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultEdit, moveTrim } from '@boardsesh/video-edit';
+import type { VideoPost } from '../video-post';
+import { CLIMB } from './fake-phone';
+
+const requests = vi.hoisted(() => ({ postClimbVideo: vi.fn(), climbVideos: vi.fn(), deleteClimbVideo: vi.fn() }));
+vi.mock('../climb-video-requests', () => requests);
+import { climbVideoServer, explainTrouble, readTicket } from '../climb-video-server';
+
+const PART = 8 * 1024 * 1024;
+const post: VideoPost = {
+  version: 1,
+  id: 'video-1',
+  owner: 'alex',
+  climb: { ...CLIMB, isMirror: true },
+  edit: { ...moveTrim(defaultEdit(20_000), 20_000, 'end', 12_000), muted: true },
+  clipMs: 20_000,
+  file: 'video-1.mp4',
+  bytes: PART + 5,
+  stage: { kind: 'uploading' },
+  percent: 0,
+  landed: 0,
+  asked: false,
+  handedOver: false,
+  startedOver: false,
+  mobileData: 'unasked',
+};
+const upload = {
+  id: 'video-1',
+  state: 'UPLOADING' as const,
+  partSize: PART,
+  urls: ['https://parts/1', 'https://parts/2'],
+  uploadedParts: [1],
+};
+const serverError = (code: string, extensions = {}) =>
+  Object.assign(new Error('refused'), {
+    response: { errors: [{ message: 'no', extensions: { code, ...extensions } }] },
+  });
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('asking to post', () => {
+  it('sends the same words every time, and nothing about the phone', async () => {
+    requests.postClimbVideo.mockResolvedValue(upload);
+    await climbVideoServer.post(post);
+    await climbVideoServer.post({ ...post, percent: 70, asked: true });
+    const input = {
+      id: 'video-1',
+      boardName: 'kilter',
+      climbUuid: 'climb-1',
+      angle: 40,
+      isMirror: true,
+      bytes: PART + 5,
+      trimStartMs: 0,
+      trimEndMs: 12_000,
+      muted: true,
+      coverAtMs: null,
+    };
+    expect(requests.postClimbVideo.mock.calls).toEqual([[input], [input]]);
+  });
+
+  it.each([
+    ['another video', { id: 'video-2' }],
+    ['a link too few', { urls: ['https://parts/1'] }],
+    ['no part size', { partSize: 0 }],
+    ['a link that is not encrypted', { urls: ['https://parts/1', 'http://parts/2'] }],
+  ])('refuses an answer about %s', (_, change) => {
+    expect(() => readTicket(post, { ...upload, ...change })).toThrow('another upload');
+  });
+
+  it('takes an answer without links once nothing is left to send', () => {
+    expect(readTicket(post, { ...upload, state: 'PROCESSING', partSize: 0, urls: [] }).urls).toEqual([]);
+  });
+});
+
+describe('asking how it is doing', () => {
+  it('finds its own video on the climb', async () => {
+    requests.climbVideos.mockResolvedValue([
+      { id: 'video-9', state: 'READY', failure: null },
+      { id: 'video-1', state: 'FAILED', failure: 'NO_VIDEO' },
+    ]);
+    await expect(climbVideoServer.find(post)).resolves.toEqual({ state: 'FAILED', failure: 'no-video' });
+    expect(requests.climbVideos).toHaveBeenCalledWith('kilter', 'climb-1');
+    requests.climbVideos.mockResolvedValue([]);
+    await expect(climbVideoServer.find(post)).resolves.toBeNull();
+  });
+});
+
+describe('explainTrouble', () => {
+  it.each([
+    ['CLIMB_VIDEO_LIMIT', { kind: 'refused', reason: 'limit' }],
+    ['CLIMB_VIDEO_ID_REUSED', { kind: 'refused', reason: 'internal' }],
+    ['CLIMB_VIDEO_UNAVAILABLE', { kind: 'refused', reason: 'unavailable' }],
+    ['GRAPHQL_VALIDATION_FAILED', { kind: 'refused', reason: 'unavailable' }],
+    ['CLIMB_VIDEO_BUSY', { kind: 'dropped' }],
+    ['INTERNAL_SERVER_ERROR', { kind: 'dropped' }],
+    ['UNAUTHENTICATED', { kind: 'later', ms: 60_000 }],
+    ['RATE_LIMITED', { kind: 'later', ms: 60_000 }],
+  ])('reads %s', (code, trouble) => {
+    expect(explainTrouble(serverError(code))).toEqual(trouble);
+  });
+
+  it('waits as long as the server says', () => {
+    expect(explainTrouble(serverError('RATE_LIMITED', { retryAfterSeconds: 7 }))).toEqual({ kind: 'later', ms: 7_000 });
+  });
+
+  it.each([
+    ['a dead network', new TypeError('Network request failed')],
+    ['a part that was turned down', new Error('Part 3 was turned down with 404')],
+    ['nothing at all', undefined],
+  ])('tries again after %s', (_, error) => {
+    expect(explainTrouble(error)).toEqual({ kind: 'dropped' });
+  });
+});

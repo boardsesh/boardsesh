@@ -19,8 +19,8 @@ jobs:
           persist-credentials: false
       - name: Build the same Linux image as Wrangler
         run: docker build --platform linux/amd64 --tag boardsesh-encoder:test infra/video/encoder
-      - name: Check portrait playback, rotation, HDR and rejected inputs
+      - name: Check sizes, trims, sound, covers, HDR and rejected inputs
         run: |
           docker run --rm --network none --cpus 2 --memory 8g --entrypoint python3 \
             --mount "type=bind,src=$PWD/infra/video/encoder/test_encoder.py,dst=/app/test_encoder.py,readonly" \
-            boardsesh-encoder:test -B -m unittest -v
+            boardsesh-encoder:test -B -m unittest -v --durations 10

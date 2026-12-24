@@ -112,13 +112,16 @@ describe('Android status bar icons', () => {
     rerender(createElement(RootNavigationStack, null, 'screen'));
     expect(route.statusBarStyle).toBe('dark');
   });
-  it('stays light over the always-dark recap story, then follows the theme again', () => {
-    render(createElement(RootNavigationStack, null, 'screen'));
-    navigate('/profile-recap');
-    expect(route.statusBarStyle).toBe('light');
-    navigate('/profile');
-    expect(route.statusBarStyle).toBe('dark');
-  });
+  it.each(['/profile-recap', '/compare', '/video', '/post-video'])(
+    'stays light over the always-dark %s, then follows the theme again',
+    (page) => {
+      render(createElement(RootNavigationStack, null, 'screen'));
+      navigate(page);
+      expect(route.statusBarStyle).toBe('light');
+      navigate('/profile');
+      expect(route.statusBarStyle).toBe('dark');
+    },
+  );
   it('leaves the iOS status bar to SystemBars', () => {
     route.platformOS = 'ios';
     render(createElement(RootNavigationStack, null, 'screen'));

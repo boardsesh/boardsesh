@@ -9,6 +9,7 @@ import { useOfflineBoards, useSetting } from '../../settings';
 import { useAnySheetVisible } from '../../lib/sheet-visibility-store';
 import { publishBottomOverlayHeight, useConnectivityCardHeight } from '../../lib/connectivity-banner-inset-store';
 import { useBottomChromeMetrics } from '../../hooks/use-bottom-chrome-metrics';
+import { useRootOverlaysCoverPlayer } from '../../hooks/use-root-overlays-cover-player';
 import { useLaunchReady } from '../../providers/launch-ready-context';
 import { useTheme } from '../../providers/theme-provider';
 import { track } from '../../lib/analytics';
@@ -29,6 +30,7 @@ export function OfflineDownloadPill() {
   const pathname = usePathname();
   const router = useRouter();
   const sheetVisible = useAnySheetVisible();
+  const coversPlayer = useRootOverlaysCoverPlayer();
   const ready = useLaunchReady();
   const connectivityHeight = useConnectivityCardHeight();
   const bottomChrome = useBottomChromeMetrics();
@@ -39,6 +41,7 @@ export function OfflineDownloadPill() {
     activity !== null &&
     !hidden &&
     !sheetVisible &&
+    !coversPlayer &&
     !pathname.startsWith('/boards') &&
     !pathname.startsWith('/play');
 

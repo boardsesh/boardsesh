@@ -38,6 +38,25 @@ describe('account email transport', () => {
     );
   });
 
+  it.each([{ action: 'verification-status' }, { action: 'verify-current', email, locale: 'fr' }] as const)(
+    'keeps $action bound to the current session',
+    async (command) => {
+      const transport = vi.fn().mockResolvedValue(Response.json({ status: 'confirmed', email }));
+      await expect(requestAccountEmail(origin, command, 'current', transport)).resolves.toEqual({
+        status: 'confirmed',
+        email,
+      });
+      expect(transport).toHaveBeenCalledExactlyOnceWith(
+        'https://api.example.com/auth/account-email',
+        expect.objectContaining({
+          body: JSON.stringify(command),
+          headers: expect.objectContaining({ Authorization: 'Bearer current' }),
+          redirect: 'error',
+        }),
+      );
+    },
+  );
+
   it.each([
     [429, undefined, 'rate_limited'],
     [400, { status: 'expired' }, 'expired'],

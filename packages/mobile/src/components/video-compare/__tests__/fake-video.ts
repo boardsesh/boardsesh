@@ -1,0 +1,90 @@
+import { act } from '@testing-library/react';
+import { useEffect, useState } from 'react';
+
+type Report = { currentTime: number; status: string; isPlaying: boolean };
+type Listener = (report: Report) => void;
+/** A file, or a stream with what the player has to know about it. */
+type Source = string | { uri: string };
+const uriOf = (source: Source) => (typeof source === 'string' ? source : source.uri);
+
+/** An `expo-video` player that a test loads, moves and breaks by hand. */
+class FakePlayer {
+  status = 'loading';
+  duration = 0;
+  currentTime = 0;
+  playing = false;
+  playbackRate = 1;
+  muted = false;
+  generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
+  private readonly listeners = new Map<string, Set<Listener>>();
+
+  constructor(public source: Source) {
+    players.push(this);
+  }
+
+  get heard() {
+    return [...this.listeners.values()].some((listeners) => listeners.size > 0);
+  }
+
+  play() {
+    this.playing = true;
+  }
+
+  pause() {
+    this.playing = false;
+  }
+
+  addListener(event: string, listener: Listener) {
+    const known = this.listeners.get(event) ?? new Set();
+    this.listeners.set(event, known.add(listener));
+    return { remove: () => known.delete(listener) };
+  }
+
+  emit(event: string) {
+    const { currentTime, status, playing } = this;
+    this.listeners.get(event)?.forEach((listener) => listener({ currentTime, status, isPlaying: playing }));
+  }
+}
+
+/** Every player made since the test emptied this. */
+export const players: FakePlayer[] = [];
+
+/** Stands in for the `expo-video` module. */
+export const expoVideo = {
+  // Like the real one: a new source goes into the same player, which still tells about the old one until it has loaded.
+  useVideoPlayer: (source: Source, setup: (player: FakePlayer) => void) => {
+    const [player] = useState(() => {
+      const made = new FakePlayer(source);
+      setup(made);
+      return made;
+    });
+    useEffect(() => {
+      player.source = source;
+    }, [player, source]);
+    return player;
+  },
+  VideoView: () => null,
+};
+
+export function newest(file: string): FakePlayer {
+  const player = players.filter(({ source }) => uriOf(source).endsWith(file)).at(-1);
+  if (!player) {
+    throw new Error(`no player for ${file}`);
+  }
+  return player;
+}
+
+/** Reports from a player, one after the other. */
+export const reports = (file: string, ...times: number[]) =>
+  act(() => {
+    times.forEach((at) => {
+      newest(file).currentTime = at;
+      newest(file).emit('timeUpdate');
+    });
+  });
+
+export const becomes = (file: string, status: 'readyToPlay' | 'error', duration = 20) =>
+  act(() => {
+    Object.assign(newest(file), { status, duration });
+    newest(file).emit('statusChange');
+  });

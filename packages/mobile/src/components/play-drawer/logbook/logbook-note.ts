@@ -1,4 +1,4 @@
-import { tickTimeMs, type ClimbLedger } from '@boardsesh/profile-stats';
+import { compareNewestFirst, tickTimeMs, type ClimbLedger, type LogRecency } from '@boardsesh/profile-stats';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { normalizeAscentStatus, type AscentStatusValue } from '../../../lib/ascent-status-utils';
 
@@ -29,23 +29,26 @@ export type NewestLog = {
 };
 
 /**
- * The climber's newest log on the climb, whatever angle it was at. A try and a
- * send saved in the same minute share a time: the send is the later of the two.
+ * The climber's newest log on the climb, whatever angle it was at. Logs saved in
+ * the same minute share a time: `compareNewestFirst` picks between them, as it
+ * does for the order of the full logbook, so both name the same log.
  */
 export function newestLog(ledger: Pick<ClimbLedger<LogbookEntry>, 'angles'>): NewestLog | null {
   let newest: LogbookEntry | null = null;
-  let newestMs = Number.NEGATIVE_INFINITY;
+  let newestRecency: LogRecency | null = null;
   let count = 0;
   for (const section of ledger.angles) {
     for (const day of section.days) {
       count += day.entries.length;
       for (const entry of day.entries) {
-        const loggedMs = tickTimeMs(entry.climbed_at);
-        const laterInTheSameMinute =
-          loggedMs === newestMs && newest !== null && logStatus(newest) === 'attempt' && logStatus(entry) !== 'attempt';
-        if (newest === null || loggedMs > newestMs || laterInTheSameMinute) {
+        const recency = {
+          timeMs: tickTimeMs(entry.climbed_at),
+          sent: logStatus(entry) !== 'attempt',
+          angle: section.angle,
+        };
+        if (newestRecency === null || compareNewestFirst(recency, newestRecency) < 0) {
           newest = entry;
-          newestMs = loggedMs;
+          newestRecency = recency;
         }
       }
     }

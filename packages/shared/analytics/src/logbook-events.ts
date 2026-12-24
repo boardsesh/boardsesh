@@ -5,7 +5,7 @@
 // "which capsules earn a default pin" call. `Logbook Opened` (#8682) is the
 // Logbook screen's mount (packages/mobile/src/components/you/LogbookScreen.tsx).
 // `Logbook Note Prompt Seen` and `Logbook Note Saved` come from the play drawer's
-// Logbook card and its note composer (packages/mobile/src/components/play-drawer/logbook/).
+// Logbook card, its full logbook and their note composer (packages/mobile/src/components/play-drawer/logbook/).
 // `Climb Log Thread Opened` is the thread under any climber's log
 // (packages/mobile/src/components/play-drawer/climbers/).
 //
@@ -143,8 +143,8 @@ export function logbookSessionOpened(
   };
 }
 
-/** Where a note prompt was shown or a note written: the player's card, or the landscape iPad panel. */
-export type LogbookNoteSurface = 'player_card' | 'side_panel';
+/** Where a note prompt was shown or a note written: the player's card, the landscape iPad panel, or the full logbook. */
+export type LogbookNoteSurface = 'player_card' | 'side_panel' | 'full_logbook';
 
 /** How the log went. */
 export type LogbookNoteResult = 'flash' | 'send' | 'attempt';
@@ -159,8 +159,9 @@ export type LogbookNotePromptSeenInput = {
 export type LogbookNotePromptSeenProps = LogbookNotePromptSeenInput;
 
 /**
- * The question under a log with no note was on screen, in an open card. At most
- * once per climb open: a fold, a scroll or a refetch never sends a second one.
+ * The question under a log with no note was on screen, in an open card or in the
+ * full logbook. At most once per climb open, both together: a fold, a scroll or a
+ * refetch never sends a second one.
  */
 export function logbookNotePromptSeen(
   input: LogbookNotePromptSeenInput,

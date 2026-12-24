@@ -23,9 +23,11 @@ vi.mock('react-native', () => ({
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, options?: { count?: number }) => (options?.count === undefined ? key : `${key}:${options.count}`),
+    i18n: { language: 'en-US' },
   }),
 }));
 vi.mock('expo-haptics', () => ({ selectionAsync: vi.fn() }));
+vi.mock('expo-router', () => ({ useIsFocused: () => true }));
 vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: [], isLoading: false }) }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock('../../Text', () => ({
@@ -39,6 +41,7 @@ vi.mock('../../CollapsibleSection', () => ({
     createElement('section', { 'data-title': title, 'data-summary': summary ?? undefined }),
 }));
 vi.mock('../LogbookSection', () => ({ LogbookSection: () => null }));
+vi.mock('../../video-compare/CompareOffer', () => ({ CompareOffer: () => null }));
 vi.mock('../climbers/ClimbersSection', () => ({ ClimbersSection: () => null }));
 vi.mock('../BetaVideosSection', () => ({ BetaVideosSection: () => null }));
 vi.mock('../CommunitySection', () => ({ CommunitySection: () => null }));
@@ -64,6 +67,16 @@ vi.mock('../../../lib/section-expand-store', () => ({
 const viewer = vi.hoisted(() => ({ settled: false }));
 vi.mock('../../../hooks/use-climb-settled', () => ({ useClimbSettled: () => viewer.settled }));
 vi.mock('../../../hooks/use-deferred-after-interactions', () => ({ useDeferredAfterInteractions: () => false }));
+// Someone who can't watch the videos posted here, as most can't.
+const access = vi.hoisted(() => ({ canWatch: false }));
+vi.mock('../../video-post/use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ canPost: false, canWatch: access.canWatch, isAsking: false }),
+}));
+vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 1 }));
+vi.mock('../../../lib/video-post/use-video-posts', () => ({ useVideoPosts: () => NO_POSTS }));
+const NO_POSTS: readonly never[] = [];
+const hosted = vi.hoisted(() => ({ climbVideos: vi.fn(async () => []) }));
+vi.mock('../../../lib/video-post/climb-video-requests', () => hosted);
 vi.mock('../../../hooks/use-is-offline', () => ({ useIsOffline: () => false }));
 
 vi.mock('../../../lib/graphql/hooks/use-similar-climbs', () => ({ useSimilarClimbs: () => ({ data: undefined }) }));
@@ -126,6 +139,8 @@ async function settleRequests(client: QueryClient) {
 
 beforeEach(() => {
   viewer.settled = false;
+  access.canWatch = false;
+  hosted.climbVideos.mockClear();
   server.request.mockReset();
   server.request.mockImplementation(async (document: unknown) => {
     if (document === GET_BETA_LINKS) {
@@ -159,5 +174,20 @@ describe('requests for the Beta Videos line when it is the collapsed peek', () =
     expect(view.container.querySelector('[data-title="mobile.betaVideos.title"]')?.getAttribute('data-summary')).toBe(
       'mobile.betaVideos.collapsedEmpty',
     );
+    expect(hosted.climbVideos).not.toHaveBeenCalled();
+  });
+
+  it('asks once more for the videos posted here, for whoever can watch those', async () => {
+    access.canWatch = true;
+    const view = renderDrawer();
+    await settleRequests(view.client);
+    expect(hosted.climbVideos).not.toHaveBeenCalled();
+    viewer.settled = true;
+    view.show('climb-1');
+    view.show('climb-1');
+    await settleRequests(view.client);
+
+    expect(betaRequests()).toBe(1);
+    expect(hosted.climbVideos.mock.calls).toEqual([['kilter', 'climb-1']]);
   });
 });
