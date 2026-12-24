@@ -1205,14 +1205,14 @@
       },
       "method": {
         "heading": "How we compared",
-        "body": "We read the Woods Board listings on the App Store and Google Play and Menagerie Climbing's Woods page on 24 November 2026, and checked Boardsesh against its own Woods code and docs. We haven't tested Woods lighting from a browser. Boardsesh is not affiliated with Menagerie Climbing or Woods; tell us if a row is wrong."
+        "body": "We read the Woods Board listings on the App Store and Google Play and Menagerie Climbing's Woods page on 24 November 2026, and checked Boardsesh against its own Woods code and docs. We haven't tested Woods lighting from a browser. Boardsesh is not affiliated with Menagerie Climbing or Woods; tell us if a row is wrong. App Store version notes were rechecked on 24 December 2026."
       },
       "cta": {
         "heading": "Light your next Woods problem with Boardsesh",
         "body": "Free on iPhone, iPad and Android, with a browser version for planning and logging."
       },
       "sources": {
-        "woods-appstore": "Woods Board on the App Store: description and version 4.1 notes",
+        "woods-appstore": "Woods Board on the App Store: description and version 4.2 notes",
         "woods-play": "Woods Board on Google Play",
         "woods-maker": "Menagerie Climbing: Woods Board",
         "woods-sizes": "Escape Climbing: Woods Board sizes and LED kit options",
@@ -1230,7 +1230,7 @@
       "hero": {
         "pill": "Works with any spray wall or home wall",
         "h1": "Spray wall climbing apps: Boardsesh vs Stōkt, Crux and Retro Flash",
-        "lead": "Boardsesh puts your home-wall sends beside your gym-board sends, from Kilter, Tension, MoonBoard, Woods and the Aurora boards, in one logbook. Boardsesh and Crux both keep home walls free, and Stōkt sells hold mapping per wall but also offers a free self-scan. Below is how it compares with Stōkt, Crux and Retro Flash, including where they win.",
+        "lead": "Boardsesh puts your home-wall sends beside your gym-board sends, from Kilter, Tension, MoonBoard, Woods and the Aurora boards, in one logbook. Boardsesh, Crux and Stōkt offer free home-wall setup; Stōkt also sells optional plans and hand-mapped Premium setup. Below is where each app wins.",
         "byline": "A guide from Boardsesh. We make Boardsesh and compete with the apps compared here."
       },
       "verdict": {
@@ -1247,7 +1247,7 @@
           "k2": "You will pay for a ready-made LED kit, sold by Stōkt in the EU and UK",
           "k3": "You need mirrored climbs on a symmetric wall, as Stōkt and Retro Flash offer"
         },
-        "bottomLine": "For a wall of your own, Boardsesh and Crux cost nothing, and Stōkt maps every hold for a fee or offers a free self-scan. To try Boardsesh, photograph your wall, fix the holds and set a first problem; your sends go into the same logbook as your gym boards."
+        "bottomLine": "Boardsesh, Crux and Stōkt let you start a home wall free. To try Boardsesh, photograph your wall, fix the holds and set a first problem; your sends go into the same logbook as your gym boards."
       },
       "only": {
         "heading": "What you get on your own wall",
@@ -1263,32 +1263,32 @@
           },
           "free": {
             "title": "No wall fee, no yearly pass",
-            "body": "Adding a wall, setting problems and resetting it cost nothing, with no ads and no paid tier. Each account can keep up to 10 live walls."
+            "body": "Adding a wall, setting problems and resetting it cost nothing, with no ads and no paid tier. Stōkt also offers free self-scanning and unlimited self-resets; optional plans remove ads or add tools. Each Boardsesh account can keep up to 10 live walls."
           }
         }
       },
       "comparison": {
         "heading": "Boardsesh, Stōkt, Crux and Retro Flash side by side",
-        "lead": "Facts checked on 24 November 2026 from each app's store listing and site. Where another app matches or beats Boardsesh, the row says so.",
+        "lead": "The original comparison was checked on 24 November 2026; Stōkt setup and reset terms were rechecked on 24 December 2026. Where another app matches or beats Boardsesh, the row says so.",
         "rows": {
           "price": {
             "feature": "Cost for a home wall",
             "boardsesh": "Free: no wall fee, no yearly pass, no ads",
-            "stokt": "Free self-scan since Aug 2026 (terms not published); paid setup and resets $40 to $300",
+            "stokt": "Free self-scan and self-resets; optional Home plans and Premium hand-mapped setup",
             "crux": "Free for home walls, no cap on climbs; Patreon extras",
             "retroFlash": "Yearly Home Wall pass since July 2026, from $4.99; ads on Android"
           },
           "gym-price": {
             "feature": "Cost for a gym or commercial wall",
             "boardsesh": "Free, gyms included; link the wall to your gym page",
-            "stokt": "$40 to $300 per setup and reset by wall size; walls stay active 12 months",
+            "stokt": "Free self-scan and self-resets; paid Gym plans or Premium hand-mapped setup",
             "crux": "Gym plans from $25 a month, or $240 a year",
             "retroFlash": "Gym Year Pass: $14.99 (Tier 1) or $29.99 (Tier 2)"
           },
           "setup": {
             "feature": "Setting up your wall",
             "boardsesh": "Free: a photo finds holds, then you fix them by hand; up to 1,500 holds per wall",
-            "stokt": "Stōkt maps every hold for you, for a fee ($40 to $300); a free self-scan exists",
+            "stokt": "Free automatic hold scan and desktop edits; optional hand-mapped Premium setup",
             "crux": "Photo scan outlines holds in about 1 second, its own figure; edit by hand",
             "retroFlash": "Wall setup in the app; the listing doesn't mention photo detection"
           },
@@ -1433,7 +1433,7 @@
           },
           "stokt-alt": {
             "q": "Is there a free alternative to Stōkt (stokt)?",
-            "a": "Boardsesh and Crux are both free for home walls. Stōkt's FAQ lists a fee per wall setup and per reset with 12 months of access, while its app has said since August 2026 that self-scanned walls start free."
+            "a": "Boardsesh, Crux and Stōkt offer free home-wall setup. Stōkt includes unlimited self-resets on every plan, with optional paid plans and Premium hand-mapped setup."
           },
           "one-app": {
             "q": "Can one app run my spray wall and my Kilter board?",
@@ -1455,7 +1455,7 @@
       },
       "method": {
         "heading": "How we compared",
-        "body": "Competitor facts come from each app's store listing, website and public reviews, checked on 24 November 2026. We didn't test Stōkt, Retro Flash or Crux on a wall, and a feature missing from a listing is described as not documented, not as absent. Boardsesh rows were checked against its own code and docs. Spotted a mistake? Tell us and we'll fix it."
+        "body": "Competitor facts come from each app's store listing, website and public reviews, originally checked on 24 November 2026; Stōkt setup and reset terms were rechecked on 24 December 2026. We didn't test Stōkt, Retro Flash or Crux on a wall, and a feature missing from a listing is described as not documented, not as absent. Boardsesh rows were checked against its own code and docs. Spotted a mistake? Tell us and we'll fix it."
       },
       "cta": {
         "heading": "Put your wall in Boardsesh",
@@ -1466,9 +1466,9 @@
         "bs-spray": "Boardsesh docs: spray walls (caps, resets, grading, no mirroring, iPad editor)",
         "bs-spray-led": "Boardsesh docs: spray wall LED setup with WLED",
         "bs-appstore": "Boardsesh on the App Store (iPhone and iPad)",
-        "stokt-faq": "Stōkt FAQs: fees per wall setup and reset, 12-month access",
-        "stokt-reset": "Stōkt: reset a wall ($40 to $300 by hold count)",
-        "stokt-pricing": "Stōkt pricing and desktop editor",
+        "stokt-faq": "Stōkt FAQs: free self-scan and self-resets, optional plans and Premium setup",
+        "stokt-reset": "Stōkt: Premium hand-mapped wall resets ($40 to $300 by hold count)",
+        "stokt-pricing": "Stōkt: free self-scanning or optional Premium hand-mapped setup",
         "stokt-features": "Stōkt features",
         "stokt-appstore": "Stōkt on the App Store: description, free self-scan since 7.0.0, iPad screenshots",
         "stokt-play": "Stōkt on Google Play",
@@ -1484,7 +1484,7 @@
         "crux-home": "Crux for home walls",
         "crux-scan": "Crux hold scanning",
         "boardclimbs-manifest": "Boardclimbs web app manifest",
-        "stokt-add-wall": "Stōkt: add a wall, setup fees by hold count",
+        "stokt-add-wall": "Stōkt: free self-scanning or optional Premium hand-mapped setup",
         "wled": "WLED project: open-source firmware for ESP32 LED controllers",
         "stokt-pro": "Stōkt Pro: $20 a month"
       }
