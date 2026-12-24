@@ -14,16 +14,20 @@ vi.mock('../../../hooks/use-auth-generation', () => ({ useAuthGeneration: () => 
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: phone.isAuthenticated }) }));
 vi.mock('../../error-reporting', () => ({ reportHandledError: () => {} }));
 vi.mock('../user-block-requests', () => ({
+  blockUser: async () => true,
   blockedUsers: () => {
     phone.asked += 1;
     return phone.answer();
   },
 }));
 
+import { goneVideos } from '../../climb-videos/gone-videos';
+import { block } from '../blocked-users';
 import { useIsBlocked } from '../use-blocked-users';
 
+let client = new QueryClient();
 const isBlocked = (userId: string | undefined) => {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -38,6 +42,7 @@ const settled = () =>
   });
 
 beforeEach(() => {
+  goneVideos.clear();
   Object.assign(phone, { account: 1, isAuthenticated: true, asked: 0, answer: async () => [{ id: 'sam' }] });
 });
 
@@ -68,5 +73,23 @@ describe('whether they block somebody', () => {
     phone.isAuthenticated = false;
     expect(isBlocked('sam').result.current).toBe(false);
     expect(phone.asked).toBe(0);
+  });
+});
+
+describe('a climber who was unblocked on another phone', () => {
+  it('has their videos back here with the next answer, and what was reported stays away', async () => {
+    phone.answer = async () => [];
+    const { result } = isBlocked('sam');
+    await settled();
+    phone.answer = async () => [{ id: 'sam' }];
+    goneVideos.hide(['video-1']);
+    await act(async () => void (await block(client, { id: 'sam', displayName: 'Sam', avatarUrl: null })));
+    await settled();
+    expect([result.current, [...goneVideos.get()]]).toEqual([true, ['video-1', 'sam']]);
+
+    phone.answer = async () => [];
+    await act(() => client.refetchQueries());
+    await settled();
+    expect([result.current, [...goneVideos.get()]]).toEqual([false, ['video-1']]);
   });
 });

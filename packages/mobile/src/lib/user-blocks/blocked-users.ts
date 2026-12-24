@@ -52,7 +52,7 @@ export async function block(client: Client, climber: Omit<BlockedUser, 'blockedA
   const { id } = climber;
   const trouble = await troubleWith('block', blockUser(id));
   if (trouble === null) {
-    goneVideos.hide([id]);
+    goneVideos.hideClimber(id);
     await forgetThem(client, id);
     setBlocked(client, (blocked) => [
       { ...climber, blockedAt: new Date().toISOString() },

@@ -3,16 +3,28 @@ import type { ShownVideo } from './shown-video';
 // Videos that must not be on this phone's screens any more, although a list from the server may still
 // have them: lists are up to five minutes old, and a video taken back can take a while to be deleted.
 // The id of a climber hides everything of theirs, for one who was blocked. Both kinds of id are uuids.
+// Which ones are climbers is known too, because those can be unblocked on another phone.
 
 const NOTHING: ReadonlySet<string> = new Set();
 
 export function createGoneVideos() {
   let gone = NOTHING;
+  const blocked = new Set<string>();
   const listeners = new Set<() => void>();
   const become = (next: ReadonlySet<string>) => {
     gone = next;
     for (const listener of listeners) {
       listener();
+    }
+  };
+  const show = (ids: readonly string[]) => {
+    if (ids.some((id) => gone.has(id))) {
+      become(new Set([...gone].filter((id) => !ids.includes(id))));
+    }
+  };
+  const hide = (ids: readonly string[]) => {
+    if (ids.some((id) => !gone.has(id))) {
+      become(new Set([...gone, ...ids]));
     }
   };
   return {
@@ -23,19 +35,28 @@ export function createGoneVideos() {
         listeners.delete(listener);
       };
     },
-    hide(ids: readonly string[]) {
-      if (ids.some((id) => !gone.has(id))) {
-        become(new Set([...gone, ...ids]));
-      }
-    },
+    hide,
     /** Back again: the report did not go through, or the climber was unblocked. */
     show(id: string) {
-      if (gone.has(id)) {
-        become(new Set([...gone].filter((each) => each !== id)));
+      blocked.delete(id);
+      show([id]);
+    },
+    /** Everything of a climber who was blocked on this phone. */
+    hideClimber(id: string) {
+      blocked.add(id);
+      hide([id]);
+    },
+    /** `isBlocked` is what the server says now: whoever was blocked here and is not any more comes back. */
+    showUnblocked(isBlocked: (id: string) => boolean) {
+      const unblocked = [...blocked].filter((id) => !isBlocked(id));
+      for (const id of unblocked) {
+        blocked.delete(id);
       }
+      show(unblocked);
     },
     /** For the next account. */
     clear() {
+      blocked.clear();
       if (gone !== NOTHING) {
         become(NOTHING);
       }

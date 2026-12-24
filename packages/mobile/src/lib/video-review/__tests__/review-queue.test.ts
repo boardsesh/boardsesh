@@ -48,6 +48,26 @@ describe('the links of a video in the queue', () => {
     expect(server.climbVideoReports).toHaveBeenCalledTimes(1);
   });
 
+  it('are handed out once: a video that was hidden since needs new ones, and the old ones look fine', async () => {
+    server.climbVideoReports.mockResolvedValueOnce(page(links(90, 'https://videos/play/dead.m3u8'), 'video-1', 'next'));
+    server.climbVideoReports.mockResolvedValue(page(links(90, 'https://videos/review/good.m3u8')));
+    await loadReviewPage('second-page');
+    const asked = [];
+    for (let times = 0; times < 3; times += 1) {
+      asked.push((await askForReviewLinks('video-1')).hlsUrl);
+    }
+    expect(asked).toEqual([
+      'https://videos/play/dead.m3u8',
+      'https://videos/review/good.m3u8',
+      'https://videos/review/good.m3u8',
+    ]);
+    expect(server.climbVideoReports.mock.calls).toEqual([
+      [20, 'second-page'],
+      [20, 'second-page'],
+      [20, 'second-page'],
+    ]);
+  });
+
   it('are asked for again with the page the video was on, once they run out', async () => {
     server.climbVideoReports.mockResolvedValueOnce(page(links(1)));
     server.climbVideoReports.mockResolvedValueOnce(page(links(90, 'https://videos/new.m3u8')));

@@ -15,7 +15,11 @@ const PAGE_SIZE = 20;
 /** The player asks for new ones a minute before they run out, too. */
 const STILL_GOOD_FOR_MS = 60_000;
 
-/** The links of the videos in the queue, and which page they came with. In memory, while the queue is open. */
+/**
+ * The links of the videos in the queue, and which page they came with. In memory, while the queue is open.
+ * They are handed out once: a video that is hidden after the page came in needs other ones, and nothing
+ * about the old ones says so.
+ */
 const kept = new Map<string, { playback: ClimbVideoPlayback | null; cursor: string | null }>();
 
 export async function loadReviewPage(cursor: string | null): Promise<ReviewPage> {
@@ -32,18 +36,27 @@ export async function loadReviewPage(cursor: string | null): Promise<ReviewPage>
 const isGood = (playback: ClimbVideoPlayback | null): playback is ClimbVideoPlayback =>
   playback !== null && Date.parse(playback.expiresAt) - Date.now() > STILL_GOOD_FOR_MS;
 
+function takeLinks(id: string): ClimbVideoPlayback | null {
+  const { playback = null, cursor = null } = kept.get(id) ?? {};
+  if (!isGood(playback)) {
+    return null;
+  }
+  kept.set(id, { playback: null, cursor });
+  return playback;
+}
+
 /**
  * What the player plays a video of the queue from. The usual links are only for videos that are up, so new
  * ones come with the page the video was on. One that was decided meanwhile is not there any more.
  */
 export async function askForReviewLinks(id: string): Promise<ClimbVideoPlayback> {
-  const before = kept.get(id);
-  if (before && isGood(before.playback)) {
-    return before.playback;
+  const before = takeLinks(id);
+  if (before) {
+    return before;
   }
-  await loadReviewPage(before?.cursor ?? null);
-  const now = kept.get(id)?.playback ?? null;
-  if (!isGood(now)) {
+  await loadReviewPage(kept.get(id)?.cursor ?? null);
+  const now = takeLinks(id);
+  if (!now) {
     throw new Error('The queue has no links for this video');
   }
   return now;
