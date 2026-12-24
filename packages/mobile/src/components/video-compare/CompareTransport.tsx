@@ -9,9 +9,9 @@ import { LargeContentViewer } from '../LargeContentViewer';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import { FRAME_SECONDS } from './frames';
 
 const SPEEDS = [1, 0.5, 0.25] as const;
-const FRAME_SECONDS = 1 / 30;
 
 type CompareTransportProps = {
   phase: 'paused' | 'running' | 'ended';

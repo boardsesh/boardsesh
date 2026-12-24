@@ -29,7 +29,7 @@ export function ghostAfter(frame: Rect, from: GhostPlacement, touch: GhostTouch)
   'worklet';
   const scale = within(from.scale * touch.pinch, SMALLEST, LARGEST);
   const free = from.turn + touch.turned;
-  const turn = Math.abs(free) < LEVEL_DEGREES ? 0 : free;
+  const turn = touch.turned !== 0 && Math.abs(free) < LEVEL_DEGREES ? 0 : free;
   const centre = { x: from.x * frame.width, y: from.y * frame.height };
   const focus = touch.focus
     ? { x: touch.focus.x - frame.left - frame.width / 2, y: touch.focus.y - frame.top - frame.height / 2 }

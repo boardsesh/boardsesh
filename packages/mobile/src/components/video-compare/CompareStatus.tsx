@@ -28,11 +28,12 @@ export const CompareStatus = memo(function CompareStatus({
   onMoves,
 }: CompareStatusProps) {
   const { t } = useTranslation('video');
-  // Kept with what it left behind: any other change to the moves makes Undo wrong.
-  const [removed, setRemoved] = useState<{ before: LinedUpMove[]; left: number } | null>(null);
+  // Kept with what it left behind: any other change to the moves, a flip too, makes Undo wrong.
+  const [removed, setRemoved] = useState<{ before: LinedUpMove[]; left: LinedUpMove[] } | null>(null);
   const remove = useCallback(() => {
-    setRemoved({ before: [...moves], left: moves.length - 1 });
-    onMoves(moves.filter((_, index) => index !== dot));
+    const left = moves.filter((_, index) => index !== dot);
+    setRemoved({ before: [...moves], left });
+    onMoves(left);
   }, [moves, dot, onMoves]);
   const undo = useCallback(() => {
     if (removed) {
@@ -41,7 +42,8 @@ export const CompareStatus = memo(function CompareStatus({
     }
   }, [removed, onMoves]);
 
-  const canUndo = removed?.left === moves.length && dot === null;
+  const untouched = removed?.left.length === moves.length && moves.every((move, index) => move === removed.left[index]);
+  const canUndo = untouched && dot === null;
   const status = () => {
     if (canUndo) {
       return t('lineUp.removed');
@@ -52,6 +54,7 @@ export const CompareStatus = memo(function CompareStatus({
     return moves.length === 0 ? t('lineUp.atStart') : t('lineUp.onMoves', { count: moves.length });
   };
   const betweenMoves = dot === null && !canUndo;
+  // Takes its room on every moment, so the videos above don't change size while the scrubber moves.
   const ghostDrifts = mode === 'ghost' && cameraMoved(moves);
   return (
     <View style={styles.row}>
@@ -59,10 +62,16 @@ export const CompareStatus = memo(function CompareStatus({
         <Text variant="footnote" color={storyColors.secondaryLabel}>
           {status()}
         </Text>
-        {betweenMoves && ghostDrifts ? (
-          <Text variant="footnote" color={storyColors.secondaryLabel}>
-            {t('lineUp.cameraMoved')}
-          </Text>
+        {ghostDrifts ? (
+          <View
+            style={betweenMoves ? null : styles.unseen}
+            accessibilityElementsHidden={!betweenMoves}
+            importantForAccessibility={betweenMoves ? 'auto' : 'no-hide-descendants'}
+          >
+            <Text variant="footnote" color={storyColors.secondaryLabel}>
+              {t('lineUp.cameraMoved')}
+            </Text>
+          </View>
         ) : null}
       </View>
       {ready ? (
@@ -86,5 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
   },
   status: { flexShrink: 1 },
-  actions: { flexDirection: 'row', gap: spacing[6] },
+  unseen: { opacity: 0 },
+  // One under the other at the largest text sizes.
+  actions: { flexShrink: 0, maxWidth: '60%', flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[6] },
 });

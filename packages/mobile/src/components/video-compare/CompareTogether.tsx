@@ -90,6 +90,16 @@ export function CompareTogether({
     [onChange, videos],
   );
 
+  const clash = lineUp?.clash;
+  const problem = () => {
+    if (!clash) {
+      return null;
+    }
+    const { number, reason } = clash;
+    return reason === 'close' ? t('lineUp.tooClose', { number }) : t('lineUp.wrongOrder', { number });
+  };
+  const cannotSave = problem();
+
   // The stage keeps its place between the two, so its videos never reload.
   return (
     <>
@@ -101,7 +111,8 @@ export function CompareTogether({
             label: t('lineUp.save'),
             kind: 'confirm',
             prominent: true,
-            disabled: lineUp.clash !== null,
+            disabled: cannotSave !== null,
+            accessibilityHint: cannotSave ?? undefined,
             onPress: lineUp.save,
           }}
         />
@@ -109,7 +120,7 @@ export function CompareTogether({
         bar
       )}
       {lineUp ? (
-        <LineUpHint mode={mode} clash={lineUp.clash} />
+        <LineUpHint mode={mode} problem={cannotSave} />
       ) : (
         <View style={compareStyles.choice}>
           <SegmentedControl
@@ -130,7 +141,7 @@ export function CompareTogether({
           ghost={ghost}
           fade={fade}
           onCrop={crop}
-          placing={lineUp !== null}
+          onPlace={lineUp?.onPlace ?? null}
         />
         {ready ? null : <CompareNotice failed={failed} loading={t('compare.loading')} />}
       </PostHogMaskView>

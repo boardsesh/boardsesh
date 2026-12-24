@@ -43,6 +43,8 @@ const ON_THE_DOT = 0.02;
 /** Where a new deck starts. */
 export type Opening = { at: number; rate: number };
 export const FROM_THE_START: Opening = { at: 0, rate: 1 };
+/** Closer to the end than this, play starts over from the beginning. */
+const NOTHING_LEFT = 0.1;
 
 type DeckListener = {
   /** Every report. `steady` is false when the playhead jumped or stands still. */
@@ -57,8 +59,8 @@ export class CompareDeck {
   private state: PlaybackState | null = null;
   private view: DeckView | null = null;
   private patience: ReturnType<typeof setTimeout> | null = null;
-  /** Where it stood when it was last put on stand-by. */
-  private rested = FROM_THE_START;
+  /** Where it stood when it was last put on stand-by, and what it was looping on which line-up. */
+  private rested: Opening & { timeline?: Timeline; loop?: PlaybackState['loop'] } = FROM_THE_START;
 
   constructor(
     /** With only one player, the engine sees the other climber as already done. */
@@ -68,7 +70,8 @@ export class CompareDeck {
 
   /**
    * Starts on a new line-up, paused, once the videos are loaded. A deck that was
-   * already going stays on the frame it shows. A new one opens at `first`.
+   * already going stays on the frame it shows. A new one opens at `first`, and
+   * goes on looping when it rested on the same line-up.
    */
   load(timeline: Timeline, first: Opening = FROM_THE_START) {
     const { state } = this;
@@ -77,6 +80,10 @@ export class CompareDeck {
     this.timeline = timeline;
     this.view = null;
     this.carryOut(openAt(timeline, state ? kept : first.at, state?.rate ?? first.rate));
+    const { loop = null } = this.rested;
+    if (!state && loop && this.rested.timeline === timeline) {
+      this.send({ type: 'loop', loop });
+    }
   }
 
   send(event: PlaybackEvent) {
@@ -99,6 +106,12 @@ export class CompareDeck {
   }
 
   toggle = () => this.send({ type: this.state?.phase === 'running' ? 'pause' : 'play' });
+  /** Plays on from here. At the very end it stays there. */
+  playOn = () => {
+    if (this.timeline && this.timeline.total - this.playhead > NOTHING_LEFT) {
+      this.send({ type: 'play' });
+    }
+  };
   pause = () => this.send({ type: 'pause' });
   seek = (to: number) => this.send({ type: 'seek', to });
   setRate = (rate: number) => this.send({ type: 'rate', rate });
@@ -118,7 +131,12 @@ export class CompareDeck {
   /** Hands both players over, paused, and ignores what they report until the next `load`. */
   standBy() {
     this.pause();
-    this.rested = { at: this.playhead, rate: this.rate };
+    this.rested = {
+      at: this.playhead,
+      rate: this.rate,
+      loop: this.state?.loop,
+      timeline: this.timeline ?? undefined,
+    };
     this.dispose();
   }
 

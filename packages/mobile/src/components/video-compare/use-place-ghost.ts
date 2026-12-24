@@ -1,13 +1,18 @@
 import { useMemo } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
-import { useSharedValue, type SharedValue } from 'react-native-reanimated';
-import type { GhostPlacement } from '@boardsesh/video-compare';
+import { runOnJS, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { GHOST_AT_REST, type GhostPlacement } from '@boardsesh/video-compare';
 import { ghostAfter, NO_TOUCH } from './place-ghost';
 import type { Rect } from './stage-layout';
 
-/** One finger moves the ghost over the video below it, two make it bigger and turn it. */
-export function usePlaceGhost(frame: Rect | null, ghost: SharedValue<GhostPlacement>, enabled: boolean) {
-  const start = useSharedValue(ghost.get());
+/** One finger moves the ghost over the video below it, two make it bigger and turn it. Off without `onPlace`. */
+export function usePlaceGhost(
+  frame: Rect | null,
+  ghost: SharedValue<GhostPlacement>,
+  /** Told when fingers start to move it. */
+  onPlace: (() => void) | null,
+) {
+  const start = useSharedValue(GHOST_AT_REST);
   const touch = useSharedValue(NO_TOUCH);
   return useMemo(() => {
     const change = (part: Partial<typeof NO_TOUCH>) => {
@@ -17,7 +22,22 @@ export function usePlaceGhost(frame: Rect | null, ghost: SharedValue<GhostPlacem
         ghost.value = ghostAfter(frame, start.value, touch.value);
       }
     };
-    const usable = enabled && frame !== null;
+    const begin = () => {
+      'worklet';
+      if (onPlace) {
+        runOnJS(onPlace)();
+      }
+    };
+    // A pinch and a turn go around one spot, from whichever of the two starts first.
+    // Another spot halfway would make the ghost jump.
+    const beginAround = (x: number, y: number) => {
+      'worklet';
+      const { moved, focus } = touch.value;
+      // One finger may have dragged the ghost before the second came down.
+      change({ focus: focus ?? { x: x - moved.x, y: y - moved.y } });
+      begin();
+    };
+    const usable = onPlace !== null && frame !== null;
     // Every touch begins the pan, also the first finger of a pinch, so it takes the starting point for all three.
     const pan = Gesture.Pan()
       .enabled(usable)
@@ -26,18 +46,16 @@ export function usePlaceGhost(frame: Rect | null, ghost: SharedValue<GhostPlacem
         start.value = ghost.value;
         touch.value = NO_TOUCH;
       })
+      .onStart(begin)
       .onUpdate(({ translationX, translationY }) => change({ moved: { x: translationX, y: translationY } }));
     const pinch = Gesture.Pinch()
       .enabled(usable)
-      .onStart(({ focalX, focalY }) => {
-        // One finger may have dragged the ghost before the second came down.
-        const { moved } = touch.value;
-        change({ focus: { x: focalX - moved.x, y: focalY - moved.y } });
-      })
+      .onStart(({ focalX, focalY }) => beginAround(focalX, focalY))
       .onUpdate(({ scale }) => change({ pinch: scale }));
     const turn = Gesture.Rotation()
       .enabled(usable)
+      .onStart(({ anchorX, anchorY }) => beginAround(anchorX, anchorY))
       .onUpdate(({ rotation }) => change({ turned: (rotation * 180) / Math.PI }));
     return Gesture.Simultaneous(pan, pinch, turn);
-  }, [frame, ghost, enabled, start, touch]);
+  }, [frame, ghost, onPlace, start, touch]);
 }

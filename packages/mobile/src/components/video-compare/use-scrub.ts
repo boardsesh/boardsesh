@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Gesture } from 'react-native-gesture-handler';
 import { runOnJS, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { hapticSelection } from '../../lib/haptics';
+import { nearestStop } from './nearest-stop';
 
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
@@ -28,13 +29,14 @@ export function useScrub({ gutter = 0, width, total, stops, follow, onGrab, onSe
   const lastSeek = useSharedValue(0);
   const lastStop = useSharedValue(-1);
   return useMemo(() => {
+    const places = stops.map((time) => (time / total) * width);
     const seekTo = (x: number, always: boolean) => {
       'worklet';
       if (width <= 0) {
         return;
       }
       const at = Math.min(width, Math.max(0, x - gutter));
-      const stop = stops.findIndex((time) => Math.abs((time / total) * width - at) <= STOP_REACH);
+      const stop = nearestStop(places, at, STOP_REACH);
       if (stop !== -1 && stop !== lastStop.value) {
         runOnJS(hapticSelection)();
       }

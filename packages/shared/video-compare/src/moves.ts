@@ -74,14 +74,18 @@ export function ghostAt(moves: readonly LinedUpMove[], dots: readonly number[], 
   return ghostBetween(moves[next - 1].ghost, moves[next].ghost, share);
 }
 
+/** The ghost placed less than this apart for two moves is one spot, placed by hand twice. */
+const SAME_SPOT = { share: 0.08, degrees: 3 };
+
 /** True when the ghost had to be placed somewhere else for another move, so a camera moved. */
-export function cameraMoved(moves: readonly LinedUpMove[], tolerance = 0.08): boolean {
+export function cameraMoved(moves: readonly LinedUpMove[]): boolean {
   return moves.some((move, index) => {
     const before = moves[index - 1]?.ghost;
     return (
       before !== undefined &&
-      (Math.hypot(move.ghost.x - before.x, move.ghost.y - before.y) > tolerance ||
-        Math.abs(move.ghost.scale - before.scale) > tolerance)
+      (Math.hypot(move.ghost.x - before.x, move.ghost.y - before.y) > SAME_SPOT.share ||
+        Math.abs(move.ghost.scale - before.scale) > SAME_SPOT.share ||
+        Math.abs(move.ghost.turn - before.turn) > SAME_SPOT.degrees)
     );
   });
 }

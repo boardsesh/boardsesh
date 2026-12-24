@@ -54,16 +54,21 @@ export function useSyncedPlayers(
   const { deck, ready } = playback;
 
   const { a: secondsA, b: secondsB } = { ...stated, ...measured };
-  const { seconds, usable, timeline } = useMemo(() => {
-    const lengths = { a: secondsA, b: secondsB };
-    const kept = usableMoves({ seconds: lengths, moves });
-    return { seconds: lengths, usable: kept, timeline: buildTimeline({ seconds: lengths, moves: kept }) };
-  }, [secondsA, secondsB, moves]);
+  const seconds = useMemo(() => ({ a: secondsA, b: secondsB }), [secondsA, secondsB]);
+  const usable = useMemo(() => usableMoves({ seconds, moves }), [seconds, moves]);
+  // Loading a new timeline stops the videos, and flipping one only changes where the ghost goes.
+  const moments = usable.map(({ at }) => `${at.a} ${at.b}`).join();
+  const timeline = useMemo(() => buildTimeline({ seconds, moves: usable }), [seconds, moments]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [aside, setAside] = useState(false);
   const next = useRef<Start>({ place: () => opening.at, rate: opening.rate, play: false });
   useEffect(() => {
     placements.current = { moves: usable, dots: timeline.dots };
+    if (!aside) {
+      moveGhost(deck.playhead, false);
+    }
+  }, [usable, timeline, aside, deck, moveGhost]);
+  useEffect(() => {
     if (!ready || aside) {
       return;
     }
@@ -71,9 +76,9 @@ export function useSyncedPlayers(
     deck.load(timeline, { at: place(timeline), rate });
     if (play) {
       next.current.play = false;
-      deck.send({ type: 'play' });
+      deck.playOn();
     }
-  }, [ready, aside, deck, usable, timeline]);
+  }, [ready, aside, deck, timeline]);
   const standBy = useCallback(() => {
     deck.standBy();
     next.current.rate = deck.rate;

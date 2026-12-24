@@ -163,6 +163,9 @@ describe('the ghost', () => {
   it('notices that a camera moved', () => {
     expect(cameraMoved(moves)).toBe(true);
     expect(cameraMoved([moves[0], move('near', 12, 12, { ...low, x: 0.05 })])).toBe(false);
+    // Only tilted, as when the phone slips against a bag.
+    expect(cameraMoved([moves[0], move('tilted', 12, 12, { ...low, turn: -4 })])).toBe(true);
+    expect(cameraMoved([moves[0], move('level', 12, 12, { ...low, turn: 3 })])).toBe(false);
     expect(cameraMoved([])).toBe(false);
   });
 });

@@ -1,5 +1,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View, type AccessibilityActionEvent, type LayoutChangeEvent } from 'react-native';
+import {
+  AccessibilityInfo,
+  Platform,
+  StyleSheet,
+  View,
+  type AccessibilityActionEvent,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Image } from 'expo-image';
 import { GestureDetector } from 'react-native-gesture-handler';
@@ -10,13 +17,14 @@ import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
+import { STEP_TEXT_SCALE } from './compare-styles';
 import { formatMoment } from './format-clock';
+import { FRAME_SECONDS, lastFrameOf } from './frames';
 import { useScrub } from './use-scrub';
 import { useStripFrames } from './use-strip-frames';
 
 const HEIGHT = 56;
 const PLAYHEAD = 3;
-const FRAME_SECONDS = 1 / 30;
 const MOST_FRAMES = 24;
 /** Holding an arrow runs on, a frame at a time. */
 const RUN_EVERY_MS = 90;
@@ -49,8 +57,7 @@ export const VideoStrip = memo(function VideoStrip({
   const count = width > 0 ? Math.min(MOST_FRAMES, Math.ceil(width / (HEIGHT * aspect))) : 0;
   const stills = useStripFrames(player, seconds, count, HEIGHT);
 
-  // Seeking to the very end shows nothing on some phones.
-  const last = Math.max(0, seconds - FRAME_SECONDS);
+  const last = lastFrameOf(seconds);
   const place = useSharedValue(at);
   const now = useRef(at);
   now.current = at;
@@ -66,7 +73,12 @@ export const VideoStrip = memo(function VideoStrip({
     [last, place, onSeek],
   );
   const step = useCallback(
-    ({ nativeEvent }: AccessibilityActionEvent) => nudge(nativeEvent.actionName === 'increment' ? 0.5 : -0.5),
+    ({ nativeEvent }: AccessibilityActionEvent) => {
+      nudge(nativeEvent.actionName === 'increment' ? 0.5 : -0.5);
+      if (Platform.OS === 'ios') {
+        AccessibilityInfo.announceForAccessibility(formatMoment(now.current));
+      }
+    },
     [nudge],
   );
   const playheadStyle = useAnimatedStyle(() => ({
@@ -77,10 +89,17 @@ export const VideoStrip = memo(function VideoStrip({
   return (
     <View>
       <View style={styles.names}>
-        <Text variant="footnote" emphasized color={storyColors.label} numberOfLines={1} style={styles.name}>
+        <Text
+          variant="footnote"
+          emphasized
+          color={storyColors.label}
+          numberOfLines={1}
+          style={styles.name}
+          maxFontSizeMultiplier={STEP_TEXT_SCALE}
+        >
           {name}
         </Text>
-        <Text variant="footnote" numeric color={storyColors.secondaryLabel}>
+        <Text variant="footnote" numeric color={storyColors.secondaryLabel} maxFontSizeMultiplier={STEP_TEXT_SCALE}>
           {formatMoment(at)}
         </Text>
       </View>
@@ -93,7 +112,8 @@ export const VideoStrip = memo(function VideoStrip({
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={t('lineUp.moment', { name })}
-            accessibilityValue={{ text: formatMoment(at) }}
+            // VoiceOver reads a value before a step has changed it, so on iOS the announcement says it instead.
+            accessibilityValue={Platform.OS === 'ios' ? undefined : { text: formatMoment(at) }}
             accessibilityActions={ACTIONS}
             onAccessibilityAction={step}
           >

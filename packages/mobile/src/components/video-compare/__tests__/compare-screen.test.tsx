@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Comparison } from '../../../lib/video-compare/comparison';
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
-
-type Report = { currentTime: number; status: string; isPlaying: boolean };
-type Listener = (report: Report) => void;
 
 const phone = vi.hoisted(() => ({
   saved: null as Comparison | null,
@@ -14,14 +11,6 @@ const phone = vi.hoisted(() => ({
   goes: (_state: 'active' | 'background') => {},
   missing: [] as string[],
   writes: [] as unknown[],
-  players: [] as {
-    source: string;
-    status: string;
-    at: number;
-    playing: boolean;
-    heard: boolean;
-    emit: (event: string) => void;
-  }[],
 }));
 
 type HostProps = { children?: ReactNode };
@@ -39,19 +28,11 @@ vi.mock('react-native', () => ({
     },
   },
   StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
+  AccessibilityInfo: { announceForAccessibility: () => {} },
   BackHandler: { addEventListener: () => ({ remove: () => {} }) },
 }));
-vi.mock('react-native-reanimated', () => ({
-  Easing: { linear: (progress: number) => progress },
-  useSharedValue: <Value,>(initial: Value) =>
-    useState(() => ({
-      value: initial,
-      get() {
-        return this.value;
-      },
-    }))[0],
-  withTiming: (target: unknown) => target,
-}));
+vi.mock('react-native-reanimated', async () => (await import('./fake-reanimated')).reanimated);
+vi.mock('expo-video', async () => (await import('./fake-video')).expoVideo);
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, bottom: 0 }) }));
 vi.mock('posthog-react-native', () => ({
   PostHogMaskView: function PostHogMaskView({
@@ -66,59 +47,6 @@ vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: () => ({ userId: phone.userId, isLoading: false }),
 }));
 vi.mock('../../Text', () => ({ Text: ({ children }: HostProps) => <span>{children}</span> }));
-vi.mock('expo-video', () => {
-  class Player {
-    status = 'loading';
-    duration = 0;
-    at = 0;
-    playing = false;
-    playbackRate = 1;
-    private readonly listeners = new Map<string, Set<Listener>>();
-    constructor(public source: string) {
-      phone.players.push(this);
-    }
-    get heard() {
-      return this.listeners.size > 0;
-    }
-    get currentTime() {
-      return this.at;
-    }
-    set currentTime(to: number) {
-      this.at = to;
-    }
-    play() {
-      this.playing = true;
-    }
-    pause() {
-      this.playing = false;
-    }
-    addListener(event: string, listener: Listener) {
-      const known = this.listeners.get(event) ?? new Set();
-      this.listeners.set(event, known.add(listener));
-      return { remove: () => known.delete(listener) };
-    }
-    emit(event: string) {
-      this.listeners
-        .get(event)
-        ?.forEach((listener) => listener({ currentTime: this.at, status: this.status, isPlaying: this.playing }));
-    }
-  }
-  return {
-    // Like the real one: a new source goes into the same player, which still tells about the old one until it has loaded.
-    useVideoPlayer: (source: string, setup: (player: Player) => void) => {
-      const [player] = useState(() => {
-        const made = new Player(source);
-        setup(made);
-        return made;
-      });
-      useEffect(() => {
-        player.source = source;
-      }, [player, source]);
-      return player;
-    },
-    VideoView: () => null,
-  };
-});
 vi.mock('../../../lib/video-compare/comparison-store', () => ({
   readComparison: async (_id: string, owner: string) => (phone.saved?.owner === owner ? phone.saved : null),
   updateComparison: async (saved: unknown) => void phone.writes.push(saved),
@@ -239,37 +167,19 @@ vi.mock('../../SegmentedControl', () => ({
 }));
 
 import { CompareScreen } from '../CompareScreen';
+import { becomes, newest, players, reports } from './fake-video';
 
-const newest = (file: string) => {
-  const player = phone.players.filter(({ source }) => source.endsWith(file)).at(-1);
-  if (!player) {
-    throw new Error(`no player for ${file}`);
-  }
-  return player;
-};
-/** Reports from a player, one after the other. */
-const reports = (file: string, ...times: number[]) =>
-  act(() => {
-    times.forEach((at) => {
-      newest(file).at = at;
-      newest(file).emit('timeUpdate');
-    });
-  });
-const becomes = (file: string, status: 'readyToPlay' | 'error', duration = 20) =>
-  act(() => {
-    Object.assign(newest(file), { status, duration });
-    newest(file).emit('statusChange');
-  });
 async function open(saved: Comparison) {
   phone.saved = saved;
   render(<CompareScreen id={saved.id} onClose={() => {}} />);
   await screen.findByText(saved.climb.name);
   // On a busy machine the screen shows before it listens.
-  await waitFor(() => expect(phone.players.map(({ heard }) => heard)).toEqual([true, true]));
+  await waitFor(() => expect(players.map(({ heard }) => heard)).toEqual([true, true]));
 }
 
 beforeEach(() => {
-  Object.assign(phone, { saved: null, userId: 'me', missing: [], writes: [], players: [] });
+  Object.assign(phone, { saved: null, userId: 'me', missing: [], writes: [] });
+  players.length = 0;
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -322,7 +232,7 @@ describe('CompareScreen', () => {
     expect(screen.getByRole('button', { name: 'paused' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('drag to the end').dataset.dots).toBe('25');
     becomes('theirs.mp4', 'readyToPlay', 40);
-    expect(newest('theirs.mp4').at).toBeCloseTo(30);
+    expect(newest('theirs.mp4').currentTime).toBeCloseTo(30);
   });
 
   it('goes on with new players when the system took the videos away in the background', async () => {
@@ -343,7 +253,7 @@ describe('CompareScreen', () => {
     expect(newest('mine.mov')).not.toBe(before);
     becomes('mine.mov', 'readyToPlay');
     becomes('theirs.mp4', 'readyToPlay');
-    expect(newest('mine.mov').at).toBeCloseTo(4);
+    expect(newest('mine.mov').currentTime).toBeCloseTo(4);
     // Broken again in full view, it is this phone that can't.
     becomes('theirs.mp4', 'error');
     expect(screen.queryByTestId('both')).toBeNull();
@@ -373,7 +283,7 @@ describe('CompareScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'paused' }));
     fireEvent.click(screen.getByText('drag to the end'));
     expect(screen.queryByRole('button', { name: 'running' })).toBeNull();
-    expect(newest('theirs.mp4').at).toBeCloseTo(20);
+    expect(newest('theirs.mp4').currentTime).toBeCloseTo(20);
   });
 
   it('lines up a move, keeps it, and plays on from there', async () => {
@@ -384,19 +294,19 @@ describe('CompareScreen', () => {
     expect(screen.getByRole('heading', { name: 'lineUp.title' })).toBeTruthy();
     // The same players, moved one by one.
     fireEvent.click(screen.getByText('stop both'));
-    expect([newest('mine.mov').at, newest('theirs.mp4').at]).toEqual([12, 15]);
+    expect([newest('mine.mov').currentTime, newest('theirs.mp4').currentTime]).toEqual([12, 15]);
     fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
     expect(phone.writes.at(-1)).toMatchObject({ moves: [{ at: { a: 5, b: 7 } }, { id: 'new', at: { a: 12, b: 15 } }] });
     expect(screen.getByRole('heading', { name: 'Proud Mary' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'running' })).toBeTruthy();
-    expect(phone.players).toHaveLength(2);
-    expect([newest('mine.mov').at, newest('theirs.mp4').at]).toEqual([12, 15]);
+    expect(players).toHaveLength(2);
+    expect([newest('mine.mov').currentTime, newest('theirs.mp4').currentTime]).toEqual([12, 15]);
   });
 
   it('opens on lining up when it is asked to, once', async () => {
     phone.saved = comparison();
     render(<CompareScreen id="one" startLiningUp onClose={() => {}} />);
-    await waitFor(() => expect(phone.players.map(({ heard }) => heard)).toEqual([true, true]));
+    await waitFor(() => expect(players.map(({ heard }) => heard)).toEqual([true, true]));
     becomes('mine.mov', 'readyToPlay');
     becomes('theirs.mp4', 'readyToPlay');
     fireEvent.click(screen.getByText('stop both'));

@@ -13,6 +13,8 @@ import { usePlaceGhost } from './use-place-ghost';
 import { useStageSize } from './use-stage-size';
 
 const HOLD_TO_HIDE_MS = 250;
+/** While it is being placed, both the ghost and what is under it have to show. */
+const PLACING = { faintest: 0.35, strongest: 0.7 };
 
 type CompareStageProps = {
   mode: CompareMode;
@@ -23,8 +25,8 @@ type CompareStageProps = {
   /** How strongly the ghost shows, 0 to 1. */
   fade: SharedValue<number>;
   onCrop: (side: Side, crop: VideoCrop) => void;
-  /** Fingers move the ghost over the other video. */
-  placing: boolean;
+  /** Set while fingers move the ghost over the other video, and told when they do. */
+  onPlace: (() => void) | null;
 };
 
 /** Both videos, side by side or one over the other. */
@@ -36,7 +38,7 @@ export const CompareStage = memo(function CompareStage({
   ghost,
   fade,
   onCrop,
-  placing,
+  onPlace,
 }: CompareStageProps) {
   const { t } = useTranslation('video');
   const { stage, measure } = useStageSize();
@@ -45,7 +47,10 @@ export const CompareStage = memo(function CompareStage({
 
   // Holding a finger down shows the climber underneath.
   const held = useSharedValue(0);
-  const strength = useDerivedValue(() => fade.value * (1 - held.value));
+  const placing = onPlace !== null;
+  const strength = useDerivedValue(() =>
+    placing ? Math.min(PLACING.strongest, Math.max(PLACING.faintest, fade.value)) : fade.value * (1 - held.value),
+  );
   const isGhost = mode === 'ghost';
   const hold = useMemo(
     () =>
@@ -62,7 +67,7 @@ export const CompareStage = memo(function CompareStage({
     [isGhost, placing, held],
   );
   const ghostLook = useMemo(() => (isGhost ? { placement: ghost, strength } : null), [isGhost, ghost, strength]);
-  const move = usePlaceGhost(frames?.a ?? null, ghost, isGhost && placing);
+  const move = usePlaceGhost(frames?.a ?? null, ghost, isGhost ? onPlace : null);
   const nudges = useMemo(
     () =>
       ({
@@ -82,6 +87,7 @@ export const CompareStage = memo(function CompareStage({
     ({ nativeEvent }: AccessibilityActionEvent) => {
       const next = nudgeGhost(ghost.get(), nativeEvent.actionName as GhostNudge);
       ghost.value = next;
+      onPlace?.();
       const percent = (share: number) => Math.round(share * 100);
       AccessibilityInfo.announceForAccessibility(
         t('lineUp.placed', {
@@ -92,7 +98,7 @@ export const CompareStage = memo(function CompareStage({
         }),
       );
     },
-    [ghost, t],
+    [ghost, t, onPlace],
   );
   const cropA = useCallback((crop: VideoCrop) => onCrop('a', crop), [onCrop]);
   const cropB = useCallback((crop: VideoCrop) => onCrop('b', crop), [onCrop]);

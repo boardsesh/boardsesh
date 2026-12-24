@@ -38,6 +38,11 @@ describe('ghostAfter', () => {
     expect(ghostAfter(frame, GHOST_AT_REST, { ...NO_TOUCH, turned: -8 }).turn).toBe(-8);
   });
 
+  it('keeps a small turn made with the buttons while one finger moves it', () => {
+    const tilted = nudgeGhost(nudgeGhost(GHOST_AT_REST, 'turnRight'), 'turnRight');
+    expect(ghostAfter(frame, tilted, { ...NO_TOUCH, moved: { x: 30, y: 0 } })).toMatchObject({ x: 0.1, turn: 2 });
+  });
+
   it('can not be lost or pinched away', () => {
     const lost = ghostAfter(frame, GHOST_AT_REST, { ...NO_TOUCH, moved: { x: 9999, y: -9999 }, pinch: 0.001 });
     expect(lost).toMatchObject({ x: 0.9, y: -0.9, scale: 0.4 });

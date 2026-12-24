@@ -169,6 +169,38 @@ describe('CompareDeck', () => {
     expect([deck.playhead, deck.rate]).toEqual([12, 0.5]);
   });
 
+  it('goes on looping after stand-by on the same line-up, and not on another', () => {
+    const { deck, views, land } = openDeck();
+    deck.load(timeline);
+    deck.seek(12);
+    land(12, 12);
+    deck.toggleLoop();
+    deck.standBy();
+    deck.load(timeline, { at: 12, rate: 1 });
+    expect(views.at(-1)?.loop).toEqual([10, 20]);
+    deck.standBy();
+    deck.load(buildTimeline({ seconds, moves: [move('hold', 10, 10)] }), { at: 12, rate: 1 });
+    expect(views.at(-1)?.loop).toBeNull();
+  });
+
+  it('plays on from where it is, and stays put at the end', () => {
+    const { deck, log, views, land } = openDeck();
+    deck.load(timeline);
+    deck.seek(12);
+    land(12, 12);
+    deck.playOn();
+    expect(views.at(-1)?.phase).toBe('running');
+    deck.pause();
+    deck.seek(timeline.total - 1 / 30);
+    land(16, 23);
+    log.length = 0;
+    deck.playOn();
+    expect(log).toEqual([]);
+    // Pressing play there still starts over.
+    deck.toggle();
+    expect(log).toContain('a to 0.00');
+  });
+
   it('does nothing after it is thrown away', () => {
     const { deck, log } = openDeck();
     deck.load(timeline);

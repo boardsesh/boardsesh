@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { placeMove, playheadFor, SIDES, timesAt, type LinedUpMove, type Side } from '@boardsesh/video-compare';
+import { ghostAt, placeMove, playheadFor, SIDES, timesAt, type LinedUpMove, type Side } from '@boardsesh/video-compare';
 import { hapticSuccess } from '../../lib/haptics';
+import { lastFrameOf } from './frames';
 import type { SyncedPlayers } from './use-synced-players';
 
 export type LineUp = {
@@ -13,23 +14,39 @@ export type LineUp = {
   /** The number of the move it can't be next to, and why. */
   clash: { number: number; reason: 'close' | 'order' } | null;
   seek: Record<Side, (to: number) => void>;
+  /** Fingers moved the ghost, so from here on it stays where they put it. */
+  onPlace: () => void;
   save: () => void;
   cancel: () => void;
 };
 
 /** Stops both videos on the same move, each moved on its own. */
 export function useLineUp(
-  { deck, view, timeline, players, ghost, moves, standBy, resume }: SyncedPlayers,
+  { deck, view, timeline, players, seconds, ghost, moves, standBy, resume }: SyncedPlayers,
   onSave: (moves: LinedUpMove[]) => void,
 ): { lineUp: LineUp | null; open: () => void } {
   const [draft, setDraft] = useState<LinedUpMove | null>(null);
   const [cameFrom, setCameFrom] = useState(0);
+  // Read by drags that are still on their way when the step closes.
+  const lining = useRef(false);
+  const placed = useRef(false);
+  const close = useCallback(() => {
+    lining.current = false;
+    setDraft(null);
+  }, []);
 
   const { dot } = view;
   const open = useCallback(() => {
     const { playhead } = deck;
     const known = dot === null ? undefined : moves[dot];
-    const next = known ?? { id: randomUUID(), at: timesAt(timeline, playhead), ghost: ghost.get() };
+    const { a, b } = timesAt(timeline, playhead);
+    const next = known ?? {
+      id: randomUUID(),
+      at: { a: Math.min(a, lastFrameOf(seconds.a)), b: Math.min(b, lastFrameOf(seconds.b)) },
+      ghost: ghostAt(moves, timeline.dots, playhead),
+    };
+    lining.current = true;
+    placed.current = false;
     setCameFrom(playhead);
     standBy();
     ghost.value = next.ghost;
@@ -37,32 +54,49 @@ export function useLineUp(
       players[side].currentTime = next.at[side];
     });
     setDraft(next);
-  }, [deck, dot, moves, timeline, ghost, standBy, players]);
+  }, [deck, dot, moves, timeline, seconds, ghost, standBy, players]);
+  const onPlace = useCallback(() => {
+    placed.current = true;
+  }, []);
 
   const seek = useMemo(() => {
     const seekIn = (side: Side) => (to: number) => {
+      if (!lining.current) {
+        return;
+      }
       players[side].currentTime = to;
       setDraft((shown) => shown && { ...shown, at: { ...shown.at, [side]: to } });
     };
     return { a: seekIn('a'), b: seekIn('b') };
   }, [players]);
+  // A new move starts with the ghost where the moves around it put it. That
+  // changes along the video, until the climber places it. Split never shows it.
+  const isNew = draft !== null && !moves.some(({ id }) => id === draft.id);
+  const ownTime = draft?.at.a;
+  useEffect(() => {
+    if (isNew && ownTime !== undefined && !placed.current) {
+      const between = ghostAt(moves, timeline.dots, playheadFor(timeline, 'a', ownTime));
+      ghost.value = between;
+      setDraft((shown) => shown && { ...shown, ghost: between });
+    }
+  }, [isNew, ownTime, moves, timeline, ghost]);
   const save = useCallback(() => {
     if (!draft) {
       return;
     }
-    const placed = placeMove(moves, { ...draft, ghost: ghost.get() });
-    if (!placed.ok) {
+    const result = placeMove(moves, placed.current ? { ...draft, ghost: ghost.get() } : draft);
+    if (!result.ok) {
       return;
     }
     hapticSuccess();
-    onSave(placed.moves);
+    onSave(result.moves);
     resume((next) => playheadFor(next, 'a', draft.at.a), true);
-    setDraft(null);
-  }, [draft, moves, ghost, onSave, resume]);
+    close();
+  }, [draft, moves, ghost, onSave, resume, close]);
   const cancel = useCallback(() => {
     resume(() => cameFrom, false);
-    setDraft(null);
-  }, [resume, cameFrom]);
+    close();
+  }, [resume, cameFrom, close]);
 
   // Android's Back leaves this step first, not the whole screen.
   const active = draft !== null;
@@ -82,15 +116,16 @@ export function useLineUp(
       return null;
     }
     const numberOf = (id: string) => moves.findIndex((move) => move.id === id) + 1;
-    const placed = placeMove(moves, draft);
+    const result = placeMove(moves, draft);
     return {
       draft,
       changing: numberOf(draft.id) || null,
-      clash: placed.ok ? null : { number: numberOf(placed.clash.id), reason: placed.reason },
+      clash: result.ok ? null : { number: numberOf(result.clash.id), reason: result.reason },
       seek,
+      onPlace,
       save,
       cancel,
     };
-  }, [draft, moves, seek, save, cancel]);
+  }, [draft, moves, seek, onPlace, save, cancel]);
   return { lineUp, open };
 }

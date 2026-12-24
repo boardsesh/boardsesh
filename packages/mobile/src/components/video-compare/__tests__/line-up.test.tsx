@@ -2,12 +2,20 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildTimeline, GHOST_AT_REST, playheadFor, timesAt, type LinedUpMove } from '@boardsesh/video-compare';
+import {
+  buildTimeline,
+  GHOST_AT_REST,
+  mirrorGhosts,
+  playheadFor,
+  timesAt,
+  type LinedUpMove,
+} from '@boardsesh/video-compare';
 import type { SyncedPlayers } from '../use-synced-players';
 
-const { back } = vi.hoisted(() => ({ back: new Set<() => boolean>() }));
+const { back, said } = vi.hoisted(() => ({ back: new Set<() => boolean>(), said: [] as string[] }));
 
 vi.mock('react-native', () => ({
+  AccessibilityInfo: { announceForAccessibility: (words: string) => said.push(words) },
   BackHandler: {
     addEventListener: (_event: string, listener: () => boolean) => {
       back.add(listener);
@@ -15,7 +23,7 @@ vi.mock('react-native', () => ({
     },
   },
   Platform: { OS: 'android', select: (choices: { default?: unknown }) => choices.default },
-  StyleSheet: { create: (styles: Record<string, unknown>) => styles },
+  StyleSheet: { create: (styles: Record<string, unknown>) => styles, absoluteFill: {} },
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
@@ -34,6 +42,7 @@ vi.mock('../../TextAction', () => ({
 
 import { CompareDeck, OPENING_VIEW } from '../compare-deck';
 import { CompareStatus } from '../CompareStatus';
+import { LineUpHint } from '../LineUpHint';
 import { useLineUp } from '../use-line-up';
 
 const seconds = { a: 16, b: 23 };
@@ -59,6 +68,7 @@ function setUp({ at, dot = null }: { at: number; dot?: number | null }) {
     deck,
     timeline,
     players,
+    seconds,
     ghost,
     resume,
     moves: MOVES,
@@ -83,6 +93,7 @@ function setUp({ at, dot = null }: { at: number; dot?: number | null }) {
 afterEach(() => {
   cleanup();
   back.clear();
+  said.length = 0;
 });
 
 describe('useLineUp', () => {
@@ -96,6 +107,7 @@ describe('useLineUp', () => {
     act(() => step().seek.b(13));
     expect([players.a.currentTime, players.b.currentTime]).toEqual([9, 13]);
     const over = { x: 0.1, y: 0, scale: 1.2, turn: 3 };
+    act(() => step().onPlace());
     ghost.value = over;
     act(() => step().save());
 
@@ -171,5 +183,37 @@ describe('CompareStatus', () => {
     fireEvent.click(screen.getByText('lineUp.undo'));
     expect(screen.getByText('lineUp.onMoves 2')).toBeTruthy();
     expect(screen.queryByText('lineUp.undo')).toBeNull();
+  });
+
+  it('stops offering Undo once the moves have changed in another way', () => {
+    function Row({ dot }: { dot: number | null }) {
+      const [moves, setMoves] = useState(MOVES);
+      return (
+        <>
+          <button onClick={() => setMoves(mirrorGhosts)}>flip</button>
+          <CompareStatus mode="split" moves={moves} dot={dot} ready onLineUp={() => {}} onMoves={setMoves} />
+        </>
+      );
+    }
+    const { rerender } = render(<Row dot={0} />);
+    fireEvent.click(screen.getByText('lineUp.remove'));
+    rerender(<Row dot={null} />);
+    expect(screen.getByText('lineUp.undo')).toBeTruthy();
+    // The ghost of the removed move would come back the wrong way round.
+    fireEvent.click(screen.getByText('flip'));
+    expect(screen.queryByText('lineUp.undo')).toBeNull();
+    expect(screen.getByText('lineUp.onMoves 1')).toBeTruthy();
+  });
+});
+
+describe('LineUpHint', () => {
+  it('says what to do, and then what is in the way', () => {
+    const { rerender } = render(<LineUpHint mode="ghost" problem={null} />);
+    rerender(<LineUpHint mode="ghost" problem="too close" />);
+    rerender(<LineUpHint mode="ghost" problem={null} />);
+    expect(said).toEqual(['lineUp.hintGhost', 'too close', 'lineUp.hintGhost']);
+    // The hint stays laid out under a problem, so nothing below it moves.
+    rerender(<LineUpHint mode="ghost" problem="too close" />);
+    expect(screen.getByText('lineUp.hintGhost')).toBeTruthy();
   });
 });
