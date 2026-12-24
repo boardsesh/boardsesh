@@ -135,9 +135,11 @@ reorder them.
   40° after a week at 45° is a send on a later day.
 - The chart, from three days up: a column per day, a dot per try, a tick on a day with a
   send, and the angle under each run of days. A day at two angles counts for the angle it
-  went at, else the one with most tries. A day with a note has bright dots. A column stops
-  at five marks and gets a "+". Days that do not fit are left out from the oldest, and it
-  says so ("Last 14 of 32 days"). Screen readers get the chart as one sentence.
+  went at, else the one with most tries. A day with a note has bright dots, and a ring round
+  its tick if it was sent, so a one-try send shows its note too. The legend draws the same
+  marks. A column stops at five marks and gets a "+". Days that do not fit the sheet are left
+  out from the oldest, and it says so ("Last 14 of 32 days"): larger text means fewer days.
+  With room for fewer than three there is no chart. Screen readers get it as one sentence.
 - The days, newest first. The newest, those with a note and the day of the first send are
   open; the rest fold into "Days 9 to 11 · 9 tries". Five days or fewer never fold. A tap
   opens a run, and it stays open until the sheet closes, also after a note is saved or
@@ -145,9 +147,17 @@ reorder them.
 - One question at most, under the newest log when it has no note. Every other open log
   without one gets a quiet "Add a note". Any note opens the composer. A log still saving
   offers neither.
-- A line per angle at the end, when there is more than one. These count days at that angle
-  only, so "Sent on day 2" there can be day 9 of the project.
-- When older logs have not loaded, a line says so, because the day numbers would be off.
+- Logs with the same time: the send first, then the steeper angle. The question follows the
+  same order, so it is always on the log at the top.
+- A line per angle at the end, when there is more than one: "Sent", "Flashed" or "No send
+  yet", then the tries and days there. No day number, because days are numbered over every
+  angle.
+- Until the whole history is here there is no headline, chart, day number, fold or line per
+  angle, because each could be wrong. The logs that did load are listed under a quiet
+  "Loading your logs", or under a line saying that the earlier ones need signal or did not
+  load (tap to retry).
+- The sheet stays mounted after it closes. Closed, it never counts `Logbook Note Prompt
+  Seen`, and moving through climbs does not redraw its rows.
 
 The numbering, folding and chart columns are pure functions beside the ledger, in
 `packages/shared/profile-stats/src/climb-timeline.ts` and `climb-timeline-chart.ts`. Every
