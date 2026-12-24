@@ -88,7 +88,7 @@ const profileState = vi.hoisted(() => ({ isTester: false, loaded: true }));
 const drawerState = vi.hoisted(() => ({ climbModerationEnabled: true, isAuthenticated: true }));
 const signOutFailureAlertMock = vi.hoisted(() => vi.fn());
 // The Account support row: one answer from lib/support-asks.ts, covered by its own suite.
-const supportState = vi.hoisted(() => ({ row: 'hidden' as 'hidden' | 'checking' | 'ready' }));
+const supportState = vi.hoisted(() => ({ row: 'hidden' as 'hidden' | 'inert' | 'ready' }));
 const localeState = vi.hoisted(() => ({ language: 'en-US' }));
 const supportAnalytics = vi.hoisted(() => ({ trackSupportLinkTapped: vi.fn() }));
 
@@ -1264,7 +1264,7 @@ describe('user-drawer Support Boardsesh row', () => {
   });
 
   it('holds its place, inert, while the store answer is still out', () => {
-    supportState.row = 'checking';
+    supportState.row = 'inert';
     const { container } = render(<Harness showScreen />);
     expect(rowTitles(container).slice(0, 2)).toEqual(['Support Boardsesh', 'Change board']);
     expect(screen.getByText('Support Boardsesh').hasAttribute('disabled')).toBe(true);

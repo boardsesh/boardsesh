@@ -363,7 +363,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
               title={t('mobile.supportAsks.accountRow')}
               tintColor={brandColors.primary}
               onPress={handleSupport}
-              disabled={supportRow === 'checking'}
+              disabled={supportRow === 'inert'}
               showSeparator={!!terminologyFormUrl}
             />
           ) : null}

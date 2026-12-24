@@ -429,11 +429,12 @@ export type AppSettings = {
   supportAsksShown: boolean;
   /**
    * The last definite answer to whether this phone may show the Support
-   * Boardsesh row. Only holds the row's place, dimmed, while the next launch
-   * asks again; it never makes a link tappable. Read with `getSetting` and
-   * written only by `lib/support-asks.ts`. Per device; survives sign-out.
+   * Boardsesh row; `null` until there is one. Anything but a no holds the row's
+   * place, dimmed, while the next launch asks again; it never makes a link
+   * tappable. Read with `getSetting` and written only by `lib/support-asks.ts`.
+   * Per device; survives sign-out.
    */
-  supportRowExpected: boolean;
+  supportRowExpected: boolean | null;
   /**
    * The calendar month (`YYYY-MM`) the Home support card was last closed or
    * tapped in; it stays hidden for the rest of that month. `null` until the

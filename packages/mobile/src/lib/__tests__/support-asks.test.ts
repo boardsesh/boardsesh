@@ -154,17 +154,18 @@ describe('useAccountSupportRow', () => {
     expect(result.current).toBe('ready');
   });
 
-  it('holds its place after an earlier yes, then turns on in the same spot', () => {
-    setSetting('supportRowExpected', true);
+  it.each([null, true])('holds its place and turns on in the same spot (last answer: %s)', (lastAnswer) => {
+    setSetting('supportRowExpected', lastAnswer);
     links.access = 'checking';
     const { result, rerender } = renderHook(() => useAccountSupportRow());
-    expect(result.current).toBe('checking');
+    expect(result.current).toBe('inert');
     links.access = 'allowed';
     rerender();
     expect(result.current).toBe('ready');
   });
 
-  it('with no yes on record, holds a late yes until Account is opened again', () => {
+  it('after an earlier no, a late yes waits until Account is opened again', () => {
+    setSetting('supportRowExpected', false);
     links.access = 'checking';
     const { result, rerender, unmount } = renderHook(() => useAccountSupportRow());
     links.access = 'allowed';
@@ -176,15 +177,22 @@ describe('useAccountSupportRow', () => {
     expect(reopened.result.current).toBe('ready');
   });
 
-  it('a no removes the row at once and is remembered', () => {
-    setSetting('supportRowExpected', true);
-    links.access = 'checking';
-    const { result, rerender } = renderHook(() => useAccountSupportRow());
-    links.access = 'denied';
-    rerender();
-    expect(result.current).toBe('hidden');
-    expect(getSetting('supportRowExpected')).toBe(false);
-  });
+  it.each(['checking', 'allowed'] as const)(
+    'a no after %s leaves the row inert, then out of the next open',
+    (before) => {
+      links.access = before;
+      const { result, rerender, unmount } = renderHook(() => useAccountSupportRow());
+      links.access = 'denied';
+      rerender();
+      expect(result.current).toBe('inert');
+      unmount();
+
+      // The next launch, with the answer still out.
+      links.access = 'checking';
+      const relaunched = renderHook(() => useAccountSupportRow());
+      expect(relaunched.result.current).toBe('hidden');
+    },
+  );
 
   it('follows the Show support asks switch both ways while Account stays open', () => {
     const { result } = renderHook(() => useAccountSupportRow());
