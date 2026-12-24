@@ -21,12 +21,14 @@ const dbClient = vi.hoisted(() => {
     db: {
       select: vi.fn().mockReturnThis(),
       from: vi.fn().mockReturnThis(),
+      leftJoin: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       limit,
     },
     replica: {
       select: vi.fn().mockReturnThis(),
       from: vi.fn().mockReturnThis(),
+      leftJoin: vi.fn().mockReturnThis(),
       where: vi.fn().mockReturnThis(),
       limit: replicaLimit,
     },
@@ -48,6 +50,7 @@ vi.mock('../pubsub/index', () => ({ pubsub: {} }));
 vi.mock('../services/distributed-state', () => ({ getDistributedState: () => null }));
 vi.mock('../db/client', () => ({ db: dbClient.db, dbRead: dbClient.replica }));
 
+import { resolveSessionInvitePreview } from '../graphql/resolvers/sessions/invite-preview';
 import { sessionQueries } from '../graphql/resolvers/sessions/queries';
 
 describe('sessionStatus query', () => {
@@ -116,6 +119,15 @@ describe('sessionStatus query', () => {
     expect(result).toBe('active');
     expect(dbClient.replicaLimit).not.toHaveBeenCalled();
   });
+});
+
+it('returns the primary lifecycle for a just-ended invite while the replica has no row', async () => {
+  restore.canAccess.mockResolvedValue(true);
+  dbClient.limit.mockResolvedValue([{ origin: 'explicit', boardPath: '/kilter/1/10/1/40', status: 'ended' }]);
+  dbClient.replicaLimit.mockClear();
+
+  await expect(resolveSessionInvitePreview('just-ended')).resolves.toMatchObject({ state: 'ended' });
+  expect(dbClient.replicaLimit).not.toHaveBeenCalled();
 });
 
 describe('sessionRestoreBoardPath query', () => {

@@ -70,8 +70,7 @@ export type AppInstallSource = 'app-store' | 'google-play' | 'capacitor-retireme
  *    campaign token only; Safari reports no tap, so no click carries it.
  *  - `bring-your-logbook`: the Kilter and Tension import guide.
  *  - `auth-login`: store buttons beneath the sign-in and registration form.
- *  - `join-page`: reserved for the session invite page (#6004), so that button
- *    and its store link share one vocabulary from the first commit.
+ *  - `join-page`: the session invite page (#6004), the only placement with a session id.
  *  - `recap-share`: a climber's shared monthly recap
  *    (`/profile/{id}/recap/{month}`, epic #8682): the phone's store badge and
  *    the desktop pair. Its links carry the campaign `recap_share`.
@@ -155,6 +154,12 @@ export type AppInstallClickInput = {
    * come off a code. Matches the `.poster` suffix on the store link's id.
    */
   qrMedium?: GymQrMedium;
+  /**
+   * The session an invite page is for. Only ever set with `placement:
+   * 'join-page'`, except for missing or malformed invitations. Matches the
+   * `.<session id>` suffix on the Google Play link id.
+   */
+  sessionId?: string;
 };
 
 export type AppInstallClickProperties = {
@@ -164,6 +169,7 @@ export type AppInstallClickProperties = {
   mode?: AppInstallMode;
   gymSlug?: string;
   qrMedium?: GymQrMedium;
+  sessionId?: string;
 };
 
 export function buildAppInstallClickProperties(input: AppInstallClickInput): AppInstallClickProperties {
@@ -174,5 +180,6 @@ export function buildAppInstallClickProperties(input: AppInstallClickInput): App
     ...(input.mode === undefined ? {} : { mode: input.mode }),
     ...(input.gymSlug === undefined ? {} : { gymSlug: input.gymSlug }),
     ...(input.qrMedium === undefined ? {} : { qrMedium: input.qrMedium }),
+    ...(input.sessionId === undefined ? {} : { sessionId: input.sessionId }),
   };
 }

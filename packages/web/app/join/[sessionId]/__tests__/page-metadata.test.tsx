@@ -35,9 +35,8 @@ vi.mock('@/app/lib/backend-url', () => ({
   getPublicBackendHttpUrl: () => 'https://ws.boardsesh.com',
 }));
 
-vi.mock('../join-redirect', () => ({
-  default: (props: { sessionId: string }) => ({ type: 'JoinRedirect', props }),
-}));
+const fetchSessionInvite = vi.hoisted(() => vi.fn(async () => ({ state: 'unavailable' })));
+vi.mock('../session-invite', () => ({ fetchSessionInvite }));
 
 const pageModule = await import('@/app/(site)/join/[sessionId]/page');
 const { getSessionOgSummary } = await import('@/app/lib/seo/dynamic-og-data');
@@ -103,6 +102,7 @@ describe('join page metadata', () => {
   });
 
   it('recaps an ended session instead of saying Join', async () => {
+    fetchSessionInvite.mockResolvedValueOnce({ state: 'ended' });
     getSessionOgSummaryMock.mockResolvedValue(
       makeSessionOgSummary({
         isLive: false,
@@ -123,6 +123,7 @@ describe('join page metadata', () => {
   });
 
   it('advertises no card for an ended session with nothing a stranger may see', async () => {
+    fetchSessionInvite.mockResolvedValueOnce({ state: 'ended' });
     getSessionOgSummaryMock.mockResolvedValue(makeSessionOgSummary({ isLive: false, tickCount: 0 }));
 
     const { metadata, imageUrl } = await joinMetadata();
@@ -139,11 +140,80 @@ describe('join page metadata', () => {
     expect(imageUrl).toBe('/api/og/session?sessionId=daily%3Auser-1%3A2026-11-01&variant=join&v=abc123');
   });
 
-  it('returns not-found metadata when the join summary is missing', async () => {
+  it('invites a dormant crew even when the live roster and recap are empty', async () => {
+    getSessionOgSummaryMock.mockResolvedValue(NOT_FOUND_SESSION_OG_SUMMARY);
+    fetchSessionInvite.mockResolvedValueOnce({ state: 'dormant' });
+    const { metadata, imageUrl } = await joinMetadata();
+
+    expect(metadata.openGraph?.title).toBe("You're invited to climb");
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(imageUrl).toBeUndefined();
+  });
+
+  it.each(['dormant', 'unavailable'])('does not treat a %s invite with ticks as a recap', async (state) => {
+    getSessionOgSummaryMock.mockResolvedValue(makeSessionOgSummary({ tickCount: 1, totalSends: 1 }));
+    fetchSessionInvite.mockResolvedValueOnce({ state });
+    const { metadata, imageUrl } = await joinMetadata();
+
+    expect(metadata.title).toBe(
+      state === 'dormant' ? "You're invited to climb | Boardsesh" : 'Join Session | Boardsesh',
+    );
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(imageUrl).toBeUndefined();
+  });
+
+  it('hides a stale live summary when the invite is no longer visible', async () => {
+    getSessionOgSummaryMock.mockResolvedValue(makeSessionOgSummary({ isLive: true, inviteName: 'Alex' }));
+    fetchSessionInvite.mockResolvedValueOnce({ state: 'not_found' });
+    const { metadata, imageUrl } = await joinMetadata();
+
+    expect(metadata.title).toBe('Session Not Found | Boardsesh');
+    expect(JSON.stringify(metadata)).not.toContain('Alex');
+    expect(imageUrl).toBeUndefined();
+  });
+
+  it('returns not-found metadata when the invite is missing', async () => {
+    fetchSessionInvite.mockResolvedValueOnce({ state: 'not_found' });
     getSessionOgSummaryMock.mockResolvedValue(NOT_FOUND_SESSION_OG_SUMMARY);
 
     const { metadata } = await joinMetadata('missing-session');
 
     expect(metadata.title).toBe('Session Not Found | Boardsesh');
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+
+  it('keeps a found invite out of the index while letting its links be followed', async () => {
+    getSessionOgSummaryMock.mockResolvedValue(makeSessionOgSummary({ isLive: true }));
+
+    const metadata = await pageModule.generateMetadata({
+      params: Promise.resolve({ sessionId: 'session-123' }),
+    });
+
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+  });
+
+  it.each([
+    ['ended', 'This session has ended | Boardsesh'],
+    ['not_found', 'Session Not Found | Boardsesh'],
+  ])('preserves the %s state if the share-card lookup fails', async (state, title) => {
+    fetchSessionInvite.mockResolvedValueOnce({ state });
+    getSessionOgSummaryMock.mockRejectedValueOnce(new Error('db down'));
+
+    const { metadata, imageUrl } = await joinMetadata();
+
+    expect(metadata.title).toBe(title);
+    expect(metadata.robots).toEqual({ index: false, follow: true });
+    expect(imageUrl).toBeUndefined();
+  });
+
+  it('stays noindex when the summary lookup throws', async () => {
+    getSessionOgSummaryMock.mockRejectedValue(new Error('db down'));
+
+    const metadata = await pageModule.generateMetadata({
+      params: Promise.resolve({ sessionId: 'session-123' }),
+    });
+
+    expect(metadata.title).toBe('Join Session | Boardsesh');
+    expect(metadata.robots).toEqual({ index: false, follow: true });
   });
 });

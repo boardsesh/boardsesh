@@ -11,6 +11,7 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { useQueueActions } from '../../../src/providers/queue-provider';
 import type { UserBoard } from '@boardsesh/shared-schema';
 import { parseBoardPath } from '@boardsesh/board-config';
 
@@ -19,12 +20,7 @@ vi.mock('../../../src/providers/feature-flags-provider', () => ({ useFeatureFlag
 
 const queue = vi.hoisted(() => ({
   sessionId: null as string | null,
-  joinSession: vi.fn<
-    (
-      sessionId: string,
-      options: { boardPath: string; userBoard: UserBoard; isOperationCurrent?: () => boolean },
-    ) => Promise<boolean>
-  >(async () => true),
+  joinSession: vi.fn<ReturnType<typeof useQueueActions>['joinSession']>(async () => true),
   clearSession: vi.fn(async () => {}),
 }));
 const router = vi.hoisted(() => ({ replace: vi.fn(), back: vi.fn() }));
@@ -153,20 +149,21 @@ async function pressJoin() {
   return rendered;
 }
 
-function deferred<T>() {
-  let resolvePromise: (result: T) => void = () => {};
-  let rejectPromise: (reason?: unknown) => void = () => {};
-  const promise = new Promise<T>((resolve, reject) => {
-    resolvePromise = resolve;
-    rejectPromise = reject;
-  });
-  return { promise, resolve: resolvePromise, reject: rejectPromise };
-}
-
 async function flushJoinContinuation() {
   await act(async () => {
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   });
+}
+
+function expectOnlySignInOutcome() {
+  // Signing out records the sign-in screen, without a late join outcome.
+  expect(analytics.track).toHaveBeenCalledExactlyOnceWith('Session Join Outcome', {
+    sessionId: 'session-42',
+    outcome: 'sign_in_needed',
+    stage: 'preview',
+  });
+  expect(router.replace).not.toHaveBeenCalled();
+  expect(showToast).not.toHaveBeenCalled();
 }
 
 beforeEach(() => {
@@ -340,7 +337,7 @@ describe('JoinSessionScreen board resolution', () => {
   });
 
   it('keeps a same-owner join valid through the initial profile request and proactive refresh', async () => {
-    const verifiedOwnerList = deferred<{ viewerId: string; boards: UserBoard[] }>();
+    const verifiedOwnerList = Promise.withResolvers<{ viewerId: string; boards: UserBoard[] }>();
     fetchAllMyOwnedBoards.mockReturnValueOnce(verifiedOwnerList.promise);
     const startingGeneration = auth.generation;
     const rendered = await pressJoin();
@@ -362,7 +359,7 @@ describe('JoinSessionScreen board resolution', () => {
   });
 
   it('does not create a board when the verified owned-board walk belongs to an older auth generation', async () => {
-    const ownedBoards = deferred<{ viewerId: string; boards: UserBoard[] }>();
+    const ownedBoards = Promise.withResolvers<{ viewerId: string; boards: UserBoard[] }>();
     fetchAllMyOwnedBoards.mockReturnValueOnce(ownedBoards.promise);
     const rendered = await pressJoin();
 
@@ -380,13 +377,11 @@ describe('JoinSessionScreen board resolution', () => {
 
     expect(createBoardMutateAsync).not.toHaveBeenCalled();
     expect(queue.joinSession).not.toHaveBeenCalled();
-    expect(analytics.track).not.toHaveBeenCalled();
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(showToast).not.toHaveBeenCalled();
+    expectOnlySignInOutcome();
   });
 
   it('rejects an A→B→A completion after the deferred board create', async () => {
-    const createdBoard = deferred<UserBoard>();
+    const createdBoard = Promise.withResolvers<UserBoard>();
     createBoardMutateAsync.mockReturnValueOnce(createdBoard.promise);
     const rendered = await pressJoin();
 
@@ -408,18 +403,16 @@ describe('JoinSessionScreen board resolution', () => {
     await flushJoinContinuation();
 
     expect(queue.joinSession).not.toHaveBeenCalled();
-    expect(analytics.track).not.toHaveBeenCalled();
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(showToast).not.toHaveBeenCalled();
+    expectOnlySignInOutcome();
   });
 
   it('passes the live auth guard through session publication and stays quiet after sign-out', async () => {
-    const joinResult = deferred<boolean>();
+    const joinResult = Promise.withResolvers<boolean>();
     queue.joinSession.mockReturnValueOnce(joinResult.promise);
     const rendered = await pressJoin();
 
     await waitFor(() => expect(queue.joinSession).toHaveBeenCalledTimes(1));
-    const joinOptions = queue.joinSession.mock.calls[0]?.[1] as { isOperationCurrent?: () => boolean } | undefined;
+    const joinOptions = queue.joinSession.mock.calls[0]?.[1];
     expect(joinOptions?.isOperationCurrent?.()).toBe(true);
 
     await act(async () => {
@@ -434,13 +427,11 @@ describe('JoinSessionScreen board resolution', () => {
     });
     await flushJoinContinuation();
 
-    expect(analytics.track).not.toHaveBeenCalled();
-    expect(router.replace).not.toHaveBeenCalled();
-    expect(showToast).not.toHaveBeenCalled();
+    expectOnlySignInOutcome();
   });
 
   it('does not publish a board returned by a duplicate lookup after auth changes', async () => {
-    const existingBoard = deferred<UserBoard | null>();
+    const existingBoard = Promise.withResolvers<UserBoard | null>();
     createBoardMutateAsync.mockRejectedValueOnce(duplicateRejection('existing-uuid'));
     fetchBoardByUuid.mockReturnValueOnce(existingBoard.promise);
     const rendered = await pressJoin();
@@ -466,7 +457,7 @@ describe('JoinSessionScreen board resolution', () => {
   });
 
   it('does not publish after the screen unmounts while duplicate lookup is pending', async () => {
-    const existingBoard = deferred<UserBoard | null>();
+    const existingBoard = Promise.withResolvers<UserBoard | null>();
     createBoardMutateAsync.mockRejectedValueOnce(duplicateRejection('existing-uuid'));
     fetchBoardByUuid.mockReturnValueOnce(existingBoard.promise);
     const rendered = await pressJoin();

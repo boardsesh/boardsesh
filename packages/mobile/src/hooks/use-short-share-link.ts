@@ -37,9 +37,10 @@ export function useShortShareLink(webTarget: PublicUrl = null) {
   }, [enabled, webTarget]);
 
   return useCallback(
-    async ({ url, message }: ShareLinkOptions, shorten = true) => {
+    async (options: ShareLinkOptions, shorten = true) => {
+      const { url, message } = options;
       if (!shorten || !enabled || getConnectivitySnapshot().effectiveOffline) {
-        return shareLink({ url, message });
+        return shareLink(options);
       }
       const links = shortLinks();
       let sharedUrl = links.read(url);
@@ -49,7 +50,7 @@ export function useShortShareLink(webTarget: PublicUrl = null) {
           sharedUrl = await lookup;
         }
       }
-      return shareLink({ url: sharedUrl, message: message === url ? sharedUrl : message });
+      return shareLink({ ...options, url: sharedUrl, message: message === url ? sharedUrl : message });
     },
     [enabled],
   );

@@ -19,7 +19,6 @@ import {
 } from './app/lib/marketing-page-cache';
 import { LIVE_SEARCH_DATA_TTL_SECONDS } from './app/lib/live-search-data-boards';
 import { isCrawlerUserAgent } from './app/lib/is-crawler';
-import { CLIMB_SESSION_COOKIE } from './app/lib/climb-session-cookie';
 import { PATHNAME_HEADER } from './app/lib/request-pathname-header';
 import { isSecureCookieContext } from './app/lib/auth/secure-cookies';
 import { resolveCrossSubdomainAuthCors } from './app/lib/auth/cross-subdomain-cors';
@@ -159,8 +158,8 @@ function routeRequest(request: NextRequest) {
     expoWebResponse.headers.set('X-Frame-Options', 'SAMEORIGIN');
     expoWebResponse.headers.set('X-Content-Type-Options', 'nosniff');
     expoWebResponse.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // HSTS only in a secure (HTTPS) context — matching the climb-session cookie's
-    // Secure gate. Over local http it's ignored anyway, and Metro deliberately
+    // HSTS only in a secure (HTTPS) context, the same gate the Secure cookie
+    // flag uses. Over local http it's ignored anyway, and Metro deliberately
     // never sends it for direct dev requests.
     if (isSecureCookieContext()) {
       expoWebResponse.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -186,7 +185,7 @@ function routeRequest(request: NextRequest) {
 
   // /embed/** — iframe widgets for gym websites: display-only, cookieless,
   // anonymous. Bypass BEFORE the ?session= branch and locale detection so no
-  // sticky-locale/session cookie (or any other cookie) is ever set on an
+  // sticky-locale cookie (or any other cookie) is ever set on an
   // embed response, and no locale redirect/rewrite can move the request off
   // the /embed/** path that the next.config.mjs `frame-ancestors *` header
   // rule matches on.
@@ -268,23 +267,14 @@ function routeRequest(request: NextRequest) {
     return NextResponse.redirect(target, 307);
   }
 
-  // Backward compat: redirect old ?session= URLs to clean URLs with cookie.
+  // Strip legacy ?session= parameters. The app handles /join/{id} now.
   // The redirect cost (~150ms) is far less than a CDN cache miss (1.3-1.6s).
   // App guides never host a session. Keep their query intact across the alias.
   const sessionParam = isAppGuide ? null : request.nextUrl.searchParams.get('session');
   if (sessionParam) {
     const cleanUrl = request.nextUrl.clone();
     cleanUrl.searchParams.delete('session');
-    const response = NextResponse.redirect(cleanUrl, 307);
-    response.cookies.set(CLIMB_SESSION_COOKIE, sessionParam, {
-      path: '/',
-      sameSite: 'lax',
-      // Mark Secure on HTTPS deployments so the cookie is never sent over
-      // plaintext; skipped in local http dev so it still round-trips there.
-      secure: isSecureCookieContext(),
-      maxAge: 86400,
-    });
-    return response;
+    return NextResponse.redirect(cleanUrl, 307);
   }
 
   // Classify once for the two sticky-locale gates below. Skipped outright for

@@ -46,6 +46,9 @@ export type ResolveBoardDeps = {
    * resolves by slug and never reads the owned list.
    */
   loadOwnedBoards: () => Promise<OwnedBoardSnapshot>;
+  /** Session joins need the authorized Spraywall and its actual angle for
+   * geometry validation. Ordinary board links keep their requested angle. */
+  fetchSprayBoardByLayout?: (layoutId: number) => Promise<UserBoard | null>;
   /** Persists a new board server-side and returns the full UserBoard. */
   createBoard: (input: CreateBoardInput) => Promise<UserBoard>;
   /** Resolve a named board (`/b/{slug}`) to its full entity, or null when the
@@ -152,6 +155,9 @@ export async function resolveBoardForSession(boardPath: string, deps: ResolveBoa
       throw new Error(`Cannot resolve a board from session boardPath: ${boardPath}`);
     }
     assertBoardAvailable(board);
+    if (board.boardType === 'spray' && deps.fetchSprayBoardByLayout) {
+      return board;
+    }
     const angle = named.angle ?? board.angle;
     return board.angle === angle ? board : { ...board, angle };
   }
@@ -162,6 +168,18 @@ export async function resolveBoardForSession(boardPath: string, deps: ResolveBoa
   }
 
   assertBoardAvailable(config);
+  // A Spraywall has a fixed angle. Return its actual geometry so the join
+  // screen can reject stale paths before adopting the board.
+  if (config.boardType === 'spray' && deps.fetchSprayBoardByLayout) {
+    const board = await deps.fetchSprayBoardByLayout(config.layoutId);
+    assertOperationCurrent();
+    if (!board) {
+      throw new Error('Session spray wall unavailable');
+    }
+    assertBoardAvailable(board);
+    return board;
+  }
+
   const snapshot = await deps.loadOwnedBoards();
   assertOperationCurrent();
   assertBoardAvailable(config);

@@ -11892,6 +11892,8 @@ export type Query = {
   sessionHealthExport?: Maybe<SessionHealthExport>;
   /** The caller's durable export result for a session; null before export. */
   sessionIntegrationExport?: Maybe<IntegrationExportResult>;
+  /** Rate-limited public invite details, including dormant sessions with an empty roster. */
+  sessionInvitePreview: SessionInvitePreview;
   /**
    * Geometry of an accessible session's current board, including when its live
    * roster is empty. Returns null when the target cannot be disclosed or resolved.
@@ -13073,6 +13075,11 @@ export type QuerySessionHealthExportArgs = {
 /** Root query type for all read operations. */
 export type QuerySessionIntegrationExportArgs = {
   provider: IntegrationProvider;
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySessionInvitePreviewArgs = {
   sessionId: Scalars['ID']['input'];
 };
 
@@ -14641,6 +14648,45 @@ export type SessionHealthExportLap = {
   /** Tick UUID */
   tickUuid: Scalars['ID']['output'];
 };
+
+/**
+ * The public face of a session invite: only what an invite page needs to say
+ * whose session it is and where. Readable without signing in by anyone holding
+ * the session id, so it carries no roster, no user ids, no email and no queue.
+ * Host, board and gym fields are null unless the state is live or dormant.
+ */
+export type SessionInvitePreview = {
+  __typename?: 'SessionInvitePreview';
+  /** Name of the board the session runs on. Null when no board is attached or the board is not public. */
+  boardName?: Maybe<Scalars['String']['output']>;
+  /** Board path the session runs on, the same value Session.boardPath returns to a link holder */
+  boardPath?: Maybe<Scalars['String']['output']>;
+  /** Name of the gym the board belongs to. Null when the board has no gym or the gym is not public. */
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Display name of whoever started the session. Null when they have none, or the session was started signed out. */
+  hostName?: Maybe<Scalars['String']['output']>;
+  /** True for a joinable permanent gym session, false for every other state */
+  isPermanent: Scalars['Boolean']['output'];
+  /** The session id that was asked about */
+  sessionId: Scalars['ID']['output'];
+  /** Where the session is in its life */
+  state: SessionInviteState;
+};
+
+/**
+ * What a session invite link resolves to, for a page that has to explain the
+ * invite to someone who may not have the app. Lowercase values, same convention
+ * as SessionStatus.
+ */
+export type SessionInviteState =
+  /** The session is running but nobody is connected right now (the host's phone is asleep or offline). Still joinable. */
+  | 'dormant'
+  /** The session was ended by its host or by the inactivity sweep */
+  | 'ended'
+  /** The session is running and at least one climber is connected */
+  | 'live'
+  /** No joinable session has this id */
+  | 'not_found';
 
 /**
  * Event when the session's title changes (via updateSession). Recipients update
@@ -18567,6 +18613,8 @@ export type ResolversTypes = ResolversObject<{
   SessionHardestClimb: ResolverTypeWrapper<SessionHardestClimb>;
   SessionHealthExport: ResolverTypeWrapper<SessionHealthExport>;
   SessionHealthExportLap: ResolverTypeWrapper<SessionHealthExportLap>;
+  SessionInvitePreview: ResolverTypeWrapper<SessionInvitePreview>;
+  SessionInviteState: SessionInviteState;
   SessionNameChanged: ResolverTypeWrapper<SessionNameChanged>;
   SessionParticipant: ResolverTypeWrapper<SessionParticipant>;
   SessionRestCadence: ResolverTypeWrapper<SessionRestCadence>;
@@ -19332,6 +19380,7 @@ export type ResolversParentTypes = ResolversObject<{
   SessionHardestClimb: SessionHardestClimb;
   SessionHealthExport: SessionHealthExport;
   SessionHealthExportLap: SessionHealthExportLap;
+  SessionInvitePreview: SessionInvitePreview;
   SessionNameChanged: SessionNameChanged;
   SessionParticipant: SessionParticipant;
   SessionRestCadence: SessionRestCadence;
@@ -26743,6 +26792,12 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QuerySessionIntegrationExportArgs, 'provider' | 'sessionId'>
   >;
+  sessionInvitePreview?: Resolver<
+    ResolversTypes['SessionInvitePreview'],
+    ParentType,
+    ContextType,
+    RequireFields<QuerySessionInvitePreviewArgs, 'sessionId'>
+  >;
   sessionRestoreBoardPath?: Resolver<
     Maybe<ResolversTypes['String']>,
     ParentType,
@@ -27682,6 +27737,20 @@ export type SessionHealthExportLapResolvers<
   grade?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   tickUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SessionInvitePreviewResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SessionInvitePreview'] = ResolversParentTypes['SessionInvitePreview'],
+> = ResolversObject<{
+  boardName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardPath?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hostName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isPermanent?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  sessionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['SessionInviteState'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -29389,6 +29458,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   SessionHardestClimb?: SessionHardestClimbResolvers<ContextType>;
   SessionHealthExport?: SessionHealthExportResolvers<ContextType>;
   SessionHealthExportLap?: SessionHealthExportLapResolvers<ContextType>;
+  SessionInvitePreview?: SessionInvitePreviewResolvers<ContextType>;
   SessionNameChanged?: SessionNameChangedResolvers<ContextType>;
   SessionParticipant?: SessionParticipantResolvers<ContextType>;
   SessionRestCadence?: SessionRestCadenceResolvers<ContextType>;

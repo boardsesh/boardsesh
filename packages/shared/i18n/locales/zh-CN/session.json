@@ -114,8 +114,35 @@
       "subtitle": "找不到此活动，它可能已被移除。"
     }
   },
-  "join": {
-    "joining": "正在加入攀爬活动…"
+  "invitePage": {
+    "eyebrow": "攀爬活动邀请",
+    "headingWithHost": "{{name}} 邀你一起攀爬",
+    "headingDefault": "来一起攀爬吧",
+    "leadLive": "攀爬活动正在进行。下载应用即可加入。",
+    "leadDormant": "活动还没结束。现在没有人在线，你仍然可以加入。",
+    "detailsHeading": "活动详情",
+    "hostLabel": "发起人",
+    "boardLabel": "训练板",
+    "gymLabel": "岩馆",
+    "installHeading": "用手机加入",
+    "installBody": "下载 Boardsesh 应用，再次打开这个链接即可加入活动，和岩友一起使用队列。",
+    "haveApp": "手机上已经安装了应用？直接在应用中打开活动。如果你正在用电脑，请用手机打开这个链接。",
+    "openInApp": "在应用中打开",
+    "getAppHeading": "发起自己的攀爬活动",
+    "getAppBody": "下载 Boardsesh 应用，发起攀爬活动并邀请岩友。",
+    "ended": {
+      "title": "这场攀爬活动已结束",
+      "lead": "岩友们已经结束了攀爬。"
+    },
+    "notFound": {
+      "title": "未找到攀爬活动",
+      "lead": "链接可能不完整，或者活动早已结束。请让邀请你的人重新发个邀请。"
+    },
+    "unavailable": {
+      "lead": "暂时无法加载活动详情。你仍然可以在应用中打开邀请。"
+    },
+    "learnMore": "了解 Boardsesh 能做什么",
+    "boardAtAngle": "{{boardLabel}} · {{angle}}°"
   },
   "creation": {
     "form": {
@@ -1254,6 +1281,7 @@
     "retry": "重试",
     "confirmTitle": "加入 {{host}} 的攀爬活动？",
     "boardLabel": "{{board}} · {{count}} 人正在攀爬",
+    "namesMayBeVisible": "活动中的其他人可能会看到你的姓名和完攀记录。",
     "namesVisible": "活动中的所有人都能看到你的姓名和完攀记录。",
     "join": "加入攀爬活动",
     "cancel": "取消",
@@ -1263,7 +1291,11 @@
     "signIn": "登录",
     "joinError": "无法加入活动",
     "offlineError": "你处于离线状态，请重新联网以加入此活动",
-    "hostFallback": "一位攀岩者"
+    "hostFallback": "一位攀岩者",
+    "hostAway": "活动仍在进行，但现在没有人在线",
+    "hostAwayBody": "请让 {{host}} 打开 Boardsesh，然后重试。",
+    "hostAwayBodyNoHost": "请让邀请你的人打开 Boardsesh，然后重试。",
+    "boardLabelDormant": "{{board}} · 目前没有人在线"
   },
   "workout": {
     "unknownBlock": "阶段",

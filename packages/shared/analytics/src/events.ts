@@ -1,3 +1,5 @@
+import { SESSION_EVENTS } from './session-events';
+
 // Cross-platform event names fired by BOTH web and mobile. Defining them once
 // here is the whole point of the package: it stops the two platforms drifting on
 // a name (`"Tick Logged"` vs `"Tick logged"`) which would silently split one
@@ -417,20 +419,7 @@ export const SHARED_EVENTS = {
   AppWorkoutOpened: 'App Workout Opened',
   AppWorkoutStarted: 'App Workout Started',
   AppWorkoutCompleted: 'App Workout Completed',
-  // Deep-link session join
-  SessionJoined: 'Session Joined',
-  // Live sessions ("Climbing now" rail on Home, "Climbing here now" block in
-  // the board sheet). `surface` is 'home_rail' | 'board_sheet' on all four
-  // surface events. Funnel: Shelf Viewed { surface, count, state } → Card
-  // Tapped { surface, reason, viewerIsMember, participantCount } → Live Session
-  // Joined { source } (fired by the join screen, so it only counts joins that
-  // started on a live-session card). Start Session Prompt Tapped { surface,
-  // variant } is the empty-state invitation; Home's Session card (#6289) sends
-  // it with surface and variant 'home_session_card'.
-  LiveSessionsShelfViewed: 'Live Sessions Shelf Viewed',
-  LiveSessionCardTapped: 'Live Session Card Tapped',
-  LiveSessionJoined: 'Live Session Joined',
-  StartSessionPromptTapped: 'Start Session Prompt Tapped',
+  ...SESSION_EVENTS,
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
   // | 'projects' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
