@@ -23,18 +23,19 @@ export type TimelineChart = {
   notedDays: number;
 };
 
-/** Below this there is no shape to see. */
+/** Below this there is no shape to see, whether the climb or the screen is what is short of days. */
 const MIN_CHART_DAYS = 3;
 
 /**
  * The tries on each day, for the chart over the list. When the days do not all
- * fit, the newest ones are kept. Null while there are too few days for a chart.
+ * fit, the newest ones are kept. Null when there are too few days for a chart,
+ * or room for too few.
  */
 export function buildTimelineChart(
   { days }: Pick<ClimbTimeline<unknown>, 'days'>,
   { maxDays, maxMarks }: { maxDays: number; maxMarks: number },
 ): TimelineChart | null {
-  if (days.length < MIN_CHART_DAYS) {
+  if (Math.min(days.length, maxDays) < MIN_CHART_DAYS) {
     return null;
   }
   const shown = days.slice(0, maxDays).reverse();

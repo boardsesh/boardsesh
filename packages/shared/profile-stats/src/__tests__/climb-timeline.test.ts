@@ -68,6 +68,25 @@ describe('deriveClimbTimeline', () => {
     expect(timelineOf([send, sameMinute, later]).days[0].entries).toEqual([later, send, sameMinute]);
   });
 
+  it.each([40, 50])('orders logs that share a time the same way with the board at %s: steeper first', (boardAngle) => {
+    const flat = june(1, { tries: 2 });
+    const steep = june(1, { angle: 50, tries: 2 });
+    for (const logs of [
+      [flat, steep],
+      [steep, flat],
+    ]) {
+      const [day] = timelineOf(logs, boardAngle).days;
+      expect(day.entries).toEqual([steep, flat]);
+      expect(day.angle).toBe(50);
+    }
+  });
+
+  it('keeps the ledger order of two tries at one angle that share a time', () => {
+    const logs = [june(1, { tries: 2 }), june(1, { tries: 3 })];
+    const [section] = deriveClimbLedger(logs, { currentAngle: 40 }).angles;
+    expect(timelineOf(logs).days[0].entries).toEqual(section.days[0].entries);
+  });
+
   it('gives a day at two angles to the one that was sent, else the one with the most tries', () => {
     const tried = timelineOf([june(1, { tries: 2 }), june(1, { angle: 50, tries: 5 })]);
     expect(tried.days[0].angle).toBe(50);
@@ -145,6 +164,10 @@ describe('buildTimelineChart', () => {
   it('waits for three days', () => {
     expect(chartOf([june(1), june(2)])).toBeNull();
     expect(chartOf([june(1), june(2), june(3)])).not.toBeNull();
+  });
+
+  it('needs room for three days too', () => {
+    expect(chartOf([june(1), june(2), june(3)], { maxDays: 2, maxMarks: 5 })).toBeNull();
   });
 
   it('draws a dot per try, a tick for one of them on a sent day, and says when it left some out', () => {

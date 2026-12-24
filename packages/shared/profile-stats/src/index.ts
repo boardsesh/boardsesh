@@ -65,10 +65,12 @@ export {
   type LedgerTotals,
 } from './climb-ledger';
 export {
+  compareNewestFirst,
   deriveClimbTimeline,
   foldTimeline,
   type ClimbTimeline,
   type TimelineDay,
+  type LogRecency,
   type TimelineRow,
   type TimelineSpan,
 } from './climb-timeline';

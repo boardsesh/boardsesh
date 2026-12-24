@@ -44,9 +44,24 @@ export type DeriveClimbTimelineOptions<T> = {
 
 type Log<T> = { entry: T; status: LedgerStatus; tries: number; timeMs: number };
 
-// Oldest first. Logs saved in the same minute share a time: the send ended them.
-function byTime<T>(left: Log<T>, right: Log<T>): number {
-  return left.timeMs - right.timeMs || Number(isSent(left.status)) - Number(isSent(right.status));
+/** What decides which of two logs is the newer one. */
+export type LogRecency = { timeMs: number; sent: boolean; angle: number };
+
+/**
+ * Newest first, for every place that says which log is the newest, so they can
+ * never pick two. Logs saved in the same minute share a time: the send ended
+ * them, then the steeper angle goes first, whatever the board is set to. A full
+ * tie is 0: keep the ledger's own order.
+ */
+export function compareNewestFirst(left: LogRecency, right: LogRecency): number {
+  return right.timeMs - left.timeMs || Number(right.sent) - Number(left.sent) || right.angle - left.angle;
+}
+
+function byRecency<T extends LogbookEntry>(left: Log<T>, right: Log<T>): number {
+  return compareNewestFirst(
+    { timeMs: left.timeMs, sent: isSent(left.status), angle: left.entry.angle },
+    { timeMs: right.timeMs, sent: isSent(right.status), angle: right.entry.angle },
+  );
 }
 
 type AngleTally = { angle: number; sent: boolean; tries: number; newestMs: number };
@@ -62,7 +77,10 @@ function angleOfDay<T extends LogbookEntry>(logs: readonly Log<T>[]): number {
   }
   const [main] = Array.from(tallies.values()).sort(
     (left, right) =>
-      Number(right.sent) - Number(left.sent) || right.tries - left.tries || right.newestMs - left.newestMs,
+      Number(right.sent) - Number(left.sent) ||
+      right.tries - left.tries ||
+      right.newestMs - left.newestMs ||
+      right.angle - left.angle,
   );
   return main.angle;
 }
@@ -108,12 +126,12 @@ export function deriveClimbTimeline<T extends LogbookEntry>(
   const timeline: ClimbTimeline<T> = { days: [], totalTries: 0, sendCount: 0, firstSend: null, span: null };
   const dayKeys = Array.from(logsByDay.keys()).sort();
   dayKeys.forEach((dayKey, index) => {
-    const logs = (logsByDay.get(dayKey) ?? []).sort(byTime);
+    const logs = (logsByDay.get(dayKey) ?? []).sort(byRecency);
     const dayNumber = index + 1;
     const sends = logs.filter((log) => isSent(log.status));
     const totalTries = logs.reduce((sum, log) => sum + log.tries, 0);
     if (timeline.firstSend === null && sends.length > 0) {
-      const flash = dayNumber === 1 && logs[0].status === 'flash';
+      const flash = dayNumber === 1 && logs.at(-1)?.status === 'flash';
       timeline.firstSend = { dayNumber, dayKey, flash };
     }
     timeline.totalTries += totalTries;
@@ -121,7 +139,7 @@ export function deriveClimbTimeline<T extends LogbookEntry>(
     timeline.days.push({
       dayKey,
       dayNumber,
-      entries: logs.map((log) => log.entry).reverse(),
+      entries: logs.map((log) => log.entry),
       totalTries,
       angle: angleOfDay(logs),
       sent: sends.length > 0,
