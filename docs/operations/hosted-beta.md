@@ -353,7 +353,9 @@ screen below adds to it.
   place of others and the row keeps its height, so nothing under it moves when somebody cancels the picker. Only
   the explanation can make a row taller, at a large text size or without a signal. A video that isn't
   [full-screen portrait](#full-screen-portrait-only) is turned down here, before the Post screen opens.
-  "Already posted a reel?" under the videos opens a small sheet to paste a link.
+  "Already posted a reel?" under the videos opens a small sheet to paste a link. A video shared from
+  Photos opens **Which climb?** first
+  ([Sharing a video to Boardsesh](../product/instagram-stories-sharing.md#sharing-a-video-to-boardsesh)).
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
   it was picked, unless it is [large](#a-large-video). Trim and sound are on this screen, and
   **Edit** opens [the editor](#the-editor) for the rest. One line says who can watch. It
@@ -385,7 +387,8 @@ screen below adds to it.
   first there is no **None**, and no sharing from a spray wall or a draft, because those have no
   sticker. Without the second the screen says that Instagram gets the whole video.
 - **Files.** The picked file is in the cache and belongs to the screen, which deletes it when it
-  closes, but never while the queue is copying it. The part cut for Instagram goes the same way.
+  closes, but never while the queue is copying it. One lent by Which climb? stays until it is posted.
+  The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
   that clears its cache takes both. Sharing again then uses the queue's own copy, with the queue's own edit:
   of a large video that copy is only the part that was kept. An app that is killed leaves the picked file and the
@@ -684,6 +687,7 @@ belong in the app or backend.
 5. Install a native build containing `expo-video`. Enable the default-off `hosted-beta`
    PostHog flag for the same testers. Refresh both lists when membership changes.
    Older binaries without ExpoVideo hide the feature, including after an OTA update.
+   From #9081 a store build is in every climber's share sheet for videos, so open posting to all first.
 
 **Adding the playback key to a pilot that is running:**
 

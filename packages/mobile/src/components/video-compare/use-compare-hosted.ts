@@ -1,16 +1,12 @@
 import { useCallback, useMemo } from 'react';
-import { useTranslation } from 'react-i18next';
-import { comparePickFailed, type ComparePickFailure, type CompareSurface } from '@boardsesh/analytics';
-import { track } from '../../lib/analytics';
-import { reportError } from '../../lib/error-reporting';
+import type { CompareSurface } from '@boardsesh/analytics';
 import type { ComparedClimb, ComparedWith } from '../../lib/video-compare/comparison';
 import { discardVideo } from '../../lib/video-compare/comparison-store';
 import { keepPair } from '../../lib/video-compare/keep-pair';
-import { usableVideo, type PickedVideo } from '../../lib/video-compare/new-comparison';
-import { useConfirm } from '../../providers/dialog-provider';
+import type { PickedVideo } from '../../lib/video-compare/new-comparison';
 import { useGetVideo, type GetVideo } from '../climb-videos/use-get-video';
-import { pickVideos } from './pick-videos';
 import { trackOpened } from './track-opened';
+import { usePickTry } from './use-pick-try';
 
 /** A video that was posted here, to put beside a try from the climber's own photos. */
 export type HostedToCompare = {
@@ -35,42 +31,8 @@ export function useCompareHosted(
   surface: CompareSurface,
   onReady: (id: string, lineUp: boolean) => void,
 ): CompareHosted {
-  const { t } = useTranslation('video');
-  const { t: common } = useTranslation('common');
-  const confirm = useConfirm();
+  const pickTry = usePickTry();
   const { isGetting, cancel, get } = useGetVideo(generation);
-
-  /** Their own try, or null when they went back from the picker. */
-  const pickTry = useCallback(async (): Promise<PickedVideo | null> => {
-    let failure: ComparePickFailure | null = null;
-    do {
-      try {
-        const [asset] = await pickVideos(1);
-        if (!asset) {
-          return null;
-        }
-        const picked = usableVideo(asset);
-        if (picked) {
-          return picked;
-        }
-        discardVideo(asset.uri);
-        failure = 'unreadable';
-      } catch (error) {
-        reportError(error);
-        failure = 'error';
-      }
-      const { name, properties } = comparePickFailed(failure);
-      track(name, properties);
-    } while (
-      await confirm({
-        ...(failure === 'unreadable'
-          ? { title: t('post.unreadable'), confirmLabel: t('post.pickAnother') }
-          : { title: t('post.pickFailed'), message: t('offer.failedBody'), confirmLabel: common('actions.retry') }),
-        cancelLabel: common('actions.cancel'),
-      })
-    );
-    return null;
-  }, [confirm, t, common]);
 
   const start = useCallback(
     async ({ id, climb, seconds, width, height, other }: HostedToCompare) => {

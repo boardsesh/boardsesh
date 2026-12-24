@@ -152,6 +152,8 @@ drift. That is a limit of placing by hand.
 `Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
 Closed values and small counts only: no climb, climber, reel, file or length.
 
+Surface `share` is a video that another app shared, from somebody who can't post it.
+
 `Compare Reel Started` carries where the sheet was opened (`reel` or `compare`). From `reel`, set against
 `Compare Opened` from that surface (source `new` or `restored`), it says how many get through the detour
 to Instagram. Compare in the video player counts as surface `reel` too, without a `Compare Reel Started`.

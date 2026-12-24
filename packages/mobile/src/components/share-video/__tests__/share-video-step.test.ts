@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import type { LookedAt } from '../../../lib/share-video/look-at-video';
+import { shareVideoStep, type StepFacts } from '../share-video-step';
+
+const looked = { filmedMs: null } as LookedAt;
+const READY: StepFacts = {
+  isSignedIn: true,
+  stage: { kind: 'ready', uri: 'file:///clip.mov', bytes: 42 },
+  look: looked,
+  access: { canPost: true, postingStopped: false, isAsking: false, isKnown: true },
+  areFlagsKnown: true,
+  isOffline: false,
+  purpose: 'post',
+};
+const step = (changes: Partial<StepFacts>) => shareVideoStep({ ...READY, ...changes });
+const cant = { ...READY.access, canPost: false };
+const GETTING = { kind: 'getting' };
+const stoppedBy = (hurdle: string) => ({ kind: 'hurdle', hurdle });
+
+describe('shareVideoStep', () => {
+  it('lets somebody who can post choose a climb', () => {
+    expect(step({})).toEqual({ kind: 'choose', looked, bytes: 42 });
+  });
+
+  it('asks to sign in before anything else', () => {
+    expect(step({ isSignedIn: false, stage: { kind: 'failed', problem: 'too-large' } })).toEqual(
+      stoppedBy('signed-out'),
+    );
+  });
+
+  it.each(['several', 'too-large', 'phone-full', 'unreadable'] as const)('stops at a video that is %s', (problem) => {
+    expect(step({ stage: { kind: 'failed', problem }, look: null })).toEqual(stoppedBy(problem));
+  });
+
+  it.each(['empty', 'unreadable'] as const)('stops at one that turns out to be %s', (look) => {
+    expect(step({ look })).toEqual(stoppedBy(look));
+    // Also for somebody who can't post: there is nothing else to do with it either.
+    expect(step({ look, access: cant })).toEqual(stoppedBy(look));
+  });
+
+  it('waits for the file and for a look at it', () => {
+    expect(step({ stage: { kind: 'copying' }, look: null })).toEqual(GETTING);
+    expect(step({ look: null })).toEqual(GETTING);
+  });
+
+  it('never says that somebody can’t post while that is still being asked', () => {
+    expect(step({ access: { ...cant, isAsking: true, isKnown: false } })).toEqual(GETTING);
+    expect(step({ access: cant, areFlagsKnown: false })).toEqual(GETTING);
+  });
+
+  it('says what kept it from finding out', () => {
+    const access = { ...cant, isKnown: false };
+    expect(step({ access, isOffline: true })).toEqual(stoppedBy('no-signal'));
+    expect(step({ access })).toEqual(stoppedBy('no-answer'));
+  });
+
+  it('goes on without a signal when the last answer was yes', () => {
+    expect(step({ isOffline: true })).toMatchObject({ kind: 'choose' });
+  });
+
+  it('tells somebody who can’t post apart from somebody we stopped', () => {
+    expect(step({ access: cant })).toEqual({ kind: 'cant-post', isStopped: false });
+    expect(step({ access: { ...cant, postingStopped: true } })).toEqual({ kind: 'cant-post', isStopped: true });
+  });
+
+  it.each(['compare', 'link'] as const)('lets them choose a climb to %s with', (purpose) => {
+    expect(step({ access: cant, purpose })).toMatchObject({ kind: 'choose' });
+  });
+});

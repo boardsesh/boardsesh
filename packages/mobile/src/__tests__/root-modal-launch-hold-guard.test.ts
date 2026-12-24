@@ -124,6 +124,7 @@ describe('root modal routes and the launch update gate', () => {
       'qa/pick',
       'send-recovery',
       'share-beta',
+      'share-video',
       'spray-led-fullscreen',
       'user-drawer',
       'video',

@@ -1,0 +1,442 @@
+diff --git a/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt b/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+index ff5b1001e7bb3443482727cec48c22579465c73b..38f054169d81270c02c8f61342f2192f66b078bc 100644
+--- a/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
++++ b/android/src/main/java/expo/modules/shareintent/ExpoShareIntentModule.kt
+@@ -32,6 +32,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
+ import java.io.File
+ import java.io.FileOutputStream
+ import java.util.Date
++import kotlinx.coroutines.launch
+ 
+ 
+ class ExpoShareIntentModule : Module() {
+@@ -111,6 +112,36 @@ class ExpoShareIntentModule : Module() {
+             )
+         }
+ 
++        /**
++         * [boardsesh] A video goes over as its address and size. getFileInfo copied it into the cache
++         * twice, on the main thread, without a limit and under its own name, which it also logged. The
++         * app copies it once, in the background, after checking the size.
++         */
++        private fun getVideoInfo(uri: Uri, type: String): Map<String, String?> {
++            var fileSize: String? = null
++            try {
++                instance?.context?.contentResolver
++                    ?.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)
++                    ?.use { cursor ->
++                        if (cursor.moveToFirst() && !cursor.isNull(0)) {
++                            fileSize = cursor.getString(0)
++                        }
++                    }
++            } catch (e: Exception) {
++                // The file itself may still say how large it is.
++            }
++            if (fileSize == null) {
++                try {
++                    // -1 for something that is not a file, such as a download that still runs.
++                    fileSize = instance?.context?.contentResolver?.openFileDescriptor(uri, "r")
++                        ?.use { it.statSize }?.takeIf { it >= 0 }?.toString()
++                } catch (e: Exception) {
++                    // Then the app copies it without knowing, and measures the copy.
++                }
++            }
++            return mapOf("contentUri" to uri.toString(), "fileSize" to fileSize, "mimeType" to type)
++        }
++
+         fun handleShareIntent(intent: Intent) {
+             val activity = instance?.currentActivity
+             if (activity != null && !activity.isTaskRoot) {
+@@ -141,7 +172,14 @@ class ExpoShareIntentModule : Module() {
+                 // files / medias
+                 if (intent.action == Intent.ACTION_SEND) {
+                     val uri = intent.parcelable<Uri>(Intent.EXTRA_STREAM);
+-                    if (uri != null) {
++                    if (uri != null && intent.type!!.startsWith("video/")) {
++                        val type = intent.type!!
++                        // [boardsesh] A new intent comes in on the main thread, and the other app may take its time.
++                        instance?.appContext?.backgroundCoroutineScope?.launch {
++                            val share = mapOf("files" to listOf(getVideoInfo(uri, type)), "type" to "media")
++                            instance?.sendEvent("onChange", mapOf("value" to share))
++                        }
++                    } else if (uri != null) {
+                         notifyShareIntent(mapOf( "files" to arrayOf(getFileInfo(uri), "type" to "file")))
+                     } else {
+                         notifyError("empty uri for file sharing: " + intent.action)
+@@ -181,15 +219,17 @@ class ExpoShareIntentModule : Module() {
+ 
+         AsyncFunction("getShareIntent") { _: String ->
+             // get the Intent from onCreate activity (app not running in background)
+-            ExpoShareIntentSingleton.isPending = false
+-            if (ExpoShareIntentSingleton.intent?.type != null) {
+-                handleShareIntent(ExpoShareIntentSingleton.intent!!);
+-                ExpoShareIntentSingleton.intent = null
++            // [boardsesh] In this order: a share that comes in between is passed on by one of the two.
++            ExpoShareIntentSingleton.hasAsked = true
++            val kept = ExpoShareIntentSingleton.take()
++            if (kept?.type != null) {
++                handleShareIntent(kept)
+             }
+         }
+ 
+         Function("clearShareIntent") { _: String ->
+-            ExpoShareIntentSingleton.intent = null
++            // [boardsesh] JS calls this for a share that it has, and take() let go of that one already.
++            // What is kept here by now is a newer one that nobody has seen yet.
+         }
+ 
+         Function("hasShareIntent") { _: String ->
+@@ -197,7 +237,14 @@ class ExpoShareIntentModule : Module() {
+         }
+ 
+         OnNewIntent {
+-            handleShareIntent(it)
++            // [boardsesh] MainActivity has kept a share by now. Until JS has asked it hears nothing, so the
++            // share stays there. After that it is taken from there, unless JS just did.
++            if (ExpoShareIntentSingleton.hasAsked) {
++                val share = if (it.action == Intent.ACTION_SEND) ExpoShareIntentSingleton.take() else it
++                if (share != null) {
++                    handleShareIntent(share)
++                }
++            }
+         }
+ 
+         OnCreate {
+@@ -206,6 +253,7 @@ class ExpoShareIntentModule : Module() {
+ 
+         OnDestroy {
+             instance = null
++            ExpoShareIntentSingleton.hasAsked = false
+         }
+     }
+ 
+diff --git a/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt b/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
+index db573ecbd560de3c71aa443b7ad88d1b5e1c8dc7..bb030be4c52a65f657ce2a151ed70c401a26e334 100644
+--- a/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
++++ b/android/src/main/java/expo/modules/shareintent/ExpoShareIntentReactActivityLifecycleListener.kt
+@@ -13,6 +13,13 @@ import expo.modules.core.interfaces.ReactActivityLifecycleListener
+ class ExpoShareIntentReactActivityLifecycleListener(activityContext: Context) : ReactActivityLifecycleListener {
+ 
+     override fun onCreate(activity: Activity?, savedInstanceState: Bundle?) {
++        // [boardsesh] Opened from Recents after its activity was gone, the app gets the intent it was first
++        // opened with. MainActivity drops one that comes back with an activity (with-android-share-intent.js).
++        val flags = activity?.intent?.flags ?: 0
++        if (activity?.intent?.type?.startsWith("video/") == true &&
++            (flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
++            return
++        }
+         // only store when the new intent is not empty
+         if (activity?.intent?.type != null) {
+             ExpoShareIntentSingleton.intent = activity?.intent
+diff --git a/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt b/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
+index 7f93abe410557d8f909148e57d7311cabbe75b36..f10590224d03c285d1b2d1c20f50cc0f318f0180 100644
+--- a/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
++++ b/android/src/main/java/expo/modules/shareintent/ExpoShareIntentSingleton.kt
+@@ -12,4 +12,25 @@ object ExpoShareIntentSingleton : SingletonModule {
+   // members to store the initial launch intent
+   var intent: Intent? = null
+   var isPending: Boolean = false
++
++  // [boardsesh] JS asks for a share when it starts, and hears about later ones. A share can come as a new
++  // intent when neither works. When Android closed the app and left its task, JS isn't running yet. When it
++  // only made the activity again, for a new font size for example, JS runs on, but Expo drops new intents
++  // until the new activity has loaded. So every new share is kept here first, and passed on from here.
++  @Volatile var hasAsked: Boolean = false
++
++  @Synchronized fun keepUntilAsked(newIntent: Intent) {
++    if (newIntent.action == Intent.ACTION_SEND) {
++      intent = newIntent
++      isPending = true
++    }
++  }
++
++  // Two ask for it, on two threads: JS, and the new intent itself. Only the first one gets it.
++  @Synchronized fun take(): Intent? {
++    val kept = intent
++    intent = null
++    isPending = false
++    return kept
++  }
+ }
+\ No newline at end of file
+diff --git a/ios/ExpoShareIntentModule.swift b/ios/ExpoShareIntentModule.swift
+index e52b6d089f8625d399c371daf14a9fe010d5fede..da9f91267394069fede6d3df691ffd02c06ae1df 100644
+--- a/ios/ExpoShareIntentModule.swift
++++ b/ios/ExpoShareIntentModule.swift
+@@ -61,7 +61,7 @@ public class ExpoShareIntentModule: Module {
+             if url.fragment == "media" {
+                 if let key = url.host?.components(separatedBy: "=").last {
+                     if let json = userDefaults?.object(forKey: key) as? Data {
+-                        let sharedArray = decodeMedia(data: json)
++                        guard let sharedArray = decodeMedia(data: json) else { return "empty" }
+                         let sharedMediaFiles: [SharedMediaFile] = sharedArray.compactMap {
+                             if let path = getAbsolutePath(for: $0.path) {
+                                 if $0.type == .video && $0.thumbnail != nil {
+@@ -92,7 +92,7 @@ public class ExpoShareIntentModule: Module {
+             } else if url.fragment == "file" {
+                 if let key = url.host?.components(separatedBy: "=").last {
+                     if let json = userDefaults?.object(forKey: key) as? Data {
+-                        let sharedArray = decodeMedia(data: json)
++                        guard let sharedArray = decodeMedia(data: json) else { return "empty" }
+                         let sharedMediaFiles: [SharedMediaFile] = sharedArray.compactMap {
+                             if let path = getAbsolutePath(for: $0.path) {
+                                 return SharedMediaFile.init(
+@@ -111,7 +111,7 @@ public class ExpoShareIntentModule: Module {
+             } else if url.fragment == "weburl" {
+                 if let key = url.host?.components(separatedBy: "=").last {
+                     if let json = userDefaults?.object(forKey: key) as? Data {
+-                        let sharedArray = decodeWebUrl(data: json)
++                        guard let sharedArray = decodeWebUrl(data: json) else { return "empty" }
+                         let sharedWebUrls: [WebUrl] = sharedArray.compactMap {
+                             return WebUrl.init(url: $0.url, meta: $0.meta)
+                         }
+@@ -203,13 +203,14 @@ public class ExpoShareIntentModule: Module {
+         return url
+     }
+ 
+-    private func decodeMedia(data: Data) -> [SharedMediaFile] {
+-        let encodedData = try? JSONDecoder().decode([SharedMediaFile].self, from: data)
+-        return encodedData!
++    // [boardsesh] A link and a video are kept under the same key. When the app comes to the front, the hook
++    // first asks with the address of the share before this one, so the wrong kind can be there. That was a
++    // crash. Now it is "empty": the share stays, and the hook asks again with its own address.
++    private func decodeMedia(data: Data) -> [SharedMediaFile]? {
++        return try? JSONDecoder().decode([SharedMediaFile].self, from: data)
+     }
+-    private func decodeWebUrl(data: Data) -> [WebUrl] {
+-        let encodedData = try? JSONDecoder().decode([WebUrl].self, from: data)
+-        return encodedData!
++    private func decodeWebUrl(data: Data) -> [WebUrl]? {
++        return try? JSONDecoder().decode([WebUrl].self, from: data)
+     }
+ 
+     private func toJson(data: [SharedMediaFile]?) -> String? {
+diff --git a/plugin/build/ios/ShareExtensionViewController.swift b/plugin/build/ios/ShareExtensionViewController.swift
+index f1f4b726dfe3a7bd9e341e74c6d09b22becddf2f..9c0e6e25e23fd19c345bc28271dbea2c92543d86 100644
+--- a/plugin/build/ios/ShareExtensionViewController.swift
++++ b/plugin/build/ios/ShareExtensionViewController.swift
+@@ -52,6 +52,37 @@ class ShareViewController: UIViewController {
+         dismissWithError(message: "No content found")
+         return
+       }
++      // [boardsesh] Some apps send words along with a video, and below the last one decides what the app
++      // gets. The words are of no use without the video, so they don't count here, also when somebody wrote
++      // a link in them. A share with a link of its own goes on below, as before. The address of a file counts
++      // as a link too, so the videos and photos aren't asked.
++      let isMedia = { (attachment: NSItemProvider) in
++        attachment.hasItemConformingToTypeIdentifier(self.videoContentType)
++          || attachment.hasItemConformingToTypeIdentifier(self.imageContentType)
++      }
++      let media = attachments.filter(isMedia)
++      let hasVideo = media.contains { $0.hasItemConformingToTypeIdentifier(videoContentType) }
++      let hasLink = attachments.contains {
++        !isMedia($0)
++          && ($0.hasItemConformingToTypeIdentifier(urlContentType)
++            || $0.hasItemConformingToTypeIdentifier(propertyListType))
++      }
++      // [boardsesh] One climb gets one video. Of several, or of one among photos, nothing is copied:
++      // the app hears how many there were and says so.
++      if media.count > 1 && hasVideo && !hasLink {
++        let group = hostAppGroupIdentifier
++        sharedMedia = media.map { _ in Self.keepVideo(at: nil, group: group) }
++        handOverMedia()
++        return
++      }
++      // A photo that carries a few seconds of video is a photo.
++      if media.count == 1 && hasVideo && !hasLink
++        && !media[0].hasItemConformingToTypeIdentifier(imageContentType)
++      {
++        // The last one hands over.
++        await handleVideos(content: content, attachment: media[0], index: attachments.count - 1)
++        return
++      }
+       for (index, attachment) in (attachments).enumerated() {
+         if attachment.hasItemConformingToTypeIdentifier(imageContentType) {
+           await handleImages(content: content, attachment: attachment, index: index)
+@@ -368,49 +399,75 @@ class ShareViewController: UIViewController {
+     }
+   }
+ 
++  // [boardsesh] The upstream version copied on the main thread without looking at the size, decoded a
++  // frame for a thumbnail, and never closed when that failed. An extension is stopped at about 120 MB
++  // of memory, and one frame of a 4K video is a good part of that. The app reads the video itself, and
++  // says what is wrong with one that did not come along, so this always hands over and always closes.
+   private func handleVideos(content: NSExtensionItem, attachment: NSItemProvider, index: Int) async
+   {
++    let type = videoContentType
++    let group = hostAppGroupIdentifier
+     Task.detached {
+-      if let url = try? await attachment.loadItem(forTypeIdentifier: self.videoContentType) as? URL
+-      {
+-        Task { @MainActor in
+-
+-          // Always copy
+-          let fileName = self.getFileName(from: url, type: .video)
+-          let fileExtension = self.getExtension(from: url, type: .video)
+-          let fileSize = self.getFileSize(from: url)
+-          let mimeType = url.mimeType(ext: fileExtension)
+-          let newName = "\(UUID().uuidString).\(fileExtension)"
+-          let newPath = FileManager.default
+-            .containerURL(
+-              forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)!
+-            .appendingPathComponent(newName)
+-          let copied = Self.copyFile(at: url, to: newPath)
+-          if copied {
+-            guard
+-              let sharedFile = self.getSharedMediaFile(
+-                forVideo: newPath, fileName: fileName, fileSize: fileSize, mimeType: mimeType)
+-            else {
+-              return
+-            }
+-            self.sharedMedia.append(sharedFile)
+-          }
++      let source = try? await attachment.loadItem(forTypeIdentifier: type) as? URL
++      let video = Self.keepVideo(at: source, group: group)
++      Task { @MainActor in
++        self.sharedMedia.append(video)
++        if index == (content.attachments?.count)! - 1 {
++          self.handOverMedia()
++        }
++      }
++    }
++  }
+ 
+-          // If this is the last item, save imagesData in userDefaults and redirect to host app
+-          if index == (content.attachments?.count)! - 1 {
+-            let userDefaults = UserDefaults(suiteName: self.hostAppGroupIdentifier)
+-            userDefaults?.set(self.toData(data: self.sharedMedia), forKey: self.sharedKey)
+-            userDefaults?.synchronize()
+-            self.redirectToHostApp(type: .media)
+-          }
++  private func handOverMedia() {
++    let userDefaults = UserDefaults(suiteName: hostAppGroupIdentifier)
++    userDefaults?.set(toData(data: sharedMedia), forKey: sharedKey)
++    userDefaults?.synchronize()
++    redirectToHostApp(type: .media)
++  }
+ 
++  // [boardsesh] The app's own numbers: shared-video-limits.test.ts keeps them the same.
++  nonisolated static let largestVideoBytes = 4_294_967_296
++  nonisolated static let leaveFreeBytes = 104_857_600
++  nonisolated static let sharedVideosFolder = "shared-videos"
++
++  /// [boardsesh] Copies a video to the app group without reading it into memory. The file is not there
++  /// when it could not be read, is too large, or would fill the phone. The app tells those apart by the
++  /// size and the room left. Named after the moment it came, never after the climber's own file.
++  nonisolated static func keepVideo(at source: URL?, group: String) -> SharedMediaFile {
++    let files = FileManager.default
++    let container = files.containerURL(forSecurityApplicationGroupIdentifier: group)!
++    let folder = container.appendingPathComponent(sharedVideosFolder, isDirectory: true)
++    // The app only ever opens the latest share, so one it never collected is of no use to anyone.
++    try? files.removeItem(at: folder)
++
++    let known = source?.pathExtension.lowercased() ?? ""
++    let fileExtension = known.isEmpty ? "mp4" : known
++    let arrived = Int(Date().timeIntervalSince1970 * 1000)
++    let kept = folder.appendingPathComponent("\(arrived)-\(UUID().uuidString.lowercased()).\(fileExtension)")
++    var fileSize: Int? = nil
++    if let source = source,
++      let size = (try? source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize
++    {
++      fileSize = size
++      let volume = try? files.attributesOfFileSystem(forPath: container.path)
++      let free = (volume?[.systemFreeSize] as? Int64) ?? 0
++      if size > 0 && size <= largestVideoBytes && free - Int64(size) > Int64(leaveFreeBytes) {
++        do {
++          try files.createDirectory(at: folder, withIntermediateDirectories: true)
++          try files.copyItem(at: source, to: kept)
++        } catch {
++          // The error names the file, so it stays out of the log. Half a video is of no use.
++          NSLog("[ERROR] The shared video could not be copied")
++          try? files.removeItem(at: kept)
+         }
+-      } else {
+-        NSLog("[ERROR] Cannot load video content !\(String(describing: content))")
+-        await self.dismissWithError(
+-          message: "Cannot load video content \(String(describing: content))")
+       }
+     }
++    let mimeType = kept.mimeType(ext: fileExtension)
++    return SharedMediaFile(
++      path: kept.absoluteString, thumbnail: nil, fileName: kept.lastPathComponent,
++      fileSize: fileSize, width: nil, height: nil, duration: nil,
++      mimeType: mimeType.hasPrefix("video/") ? mimeType : "video/mp4", type: .video)
+   }
+ 
+   private func handlePdf(content: NSExtensionItem, attachment: NSItemProvider, index: Int) async {
+@@ -568,59 +625,6 @@ class ShareViewController: UIViewController {
+     return true
+   }
+ 
+-  private func getSharedMediaFile(forVideo: URL, fileName: String, fileSize: Int?, mimeType: String)
+-    -> SharedMediaFile?
+-  {
+-    let asset = AVAsset(url: forVideo)
+-    let thumbnailPath = getThumbnailPath(for: forVideo)
+-    let duration = (CMTimeGetSeconds(asset.duration) * 1000).rounded()
+-    var trackWidth: Int? = nil
+-    var trackHeight: Int? = nil
+-
+-    // get video info
+-    let track = asset.tracks(withMediaType: AVMediaType.video).first ?? nil
+-    if track != nil {
+-      let size = track!.naturalSize.applying(track!.preferredTransform)
+-      trackWidth = abs(Int(size.width))
+-      trackHeight = abs(Int(size.height))
+-    }
+-
+-    if FileManager.default.fileExists(atPath: thumbnailPath.path) {
+-      return SharedMediaFile(
+-        path: forVideo.absoluteString, thumbnail: thumbnailPath.absoluteString, fileName: fileName,
+-        fileSize: fileSize, width: trackWidth, height: trackHeight, duration: duration,
+-        mimeType: mimeType, type: .video)
+-    }
+-
+-    var saved = false
+-    let assetImgGenerate = AVAssetImageGenerator(asset: asset)
+-    assetImgGenerate.appliesPreferredTrackTransform = true
+-    assetImgGenerate.maximumSize = CGSize(width: 360, height: 360)
+-    do {
+-      let img = try assetImgGenerate.copyCGImage(
+-        at: CMTimeMakeWithSeconds(600, preferredTimescale: Int32(1.0)), actualTime: nil)
+-      try UIImage.pngData(UIImage(cgImage: img))()?.write(to: thumbnailPath)
+-      saved = true
+-    } catch {
+-      saved = false
+-    }
+-
+-    return saved
+-      ? SharedMediaFile(
+-        path: forVideo.absoluteString, thumbnail: thumbnailPath.absoluteString, fileName: fileName,
+-        fileSize: fileSize, width: trackWidth, height: trackHeight, duration: duration,
+-        mimeType: mimeType, type: .video) : nil
+-  }
+-
+-  private func getThumbnailPath(for url: URL) -> URL {
+-    let fileName = Data(url.lastPathComponent.utf8).base64EncodedString().replacingOccurrences(
+-      of: "==", with: "")
+-    let path = FileManager.default
+-      .containerURL(forSecurityApplicationGroupIdentifier: self.hostAppGroupIdentifier)!
+-      .appendingPathComponent("\(fileName).jpg")
+-    return path
+-  }
+-
+   class WebUrl: Codable {
+     var url: String
+     var meta: String
+diff --git a/plugin/build/ios/writeIosShareExtensionFiles.js b/plugin/build/ios/writeIosShareExtensionFiles.js
+index 9ceec1c5c0a65a8aae55bcd658a8c3bf4deab982..73e87390775bdd8803fefa49be1c6c710d035c6d 100644
+--- a/plugin/build/ios/writeIosShareExtensionFiles.js
++++ b/plugin/build/ios/writeIosShareExtensionFiles.js
+@@ -101,6 +101,11 @@ function getPrivacyInfoContent() {
+                 NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryUserDefaults",
+                 NSPrivacyAccessedAPITypeReasons: ["CA92.1"],
+             },
++            // [boardsesh] Room for a shared video is checked before it is copied.
++            {
++                NSPrivacyAccessedAPIType: "NSPrivacyAccessedAPICategoryDiskSpace",
++                NSPrivacyAccessedAPITypeReasons: ["E174.1"],
++            },
+         ],
+         NSPrivacyCollectedDataTypes: [],
+         NSPrivacyTracking: false,

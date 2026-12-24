@@ -21,13 +21,30 @@ function resolveIntentFilters() {
   return resolveConfig().android?.intentFilters ?? [];
 }
 
-describe('Android Sharesheet', () => {
-  it('advertises a single plain-text SEND target without a second plugin filter', () => {
+describe('the share sheet', () => {
+  it('takes plain text and one video on Android, without a second plugin filter', () => {
     const config = resolveConfig();
+    // Nothing for SEND_MULTIPLE: a climb gets one video at a time.
     expect(config.android?.intentFilters?.filter((filter) => filter.action.startsWith('SEND'))).toEqual([
       { action: 'SEND', category: ['DEFAULT'], data: { mimeType: 'text/plain' } },
+      { action: 'SEND', category: ['DEFAULT'], data: { mimeType: 'video/*' } },
     ]);
     expect(config.plugins).toContainEqual(['expo-share-intent', expect.objectContaining({ disableAndroid: true })]);
+    // Every share into a running app goes through the lines that this one adds to MainActivity.
+    expect(config.plugins).toContain('./plugins/with-android-share-intent');
+  });
+
+  it('takes a link, text and one video on an iPhone, and nothing else', () => {
+    expect(resolveConfig().plugins).toContainEqual([
+      'expo-share-intent',
+      expect.objectContaining({
+        iosActivationRules: {
+          NSExtensionActivationSupportsWebURLWithMaxCount: 1,
+          NSExtensionActivationSupportsText: true,
+          NSExtensionActivationSupportsMovieWithMaxCount: 1,
+        },
+      }),
+    ]);
   });
 });
 

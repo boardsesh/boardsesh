@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { cleanup, fireEvent, render } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { AscentFeedItem } from '@boardsesh/graphql/operations';
 
@@ -40,6 +40,7 @@ vi.mock('react-i18next', () => ({
       const labels: Record<string, string> = {
         'you:mobile.logbook.status.flash': 'Flash',
         'you:mobile.logbook.row.project': 'Project',
+        'you:mobile.logbook.row.a11ySent': 'Sent',
         'you:mobile.logbook.row.a11yMirrored': 'mirrored',
         'you:mobile.logbook.row.a11yHasBetaVideo': 'has beta video',
       };
@@ -283,6 +284,40 @@ describe('ShareBetaAscentRow — board art', () => {
   });
 });
 
+describe('ShareBetaAscentRow — what a screen reader hears', () => {
+  const labelOf = (labelFor?: (details: string) => string) =>
+    render(<ShareBetaAscentRow ascent={makeAscent()} source="other" onActivate={vi.fn()} labelFor={labelFor} />)
+      .getByRole('button')
+      .getAttribute('aria-label');
+
+  it('is about adding beta, unless the list says that a tap does something else', () => {
+    expect(labelOf()).toMatch(/^Attach your beta to /);
+    cleanup();
+    expect(labelOf((details) => `Choose ${details}`)).toMatch(/^Choose .+/);
+  });
+
+  it.each([
+    ['flash', 1, 'Flash'],
+    ['send', 3, 'Sent, 3 tries'],
+    ['attempt', 4, 'Project, 4 tries'],
+  ] as const)('tells a send from a project: %s', (status, attemptCount, said) => {
+    const { getByRole } = render(
+      <ShareBetaAscentRow ascent={makeAscent({ status, attemptCount })} source="other" onActivate={vi.fn()} />,
+    );
+    expect(getByRole('button').getAttribute('aria-label')).toBe(
+      `Attach your beta to Purple People Eater, V21, ${said}, Garage Board 40°, 2 hours ago`,
+    );
+  });
+
+  it('shows a try as a project', () => {
+    const { getByText, container } = render(
+      <ShareBetaAscentRow ascent={makeAscent({ status: 'attempt' })} source="other" onActivate={vi.fn()} />,
+    );
+    expect(getByText('Project · 3 tries')).toBeTruthy();
+    expect(container.querySelector('[data-icon="circle"]')).toBeTruthy();
+  });
+});
+
 describe('ShareBetaAscentRow — grade column', () => {
   it('shows the climber own grade with no community marker', () => {
     const { getByText, container } = render(
@@ -323,7 +358,7 @@ describe('ShareBetaAscentRow — accessibility and press', () => {
 
     expect(
       getByRole('button', {
-        name: 'Attach your beta to Purple People Eater, mirrored, V21, 3 tries, Garage Board 40°, 2 hours ago',
+        name: 'Attach your beta to Purple People Eater, mirrored, V21, Sent, 3 tries, Garage Board 40°, 2 hours ago',
       }),
     ).toBeTruthy();
     const decorativeWrapper = container.querySelector('[data-important-for-accessibility="no-hide-descendants"]');

@@ -21,11 +21,13 @@ describe('useRootOverlaysCoverPlayer', () => {
     { os: 'android', segments: ['compare'], covers: true },
     { os: 'android', segments: ['video'], covers: true },
     { os: 'android', segments: ['post-video'], covers: true },
+    { os: 'android', segments: ['share-video'], covers: true },
     // The player is a native modal above the root view.
     { os: 'ios', segments: ['play'], covers: false },
     { os: 'ios', segments: ['compare'], covers: false },
     { os: 'ios', segments: ['video'], covers: false },
     { os: 'ios', segments: ['post-video'], covers: false },
+    { os: 'ios', segments: ['share-video'], covers: false },
     { os: 'android', segments: ['(tabs)', 'climbs'], covers: false },
   ])('$os on $segments: $covers', ({ os, segments, covers }) => {
     ctrl.os = os;
