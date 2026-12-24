@@ -42,6 +42,11 @@ describe('the note of a report', () => {
     expect(field().value).toHaveLength(500);
   });
 
+  it('can’t be changed while the report is on its way', () => {
+    render(<ReportNote note="A door code" onChange={() => {}} isNeeded isLocked />);
+    expect(field().disabled).toBe(true);
+  });
+
   it('can ask in other words', () => {
     render(<Note isNeeded placeholder="Tell them what's wrong" />);
     expect(field().placeholder).toBe("Tell them what's wrong");

@@ -72,6 +72,19 @@ describe('reporting a video', () => {
     expect(app.sent).toEqual([['reportClimbVideo', 'video-1', 'OTHER', 'Shows the door code.']]);
   });
 
+  it('counts what the note misses, and holds it still while the report is on its way', async () => {
+    const { wait, end } = held();
+    app.server.reportClimbVideo = wait;
+    await openReport('Something else');
+    expect(text()).toContain('10 more characters');
+    const note = screen.getByRole<HTMLTextAreaElement>('textbox');
+    fireEvent.change(note, { target: { value: 'Shows the door code.' } });
+    expect(note.disabled).toBe(false);
+    await tap('Send');
+    expect(note.disabled).toBe(true);
+    await end();
+  });
+
   it('waits for a signal, and says so', async () => {
     app.isOffline = true;
     await openReport();

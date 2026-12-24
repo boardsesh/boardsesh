@@ -148,6 +148,10 @@ export function useReport<Reason extends string>({
   };
   const open = () => {
     isShown.current = true;
+    // Where the page stays open after a report, the next one starts empty.
+    if (state.kind === 'sent') {
+      setState(EMPTY);
+    }
     setOpen(true);
   };
   const close = () => {

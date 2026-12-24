@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-vi.mock('react-native', async () => (await import('../../video-post/__tests__/fake-native')).reactNative);
+vi.mock('react-native', async () => {
+  const { reactNative } = await import('../../video-post/__tests__/fake-native');
+  // A screen reader reads a group as one thing, where it would stop at each line.
+  const View = ({ accessible, children }: { accessible?: boolean; children?: ReactNode }) => (
+    <div role={accessible ? 'group' : undefined}>{children}</div>
+  );
+  return { ...reactNative, View };
+});
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../lib/format-relative-time', () => ({ formatRelativeTime: () => '2 days ago' }));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
@@ -21,6 +29,15 @@ it('says what, in their words, by whom, when and what was done about it', () => 
   expect(read({ report, reason: 'Bullying or threats', outcome: 'Dealt with' })).toBe(
     'Bullying or threatsIn every comment.Kim · 2 days ago · Dealt with',
   );
+});
+
+it('is read out in one go', () => {
+  read({
+    report: { note: 'In every comment.', reporter: kim, createdAt },
+    reason: 'Bullying or threats',
+    outcome: null,
+  });
+  expect(screen.getByRole('group').textContent).toBe('Bullying or threatsIn every comment.Kim · 2 days ago');
 });
 
 it('has nothing about an answer while it waits, nor a name for an account that is gone', () => {

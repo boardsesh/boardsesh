@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // What the player's own tests (video-trust.test.tsx) can't show, because a video is always hidden and
 // always closes the player: a report that hides nothing, and what the page under the sheet gets to know.
 const app = vi.hoisted(() => ({
+  account: 1,
   happened: [] as string[],
   asked: [] as string[],
   told: [] as string[],
@@ -16,7 +17,9 @@ const app = vi.hoisted(() => ({
 
 vi.mock('react-i18next', async () => (await import('../../video-post/__tests__/english')).reactI18next);
 vi.mock('../../../hooks/use-tell', () => ({ useTell: () => async (title: string) => void app.told.push(title) }));
-vi.mock('../../../lib/auth-store', () => ({ isAuthCredentialGenerationCurrent: () => true }));
+vi.mock('../../../lib/auth-store', () => ({
+  isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
+}));
 vi.mock('../../../lib/error-reporting', () => ({
   reportHandledError: (_error: unknown, about: unknown) => app.sentry.push(about),
 }));
@@ -66,9 +69,18 @@ const settled = (run: () => void) => act(async () => run());
 const failing = async () => {
   throw new Error('offline');
 };
+/** A report that is on its way until the test lets it end. */
+function held() {
+  let end = () => {};
+  const send = async () => {
+    app.happened.push('send');
+    await new Promise<void>((resolve) => (end = resolve));
+  };
+  return { send, end: () => settled(() => end()) };
+}
 
 beforeEach(() => {
-  Object.assign(app, { happened: [], asked: [], told: [], sentry: [], blockTrouble: null });
+  Object.assign(app, { account: 1, happened: [], asked: [], told: [], sentry: [], blockTrouble: null });
   onSent.mockClear();
 });
 
@@ -108,6 +120,75 @@ describe('a report that hides nothing', () => {
     await settled(() => result.current.send({ ...report, alsoBlock: true }));
     act(() => result.current.close());
     expect(onSent.mock.calls).toEqual([[{ kind: 'sent', wasGone: false, block: 'busy' }]]);
+  });
+
+  it('can be followed by another one, which starts empty', async () => {
+    const result = open();
+    await settled(() => result.current.send(report));
+    act(() => result.current.close());
+    act(() => result.current.open());
+    expect(result.current).toMatchObject({ isOpen: true, state: { kind: 'writing', trouble: null } });
+    await settled(() => result.current.send(report));
+    expect([app.happened.length, result.current.state.kind]).toEqual([2, 'sent']);
+  });
+
+  it('says nothing any more about one that failed when they come back', async () => {
+    const result = open({ send: failing });
+    await settled(() => result.current.send(report));
+    act(() => result.current.close());
+    act(() => result.current.open());
+    expect(result.current.state).toEqual({ kind: 'writing', trouble: null });
+  });
+
+  it('is sent once, and is still on its way when they come back to it', async () => {
+    const { send, end } = held();
+    const result = open({ send });
+    await settled(() => {
+      result.current.send(report);
+      result.current.send(report);
+    });
+    act(() => result.current.close());
+    act(() => result.current.open());
+    expect([app.happened, result.current.state]).toEqual([['send'], { kind: 'sending' }]);
+    await end();
+    expect(result.current.state).toMatchObject({ kind: 'sent' });
+    expect(onSent).not.toHaveBeenCalled();
+  });
+
+  it('asks about too many at once in other words than about one that failed', async () => {
+    const result = open({ send: failing, troubleOf: () => 'busy' });
+    await settled(() => {
+      result.current.send(report);
+      result.current.close();
+    });
+    expect([app.asked, app.sentry]).toEqual([['That’s a lot of reports at once. Try again later.'], []]);
+  });
+});
+
+describe('the block that goes with it', () => {
+  it('is not made for whoever signed in meanwhile', async () => {
+    const { send, end } = held();
+    const result = open({ send });
+    await settled(() => result.current.send({ ...report, alsoBlock: true }));
+    app.account = 2;
+    await end();
+    expect(app.happened).toEqual(['send']);
+    expect(result.current.state).toEqual({ kind: 'sent', wasGone: false, block: 'not-asked' });
+  });
+
+  it('can be tried until it works, once at a time, without a second report', async () => {
+    app.blockTrouble = 'failed';
+    const result = open({ send: failing, troubleOf: () => 'gone' });
+    await settled(() => result.current.send({ ...report, alsoBlock: true }));
+    await settled(() => {
+      result.current.blockAgain();
+      result.current.blockAgain();
+    });
+    expect(app.happened).toEqual(['block sam', 'block sam']);
+    expect(result.current.state).toEqual({ kind: 'sent', wasGone: true, block: 'failed' });
+    app.blockTrouble = null;
+    await settled(() => result.current.blockAgain());
+    expect(result.current.state).toEqual({ kind: 'sent', wasGone: true, block: 'blocked' });
   });
 });
 

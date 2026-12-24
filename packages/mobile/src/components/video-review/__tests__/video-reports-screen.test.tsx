@@ -185,6 +185,14 @@ describe('a video in the queue', () => {
     expect(text()).toContain('Deleted account');
   });
 
+  it('says what was done about the ones that were answered', async () => {
+    const reports = [videoReport(), videoReport({ id: '2', reason: 'ABUSE', outcome: 'LEAVE_UP' })];
+    server.climbVideoReports.mockResolvedValue(pageOf([inQueue({ reports })]));
+    await open();
+    expect(text()).toMatch(/Nudity, hate or abuseKim · [^·]+ · Left up/);
+    expect(text().match(/Left up/g)).toHaveLength(1);
+  });
+
   it('plays from the links of the queue, which are not in the query cache', async () => {
     await open();
     await tap('watch');
