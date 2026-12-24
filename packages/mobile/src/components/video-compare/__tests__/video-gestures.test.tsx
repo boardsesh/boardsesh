@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { GHOST_AT_REST } from '@boardsesh/video-compare';
+import { GHOST_AT_REST, type GhostPlacement } from '@boardsesh/video-compare';
 
 type Finger = Partial<Record<string, number>>;
 type Handlers = Record<string, (event: Finger, moved?: boolean) => void>;
@@ -69,12 +69,12 @@ describe('nearestStop', () => {
 });
 
 describe('useScrub', () => {
-  function scrub(stops: number[] = []) {
+  function scrub(stops: number[] = [], gutter = 0) {
     const onSeek = vi.fn<(to: number) => void>();
     const onRelease = vi.fn();
     const follow = { value: 0 };
     renderHook(() =>
-      useScrub({ width: 360, total: 60, stops, follow: follow as never, onSeek, onGrab: () => {}, onRelease }),
+      useScrub({ gutter, width: 360, total: 60, stops, follow: follow as never, onSeek, onGrab: () => {}, onRelease }),
     );
     return { onSeek, onRelease, follow };
   }
@@ -101,6 +101,14 @@ describe('useScrub', () => {
     expect(onRelease).toHaveBeenCalledOnce();
   });
 
+  it('counts from where the track starts, not from the edge a thumb can also hold', () => {
+    const { onSeek } = scrub([], 16);
+    for (const x of [16, 196, 4, 390]) {
+      fingers.tap.onEnd({ x });
+    }
+    expect(onSeek.mock.calls).toEqual([[0], [30], [0], [60]]);
+  });
+
   it('lets go only of what it took hold of', () => {
     const { onRelease } = scrub();
     fingers.pan.onFinalize({}, false);
@@ -110,8 +118,8 @@ describe('useScrub', () => {
 
 describe('usePlaceGhost', () => {
   const frame = { left: 0, top: 0, width: 300, height: 500 };
-  function place() {
-    const ghost = { value: GHOST_AT_REST };
+  function place(from: GhostPlacement = GHOST_AT_REST) {
+    const ghost = { value: from };
     const onPlace = vi.fn();
     renderHook(() => usePlaceGhost(frame, ghost as never, onPlace));
     fingers.pan.onBegin({});
@@ -131,9 +139,11 @@ describe('usePlaceGhost', () => {
     ['a turn', 'turn', 'pinch'],
     ['a pinch', 'pinch', 'turn'],
   ] as const)('keeps one spot under both fingers when %s starts first', (_name, first, second) => {
-    const { ghost } = place();
+    const { ghost, onPlace } = place();
     const around = { focalX: 230, focalY: 116, anchorX: 230, anchorY: 116 };
     fingers[first].onStart(around);
+    // Two fingers that never drag have moved it just as much.
+    expect(onPlace).toHaveBeenCalledOnce();
     fingers.turn.onUpdate({ rotation: Math.PI / 12 });
     const before = ghost.value;
     // The other one notices the fingers later, a little further on.
@@ -142,5 +152,25 @@ describe('usePlaceGhost', () => {
     const { turn: turned } = before;
     expect(turned).toBeCloseTo(15);
     expect(before).toEqual(ghostAfter(frame, GHOST_AT_REST, { ...NO_TOUCH, turned, focus: { x: 230, y: 116 } }));
+  });
+
+  it('goes on from where the last touch left the ghost', () => {
+    const { ghost } = place({ x: 0.2, y: -0.1, scale: 1.5, turn: 20 });
+    fingers.pan.onUpdate({ translationX: 30, translationY: 50 });
+    expect(ghost.value).toMatchObject({ scale: 1.5, turn: 20 });
+    expect([ghost.value.x, ghost.value.y]).toEqual([expect.closeTo(0.3), expect.closeTo(0)]);
+    fingers.pan.onBegin({});
+    fingers.pan.onUpdate({ translationX: 30, translationY: 0 });
+    expect(ghost.value.x).toBeCloseTo(0.4);
+  });
+
+  it('grows around the fingers, also when one of them dragged it there first', () => {
+    const { ghost } = place();
+    fingers.pan.onUpdate({ translationX: 60, translationY: 0 });
+    // The middle of the ghost is under the fingers now, so it grows without going anywhere.
+    fingers.pinch.onStart({ focalX: 210, focalY: 250 });
+    fingers.pinch.onUpdate({ scale: 1.5 });
+    expect(ghost.value.scale).toBeCloseTo(1.5);
+    expect([ghost.value.x, ghost.value.y]).toEqual([expect.closeTo(0.2), expect.closeTo(0)]);
   });
 });

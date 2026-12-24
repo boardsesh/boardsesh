@@ -33,16 +33,16 @@ const move = (id: string, at: number, ghost: GhostPlacement): LinedUpMove => ({ 
 const MOVES = [move('one', 5, LOW), move('two', 10, HIGH)];
 
 /** Both videos loaded and lined up on `first`, with the moves kept like the screen keeps them. */
-function start(first: LinedUpMove[]) {
+function start(first: LinedUpMove[], seconds = STATED) {
   const { result } = renderHook(() => {
     const [moves, setMoves] = useState(first);
-    const synced = useSyncedPlayers(SOURCES, STATED, moves, FROM_THE_START);
+    const synced = useSyncedPlayers(SOURCES, seconds, moves, FROM_THE_START);
     return { moves, setMoves, synced, ...useLineUp(synced, setMoves) };
   });
   /** Both players say they are where they were sent. */
   const land = () => act(() => players.forEach((player) => player.emit('timeUpdate')));
-  becomes('mine.mov', 'readyToPlay');
-  becomes('theirs.mp4', 'readyToPlay');
+  becomes('mine.mov', 'readyToPlay', seconds.a);
+  becomes('theirs.mp4', 'readyToPlay', seconds.b);
   land();
   const go = (to: number) => {
     act(() => result.current.synced.deck.seek(to));
@@ -74,18 +74,33 @@ describe('lining up a move', () => {
     go(1);
     act(() => result.current.open());
     stopBothOn(7.5);
+    const halfway = { x: 0.15, y: 0.05, scale: 1.1, turn: 2.5 };
+    expect(result.current.synced.ghost.get()).toEqual(halfway);
     act(() => lineUp().save());
-    expect(result.current.moves[1]).toEqual({
-      id: 'new 1',
-      at: { a: 7.5, b: 7.5 },
-      ghost: { x: 0.15, y: 0.05, scale: 1.1, turn: 2.5 },
-    });
+    expect(result.current.moves[1]).toEqual({ id: 'new 1', at: { a: 7.5, b: 7.5 }, ghost: halfway });
 
     go(1);
     act(() => result.current.open());
     stopBothOn(15);
     act(() => lineUp().save());
     expect(result.current.moves.at(-1)?.ghost).toEqual(HIGH);
+  });
+
+  it('goes by the climber who is still moving, not by the one who waits', () => {
+    const slower: LinedUpMove[] = [
+      { id: 'one', at: { a: 5, b: 5 }, ghost: LOW },
+      { id: 'two', at: { a: 7, b: 15 }, ghost: HIGH },
+    ];
+    const { result, go, lineUp } = start(slower, { a: 20, b: 30 });
+    go(10);
+    const shown = result.current.synced.ghost.get();
+    expect(shown.x).toBeCloseTo(0.15);
+    act(() => result.current.open());
+    expect(lineUp().draft.at).toEqual({ a: 7, b: 10 });
+    expect(result.current.synced.ghost.get()).toEqual(shown);
+    act(() => lineUp().seek.a(6));
+    act(() => lineUp().save());
+    expect(result.current.moves[1]).toMatchObject({ at: { a: 6, b: 10 }, ghost: shown });
   });
 
   it('leaves the ghost where fingers put it, wherever the videos go next', () => {
@@ -101,6 +116,12 @@ describe('lining up a move', () => {
     expect(result.current.synced.ghost.get()).toEqual(byHand);
     act(() => lineUp().save());
     expect(result.current.moves[1].ghost).toEqual(byHand);
+
+    // Placed for that move only. The next one starts from the moves around it again.
+    go(1);
+    act(() => result.current.open());
+    stopBothOn(15);
+    expect(result.current.synced.ghost.get()).toEqual(HIGH);
   });
 
   it('keeps the ghost of a move whose moment changes', () => {
@@ -108,9 +129,22 @@ describe('lining up a move', () => {
     go(10);
     act(() => result.current.open());
     expect(lineUp().changing).toBe(2);
+    act(() => lineUp().seek.a(8));
     act(() => lineUp().seek.b(12));
+    expect(result.current.synced.ghost.get()).toEqual(HIGH);
     act(() => lineUp().save());
-    expect(result.current.moves).toEqual([MOVES[0], { ...MOVES[1], at: { a: 10, b: 12 } }]);
+    expect(result.current.moves).toEqual([MOVES[0], { ...MOVES[1], at: { a: 8, b: 12 } }]);
+  });
+
+  it('plays on at the speed it had', () => {
+    const { result, land, go, lineUp } = start(MOVES);
+    act(() => result.current.synced.deck.setRate(0.5));
+    go(7);
+    act(() => result.current.open());
+    act(() => lineUp().save());
+    land();
+    expect(result.current.synced.view).toMatchObject({ phase: 'running', rate: 0.5 });
+    expect(players.map(({ playbackRate }) => playbackRate)).toEqual([0.5, 0.5]);
   });
 
   it('goes back to the same moment on Cancel, paused and still looping', () => {

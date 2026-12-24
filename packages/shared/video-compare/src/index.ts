@@ -5,6 +5,7 @@ export {
   matchingTime,
   otherSide,
   playheadFor,
+  playheadForBoth,
   timesAt,
   type Leg,
   type Timeline,

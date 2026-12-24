@@ -168,7 +168,17 @@ describe('CompareStatus', () => {
     const lineUp = vi.fn();
     function Row({ dot }: { dot: number | null }) {
       const [moves, setMoves] = useState(MOVES);
-      return <CompareStatus mode="split" moves={moves} dot={dot} ready onLineUp={lineUp} onMoves={setMoves} />;
+      return (
+        <CompareStatus
+          mode="split"
+          moves={moves}
+          mirrored={false}
+          dot={dot}
+          ready
+          onLineUp={lineUp}
+          onMoves={setMoves}
+        />
+      );
     }
     const { rerender } = render(<Row dot={null} />);
     expect(screen.getByText('lineUp.onMoves 2')).toBeTruthy();
@@ -185,13 +195,29 @@ describe('CompareStatus', () => {
     expect(screen.queryByText('lineUp.undo')).toBeNull();
   });
 
-  it('stops offering Undo once the moves have changed in another way', () => {
+  it.each([
+    ['one of the moves', MOVES],
+    ['the only move', MOVES.slice(0, 1)],
+  ])('stops offering Undo when %s was removed and a video is flipped', (_name, first) => {
     function Row({ dot }: { dot: number | null }) {
-      const [moves, setMoves] = useState(MOVES);
+      const [moves, setMoves] = useState(first);
+      const [mirrored, setMirrored] = useState(false);
+      const flip = () => {
+        setMoves(mirrorGhosts);
+        setMirrored(!mirrored);
+      };
       return (
         <>
-          <button onClick={() => setMoves(mirrorGhosts)}>flip</button>
-          <CompareStatus mode="split" moves={moves} dot={dot} ready onLineUp={() => {}} onMoves={setMoves} />
+          <button onClick={flip}>flip</button>
+          <CompareStatus
+            mode="split"
+            moves={moves}
+            mirrored={mirrored}
+            dot={dot}
+            ready
+            onLineUp={() => {}}
+            onMoves={setMoves}
+          />
         </>
       );
     }
@@ -202,7 +228,7 @@ describe('CompareStatus', () => {
     // The ghost of the removed move would come back the wrong way round.
     fireEvent.click(screen.getByText('flip'));
     expect(screen.queryByText('lineUp.undo')).toBeNull();
-    expect(screen.getByText('lineUp.onMoves 1')).toBeTruthy();
+    expect(screen.queryByText('lineUp.removed')).toBeNull();
   });
 });
 

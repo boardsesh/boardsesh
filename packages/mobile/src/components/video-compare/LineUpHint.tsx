@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { announceQueued } from '../../lib/announce-queued';
 import type { CompareMode } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
@@ -19,8 +20,9 @@ export function LineUpHint({ mode, problem }: LineUpHintProps) {
   const hint = mode === 'ghost' ? t('lineUp.hintGhost') : t('lineUp.hint');
   const words = problem ?? hint;
   // Also when the step opens, because the button that had the focus is gone.
+  // Queued, because a filmstrip says its new time just before this.
   useEffect(() => {
-    AccessibilityInfo.announceForAccessibility(words);
+    announceQueued(words);
   }, [words]);
   // The hint keeps its room under a problem, so the videos stay put when the words change.
   return (

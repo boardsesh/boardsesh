@@ -1,7 +1,8 @@
 import { memo, useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { cameraMoved, type LinedUpMove } from '@boardsesh/video-compare';
+import { announceQueued } from '../../lib/announce-queued';
 import type { CompareMode } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
@@ -11,6 +12,8 @@ import { TextAction } from '../TextAction';
 type CompareStatusProps = {
   mode: CompareMode;
   moves: readonly LinedUpMove[];
+  /** The other climber's video is mirrored, and every ghost with it. */
+  mirrored: boolean;
   /** The lined-up move the videos are stopped on. */
   dot: number | null;
   ready: boolean;
@@ -22,19 +25,27 @@ type CompareStatusProps = {
 export const CompareStatus = memo(function CompareStatus({
   mode,
   moves,
+  mirrored,
   dot,
   ready,
   onLineUp,
   onMoves,
 }: CompareStatusProps) {
   const { t } = useTranslation('video');
-  // Kept with what it left behind: any other change to the moves, a flip too, makes Undo wrong.
-  const [removed, setRemoved] = useState<{ before: LinedUpMove[]; left: LinedUpMove[] } | null>(null);
+  // Kept with what it left behind: any other change to the moves makes Undo wrong. A flip
+  // too, and after the only move is gone there is nothing in the list to see that by.
+  const [removed, setRemoved] = useState<{ before: LinedUpMove[]; left: LinedUpMove[]; mirrored: boolean } | null>(
+    null,
+  );
   const remove = useCallback(() => {
     const left = moves.filter((_, index) => index !== dot);
-    setRemoved({ before: [...moves], left });
+    setRemoved({ before: [...moves], left, mirrored });
     onMoves(left);
-  }, [moves, dot, onMoves]);
+    // Android reads the live region below.
+    if (Platform.OS === 'ios') {
+      announceQueued(t('lineUp.removed'));
+    }
+  }, [moves, mirrored, dot, onMoves, t]);
   const undo = useCallback(() => {
     if (removed) {
       onMoves(removed.before);
@@ -42,7 +53,10 @@ export const CompareStatus = memo(function CompareStatus({
     }
   }, [removed, onMoves]);
 
-  const untouched = removed?.left.length === moves.length && moves.every((move, index) => move === removed.left[index]);
+  const untouched =
+    removed?.mirrored === mirrored &&
+    removed.left.length === moves.length &&
+    moves.every((move, index) => move === removed.left[index]);
   const canUndo = untouched && dot === null;
   const status = () => {
     if (canUndo) {
@@ -53,33 +67,27 @@ export const CompareStatus = memo(function CompareStatus({
     }
     return moves.length === 0 ? t('lineUp.atStart') : t('lineUp.onMoves', { count: moves.length });
   };
-  const betweenMoves = dot === null && !canUndo;
-  // Takes its room on every moment, so the videos above don't change size while the scrubber moves.
-  const ghostDrifts = mode === 'ghost' && cameraMoved(moves);
   return (
-    <View style={styles.row}>
-      <View style={styles.status} accessibilityLiveRegion="polite">
-        <Text variant="footnote" color={storyColors.secondaryLabel}>
-          {status()}
-        </Text>
-        {ghostDrifts ? (
-          <View
-            style={betweenMoves ? null : styles.unseen}
-            accessibilityElementsHidden={!betweenMoves}
-            importantForAccessibility={betweenMoves ? 'auto' : 'no-hide-descendants'}
-          >
-            <Text variant="footnote" color={storyColors.secondaryLabel}>
-              {t('lineUp.cameraMoved')}
-            </Text>
+    <View>
+      <View style={styles.row}>
+        <View style={styles.status} accessibilityLiveRegion="polite">
+          <Text variant="footnote" color={storyColors.secondaryLabel}>
+            {status()}
+          </Text>
+        </View>
+        {ready ? (
+          <View style={styles.actions}>
+            {canUndo ? <TextAction label={t('lineUp.undo')} onPress={undo} /> : null}
+            {dot === null ? null : <TextAction label={t('lineUp.remove')} onPress={remove} />}
+            <TextAction label={dot === null ? t('lineUp.start') : t('lineUp.change')} onPress={onLineUp} />
           </View>
         ) : null}
       </View>
-      {ready ? (
-        <View style={styles.actions}>
-          {canUndo ? <TextAction label={t('lineUp.undo')} onPress={undo} /> : null}
-          {dot === null ? null : <TextAction label={t('lineUp.remove')} onPress={remove} />}
-          <TextAction label={dot === null ? t('lineUp.start') : t('lineUp.change')} onPress={onLineUp} />
-        </View>
+      {/* On a line of its own. Beside the buttons it wraps differently on every move, and the videos resize with it. */}
+      {mode === 'ghost' && cameraMoved(moves) ? (
+        <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.camera}>
+          {t('lineUp.cameraMoved')}
+        </Text>
       ) : null}
     </View>
   );
@@ -95,7 +103,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
   },
   status: { flexShrink: 1 },
-  unseen: { opacity: 0 },
+  // Up into the room under the words above it.
+  camera: { marginTop: -spacing[2], paddingHorizontal: spacing[4] },
   // One under the other at the largest text sizes.
   actions: { flexShrink: 0, maxWidth: '60%', flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing[6] },
 });

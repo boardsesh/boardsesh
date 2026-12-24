@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler } from 'react-native';
 import { randomUUID } from 'expo-crypto';
-import { ghostAt, placeMove, playheadFor, SIDES, timesAt, type LinedUpMove, type Side } from '@boardsesh/video-compare';
+import {
+  ghostAt,
+  placeMove,
+  playheadForBoth,
+  SIDES,
+  timesAt,
+  type LinedUpMove,
+  type Side,
+} from '@boardsesh/video-compare';
 import { hapticSuccess } from '../../lib/haptics';
 import { lastFrameOf } from './frames';
 import type { SyncedPlayers } from './use-synced-players';
@@ -72,14 +80,14 @@ export function useLineUp(
   // A new move starts with the ghost where the moves around it put it. That
   // changes along the video, until the climber places it. Split never shows it.
   const isNew = draft !== null && !moves.some(({ id }) => id === draft.id);
-  const ownTime = draft?.at.a;
+  const at = draft?.at;
   useEffect(() => {
-    if (isNew && ownTime !== undefined && !placed.current) {
-      const between = ghostAt(moves, timeline.dots, playheadFor(timeline, 'a', ownTime));
+    if (isNew && at && !placed.current) {
+      const between = ghostAt(moves, timeline.dots, playheadForBoth(timeline, at));
       ghost.value = between;
       setDraft((shown) => shown && { ...shown, ghost: between });
     }
-  }, [isNew, ownTime, moves, timeline, ghost]);
+  }, [isNew, at, moves, timeline, ghost]);
   const save = useCallback(() => {
     if (!draft) {
       return;
@@ -90,7 +98,7 @@ export function useLineUp(
     }
     hapticSuccess();
     onSave(result.moves);
-    resume((next) => playheadFor(next, 'a', draft.at.a), true);
+    resume((next) => playheadForBoth(next, draft.at), true);
     close();
   }, [draft, moves, ghost, onSave, resume, close]);
   const cancel = useCallback(() => {

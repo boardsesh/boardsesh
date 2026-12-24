@@ -9,6 +9,7 @@ import {
   mirrorGhosts,
   placeMove,
   playheadFor,
+  playheadForBoth,
   timesAt,
   usableMoves,
   type LinedUpMove,
@@ -144,6 +145,26 @@ describe('playheadFor', () => {
       expect(timesAt(after, playheadFor(after, 'a', at)).a).toBeCloseTo(at);
     }
     expect(playheadFor(buildTimeline({ seconds: { a: 0, b: 0 }, moves: [] }), 'a', 3)).toBe(0);
+  });
+});
+
+describe('playheadForBoth', () => {
+  const seconds = { a: 20, b: 30 };
+  const timeline = buildTimeline({ seconds, moves: [move('hold', 5, 5), move('top', 7, 15)] });
+
+  it('is the way back from any moment, also while one climber waits', () => {
+    // Waiting before the first move, at the second, and after the end.
+    const late = buildTimeline({ seconds, moves: [move('hold', 2, 5), move('top', 7, 15)] });
+    for (const playhead of [0, 1, 4, 5, 6, 10, 15, 18, 29, 30]) {
+      expect(playheadForBoth(timeline, timesAt(timeline, playhead))).toBeCloseTo(playhead);
+      expect(playheadForBoth(late, timesAt(late, playhead))).toBeCloseTo(playhead);
+    }
+  });
+
+  it('goes by whoever takes longer when the two do not match yet', () => {
+    expect(playheadForBoth(timeline, { a: 6, b: 10 })).toBe(10);
+    expect(playheadForBoth(timeline, { a: 6, b: 20 })).toBe(15);
+    expect(playheadForBoth(buildTimeline({ seconds: { a: 0, b: 0 }, moves: [] }), { a: 1, b: 1 })).toBe(0);
   });
 });
 

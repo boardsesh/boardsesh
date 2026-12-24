@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useSharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
 import type { LinedUpMove, Side } from '@boardsesh/video-compare';
+import { announceQueued } from '../../lib/announce-queued';
 import type { Comparison, ComparisonChange, CompareMode, VideoCrop } from '../../lib/video-compare/comparison';
 import { SegmentedControl } from '../SegmentedControl';
 import { SheetTopBar } from '../SheetTopBar';
@@ -58,7 +59,15 @@ export function CompareTogether({
   const { players, ghost, failed, lost, ready, view } = synced;
   const fade = useSharedValue(HALF);
   const keepMoves = useCallback((next: LinedUpMove[]) => onChange({ moves: next }), [onChange]);
-  const { lineUp, open } = useLineUp(synced, keepMoves);
+  const keepLinedUp = useCallback(
+    (next: LinedUpMove[]) => {
+      keepMoves(next);
+      // The button that had the focus closes with the step.
+      announceQueued(t('lineUp.onMoves', { count: next.length }));
+    },
+    [keepMoves, t],
+  );
+  const { lineUp, open } = useLineUp(synced, keepLinedUp);
   const opensLiningUp = useRef(startLiningUp);
   useEffect(() => {
     if (ready && opensLiningUp.current) {
@@ -166,6 +175,7 @@ export function CompareTogether({
           <CompareStatus
             mode={mode}
             moves={synced.moves}
+            mirrored={videos.b.flipped}
             dot={view.dot}
             ready={ready}
             onLineUp={open}
