@@ -15,7 +15,7 @@ const LIST_BODY = [ignoreSafeArea({ edges: 'bottom' })];
 const DARK = [preferredColorScheme('dark')];
 const DARK_LIST_BODY = [...LIST_BODY, ...DARK];
 
-/** What a sheet asks of SwiftUI. The same arrays every time, because a new one redraws the sheet. */
+/** What a sheet asks of SwiftUI. Built once: a new array makes `@expo/ui` rebuild its own list on every render. */
 export function sheetModifiers(listBody: boolean, alwaysDark: boolean) {
   if (alwaysDark) {
     return listBody ? DARK_LIST_BODY : DARK;
