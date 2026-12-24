@@ -27,6 +27,7 @@ import {
   getStoredPublicBetaLinks,
   invalidateRecentBetaLinksCache,
 } from '../graphql/resolvers/beta-videos/queries';
+import { instagramBetaImportQueries } from '../graphql/resolvers/beta-videos/instagram-beta-import';
 import { sessionFeedQueries } from '../graphql/resolvers/social/session-feed';
 import { tickMutations } from '../graphql/resolvers/ticks/mutations';
 import { tickQueries } from '../graphql/resolvers/ticks/queries';
@@ -356,5 +357,22 @@ describe('adding a video that is off, while its old row is still there', () => {
     await takeOff('SPAM');
     expect(await logWithVideo(NEW_CLIMB)).toBe(1);
     expect(climbs(await db.select().from(boardBetaLinks)).sort()).toEqual(CLIMBS);
+  });
+
+  it('is not "already linked" for the scan of an Instagram profile', async () => {
+    const scan = async () => {
+      const { alreadyLinked, missing } = await instagramBetaImportQueries.instagramBetaScan(
+        null,
+        { input: { boardType: 'kilter', posts: [{ shortcode: 'DAbc_12-xyZ', caption: `"${NEW_CLIMB}" @ 40°` }] } },
+        signedIn(OTHER),
+      );
+      return { alreadyLinked: climbs(alreadyLinked), missing: climbs(missing) };
+    };
+    // On one climb it is off, on the other it is still to be seen.
+    await takeOff('NOT_THE_CLIMB', FIRST);
+    expect(await scan()).toEqual({ alreadyLinked: [NEW_CLIMB], missing: [] });
+    // Off both, so the climb it does show can have it.
+    await takeOff('NOT_THE_CLIMB', SECOND);
+    expect(await scan()).toEqual({ alreadyLinked: [], missing: [NEW_CLIMB] });
   });
 });
