@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useSession } from 'next-auth/react';
 import { useTranslation } from 'react-i18next';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -13,6 +12,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { requestAccountEmail, type AccountEmailReply } from '@boardsesh/auth-protocol/account-email-client';
 import LocaleLink from '@/app/components/i18n/locale-link';
+import { useBrowserSession } from '@/app/components/providers/session-provider';
 import { useWsAuthToken } from '@/app/hooks/use-ws-auth-token';
 import { guardedFetch, sessionViewerKey, sessionViewerOf } from '@/app/lib/auth/session-guard';
 import { getBackendHttpUrl } from '@/app/lib/backend-url';
@@ -153,7 +153,7 @@ function SignedInVerification({ bearer }: { bearer: string }) {
 
 export default function VerifyEmailContent() {
   const { t } = useTranslation('auth');
-  const { data: session, status } = useSession();
+  const { data: session, status } = useBrowserSession();
   const router = useLocaleRouter();
   const { token, isLoading, error } = useWsAuthToken(status === 'authenticated');
 
