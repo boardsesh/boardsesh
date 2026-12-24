@@ -105,7 +105,7 @@ describe('buildAccountModel', () => {
     const rootSection = buildSettingsRootModel({
       t: echo,
       syncIssues,
-      visible: { account: true, earlyAccess: false, developer: false },
+      visible: { account: true, videos: false, earlyAccess: false, developer: false },
       values: {},
       onOpen: vi.fn(),
     }).sections[0];

@@ -31,7 +31,15 @@
     "failed": "Este teléfono no puede reproducir este vídeo.",
     "missing": "Estos vídeos ya no están en este teléfono.",
     "climber": "Escalador",
-    "oneAtATime": "Este teléfono reproduce un vídeo a la vez."
+    "oneAtATime": "Este teléfono reproduce un vídeo a la vez.",
+    "missingMoves": "Elige otra vez los mismos dos y recuperas los movimientos que alineaste.",
+    "pickAgain": "Elegir los vídeos otra vez",
+    "pickOthers": "Elegir otros vídeos",
+    "delete": "Eliminar esta comparación",
+    "deleteTitle": "¿Eliminar esta comparación?",
+    "deleteBody": "También se borran los movimientos que alineaste. Los vídeos de tus fotos se quedan.",
+    "deleteConfirm": "Eliminar",
+    "deleteFailed": "No se ha eliminado. Inténtalo de nuevo."
   },
   "lineUp": {
     "title": "Alinear un movimiento",
@@ -65,5 +73,29 @@
       "turnLeft": "Girar a la izquierda",
       "turnRight": "Girar a la derecha"
     }
+  },
+  "offer": {
+    "filmed": "¿Grabaste dos intentos?",
+    "compare": "Comparar intentos",
+    "getting": "Preparando tus vídeos",
+    "oneMoreTitle": "Elige uno más",
+    "oneMoreBody": "Para comparar hacen falta dos vídeos de este bloque.",
+    "oneMore": "Elegir otro",
+    "unreadable": "No podemos leer uno de esos vídeos. Elige otro.",
+    "failed": "Esos vídeos no se han abierto. Inténtalo de nuevo."
+  },
+  "settings": {
+    "title": "Vídeos",
+    "offer": "Comparar intentos en el Registro",
+    "offerFooter": "Aparece durante una semana después de registrar un bloque, y mientras haya dos vídeos tuyos de él en este teléfono.",
+    "saved": "Tus comparaciones",
+    "savedFooter": "Las {{kept}} más recientes conservan sus vídeos. Las anteriores conservan los movimientos que alineaste. Todo se queda en este teléfono.",
+    "gone": "Vídeos borrados de este teléfono",
+    "none": "Aún no has comparado nada",
+    "noneBody": "Registra un bloque y toca Comparar intentos en su Registro.",
+    "size": "Espacio usado",
+    "deleteAll": "Eliminar todas las comparaciones",
+    "deleteAllTitle": "¿Eliminar todas las comparaciones?",
+    "deleteAllBody": "También se borran los movimientos que alineaste. Los vídeos de tus fotos se quedan."
   }
 }

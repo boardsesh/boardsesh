@@ -21,6 +21,17 @@ const FOLDER = 'compared-videos';
 /** Phone videos are large. Older comparisons keep their moves and give up their copies. */
 export const KEPT_WITH_VIDEOS = 5;
 
+const listeners = new Set<() => void>();
+const tellEveryone = () => listeners.forEach((listener) => listener());
+
+/** Hears about every comparison that is added, changed or removed. Returns the way to stop. */
+export function onComparisonsChange(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 const isComparisonKey = (key: string) => key.startsWith(KEY_PREFIX);
 const folder = () => new Directory(Paths.cache, FOLDER);
 
@@ -43,6 +54,11 @@ export function keepVideo(uri: string): string {
   // Same volume, so this is a rename and not a second copy of a large file.
   new File(uri).moveSync(new File(directory, name));
   return name;
+}
+
+/** Gives up a picked video that will not be compared. */
+export function discardVideo(uri: string): void {
+  removeQuietly(new File(uri));
 }
 
 /** Where a saved video is now, or null once the system has reclaimed it. */
@@ -70,6 +86,7 @@ export async function listComparisons(owner: string): Promise<Comparison[]> {
 
 export async function saveComparison(comparison: Comparison): Promise<void> {
   await setPreference(`${KEY_PREFIX}${comparison.id}`, comparison);
+  tellEveryone();
 }
 
 /** Saves a change, unless the comparison was deleted or signed out of in the meantime. */
@@ -82,6 +99,13 @@ export async function updateComparison(comparison: Comparison): Promise<void> {
 export async function deleteComparison({ id, videos }: Comparison): Promise<void> {
   await removePreference(`${KEY_PREFIX}${id}`);
   SIDES.forEach((side: Side) => removeQuietly(new File(folder(), videos[side].file)));
+  tellEveryone();
+}
+
+/** How much room these comparisons' video copies take up, in bytes. */
+export function comparedVideosSize(comparisons: readonly Comparison[]): number {
+  const files = comparisons.flatMap(({ videos }) => SIDES.map((side) => new File(folder(), videos[side].file)));
+  return files.reduce((bytes, file) => bytes + (file.exists ? file.size : 0), 0);
 }
 
 /** Deletes video copies nobody's recent comparison uses, including ones left by an app that was closed mid-pick. */
@@ -97,6 +121,7 @@ export async function dropOldVideos(): Promise<void> {
       removeQuietly(entry);
     }
   }
+  tellEveryone();
 }
 
 /** Takes every comparison and video copy off this phone. */
@@ -109,5 +134,7 @@ export function clearComparisons(): void {
   } catch {
     // The records below go either way, so nothing names the files any more.
   }
-  removePreferencesMatching(isComparisonKey).catch(() => {});
+  removePreferencesMatching(isComparisonKey)
+    .catch(() => {})
+    .finally(tellEveryone);
 }

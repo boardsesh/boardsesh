@@ -23,6 +23,9 @@ vi.mock('expo-file-system', () => {
     get exists() {
       return files.has(this.uri);
     }
+    get size() {
+      return 1000;
+    }
     delete() {
       files.delete(this.uri);
     }
@@ -65,11 +68,14 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 
 import {
   clearComparisons,
+  comparedVideosSize,
   deleteComparison,
+  discardVideo,
   dropOldVideos,
   KEPT_WITH_VIDEOS,
   keepVideo,
   listComparisons,
+  onComparisonsChange,
   readComparison,
   saveComparison,
   updateComparison,
@@ -160,6 +166,36 @@ describe('comparisons on this phone', () => {
     await deleteComparison(open);
     await updateComparison(open);
     expect([...preferences.keys()]).toEqual([]);
+  });
+
+  it('counts the room its own video copies take, without the ones the system took back', async () => {
+    const mine = await kept('mine', 1);
+    await kept('other', 2);
+    expect(comparedVideosSize([mine])).toBe(2000);
+    files.delete(`${FOLDER}/${mine.videos.a.file}`);
+    expect(comparedVideosSize([mine])).toBe(1000);
+    expect(comparedVideosSize([])).toBe(0);
+  });
+
+  it('gives up a picked file that is not used', () => {
+    files.add('cache/ImagePicker/spare.mov');
+    discardVideo('cache/ImagePicker/spare.mov');
+    expect(files.size).toBe(0);
+    expect(() => discardVideo('cache/ImagePicker/spare.mov')).not.toThrow();
+  });
+
+  it('tells whoever listens about every change, until they stop', async () => {
+    const heard = vi.fn();
+    const stop = onComparisonsChange(heard);
+    const saved = await kept('one', 1);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await updateComparison({ ...saved, mode: 'ghost' });
+    await dropOldVideos();
+    await deleteComparison(saved);
+    expect(heard).toHaveBeenCalledTimes(4);
+    stop();
+    await kept('two', 2);
+    expect(heard).toHaveBeenCalledTimes(4);
   });
 
   it('leaves nothing behind when the climber signs out', async () => {

@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SystemBars } from 'react-native-edge-to-edge';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
@@ -14,6 +14,12 @@ import { AlwaysDark } from '../src/providers/theme-provider';
  */
 function CompareRoute() {
   const { id, lineUp } = useLocalSearchParams<{ id?: string; lineUp?: string }>();
+  // Counted, because picking the same two videos again opens the same comparison.
+  const [shown, setShown] = useState({ id: typeof id === 'string' ? id : null, lineUp: lineUp === '1', visit: 0 });
+  const open = useCallback(
+    (next: string, liningUp: boolean) => setShown(({ visit }) => ({ id: next, lineUp: liningUp, visit: visit + 1 })),
+    [],
+  );
   const router = useRouter();
   const close = useCallback(() => {
     if (router.canGoBack()) {
@@ -26,7 +32,7 @@ function CompareRoute() {
     <View style={styles.backing}>
       <SystemBars style="light" />
       <AlwaysDark>
-        <CompareScreen id={typeof id === 'string' ? id : null} startLiningUp={lineUp === '1'} onClose={close} />
+        <CompareScreen key={shown.visit} id={shown.id} startLiningUp={shown.lineUp} onClose={close} onPicked={open} />
       </AlwaysDark>
     </View>
   );

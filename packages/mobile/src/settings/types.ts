@@ -357,6 +357,8 @@ export type AppSettings = {
    * this store, not AsyncStorage, because the bar has to be right on its first frame.
    */
   miniPlayerButtonsV1: SectionLayoutRecord | null;
+  /** The Logbook card's "Compare tries" row. Only offered with `compare-tries` on. */
+  logbookCompareOfferShown: boolean;
   /** The player's ⏮ and ⏭. Off frees their slots for other actions; swiping still moves. */
   playerPreviousNext: boolean;
   /** The mirror's best result at this angle, drawn on the player's Mirror button. On by default. */

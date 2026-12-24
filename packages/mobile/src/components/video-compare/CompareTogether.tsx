@@ -3,7 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
+import { compareMoveLinedUp } from '@boardsesh/analytics';
 import type { LinedUpMove, Side } from '@boardsesh/video-compare';
+import { track } from '../../lib/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import type { Comparison, ComparisonChange, CompareMode, VideoCrop } from '../../lib/video-compare/comparison';
 import { SegmentedControl } from '../SegmentedControl';
@@ -61,11 +63,13 @@ export function CompareTogether({
   const keepMoves = useCallback((next: LinedUpMove[]) => onChange({ moves: next }), [onChange]);
   const keepLinedUp = useCallback(
     (next: LinedUpMove[]) => {
+      const linedUp = compareMoveLinedUp({ mode, moves: next.length });
+      track(linedUp.name, linedUp.properties);
       keepMoves(next);
       // The button that had the focus closes with the step.
       announceQueued(t('lineUp.onMoves', { count: next.length }));
     },
-    [keepMoves, t],
+    [mode, keepMoves, t],
   );
   const { lineUp, open } = useLineUp(synced, keepLinedUp);
   const opensLiningUp = useRef(startLiningUp);

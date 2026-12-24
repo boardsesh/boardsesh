@@ -39,6 +39,7 @@ vi.mock('../../CollapsibleSection', () => ({
     createElement('section', { 'data-title': title, 'data-summary': summary ?? undefined }),
 }));
 vi.mock('../LogbookSection', () => ({ LogbookSection: () => null }));
+vi.mock('../../video-compare/CompareOffer', () => ({ CompareOffer: () => null }));
 vi.mock('../climbers/ClimbersSection', () => ({ ClimbersSection: () => null }));
 vi.mock('../BetaVideosSection', () => ({ BetaVideosSection: () => null }));
 vi.mock('../CommunitySection', () => ({ CommunitySection: () => null }));

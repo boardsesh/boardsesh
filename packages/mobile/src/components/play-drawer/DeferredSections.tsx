@@ -10,8 +10,7 @@ import { deriveAngleTickCounts, deriveOtherAngleActivity, formatLogbookSummary }
 import { deriveCrewCounts } from './crew-counts';
 import { CollapsibleSection } from '../CollapsibleSection';
 import { Icon } from '../Icon';
-import { LogbookSection } from './LogbookSection';
-import { DeferredLogbookBody } from './logbook/DeferredLogbookBody';
+import { LogbookCard } from './LogbookCard';
 import { ClimbersSection } from './climbers/ClimbersSection';
 import type { ClimbersCardActions } from './climbers/use-climbers-sheets';
 import { SimilarClimbsSection } from './SimilarClimbsSection';
@@ -346,33 +345,21 @@ export const DeferredSections = memo(function DeferredSections({
           break;
         case 'logbook':
           section = (
-            <CollapsibleSection
-              title={t('mobile.logbook.title')}
+            <LogbookCard
+              climb={climb}
+              boardName={boardName}
+              layoutId={layoutId}
+              angle={angle}
+              isMirrored={isMirrored}
               summary={logbookSummary}
-              keepSummaryWhenExpanded
-              defaultExpanded
-              persistKey="logbook"
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
-            >
-              <DeferredLogbookBody
-                climbUuid={climb.uuid}
-                sectionsReady={readyToRender}
-                peeksOntoFirstScreen={enabled && isFirst}
-              >
-                <LogbookSection
-                  climbUuid={climb.uuid}
-                  boardName={boardName}
-                  layoutId={layoutId}
-                  angle={angle}
-                  isMirrored={isMirrored}
-                  userAscents={climb.userAscents}
-                  userAttempts={climb.userAttempts}
-                  onOpenFullLogbook={onOpenFullLogbook}
-                  cardActions={logbookCardActions}
-                />
-              </DeferredLogbookBody>
-            </CollapsibleSection>
+              onOpenFullLogbook={onOpenFullLogbook}
+              cardActions={logbookCardActions}
+              enabled={enabled}
+              sectionsReady={readyToRender}
+              isFirst={isFirst}
+            />
           );
           break;
         case 'climberLogs':
