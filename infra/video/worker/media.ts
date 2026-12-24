@@ -1,7 +1,15 @@
-import { type Env, OUTPUT_FILE, PART_SIZE, sourceKey, VIDEO_ID } from './env';
+import { type Env, MAX_OUTPUT_SIZE, OUTPUT_FILE, PART_SIZE, sourceKey, VIDEO_ID } from './env';
 import { valid } from './grants';
 
 const denied = () => new Response(null, { status: 404 });
+
+// Every extension OUTPUT_FILE allows.
+const MIME_TYPES: Record<string, string> = {
+  ts: 'video/mp2t',
+  mp4: 'video/mp4',
+  jpg: 'image/jpeg',
+  m3u8: 'application/vnd.apple.mpegurl',
+};
 
 async function uploadPart(request: Request, env: Env, id: string, grant: string, file: string) {
   if (request.method !== 'PUT' || !request.body || !/^[1-9]\d?$/.test(file)) {
@@ -106,7 +114,7 @@ export async function serveMedia(env: Env, request: Request, path: string[]) {
   const key = [id, generation, file].join('/');
   if (role === 'output' && request.method === 'PUT' && request.body) {
     const length = Number(request.headers.get('content-length'));
-    if (!Number.isSafeInteger(length) || length <= 0 || length > 32 * 1024 * 1024) {
+    if (!Number.isSafeInteger(length) || length <= 0 || length > MAX_OUTPUT_SIZE) {
       return new Response(null, { status: 413 });
     }
     await env.PLAYBACK.put(key, request.body);
@@ -115,12 +123,5 @@ export async function serveMedia(env: Env, request: Request, path: string[]) {
   if (role !== 'play') {
     return denied();
   }
-  let mime = 'application/vnd.apple.mpegurl';
-  if (file.endsWith('.ts')) {
-    mime = 'video/mp2t';
-  }
-  if (file.endsWith('.jpg')) {
-    mime = 'image/jpeg';
-  }
-  return read(request, env.PLAYBACK, key, mime);
+  return read(request, env.PLAYBACK, key, MIME_TYPES[file.slice(file.lastIndexOf('.') + 1)]);
 }

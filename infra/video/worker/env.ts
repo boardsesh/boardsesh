@@ -11,8 +11,10 @@ export interface Env {
 
 export const PART_SIZE = 8 * 1024 * 1024;
 export const MAX_SIZE = 250 * 1024 * 1024;
+// 60 s at 1080 is about 33 MiB. The encoder has the same limit.
+export const MAX_OUTPUT_SIZE = 64 * 1024 * 1024;
 export const DAY = 86_400_000;
 export const ATTEMPT_MS = 10 * 60_000;
 export const VIDEO_ID = /^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/;
-export const OUTPUT_FILE = /^[a-zA-Z0-9_-]{1,64}\.(ts|m3u8|jpg)$/;
+export const OUTPUT_FILE = /^[a-zA-Z0-9_-]{1,64}\.(ts|m3u8|jpg|mp4)$/;
 export const sourceKey = (id: string) => 'uploads/' + id;

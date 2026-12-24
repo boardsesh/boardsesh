@@ -1,103 +1,28 @@
-"""Portable, local-file-only FFmpeg profile for private portrait beta clips."""
+"""Portable, local-file-only FFmpeg profile for climb videos."""
 
 from dataclasses import dataclass
-from fractions import Fraction
 import json
-import os
 from pathlib import Path
 import subprocess
-import time
+
+from source import (
+    DEMUXER_OPTIONS, MAX_BYTES, MAX_PIXELS, Clip, Edit, InvalidMedia, Part, kept_part, probe, run,
+)
 
 
-MAX_BYTES = 250 * 1024 * 1024
-MAX_OBJECT_BYTES = 32 * 1024 * 1024
-MAX_SECONDS = 60
+# 60 s at 1080 is about 33 MiB. infra/video/worker/env.ts has the same limit.
+MAX_OBJECT_BYTES = 64 * 1024 * 1024
 MAX_FILES = 128
 SEGMENT_SECONDS = 4
-SOURCE_OPTIONS = [
-    "-protocol_whitelist", "file", "-f", "mov", "-enable_drefs", "0",
-    "-max_streams", "12", "-max_pixels", str(4096 * 2160), "-threads", "2",
-]
-
-
-class InvalidMedia(Exception):
-    """A deterministic input rejection. Do not retry this file."""
-
-
-@dataclass(frozen=True)
-class Clip:
-    width: int
-    height: int
-    seconds: float
-    high_fps: bool
-    hdr: bool
-
-
-def remaining(deadline: float) -> float:
-    seconds = deadline - time.monotonic()
-    if seconds <= 0:
-        raise TimeoutError
-    return seconds
-
-
-def run(arguments: list[str], directory: Path, deadline: float) -> bytes:
-    # Do not forward credentials to media tools or log arbitrary file metadata.
-    result = subprocess.run(
-        arguments, cwd=directory, env={"PATH": os.environ["PATH"]},
-        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-        timeout=remaining(deadline), check=True,
-    )
-    return result.stdout
-
-
-def probe(source: Path, deadline: float) -> Clip:
-    if not 0 < source.stat().st_size <= MAX_BYTES:
-        raise InvalidMedia
-    fields = (
-        "format=duration,start_time:stream=codec_type,codec_name,width,height,duration,start_time,"
-        "color_transfer,avg_frame_rate,sample_aspect_ratio:stream_side_data=rotation:"
-        "stream_disposition=attached_pic"
-    )
-    try:
-        metadata = json.loads(run([
-            "ffprobe", "-v", "error", *SOURCE_OPTIONS, "-show_entries", fields,
-            "-of", "json", "-i", str(source),
-        ], source.parent, deadline))
-        video = next(stream for stream in metadata["streams"]
-                     if stream["codec_type"] == "video" and not stream["disposition"]["attached_pic"])
-        if video["codec_name"] not in ("hevc", "h264"):
-            raise InvalidMedia
-        if video.get("sample_aspect_ratio", "1:1") != "1:1":
-            raise InvalidMedia
-        rotation = next((entry["rotation"] for entry in video.get("side_data_list", [])
-                         if "rotation" in entry), 0)
-        if rotation % 90:
-            raise InvalidMedia
-        width, height = video["width"], video["height"]
-        if rotation % 180:
-            width, height = height, width
-        if not 128 <= width < height <= 4096 or width * height > 4096 * 2160:
-            raise InvalidMedia
-        duration = float(metadata["format"]["duration"])
-        # A phone can start recording audio before the first picture. Each
-        # rendition holds that first frame from zero to preserve lip sync.
-        start = float(metadata["format"].get("start_time", 0))
-        offset = float(video.get("start_time", start)) - start
-        span = float(video.get("duration", duration - offset))
-        seconds = span + offset
-        if not (0 < span <= MAX_SECONDS and 0 < seconds <= MAX_SECONDS and 0 < duration <= MAX_SECONDS):
-            raise InvalidMedia
-        fps = Fraction(video["avg_frame_rate"])
-        if not 1 <= fps <= 120:
-            raise InvalidMedia
-        hdr = video.get("color_transfer") in ("smpte2084", "arib-std-b67")
-        return Clip(width, height, seconds, fps >= 48, hdr)
-    except (KeyError, ValueError, StopIteration, ZeroDivisionError, subprocess.CalledProcessError) as exc:
-        raise InvalidMedia from exc
+POSTER_SIDE = 400
+# Decode a little before the cut. A keyframe can lead pictures that are shown
+# before it, and those need the group of pictures in front of it.
+LEAD_SECONDS = 1.0
 
 
 @dataclass(frozen=True)
 class Variant:
+    side: int
     width: int
     height: int
     fps: int
@@ -105,121 +30,225 @@ class Variant:
 
     @property
     def name(self) -> str:
-        return f"v{self.width}"
+        return f"v{self.side}"
 
-    def output(self, tonemapped: bool) -> list[str]:
-        keyframes = str(SEGMENT_SECONDS * self.fps)
+    def output(self, seconds: float, *, tonemapped: bool, sound: bool, movie: str | None) -> list[str]:
         # Mark the normalized SDR signal on each encoder, including the MPEG-TS stream.
         colors = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"] if tonemapped else []
+        audio = ["-map", f"[a{self.side}]", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "96k"] if sound else []
+        # One encode, two containers. A second of keyframe distance keeps
+        # scrubbing and side by side playback quick to land on a picture.
+        targets = (
+            f"[f=hls:hls_time={SEGMENT_SECONDS}:hls_playlist_type=vod:hls_flags=independent_segments:"
+            f"hls_segment_filename={self.name}_%03d.ts]{self.name}.m3u8"
+        )
+        if movie:
+            targets += f"|[f=mp4:movflags=+faststart]{movie}"
         return [
-            "-map", f"[{self.name}]", "-map", "0:a:0?", "-map_metadata", "-1", "-map_chapters", "-1",
-            "-t", str(MAX_SECONDS), "-c:v", "libx264", "-preset", "veryfast", "-threads:v", "2", *colors,
-            "-pix_fmt", "yuv420p", "-b:v", f"{self.kbps}k", "-maxrate", f"{self.kbps}k",
-            "-bufsize", f"{self.kbps * 2}k", "-g", keyframes, "-keyint_min", keyframes,
-            "-sc_threshold", "0", "-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "96k",
-            "-f", "hls", "-hls_time", str(SEGMENT_SECONDS), "-hls_playlist_type", "vod",
-            "-hls_flags", "independent_segments", "-hls_segment_filename", f"{self.name}_%03d.ts",
-            f"{self.name}.m3u8",
+            "-map", f"[{self.name}]", *audio, "-map_metadata", "-1", "-map_chapters", "-1",
+            "-t", f"{seconds:.6f}", "-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high",
+            "-threads:v", "2", *colors, "-pix_fmt", "yuv420p", "-b:v", f"{self.kbps}k",
+            "-maxrate", f"{self.kbps}k", "-bufsize", f"{self.kbps * 2}k",
+            "-g", str(self.fps), "-keyint_min", str(self.fps), "-sc_threshold", "0",
+            "-flags", "+global_header", "-f", "tee", targets,
         ]
 
 
 def ladder(clip: Clip) -> list[Variant]:
+    """Sizes by the short side, so portrait, landscape and square share them."""
+    short, long = sorted((clip.width, clip.height))
     # Keep a small clip's native resolution. Avoid upscaling either dimension.
-    maximum = int(min(clip.width, 1080, 1920 * clip.width / clip.height)) // 2 * 2
+    maximum = int(min(short, 1080, 1920 * short / long)) // 2 * 2
     variants = []
-    for width in sorted({min(maximum, target) for target in (360, 720, 1080)}):
-        height = round(width * clip.height / clip.width / 2) * 2
-        fps = 60 if width == maximum and clip.high_fps else 30
-        kbps = 650 if width <= 360 else 2200 if width <= 720 else 4500
-        variants.append(Variant(width, min(height, clip.height // 2 * 2), fps, kbps))
+    for side in sorted({min(maximum, target) for target in (360, 720, 1080)}):
+        width, height = (min(round(edge * side / short / 2) * 2, edge // 2 * 2) for edge in (clip.width, clip.height))
+        fps = 60 if side == maximum and clip.high_fps else 30
+        kbps = 650 if side <= 360 else 2200 if side <= 720 else 4500
+        variants.append(Variant(side, width, height, fps, kbps))
     return variants
 
 
-def filters(clip: Clip, variants: list[Variant]) -> str:
+def filters(clip: Clip, variants: list[Variant], sound: bool) -> str:
     # FFmpeg autorotates using the display matrix before these filters.
-    normalise = ""
+    largest = variants[-1]
+    # Drop surplus pictures and shrink before tone mapping. That step works on
+    # 32-bit floats, and on a minute of 4K it would use up the time limit alone.
+    normalise = f"fps={largest.fps}:start_time=0:eof_action=pass,scale={largest.width}:{largest.height},"
     if clip.hdr:
-        normalise = (
+        normalise += (
             "zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,"
-            "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,"
+            "tonemap=tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,"
         )
-    labels = "".join(f"[in{variant.width}]" for variant in variants)
-    stages = [f"[0:V:0]{normalise}sidedata=mode=delete,split={len(variants)}{labels}"]
+    labels = "".join(f"[in{variant.side}]" for variant in variants)
+    stages = [
+        f"[0:{clip.video}]{normalise}format=yuv420p,sidedata=mode=delete,setsar=1,split={len(variants)}{labels}",
+    ]
     for variant in variants:
         stages.append(
-            f"[in{variant.width}]fps={variant.fps}:start_time=0:eof_action=pass,"
-            f"scale={variant.width}:{variant.height},"
-            f"setsar=1[{variant.name}]"
+            f"[in{variant.side}]fps={variant.fps}:start_time=0:eof_action=pass,"
+            f"scale={variant.width}:{variant.height},setsar=1[{variant.name}]"
+        )
+    if sound:
+        # Fill gaps and an early end with silence, so sound keeps step with the
+        # picture and both tracks are the same length. Cut first: FFmpeg 7 fails
+        # when aresample is left to drop a whole track.
+        labels = "".join(f"[a{variant.side}]" for variant in variants)
+        stages.append(
+            f"[0:{clip.audio}]atrim=start=0,aresample=48000:async=1:first_pts=0,apad,"
+            f"asplit={len(variants)}{labels}"
         )
     return ";".join(stages)
 
 
-def check_variant(directory: Path, variant: Variant, seconds: float, deadline: float) -> str:
+def transcode(source: Path, directory: Path, clip: Clip, part: Part, variants: list[Variant],
+              movies: dict[Variant, str], sound: bool, deadline: float):
+    lead = min(part.start, LEAD_SECONDS)
+    arguments = [
+        "ffmpeg", "-nostdin", "-v", "error", "-xerror", *DEMUXER_OPTIONS, "-max_pixels", str(MAX_PIXELS),
+        # Land on a keyframe and keep every picture from there. Zero is then the
+        # exact cut, and the filters drop what lies before it.
+        "-noaccurate_seek", "-itsoffset", f"{-lead:.6f}", "-ss", f"{part.start - lead:.6f}", "-i", str(source),
+        "-filter_complex_threads", "2", "-filter_complex", filters(clip, variants, sound),
+    ]
+    for variant in variants:
+        arguments.extend(variant.output(
+            part.seconds, tonemapped=clip.hdr, sound=sound, movie=movies.get(variant),
+        ))
+    try:
+        run(arguments, directory, deadline)
+    except subprocess.CalledProcessError as exc:
+        raise InvalidMedia("unreadable") from exc
+
+
+def codecs(directory: Path, segment: str, deadline: float) -> str:
+    """The RFC 6381 names of what was written. x264 picks the level itself."""
+    streams = json.loads(run([
+        "ffprobe", "-v", "error", "-protocol_whitelist", "file", "-f", "mpegts",
+        "-show_entries", "stream=codec_name,profile,level", "-of", "json", "-i", segment,
+    ], directory, deadline))["streams"]
+    names = []
+    for stream in streams:
+        if (stream["codec_name"], stream["profile"]) == ("h264", "High"):
+            names.append(f"avc1.6400{stream['level']:02x}")
+        elif (stream["codec_name"], stream["profile"]) == ("aac", "LC"):
+            names.append("mp4a.40.2")
+        else:
+            raise RuntimeError("Unexpected output codec")
+    return ",".join(names)
+
+
+def bandwidth(sizes: list[int], durations: list[float]) -> tuple[int, int]:
+    """Peak and average bits per second."""
+    segments = list(zip(sizes, durations))
+    # A tail of a few frames is all keyframe. Measured alone it claims a peak
+    # the stream never reaches, and players then avoid that size.
+    if len(segments) > 1 and segments[-1][1] < SEGMENT_SECONDS / 2:
+        tail_size, tail_duration = segments.pop()
+        size, duration = segments.pop()
+        segments.append((size + tail_size, duration + tail_duration))
+    peak = max(8 * size / duration for size, duration in segments)
+    return int(peak), int(8 * sum(sizes) / sum(durations))
+
+
+def check_variant(directory: Path, variant: Variant, seconds: float, deadline: float) -> tuple[str, float]:
     playlist = directory / f"{variant.name}.m3u8"
     lines = playlist.read_text().splitlines()
     segments = [line for line in lines if line and not line.startswith("#")]
     durations = [float(line.split(":")[1].split(",")[0]) for line in lines if line.startswith("#EXTINF:")]
     if not segments or lines[-1] != "#EXT-X-ENDLIST" or len(durations) != len(segments):
-        raise InvalidMedia
-    # FFmpeg rounds target duration to zero on very short clips. All our
-    # renditions have a four-second keyframe cadence, even one-segment clips.
+        raise InvalidMedia("unreadable")
+    # FFmpeg rounds target duration to zero on very short clips.
     if "#EXT-X-TARGETDURATION:0" in lines:
         lines[lines.index("#EXT-X-TARGETDURATION:0")] = f"#EXT-X-TARGETDURATION:{SEGMENT_SECONDS}"
         playlist.write_text("\n".join(lines) + "\n")
+    # A file that stops early still encodes without an error.
     if abs(sum(durations) - seconds) > 0.25:
-        raise InvalidMedia
-    peak = 0
+        raise InvalidMedia("unreadable")
+    sizes = []
     for index, (segment, duration) in enumerate(zip(segments, durations)):
         if segment != f"{variant.name}_{index:03d}.ts" or not 0 < duration <= SEGMENT_SECONDS + 0.1:
-            raise InvalidMedia
-        size = (directory / segment).stat().st_size
-        if not size:
-            raise InvalidMedia
-        peak = max(peak, int(8 * size / duration))
+            raise InvalidMedia("unreadable")
+        sizes.append((directory / segment).stat().st_size)
+    if not all(sizes):
+        raise InvalidMedia("unreadable")
     run([
         "ffmpeg", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-f", "mpegts",
         "-i", segments[0], "-map", "0:v", "-frames:v", "1", "-f", "null", "-",
     ], directory, deadline)
+    peak, average = bandwidth(sizes, durations)
     return (
-        f"#EXT-X-STREAM-INF:BANDWIDTH={peak},RESOLUTION={variant.width}x{variant.height},"
-        f"FRAME-RATE={variant.fps}.000\n{playlist.name}\n"
-    )
+        f"#EXT-X-STREAM-INF:BANDWIDTH={peak},AVERAGE-BANDWIDTH={average},"
+        f'CODECS="{codecs(directory, segments[0], deadline)}",'
+        f"RESOLUTION={variant.width}x{variant.height},FRAME-RATE={variant.fps}.000\n{playlist.name}\n"
+    ), sum(durations)
 
 
-def encode(source: Path, directory: Path, deadline: float) -> list[Path]:
-    """Write flat, relative HLS playlists and a poster into a fresh directory."""
+def write_posters(directory: Path, movie: str, variant: Variant, seconds: float, cover: float | None,
+                  deadline: float) -> list[Path]:
+    frames = max(1, round(seconds * variant.fps))
+    if cover is None:
+        # A one-frame clip has no frame after timestamp zero.
+        frame = min(variant.fps, frames // 3)
+    else:
+        # The phone rounds down to a whole millisecond. Don't fall back a frame for it.
+        frame = min(int((cover + 0.001) * variant.fps), frames - 1)
+    # Aim between two frames, so rounding can never pick a neighbour.
+    seek = ["-ss", f"{(frame - 0.5) / variant.fps:.6f}"] if frame else []
+    shrink = min(1, POSTER_SIDE / variant.side)
+    width, height = (round(edge * shrink / 2) * 2 for edge in (variant.width, variant.height))
+    image = ["-frames:v", "1", "-map_metadata", "-1", "-q:v", "3"]
+    run([
+        "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file", "-f", "mov",
+        *seek, "-i", movie, "-filter_complex", f"[0:v]split[full][in];[in]scale={width}:{height}[small]",
+        "-map", "[full]", *image, "poster.jpg", "-map", "[small]", *image, "poster-small.jpg",
+    ], directory, deadline)
+    posters = [directory / "poster.jpg", directory / "poster-small.jpg"]
+    if not all(poster.is_file() and poster.stat().st_size for poster in posters):
+        raise InvalidMedia("unreadable")
+    return posters
+
+
+def write_output(source: Path, directory: Path, edit: Edit, deadline: float) -> tuple[list[Path], dict]:
     source = source.resolve()
     clip = probe(source, deadline)
+    part = kept_part(clip, edit)
     variants = ladder(clip)
+    largest = variants[-1]
+    # Players open the first size listed, and the smallest looks broken on a phone.
+    default = [variant for variant in variants if variant.side <= 720][-1]
+    movies = {default: "video-720.mp4"}
+    if largest != default:
+        movies[largest] = "video-1080.mp4"
+    sound = clip.audio is not None and not edit.muted
     directory.mkdir()
-    arguments = [
-        "ffmpeg", "-nostdin", "-v", "error", "-xerror", *SOURCE_OPTIONS, "-i", str(source),
-        "-filter_complex_threads", "2", "-filter_complex", filters(clip, variants),
-    ]
-    for variant in variants:
-        arguments.extend(variant.output(clip.hdr))
-    try:
-        run(arguments, directory, deadline)
-    except subprocess.CalledProcessError as exc:
-        raise InvalidMedia from exc
+    transcode(source, directory, clip, part, variants, movies, sound, deadline)
 
     master = "#EXTM3U\n#EXT-X-VERSION:6\n#EXT-X-INDEPENDENT-SEGMENTS\n"
-    for variant in variants:
-        master += check_variant(directory, variant, clip.seconds, deadline)
-    # A one-frame clip has no frame after timestamp zero.
-    poster_time = min(1, int(clip.seconds * variants[-1].fps / 3) / variants[-1].fps)
-    run([
-        "ffmpeg", "-nostdin", "-v", "error", "-xerror", "-protocol_whitelist", "file",
-        "-f", "mpegts", "-i", f"{variants[-1].name}_000.ts", "-ss", str(poster_time),
-        "-frames:v", "1", "-map_metadata", "-1", "-q:v", "3", "poster.jpg",
-    ], directory, deadline)
-    poster = directory / "poster.jpg"
-    if not poster.is_file() or not poster.stat().st_size:
-        raise InvalidMedia
+    lengths = {}
+    for variant in [default, *(other for other in reversed(variants) if other != default)]:
+        entry, lengths[variant] = check_variant(directory, variant, part.seconds, deadline)
+        master += entry
+    seconds = lengths[largest]
+    posters = write_posters(directory, movies[largest], largest, seconds, part.cover, deadline)
     playlist = directory / "master.m3u8"
     playlist.write_text(master)
-    files = sorted(directory.glob("*.ts")) + [poster] + sorted(directory.glob("v*.m3u8")) + [playlist]
+    files = [
+        *sorted(directory.glob("*.ts")), *(directory / name for name in movies.values()), *posters,
+        *sorted(directory.glob("v*.m3u8")), playlist,
+    ]
     sizes = [path.stat().st_size for path in files]
-    if len(files) > MAX_FILES or max(sizes) > MAX_OBJECT_BYTES or sum(sizes) > MAX_BYTES:
-        raise InvalidMedia
-    return files
+    if len(files) > MAX_FILES or not all(sizes) or max(sizes) > MAX_OBJECT_BYTES or sum(sizes) > MAX_BYTES:
+        raise RuntimeError("Output outside the limits")
+    return files, {
+        "width": largest.width, "height": largest.height,
+        "durationMs": round(seconds * 1000), "hasAudio": sound,
+    }
+
+
+def encode(source: Path, directory: Path, edit: Edit, deadline: float) -> tuple[list[Path], dict]:
+    """Write flat, relative HLS playlists, MP4s and posters into a fresh directory."""
+    try:
+        return write_output(source, directory, edit, deadline)
+    except (TimeoutError, subprocess.TimeoutExpired) as exc:
+        # Another attempt gets the same file, the same limit and the same result.
+        raise InvalidMedia("timeout") from exc

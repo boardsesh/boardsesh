@@ -1,15 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
 import { ATTEMPT_MS, DAY, type Env, PART_SIZE, sourceKey } from './env';
 import { issue } from './grants';
-import { encode } from './encode';
+import { type Edit, sameEdit } from './edit';
+import { encode, type FailureReason, type Media } from './encode';
 import { listPlaybackObjects } from './playback';
 
-type Upload = { status: 'uploading'; uploadId: string; sizeBytes: number; grant: string };
+// Objects stored before edits, media and reasons existed lack those fields.
+type Upload = { status: 'uploading'; uploadId: string; sizeBytes: number; grant: string; edit?: Edit | null };
 type State = { id: string } & (
   | Upload
-  | { status: 'processing'; since: number; attempts: number }
-  | { status: 'ready'; generation: string }
-  | { status: 'deleted' | 'failed' }
+  | { status: 'processing'; since: number; attempts: number; edit?: Edit | null }
+  | { status: 'ready'; generation: string; media?: Media }
+  | { status: 'failed'; reason?: FailureReason }
+  | { status: 'deleted' }
 );
 const DISPATCH_RETRY = 15_000;
 const CLEANUP_RETRY = 5 * 60_000;
@@ -31,15 +34,15 @@ export class VideoJob extends DurableObject<Env> {
     });
   }
 
-  async begin(id: string, sizeBytes: number) {
+  async begin(id: string, sizeBytes: number, edit: Edit | null) {
     return this.ctx.blockConcurrencyWhile(async () => {
       let state = await this.state();
       if (!state) {
         const upload = await this.env.SOURCES.createMultipartUpload(sourceKey(id));
-        state = { id, status: 'uploading', sizeBytes, uploadId: upload.uploadId, grant: crypto.randomUUID() };
+        state = { id, status: 'uploading', sizeBytes, edit, uploadId: upload.uploadId, grant: crypto.randomUUID() };
         await this.save(state, DAY);
       }
-      if (state.status !== 'uploading' || state.sizeBytes !== sizeBytes) {
+      if (state.status !== 'uploading' || state.sizeBytes !== sizeBytes || !sameEdit(state.edit ?? null, edit)) {
         return null;
       }
       const base = await issue(this.env, 'part', id, state.grant, 3600000);
@@ -76,11 +79,12 @@ export class VideoJob extends DurableObject<Env> {
           etags.map((etag, index) => ({ partNumber: index + 1, etag: etag.replace(/^"|"$/g, '') })),
         ));
       if (object.size !== state.sizeBytes) {
-        await this.save({ id: state.id, status: 'failed' }, DAY);
+        await this.save({ id: state.id, status: 'failed', reason: 'internal' }, DAY);
         return { status: 'failed' };
       }
       // Persist the retry alarm before dispatch so a lost response is safe.
-      await this.save({ id: state.id, status: 'processing', since: Date.now(), attempts: 0 }, DISPATCH_RETRY);
+      const { edit } = state;
+      await this.save({ id: state.id, status: 'processing', since: Date.now(), attempts: 0, edit }, DISPATCH_RETRY);
       await this.dispatch(state.id);
       return { status: 'processing' };
     });
@@ -97,7 +101,15 @@ export class VideoJob extends DurableObject<Env> {
   }
 
   async status() {
-    return { status: (await this.state())?.status ?? 'missing' };
+    const state = await this.state();
+    switch (state?.status) {
+      case 'ready':
+        return { status: state.status, generation: state.generation, media: state.media };
+      case 'failed':
+        return { status: state.status, reason: state.reason };
+      default:
+        return { status: state?.status ?? 'missing' };
+    }
   }
 
   async playback() {
@@ -122,7 +134,7 @@ export class VideoJob extends DurableObject<Env> {
         return;
       }
       if (state.attempts >= 4) {
-        await this.save({ id: state.id, status: 'failed' }, DAY);
+        await this.save({ id: state.id, status: 'failed', reason: 'internal' }, DAY);
         return;
       }
       const next = { ...state, attempts: state.attempts + 1 };
@@ -137,16 +149,16 @@ export class VideoJob extends DurableObject<Env> {
       throw new Error('Encoder binding missing');
     }
     const generation = crypto.randomUUID();
-    const result = await encode(this.env, container, job.id, generation);
+    const result = await encode(this.env, container, job.id, generation, job.edit ?? null);
     await this.ctx.blockConcurrencyWhile(async () => {
       const state = await this.state();
       if (state?.status !== 'processing' || state.attempts !== job.attempts) {
         return;
       }
-      if (result === 'ready') {
-        await this.save({ id: job.id, status: 'ready', generation }, DAY);
+      if (result.status === 'ready') {
+        await this.save({ id: job.id, status: 'ready', generation, media: result.media }, DAY);
       } else {
-        await this.save({ id: job.id, status: 'failed' }, DAY);
+        await this.save({ id: job.id, status: 'failed', reason: result.reason }, DAY);
       }
     });
   }
@@ -191,7 +203,7 @@ export class VideoJob extends DurableObject<Env> {
       }
       if (state.status === 'processing') {
         if (state.attempts >= 4 || Date.now() - state.since > DAY) {
-          await this.save({ id: state.id, status: 'failed' }, DAY);
+          await this.save({ id: state.id, status: 'failed', reason: 'internal' }, DAY);
         } else {
           await this.ctx.storage.setAlarm(Date.now() + DISPATCH_RETRY);
           await this.dispatch(state.id);
