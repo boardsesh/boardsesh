@@ -1,0 +1,311 @@
+import AVFoundation
+import Foundation
+
+// No Expo import here: this file also compiles on macOS, where
+// tests/VideoCutterTests.swift runs it against generated clips.
+
+enum VideoCutError: Error {
+    case source(String)
+    case range(String)
+    case cancelled
+    case noSpace
+    case cut(String)
+
+    var code: String {
+        switch self {
+        case .source: return "ERR_SOURCE"
+        case .range: return "ERR_RANGE"
+        case .cancelled: return "ERR_CANCELLED"
+        case .noSpace: return "ERR_NO_SPACE"
+        case .cut: return "ERR_CUT"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .source(let reason), .range(let reason), .cut(let reason): return reason
+        case .cancelled: return "The cut was cancelled"
+        case .noSpace: return "Not enough free space to write the video"
+        }
+    }
+
+    /// AVFoundation nests the useful error, so walk the chain before calling it a plain failure.
+    static func from(_ failure: Error?) -> VideoCutError {
+        if let known = failure as? VideoCutError { return known }
+        var next = failure as NSError?
+        while let error = next {
+            switch (error.domain, error.code) {
+            case (AVFoundationErrorDomain, AVError.Code.diskFull.rawValue),
+                 (NSCocoaErrorDomain, NSFileWriteOutOfSpaceError),
+                 (NSPOSIXErrorDomain, Int(ENOSPC)):
+                return .noSpace
+            default:
+                next = error.userInfo[NSUnderlyingErrorKey] as? NSError
+            }
+        }
+        guard let error = failure as NSError? else { return .cut("The video could not be exported") }
+        return .cut("\(error.localizedDescription) (\(error.domain) \(error.code))")
+    }
+}
+
+struct VideoCutRequest {
+    let sourceUri: String
+    let start: Double
+    let end: Double
+    let muted: Bool
+    /// Folders the source may live in. Anything else is refused.
+    let sourceRoots: [URL]
+    let outputFolder: URL
+}
+
+struct VideoCutResult {
+    let url: URL
+    let seconds: Double
+    let width: Int
+    let height: Int
+    let bytes: Int
+}
+
+/// One cut. `cancel` may arrive on any thread, before, during or after `run`.
+final class VideoCutJob: @unchecked Sendable {
+    static let maxShortEdge: CGFloat = 1080
+    /// The 1080p export preset fits everything inside 1920 x 1080, either way up.
+    static let maxLongEdge: CGFloat = 1920
+    /// Clip lengths reach JS rounded, so an end this far past the clip means "to the end".
+    static let endTolerance = 0.1
+    private static let progressInterval: UInt64 = 250_000_000
+
+    private let lock = NSLock()
+    private var cancelled = false
+    private var exporting: AVAssetExportSession?
+
+    func cancel() {
+        lock.lock()
+        defer { lock.unlock() }
+        cancelled = true
+        exporting?.cancelExport()
+    }
+
+    func run(_ request: VideoCutRequest, onProgress: @escaping (Double) -> Void) async throws -> VideoCutResult {
+        do {
+            let source = try Self.localFile(request.sourceUri, inside: request.sourceRoots)
+            let edit = try await VideoCutEdit(source: source, request: request)
+            try FileManager.default.createDirectory(at: request.outputFolder, withIntermediateDirectories: true)
+            let output = request.outputFolder.appendingPathComponent("\(UUID().uuidString).mp4")
+            do {
+                try await export(edit, to: output, onProgress: onProgress)
+                return try await Self.describe(output)
+            } catch {
+                try? FileManager.default.removeItem(at: output)
+                throw error
+            }
+        } catch {
+            throw isCancelled ? VideoCutError.cancelled : VideoCutError.from(error)
+        }
+    }
+
+    private var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    private func export(_ edit: VideoCutEdit, to output: URL, onProgress: @escaping (Double) -> Void) async throws {
+        guard let session = AVAssetExportSession(
+            asset: edit.composition, presetName: AVAssetExportPreset1920x1080
+        ) else {
+            throw VideoCutError.cut("This video cannot be exported")
+        }
+        session.outputURL = output
+        session.outputFileType = .mp4
+        session.videoComposition = edit.videoComposition
+        // Without this the file ends when AVFoundation thinks the last frame does, not at the requested end.
+        session.timeRange = CMTimeRange(start: .zero, duration: edit.composition.duration)
+
+        let progress = Task {
+            while true {
+                try await Task.sleep(nanoseconds: Self.progressInterval)
+                onProgress(Double(session.progress))
+            }
+        }
+        defer { progress.cancel() }
+
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            // Start and cancel share the lock: AVFoundation ignores a cancel
+            // that lands before the export has started.
+            lock.lock()
+            defer { lock.unlock() }
+            guard !cancelled else {
+                done.resume()
+                return
+            }
+            exporting = session
+            session.exportAsynchronously { done.resume() }
+        }
+        guard !isCancelled else { throw VideoCutError.cancelled }
+        guard session.status == .completed else { throw VideoCutError.from(session.error) }
+    }
+
+    /// The real file behind a `file://` URI, or an error when it is not inside `roots`.
+    static func localFile(_ uri: String, inside roots: [URL]) throws -> URL {
+        guard let url = URL(string: uri), url.isFileURL, let path = realPath(url.path) else {
+            throw VideoCutError.source("The video is not a readable local file")
+        }
+        guard roots.contains(where: { root in realPath(root.path).map { path.hasPrefix($0 + "/") } ?? false }) else {
+            throw VideoCutError.source("The video is outside the app's own folders")
+        }
+        let file = URL(fileURLWithPath: path)
+        guard let kind = try? file.resourceValues(forKeys: [.isRegularFileKey]), kind.isRegularFile == true else {
+            throw VideoCutError.source("The video is not a readable local file")
+        }
+        return file
+    }
+
+    /// Follows every symlink. nil when the file does not exist.
+    private static func realPath(_ path: String) -> String? {
+        guard let resolved = realpath(path, nil) else { return nil }
+        defer { free(resolved) }
+        return String(cString: resolved)
+    }
+
+    private static func describe(_ output: URL) async throws -> VideoCutResult {
+        let asset = AVURLAsset(url: output)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+            throw VideoCutError.cut("The export wrote no video")
+        }
+        let (size, transform) = try await track.load(.naturalSize, .preferredTransform)
+        let upright = CGRect(origin: .zero, size: size).applying(transform)
+        return VideoCutResult(
+            url: output,
+            seconds: try await asset.load(.duration).seconds,
+            width: Int(upright.width.rounded()),
+            height: Int(upright.height.rounded()),
+            bytes: try output.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+        )
+    }
+}
+
+/// The requested stretch as an AVFoundation edit: upright, at most 1080 on the short edge.
+struct VideoCutEdit {
+    /// A frame up for longer than this is a still, not one frame of a moving picture.
+    private static let heldFrameSeconds = 0.05
+
+    let composition = AVMutableComposition()
+    let videoComposition = AVMutableVideoComposition()
+
+    init(source: URL, request: VideoCutRequest) async throws {
+        let asset = AVURLAsset(url: source)
+        let clip: (track: AVAssetTrack, seconds: Double)
+        do {
+            guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+                throw VideoCutError.source("The file has no video")
+            }
+            clip = (track, try await asset.load(.duration).seconds)
+        } catch let known as VideoCutError {
+            throw known
+        } catch {
+            throw VideoCutError.source("The file could not be read as a video")
+        }
+        let track = clip.track
+        let (size, transform, minFrame) = try await track.load(.naturalSize, .preferredTransform, .minFrameDuration)
+
+        let requested = try Self.range(start: request.start, end: request.end, clipSeconds: clip.seconds)
+        // Sound can start before the picture or outlast it. Stay inside the picture, so no black
+        // frames lead or trail. The track's own time range counts an empty lead-in as picture.
+        let picture = try await track.load(.segments).filter { !$0.isEmpty }.map(\.timeMapping.target)
+        let window = requested.intersection(
+            CMTimeRange(start: picture.first?.start ?? .zero, end: picture.last?.end ?? .zero)
+        )
+        guard window.isValid, window.duration > .zero else {
+            throw VideoCutError.range("There is no video between the start and end")
+        }
+
+        guard let video = composition.addMutableTrack(
+            withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid
+        ) else {
+            throw VideoCutError.cut("The video could not be read")
+        }
+        try video.insertTimeRange(window, of: track, at: .zero)
+        if !request.muted {
+            try await addSound(from: asset, window: window)
+        }
+
+        // Always render. Without a video composition AVFoundation copies the samples
+        // of an H.264 clip that already fits, and the cut then depends on an edit
+        // list that other apps are free to ignore.
+        let upright = CGRect(origin: .zero, size: size).applying(transform)
+        let target = Self.renderSize(for: upright.size)
+        let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
+        layer.setTransform(
+            transform
+                .concatenating(CGAffineTransform(translationX: -upright.minX, y: -upright.minY))
+                .concatenating(CGAffineTransform(scaleX: target.width / upright.width, y: target.height / upright.height)),
+            at: .zero
+        )
+        let instruction = AVMutableVideoCompositionInstruction()
+        instruction.timeRange = CMTimeRange(start: .zero, duration: composition.duration)
+        let steadyFrame = CMTime(value: 1, timescale: 30)
+        videoComposition.frameDuration = minFrame.isNumeric
+            ? min(max(minFrame, CMTime(value: 1, timescale: 60)), steadyFrame) : steadyFrame
+        if try await Self.endsOnStill(track, end: window.end) {
+            // AVFoundation writes nothing after the last new frame, so the picture would stop
+            // before the sound. At a steady frame rate it repeats the still up to the end, but
+            // only when each frame differs from the one before: hence a fade too small to see.
+            layer.setOpacityRamp(fromStartOpacity: 1, toEndOpacity: 0.999, timeRange: instruction.timeRange)
+        } else {
+            // Keep the clip's own frame times. frameDuration is then only the fallback.
+            videoComposition.sourceTrackIDForFrameTiming = video.trackID
+        }
+        instruction.layerInstructions = [layer]
+        videoComposition.instructions = [instruction]
+        videoComposition.renderSize = target
+        // No colour properties on purpose. The H.264 preset already turns HDR into
+        // BT.709, and asking for BT.709 here as well leaves the first frame of an
+        // HDR clip unconverted, which shows as a flash.
+    }
+
+    /// Whether the frame on screen at `end` came up well before it, as in a still part of a screen recording.
+    private static func endsOnStill(_ track: AVAssetTrack, end: CMTime) async throws -> Bool {
+        let time = try await track.loadSamplePresentationTime(forTrackTime: end - CMTime(value: 1, timescale: 60_000))
+        guard let frame = track.makeSampleCursor(presentationTimeStamp: time) else { return false }
+        return (time - frame.presentationTimeStamp).seconds > heldFrameSeconds
+    }
+
+    private func addSound(from asset: AVURLAsset, window: CMTimeRange) async throws {
+        // A clip can carry a second, disabled track, such as spatial audio beside stereo.
+        var enabled: AVAssetTrack?
+        for track in try await asset.loadTracks(withMediaType: .audio) where try await track.load(.isEnabled) {
+            enabled = track
+            break
+        }
+        guard let track = enabled else { return }
+        let heard = try await track.load(.timeRange).intersection(window)
+        guard heard.isValid, heard.duration > .zero else { return }
+        let sound = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+        try sound?.insertTimeRange(heard, of: track, at: heard.start - window.start)
+    }
+
+    static func range(start: Double, end: Double, clipSeconds: Double) throws -> CMTimeRange {
+        guard start.isFinite, end.isFinite, start >= 0, end > start else {
+            throw VideoCutError.range("The start must be at or after 0 and before the end")
+        }
+        guard start < clipSeconds, end <= clipSeconds + VideoCutJob.endTolerance else {
+            throw VideoCutError.range("The range is outside the \(clipSeconds) second clip")
+        }
+        return CMTimeRange(
+            start: CMTime(seconds: start, preferredTimescale: 60_000),
+            end: CMTime(seconds: min(end, clipSeconds), preferredTimescale: 60_000)
+        )
+    }
+
+    /// Never larger than the source, and even on both edges as H.264 needs.
+    static func renderSize(for size: CGSize) -> CGSize {
+        let scale = min(
+            1,
+            VideoCutJob.maxShortEdge / min(size.width, size.height),
+            VideoCutJob.maxLongEdge / max(size.width, size.height)
+        )
+        func even(_ edge: CGFloat) -> CGFloat { max(2, (edge * scale / 2).rounded(.down) * 2) }
+        return CGSize(width: even(size.width), height: even(size.height))
+    }
+}

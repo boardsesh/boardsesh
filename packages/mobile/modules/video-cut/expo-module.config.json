@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["VideoCutModule"]
+  },
+  "android": {
+    "modules": ["com.boardsesh.videocut.VideoCutModule"]
+  }
+}
