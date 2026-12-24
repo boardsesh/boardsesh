@@ -18,9 +18,9 @@ export const FEATURE_FLAG_DEFINITIONS = [
   },
   {
     key: 'hosted-beta',
-    label: 'Private beta videos',
+    label: 'Videos on climbs',
     description:
-      'Upload and watch private clips from Add beta video, and post a video to a climb from + on Beta Videos (#9083). Needs a build with the video player. The server decides who gets each of them.',
+      'Watch the videos climbers posted here on climbs and profiles, and post one from + on Beta Videos (#9083). Needs a build with the video player. The server decides who may watch and who may post.',
     defaultEnabled: false,
   },
   {
