@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
+import { compareMoveLinedUp } from '@boardsesh/analytics';
 import type { LinedUpMove, Side } from '@boardsesh/video-compare';
+import { track } from '../../lib/analytics';
 import { announceQueued } from '../../lib/announce-queued';
 import type { Comparison, ComparisonChange, CompareMode, VideoCrop } from '../../lib/video-compare/comparison';
 import { SegmentedControl } from '../SegmentedControl';
@@ -33,12 +35,14 @@ export type CompareBodyProps = {
 };
 
 type CompareTogetherProps = CompareBodyProps & {
-  opening: Opening;
+  /** Where to start, and where the climber was once this is gone. */
+  place: RefObject<Opening>;
   /** This phone can't play both. */
   onFailed: () => void;
   /** The system took the videos away. Mount this again to go on from there. */
   onLost: (at: Opening) => void;
-  startLiningUp: boolean;
+  /** Set for two videos that were only just picked, until the step has opened. */
+  opensLiningUp: RefObject<boolean>;
 };
 
 /** Both videos at once: side by side or as a ghost. */
@@ -47,34 +51,43 @@ export function CompareTogether({
   comparison,
   sources,
   names,
-  opening,
+  place,
   onChange,
   onFailed,
   onLost,
-  startLiningUp,
+  opensLiningUp,
 }: CompareTogetherProps) {
   const { t } = useTranslation('video');
   const { mode, moves, other, videos } = comparison;
+  const [opening] = useState(() => place.current);
   const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening);
-  const { players, ghost, failed, lost, ready, view } = synced;
+  const { deck, players, ghost, failed, lost, ready, view } = synced;
+  // A layout effect, because the deck forgets where it was in an ordinary one.
+  useLayoutEffect(
+    () => () => {
+      place.current = deck.place;
+    },
+    [deck, place],
+  );
   const fade = useSharedValue(HALF);
   const keepMoves = useCallback((next: LinedUpMove[]) => onChange({ moves: next }), [onChange]);
   const keepLinedUp = useCallback(
     (next: LinedUpMove[]) => {
+      const linedUp = compareMoveLinedUp({ mode, moves: next.length });
+      track(linedUp.name, linedUp.properties);
       keepMoves(next);
       // The button that had the focus closes with the step.
       announceQueued(t('lineUp.onMoves', { count: next.length }));
     },
-    [keepMoves, t],
+    [mode, keepMoves, t],
   );
   const { lineUp, open } = useLineUp(synced, keepLinedUp);
-  const opensLiningUp = useRef(startLiningUp);
   useEffect(() => {
     if (ready && opensLiningUp.current) {
       opensLiningUp.current = false;
       open();
     }
-  }, [ready, open]);
+  }, [ready, open, opensLiningUp]);
   useEffect(() => {
     if (failed) {
       onFailed();

@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { files, preferences } = vi.hoisted(() => ({
+const { files, preferences, phone } = vi.hoisted(() => ({
   files: new Set<string>(),
   preferences: new Map<string, string>(),
+  phone: { full: false, whileSaving: null as (() => void) | null },
 }));
 
 vi.mock('expo-crypto', () => {
@@ -22,6 +23,9 @@ vi.mock('expo-file-system', () => {
     }
     get exists() {
       return files.has(this.uri);
+    }
+    get size() {
+      return 1000;
     }
     delete() {
       files.delete(this.uri);
@@ -55,7 +59,13 @@ vi.mock('expo-file-system', () => {
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: async (key: string) => preferences.get(key) ?? null,
-    setItem: async (key: string, text: string) => void preferences.set(key, text),
+    setItem: async (key: string, text: string) => {
+      if (phone.full) {
+        throw new Error('no space');
+      }
+      phone.whileSaving?.();
+      preferences.set(key, text);
+    },
     removeItem: async (key: string) => void preferences.delete(key),
     getAllKeys: async () => [...preferences.keys()],
     multiRemove: async (keys: string[]) => keys.forEach((key) => preferences.delete(key)),
@@ -64,14 +74,16 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import {
+  addComparison,
   clearComparisons,
+  comparedVideosSize,
   deleteComparison,
+  discardVideo,
   dropOldVideos,
   KEPT_WITH_VIDEOS,
-  keepVideo,
   listComparisons,
+  onComparisonsChange,
   readComparison,
-  saveComparison,
   updateComparison,
   videoUri,
 } from '../comparison-store';
@@ -79,25 +91,24 @@ import { comparison } from './comparison-fixture';
 
 const FOLDER = 'cache/compared-videos';
 
-/** Saves a comparison with two real copies. */
+const PICKED = { a: 'cache/ImagePicker/IMG_1.MOV', b: 'cache/ImagePicker/download' };
+
+/** Picks two videos and saves them as a comparison. */
 async function kept(id: string, savedAt: number) {
-  const { videos } = comparison();
-  const pick = (name: string) => {
-    files.add(`cache/ImagePicker/${name}`);
-    return keepVideo(`cache/ImagePicker/${name}`);
-  };
-  const saved = comparison({
-    id,
-    savedAt,
-    videos: { a: { ...videos.a, file: pick('IMG_1.MOV') }, b: { ...videos.b, file: pick('download') } },
-  });
-  await saveComparison(saved);
+  Object.values(PICKED).forEach((uri) => files.add(uri));
+  await addComparison(comparison({ id, savedAt }), PICKED, () => true);
+  const saved = await readComparison(id, 'me');
+  if (!saved) {
+    throw new Error('nothing saved');
+  }
   return saved;
 }
 
 beforeEach(() => {
   files.clear();
   preferences.clear();
+  phone.full = false;
+  phone.whileSaving = null;
 });
 
 describe('comparisons on this phone', () => {
@@ -107,7 +118,14 @@ describe('comparisons on this phone', () => {
     expect(saved.videos.b.file).toMatch(/^copy-\d+\.mp4$/);
     expect([...files].filter((uri) => uri.includes('ImagePicker'))).toEqual([]);
     expect(videoUri(saved.videos.a)).toBe(`${FOLDER}/${saved.videos.a.file}`);
-    expect(await readComparison('one', 'me')).toEqual(saved);
+    expect(saved).toEqual({ ...comparison({ id: 'one', savedAt: 1 }), videos: saved.videos });
+  });
+
+  it('keeps neither video when the phone has no room for the record', async () => {
+    phone.full = true;
+    await expect(kept('one', 1)).rejects.toThrow('no space');
+    expect(files.size).toBe(0);
+    expect([...preferences.keys()]).toEqual([]);
   });
 
   it('keeps the lined-up moves when the system reclaims the videos', async () => {
@@ -160,6 +178,62 @@ describe('comparisons on this phone', () => {
     await deleteComparison(open);
     await updateComparison(open);
     expect([...preferences.keys()]).toEqual([]);
+  });
+
+  it('counts the room its own video copies take, without the ones the system took back', async () => {
+    const mine = await kept('mine', 1);
+    await kept('other', 2);
+    expect(comparedVideosSize([mine])).toBe(2000);
+    files.delete(`${FOLDER}/${mine.videos.a.file}`);
+    expect(comparedVideosSize([mine])).toBe(1000);
+    expect(comparedVideosSize([])).toBe(0);
+  });
+
+  it('gives up a picked file that is not used', () => {
+    files.add('cache/ImagePicker/spare.mov');
+    discardVideo('cache/ImagePicker/spare.mov');
+    expect(files.size).toBe(0);
+    expect(() => discardVideo('cache/ImagePicker/spare.mov')).not.toThrow();
+  });
+
+  it('tells whoever listens about every change, until they stop', async () => {
+    const heard = vi.fn();
+    const stop = onComparisonsChange(heard);
+    const saved = await kept('one', 1);
+    expect(heard).toHaveBeenCalledTimes(1);
+    await updateComparison({ ...saved, mode: 'ghost' });
+    await dropOldVideos();
+    await deleteComparison(saved);
+    expect(heard).toHaveBeenCalledTimes(4);
+    stop();
+    await kept('two', 2);
+    expect(heard).toHaveBeenCalledTimes(4);
+  });
+
+  it('says it kept one that is still wanted', async () => {
+    Object.values(PICKED).forEach((uri) => files.add(uri));
+    expect(await addComparison(comparison(), PICKED, () => true)).toBe(true);
+    expect(files.size).toBe(2);
+  });
+
+  it('takes over nothing for a climber who has signed out by then', async () => {
+    Object.values(PICKED).forEach((uri) => files.add(uri));
+    expect(await addComparison(comparison(), PICKED, () => false)).toBe(false);
+    expect([...preferences.keys()]).toEqual([]);
+    // Still the picker's, so whoever picked them gives them up.
+    expect([...files]).toEqual(Object.values(PICKED));
+  });
+
+  it('brings nothing back when the climber signs out during the save', async () => {
+    let signedIn = true;
+    phone.whileSaving = () => {
+      signedIn = false;
+      clearComparisons();
+    };
+    Object.values(PICKED).forEach((uri) => files.add(uri));
+    expect(await addComparison(comparison(), PICKED, () => signedIn)).toBe(false);
+    expect([...preferences.keys()]).toEqual([]);
+    expect(files.size).toBe(0);
   });
 
   it('leaves nothing behind when the climber signs out', async () => {

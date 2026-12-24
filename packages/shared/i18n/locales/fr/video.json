@@ -31,7 +31,15 @@
     "failed": "Ce téléphone ne peut pas lire cette vidéo.",
     "missing": "Ces vidéos ne sont plus sur ce téléphone.",
     "climber": "Grimpeur",
-    "oneAtATime": "Ce téléphone lit une seule vidéo à la fois."
+    "oneAtATime": "Ce téléphone lit une seule vidéo à la fois.",
+    "missingMoves": "Choisis à nouveau les deux mêmes et tu retrouves les mouvements que tu as calés.",
+    "pickAgain": "Choisir à nouveau les vidéos",
+    "pickOthers": "Choisir d’autres vidéos",
+    "delete": "Supprimer cette comparaison",
+    "deleteTitle": "Supprimer cette comparaison ?",
+    "deleteBody": "Les mouvements que tu as calés disparaissent avec. Les vidéos de tes photos restent.",
+    "deleteConfirm": "Supprimer",
+    "deleteFailed": "La suppression n’a pas marché. Réessaie."
   },
   "lineUp": {
     "title": "Caler un mouvement",
@@ -65,5 +73,34 @@
       "turnLeft": "Tourner à gauche",
       "turnRight": "Tourner à droite"
     }
+  },
+  "offer": {
+    "filmed": "Deux essais filmés ?",
+    "compare": "Comparer les essais",
+    "getting": "Préparation de tes vidéos",
+    "oneMoreTitle": "Choisis-en une autre",
+    "oneMoreBody": "Il faut deux vidéos de {{climb}} pour comparer.",
+    "oneMore": "En choisir une autre",
+    "unreadable": "On n’arrive pas à lire l’une de ces vidéos",
+    "failed": "Ces vidéos ne se sont pas ouvertes",
+    "failedBody": "Vérifie ta connexion et l’espace libre sur ce téléphone.",
+    "readyTitle": "Tes vidéos de {{climb}} sont prêtes",
+    "readyBody": "Tu peux aussi les ouvrir plus tard dans Paramètres › Vidéos.",
+    "notNow": "Pas maintenant"
+  },
+  "settings": {
+    "title": "Vidéos",
+    "offer": "Comparer les essais dans le Carnet",
+    "offerFooter": "S’affiche pendant une semaine après une entrée dans ton carnet, et tant que deux de tes vidéos du bloc sont sur ce téléphone.",
+    "saved": "Tes comparaisons",
+    "savedFooter": "Les {{kept}} plus récentes gardent leurs vidéos. Les plus anciennes gardent les mouvements que tu as calés. Tout reste sur ce téléphone.",
+    "showMore": "Afficher plus",
+    "gone": "Vidéos effacées de ce téléphone",
+    "none": "Aucune comparaison pour l’instant",
+    "noneBody": "Note un bloc, puis touche Comparer les essais dans son Carnet.",
+    "size": "Espace utilisé",
+    "deleteAll": "Supprimer toutes les comparaisons",
+    "deleteAllTitle": "Supprimer toutes les comparaisons ?",
+    "deleteAllBody": "Les mouvements que tu as calés disparaissent avec. Les vidéos de tes photos restent."
   }
 }

@@ -32,6 +32,7 @@ vi.mock('../climbers/ClimbersSection', () => ({
   },
 }));
 vi.mock('../LogbookSection', () => ({ LogbookSection: () => null }));
+vi.mock('../../video-compare/CompareOffer', () => ({ CompareOffer: () => null }));
 vi.mock('../CommunitySection', () => ({ CommunitySection: () => null }));
 vi.mock('../BetaVideosSection', () => ({ BetaVideosSection: () => null }));
 vi.mock('../SimilarClimbsSection', () => ({ SimilarClimbsSection: () => null }));

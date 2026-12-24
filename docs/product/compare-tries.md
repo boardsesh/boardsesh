@@ -1,0 +1,100 @@
+# Compare tries
+
+Two videos of one climb, played side by side (**Split**) or one over the other (**Ghost**), and
+lined up on the same moves (#9043). The faster climber waits at each lined-up move. It is behind the
+mobile flag `compare-tries`.
+
+**Watch only.** Nothing here is uploaded, exported or shared, and no request to our servers carries
+a video, a file name or a moment. Keep it that way: it is what lets this ship before video posting.
+
+## Where the code lives
+
+| Piece | File |
+| --- | --- |
+| The clock for two videos, the ghost's place, lined-up moves. Pure | `packages/shared/video-compare` |
+| What is saved, and finding an earlier pair again | `packages/mobile/src/lib/video-compare/` |
+| Screen: load, menu, picking other videos | `CompareScreen.tsx`, `SavedCompare.tsx`, `CompareView.tsx` in `packages/mobile/src/components/video-compare/` |
+| Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
+| One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
+| The Line up step | `use-line-up.ts`, `LineUpStrips.tsx`, `VideoStrip.tsx` |
+| The Logbook row and the picker | `CompareOffer.tsx`, `use-compare-tries.ts` |
+| Settings › Videos | `packages/mobile/src/components/settings/videos/` |
+| Events | `packages/shared/analytics/src/video-events.ts` |
+
+## Getting in
+
+- **The Logbook card's last row**, "Compare tries". It shows for 7 days after a log on that climb
+  (`OFFERED_FOR_DAYS`), and for as long as a pair for that climb has its videos on the phone. It
+  stays in view while the card is folded (`CollapsibleSection`'s `footer`). Climbers turn it off in
+  Settings › Videos (`logbookCompareOfferShown`).
+- **Settings › Videos** lists every saved pair.
+- **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
+  pair has no lined-up move yet.
+
+The row and the settings page need the flag, a signed-in climber and a build with the `ExpoVideo`
+native module: `useCompareTriesOn()`. An older build can receive the flag over the air, so it checks
+the module too. The web never shows them.
+
+## Picking
+
+`use-compare-tries.ts` opens the phone's own picker for two videos and needs no photo permission.
+iOS hands the file over as it was filmed; the default makes a compatible copy first, which takes
+about as long as the video. With only one picked, we ask for the second.
+
+What goes wrong is said in a dialog, not a toast. On iOS the player and Compare are covers, and
+toasts draw behind them. Files that end up unused are deleted straight away, whatever failed.
+
+The climb can change while the picker is open, because someone in the crew puts up another one. The
+pair is saved either way, and we ask before opening it over the new climb.
+
+`CompareView` stays mounted while "Pick other videos" is open and only lets go of the players. A
+climber who comes back without picking any is where they were.
+
+Two tries of your own open in Ghost, because they were most likely filmed from about the same spot.
+
+Picking the same two videos again finds their lined-up moves. `comparisonFor` matches on climb, board,
+and each video's length, dimensions and size in bytes, in either order. When the phone doesn't say how
+large a file is, it starts a new comparison: two clips cut to the same length would look the same.
+
+## What is saved, and where
+
+- The record is in AsyncStorage under `boardsesh_comparison:<id>`: climb, layout, crops, flips and
+  lined-up moves. It carries its owner, and another account on the phone never sees it.
+- The two videos are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
+  (`KEPT_WITH_VIDEOS`). Older pairs, and any the system clears, keep their moves and ask for the
+  videos again.
+- Signing out, deleting the account, or another account signing in removes all of it. A session that
+  only expired does not (`account-files.ts`).
+- PostHog session recordings mask images but not videos, so the stage and the filmstrips sit in a
+  `PostHogMaskView`. Any new view that shows a frame needs the same.
+
+## Playing two videos
+
+`step()` in `@boardsesh/video-compare` holds the rules and returns commands. `CompareDeck` carries
+them out on two expo-video players. Things that are easy to break:
+
+- On iOS, setting the speed of a paused player starts it. Play first, then set the speed.
+- After a seek, iOS reports the old position once before the new one.
+- A new timeline stops both videos. Flipping one changes only the ghost's place, so the timeline is
+  rebuilt only when a moment changes.
+- The Line up step borrows the players (`standBy`). The deck ignores them until `resume`.
+
+A phone that can't decode two videos falls back to one climber at a time, on the same clock.
+Switching climbers stays on the same move.
+
+## Ghost
+
+Each lined-up move keeps where the faded video goes (`GhostPlacement`): shares of the frame, a size
+and a turn. Between two moves it glides. If a camera moved between them, the page says the ghost can
+drift. That is a limit of placing by hand.
+
+## Events
+
+`Compare Opened` (surface, source, layout, number of moves), `Compare Move Lined Up`,
+`Compare Pick Failed` and `Compare Fell Back`. Closed values and small counts only: no climb,
+climber, file or length.
+
+## Not proven yet
+
+Two 4K HDR videos on a cheap Android phone. If that fails without an error from the player, the
+fallback will not start by itself.

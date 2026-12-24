@@ -31,7 +31,15 @@
     "failed": "这部手机无法播放这段视频。",
     "missing": "这两段视频已不在这部手机上。",
     "climber": "岩友",
-    "oneAtATime": "这部手机一次只能播放一段视频。"
+    "oneAtATime": "这部手机一次只能播放一段视频。",
+    "missingMoves": "重新选择同样的两段视频，就能找回你对齐过的动作。",
+    "pickAgain": "重新选择视频",
+    "pickOthers": "选择其他视频",
+    "delete": "删除这次对比",
+    "deleteTitle": "删除这次对比？",
+    "deleteBody": "你对齐过的动作也会一并删除。照片中的视频会保留。",
+    "deleteConfirm": "删除",
+    "deleteFailed": "删除失败，请重试。"
   },
   "lineUp": {
     "title": "对齐一个动作",
@@ -65,5 +73,34 @@
       "turnLeft": "向左旋转",
       "turnRight": "向右旋转"
     }
+  },
+  "offer": {
+    "filmed": "拍了两次尝试？",
+    "compare": "对比尝试",
+    "getting": "正在获取你的视频",
+    "oneMoreTitle": "再选一段",
+    "oneMoreBody": "对比需要 {{climb}} 的两段视频。",
+    "oneMore": "再选一段",
+    "unreadable": "其中一段视频无法读取",
+    "failed": "视频没能打开",
+    "failedBody": "请检查网络，以及手机的剩余空间。",
+    "readyTitle": "{{climb}} 的视频已准备好",
+    "readyBody": "之后也可以在“设置 › 视频”中打开。",
+    "notNow": "暂不"
+  },
+  "settings": {
+    "title": "视频",
+    "offer": "在攀爬日志中显示“对比尝试”",
+    "offerFooter": "记录线路后显示一周；只要这部手机上还有你的两段视频，就会一直显示。",
+    "saved": "你的对比",
+    "savedFooter": "最新的 {{kept}} 次对比会保留视频，更早的只保留你对齐过的动作。所有内容都只存在这部手机上。",
+    "showMore": "加载更多",
+    "gone": "视频已从这部手机清除",
+    "none": "还没有对比",
+    "noneBody": "先记录一条线路，再在它的攀爬日志里点按“对比尝试”。",
+    "size": "占用空间",
+    "deleteAll": "删除所有对比",
+    "deleteAllTitle": "删除所有对比？",
+    "deleteAllBody": "你对齐过的动作也会一并删除。照片中的视频会保留。"
   }
 }

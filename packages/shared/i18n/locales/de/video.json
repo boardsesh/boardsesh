@@ -31,7 +31,15 @@
     "failed": "Dieses Handy kann dieses Video nicht abspielen.",
     "missing": "Diese Videos sind nicht mehr auf diesem Handy.",
     "climber": "Kletterer*in",
-    "oneAtATime": "Dieses Handy spielt immer nur ein Video ab."
+    "oneAtATime": "Dieses Handy spielt immer nur ein Video ab.",
+    "missingMoves": "Wähl dieselben zwei noch mal aus, dann sind deine abgeglichenen Züge wieder da.",
+    "pickAgain": "Videos noch mal auswählen",
+    "pickOthers": "Andere Videos auswählen",
+    "delete": "Diesen Vergleich löschen",
+    "deleteTitle": "Diesen Vergleich löschen?",
+    "deleteBody": "Deine abgeglichenen Züge gehen mit verloren. Die Videos in deinen Fotos bleiben.",
+    "deleteConfirm": "Löschen",
+    "deleteFailed": "Das Löschen hat nicht geklappt. Versuch es noch mal."
   },
   "lineUp": {
     "title": "Zug abgleichen",
@@ -65,5 +73,34 @@
       "turnLeft": "Nach links drehen",
       "turnRight": "Nach rechts drehen"
     }
+  },
+  "offer": {
+    "filmed": "Zwei Versuche gefilmt?",
+    "compare": "Versuche vergleichen",
+    "getting": "Deine Videos werden geholt",
+    "oneMoreTitle": "Wähl noch eins aus",
+    "oneMoreBody": "Zum Vergleichen brauchst du zwei Videos von {{climb}}.",
+    "oneMore": "Noch eins auswählen",
+    "unreadable": "Eins dieser Videos können wir nicht lesen",
+    "failed": "Diese Videos ließen sich nicht öffnen",
+    "failedBody": "Prüf deine Verbindung und den freien Speicher auf diesem Handy.",
+    "readyTitle": "Deine Videos von {{climb}} sind bereit",
+    "readyBody": "Du kannst sie auch später unter Einstellungen › Videos öffnen.",
+    "notNow": "Jetzt nicht"
+  },
+  "settings": {
+    "title": "Videos",
+    "offer": "Versuche vergleichen im Routenbuch",
+    "offerFooter": "Erscheint eine Woche lang nach jedem Eintrag und so lange, wie zwei deiner Videos davon auf diesem Handy liegen.",
+    "saved": "Deine Vergleiche",
+    "savedFooter": "Die {{kept}} neuesten behalten ihre Videos. Ältere behalten deine abgeglichenen Züge. Alles bleibt auf diesem Handy.",
+    "showMore": "Mehr anzeigen",
+    "gone": "Videos von diesem Handy gelöscht",
+    "none": "Noch nichts verglichen",
+    "noneBody": "Trag einen Boulder ein und tipp dann im Routenbuch auf Versuche vergleichen.",
+    "size": "Belegter Speicher",
+    "deleteAll": "Alle Vergleiche löschen",
+    "deleteAllTitle": "Alle Vergleiche löschen?",
+    "deleteAllBody": "Deine abgeglichenen Züge gehen mit verloren. Die Videos in deinen Fotos bleiben."
   }
 }

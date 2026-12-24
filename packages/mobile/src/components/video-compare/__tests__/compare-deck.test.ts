@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildTimeline, GHOST_AT_REST, type LinedUpMove } from '@boardsesh/video-compare';
-import { CompareDeck, SEEK_PATIENCE_MS, type DeckView } from '../compare-deck';
+import { CompareDeck, SEEK_PATIENCE_MS, type DeckView, type Opening } from '../compare-deck';
 
 const move = (id: string, a: number, b: number): LinedUpMove => ({ id, at: { a, b }, ghost: GHOST_AT_REST });
 const seconds = { a: 16, b: 23 };
@@ -25,15 +25,16 @@ function fakePlayer(name: string, log: string[]) {
   };
 }
 
-function openDeck(sides: 'both' | 'b' = 'both') {
+function openDeck(sides: 'both' | 'b' = 'both', opening?: Opening) {
   const log: string[] = [];
   const views: DeckView[] = [];
   const clock: { playhead: number; steady: boolean }[] = [];
   const b = fakePlayer('b', log);
-  const deck = new CompareDeck(sides === 'both' ? { a: fakePlayer('a', log), b } : { b }, {
-    onView: (view) => views.push(view),
-    onClock: (playhead, steady) => clock.push({ playhead, steady }),
-  });
+  const deck = new CompareDeck(
+    sides === 'both' ? { a: fakePlayer('a', log), b } : { b },
+    { onView: (view) => views.push(view), onClock: (playhead, steady) => clock.push({ playhead, steady }) },
+    opening,
+  );
   const land = (a: number, bAt: number) => {
     deck.send({ type: 'time', side: 'a', at: a });
     deck.send({ type: 'time', side: 'b', at: bAt });
@@ -181,6 +182,17 @@ describe('CompareDeck', () => {
     deck.standBy();
     deck.load(buildTimeline({ seconds, moves: [move('hold', 10, 10)] }), { at: 12, rate: 1 });
     expect(views.at(-1)?.loop).toBeNull();
+  });
+
+  it('is where it opens before its videos have loaded, and goes on looping there', () => {
+    const opening: Opening = { at: 12, rate: 0.5, loop: [10, 20] };
+    const { deck, views } = openDeck('both', opening);
+    expect(deck.place).toEqual(opening);
+    deck.load(timeline, opening);
+    expect(views.at(-1)).toMatchObject({ rate: 0.5, loop: [10, 20] });
+    expect(deck.place).toEqual(opening);
+    deck.toggleLoop();
+    expect(deck.place.loop).toBeNull();
   });
 
   it('plays on from where it is, and stays put at the end', () => {

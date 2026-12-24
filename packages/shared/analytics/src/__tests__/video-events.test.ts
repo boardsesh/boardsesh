@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { SHARED_EVENTS } from '../events';
+import { COMPARE_EVENTS, compareMoveLinedUp, compareOpened, comparePickFailed } from '../video-events';
+
+describe('Compare events', () => {
+  it('sends closed values and small counts, and nothing else', () => {
+    expect(compareOpened({ surface: 'logbook', source: 'saved', mode: 'ghost', moves: 3 })).toEqual({
+      name: 'Compare Opened',
+      properties: { surface: 'logbook', source: 'saved', mode: 'ghost', moves: 3 },
+    });
+    expect(compareMoveLinedUp({ mode: 'split', moves: 400 }).properties).toEqual({ mode: 'split', moves: 20 });
+    expect(compareMoveLinedUp({ mode: 'split', moves: Number.NaN }).properties.moves).toBe(0);
+    expect(comparePickFailed('unreadable').properties).toEqual({ reason: 'unreadable' });
+  });
+
+  it('drops anything extra a caller hands over', () => {
+    const comparison = { surface: 'settings', source: 'saved', mode: 'split', moves: 1, climb: 'Proud Mary' } as const;
+    expect(compareOpened(comparison).properties).not.toHaveProperty('climb');
+  });
+
+  it('stays out of the events www shares', () => {
+    const shared: string[] = Object.values(SHARED_EVENTS);
+    expect(Object.values(COMPARE_EVENTS).filter((name) => shared.includes(name))).toEqual([]);
+  });
+});

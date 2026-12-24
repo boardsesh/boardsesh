@@ -11,7 +11,7 @@ import { CompareText } from './CompareText';
 
 export type CompareMenuAction = AppMenuAction & { onSelect: () => void };
 
-type CompareTopBarProps = {
+export type CompareTopBarProps = {
   title: string;
   /** Grade and angle, on their own line so a long climb name never cuts the grade. */
   subtitle: string | null;

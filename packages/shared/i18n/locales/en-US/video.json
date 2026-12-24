@@ -31,7 +31,15 @@
     "failed": "This phone can’t play this video.",
     "missing": "These videos aren’t on this phone any more.",
     "climber": "Climber",
-    "oneAtATime": "This phone plays one video at a time."
+    "oneAtATime": "This phone plays one video at a time.",
+    "missingMoves": "Pick the same two again and the moves you lined up come back.",
+    "pickAgain": "Pick the videos again",
+    "pickOthers": "Pick other videos",
+    "delete": "Delete this comparison",
+    "deleteTitle": "Delete this comparison?",
+    "deleteBody": "The moves you lined up go with it. The videos in your photos stay.",
+    "deleteConfirm": "Delete",
+    "deleteFailed": "That didn’t delete. Try again."
   },
   "lineUp": {
     "title": "Line up a move",
@@ -65,5 +73,34 @@
       "turnLeft": "Turn left",
       "turnRight": "Turn right"
     }
+  },
+  "offer": {
+    "filmed": "Filmed two tries?",
+    "compare": "Compare tries",
+    "getting": "Getting your videos",
+    "oneMoreTitle": "Pick one more",
+    "oneMoreBody": "Compare needs two videos of {{climb}}.",
+    "oneMore": "Pick another",
+    "unreadable": "We can’t read one of those videos",
+    "failed": "Those videos didn’t open",
+    "failedBody": "Check your signal and the free space on this phone.",
+    "readyTitle": "Your videos of {{climb}} are ready",
+    "readyBody": "You can also open them later from Settings › Videos.",
+    "notNow": "Not now"
+  },
+  "settings": {
+    "title": "Videos",
+    "offer": "Compare tries in the Logbook",
+    "offerFooter": "Shows for a week after you log a climb, and for as long as two of your videos of it are on this phone.",
+    "saved": "Your comparisons",
+    "savedFooter": "The {{kept}} newest keep their videos. Older ones keep the moves you lined up. It all stays on this phone.",
+    "showMore": "Show more",
+    "gone": "Videos cleared from this phone",
+    "none": "Nothing compared yet",
+    "noneBody": "Log a climb, then tap Compare tries in its Logbook.",
+    "size": "Space used",
+    "deleteAll": "Delete all comparisons",
+    "deleteAllTitle": "Delete all comparisons?",
+    "deleteAllBody": "The moves you lined up go with them. The videos in your photos stay."
   }
 }

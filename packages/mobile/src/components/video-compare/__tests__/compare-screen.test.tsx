@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Comparison } from '../../../lib/video-compare/comparison';
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
@@ -9,8 +9,10 @@ const phone = vi.hoisted(() => ({
   saved: null as Comparison | null,
   userId: 'me',
   goes: (_state: 'active' | 'background') => {},
+  closePicker: () => {},
   missing: [] as string[],
   writes: [] as unknown[],
+  tracked: [] as unknown[],
 }));
 
 type HostProps = { children?: ReactNode };
@@ -59,6 +61,24 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ formatGrade: () => 'V5' }) }));
+vi.mock('../../../lib/analytics', () => ({
+  track: (name: string, properties?: unknown) => phone.tracked.push(properties ? [name, properties] : [name]),
+}));
+vi.mock('../../../lib/error-reporting', () => ({ reportError: () => {} }));
+vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => async () => false }));
+vi.mock('../../Button', () => ({
+  Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+}));
+vi.mock('../use-compare-tries', () => ({
+  useCompareTries: function useCompareTries() {
+    const [picking, setPicking] = useState(false);
+    const pick = useCallback(async () => {
+      setPicking(true);
+      phone.closePicker = () => setPicking(false);
+    }, []);
+    return { picking, pick };
+  },
+}));
 vi.mock('../CompareStage', () => ({ CompareStage: () => <div data-testid="both" /> }));
 vi.mock('../CompareVideo', () => ({
   CompareVideo: ({ accessibilityLabel }: { accessibilityLabel: string }) => (
@@ -84,9 +104,18 @@ vi.mock('../../TextAction', () => ({
   ),
 }));
 vi.mock('../../SheetTopBar', () => ({
-  SheetTopBar: ({ title, trailing }: { title: string; trailing: { label: string; onPress: () => void } }) => (
+  SheetTopBar: ({
+    title,
+    leading,
+    trailing,
+  }: {
+    title: string;
+    leading: { onPress: () => void };
+    trailing: { label: string; onPress: () => void };
+  }) => (
     <div>
       <h1>{title}</h1>
+      <button onClick={leading.onPress}>cancel</button>
       <button onClick={trailing.onPress}>{trailing.label}</button>
     </div>
   ),
@@ -172,14 +201,14 @@ import { becomes, newest, players, reports } from './fake-video';
 
 async function open(saved: Comparison) {
   phone.saved = saved;
-  render(<CompareScreen id={saved.id} onClose={() => {}} />);
+  render(<CompareScreen id={saved.id} onClose={() => {}} onPicked={() => {}} />);
   await screen.findByText(saved.climb.name);
   // On a busy machine the screen shows before it listens.
   await waitFor(() => expect(players.map(({ heard }) => heard)).toEqual([true, true]));
 }
 
 beforeEach(() => {
-  Object.assign(phone, { saved: null, userId: 'me', missing: [], writes: [] });
+  Object.assign(phone, { saved: null, userId: 'me', missing: [], writes: [], tracked: [] });
   players.length = 0;
 });
 afterEach(() => {
@@ -190,7 +219,7 @@ afterEach(() => {
 describe('CompareScreen', () => {
   it('waits for both videos before it lets anyone press play', async () => {
     await open(comparison());
-    expect(screen.getByText('V5 · compare.angle 40')).toBeTruthy();
+    expect(screen.getByText('V5 · video:compare.angle 40')).toBeTruthy();
     becomes('mine.mov', 'readyToPlay');
     expect(screen.getByRole('button', { name: 'paused' }).hasAttribute('disabled')).toBe(true);
     becomes('theirs.mp4', 'readyToPlay');
@@ -220,6 +249,7 @@ describe('CompareScreen', () => {
     becomes('mine.mov', 'readyToPlay');
     becomes('theirs.mp4', 'error');
     expect(screen.queryByTestId('both')).toBeNull();
+    expect(phone.tracked).toEqual([['Compare Fell Back']]);
     expect(screen.getByText('compare.oneAtATime')).toBeTruthy();
     expect(screen.getByText('showing compare.you')).toBeTruthy();
 
@@ -298,6 +328,7 @@ describe('CompareScreen', () => {
     expect([newest('mine.mov').currentTime, newest('theirs.mp4').currentTime]).toEqual([12, 15]);
     fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
     expect(phone.writes.at(-1)).toMatchObject({ moves: [{ at: { a: 5, b: 7 } }, { id: 'new', at: { a: 12, b: 15 } }] });
+    expect(phone.tracked).toEqual([['Compare Move Lined Up', { mode: 'split', moves: 2 }]]);
     expect(screen.getByRole('heading', { name: 'Proud Mary' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'running' })).toBeTruthy();
     expect(players).toHaveLength(2);
@@ -305,14 +336,62 @@ describe('CompareScreen', () => {
   });
 
   it('opens on lining up when it is asked to, once', async () => {
-    phone.saved = comparison();
-    render(<CompareScreen id="one" startLiningUp onClose={() => {}} />);
+    phone.saved = comparison({ moves: [] });
+    render(<CompareScreen id="one" startLiningUp onClose={() => {}} onPicked={() => {}} />);
     await waitFor(() => expect(players.map(({ heard }) => heard)).toEqual([true, true]));
     becomes('mine.mov', 'readyToPlay');
     becomes('theirs.mp4', 'readyToPlay');
     fireEvent.click(screen.getByText('stop both'));
     fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
     expect(screen.queryByText('stop both')).toBeNull();
+  });
+
+  it('comes back to the same moment, and not to lining up, when no other videos were picked', async () => {
+    phone.saved = comparison({ moves: [] });
+    render(<CompareScreen id="one" startLiningUp onClose={() => {}} onPicked={() => {}} />);
+    await waitFor(() => expect(players.map(({ heard }) => heard)).toEqual([true, true]));
+    const loaded = () => {
+      becomes('mine.mov', 'readyToPlay');
+      becomes('theirs.mp4', 'readyToPlay');
+    };
+    loaded();
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    reports('mine.mov', 0, 4);
+    reports('theirs.mp4', 0, 4);
+    const before = newest('mine.mov');
+
+    fireEvent.click(screen.getByRole('button', { name: 'compare.pickOthers' }));
+    expect(screen.queryByTestId('both')).toBeNull();
+    expect(screen.getAllByText('offer.getting')).toHaveLength(1);
+    act(() => phone.closePicker());
+    await waitFor(() => expect(newest('mine.mov').heard).toBe(true));
+    expect(newest('mine.mov')).not.toBe(before);
+    // Straight back to the picker, before the new players have loaded anything.
+    fireEvent.click(screen.getByRole('button', { name: 'compare.pickOthers' }));
+    act(() => phone.closePicker());
+    await waitFor(() => expect(newest('mine.mov').heard).toBe(true));
+    loaded();
+    expect(screen.getByRole('heading', { name: 'Proud Mary' })).toBeTruthy();
+    expect(newest('mine.mov').currentTime).toBeCloseTo(4);
+  });
+
+  it('does not try both videos again after a look at the picker, on a phone that can not play both', async () => {
+    await open(comparison());
+    becomes('mine.mov', 'readyToPlay');
+    becomes('theirs.mp4', 'error');
+    fireEvent.click(screen.getByRole('button', { name: '@samclimbs' }));
+    becomes('theirs.mp4', 'readyToPlay');
+    // The hold comes two seconds later in this one, so that is where it starts.
+    reports('theirs.mp4', 2, 9);
+    fireEvent.click(screen.getByRole('button', { name: 'compare.pickOthers' }));
+    act(() => phone.closePicker());
+    expect(screen.queryByTestId('both')).toBeNull();
+    // Whose video it was and where, too.
+    expect(screen.getByText('showing @samclimbs')).toBeTruthy();
+    await waitFor(() => expect(newest('theirs.mp4').heard).toBe(true));
+    becomes('theirs.mp4', 'readyToPlay');
+    expect(newest('theirs.mp4').currentTime).toBeCloseTo(9);
+    expect(phone.tracked).toEqual([['Compare Fell Back']]);
   });
 
   it('keeps both videos out of session recordings', async () => {
@@ -324,17 +403,17 @@ describe('CompareScreen', () => {
 
   it('opens for the account that made it only', async () => {
     Object.assign(phone, { saved: comparison(), userId: 'someone-else' });
-    render(<CompareScreen id="one" onClose={() => {}} />);
+    render(<CompareScreen id="one" onClose={() => {}} onPicked={() => {}} />);
     expect(await screen.findByText('compare.missing')).toBeTruthy();
   });
 
   it('says so when a video is gone or there is nothing to open', async () => {
     phone.saved = comparison();
     phone.missing = ['theirs.mp4'];
-    const { unmount } = render(<CompareScreen id="one" onClose={() => {}} />);
+    const { unmount } = render(<CompareScreen id="one" onClose={() => {}} onPicked={() => {}} />);
     expect(await screen.findByText('compare.missing')).toBeTruthy();
     unmount();
-    render(<CompareScreen id={null} onClose={() => {}} />);
+    render(<CompareScreen id={null} onClose={() => {}} onPicked={() => {}} />);
     await waitFor(() => expect(screen.getByText('compare.missing')).toBeTruthy());
     expect(phone.writes).toEqual([]);
   });

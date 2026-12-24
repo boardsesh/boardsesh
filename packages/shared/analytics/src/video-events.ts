@@ -1,0 +1,70 @@
+// Compare tries (mobile, docs/product/compare-tries.md): two videos of one
+// climb, side by side or as a ghost. Everything stays on the phone, so these
+// four events are all we ever learn about it: do climbers open it, do they line
+// up a move, do they come back, and can their phone play two videos at once.
+//
+// Kept out of SHARED_EVENTS: www has no Compare. Nothing here names a climb, a
+// climber, a file or a length. Every property is a closed union or a small count.
+
+export const COMPARE_EVENTS = {
+  // Compare was opened from one of our buttons. `source: 'new'` is two videos
+  // that were only just picked, `restored` the same with the moves of an earlier
+  // visit found again, `saved` a pair that was still on the phone.
+  Opened: 'Compare Opened',
+  // A move was lined up and saved.
+  MoveLinedUp: 'Compare Move Lined Up',
+  // Two videos were chosen and we could not use them.
+  PickFailed: 'Compare Pick Failed',
+  // This phone could not play both, so Compare shows one climber at a time.
+  FellBack: 'Compare Fell Back',
+} as const;
+
+export type CompareEventName = (typeof COMPARE_EVENTS)[keyof typeof COMPARE_EVENTS];
+
+export const COMPARE_SURFACES = ['logbook', 'compare', 'settings'] as const;
+export type CompareSurface = (typeof COMPARE_SURFACES)[number];
+
+export const COMPARE_SOURCES = ['new', 'restored', 'saved'] as const;
+export type CompareSource = (typeof COMPARE_SOURCES)[number];
+
+export type CompareModeProperty = 'split' | 'ghost';
+
+/** `unreadable`: no length or size in the file. `error`: anything the picker or the phone's storage threw. */
+export type ComparePickFailure = 'unreadable' | 'error';
+
+/** More moves than this read as this, so the property stays a small number. */
+const MOST_MOVES = 20;
+const countOf = (moves: number) => (Number.isFinite(moves) ? Math.min(MOST_MOVES, Math.max(0, Math.trunc(moves))) : 0);
+
+export type CompareOpenedProps = {
+  surface: CompareSurface;
+  source: CompareSource;
+  mode: CompareModeProperty;
+  moves: number;
+};
+
+export function compareOpened({ surface, source, mode, moves }: CompareOpenedProps): {
+  name: typeof COMPARE_EVENTS.Opened;
+  properties: CompareOpenedProps;
+} {
+  return { name: COMPARE_EVENTS.Opened, properties: { surface, source, mode, moves: countOf(moves) } };
+}
+
+/** `moves` counts them all, this one included. */
+export type CompareMoveLinedUpProps = { mode: CompareModeProperty; moves: number };
+
+export function compareMoveLinedUp({ mode, moves }: CompareMoveLinedUpProps): {
+  name: typeof COMPARE_EVENTS.MoveLinedUp;
+  properties: CompareMoveLinedUpProps;
+} {
+  return { name: COMPARE_EVENTS.MoveLinedUp, properties: { mode, moves: countOf(moves) } };
+}
+
+export type ComparePickFailedProps = { reason: ComparePickFailure };
+
+export function comparePickFailed(reason: ComparePickFailure): {
+  name: typeof COMPARE_EVENTS.PickFailed;
+  properties: ComparePickFailedProps;
+} {
+  return { name: COMPARE_EVENTS.PickFailed, properties: { reason } };
+}

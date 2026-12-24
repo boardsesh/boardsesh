@@ -37,8 +37,8 @@ export function preparePlayer(player: VideoPlayer) {
   player.timeUpdateEventInterval = REPORT_SECONDS;
 }
 
-/** A deck that hears everything its players report. `onClock` has to be stable. */
-export function useDeck(players: DeckPlayers, onClock?: (playhead: number, steady: boolean) => void) {
+/** A deck that hears everything its players report. `opening` and `onClock` have to be stable. */
+export function useDeck(players: DeckPlayers, opening: Opening, onClock?: (playhead: number, steady: boolean) => void) {
   const [readyDeck, setReadyDeck] = useState<CompareDeck | null>(null);
   const [failed, setFailed] = useState(false);
   const [lost, setLost] = useState<Opening | null>(null);
@@ -49,14 +49,18 @@ export function useDeck(players: DeckPlayers, onClock?: (playhead: number, stead
 
   const deck = useMemo(
     () =>
-      new CompareDeck(players, {
-        onView: setView,
-        onClock: (now, steady) => {
-          playhead.value = steady ? withTiming(now, GLIDE) : now;
-          onClock?.(now, steady);
+      new CompareDeck(
+        players,
+        {
+          onView: setView,
+          onClock: (now, steady) => {
+            playhead.value = steady ? withTiming(now, GLIDE) : now;
+            onClock?.(now, steady);
+          },
         },
-      }),
-    [players, playhead, onClock],
+        opening,
+      ),
+    [players, opening, playhead, onClock],
   );
 
   useEffect(() => {
@@ -119,7 +123,7 @@ export function useDeck(players: DeckPlayers, onClock?: (playhead: number, stead
       clearTimeout(timers.get('return'));
       if (next !== 'active') {
         deck.pause();
-        leftAt ??= { at: deck.playhead, rate: deck.rate };
+        leftAt ??= deck.place;
         return;
       }
       const back = () => {

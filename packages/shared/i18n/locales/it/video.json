@@ -31,7 +31,15 @@
     "failed": "Questo telefono non può riprodurre questo video.",
     "missing": "Questi video non sono più su questo telefono.",
     "climber": "Climber",
-    "oneAtATime": "Questo telefono riproduce un video alla volta."
+    "oneAtATime": "Questo telefono riproduce un video alla volta.",
+    "missingMoves": "Scegli di nuovo gli stessi due e ritrovi i movimenti che hai allineato.",
+    "pickAgain": "Scegli di nuovo i video",
+    "pickOthers": "Scegli altri video",
+    "delete": "Elimina questo confronto",
+    "deleteTitle": "Eliminare questo confronto?",
+    "deleteBody": "Spariscono anche i movimenti che hai allineato. I video nelle tue foto restano.",
+    "deleteConfirm": "Elimina",
+    "deleteFailed": "Non è stato eliminato. Riprova."
   },
   "lineUp": {
     "title": "Allinea un movimento",
@@ -65,5 +73,34 @@
       "turnLeft": "Ruota a sinistra",
       "turnRight": "Ruota a destra"
     }
+  },
+  "offer": {
+    "filmed": "Hai filmato due tentativi?",
+    "compare": "Confronta i tentativi",
+    "getting": "Preparo i tuoi video",
+    "oneMoreTitle": "Scegline un altro",
+    "oneMoreBody": "Per confrontare servono due video di {{climb}}.",
+    "oneMore": "Scegli un altro",
+    "unreadable": "Non riusciamo a leggere uno di questi video",
+    "failed": "Questi video non si sono aperti",
+    "failedBody": "Controlla la connessione e lo spazio libero su questo telefono.",
+    "readyTitle": "I tuoi video di {{climb}} sono pronti",
+    "readyBody": "Puoi aprirli anche più tardi da Impostazioni › Video.",
+    "notNow": "Non ora"
+  },
+  "settings": {
+    "title": "Video",
+    "offer": "Confronta i tentativi nel Diario",
+    "offerFooter": "Compare per una settimana dopo che registri un blocco, e finché due tuoi video del blocco sono su questo telefono.",
+    "saved": "I tuoi confronti",
+    "savedFooter": "I {{kept}} più recenti conservano i video. Quelli più vecchi conservano i movimenti che hai allineato. Resta tutto su questo telefono.",
+    "showMore": "Mostra altri",
+    "gone": "Video eliminati da questo telefono",
+    "none": "Ancora nessun confronto",
+    "noneBody": "Registra un blocco, poi tocca Confronta i tentativi nel suo Diario.",
+    "size": "Spazio usato",
+    "deleteAll": "Elimina tutti i confronti",
+    "deleteAllTitle": "Eliminare tutti i confronti?",
+    "deleteAllBody": "Spariscono anche i movimenti che hai allineato. I video nelle tue foto restano."
   }
 }

@@ -108,6 +108,11 @@ export function isPlayerRoute(segments: Segments): boolean {
   return segments[0] === PLAYER_ROUTE;
 }
 
+/** True when two videos are being compared (`/compare`), which covers the whole screen. */
+export function isCompareRoute(segments: Segments): boolean {
+  return segments[0] === COMPARE_ROUTE;
+}
+
 /**
  * True when the full-screen Wall display (`/wall-display`) or a page pushed inside
  * it is focused. It covers the tab bar, the sidebar and the bottom accessory, so

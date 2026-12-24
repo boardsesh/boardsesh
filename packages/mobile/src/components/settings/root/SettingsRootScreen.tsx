@@ -10,6 +10,7 @@ import { hapticLight } from '../../../lib/haptics';
 import { useQaMenu } from '../../../lib/qa/use-qa-menu';
 import { homeLayoutPreset, useHomeSectionLayout, type HomeLayoutPreset } from '../../../lib/home-sections';
 import { useAuth } from '../../../providers/auth-provider';
+import { useCompareTriesOn } from '../../video-compare/use-compare-tries-on';
 import { gradeFormatOptions } from '../climbs/climbs-model';
 import { restLengthSummary } from '../timers/timers-model';
 import { useSetting } from '../../../settings';
@@ -34,6 +35,7 @@ export function SettingsRootScreen() {
   const { allowed: showDeveloper } = useDeveloperSettingsAccess();
   const { show: showQaPreviews } = useQaMenu();
   const [restTargetSeconds] = useSetting('restTimerTargetSeconds');
+  const compareTries = useCompareTriesOn() === true;
 
   // Whether this build can draw the Boardsesh look at all. Without it every
   // board renders Classic, so the value must say Classic, not the Aura look
@@ -66,6 +68,7 @@ export function SettingsRootScreen() {
         syncIssues,
         visible: {
           account: isAuthenticated,
+          videos: compareTries,
           earlyAccess: showQaPreviews,
           developer: showDeveloper,
         },
@@ -84,6 +87,7 @@ export function SettingsRootScreen() {
       t,
       syncIssues,
       isAuthenticated,
+      compareTries,
       showQaPreviews,
       showDeveloper,
       boardLookLabel,

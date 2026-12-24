@@ -124,6 +124,7 @@ export default function SettingsLayout() {
         <Stack.Screen name="home" options={{ title: settingsPageTitle('home', t) }} />
         <Stack.Screen name="discover" options={{ title: settingsPageTitle('discover', t) }} />
         <Stack.Screen name="timers" options={{ title: settingsPageTitle('timers', t) }} />
+        <Stack.Screen name="videos" options={{ title: settingsPageTitle('videos', t) }} />
         <Stack.Screen name="early-access" options={{ title: settingsPageTitle('earlyAccess', t) }} />
         <Stack.Screen name="developer" options={{ title: settingsPageTitle('developer', t) }} />
         {/* The pages those pages open. */}

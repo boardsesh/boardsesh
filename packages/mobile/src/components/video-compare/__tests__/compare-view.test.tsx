@@ -55,6 +55,7 @@ vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ t
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: HostProps) => <div>{children}</div> }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'new' }));
 vi.mock('../../../lib/haptics', () => ({ hapticSuccess: () => {} }));
+vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
 vi.mock('react-i18next', () => {
   const t = (key: string, values?: Record<string, unknown>) =>
     values ? `${key} ${Object.values(values).join(' ')}` : key;
@@ -138,6 +139,7 @@ import { becomes, players } from './fake-video';
 
 const NAMES = { a: 'You', b: '@samclimbs' };
 const SOURCES = { a: 'mine.mov', b: 'theirs.mp4' };
+const NO_ACTIONS: [] = [];
 const PLACED: GhostPlacement = { x: 0.2, y: 0.1, scale: 1.2, turn: 5 };
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 const ghost = () => screenNow.ghost as Look;
@@ -162,6 +164,7 @@ function show(first: Comparison) {
         sources={SOURCES}
         names={NAMES}
         onChange={change}
+        actions={NO_ACTIONS}
       />
     );
   }
