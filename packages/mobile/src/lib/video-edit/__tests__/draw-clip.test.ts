@@ -122,7 +122,9 @@ describe('the copy for Instagram', () => {
   it('never asks for a picture larger than the phone can make', async () => {
     const tall = { ...STANDING, sent: stands(270, 5_400) };
     await make({ waitForStickers: async () => tall });
-    expect(phone.pictures[0]).toBe(205);
+    expect(phone.pictures[0]).toBe(204);
+    // The height the phone makes of it. With 205 it would be 4100, and the phone says no.
+    expect(Math.round((204 * 5_400) / 270)).toBeLessThanOrEqual(4096);
   });
 
   it('fails when a sticker never gets ready, before anything is made', async () => {
