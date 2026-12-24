@@ -6,6 +6,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTheme } from '../../providers/theme-provider';
 import { withAlpha } from '../../theme/colors';
 import { spacing } from '../../theme/tokens';
+import { selectByVariant } from '../../theme/variants';
 import { AppMenu } from '../AppMenu';
 import { Avatar } from '../Avatar';
 import { PressableSurface } from '../PressableSurface';
@@ -60,7 +61,7 @@ export type ProfileHeroViewProps = {
    */
   recap?: RecapEntry | null;
   onPlayRecap?: (entry: RecapEntry) => void;
-  /** How far the wash reaches up behind the transparent bar and large title. */
+  /** Liquid Glass only: how far the wash reaches up behind the transparent bar and large title. */
   topBleed?: number;
   /** The numbers are the scope before, standing in while the one picked loads: they fade. */
   stale?: boolean;
@@ -68,7 +69,7 @@ export type ProfileHeroViewProps = {
   today?: string | null;
 };
 
-// Quiet: the grade's tint sits behind the bar and title and clears before the numbers.
+// Liquid Glass only. Quiet: the grade's tint sits behind the bar and title and clears before the numbers.
 const WASH_TOP_ALPHA = 0.28;
 const WASH_MID_ALPHA = 0.1;
 const AVATAR_SIZE = 64;
@@ -95,8 +96,11 @@ export const ProfileHeroView = memo(function ProfileHeroView({
   stale = false,
   today = null,
 }: ProfileHeroViewProps) {
-  const { systemColors } = useTheme();
+  const { systemColors, variant } = useTheme();
   const { t, count, monthName, grade } = useProfileFormat();
+  // Material's bar is opaque, so the wash would start in a hard edge under it. The
+  // page keeps the one ground every other Material tab has.
+  const hasWash = selectByVariant(variant, { liquidGlass: true, material: false });
   const stacked = heroStatsStack(useWindowDimensions().fontScale);
   const isEmpty = hero.key.endsWith('.none');
   // A climber with nothing logged still gets the way to bring a logbook in.
@@ -152,16 +156,18 @@ export const ProfileHeroView = memo(function ProfileHeroView({
 
   return (
     <View style={styles.root}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[
-          withAlpha(gradeColor, WASH_TOP_ALPHA),
-          withAlpha(gradeColor, WASH_MID_ALPHA),
-          withAlpha(gradeColor, 0),
-        ]}
-        locations={[0, 0.4, 0.85]}
-        style={[styles.wash, { top: -topBleed }]}
-      />
+      {hasWash ? (
+        <LinearGradient
+          pointerEvents="none"
+          colors={[
+            withAlpha(gradeColor, WASH_TOP_ALPHA),
+            withAlpha(gradeColor, WASH_MID_ALPHA),
+            withAlpha(gradeColor, 0),
+          ]}
+          locations={[0, 0.4, 0.85]}
+          style={[styles.wash, { top: -topBleed }]}
+        />
+      ) : null}
       {identity ? (
         <View style={styles.identity}>
           <Avatar uri={identity.avatarUri} name={identity.name} size={AVATAR_SIZE} />
