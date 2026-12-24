@@ -19,6 +19,9 @@ import { ClimbVideoIdSchema, PostClimbVideoInputSchema, type PostedClip } from '
 
 const MAX_VIDEOS = 200;
 const MAX_STARTED_A_DAY = 20;
+// Failed and deleted videos leave room for others, but each can have cost a run
+// of the encoder that everybody shares.
+const MAX_TRIES_A_DAY = 40;
 
 async function findVideo(database: Pick<typeof db, 'select'>, id: string): Promise<HostedBetaRow | undefined> {
   const [video] = await database.select().from(videos).where(eq(videos.id, id));
@@ -37,7 +40,11 @@ async function requireRoom(database: Pick<typeof db, 'select'>, userId: string) 
 }
 
 /** The row for this id: the one that is there, or a new one. Undefined when the video was deleted. */
-async function reserveVideo(clip: PostedClip, userId: string): Promise<HostedBetaRow | undefined> {
+async function reserveVideo(
+  clip: PostedClip,
+  userId: string,
+  ctx: ConnectionContext,
+): Promise<HostedBetaRow | undefined> {
   const known = await findVideo(db, clip.id);
   if (known) {
     return known;
@@ -50,6 +57,9 @@ async function reserveVideo(clip: PostedClip, userId: string): Promise<HostedBet
   if (status === 'deleted') {
     return undefined;
   }
+  await applyRateLimit(ctx, MAX_TRIES_A_DAY, 'climb-video-start', { windowMs: ONE_DAY }).catch(() => {
+    throw refusal('CLIMB_VIDEO_LIMIT');
+  });
   const reserved = await admitUpload(clip, userId, async (tx) => {
     // The same request can have been here a moment earlier.
     const earlier = await findVideo(tx, clip.id);
@@ -132,7 +142,7 @@ export const climbVideoMutations = {
     }
     await applyRateLimit(ctx, 60, 'climb-video-post');
     const clip = validateInput(PostClimbVideoInputSchema, input);
-    const video = await reserveVideo(clip, ctx.userId);
+    const video = await reserveVideo(clip, ctx.userId, ctx);
     if (!video?.userId) {
       return nothingToSend(clip.id, clip.bytes, 'REMOVED');
     }
@@ -151,11 +161,18 @@ export const climbVideoMutations = {
     }
     await applyRateLimit(ctx, 60, 'climb-video-delete');
     const isRemoved = await removeOwnVideo(videoId, ctx.userId);
-    if (!isRemoved && hostedBetaEnabled(ctx.userId) && !(await findVideo(db, videoId))) {
-      // The request that posts it can still be on its way. The Worker turns it
-      // down when it arrives.
-      await removeVideo(videoId).catch(() => undefined);
+    if (isRemoved || !hostedBetaEnabled(ctx.userId)) {
+      return true;
     }
+    if (!(await findVideo(db, videoId))) {
+      // The request that posts it can still be on its way. The Worker turns it
+      // down when it arrives, so only the Worker's word makes this true.
+      await removeVideo(videoId).catch(() => {
+        throw refusal('CLIMB_VIDEO_BUSY');
+      });
+    }
+    // That request can also have written its row since the first look.
+    await removeOwnVideo(videoId, ctx.userId);
     return true;
   },
 };

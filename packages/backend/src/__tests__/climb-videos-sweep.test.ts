@@ -146,13 +146,43 @@ describe('the sweep over posted videos', () => {
     expect((await stored(id)).status).toBe('PROCESSING');
   });
 
-  it('tries again when the Worker could not forget an expired upload', async () => {
+  it('leaves a video alone when its last part lands while the Worker answers', async () => {
     const id = await posted('uploading', { cleanupAfter: new Date(Date.now() - 1000) });
-    worker.loseNextReply('delete');
+    const real = worker.fetch.getMockImplementation()!;
+    worker.fetch.mockImplementationOnce(async (url, init) => {
+      const reply = await real(url, init);
+      // The phone asked in the meantime and heard that the video is being prepared.
+      worker.land(id, 1);
+      await db.update(videos).set({ status: 'PROCESSING' }).where(eq(videos.id, id));
+      return reply;
+    });
     await runHostedBetaCleanup();
-    expect((await stored(id)).status).toBe('UPLOADING');
+    expect(await stored(id)).toMatchObject({ status: 'PROCESSING', failureReason: null });
+    expect(worker.jobs.get(id)?.status).toBe('processing');
+    const generation = worker.ready(id);
     await runHostedBetaCleanup();
-    expect(await stored(id)).toMatchObject(expired);
+    expect(await stored(id)).toMatchObject({ status: 'READY', generation, userId });
+  });
+
+  it('does not bring an expired video back when the Worker could not forget it', async () => {
+    const id = await posted('uploading', { cleanupAfter: new Date(Date.now() - 1000) });
+    const real = worker.fetch.getMockImplementation()!;
+    worker.fetch.mockImplementation(async (url, init) => {
+      if (url.endsWith('/delete')) {
+        throw new Error('outage');
+      }
+      return real(url, init);
+    });
+    await runHostedBetaCleanup();
+    worker.fetch.mockImplementation(real);
+    worker.land(id, 1);
+    worker.ready(id);
+    await runHostedBetaCleanup();
+    expect(await stored(id)).toMatchObject({ ...expired, generation: null });
+    // Its files go with the row.
+    await runHostedBetaCleanup(new Date(Date.now() + 8 * DAY));
+    expect(await stored(id)).toBeUndefined();
+    expect(worker.jobs.get(id)?.status).toBe('deleted');
   });
 
   it('clears a failure away after a week, and the id stays spent', async () => {

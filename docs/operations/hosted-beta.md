@@ -84,24 +84,29 @@ leave posted videos out.
 2. The server does the rest. Each minute the backend asks the Worker about posted videos that are
    not finished, and stores the status with `generation`, the `media` facts or the
    `failure_reason`. The app can stay closed.
-3. An upload that misses a part after 24 hours ends as `FAILED` with `EXPIRED`. The Worker forgets
-   it first, so a late part cannot bring it back. Failed rows are cleared away after seven days.
-4. `deleteClimbVideo` works for the owner with every switch off, and is true for an unknown id. A
-   deleted id answers `REMOVED` for good, because the Worker remembers it after the row is gone.
+3. An upload that misses a part after 24 hours ends as `FAILED` with `EXPIRED`. Then the Worker
+   forgets it, and a late part cannot bring it back. A video whose last part just made it stays.
+   Failed rows are cleared away after seven days.
+4. `deleteClimbVideo` works for the owner with every switch off. An unknown id can belong to a post
+   that is still on its way, so the Worker notes it as deleted and the answer is true. When the
+   Worker is out of reach the answer is `CLIMB_VIDEO_BUSY`, and the phone asks again.
+   A deleted id answers `REMOVED` for good, because the Worker remembers it after the row is gone.
 
 | Code | When |
 |---|---|
 | `CLIMB_VIDEO_UNAVAILABLE` | Not a tester, or the climber cannot open this climb |
-| `CLIMB_VIDEO_LIMIT` | 200 videos in total, or 20 started in 24 hours. Failed ones do not count |
+| `CLIMB_VIDEO_LIMIT` | 200 videos in total, or 20 started in 24 hours. Failed and deleted ones do not count. Also after 40 tries to start one between midnight and midnight UTC, whatever became of them, because each can use the encoder |
 | `CLIMB_VIDEO_ID_REUSED` | The id belongs to another account, other input or a pilot clip. The answer does not say which |
 | `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
 
 `climbVideoAccess` tells the app whether the climber can post and watch. Both follow the tester list
 in `HOSTED_BETA_ENABLED` and `HOSTED_BETA_USER_IDS`.
 
-A phone can send one part twice at once. The Worker stores every copy under a part number of
-its own, writes down the first and names only that one when it completes the upload, so R2 drops
-the others. Part numbers in R2 therefore have gaps and are not the numbers the phone uses.
+A phone can send one part twice at once. The Durable Object counts the copies and gives each a
+part number of its own. It writes down the first that lands and names only that one when it
+completes the upload, so R2 drops the others. Part numbers in R2 therefore have gaps and are not the
+numbers the phone uses. If R2 ever says that a part it stored is gone (error 10025), the Durable
+Object forgets which parts it has, and the next `postClimbVideo` asks the phone for all of them.
 
 ### Pilot limits
 
@@ -205,11 +210,20 @@ in the app or backend.
 
 ## Recovery and rollback
 
-Turn off `HOSTED_BETA_ENABLED` to deny new uploads, completion and playback grants.
+Turn off `HOSTED_BETA_ENABLED` to deny new uploads, fresh upload links and playback grants.
 Disable the mobile flag to hide the controls. Existing signed links still work until expiry
 or object removal. Keep the Worker, service token and backend cleanup job running so
 queued work can finish and account erasure still works. The delete mutation checks
 ownership independently of the rollout switches.
+
+**The switch does not stop an upload whose links are out.** The Worker completes and encodes it
+without asking the backend, until a day after it began. The same goes for a climber who is taken
+off the tester list, or who loses access to the climb halfway. To stop those too:
+
+- For one video, delete it.
+- For all of them, change `HOSTED_BETA_SERVICE_TOKEN` on the Worker and on the backend. Every upload
+  and playback link signed with the old token ends at once. Until both have the new token,
+  posting answers `CLIMB_VIDEO_BUSY` and removals wait.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder

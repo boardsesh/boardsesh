@@ -41,6 +41,15 @@ const remove = (id: string, ctx: ConnectionContext = owner) => climbVideoMutatio
 const access = (ctx: ConnectionContext) => climbVideoQueries.climbVideoAccess(null, {}, ctx);
 const stored = async (id: string) => (await db.select().from(videos).where(eq(videos.id, id)))[0];
 const refusedWith = (code: string) => ({ extensions: { code } });
+/** So many finished videos, all posted `ageMs` ago. */
+async function haveReady(amount: number, ageMs: number) {
+  const { id: _id, ...clip } = makeInput();
+  const postedAt = new Date(Date.now() - ageMs);
+  const finished = { ...clip, userId: owner.userId, status: 'READY' as const, postedAt };
+  const rows = Array.from({ length: amount }, () => ({ ...finished, id: randomUUID(), generation: randomUUID() }));
+  await db.insert(videos).values(rows);
+  return rows;
+}
 const removed = (id: string) => ({ id, state: 'REMOVED', partSize: PART_BYTES, urls: [], uploadedParts: [] });
 
 beforeEach(async () => {
@@ -66,6 +75,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -177,6 +187,8 @@ describe('postClimbVideo', () => {
     const yesterday = new Date(Date.now() - 1000);
     await db.update(videos).set({ cleanupAfter: yesterday }).where(eq(videos.id, input.id));
     const over = { state: 'FAILED', urls: [], uploadedParts: [] };
+    // The answer does not wait for the Worker to clear the parts away.
+    worker.loseNextReply('delete');
     await expect(post(input)).resolves.toMatchObject(over);
     expect(await stored(input.id)).toMatchObject({ status: 'FAILED', failureReason: 'EXPIRED' });
     await expect(post(input)).resolves.toMatchObject(over);
@@ -225,23 +237,35 @@ describe('postClimbVideo', () => {
     expect(worker.calls).toEqual([]);
   });
 
-  it('is for testers, on climbs they can open', async () => {
-    const stranger = account();
+  it('is for testers, while it is switched on', async () => {
+    vi.stubEnv('HOSTED_BETA_USER_IDS', owner.userId);
     const signedOut = { ...owner, isAuthenticated: false };
     expect(access(owner)).toEqual({ canPost: true, canWatch: true });
-    expect(access(stranger)).toEqual({ canPost: false, canWatch: false });
+    expect(access(other)).toEqual({ canPost: false, canWatch: false });
     expect(access(signedOut)).toEqual({ canPost: false, canWatch: false });
+    // Both have an account and may open this climb, so nothing else can be in the way.
+    const input = makeInput();
     const unavailable = refusedWith('CLIMB_VIDEO_UNAVAILABLE');
-    await expect(post(makeInput(), stranger)).rejects.toMatchObject(unavailable);
-    await expect(post(makeInput(), signedOut)).rejects.toThrow('Authentication');
-    await expect(post(makeInput({ climbUuid: randomUUID() }))).rejects.toMatchObject(unavailable);
+    await expect(post(input, other)).rejects.toMatchObject(unavailable);
+    await expect(post(input, signedOut)).rejects.toThrow('Authentication');
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
+    expect(access(owner)).toEqual({ canPost: false, canWatch: false });
+    await expect(post(input)).rejects.toMatchObject(unavailable);
+    // Nor can their delete leave a mark at the Worker for a video it never had.
+    await expect(remove(input.id)).resolves.toBe(true);
+    vi.stubEnv('HOSTED_BETA_ENABLED', 'true');
+    await expect(remove(input.id, other)).resolves.toBe(true);
+    expect(worker.calls).toEqual([]);
+    expect(await stored(input.id)).toBeUndefined();
+    await expect(post(input)).resolves.toMatchObject({ state: 'UPLOADING' });
+  });
 
+  it('needs a climb that the climber can open, also to go on', async () => {
+    const unavailable = refusedWith('CLIMB_VIDEO_UNAVAILABLE');
+    await expect(post(makeInput({ climbUuid: randomUUID() }))).rejects.toMatchObject(unavailable);
     const input = makeInput();
     await post(input);
     await db.update(boardClimbs).set({ isDraft: true }).where(eq(boardClimbs.uuid, climbUuid));
-    await expect(post(input)).rejects.toMatchObject(unavailable);
-    vi.stubEnv('HOSTED_BETA_ENABLED', 'false');
-    expect(access(owner)).toEqual({ canPost: false, canWatch: false });
     await expect(post(input)).rejects.toMatchObject(unavailable);
   });
 
@@ -249,17 +273,7 @@ describe('postClimbVideo', () => {
     [200, 2 * 24 * 60 * 60 * 1000],
     [20, 60_000],
   ])('stops at %i videos, not counting failures or the pilot', async (limit, ageMs) => {
-    const { id: _id, ...clip } = makeInput();
-    const postedAt = new Date(Date.now() - ageMs);
-    const rows = Array.from({ length: limit }, () => ({
-      ...clip,
-      id: randomUUID(),
-      userId: owner.userId,
-      status: 'READY' as const,
-      generation: randomUUID(),
-      postedAt,
-    }));
-    await db.insert(videos).values(rows);
+    const rows = await haveReady(limit, ageMs);
     const input = makeInput();
     await expect(post(input)).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_LIMIT'));
     expect(worker.jobs.size).toBe(0);
@@ -270,6 +284,35 @@ describe('postClimbVideo', () => {
     // The last free place, by a phone that asks twice.
     await expect(Promise.all([post(input), post(input)])).resolves.toMatchObject([{ id: input.id }, { id: input.id }]);
     await expect(post(makeInput())).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_LIMIT'));
+  });
+
+  it('gives the last free place to one of many videos that arrive at once', async () => {
+    await haveReady(19, 60_000);
+    const answers = await Promise.allSettled(Array.from({ length: 12 }, () => post(makeInput())));
+    const refusals = answers.flatMap((answer) => (answer.status === 'rejected' ? [answer.reason] : []));
+    expect(refusals).toHaveLength(11);
+    refusals.forEach((reason) => expect(reason).toMatchObject(refusedWith('CLIMB_VIDEO_LIMIT')));
+    expect(await db.select().from(videos)).toHaveLength(20);
+  });
+
+  it('starts at most 40 videos a day, also when each one is deleted or fails', async () => {
+    let input = makeInput();
+    for (let started = 0; started < 40; started += 1) {
+      input = makeInput();
+      await expect(post(input)).resolves.toMatchObject({ state: 'UPLOADING' });
+      if (started % 2) {
+        await remove(input.id);
+      } else {
+        worker.fail(input.id, 'unreadable');
+        await runHostedBetaCleanup();
+      }
+    }
+    const next = makeInput();
+    await expect(post(next)).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_LIMIT'));
+    expect(await stored(next.id)).toBeUndefined();
+    // Asking about one that is there starts nothing.
+    await expect(post(input)).resolves.toEqual(removed(input.id));
+    await expect(post(makeInput(), other)).resolves.toMatchObject({ state: 'UPLOADING' });
   });
 });
 
@@ -308,8 +351,38 @@ describe('deleteClimbVideo', () => {
     await expect(remove(input.id)).resolves.toBe(true);
     await expect(post(input)).resolves.toEqual(removed(input.id));
     expect(await stored(input.id)).toBeUndefined();
+    // The phone stops asking at true, so without the Worker the answer cannot be true.
+    const next = makeInput();
     worker.fetch.mockRejectedValueOnce(new Error('outage'));
-    await expect(remove(randomUUID())).resolves.toBe(true);
+    await expect(remove(next.id)).rejects.toMatchObject(refusedWith('CLIMB_VIDEO_BUSY'));
+    await expect(remove(next.id)).resolves.toBe(true);
+    await expect(post(next)).resolves.toEqual(removed(next.id));
+  });
+
+  it('takes along a post that writes its row while the delete is looking', async () => {
+    const [early, late] = [makeInput(), makeInput()];
+    const select = db.select.bind(db);
+    // There was no row to delete a moment ago. Now there is.
+    const lookLater = async () => {
+      await post(early);
+      return select().from(videos).where(eq(videos.id, early.id));
+    };
+    vi.spyOn(db, 'select').mockReturnValueOnce({ from: () => ({ where: lookLater }) } as never);
+    await expect(remove(early.id)).resolves.toBe(true);
+
+    const real = worker.fetch.getMockImplementation()!;
+    worker.fetch.mockImplementation(async (url, init) => {
+      if (url.endsWith('/delete')) {
+        worker.fetch.mockImplementation(real);
+        await post(late);
+      }
+      return real(url, init);
+    });
+    await expect(remove(late.id)).resolves.toBe(true);
+    for (const input of [early, late]) {
+      expect(await stored(input.id)).toBeUndefined();
+      await expect(post(input)).resolves.toEqual(removed(input.id));
+    }
   });
 
   it('wins from a post that is about to begin', async () => {

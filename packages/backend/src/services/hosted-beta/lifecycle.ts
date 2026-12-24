@@ -98,11 +98,18 @@ export async function settlePostedVideo(row: HostedBetaRow) {
   }
   const report = await getStatus(row.id);
   if (isOverdue(row) && ['uploading', 'missing', 'deleted'].includes(report.status)) {
-    // The Worker forgets it first. A last part landing right now must not make a
-    // video out of what we call expired.
-    await removeVideo(row.id);
+    // Decide it here first. When the last part landed just now, the phone may
+    // have heard that the video is being prepared, and then it stays.
     const cleanupAfter = new Date(Date.now() + RETAIN_FAILED_MS);
-    return changeVideo(row, { status: 'FAILED', failureReason: 'EXPIRED', cleanupAfter });
+    const latest = await changeVideo(row, { status: 'FAILED', failureReason: 'EXPIRED', cleanupAfter });
+    if (latest?.failureReason === 'EXPIRED') {
+      // A late part has no use any more. If this fails, the Worker ends the upload
+      // by itself, and whatever it still made goes together with the row.
+      await removeVideo(row.id).catch(() => {
+        logger.warn('[HostedBeta] Expired upload not removed yet', { videoId: row.id });
+      });
+    }
+    return latest;
   }
   if (report.status === 'deleted') {
     // Taken back before this row was written.
