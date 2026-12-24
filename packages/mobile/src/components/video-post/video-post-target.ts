@@ -12,6 +12,8 @@ export type VideoPostTarget = {
   isHidden: boolean;
   /** What the server draws a sticker of. Null where it draws none, such as a spray wall: that art is someone's own wall. */
   sticker: ClimbHighlight | null;
+  /** The holds, for the sticker that the phone draws itself. Not there when only the climb's name is known. */
+  frames?: string;
   /** For the climber to paste in Instagram. */
   caption: string;
 };
@@ -38,6 +40,7 @@ export function videoPostTarget(climb: Climb, board: BoardConfig, isMirror: bool
     difficulty: difficulty || null,
     isHidden: Boolean(isDraft || isHidden),
     sticker: climbShareTarget(climb, board, isMirror)?.highlight ?? null,
+    frames: climb.frames,
     caption: buildInstagramCaption({
       climbName: name,
       angle,

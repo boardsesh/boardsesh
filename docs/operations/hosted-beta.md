@@ -326,7 +326,8 @@ screen below adds to it.
   from any list. For whoever can't post here, both still open the sheet for links.
   "Already posted a reel?" under the videos opens a small sheet to paste a link.
 - **Post.** The trim, the sound and the cover are data (`@boardsesh/video-edit`). The file goes up as
-  it was picked, and nothing is cut on the phone for Boardsesh. One line says who can watch. It
+  it was picked, and nothing is cut on the phone for Boardsesh. Trim and sound are on this screen, and
+  **Edit** opens [the editor](#the-editor) for the rest. One line says who can watch. It
   follows the server's rule: a climb that isn't public is for its owner, a private account is for
   approved followers, and a spray wall is for whoever can see the wall. When we could not ask about
   the account, the line doesn't say "everyone". The line under Post is about Reels, and says what On its
@@ -350,9 +351,65 @@ screen below adds to it.
   closes, but never while the queue is copying it. The part cut for Instagram goes the same way.
   Android's Instagram can still be reading either of them, so there they stay a little longer. A phone
   that clears its cache takes both. Sharing again then uses the queue's own copy.
+- **A copy with stickers in it** is made on this phone when they tap Share to Reels, not before. The row
+  shows how far it is and has **Cancel**. When it fails, the screen offers **Try again** and **Share
+  without them**: a video never goes to Instagram silently missing its stickers.
 
 `vp run mobile:ios-shots -- --story post-video-screen--post` draws the screen without an account or a
 video. The other states are in `PostVideoScreen.stories.tsx`.
+
+## The editor
+
+**Edit** on Post opens it (#9080): Trim, Stickers, Text, Layout and Cover as tabs along the bottom, with the
+video above them. It is a step of `/post-video`, not a screen of its own, and plays on with the same player.
+
+| Piece | Where |
+| --- | --- |
+| The edit: stickers, layout, undo, what is posted, what the exporter gets. Pure | `packages/shared/video-edit/src/` |
+| The tabs, the stage and the fingers on it | `packages/mobile/src/components/video-editor/` |
+| Making the copy, and which builds can | `packages/mobile/src/lib/video-edit/draw-clip.ts`, `exporter.ts` |
+| Order of the tabs, First sticker | `lib/video-edit/editor-tabs.ts`, `first-sticker.ts`, `components/settings/videos/use-editor-settings.ts` |
+
+- **Two copies.** Trim, sound and cover count for both. Stickers, text and layout are only for the copy
+  that goes to Instagram. The queue gets `cleanEdit()`, which has none of those, so no sticker can reach
+  the server. The three tabs, Post and On its way each say that Boardsesh shows the plain video.
+- **Which copy a tab shows.** Trim and Cover show the plain video, all of it and with nothing on top, because
+  that is what Boardsesh gets. Stickers, Text and Layout show the copy for Instagram.
+- **The trim** stops at 3 seconds, the least Reels takes. A video that is shorter by itself is kept whole and
+  can still be posted. Post and the three tabs then say that Reels need more. `parseVideoEdit()` still reads a
+  trim from 1 second up, from before that.
+- **Builds.** Stickers, text and layout need the exporter in `modules/video-cut`, and that needs a store build.
+  `canDrawOnVideo()` asks for it once. Without it the editor has Trim and Cover, and sharing goes on with
+  Instagram's own sticker. On the web none of this is there: `PostVideoScreen.web.tsx` draws nothing.
+- **Places** are shares of a 9:16 frame, and sizes are in points of a frame 540 wide. The preview and the copy
+  of 1080 x 1920 both scale from that, so they can't differ. `drawingOf()` is the only place that turns an edit
+  into the exporter's numbers. It throws when a sticker has no picture.
+- **A sticker** is an ordinary view, `StickerArt`. The editor shows it and the exporter takes a picture of
+  that same component, laid out beside the screen by `useStickerSheet()`. The phone's text size does not
+  change it. The board lets go of its pictures when the app goes to the background, so the sheet then starts
+  over with new stickers. A copy that was taking its pictures at that moment fails, and offers Try again.
+- **The board** is always on top, so nothing covers the climb. A video has at most one. There is none on a
+  Spraywall, because that art is someone's own wall. Grade and angle have a line of their own, and get
+  smaller before they would be cut.
+- **An untouched first sticker** is not drawn into the video. It goes to Instagram as a sticker that can still
+  be moved there, as before. `onTopOf()` decides that. A Spraywall, a draft and a hidden climb have no sticker
+  on Instagram, so there even an untouched name and grade is drawn in.
+- **The layout** starts on Fill only for a video in the shape of the frame, give or take 2%. Any other starts on
+  Fit, because an untouched video goes to Instagram as it was picked, and the editor must not show it cut off
+  when it isn't. Picking Fill for a 3:4 video is a change, and is drawn.
+- **Fingers** move stickers on the UI thread. React hears of a drag when it starts and when it ends. Every drag,
+  pinch and turn has buttons too, and a screen reader gets them as named actions on the sticker.
+- **Undo** goes back to how the editor was opened, and opens the tab of what it took back. Quick taps on one
+  button, or holding it, are one step. Cancel puts everything back, after "Discard your edits?" when
+  something changed. Android's Back is Cancel.
+- **Temporary files.** The pictures of the stickers go as soon as the copy is there, or isn't. The copy goes with
+  the screen. Cancel, closing the screen and another account all stop the work and take its files.
+- **Reading an old edit.** An edit from before the editor has no layers and no layout, and reads as it did.
+  `parseVideoEdit()` refuses one with a sticker or a layout it can't make sense of. A layer that a newer
+  version wrote is kept as it is, and drawing it fails rather than leaving it out.
+
+Every tab is a story in `VideoEditor.stories.tsx`, with flat colours for the footage:
+`vp run mobile:ios-shots -- --story video-editor--several`.
 
 ## Watching a video
 

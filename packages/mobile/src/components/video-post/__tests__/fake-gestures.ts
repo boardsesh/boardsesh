@@ -1,8 +1,19 @@
 import type { ReactNode } from 'react';
 
-type Handlers = Record<string, (event: Partial<Record<'x' | 'translationX', number>>) => void>;
+type Numbers =
+  | 'x'
+  | 'y'
+  | 'translationX'
+  | 'translationY'
+  | 'focalX'
+  | 'focalY'
+  | 'anchorX'
+  | 'anchorY'
+  | 'scale'
+  | 'rotation';
+type Handlers = Record<string, (event: Partial<Record<Numbers, number>>) => void>;
 /** The handlers of the gestures that were made last, for a test to call. */
-export const fingers = { pan: {}, tap: {} } as Record<'pan' | 'tap', Handlers>;
+export const fingers = { pan: {}, tap: {}, pinch: {}, turn: {} } as Record<'pan' | 'tap' | 'pinch' | 'turn', Handlers>;
 
 /** Takes any setting, and keeps the handlers. */
 const gesture = (name: keyof typeof fingers) => () => {
@@ -23,6 +34,13 @@ const gesture = (name: keyof typeof fingers) => () => {
 
 /** Stands in for `react-native-gesture-handler`. */
 export const gestureHandler = {
-  Gesture: { Pan: gesture('pan'), Tap: gesture('tap'), Race: () => null },
+  Gesture: {
+    Pan: gesture('pan'),
+    Tap: gesture('tap'),
+    Pinch: gesture('pinch'),
+    Rotation: gesture('turn'),
+    Race: () => null,
+    Simultaneous: () => null,
+  },
   GestureDetector: ({ children }: { children?: ReactNode }) => children,
 };

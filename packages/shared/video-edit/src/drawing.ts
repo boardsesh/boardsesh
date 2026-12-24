@@ -1,0 +1,148 @@
+import { asSticker, isUntouched, stickersOf, type StickerShow } from './stickers';
+import type { VideoEdit, VideoLayout, VideoTrim } from './types';
+
+type Size = { width: number; height: number };
+
+/** The finished copy for Instagram, in pixels. */
+export const DRAWN_FRAME: Size = { width: 1080, height: 1920 };
+/** Stickers are laid out in a frame of this many points, on every phone and in every size of window. */
+export const DESIGN_FRAME: Size = { width: 540, height: 960 };
+/** How long a sticker shows at the start or at the end. */
+export const SHOWN_MS = 3_000;
+
+/** All of the clip. This is also how Boardsesh shows it, whatever the climber picks for Instagram. */
+export const ALL_OF_IT: VideoLayout = { fit: 'fit', focusX: 0.5, focusY: 0.5 };
+/** Cutting off less than this share of a clip is nothing anyone sees, and thin black bars are. */
+const NEARLY = 0.02;
+
+/**
+ * A clip in the shape of the frame fills it. Any other shows whole, with room for stickers around it. An
+ * untouched clip goes to Instagram as it was picked, so nothing here may cut a part off by itself.
+ */
+export const defaultLayout = (aspect: number): VideoLayout => {
+  const isLikeFrame = Math.abs((aspect * DRAWN_FRAME.height) / DRAWN_FRAME.width - 1) < NEARLY;
+  return isLikeFrame ? { ...ALL_OF_IT, fit: 'fill' } : ALL_OF_IT;
+};
+
+/** How a clip of this width over height sits in the frame. */
+export const layoutOf = ({ layout }: Pick<VideoEdit, 'layout'>, aspect: number): VideoLayout =>
+  layout ?? defaultLayout(aspect);
+
+/** Where the clip goes in a frame. The same sum as the exporter's, so what the climber sees is what they get. */
+export function placeVideo(frame: Size, aspect: number, { fit, focusX, focusY }: VideoLayout) {
+  'worklet';
+  const across = frame.width;
+  const down = frame.height * aspect;
+  const width = fit === 'fill' ? Math.max(across, down) : Math.min(across, down);
+  const height = width / aspect;
+  return {
+    left: (frame.width - width) * (fit === 'fill' ? focusX : 0.5),
+    top: (frame.height - height) * (fit === 'fill' ? focusY : 0.5),
+    width,
+    height,
+  };
+}
+
+/** When a sticker shows, in milliseconds of the clip as it was picked. */
+export function shownDuring(show: StickerShow, { startMs, endMs }: VideoTrim): VideoTrim {
+  switch (show) {
+    case 'whole':
+      return { startMs, endMs };
+    case 'start':
+      return { startMs, endMs: Math.min(endMs, startMs + SHOWN_MS) };
+    case 'end':
+      return { startMs: Math.max(startMs, endMs - SHOWN_MS), endMs };
+  }
+}
+
+/** One sticker the way the exporter takes it, all but its picture. */
+export type DrawnSticker = {
+  id: string;
+  centerX: number;
+  centerY: number;
+  width: number;
+  rotationDegrees: number;
+  startSeconds: number;
+  endSeconds: number | null;
+};
+export type Drawing = { frame: Size & VideoLayout; layers: DrawnSticker[] };
+
+/**
+ * The whole edit in the exporter's numbers. `sizes` has every sticker's own size in points of the
+ * `DESIGN_FRAME`. Throws when something can't be drawn: a video never goes out with a sticker missing.
+ */
+export function drawingOf(
+  edit: Pick<VideoEdit, 'trim' | 'layers' | 'layout'>,
+  aspect: number,
+  sizes: Readonly<Record<string, Pick<Size, 'width'>>>,
+): Drawing {
+  const { trim } = edit;
+  const layers = edit.layers.map((layer): DrawnSticker => {
+    const sticker = asSticker(layer);
+    const size = sizes[layer.id];
+    if (!sticker || !size || !(size.width > 0)) {
+      throw new Error(`There is no picture of the ${layer.kind} sticker`);
+    }
+    const { place, show } = sticker.content;
+    const shown = shownDuring(show, trim);
+    return {
+      id: layer.id,
+      centerX: place.x,
+      centerY: place.y,
+      width: (size.width * place.scale) / DESIGN_FRAME.width,
+      rotationDegrees: place.turn,
+      // Counted from the start of what is kept.
+      startSeconds: (shown.startMs - trim.startMs) / 1000,
+      endSeconds: shown.endMs >= trim.endMs ? null : (shown.endMs - trim.startMs) / 1000,
+    };
+  });
+  return { frame: { ...DRAWN_FRAME, ...layoutOf(edit, aspect) }, layers };
+}
+
+const isSameLayout = (one: VideoLayout, other: VideoLayout) =>
+  one.fit === other.fit && (one.fit === 'fit' || (one.focusX === other.focusX && one.focusY === other.focusY));
+
+/**
+ * Puts the clip another way in the frame. The same edit comes back when that is how it was, and one that
+ * is back at how the clip started has no layout of its own any more.
+ */
+export function withLayout(edit: VideoEdit, aspect: number, layout: VideoLayout): VideoEdit {
+  if (isSameLayout(layoutOf(edit, aspect), layout)) {
+    return edit;
+  }
+  const { layout: _before, ...rest } = edit;
+  return isSameLayout(layout, defaultLayout(aspect)) ? rest : { ...rest, layout };
+}
+
+/**
+ * What Instagram gets on top of the video. A board, or a name and grade, that nobody touched goes along
+ * as Instagram's own sticker, which can still be moved there. Anything more is `drawn` into the video.
+ */
+export type OnTop = 'nothing' | 'board' | 'nameGrade' | 'drawn';
+
+/**
+ * `canHaveOwn` is false for a climb that Instagram gets no sticker of its own for, such as one on a spray
+ * wall. Every sticker is drawn then: handed over, it would be missing there.
+ */
+export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, aspect: number, canHaveOwn: boolean): OnTop {
+  if (!isSameLayout(layoutOf(edit, aspect), defaultLayout(aspect))) {
+    return 'drawn';
+  }
+  if (edit.layers.length === 0) {
+    return 'nothing';
+  }
+  const [only] = edit.layers.length === 1 ? stickersOf(edit) : [];
+  if (only?.kind !== 'board' && only?.kind !== 'nameGrade') {
+    return 'drawn';
+  }
+  return canHaveOwn && isUntouched(only) ? only.kind : 'drawn';
+}
+
+/** The edit without anything that is only for Instagram. This is what Boardsesh gets. */
+export const cleanEdit = ({ version, trim, muted, coverAtMs }: VideoEdit): VideoEdit => ({
+  version,
+  trim,
+  muted,
+  coverAtMs,
+  layers: [],
+});

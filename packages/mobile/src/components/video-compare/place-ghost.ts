@@ -1,10 +1,13 @@
 import type { GhostPlacement } from '@boardsesh/video-compare';
 import type { Rect } from './stage-layout';
 
-const SMALLEST = 0.4;
-const LARGEST = 2.5;
+/** How small, how large and how far from the middle of the frame it can go. */
+export type GhostReach = { smallest: number; largest: number; edge: number };
+/** Never so far that it can't be grabbed again. */
+const REACH: GhostReach = { smallest: 0.4, largest: 2.5, edge: 0.9 };
 /** Two fingers always turn a little. Below this the climber meant to keep it level. */
 const LEVEL_DEGREES = 3;
+/** For holds that have to meet, so the steps are small. */
 const NUDGE = { move: 0.01, size: 1.02, turn: 1 };
 
 export type GhostTouch = {
@@ -25,9 +28,14 @@ const within = (value: number, low: number, high: number) => {
 };
 
 /** Where the ghost ends up after a drag, pinch and turn that began at `from`. */
-export function ghostAfter(frame: Rect, from: GhostPlacement, touch: GhostTouch): GhostPlacement {
+export function ghostAfter(
+  frame: Rect,
+  from: GhostPlacement,
+  touch: GhostTouch,
+  { smallest, largest, edge }: GhostReach = REACH,
+): GhostPlacement {
   'worklet';
-  const scale = within(from.scale * touch.pinch, SMALLEST, LARGEST);
+  const scale = within(from.scale * touch.pinch, smallest, largest);
   const free = from.turn + touch.turned;
   const turn = touch.turned !== 0 && Math.abs(free) < LEVEL_DEGREES ? 0 : free;
   const centre = { x: from.x * frame.width, y: from.y * frame.height };
@@ -39,28 +47,32 @@ export function ghostAfter(frame: Rect, from: GhostPlacement, touch: GhostTouch)
   const arm = { x: (centre.x - focus.x) * grown, y: (centre.y - focus.y) * grown };
   const x = focus.x + arm.x * Math.cos(radians) - arm.y * Math.sin(radians) + touch.moved.x;
   const y = focus.y + arm.x * Math.sin(radians) + arm.y * Math.cos(radians) + touch.moved.y;
-  // Never so far that it can't be grabbed again.
-  return { x: within(x / frame.width, -0.9, 0.9), y: within(y / frame.height, -0.9, 0.9), scale, turn };
+  return { x: within(x / frame.width, -edge, edge), y: within(y / frame.height, -edge, edge), scale, turn };
 }
 
-export type GhostNudge = 'left' | 'right' | 'up' | 'down' | 'bigger' | 'smaller' | 'turnLeft' | 'turnRight';
+export const GHOST_NUDGES = ['left', 'right', 'up', 'down', 'bigger', 'smaller', 'turnLeft', 'turnRight'] as const;
+export type GhostNudge = (typeof GHOST_NUDGES)[number];
 
 /** The same moves in small steps, for climbers who can't drag. */
-export function nudgeGhost(from: GhostPlacement, nudge: GhostNudge): GhostPlacement {
-  const { move, size, turn } = NUDGE;
+export function nudgeGhost(
+  from: GhostPlacement,
+  nudge: GhostNudge,
+  { smallest, largest, edge }: GhostReach = REACH,
+  { move, size, turn } = NUDGE,
+): GhostPlacement {
   switch (nudge) {
     case 'left':
-      return { ...from, x: Math.max(-0.9, from.x - move) };
+      return { ...from, x: Math.max(-edge, from.x - move) };
     case 'right':
-      return { ...from, x: Math.min(0.9, from.x + move) };
+      return { ...from, x: Math.min(edge, from.x + move) };
     case 'up':
-      return { ...from, y: Math.max(-0.9, from.y - move) };
+      return { ...from, y: Math.max(-edge, from.y - move) };
     case 'down':
-      return { ...from, y: Math.min(0.9, from.y + move) };
+      return { ...from, y: Math.min(edge, from.y + move) };
     case 'bigger':
-      return { ...from, scale: Math.min(LARGEST, from.scale * size) };
+      return { ...from, scale: Math.min(largest, from.scale * size) };
     case 'smaller':
-      return { ...from, scale: Math.max(SMALLEST, from.scale / size) };
+      return { ...from, scale: Math.max(smallest, from.scale / size) };
     case 'turnLeft':
       return { ...from, turn: from.turn - turn };
     case 'turnRight':

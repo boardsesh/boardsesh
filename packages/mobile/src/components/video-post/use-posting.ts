@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { VideoPlayer, VideoThumbnail } from 'expo-video';
-import { coverTime, type VideoEdit } from '@boardsesh/video-edit';
+import { cleanEdit, coverTime, type VideoEdit } from '@boardsesh/video-edit';
 import { reportHandledError } from '../../lib/error-reporting';
 import { releaseClip } from '../../lib/temporary-share-image';
 import { PostNotQueued } from '../../lib/video-post/post-engine-io';
@@ -12,6 +12,7 @@ const COVER_WITHIN_MS = 1_500;
 const STILL_PIXELS = 800;
 
 export type PostProblem = PostNotQueued['reason'] | 'unknown';
+/** `edit` is everything the climber did, also what is only for Instagram. */
 export type SentVideo = { id: string; edit: VideoEdit; still: VideoThumbnail | null };
 
 async function readStill(player: VideoPlayer, edit: VideoEdit): Promise<VideoThumbnail | null> {
@@ -58,7 +59,8 @@ export function usePosting(draftId: string, draft: VideoDraft, generation: numbe
       setPosting(true);
       const clipMs = seconds * 1000;
       flight.current = Promise.all([
-        videoPostActions.post({ uri, climb: target.climb, edit, clipMs }),
+        // Boardsesh never gets the stickers, not even as numbers.
+        videoPostActions.post({ uri, climb: target.climb, edit: cleanEdit(edit), clipMs }),
         readStill(player, edit),
       ]).then(
         ([id, still]) => setSent({ id, edit, still }),

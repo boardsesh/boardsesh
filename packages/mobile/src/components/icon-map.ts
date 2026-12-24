@@ -251,6 +251,7 @@ export const iconMap = {
   'chart.bar': { ios: 'chart.bar', android: 'chart-bar' },
   repeat: { ios: 'repeat', android: 'repeat' },
   'arrow.right': { ios: 'arrow.right', android: 'arrow-right' },
+  'arrow.left': { ios: 'arrow.left', android: 'arrow-left' },
   'checkmark.seal.fill': { ios: 'checkmark.seal.fill', android: 'check-decagram' },
 
   // Misc
@@ -287,6 +288,12 @@ export const iconMap = {
   camera: { ios: 'camera', android: 'camera-outline' },
   video: { ios: 'video', android: 'video-outline' },
   'video.fill': { ios: 'video.fill', android: 'video' },
+  // The video editor's tabs, and turning a sticker one step.
+  sticker: { ios: 'face.smiling', android: 'emoticon-outline' },
+  letters: { ios: 'textformat', android: 'format-letter-case' },
+  aspect: { ios: 'aspectratio', android: 'aspect-ratio' },
+  'turn.left': { ios: 'rotate.left', android: 'rotate-left' },
+  'turn.right': { ios: 'rotate.right', android: 'rotate-right' },
   // Two videos side by side.
   compare: { ios: 'rectangle.split.2x1', android: 'compare' },
   instagram: { ios: 'camera.fill', android: 'instagram' },

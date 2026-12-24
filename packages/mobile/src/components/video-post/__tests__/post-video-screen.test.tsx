@@ -47,10 +47,17 @@ vi.mock('expo-router', () => ({
   router: { push: (to: { params: { id: string } }) => phone.pushed.push(to) },
   useIsFocused: () => phone.focused,
 }));
+vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: [] }) }));
 vi.mock('posthog-react-native', () => ({
   PostHogMaskView: ({ children }: { children?: ReactNode }) => <div data-testid="masked">{children}</div>,
 }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
+// The editor has its own tests. This phone's build is from before it could draw.
+vi.mock('../../../../modules/video-cut/src', () => ({
+  VideoCutError: Error,
+  isVideoEditAvailable: () => false,
+}));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V3', gradeFormat: 'v' }),
 }));
@@ -106,6 +113,7 @@ vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: phone.askRul
 vi.mock('../use-reel-link-sheet', () => ({
   useReelLinkSheet: () => ({ open: (to: unknown) => phone.links.push(to), sheet: null, isAdded: false }),
 }));
+vi.mock('../../highlight-share/HighlightBoardThumbnail', () => ({ HighlightBoardThumbnail: () => null }));
 vi.mock('../../highlight-share/StickerPreview', () => ({
   StickerPreview: ({ sticker }: { sticker: string }) => <i data-testid="sticker">{sticker}</i>,
 }));
@@ -484,15 +492,5 @@ describe('On its way', () => {
     phone.reel = { ...READY, choices: ['none'], choice: 'none' };
     await send(UPLOADING);
     expect([screen.queryByRole('radiogroup'), screen.queryByTestId('sticker')]).toEqual([null, null]);
-  });
-
-  it('offers None for a sticker that did not load only on a phone that can do None', async () => {
-    phone.reel = { ...READY, stickerImage: null };
-    await send(UPLOADING);
-    expect(screen.getByText('The sticker didn’t load. Try again, or pick None.')).toBeTruthy();
-    cleanup();
-    phone.reel = { ...READY, stickerImage: null, choices: ['beta', 'text'] };
-    await send(UPLOADING);
-    expect(screen.getByText('The sticker didn’t load. Try again.')).toBeTruthy();
   });
 });

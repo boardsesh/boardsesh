@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { VideoPlayer } from 'expo-video';
@@ -8,23 +8,14 @@ import { Text } from '../Text';
 import { PlainVideo } from '../video-compare/PlainVideo';
 import { VideoFrame } from './VideoFrame';
 
-type PostVideoProps = {
-  player: VideoPlayer;
-  aspect: number;
-  isReady: boolean;
-  hasFailed: boolean;
-  onToggle: () => void;
-};
+type VideoPictureProps = { player: VideoPlayer; isReady: boolean; hasFailed: boolean };
 
-/** The video that is about to be posted. A tap plays it, like the button beside the strip. */
-export const PostVideo = memo(function PostVideo({ player, aspect, isReady, hasFailed, onToggle }: PostVideoProps) {
+/** The picked video in the room it gets, or why there is nothing to see yet. */
+export const VideoPicture = memo(function VideoPicture({ player, isReady, hasFailed }: VideoPictureProps) {
   const { t } = useTranslation('video');
   return (
-    <VideoFrame aspect={aspect}>
-      {/* A screen reader has the button beside the strip. */}
-      <Pressable style={styles.fill} onPress={onToggle} disabled={!isReady} accessible={false}>
-        <PlainVideo player={player} />
-      </Pressable>
+    <>
+      <PlainVideo player={player} />
       {isReady ? null : (
         <View style={styles.notice}>
           {hasFailed ? (
@@ -36,9 +27,23 @@ export const PostVideo = memo(function PostVideo({ player, aspect, isReady, hasF
           )}
         </View>
       )}
-    </VideoFrame>
+    </>
   );
 });
+
+type PostVideoProps = { aspect: number; canPlay: boolean; onToggle: () => void; children: ReactNode };
+
+/** The video that is about to be posted, in its own shape. A tap plays it, like the play button. */
+export function PostVideo({ aspect, canPlay, onToggle, children }: PostVideoProps) {
+  return (
+    <VideoFrame aspect={aspect}>
+      {/* A screen reader has the play button, and goes past this to what is in it. */}
+      <Pressable style={styles.fill} onPress={onToggle} disabled={!canPlay} accessible={false}>
+        {children}
+      </Pressable>
+    </VideoFrame>
+  );
+}
 
 const styles = StyleSheet.create({
   fill: { width: '100%', height: '100%' },

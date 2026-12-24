@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultEdit, parseVideoEdit, type VideoEdit } from '..';
+import { addSticker, defaultEdit, newSticker, parseVideoEdit, type NewSticker, type VideoEdit } from '..';
 
 const clipMs = 90_000;
 const saved: VideoEdit = {
@@ -9,6 +9,24 @@ const saved: VideoEdit = {
   coverAtMs: 6_000,
   layers: [],
 };
+const drawn = [
+  { kind: 'nameGrade' },
+  { kind: 'attempts', tries: 3 },
+  { kind: 'emoji', emoji: '🔥' },
+  { kind: 'text', text: 'Heel!', look: 'violet' },
+  { kind: 'board' },
+] satisfies NewSticker[];
+const stickered: VideoEdit = drawn.reduce(
+  (edit, sticker, index) => addSticker(edit, newSticker(`${index}`, sticker)),
+  saved,
+);
+const [nameGrade, attempts, emoji, text, board] = stickered.layers;
+/** One layer with something else in it. */
+const other = (layer: { content: unknown }, content: Record<string, unknown>) => ({
+  ...layer,
+  content: { ...(layer.content as Record<string, unknown>), ...content },
+});
+const at = (place: Record<string, unknown>) => ({ place: { x: 0.5, y: 0.5, scale: 1, turn: 0, ...place } });
 const roundTrip = (stored: unknown, length = clipMs) => parseVideoEdit(JSON.parse(JSON.stringify(stored)), length);
 
 describe('parseVideoEdit', () => {
@@ -16,6 +34,11 @@ describe('parseVideoEdit', () => {
     expect(roundTrip(saved)).toEqual(saved);
     expect(roundTrip({ ...saved, coverAtMs: null })).toEqual({ ...saved, coverAtMs: null });
     expect(roundTrip(defaultEdit(640.5), 640.5)).toEqual(defaultEdit(640.5));
+  });
+
+  it('still reads a trim of a second, from when the handles went that far', () => {
+    const short = { ...saved, trim: { startMs: 5_000, endMs: 6_000 } };
+    expect(roundTrip(short)).toEqual(short);
   });
 
   it('drops fields it does not know', () => {
@@ -26,6 +49,40 @@ describe('parseVideoEdit', () => {
     const layers = [{ id: 'a', kind: 'grade', version: 2, content: { x: 0.5 } }];
     expect(roundTrip({ ...saved, layers })).toEqual({ ...saved, layers });
   });
+
+  it('reads back stickers and a layout', () => {
+    const edit = { ...stickered, layout: { fit: 'fill', focusX: 0.2, focusY: 0.5 } } as const;
+    expect(roundTrip(edit)).toEqual(edit);
+  });
+
+  it('keeps one of ours in a version it does not know', () => {
+    const layers = [{ ...board, version: 2, content: { anything: true } }];
+    expect(roundTrip({ ...saved, layers })).toEqual({ ...saved, layers });
+  });
+
+  it('has no layout for an edit that has none', () => expect('layout' in (roundTrip(saved) ?? {})).toBe(false));
+
+  it.each([
+    ['a sticker without a place', { ...saved, layers: [other(board, { place: null })] }],
+    ['a sticker off the video', { ...saved, layers: [other(board, at({ x: 1.2 }))] }],
+    ['a sticker of no size', { ...saved, layers: [other(board, at({ scale: 0 }))] }],
+    ['a turn that is no number', { ...saved, layers: [other(board, at({ turn: null }))] }],
+    ['a sticker that shows some other time', { ...saved, layers: [other(board, { show: 'middle' })] }],
+    ['no tries', { ...saved, layers: [other(attempts, { tries: 0 })] }],
+    ['half a try', { ...saved, layers: [other(attempts, { tries: 1.5 })] }],
+    ['no emoji', { ...saved, layers: [other(emoji, { emoji: '' })] }],
+    ['words that say nothing', { ...saved, layers: [other(text, { text: '  ' })] }],
+    ['too many words', { ...saved, layers: [other(text, { text: 'a'.repeat(81) })] }],
+    ['words in an unknown look', { ...saved, layers: [other(text, { look: 'neon' })] }],
+    ['a sticker of ours that is empty', { ...saved, layers: [{ ...board, content: null }] }],
+    ['a sticker over the board', { ...saved, layers: [board, nameGrade] }],
+    ['two boards', { ...saved, layers: [board, { ...board, id: 'other' }] }],
+    ['two layers with one id', { ...saved, layers: [emoji, { ...text, id: emoji.id }] }],
+    ['a layout that is null', { ...saved, layout: null }],
+    ['a layout of another sort', { ...saved, layout: { fit: 'cover', focusX: 0.5, focusY: 0.5 } }],
+    ['a focus past the edge', { ...saved, layout: { fit: 'fill', focusX: 1.5, focusY: 0.5 } }],
+    ['a layout without a focus', { ...saved, layout: { fit: 'fill' } }],
+  ])('refuses %s', (_, stored) => expect(roundTrip(stored)).toBeNull());
 
   it.each([
     ['nothing', undefined],

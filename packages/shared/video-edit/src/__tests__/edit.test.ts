@@ -33,9 +33,9 @@ describe('moveTrim', () => {
     expect(moveTrim(edit(10_000, 40_000), clipMs, 'end', 30_000).trim).toEqual({ startMs: 10_000, endMs: 30_000 });
   });
 
-  it('stops a second short of the other end', () => {
-    expect(moveTrim(edit(10_000, 40_000), clipMs, 'start', 80_000).trim).toEqual({ startMs: 39_000, endMs: 40_000 });
-    expect(moveTrim(edit(10_000, 40_000), clipMs, 'end', 0).trim).toEqual({ startMs: 10_000, endMs: 11_000 });
+  it('stops three seconds short of the other end, the least that Reels takes', () => {
+    expect(moveTrim(edit(10_000, 40_000), clipMs, 'start', 80_000).trim).toEqual({ startMs: 37_000, endMs: 40_000 });
+    expect(moveTrim(edit(10_000, 40_000), clipMs, 'end', 0).trim).toEqual({ startMs: 10_000, endMs: 13_000 });
   });
 
   it('stops at the ends of the clip', () => {
@@ -60,9 +60,9 @@ describe('moveTrim', () => {
   });
 
   it('cannot trim a clip that is shorter than the shortest trim', () => {
-    const short = defaultEdit(640);
-    expect(moveTrim(short, 640, 'start', 300)).toBe(short);
-    expect(moveTrim(short, 640, 'end', 300)).toBe(short);
+    const short = defaultEdit(2_400);
+    expect(moveTrim(short, 2_400, 'start', 300)).toBe(short);
+    expect(moveTrim(short, 2_400, 'end', 300)).toBe(short);
   });
 });
 
@@ -89,7 +89,7 @@ describe('nudge', () => {
   });
 
   it('obeys the same limits as dragging', () => {
-    const before = edit(19_200, 20_200);
+    const before = edit(17_200, 20_200);
     expect(nudge(before, 30_000, 'start', 500)).toBe(before);
     expect(nudge(edit(0, 60_000), 90_000, 'end', 500).trim).toEqual({ startMs: 500, endMs: 60_500 });
   });
@@ -98,8 +98,8 @@ describe('nudge', () => {
 describe('reach', () => {
   it('says how far each control can go', () => {
     const at = edit(10_000, 20_000);
-    expect(reach(at, 30_000, 'start')).toEqual([0, 19_000]);
-    expect(reach(at, 30_000, 'end')).toEqual([11_000, 30_000]);
+    expect(reach(at, 30_000, 'start')).toEqual([0, 17_000]);
+    expect(reach(at, 30_000, 'end')).toEqual([13_000, 30_000]);
     expect(reach(at, 30_000, 'cover')).toEqual([10_000, 20_000]);
   });
 });

@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { VideoEdit } from '@boardsesh/video-edit';
-import { cutVideo, VideoCutError } from '../../../modules/video-cut/src';
+import { VideoCutError } from '../../../modules/video-cut/src';
 import { track } from '../../lib/analytics';
 import { reportHandledError } from '../../lib/error-reporting';
 import { openReelVideo, shareInstagramArtwork } from '../../lib/instagram-share';
-import { copyClipForSharing, releaseClip, withTemporaryShareImage } from '../../lib/temporary-share-image';
-import { keptVideos } from '../../lib/video-post/kept-videos';
+import { withTemporaryShareImage } from '../../lib/temporary-share-image';
 import { reelObstacle, type ReelPlan } from '../../lib/video-post/reel-plan';
+import { useReelClip, type DrawClip, type ReelClipKind } from './use-reel-clip';
 import { useReelHandoff, useReelPlan, type ReelHandoff, type StickerChoice } from './use-reel-handoff';
 import { useStickerArtwork } from './use-sticker-artwork';
 import type { VideoPostTarget } from './video-post-target';
 
-export type ReelFailure = 'sticker' | 'clip' | 'phone-full' | 'instagram';
+/** `drawing` is a copy that didn't get its stickers. It never goes to Instagram as if it had. */
+export type ReelFailure = 'sticker' | 'clip' | 'drawing' | 'phone-full' | 'instagram';
 
 export type ReelShare = Pick<ReelHandoff, 'state' | 'choices'> & {
   choice: StickerChoice;
@@ -25,6 +26,14 @@ export type ReelShare = Pick<ReelHandoff, 'state' | 'choices'> & {
   /** Instagram opened with the video. Only Instagram knows whether it was posted. */
   hasOpened: boolean;
   share: () => void;
+  /** Only for a video with something from the editor on it. */
+  drawn?: {
+    /** How far the copy is. Null while none is being made. */
+    percent: number | null;
+    stop: () => void;
+    /** The same video without any of it, for when it can't be put on. */
+    sharePlain: () => void;
+  };
 };
 
 export type ReelSource = {
@@ -38,84 +47,76 @@ export type ReelSource = {
   bytes: number;
   /** The account that posts. Whatever is made here never outlives its sign-out. */
   generation: number;
+  /** The sticker that is chosen until the climber picks another. */
+  startsWith?: StickerChoice;
+  /** Null or left out when nothing has to be drawn into the video. */
+  draw?: DrawClip | null;
   onOpened: () => void;
 };
 
-const failureOf = (error: unknown): ReelFailure =>
-  error instanceof VideoCutError && error.code === 'ERR_NO_SPACE' ? 'phone-full' : 'clip';
+/** What goes to Instagram this time. */
+type Load = { clip: ReelClipKind; hasSticker: boolean };
 
-/** From a posted video to Instagram's own Reels editor, with the sticker on top. */
+function failureOf(error: unknown, { clip }: Load): ReelFailure {
+  if (error instanceof VideoCutError && error.code === 'ERR_NO_SPACE') {
+    return 'phone-full';
+  }
+  return clip === 'drawn' ? 'drawing' : 'clip';
+}
+const wasCancelled = (error: unknown) => error instanceof VideoCutError && error.code === 'ERR_CANCELLED';
+
+/** From a posted video to Instagram's own Reels editor, with the sticker on top or everything drawn into it. */
 export function useReelShare(source: ReelSource): ReelShare {
   const { target, pickedUri, keptUri, edit, clipMs, bytes, generation, onOpened } = source;
-  const { state, choices, alone } = useReelHandoff(target);
-  const [wanted, setWanted] = useState<StickerChoice>('beta');
+  const { startsWith = 'beta', draw = null } = source;
+  // Once they shared it without their stickers it is a video like any other.
+  const [isPlain, setPlain] = useState(false);
+  const isDrawn = draw !== null && !isPlain;
+  const { state, choices, alone } = useReelHandoff(target, isDrawn);
+  const [wanted, setWanted] = useState(startsWith);
   const choice = choices.includes(wanted) ? wanted : (choices[0] ?? 'none');
   const { image: stickerImage, load: loadSticker } = useStickerArtwork(
     state === 'ready' ? target.sticker : null,
     choice === 'none' ? null : choice,
     generation,
   );
-  const plan = useReelPlan({ edit, clipMs, bytes });
+  const picked = { edit, clipMs, bytes };
+  const plan = useReelPlan({ ...picked, isDrawn });
+  const plainPlan = useReelPlan(picked);
 
   const [isSharing, setSharing] = useState(false);
   const [failure, setFailure] = useState<ReelFailure | null>(null);
   const [hasOpened, setOpened] = useState(false);
-  const opened = useRef(false);
+  const { clipFor, percent, clearPercent, markHandedOver } = useReelClip({
+    pickedUri,
+    keptUri,
+    edit,
+    generation,
+    draw,
+  });
   const flight = useRef<AbortController | null>(null);
-  // Made once and used again for "Open Instagram again".
-  const made = useRef<{ uri: string; release: (handedOver: boolean) => void } | null>(null);
   useEffect(
     () => () => {
       flight.current?.abort();
       flight.current = null;
-      made.current?.release(opened.current);
-      made.current = null;
     },
     [],
   );
 
-  const clipForInstagram = useCallback(
-    async (signal: AbortSignal): Promise<string> => {
-      if (made.current) {
-        if (keptVideos.sizeOf(made.current.uri) !== null) {
-          return made.current.uri;
-        }
-        // The phone cleared the cache while they were in Instagram.
-        made.current.release(false);
-        made.current = null;
-      }
-      const isPickedHere = keptVideos.sizeOf(pickedUri) !== null;
-      const from = isPickedHere || keptUri === null ? pickedUri : keptUri;
-      if (!plan.cut && isPickedHere) {
-        return pickedUri;
-      }
-      const copy = plan.cut
-        ? await cutClip(from, edit, generation, signal)
-        : await copyClipForSharing(from, generation);
-      if (signal.aborted) {
-        copy.release(false);
-        throw new Error('The screen is gone');
-      }
-      made.current = copy;
-      return copy.uri;
-    },
-    [pickedUri, keptUri, plan.cut, edit, generation],
-  );
-
   const run = useCallback(
-    async (signal: AbortSignal): Promise<ReelFailure | null> => {
-      const sticker = choice === 'none' ? null : await loadSticker().catch(() => undefined);
+    async (load: Load, signal: AbortSignal): Promise<ReelFailure | null> => {
+      const sticker = load.hasSticker ? await loadSticker().catch(() => undefined) : null;
       if (sticker === undefined) {
         return 'sticker';
       }
       let videoUri: string;
       try {
-        videoUri = await clipForInstagram(signal);
+        videoUri = await clipFor(load.clip, signal);
       } catch (error) {
-        if (!signal.aborted) {
+        if (!signal.aborted && !wasCancelled(error)) {
           reportHandledError(error, { tags: { source: 'integration', op: 'reel-clip' } });
         }
-        return failureOf(error);
+        return failureOf(error, load);
       }
       const { caption } = target;
       try {
@@ -139,34 +140,57 @@ export function useReelShare(source: ReelSource): ReelShare {
         return 'instagram';
       }
     },
-    [choice, loadSticker, clipForInstagram, target, alone, generation],
+    [loadSticker, clipFor, target, alone, generation],
   );
 
   const canShare = reelObstacle(state, plan) === null;
-  const share = useCallback(() => {
-    if (flight.current || !canShare) {
-      return;
-    }
-    const controller = new AbortController();
-    flight.current = controller;
-    setFailure(null);
-    setSharing(true);
-    void run(controller.signal).then((failed) => {
-      if (controller.signal.aborted) {
+  const start = useCallback(
+    (load: Load) => {
+      if (flight.current || !canShare) {
         return;
       }
-      flight.current = null;
-      setSharing(false);
-      setFailure(failed);
-      if (failed === null) {
-        opened.current = true;
-        setOpened(true);
-        const { boardName: boardType, uuid: climbUuid } = target.climb;
-        track(SHARED_EVENTS.BetaInstagramOpened, { boardType, climbUuid, opened: true, usedFallback: false });
-        onOpened();
-      }
-    });
-  }, [canShare, run, target, onOpened]);
+      const controller = new AbortController();
+      flight.current = controller;
+      setFailure(null);
+      setSharing(true);
+      void run(load, controller.signal).then((failed) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        flight.current = null;
+        clearPercent();
+        setSharing(false);
+        setFailure(failed);
+        if (failed === null) {
+          markHandedOver();
+          setOpened(true);
+          const { boardName: boardType, uuid: climbUuid } = target.climb;
+          track(SHARED_EVENTS.BetaInstagramOpened, { boardType, climbUuid, opened: true, usedFallback: false });
+          onOpened();
+        }
+      });
+    },
+    [canShare, run, target, clearPercent, markHandedOver, onOpened],
+  );
+  const plainClip = plainPlan.cut ? 'cut' : 'whole';
+  const share = useCallback(
+    () => start({ clip: isDrawn ? 'drawn' : plainClip, hasSticker: choice !== 'none' }),
+    [start, isDrawn, plainClip, choice],
+  );
+  const sharePlain = useCallback(() => {
+    if (flight.current) {
+      return;
+    }
+    setPlain(true);
+    setWanted('none');
+    start({ clip: plainClip, hasSticker: false });
+  }, [start, plainClip]);
+  const stop = useCallback(() => {
+    flight.current?.abort();
+    flight.current = null;
+    clearPercent();
+    setSharing(false);
+  }, [clearPercent]);
 
   const choose = useCallback((next: StickerChoice) => {
     // The one on its way to Instagram stays the one that is chosen.
@@ -175,13 +199,17 @@ export function useReelShare(source: ReelSource): ReelShare {
       setWanted(next);
     }
   }, []);
-  return { state, choices, choice, choose, stickerImage, plan, isSharing, failure, hasOpened, share };
-}
-
-async function cutClip(sourceUri: string, { trim, muted }: VideoEdit, generation: number, signal: AbortSignal) {
-  const { uri } = await cutVideo(
-    { sourceUri, startSeconds: trim.startMs / 1000, endSeconds: trim.endMs / 1000, muted },
-    { signal },
-  );
-  return { uri, release: (handedOver: boolean) => releaseClip(uri, generation, handedOver) };
+  return {
+    state,
+    choices,
+    choice,
+    choose,
+    stickerImage,
+    plan,
+    isSharing,
+    failure,
+    hasOpened,
+    share,
+    drawn: isDrawn ? { percent, stop, sharePlain } : undefined,
+  };
 }

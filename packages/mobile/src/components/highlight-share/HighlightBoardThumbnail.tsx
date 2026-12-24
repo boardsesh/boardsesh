@@ -6,9 +6,12 @@ type ThumbnailProps = {
   target: ClimbHighlight;
   frames: string;
   size: { width: number; height: number };
+  /** Every layer of it is on the screen, or one of them is not coming. */
+  onArtDisplayed?: () => void;
+  onArtError?: () => void;
 };
 
-export function HighlightBoardThumbnail({ target, frames, size }: ThumbnailProps) {
+export function HighlightBoardThumbnail({ target, frames, size, onArtDisplayed, onArtError }: ThumbnailProps) {
   const boardName = toBoardName(target.boardType);
   if (!boardName || !frames) {
     return null;
@@ -24,6 +27,8 @@ export function HighlightBoardThumbnail({ target, frames, size }: ThumbnailProps
       mirrored={target.mirrored}
       size={size}
       cornerRadius={Math.round(size.width / 6)}
+      onArtDisplayed={onArtDisplayed}
+      onArtError={onArtError}
     />
   );
 }

@@ -1,14 +1,18 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { useTranslation } from 'react-i18next';
+import { onTopOf } from '@boardsesh/video-edit';
 import { announceQueued } from '../../lib/announce-queued';
 import { formatBytes } from '../../lib/format-bytes';
 import { hapticSuccess } from '../../lib/haptics';
+import { canDrawOnVideo } from '../../lib/video-edit/exporter';
+import { stickerChoiceOf, useFirstSticker } from '../../lib/video-edit/first-sticker';
 import type { PostStatus } from '../../lib/video-post/post-queue';
 import { videoPostActions } from '../../lib/video-post/use-video-posts';
 import { useOwnStill } from '../climb-videos/use-own-still';
 import { aspectOf } from '../video-compare/stage-layout';
+import { useDrawnClip } from '../video-editor/use-drawn-clip';
 import type { Audience } from './audience';
 import { OnItsWay } from './OnItsWay';
 import type { VideoDraft } from './open-post-video';
@@ -41,6 +45,18 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   // Posting doesn't wait for a phone that is slow to read a frame. Its own copy has the same one.
   const ownStill = useOwnStill(sent.still ? null : post);
   const still = sent.still ?? ownStill;
+  const aspect = aspectOf(video);
+  const [canDraw] = useState(canDrawOnVideo);
+  // What they left on it in the editor. Without the editor's stickers it is what they picked in Settings.
+  const firstSticker = useFirstSticker();
+  const onTop = canDraw ? onTopOf(sent.edit, aspect, target.sticker !== null) : firstSticker;
+  const { draw, sheet: stickers } = useDrawnClip({
+    target,
+    edit: sent.edit,
+    aspect,
+    generation,
+    isDrawn: onTop === 'drawn',
+  });
   const { rows, sheet } = useReelRows({
     target,
     pickedUri: video.uri,
@@ -49,6 +65,8 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
     clipMs: video.seconds * 1000,
     bytes,
     generation,
+    startsWith: stickerChoiceOf(onTop),
+    draw,
     onOpened: onHandedOver,
   });
   const words = useSentWords({
@@ -85,7 +103,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
         target={target}
         words={words}
         still={
-          <VideoFrame aspect={aspectOf(video)}>
+          <VideoFrame aspect={aspect}>
             {still ? <Image source={still} style={styles.still} contentFit="cover" /> : null}
           </VideoFrame>
         }
@@ -104,6 +122,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
       />
       {sheet}
       {rulesSheet}
+      {stickers}
     </>
   );
 }
