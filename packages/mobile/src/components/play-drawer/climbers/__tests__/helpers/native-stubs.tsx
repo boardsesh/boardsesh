@@ -17,7 +17,11 @@ export const reactNative = {
   DynamicColorIOS: (appearances: { light: string }) => appearances.light,
   PlatformColor: (name: string) => name,
   useWindowDimensions: () => ({ width: 393, height: 852, scale: 3, fontScale: screenSize.fontScale }),
-  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
+  StyleSheet: {
+    create: (styles: unknown) => styles,
+    flatten: (style: unknown) => style,
+    hairlineWidth: 1,
+  },
   View: ({ children, testID, accessibilityLabel }: Children & { testID?: string; accessibilityLabel?: string }) =>
     createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children),
 };

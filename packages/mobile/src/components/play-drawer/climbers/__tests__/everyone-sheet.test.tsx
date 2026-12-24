@@ -26,6 +26,7 @@ vi.mock('../../../PressableSurface', async () => (await import('./helpers/native
 vi.mock('../../../../providers/theme-provider', async () => (await import('./helpers/native-stubs')).theme);
 vi.mock('../../../../hooks/use-grade-format', async () => (await import('./helpers/native-stubs')).gradeFormat);
 vi.mock('../../../../lib/haptics', () => ({ hapticLight: vi.fn() }));
+vi.mock('../../../../hooks/use-window-bottom-inset', () => ({ useWindowBottomInset: () => 34 }));
 vi.mock('../../../../lib/format-relative-time', () => ({ formatRelativeTime: () => '1 day ago' }));
 vi.mock('../../../../hooks/use-privacy-scoped-state', async () => ({
   usePrivacyScopedState: (await import('react')).useState,
@@ -39,6 +40,7 @@ type ListProps = {
   ListHeaderComponent?: ReactNode;
   ListEmptyComponent?: ReactNode;
   ListFooterComponent?: ReactNode;
+  contentContainerStyle?: unknown;
   onEndReached: () => void;
 };
 const list = vi.hoisted(() => ({ props: null as unknown as ListProps }));
@@ -57,24 +59,31 @@ vi.mock('@expo/ui/community/bottom-sheet', () => ({
     );
   },
 }));
-const sheet = vi.hoisted(() => ({ onFullyDismissed: undefined as (() => void) | undefined, visible: false }));
+const sheet = vi.hoisted(() => ({
+  onFullyDismissed: undefined as (() => void) | undefined,
+  visible: false,
+  underEdge: false,
+}));
 vi.mock('../../../ModalSheet', () => ({
   ModalSheet: ({
     ref,
     header,
     children,
     visible,
+    bodyClearsBottomInset = false,
     onFullyDismissed,
   }: {
     ref?: Ref<unknown>;
     header: ReactNode;
     children: ReactNode;
     visible: boolean;
+    bodyClearsBottomInset?: boolean;
     onFullyDismissed?: () => void;
   }) => {
     useImperativeHandle(ref, () => ({ sheetId: 'everyone-sheet' }));
     sheet.onFullyDismissed = onFullyDismissed;
     sheet.visible = visible;
+    sheet.underEdge = bodyClearsBottomInset;
     return (
       <section data-testid="everyone-sheet">
         {header}
@@ -281,6 +290,13 @@ describe('the Everyone list', () => {
       );
     });
     expect(await screen.findByRole('heading', { name: '2,164 climbers' })).not.toBeNull();
+  });
+
+  it('runs its rows under the bottom edge of the sheet, with room for the last one', async () => {
+    renderSheet();
+    await waitFor(() => expect(list.props.data.length).toBeGreaterThan(0));
+    expect(sheet.underEdge).toBe(true);
+    expect(list.props.contentContainerStyle).toEqual([expect.anything(), { paddingBottom: 16 + 34 }]);
   });
 
   it('asks for one page per end reach, and runs the notes out before the rest', async () => {

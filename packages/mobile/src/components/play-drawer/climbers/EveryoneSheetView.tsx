@@ -6,6 +6,7 @@ import { Button } from '../../Button';
 import { ModalSheet } from '../../ModalSheet';
 import { PressableSurface } from '../../PressableSurface';
 import { SheetTopBar } from '../../SheetTopBar';
+import { withSheetBottomInset } from '../../sheet-content-inset';
 import { Text } from '../../Text';
 import { ClimberCellLine } from './ClimberCell';
 import { ClimberNoteRow } from './ClimberNoteRow';
@@ -13,6 +14,7 @@ import { ClimbersSkeleton } from './ClimbersSkeleton';
 import { EveryoneFilterChips } from './EveryoneFilterChips';
 import type { ClimberEntry, EveryoneFilters, EveryoneListItem } from './climber-log-model';
 import type { LogWords } from './use-log-words';
+import { useWindowBottomInset } from '../../../hooks/use-window-bottom-inset';
 import { getCachedNumberFormat } from '../../../lib/intl-formatter-cache';
 import type { ManagedSheetHandle } from '../../../providers/sheet-presentation-provider';
 import { useTheme } from '../../../providers/theme-provider';
@@ -105,6 +107,9 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
   const { t: tYou } = useTranslation('you');
   const { systemColors } = useTheme();
   const { likeYou } = filters;
+  // Rows run under the sheet's bottom edge; the last one still clears it.
+  const bottomInset = useWindowBottomInset();
+  const listContentStyle = useMemo(() => withSheetBottomInset(styles.listContent, bottomInset), [bottomInset]);
 
   const renderItem = useCallback(
     ({ item }: { item: EveryoneListItem }) => {
@@ -220,6 +225,7 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
     <ModalSheet
       ref={ref}
       surfaceSize="list"
+      bodyClearsBottomInset
       visible={visible}
       snapPoints={SNAP_POINTS}
       onClose={onClose}
@@ -250,7 +256,7 @@ export const EveryoneSheetView = forwardRef<ManagedSheetHandle, EveryoneSheetVie
         onEndReached={onEndReached}
         onEndReachedThreshold={END_REACHED_THRESHOLD}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={listContentStyle}
         showsVerticalScrollIndicator={false}
       />
       {children}
