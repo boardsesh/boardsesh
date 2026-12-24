@@ -100,7 +100,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
 | Comment counts on logs, gyms and proposals | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
 | Writing a comment, a reply or a vote | Yes: refused as on a private item | Shared rule (`canReadSocialEntity`) |
-| Playlists by author, search, discovery, creators, by link, followed, pinned, gym picks | Yes | Shared rule |
+| Playlists by author, search, discovery, creators, by link, followed, pinned, gym picks | Yes, also for an editor or viewer of the list. Their role stays, so lifting the block opens it again | Shared rule (`privacy/playlists.ts`) |
 | Saving gym picks | Yes: a pick its editor cannot see because of a block stays, for the climbers who can | `readPicksBehindBlock` in `social/gym-picks-read.ts` |
 | Grade and quality proposals | Yes: the proposal counts, its author is unnamed | Shared rule in `proposals/enrichment.ts` |
 | Activity feed, trending, following and global ascents, session cards | Yes | Shared rule |

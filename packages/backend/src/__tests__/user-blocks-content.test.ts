@@ -19,6 +19,7 @@ import {
   follow,
   nameOf,
   other,
+  runField,
   seedClimbers,
 } from './helpers/block-world';
 import { insertBenchmarkClimb, insertBenchmarkTick } from './helpers/profile-benchmarks-fixture';
@@ -298,6 +299,52 @@ describe('playlists', () => {
     expect(await ask('playlist', BEN, { args: `playlistId: "${playlistOf(ANNA)}"` })).toBeNull();
     expect(await ask('playlist', BEN, { args: 'playlistId: "blocks-no-playlist"' })).toBeNull();
   });
+
+  // No screen hands out these two roles yet, but the shared rule honours them.
+  it.each(['editor', 'viewer'])(
+    'close to a member (%s) who is in a block with the owner, and to no other member',
+    async (role) => {
+      const uuid = `blocks-playlist-with-${role}`;
+      const [playlist] = await db
+        .insert(schema.playlists)
+        .values({ uuid, boardType: 'kilter', layoutId: LAYOUT_ID, name: 'Shared project list', isPublic: false })
+        .returning({ id: schema.playlists.id });
+      await db.insert(schema.playlistOwnership).values([
+        { playlistId: playlist.id, userId: ANNA, role: 'owner' },
+        { playlistId: playlist.id, userId: BEN, role },
+        { playlistId: playlist.id, userId: CARA, role },
+      ]);
+      await db.insert(schema.playlistClimbs).values({ playlistId: playlist.id, climbUuid: CLIMB, angle: 40 });
+      const readers = async () => {
+        const opens = await Promise.all(
+          [ANNA, BEN, CARA].map(async (viewerId) => {
+            const detail = await ask('playlist', viewerId, { args: `playlistId: "${uuid}"` });
+            const climbs = await runField('query', 'playlistClimbs', viewerId, {
+              args: `input: { playlistId: "${uuid}" }`,
+            });
+            expect(climbs.errors.length === 0).toBe(detail !== null);
+            return detail !== null;
+          }),
+        );
+        return { owner: opens[0], blockedMember: opens[1], otherMember: opens[2] };
+      };
+      const open = { owner: true, blockedMember: true, otherMember: true };
+
+      expect(await readers()).toEqual(open);
+      for (const [blocker, blocked] of [
+        [ANNA, BEN],
+        [BEN, ANNA],
+      ]) {
+        await block(blocker, blocked);
+        expect(await readers()).toEqual({ ...open, blockedMember: false });
+        await clearBlocks();
+        expect(await readers()).toEqual(open);
+      }
+      // Two members in a block lose each other, not somebody else's list.
+      await block(BEN, CARA);
+      expect(await readers()).toEqual(open);
+    },
+  );
 });
 
 describe('feeds', () => {
