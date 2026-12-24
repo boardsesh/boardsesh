@@ -63,6 +63,8 @@ export const climbVideosTypeDefs = /* GraphQL */ `
   type ClimbVideoUpload {
     id: ID!
     state: ClimbVideoState!
+    "Null unless FAILED."
+    failure: ClimbVideoFailure
     "Bytes in every part but the last."
     partSize: Int!
     "One link per part, in order. Empty once nothing is left to send."

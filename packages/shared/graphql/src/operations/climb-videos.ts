@@ -90,6 +90,7 @@ export const POST_CLIMB_VIDEO = gql`
     postClimbVideo(input: $input) {
       id
       state
+      failure
       partSize
       urls
       uploadedParts

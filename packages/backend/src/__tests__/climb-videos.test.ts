@@ -50,7 +50,14 @@ async function haveReady(amount: number, ageMs: number) {
   await db.insert(videos).values(rows);
   return rows;
 }
-const removed = (id: string) => ({ id, state: 'REMOVED', partSize: PART_BYTES, urls: [], uploadedParts: [] });
+const removed = (id: string) => ({
+  id,
+  state: 'REMOVED',
+  failure: null,
+  partSize: PART_BYTES,
+  urls: [],
+  uploadedParts: [],
+});
 
 beforeEach(async () => {
   owner = account();
@@ -90,6 +97,7 @@ describe('postClimbVideo', () => {
     expect(upload).toEqual({
       id: input.id,
       state: 'UPLOADING',
+      failure: null,
       partSize: PART_BYTES,
       urls: [1, 2].map((part) => [origin, 'part', input.id, part].join('/')),
       uploadedParts: [],
@@ -189,7 +197,7 @@ describe('postClimbVideo', () => {
     await post(input);
     const yesterday = new Date(Date.now() - 1000);
     await db.update(videos).set({ cleanupAfter: yesterday }).where(eq(videos.id, input.id));
-    const over = { state: 'FAILED', urls: [], uploadedParts: [] };
+    const over = { state: 'FAILED', failure: 'EXPIRED', urls: [], uploadedParts: [] };
     // The answer does not wait for the Worker to clear the parts away.
     worker.loseNextReply('delete');
     await expect(post(input)).resolves.toMatchObject(over);

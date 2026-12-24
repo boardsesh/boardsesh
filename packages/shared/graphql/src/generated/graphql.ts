@@ -2560,6 +2560,8 @@ export type ClimbVideoState =
 /** Where the parts go. The links work for a day and give access, so never save them. */
 export type ClimbVideoUpload = {
   __typename?: 'ClimbVideoUpload';
+  /** Null unless FAILED. */
+  failure?: Maybe<ClimbVideoFailure>;
   id: Scalars['ID']['output'];
   /** Bytes in every part but the last. */
   partSize: Scalars['Int']['output'];
@@ -19685,6 +19687,7 @@ export type PostClimbVideoMutation = {
     __typename?: 'ClimbVideoUpload';
     id: string;
     state: ClimbVideoState;
+    failure?: ClimbVideoFailure | null;
     partSize: number;
     urls: Array<string>;
     uploadedParts: Array<number>;
@@ -28099,6 +28102,7 @@ export const PostClimbVideoDocument = {
               selections: [
                 { kind: 'Field', name: { kind: 'Name', value: 'id' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'state' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'failure' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'partSize' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'urls' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'uploadedParts' } },

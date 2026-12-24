@@ -95,13 +95,17 @@ function isSameVideo(video: HostedBetaRow, clip: PostedClip, userId: string) {
   );
 }
 
-const nothingToSend = (id: string, bytes: number, state: ClimbVideoUpload['state']): ClimbVideoUpload => ({
+type Verdict = Pick<HostedBetaRow, 'status' | 'failureReason'>;
+
+/** Without a verdict the video is gone, and nothing is left to say why. */
+const nothingToSend = ({ id, bytes }: PostedClip, verdict?: Verdict): ClimbVideoUpload => ({
   id,
-  state,
+  state: verdict?.status ?? 'REMOVED',
+  failure: verdict?.status === 'FAILED' ? verdict.failureReason : null,
   partSize: PART_BYTES,
   urls: [],
   uploadedParts:
-    state === 'FAILED' || state === 'REMOVED' ? [] : Array.from({ length: partCount(bytes) }, (_, index) => index + 1),
+    !verdict || verdict.status === 'FAILED' ? [] : Array.from({ length: partCount(bytes) }, (_, index) => index + 1),
 });
 
 /** Links for what is missing, or how the video is doing once all of it is there. */
@@ -117,7 +121,7 @@ async function describeUpload(video: HostedBetaRow, clip: PostedClip, userId: st
     });
     if (upload && upload.uploadedParts.length < upload.partUrls.length) {
       const { partUrls: urls, uploadedParts } = upload;
-      return { id, state: 'UPLOADING', partSize: PART_BYTES, urls, uploadedParts };
+      return { id, state: 'UPLOADING', failure: null, partSize: PART_BYTES, urls, uploadedParts };
     }
     isAllThere = upload !== null;
   }
@@ -132,7 +136,7 @@ async function describeUpload(video: HostedBetaRow, clip: PostedClip, userId: st
   if (latest?.status === 'UPLOADING' && !isAllThere) {
     throw refusal('CLIMB_VIDEO_ID_REUSED');
   }
-  return nothingToSend(id, bytes, latest?.status ?? 'REMOVED');
+  return nothingToSend(clip, latest);
 }
 
 export const climbVideoMutations = {
@@ -150,7 +154,7 @@ export const climbVideoMutations = {
     const clip = validateInput(PostClimbVideoInputSchema, input);
     const video = await reserveVideo(clip, ctx.userId, ctx);
     if (!video?.userId) {
-      return nothingToSend(clip.id, clip.bytes, 'REMOVED');
+      return nothingToSend(clip);
     }
     if (!isSameVideo(video, clip, ctx.userId)) {
       throw refusal('CLIMB_VIDEO_ID_REUSED');

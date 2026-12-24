@@ -2563,6 +2563,8 @@ export type ClimbVideoState =
 /** Where the parts go. The links work for a day and give access, so never save them. */
 export type ClimbVideoUpload = {
   __typename?: 'ClimbVideoUpload';
+  /** Null unless FAILED. */
+  failure?: Maybe<ClimbVideoFailure>;
   id: Scalars['ID']['output'];
   /** Bytes in every part but the last. */
   partSize: Scalars['Int']['output'];
@@ -21551,6 +21553,7 @@ export type ClimbVideoUploadResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ClimbVideoUpload'] = ResolversParentTypes['ClimbVideoUpload'],
 > = ResolversObject<{
+  failure?: Resolver<Maybe<ResolversTypes['ClimbVideoFailure']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   partSize?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   state?: Resolver<ResolversTypes['ClimbVideoState'], ParentType, ContextType>;
