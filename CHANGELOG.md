@@ -8,11 +8,21 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Session invites show whose crew you’re joining and where to get Boardsesh. ([#6086](https://github.com/boardsesh/boardsesh/pull/6086))
+  Join an open session even when everyone’s phone is asleep.
 - New here? Climbs opens on a real board with its most sent climb lit. ([#6080](https://github.com/boardsesh/boardsesh/pull/6080))
   Scroll the top 30, or search a climb by name, before you pick your board.
 
 ### Fixed
 
+- Your spray wall’s board sheet hides Share and Reset when the wall is hidden. ([#9061](https://github.com/boardsesh/boardsesh/pull/9061))
+- Your recaps now include finished MoonBoard V1 and V2 benchmark grades. ([#8815](https://github.com/boardsesh/boardsesh/pull/8815))
+- Board downloads check for enough room to finish importing. ([#8672](https://github.com/boardsesh/boardsesh/pull/8672))
+  If space runs low, a verified board file can be reused when you retry.
+- TalkBack no longer stops on hidden swipe buttons in your climb lists and Logbook ([#9047](https://github.com/boardsesh/boardsesh/pull/9047))
+  Benchmark and No matching are now read out in words
+- Your year recap and the board look picker close properly again ([#9054](https://github.com/boardsesh/boardsesh/pull/9054))
+- See your spray wall’s name in your Logbook and Progress charts. ([#6035](https://github.com/boardsesh/boardsesh/pull/6035))
 - Your Garmin finds your sessions after an expired login without pairing again. ([#7890](https://github.com/boardsesh/boardsesh/pull/7890))
 - Your queue keeps its order after reconnecting during an app update. ([#7983](https://github.com/boardsesh/boardsesh/pull/7983))
 - Climb-name search keeps every letter you type ([#9045](https://github.com/boardsesh/boardsesh/pull/9045))
