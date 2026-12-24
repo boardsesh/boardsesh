@@ -37,7 +37,7 @@ The two sides open the same profile and get different answers. The person who bl
 
 ## How it is read
 
-`user_blocks` (migration `0391`) holds one row per block: `(blocker_id, blocked_id)` as its key, and an index the other way round. One row hides both from each other, so every read asks from both ends.
+`user_blocks` (`packages/db/src/schema/app/user-blocks.ts`) holds one row per block: `(blocker_id, blocked_id)` as its key, and an index the other way round. One row hides both from each other, so every read asks from both ends.
 
 `notBlockedCondition(userIdColumn, viewerId)` in `packages/db/src/queries/privacy/blocks.ts` is the rule. It is already inside:
 
