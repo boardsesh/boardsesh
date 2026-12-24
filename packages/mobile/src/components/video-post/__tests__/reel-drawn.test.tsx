@@ -1,0 +1,176 @@
+// @vitest-environment jsdom
+//
+// Sharing a video with stickers, text or a layout from the editor. What draws them is in draw-clip.test.ts.
+import { act, cleanup, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { phone } = vi.hoisted(() => ({
+  phone: {
+    opened: [] as { videoUri: string; stickerUri?: string }[],
+    released: [] as unknown[],
+    stickers: 0,
+    cuts: 0,
+    reported: 0,
+  },
+}));
+vi.mock('react-native', async () => (await import('./fake-native')).reactNative);
+vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ gradeFormat: 'v' }) }));
+vi.mock('../../../lib/analytics', () => ({ track: () => {} }));
+vi.mock('../../../lib/error-reporting', () => ({ reportHandledError: () => void (phone.reported += 1) }));
+vi.mock('../../highlight-share/render-artwork', () => ({
+  renderInstagramArtwork: async () => {
+    phone.stickers += 1;
+    return 'sticker.png';
+  },
+}));
+vi.mock('../../../lib/video-post/kept-videos', () => ({ keptVideos: { sizeOf: () => 100 } }));
+vi.mock('../../../lib/temporary-share-image', () => ({
+  releaseClip: (uri: string, _generation: number, handedOver: boolean) => phone.released.push([uri, handedOver]),
+}));
+vi.mock('../../../lib/instagram-share', () => ({
+  hasInstagramShareModule: () => true,
+  isInstagramAvailable: async () => true,
+  isReelVideoAvailable: async () => true,
+  isBetaReelAvailable: async () => true,
+  openReelVideo: async (sent: (typeof phone.opened)[number]) => {
+    phone.opened.push(sent);
+    return 'opened';
+  },
+}));
+vi.mock('../../../../modules/video-cut/src', () => ({
+  VideoCutError: class VideoCutError extends Error {
+    constructor(readonly code: string) {
+      super(code);
+    }
+  },
+  isVideoCutAvailable: () => true,
+  cutVideo: async () => {
+    phone.cuts += 1;
+    return { uri: 'cut.mp4' };
+  },
+}));
+
+import { defaultEdit, type VideoEdit } from '@boardsesh/video-edit';
+import { VideoCutError } from '../../../../modules/video-cut/src';
+import type { DrawClip } from '../use-reel-clip';
+import { useReelShare } from '../use-reel-share';
+import type { VideoPostTarget } from '../video-post-target';
+import { resetNative } from './fake-native';
+
+const WHOLE = defaultEdit(19_000);
+const TRIMMED: VideoEdit = { ...WHOLE, trim: { startMs: 2_000, endMs: 18_000 } };
+const target = { climb: { boardName: 'kilter', uuid: 'abc' }, sticker: {}, caption: '' } as unknown as VideoPostTarget;
+/** Copies that are being made. A test finishes them by hand. */
+let making: { signal: AbortSignal; progress: (done: number) => void; done: () => void; fail: (why: Error) => void }[];
+const draw: DrawClip = (_from, { signal, onProgress }) =>
+  new Promise((resolve, reject) => {
+    const done = () => resolve(`drawn-${making.length}.mp4`);
+    making.push({ signal, progress: onProgress, done, fail: reject });
+  });
+
+async function open(edit = WHOLE) {
+  const view = renderHook(() =>
+    useReelShare({
+      target,
+      pickedUri: 'picked.mov',
+      keptUri: null,
+      edit,
+      clipMs: 19_000,
+      bytes: 100,
+      generation: 1,
+      startsWith: 'none',
+      draw,
+      onOpened: () => {},
+    }),
+  );
+  await act(async () => {});
+  const now = () => view.result.current;
+  return { now, share: () => act(async () => now().share()), unmount: view.unmount };
+}
+
+beforeEach(() => {
+  resetNative();
+  making = [];
+  Object.assign(phone, { opened: [], released: [], stickers: 0, cuts: 0, reported: 0 });
+});
+afterEach(cleanup);
+
+describe('a video with everything drawn into it', () => {
+  it('goes without a sticker of Instagram’s own, because it has one already', async () => {
+    const { now, share } = await open();
+    expect(now()).toMatchObject({ choices: ['none'], choice: 'none', drawn: { percent: null } });
+    await share();
+    await act(async () => making[0].done());
+    expect(phone.opened).toMatchObject([{ videoUri: 'drawn-1.mp4', stickerUri: undefined }]);
+    expect(phone.stickers).toBe(0);
+  });
+
+  it('counts up while it is made, and is made once', async () => {
+    const { now, share } = await open();
+    await share();
+    expect([now().isSharing, now().drawn?.percent]).toEqual([true, 0]);
+    act(() => making[0].progress(0.426));
+    expect(now().drawn?.percent).toBe(42);
+    await act(async () => making[0].done());
+    expect([now().isSharing, now().drawn?.percent, now().hasOpened]).toEqual([false, null, true]);
+    await share();
+    expect([making.length, phone.opened.length]).toEqual([1, 2]);
+  });
+
+  it('stops with Cancel, and opens nothing after that', async () => {
+    const { now, share } = await open();
+    await share();
+    act(() => now().drawn?.stop());
+    expect([making[0].signal.aborted, now().isSharing, now().drawn?.percent]).toEqual([true, false, null]);
+    // It was done just before that: its file goes, and its last word is not shown.
+    await act(async () => {
+      making[0].progress(0.99);
+      making[0].done();
+    });
+    expect([phone.opened, phone.released, now().failure, now().drawn?.percent]).toEqual([
+      [],
+      [['drawn-1.mp4', false]],
+      null,
+      null,
+    ]);
+    await share();
+    expect(making).toHaveLength(2);
+  });
+
+  it('stops when the screen goes', async () => {
+    const { share, unmount } = await open();
+    await share();
+    unmount();
+    expect(making[0].signal.aborted).toBe(true);
+  });
+});
+
+describe('when the stickers can not be put on', () => {
+  it('says so, and never sends the video as if they were', async () => {
+    const { now, share } = await open();
+    await share();
+    await act(async () => making[0].fail(new Error('codec')));
+    expect([now().failure, now().isSharing, phone.opened, phone.reported]).toEqual(['drawing', false, [], 1]);
+  });
+
+  it('tells a full phone apart', async () => {
+    const { now, share } = await open();
+    await share();
+    await act(async () => making[0].fail(new VideoCutError('ERR_NO_SPACE', 'full')));
+    expect(now().failure).toBe('phone-full');
+  });
+
+  it.each([
+    ['as it was picked', WHOLE, 'picked.mov', 0],
+    ['with just the kept part', TRIMMED, 'cut.mp4', 1],
+  ])('sends it plain %s when the climber asks for that', async (_how, edit, videoUri, cuts) => {
+    const { now, share } = await open(edit);
+    await share();
+    await act(async () => making[0].fail(new Error('codec')));
+    await act(async () => now().drawn?.sharePlain());
+    expect(phone.opened).toMatchObject([{ videoUri, stickerUri: undefined }]);
+    expect([phone.cuts, now().failure, now().drawn]).toEqual([cuts, null, undefined]);
+    // From here on it is a video like any other, with Instagram's own stickers to pick from.
+    expect(now()).toMatchObject({ choices: ['beta', 'text', 'none'], choice: 'none' });
+  });
+});

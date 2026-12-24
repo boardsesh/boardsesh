@@ -29,6 +29,7 @@ vi.mock('expo-image', () => ({ Image: () => null }));
 vi.mock('expo-clipboard', () => ({ setStringAsync: async () => {} }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => 'draft' }));
 vi.mock('expo-router', () => ({ router: { push: () => {} }, useIsFocused: () => true }));
+vi.mock('@boardsesh/board-react', () => ({ useLogbook: () => ({ logbook: [] }) }));
 vi.mock('posthog-react-native', () => ({ PostHogMaskView: ({ children }: { children?: ReactNode }) => children }));
 vi.mock('react-i18next', async () => (await import('./english')).reactI18next);
 vi.mock('@boardsesh/video-edit', async (importOriginal) => {
@@ -47,6 +48,7 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   cutVideo: async () => ({ uri: 'cut.mp4' }),
   isVideoCutAvailable: () => phone.canCut,
 }));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../hooks/use-grade-format', () => ({
   useGradeFormat: () => ({ formatGrade: () => 'V3', gradeFormat: 'v' }),
 }));
@@ -75,6 +77,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
 vi.mock('../../highlight-share/render-artwork', () => ({ renderInstagramArtwork: async () => 'sticker.png' }));
+vi.mock('../../highlight-share/HighlightBoardThumbnail', () => ({ HighlightBoardThumbnail: () => null }));
 vi.mock('../../highlight-share/StickerPreview', () => ({ StickerPreview: () => null }));
 vi.mock('../use-video-rules', () => ({ useVideoRules: () => ({ ask: () => {}, sheet: null }) }));
 vi.mock('../use-reel-link-sheet', () => ({ useReelLinkSheet: () => ({ open: () => {}, sheet: null }) }));

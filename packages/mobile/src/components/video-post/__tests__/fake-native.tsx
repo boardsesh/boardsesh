@@ -32,11 +32,12 @@ type BoxProps = {
   accessibilityRole?: string;
   accessibilityLabel?: string;
   accessibilityValue?: { text: string };
+  accessibilityActions?: readonly { name: string; label?: string }[];
   onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
   onLayout?: (event: unknown) => void;
 };
 
-/** A box of 300 by 400. One that a screen reader can adjust gets a button for each way. */
+/** A box of 300 by 400. One that a screen reader can adjust gets a button for each way, and for each named action. */
 export function Box({
   children,
   testID,
@@ -44,6 +45,7 @@ export function Box({
   accessibilityRole,
   accessibilityLabel,
   accessibilityValue,
+  accessibilityActions = [],
   onAccessibilityAction,
   onLayout,
 }: BoxProps) {
@@ -62,6 +64,11 @@ export function Box({
         <>
           <button onClick={() => perform('increment')}>{`swipe up on ${testID}`}</button>
           <button onClick={() => perform('decrement')}>{`swipe down on ${testID}`}</button>
+          {accessibilityActions.map(({ name, label }) =>
+            label || name === 'activate' ? (
+              <button key={name} onClick={() => perform(name)}>{`${label ?? 'double tap'}: ${testID}`}</button>
+            ) : null,
+          )}
         </>
       ) : null}
     </div>
@@ -76,10 +83,13 @@ type Pressed = {
   children?: ReactNode;
   accessibilityLabel?: string;
   accessibilityRole?: string;
-  accessibilityState?: { checked?: boolean };
+  accessibilityState?: { checked?: boolean; selected?: boolean };
   disabled?: boolean;
   onPress?: () => void;
+  onLongPress?: () => void;
+  onPressOut?: () => void;
 };
+/** A right click is a long press, and the pointer going away is the finger leaving. */
 export const Pressable = ({
   children,
   accessibilityLabel,
@@ -87,16 +97,26 @@ export const Pressable = ({
   accessibilityState,
   disabled,
   onPress,
+  onLongPress,
+  onPressOut,
 }: Pressed) => (
   <button
     role={accessibilityRole}
     aria-label={accessibilityLabel}
     aria-checked={accessibilityState?.checked}
+    aria-selected={accessibilityState?.selected}
     disabled={disabled}
     onClick={onPress}
+    onContextMenu={onLongPress}
+    onMouseLeave={onPressOut}
   >
     {children}
   </button>
+);
+
+type Field = { value: string; accessibilityLabel?: string; onChangeText: (text: string) => void };
+const Field = ({ value, accessibilityLabel, onChangeText }: Field) => (
+  <textarea aria-label={accessibilityLabel} value={value} onChange={({ target }) => onChangeText(target.value)} />
 );
 
 /** Stands in for the `react-native` module. */
@@ -136,6 +156,7 @@ export const reactNative = {
     absoluteFill: {},
     hairlineWidth: 1,
   },
+  TextInput: Field,
   useWindowDimensions: () => ({ width: 400, height: 800, fontScale: native.fontScale }),
   View: Box,
 };

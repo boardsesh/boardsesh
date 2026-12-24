@@ -71,6 +71,7 @@ vi.mock('../../../MoreForm', () => ({
     return null;
   },
 }));
+vi.mock('../use-editor-settings', () => ({ useEditorSettings: () => [{ key: 'firstSticker', rows: [] }] }));
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
 vi.mock('../../../video-post/use-climb-video-access', () => ({
@@ -163,11 +164,18 @@ describe('Settings › Videos', () => {
     expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offerVideos');
   });
 
+  it('has the editor’s settings only for someone who can add a video', () => {
+    phone.posts = true;
+    render(<VideosSettingsScreen />);
+    expect(sections()).toEqual(['offer', 'firstSticker', 'pairs', 'room']);
+  });
+
   it('has only the switch for Add video for someone who can not compare', () => {
     Object.assign(phone, { on: false, posts: true });
     render(<VideosSettingsScreen />);
     expect(phone.model?.sections).toMatchObject([
       { key: 'offer', footer: 'video:settings.offerAddVideoFooter', rows: [{ label: 'video:settings.offerAddVideo' }] },
+      { key: 'firstSticker' },
     ]);
     act(() => row('toggle', 'logbookCompareOfferShown').onValueChange(false));
     expect(phone.shown).toBe(false);

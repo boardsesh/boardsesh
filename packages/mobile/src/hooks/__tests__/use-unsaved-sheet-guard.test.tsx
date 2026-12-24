@@ -35,6 +35,22 @@ describe('unsaved native sheet guard', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it('asks in the words of the screen, when it has its own', async () => {
+    confirm.mockResolvedValue(false);
+    const question = { title: 'Discard your edits?', confirm: 'Discard' };
+    const { result } = renderHook(() =>
+      useUnsavedSheetGuard({ visible: true, dirty: true, onClose: vi.fn(), question }),
+    );
+    await act(() => result.current.requestClose());
+    expect(confirm).toHaveBeenCalledWith({
+      title: 'Discard your edits?',
+      message: undefined,
+      confirmLabel: 'Discard',
+      cancelLabel: 'unsavedChanges.keepEditing',
+      destructive: true,
+    });
+  });
+
   it('rejects a stale discard answer when the edited record changes', async () => {
     let resolve: (discard: boolean) => void = () => {};
     confirm.mockImplementation(

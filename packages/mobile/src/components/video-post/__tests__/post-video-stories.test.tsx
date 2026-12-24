@@ -24,6 +24,7 @@ vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ for
 vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
   useUnsavedSheetGuard: ({ onClose }: { onClose: () => void }) => ({ requestClose: onClose }),
 }));
+vi.mock('../../../hooks/use-keep-awake-while', () => ({ useKeepAwakeWhile: () => {} }));
 vi.mock('../../../lib/haptics', () => ({ hapticSelection: () => {} }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
@@ -77,10 +78,13 @@ describe('the stories of posting a video', () => {
     ['long', 'Drag to pick up to 60 s'],
     ['private', 'Followers only'],
     ['spray', 'Anyone who can see this wall can watch this.'],
+    ['stickers', 'only go on your Instagram copy'],
     ['uploading', '62%'],
     ['wifi', 'Post now'],
     ['live', 'Open Instagram again'],
     ['failed', 'Try again'],
+    ['making', '42%'],
+    ['stuck', 'Share without them'],
     ['link', 'Add a reel link'],
   ])('%s shows "%s"', (key, words) => {
     const found = registry.find(({ id }) => id === `post-video-screen--${key}`);
@@ -92,5 +96,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(9));
+  it('covers every story in the file', () => expect(registry).toHaveLength(12));
 });

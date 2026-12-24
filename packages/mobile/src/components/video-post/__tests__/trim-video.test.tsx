@@ -136,11 +136,11 @@ describe('useStripDrag', () => {
 });
 
 describe('EditPanel', () => {
-  function Panel({ clipMs = CLIP_MS }: { clipMs?: number }) {
+  function Panel({ clipMs = CLIP_MS, onEdit = null }: { clipMs?: number; onEdit?: (() => void) | null }) {
     const editor = useVideoEdit(clipMs, onShow);
     const playhead = { value: 0 } as never;
     const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: onShow };
-    return <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={() => null} />;
+    return <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={() => null} onEdit={onEdit} />;
   }
   const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
@@ -184,15 +184,13 @@ describe('EditPanel', () => {
     expect([end.dataset.value, native.said]).toEqual(['1 minute 29.5 seconds', []]);
   });
 
-  it('shows the cover while it is being picked, with its own handle and steps', () => {
+  it('has a way to the editor, unless there is nothing more to change in this build', () => {
     render(<Panel />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Cover' }));
-    expect(looks.at(-1)?.[1]).toBe(true);
-    expect(screen.queryByTestId('post-start')).toBeNull();
-    expect(screen.getByText('Climbers see this before they tap play. Instagram picks its own.')).toBeTruthy();
-    const before = looks.at(-1)?.[0] ?? 0;
-    tap('Cover, 0.1 seconds later');
-    expect(looks.at(-1)).toEqual([before + 100, true]);
-    expect(screen.getByTestId('post-cover').dataset.role).toBe('adjustable');
+    expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+    cleanup();
+    const onEdit = vi.fn();
+    render(<Panel onEdit={onEdit} />);
+    tap('Edit');
+    expect(onEdit).toHaveBeenCalledOnce();
   });
 });
