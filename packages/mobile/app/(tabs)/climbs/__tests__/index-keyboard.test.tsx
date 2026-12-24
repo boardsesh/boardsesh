@@ -368,7 +368,9 @@ vi.mock('react-native-safe-area-context', () => ({
 
 vi.mock('expo-router', async () => {
   const { useEffect: useMountEffect } = await import('react');
+  const navigation = { isFocused: () => mocks.isFocused };
   return {
+    useNavigation: () => navigation,
     Stack: {
       Screen: ({ options }: { options: NativeStackNavigationOptions }) => {
         mocks.stackOptions.push(options);
@@ -378,11 +380,9 @@ vi.mock('expo-router', async () => {
     useRouter: () => ({ push: mocks.push }),
     useLocalSearchParams: () => mocks.searchParams,
     useIsFocused: () => mocks.isFocused,
-    // Off unless a case asks: only the one-shot tips arm on focus, and most
-    // cases are about something else.
-    useFocusEffect: (effect: () => void | (() => void)) => {
-      useMountEffect(() => (mocks.runFocusEffects ? effect() : undefined), [effect]);
-    },
+    // Off unless a case asks: most cases are not about gaining focus.
+    useFocusEffect: (effect: () => void | (() => void)) =>
+      useMountEffect(() => (mocks.runFocusEffects ? effect() : undefined), [effect]),
   };
 });
 vi.mock('expo-router/react-navigation', async () => {
