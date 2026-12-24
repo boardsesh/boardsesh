@@ -1,21 +1,4 @@
-import {
-  eq,
-  ne,
-  and,
-  or,
-  asc,
-  desc,
-  inArray,
-  isNull,
-  isNotNull,
-  sql,
-  count,
-  ilike,
-  gte,
-  lt,
-  lte,
-  type SQL,
-} from 'drizzle-orm';
+import { eq, ne, and, or, asc, desc, inArray, isNotNull, sql, count, ilike, gte, lt, lte, type SQL } from 'drizzle-orm';
 import {
   type ConnectionContext,
   type BoardName,
@@ -35,6 +18,8 @@ import {
 } from '@boardsesh/db/queries';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
 import { tickPrivacyCondition, betaPrivacyCondition } from '../shared/activity-privacy';
+import { countComments } from '../shared/comment-counts';
+import { commentNotBlockedCondition } from '../shared/comment-privacy';
 import { redactBoardIdentity } from '../../../services/board-session-privacy';
 import { boardIdentityVisibleCondition, canViewUserActivity } from '../../../services/privacy';
 import {
@@ -375,7 +360,7 @@ export const tickQueries = {
 
     // Batch social totals to avoid one lookup per tick on unbounded logbooks.
     const tickUuids = results.map((r) => r.tick.uuid);
-    const [voteRows, commentRows] =
+    const [voteRows, commentsByTick] =
       tickUuids.length > 0
         ? await Promise.all([
             db
@@ -386,22 +371,11 @@ export const tickQueries = {
               })
               .from(dbSchema.voteCounts)
               .where(and(eq(dbSchema.voteCounts.entityType, 'tick'), inArray(dbSchema.voteCounts.entityId, tickUuids))),
-            db
-              .select({
-                entityId: dbSchema.comments.entityId,
-                commentCount: sql<number>`COUNT(*)::int`.as('comment_count'),
-              })
-              .from(dbSchema.comments)
-              .where(
-                and(
-                  eq(dbSchema.comments.entityType, 'tick'),
-                  inArray(dbSchema.comments.entityId, tickUuids),
-                  isNull(dbSchema.comments.deletedAt),
-                ),
-              )
-              .groupBy(dbSchema.comments.entityId),
+            // The logs are the viewer's own, and whoever owns an item reads every
+            // comment on it, except across a block.
+            countComments('tick', tickUuids, commentNotBlockedCondition(userId)),
           ]).catch(logFailedRead)
-        : [[], []];
+        : [[], new Map<string, number>()];
 
     logSlowRead('ticks', startedAt, {
       boardType: input.boardType,
@@ -410,7 +384,6 @@ export const tickQueries = {
     });
 
     const voteMap = new Map(voteRows.map((v) => [v.entityId, v]));
-    const commentMap = new Map(commentRows.map((c) => [c.entityId, Number(c.commentCount)]));
 
     return results.map((row) => {
       const { tick, layoutId, boardseshDifficulty, boardseshConfidence, effectiveQuality, currentOpinion } = row;
@@ -445,7 +418,7 @@ export const tickQueries = {
         boardseshConfidence: toConfidenceTier(boardseshConfidence),
         upvotes: votes ? Number(votes.upvotes) : 0,
         downvotes: votes ? Number(votes.downvotes) : 0,
-        commentCount: commentMap.get(tick.uuid) ?? 0,
+        commentCount: commentsByTick.get(tick.uuid) ?? 0,
       };
     });
   },

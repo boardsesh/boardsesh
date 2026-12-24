@@ -22,6 +22,8 @@ import { rowsFromResult } from '@boardsesh/db/client';
 import { db } from '../../../db/client';
 import * as dbSchema from '@boardsesh/db/schema';
 import { requireAuthenticated, applyRateLimit, validateInput } from '../shared/helpers';
+import { commentPrivacyCondition } from '../shared/activity-privacy';
+import { countComments } from '../shared/comment-counts';
 import { isFieldSelected, selectedFieldNames } from '../shared/selected-fields';
 import { rolesGrantAdmin } from '@boardsesh/community-roles';
 import { getUserCommunityRoles, hasAdmin, rolesGrantAdminOrLeader } from './roles';
@@ -330,7 +332,7 @@ export async function enrichGym(
     boardVariantsResult,
     memberCountResult,
     followerCountResult,
-    commentCountResult,
+    commentsByGym,
     followCheckResult,
     memberCheckResult,
     viewerRolesResult,
@@ -381,16 +383,11 @@ export async function enrichGym(
     db.select({ count: count() }).from(dbSchema.gymFollows).where(eq(dbSchema.gymFollows.gymId, gym.id)),
 
     // Count comments
-    db
-      .select({ count: count() })
-      .from(dbSchema.comments)
-      .where(
-        and(
-          eq(dbSchema.comments.entityType, 'gym'),
-          eq(dbSchema.comments.entityId, gym.uuid),
-          isNull(dbSchema.comments.deletedAt),
-        ),
-      ),
+    countComments(
+      'gym',
+      [gym.uuid],
+      commentPrivacyCondition(authenticatedUserId, dbSchema.comments, { entityType: 'gym', entityId: gym.uuid }),
+    ),
 
     // Check if authenticated user follows this gym
     authenticatedUserId
@@ -417,7 +414,7 @@ export async function enrichGym(
   const ownerInfo = ownerResult[0];
   const memberCount = Number(memberCountResult[0]?.count || 0);
   const followerCount = Number(followerCountResult[0]?.count || 0);
-  const commentCount = Number(commentCountResult[0]?.count || 0);
+  const commentCount = commentsByGym.get(gym.uuid) ?? 0;
   const isFollowedByMe = Number(followCheckResult[0]?.count || 0) > 0;
 
   // Determine membership: owner is always a member with "admin" implied

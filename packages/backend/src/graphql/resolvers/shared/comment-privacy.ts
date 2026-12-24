@@ -20,6 +20,42 @@ type CommentPrivacyColumns = {
 };
 
 /**
+ * The comments above `parentCommentId`, up to the root, as the body of a
+ * `WITH RECURSIVE`. It stops after 32 of them, so a cycle ends too.
+ */
+const ancestorsOf = (parentCommentId: SQLWrapper): SQL => sql`privacy_ancestors AS (
+      SELECT privacy_parent_seed.id, privacy_parent_seed.uuid, privacy_parent_seed.user_id, privacy_parent_seed.parent_comment_id, 1 AS depth FROM comments privacy_parent_seed WHERE privacy_parent_seed.id = ${parentCommentId}
+      UNION ALL
+      SELECT parent.id, parent.uuid, parent.user_id, parent.parent_comment_id, child.depth + 1
+      FROM comments parent JOIN privacy_ancestors child ON parent.id = child.parent_comment_id
+      WHERE child.depth < 32
+    )`;
+
+/** Of `privacy_ancestors`, none was written by somebody in a block with the viewer. */
+const noAncestorBlocked = (viewerId: string): SQL => sql`NOT EXISTS (
+      SELECT 1 FROM privacy_ancestors blocked_ancestor WHERE NOT ${notBlockedCondition(sql`blocked_ancestor.user_id`, viewerId)}
+    )`;
+
+/**
+ * The block half of `commentPrivacyCondition` on its own: neither this comment
+ * nor any above it was written by somebody in a block with the viewer. The
+ * viewer's own reply under such a comment is hidden from them as well, because
+ * the thread it is in is. For a count whose comments are otherwise all readable.
+ */
+export function commentNotBlockedCondition(
+  viewerId: string | null | undefined,
+  comment: Pick<CommentPrivacyColumns, 'userId' | 'parentCommentId'> = schema.comments,
+): SQL {
+  if (!viewerId) {
+    return sql`true`;
+  }
+  return sql`(${notBlockedCondition(comment.userId, viewerId)} AND (${comment.parentCommentId} IS NULL OR (
+    WITH RECURSIVE ${ancestorsOf(comment.parentCommentId)}
+    SELECT ${noAncestorBlocked(viewerId)}
+  )))`;
+}
+
+/**
  * A comment is its author's activity, read through its own audience and the
  * audience of every ancestor above it: a public reply never widens a private
  * ancestor. Three exemptions sit on top:
@@ -32,9 +68,9 @@ type CommentPrivacyColumns = {
  * - An ancestor row that no longer exists is readable. Deleting an account
  *   cascades its comments, and that must not orphan the replies under them.
  *
- * None of them reaches across a block: a comment by someone the viewer blocks,
- * or who blocks the viewer, is hidden on the viewer's own items and threads
- * too, and what others replied under it goes with it, as under a private one.
+ * None of them reaches across a block (`commentNotBlockedCondition`): a comment
+ * by someone the viewer blocks, or who blocks the viewer, is hidden on the
+ * viewer's own items and threads too, and everything under it goes with it.
  *
  * Pass `item` whenever the statement reads comments on one known item. A
  * comment and its ancestors always share their item, so the walk then starts
@@ -79,13 +115,7 @@ export function commentPrivacyCondition(
   const readable = (uuid: SQLWrapper, userId: SQLWrapper): SQL =>
     sql`(${contentVisibilityCondition('comment', uuid, userId, viewerId)} OR (${inViewerThread(uuid)} AND ${notBlockedCondition(userId, viewerId)}))`;
   return sql`(
-    WITH RECURSIVE privacy_ancestors AS (
-      SELECT privacy_parent_seed.id, privacy_parent_seed.uuid, privacy_parent_seed.user_id, privacy_parent_seed.parent_comment_id, 1 AS depth FROM comments privacy_parent_seed WHERE privacy_parent_seed.id = ${comment.parentCommentId}
-      UNION ALL
-      SELECT parent.id, parent.uuid, parent.user_id, parent.parent_comment_id, child.depth + 1
-      FROM comments parent JOIN privacy_ancestors child ON parent.id = child.parent_comment_id
-      WHERE child.depth < 32
-    )
+    WITH RECURSIVE ${ancestorsOf(comment.parentCommentId)}
     SELECT (
       ${comment.parentCommentId} IS NULL
       OR NOT EXISTS (SELECT 1 FROM comments privacy_gone_parent WHERE privacy_gone_parent.id = ${comment.parentCommentId})
@@ -96,7 +126,7 @@ export function commentPrivacyCondition(
             SELECT 1 FROM comments privacy_gone_ancestor WHERE privacy_gone_ancestor.id = privacy_chain_end.parent_comment_id
           ))
       )
-    ) AND (
+    )${viewerId ? sql` AND ${noAncestorBlocked(viewerId)}` : sql``} AND (
       (${entityOwnerCondition(comment.entityType, comment.entityId, viewerId)} AND ${notBlockedCondition(comment.userId, viewerId)})
       OR (
         ${readable(comment.uuid, comment.userId)}
