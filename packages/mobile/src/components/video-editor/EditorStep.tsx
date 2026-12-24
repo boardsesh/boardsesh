@@ -209,5 +209,6 @@ const styles = StyleSheet.create({
   stage: { flex: 1, marginTop: spacing[1] },
   panel: { height: 2 * STRIP_HEIGHT },
   strip: { height: STRIP_HEIGHT, flexDirection: 'row' },
-  note: { justifyContent: 'center' },
+  // Two lines fill it, and the open tab below is a filled shape.
+  note: { justifyContent: 'center', marginBottom: spacing[2] },
 });
