@@ -29,8 +29,9 @@ adds a clip to a feed. Existing links and the web experience keep working.
 
 The pilot uses **one Worker** for control, transfer and playback. It has both private bucket
 bindings. Upload, encoder input, encoder output and playback grants have separate signed
-roles. A playback request never needs the encoder running. Separate the public delivery
-surface and its permissions before introducing public sharing or caching.
+roles. Playback grants also have a key of their own, see [Keys](#keys). A playback request never
+needs the encoder running. Separate the public delivery surface and its permissions before
+introducing public sharing or a shared cache.
 
 ### What the encoder writes
 
@@ -72,8 +73,7 @@ for a failed one. Clips encoded before this existed have neither `media` nor MP4
 ### Videos on a climb
 
 `postClimbVideo` posts a video to a climb, where everyone who can open the climb may watch it. It
-shares the table, the Worker and the encoder with the pilot. No app screen uses it yet, and there is
-no query to watch these videos yet. A row with
+shares the table, the Worker and the encoder with the pilot. No app screen uses it yet. A row with
 `posted_at` is a video on a climb. A row without it is a pilot clip. Only `postClimbVideo` sets
 `posted_at`, and only on a row it creates, so a private clip never becomes public. The pilot screens
 leave posted videos out.
@@ -100,13 +100,78 @@ leave posted videos out.
 | `CLIMB_VIDEO_BUSY` | The Worker did not answer. The same request can work in a moment |
 
 `climbVideoAccess` tells the app whether the climber can post and watch. Both follow the tester list
-in `HOSTED_BETA_ENABLED` and `HOSTED_BETA_USER_IDS`.
+in `HOSTED_BETA_ENABLED` and `HOSTED_BETA_USER_IDS`. `canWatch` also needs the playback key, so a
+tester with `canPost: true` and `canWatch: false` means that Railway has no good
+`HOSTED_BETA_PLAYBACK_KEY`.
 
 A phone can send one part twice at once. The Durable Object counts the copies and gives each a
 part number of its own. It writes down the first that lands and names only that one when it
 completes the upload, so R2 drops the others. Part numbers in R2 therefore have gaps and are not the
 numbers the phone uses. If R2 ever says that a part it stored is gone (error 10025), the Durable
 Object forgets which parts it has, and the next `postClimbVideo` asks the phone for all of them.
+
+### Watching videos on a climb
+
+`climbVideos` lists the videos on a climb, `userVideos` those of one climber, and
+`climbVideoPlayback` gives the links to one. Until everybody gets in, they answer testers only.
+Beta links, `betaLinks` and the pilot screens are not affected.
+
+One condition decides who may watch, for the lists and for the links: `climbVideoWatchableCondition`
+in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to ask it.
+
+| Video | Who may watch |
+|---|---|
+| Of a normal account | Everyone who can open the climb |
+| Of a private account | Approved followers |
+| On a private spray wall | People who can see the wall. That goes for the climber too: after losing the wall they still find the video in their list, without the name and the grade of the climb, to delete it |
+| On a climb that is hidden, unlisted, a draft or withdrawn | Its climber. On a spray wall, drafts are shared with everyone who can see the wall |
+| Taken down (`hidden_at`) | Its climber |
+| Unfinished or failed | Nobody. Its climber sees the row |
+| A pilot clip (no `posted_at`), or the account is gone | Nobody, through these queries |
+
+- Each check runs when the list or the link is asked for. A change of the climb, the wall, the account
+  or a follower counts from then on. **Links that are out keep working until they end**, at most two
+  hours, except after a delete or a take-down.
+- `climbVideoPlayback` gives the same `CLIMB_VIDEO_UNAVAILABLE` for a video that is private, one that
+  failed and one that never was.
+- A list is one database query. The backend signs the links itself, so no list and no link waits for
+  the Worker.
+
+**Links** last one to two hours. They end on a whole hour, so within the hour everyone gets the same
+link and a phone loads each cover once. The Worker lets that one phone keep covers for an hour
+(`private, max-age=3600`), so a cover it has seen can stay on its screen that long after a delete.
+It never lets anyone keep footage. `mp4Url` is `video-1080.mp4` when the short side is over 720, else
+`video-720.mp4`.
+
+**Taking a video down** is `hidden_at` in the table plus the Worker action `hide`. Both are needed: the
+row stops new links and the Worker, which checks on every file, stops the ones that are out. `show`
+undoes it, and the files stay. The climber's own links to a video that is taken down have the role
+`review` instead of `play`, which works while the video is hidden. Nothing calls `hide` or `show` yet.
+
+**An audience per video** is not there yet. The condition does read `content_privacy` for the type
+`beta` with the id of the video as its key, and `followers` and `only_me` work. No client can write
+such a row. What is still missing:
+
+1. `contentOwner` in `packages/backend/src/graphql/resolvers/privacy` has to find the owner of a
+   video by its id. It knows beta links only.
+2. The row has to go when its video goes.
+3. A smaller audience has to end links that are out. Today they last up to two hours.
+4. The app needs a place to choose it.
+
+The camera sign in the logbook and the **Beta videos** filter for climbs count beta links, not these
+videos.
+
+### Keys
+
+| Secret | Opens | Where it is set |
+|---|---|---|
+| `HOSTED_BETA_SERVICE_TOKEN` | Orders from the backend to the Worker. Links to send parts, and the links for the encoder | GitHub `Production` and Railway |
+| `HOSTED_BETA_PLAYBACK_KEY` | Links to watch, and nothing else | GitHub `Production` and Railway |
+
+Neither does the work of the other. Both are at least 32 printable ASCII characters without spaces or
+line breaks, and they have to differ. Without a good playback key nobody can watch, the pilot
+included, and posting goes on. When the two copies of it differ, the backend gives out links that the
+Worker answers with 404.
 
 ### Pilot limits
 
@@ -177,7 +242,7 @@ already trusts.
 4. Turn on **Private beta videos** in **Settings → Developer → Feature Flags**, open a climb,
    then tap **+** on **Beta Videos**.
 
-The app must be a build that includes `expo-video`. Clips, the certificate and the shared secret
+The app must be a build that includes `expo-video`. Clips, the certificate and both secrets
 stay in `.boardsesh/video`, which git ignores. Delete that folder to start clean. Local settings
 come from `infra/video/wrangler.json` and `infra/video/encoder/Dockerfile` on every start, so
 restart after changing either.
@@ -206,31 +271,32 @@ Before activating the pilot, check the following on the deployed revision.
    r2.dev access. The source bucket expires completed objects under `uploads/`
    after seven days as a backstop.
 
-**Activate separately.** The pilot needs one shared secret, three ordinary backend
-settings and a mobile flag. The secret authenticates the backend to the Worker and signs
-media grants. Keep the Cloudflare deployment token separate. No R2 credentials belong
-in the app or backend.
+**Activate separately.** The pilot needs [two shared secrets](#keys), three ordinary backend
+settings and a mobile flag. Keep the Cloudflare deployment token separate. No R2 credentials
+belong in the app or backend.
 
 1. Use a Cloudflare account with [Containers](https://developers.cloudflare.com/containers/get-started/)
    enabled. The GitHub `Production` environment needs `CLOUDFLARE_ACCOUNT_ID` and
    `CLOUDFLARE_API_TOKEN` with zone and DNS read access plus permissions to manage R2,
    Workers, custom domains, Queues and Containers.
    If the buckets are missing, resolve the skipped [zone deployment](cloudflare.md) first.
-2. Save the same random `HOSTED_BETA_SERVICE_TOKEN` (at least 32 printable ASCII characters
-   without spaces or line breaks) in the Railway
-   backend and GitHub `Production` secrets. Set `HOSTED_BETA_WORKER_URL=https://video.boardsesh.com`
+2. Make two random secrets, for example with `openssl rand -hex 32`. Save one as
+   `HOSTED_BETA_SERVICE_TOKEN` and the other as `HOSTED_BETA_PLAYBACK_KEY`, each with the same
+   value in the Railway backend and in the GitHub `Production` secrets. Set `HOSTED_BETA_WORKER_URL=https://video.boardsesh.com`
    on Railway. Keep `HOSTED_BETA_ENABLED=false` through the first deployment.
 3. Run [Deploy private beta videos](../../.github/workflows/deploy-hosted-beta.yml) from
    Actions on `main`. The job checks both private buckets and the hostname, applies and
    verifies the seven-day expiry, and creates missing queues. It stops on a conflicting
    DNS record or a paused queue. Wrangler deploys the
-   [Worker and encoder](../../infra/video/wrangler.json) with the shared secret. The job
-   verifies the custom domain, an unsigned rejection and an authenticated status request
-   for an unused ID. This does not test encoding. Repeat this workflow for Worker or
+   [Worker and encoder](../../infra/video/wrangler.json) with both secrets. The first step
+   stops, before anything changes, when one is missing, malformed or the same as the other. The job
+   verifies the custom domain, an unsigned rejection, an authenticated status request
+   for an unused ID and that the Worker has its playback key. This does not test encoding, nor
+   whether Railway has the same playback key: play one video to see that. Repeat this workflow for Worker or
    encoder changes. If certificate issuance takes longer than the probe window, confirm
    the custom domain is active and rerun the workflow.
-   When a change touches the Worker and the backend, run this first: the backend reads
-   what the new Worker answers.
+   When a change touches the Worker and the backend, run this right after the merge, because
+   it runs on `main` only and the merge deploys the backend.
 4. After the job passes, set `HOSTED_BETA_USER_IDS` on Railway to a comma-separated
    snapshot of the tester account IDs and set `HOSTED_BETA_ENABLED=true`. Deploy the settings.
    Check that a tester receives `hostedBetaEnabled: true` over GraphQL and a non-tester
@@ -238,6 +304,17 @@ in the app or backend.
 5. Install a native build containing `expo-video`. Enable the default-off `hosted-beta`
    PostHog flag for the same testers. Refresh both lists when membership changes.
    Older binaries without ExpoVideo hide the feature, including after an OTA update.
+
+**Adding the playback key to a pilot that is running:**
+
+1. Save `HOSTED_BETA_PLAYBACK_KEY` in GitHub `Production` and on Railway before the merge.
+2. Merge. That deploys the backend. Until step 3 the old Worker turns down the links to videos on a
+   climb. Posting and the pilot go on.
+3. Run **Deploy private beta videos** from `main`. Pilot links that are out end here, and the player
+   asks for a new one on retry.
+4. Ask `{ climbVideoAccess { canPost canWatch } }` as a tester. Both should be true. Then play a video.
+
+The other way around works too: a new Worker with an old backend serves the pilot.
 
 ### Phone checks
 
@@ -251,9 +328,9 @@ in the app or backend.
 ## Recovery and rollback
 
 Turn off `HOSTED_BETA_ENABLED` to deny new uploads, fresh upload links and playback grants.
-Disable the mobile flag to hide the controls. Existing signed links still work until expiry
-or object removal. Keep the Worker, service token and backend cleanup job running so
-queued work can finish and account erasure still works. The delete mutation checks
+Disable the mobile flag to hide the controls. Links to watch that are out still work: up to two
+hours for a video on a climb, five minutes for a pilot clip. Keep the Worker, both secrets and the
+backend cleanup job running so queued work can finish and account erasure still works. The delete mutation checks
 ownership independently of the rollout switches.
 
 **The switch does not stop an upload whose links are out.** The Worker completes and encodes it
@@ -261,9 +338,14 @@ without asking the backend, until a day after it began. The same goes for a clim
 off the tester list, or who loses access to the climb halfway. To stop those too:
 
 - For one video, delete it.
-- For all of them, change `HOSTED_BETA_SERVICE_TOKEN` on the Worker and on the backend. Every upload
-  and playback link signed with the old token ends at once. Until both have the new token,
-  posting answers `CLIMB_VIDEO_BUSY` and removals wait.
+- For all of them, change `HOSTED_BETA_SERVICE_TOKEN` on the Worker and on the backend. Every link to
+  send a part ends at once, and so do those of the encoder, which tries again. Until both have the
+  new token, posting answers `CLIMB_VIDEO_BUSY` and removals wait. Links to watch go on.
+
+**To end every link to watch at once**, change `HOSTED_BETA_PLAYBACK_KEY` in GitHub `Production`, run
+**Deploy private beta videos**, then change it on Railway. The links end when the Worker has the new
+key. Nobody can watch until the backend has it too. Uploads and removals go on. Do the same when the
+key may have leaked. For one video, delete it.
 
 - Check queue age and `boardsesh-beta-failures` for infrastructure errors. Each job gets
   at most four encode attempts. A 12-minute alarm recovers lost work. Input the encoder
@@ -290,13 +372,15 @@ off the tester list, or who loses access to the climb halfway. To stop those too
 ```sh
 vp run typecheck:video-worker
 vp test run --project scripts scripts/__tests__/hosted-beta-worker scripts/cloudflare-apply.test.ts scripts/hosted-beta-deploy.test.ts scripts/dev-video.test.ts --reporter=agent
-vp test run --project backend hosted-beta.test.ts climb-videos --reporter=agent
+vp test run --project backend hosted-beta.test.ts climb-video --reporter=agent
 vp exec python3 -B -m unittest discover -s infra/video/encoder -v
 ```
 
 On the native release branch, also run `vp test run --project mobile hosted-beta --reporter=agent`.
 
-The Worker tests simulate bindings and container transfers. The Python tests exercise
+`climb-video-viewers.test.ts` holds the table of who may watch, for every kind of viewer.
+`hosted-beta-worker-play.test.ts` signs links with the backend's own code and opens them with the
+Worker's. The Worker tests simulate bindings and container transfers. The Python tests exercise
 FFmpeg and ffprobe. The [encoder CI job](../../.github/workflows/hosted-beta-video.yml)
 runs those tests in the deployed image using synthetic footage with networking disabled.
 The image has FFmpeg 7.1, which fails on some filter orders a newer local FFmpeg accepts, and

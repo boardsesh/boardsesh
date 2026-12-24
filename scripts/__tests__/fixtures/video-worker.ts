@@ -11,7 +11,8 @@ Object.defineProperty(crypto.subtle, 'timingSafeEqual', { configurable: true, va
 
 export const id = '5652e778-f426-4f24-bba9-a67603aa2038';
 export const origin = config.vars.WORKER_ORIGIN;
-const token = 'test-only'.repeat(5);
+export const token = 'test-only'.repeat(5);
+export const playbackKey = 'plays-only'.repeat(4);
 export const files = ['master.m3u8', 'poster.jpg', 'poster-small.jpg', 'v360.m3u8', 'v360_000.ts', 'video-720.mp4'];
 export const media = { width: 720, height: 1280, durationMs: 4000, hasAudio: true };
 export const edit = { trimStartMs: 1500, trimEndMs: 5500, muted: true, coverAtMs: null };
@@ -143,6 +144,7 @@ export function fixture(pageSize?: number) {
   const env = {
     WORKER_ORIGIN: origin,
     HOSTED_BETA_SERVICE_TOKEN: token,
+    HOSTED_BETA_PLAYBACK_KEY: playbackKey,
     SOURCES: sources,
     PLAYBACK: playback,
     VIDEOS: { getByName: () => job },
