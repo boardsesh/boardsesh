@@ -428,11 +428,11 @@ export type AppSettings = {
    */
   supportAsksShown: boolean;
   /**
-   * The last definite answer to whether this phone may show the Support
-   * Boardsesh row; `null` until there is one, or until Account closes without one. Anything but a no holds the row's
-   * place, dimmed, while the next launch asks again; it never makes a link
-   * tappable. Read with `getSetting` and written only by `lib/support-asks.ts`.
-   * Per device; survives sign-out.
+   * Whether a launch may hold a place for the Support Boardsesh row, dimmed,
+   * while it asks if this phone can show it. The last answer, or `false` once
+   * Account opened with no answer yet; `null` before either. It never makes a
+   * link tappable. Read with `getSetting` and written only by
+   * `lib/support-asks.ts`. Per device; survives sign-out.
    */
   supportRowExpected: boolean | null;
   /**

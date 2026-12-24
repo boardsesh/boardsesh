@@ -733,7 +733,8 @@ card on Home (days 1 to 7 of each month) (`packages/mobile/src/lib/support-asks.
 climber's own "Show support asks" switch in Settings › General to be on. The
 Account row never pushes the menu down: `SupportAsksWarmup` asks once the climber
 is signed in, and while the answer is out the row is dimmed and not tappable,
-unless the last answer on that phone was a no (`supportRowExpected`). The
+unless that phone's last answer was a no, or an earlier launch opened Account and
+never got one (`supportRowExpected`). The
 Home card is US iPhones (and admins' phones, for QA) only: it never shows in the Expo browser app, where the
 Account row and the Acknowledgements link are the only asks.
 

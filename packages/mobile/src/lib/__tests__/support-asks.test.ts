@@ -24,6 +24,7 @@ import {
   isSupportCardDay,
   planSupportCard,
   readSupportCardRecord,
+  resetSupportRowRunForTests,
   supportCardMonth,
   useAccountSupportRow,
   useRememberedDonationLinksAccess,
@@ -46,6 +47,7 @@ const input = (overrides: Partial<SupportCardInput> = {}): SupportCardInput => (
 beforeEach(() => {
   mockStorage.clear();
   resetAllSettings();
+  resetSupportRowRunForTests();
   links.access = 'allowed';
 });
 
@@ -200,17 +202,30 @@ describe('useAccountSupportRow', () => {
     expect(result.current).toBe('hidden');
   });
 
-  it('holds a place for one visit only when no answer ever comes, until a yes', () => {
+  it('keeps its place across a quick close and reopen, then turns on', () => {
     links.access = 'checking';
-    const first = renderHook(() => useAccountSupportRow());
-    expect(first.result.current).toBe('inert');
-    first.unmount();
-    const second = renderHook(() => useAccountSupportRow());
-    expect(second.result.current).toBe('hidden');
-    second.unmount();
+    renderHook(() => useAccountSupportRow()).unmount();
+
+    const { result, rerender } = renderHook(() => useAccountSupportRow());
+    expect(result.current).toBe('inert');
+    links.access = 'allowed';
+    rerender();
+    expect(result.current).toBe('ready');
+    expect(getSetting('supportRowExpected')).toBe(true);
+  });
+
+  it('holds a place for one launch only when no answer ever comes, until a yes', () => {
+    links.access = 'checking';
+    renderHook(() => useAccountSupportRow()).unmount();
+
+    resetSupportRowRunForTests();
+    const relaunched = renderHook(() => useAccountSupportRow());
+    expect(relaunched.result.current).toBe('hidden');
+    relaunched.unmount();
 
     links.access = 'allowed';
     renderHook(() => useRememberedDonationLinksAccess()).unmount();
+    resetSupportRowRunForTests();
     links.access = 'checking';
     expect(renderHook(() => useAccountSupportRow()).result.current).toBe('inert');
   });

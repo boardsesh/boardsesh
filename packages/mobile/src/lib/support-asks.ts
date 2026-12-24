@@ -37,6 +37,14 @@ export function useSupportAsksAllowed(): boolean {
   return linksAllowed && shown;
 }
 
+// Account opened with no answer on record this app run, and none has landed since.
+let placeHeldThisRun = false;
+
+/** Test seam: what a relaunch does to this module. */
+export function resetSupportRowRunForTests(): void {
+  placeHeldThisRun = false;
+}
+
 /**
  * The store answer, remembered on the phone (`supportRowExpected`) each time it
  * is a definite yes or no, so a phone that got a no does not hold a place for
@@ -48,6 +56,7 @@ export function useRememberedDonationLinksAccess(): DonationLinksAccess {
     if (access === 'checking') {
       return;
     }
+    placeHeldThisRun = false;
     const expected = access === 'allowed';
     if (getSetting('supportRowExpected') !== expected) {
       setSetting('supportRowExpected', expected);
@@ -71,19 +80,20 @@ export type AccountSupportRow = 'hidden' | 'inert' | 'ready';
 export function useAccountSupportRow(): AccountSupportRow {
   const access = useRememberedDonationLinksAccess();
   const [hasPlace] = useState(
-    () => access === 'allowed' || (access === 'checking' && getSetting('supportRowExpected') !== false),
+    () =>
+      access === 'allowed' ||
+      (access === 'checking' && (placeHeldThisRun || getSetting('supportRowExpected') !== false)),
   );
   // A phone that never gets an answer (PostHog blocked, say) must not show a dead
-  // row on every visit: one unanswered visit counts as a no. A later yes, which
-  // the warmup records with Account closed, overrides it.
-  useEffect(
-    () => () => {
-      if (getSetting('supportRowExpected') === null) {
-        setSetting('supportRowExpected', false);
-      }
-    },
-    [],
-  );
+  // row at every launch: opening Account with no answer on record stores a no for
+  // the next launch. This run keeps the place, so a quick close and reopen does
+  // not lose the row, and a yes that lands later overwrites the no.
+  useEffect(() => {
+    if (getSetting('supportRowExpected') === null) {
+      placeHeldThisRun = true;
+      setSetting('supportRowExpected', false);
+    }
+  }, []);
   const [shown] = useSetting('supportAsksShown');
   if (!hasPlace || !shown) {
     return 'hidden';
