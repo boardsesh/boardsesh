@@ -1,0 +1,327 @@
+name: Mobile Release OTA
+run-name: ${{ github.event_name == 'pull_request_target' && format('Route release PR {0}', github.event.pull_request.number) || format('{0} {1} {2} {3}', inputs.mode, inputs.platform, inputs.version, inputs.pr) }}
+
+on:
+  pull_request_target:
+    branches: ['release/ios/*', 'release/android/*']
+    types: [closed]
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Inspect, create a maintenance branch, or resume an already merged release
+        type: choice
+        options: [plan, create, publish]
+        default: plan
+        required: true
+      platform:
+        type: choice
+        options: [ios, android]
+        required: true
+      version:
+        description: Store-approved version, e.g. 2.9.0
+        type: string
+        required: true
+      build_number:
+        description: Exact approved build number if more than one anchor exists
+        type: string
+      source_run_id:
+        description: Optional trusted deployment run ID for the first branch
+        type: string
+      pr:
+        description: Merged maintenance PR number (publish only)
+        type: string
+      merge_sha:
+        description: Full reviewed merge SHA (publish only)
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  pull-requests: read
+
+# Keep each platform's boot branch stable while testing. Only final writes
+# and initial registration share the regular production lock.
+concurrency:
+  group: mobile-release-ota-${{ inputs.platform || github.run_id }}
+  cancel-in-progress: false
+  queue: max
+
+env:
+  EXPO_PUBLIC_BACKEND_URL: https://ws.boardsesh.com
+  EXPO_PUBLIC_WS_URL: wss://ws.boardsesh.com/graphql
+  EXPO_PUBLIC_WEB_URL: https://www.boardsesh.com
+  EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: 401523882502-0f6d7te1vekvkpmg18t8di6l0ig560q7.apps.googleusercontent.com
+  EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID: 401523882502-h92kdkck1qhmdbgq7ltek87g4rg8rg3h.apps.googleusercontent.com
+  EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 401523882502-hvfhh79p4q1qq0md7lk646c6sgmsi9q0.apps.googleusercontent.com
+  EXPO_PUBLIC_SENTRY_DSN: https://f55e6626faf787ae5291ad75b010ea14@o4510644927660032.ingest.us.sentry.io/4510644930150400
+  EXPO_PUBLIC_POSTHOG_KEY: ${{ vars.NEXT_PUBLIC_POSTHOG_KEY }}
+  EXPO_PUBLIC_SNAPSHOT_BASE_URL: https://snapshots.boardsesh.com/board-snapshots/v1-gzip
+  EXPO_PUBLIC_USE_RN_FETCH: '1'
+  EXPO_UPDATES_CHANNEL: production
+  EXPO_UPDATES_URL: ${{ vars.EXPO_UPDATES_URL || 'https://updates.boardsesh.com/manifest' }}
+  BUNDLE_DIR: ${{ github.workspace }}/.boardsesh/ota-bundle
+  RELEASE_DIR: ${{ github.workspace }}/.boardsesh/app
+  RELEASE_BRANCH: release/${{ inputs.platform }}/${{ inputs.version }}
+  PLATFORM: ${{ inputs.platform }}
+  PR_NUMBER: ${{ inputs.pr }}
+  SOURCE_SHA: ${{ inputs.merge_sha }}
+  MERGE_SHA: ${{ inputs.merge_sha }}
+  MAIN_SHA: ${{ github.sha }}
+
+jobs:
+  # No checkout, PR scripts or release credentials in the target event.
+  route:
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.merged == true && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const target = /^release\/(ios|android)\/(\d+\.\d+\.\d+)$/.exec(pr.base.ref);
+            if (!target || !pr.merged || !/^[0-9a-f]{40}$/.test(pr.merge_commit_sha)) {
+              throw new Error('Invalid release merge.');
+            }
+            await github.rest.actions.createWorkflowDispatch({
+              ...context.repo, workflow_id: 'mobile-release-ota.yml', ref: 'main',
+              inputs: { mode: 'publish', platform: target[1], version: target[2],
+                pr: String(pr.number), merge_sha: pr.merge_commit_sha },
+            });
+
+  target:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: Production
+    concurrency: &production
+      group: mobile-ota-production
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      runtime: ${{ steps.source.outputs.runtime }}
+      action: ${{ steps.control.outputs.action }}
+      commit: ${{ steps.control.outputs.commit }}
+    steps:
+      - &main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - &setup
+        uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+          run-install: false
+      - &install
+        run: vp install --frozen-lockfile
+      - name: Verify approved build and deployed source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          SOURCE_RUN_ID: ${{ inputs.source_run_id }}
+          GOOGLE_MAPS_API_KEY: ${{ inputs.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
+        run: vp exec tsx scripts/mobile-release-ota-source.ts ${{ inputs.mode == 'publish' && '--target-only' || '' }}
+      - name: Mint scoped receipt writer
+        if: inputs.mode == 'create'
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        id: writer
+        with:
+          app-id: ${{ vars.OTA_PUSH_APP_ID }}
+          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+      - name: Verify the merge or prepare the protected branch
+        id: control
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ steps.writer.outputs.token }}
+          ANCHOR_SHA: ${{ steps.source.outputs.anchor_sha }}
+          RUNTIME_VERSION: ${{ steps.source.outputs.runtime }}
+          BUILD_NUMBER: ${{ steps.source.outputs.build_number }}
+          UPDATE_ID: ${{ steps.source.outputs.update_id }}
+          BUNDLE_HASH: ${{ steps.source.outputs.bundle_hash }}
+          SOURCE_SHA: ${{ steps.source.outputs.source_sha || inputs.merge_sha }}
+          COMMAND: ${{ inputs.mode == 'publish' && 'prepare' || inputs.mode }}
+        run: vp exec tsx scripts/mobile-release-ota.ts "$COMMAND"
+
+  export:
+    needs: target
+    if: needs.target.outputs.action == 'build'
+    runs-on: ubuntu-latest
+    environment: ota-preview
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.bundle.outputs.receipt_sha256 }}
+      hash: ${{ steps.bundle.outputs.bundle_hash }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - *main
+      - *setup
+      - *install
+      - name: Verify backend compatibility
+        run: GITHUB_SHA="$SOURCE_SHA" node scripts/mobile-ota-schema-ready.mjs --allow-compatible-schema
+      - name: Check out the reviewed release with no persisted token
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.target.outputs.commit }}
+          path: .boardsesh/app
+          persist-credentials: false
+      - run: vp install --frozen-lockfile
+        working-directory: .boardsesh/app
+      - name: Verify the native fingerprint and export once
+        id: bundle
+        env:
+          GOOGLE_MAPS_API_KEY: ${{ inputs.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
+          RUNTIME_VERSION: ${{ needs.target.outputs.runtime }}
+        run: vp exec tsx scripts/mobile-release-ota-bundle.ts export
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: upload
+        with:
+          name: release-ota-${{ github.run_attempt }}
+          path: ${{ env.BUNDLE_DIR }}
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  stage:
+    needs: [target, export]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ota-preview
+    outputs:
+      receipt: ${{ steps.stage.outputs.boot_receipt }}
+    steps:
+      - *main
+      - *setup
+      - *install
+      - &download
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          artifact-ids: ${{ needs.export.outputs.artifact }}
+          merge-multiple: true
+          path: ${{ env.BUNDLE_DIR }}
+      - name: Stage frozen bytes for this platform
+        id: stage
+        env:
+          RECEIPT_SHA256: ${{ needs.export.outputs.digest }}
+          RUNTIME_VERSION: ${{ needs.target.outputs.runtime }}
+          EOO_TOKEN: ${{ secrets.EOO_TOKEN }}
+        run: vp exec tsx scripts/mobile-release-ota-bundle.ts preview
+
+  boot:
+    needs: [target, stage]
+    uses: ./.github/workflows/mobile-ota-boot-check.yml
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+      pull-requests: read
+    with:
+      release_platform: ${{ inputs.platform }}
+      ref: ${{ needs.target.outputs.commit }}
+      branch: pr-release-${{ inputs.platform }}
+      receipt_json: ${{ needs.stage.outputs.receipt }}
+
+  publish:
+    needs: [target, export, boot]
+    if: needs.boot.outputs.passed == 'true' && needs.boot.outputs.sha == needs.target.outputs.commit
+    runs-on: ubuntu-latest
+    environment: Production
+    timeout-minutes: 120
+    concurrency: *production
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      pull-requests: read
+    env:
+      RECEIPT_SHA256: ${{ needs.export.outputs.digest }}
+      RUNTIME_VERSION: ${{ needs.target.outputs.runtime }}
+      CANDIDATE_HASH: ${{ needs.export.outputs.hash }}
+    steps:
+      # The branch may have changed during boot. Test today's main under the lock.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        id: latest
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - *setup
+      - *install
+      - *download
+      - name: Verify frozen export
+        run: vp exec tsx scripts/mobile-release-ota-bundle.ts verify
+      - name: Recheck the store target and backend under the production lock
+        id: source
+        env:
+          MAIN_SHA: ${{ steps.latest.outputs.commit }}
+          GOOGLE_MAPS_API_KEY: ${{ inputs.platform == 'android' && secrets.GOOGLE_MAPS_API_KEY || '' }}
+        run: |
+          vp exec tsx scripts/mobile-release-ota-source.ts --target-only
+          GITHUB_SHA="$SOURCE_SHA" node scripts/mobile-ota-schema-ready.mjs --allow-compatible-schema
+      - name: Check the live control before unlock
+        id: gate
+        env: &guard
+          MAIN_SHA: ${{ steps.latest.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+          BUILD_NUMBER: ${{ steps.source.outputs.build_number }}
+          ANCHOR_SHA: ${{ steps.source.outputs.anchor_sha }}
+        run: vp exec tsx scripts/mobile-release-ota.ts gate
+      - name: Await trusted main unlock before the maintenance publish
+        id: unlock
+        if: steps.gate.outputs.action == 'publish'
+        timeout-minutes: 25
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          OTA_BRANCH: production
+          IOS_RUNTIME_VERSION: ${{ inputs.platform == 'ios' && needs.target.outputs.runtime || '' }}
+          ANDROID_RUNTIME_VERSION: ${{ inputs.platform == 'android' && needs.target.outputs.runtime || '' }}
+        run: node scripts/mobile-ota-unlock-wait.mjs
+      - name: Recheck live state after unlock
+        id: live
+        env: *guard
+        run: vp exec tsx scripts/mobile-release-ota.ts gate
+      - name: Require an idle runtime before uploading
+        if: steps.live.outputs.action == 'publish' && steps.unlock.outcome != 'success'
+        run: exit 1
+      - name: Publish or reconcile accepted bytes
+        if: steps.live.outputs.action == 'publish' || steps.live.outputs.action == 'reconcile'
+        env:
+          COMMAND: ${{ steps.live.outputs.action }}
+          EOO_TOKEN: ${{ steps.live.outputs.action == 'publish' && secrets.EOO_TOKEN || '' }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+        run: vp exec tsx scripts/mobile-release-ota-bundle.ts "$COMMAND"
+      - name: Mint scoped receipt writer
+        if: steps.live.outputs.action != 'complete'
+        uses: actions/create-github-app-token@d72941d797fd3113feb6b93fd0dec494b13a2547 # v1
+        id: writer
+        with:
+          app-id: ${{ vars.OTA_PUSH_APP_ID }}
+          private-key: ${{ secrets.OTA_PUSH_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Persist verified OTA history
+        if: steps.live.outputs.action != 'complete'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUSH_TOKEN: ${{ steps.writer.outputs.token }}
+          MAIN_SHA: ${{ steps.latest.outputs.commit }}
+          BUILD_NUMBER: ${{ steps.source.outputs.build_number }}
+          ANCHOR_SHA: ${{ steps.source.outputs.anchor_sha }}
+        run: vp exec tsx scripts/mobile-release-ota.ts record
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: release-verification-${{ github.run_attempt }}
+          path: ${{ env.BUNDLE_DIR }}/publication.json
+          retention-days: 30

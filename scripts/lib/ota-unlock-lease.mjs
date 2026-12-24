@@ -5,6 +5,12 @@ const MAX_JOB_PAGES = 100;
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SHA = /^[0-9a-f]{40}$/;
 const RULES = {
+  '.github/workflows/mobile-release-ota.yml': {
+    jobKey: 'publish',
+    jobNames: ['publish'],
+    branches: ['main'],
+    stepName: 'Await trusted main unlock before the maintenance publish',
+  },
   '.github/workflows/mobile-ota-production.yml': {
     jobKey: 'publish',
     jobNames: ['publish'],
@@ -267,6 +273,11 @@ export function createUnlockLeaseGuard(options, dependencies = {}) {
   const fetchImpl = dependencies.fetchImpl ?? fetch;
   const apiBase = `https://api.github.com/repos/${lease.repository}`;
   return async (target) => {
+    // A revert issues a new control ID and can touch the other platform. A
+    // maintenance release may confirm an idle runtime but must never revert.
+    if (target && lease.workflowPath === '.github/workflows/mobile-release-ota.yml') {
+      throw new Error('Active rollout. Resolve it separately before publishing a maintenance release.');
+    }
     if (
       target &&
       (!target.runtimeVersion ||
