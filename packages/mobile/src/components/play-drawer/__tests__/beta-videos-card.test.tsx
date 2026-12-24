@@ -58,6 +58,7 @@ vi.mock('../../climb-videos/use-hosted-on-climb', () => ({
 vi.mock('../BetaVideoCard', () => ({ BETA_CARD_WIDTH: 108, BETA_CARD_HEIGHT: 192 }));
 vi.mock('../../video-compare/ReelCard', () => ({ ReelCard: () => <i>a reel</i> }));
 vi.mock('../../video-player/open-video', () => ({ openVideo: () => {} }));
+vi.mock('../../video-post/PostingStoppedLine', () => ({ PostingStoppedLine: () => null }));
 vi.mock('../../video-post/ReelLinkLine', () => ({ ReelLinkLine: () => null }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
 vi.mock(

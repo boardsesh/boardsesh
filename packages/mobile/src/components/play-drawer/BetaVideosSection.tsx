@@ -24,6 +24,7 @@ import { useBetaVideos, type BetaVideos } from '../climb-videos/use-beta-videos'
 import { VideosLine } from '../climb-videos/VideosLine';
 import { ReelCard } from '../video-compare/ReelCard';
 import { openVideo } from '../video-player/open-video';
+import { PostingStoppedLine } from '../video-post/PostingStoppedLine';
 import { ReelLinkLine } from '../video-post/ReelLinkLine';
 import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 
@@ -211,6 +212,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     <View>
       {hasContent && <VideosLine {...videos} onSeeWhy={seeWhy} />}
       {resolveBetaVideosSection()}
+      <PostingStoppedLine />
       {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
     </View>
   );
