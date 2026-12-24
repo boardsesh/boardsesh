@@ -4,7 +4,7 @@ import { clearHeaderProfile, rememberHeaderProfile } from '../lib/header-profile
 type KeepHeaderProfileOptions = {
   isAuthLoading: boolean;
   isAuthenticated: boolean;
-  profile: { displayName?: string | null; avatarUrl?: string | null } | null | undefined;
+  profile: { id: string; displayName?: string | null; avatarUrl?: string | null } | null | undefined;
 };
 
 /**
@@ -15,7 +15,7 @@ type KeepHeaderProfileOptions = {
  * The clear here, once signed out, closes that gap.
  */
 export function useKeepHeaderProfile({ isAuthLoading, isAuthenticated, profile }: KeepHeaderProfileOptions): void {
-  const hasProfile = !!profile;
+  const userId = profile?.id ?? null;
   const displayName = profile?.displayName ?? null;
   const avatarUrl = profile?.avatarUrl ?? null;
 
@@ -27,8 +27,8 @@ export function useKeepHeaderProfile({ isAuthLoading, isAuthenticated, profile }
       clearHeaderProfile();
       return;
     }
-    if (hasProfile) {
-      rememberHeaderProfile({ displayName, avatarUrl });
+    if (userId) {
+      rememberHeaderProfile(userId, { displayName, avatarUrl });
     }
-  }, [isAuthLoading, isAuthenticated, hasProfile, displayName, avatarUrl]);
+  }, [isAuthLoading, isAuthenticated, userId, displayName, avatarUrl]);
 }

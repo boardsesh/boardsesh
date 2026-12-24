@@ -25,16 +25,19 @@ describe('useKeepHeaderProfile', () => {
   });
 
   it('keeps the name and photo only, and once per change', () => {
-    const profile = { displayName: 'Sam', email: 'sam@example.com' };
+    const profile = { id: 'user-1', displayName: 'Sam', email: 'sam@example.com' };
     const { rerender } = renderHook((options: Options) => useKeepHeaderProfile(options), {
       initialProps: { isAuthLoading: false, isAuthenticated: true, profile } as Options,
     });
     rerender({ isAuthLoading: false, isAuthenticated: true, profile: { ...profile } });
-    expect(store.rememberHeaderProfile).toHaveBeenCalledExactlyOnceWith({ displayName: 'Sam', avatarUrl: null });
+    expect(store.rememberHeaderProfile).toHaveBeenCalledExactlyOnceWith('user-1', {
+      displayName: 'Sam',
+      avatarUrl: null,
+    });
   });
 
   it('forgets it once signed out, even while the old profile is still held', () => {
-    const profile = { displayName: 'Sam' };
+    const profile = { id: 'user-1', displayName: 'Sam' };
     const { rerender } = renderHook((options: Options) => useKeepHeaderProfile(options), {
       initialProps: { isAuthLoading: false, isAuthenticated: true, profile } as Options,
     });
