@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,12 @@ export type CompareViewProps = Omit<CompareBodyProps, 'bar'> & {
   actions: readonly CompareMenuAction[];
   /** Opens on the line-up step, for two videos that were only just picked. */
   startLiningUp?: boolean;
+  /**
+   * Shown while other videos are being picked. The players let go of theirs then,
+   * because the picker plays videos of its own. What the climber was doing is kept
+   * here, for when they come back without any.
+   */
+  inPlaceOfVideos?: ReactNode;
 };
 
 /** Mirrors the crop as well, so whoever was in the frame stays in it. */
@@ -31,7 +37,15 @@ const flip = ({ flipped, crop, ...video }: ComparedVideo): ComparedVideo => ({
 });
 
 /** Two videos of one climb. Both at once, or one at a time on a phone that can't manage two. */
-export function CompareView({ title, subtitle, onClose, actions, startLiningUp = false, ...body }: CompareViewProps) {
+export function CompareView({
+  title,
+  subtitle,
+  onClose,
+  actions,
+  startLiningUp = false,
+  inPlaceOfVideos = null,
+  ...body
+}: CompareViewProps) {
   const { t } = useTranslation('video');
   const insets = useSafeAreaInsets();
   const [oneAtATime, setOneAtATime] = useState(false);
@@ -39,8 +53,13 @@ export function CompareView({ title, subtitle, onClose, actions, startLiningUp =
     track(COMPARE_EVENTS.FellBack);
     setOneAtATime(true);
   }, []);
-  const [{ count, opening }, setVisit] = useState({ count: 0, opening: FROM_THE_START });
-  const reopen = useCallback((at: Opening) => setVisit((last) => ({ count: last.count + 1, opening: at })), []);
+  const place = useRef(FROM_THE_START);
+  const opensLiningUp = useRef(startLiningUp);
+  const [visit, setVisit] = useState(0);
+  const reopen = useCallback((at: Opening) => {
+    place.current = at;
+    setVisit((last) => last + 1);
+  }, []);
   const { comparison, names, onChange } = body;
   const { moves, other, videos } = comparison;
   const menu = useMemo<CompareMenuAction[]>(() => {
@@ -63,19 +82,22 @@ export function CompareView({ title, subtitle, onClose, actions, startLiningUp =
     return [...flips, ...actions];
   }, [t, names, other, videos, moves, onChange, actions]);
   const bar = <CompareTopBar title={title} subtitle={subtitle} menu={menu} onClose={onClose} />;
+  if (inPlaceOfVideos) {
+    return inPlaceOfVideos;
+  }
   return (
     <View style={[styles.page, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, spacing[2]) }]}>
       {oneAtATime ? (
         <CompareAlone {...body} bar={bar} />
       ) : (
         <CompareTogether
-          key={count}
+          key={visit}
           {...body}
           bar={bar}
-          opening={opening}
+          place={place}
           onFailed={fallBack}
           onLost={reopen}
-          startLiningUp={startLiningUp && count === 0}
+          opensLiningUp={opensLiningUp}
         />
       )}
     </View>

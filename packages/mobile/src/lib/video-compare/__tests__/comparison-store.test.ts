@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { files, preferences } = vi.hoisted(() => ({
+const { files, preferences, phone } = vi.hoisted(() => ({
   files: new Set<string>(),
   preferences: new Map<string, string>(),
+  phone: { full: false },
 }));
 
 vi.mock('expo-crypto', () => {
@@ -58,7 +59,12 @@ vi.mock('expo-file-system', () => {
 vi.mock('@react-native-async-storage/async-storage', () => ({
   default: {
     getItem: async (key: string) => preferences.get(key) ?? null,
-    setItem: async (key: string, text: string) => void preferences.set(key, text),
+    setItem: async (key: string, text: string) => {
+      if (phone.full) {
+        throw new Error('no space');
+      }
+      preferences.set(key, text);
+    },
     removeItem: async (key: string) => void preferences.delete(key),
     getAllKeys: async () => [...preferences.keys()],
     multiRemove: async (keys: string[]) => keys.forEach((key) => preferences.delete(key)),
@@ -67,17 +73,16 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import {
+  addComparison,
   clearComparisons,
   comparedVideosSize,
   deleteComparison,
   discardVideo,
   dropOldVideos,
   KEPT_WITH_VIDEOS,
-  keepVideo,
   listComparisons,
   onComparisonsChange,
   readComparison,
-  saveComparison,
   updateComparison,
   videoUri,
 } from '../comparison-store';
@@ -85,25 +90,23 @@ import { comparison } from './comparison-fixture';
 
 const FOLDER = 'cache/compared-videos';
 
-/** Saves a comparison with two real copies. */
+const PICKED = { a: 'cache/ImagePicker/IMG_1.MOV', b: 'cache/ImagePicker/download' };
+
+/** Picks two videos and saves them as a comparison. */
 async function kept(id: string, savedAt: number) {
-  const { videos } = comparison();
-  const pick = (name: string) => {
-    files.add(`cache/ImagePicker/${name}`);
-    return keepVideo(`cache/ImagePicker/${name}`);
-  };
-  const saved = comparison({
-    id,
-    savedAt,
-    videos: { a: { ...videos.a, file: pick('IMG_1.MOV') }, b: { ...videos.b, file: pick('download') } },
-  });
-  await saveComparison(saved);
+  Object.values(PICKED).forEach((uri) => files.add(uri));
+  await addComparison(comparison({ id, savedAt }), PICKED);
+  const saved = await readComparison(id, 'me');
+  if (!saved) {
+    throw new Error('nothing saved');
+  }
   return saved;
 }
 
 beforeEach(() => {
   files.clear();
   preferences.clear();
+  phone.full = false;
 });
 
 describe('comparisons on this phone', () => {
@@ -113,7 +116,14 @@ describe('comparisons on this phone', () => {
     expect(saved.videos.b.file).toMatch(/^copy-\d+\.mp4$/);
     expect([...files].filter((uri) => uri.includes('ImagePicker'))).toEqual([]);
     expect(videoUri(saved.videos.a)).toBe(`${FOLDER}/${saved.videos.a.file}`);
-    expect(await readComparison('one', 'me')).toEqual(saved);
+    expect(saved).toEqual({ ...comparison({ id: 'one', savedAt: 1 }), videos: saved.videos });
+  });
+
+  it('keeps neither video when the phone has no room for the record', async () => {
+    phone.full = true;
+    await expect(kept('one', 1)).rejects.toThrow('no space');
+    expect(files.size).toBe(0);
+    expect([...preferences.keys()]).toEqual([]);
   });
 
   it('keeps the lined-up moves when the system reclaims the videos', async () => {

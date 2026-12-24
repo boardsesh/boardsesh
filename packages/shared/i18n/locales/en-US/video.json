@@ -79,10 +79,14 @@
     "compare": "Compare tries",
     "getting": "Getting your videos",
     "oneMoreTitle": "Pick one more",
-    "oneMoreBody": "Compare needs two videos of this climb.",
+    "oneMoreBody": "Compare needs two videos of {{climb}}.",
     "oneMore": "Pick another",
-    "unreadable": "We can’t read one of those videos. Pick another.",
-    "failed": "Those videos didn’t open. Try again."
+    "unreadable": "We can’t read one of those videos",
+    "failed": "Those videos didn’t open",
+    "failedBody": "Check your signal and the free space on this phone.",
+    "readyTitle": "Your videos of {{climb}} are ready",
+    "readyBody": "You can also open them later from Settings › Videos.",
+    "notNow": "Not now"
   },
   "settings": {
     "title": "Videos",

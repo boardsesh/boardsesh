@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { useEffect, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Comparison } from '../../../lib/video-compare/comparison';
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
@@ -9,6 +9,7 @@ const phone = vi.hoisted(() => ({
   saved: null as Comparison | null,
   userId: 'me',
   goes: (_state: 'active' | 'background') => {},
+  closePicker: () => {},
   missing: [] as string[],
   writes: [] as unknown[],
   tracked: [] as unknown[],
@@ -65,11 +66,19 @@ vi.mock('../../../lib/analytics', () => ({
 }));
 vi.mock('../../../lib/error-reporting', () => ({ reportError: () => {} }));
 vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => async () => false }));
-vi.mock('../../../providers/toast-provider', () => ({ useToast: () => ({ showToast: () => {} }) }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
 }));
-vi.mock('../use-compare-tries', () => ({ useCompareTries: () => ({ picking: false, pick: async () => {} }) }));
+vi.mock('../use-compare-tries', () => ({
+  useCompareTries: function useCompareTries() {
+    const [picking, setPicking] = useState(false);
+    const pick = useCallback(async () => {
+      setPicking(true);
+      phone.closePicker = () => setPicking(false);
+    }, []);
+    return { picking, pick };
+  },
+}));
 vi.mock('../CompareStage', () => ({ CompareStage: () => <div data-testid="both" /> }));
 vi.mock('../CompareVideo', () => ({
   CompareVideo: ({ accessibilityLabel }: { accessibilityLabel: string }) => (
@@ -95,9 +104,18 @@ vi.mock('../../TextAction', () => ({
   ),
 }));
 vi.mock('../../SheetTopBar', () => ({
-  SheetTopBar: ({ title, trailing }: { title: string; trailing: { label: string; onPress: () => void } }) => (
+  SheetTopBar: ({
+    title,
+    leading,
+    trailing,
+  }: {
+    title: string;
+    leading: { onPress: () => void };
+    trailing: { label: string; onPress: () => void };
+  }) => (
     <div>
       <h1>{title}</h1>
+      <button onClick={leading.onPress}>cancel</button>
       <button onClick={trailing.onPress}>{trailing.label}</button>
     </div>
   ),
@@ -326,6 +344,42 @@ describe('CompareScreen', () => {
     fireEvent.click(screen.getByText('stop both'));
     fireEvent.click(screen.getByRole('button', { name: 'lineUp.save' }));
     expect(screen.queryByText('stop both')).toBeNull();
+  });
+
+  it('comes back to the same moment, and not to lining up, when no other videos were picked', async () => {
+    phone.saved = comparison({ moves: [] });
+    render(<CompareScreen id="one" startLiningUp onClose={() => {}} onPicked={() => {}} />);
+    await waitFor(() => expect(players.map(({ heard }) => heard)).toEqual([true, true]));
+    const loaded = () => {
+      becomes('mine.mov', 'readyToPlay');
+      becomes('theirs.mp4', 'readyToPlay');
+    };
+    loaded();
+    fireEvent.click(screen.getByRole('button', { name: 'cancel' }));
+    reports('mine.mov', 0, 4);
+    reports('theirs.mp4', 0, 4);
+    const before = newest('mine.mov');
+
+    fireEvent.click(screen.getByRole('button', { name: 'compare.pickOthers' }));
+    expect(screen.queryByTestId('both')).toBeNull();
+    expect(screen.getAllByText('offer.getting')).toHaveLength(1);
+    act(() => phone.closePicker());
+    await waitFor(() => expect(newest('mine.mov').heard).toBe(true));
+    expect(newest('mine.mov')).not.toBe(before);
+    loaded();
+    expect(screen.getByRole('heading', { name: 'Proud Mary' })).toBeTruthy();
+    expect(newest('mine.mov').currentTime).toBeCloseTo(4);
+  });
+
+  it('does not try both videos again after a look at the picker, on a phone that can not play both', async () => {
+    await open(comparison());
+    becomes('mine.mov', 'readyToPlay');
+    becomes('theirs.mp4', 'error');
+    fireEvent.click(screen.getByRole('button', { name: 'compare.pickOthers' }));
+    act(() => phone.closePicker());
+    expect(screen.queryByTestId('both')).toBeNull();
+    expect(screen.getByText('showing compare.you')).toBeTruthy();
+    expect(phone.tracked).toEqual([['Compare Fell Back']]);
   });
 
   it('keeps both videos out of session recordings', async () => {

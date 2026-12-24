@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { compareOpened } from '@boardsesh/analytics';
 import { useStoredUserId } from '../../../hooks/use-current-user-id';
@@ -15,11 +15,21 @@ import { useToast } from '../../../providers/toast-provider';
 import { useSetting } from '../../../settings';
 import { MoreForm } from '../../MoreForm';
 import { climbLine } from '../../video-compare/climb-line';
+import { useCompareTriesOn } from '../../video-compare/use-compare-tries-on';
 import { useComparisons } from '../../video-compare/use-comparisons';
 import { buildVideosModel } from './videos-model';
 
-/** Settings › Videos. Everything listed here is on this phone only. */
+/** Hiding the row in Settings is not a guard: a link reaches this page directly. */
 export function VideosSettingsScreen() {
+  const on = useCompareTriesOn();
+  if (on === false) {
+    return <Redirect href="/settings" />;
+  }
+  return on ? <VideosSettings /> : null;
+}
+
+/** Settings › Videos. Everything listed here is on this phone only. */
+function VideosSettings() {
   const { t } = useTranslation('common');
   const { formatGrade } = useGradeFormat();
   const confirm = useConfirm();

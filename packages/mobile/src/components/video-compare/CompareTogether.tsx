@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode, type RefObject } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSharedValue } from 'react-native-reanimated';
@@ -35,12 +35,14 @@ export type CompareBodyProps = {
 };
 
 type CompareTogetherProps = CompareBodyProps & {
-  opening: Opening;
+  /** Where to start, and where the climber was once this is gone. */
+  place: RefObject<Opening>;
   /** This phone can't play both. */
   onFailed: () => void;
   /** The system took the videos away. Mount this again to go on from there. */
   onLost: (at: Opening) => void;
-  startLiningUp: boolean;
+  /** Set for two videos that were only just picked, until the step has opened. */
+  opensLiningUp: RefObject<boolean>;
 };
 
 /** Both videos at once: side by side or as a ghost. */
@@ -49,16 +51,24 @@ export function CompareTogether({
   comparison,
   sources,
   names,
-  opening,
+  place,
   onChange,
   onFailed,
   onLost,
-  startLiningUp,
+  opensLiningUp,
 }: CompareTogetherProps) {
   const { t } = useTranslation('video');
   const { mode, moves, other, videos } = comparison;
+  const [opening] = useState(() => place.current);
   const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening);
-  const { players, ghost, failed, lost, ready, view } = synced;
+  const { deck, players, ghost, failed, lost, ready, view } = synced;
+  // A layout effect, because the deck forgets where it was in an ordinary one.
+  useLayoutEffect(
+    () => () => {
+      place.current = { at: deck.playhead, rate: deck.rate };
+    },
+    [deck, place],
+  );
   const fade = useSharedValue(HALF);
   const keepMoves = useCallback((next: LinedUpMove[]) => onChange({ moves: next }), [onChange]);
   const keepLinedUp = useCallback(
@@ -72,13 +82,12 @@ export function CompareTogether({
     [mode, keepMoves, t],
   );
   const { lineUp, open } = useLineUp(synced, keepLinedUp);
-  const opensLiningUp = useRef(startLiningUp);
   useEffect(() => {
     if (ready && opensLiningUp.current) {
       opensLiningUp.current = false;
       open();
     }
-  }, [ready, open]);
+  }, [ready, open, opensLiningUp]);
   useEffect(() => {
     if (failed) {
       onFailed();

@@ -79,10 +79,14 @@
     "compare": "Versuche vergleichen",
     "getting": "Deine Videos werden geholt",
     "oneMoreTitle": "Wähl noch eins aus",
-    "oneMoreBody": "Zum Vergleichen brauchst du zwei Videos von diesem Boulder.",
+    "oneMoreBody": "Zum Vergleichen brauchst du zwei Videos von {{climb}}.",
     "oneMore": "Noch eins auswählen",
-    "unreadable": "Eins dieser Videos können wir nicht lesen. Wähl ein anderes.",
-    "failed": "Diese Videos ließen sich nicht öffnen. Versuch es noch mal."
+    "unreadable": "Eins dieser Videos können wir nicht lesen",
+    "failed": "Diese Videos ließen sich nicht öffnen",
+    "failedBody": "Prüf deine Verbindung und den freien Speicher auf diesem Handy.",
+    "readyTitle": "Deine Videos von {{climb}} sind bereit",
+    "readyBody": "Du kannst sie auch später unter Einstellungen › Videos öffnen.",
+    "notNow": "Jetzt nicht"
   },
   "settings": {
     "title": "Videos",

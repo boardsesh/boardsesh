@@ -31,15 +31,24 @@ a video, a file name or a moment. Keep it that way: it is what lets this ship be
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
-All of them need the flag, a signed-in climber and a build with the `ExpoVideo` native module
-(`can-compare.ts`). An older build can receive the flag over the air, so check the module too.
-The web never shows them.
+The row and the settings page need the flag, a signed-in climber and a build with the `ExpoVideo`
+native module: `useCompareTriesOn()`. An older build can receive the flag over the air, so it checks
+the module too. The web never shows them.
 
 ## Picking
 
 `use-compare-tries.ts` opens the phone's own picker for two videos and needs no photo permission.
 iOS hands the file over as it was filmed; the default makes a compatible copy first, which takes
 about as long as the video. With only one picked, we ask for the second.
+
+What goes wrong is said in a dialog, not a toast. On iOS the player and Compare are covers, and
+toasts draw behind them. Files that end up unused are deleted straight away, whatever failed.
+
+The climb can change while the picker is open, because someone in the crew puts up another one. The
+pair is saved either way, and we ask before opening it over the new climb.
+
+`CompareView` stays mounted while "Pick other videos" is open and only lets go of the players. A
+climber who comes back without picking any is where they were.
 
 Two tries of your own open in Ghost, because they were most likely filmed from about the same spot.
 

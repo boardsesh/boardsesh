@@ -45,15 +45,15 @@ function removeQuietly(file: File) {
   }
 }
 
-/** Takes a picked video over from the picker's cache, and returns the name to save. */
-export function keepVideo(uri: string): string {
+/** Takes a picked video over from the picker's cache. */
+function keepVideo(uri: string): File {
   const directory = folder();
   directory.create({ intermediates: true, idempotent: true });
   const extension = /\.([a-z\d]+)$/i.exec(uri)?.[1]?.toLowerCase() ?? 'mp4';
-  const name = `${randomUUID()}.${extension}`;
+  const kept = new File(directory, `${randomUUID()}.${extension}`);
   // Same volume, so this is a rename and not a second copy of a large file.
-  new File(uri).moveSync(new File(directory, name));
-  return name;
+  new File(uri).moveSync(kept);
+  return kept;
 }
 
 /** Gives up a picked video that will not be compared. */
@@ -87,6 +87,23 @@ export async function listComparisons(owner: string): Promise<Comparison[]> {
 export async function saveComparison(comparison: Comparison): Promise<void> {
   await setPreference(`${KEY_PREFIX}${comparison.id}`, comparison);
   tellEveryone();
+}
+
+/** Saves a new comparison and takes over its two picked videos. All of it, or nothing. */
+export async function addComparison({ videos, ...comparison }: Comparison, uris: Record<Side, string>): Promise<void> {
+  const kept: File[] = [];
+  const take = (side: Side): ComparedVideo => {
+    const file = keepVideo(uris[side]);
+    kept.push(file);
+    return { ...videos[side], file: file.name };
+  };
+  try {
+    await saveComparison({ ...comparison, videos: { a: take('a'), b: take('b') } });
+  } catch (error) {
+    // Nothing names them, and a phone without room for the record needs theirs back.
+    kept.forEach(removeQuietly);
+    throw error;
+  }
 }
 
 /** Saves a change, unless the comparison was deleted or signed out of in the meantime. */

@@ -2,22 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
 import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { compareOpened, comparePickFailed, type CompareSurface } from '@boardsesh/analytics';
+import { compareOpened, comparePickFailed, type ComparePickFailure, type CompareSurface } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { nowMs } from '../../lib/clock';
 import { reportError } from '../../lib/error-reporting';
-import type { ComparedClimb } from '../../lib/video-compare/comparison';
-import {
-  discardVideo,
-  dropOldVideos,
-  keepVideo,
-  listComparisons,
-  saveComparison,
-} from '../../lib/video-compare/comparison-store';
+import type { ComparedClimb, Comparison } from '../../lib/video-compare/comparison';
+import { addComparison, discardVideo, dropOldVideos, listComparisons } from '../../lib/video-compare/comparison-store';
 import { comparisonFor, usableVideo, type PickedVideo } from '../../lib/video-compare/new-comparison';
 import { useConfirm } from '../../providers/dialog-provider';
-import { useToast } from '../../providers/toast-provider';
+import { openCompare } from './open-compare';
 
 type CompareTries = {
   climb: ComparedClimb;
@@ -45,7 +39,6 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
   const confirm = useConfirm();
-  const { showToast } = useToast();
   const [picking, setPicking] = useState(false);
   const busy = useRef(false);
   const here = useRef(true);
@@ -56,30 +49,35 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
     };
   }, []);
 
-  const pickTwo = useCallback(async () => {
-    const assets = await pickVideos(2);
-    if (assets.length === 1) {
-      const onward = await confirm({
-        title: t('offer.oneMoreTitle'),
-        message: t('offer.oneMoreBody'),
-        confirmLabel: t('offer.oneMore'),
-        cancelLabel: common('actions.cancel'),
-      });
-      assets.push(...(onward ? await pickVideos(1) : []));
-    }
-    return assets;
-  }, [confirm, t, common]);
+  const pickTwo = useCallback(
+    async (left: string[]) => {
+      const visit = async (most: 1 | 2) => {
+        const assets = await pickVideos(most);
+        // Right away, so the first video goes too when the second visit fails.
+        left.push(...assets.map(({ uri }) => uri));
+        return assets;
+      };
+      const assets = await visit(2);
+      if (assets.length === 1) {
+        const onward = await confirm({
+          title: t('offer.oneMoreTitle'),
+          message: t('offer.oneMoreBody', { climb: climb.name }),
+          confirmLabel: t('offer.oneMore'),
+          cancelLabel: common('actions.cancel'),
+        });
+        assets.push(...(onward ? await visit(1) : []));
+      }
+      return assets;
+    },
+    [climb, confirm, t, common],
+  );
 
   const keep = useCallback(
     async (picked: readonly [PickedVideo, PickedVideo], account: string) => {
       const known = await listComparisons(account);
       const found = comparisonFor({ id: randomUUID(), owner: account, climb, picked, known, now: nowMs() });
       const { comparison, pair, restored } = found;
-      const videos = {
-        a: { ...comparison.videos.a, file: keepVideo(pair.a.uri) },
-        b: { ...comparison.videos.b, file: keepVideo(pair.b.uri) },
-      };
-      await saveComparison({ ...comparison, videos });
+      await addComparison(comparison, { a: pair.a.uri, b: pair.b.uri });
       // Only frees up room, so it may fail without anybody missing anything.
       dropOldVideos().catch(() => {});
       return { comparison, restored };
@@ -87,48 +85,82 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
     [climb],
   );
 
+  const open = useCallback(
+    async ({ id, mode, moves }: Comparison, restored: boolean) => {
+      // Someone in the crew can put up another climb while the videos are on their way.
+      const stayed = here.current;
+      const wanted =
+        stayed ||
+        (await confirm({
+          title: t('offer.readyTitle', { climb: climb.name }),
+          message: t('offer.readyBody'),
+          confirmLabel: t('offer.compare'),
+          cancelLabel: t('offer.notNow'),
+        }));
+      if (!wanted) {
+        return;
+      }
+      const opened = compareOpened({ surface, source: restored ? 'restored' : 'new', mode, moves: moves.length });
+      track(opened.name, opened.properties);
+      (stayed ? onReady : openCompare)(id, moves.length === 0);
+    },
+    [climb, confirm, surface, onReady, t],
+  );
+
+  /** Once through the picker. Resolves what went wrong, or null. */
+  const pickOnce = useCallback(
+    async (forOwner: string): Promise<ComparePickFailure | null> => {
+      const account = captureAuthCredentialGeneration();
+      const left: string[] = [];
+      try {
+        const assets = await pickTwo(left);
+        const [first, second] = assets.map(usableVideo);
+        if (assets.length < 2 || !isAuthCredentialGenerationCurrent(account)) {
+          return null;
+        }
+        if (!first || !second) {
+          return 'unreadable';
+        }
+        const { comparison, restored } = await keep([first, second], forOwner);
+        left.length = 0;
+        await open(comparison, restored);
+        return null;
+      } catch (error) {
+        reportError(error);
+        return 'error';
+      } finally {
+        left.forEach(discardVideo);
+      }
+    },
+    [pickTwo, keep, open],
+  );
+
   const pick = useCallback(async () => {
     if (busy.current || !owner) {
       return;
     }
     busy.current = true;
-    setPicking(true);
-    const account = captureAuthCredentialGeneration();
-    let left: string[] = [];
-    try {
-      const assets = await pickTwo();
-      left = assets.map(({ uri }) => uri);
-      const [first, second] = assets.map(usableVideo);
-      if (assets.length < 2 || !isAuthCredentialGenerationCurrent(account)) {
-        return;
+    let again = true;
+    while (again) {
+      setPicking(true);
+      const failure = await pickOnce(owner);
+      setPicking(false);
+      if (failure) {
+        const failed = comparePickFailed(failure);
+        track(failed.name, failed.properties);
       }
-      if (!first || !second) {
-        const failure = comparePickFailed('unreadable');
-        track(failure.name, failure.properties);
-        showToast(t('offer.unreadable'), 'error');
-        return;
-      }
-      const { comparison, restored } = await keep([first, second], owner);
-      left = [];
-      if (here.current) {
-        const { mode, moves } = comparison;
-        const opened = compareOpened({ surface, source: restored ? 'restored' : 'new', mode, moves: moves.length });
-        track(opened.name, opened.properties);
-        onReady(comparison.id, moves.length === 0);
-      }
-    } catch (error) {
-      reportError(error);
-      const failure = comparePickFailed('error');
-      track(failure.name, failure.properties);
-      showToast(t('offer.failed'), 'error');
-    } finally {
-      left.forEach(discardVideo);
-      busy.current = false;
-      if (here.current) {
-        setPicking(false);
-      }
+      // A dialog, because the player and Compare cover the app's own messages on iOS.
+      again =
+        failure !== null &&
+        (await confirm({
+          ...(failure === 'unreadable'
+            ? { title: t('offer.unreadable'), confirmLabel: t('compare.pickOthers') }
+            : { title: t('offer.failed'), message: t('offer.failedBody'), confirmLabel: common('actions.retry') }),
+          cancelLabel: common('actions.cancel'),
+        }));
     }
-  }, [owner, pickTwo, keep, surface, onReady, showToast, t]);
+    busy.current = false;
+  }, [owner, pickOnce, confirm, t, common]);
 
   return { picking, pick };
 }

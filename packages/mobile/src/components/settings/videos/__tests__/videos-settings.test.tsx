@@ -7,6 +7,7 @@ import type { SavedComparison } from '../../../video-compare/use-comparisons';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
+    on: true as boolean | undefined,
     model: null as MoreFormModel | null,
     saved: null as SavedComparison[] | null,
     shown: true,
@@ -19,7 +20,10 @@ const { phone } = vi.hoisted(() => ({
     tracked: [] as unknown[],
   },
 }));
-vi.mock('expo-router', () => ({ router: { push: (to: unknown) => phone.pushed.push(to) } }));
+vi.mock('expo-router', () => ({
+  Redirect: ({ href }: { href: string }) => <p>to {href}</p>,
+  router: { push: (to: unknown) => phone.pushed.push(to) },
+}));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
     t: (key: string, values?: Record<string, unknown>) => (values ? `${key} ${Object.values(values).join(' ')}` : key),
@@ -65,6 +69,7 @@ vi.mock('../../../MoreForm', () => ({
     return null;
   },
 }));
+vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
 
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
@@ -83,6 +88,7 @@ const sections = () => phone.model?.sections.map(({ key }) => key);
 
 beforeEach(() => {
   Object.assign(phone, {
+    on: true,
     model: null,
     saved: [
       { comparison: comparison(), playable: true },
@@ -101,6 +107,15 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Settings › Videos', () => {
+  it('sends a link back to Settings when this climber can not compare videos, once that is known', () => {
+    phone.on = undefined;
+    const { container, rerender } = render(<VideosSettingsScreen />);
+    expect([container.textContent, phone.model]).toEqual(['', null]);
+    phone.on = false;
+    rerender(<VideosSettingsScreen />);
+    expect([container.textContent, phone.model]).toEqual(['to /settings', null]);
+  });
+
   it('lists every pair on this phone, and what room they take', () => {
     render(<VideosSettingsScreen />);
     expect(sections()).toEqual(['offer', 'pairs', 'room']);

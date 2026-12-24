@@ -7,10 +7,8 @@ import type { SavedComparison } from '../use-comparisons';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
-    flag: true as boolean | undefined,
+    on: true as boolean | undefined,
     wanted: true,
-    signedIn: true,
-    capable: true,
     saved: [] as SavedComparison[] | null,
     logbook: [] as { climb_uuid: string; climbed_at: string }[],
     picking: false,
@@ -19,7 +17,10 @@ const { phone } = vi.hoisted(() => ({
     tracked: [] as unknown[],
   },
 }));
-vi.mock('react-native', () => ({ View: ({ children }: { children?: ReactNode }) => <div>{children}</div> }));
+vi.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock('expo-router', () => ({ router: { push: (to: unknown) => phone.pushed.push(to) } }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -32,15 +33,6 @@ vi.mock('../../../lib/analytics', () => ({
   track: (name: string, properties: unknown) => phone.tracked.push([name, properties]),
 }));
 vi.mock('../../../lib/clock', () => ({ nowMs: () => Date.UTC(2026, 11, 24, 12) }));
-vi.mock('../../../lib/video-compare/can-compare', () => ({
-  get canCompareVideos() {
-    return phone.capable;
-  },
-}));
-vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: phone.signedIn }) }));
-vi.mock('../../../providers/feature-flags-provider', () => ({
-  useFeatureFlag: (name: string) => (name === 'compare-tries' ? phone.flag : undefined),
-}));
 vi.mock('../../../providers/theme-provider', () => ({ useTheme: () => ({ systemColors: {} }) }));
 vi.mock('../../../settings', () => ({ useSetting: () => [phone.wanted, () => {}] }));
 vi.mock('../../Text', () => ({ Text: ({ children }: { children?: ReactNode }) => <span>{children}</span> }));
@@ -50,11 +42,11 @@ vi.mock('../../CardActionRow', () => ({
     primary,
   }: {
     leading: ReactNode;
-    primary: { title: string; onPress: () => void; loading: boolean };
+    primary: { title: string; onPress: () => void; loading: boolean; accessibilityLabel?: string };
   }) => (
     <div>
       {leading}
-      <button onClick={primary.onPress} disabled={primary.loading}>
+      <button onClick={primary.onPress} disabled={primary.loading} aria-label={primary.accessibilityLabel}>
         {primary.title}
       </button>
     </div>
@@ -68,6 +60,7 @@ vi.mock('../use-compare-tries', () => ({
     },
   }),
 }));
+vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../use-comparisons', () => ({ useComparisons: () => phone.saved }));
 
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
@@ -76,14 +69,12 @@ import { CompareOffer } from '../CompareOffer';
 const climb = { uuid: 'abc', name: 'Proud Mary', difficulty: '6c/V5' } as Climb;
 const logged = (at: string, uuid = 'abc') => ({ climb_uuid: uuid, climbed_at: at });
 const show = () => render(<CompareOffer climb={climb} boardName="kilter" angle={40} style={null} />);
-const button = () => screen.queryByRole('button', { name: 'offer.compare' });
+const button = (name = 'offer.compare') => screen.queryByRole('button', { name });
 
 beforeEach(() => {
   Object.assign(phone, {
-    flag: true,
+    on: true,
     wanted: true,
-    signedIn: true,
-    capable: true,
     saved: [],
     logbook: [logged('2026-12-23 18:00:00')],
     picking: false,
@@ -140,7 +131,8 @@ describe('CompareOffer', () => {
     phone.logbook = [];
     show();
     expect(screen.getByText('offer.getting')).toBeTruthy();
-    expect(button()?.hasAttribute('disabled')).toBe(true);
+    // What VoiceOver reads when the picker closes and the focus comes back.
+    expect(button('offer.getting')?.hasAttribute('disabled')).toBe(true);
   });
 
   it('waits for the phone to say what it has, so the row does not change under a finger', () => {
@@ -150,11 +142,9 @@ describe('CompareOffer', () => {
   });
 
   it.each([
-    ['the flag is off', { flag: false }],
-    ['the flag is not known yet', { flag: undefined }],
+    ['this climber can not compare videos here', { on: false }],
+    ['that is not known yet', { on: undefined }],
     ['the climber turned it off', { wanted: false }],
-    ['nobody is signed in', { signedIn: false }],
-    ['this app has no video player', { capable: false }],
   ])('is not there when %s', (_reason, changes) => {
     Object.assign(phone, changes);
     show();

@@ -79,10 +79,14 @@
     "compare": "对比尝试",
     "getting": "正在获取你的视频",
     "oneMoreTitle": "再选一段",
-    "oneMoreBody": "对比需要这条线路的两段视频。",
+    "oneMoreBody": "对比需要 {{climb}} 的两段视频。",
     "oneMore": "再选一段",
-    "unreadable": "其中一段视频无法读取，请换一段。",
-    "failed": "视频没能打开，请重试。"
+    "unreadable": "其中一段视频无法读取",
+    "failed": "视频没能打开",
+    "failedBody": "请检查网络，以及手机的剩余空间。",
+    "readyTitle": "{{climb}} 的视频已准备好",
+    "readyBody": "之后也可以在“设置 › 视频”中打开。",
+    "notNow": "暂不"
   },
   "settings": {
     "title": "视频",

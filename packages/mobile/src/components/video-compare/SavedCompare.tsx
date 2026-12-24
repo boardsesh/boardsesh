@@ -7,7 +7,6 @@ import { reportError } from '../../lib/error-reporting';
 import type { Comparison, ComparisonChange } from '../../lib/video-compare/comparison';
 import { deleteComparison, updateComparison } from '../../lib/video-compare/comparison-store';
 import { useConfirm } from '../../providers/dialog-provider';
-import { useToast } from '../../providers/toast-provider';
 import { Button } from '../Button';
 import { storyColors } from '../story-player/story-palette';
 import { climbLine } from './climb-line';
@@ -34,7 +33,6 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
   const { t: common } = useTranslation('common');
   const { formatGrade } = useGradeFormat();
   const confirm = useConfirm();
-  const { showToast } = useToast();
   const [comparison, setComparison] = useState(first);
   const change = useCallback(
     ({ videos, ...next }: ComparisonChange) =>
@@ -56,24 +54,27 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
     onReady: onPicked,
   });
   const remove = useCallback(async () => {
-    const sure = await confirm({
-      title: t('compare.deleteTitle'),
-      message: t('compare.deleteBody'),
-      confirmLabel: t('compare.deleteConfirm'),
-      cancelLabel: common('actions.cancel'),
-      destructive: true,
-    });
-    if (!sure) {
-      return;
+    const ask = (title: string) =>
+      confirm({
+        title,
+        message: t('compare.deleteBody'),
+        confirmLabel: t('compare.deleteConfirm'),
+        cancelLabel: common('actions.cancel'),
+        destructive: true,
+      });
+    let sure = await ask(t('compare.deleteTitle'));
+    while (sure) {
+      try {
+        await deleteComparison(first);
+        onClose();
+        return;
+      } catch (error) {
+        reportError(error);
+        // Asked again, because this page covers the app's own messages on iOS.
+        sure = await ask(t('compare.deleteFailed'));
+      }
     }
-    try {
-      await deleteComparison(first);
-      onClose();
-    } catch (error) {
-      reportError(error);
-      showToast(t('compare.deleteFailed'), 'error');
-    }
-  }, [confirm, t, common, first, onClose, showToast]);
+  }, [confirm, t, common, first, onClose]);
   const actions = useMemo<CompareMenuAction[]>(
     () => [
       {
@@ -96,22 +97,21 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
   );
   const bar = { title: climb.name, subtitle: climbLine(climb, formatGrade, t), onClose };
 
-  // The players let go of their videos here: the picker plays videos of its own.
-  if (picking) {
-    return (
-      <ComparePage {...bar} menu={[]}>
-        <ActivityIndicator color={storyColors.label} accessibilityLabel={t('offer.getting')} />
-        <ComparePageText>{t('offer.getting')}</ComparePageText>
-      </ComparePage>
-    );
-  }
+  const getting = picking ? (
+    <ComparePage {...bar} menu={[]}>
+      <ActivityIndicator color={storyColors.label} accessibilityLabel={t('offer.getting')} />
+      <ComparePageText>{t('offer.getting')}</ComparePageText>
+    </ComparePage>
+  ) : null;
   if (!sources) {
     return (
-      <ComparePage {...bar} menu={actions}>
-        <ComparePageText alert>{t('compare.missing')}</ComparePageText>
-        {moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
-        <Button title={t('compare.pickAgain')} onPress={() => void pick()} />
-      </ComparePage>
+      getting ?? (
+        <ComparePage {...bar} menu={actions}>
+          <ComparePageText alert>{t('compare.missing')}</ComparePageText>
+          {moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
+          <Button title={t('compare.pickAgain')} onPress={() => void pick()} />
+        </ComparePage>
+      )
     );
   }
   return (
@@ -123,6 +123,7 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
       actions={actions}
       onChange={change}
       startLiningUp={startLiningUp && moves.length === 0}
+      inPlaceOfVideos={getting}
     />
   );
 }

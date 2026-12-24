@@ -8,12 +8,13 @@ import type { CompareMenuAction } from '../CompareTopBar';
 const { phone } = vi.hoisted(() => ({
   phone: {
     sure: true,
-    broken: false,
+    asked: [] as string[],
+    /** How many times deleting still fails. */
+    failures: 0,
     picking: false,
     picks: 0,
     deleted: [] as string[],
     writes: [] as Comparison[],
-    toasts: [] as string[],
     ready: (_id: string, _lineUp: boolean) => {},
   },
 }));
@@ -25,16 +26,21 @@ vi.mock('../../../hooks/use-grade-format', () => ({ useGradeFormat: () => ({ for
 vi.mock('../../../lib/error-reporting', () => ({ reportError: () => {} }));
 vi.mock('../../../lib/video-compare/comparison-store', () => ({
   deleteComparison: async ({ id }: Comparison) => {
-    if (phone.broken) {
+    if (phone.failures > 0) {
+      phone.failures -= 1;
       throw new Error('locked');
     }
     phone.deleted.push(id);
   },
   updateComparison: async (comparison: Comparison) => void phone.writes.push(comparison),
 }));
-vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => async () => phone.sure }));
-vi.mock('../../../providers/toast-provider', () => ({
-  useToast: () => ({ showToast: (message: string) => phone.toasts.push(message) }),
+vi.mock('../../../providers/dialog-provider', () => ({
+  useConfirm:
+    () =>
+    async ({ title }: { title: string }) => {
+      phone.asked.push(title);
+      return phone.sure;
+    },
 }));
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
@@ -61,17 +67,20 @@ vi.mock('../CompareView', () => ({
   CompareView: ({
     actions,
     startLiningUp,
+    inPlaceOfVideos,
     onChange,
   }: {
     actions: readonly CompareMenuAction[];
     startLiningUp: boolean;
+    inPlaceOfVideos: ReactNode;
     onChange: (change: ComparisonChange) => void;
-  }) => (
-    <div data-testid="videos" data-lining-up={String(startLiningUp)}>
-      <button onClick={() => onChange({ mode: 'ghost' })}>ghost</button>
-      <Menu actions={actions} />
-    </div>
-  ),
+  }) =>
+    inPlaceOfVideos ?? (
+      <div data-testid="videos" data-lining-up={String(startLiningUp)}>
+        <button onClick={() => onChange({ mode: 'ghost' })}>ghost</button>
+        <Menu actions={actions} />
+      </div>
+    ),
 }));
 vi.mock('../use-compare-tries', () => ({
   useCompareTries: ({ onReady }: { onReady: typeof phone.ready }) => {
@@ -110,7 +119,7 @@ const press = (name: string) =>
   });
 
 beforeEach(() => {
-  Object.assign(phone, { sure: true, broken: false, picking: false, picks: 0, deleted: [], writes: [], toasts: [] });
+  Object.assign(phone, { sure: true, asked: [], failures: 0, picking: false, picks: 0, deleted: [], writes: [] });
 });
 afterEach(cleanup);
 
@@ -141,12 +150,13 @@ describe('SavedCompare', () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('stays open and says so when it could not be deleted', async () => {
-    phone.broken = true;
+  it('says so when it could not be deleted, and offers to try again', async () => {
+    phone.failures = 1;
     const { onClose } = show();
     await press('compare.delete');
-    expect(phone.toasts).toEqual(['compare.deleteFailed']);
-    expect(onClose).not.toHaveBeenCalled();
+    expect(phone.asked).toEqual(['compare.deleteTitle', 'compare.deleteFailed']);
+    expect(phone.deleted).toEqual(['one']);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it('lets go of the videos while others are being picked, and opens those', async () => {
@@ -170,5 +180,12 @@ describe('SavedCompare', () => {
     cleanup();
     show(comparison({ moves: [] }), null);
     expect(screen.queryByText('compare.missingMoves')).toBeNull();
+  });
+
+  it('says it is getting the videos there too', () => {
+    phone.picking = true;
+    show(comparison(), null);
+    expect(screen.getByText('offer.getting')).toBeTruthy();
+    expect(screen.queryByText('compare.missing')).toBeNull();
   });
 });

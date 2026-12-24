@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { useSegments } from 'expo-router';
-import { isPlayerRoute } from '../lib/route-segments';
+import { isCompareRoute, isPlayerRoute } from '../lib/route-segments';
 
 /**
  * True while an overlay mounted at the app root would draw over the player's
@@ -11,11 +11,15 @@ import { isPlayerRoute } from '../lib/route-segments';
  * while this is true. The player says the outage in its top bar and has its own
  * rest pill.
  *
- * False on iOS: the player is a native modal above the root view there, so these
- * overlays sit behind it with the tabs, and removing them would show as a pop
- * under its open and swipe-to-close animations.
+ * Compare (`/compare`) is the same kind of cover, with its scrubber and play
+ * button down there. Everything it shows is on the phone, so it has no outage to
+ * report.
+ *
+ * False on iOS: both are native modals above the root view there, so these
+ * overlays sit behind them with the tabs, and removing them would show as a pop
+ * under the open and swipe-to-close animations.
  */
 export function useRootOverlaysCoverPlayer(): boolean {
-  const playerFocused = isPlayerRoute(useSegments());
-  return playerFocused && Platform.OS !== 'ios';
+  const segments = useSegments();
+  return (isPlayerRoute(segments) || isCompareRoute(segments)) && Platform.OS !== 'ios';
 }

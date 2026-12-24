@@ -79,10 +79,14 @@
     "compare": "Comparer les essais",
     "getting": "Préparation de tes vidéos",
     "oneMoreTitle": "Choisis-en une autre",
-    "oneMoreBody": "Il faut deux vidéos de ce bloc pour comparer.",
+    "oneMoreBody": "Il faut deux vidéos de {{climb}} pour comparer.",
     "oneMore": "En choisir une autre",
-    "unreadable": "On n’arrive pas à lire l’une de ces vidéos. Choisis-en une autre.",
-    "failed": "Ces vidéos ne se sont pas ouvertes. Réessaie."
+    "unreadable": "On n’arrive pas à lire l’une de ces vidéos",
+    "failed": "Ces vidéos ne se sont pas ouvertes",
+    "failedBody": "Vérifie ta connexion et l’espace libre sur ce téléphone.",
+    "readyTitle": "Tes vidéos de {{climb}} sont prêtes",
+    "readyBody": "Tu peux aussi les ouvrir plus tard dans Paramètres › Vidéos.",
+    "notNow": "Pas maintenant"
   },
   "settings": {
     "title": "Vidéos",
