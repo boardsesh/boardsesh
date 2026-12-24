@@ -16,10 +16,11 @@ import {
   says,
   tap,
 } from './editor-harness';
-import { act, screen } from '@testing-library/react';
+import { act, cleanup, screen } from '@testing-library/react';
+import { withLayout } from '@boardsesh/video-edit';
 import { describe, expect, it } from 'vitest';
 import { fingers } from '../../video-post/__tests__/fake-gestures';
-import { native, pressBack } from '../../video-post/__tests__/fake-native';
+import { native, pressBack, styleOf } from '../../video-post/__tests__/fake-native';
 
 const ONLY_THERE = 'Only on your Instagram copy. Boardsesh shows the plain video.';
 const tabs = () => screen.getAllByRole('tab').map(({ textContent }) => textContent);
@@ -49,13 +50,58 @@ describe('the tabs', () => {
     }
   });
 
-  it('show the cover as a frame of the plain video, at that frame', () => {
+  it('show stickers only where it says that they are for Instagram', () => {
     open();
-    expect(onVideo().queryByTestId('board-art')).toBeTruthy();
+    const seen = () => [onVideo().queryByTestId('board-art') !== null, says(ONLY_THERE)];
+    expect(tabs().map((name) => (goTo(name ?? ''), [name, ...seen()]))).toEqual([
+      ['Trim', false, false],
+      ['Stickers', true, true],
+      ['Text', true, true],
+      ['Layout', true, true],
+      ['Cover', false, false],
+    ]);
+  });
+
+  it('show all of the video on Trim and Cover, the way Boardsesh does, however it fills the one for Instagram', () => {
+    // A stage of 225 by 400, and a sideways video that fills it is 711 wide.
+    open({ aspect: 16 / 9 });
+    change((now) => withLayout(now, 16 / 9, { fit: 'fill', focusX: 0.5, focusY: 0.5 }));
+    const width = () => styleOf(onVideo().getByTestId('frames').parentElement).width;
+    expect(tabs().map((name) => (goTo(name ?? ''), Math.round(Number(width()))))).toEqual([225, 711, 711, 711, 225]);
+  });
+
+  it('go to the frame of the cover, also when the climber put that tab first', () => {
+    open();
+    expect(phone.looks).toEqual([]);
     change((now) => ({ ...now, coverAtMs: 7_000 }));
     goTo('Cover');
-    expect(onVideo().queryByTestId('board-art')).toBeNull();
     expect(phone.looks.at(-1)).toEqual([7_000, true]);
+    cleanup();
+    phone.looks = [];
+    open({ tabs: ['cover', 'trim'] });
+    // The middle, until one is picked.
+    expect(phone.looks).toEqual([[CLIP_MS / 2, true]]);
+  });
+
+  it('never let the words under them, or the time above them, push the video or the buttons around', () => {
+    native.fontScale = 1.3;
+    open();
+    for (const name of tabs()) {
+      goTo(name ?? '');
+      const note = screen.getByTestId('editor-note');
+      expect(styleOf(note).height).toBeCloseTo(2 * 18 * 1.3);
+      expect(note.querySelector('[data-lines="2"][data-shrinks="true"]')).toBeTruthy();
+    }
+    // Undo, redo and sound keep the room of three buttons. Play has some to spare, and gives it to the time.
+    const side = (name: string) => styleOf(button(name).closest('[data-style*="flexBasis"]'));
+    expect(side('Undo')).toMatchObject({ flexShrink: 0, flexBasis: 132 });
+    expect(side('Play')).toMatchObject({ flexShrink: 1, flexBasis: 132, minWidth: 44 });
+  });
+
+  it('say where stickers don’t go on a video that is too short for Reels', () => {
+    open({ clipMs: 2_000 });
+    goTo('Stickers');
+    expect([says(ONLY_THERE), says(/Reels need at least 3 seconds/)]).toEqual([false, true]);
   });
 
   it('have only what works on an app from before the stickers, and nothing about them', () => {

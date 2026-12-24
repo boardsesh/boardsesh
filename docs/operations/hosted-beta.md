@@ -373,6 +373,11 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
 - **Two copies.** Trim, sound and cover count for both. Stickers, text and layout are only for the copy
   that goes to Instagram. The queue gets `cleanEdit()`, which has none of those, so no sticker can reach
   the server. The three tabs, Post and On its way each say that Boardsesh shows the plain video.
+- **Which copy a tab shows.** Trim and Cover show the plain video, all of it and with nothing on top, because
+  that is what Boardsesh gets. Stickers, Text and Layout show the copy for Instagram.
+- **The trim** stops at 3 seconds, the least Reels takes. A video that is shorter by itself is kept whole and
+  can still be posted. Post and the three tabs then say that Reels need more. `parseVideoEdit()` still reads a
+  trim from 1 second up, from before that.
 - **Builds.** Stickers, text and layout need the exporter in `modules/video-cut`, and that needs a store build.
   `canDrawOnVideo()` asks for it once. Without it the editor has Trim and Cover, and sharing goes on with
   Instagram's own sticker. On the web none of this is there: `PostVideoScreen.web.tsx` draws nothing.
@@ -381,12 +386,17 @@ video above them. It is a step of `/post-video`, not a screen of its own, and pl
   into the exporter's numbers. It throws when a sticker has no picture.
 - **A sticker** is an ordinary view, `StickerArt`. The editor shows it and the exporter takes a picture of
   that same component, laid out beside the screen by `useStickerSheet()`. The phone's text size does not
-  change it.
+  change it. The board lets go of its pictures when the app goes to the background, so the sheet then starts
+  over with new stickers. A copy that was taking its pictures at that moment fails, and offers Try again.
 - **The board** is always on top, so nothing covers the climb. A video has at most one. There is none on a
   Spraywall, because that art is someone's own wall. Grade and angle have a line of their own, and get
   smaller before they would be cut.
 - **An untouched first sticker** is not drawn into the video. It goes to Instagram as a sticker that can still
-  be moved there, as before. `onTopOf()` decides that.
+  be moved there, as before. `onTopOf()` decides that. A Spraywall, a draft and a hidden climb have no sticker
+  on Instagram, so there even an untouched name and grade is drawn in.
+- **The layout** starts on Fill only for a video in the shape of the frame, give or take 2%. Any other starts on
+  Fit, because an untouched video goes to Instagram as it was picked, and the editor must not show it cut off
+  when it isn't. Picking Fill for a 3:4 video is a change, and is drawn.
 - **Fingers** move stickers on the UI thread. React hears of a drag when it starts and when it ends. Every drag,
   pinch and turn has buttons too, and a screen reader gets them as named actions on the sticker.
 - **Undo** goes back to how the editor was opened, and opens the tab of what it took back. Quick taps on one

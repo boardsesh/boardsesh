@@ -71,10 +71,13 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
   show.current = showAt;
 
   const [isEditing, setEditing] = useState(false);
+  /** Until then they have not seen the sticker that goes along by itself. */
+  const [hasBeenEditing, setBeenEditing] = useState(false);
   const openEditor = useCallback(() => {
     // Undo in there goes back to how it was opened, and no further.
     forget();
     setEditing(true);
+    setBeenEditing(true);
   }, [forget]);
   const closeEditor = useCallback(() => setEditing(false), []);
 
@@ -97,7 +100,8 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
     pause();
     onPost(read(), player);
   }, [pause, onPost, read, player]);
-  const isDrawn = canDraw && onTopOf(editor.edit, aspect) === 'drawn';
+  const onTop = canDraw ? onTopOf(editor.edit, aspect, target.sticker !== null) : 'nothing';
+  const isDrawn = onTop === 'drawn';
   const { state } = useReelHandoff(target, isDrawn);
   const plan = useReelPlan({ edit: editor.edit, clipMs, bytes, isDrawn });
   const playback = useMemo(
@@ -135,7 +139,7 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
       clipMs={clipMs}
       editor={editor}
       playback={playback}
-      reel={{ state, plan, isDrawn }}
+      reel={{ state, plan, hasStickers: isDrawn || (hasBeenEditing && onTop !== 'nothing') }}
       video={
         <PostVideo aspect={aspect} canPlay={isReady} onToggle={toggle}>
           {picture}

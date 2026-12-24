@@ -30,5 +30,6 @@ export type TrimHandle = 'start' | 'end';
 /** Everything on the strip a climber can drag. */
 export type EditControl = TrimHandle | 'cover';
 
-export const SHORTEST_MS = 1_000;
+/** The least that Reels takes. A clip that is shorter by itself is kept whole. */
+export const SHORTEST_MS = 3_000;
 export const LONGEST_MS = 60_000;

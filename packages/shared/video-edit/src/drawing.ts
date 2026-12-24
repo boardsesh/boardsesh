@@ -10,12 +10,19 @@ export const DESIGN_FRAME: Size = { width: 540, height: 960 };
 /** How long a sticker shows at the start or at the end. */
 export const SHOWN_MS = 3_000;
 
-/** An upright clip fills the frame. One that was filmed sideways shows whole, with room for stickers around it. */
-export const defaultLayout = (aspect: number): VideoLayout => ({
-  fit: aspect < 1 ? 'fill' : 'fit',
-  focusX: 0.5,
-  focusY: 0.5,
-});
+/** All of the clip. This is also how Boardsesh shows it, whatever the climber picks for Instagram. */
+export const ALL_OF_IT: VideoLayout = { fit: 'fit', focusX: 0.5, focusY: 0.5 };
+/** Cutting off less than this share of a clip is nothing anyone sees, and thin black bars are. */
+const NEARLY = 0.02;
+
+/**
+ * A clip in the shape of the frame fills it. Any other shows whole, with room for stickers around it. An
+ * untouched clip goes to Instagram as it was picked, so nothing here may cut a part off by itself.
+ */
+export const defaultLayout = (aspect: number): VideoLayout => {
+  const isLikeFrame = Math.abs((aspect * DRAWN_FRAME.height) / DRAWN_FRAME.width - 1) < NEARLY;
+  return isLikeFrame ? { ...ALL_OF_IT, fit: 'fill' } : ALL_OF_IT;
+};
 
 /** How a clip of this width over height sits in the frame. */
 export const layoutOf = ({ layout }: Pick<VideoEdit, 'layout'>, aspect: number): VideoLayout =>
@@ -113,7 +120,11 @@ export function withLayout(edit: VideoEdit, aspect: number, layout: VideoLayout)
  */
 export type OnTop = 'nothing' | 'board' | 'nameGrade' | 'drawn';
 
-export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, aspect: number): OnTop {
+/**
+ * `canHaveOwn` is false for a climb that Instagram gets no sticker of its own for, such as one on a spray
+ * wall. Every sticker is drawn then: handed over, it would be missing there.
+ */
+export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, aspect: number, canHaveOwn: boolean): OnTop {
   if (!isSameLayout(layoutOf(edit, aspect), defaultLayout(aspect))) {
     return 'drawn';
   }
@@ -124,7 +135,7 @@ export function onTopOf(edit: Pick<VideoEdit, 'layers' | 'layout'>, aspect: numb
   if (only?.kind !== 'board' && only?.kind !== 'nameGrade') {
     return 'drawn';
   }
-  return isUntouched(only) ? only.kind : 'drawn';
+  return canHaveOwn && isUntouched(only) ? only.kind : 'drawn';
 }
 
 /** The edit without anything that is only for Instagram. This is what Boardsesh gets. */

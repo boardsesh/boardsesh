@@ -36,6 +36,11 @@ describe('parseVideoEdit', () => {
     expect(roundTrip(defaultEdit(640.5), 640.5)).toEqual(defaultEdit(640.5));
   });
 
+  it('still reads a trim of a second, from when the handles went that far', () => {
+    const short = { ...saved, trim: { startMs: 5_000, endMs: 6_000 } };
+    expect(roundTrip(short)).toEqual(short);
+  });
+
   it('drops fields it does not know', () => {
     expect(roundTrip({ ...saved, extra: 1 })).toEqual(saved);
   });

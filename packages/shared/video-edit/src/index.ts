@@ -1,6 +1,7 @@
 export * from './types';
 export { controlTime, coverTime, defaultEdit, moveCover, moveTrim, nudge, reach, trimLength } from './edit';
 export {
+  ALL_OF_IT,
   cleanEdit,
   defaultLayout,
   DESIGN_FRAME,

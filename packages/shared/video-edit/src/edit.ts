@@ -5,7 +5,7 @@ const clamp = (value: number, lowest: number, highest: number) => Math.min(Math.
 /** The picker can report a fraction. Rounded down, so the end of a trim is never past the last frame. */
 const wholeLength = (clipMs: number) => Math.max(0, Math.floor(clipMs));
 
-/** A clip under a second is kept whole. */
+/** A clip under three seconds is kept whole. */
 const shortestFor = (length: number) => Math.min(SHORTEST_MS, length);
 
 export const trimLength = ({ trim }: Pick<VideoEdit, 'trim'>): number => trim.endMs - trim.startMs;
@@ -35,7 +35,7 @@ function withTrim(edit: VideoEdit, trim: VideoTrim): VideoEdit {
 }
 
 /**
- * Drags one end of the trim. It stops a second short of the other end and at the ends of the clip.
+ * Drags one end of the trim. It stops three seconds short of the other end and at the ends of the clip.
  * Pulled more than 60 seconds away, it brings the other end along.
  */
 export function moveTrim(edit: VideoEdit, clipMs: number, handle: TrimHandle, toMs: number): VideoEdit {

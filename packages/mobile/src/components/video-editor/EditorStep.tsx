@@ -3,7 +3,7 @@ import { BackHandler, StyleSheet, useWindowDimensions, View } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useIsFocused } from 'expo-router';
-import { isSameEdit, LONGEST_MS, trimLength } from '@boardsesh/video-edit';
+import { isSameEdit, LONGEST_MS, SHORTEST_MS, trimLength } from '@boardsesh/video-edit';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { isOnlyForInstagram, type EditorTab } from '../../lib/video-edit/editor-tabs';
 import { spacing } from '../../theme/tokens';
@@ -32,7 +32,8 @@ import { TextEntry } from './TextEntry';
 import { TextPanel } from './TextPanel';
 import { useEditorTools } from './use-editor-tools';
 
-/** Two lines of the note under the panel, whatever it says, so nothing above it moves. */
+/** The note under the panel always takes two lines, whatever it says, so nothing above it moves. */
+const NOTE_LINES = 2;
 const NOTE_LINE = 18;
 
 export type EditorStepProps = {
@@ -139,7 +140,8 @@ export function EditorStep({
       return t('post.coverNote');
     }
     if (isOnlyForInstagram(tab)) {
-      return t('editor.onlyInstagram');
+      // Only a clip that was this short to begin with. The handles stop before that.
+      return trimLength(edit) < SHORTEST_MS ? t('editor.tooShort') : t('editor.onlyInstagram');
     }
     const length = { kept: formatClock(trimLength(edit) / 1000), whole: formatClock(clipMs / 1000) };
     return clipMs > LONGEST_MS ? `${t('post.length', length)} · ${t('post.long')}` : t('post.length', length);
@@ -168,7 +170,7 @@ export function EditorStep({
                 isPlaying={playback.isPlaying}
                 chosen={chosen?.id ?? null}
                 touch={tab === 'layout' ? 'layout' : touch}
-                showsStickers={tab !== 'cover'}
+                isPlain={!isOnlyForInstagram(tab)}
                 actions={tools.stageActions}
                 video={video}
                 onStickerShown={onStickerShown}
@@ -182,8 +184,13 @@ export function EditorStep({
           </View>
           <EditorTransport editor={editor} playback={playback} onUndo={tools.undo} onRedo={tools.redo} />
           <View style={styles.panel}>{panel()}</View>
-          <View style={[styles.note, { minHeight: 2 * NOTE_LINE * noteScale }]}>
-            <CompareText variant="footnote" color={storyColors.secondaryLabel}>
+          <View style={[styles.note, { height: NOTE_LINES * NOTE_LINE * noteScale }]} testID="editor-note">
+            <CompareText
+              variant="footnote"
+              color={storyColors.secondaryLabel}
+              numberOfLines={NOTE_LINES}
+              adjustsFontSizeToFit
+            >
               {note()}
             </CompareText>
           </View>

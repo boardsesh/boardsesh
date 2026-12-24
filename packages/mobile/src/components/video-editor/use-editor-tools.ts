@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo } from 'react-native';
 import { randomUUID } from 'expo-crypto';
 import { useTranslation } from 'react-i18next';
@@ -63,6 +63,15 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
   const [writing, setWriting] = useState<string | null>(opensOn?.isWriting ? 'new' : null);
   /** Counts drags, so each one is a step of its own to undo. */
   const drags = useRef(0);
+  const { look } = playback;
+  const opensOnCover = useRef(tab === 'cover');
+  useEffect(() => {
+    // The climber can have put Cover first. Then the frame it is about has to be there from the start.
+    if (opensOnCover.current) {
+      opensOnCover.current = false;
+      look(coverTime(read()), true);
+    }
+  }, [look, read]);
   const chosen = find(edit, chosenId);
   const writer = find(edit, writing);
   const written = writer?.kind === 'text' ? writer.content : NO_WORDS;
@@ -97,16 +106,15 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
     setRow('pick');
     showItsTime(sticker);
   };
-  const add = (made: NewSticker) => {
+  /** False when there was no room for it. */
+  const add = (made: NewSticker): boolean => {
     const added = newSticker(randomUUID(), made);
-    if (
-      find(
-        change((now) => addSticker(now, added), `add ${added.id}`),
-        added.id,
-      )
-    ) {
-      choose(added.id);
+    const next = change((now) => addSticker(now, added), `add ${added.id}`);
+    if (!find(next, added.id)) {
+      return false;
     }
+    choose(added.id);
+    return true;
   };
   const openTab = (next: EditorTab) => {
     setTab(next);
@@ -208,14 +216,14 @@ export function useEditorTools({ editor, playback, aspect, tabs, tries, opensOn 
       const there = stickersOf(read()).find((sticker) => sticker.kind === kind);
       if (there) {
         choose(there.id);
-      } else {
-        add(kind === 'attempts' ? { kind, tries: tries ?? LIKELY_TRIES } : { kind });
+      } else if (!add(kind === 'attempts' ? { kind, tries: tries ?? LIKELY_TRIES } : { kind })) {
+        return;
       }
       if (kind === 'attempts') {
         setRow('tries');
       }
     },
-    addEmoji: (emoji: string) => add({ kind: 'emoji', emoji }),
+    addEmoji: (emoji: string) => void add({ kind: 'emoji', emoji }),
     /** Counts from the newest number, because a held button calls this again and again. */
     changeTries: (by: 1 | -1) => {
       const next = change((now) => {

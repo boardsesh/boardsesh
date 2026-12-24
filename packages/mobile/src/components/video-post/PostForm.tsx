@@ -27,7 +27,8 @@ export type PostFormProps = {
   reel: {
     state: ReelState;
     plan: ReelPlan;
-    /** Something from the editor is drawn into that copy. */ isDrawn: boolean;
+    /** Something from the editor goes along to Instagram, and Boardsesh won't show it. */
+    hasStickers: boolean;
   };
   /** The video itself, and its stills for the strip. */
   video: ReactNode;
@@ -70,16 +71,16 @@ export function PostForm({
     unknown: { inBar: null, inRow: t('post.climbers', { climb: name }) },
   }[audience];
   const obstacle = reelObstacle(reel.state, reel.plan);
-  const onward = reel.isDrawn ? t('post.nextDrawn') : t('post.next');
+  const onward = reel.hasStickers ? t('post.nextDrawn') : t('post.next');
   const next =
     obstacle === null
       ? onward
       : {
           checking: null,
           // Not worth a word to someone without Instagram, unless they made something for it.
-          'no-instagram': reel.isDrawn ? t('post.drawnNowhere') : null,
+          'no-instagram': reel.hasStickers ? t('post.drawnNowhere') : null,
           'old-app': t('sent.oldApp'),
-          'too-short': t('sent.tooShort'),
+          'too-short': reel.hasStickers ? t('editor.tooShort') : t('sent.tooShort'),
           'too-long': t('post.tooLong'),
         }[obstacle];
   const line = climbLine({ ...climb, difficulty }, formatGrade, t);

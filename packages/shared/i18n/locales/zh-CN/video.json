@@ -153,6 +153,7 @@
     "undo": "撤销",
     "redo": "重做",
     "onlyInstagram": "只出现在给 Instagram 的那份视频上。Boardsesh 显示原本的视频。",
+    "tooShort": "贴纸、文字和画面设置只会在 Instagram 上显示，而 Reels 至少需要 3 秒。",
     "pick": "点按贴纸，把它放到视频上。",
     "tapToChange": "点按视频上的贴纸即可修改。",
     "full": "一段视频上放不下更多了。",

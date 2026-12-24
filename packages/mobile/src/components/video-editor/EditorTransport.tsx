@@ -46,7 +46,7 @@ export const EditorTransport = memo(function EditorTransport({
   }, [toggleSound]);
   return (
     <View style={styles.row}>
-      <View style={styles.side}>
+      <View style={[styles.side, styles.leading]}>
         <EditorIconButton
           icon={isPlaying ? 'pause.fill' : 'play.fill'}
           label={isPlaying ? t('compare.pause') : t('compare.play')}
@@ -82,11 +82,15 @@ export const EditorTransport = memo(function EditorTransport({
   );
 });
 
+const BUTTON = 44;
+
 const styles = StyleSheet.create({
-  row: { minHeight: 44, flexDirection: 'row', alignItems: 'center' },
-  // Both sides take the same room, so the time stays in the middle.
-  side: { flex: 1, flexDirection: 'row' },
-  trailing: { justifyContent: 'flex-end' },
+  row: { minHeight: BUTTON, flexDirection: 'row', alignItems: 'center' },
+  // Both sides take the room of the three buttons, so the time stays in the middle. When large text leaves
+  // too little for that, the side with one button gives way, and the buttons never lie over the time.
+  side: { flexGrow: 1, flexBasis: 3 * BUTTON, flexDirection: 'row' },
+  leading: { flexShrink: 1, minWidth: BUTTON },
+  trailing: { flexShrink: 0, justifyContent: 'flex-end' },
   pair: { flexDirection: 'row', borderRadius: 22, backgroundColor: storyColors.chromeFill },
-  sound: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  sound: { width: BUTTON, height: BUTTON, alignItems: 'center', justifyContent: 'center' },
 });

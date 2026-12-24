@@ -153,6 +153,7 @@
     "undo": "Deshacer",
     "redo": "Rehacer",
     "onlyInstagram": "Solo en tu copia para Instagram. Boardsesh muestra el vídeo sin nada encima.",
+    "tooShort": "Los stickers, el texto y el encuadre solo se ven en Instagram, y un reel necesita al menos 3 segundos.",
     "pick": "Toca uno para ponerlo en tu vídeo.",
     "tapToChange": "Toca un sticker del vídeo para cambiarlo.",
     "full": "En un vídeo no caben más.",

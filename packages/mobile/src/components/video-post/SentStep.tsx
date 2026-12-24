@@ -49,7 +49,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   const [canDraw] = useState(canDrawOnVideo);
   // What they left on it in the editor. Without the editor's stickers it is what they picked in Settings.
   const firstSticker = useFirstSticker();
-  const onTop = canDraw ? onTopOf(sent.edit, aspect) : firstSticker;
+  const onTop = canDraw ? onTopOf(sent.edit, aspect, target.sticker !== null) : firstSticker;
   const { draw, sheet: stickers } = useDrawnClip({
     target,
     edit: sent.edit,

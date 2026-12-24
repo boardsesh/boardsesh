@@ -153,6 +153,7 @@
     "undo": "Undo",
     "redo": "Redo",
     "onlyInstagram": "Only on your Instagram copy. Boardsesh shows the plain video.",
+    "tooShort": "Stickers, text and layout only show on Instagram, and Reels need at least 3 seconds.",
     "pick": "Tap one to put it on your video.",
     "tapToChange": "Tap a sticker on the video to change it.",
     "full": "That’s as many as fit on one video.",

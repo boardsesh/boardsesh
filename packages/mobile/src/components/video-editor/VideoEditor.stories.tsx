@@ -1,7 +1,7 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
-import { newSticker, type NewSticker, type Sticker } from '@boardsesh/video-edit';
+import { newSticker, withLayout, type NewSticker, type Sticker, type VideoLayout } from '@boardsesh/video-edit';
 import { STORY_BOARD, STORY_CLIMBS } from '../../dev/fixtures/climbs';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { EDITOR_TABS, shownTabs, type EditorTab } from '../../lib/video-edit/editor-tabs';
@@ -45,11 +45,15 @@ const WORDS = made(
   { x: 0.6, y: 0.18, turn: -6, scale: 0.9 },
 );
 
+const FILLED: VideoLayout = { fit: 'fill', focusX: 0.3, focusY: 0.5 };
+
 type EditorStoryProps = StoryRenderControls & {
   tab: EditorTab;
   on?: readonly Sticker[];
   opensOn?: Omit<NonNullable<EditorStepProps['opensOn']>, 'tab'>;
   aspect?: number;
+  /** What was picked on Layout before it opened. */
+  layout?: VideoLayout;
   canDraw?: boolean;
 };
 
@@ -58,11 +62,18 @@ function EditorStory({
   on = [BOARD],
   opensOn,
   aspect = PORTRAIT,
+  layout,
   canDraw = true,
   onReady,
   onError,
 }: EditorStoryProps) {
   const editor = useVideoEdit(CLIP_MS, noop, canDraw ? on : []);
+  const { change } = editor;
+  useEffect(() => {
+    if (layout) {
+      change((now) => withLayout(now, aspect, layout), 'story');
+    }
+  }, [change, layout, aspect]);
   const playhead = useSharedValue(4_000);
   // The board draws itself, so the picture waits for every sticker there is.
   const waiting = useRef(on.length);
@@ -98,10 +109,10 @@ function EditorStory({
 const stories: StoryModule = {
   title: 'Beta videos / Edit a video',
   stories: {
+    // No stickers on Trim and on Cover: both are about the plain video.
     trim: {
       name: 'Trim',
       layout: 'fullscreen',
-      readiness: 'explicit',
       render: (controls) => <EditorStory {...controls} tab="trim" />,
     },
     stickers: {
@@ -151,10 +162,10 @@ const stories: StoryModule = {
       render: (controls) => <EditorStory {...controls} tab="text" opensOn={{ isWriting: true }} />,
     },
     layout: {
-      name: 'Layout',
+      name: 'Layout: a 3:4 video that fills the frame',
       layout: 'fullscreen',
       readiness: 'explicit',
-      render: (controls) => <EditorStory {...controls} tab="layout" aspect={3 / 4} />,
+      render: (controls) => <EditorStory {...controls} tab="layout" aspect={3 / 4} layout={FILLED} />,
     },
     landscape: {
       name: 'Layout: a landscape video, all of it',
@@ -162,7 +173,6 @@ const stories: StoryModule = {
       readiness: 'explicit',
       render: (controls) => <EditorStory {...controls} tab="layout" aspect={LANDSCAPE} />,
     },
-    // No stickers here: the cover is a frame of the plain video.
     cover: {
       name: 'Cover',
       layout: 'fullscreen',

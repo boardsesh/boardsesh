@@ -129,7 +129,7 @@ const tap = async (name: string) => {
 const goTo = (name: string) => fireEvent.click(screen.getByRole('tab', { name }));
 const title = () => screen.getByTestId('sheet-top-bar-title').textContent;
 
-async function open(sticker: Partial<ClimbHighlight> | null = {}) {
+async function open(sticker: Partial<ClimbHighlight> | null = {}, seconds = 19) {
   const at = phone.made + 1;
   openPostVideo({
     target: {
@@ -140,11 +140,11 @@ async function open(sticker: Partial<ClimbHighlight> | null = {}) {
       frames: 'p1r12',
       caption: 'V3',
     },
-    video: { uri: 'try.mov', seconds: 19, width: 1080, height: 1920 },
+    video: { uri: 'try.mov', seconds, width: 1080, height: 1920 },
     bytes: 1,
   });
   render(<PostVideoScreen id={`made-${at}`} onClose={onClose} />);
-  becomes('try.mov', 'readyToPlay', 19);
+  becomes('try.mov', 'readyToPlay', seconds);
   await settled();
 }
 
@@ -228,6 +228,16 @@ describe('what Instagram gets', () => {
     expect(screen.getByTestId('sticker-sheet').textContent).toContain('V3 · 40°');
   });
 
+  it('has the first sticker too, so Post says where it goes once they have seen it in the editor', async () => {
+    await open();
+    expect([says(NEXT_DRAWN), says(NEXT)]).toEqual([false, true]);
+    await tap('Edit');
+    await tap('Done');
+    expect([says(NEXT_DRAWN), says(NEXT)]).toEqual([true, false]);
+    // Nobody touched it, so it is still the one to move around there.
+    expect(await post()).toEqual({ startsWith: 'beta', isDrawn: false });
+  });
+
   it('is nothing on top once the first sticker was taken off', async () => {
     await open();
     await tap('Edit');
@@ -245,6 +255,32 @@ describe('what Instagram gets', () => {
     setSetting('videoFirstSticker', first);
     await open();
     expect(await post()).toEqual({ startsWith, isDrawn: false });
+  });
+
+  describe('for a climb on a spray wall, which has no sticker there to move around', () => {
+    it('is a copy with the name and grade in it, also when nobody touched that', async () => {
+      await open(null);
+      expect(says(NEXT)).toBe(true);
+      await tap('Edit');
+      goTo('Stickers');
+      await tap('Name and grade');
+      await tap('Done');
+      expect(says(NEXT_DRAWN)).toBe(true);
+      expect(await post()).toEqual({ startsWith: 'none', isDrawn: true });
+      expect(screen.getByTestId('sticker-sheet').textContent).toContain('V3 · 40°');
+    });
+
+    it('is that same copy when Settings put it on, and Post says so without the editor', async () => {
+      setSetting('videoFirstSticker', 'nameGrade');
+      await open(null);
+      expect(says(NEXT_DRAWN)).toBe(true);
+      expect(await post()).toEqual({ startsWith: 'none', isDrawn: true });
+    });
+
+    it('is the plain video as long as nothing is on it', async () => {
+      await open(null);
+      expect(await post()).toEqual({ startsWith: 'none', isDrawn: false });
+    });
   });
 
   it.each([
@@ -269,6 +305,22 @@ describe('what Instagram gets', () => {
     await tap('Send');
     await tap('Done');
     expect(says('Stickers, text and layout only show on Instagram, and it isn’t on this phone.')).toBe(true);
+  });
+});
+
+describe('a video under three seconds, which Reels does not take', () => {
+  const PLAIN_WORDS = 'Reels need at least 3 seconds.';
+  const WITH_STICKERS = 'Stickers, text and layout only show on Instagram, and Reels need at least 3 seconds.';
+
+  it('is told so on Post, and with the stickers in it once there are some', async () => {
+    await open({}, 2);
+    expect([says(PLAIN_WORDS), says(WITH_STICKERS)]).toEqual([true, false]);
+    await tap('Edit');
+    goTo('Stickers');
+    expect(says(WITH_STICKERS)).toBe(true);
+    await tap('Flash');
+    await tap('Done');
+    expect([says(PLAIN_WORDS), says(WITH_STICKERS)]).toEqual([false, true]);
   });
 });
 

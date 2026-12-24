@@ -26,12 +26,15 @@ const withStickers = (...made: NewSticker[]): VideoEdit =>
   made.reduce((edit, each, index) => addSticker(edit, newSticker(`${index + 1}`, each)), TRIMMED);
 
 describe('how the clip sits in the frame', () => {
-  it('fills it with an upright clip, and shows all of one that was filmed sideways', () => {
-    expect([PORTRAIT, PHOTO, 1, LANDSCAPE].map((aspect) => layoutOf({}, aspect).fit)).toEqual([
-      'fill',
-      'fill',
-      'fit',
-      'fit',
+  it('fills it with a clip of the same shape, give or take a line of pixels, and shows all of any other', () => {
+    const shapes = { PORTRAIT, almost: 1088 / 1920, PHOTO, tall: 9 / 20, square: 1, LANDSCAPE };
+    expect(Object.entries(shapes).map(([name, aspect]) => [name, layoutOf({}, aspect).fit])).toEqual([
+      ['PORTRAIT', 'fill'],
+      ['almost', 'fill'],
+      ['PHOTO', 'fit'],
+      ['tall', 'fit'],
+      ['square', 'fit'],
+      ['LANDSCAPE', 'fit'],
     ]);
     const picked = { fit: 'fit', focusX: 0.5, focusY: 0.5 } as const;
     expect(layoutOf({ layout: picked }, PORTRAIT)).toBe(picked);
@@ -142,7 +145,31 @@ describe('what goes on top at Instagram', () => {
     ['a layer nobody can read', { ...TRIMMED, layers: [{ id: 'a', kind: 'blur', version: 1, content: {} }] }, 'drawn'],
     ['another layout', { ...TRIMMED, layout: { fit: 'fit', focusX: 0.5, focusY: 0.5 } }, 'drawn'],
     ['the layout it had anyway', { ...TRIMMED, layout: { fit: 'fill', focusX: 0.5, focusY: 0.5 } }, 'nothing'],
-  ] as const)('%s', (_what, edit, onTop) => expect(onTopOf(edit, PORTRAIT)).toBe(onTop));
+  ] as const)('%s', (_what, edit, onTop) => expect(onTopOf(edit, PORTRAIT, true)).toBe(onTop));
+
+  it.each(['board', 'nameGrade'] as const)('is drawn where Instagram gets no sticker of its own: %s', (kind) =>
+    expect(onTopOf(withStickers({ kind }), PORTRAIT, false)).toBe('drawn'),
+  );
+
+  it('is nothing at all there when there is no sticker', () =>
+    expect(onTopOf(TRIMMED, PORTRAIT, false)).toBe('nothing'));
+
+  // An untouched 3:4 clip goes along as it is, so it has to show whole until the climber fills the frame with it.
+  it('is a picked Fill on a clip of another shape, also after going back and forth', () => {
+    const fill = { fit: 'fill', focusX: 0.5, focusY: 0.5 } as const;
+    const plain = withStickers({ kind: 'board' });
+    const filled = withLayout(plain, PHOTO, fill);
+    const back = withLayout(filled, PHOTO, { ...fill, fit: 'fit' });
+    const again = withLayout(back, PHOTO, fill);
+    expect([plain, filled, back, again].map((edit) => [layoutOf(edit, PHOTO).fit, onTopOf(edit, PHOTO, true)])).toEqual(
+      [
+        ['fit', 'board'],
+        ['fill', 'drawn'],
+        ['fit', 'board'],
+        ['fill', 'drawn'],
+      ],
+    );
+  });
 });
 
 describe('what Boardsesh gets', () => {

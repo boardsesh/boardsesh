@@ -1,7 +1,10 @@
 import { asSticker, isOurs } from './stickers';
-import { LONGEST_MS, SHORTEST_MS, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
+import { LONGEST_MS, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
 
 type Fields = Record<string, unknown>;
+
+/** The handles once stopped a second apart. A video that was trimmed like that still has to go up. */
+const SHORTEST_SAVED_MS = 1_000;
 
 const fields = (stored: unknown): Fields | null =>
   typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Fields) : null;
@@ -16,7 +19,7 @@ function parseTrim(stored: unknown, clipMs: number): VideoTrim | null {
     return null;
   }
   const length = endMs - startMs;
-  return length > 0 && length <= LONGEST_MS && length >= Math.min(SHORTEST_MS, Math.floor(clipMs))
+  return length > 0 && length <= LONGEST_MS && length >= Math.min(SHORTEST_SAVED_MS, Math.floor(clipMs))
     ? { startMs, endMs }
     : null;
 }

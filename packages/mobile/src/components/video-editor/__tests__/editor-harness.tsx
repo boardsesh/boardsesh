@@ -106,6 +106,7 @@ type HarnessProps = {
   tabs?: readonly EditorTab[];
   canDraw?: boolean;
   tries?: number | null;
+  clipMs?: number;
 };
 const ALL: readonly EditorTab[] = ['trim', 'stickers', 'text', 'layout', 'cover'];
 
@@ -116,15 +117,16 @@ function Harness({
   tabs = ALL,
   canDraw = true,
   tries = null,
+  clipMs = CLIP_MS,
 }: HarnessProps) {
-  editor = useVideoEdit(CLIP_MS, (atMs, isDone) => void phone.looks.push([atMs, isDone]), first);
+  editor = useVideoEdit(clipMs, (atMs, isDone) => void phone.looks.push([atMs, isDone]), first);
   const look = (atMs: number, isDone: boolean) => void phone.looks.push([atMs, isDone]);
   const playhead = { value: 0, get: () => 0 } as never;
   const toggle = () => void (phone.toggled += 1);
   return (
     <EditorStep
       target={target}
-      clipMs={CLIP_MS}
+      clipMs={clipMs}
       aspect={aspect}
       editor={editor}
       playback={{ isPlaying: phone.isPlaying, canPlay: true, playhead, toggle, look }}
@@ -156,7 +158,7 @@ export const inBar = async (side: 'leading' | 'trailing', page = 0) => {
 };
 /** What the video shows on top of it. */
 export const onVideo = () => within(screen.getByTestId('editor-stage'));
-export const says = (words: string) => screen.queryByText(words) !== null;
+export const says = (words: string | RegExp) => screen.queryByText(words) !== null;
 
 beforeEach(() => {
   resetNative();

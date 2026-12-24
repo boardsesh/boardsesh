@@ -4,6 +4,7 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
 import {
+  ALL_OF_IT,
   DESIGN_FRAME,
   layoutOf,
   placeVideo,
@@ -45,14 +46,17 @@ type EditorStageProps = {
   chosen: string | null;
   /** What fingers do: move stickers, move the video in its frame, or only play and pause it. */
   touch: 'stickers' | 'layout' | 'play';
-  /** Off for the cover: that is a frame of the plain video. */
-  showsStickers: boolean;
+  /** The video the way Boardsesh shows it, all of it with nothing on top, instead of the copy for Instagram. */
+  isPlain: boolean;
   actions: StageActions;
   /** The video itself, filling whatever it is put in. */
   video: ReactNode;
 } & StickerSightings;
 
-/** The copy for Instagram as it will be: upright, with the video in it and the stickers on it. */
+/**
+ * The copy for Instagram as it will be: upright, with the video in it and the stickers on it. What counts
+ * for Boardsesh is picked on the plain video, in the same frame, so nobody takes one copy for the other.
+ */
 export const EditorStage = memo(function EditorStage(props: EditorStageProps) {
   const { stage: room, measure } = useStageSize();
   const frame = useMemo(() => (room ? fitInside(room, DESIGN_FRAME.width / DESIGN_FRAME.height) : null), [room]);
@@ -72,7 +76,7 @@ function Stage({
   isPlaying,
   chosen,
   touch,
-  showsStickers,
+  isPlain,
   actions,
   video,
   onStickerShown,
@@ -120,7 +124,7 @@ function Stage({
     onFocus: focus,
     onTap: tapVideo,
   });
-  const inFrame = useAnimatedStyle(() => placeVideo(frame, aspect, shownLayout.value));
+  const inFrame = useAnimatedStyle(() => placeVideo(frame, aspect, isPlain ? ALL_OF_IT : shownLayout.value));
   const picked = touch === 'stickers' ? stickers.find(({ id }) => id === chosen) : undefined;
   return (
     <GestureDetector gesture={touch === 'stickers' ? moveStickers : moveVideo}>
@@ -129,8 +133,9 @@ function Stage({
           <Animated.View style={[styles.video, inFrame]} pointerEvents="none">
             {video}
           </Animated.View>
-          {showsStickers
-            ? stickers.map((sticker) => (
+          {isPlain
+            ? null
+            : stickers.map((sticker) => (
                 <PlacedSticker
                   key={sticker.id}
                   sticker={sticker}
@@ -144,8 +149,7 @@ function Stage({
                   onStickerShown={onStickerShown}
                   onStickerFailed={onStickerFailed}
                 />
-              ))
-            : null}
+              ))}
         </PostHogMaskView>
         {picked ? <StickerOutline id={picked.id} place={picked.content.place} stage={stage} /> : null}
       </View>

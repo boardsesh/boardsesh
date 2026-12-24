@@ -145,14 +145,36 @@ describe('stickers', () => {
     expect(kinds()).toEqual(['emoji', 'emoji', 'board']);
   });
 
-  it('say so when there is no room for more', async () => {
-    openStickers();
+  const fillUp = () =>
     change((now) =>
       Array.from({ length: MOST_STICKERS }).reduce<typeof now>(
         (full, _each, index) => addSticker(full, newSticker(`${index}`, { kind: 'emoji', emoji: '🔥' })),
         now,
       ),
     );
+
+  it('never count the tries of another sticker when there is no room for one with tries', async () => {
+    openStickers();
+    fillUp();
+    await tap('double tap: sticker-3');
+    await tap('Sent in…');
+    // Still the row to pick from, with the emoji chosen.
+    expect([hasButton('One try more'), hasButton('Name and grade'), hasButton('Remove')]).toEqual([false, true, true]);
+    expect(edit().layers).toHaveLength(MOST_STICKERS);
+    // How it went is one sticker, so another takes its place on a full video too, and that one can be counted.
+    await tap('Remove');
+    await tap('Flash');
+    await tap('Sent in…');
+    expect([hasButton('One try more'), kinds().at(-1), edit().layers.length]).toEqual([
+      true,
+      'attempts',
+      MOST_STICKERS,
+    ]);
+  });
+
+  it('say so when there is no room for more', async () => {
+    openStickers();
+    fillUp();
     expect(says('That’s as many as fit on one video.')).toBe(true);
     await tap('More');
     expect(button('💪').disabled).toBe(true);
@@ -179,6 +201,7 @@ describe('a sticker for a screen reader', () => {
   it('leaves the value to TalkBack', () => {
     native.os = 'android';
     open();
+    goTo('Stickers');
     const sticker = screen.getByTestId('sticker-board');
     expect([sticker.getAttribute('aria-label'), sticker.dataset.value]).toEqual([
       'Board',
@@ -249,14 +272,14 @@ describe('layout', () => {
   it('shows all of the video or fills the frame, and puts back what it was', async () => {
     open({ first: [], aspect: 3 / 4 });
     goTo('Layout');
-    expect([isPicked('Fill'), says('Drag the video to choose what shows.')]).toEqual([true, true]);
-    pick('Fit');
-    expect([edit().layout?.fit, says('All of the video shows.'), hasButton('Show more on the left')]).toEqual([
-      'fit',
+    expect([isPicked('Fit'), says('All of the video shows.'), hasButton('Show more on the left')]).toEqual([
+      true,
       true,
       false,
     ]);
     pick('Fill');
+    expect([edit().layout?.fit, says('Drag the video to choose what shows.')]).toEqual(['fill', true]);
+    pick('Fit');
     await inBar('leading');
     expect([phone.closed, phone.questions]).toEqual([1, []]);
   });
@@ -264,6 +287,7 @@ describe('layout', () => {
   it('moves the part that shows with buttons, along the side that is cut off', async () => {
     open({ first: [], aspect: 3 / 4 });
     goTo('Layout');
+    pick('Fill');
     expect(hasButton('Show more at the top')).toBe(false);
     await tap('Show more on the left');
     await tap('Show more on the left');

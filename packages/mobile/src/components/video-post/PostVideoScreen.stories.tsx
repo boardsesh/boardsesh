@@ -53,7 +53,7 @@ function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000, isD
         reel={{
           state: 'ready',
           plan: reelPlan({ edit: editor.edit, clipMs, bytes: 1, isDrawn }, { canCut: true, isIphone: true }),
-          isDrawn,
+          hasStickers: isDrawn,
         }}
         video={footage}
         stills={flat}
