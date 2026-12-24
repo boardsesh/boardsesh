@@ -10,9 +10,9 @@ import { AURORA_USER_SYNC_BOARDS } from './aurora-user-sync';
 export const AURORA_SHARED_SYNC_BUDGET = { expireInSeconds: 3600, retryLimit: 1, retryDelay: 300 } as const;
 
 /**
- * Kilter pulls the full catalog and, when due, re-fetches its stats for repair.
- * The old hour-long lease repeatedly expired before this combined work finished.
- * Keep a hard ceiling, with room for both passes and provider retries.
+ * A full Kilter import takes about 80 minutes. The old hour-long lease
+ * repeatedly expired before one finished. Keep a hard ceiling, with room for its
+ * closing recompute and provider retries.
  */
 export const KILTER_CATALOG_SYNC_BUDGET = { expireInSeconds: 7200, retryLimit: 1, retryDelay: 300 } as const;
 

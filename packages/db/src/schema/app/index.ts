@@ -85,3 +85,4 @@ export * from './climb-video-reports';
 export * from './climb-video-rules';
 export * from './climber-reports';
 export * from './beta-link-reports';
+export * from './kilter-catalog';

@@ -203,14 +203,14 @@ The Kilter server scopes the `user_buckets` and `circuit_buckets` streams by the
 
 ## Catalog sync (Flow A)
 
-Implemented in [`packages/kilter-sync/src/sync/catalog-sync.ts`](../../packages/kilter-sync/src/sync/catalog-sync.ts). The public climb catalog is **not** a PowerSync bucket — it's REST, paged by product layout. A cycle:
+Implemented in [`packages/kilter-sync/src/sync/catalog-sync.ts`](../../packages/kilter-sync/src/sync/catalog-sync.ts). The public climb catalog is **not** a PowerSync bucket — it's REST, paged by product layout. A refresh is either full (below) or [incremental](#full-and-incremental-refreshes). A full cycle:
 
-1. **Reference pull** (`sync/reference-pull.ts`) over PowerSync `global`, `global_gyms` and `accessible_layouts` with default subscriptions disabled. The last stream supplies layouts and walls as of December 2026. Both catalog and weekly stats repair read listed layouts and use saved `board_layout_aliases` for IDs absent from a completed snapshot. An explicit unlisting excludes that endpoint. A conflicting product, a truncated stream, a subscription error or an empty full refresh fails the run. Using any saved endpoints suppresses the catalog's location pass.
+1. **Reference pull** (`sync/reference-pull.ts`) over PowerSync `global`, `global_gyms` and `accessible_layouts` with default subscriptions disabled. The last stream supplies layouts and walls as of December 2026. Both the catalog and `repair-stats` read listed layouts and use saved `board_layout_aliases` for IDs absent from a completed snapshot. An explicit unlisting excludes that endpoint. A conflicting product, a truncated stream, a subscription error or an empty full refresh fails the run. Using any saved endpoints suppresses the catalog's location pass.
 2. **Layout resolve** (`sync/layout-resolver.ts`): each Grips `productLayoutUuid` (a small int-string like `"27"`) → the integer `board_layouts.id`, by product name. Grips ships finer layout granularity than the legacy catalog, so many Grips layouts collapse onto one `board_layouts` row (six "Kilter Board Original" variants → `layout_id=1`). Resolutions persist to `board_layout_aliases`. Products with multiple board layouts (Tycho) or unknown to board\_\* ("UP Board") resolve to null → skipped and reported.
 3. **Catalog REST pull**, grouped by resolved `board_layouts.id` so the existing catalog loads once per board layout: `GET /api/climbs/all/{productLayoutUuid}` (full per-layout array, no pagination) + `GET /api/climb-stat/all/{productLayoutUuid}`. `--layouts` scopes which layouts are *pulled*, but not the hole→placement preload the reroute resolver needs: every listed layout still resolves, so a scoped run also persists those layout aliases and reports unmapped layouts from outside the filter.
 4. **Parse + remap** (`sync/catalog-parse.ts`): Grips `climb_concat` is `h{holeId}p{code}[s{start}][e{end}]`; the legacy catalog stores `frames` as `p{placementId}r{code}`. `board_placements(layout_id, hole_id) → id` (unique per layout) bridges the two, so `climb_concat` is rewritten to the canonical Aurora frames format and routed through the existing `convertLitUpHoldsStringToMap`. This guarantees byte-identical `board_climb_holds` / `hold_fingerprint` to the legacy data (verified 366/366 in Phase 0).
 5. **Dedup** (see [Climb dedup](#climb-dedup)) — **UUID-first** (Grips inherited Aurora's climb UUIDs, so ~80% of climbs already exist as their own canonical), then hold-fingerprint for new UUIDs.
-6. **Upsert** `board_climbs` (new climbs, private drafts and changed hold layouts) + `board_climb_holds` + `board_climb_aliases`, then `board_climb_stats`, writing the Grips count into `upstream_ascensionist_count` (see below). Setter notifications fire for newly-inserted canonicals (`sync/notifications.ts`, ported from aurora-sync), in the same transaction as the layout flush that inserted them: once a canonical exists no later run sees it as new, so a run that stopped before an end-of-run notification batch would have left it unannounced.
+6. **Upsert** `board_climbs` (new climbs, private drafts and changed hold layouts) + `board_climb_holds` + `board_climb_aliases`, then the statistics: each source climb's row is saved in `kilter_catalog_source_stats` and `board_climb_stats.upstream_ascensionist_count` is the sum of the saved rows (see below). Setter notifications fire for newly-inserted canonicals (`sync/notifications.ts`, ported from aurora-sync), in the same transaction as the layout flush that inserted them: once a canonical exists no later run sees it as new, so a run that stopped before an end-of-run notification batch would have left it unannounced.
 7. **Deletion reconciliation** (`sync/deletions.ts`) via `GET /api/climbs/delteduuids` — gated, report-only by default. The deletion list is fetched **once per run**, right after the skip backlog is loaded, and shared with the identity re-list in step 5. A failed or empty fetch leaves it null, which disables both (see [Climb dedup](#climb-dedup)) — an absent list is not evidence that nothing was deleted.
 
 ### Verified REST/PowerSync contract (Phase 0, 2026-06-02)
@@ -220,12 +220,57 @@ The endpoint paths read off the APK were partly wrong; verified live against a r
 | Need      | Endpoint                                      | Notes                                                                                                                                 |
 | --------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Catalog   | `GET /api/climbs/all/{productLayoutUuid}`     | Full per-layout array, no pagination. The documented `climbdetails/{productName}/edges` 404s; `/climbs/all/` with no id returns `[]`. |
+| Changes   | `POST /api/climbs/climbdetails/productName/edges` | One product and size since `lastUpdatedAt`. Returns every match and ignores `limit`. Checked 2026-11-08; `api/catalog-delta.ts`. |
 | Stats     | `GET /api/climb-stat/all/{productLayoutUuid}` | `{climbUuid, angle, ascentCount, currentDifficultyId, difficultyAverage, qualityAverage, faUsername, faAt}`                           |
 | Deletions | `GET /api/climbs/delteduuids`                 | `string[]` (mixed casing)                                                                                                             |
 | Verified  | `GET /api/climbs/curated`                     | `{ climbs, climbStats }`, no paging. `climbStats` is per (climb, angle); see [Verified climbs](#verified-climbs). Checked 2026-11-09.  |
 | Reference | PowerSync `accessible_layouts`                | `product_layouts` carries `product_layout_uuid` + `product_name` + edges                                                              |
 
 Wire JSON is **camelCase**. Across 19 listed layouts the catalog is ~424k climbs (all distinct; each climb has exactly one layout); ~80% already exist in `board_climbs` by UUID (case-insensitive).
+
+### Full and incremental refreshes
+
+`syncKilterCatalog` (`sync/catalog-refresh.ts`) is the only way in. It picks the refresh and holds the writer lease.
+
+| | Full | Incremental |
+| --- | --- | --- |
+| Reads | Every climb and statistic of every layout | What changed since the checkpoint |
+| Takes | About 80 minutes | Stopped after 30 minutes |
+| Runs | Every 6 hours with the switch off; weekly with it on | Every 15 minutes with the switch on |
+
+`KILTER_CATALOG_INCREMENTAL_ENABLED=true` on the routine worker turns incremental refreshes on. Anything else means a full import every 6 hours. The switch picks which of the job's two schedules enqueues work, so changing it needs a worker restart and nothing else.
+
+**What a full import does at its end.** It asks for the changes since the previous checkpoint (or since its own start, the first time), zeroes the saved statistics Kilter no longer serves, recomputes every total, and only then publishes its baseline: the layouts, the mapping version and the checkpoint, in one transaction. Counts only rise until that recompute, because until then some contributions are not saved yet. It only zeroes a statistic when Kilter still returned that climb and its board layout's statistics: a climb on a layout that was unlisted, or that answered without statistics, keeps its count. If more than 5% of the counted statistics (and more than 1,000) are missing, it treats Kilter's answer as short and zeroes nothing. If the closing change request fails, or Kilter never described a layout, the import still counts but publishes no baseline.
+
+**Which climb a statistic counts towards.** Any climb of ours that is not a draft, or the climb its saved alias points to, whether or not Kilter still lists it: Kilter goes on serving statistics for unlisted climbs. A duplicate stays with the climb it is saved under for as long as their holds match, unless that climb is hidden and a listed one has the same holds. Without a saved alias, it goes to the listed climb with those holds, then to the lowest uuid. A climb tagged with the wrong layout that folds onto another one is the exception: its statistics are not added (see [the reroute fallback](#mis-tagged-layouts-the-reroute-fallback)).
+
+**Deleted duplicates.** When Kilter deletes a duplicate, its alias goes, and the same refresh takes its ascents out. Kilter goes on listing some deleted climbs, and its change feed never says that a climb is deleted. So a climb on the deletion list is not folded or inserted, and a refresh reads that list when a listed climb shows up that we have neither as a climb nor as an alias. If the list cannot be read, the climb is taken in anyway, and the next housekeeping refresh takes a deleted one out again.
+
+**Counts Kilter does not serve.** A climb's count is the sum of the saved statistics. If Kilter serves none for a climb, its older count stays until a duplicate that has one folds onto it; from then on only the duplicate counts. The weekly repair did the same.
+
+**Edited names and descriptions** only arrive through a change request, and a full import does not compare text. So it misses edits made before the first baseline, edits made while the climb's layout was unlisted, and edits to climbs tagged with the wrong layout.
+
+**With the switch on, a refresh is full when:**
+
+1. no full import has ever finished;
+2. the last one finished 7 or more days ago;
+3. a listed layout or a hold placement changed since the baseline.
+
+A full import that stops half way leaves the previous baseline in use. Another one starts 5 hours after it at the earliest. Until then incremental refreshes carry on, or, without any baseline, the job reports `CATALOG_SYNC_COOLDOWN`.
+
+**Checkpoint.** `kilter_catalog_control.confirmed_through` is the moment the last request was sent, never a climb's `updatedAt`: a changed count does not move that. Each request goes 5 minutes further back. The checkpoint moves in the refresh's last write, so a refresh that fails anywhere is asked for again. A row we cannot read fails the refresh for the same reason.
+
+**Housekeeping.** The first refresh after 00:00, 06:00, 12:00 and 18:00 UTC also reads the reference data, the deletion list, the Verified list and locations, and renews the freshness stamp on climbs with Boardsesh ascents. If PowerSync is down it uses the saved layouts, so climbs and counts keep moving. Other refreshes read the deletion list only when a climb we hide or do not have shows up as listed. Only a hidden one makes the refresh fail if the list cannot be read.
+
+**One writer.** `kilter_catalog_control` holds a two-minute lease, renewed every 30 seconds and checked inside every write. The scheduled job, the daemon, the CLI and `repair-stats --apply` all take it. The second one fails with `CatalogWriterLeaseLostError`; the job then retries after 5 minutes. A lease left behind by a killed worker expires by itself.
+
+**First rollout.** Merge with the switch off. The first full import also fills `kilter_catalog_source_stats`, so it takes longer than usual; if it hits the two-hour limit, the next one skips the rows already saved. Check that the table has a baseline, then turn the switch on:
+
+```sql
+SELECT baseline_started_at, baseline_completed_at, confirmed_through FROM kilter_catalog_control;
+```
+
+To go back, unset the switch. Nothing needs cleaning up.
 
 ### Verified climbs
 
@@ -334,14 +379,13 @@ the end of the catalog run, and a catalog failure never poisons the user's
 credential.
 
 After the worker cutover the `kilter-catalog-sync` job owns it instead (every 6
-hours at :23, since a full catalog pull takes ~43 minutes from the homelab;
-see #5897, `SyncRunner.runCatalogSyncJob`): a refresh-grant token from the most
+hours at :23, or every 15 minutes with
+[incremental refreshes](#full-and-incremental-refreshes) on; see #5897, `SyncRunner.runCatalogSyncJob`): a refresh-grant token from the most
 recently successful `active` Kilter credential (else the
 `KILTER_TEST_USERNAME`/`KILTER_TEST_PASSWORD` account), the same slot claimed
-with a 50-minute cooldown measured from the claim (the end-of-run marker is
+with a 50-minute cooldown (10 with incremental refreshes on) measured from the claim (the end-of-run marker is
 backdated by the run's length, so a long pull never makes the next hourly tick
-wait), then the catalog, the weekly stats repair and the weekly history
-snapshot. A transient failure, an abort or a database error re-stamps a
+wait), then the catalog and the weekly history snapshot. A transient failure, an abort or a database error re-stamps a
 five-minute cooldown so the job's one retry can run; a permanent Kilter
 failure keeps the full one. The catalog's REST client waits out a
 `Retry-After` of up to 5 minutes and retries, else backs off exponentially up
@@ -350,11 +394,11 @@ to 30 s; a longer `Retry-After` is not slept on: the request fails at once as
 the donor for it. The donor's token is pinned to the link it was borrowed
 under: after a relink mid-run the token read fails with a retryable
 `DONOR_RELINKED` instead of refreshing the new link's token. Every write
-of the job goes through the attempt fence (`syncKilterCatalog`'s and
-`repairKilterCatalogStats`'s `transaction` option, and the slot claim and
-stamp): each layout flush, stats in chunks of 5000 rows, the backlog, layout
-aliases, locations in 25-gym batches, notifications, the deletion apply, the
-repair's atomic apply and watermark, and the history snapshot. A run that
+of the job goes through the attempt fence (`syncKilterCatalog`'s `transaction`
+option, and the slot claim and stamp): the writer lease, each layout flush,
+stats in chunks of 2000 rows, the backlog, layout
+aliases, locations in 25-gym batches, notifications, the deletion apply,
+the baseline or checkpoint, and the history snapshot. A run that
 outlived its lease throws at its next batch, and the catalog's best-effort
 steps rethrow a lost fence instead of logging it. The job's signal reaches
 the reference stream, every REST request and the 429 backoff. The CLI and the
@@ -483,14 +527,14 @@ Kilter's catalog has duplicate climbs at different UUIDs with identical hold lay
 **Resolution, per incoming climb:**
 
 1. **UUID identity** — if the incoming UUID already exists in `board_climbs` (case-insensitive), it is its own canonical. (The dominant path: Grips inherited Aurora's UUIDs.)
-2. **Fingerprint hit** — a new UUID whose `(layout_id, fingerprint)` matches an existing or already-seen-this-run canonical becomes an alias (`board_climb_aliases`), not a new row.
+2. **Fingerprint hit** — a new UUID whose `(layout_id, fingerprint)` matches an existing or already-seen-this-run canonical becomes an alias (`board_climb_aliases`), not a new row. If its holds change, the alias moves with it.
 3. **Miss** — insert a new canonical row + a self-alias.
 
 ### Drafts and hold edits
 
 The catalog worker reads drafts returned by Grips even when they are unlisted. A draft keeps its own UUID and stays unlisted. It cannot attract aliases by fingerprint, contribute public stats, appear in board history or notify followers. A draft with the same UUID as a published climb cannot replace it. An explicit listed, non-draft, non-deleted response on the same layout publishes a stored Kilter draft when the deletion list is available and clear. The worker saves the final title and holds and applies the usual recent-climb notification rule, even when the holds were already final.
 
-For an existing public UUID, the worker decodes the incoming holds before folding new UUIDs across the layout's Grips endpoints. It compares single-frame fingerprints and compares the lit holds on each frame for animated climbs, so a change in when a hold goes dark counts. A changed climb keeps its UUID and ticks. The frames, bounds, fingerprint, hold rows, required sets and compatible sizes change in one transaction. A repeated snapshot leaves the climb untouched.
+For an existing public UUID, the worker decodes the incoming holds before folding new UUIDs across the layout's Grips endpoints. It compares single-frame fingerprints and compares the lit holds on each frame for animated climbs, so a change in when a hold goes dark counts. A changed climb keeps its UUID and ticks. The frames, bounds, fingerprint, hold rows, required sets and compatible sizes change in one transaction. A repeated snapshot leaves the climb untouched. An incremental refresh also carries over a changed name, description, setter or pace; a full import does not.
 
 The worker leaves Boardsesh-authored climbs, malformed replacements and shared canonical rows alone. Changing a shared row would change other climbs that still point to it. A draft on another layout cannot be promoted by matching its UUID alone. The catalog log reports how many edits were applied and how many writes encountered conflicts.
 
@@ -506,7 +550,7 @@ Both dedup paths can re-list a synced canonical we previously unlisted, because 
 
 Why the guard is load-bearing: on 2026-09-15 Kilter's `/climbs/all` still returned 124 climbs that the same run's deletion pass unlisted, so an unguarded re-list would flip them back every cycle and churn offline sync's `sync_seq`. What it lets through is the genuinely stale unlistings — ~24 climbs carrying the 2026-07-07 Aurora migration baseline as their `updated_at`, invisible in search ever since. Both paths report in `canonicalsRelisted`.
 
-**Stats accumulation (worked example).** Two listed climbs `A` (count 18) and `B` (count 5) with identical holds collapse onto one canonical: `A` is canonical with `upstream_ascensionist_count = 18`, `B` aliases to `A` and its 5 ascents accumulate → 23. The accumulation is computed **in memory per `(canonical, angle)` and written as an overwrite** (not `+=`), so re-running recomputes the same 23 — idempotent. If the same source climb stat appears through multiple Grips `product_layout_uuid`s that collapse to one Boardsesh layout, it is counted once by `(source climb UUID, angle)`. Display fields (`difficulty/quality/fa`) come only from the canonical climb's own stat row.
+**Stats accumulation (worked example).** Two listed climbs `A` (count 18) and `B` (count 5) with identical holds collapse onto one canonical: `A` is canonical with `upstream_ascensionist_count = 18`, `B` aliases to `A` and its 5 ascents accumulate → 23. The accumulation is computed **per `(canonical, angle)` from the rows saved in `kilter_catalog_source_stats` and written as an overwrite** (not `+=`), so re-running recomputes the same 23 — idempotent. The saved rows are what let a refresh that brings only `B`'s new count work out `A`'s total. When `B`'s holds change and it becomes its own climb, its rows move with it and `A` drops back to 18. If the same source climb stat appears through multiple Grips `product_layout_uuid`s that collapse to one Boardsesh layout, it is counted once by `(source climb UUID, angle)`. Display fields (`difficulty/quality/fa`) come only from the canonical climb's own stat row.
 
 **Unchanged rows are not rewritten.** The catalog sync and `repair-stats` share one upsert (`stats-upsert.ts`). Its `ON CONFLICT … WHERE` writes a row only when a SET column would change, when `upstream_synced_at` is NULL, or when the stamp is over 24 h old on a row with `boardsesh_ascensionist_count > 0`. The tick recompute's push-back absorption reads that stamp (`kilter_synced_at < upstream_synced_at - 48h`), so on Kilter it means "last changed upstream, or confirmed within a day", not "last pass". A stamp can lag by up to 24 h but never runs ahead, so absorption is delayed, never premature. Before this, each pass rewrote all ~420k Kilter rows although a few thousand changed. The same rule covers the other catalog writers: a pure alias refreshes `last_seen_at` at most once a day unless its `source` changes, and `kilter_wall_sources` rows are written only when a mapped column or `is_listed` changes. The self-alias set loads once per run, not once per layout.
 
@@ -527,12 +571,12 @@ Historical note: there used to be two upstream columns — `aurora_` (from the p
 
 A single Boardsesh layout maps to several Grips `product_layout_uuid`s (size variants). Before the `(source climb UUID, angle)` dedup landed, the catalog sync folded each repeated source stat once per variant, so `upstream_ascensionist_count` (and thus `ascensionist_count`) was inflated by the number of variants a climb appeared in. The fix prevents new inflation; existing rows need a one-time `repair-stats` pass (`stats-repair.ts`).
 
-`repair-stats` re-fetches every listed Grips layout, dedupes stats the same way the live sync now does, and **overwrites** `upstream_ascensionist_count` from the deduped value (also re-asserting Grips `display_difficulty / difficulty_average / quality_average` on canonical rows). Unlike the live catalog sync — which writes `upstream_ascensionist_count = GREATEST(existing, incoming)` so a stale or partial snapshot can never lower a climb — `repair-stats` is authoritative and may correct a count downward. It is idempotent — re-running converges and the second run is a no-op.
+`repair-stats` re-fetches every listed Grips layout, dedupes stats the same way the live sync now does, and **overwrites** `upstream_ascensionist_count` from the deduped value (also re-asserting Grips `display_difficulty / difficulty_average / quality_average` on canonical rows). Like the end of a full import, `repair-stats` is authoritative and may correct a count downward. The schedule no longer runs it: every full import now closes with the same correction from its saved copy of Kilter's statistics, matched to climbs by their saved aliases. It stays as a manual tool, and does not change that saved copy. It is idempotent — re-running converges and the second run is a no-op.
 
 - **Dry-run is the default and is read-only.** It reports `changedKilterRows`, `maxKilterDrop` / `maxKilterRise` (largest per-row decrease/increase), `statsDeduped`, `statsUnresolved`, and a `topBefore` list. Review these before applying — a large `maxKilterDrop` can also signal a partial Grips fetch (delisted climbs, rate-limit truncation), so treat it as a stop-and-investigate signal rather than blindly applying.
 - **`--apply` writes inside a single transaction** (overwrite + materialized-total recompute are atomic) and prints `topAfter`. A fetch error aborts before any write, since writes only run after the full fetch loop completes.
 - A climb the live sync **rerouted** to another layout is still tagged upstream with the layout it came from, so `repair-stats` fetches its stats under a layout whose canonical map doesn't contain it and counts it in `statsUnresolved`. A handful of those is expected, not a fault.
-- Run it with the **daemon paused** so a concurrent catalog sync doesn't interleave, and run it **unscoped** (no `--layouts`) for the production cleanup — the materialized-total recompute pass touches all Kilter rows, so a scoped run can leave inconsistent state. Rows for climbs Grips no longer lists aren't re-fetched, so this tool does not correct delisted-climb inflation.
+- `--apply` takes the catalog's writer lease, so it fails if an import is running. Run it **unscoped** (no `--layouts`) for the production cleanup — the materialized-total recompute pass touches all Kilter rows, so a scoped run can leave inconsistent state. Rows for climbs Grips no longer lists aren't re-fetched, so this tool does not correct delisted-climb inflation.
 
 An applied repair that changes 500 or more rows is picked up by the live board-snapshot threshold scan and
 republished to the fleet's gzip CDN prefix. Do not leave devices to replay a bulk repair through hundreds of
@@ -608,7 +652,7 @@ Three worker families replace the daemon. Full contracts and the cutover:
 | --- | --- | --- |
 | `kilter-user-sync` | `interactive-import` | One account, right after a climber links Kilter and when they tap "Sync now" |
 | `provider-routine-cycle` (`{ provider: 'kilter' }`) | `routine-provider` | Every 5 minutes: the daemon's one-credential cycle, up to 4 credentials a run |
-| `kilter-catalog-sync` | `routine-provider` | Every 6 hours at :23: the catalog, the weekly stats repair and history snapshot (see [Cooldown + piggyback](#cooldown--piggyback)) |
+| `kilter-catalog-sync` | `routine-provider` | Every 6 hours at :23, or every 15 minutes with [incremental refreshes](#full-and-incremental-refreshes) on: the catalog and the weekly history snapshot (see [Cooldown + piggyback](#cooldown--piggyback)) |
 
 The daemon stays the owner of routine syncs until the cutover sets
 `SYNC_DAEMON_DISABLED=true` on the sync host; from then on
@@ -656,12 +700,12 @@ The catalog worker has a two-hour hard lease with its existing five-minute
 heartbeat window. The previous one-hour lease repeatedly expired during full
 catalog jobs in November 2026. Catalog batches commit as they finish, so an
 incomplete job can still import new climbs; a successful user logbook sync is
-not evidence that the catalog completed. The weekly stats repair re-fetches
-the full stats catalog and shares this runtime budget.
+not evidence that the catalog completed.
 
 Production logs emit `[worker] catalog sync phase` at `info` level for the
-`catalog`, `stats-repair`, and `history` phases, with `started` / `finished`
-and elapsed milliseconds. A `catalog` finish confirms ingestion completed
+`catalog` and `history` phases, with `started` / `finished` and elapsed
+milliseconds. `[worker] catalog sync metrics` follows a finished refresh: full or
+incremental, rows Kilter returned, rows changed, and how old the checkpoint was. A `catalog` finish confirms ingestion completed
 even if later maintenance fails. Maintenance completion means the phase returned; check its weekly cursor
 and warning logs to see whether work ran successfully.
 The final `catalog sync finished` line confirms the handler completed ingestion and returned from maintenance.
@@ -702,7 +746,8 @@ launcher loads the TypeScript CLI directly; no build is required.
 vp exec kilter-sync list                # List all stored kilter credentials
 vp exec kilter-sync user <userId>       # Force a sync for one user
 vp exec kilter-sync daemon              # Run the daemon (one-user-per-cycle, quiet hours)
-vp exec kilter-sync catalog --user <id> # Sync the public climb catalog (Flow A)
+vp exec kilter-sync catalog --user <id> # Sync the public climb catalog (Flow A), in full
+vp exec kilter-sync catalog --user <id> --mode incremental  # Only what changed; needs a finished full import
 vp exec kilter-sync repair-stats --user <id>          # Dry-run: report deduped Kilter counts vs DB (no writes)
 vp exec kilter-sync repair-stats --user <id> --apply  # Write the deduped counts + recompute totals
 vp exec kilter-sync repair-stats --user <id> --layouts <uuid,uuid>  # Scope to specific Grips product_layout_uuids
@@ -729,6 +774,7 @@ op run --env-file=packages/kilter-sync/.env.1password -- vp exec kilter-sync dae
 | `KILTER_IDP_HOST`            | no                 | Override Keycloak host (sandbox)                                   |
 | `KILTER_SYNC_HOST`           | no                 | Override PowerSync host (sandbox)                                  |
 | `KILTER_PORTAL_HOST`         | no                 | Override REST portal host (sandbox)                                |
+| `KILTER_CATALOG_INCREMENTAL_ENABLED` | no         | `true` on the routine worker: refresh the catalog every 15 minutes ([details](#full-and-incremental-refreshes)) |
 | `DATABASE_URL`               | yes                | Same Postgres as everything else                                   |
 | `SYNC_DAEMON_DISABLED`       | no                 | `true` once the worker families own routine syncs: the daemon exits 0 |
 | `DB_POOL_MAX`                | no                 | The daemon's Postgres pool size: 5 when unset, never below 2 or above 100 ([db-connectivity.md](../operations/db-connectivity.md), "Pool budgets and pg-boss timers") |
@@ -740,6 +786,6 @@ These are the remaining integration questions. Packaged client URLs help identif
 
 1. **REST push contract.** The 2.10.1 package contains `/api/v2/logs/bulk` and `/api/v2/climb-rating/` URLs, but the operation-to-route mapping, methods, request bodies, and responses need a checked write. Push-back is gated behind `KILTER_SYNC_PUSH_ENABLED`; the helpers call `pushNotWired()` (throws).
 2. **Attempts write.** The checked pull path carries sends and attempts in `logs`; confirm whether the versioned log write uses `topped=false` for attempts.
-3. ~~**Climb-metadata source.**~~ **Resolved (2026-06-02).** The public catalog uses full per-layout arrays: `GET /api/climbs/all/{productLayoutUuid}` (+ `/api/climb-stat/all/{…}`, `/api/climbs/delteduuids`). See [Catalog sync (Flow A)](#catalog-sync-flow-a). The packaged `climbdetails/{productName}/edges` route returned 404 in the service check.
+3. ~~**Climb-metadata source.**~~ **Resolved (2026-06-02).** The public catalog uses full per-layout arrays: `GET /api/climbs/all/{productLayoutUuid}` (+ `/api/climb-stat/all/{…}`, `/api/climbs/delteduuids`). See [Catalog sync (Flow A)](#catalog-sync-flow-a). `GET climbdetails/{productName}/edges` returned 404 in the service check; the app sends a `POST` to the literal path `climbdetails/productName/edges`, which works.
 
 When any of these get verified, replace the matching `pushNotWired()` call with the real POST and remove the item here.

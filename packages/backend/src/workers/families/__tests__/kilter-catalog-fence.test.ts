@@ -92,6 +92,10 @@ function stubKilter() {
       if (pathname === '/api/climbs/delteduuids') {
         return json([]);
       }
+      // What changed while the import ran: nothing.
+      if (pathname === '/api/climbs/climbdetails/productName/edges') {
+        return json([]);
+      }
       if (pathname === `/api/climbs/all/${PLU}`) {
         return json([
           {
@@ -197,6 +201,7 @@ async function cleanup() {
   await database.execute(sql`DELETE FROM board_layouts WHERE board_type = 'kilter' AND id = ${CATALOG_ID}`);
   await database.execute(sql`DELETE FROM board_products WHERE board_type = 'kilter' AND id = ${CATALOG_ID}`);
   await database.execute(sql`DELETE FROM board_shared_syncs WHERE board_type = 'kilter'`);
+  await database.execute(sql`TRUNCATE kilter_catalog_control, kilter_catalog_layouts, kilter_catalog_source_stats`);
 }
 
 beforeEach(async () => {
@@ -251,8 +256,9 @@ describe('kilter-catalog-sync behind the attempt fence', () => {
   });
 
   it("announces a flush's new climb in the flush itself, so a later lost attempt cannot drop it", async () => {
-    // The claim and the first layout flush commit; everything after is lost.
-    const { context } = fencedContext(2);
+    // The claim, the writer lease, the import's start and the first layout flush
+    // commit; everything after is lost.
+    const { context } = fencedContext(4);
 
     await expect(kilterCatalogSyncFamily.execute(context, {})).rejects.toBeInstanceOf(BackgroundJobAttemptLostError);
 
@@ -265,8 +271,9 @@ describe('kilter-catalog-sync behind the attempt fence', () => {
   });
 
   it('stops at the first flush once the attempt is lost, and writes nothing further', async () => {
-    // The claim commits; the attempt is lost before the first layout flush.
-    const { context } = fencedContext(1);
+    // The claim, the writer lease and the import's start commit; the attempt is
+    // lost before the first layout flush.
+    const { context } = fencedContext(3);
 
     await expect(kilterCatalogSyncFamily.execute(context, {})).rejects.toBeInstanceOf(BackgroundJobAttemptLostError);
 

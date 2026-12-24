@@ -201,6 +201,7 @@ reads. Without it they write ticks with no session, as before.
 | --- | --- |
 | SELECT, INSERT, UPDATE | `board_products`, `board_sets`, `board_product_sizes`, `board_holes`, `board_layouts`, `board_placement_roles`, `board_leds`, `board_placements`, `board_product_sizes_layouts_sets`, `board_beta_links`, `board_attempts`, `board_kits`, `board_climb_holds`, `board_shared_syncs`, `board_layout_aliases`, `board_climb_ingest_skips`, `gyms`, `user_boards`, `location_sync_gym_sources`, `kilter_wall_sources` |
 | SELECT, INSERT, UPDATE, DELETE | `board_climb_aliases` (Kilter's folded aliases and the deletions that drop them) |
+| SELECT, INSERT, UPDATE | `kilter_catalog_control`, `kilter_catalog_layouts`, `kilter_catalog_source_stats` (Kilter's writer lease and checkpoint, layouts and saved statistics) |
 | SELECT, INSERT | `board_climb_stats_history`, `notifications` |
 | SELECT | `setter_follows`, `user_follows`, `gym_claims`, `gym_members`, `gym_follows`, `comments (entity_id, entity_type, deleted_at)`, `kilter_aurora_benchmarks` |
 | SELECT | `board_difficulty_grades (route_name, is_listed)` for the Quantum reference upsert |
@@ -984,7 +985,7 @@ Kilter); MoonBoard's credentials are optional.
 | --- | --- | --- | --- |
 | `provider-routine-cycle` | `*/5 * * * *` | `{ provider: 'aurora' }`, `{ provider: 'kilter' }` | Syncs the next due credentials of one provider |
 | `aurora-shared-sync` | `7 * * * *` | one per Aurora board but Kilter, least recently synced first | Shared `/sync`, history snapshot, gym locations, one wall-crawl slice |
-| `kilter-catalog-sync` | `23 */6 * * *` | one | Kilter catalog, weekly stats repair, weekly history snapshot |
+| `kilter-catalog-sync` | `23 */6 * * *`, or `8,23,38,53 * * * *` with `KILTER_CATALOG_INCREMENTAL_ENABLED=true` | one | [Kilter catalog](../data/kilter-sync.md#full-and-incremental-refreshes), weekly history snapshot |
 | `quantum-catalog-sync` | `43 */6 * * *` | one | Bootstraps and applies scoped catalogue deltas directly from eWalls |
 | `moonboard-locations-sync` | `41 3 * * *` | one | MoonBoard gyms and boards |
 | `climb-stats-self-heal` | `13 * * * *` | one | Re-derives stats rows a dropped or deferred recompute left behind |

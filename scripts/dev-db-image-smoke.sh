@@ -191,11 +191,18 @@ BEGIN
   -- journal can apply to a bare cluster; 0038 must have dropped every one.
   -- The live wall mapping is current application data, not a legacy catalogue,
   -- and kilter_aurora_benchmarks is a frozen record added long after 0038.
+  -- The kilter_catalog_* tables hold the incremental catalog sync's progress.
   IF EXISTS (
     SELECT 1 FROM pg_tables
     WHERE schemaname = 'public'
       AND (tablename LIKE 'kilter\_%' OR tablename LIKE 'tension\_%')
-      AND tablename NOT IN ('kilter_wall_sources', 'kilter_aurora_benchmarks')
+      AND tablename NOT IN (
+        'kilter_wall_sources',
+        'kilter_aurora_benchmarks',
+        'kilter_catalog_control',
+        'kilter_catalog_layouts',
+        'kilter_catalog_source_stats'
+      )
   ) THEN
     RAISE EXCEPTION 'legacy kilter_*/tension_* tables survived into the image';
   END IF;

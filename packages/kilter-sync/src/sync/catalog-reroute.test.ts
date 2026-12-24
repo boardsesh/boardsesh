@@ -7,7 +7,7 @@ import { catalogClimb, referencePull } from './__fixtures__/catalog';
 import { fingerprintFromHolds } from './fingerprint';
 
 // The REST layer and the three side-effect passes are mocked so a whole
-// syncKilterCatalog cycle can run against a fake database. vi.hoisted keeps the
+// runCatalogPass cycle can run against a fake database. vi.hoisted keeps the
 // mock objects out of the factory closures (Vitest 4 + typechecked test files).
 const restMocks = vi.hoisted(() => ({
   fetchLayoutClimbs: vi.fn(),
@@ -30,7 +30,11 @@ vi.mock('./deletions', () => deletionMocks);
 vi.mock('./locations-sync', () => locationMocks);
 vi.mock('./notifications', () => notificationMocks);
 
-const { syncKilterCatalog } = await import('./catalog-sync');
+const { runCatalogPass: runPass } = await import('./catalog-sync');
+type PassArgs = Parameters<typeof runPass>[0];
+/** Statistics have their own tests; here a pass only has to hand them over. */
+const runCatalogPass = (args: Omit<PassArgs, 'applyStats'>) =>
+  runPass({ ...args, applyStats: async () => ({ sent: 0, written: 0 }) });
 
 const SOURCE_LAYOUT_ID = 1;
 const TARGET_LAYOUT_ID = 8;
@@ -115,7 +119,7 @@ function createFakeDb(queues: TableQueues) {
     ...writer,
   };
   db.transaction = (callback: (tx: unknown) => Promise<unknown>) => callback(db);
-  return { db: db as unknown as Parameters<typeof syncKilterCatalog>[0]['db'], inserts, updates };
+  return { db: db as unknown as PassArgs['db'], inserts, updates };
 }
 
 /** Catalogue tables every run reads before it reaches the interesting part. */
@@ -147,8 +151,8 @@ function baseQueues(overrides: TableQueues = {}): TableQueues {
   };
 }
 
-function runCatalog(db: Parameters<typeof syncKilterCatalog>[0]['db']) {
-  return syncKilterCatalog({
+function runCatalog(db: PassArgs['db']) {
+  return runCatalogPass({
     db,
     tokenProvider: () => Promise.resolve('access-token'),
     reference: referencePull(),
@@ -177,7 +181,7 @@ describe('catalogue layout discovery', () => {
     const stream = vi.fn(async () => new Response('{"checkpoint_complete":{}}\n'));
     vi.stubGlobal('fetch', stream);
     try {
-      const result = await syncKilterCatalog({ db, tokenProvider: async () => 'token' });
+      const result = await runCatalogPass({ db, tokenProvider: async () => 'token' });
       expect(result.gripsLayoutsProcessed).toBe(2);
       expect(result.canonicalsInserted).toBe(1);
       expect(stream).toHaveBeenCalledOnce();
@@ -198,7 +202,7 @@ describe('catalogue layout discovery', () => {
     const { db } = createFakeDb(baseQueues());
     vi.stubGlobal('fetch', async () => new Response(body, { status }));
     try {
-      await expect(syncKilterCatalog({ db, tokenProvider: async () => 'token' })).rejects.toMatchObject({ code });
+      await expect(runCatalogPass({ db, tokenProvider: async () => 'token' })).rejects.toMatchObject({ code });
       expect(restMocks.fetchLayoutClimbs).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
@@ -208,7 +212,7 @@ describe('catalogue layout discovery', () => {
   it('refuses an empty catalogue when there are no mappings', async () => {
     const { db } = createFakeDb(baseQueues({ board_layout_aliases: [[]] }));
     await expect(
-      syncKilterCatalog({
+      runCatalogPass({
         db,
         tokenProvider: async () => 'token',
         reference: { ...referencePull(), productLayouts: [] },
@@ -224,7 +228,7 @@ describe('catalogue layout discovery', () => {
     restMocks.fetchLayoutClimbs
       .mockResolvedValueOnce([catalogClimb({ climbConcat: SOURCE_CONCAT })])
       .mockResolvedValue([]);
-    await syncKilterCatalog({ db, tokenProvider: async () => 'token', reference });
+    await runCatalogPass({ db, tokenProvider: async () => 'token', reference });
     expect(restMocks.fetchLayoutClimbs.mock.calls.map((call) => call[1])).toEqual(['27', '17']);
     expect(locationMocks.syncKilterLocations).not.toHaveBeenCalled();
   });
@@ -234,7 +238,7 @@ describe('catalogue layout discovery', () => {
     restMocks.fetchLayoutClimbs.mockResolvedValue([]);
     restMocks.fetchDeletedClimbUuids.mockResolvedValue(['removed']);
     await expect(
-      syncKilterCatalog({
+      runCatalogPass({
         db,
         tokenProvider: async () => 'token',
         reference: source === 'live' ? referencePull() : { ...referencePull(), productLayouts: [] },
@@ -365,7 +369,7 @@ void describe('the Verified list', () => {
     const onStepError = vi.fn();
     const { db } = createFakeDb(baseQueues());
 
-    return syncKilterCatalog({
+    return runCatalogPass({
       db,
       tokenProvider: () => Promise.resolve('access-token'),
       reference: referencePull(),
@@ -414,9 +418,9 @@ it('stores a Grips draft privately without counting it as a healthy public catal
   restMocks.fetchLayoutClimbs
     .mockResolvedValueOnce([catalogClimb({ climbConcat: SOURCE_CONCAT, isDraft: true, isListed: false })])
     .mockResolvedValue([]);
-  await expect(
-    syncKilterCatalog({ db, tokenProvider: async () => 'token', reference: referencePull() }),
-  ).rejects.toThrow(/no listed climbs/);
+  await expect(runCatalogPass({ db, tokenProvider: async () => 'token', reference: referencePull() })).rejects.toThrow(
+    /no listed climbs/,
+  );
   expect(inserts.find(({ table }) => table === 'board_climbs')?.values).toMatchObject([
     { uuid: 'MISTAGGED', isDraft: true, isListed: false, frames: 'p100r12' },
   ]);
@@ -446,7 +450,7 @@ it('refreshes an edited UUID from a later endpoint before folding new climbs', a
   restMocks.fetchLayoutClimbs
     .mockResolvedValueOnce([catalogClimb({ climbUuid: 'new', climbConcat: SOURCE_CONCAT })])
     .mockResolvedValueOnce([catalogClimb({ climbUuid: 'old', climbConcat: 'h10p15' })]);
-  await syncKilterCatalog({ db, reference, layoutUuids: ['27', '28'], tokenProvider: async () => 'token' });
+  await runCatalogPass({ db, reference, layoutUuids: ['27', '28'], tokenProvider: async () => 'token' });
   expect(inserts.find(({ table }) => table === 'board_climbs')?.values).toMatchObject([{ uuid: 'new' }]);
 });
 

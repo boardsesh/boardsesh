@@ -14,7 +14,13 @@ import {
   shouldNotifyForNewCanonical,
 } from './catalog-climb';
 import { decodeGripsClimbConcat } from './catalog-parse';
-import type { CatalogWriteRunner, LayoutCatalogClimbRow, LayoutCatalogIndex } from './catalog-sync';
+import {
+  claimFingerprint,
+  storedUuidCasings,
+  type LayoutCatalogClimbRow,
+  type LayoutCatalogIndex,
+} from './catalog-index';
+import type { CatalogWriteRunner } from './catalog-sync';
 import { fingerprintFromHolds, type HoldTuple } from './fingerprint';
 import type { NewClimbInfo } from './notifications';
 
@@ -179,21 +185,21 @@ async function writeEdit(tx: DrizzleDb, layoutId: number, edit: CatalogEdit) {
 }
 
 // The layout index cannot see a draft's UUID on another layout, or a
-// folded alias. Compare the whole batch case-insensitively, including legacy
-// mixed-case IDs. Published edits and existing drafts need neither scan.
+// folded alias. Look the whole batch up in either stored casing. Published
+// edits and existing drafts need neither lookup.
 async function reservedDraftKeys(tx: DrizzleDb, edits: CatalogEdit[]) {
-  const keys = edits.filter((edit) => !edit.previous).map(({ uuid }) => uuid.toLowerCase());
+  const keys = storedUuidCasings(edits.filter((edit) => !edit.previous).map(({ uuid }) => uuid));
   if (!keys.length) {
     return new Set<string>();
   }
   const aliases = await tx
     .select({ uuid: boardClimbAliases.aliasUuid })
     .from(boardClimbAliases)
-    .where(and(eq(boardClimbAliases.boardType, 'kilter'), inArray(sql`lower(${boardClimbAliases.aliasUuid})`, keys)));
+    .where(and(eq(boardClimbAliases.boardType, 'kilter'), inArray(boardClimbAliases.aliasUuid, keys)));
   const climbs = await tx
     .select({ uuid: boardClimbs.uuid })
     .from(boardClimbs)
-    .where(and(eq(boardClimbs.boardType, 'kilter'), inArray(sql`lower(${boardClimbs.uuid})`, keys)));
+    .where(and(eq(boardClimbs.boardType, 'kilter'), inArray(boardClimbs.uuid, keys)));
   return new Set([...aliases, ...climbs].map(({ uuid }) => uuid.toLowerCase()));
 }
 
@@ -251,19 +257,17 @@ function updateIndex(index: LayoutCatalogIndex, changed: LayoutCatalogClimbRow[]
     index.existingCanonicalMeta.set(row.uuid, row);
     index.existingByLowerUuid.set(row.uuid.toLowerCase(), row.uuid);
   }
-  // A legacy duplicate can still own the old fingerprint. Preserve the first
-  // matching canonical, including when two upstream climbs exchanged holds.
+  // A legacy duplicate can still own the old fingerprint, including when two
+  // upstream climbs exchanged holds.
   if (missing.size) {
     for (const row of index.existingCanonicalMeta.values()) {
-      if (!row.isDraft && row.fingerprint && missing.delete(row.fingerprint)) {
-        index.fingerprintToCanonical.set(row.fingerprint, row.uuid);
+      if (row.fingerprint && missing.has(row.fingerprint)) {
+        claimFingerprint(index, row);
       }
     }
   }
   for (const row of changed) {
-    if (!row.isDraft && row.fingerprint && !index.fingerprintToCanonical.has(row.fingerprint)) {
-      index.fingerprintToCanonical.set(row.fingerprint, row.uuid);
-    }
+    claimFingerprint(index, row);
   }
 }
 

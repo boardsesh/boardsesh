@@ -339,7 +339,11 @@ export async function executeBackgroundJob(
   }
   // Family and payload are written once at enqueue, so an unfenced read is exact.
   const [run] = await database
-    .select({ family: backgroundJobRuns.family, payload: backgroundJobRuns.payload })
+    .select({
+      family: backgroundJobRuns.family,
+      payload: backgroundJobRuns.payload,
+      createdAt: backgroundJobRuns.createdAt,
+    })
     .from(backgroundJobRuns)
     .where(eq(backgroundJobRuns.id, runId));
   const family = run ? handler.resolveFamily(run.family) : undefined;
@@ -434,6 +438,7 @@ export async function executeBackgroundJob(
         family: familyName,
         signal,
         expiresAt: job.startedOn.getTime() + job.expireInSeconds * 1000,
+        queueDelayMs: Math.max(0, job.startedOn.getTime() - (run.createdAt?.getTime() ?? job.startedOn.getTime())),
         database,
         systemUserAuthority,
         locationBatchWriter: resolveLocationBatchWriter(),

@@ -28,6 +28,14 @@ vi.mock('./layout-resolver', () => ({
   buildLayoutResolver: mockBuildLayoutResolver,
 }));
 
+// The lease needs a real Postgres (see the backend's kilter-catalog-refresh test).
+vi.mock('./catalog-control', () => ({
+  withCatalogWriterLease: (
+    options: { db: { transaction: (work: unknown) => unknown } },
+    work: (lease: { write: (callback: unknown) => unknown }) => unknown,
+  ) => work({ write: (callback) => options.db.transaction(callback) }),
+}));
+
 import { repairKilterCatalogStats } from './stats-repair';
 
 type SelectResult = Array<Record<string, unknown>>;
