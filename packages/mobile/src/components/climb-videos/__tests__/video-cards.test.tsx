@@ -51,6 +51,7 @@ vi.mock(
 vi.mock('../../Text', async () => (await import('../../video-post/__tests__/fake-native')).controls.Text);
 
 import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
+import { takenDown } from '../../../dev/fixtures/videos';
 import { shownPost, shownRow, type ShownVideo } from '../../../lib/climb-videos/shown-video';
 import { HostedVideoCard } from '../HostedVideoCard';
 import type { UserVideoItem } from '../use-user-videos';
@@ -206,7 +207,7 @@ describe("the card of the climber's own video on its way", () => {
   });
 
   it('is marked when it was taken down', () => {
-    show({ ...shownRow(myRow()), stage: { kind: 'taken-down' }, seconds: null });
+    show({ ...shownRow(myRow()), stage: takenDown('DID_NOT_AGREE'), seconds: null });
     expect(label()).toBe('Your video, Yours was taken down.');
     expect(words()).toContain('visibility.off');
   });
@@ -248,7 +249,7 @@ describe('a card in the See all grid', () => {
     cleanup();
     expect(cell(hosted(mineIs({ kind: 'waiting-for-wifi' })))).toContain('Waiting');
     cleanup();
-    expect(cell(hosted({ ...shownRow(myRow()), stage: { kind: 'taken-down' } }))).toContain('Taken down');
+    expect(cell(hosted({ ...shownRow(myRow()), stage: takenDown('DID_NOT_AGREE') }))).toContain('Taken down');
     cleanup();
     expect(cell(hosted(mineIs({ kind: 'failed', reason: 'removed', canTryAgain: false })))).toContain('Deleted');
   });

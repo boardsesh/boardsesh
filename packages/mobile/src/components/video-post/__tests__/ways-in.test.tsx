@@ -7,6 +7,9 @@ import type { Climb } from '@boardsesh/shared-schema';
 const { phone } = vi.hoisted(() => ({
   phone: {
     canPost: true,
+    rulesAccepted: true,
+    /** What happens once they agree to the rules. Null until they are asked. */
+    agree: null as (() => void) | null,
     picking: false,
     picked: [] as unknown[],
     busy: [] as unknown[],
@@ -53,6 +56,14 @@ vi.mock('../use-climb-video-access', () => ({
 }));
 vi.mock('../use-pick-video-to-post', () => ({
   usePickVideoToPost: () => ({ picking: phone.picking, pick }),
+}));
+vi.mock('../use-video-rules', () => ({
+  useVideoRules: () => ({
+    rulesAccepted: phone.rulesAccepted,
+    ask: (onAgreed: () => void) => (phone.agree = onAgreed),
+    sheet: null,
+    isOpen: phone.agree !== null,
+  }),
 }));
 vi.mock('../video-post-target', () => ({
   videoPostTarget: ({ uuid }: Climb, board: unknown, isMirror: boolean) => ({ uuid, board, isMirror }),
@@ -150,6 +161,8 @@ beforeEach(() => {
   openSheet.mockClear();
   Object.assign(phone, {
     canPost: true,
+    rulesAccepted: true,
+    agree: null,
     picking: false,
     picked: [],
     busy: [],
@@ -187,6 +200,22 @@ describe('for a climber who can', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add video' }));
     expect(phone.picked).toEqual([{ uuid: 'abc', board, isMirror: true }]);
     expect(openSheet).not.toHaveBeenCalled();
+  });
+
+  it('asks them to agree to the rules first, and only then opens the picker', () => {
+    phone.rulesAccepted = false;
+    const { rerender } = render(player);
+    fireEvent.click(screen.getByRole('button', { name: 'Add video' }));
+    expect(phone.picked).toEqual([]);
+    rerender(
+      <VideoPostHost>
+        <Player />
+      </VideoPostHost>,
+    );
+    // Nothing may close the player under the sheet.
+    expect(phone.busy.at(-1)).toEqual(['post', true, true]);
+    phone.agree?.();
+    expect(phone.picked).toEqual([{ uuid: 'abc', board, isMirror: true }]);
   });
 
   it('waits while a video is on its way out of the picker, and holds the player open', () => {

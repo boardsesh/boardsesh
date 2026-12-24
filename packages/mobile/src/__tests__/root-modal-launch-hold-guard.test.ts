@@ -26,8 +26,9 @@ import { describe, expect, it } from 'vitest';
 
 const APP_DIR = new URL('../../app/', import.meta.url);
 const layoutSource = readFileSync(new URL('../src/application-root.tsx', APP_DIR), 'utf8');
-/** Screens the root layout mounts from a file of their own. */
+/** Screens the root layout mounts from files of their own. */
 const coversSource = readFileSync(new URL('../src/components/navigation/full-screen-covers.tsx', APP_DIR), 'utf8');
+const moderationSource = readFileSync(new URL('../src/components/navigation/moderation-screens.tsx', APP_DIR), 'utf8');
 
 /** Presentations iOS shows as a separate view controller over the presenting one. */
 const SEPARATE_VIEW_CONTROLLER_PRESENTATIONS = [
@@ -94,7 +95,7 @@ function isHeldUntilLaunchReady(routeFile: URL): boolean {
   return /^export default holdUntilLaunchReady\(/m.test(code);
 }
 
-const rootModalRoutes = [layoutSource, coversSource].flatMap(modalScreens);
+const rootModalRoutes = [layoutSource, coversSource, moderationSource].flatMap(modalScreens);
 
 describe('root modal routes and the launch update gate', () => {
   it('still finds the modal routes app/_layout.tsx declares (else this guard is checking nothing)', () => {
@@ -112,6 +113,7 @@ describe('root modal routes and the launch update gate', () => {
       'logbook-arrival',
       'moderation',
       'moderation/spray-walls',
+      'moderation/videos',
       'moonboard-import',
       'onboarding',
       'play',
@@ -131,6 +133,7 @@ describe('root modal routes and the launch update gate', () => {
 
   it('mounts the screens it reads from their own file', () => {
     expect(stripComments(layoutSource)).toContain('{fullScreenCovers}');
+    expect(stripComments(layoutSource)).toContain('{moderationScreens}');
   });
 
   it('reads plain screens as not modal, so the list above is not just every screen', () => {

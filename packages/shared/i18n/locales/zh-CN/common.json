@@ -1090,7 +1090,8 @@
     "back": "返回",
     "done": "完成",
     "retry": "重试",
-    "loading": "正在加载…"
+    "loading": "正在加载…",
+    "ok": "好的"
   },
   "ariaLabels": {
     "close": "关闭",

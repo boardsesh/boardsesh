@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { goneVideos } from '../../lib/climb-videos/gone-videos';
-import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { isOnServer, type ShownVideo } from '../../lib/climb-videos/shown-video';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
 import { reportHandledError } from '../../lib/error-reporting';
 import { deleteClimbVideo } from '../../lib/video-post/climb-video-requests';
@@ -75,8 +75,8 @@ export function useDeleteVideo(video: ShownVideo, generation: number, onGone: ()
   };
   /** Resolves false when it has to be tried again. */
   const takeBack = async (): Promise<boolean> => {
-    const { id, post: queued, stage: at } = now.current;
-    if (queued && at.kind !== 'live') {
+    const { id, post: queued } = now.current;
+    if (queued && !isOnServer(now.current)) {
       // The queue tells the server, now or as soon as there is signal.
       videoPostActions.discard(id);
       forget(id);

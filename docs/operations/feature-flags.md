@@ -289,7 +289,8 @@ diagnostic) applies on native. The whole surface lives in three files:
   `climb-moderation-kill` is a kill switch (read through
   `useClimbModerationEnabled`, unresolved = enabled) that takes down the whole
   community-moderation surface at once: the "Report climb" action, the More-tab
-  Moderation row, and the community moderation status on a climb.
+  Moderation row, and the community moderation status on a climb. Admins keep
+  the row: reports on videos have no switch, and their queue opens from there.
   `android-notification-bokeh-kill` is a kill switch (read through
   `useAndroidNotificationCardEnabled`, unresolved = enabled) for the Android lock
   screen card (#7327). On, the app stops sending the card's payload and the

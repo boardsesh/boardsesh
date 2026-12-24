@@ -16,6 +16,7 @@ import { useFollowedPost } from './use-followed-post';
 import type { SentVideo } from './use-posting';
 import { useReelRows } from './use-reel-rows';
 import { useSentWords } from './use-sent-words';
+import { useVideoRules } from './use-video-rules';
 import { VideoFrame } from './VideoFrame';
 
 /** For the moment before the queue has said anything about it. */
@@ -67,7 +68,13 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   }, [isLive]);
 
   const id = post?.id ?? sent.id;
-  const tryAgain = useCallback(() => follow(videoPostActions.tryAgain(id)), [follow, id]);
+  const { ask: askRules, sheet: rulesSheet } = useVideoRules();
+  const needsRules = status.kind === 'failed' && status.reason === 'rules';
+  // It goes on by itself once they agree.
+  const tryAgain = useCallback(
+    () => (needsRules ? askRules(() => {}) : follow(videoPostActions.tryAgain(id))),
+    [needsRules, askRules, follow, id],
+  );
   const remove = useCallback(() => {
     videoPostActions.discard(id);
     onClose();
@@ -96,6 +103,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
         {...rows}
       />
       {sheet}
+      {rulesSheet}
     </>
   );
 }

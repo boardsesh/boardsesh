@@ -1114,7 +1114,8 @@
     "back": "Zurück",
     "done": "Fertig",
     "retry": "Nochmal versuchen",
-    "loading": "Wird geladen..."
+    "loading": "Wird geladen...",
+    "ok": "OK"
   },
   "ariaLabels": {
     "close": "Schließen",

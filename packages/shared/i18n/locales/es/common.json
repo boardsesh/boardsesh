@@ -15,7 +15,8 @@
     "back": "Atrás",
     "done": "Listo",
     "retry": "Reintentar",
-    "loading": "Cargando..."
+    "loading": "Cargando...",
+    "ok": "Entendido"
   },
   "ariaLabels": {
     "close": "Cerrar",

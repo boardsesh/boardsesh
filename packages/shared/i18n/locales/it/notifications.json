@@ -102,7 +102,24 @@
     "gymReportOpenedGeneric": "Un climber ha segnalato una palestra che gestisci",
     "gymReportResolvedGeneric": "Una scheda di palestra che hai segnalato è stata sistemata",
     "gymClaimedWithYourBoardGeneric": "Una palestra con uno dei tuoi pannelli ora è gestita dal suo staff",
-    "gymClaimDeniedGeneric": "Non siamo riusciti a confermare la tua richiesta per la palestra. Rispondi alla nostra email se ci siamo sbagliati."
+    "gymClaimDeniedGeneric": "Non siamo riusciti a confermare la tua richiesta per la palestra. Rispondi alla nostra email se ci siamo sbagliati.",
+    "climbVideoHidden": "Il tuo video su {{climb}} è nascosto mentre controlliamo una segnalazione",
+    "climbVideoHiddenGeneric": "Uno dei tuoi video è nascosto mentre controlliamo una segnalazione",
+    "climbVideoTakenDown": "Abbiamo rimosso il tuo video su {{climb}}",
+    "climbVideoTakenDownGeneric": "Abbiamo rimosso uno dei tuoi video",
+    "climbVideoOffWall": "Il proprietario della Spraywall ha tolto il tuo video su {{climb}}",
+    "climbVideoOffWallGeneric": "Il proprietario di una Spraywall ha tolto il tuo video",
+    "climbVideoStaysDown": "Abbiamo ricontrollato: il tuo video su {{climb}} resta rimosso",
+    "climbVideoStaysDownGeneric": "Abbiamo ricontrollato: il tuo video resta rimosso",
+    "climbVideoRestored": "Il tuo video su {{climb}} è di nuovo online",
+    "climbVideoRestoredGeneric": "Il tuo video è di nuovo online",
+    "climbVideoReportTakenDown": "Abbiamo rimosso il video che hai segnalato su {{climb}}",
+    "climbVideoReportTakenDownGeneric": "Abbiamo rimosso il video che hai segnalato",
+    "climbVideoReportLeftUp": "Abbiamo controllato il video che hai segnalato su {{climb}}. È online, ma tu non lo vedrai",
+    "climbVideoReportLeftUpGeneric": "Abbiamo controllato il video che hai segnalato. È online, ma tu non lo vedrai",
+    "climbVideoReportGone": "Il video che hai segnalato su {{climb}} non c'è più",
+    "climbVideoReportGoneGeneric": "Il video che hai segnalato non c'è più",
+    "climbVideoReportGeneric": "Abbiamo controllato il video che hai segnalato"
   },
   "followRequest": {
     "approve": "Approva",
@@ -164,6 +181,12 @@
     "boardDeletedBody": "È sparito per tutti i climber che l'avevano salvato. Le tue chiusure registrate restano nel tuo logbook.",
     "claimDeniedTitle": "Non siamo riusciti a confermare la tua rivendicazione",
     "claimDeniedBody": "Non siamo riusciti a confermare che gestisci {{gym}}. Rispondi alla nostra email se ci siamo sbagliati.",
-    "ok": "OK"
+    "ok": "OK",
+    "videoGoneTitle": "Questo video non c'è più",
+    "videoGoneBody": "È stato eliminato, quindi non resta niente da vedere.",
+    "videoNotNowTitle": "Al momento non possiamo mostrare questo video",
+    "videoNotNowBody": "Riprova più tardi.",
+    "videoFailedTitle": "Non si è aperto",
+    "videoFailedBody": "Controlla il segnale e riprova."
   }
 }

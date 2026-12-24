@@ -35,6 +35,8 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
     removed: t('sent.reason.removed'),
     unavailable: t('sent.reason.unavailable'),
     limit: t('sent.reason.limit'),
+    rules: t('sent.reason.rules'),
+    stopped: t('sent.reason.stopped'),
     'kept-dropping': t('sent.reason.keptDropping'),
     'file-gone': t('sent.reason.fileGone'),
     'phone-full': t('sent.reason.phoneFull'),

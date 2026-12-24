@@ -14,10 +14,20 @@ export type OwnWords = {
   action: { title: string; onPress: () => void } | null;
 };
 
+type OwnActions = {
+  /** Its new id, when it goes up as another video. */
+  follow: (id: string) => void;
+  seeRules: () => void;
+  seeWhy: () => void;
+};
+
 const QUEUED: PostStatus = { kind: 'queued' };
 
 /** How the climber's own video is doing and what they can do about it. Null once it is live, and for anyone else's. */
-export function useOwnWords({ id, stage, post, isMine }: ShownVideo, follow: (id: string) => void): OwnWords | null {
+export function useOwnWords(
+  { id, stage, post, isMine }: ShownVideo,
+  { follow, seeRules, seeWhy }: OwnActions,
+): OwnWords | null {
   const { t } = useTranslation('video');
   const card = useVideoWords()({ stage, post });
   const isInQueue = stage.kind !== 'elsewhere' && stage.kind !== 'taken-down';
@@ -30,7 +40,8 @@ export function useOwnWords({ id, stage, post, isMine }: ShownVideo, follow: (id
   const isLive = stage.kind === 'live';
   const read = () => {
     if (stage.kind === 'taken-down') {
-      return { line: t('player.takenDown'), note: null, spoken: t('player.takenDown') };
+      const line = stage.because === 'CHECKING' ? t('player.hidden') : t('player.takenDown');
+      return { line, note: null, spoken: line };
     }
     // The size belongs to the question, and a video on another phone has nothing to say but that.
     if (stage.kind === 'mobile-data-question' || stage.kind === 'elsewhere') {
@@ -54,6 +65,12 @@ export function useOwnWords({ id, stage, post, isMine }: ShownVideo, follow: (id
     return null;
   }
   const action = () => {
+    if (stage.kind === 'taken-down') {
+      return { title: t('card.seeWhy'), onPress: seeWhy };
+    }
+    if (stage.kind === 'failed' && stage.reason === 'rules') {
+      return { title: t('rules.see'), onPress: seeRules };
+    }
     if (stage.kind === 'failed' && stage.canTryAgain) {
       return { title: t('sent.tryAgain'), onPress: () => follow(videoPostActions.tryAgain(id)) };
     }

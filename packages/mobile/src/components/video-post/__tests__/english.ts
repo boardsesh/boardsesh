@@ -1,8 +1,11 @@
 import words from '../../../../../shared/i18n/locales/en-US/video.json';
 import common from '../../../../../shared/i18n/locales/en-US/common.json';
+import boards from '../../../../../shared/i18n/locales/en-US/boards.json';
+import settings from '../../../../../shared/i18n/locales/en-US/settings.json';
+import notifications from '../../../../../shared/i18n/locales/en-US/notifications.json';
 
 type Values = Record<string, string | number>;
-const catalogues: Record<string, unknown> = { video: words, common };
+const catalogues: Record<string, unknown> = { video: words, common, boards, settings, notifications };
 
 function find(name: string, key: string): string | undefined {
   const found = key

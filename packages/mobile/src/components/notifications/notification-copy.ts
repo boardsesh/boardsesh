@@ -18,6 +18,7 @@
 // mobile lint config bans (Hermes ships without it).
 
 import type { DirectoryNotice, GroupedNotification, NotificationType } from '@boardsesh/shared-schema';
+import { isVideoNoticeType, videoNoticeCopy } from './video-notice';
 
 /**
  * An i18n key plus its interpolation params, ready for
@@ -111,6 +112,9 @@ export function notificationCopy(notification: GroupedNotification, actor: strin
   const climb = climbName ?? null;
   const isHide = proposalType === 'hide' && proposalValue !== 'false';
 
+  if (isVideoNoticeType(notification.type)) {
+    return videoNoticeCopy(notification.type, notification);
+  }
   switch (notification.type) {
     case 'app_feedback_reply':
       return { textI18nKey: 'items.bugReportReply', params: {} };

@@ -1,0 +1,165 @@
+import { useEffect, useRef, type ComponentType, type ReactElement, type ReactNode } from 'react';
+import type { RadioOption } from '../../RadioGroup';
+
+type SheetProps = {
+  visible: boolean;
+  header?: ReactNode;
+  children?: ReactNode;
+  onPresented?: () => void;
+  onFullyDismissed?: () => void;
+  onDisplaced?: () => void;
+};
+
+/** A sheet that is up at once, and gone at once. Another one can push it away. */
+function ModalSheet({ visible, header, children, onPresented, onFullyDismissed, onDisplaced }: SheetProps) {
+  const callbacks = useRef({ onPresented, onFullyDismissed });
+  callbacks.current = { onPresented, onFullyDismissed };
+  const wasUp = useRef(false);
+  useEffect(() => {
+    if (visible) {
+      wasUp.current = true;
+      callbacks.current.onPresented?.();
+    } else if (wasUp.current) {
+      callbacks.current.onFullyDismissed?.();
+    }
+  }, [visible]);
+  return visible ? (
+    <div role="dialog">
+      {header}
+      {children}
+      <button onClick={onDisplaced}>another sheet opens</button>
+    </div>
+  ) : null;
+}
+
+type RadioProps = { options: readonly RadioOption<string>[]; value: string | null; onChange: (next: string) => void };
+type SwitchProps = { label: string; value: boolean; disabled?: boolean; onValueChange: (next: boolean) => void };
+type FieldProps = {
+  value: string;
+  placeholder: string;
+  accessibilityLabel: string;
+  editable?: boolean;
+  onChangeText: (next: string) => void;
+};
+type RowProps = { title: string; subtitle?: string; leading?: ReactNode; trailing?: ReactNode };
+type ListProps = {
+  data: readonly unknown[];
+  renderItem: (row: { item: unknown }) => ReactNode;
+  keyExtractor: (item: unknown) => string;
+  onEndReached?: () => void;
+} & Record<
+  'ListHeaderComponent' | 'ListFooterComponent' | 'ListEmptyComponent' | 'refreshControl',
+  ReactElement | null
+>;
+
+/** What the sheets and the lists of #9077 are made of, as plain controls. */
+export const sheets = {
+  ModalSheet: { ModalSheet },
+  RadioGroup: {
+    RadioGroup: ({ options, value, onChange }: RadioProps) =>
+      options.map(({ value: each, label, disabled }) => (
+        <button
+          key={each}
+          role="radio"
+          aria-checked={each === value}
+          disabled={disabled}
+          onClick={() => onChange(each)}
+        >
+          {label}
+        </button>
+      )),
+  },
+  SwitchRow: {
+    SwitchRow: ({ label, value, disabled, onValueChange }: SwitchProps) => (
+      <button role="switch" aria-checked={value} disabled={disabled} onClick={() => onValueChange(!value)}>
+        {label}
+      </button>
+    ),
+  },
+  tick: {
+    TickNoteField: ({ value, placeholder, accessibilityLabel, editable = true, onChangeText }: FieldProps) => (
+      <textarea
+        aria-label={accessibilityLabel}
+        placeholder={placeholder}
+        value={value}
+        disabled={!editable}
+        onChange={(event) => onChangeText(event.target.value)}
+      />
+    ),
+  },
+  ListRow: {
+    ListRow: ({ title, subtitle, leading, trailing }: RowProps) => (
+      <li>
+        {leading}
+        {title}
+        {subtitle}
+        {trailing}
+      </li>
+    ),
+  },
+  EmptyState: {
+    EmptyState: ({ title, body, actions }: { title: string; body?: string; actions?: ReactNode }) => (
+      <section>
+        <h3>{title}</h3>
+        {body}
+        {actions}
+      </section>
+    ),
+  },
+  FlashList: {
+    FlashList: ({
+      data,
+      renderItem,
+      keyExtractor,
+      onEndReached,
+      ListHeaderComponent,
+      ListFooterComponent,
+      ListEmptyComponent,
+      refreshControl,
+    }: ListProps) => (
+      <div>
+        {refreshControl}
+        {ListHeaderComponent}
+        {data.length === 0 ? ListEmptyComponent : null}
+        <ul>
+          {data.map((item) => (
+            <li key={keyExtractor(item)}>{renderItem({ item })}</li>
+          ))}
+        </ul>
+        {ListFooterComponent}
+        {onEndReached ? <button onClick={onEndReached}>scroll to the end</button> : null}
+      </div>
+    ),
+  },
+  AppMenu: {
+    AppMenu: ({ label, actions, onSelectIndex }: MenuProps) => (
+      <div role="group" aria-label={label}>
+        {actions.map(({ label: action, disabled }, index) => (
+          <button key={action} disabled={disabled} onClick={() => onSelectIndex(index)}>
+            {action}
+          </button>
+        ))}
+      </div>
+    ),
+  },
+  Button: {
+    Button: ({ title, accessibilityLabel, disabled, loading, onPress }: ButtonProps) => (
+      <button aria-label={accessibilityLabel} disabled={disabled || loading} onClick={onPress}>
+        {title}
+      </button>
+    ),
+  },
+} satisfies Record<string, Record<string, ComponentType<never>>>;
+
+type MenuProps = {
+  label?: string;
+  actions: { label: string; disabled?: boolean }[];
+  onSelectIndex: (index: number) => void;
+};
+type ButtonProps = {
+  title: string;
+  accessibilityLabel?: string;
+  disabled?: boolean;
+  loading?: boolean;
+  onPress: () => void;
+};

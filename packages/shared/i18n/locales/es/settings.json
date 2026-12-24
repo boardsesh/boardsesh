@@ -1047,5 +1047,34 @@
       "titlePick": "¿En qué app registrabas?",
       "bodyPick": "Trae los encadenes que registrabas antes de Boardsesh, así tu pirámide empieza donde de verdad estás."
     }
+  },
+  "block": {
+    "block": "Bloquear a {{name}}",
+    "blockUnknown": "Bloquear a esta persona",
+    "confirm": "Bloquear",
+    "ask": "¿Bloquear a {{name}}?",
+    "askUnknown": "¿Bloquear a esta persona?",
+    "body": "No veréis los vídeos, comentarios ni perfiles del otro. {{name}} no recibirá ningún aviso.",
+    "bodyUnknown": "No veréis los vídeos, comentarios ni perfiles del otro. No recibirá ningún aviso.",
+    "working": "Bloqueando",
+    "done": "Has bloqueado a {{name}}. Puedes desbloquear cuando quieras en Ajustes › Privacidad.",
+    "doneUnknown": "Has bloqueado a esta persona. Puedes desbloquear cuando quieras en Ajustes › Privacidad.",
+    "youBlocked": "Has bloqueado a {{name}}",
+    "youBlockedUnknown": "Has bloqueado a esta persona",
+    "unblock": "Desbloquear",
+    "unblockNamed": "Desbloquear a {{name}}",
+    "unblockUnknown": "Desbloquear a esta persona",
+    "unblocked": "Has desbloqueado a {{name}}.",
+    "unblockedUnknown": "Has desbloqueado a esta persona.",
+    "more": "Más sobre {{name}}",
+    "limit": "Puedes bloquear a 1000 personas como máximo. Desbloquea a alguien primero.",
+    "gone": "Esta persona ya no está aquí.",
+    "busy": "Demasiado de golpe. Inténtalo dentro de un minuto.",
+    "failed": "No ha funcionado. Inténtalo de nuevo.",
+    "listTitle": "Personas bloqueadas",
+    "nobody": "No has bloqueado a nadie",
+    "nobodyBody": "Puedes bloquear a alguien desde el ⋯ de su perfil o de uno de sus vídeos.",
+    "listFooter": "Nadie recibe ningún aviso. Si os seguíais, desbloquear no lo recupera.",
+    "offline": "Conéctate para desbloquear a alguien."
   }
 }

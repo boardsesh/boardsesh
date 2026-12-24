@@ -20,15 +20,26 @@ const storage = () => (opened ??= createMMKV({ id: STORAGE_ID }));
 export function readKeptAccess(account: string): ClimbVideoAccess | null {
   try {
     const kept = JSON.parse(storage().getString(KEY) ?? 'null') as Partial<KeptAccess> | null;
-    return kept?.account === account ? { canPost: kept.canPost === true, canWatch: kept.canWatch === true } : null;
+    if (kept?.account !== account) {
+      return null;
+    }
+    return {
+      canPost: kept.canPost === true,
+      canWatch: kept.canWatch === true,
+      rulesAccepted: kept.rulesAccepted === true,
+      rulesVersion: typeof kept.rulesVersion === 'number' ? kept.rulesVersion : 0,
+      postingStopped: kept.postingStopped === true,
+    };
   } catch {
     return null;
   }
 }
 
-export function keepAccess(account: string, { canPost, canWatch }: ClimbVideoAccess): void {
+export function keepAccess(account: string, access: ClimbVideoAccess): void {
+  const { canPost, canWatch, rulesAccepted, rulesVersion, postingStopped } = access;
+  const kept: KeptAccess = { account, canPost, canWatch, rulesAccepted, rulesVersion, postingStopped };
   try {
-    storage().set(KEY, JSON.stringify({ account, canPost, canWatch } satisfies KeptAccess));
+    storage().set(KEY, JSON.stringify(kept));
   } catch {
     // Not kept: a start without a signal shows no way in, and the next answer is kept again.
   }

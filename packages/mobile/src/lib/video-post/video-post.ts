@@ -17,6 +17,10 @@ export const POST_FAILURES = [
   'unavailable',
   /** The day's or the account's limit. */
   'limit',
+  /** They have to agree to the rules for videos first, or to a new version of them. */
+  'rules',
+  /** We turned off posting for this account. */
+  'stopped',
   /** The connection broke off too many times in a row. */
   'kept-dropping',
   /** The copy on this phone is gone. */
@@ -91,7 +95,8 @@ export const isMoving = ({ stage }: Pick<VideoPost, 'stage'>) => stage.kind === 
 /**
  * Whether Try again can help. A video the server could not use stays unusable, and so does one that
  * is no longer on the phone. A timeout counts as the video's fault: the server gives up on it for good.
- * "Unavailable" can pass, when a switch was off or the server was being updated.
+ * "Unavailable" can pass, when a switch was off or the server was being updated. "Rules" goes on by itself
+ * once they agree (`agreeToRules`), so nothing offers a plain Try again for it.
  */
 export function canTryAgain(reason: PostFailure): boolean {
   switch (reason) {
@@ -99,6 +104,7 @@ export function canTryAgain(reason: PostFailure): boolean {
     case 'phone-full':
     case 'limit':
     case 'unavailable':
+    case 'rules':
     case 'expired':
     case 'internal':
       return true;
@@ -108,6 +114,7 @@ export function canTryAgain(reason: PostFailure): boolean {
     case 'no-video':
     case 'timeout':
     case 'removed':
+    case 'stopped':
     case 'file-gone':
       return false;
   }

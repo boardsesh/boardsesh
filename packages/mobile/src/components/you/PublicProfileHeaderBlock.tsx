@@ -30,6 +30,8 @@ type PublicProfileHeaderBlockProps = {
   /** Sourced via the publicProfile query once PR #2902 lands; null hides the chip. */
   instagramUrl: string | null;
   currentUserId: string | undefined;
+  /** False for a climber this one blocks. */
+  canFollow?: boolean;
 };
 
 /**
@@ -38,7 +40,12 @@ type PublicProfileHeaderBlockProps = {
  * and the Follow CTA. No email (own-profile only) and no activity chart (that
  * lives in the Progress sub-tab, fed by the same view model).
  */
-export function PublicProfileHeaderBlock({ profile, instagramUrl, currentUserId }: PublicProfileHeaderBlockProps) {
+export function PublicProfileHeaderBlock({
+  profile,
+  instagramUrl,
+  currentUserId,
+  canFollow = true,
+}: PublicProfileHeaderBlockProps) {
   const { t } = useTranslation('you');
   const { systemColors } = useTheme();
   const router = useRouter();
@@ -92,7 +99,7 @@ export function PublicProfileHeaderBlock({ profile, instagramUrl, currentUserId 
         </View>
       </View>
 
-      {isSelf ? null : (
+      {isSelf || !canFollow ? null : (
         <FollowButton
           targetUserId={profile.id}
           isFollowedByMe={profile.isFollowedByMe}

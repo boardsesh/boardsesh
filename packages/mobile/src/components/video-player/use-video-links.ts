@@ -12,6 +12,9 @@ const RENEW_NOT_BEFORE = 55 * MINUTE;
 /** Links this new that don't play are not old links. */
 const STILL_NEW = 30_000;
 
+/** Where the links come from. Another one than the usual has to be the same function each time. */
+export type AskForLinks = (id: string) => Promise<ClimbVideoPlayback>;
+
 type LinksState = {
   links: ClimbVideoPlayback | null;
   /** Counts the answers. Another answer is another player. */
@@ -30,7 +33,11 @@ export type VideoLinks = LinksState & {
  * The links a hosted video plays from, asked for when it opens and again before they run out. They are
  * keys to the video, so they stay in here: never in the query cache, never in a log.
  */
-export function useVideoLinks(id: string, isWanted: boolean): VideoLinks {
+export function useVideoLinks(
+  id: string,
+  isWanted: boolean,
+  askForLinks: AskForLinks = climbVideoPlayback,
+): VideoLinks {
   const client = useQueryClient();
   const [state, setState] = useState<LinksState>({ links: null, serial: 0, problem: null });
   /** Only the last request counts, and none once the screen is gone. */
@@ -43,7 +50,7 @@ export function useVideoLinks(id: string, isWanted: boolean): VideoLinks {
       asked.current += 1;
       const mine = asked.current;
       try {
-        const links = await climbVideoPlayback(id);
+        const links = await askForLinks(id);
         if (mine === asked.current) {
           answeredAt.current = Date.now();
           setState(({ serial }) => ({ links, serial: serial + 1, problem: null }));
@@ -64,7 +71,7 @@ export function useVideoLinks(id: string, isWanted: boolean): VideoLinks {
         return false;
       }
     },
-    [id, client],
+    [id, client, askForLinks],
   );
 
   const { links, serial } = state;

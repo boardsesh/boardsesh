@@ -24,6 +24,7 @@ import { useBetaVideos, type BetaVideos } from '../climb-videos/use-beta-videos'
 import { VideosLine } from '../climb-videos/VideosLine';
 import { ReelCard } from '../video-compare/ReelCard';
 import { openVideo } from '../video-player/open-video';
+import { PostingStoppedLine } from '../video-post/PostingStoppedLine';
 import { ReelLinkLine } from '../video-post/ReelLinkLine';
 import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 
@@ -78,6 +79,10 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   }, [refetch]);
   const open = useCallback(
     (video: ShownVideo) => openVideo({ video, climb, board, onOpenClimberProfile }),
+    [climb, board, onOpenClimberProfile],
+  );
+  const seeWhy = useCallback(
+    (video: ShownVideo) => openVideo({ video, climb, board, onOpenClimberProfile, whyFirst: true }),
     [climb, board, onOpenClimberProfile],
   );
   const page = useMemo(() => ({ page: 'climb', angle }) as const, [angle]);
@@ -205,8 +210,9 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   };
   return (
     <View>
-      {hasContent && <VideosLine {...videos} onOpen={open} />}
+      {hasContent && <VideosLine {...videos} onSeeWhy={seeWhy} />}
       {resolveBetaVideosSection()}
+      <PostingStoppedLine />
       {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
     </View>
   );

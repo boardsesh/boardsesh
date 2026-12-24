@@ -183,7 +183,9 @@
       "limit": "You’ve reached the limit for videos. Try again tomorrow, or delete an older one.",
       "keptDropping": "The connection kept dropping.",
       "fileGone": "This video isn’t on this phone any more. Pick it again.",
-      "phoneFull": "This phone is full. Free up some space and try again."
+      "phoneFull": "This phone is full. Free up some space and try again.",
+      "rules": "Read the rules for videos first.",
+      "stopped": "We stopped you from posting videos. The ones that are up stay up."
     },
     "tryAgain": "Try again",
     "remove": "Remove this video",
@@ -246,8 +248,10 @@
       "waiting": "Waiting",
       "almostLive": "Almost live",
       "deleted": "Deleted",
-      "takenDown": "Taken down"
-    }
+      "takenDown": "Taken down",
+      "hidden": "Hidden"
+    },
+    "hidden": "Yours is hidden while we check it."
   },
   "player": {
     "soundOn": "Turn sound on",
@@ -265,7 +269,8 @@
     "deleting": "Deleting your video",
     "getting": "Getting the video",
     "gone": "This video isn’t available any more.",
-    "notHere": "The video didn’t load."
+    "notHere": "The video didn’t load.",
+    "hidden": "This video is hidden while we check a report."
   },
   "settings": {
     "title": "Videos",
@@ -284,5 +289,113 @@
     "deleteAll": "Delete all comparisons",
     "deleteAllTitle": "Delete all comparisons?",
     "deleteAllBody": "The moves you lined up go with them. The videos in your photos stay."
+  },
+  "report": {
+    "title": "Report video",
+    "subject": "{{name}}’s video on {{climb}}",
+    "reason": {
+      "didNotAgree": "I’m in it and didn’t agree",
+      "abuse": "Nudity, hate or abuse",
+      "childOrPrivate": "Shows a child or private details",
+      "notTheirs": "It’s someone else’s video",
+      "notTheClimb": "Wrong climb, or not climbing",
+      "other": "Something else"
+    },
+    "noteNeeded": "Tell us what’s wrong (10 characters minimum)",
+    "alsoBlock": "Also block {{name}}",
+    "alsoBlockUnknown": "Also block this climber",
+    "whoSees": "The Boardsesh team checks it. {{name}} won’t know it was you.",
+    "whoSeesUnknown": "The Boardsesh team checks it. They won’t know it was you.",
+    "sent": "Thanks. You won’t see this video again.",
+    "wasGone": "This video is already gone.",
+    "blockFailed": "The block didn’t go through.",
+    "busy": "That’s a lot of reports at once. Try again later.",
+    "failed": "Your report didn’t go through. Try again."
+  },
+  "rules": {
+    "title": "Before you post",
+    "agree": "Agree",
+    "public": "Videos are public, unless your account or the Spraywall is private.",
+    "people": "Ask everyone you can recognise. For kids, ask a parent.",
+    "reports": "Climbers can report a video. We take down ones that break the rules.",
+    "read": "Read the rules",
+    "see": "See the rules",
+    "newer": "The rules changed just now. Read them, then agree.",
+    "busy": "That was a lot at once. Try again in a minute.",
+    "failed": "That didn’t save. Try again.",
+    "offline": "Connect to agree."
+  },
+  "takenDown": {
+    "title": "Taken down",
+    "checkingTitle": "Hidden for now",
+    "checking": "We’re checking a report. You’ll hear from us either way.",
+    "onlyYou": "Until then only you can see it.",
+    "didNotAgree": "Someone in it didn’t agree.",
+    "abuse": "It shows nudity, hate or abuse.",
+    "childOrPrivate": "It shows a child or private details.",
+    "notTheirs": "It’s someone else’s video.",
+    "notTheClimb": "It shows another climb, or no climbing.",
+    "other": "It breaks the rules for videos.",
+    "wallOwner": "The owner of the Spraywall removed it.",
+    "waiting": "We’re looking at it again. Only you can see it meanwhile.",
+    "deletingSoon": "We’re deleting it now.",
+    "until": "Only you can see it, until we delete it on {{day}}.",
+    "declined": "We looked again, and it stays down.",
+    "ask": "Ask us to look again",
+    "askTitle": "Look again",
+    "note": "Why should it be up? (optional)",
+    "askNote": "The Boardsesh team reads this.",
+    "askFailed": "That didn’t send. Try again.",
+    "closed": "This one is settled already. Close this to see how it stands.",
+    "backUp": "Your video is back up.",
+    "offline": "Connect to send this.",
+    "deleteNow": "Delete now"
+  },
+  "wall": {
+    "takeOff": "Take off my wall",
+    "ask": "Take this video off {{wall}}?",
+    "askUnknown": "Take this video off your wall?",
+    "body": "We’ll tell {{name}}. You can’t undo this.",
+    "bodyUnknown": "We’ll tell the climber. You can’t undo this.",
+    "confirm": "Take it off",
+    "failed": "That didn’t work. Try again?",
+    "working": "Taking it off your wall"
+  },
+  "review": {
+    "title": "Reported videos",
+    "empty": "No videos waiting",
+    "adminsOnly": "Only admins can see this.",
+    "loadFailed": "The reports didn’t load.",
+    "up": "On the climb now",
+    "hidden": "Hidden while we check",
+    "offWall": "The wall’s owner took it off",
+    "down": "Taken down",
+    "count_one": "{{count}} report",
+    "count_other": "{{count}} reports",
+    "since": "Came in {{when}}",
+    "stopped": "{{name}} can’t post videos",
+    "stops": "Can’t post videos",
+    "appeal": "{{name}} asks for another look",
+    "decide": "Decide",
+    "takeDown": "Take down",
+    "keepDown": "Keep it down",
+    "leaveUp": "Leave up",
+    "putBack": "Put it back up",
+    "close": "Close the reports",
+    "stop": "Stop {{name}} posting",
+    "stopTitle": "Stop {{name}} posting?",
+    "stopBody": "Videos that are up stay up.",
+    "stopConfirm": "Stop posting",
+    "allow": "Let {{name}} post",
+    "allowShort": "Let them post",
+    "tookDown": "Taken down",
+    "leftUp": "Left up",
+    "deletedAccount": "Deleted account",
+    "tell": "What do we tell {{name}}?",
+    "tellUnknown": "What do we tell the climber?",
+    "tellNote": "They never hear who reported it.",
+    "changed": "Something new came in. Look again, then decide.",
+    "failed": "That didn’t save. Try again.",
+    "gone": "The climber deleted this video."
   }
 }

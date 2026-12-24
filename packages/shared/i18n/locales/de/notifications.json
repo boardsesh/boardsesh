@@ -102,7 +102,24 @@
     "gymReportOpenedGeneric": "Jemand hat eine Halle gemeldet, die du betreibst",
     "gymReportResolvedGeneric": "Eine Halle, die du gemeldet hast, wurde geklärt",
     "gymClaimedWithYourBoardGeneric": "Eine Halle mit einem deiner Boards wird jetzt von den Mitarbeitenden geführt",
-    "gymClaimDeniedGeneric": "Wir konnten deine Anfrage für die Halle nicht bestätigen. Antworte auf unsere E-Mail, falls wir uns geirrt haben."
+    "gymClaimDeniedGeneric": "Wir konnten deine Anfrage für die Halle nicht bestätigen. Antworte auf unsere E-Mail, falls wir uns geirrt haben.",
+    "climbVideoHidden": "Dein Video bei {{climb}} ist ausgeblendet, solange wir eine Meldung prüfen",
+    "climbVideoHiddenGeneric": "Eins deiner Videos ist ausgeblendet, solange wir eine Meldung prüfen",
+    "climbVideoTakenDown": "Wir haben dein Video bei {{climb}} entfernt",
+    "climbVideoTakenDownGeneric": "Wir haben eins deiner Videos entfernt",
+    "climbVideoOffWall": "Dein Video bei {{climb}} wurde von der Spraywall genommen, von der Person, der sie gehört",
+    "climbVideoOffWallGeneric": "Dein Video wurde von einer Spraywall genommen, von der Person, der sie gehört",
+    "climbVideoStaysDown": "Wir haben noch mal geschaut: Dein Video bei {{climb}} bleibt entfernt",
+    "climbVideoStaysDownGeneric": "Wir haben noch mal geschaut: Dein Video bleibt entfernt",
+    "climbVideoRestored": "Dein Video bei {{climb}} ist wieder da",
+    "climbVideoRestoredGeneric": "Dein Video ist wieder da",
+    "climbVideoReportTakenDown": "Wir haben das Video entfernt, das du bei {{climb}} gemeldet hast",
+    "climbVideoReportTakenDownGeneric": "Wir haben das Video entfernt, das du gemeldet hast",
+    "climbVideoReportLeftUp": "Wir haben das Video geprüft, das du bei {{climb}} gemeldet hast. Es ist online, aber du siehst es nicht",
+    "climbVideoReportLeftUpGeneric": "Wir haben das Video geprüft, das du gemeldet hast. Es ist online, aber du siehst es nicht",
+    "climbVideoReportGone": "Das Video, das du bei {{climb}} gemeldet hast, ist weg",
+    "climbVideoReportGoneGeneric": "Das Video, das du gemeldet hast, ist weg",
+    "climbVideoReportGeneric": "Wir haben das Video geprüft, das du gemeldet hast"
   },
   "followRequest": {
     "approve": "Bestätigen",
@@ -164,6 +181,12 @@
     "boardDeletedBody": "Es ist für alle Kletterer*innen weg, die es gespeichert hatten. Deine geloggten Begehungen bleiben in deinem Logbuch.",
     "claimDeniedTitle": "Wir konnten deinen Anspruch nicht bestätigen",
     "claimDeniedBody": "Wir konnten nicht bestätigen, dass du {{gym}} leitest. Antworte auf unsere E-Mail, falls wir falsch lagen.",
-    "ok": "OK"
+    "ok": "OK",
+    "videoGoneTitle": "Dieses Video ist weg",
+    "videoGoneBody": "Es wurde gelöscht, es gibt nichts mehr zu sehen.",
+    "videoNotNowTitle": "Wir können dieses Video gerade nicht zeigen",
+    "videoNotNowBody": "Versuch es später noch mal.",
+    "videoFailedTitle": "Das ging nicht auf",
+    "videoFailedBody": "Prüf deine Verbindung und versuch es noch mal."
   }
 }

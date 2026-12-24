@@ -11,7 +11,8 @@ import { SegmentedControl } from '../../../src/components/SegmentedControl';
 import { OfflineState } from '../../../src/components/OfflineState';
 import { useOfflineQueryState } from '../../../src/hooks/use-offline-query-state';
 import { PublicProfileHeaderBlock } from '../../../src/components/you/PublicProfileHeaderBlock';
-import { ShareIconButton } from '../../../src/components/ShareIconButton';
+import { useProfileHeaderActions } from '../../../src/components/profile/ProfileHeaderActions';
+import { BlockedProfile } from '../../../src/components/user-blocks/BlockedProfile';
 import { useProfileShareOptions } from '../../../src/hooks/use-profile-share-options';
 import { ProgressTab } from '../../../src/components/you/ProgressTab';
 import { SessionsTab } from '../../../src/components/you/SessionsTab';
@@ -21,6 +22,7 @@ import { trackProfileTabSwitch } from '../../../src/components/you/track-profile
 import { PublicProfileSummaryScreen } from '../../../src/components/profile/PublicProfileSummaryScreen';
 import { useProfile, usePublicProfile, useYouProfileData } from '../../../src/lib/graphql/hooks';
 import { useProfileSummaryChoice } from '../../../src/lib/profile-summary/use-profile-summary-choice';
+import { useIsBlocked } from '../../../src/lib/user-blocks/use-blocked-users';
 import { useTheme } from '../../../src/providers/theme-provider';
 import { spacing } from '../../../src/theme/tokens';
 
@@ -64,10 +66,16 @@ function PublicProfileScreen() {
     isPrivate: profile?.isPrivate,
   });
 
+  const headerRight = useProfileHeaderActions({
+    profile: profile ?? undefined,
+    viewerId: currentUserId,
+    share: profileShare,
+  });
+  const isBlocked = useIsBlocked(userId);
+
   // Drive the native stack header (back chevron + title). Set once the name
   // resolves so a long display name folds into the compact bar on iOS.
   useEffect(() => {
-    const shareUrl = profileShare.url;
     navigation.setOptions({
       headerShown: true,
       // Opaque (not the app's translucent push header) so the in-body avatar/name
@@ -75,11 +83,9 @@ function PublicProfileScreen() {
       headerTransparent: false,
       headerBlurEffect: undefined,
       title: profile ? displayName : t('mobile.profile.title'),
-      headerRight: shareUrl
-        ? () => <ShareIconButton {...profileShare} url={shareUrl} appearance="nativeHeader" />
-        : undefined,
+      headerRight,
     });
-  }, [navigation, profile, displayName, t, profileShare]);
+  }, [navigation, profile, displayName, t, headerRight]);
 
   // instagramUrl rides the publicProfile query once PR #2902 (backend) merges to
   // main; until then it resolves to null and the chip stays hidden. The cast is a
@@ -130,7 +136,8 @@ function PublicProfileScreen() {
     );
   }
 
-  if (publicProfile.isPending) {
+  // Somebody they blocked looks private here until we know, and a private profile offers Follow.
+  if (publicProfile.isPending || (profile?.canViewActivity === false && isBlocked === undefined)) {
     return (
       <View style={[styles.centered, { backgroundColor: systemColors.groupedBackground }]}>
         <ActivityIndicator size="large" />
@@ -164,6 +171,10 @@ function PublicProfileScreen() {
         </Text>
       </View>
     );
+  }
+
+  if (isBlocked) {
+    return <BlockedProfile profile={profile} />;
   }
 
   if (profile.canViewActivity === false) {

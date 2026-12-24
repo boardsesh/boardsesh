@@ -99,6 +99,7 @@ describe('the stories of the video cards', () => {
     ['failed', 'Yours didn’t post.Try again'],
     ['too-long', 'Yours didn’t post.See why'],
     ['deleted', 'Yours was deleted.Remove this video'],
+    ['hidden', 'Yours is hidden while we check it.See why'],
     ['taken-down', 'Yours was taken down.See why'],
     ['shelf', 'Left Hand First'],
     ['grid', 'Posting, 43%'],
@@ -107,7 +108,7 @@ describe('the stories of the video cards', () => {
 
 describe('the stories of the player', () => {
   it.each([
-    ['paused', '7 of 24'],
+    ['paused', 'Report videoBlock Morgan'],
     ['loading', '0 of 24'],
     ['error', 'The video didn’t load.Try again'],
     ['expired', '7 of 24'],
@@ -116,7 +117,9 @@ describe('the stories of the player', () => {
     ['yours', 'Delete'],
     ['posting', '43%'],
     ['failed', 'Try again'],
-    ['taken-down', 'Close'],
+    ['hidden', 'This video is hidden while we check a report.See why'],
+    ['taken-down', 'This video was taken down.See why'],
+    ['needs-rules', 'Read the rules for videos first.See the rules'],
   ])('%s shows "%s"', (key, words) => expect(read(`video-screen--${key}`)).toContain(words));
 
   it('spin while there is something on its way, and only then', () => {

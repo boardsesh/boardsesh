@@ -16,6 +16,8 @@ import { notificationClimbRender } from './notification-climb-render';
 import { notificationToClimb } from './notification-to-climb';
 import { directoryNoticeRoute, isDirectoryNoticeType } from './directory-notice-route';
 import { explainDirectoryNotice } from './explain-directory-notice';
+import { useOpenVideoNotice } from './use-open-video-notice';
+import { isVideoNoticeType } from './video-notice';
 import { aboutBoardHref, reviewBoardReportsHref } from '../../lib/boards/about-board-href';
 import { useActivateBoard } from '../../lib/boards/use-activate-board';
 import { fetchBoardByUuid } from '../../lib/graphql/hooks/fetch-board-by-uuid';
@@ -67,6 +69,9 @@ const THREAD_TYPES: ReadonlySet<GroupedNotification['type']> = new Set([
  *   nothing left to open, a short explanation (`directoryNoticeRoute`).
  *   With the `directory-reports` flag off they still open the board, on its
  *   plain detail sheet: no review sheet and no "Ask {{gym}} to list it again".
+ * - A notice about the climber's own video opens that video, on why it is off
+ *   the climb when it is. One about a video they reported opens the climb: that
+ *   video is never on their screens again.
  * - everything climb-bearing opens the climb.
  *
  * Two rows are deliberately coarser than they look:
@@ -122,6 +127,8 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
   useEffect(() => {
     activateBoardRef.current = activateBoard;
   }, [activateBoard]);
+
+  const openVideoNotice = useOpenVideoNotice();
 
   // Bumped on every tap. The approval branch fetches the board before binding,
   // and a later tap (a second approval, or any row that routes elsewhere) must
@@ -182,6 +189,12 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
             }
             router.push(aboutBoardHref(boardUuid));
           });
+        return;
+      }
+
+      if (isVideoNoticeType(notification.type) && notification.type !== 'climb_video_report_resolved') {
+        const tapGeneration = tapGenerationRef.current;
+        openVideoNotice(notification, () => tapGeneration !== tapGenerationRef.current);
         return;
       }
 
@@ -388,6 +401,7 @@ export function useNotificationNavigation(openCommentThread: OpenCommentThread) 
       markGroupAsRead,
       openCommentThread,
       openPlayDrawer,
+      openVideoNotice,
       router,
     ],
   );

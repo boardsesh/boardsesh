@@ -1114,7 +1114,8 @@
     "back": "Retour",
     "done": "Terminé",
     "retry": "Réessayer",
-    "loading": "Chargement..."
+    "loading": "Chargement...",
+    "ok": "OK"
   },
   "ariaLabels": {
     "close": "Fermer",

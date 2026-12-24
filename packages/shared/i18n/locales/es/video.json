@@ -183,7 +183,9 @@
       "limit": "Has llegado al límite de vídeos. Inténtalo mañana o elimina uno antiguo.",
       "keptDropping": "La conexión se cortaba todo el rato.",
       "fileGone": "Este vídeo ya no está en este teléfono. Vuelve a elegirlo.",
-      "phoneFull": "Este teléfono está lleno. Libera espacio e inténtalo de nuevo."
+      "phoneFull": "Este teléfono está lleno. Libera espacio e inténtalo de nuevo.",
+      "rules": "Lee primero las normas para los vídeos.",
+      "stopped": "Hemos parado tus publicaciones de vídeos. Los que ya están publicados se quedan."
     },
     "tryAgain": "Reintentar",
     "remove": "Quitar este vídeo",
@@ -246,8 +248,10 @@
       "waiting": "En espera",
       "almostLive": "Casi listo",
       "deleted": "Eliminado",
-      "takenDown": "Retirado"
-    }
+      "takenDown": "Retirado",
+      "hidden": "Oculto"
+    },
+    "hidden": "El tuyo está oculto mientras lo revisamos."
   },
   "player": {
     "soundOn": "Activar el sonido",
@@ -265,7 +269,8 @@
     "deleting": "Eliminando tu vídeo",
     "getting": "Preparando el vídeo",
     "gone": "Este vídeo ya no está disponible.",
-    "notHere": "El vídeo no se ha cargado."
+    "notHere": "El vídeo no se ha cargado.",
+    "hidden": "Este vídeo está oculto mientras revisamos una denuncia."
   },
   "settings": {
     "title": "Vídeos",
@@ -284,5 +289,113 @@
     "deleteAll": "Eliminar todas las comparaciones",
     "deleteAllTitle": "¿Eliminar todas las comparaciones?",
     "deleteAllBody": "También se borran los movimientos que alineaste. Los vídeos de tus fotos se quedan."
+  },
+  "report": {
+    "title": "Denunciar vídeo",
+    "subject": "Vídeo de {{name}} en {{climb}}",
+    "reason": {
+      "didNotAgree": "Salgo en él y no di permiso",
+      "abuse": "Desnudos, odio o acoso",
+      "childOrPrivate": "Muestra a un menor o datos privados",
+      "notTheirs": "El vídeo es de otra persona",
+      "notTheClimb": "Otro bloque, o no es escalada",
+      "other": "Otra cosa"
+    },
+    "noteNeeded": "Cuéntanos qué pasa (mínimo 10 caracteres)",
+    "alsoBlock": "Bloquear también a {{name}}",
+    "alsoBlockUnknown": "Bloquear también a esta persona",
+    "whoSees": "Lo revisa el equipo de Boardsesh. {{name}} no sabrá que has sido tú.",
+    "whoSeesUnknown": "Lo revisa el equipo de Boardsesh. Quien lo publicó no sabrá que has sido tú.",
+    "sent": "Gracias. No volverás a ver este vídeo.",
+    "wasGone": "Este vídeo ya no está.",
+    "blockFailed": "No se ha podido bloquear.",
+    "busy": "Son muchas denuncias seguidas. Inténtalo más tarde.",
+    "failed": "Tu denuncia no se ha enviado. Inténtalo de nuevo."
+  },
+  "rules": {
+    "title": "Antes de publicar",
+    "agree": "Aceptar",
+    "public": "Los vídeos son públicos, salvo que tu cuenta o el Spraywall sean privados.",
+    "people": "Pide permiso a todos los que se reconozcan. Si son menores, a su padre o madre.",
+    "reports": "Cualquiera puede denunciar un vídeo. Retiramos los que incumplen las normas.",
+    "read": "Leer las normas",
+    "see": "Ver las normas",
+    "newer": "Las normas acaban de cambiar. Léelas y acepta después.",
+    "busy": "Demasiado de golpe. Inténtalo dentro de un minuto.",
+    "failed": "No se ha guardado. Inténtalo de nuevo.",
+    "offline": "Conéctate para aceptar."
+  },
+  "takenDown": {
+    "title": "Retirado",
+    "checkingTitle": "Oculto por ahora",
+    "checking": "Estamos revisando una denuncia. Te diremos algo en cualquier caso.",
+    "onlyYou": "Hasta entonces solo lo ves tú.",
+    "didNotAgree": "Alguien que sale en él no dio permiso.",
+    "abuse": "Muestra desnudos, odio o acoso.",
+    "childOrPrivate": "Muestra a un menor o datos privados.",
+    "notTheirs": "El vídeo es de otra persona.",
+    "notTheClimb": "Muestra otro bloque, o no es escalada.",
+    "other": "Incumple las normas para los vídeos.",
+    "wallOwner": "El dueño del Spraywall lo ha quitado de su Spraywall.",
+    "waiting": "Lo estamos revisando otra vez. Mientras tanto solo lo ves tú.",
+    "deletingSoon": "Lo estamos eliminando.",
+    "until": "Solo lo ves tú, hasta que lo eliminemos el {{day}}.",
+    "declined": "Lo hemos revisado otra vez y sigue retirado.",
+    "ask": "Pedir otra revisión",
+    "askTitle": "Otra revisión",
+    "note": "¿Por qué debería estar publicado? (opcional)",
+    "askNote": "Lo lee el equipo de Boardsesh.",
+    "askFailed": "No se ha enviado. Inténtalo de nuevo.",
+    "closed": "Este ya está decidido. Cierra esto para ver cómo ha quedado.",
+    "backUp": "Tu vídeo vuelve a estar publicado.",
+    "offline": "Conéctate para enviarlo.",
+    "deleteNow": "Eliminar ahora"
+  },
+  "wall": {
+    "takeOff": "Quitar de mi Spraywall",
+    "ask": "¿Quitar este vídeo de {{wall}}?",
+    "askUnknown": "¿Quitar este vídeo de tu Spraywall?",
+    "body": "Avisaremos a {{name}}. No se puede deshacer.",
+    "bodyUnknown": "Avisaremos a quien lo publicó. No se puede deshacer.",
+    "confirm": "Quitarlo",
+    "failed": "No ha funcionado. ¿Lo intentas de nuevo?",
+    "working": "Quitándolo de tu Spraywall"
+  },
+  "review": {
+    "title": "Vídeos denunciados",
+    "empty": "No hay vídeos pendientes",
+    "adminsOnly": "Solo los administradores pueden ver esto.",
+    "loadFailed": "No se han cargado las denuncias.",
+    "up": "Ahora está en el bloque",
+    "hidden": "Oculto mientras revisamos",
+    "offWall": "Lo quitó el dueño del Spraywall",
+    "down": "Retirado",
+    "count_one": "{{count}} denuncia",
+    "count_other": "{{count}} denuncias",
+    "since": "Llegó {{when}}",
+    "stopped": "{{name}} no puede publicar vídeos",
+    "stops": "No pueden publicar vídeos",
+    "appeal": "{{name}} pide otra revisión",
+    "decide": "Decidir",
+    "takeDown": "Retirar",
+    "keepDown": "Dejarlo retirado",
+    "leaveUp": "Dejarlo publicado",
+    "putBack": "Volver a publicarlo",
+    "close": "Cerrar las denuncias",
+    "stop": "No dejar que {{name}} publique",
+    "stopTitle": "¿No dejar que {{name}} publique?",
+    "stopBody": "Los vídeos que ya están publicados se quedan.",
+    "stopConfirm": "No dejar publicar",
+    "allow": "Dejar que {{name}} publique",
+    "allowShort": "Dejar publicar",
+    "tookDown": "Retirado",
+    "leftUp": "Se quedó publicado",
+    "deletedAccount": "Cuenta eliminada",
+    "tell": "¿Qué le decimos a {{name}}?",
+    "tellUnknown": "¿Qué le decimos a quien lo publicó?",
+    "tellNote": "Nunca sabrá quién lo denunció.",
+    "changed": "Ha llegado algo nuevo. Míralo otra vez y decide.",
+    "failed": "No se ha guardado. Inténtalo de nuevo.",
+    "gone": "Quien lo publicó ha eliminado este vídeo."
   }
 }

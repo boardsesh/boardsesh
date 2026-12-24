@@ -183,7 +183,9 @@
       "limit": "你的视频数量已达上限。请明天再试，或删除一段旧视频。",
       "keptDropping": "网络一直中断。",
       "fileGone": "这段视频已不在这部手机上，请重新选择。",
-      "phoneFull": "手机空间已满。请腾出空间后重试。"
+      "phoneFull": "手机空间已满。请腾出空间后重试。",
+      "rules": "请先阅读视频规则。",
+      "stopped": "我们已停止你发布视频的权限。已发布的视频会保留。"
     },
     "tryAgain": "重试",
     "remove": "移除这段视频",
@@ -246,8 +248,10 @@
       "waiting": "等待中",
       "almostLive": "马上就好",
       "deleted": "已删除",
-      "takenDown": "已移除"
-    }
+      "takenDown": "已移除",
+      "hidden": "已隐藏"
+    },
+    "hidden": "你的视频正在审核，暂时隐藏。"
   },
   "player": {
     "soundOn": "打开声音",
@@ -265,7 +269,8 @@
     "deleting": "正在删除你的视频",
     "getting": "正在获取视频",
     "gone": "这段视频已不可用。",
-    "notHere": "视频没能加载。"
+    "notHere": "视频没能加载。",
+    "hidden": "我们正在审核一条举报，这段视频暂时隐藏。"
   },
   "settings": {
     "title": "视频",
@@ -284,5 +289,113 @@
     "deleteAll": "删除所有对比",
     "deleteAllTitle": "删除所有对比？",
     "deleteAllBody": "你对齐过的动作也会一并删除。照片中的视频会保留。"
+  },
+  "report": {
+    "title": "举报视频",
+    "subject": "{{name}} 在 {{climb}} 上的视频",
+    "reason": {
+      "didNotAgree": "视频里有我，我没有同意",
+      "abuse": "裸露、仇恨或辱骂",
+      "childOrPrivate": "出现儿童或私人信息",
+      "notTheirs": "这是别人的视频",
+      "notTheClimb": "线路不对，或不是攀岩",
+      "other": "其他"
+    },
+    "noteNeeded": "告诉我们哪里不对（至少 10 个字）",
+    "alsoBlock": "同时拉黑 {{name}}",
+    "alsoBlockUnknown": "同时拉黑这位岩友",
+    "whoSees": "Boardsesh 团队会审核。{{name}} 不会知道是你举报的。",
+    "whoSeesUnknown": "Boardsesh 团队会审核。对方不会知道是你举报的。",
+    "sent": "谢谢。你不会再看到这段视频。",
+    "wasGone": "这段视频已经不在了。",
+    "blockFailed": "拉黑未成功。",
+    "busy": "举报太频繁，请稍后再试。",
+    "failed": "举报未能发送，请重试。"
+  },
+  "rules": {
+    "title": "发布之前",
+    "agree": "同意",
+    "public": "视频是公开的，除非你的账号或这面 Spraywall 设为私密。",
+    "people": "请征得所有能认出来的人同意。如果是孩子，请问家长。",
+    "reports": "岩友可以举报视频。违反规则的视频会被我们移除。",
+    "read": "阅读规则",
+    "see": "查看规则",
+    "newer": "规则刚刚更新。请阅读后再同意。",
+    "busy": "操作太频繁，请一分钟后再试。",
+    "failed": "未能保存，请重试。",
+    "offline": "请联网后同意。"
+  },
+  "takenDown": {
+    "title": "已移除",
+    "checkingTitle": "暂时隐藏",
+    "checking": "我们正在审核一条举报。无论结果如何，我们都会告诉你。",
+    "onlyYou": "在此之前只有你能看到它。",
+    "didNotAgree": "视频中有人没有同意。",
+    "abuse": "视频含有裸露、仇恨或辱骂内容。",
+    "childOrPrivate": "视频中出现儿童或私人信息。",
+    "notTheirs": "这是别人的视频。",
+    "notTheClimb": "视频拍的是另一条线路，或不是攀岩。",
+    "other": "视频违反了视频规则。",
+    "wallOwner": "这面 Spraywall 的主人移除了它。",
+    "waiting": "我们正在重新审核。在此期间只有你能看到它。",
+    "deletingSoon": "我们正在删除它。",
+    "until": "只有你能看到它，我们会在 {{day}}删除。",
+    "declined": "我们重新审核过，仍然移除。",
+    "ask": "请我们再看一次",
+    "askTitle": "重新审核",
+    "note": "为什么应该恢复它？（可选）",
+    "askNote": "Boardsesh 团队会看到这段话。",
+    "askFailed": "未能发送，请重试。",
+    "closed": "这段视频已有结果。关闭此页查看最新状态。",
+    "backUp": "你的视频已恢复显示。",
+    "offline": "请联网后发送。",
+    "deleteNow": "立即删除"
+  },
+  "wall": {
+    "takeOff": "从我的 Spraywall 移除",
+    "ask": "把这段视频从 {{wall}} 移除？",
+    "askUnknown": "把这段视频从你的 Spraywall 移除？",
+    "body": "我们会通知 {{name}}。此操作无法撤销。",
+    "bodyUnknown": "我们会通知发布者。此操作无法撤销。",
+    "confirm": "移除",
+    "failed": "操作未成功，要重试吗？",
+    "working": "正在从你的 Spraywall 移除"
+  },
+  "review": {
+    "title": "被举报的视频",
+    "empty": "没有等待审核的视频",
+    "adminsOnly": "只有管理员能看到这里。",
+    "loadFailed": "举报未能加载。",
+    "up": "目前在线路上可见",
+    "hidden": "审核期间已隐藏",
+    "offWall": "已被 Spraywall 的主人移除",
+    "down": "已移除",
+    "count_one": "{{count}} 条举报",
+    "count_other": "{{count}} 条举报",
+    "since": "{{when}}收到",
+    "stopped": "{{name}} 不能发布视频",
+    "stops": "不能发布视频的岩友",
+    "appeal": "{{name}} 请求重新审核",
+    "decide": "处理",
+    "takeDown": "移除",
+    "keepDown": "保持移除",
+    "leaveUp": "保留",
+    "putBack": "恢复显示",
+    "close": "关闭举报",
+    "stop": "禁止 {{name}} 发布",
+    "stopTitle": "禁止 {{name}} 发布？",
+    "stopBody": "已发布的视频会保留。",
+    "stopConfirm": "禁止发布",
+    "allow": "允许 {{name}} 发布",
+    "allowShort": "允许发布",
+    "tookDown": "已移除",
+    "leftUp": "已保留",
+    "deletedAccount": "已删除的账号",
+    "tell": "我们怎么告诉 {{name}}？",
+    "tellUnknown": "我们怎么告诉发布者？",
+    "tellNote": "对方永远不会知道是谁举报的。",
+    "changed": "有新的情况。请再看一次，然后决定。",
+    "failed": "未能保存，请重试。",
+    "gone": "发布者已删除这段视频。"
   }
 }

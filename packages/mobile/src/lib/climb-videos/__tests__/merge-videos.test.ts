@@ -75,6 +75,11 @@ describe('every video in one list', () => {
     expect(keys({ posts: [post()], gone: ['video-1'] })).toEqual([]);
   });
 
+  it('leaves out everything of a climber they blocked, by the id of that climber', () => {
+    const rows = [row({ id: 'one' }), myRow({ id: 'mine' }), row({ id: 'two' })];
+    expect(keys({ posts: [post({ id: 'in-the-queue' })], rows, gone: ['kim'] })).toEqual(['in-the-queue', 'mine']);
+  });
+
   it("holds the links back while more of the server's are to come, so none of them moves", () => {
     expect(keys({ rows: [row()], links: ['reel'], hasMoreRows: true })).toEqual(['video-1']);
     expect(keys({ rows: [row(), row({ id: 'kims' })], links: ['reel'] })).toEqual(['video-1', 'kims', 'reel']);

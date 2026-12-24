@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ClimbVideoAccess } from '../../../lib/video-post/climb-video-requests';
 
 const { phone } = vi.hoisted(() => ({
   phone: {
@@ -12,7 +13,7 @@ const { phone } = vi.hoisted(() => ({
     hasPlayer: true,
     generation: 1,
     changed: () => {},
-    answer: { canPost: true, canWatch: true } as { canPost: boolean; canWatch: boolean } | null,
+    answer: null as ClimbVideoAccess | null,
     asked: 0,
     account: 'alex',
     kept: new Map<string, string>(),
@@ -56,8 +57,22 @@ vi.mock('../../../lib/video-post/climb-video-requests', () => ({
 import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';
 import { useClimbVideoAccess } from '../use-climb-video-access';
 
-const NOTHING = { canPost: false, canWatch: false, isAsking: false };
-const EVERYTHING = { canPost: true, canWatch: true, isAsking: false };
+const NO_ACCESS: ClimbVideoAccess = {
+  canPost: false,
+  canWatch: false,
+  rulesAccepted: false,
+  rulesVersion: 0,
+  postingStopped: false,
+};
+const ACCESS: ClimbVideoAccess = {
+  canPost: true,
+  canWatch: true,
+  rulesAccepted: true,
+  rulesVersion: 2,
+  postingStopped: false,
+};
+const NOTHING = { ...NO_ACCESS, isAsking: false };
+const EVERYTHING = { ...ACCESS, isAsking: false };
 function ask() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
@@ -82,7 +97,7 @@ beforeEach(() => {
     isLoading: false,
     hasPlayer: true,
     generation: 1,
-    answer: EVERYTHING,
+    answer: ACCESS,
     asked: 0,
     account: 'alex',
     kept: new Map(),
@@ -113,7 +128,7 @@ describe('useClimbVideoAccess', () => {
   it('does not hand the answer on to the next account on this phone', async () => {
     const { result } = ask();
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
-    phone.answer = NOTHING;
+    phone.answer = NO_ACCESS;
     act(() => {
       phone.generation = 2;
       phone.account = 'kim';
@@ -142,11 +157,17 @@ describe('useClimbVideoAccess', () => {
     const { result } = ask();
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
     cleanup();
-    phone.answer = { canPost: false, canWatch: true };
+    // An admin stopped them from posting.
+    phone.answer = { ...ACCESS, canPost: false, postingStopped: true };
     const next = ask();
     expect(next.result.current).toEqual(EVERYTHING);
     await waitFor(() => expect(next.result.current.canPost).toBe(false));
-    expect(await startWithoutSignal()).toMatchObject({ canPost: false, canWatch: true });
+    expect(await startWithoutSignal()).toMatchObject({ canPost: false, canWatch: true, postingStopped: true });
+  });
+
+  it('asks for the rules again after an update of the app that kept no answer about them', async () => {
+    phone.kept.set('access', JSON.stringify({ account: 'alex', canPost: true, canWatch: true }));
+    expect(await startWithoutSignal()).toMatchObject({ canPost: true, rulesAccepted: false });
   });
 
   it.each([

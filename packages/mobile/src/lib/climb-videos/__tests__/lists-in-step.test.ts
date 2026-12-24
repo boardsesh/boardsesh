@@ -93,4 +93,14 @@ describe('the videos that are gone', () => {
     gone.hide(['two']);
     expect(heard).toHaveBeenCalledTimes(2);
   });
+
+  it('come back one at a time, when a report did not go through', () => {
+    const gone = createGoneVideos();
+    const heard = vi.fn();
+    gone.hide(['one', 'kim']);
+    gone.subscribe(heard);
+    gone.show('one');
+    gone.show('one');
+    expect([[...gone.get()], heard.mock.calls.length]).toEqual([['kim'], 1]);
+  });
 });

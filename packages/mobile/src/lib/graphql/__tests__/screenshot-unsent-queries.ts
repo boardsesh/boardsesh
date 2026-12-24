@@ -24,6 +24,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'AppBugReportMessages',
   'AppWorkout', // Only explicit /w launch links; capture flows never open a partner workout.
   'BetaLinkPreview',
+  // Who a climber blocks: only somebody else's profile and Settings › Privacy ask, and no capture flow opens them.
+  'BlockedUsers',
   'BoardClimbRecentSenders',
   'BoardHistory',
   'BoardHistoryPage',

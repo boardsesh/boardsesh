@@ -1114,7 +1114,8 @@
     "back": "Indietro",
     "done": "Fatto",
     "retry": "Riprova",
-    "loading": "Caricamento..."
+    "loading": "Caricamento...",
+    "ok": "OK"
   },
   "ariaLabels": {
     "close": "Chiudi",

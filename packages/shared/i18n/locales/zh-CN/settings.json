@@ -1047,5 +1047,34 @@
       "titlePick": "你以前用哪个应用记录？",
       "bodyPick": "把你在 Boardsesh 之前记录的完攀搬过来，让你的难度金字塔从真实水平开始。"
     }
+  },
+  "block": {
+    "block": "拉黑 {{name}}",
+    "blockUnknown": "拉黑这位岩友",
+    "confirm": "拉黑",
+    "ask": "拉黑 {{name}}？",
+    "askUnknown": "拉黑这位岩友？",
+    "body": "你们将看不到彼此的视频、评论和个人主页。{{name}} 不会收到通知。",
+    "bodyUnknown": "你们将看不到彼此的视频、评论和个人主页。对方不会收到通知。",
+    "working": "正在拉黑",
+    "done": "已拉黑 {{name}}。你可以随时在“设置 › 隐私”中取消。",
+    "doneUnknown": "已拉黑这位岩友。你可以随时在“设置 › 隐私”中取消。",
+    "youBlocked": "你已拉黑 {{name}}",
+    "youBlockedUnknown": "你已拉黑这位岩友",
+    "unblock": "取消拉黑",
+    "unblockNamed": "取消拉黑 {{name}}",
+    "unblockUnknown": "取消拉黑这位岩友",
+    "unblocked": "已取消拉黑 {{name}}。",
+    "unblockedUnknown": "已取消拉黑这位岩友。",
+    "more": "{{name}} 的更多选项",
+    "limit": "最多可以拉黑 1000 位岩友。请先取消拉黑一位。",
+    "gone": "找不到这位岩友了。",
+    "busy": "操作太频繁，请一分钟后再试。",
+    "failed": "操作未成功，请重试。",
+    "listTitle": "已拉黑的岩友",
+    "nobody": "你还没有拉黑任何人",
+    "nobodyBody": "在对方个人主页或视频上点 ⋯ 即可拉黑。",
+    "listFooter": "对方不会收到通知。如果你们曾互相关注，取消拉黑后不会恢复。",
+    "offline": "请联网后取消拉黑。"
   }
 }

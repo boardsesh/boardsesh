@@ -116,6 +116,8 @@ vi.mock('../../../EmptyState', () => ({
   EmptyState: ({ title }: { title: string }) => createElement('p', { 'data-testid': 'placard' }, title),
 }));
 vi.mock('../../../ActivityIndicator', () => ({ ActivityIndicator: () => createElement('p', null, 'spinner') }));
+vi.mock('../../../../lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => false }));
+vi.mock('../../../user-blocks/BlockedProfile', () => ({ BlockedProfile: () => createElement('p', null, 'blocked') }));
 vi.mock('../../../Button', () => ({ Button: () => null }));
 vi.mock('../../../OfflineState', () => ({ OfflineState: () => createElement('p', null, 'offline') }));
 vi.mock('../../../OfflineStateView', () => ({ OfflineStateView: () => createElement('p', null, 'offline') }));

@@ -63,6 +63,11 @@ vi.mock('../../../src/components/SegmentedControl', () => ({
   },
 }));
 vi.mock('../../../src/components/you/PublicProfileHeaderBlock', () => ({ PublicProfileHeaderBlock: () => null }));
+vi.mock('../../../src/lib/user-blocks/use-blocked-users', () => ({ useIsBlocked: () => false }));
+vi.mock('../../../src/components/user-blocks/BlockedProfile', () => ({ BlockedProfile: () => null }));
+vi.mock('../../../src/components/user-blocks/use-block-climber', () => ({ useBlockClimber: () => ({}) }));
+vi.mock('../../../src/components/AppMenu', () => ({ AppMenu: () => null }));
+vi.mock('../../../src/theme/top-bar', () => ({}));
 vi.mock('../../../src/components/you/ProgressTab', () => ({ ProgressTab: () => null }));
 vi.mock('../../../src/components/you/SessionsTab', () => ({ SessionsTab: () => null }));
 vi.mock('../../../src/components/you/ProfileClimbsTab', () => ({ ProfileClimbsTab: () => null }));

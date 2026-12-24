@@ -1047,5 +1047,34 @@
       "titlePick": "Which app did you log on?",
       "bodyPick": "Bring the sends you logged before Boardsesh, so your pyramid starts where you really are."
     }
+  },
+  "block": {
+    "block": "Block {{name}}",
+    "blockUnknown": "Block this climber",
+    "confirm": "Block",
+    "ask": "Block {{name}}?",
+    "askUnknown": "Block this climber?",
+    "body": "You won't see each other's videos, comments or profiles. {{name}} isn't told.",
+    "bodyUnknown": "You won't see each other's videos, comments or profiles. They aren't told.",
+    "working": "Blocking",
+    "done": "{{name}} is blocked. Unblock any time in Settings › Privacy.",
+    "doneUnknown": "This climber is blocked. Unblock any time in Settings › Privacy.",
+    "youBlocked": "You blocked {{name}}",
+    "youBlockedUnknown": "You blocked this climber",
+    "unblock": "Unblock",
+    "unblockNamed": "Unblock {{name}}",
+    "unblockUnknown": "Unblock this climber",
+    "unblocked": "{{name}} is unblocked.",
+    "unblockedUnknown": "This climber is unblocked.",
+    "more": "More about {{name}}",
+    "limit": "You can block up to 1,000 climbers. Unblock one first.",
+    "gone": "This climber isn't here any more.",
+    "busy": "That was a lot at once. Try again in a minute.",
+    "failed": "That didn't work. Try again.",
+    "listTitle": "Blocked climbers",
+    "nobody": "You haven't blocked anyone",
+    "nobodyBody": "You can block someone from the ⋯ on their profile or on one of their videos.",
+    "listFooter": "Nobody is told. If you followed each other, unblocking doesn't bring that back.",
+    "offline": "Connect to unblock someone."
   }
 }
