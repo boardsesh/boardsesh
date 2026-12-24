@@ -127,9 +127,28 @@ Build new iOS and Android binaries to include the Expo module, editor discovery 
 
 The phone requests a fresh image before each handoff, including after picking a video. Image and clip files stay in app cache only for handoff. On Android the receiving editor can open them while Boardsesh is backgrounded and for 60 seconds after it returns. The picker cleanup only targets its temporary copies.
 
+### Native methods
+
+The `BoardseshInstagramShare` module opens the Instagram editors. The app calls it through [`instagram-share.ts`](../../packages/mobile/src/lib/instagram-share.ts).
+
+| Method | Editor | Sticker | Caption to paste |
+| --- | --- | --- | --- |
+| `open` | Stories, or Reels when it gets a video | Required for Reels | No |
+| `openReelWithCaption` | Reels | Required | Required |
+| `openReel` | Reels | Optional | Optional |
+
+For a Reel, Meta requires an app ID and media: a video on [iOS](https://developers.facebook.com/documentation/ios/sharing-to-reels-instagram), or a video or image on [Android](https://developers.facebook.com/documentation/android/sharing-to-reels-instagram). The sticker is optional on both. Boardsesh always sends a video. Without a sticker, iOS leaves its item off the pasteboard and Android grants Instagram read access to the video alone.
+
+Store builds from before `openReel` don’t have the method. On those builds, and when Instagram isn’t installed, `isReelVideoAvailable()` returns false and `openReelVideo()` returns `unavailable` without opening anything. No screen sends a video on its own yet.
+
+The video and sticker must be files in the app cache. Meta asks for a video of 3 to 60 seconds, and recommends under 50 MB on iOS. The native methods don’t check either limit. On iOS the whole video is written to the clipboard and loaded into memory on the way, so a screen that sends one should bring it within those limits first.
+
+Instagram can clear the iPhone clipboard while it imports a video, so a screen that offers a caption also needs a way to copy it again.
+
 ## Release checks
 
 - On an iPhone and an Android phone, verify that the configured Meta app ID opens each Instagram editor. Check that a sticker moves independently of the climber’s video. Opening the editor must never post automatically.
+- When a screen sends a video on its own, open it on both phones with and without a caption. Check that the video arrives with no sticker layer and that the caption pastes.
 - For all six content types, compare the card and each available sticker with the selected item. Check the climb angle, board holds, grade format and recap period where relevant.
 - Save a card and each sticker style. Copy Board and Text stickers and paste each over a clip in an editor with PNG paste support. Check that the Boardsesh name is legible and the PNGs retain transparency over light and dark footage.
 - Check a private crew recap with a hidden participant. Verify the totals, silhouette and absence of names. Revoke access and confirm that the former participant cannot create another export.

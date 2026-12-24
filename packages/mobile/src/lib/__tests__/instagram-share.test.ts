@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { linked, native, extra, permission, platform } = vi.hoisted(() => ({
-  linked: { current: true, canCopyCaption: true },
-  native: { open: vi.fn(), openReelWithCaption: vi.fn(), save: vi.fn(), isAvailable: vi.fn() },
+  linked: { current: true, canCopyCaption: true, canOpenReel: true },
+  native: { open: vi.fn(), openReelWithCaption: vi.fn(), openReel: vi.fn(), save: vi.fn(), isAvailable: vi.fn() },
   extra: { instagramAppId: '123456789' },
   permission: vi.fn(),
   platform: { OS: 'ios', Version: 26 },
@@ -13,7 +13,11 @@ vi.mock('expo-modules-core', () => ({
     if (!linked.current || name !== 'BoardseshInstagramShare') {
       return null;
     }
-    return linked.canCopyCaption ? native : { ...native, openReelWithCaption: undefined };
+    return {
+      ...native,
+      openReelWithCaption: linked.canCopyCaption ? native.openReelWithCaption : undefined,
+      openReel: linked.canOpenReel ? native.openReel : undefined,
+    };
   },
 }));
 vi.mock('react-native', () => ({
@@ -35,6 +39,7 @@ describe('Instagram sharing bridge', () => {
     vi.resetAllMocks();
     linked.current = true;
     linked.canCopyCaption = true;
+    linked.canOpenReel = true;
     platform.OS = 'ios';
     platform.Version = 26;
     extra.instagramAppId = '123456789';
@@ -143,5 +148,50 @@ describe('Instagram sharing bridge', () => {
     await save();
     expect(permission).toHaveBeenCalledTimes(2);
     expect(native.save).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends a video to Reels without a sticker or caption', async () => {
+    const bridge = await import('../instagram-share');
+    expect(await bridge.isReelVideoAvailable()).toBe(true);
+    expect(await bridge.openReelVideo({ videoUri })).toBe('opened');
+    expect(native.openReel).toHaveBeenCalledWith(extra.instagramAppId, videoUri, null, null);
+    // An empty caption must not replace what the climber last copied.
+    await bridge.openReelVideo({ videoUri, caption: '' });
+    expect(native.openReel).toHaveBeenLastCalledWith(extra.instagramAppId, videoUri, null, null);
+  });
+
+  it('adds the sticker and caption to a Reel video when given', async () => {
+    const { openReelVideo } = await import('../instagram-share');
+    expect(await openReelVideo({ videoUri, stickerUri: imageUri, caption: betaReel.caption })).toBe('opened');
+    expect(native.openReel).toHaveBeenCalledWith(extra.instagramAppId, videoUri, imageUri, betaReel.caption);
+    expect(native.open).not.toHaveBeenCalled();
+    expect(native.openReelWithCaption).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the module', () => (linked.current = false)],
+    ['the method', () => (linked.canOpenReel = false)],
+    ['an app ID', () => (extra.instagramAppId = 'invalid')],
+    ['Instagram', () => native.isAvailable.mockResolvedValue(false)],
+  ])('reports a Reel video unavailable without %s', async (_missing, remove) => {
+    remove();
+    const bridge = await import('../instagram-share');
+    expect(await bridge.isReelVideoAvailable()).toBe(false);
+    expect(await bridge.openReelVideo({ videoUri })).toBe('unavailable');
+    expect(native.openReel).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sticker paths working on builds that cannot send a video alone', async () => {
+    linked.canOpenReel = false;
+    const bridge = await import('../instagram-share');
+    expect(await bridge.isBetaReelAvailable()).toBe(true);
+    await bridge.shareInstagramArtwork(betaReel);
+    expect(native.openReelWithCaption).toHaveBeenCalledWith(extra.instagramAppId, imageUri, videoUri, betaReel.caption);
+  });
+
+  it('rejects when Instagram is there but the video cannot be read', async () => {
+    native.openReel.mockRejectedValueOnce(new Error('Cannot read local Reel video'));
+    const { openReelVideo } = await import('../instagram-share');
+    await expect(openReelVideo({ videoUri })).rejects.toThrow('Cannot read');
   });
 });
