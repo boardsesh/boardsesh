@@ -16,8 +16,8 @@ export function RootNavigationStack({ children }: { children: ReactNode }) {
   // Root-level pushed screens inherit the same blur gate as every glass stack.
   const headerBlurEffect = useHeaderBlurEffect();
   const isSprayFullscreen = pathname === '/spray-led-fullscreen';
-  // The recap story paints a fixed dark page whatever the app's theme.
-  const hasDarkGround = colorScheme === 'dark' || pathname === '/profile-recap';
+  // These paint a fixed dark page whatever the app's theme.
+  const hasDarkGround = colorScheme === 'dark' || pathname === '/profile-recap' || pathname === '/compare';
   const resolveOrientation = () => {
     if (isSprayFullscreen) {
       return 'all' as const;

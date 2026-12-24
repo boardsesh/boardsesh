@@ -1,0 +1,177 @@
+import {
+  loopAround,
+  openAt,
+  playheadFor,
+  playheadOf,
+  SIDES,
+  step,
+  waitingSide,
+  type PlaybackEvent,
+  type PlaybackState,
+  type PlaybackStep,
+  type PlayerCommand,
+  type Side,
+  type Timeline,
+} from '@boardsesh/video-compare';
+
+/** A seek that has not been reported by now landed where the player already was. */
+export const SEEK_PATIENCE_MS = 1000;
+
+/** The parts of an expo-video player the deck uses. */
+export type DeckPlayer = {
+  currentTime: number;
+  playbackRate: number;
+  play: () => void;
+  pause: () => void;
+};
+
+export type DeckView = {
+  phase: PlaybackState['phase'];
+  waiting: Side | null;
+  rate: number;
+  loop: PlaybackState['loop'];
+  /** Whole seconds, for the clock under the scrubber. */
+  elapsed: number;
+};
+
+export const OPENING_VIEW: DeckView = { phase: 'paused', waiting: null, rate: 1, loop: null, elapsed: 0 };
+
+/** Where a new deck starts. */
+export type Opening = { at: number; rate: number };
+export const FROM_THE_START: Opening = { at: 0, rate: 1 };
+
+type DeckListener = {
+  /** Every report. `steady` is false when the playhead jumped or stands still. */
+  onClock: (playhead: number, steady: boolean) => void;
+  /** Only when something a climber can read has changed. */
+  onView: (view: DeckView) => void;
+};
+
+/** Two players on one clock. The rules live in `@boardsesh/video-compare`; this carries its commands out. */
+export class CompareDeck {
+  private timeline: Timeline | null = null;
+  private state: PlaybackState | null = null;
+  private view: DeckView | null = null;
+  private patience: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    /** With only one player, the engine sees the other climber as already done. */
+    private readonly players: Partial<Record<Side, DeckPlayer>>,
+    private readonly listener: DeckListener,
+  ) {}
+
+  /**
+   * Starts on a new line-up, paused, once the videos are loaded. A deck that was
+   * already going stays on the frame it shows. A new one opens at `first`.
+   */
+  load(timeline: Timeline, first: Opening = FROM_THE_START) {
+    const { state } = this;
+    const leg = state && this.timeline?.legs[state.leg];
+    const kept = leg && this.playhead > 0 ? playheadFor(timeline, leg.leader, state.time[leg.leader]) : 0;
+    this.timeline = timeline;
+    this.view = null;
+    this.carryOut(openAt(timeline, state ? kept : first.at, state?.rate ?? first.rate));
+  }
+
+  send(event: PlaybackEvent) {
+    if (this.timeline && this.state) {
+      this.carryOut(step(this.timeline, this.state, event));
+    }
+  }
+
+  get playhead(): number {
+    return this.timeline && this.state ? playheadOf(this.timeline, this.state) : 0;
+  }
+
+  get rate(): number {
+    return this.state?.rate ?? 1;
+  }
+
+  /** Whether this player was told to play and has not been stopped since. */
+  expects(side: Side): boolean {
+    return this.state?.going[side] ?? false;
+  }
+
+  toggle = () => this.send({ type: this.state?.phase === 'running' ? 'pause' : 'play' });
+  pause = () => this.send({ type: 'pause' });
+  seek = (to: number) => this.send({ type: 'seek', to });
+  setRate = (rate: number) => this.send({ type: 'rate', rate });
+
+  /** Moves the clock by hand, a frame at a time. */
+  nudge = (seconds: number) => {
+    this.pause();
+    this.seek(this.playhead + seconds);
+  };
+
+  toggleLoop = () => {
+    if (this.timeline && this.state) {
+      this.send({ type: 'loop', loop: this.state.loop ? null : loopAround(this.timeline, this.playhead) });
+    }
+  };
+
+  dispose() {
+    this.stopWaiting();
+    this.timeline = null;
+    this.state = null;
+  }
+
+  private carryOut({ state, commands }: PlaybackStep) {
+    if (!this.timeline) {
+      return;
+    }
+    this.state = state;
+    commands.forEach((command) => this.tell(command));
+    const seeking = SIDES.some((side) => state.seeking[side] !== null);
+    if (!seeking) {
+      this.stopWaiting();
+    } else if (commands.some((command) => command.run === 'seek')) {
+      this.stopWaiting();
+      this.patience = setTimeout(() => this.send({ type: 'seeksDone' }), SEEK_PATIENCE_MS);
+    }
+
+    const { playhead } = this;
+    this.listener.onClock(playhead, state.phase === 'running' && !seeking);
+    const view: DeckView = {
+      phase: state.phase,
+      waiting: waitingSide(this.timeline, state),
+      rate: state.rate,
+      loop: state.loop,
+      elapsed: Math.floor(playhead + 0.001),
+    };
+    if ((Object.keys(view) as (keyof DeckView)[]).some((key) => view[key] !== this.view?.[key])) {
+      this.view = view;
+      this.listener.onView(view);
+    }
+    // Nobody plays the missing climber's part, so what they are told is done at once.
+    for (const command of commands) {
+      if (command.run === 'seek' && !this.players[command.side]) {
+        this.send({ type: 'time', side: command.side, at: command.to });
+      }
+    }
+  }
+
+  private tell(command: PlayerCommand) {
+    const player = this.players[command.side];
+    if (!player) {
+      return;
+    }
+    if (command.run === 'pause') {
+      player.pause();
+    } else if (command.run === 'seek') {
+      player.currentTime = command.to;
+    } else {
+      player.play();
+      // After play(): on iOS, setting the rate of a paused player starts it.
+      if (player.playbackRate !== command.rate) {
+        player.playbackRate = command.rate;
+      }
+    }
+  }
+
+  private stopWaiting() {
+    if (this.patience) {
+      clearTimeout(this.patience);
+      this.patience = null;
+    }
+  }
+}

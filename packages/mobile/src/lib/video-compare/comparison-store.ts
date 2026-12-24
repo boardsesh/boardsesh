@@ -1,0 +1,113 @@
+// Comparisons live on this phone and nowhere else: the record in AsyncStorage,
+// the two videos in a folder of their own under the cache. The system may empty
+// that folder when space runs out. The record survives that, so the climber
+// picks the video again and keeps the moves they lined up.
+
+import { randomUUID } from 'expo-crypto';
+import { Directory, File, Paths } from 'expo-file-system';
+import { SIDES, type Side } from '@boardsesh/video-compare';
+import {
+  getPreference,
+  listPreferenceKeys,
+  removePreference,
+  removePreferencesMatching,
+  setPreference,
+} from '../preference-store';
+import type { ComparedVideo, Comparison } from './comparison';
+import { parseComparison } from './parse-comparison';
+
+const KEY_PREFIX = 'boardsesh_comparison:';
+const FOLDER = 'compared-videos';
+/** Phone videos are large. Older comparisons keep their moves and give up their copies. */
+export const KEPT_WITH_VIDEOS = 5;
+
+const isComparisonKey = (key: string) => key.startsWith(KEY_PREFIX);
+const folder = () => new Directory(Paths.cache, FOLDER);
+
+function removeQuietly(file: File) {
+  try {
+    if (file.exists) {
+      file.delete();
+    }
+  } catch {
+    // Still in the cache folder, so the system can reclaim it.
+  }
+}
+
+/** Takes a picked video over from the picker's cache, and returns the name to save. */
+export function keepVideo(uri: string): string {
+  const directory = folder();
+  directory.create({ intermediates: true, idempotent: true });
+  const extension = /\.([a-z\d]+)$/i.exec(uri)?.[1]?.toLowerCase() ?? 'mp4';
+  const name = `${randomUUID()}.${extension}`;
+  // Same volume, so this is a rename and not a second copy of a large file.
+  new File(uri).moveSync(new File(directory, name));
+  return name;
+}
+
+/** Where a saved video is now, or null once the system has reclaimed it. */
+export function videoUri({ file }: Pick<ComparedVideo, 'file'>): string | null {
+  const stored = new File(folder(), file);
+  return stored.exists ? stored.uri : null;
+}
+
+export async function readComparison(id: string, owner: string): Promise<Comparison | null> {
+  const saved = parseComparison(await getPreference<unknown>(`${KEY_PREFIX}${id}`));
+  return saved?.owner === owner ? saved : null;
+}
+
+/** Everyone's, newest first. */
+async function allComparisons(): Promise<Comparison[]> {
+  const keys = await listPreferenceKeys(isComparisonKey);
+  const saved = await Promise.all(keys.map(async (key) => parseComparison(await getPreference<unknown>(key))));
+  return saved.filter((each) => each !== null).sort((left, right) => right.savedAt - left.savedAt);
+}
+
+/** Newest first. */
+export async function listComparisons(owner: string): Promise<Comparison[]> {
+  return (await allComparisons()).filter((saved) => saved.owner === owner);
+}
+
+export async function saveComparison(comparison: Comparison): Promise<void> {
+  await setPreference(`${KEY_PREFIX}${comparison.id}`, comparison);
+}
+
+/** Saves a change, unless the comparison was deleted or signed out of in the meantime. */
+export async function updateComparison(comparison: Comparison): Promise<void> {
+  if (await readComparison(comparison.id, comparison.owner)) {
+    await saveComparison(comparison);
+  }
+}
+
+export async function deleteComparison({ id, videos }: Comparison): Promise<void> {
+  await removePreference(`${KEY_PREFIX}${id}`);
+  SIDES.forEach((side: Side) => removeQuietly(new File(folder(), videos[side].file)));
+}
+
+/** Deletes video copies nobody's recent comparison uses, including ones left by an app that was closed mid-pick. */
+export async function dropOldVideos(): Promise<void> {
+  const directory = folder();
+  if (!directory.exists) {
+    return;
+  }
+  const recent = (await allComparisons()).slice(0, KEPT_WITH_VIDEOS);
+  const wanted = new Set(recent.flatMap(({ videos }) => SIDES.map((side) => videos[side].file)));
+  for (const entry of directory.list()) {
+    if (entry instanceof File && !wanted.has(entry.name)) {
+      removeQuietly(entry);
+    }
+  }
+}
+
+/** Takes every comparison and video copy off this phone. */
+export function clearComparisons(): void {
+  try {
+    const directory = folder();
+    if (directory.exists) {
+      directory.delete();
+    }
+  } catch {
+    // The records below go either way, so nothing names the files any more.
+  }
+  removePreferencesMatching(isComparisonKey).catch(() => {});
+}
