@@ -24,6 +24,11 @@ vi.mock('../../../hooks/use-unsaved-sheet-guard', () => ({
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: {} }),
 }));
+vi.mock('../../../lib/graphql/client', () => ({
+  getHttpClient: () => {
+    throw new Error('A story asked the server');
+  },
+}));
 vi.mock('../../climb-videos/HostedVideoCard', () => ({ HostedVideoCard: () => <button>watch</button> }));
 vi.mock(
   '../../ActivityIndicator',

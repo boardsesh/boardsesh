@@ -29,6 +29,8 @@ import * as sharedAnalyticsConsent from '@boardsesh/graphql/operations/analytics
 import * as sharedAppleAdsAttribution from '@boardsesh/graphql/operations/apple-ads-attribution';
 import * as sharedOfflineWriteDelivery from '@boardsesh/graphql/operations/offline-write-delivery';
 import * as sharedDirectoryReports from '@boardsesh/graphql/operations/directory-reports';
+import * as sharedClimbVideos from '@boardsesh/graphql/operations/climb-videos';
+import * as sharedClimbVideoReports from '@boardsesh/graphql/operations/climb-video-reports';
 import * as sharedUserBlocks from '@boardsesh/graphql/operations/user-blocks';
 
 export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> = {
@@ -62,5 +64,7 @@ export const SHARED_OPERATION_MODULES: Record<string, Record<string, unknown>> =
   '@boardsesh/graphql/operations/session-workouts': sharedSessionWorkouts,
   '@boardsesh/graphql/operations/app-workouts': sharedAppWorkouts,
   '@boardsesh/graphql/operations/partner-session-history': sharedPartnerSessionHistory,
+  '@boardsesh/graphql/operations/climb-videos': sharedClimbVideos,
+  '@boardsesh/graphql/operations/climb-video-reports': sharedClimbVideoReports,
   '@boardsesh/graphql/operations/user-blocks': sharedUserBlocks,
 };

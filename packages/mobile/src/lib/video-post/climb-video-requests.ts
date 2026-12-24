@@ -1,144 +1,92 @@
-import { unavailable } from './request-unavailable';
+// Every request about climb videos. Those about reports are in `climb-video-report-requests.ts`. What each
+// field means is written down in the schema, `packages/shared-schema/src/schema/climb-videos.ts`.
 
-// Every request about climb videos, as the server understands them. Those about reports are in
-// `climb-video-report-requests.ts`. Not connected yet: the operations come with #9070, #9071, #9076 and
-// #9078. Until then each one answers like a server with the feature switched off. Replace the bodies
-// below and nothing else has to change.
+import {
+  ACCEPT_CLIMB_VIDEO_RULES,
+  DELETE_CLIMB_VIDEO,
+  GET_CLIMB_VIDEO_ACCESS,
+  GET_CLIMB_VIDEO_PLAYBACK,
+  GET_CLIMB_VIDEOS,
+  GET_USER_VIDEOS,
+  POST_CLIMB_VIDEO,
+  type ClimbVideo as SchemaClimbVideo,
+  type ClimbVideoAccess as SchemaClimbVideoAccess,
+  type ClimbVideoPlayback as SchemaClimbVideoPlayback,
+  type ClimbVideoUpload as SchemaClimbVideoUpload,
+  type PostClimbVideoInput as SchemaPostClimbVideoInput,
+} from '@boardsesh/graphql/operations/climb-videos';
+import { getHttpClient } from '../graphql/client';
+import type { ServerAnswer } from './server-answer';
+
+export type { ClimbVideoFailure, ClimbVideoState } from '@boardsesh/graphql/operations/climb-videos';
+export type {
+  ClimbVideoAppeal,
+  ClimbVideoRemovedReason,
+  ClimbVideoReportReason,
+} from '@boardsesh/graphql/operations/climb-video-reports';
+
+/** Every field is sent, also one without a value: the same post again has to be the same input. */
+export type PostClimbVideoInput = ServerAnswer<SchemaPostClimbVideoInput>;
+export type ClimbVideoUpload = ServerAnswer<SchemaClimbVideoUpload>;
+/** Anyone but its own climber only ever sees one that is `READY`. */
+export type ClimbVideo = ServerAnswer<SchemaClimbVideo>;
+export type ClimbVideoClimber = ClimbVideo['climber'];
+/** The links are keys: they run out at `expiresAt`, and are never kept or logged. */
+export type ClimbVideoPlayback = ServerAnswer<SchemaClimbVideoPlayback>;
+export type ClimbVideoAccess = ServerAnswer<SchemaClimbVideoAccess>;
+
+/** Whether the signed-in climber may post and watch. */
+export async function climbVideoAccess(): Promise<ClimbVideoAccess> {
+  const answer = await getHttpClient().request<{ climbVideoAccess: ClimbVideoAccess }>(GET_CLIMB_VIDEO_ACCESS);
+  return answer.climbVideoAccess;
+}
+
+/** True again for who agreed already. A version that doesn't count any more fails with `CLIMB_VIDEO_RULES`. */
+export async function acceptClimbVideoRules(version: number): Promise<boolean> {
+  const answer = await getHttpClient().request<{ acceptClimbVideoRules: boolean }>(ACCEPT_CLIMB_VIDEO_RULES, {
+    version,
+  });
+  return answer.acceptClimbVideoRules;
+}
 
 /**
- * `PostClimbVideoInput`. The same input again, with the same id, is how an upload resumes. The id of a
- * video that was deleted since answers `REMOVED`, and never starts it over.
+ * The same input again, with the same id, is how an upload resumes. The id of a video that was deleted
+ * since answers `REMOVED`, and never starts it over.
  */
-export type PostClimbVideoInput = {
-  id: string;
-  boardName: string;
-  climbUuid: string;
-  angle: number;
-  isMirror: boolean;
-  bytes: number;
-  trimStartMs: number | null;
-  trimEndMs: number | null;
-  muted: boolean;
-  coverAtMs: number | null;
-};
+export async function postClimbVideo(input: PostClimbVideoInput): Promise<ClimbVideoUpload> {
+  const answer = await getHttpClient().request<{ postClimbVideo: ClimbVideoUpload }>(POST_CLIMB_VIDEO, { input });
+  return answer.postClimbVideo;
+}
 
-export type ClimbVideoState = 'UPLOADING' | 'PROCESSING' | 'READY' | 'FAILED' | 'REMOVED';
-export type ClimbVideoFailure =
-  | 'TOO_LONG'
-  | 'TOO_LARGE'
-  | 'UNREADABLE'
-  | 'NO_VIDEO'
-  | 'TIMEOUT'
-  | 'EXPIRED'
-  | 'INTERNAL';
+/** The climber's own unfinished ones first, then newest first. 50 at most. */
+export async function climbVideos(boardName: string, climbUuid: string): Promise<readonly ClimbVideo[]> {
+  const answer = await getHttpClient().request<{ climbVideos: readonly ClimbVideo[] }>(GET_CLIMB_VIDEOS, {
+    boardName,
+    climbUuid,
+  });
+  return answer.climbVideos;
+}
 
-/** `ClimbVideoUpload`. */
-export type ClimbVideoUpload = {
-  id: string;
-  state: ClimbVideoState;
-  partSize: number;
-  urls: readonly string[];
-  uploadedParts: readonly number[];
-};
+/** In the same order. */
+export async function userVideos(userId: string, limit: number, offset: number): Promise<readonly ClimbVideo[]> {
+  const answer = await getHttpClient().request<{ userVideos: readonly ClimbVideo[] }>(GET_USER_VIDEOS, {
+    userId,
+    limit,
+    offset,
+  });
+  return answer.userVideos;
+}
 
-/** `ClimbVideoClimber`. */
-export type ClimbVideoClimber = { id: string; displayName: string | null; avatarUrl: string | null };
+/** Every reason why this one can't be watched gives the same error. */
+export async function climbVideoPlayback(id: string): Promise<ClimbVideoPlayback> {
+  const answer = await getHttpClient().request<{ climbVideoPlayback: ClimbVideoPlayback }>(GET_CLIMB_VIDEO_PLAYBACK, {
+    id,
+  });
+  return answer.climbVideoPlayback;
+}
 
-/** `ClimbVideoReportReason`. What a report can say, gravest first. */
-export type ClimbVideoReportReason =
-  | 'DID_NOT_AGREE'
-  | 'ABUSE'
-  | 'CHILD_OR_PRIVATE'
-  | 'NOT_THEIRS'
-  | 'NOT_THE_CLIMB'
-  | 'OTHER';
-
-/** `ClimbVideoRemovedReason`. `CHECKING` is hidden while a report is checked: the server never says which one. */
-export type ClimbVideoRemovedReason = 'CHECKING' | ClimbVideoReportReason | 'WALL_OWNER';
-
-/** `ClimbVideoAppeal`. Whether its climber can ask for another look, and what became of it. */
-export type ClimbVideoAppeal = 'AVAILABLE' | 'WAITING' | 'DECLINED';
-
-/** `ClimbVideo`. Anyone but its own climber only ever sees one that is `READY`. */
-export type ClimbVideo = {
-  id: string;
-  boardName: string;
-  climbUuid: string;
-  climbName: string | null;
-  /** What climbers call it at this angle, such as 6c/V5. */
-  difficulty: string | null;
-  angle: number;
-  isMirror: boolean;
-  state: ClimbVideoState;
-  failure: ClimbVideoFailure | null;
-  isMine: boolean;
-  climber: ClimbVideoClimber;
-  postedAt: string;
-  /** The next four are null for one that isn't ready, or that was encoded before there were MP4s. */
-  durationMs: number | null;
-  width: number | null;
-  height: number | null;
-  hasAudio: boolean | null;
-  /** Small and signed. Only for one that is `READY`. */
-  posterUrl: string | null;
-  /** Null while it is up, and for everybody but its own climber and the admins' queue. It stays `READY`. */
-  removedReason: ClimbVideoRemovedReason | null;
-  /** When its files go. Null while `CHECKING`, and while an appeal waits. */
-  removedUntil: string | null;
-  /** Null unless it was taken down, and for one that the owner of the Spraywall took off. */
-  appeal: ClimbVideoAppeal | null;
-};
-
-/** `ClimbVideoPlayback`. The links are keys: they run out at `expiresAt`, and are never kept or logged. */
-export type ClimbVideoPlayback = { hlsUrl: string; mp4Url: string; posterUrl: string; expiresAt: string };
-
-/** `ClimbVideoAccess`. */
-export type ClimbVideoAccess = {
-  canPost: boolean;
-  canWatch: boolean;
-  /** They agreed to the version of the rules that counts now. It can be false while `canPost` is true. */
-  rulesAccepted: boolean;
-  /** The version that counts now. Agreeing to any other one fails. */
-  rulesVersion: number;
-  /** An admin stopped this climber from posting. `canPost` is false too. */
-  postingStopped: boolean;
-};
-
-/** `query climbVideoAccess`. Whether the signed-in climber may post and watch. */
-export const climbVideoAccess = async (): Promise<ClimbVideoAccess> => ({
-  canPost: false,
-  canWatch: false,
-  rulesAccepted: false,
-  rulesVersion: 1,
-  postingStopped: false,
-});
-
-/** `mutation acceptClimbVideoRules(version)`. True again for who agreed already. An old version fails with `CLIMB_VIDEO_RULES`. */
-export const acceptClimbVideoRules = async (_version: number): Promise<boolean> => {
-  throw unavailable('acceptClimbVideoRules');
-};
-
-/** `mutation postClimbVideo(input)` */
-export const postClimbVideo = async (_input: PostClimbVideoInput): Promise<ClimbVideoUpload> => {
-  throw unavailable('postClimbVideo');
-};
-
-/** `query climbVideos(boardName, climbUuid)`. The climber's own unfinished ones first, then newest first. 50 at most. */
-export const climbVideos = async (_boardName: string, _climbUuid: string): Promise<readonly ClimbVideo[]> => [];
-
-/** `query userVideos(userId, limit, offset)`. In the same order. */
-export const userVideos = async (
-  _userId: string,
-  _limit: number,
-  _offset: number,
-): Promise<readonly ClimbVideo[]> => [];
-
-/** `query climbVideoPlayback(id)`. Every reason why this one can't be watched gives the same error. */
-export const climbVideoPlayback = async (_id: string): Promise<ClimbVideoPlayback> => {
-  throw unavailable('climbVideoPlayback');
-};
-
-/** `mutation deleteClimbVideo(id)`. True for an id the server does not know, too: then nothing is left to delete. */
-export const deleteClimbVideo = async (_id: string): Promise<boolean> => {
-  throw unavailable('deleteClimbVideo');
-};
+/** True for an id the server does not know, too: then nothing is left to delete. */
+export async function deleteClimbVideo(id: string): Promise<boolean> {
+  const answer = await getHttpClient().request<{ deleteClimbVideo: boolean }>(DELETE_CLIMB_VIDEO, { id });
+  return answer.deleteClimbVideo;
+}

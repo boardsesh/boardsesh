@@ -41,6 +41,12 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'ClimbStatsHistory',
   // Only a timed-out online climb edit checks its receipt. Capture flows never submit an edit.
   'ClimbUpdateReceipt',
+  // Videos on climbs: only behind the hosted-beta flag, off in every capture. The reports are for admins.
+  'ClimbVideoAccess',
+  'ClimbVideoPlayback',
+  'ClimbVideoPostingStops',
+  'ClimbVideoReports',
+  'ClimbVideos',
   'ConfirmSprayWallVisibility',
   'ContentAudience',
   // Discover's shelves with their cover climbs (#8476): only the Discover hub sends them, and its
@@ -213,6 +219,7 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'SyncSprayWalls',
   // Capture flows never open the nested board picker in the logbook edit sheet.
   'TickBoardOptions',
+  'UserVideos', // Videos on climbs (hosted-beta flag, off in every capture).
 ];
 
 /** Aurora wall feed entries trigger the otherwise unsent grade query. */

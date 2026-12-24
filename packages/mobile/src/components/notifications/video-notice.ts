@@ -4,36 +4,24 @@
 //
 // Pure, like notification-copy.ts and notification-icon.ts, which hand these types over.
 
-import type { GroupedNotification } from '@boardsesh/shared-schema';
-import type { ClimbVideoReportOutcome } from '../../lib/video-post/climb-video-report-requests';
-import type { ClimbVideoRemovedReason } from '../../lib/video-post/climb-video-requests';
+import type { GroupedNotification, NotificationType } from '@boardsesh/shared-schema';
 import type { IconName } from '../icon-map';
 import type { CopyDescriptor } from './notification-copy';
 
-/** Written out here because this app's schema does not have them yet: they come with the reports (#9076). */
 export const VIDEO_NOTICE_TYPES = [
   'climb_video_hidden',
   'climb_video_taken_down',
   'climb_video_stays_down',
   'climb_video_restored',
   'climb_video_report_resolved',
-] as const;
+] as const satisfies readonly NotificationType[];
 export type VideoNoticeType = (typeof VIDEO_NOTICE_TYPES)[number];
 
 export const isVideoNoticeType = (type: string): type is VideoNoticeType =>
   (VIDEO_NOTICE_TYPES as readonly string[]).includes(type);
 
-/** `ClimbVideoNotice`. How it was when the notice was sent. */
-export type VideoNotice = {
-  videoId: string;
-  removedReason: ClimbVideoRemovedReason | null;
-  reportOutcome: ClimbVideoReportOutcome | null;
-};
-
-type WithVideoNotice = Pick<GroupedNotification, 'climbName' | 'entityId'> & {
-  /** Left out by a feed that does not ask for it yet. */
-  climbVideoNotice?: VideoNotice | null;
-};
+/** `climbVideoNotice` is how it was when the notice was sent. */
+type WithVideoNotice = Pick<GroupedNotification, 'climbName' | 'entityId' | 'climbVideoNotice'>;
 
 export const videoIdOf = ({ climbVideoNotice, entityId }: WithVideoNotice): string | null =>
   climbVideoNotice?.videoId ?? entityId ?? null;

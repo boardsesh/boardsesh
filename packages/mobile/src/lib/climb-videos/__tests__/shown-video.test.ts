@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultEdit } from '@boardsesh/video-edit';
+import type { ClimbVideoFailure } from '../../video-post/climb-video-requests';
 import type { PostStatus } from '../../video-post/post-queue';
 import { isOnServer, isUnfinished, shownPost, shownRow } from '../shown-video';
 import { myRow, post, row, UPLOADING } from './fixture';
@@ -98,6 +99,8 @@ describe('where a video is', () => {
       canTryAgain: false,
     });
     expect(shownRow(myRow({ state: 'FAILED', failure: null })).stage).toMatchObject({ reason: 'internal' });
+    const later = 'A_NEW_REASON' as unknown as ClimbVideoFailure;
+    expect(shownRow(myRow({ state: 'FAILED', failure: later })).stage).toMatchObject({ reason: 'internal' });
   });
 
   it('is taken down when the server says why, whatever this phone still has of it', () => {

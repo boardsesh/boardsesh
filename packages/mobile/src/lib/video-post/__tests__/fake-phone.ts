@@ -59,7 +59,7 @@ export function fakeServer() {
       }
       const { id, bytes, owner } = post;
       if (server.removed.includes(id)) {
-        return { state: 'REMOVED', partSize: PART, urls: [], uploadedParts: [] };
+        return { state: 'REMOVED', failure: null, partSize: PART, urls: [], uploadedParts: [] };
       }
       const row = rows.get(id) ?? { bytes, owner, parts: new Set(), result: { state: 'UPLOADING', failure: null } };
       rows.set(id, row);
@@ -67,8 +67,8 @@ export function fakeServer() {
         throw connectionLost();
       }
       const urls = Array.from({ length: Math.ceil(bytes / PART) }, (_, at) => `https://parts/${id}/${at + 1}?${links}`);
-      const { state } = row.result;
-      return { state, partSize: PART, urls: state === 'UPLOADING' ? urls : [], uploadedParts: [...row.parts] };
+      const { state, failure } = row.result;
+      return { state, failure, partSize: PART, urls: state === 'UPLOADING' ? urls : [], uploadedParts: [...row.parts] };
     },
     async find({ id }: VideoPost): Promise<PostResult | null> {
       const trouble = server.findTrouble.shift();

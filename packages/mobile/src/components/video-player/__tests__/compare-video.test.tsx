@@ -16,7 +16,11 @@ const { phone } = vi.hoisted(() => ({
     opened: [] as unknown[],
     tracked: [] as unknown[],
     changed: () => {},
+    account: 1,
   },
+}));
+vi.mock('../../../lib/auth-store', () => ({
+  isAuthCredentialGenerationCurrent: (account: number) => account === phone.account,
 }));
 vi.mock('../../../hooks/use-current-user-id', () => ({
   useStoredUserId: (isWanted: boolean) => ({ userId: isWanted ? 'me' : undefined }),
@@ -55,6 +59,8 @@ const other = { kind: 'climber', name: theirs.climber?.displayName ?? null, reel
 const pair = (changes: Partial<Comparison> = {}) =>
   comparison({ other, climb: { ...climb, name: climb.name ?? '' }, ...changes });
 
+const openPlayer = () =>
+  renderHook(({ video }: { video: ShownVideo }) => useCompareVideo(video, 1), { initialProps: { video: theirs } });
 const compare = (video: ShownVideo) => renderHook(() => useCompareVideo(video, 1)).result;
 async function press(video: ShownVideo) {
   const result = compare(video);
@@ -63,7 +69,16 @@ async function press(video: ShownVideo) {
 }
 
 beforeEach(() => {
-  Object.assign(phone, { isOn: true, known: [], lost: [], broken: false, started: [], opened: [], tracked: [] });
+  Object.assign(phone, {
+    isOn: true,
+    known: [],
+    lost: [],
+    broken: false,
+    started: [],
+    opened: [],
+    tracked: [],
+    account: 1,
+  });
   phone.changed();
 });
 afterEach(cleanup);
@@ -95,6 +110,23 @@ describe('Compare in the player', () => {
     phone.changed();
     await press(theirs);
     expect([phone.opened, phone.started.length]).toEqual([[], 2]);
+  });
+
+  it.each<[string, (player: ReturnType<typeof openPlayer>) => void]>([
+    ['closed the player', ({ unmount }) => unmount()],
+    ['went on to the next video', ({ rerender }) => rerender({ video: { ...theirs, id: 'next' } })],
+    ['signed out', () => (phone.account = 2)],
+  ])('opens nothing for somebody who %s while the pairs were read', async (_, leaves) => {
+    for (const known of [[pair()], []]) {
+      Object.assign(phone, { known, account: 1 });
+      phone.changed();
+      const player = openPlayer();
+      await act(async () => {
+        player.result.current.start?.();
+        leaves(player);
+      });
+    }
+    expect([phone.opened, phone.started]).toEqual([[], []]);
   });
 
   it('puts a video of their own beside another try, whatever pairs there are', async () => {

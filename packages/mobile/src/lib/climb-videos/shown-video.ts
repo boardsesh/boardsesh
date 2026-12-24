@@ -7,7 +7,7 @@ import type {
 } from '../video-post/climb-video-requests';
 import type { PostStatus } from '../video-post/post-queue';
 import type { PostView } from '../video-post/post-views';
-import { serverFailures } from '../video-post/server-failures';
+import { whyItFailed } from '../video-post/server-failures';
 
 /** Why a video is off the climb, for its own climber and the admins. Nobody else hears about it. */
 export type TakenDown = {
@@ -74,7 +74,7 @@ function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
       return { kind: 'almost-live' };
     case 'FAILED':
       // Another phone has the file, so there is nothing here to send again.
-      return { kind: 'failed', reason: serverFailures[row.failure ?? 'INTERNAL'], canTryAgain: false };
+      return { kind: 'failed', reason: whyItFailed(row.failure), canTryAgain: false };
     default:
       return { kind: 'elsewhere' };
   }

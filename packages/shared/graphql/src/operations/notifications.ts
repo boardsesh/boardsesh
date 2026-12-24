@@ -8,6 +8,7 @@ import type {
   SocialEntityType,
   Comment,
 } from '@boardsesh/shared-schema';
+import { CLIMB_VIDEO_NOTICE_FIELDS } from './climb-video-reports';
 import { DIRECTORY_NOTICE_FIELDS } from './directory-reports';
 
 // ============================================
@@ -81,6 +82,7 @@ export const GET_GROUPED_NOTIFICATIONS = gql`
         sprayVersionId
         sprayResetOfWallUuid
         ${DIRECTORY_NOTICE_FIELDS}
+        ${CLIMB_VIDEO_NOTICE_FIELDS}
         isRead
         createdAt
       }

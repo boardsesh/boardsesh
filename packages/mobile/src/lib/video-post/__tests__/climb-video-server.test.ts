@@ -28,6 +28,7 @@ const post: VideoPost = {
 const upload = {
   id: 'video-1',
   state: 'UPLOADING' as const,
+  failure: null,
   partSize: PART,
   urls: ['https://parts/1', 'https://parts/2'],
   uploadedParts: [1],
@@ -71,6 +72,12 @@ describe('asking to post', () => {
   it('takes an answer without links once nothing is left to send', () => {
     expect(readTicket(post, { ...upload, state: 'PROCESSING', partSize: 0, urls: [] }).urls).toEqual([]);
   });
+
+  it('says why it failed in the words of the queue', () => {
+    const failed = { ...upload, state: 'FAILED' as const, failure: 'TOO_LONG' as const, urls: [] };
+    expect(readTicket(post, failed).failure).toBe('too-long');
+    expect(readTicket(post, upload).failure).toBeNull();
+  });
 });
 
 describe('asking how it is doing', () => {
@@ -81,6 +88,8 @@ describe('asking how it is doing', () => {
     ]);
     await expect(climbVideoServer.find(post)).resolves.toEqual({ state: 'FAILED', failure: 'no-video' });
     expect(requests.climbVideos).toHaveBeenCalledWith('kilter', 'climb-1');
+    requests.climbVideos.mockResolvedValue([{ id: 'video-1', state: 'FAILED', failure: 'A_NEW_REASON' }]);
+    await expect(climbVideoServer.find(post)).resolves.toEqual({ state: 'FAILED', failure: 'internal' });
     requests.climbVideos.mockResolvedValue([]);
     await expect(climbVideoServer.find(post)).resolves.toBeNull();
   });
@@ -94,10 +103,10 @@ describe('explainTrouble', () => {
     ['CLIMB_VIDEO_ID_REUSED', { kind: 'refused', reason: 'internal' }],
     ['CLIMB_VIDEO_UNAVAILABLE', { kind: 'refused', reason: 'unavailable' }],
     ['GRAPHQL_VALIDATION_FAILED', { kind: 'refused', reason: 'unavailable' }],
-    ['CLIMB_VIDEO_BUSY', { kind: 'dropped' }],
     ['INTERNAL_SERVER_ERROR', { kind: 'dropped' }],
     ['UNAUTHENTICATED', { kind: 'later', ms: 60_000 }],
     ['RATE_LIMITED', { kind: 'later', ms: 60_000 }],
+    ['CLIMB_VIDEO_BUSY', { kind: 'later', ms: 60_000 }],
   ])('reads %s', (code, trouble) => {
     expect(explainTrouble(serverError(code))).toEqual(trouble);
   });
