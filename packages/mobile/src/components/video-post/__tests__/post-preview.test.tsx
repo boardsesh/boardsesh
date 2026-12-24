@@ -111,6 +111,15 @@ describe('usePostPreview', () => {
     expect([result.current.hasFailed, result.current.isReady]).toEqual([true, false]);
   });
 
+  it('stops asking to play a video that breaks half way', () => {
+    const { result } = open();
+    becomes('try.mov', 'readyToPlay');
+    act(() => result.current.toggle());
+    becomes('try.mov', 'error');
+    expect(result.current).toMatchObject({ hasFailed: true, isReady: false, isPlaying: false });
+    expect(player().playing).toBe(false);
+  });
+
   it('lets go of the player when the screen goes', () => {
     const { result, unmount } = open();
     act(() => result.current.toggle());

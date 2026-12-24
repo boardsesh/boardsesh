@@ -4,6 +4,7 @@ import { useSharedValue } from 'react-native-reanimated';
 import { buildInstagramCaption } from '@boardsesh/climb-actions';
 import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import type { PostStatus } from '../../lib/video-post/post-queue';
+import { reelPlan } from '../../lib/video-post/reel-plan';
 import { AlwaysDark } from '../../providers/theme-provider';
 import type { Audience } from './audience';
 import { OnItsWay } from './OnItsWay';
@@ -48,7 +49,11 @@ function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000 }: P
         audience={audience}
         clipMs={clipMs}
         editor={editor}
-        playback={{ isPlaying: false, playhead, toggle: noop, look: noop }}
+        playback={{ isPlaying: false, canPlay: true, playhead, toggle: noop, look: noop }}
+        reel={{
+          state: 'ready',
+          plan: reelPlan({ edit: editor.edit, clipMs, bytes: 1 }, { canCut: true, isIphone: true }),
+        }}
         video={footage}
         stills={flat}
         isPosting={false}
@@ -88,7 +93,7 @@ function SentStory({ status, percent = 100, hasOpened = false, onReady, onError 
         target={ON_KILTER}
         words={useSentWords({ status, percent, audience: 'everyone', wasInInstagram: hasOpened })}
         still={footage}
-        askAbout={null}
+        mobileData={status.kind === 'waiting-for-wifi' ? { size: '140 MB', waits: true } : null}
         failed={status.kind === 'failed' ? status : null}
         onUseMobileData={noop}
         onWaitForWifi={noop}
@@ -159,6 +164,12 @@ const stories: StoryModule = {
           percent={62}
         />
       ),
+    },
+    wifi: {
+      name: 'On its way: waiting for Wi-Fi',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'waiting-for-wifi' }} />,
     },
     live: {
       name: 'Live, and back from Instagram',

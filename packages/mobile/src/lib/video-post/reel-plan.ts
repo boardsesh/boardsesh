@@ -14,7 +14,17 @@ export type ReelPlan = {
   fit: 'ok' | 'too-short' | 'too-long';
 };
 
-export const isLongEnoughForReels = (ms: number) => ms >= SHORTEST_REEL_MS;
+/** Whether this phone, and this version of the app, can open Reels with a video. */
+export type ReelState = 'checking' | 'no-instagram' | 'old-app' | 'ready';
+export type ReelObstacle = Exclude<ReelState, 'ready'> | Exclude<ReelPlan['fit'], 'ok'>;
+
+/** Why this video can't go to Reels from here, or null when it can. Both steps of posting go by this. */
+export function reelObstacle(state: ReelState, { fit }: Pick<ReelPlan, 'fit'>): ReelObstacle | null {
+  if (state !== 'ready') {
+    return state;
+  }
+  return fit === 'ok' ? null : fit;
+}
 
 type Picked = { edit: VideoEdit; clipMs: number; bytes: number };
 
@@ -28,7 +38,7 @@ export function reelPlan(
   const cut = canCut && (isTrimmed || muted || (isIphone && bytes >= IPHONE_LARGEST_BYTES));
   const sentMs = cut ? trimLength(edit) : clipMs;
   const fit = () => {
-    if (!isLongEnoughForReels(sentMs)) {
+    if (sentMs < SHORTEST_REEL_MS) {
       return 'too-short';
     }
     return sentMs > LONGEST_REEL_MS ? 'too-long' : 'ok';

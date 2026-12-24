@@ -13,6 +13,7 @@ import { PostForm } from './PostForm';
 import { PostVideo } from './PostVideo';
 import { usePostPreview, type PostPreview } from './use-post-preview';
 import type { PostProblem } from './use-posting';
+import { useReelHandoff, useReelPlan } from './use-reel-handoff';
 import { useVideoEdit } from './use-video-edit';
 
 type PostStepProps = {
@@ -39,7 +40,7 @@ function useProblemWords(problem: PostProblem | null): string | null {
 
 /** The picked video, playing and being trimmed. Its player goes when this does. */
 export function PostStep({ draft, audience, isPosting, problem, onPost, onClose }: PostStepProps) {
-  const { target, video } = draft;
+  const { target, video, bytes } = draft;
   const { uri, seconds } = video;
   const clipMs = seconds * 1000;
   // The edit moves the video, and the video plays what the edit keeps.
@@ -76,9 +77,11 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
     onPost(read(), player);
   }, [pause, onPost, read, player]);
   const aspect = aspectOf(video);
+  const { state } = useReelHandoff(target);
+  const plan = useReelPlan({ edit: editor.edit, clipMs, bytes });
   const playback = useMemo(
-    () => ({ isPlaying, playhead, toggle, look: showAt }),
-    [isPlaying, playhead, toggle, showAt],
+    () => ({ isPlaying, canPlay: !hasFailed, playhead, toggle, look: showAt }),
+    [isPlaying, hasFailed, playhead, toggle, showAt],
   );
   const stills = useCallback(
     (width: number) => (
@@ -93,6 +96,7 @@ export function PostStep({ draft, audience, isPosting, problem, onPost, onClose 
       clipMs={clipMs}
       editor={editor}
       playback={playback}
+      reel={{ state, plan }}
       video={<PostVideo player={player} aspect={aspect} isReady={isReady} hasFailed={hasFailed} onToggle={toggle} />}
       stills={stills}
       isPosting={isPosting}

@@ -1,15 +1,17 @@
 import { memo } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { spacing } from '../../theme/tokens';
+import { reelObstacle } from '../../lib/video-post/reel-plan';
 import { useTheme } from '../../providers/theme-provider';
+import { spacing } from '../../theme/tokens';
 import { StickerPreview } from '../highlight-share/StickerPreview';
 import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { SegmentedControl } from '../SegmentedControl';
 import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
-import type { ReelShare, StickerChoice } from './use-reel-share';
+import type { StickerChoice } from './use-reel-handoff';
+import type { ReelShare } from './use-reel-share';
 
 export type ReelRowsProps = {
   reel: ReelShare;
@@ -23,14 +25,15 @@ export type ReelRowsProps = {
 /** What Instagram gets, in plain words. We can only open it: whether they share it there we never know. */
 function useReelLine({ state, plan }: ReelShare): string | null {
   const { t } = useTranslation('video');
-  if (state === 'checking') {
-    return null;
-  }
-  if (state !== 'ready') {
-    return state === 'no-instagram' ? t('sent.noInstagram') : t('sent.oldApp');
-  }
-  if (plan.fit !== 'ok') {
-    return plan.fit === 'too-short' ? t('sent.tooShort') : t('sent.tooLong');
+  const obstacle = reelObstacle(state, plan);
+  if (obstacle !== null) {
+    return {
+      checking: null,
+      'no-instagram': t('sent.noInstagram'),
+      'old-app': t('sent.oldApp'),
+      'too-short': t('sent.tooShort'),
+      'too-long': t('sent.tooLong'),
+    }[obstacle];
   }
   return {
     none: t('sent.tapShare'),
@@ -52,7 +55,7 @@ export const ReelRows = memo(function ReelRows({
   const { t } = useTranslation('video');
   const { brandColors } = useTheme();
   const { state, choices, choice, choose, stickerImage, plan, failure, hasOpened, isSharing, share } = reel;
-  const canShare = state === 'ready' && plan.fit === 'ok';
+  const canShare = reelObstacle(state, plan) === null;
   const line = useReelLine(reel);
   const names: Record<StickerChoice, string> = {
     beta: t('sent.stickerBoard'),

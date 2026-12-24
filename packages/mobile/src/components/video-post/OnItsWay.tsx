@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../hooks/use-grade-format';
+import { reelObstacle } from '../../lib/video-post/reel-plan';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { CardActionRow } from '../CardActionRow';
@@ -23,8 +24,8 @@ export type OnItsWayProps = ReelRowsProps & {
   words: SentWords;
   /** The cover, in a `VideoFrame`. */
   still: ReactNode;
-  /** The size to say in "Use mobile data?", while that is being asked. */
-  askAbout: string | null;
+  /** While mobile data keeps it waiting: how big it is, and whether they already said to wait for Wi-Fi. */
+  mobileData: { size: string; waits: boolean } | null;
   /** What can be done about a video that did not make it. Null while there is nothing wrong. */
   failed: { canTryAgain: boolean } | null;
   onUseMobileData: () => void;
@@ -39,7 +40,7 @@ export function OnItsWay({
   target,
   words,
   still,
-  askAbout,
+  mobileData,
   failed,
   onUseMobileData,
   onWaitForWifi,
@@ -54,7 +55,7 @@ export function OnItsWay({
   const isStacked = useWindowDimensions().fontScale >= STACK_FROM_SCALE;
   const { climb, difficulty } = target;
   const { reel } = rows;
-  const showsShare = reel.state === 'ready' && reel.plan.fit === 'ok' && !reel.hasOpened;
+  const showsShare = reelObstacle(reel.state, reel.plan) === null && !reel.hasOpened;
   return (
     <PostPage
       bar={{
@@ -95,15 +96,20 @@ export function OnItsWay({
           ) : null}
         </View>
       </View>
-      {askAbout ? (
+      {mobileData ? (
         <CardActionRow
           leading={
             <Text variant="subheadline" color={systemColors.secondaryLabel}>
-              {t('sent.askBody', { size: askAbout })}
+              {t('sent.askBody', { size: mobileData.size })}
             </Text>
           }
-          leadingKey={askAbout}
-          secondary={{ title: t('sent.waitForWifi'), onPress: onWaitForWifi, variant: 'text', size: 'small' }}
+          leadingKey={mobileData.size}
+          secondary={
+            // Once they chose to wait, only the other answer is left to give.
+            mobileData.waits
+              ? undefined
+              : { title: t('sent.waitForWifi'), onPress: onWaitForWifi, variant: 'text', size: 'small' }
+          }
           primary={{ title: t('sent.postNow'), onPress: onUseMobileData, variant: 'tonal', size: 'small' }}
         />
       ) : null}

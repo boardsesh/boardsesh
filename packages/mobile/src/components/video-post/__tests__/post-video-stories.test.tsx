@@ -75,9 +75,10 @@ describe('the stories of posting a video', () => {
   it.each([
     ['post', 'Everyone can watch'],
     ['long', 'Drag to pick up to 60 s'],
-    ['private', 'Only followers can watch'],
+    ['private', 'Followers only'],
     ['spray', 'Anyone who can see this wall can watch this.'],
     ['uploading', '62%'],
+    ['wifi', 'Post now'],
     ['live', 'Open Instagram again'],
     ['failed', 'Try again'],
     ['link', 'Add a reel link'],
@@ -91,5 +92,5 @@ describe('the stories of posting a video', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('covers every story in the file', () => expect(registry).toHaveLength(8));
+  it('covers every story in the file', () => expect(registry).toHaveLength(9));
 });

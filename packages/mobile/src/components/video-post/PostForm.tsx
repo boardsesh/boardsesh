@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { trimLength } from '@boardsesh/video-edit';
 import { useGradeFormat } from '../../hooks/use-grade-format';
-import { isLongEnoughForReels } from '../../lib/video-post/reel-plan';
+import { reelObstacle, type ReelPlan, type ReelState } from '../../lib/video-post/reel-plan';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { Icon } from '../Icon';
@@ -24,6 +23,8 @@ export type PostFormProps = {
   clipMs: number;
   editor: VideoEditor;
   playback: EditPlayback;
+  /** What the next step will say about Reels, so this one promises nothing else. */
+  reel: { state: ReelState; plan: ReelPlan };
   /** The video itself, and its stills for the strip. */
   video: ReactNode;
   stills: (width: number) => ReactNode;
@@ -41,6 +42,7 @@ export function PostForm({
   clipMs,
   editor,
   playback,
+  reel,
   video,
   stills,
   isPosting,
@@ -60,6 +62,18 @@ export function PostForm({
     owner: { inBar: null, inRow: t('post.owner', { climb: name }) },
     unknown: { inBar: null, inRow: t('post.climbers', { climb: name }) },
   }[audience];
+  const obstacle = reelObstacle(reel.state, reel.plan);
+  const next =
+    obstacle === null
+      ? t('post.next')
+      : {
+          checking: null,
+          // Not worth a word to someone without Instagram.
+          'no-instagram': null,
+          'old-app': t('sent.oldApp'),
+          'too-short': t('sent.tooShort'),
+          'too-long': t('post.tooLong'),
+        }[obstacle];
   const line = climbLine({ ...climb, difficulty }, formatGrade, t);
   return (
     <PostPage
@@ -87,9 +101,11 @@ export function PostForm({
           </View>
         </View>
       </InsetGroupedList>
-      <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.note}>
-        {isLongEnoughForReels(trimLength(editor.edit)) ? t('post.next') : t('sent.tooShort')}
-      </Text>
+      {next ? (
+        <Text variant="footnote" color={storyColors.secondaryLabel} style={styles.note}>
+          {next}
+        </Text>
+      ) : null}
     </PostPage>
   );
 }

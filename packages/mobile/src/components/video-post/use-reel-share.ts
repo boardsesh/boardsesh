@@ -1,35 +1,20 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import type { VideoEdit } from '@boardsesh/video-edit';
-import { cutVideo, isVideoCutAvailable, VideoCutError } from '../../../modules/video-cut/src';
+import { cutVideo, VideoCutError } from '../../../modules/video-cut/src';
 import { track } from '../../lib/analytics';
 import { reportHandledError } from '../../lib/error-reporting';
-import {
-  hasInstagramShareModule,
-  isBetaReelAvailable,
-  isInstagramAvailable,
-  isReelVideoAvailable,
-  openReelVideo,
-  shareInstagramArtwork,
-} from '../../lib/instagram-share';
+import { openReelVideo, shareInstagramArtwork } from '../../lib/instagram-share';
 import { copyClipForSharing, releaseClip, withTemporaryShareImage } from '../../lib/temporary-share-image';
 import { keptVideos } from '../../lib/video-post/kept-videos';
-import { reelPlan, type ReelPlan } from '../../lib/video-post/reel-plan';
+import { reelObstacle, type ReelPlan } from '../../lib/video-post/reel-plan';
+import { useReelHandoff, useReelPlan, type ReelHandoff, type StickerChoice } from './use-reel-handoff';
 import { useStickerArtwork } from './use-sticker-artwork';
 import type { VideoPostTarget } from './video-post-target';
 
-/** `beta` is the board, `text` the name and grade. The server knows them by these names. */
-export type StickerChoice = 'beta' | 'text' | 'none';
 export type ReelFailure = 'sticker' | 'clip' | 'phone-full' | 'instagram';
 
-/** What this phone can hand to Instagram. */
-type Handoff = 'checking' | 'no-instagram' | 'old-app' | { alone: boolean };
-
-export type ReelShare = {
-  state: 'checking' | 'no-instagram' | 'old-app' | 'ready';
-  /** Empty or one long when there is nothing to choose. */
-  choices: readonly StickerChoice[];
+export type ReelShare = Pick<ReelHandoff, 'state' | 'choices'> & {
   choice: StickerChoice;
   choose: (choice: StickerChoice) => void;
   /** Undefined while it is being drawn, null when that failed. */
@@ -56,58 +41,21 @@ type ReelSource = {
   onOpened: () => void;
 };
 
-async function readHandoff(): Promise<Handoff> {
-  if (!hasInstagramShareModule()) {
-    return 'old-app';
-  }
-  if (!(await isInstagramAvailable('reel'))) {
-    return 'no-instagram';
-  }
-  const alone = await isReelVideoAvailable();
-  return alone || (await isBetaReelAvailable()) ? { alone } : 'old-app';
-}
-
 const failureOf = (error: unknown): ReelFailure =>
   error instanceof VideoCutError && error.code === 'ERR_NO_SPACE' ? 'phone-full' : 'clip';
 
 /** From a posted video to Instagram's own Reels editor, with the sticker on top. */
 export function useReelShare(source: ReelSource): ReelShare {
   const { target, pickedUri, keptUri, edit, clipMs, bytes, generation, onOpened } = source;
-  const [handoff, setHandoff] = useState<Handoff>('checking');
-  useEffect(() => {
-    let here = true;
-    const look = () => void readHandoff().then((found) => here && setHandoff(found));
-    look();
-    // Instagram can be installed, or gone, by the time they are back.
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        look();
-      }
-    });
-    return () => {
-      here = false;
-      subscription.remove();
-    };
-  }, []);
-
-  const alone = typeof handoff === 'object' && handoff.alone;
-  const canStick = typeof handoff === 'object' && target.sticker !== null;
-  const choices = useMemo<StickerChoice[]>(
-    () => [...(canStick ? (['beta', 'text'] as const) : []), ...(alone ? (['none'] as const) : [])],
-    [canStick, alone],
-  );
+  const { state, choices, alone } = useReelHandoff(target);
   const [wanted, setWanted] = useState<StickerChoice>('beta');
   const choice = choices.includes(wanted) ? wanted : (choices[0] ?? 'none');
   const { image: stickerImage, load: loadSticker } = useStickerArtwork(
-    canStick ? target.sticker : null,
+    state === 'ready' ? target.sticker : null,
     choice === 'none' ? null : choice,
     generation,
   );
-  const canCut = isVideoCutAvailable();
-  const plan = useMemo(
-    () => reelPlan({ edit, clipMs, bytes }, { canCut, isIphone: Platform.OS === 'ios' }),
-    [edit, clipMs, bytes, canCut],
-  );
+  const plan = useReelPlan({ edit, clipMs, bytes });
 
   const [isSharing, setSharing] = useState(false);
   const [failure, setFailure] = useState<ReelFailure | null>(null);
@@ -129,7 +77,12 @@ export function useReelShare(source: ReelSource): ReelShare {
   const clipForInstagram = useCallback(
     async (signal: AbortSignal): Promise<string> => {
       if (made.current) {
-        return made.current.uri;
+        if (keptVideos.sizeOf(made.current.uri) !== null) {
+          return made.current.uri;
+        }
+        // The phone cleared the cache while they were in Instagram.
+        made.current.release(false);
+        made.current = null;
       }
       const isPickedHere = keptVideos.sizeOf(pickedUri) !== null;
       const from = isPickedHere || keptUri === null ? pickedUri : keptUri;
@@ -189,8 +142,7 @@ export function useReelShare(source: ReelSource): ReelShare {
     [choice, loadSticker, clipForInstagram, target, alone, generation],
   );
 
-  const isReady = choices.length > 0;
-  const canShare = isReady && plan.fit === 'ok';
+  const canShare = reelObstacle(state, plan) === null;
   const share = useCallback(() => {
     if (flight.current || !canShare) {
       return;
@@ -223,13 +175,7 @@ export function useReelShare(source: ReelSource): ReelShare {
       setWanted(next);
     }
   }, []);
-  const state = () => {
-    if (typeof handoff === 'string') {
-      return handoff;
-    }
-    return isReady ? 'ready' : 'old-app';
-  };
-  return { state: state(), choices, choice, choose, stickerImage, plan, isSharing, failure, hasOpened, share };
+  return { state, choices, choice, choose, stickerImage, plan, isSharing, failure, hasOpened, share };
 }
 
 async function cutClip(sourceUri: string, { trim, muted }: VideoEdit, generation: number, signal: AbortSignal) {

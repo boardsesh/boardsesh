@@ -83,6 +83,9 @@ export function usePostPreview(uri: string, clipMs: number, readEdit: () => Vide
         setFailed(status === 'error');
         if (status === 'readyToPlay') {
           setReady(true);
+        } else if (status === 'error') {
+          setReady(false);
+          pause();
         }
       }),
       player.addListener('timeUpdate', ({ currentTime }) => {

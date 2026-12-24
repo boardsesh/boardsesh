@@ -37,12 +37,17 @@ vi.mock('../../highlight-share/render-artwork', () => ({
 vi.mock('../../../lib/video-post/kept-videos', () => ({
   keptVideos: { sizeOf: (uri: string) => phone.sizes[uri] ?? null },
 }));
+/** A new file in the cache, for as long as the phone lets it be. */
+const made = (uri: string) => {
+  phone.sizes[uri] = 100;
+  return uri;
+};
 vi.mock('../../../lib/temporary-share-image', () => ({
   withTemporaryShareImage: async (image: string, _generation: number, send: (uri: string) => Promise<void>) =>
     send(`cache/${image}`),
   copyClipForSharing: async (uri: string) => {
     phone.copies.push(uri);
-    return { uri: 'cache/copy.mov', release: (handedOver: boolean) => phone.released.push(['copy', handedOver]) };
+    return { uri: made('cache/copy.mov'), release: (handedOver: boolean) => phone.released.push(['copy', handedOver]) };
   },
   releaseClip: (uri: string, _generation: number, handedOver: boolean) => phone.released.push([uri, handedOver]),
 }));
@@ -74,7 +79,7 @@ vi.mock('../../../../modules/video-cut/src', () => ({
   isVideoCutAvailable: () => phone.canCut,
   cutVideo: (...request: unknown[]) => {
     phone.cuts.push(request);
-    return phone.cutting ? phone.cutting() : Promise.resolve({ uri: 'cache/cut.mp4' });
+    return phone.cutting ? phone.cutting() : Promise.resolve({ uri: made('cache/cut.mp4') });
   },
 }));
 
@@ -240,6 +245,18 @@ describe('Share to Reels', () => {
     await share();
     expect(phone.copies).toEqual(['kept/one.mov']);
     expect(phone.opened).toMatchObject([{ videoUri: 'cache/copy.mov' }]);
+  });
+
+  it('makes the kept part again when the phone cleared it while they were in Instagram', async () => {
+    const { result, share } = await open({ edit: TRIMMED });
+    await share();
+    phone.sizes = { 'kept/one.mov': 100 };
+    await share();
+    expect(phone.cuts).toMatchObject([
+      [{ sourceUri: 'picked.mov' }, {}],
+      [{ sourceUri: 'kept/one.mov', startSeconds: 2, endSeconds: 18 }, {}],
+    ]);
+    expect([phone.opened.length, result.current.failure]).toEqual([2, null]);
   });
 
   it('starts once for two fast taps', async () => {

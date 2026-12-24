@@ -18,6 +18,8 @@ import type { VideoEditor } from './use-video-edit';
 
 export type EditPlayback = {
   isPlaying: boolean;
+  /** Not when this phone can't play the video. It can still be posted. */
+  canPlay: boolean;
   playhead: SharedValue<number>;
   toggle: () => void;
   look: (atMs: number, isDone: boolean) => void;
@@ -35,7 +37,7 @@ export const EditPanel = memo(function EditPanel({ clipMs, editor, playback, sti
   const { t } = useTranslation('video');
   const [tool, setTool] = useState<StripTool>('trim');
   const { edit, nudge, toggleSound } = editor;
-  const { isPlaying, playhead, toggle, look } = playback;
+  const { isPlaying, canPlay, playhead, toggle, look } = playback;
   const names = useMemo<Record<EditControl, string>>(
     () => ({ start: t('post.start'), end: t('post.end'), cover: t('post.cover') }),
     [t],
@@ -67,6 +69,7 @@ export const EditPanel = memo(function EditPanel({ clipMs, editor, playback, sti
       <View style={styles.row}>
         <PressableSurface
           onPress={toggle}
+          disabled={!canPlay}
           feedback="opacity"
           accessibilityRole="button"
           accessibilityLabel={isPlaying ? t('compare.pause') : t('compare.play')}

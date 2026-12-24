@@ -41,6 +41,12 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
   const { boardName, uuid, angle } = climb;
   const { i18n } = useTranslation('video');
   const { post, follow } = useFollowedPost(sent.id, climb);
+  const [isCaptionCopied, setCaptionCopied] = useState(false);
+  const opened = useCallback(() => {
+    // On its way to Instagram the video took the clipboard, so the caption is no longer on it.
+    setCaptionCopied(false);
+    onHandedOver();
+  }, [onHandedOver]);
   const status = post?.status ?? QUEUED;
   const reel = useReelShare({
     target,
@@ -50,7 +56,7 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
     clipMs: video.seconds * 1000,
     bytes,
     generation,
-    onOpened: onHandedOver,
+    onOpened: opened,
   });
   const words = useSentWords({
     status,
@@ -68,7 +74,6 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
     }
   }, [isLive]);
 
-  const [isCaptionCopied, setCaptionCopied] = useState(false);
   const copyCaption = useCallback(async () => {
     await Clipboard.setStringAsync(caption);
     hapticSelection();
@@ -97,7 +102,11 @@ export function SentStep({ draft, sent, audience, generation, onHandedOver, onCl
             {sent.still ? <Image source={sent.still} style={styles.still} contentFit="cover" /> : null}
           </VideoFrame>
         }
-        askAbout={status.kind === 'mobile-data-question' ? formatBytes(bytes, i18n.language) : null}
+        mobileData={
+          status.kind === 'mobile-data-question' || status.kind === 'waiting-for-wifi'
+            ? { size: formatBytes(bytes, i18n.language), waits: status.kind === 'waiting-for-wifi' }
+            : null
+        }
         failed={status.kind === 'failed' ? status : null}
         onUseMobileData={() => videoPostActions.allowMobileData(id)}
         onWaitForWifi={() => videoPostActions.waitForWifi(id)}

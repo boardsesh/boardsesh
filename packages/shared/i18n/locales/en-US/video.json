@@ -110,7 +110,7 @@
   "post": {
     "post": "Post",
     "everyone": "Everyone can watch",
-    "followers": "Only followers can watch",
+    "followers": "Followers only",
     "everyoneOn": "Everyone can watch this on {{climb}}.",
     "followersOn": "Only your followers can watch this on {{climb}}.",
     "wall": "Anyone who can see this wall can watch this.",
@@ -118,6 +118,7 @@
     "climbers": "Climbers can watch this on {{climb}}.",
     "people": "Check anyone you can recognise is fine with it.",
     "next": "Share it to Instagram on the next screen.",
+    "tooLong": "Instagram would get the whole video, and Reels take up to 60 seconds. To share it there too, trim it in your photos first.",
     "tools": "What to change",
     "trim": "Trim",
     "cover": "Cover",
@@ -137,7 +138,7 @@
     "tooLargeTitle": "That video is over 250 MB",
     "tooLargeBody": "Trim it in your photos first, or pick a shorter one.",
     "pickFailed": "That video didn’t open",
-    "signedOut": "Sign in to post. Your video stays right here.",
+    "signedOut": "Sign in, then pick your video again.",
     "failed": "That didn’t post. Try again."
   },
   "spoken": {
@@ -154,7 +155,7 @@
     "uploading": "Uploading, {{percent}}%. You can close this.",
     "uploadingSpoken": "Uploading. You can close this.",
     "noSignal": "Waiting for signal. Open Boardsesh when you’re back online.",
-    "wifi": "Waiting for Wi-Fi.",
+    "wifi": "Waiting for Wi-Fi. Open Boardsesh when you’re on it.",
     "askTitle": "Use mobile data?",
     "askBody": "This video is {{size}}.",
     "waitForWifi": "Wait for Wi-Fi",
@@ -206,7 +207,7 @@
     "clipFailed": "We couldn’t get the video ready for Instagram. Try again.",
     "copyCaption": "Copy caption",
     "captionCopied": "Caption copied",
-    "captionNote": "Instagram starts with a blank caption. Copy this one and paste it there.",
+    "captionNote": "Instagram starts with a blank caption. Once your video is open there, come back, tap Copy caption, then paste it in Instagram.",
     "captionNoteAndroid": "Instagram starts with a blank caption. We copy this one when it opens, so you can paste it there.",
     "addLink": "Add the reel link",
     "linkAdded": "Link added"
@@ -223,7 +224,9 @@
     "title": "Videos",
     "offer": "Compare tries in the Logbook",
     "offerVideos": "Compare tries and Add video in the Logbook",
+    "offerAddVideo": "Add video in the Logbook",
     "offerFooter": "Shows for a week after you log a climb, and for as long as two of your videos of it are on this phone.",
+    "offerAddVideoFooter": "Shows for a week after you log a climb.",
     "saved": "Your comparisons",
     "savedFooter": "The {{kept}} newest keep their videos. Older ones keep the moves you lined up. It all stays on this phone.",
     "showMore": "Show more",

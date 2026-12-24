@@ -110,7 +110,7 @@
   "post": {
     "post": "Pubblica",
     "everyone": "Lo vedono tutti",
-    "followers": "Lo vedono solo i follower",
+    "followers": "Solo i follower",
     "everyoneOn": "Tutti possono vedere questo video su {{climb}}.",
     "followersOn": "Solo i tuoi follower possono vedere questo video su {{climb}}.",
     "wall": "Chi può vedere questa Spraywall può vedere questo video.",
@@ -118,6 +118,7 @@
     "climbers": "Questo video si potrà vedere su {{climb}}.",
     "people": "Controlla che chi si riconosce sia d’accordo.",
     "next": "Nella schermata dopo puoi condividerlo su Instagram.",
+    "tooLong": "Instagram riceverebbe il video intero, e un reel dura al massimo 60 secondi. Per condividerlo anche lì, taglialo prima nelle tue foto.",
     "tools": "Cosa modificare",
     "trim": "Taglia",
     "cover": "Copertina",
@@ -137,7 +138,7 @@
     "tooLargeTitle": "Quel video supera i 250 MB",
     "tooLargeBody": "Taglialo prima nelle tue foto, o scegline uno più corto.",
     "pickFailed": "Quel video non si è aperto",
-    "signedOut": "Accedi per pubblicare. Il tuo video resta qui.",
+    "signedOut": "Accedi, poi scegli di nuovo il tuo video.",
     "failed": "Non è stato pubblicato. Riprova."
   },
   "spoken": {
@@ -154,7 +155,7 @@
     "uploading": "Caricamento, {{percent}}%. Puoi chiudere qui.",
     "uploadingSpoken": "Caricamento in corso. Puoi chiudere qui.",
     "noSignal": "In attesa di segnale. Apri Boardsesh quando torni online.",
-    "wifi": "In attesa del Wi-Fi.",
+    "wifi": "In attesa del Wi-Fi. Apri Boardsesh quando hai il Wi-Fi.",
     "askTitle": "Usare i dati mobili?",
     "askBody": "Questo video è di {{size}}.",
     "waitForWifi": "Aspetta il Wi-Fi",
@@ -206,7 +207,7 @@
     "clipFailed": "Non siamo riusciti a preparare il video per Instagram. Riprova.",
     "copyCaption": "Copia didascalia",
     "captionCopied": "Didascalia copiata",
-    "captionNote": "Su Instagram la didascalia parte vuota. Copia questa e incollala lì.",
+    "captionNote": "Su Instagram la didascalia parte vuota. Quando il tuo video è aperto lì, torna qui, tocca «Copia didascalia» e incollala su Instagram.",
     "captionNoteAndroid": "Su Instagram la didascalia parte vuota. Copiamo questa all’apertura, così puoi incollarla lì.",
     "addLink": "Aggiungi il link del reel",
     "linkAdded": "Link aggiunto"
@@ -223,7 +224,9 @@
     "title": "Video",
     "offer": "Confronta i tentativi nel Diario",
     "offerVideos": "Confronta i tentativi e Aggiungi video nel Diario",
+    "offerAddVideo": "Aggiungi video nel Diario",
     "offerFooter": "Compare per una settimana dopo che registri un blocco, e finché due tuoi video del blocco sono su questo telefono.",
+    "offerAddVideoFooter": "Compare per una settimana dopo che registri un blocco.",
     "saved": "I tuoi confronti",
     "savedFooter": "I {{kept}} più recenti conservano i video. Quelli più vecchi conservano i movimenti che hai allineato. Resta tutto su questo telefono.",
     "showMore": "Mostra altri",

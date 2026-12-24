@@ -21,6 +21,8 @@ const { phone } = vi.hoisted(() => ({
     copied: [] as string[],
     links: [] as unknown[],
     reel: null as ReelShare | null,
+    /** Tells the screen that Instagram opened with the video. */
+    opened: () => {},
     focused: true,
   },
 }));
@@ -85,7 +87,17 @@ vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ systemColors: {}, brandColors: { error: 'red' } }),
 }));
 vi.mock('../../create-climb/use-create-climb-presentation', () => ({ useCreateClimbPresentation: () => 'cover' }));
-vi.mock('../use-reel-share', () => ({ useReelShare: () => phone.reel }));
+vi.mock('../use-reel-share', () => ({
+  useReelShare: ({ onOpened }: { onOpened: () => void }) => {
+    phone.opened = onOpened;
+    return phone.reel;
+  },
+}));
+// What Post says about Reels, and that On its way agrees, is in reel-line.test.tsx.
+vi.mock('../use-reel-handoff', () => ({
+  useReelHandoff: () => ({ state: 'ready', choices: ['none'], alone: true }),
+  useReelPlan: () => ({ cut: false, extra: 'none', fit: 'ok' }),
+}));
 vi.mock('../use-reel-link-sheet', () => ({
   useReelLinkSheet: () => ({ open: (to: unknown) => phone.links.push(to), sheet: null, isAdded: false }),
 }));
@@ -193,7 +205,7 @@ describe('Post', () => {
   });
 
   it.each([
-    ['a private account', { isPrivate: true }, {}, 'V3 · 40° · Only followers can watch', /Only your followers/],
+    ['a private account', { isPrivate: true }, {}, 'V3 · 40° · Followers only', /Only your followers/],
     ['a spray wall', {}, { boardName: 'spray' }, 'V3 · 40°', /Anyone who can see this wall/],
     ['an account that has not answered', null, {}, 'V3 · 40°', /^Climbers can watch this on/],
   ])('says who it is for on %s', (_what, account, climb, subtitle, line) => {
@@ -249,15 +261,22 @@ describe('Post', () => {
   });
 
   it('keeps the video and the edit when it could not be posted', async () => {
-    phone.copy = () => Promise.reject(new PostNotQueued('signed-out'));
+    phone.copy = () => Promise.reject(new PostNotQueued('phone-full'));
     open();
     await tap('Start, 0.1 seconds later');
     await tap('Post');
-    expect(screen.getByRole('alert').textContent).toBe('Sign in to post. Your video stays right here.');
+    expect(screen.getByRole('alert').textContent).toBe('This phone is full. Free up some space and try again.');
     expect(screen.getByText('0:18 of 0:19')).toBeTruthy();
     phone.copy = null;
     await tap('Post');
     expect(screen.getByTestId('post-status')).toBeTruthy();
+  });
+
+  it('does not promise a signed-out climber that the video waits here, for signing in closes this', async () => {
+    phone.copy = () => Promise.reject(new PostNotQueued('signed-out'));
+    open();
+    await tap('Post');
+    expect(screen.getByRole('alert').textContent).toBe('Sign in, then pick your video again.');
   });
 
   it('shows frames only where session replay can not see them', async () => {
@@ -273,10 +292,13 @@ describe('Post', () => {
     expect(allMasked()).toBe(true);
   });
 
-  it('says it when this phone can not play the video, and still lets it be posted', () => {
+  it('says it when this phone can not play the video, and still lets it be posted', async () => {
     open();
     becomes('try.mov', 'error');
     expect(screen.getByText('This phone can’t play this video.')).toBeTruthy();
+    await tap('Play');
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: 'Post' }).hasAttribute('disabled')).toBe(false);
   });
 
@@ -335,6 +357,14 @@ describe('On its way', () => {
     expect(phone.done).toEqual(['Wi-Fi for one', 'mobile data for one']);
   });
 
+  it('says what waiting for Wi-Fi asks of them, and still takes the other answer', async () => {
+    await send({ kind: 'waiting-for-wifi' });
+    expect(screen.getByTestId('post-status').textContent).toBe('Waiting for Wi-Fi. Open Boardsesh when you’re on it.');
+    expect(screen.queryByRole('button', { name: 'Wait for Wi-Fi' })).toBeNull();
+    await tap('Post now');
+    expect(phone.done).toEqual(['mobile data for one']);
+  });
+
   it('offers what helps when it did not post, and follows the new try', async () => {
     const { rerender } = await send({ kind: 'failed', reason: 'expired', canTryAgain: true });
     expect(bar('title')).toBe('Didn’t post');
@@ -354,12 +384,29 @@ describe('On its way', () => {
 
   it('copies the caption, and takes the link of the reel later', async () => {
     await send(UPLOADING);
-    expect(screen.getByText('Instagram starts with a blank caption. Copy this one and paste it there.')).toBeTruthy();
+    // On an iPhone the video goes over the clipboard, so a caption that was copied before is gone.
+    expect(screen.getByText(/^Instagram starts .* Once your video is open there, come back, tap Copy/)).toBeTruthy();
     await tap('Copy caption');
     expect(phone.copied).toEqual(['Floats Your Boat V3 @ 40°']);
     expect(screen.getByRole('button', { name: 'Caption copied' })).toBeTruthy();
     await tap('Add the reel link');
     expect(phone.links).toEqual([{ boardName: 'kilter', climbUuid: 'abc', angle: 40 }]);
+  });
+
+  it('offers the caption again once Instagram has opened, and leaves Android time to read the picked file', async () => {
+    const { unmount } = await send(UPLOADING);
+    await tap('Copy caption');
+    act(() => phone.opened());
+    expect(screen.getByRole('button', { name: 'Copy caption' })).toBeTruthy();
+    unmount();
+    await settled();
+    expect(phone.released).toEqual([['try.mov', 1, true]]);
+  });
+
+  it('says on Android that the caption is copied by itself', async () => {
+    native.os = 'android';
+    await send(UPLOADING);
+    expect(screen.getByText(/We copy this one when it opens/)).toBeTruthy();
   });
 
   it('moves the button to a row once Instagram has opened, and never says it was posted there', async () => {

@@ -138,7 +138,8 @@ describe('useStripDrag', () => {
 describe('EditPanel', () => {
   function Panel({ clipMs = CLIP_MS }: { clipMs?: number }) {
     const editor = useVideoEdit(clipMs, onShow);
-    const playback = { isPlaying: false, playhead: { value: 0 } as never, toggle: () => {}, look: onShow };
+    const playhead = { value: 0 } as never;
+    const playback = { isPlaying: false, canPlay: true, playhead, toggle: () => {}, look: onShow };
     return <EditPanel clipMs={clipMs} editor={editor} playback={playback} stills={() => null} />;
   }
   const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
