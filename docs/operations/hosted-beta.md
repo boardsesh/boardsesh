@@ -146,7 +146,8 @@ The backend asks two questions (`packages/backend/src/services/hosted-beta/switc
 **These never ask for a switch**, so they work with everything off: `deleteClimbVideo`, `reportClimbVideo`,
 `appealClimbVideo`, `removeClimbVideoFromWall`, the admins' queue and its links, `acceptClimbVideoRules`,
 deleting an account and the cleanup job. With watching off, climbers don't see their own videos in a list
-either. They can still delete the ones their phone knows, or delete their account.
+either. They can still delete the ones their phone knows, or delete their account. For any other the rules on www
+say to [write to us](#somebody-asks-us-to-delete-a-video).
 
 A phone can't tell a switch that is off from any other `CLIMB_VIDEO_UNAVAILABLE`.
 
@@ -214,6 +215,10 @@ in `packages/db/src/queries/climb-videos.ts`. Every new way to a video has to as
   failed and one that never was.
 - A list is one database query. The backend signs the links itself, so no list and no link waits for
   the Worker.
+- The two lists together answer 300 times a minute, and `climbVideoPlayback` 120 times. That is per account, or per
+  IP address for somebody who is signed out, so all signed-out phones at one gym can share it. It keeps
+  the database free. It doesn't stop somebody from collecting videos that are public anyway: the signature is for all
+  files of one video, so the link to a cover opens the video too.
 
 **Links** last one to two hours. They end on a whole hour, so within the hour everyone gets the same
 link and a phone loads each cover once. The Worker lets that one phone keep covers for an hour
@@ -374,8 +379,8 @@ belong in the app or backend.
    stops, before anything changes, when one is missing, malformed or the same as the other. The job
    verifies the custom domain, an unsigned rejection, an authenticated status request
    for an unused ID and that the Worker has its playback key. This does not test encoding, nor
-   whether Railway has the same playback key: play one video to see that. Repeat this workflow for Worker or
-   encoder changes. If certificate issuance takes longer than the probe window, confirm
+   whether Railway has the same playback key: play one [video on a climb](#opening-videos-on-a-climb)
+   to see that. Repeat this workflow for Worker or encoder changes. If certificate issuance takes longer than the probe window, confirm
    the custom domain is active and rerun the workflow.
    When a change touches the Worker and the backend, run this right after the merge, because
    it runs on `main` only and the merge deploys the backend.
@@ -394,7 +399,9 @@ belong in the app or backend.
    climb. Posting and the pilot go on.
 3. Run **Deploy private beta videos** from `main`. Pilot links that are out end here, and the player
    asks for a new one on retry.
-4. Ask `{ climbVideoAccess { canPost canWatch } }` as a tester. Both should be true. Then play a video.
+4. Ask `{ climbVideoAccess { canPost canWatch } }`. Both are false until the [flags](#opening-videos-on-a-climb) are
+   on. Until then nothing shows whether Railway and the Worker have the same playback key, because the Worker signs the
+   links of the pilot itself.
 
 The other way around works too: a new Worker with an old backend serves the pilot.
 
@@ -403,19 +410,27 @@ The other way around works too: a new Worker with an old backend serves the pilo
 Every step can wait as long as you like, and each can be taken back alone. Do the steps above first.
 
 1. **Before anything opens.** The owner has approved the [rules](#the-rules), the terms and the privacy text on www.
-   The app version that is in the stores can show the rules, report a video and block a climber. The
+   The app version that is in the stores can show the rules, report a video and block a climber. It can't report a
+   climber yet, which Google asks for (#9121): the owner has decided whether that can wait. The
    [store forms](#store-forms-a-proposal) are sent. Both flags are off, or don't exist yet.
 2. **Turn on `HOSTED_BETA_ENABLED`**, if the pilot hasn't already. That opens nothing on a climb. Check
    `{ climbVideoAccess { canPost canWatch rulesVersion } }`: false, false and the version on www.
 3. **Watching, for testers.** Make a boolean flag `climb-video-watching` in PostHog that is on for a list of
    account ids (`distinct_id`). A static cohort works too, but misses testers who said no to analytics,
    because PostHog doesn't know them. Never by email or another property: anybody can set those on themselves.
-4. **Posting, for testers.** The same with `climb-video-posting`. Have them post, report, ask for another look and
+   `canWatch` is true for a tester within a minute. If it stays false and the id is right, check the
+   [playback key](#keys) on Railway.
+4. **Posting, for testers.** The same with `climb-video-posting`. `canPost` is true within a minute. Have them post a
+   video and **play it first**: that is the only check that Railway and the Worker have the same playback key. When a
+   video that is live has no cover and doesn't play, the two differ. Then have them report, ask for another look and
    delete. Answer the reports in the queue.
 5. **Watching, for everybody.** 100%, no conditions. From here people without an account can watch as well. Do this
    before posting, so that whoever posts can also see it.
 6. **Posting, for everybody.** 10%, then 50%, then 100%, with a day or more in between. Go on when
    [the numbers](#what-to-watch) are quiet.
+7. **After 100%**, take the line "We're opening videos to a few climbers at a time" off the rules: `videoRules.opening`
+   in `packages/web/app/(site)/video-rules/page.tsx` and in all six `marketing.json` files. The version of the rules
+   stays the same.
 
 Anything between 0 and 100% lets in a part of the accounts and nobody who is signed out.
 
@@ -444,7 +459,7 @@ Next to those, at least once a day while a step is new:
 | You want to stop | Do this | Done in |
 |---|---|---|
 | New videos | Turn `climb-video-posting` off in PostHog | A minute |
-| Watching | Turn `climb-video-watching` off in PostHog | A minute for lists and new links. **Links that are out play on for up to two hours** |
+| Watching | Turn `climb-video-watching` off in PostHog | A minute for lists and new links. **Links that are out play on for up to two hours**. Climbers lose the list of their own videos too, so expect [emails](#somebody-asks-us-to-delete-a-video) |
 | Either, while PostHog is down or wrong | `climb-video-posting=false` or `climb-video-watching=false` in `FEATURE_FLAG_OVERRIDES` | A restart of the backend |
 | Both, and the pilot | `HOSTED_BETA_ENABLED=false` | A restart of the backend |
 | One climber | `setClimbVideoPosting` | At once |
@@ -452,8 +467,21 @@ Next to those, at least once a day while a step is new:
 | Every link that is out | [A new playback key](#recovery-and-rollback) | One run of the deploy workflow |
 | Uploads that are halfway | [A new service token](#recovery-and-rollback) | The same |
 
-When PostHog is down and videos should stay up, put `climb-video-posting,climb-video-watching` in
-`FEATURE_FLAG_OVERRIDES` and take it out afterwards. Turning a switch off deletes nothing.
+Turning a switch off deletes nothing.
+
+**When PostHog is down and videos should stay up**, a flag that was at 100% can go in `FEATURE_FLAG_OVERRIDES` by its
+name alone, such as `climb-video-watching`. Take it out afterwards. **Never do that for a flag that is on for testers or
+for a percentage.** The override opens it for every account, and watching for people who are signed out too. Leave that
+one off until PostHog answers.
+
+### Somebody asks us to delete a video
+
+The rules on www say to write to `legal@boardsesh.com` when a climber can't find their video in the app.
+
+1. Check that the mail comes from the address of the account that posted the video.
+2. Set `user_id` to `NULL` on its row in `hosted_beta_videos`. That is what deleting in the app does too. Nobody can
+   get a link to it from then on, and the cleanup job deletes the files and the row within minutes.
+3. Answer the mail.
 
 ### Store forms: a proposal
 
@@ -491,7 +519,7 @@ assurance.
 
 - Shared is "No" because Cloudflare works for us as a service provider, and other climbers see a video because
   its climber posts it. Google leaves both out of "shared".
-- Encrypted in transit: Yes. A way to ask for deletion: Yes, in the app per video, and with the account.
+- Encrypted in transit: Yes. A way to ask for deletion: Yes, in the app per video, by email, and with the account.
 - The second purpose is there because admins watch videos that are reported.
 
 **Google, content rating.** Users can interact or exchange content: **Yes**, with moderation, reporting and blocking.
@@ -506,10 +534,14 @@ and [Google's policy](https://support.google.com/googleplay/android-developer/an
 | They want | We have |
 |---|---|
 | Rules that people agree to before they post | Yes, see [The rules](#the-rules) |
-| A way to report, and somebody who answers | Yes, see [video-moderation.md](../product/video-moderation.md). The page on www promises no time |
+| A way to report a video, and somebody who answers | Yes, see [video-moderation.md](../product/video-moderation.md). The page on www promises no time |
+| Google: a way to report a person | **No, only their videos.** Google wants to see "in-app functionality to report users and content, and to block users". #9121 adds it |
 | A way to block somebody | In the backend since #9075, in the app with #9077. Don't open posting to everybody before that is in the stores |
 | Contact details | Yes, `legal@boardsesh.com` |
 | Apple: a filter for what gets posted | **No.** Nothing looks at a video before it is up. We have the rules, reports that hide a video at once, and a stop for a climber. Apple can ask for more |
+
+The owner decides about the two that are missing before step 6 of
+[Opening videos on a climb](#opening-videos-on-a-climb).
 
 **Review notes, both stores.** Rules: `https://www.boardsesh.com/video-rules`. Contact for reports:
 `legal@boardsesh.com`, on that page and on `/legal`. A reviewer needs an account that both switches are on for.
