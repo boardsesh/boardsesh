@@ -1995,7 +1995,7 @@ async function fetchSessionFeaturedBetaRows(
         bl.board_id AS "boardId",
         ${betaCandidateRankSql(sql`t.session_id`)}
       FROM boardsesh_ticks t
-      ${betaCandidateJoinSql()}
+      ${betaCandidateJoinSql(viewerUserId)}
       LEFT JOIN board_climb_aliases bca_beta ON bca_beta.board_type = t.board_type AND bca_beta.alias_uuid = t.climb_uuid
       LEFT JOIN board_climb_stats bcs_beta
         ON bcs_beta.climb_uuid = COALESCE(bca_beta.canonical_uuid, t.climb_uuid)
@@ -2058,7 +2058,7 @@ async function fetchDailyFeaturedBetaRows(
         ON t.user_id = keys.user_id
         AND t.climbed_at::date = keys.day
         AND ${dailyCardTickSql('t', viewerUserId)}
-      ${betaCandidateJoinSql()}
+      ${betaCandidateJoinSql(viewerUserId)}
       LEFT JOIN board_climb_aliases bca_beta ON bca_beta.board_type = t.board_type AND bca_beta.alias_uuid = t.climb_uuid
       LEFT JOIN board_climb_stats bcs_beta
         ON bcs_beta.climb_uuid = COALESCE(bca_beta.canonical_uuid, t.climb_uuid)

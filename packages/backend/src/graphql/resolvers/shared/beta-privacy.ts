@@ -1,7 +1,7 @@
 import { and, eq, exists, isNull, not, or, sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import * as schema from '@boardsesh/db/schema';
-import { unavailableCatalogClimbCondition } from '@boardsesh/db/queries';
+import { betaLinkShownCondition, unavailableCatalogClimbCondition } from '@boardsesh/db/queries';
 import { contentVisibilityCondition } from '../../../services/privacy';
 import { listedClimbCondition, tickPrivacyCondition } from './activity-privacy';
 
@@ -9,8 +9,9 @@ import { listedClimbCondition, tickPrivacyCondition } from './activity-privacy';
 const queryBuilder = new QueryBuilder();
 
 /**
- * Beta follows its author, its tick and its climb. The board it was filmed on
- * never hides it; readers blank `boardId` instead (`visibleBoardIdentityIds`).
+ * Beta follows its author, its tick and its climb, and stays away once an admin took
+ * it off or this viewer reported it. The board it was filmed on never hides it;
+ * readers blank `boardId` instead (`visibleBoardIdentityIds`).
  */
 export function betaPrivacyCondition(
   viewerId: string | null | undefined,
@@ -25,6 +26,7 @@ export function betaPrivacyCondition(
   const tick = alias(schema.boardseshTicks, 'privacy_beta_tick');
   const climb = alias(schema.boardClimbs, 'privacy_beta_climb');
   return and(
+    betaLinkShownCondition(viewerId, beta),
     contentVisibilityCondition(
       'beta',
       sql`${beta.boardType} || ':' || ${beta.climbUuid} || ':' || ${beta.link}`,

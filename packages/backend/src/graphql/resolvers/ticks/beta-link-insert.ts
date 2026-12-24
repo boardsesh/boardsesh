@@ -1,4 +1,5 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne, or } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
 import { sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import { betaLinkIdentity, type ConnectionContext } from '@boardsesh/shared-schema';
@@ -90,6 +91,45 @@ export async function findBetaLinkIdentityConflict(
   return { kind: 'none' };
 }
 
+/**
+ * Did an admin take this video off, here or everywhere? The read rule
+ * (`betaLinkShownCondition`) would hide a new row anyway, so this is only to tell the
+ * climber, who would otherwise see their link vanish.
+ */
+async function findCoveringRemoval(
+  boardType: string,
+  climbUuid: string,
+  videoUrl: string,
+): Promise<'every-climb' | 'this-climb' | null> {
+  const { betaLinkRemovals } = dbSchema;
+  const removals = await db
+    .select({ reason: betaLinkRemovals.reason })
+    .from(betaLinkRemovals)
+    .where(
+      and(
+        eq(betaLinkRemovals.videoIdentity, betaLinkIdentity(videoUrl)),
+        or(
+          ne(betaLinkRemovals.reason, 'NOT_THE_CLIMB'),
+          and(eq(betaLinkRemovals.boardType, boardType), eq(betaLinkRemovals.climbUuid, climbUuid)),
+        ),
+      ),
+    );
+  if (removals.length === 0) {
+    return null;
+  }
+  return removals.some(({ reason }) => reason !== 'NOT_THE_CLIMB') ? 'every-climb' : 'this-climb';
+}
+
+// Apps show these words as they are.
+const takenOffError = (reach: 'every-climb' | 'this-climb'): GraphQLError =>
+  reach === 'every-climb'
+    ? new GraphQLError("We took this video off Boardsesh, so it can't go on a climb.", {
+        extensions: { code: 'BETA_LINK_TAKEN_OFF' },
+      })
+    : new GraphQLError("This video doesn't show this climb, so we took it off. Add it to the climb it shows.", {
+        extensions: { code: 'BETA_LINK_NOT_THIS_CLIMB' },
+      });
+
 const SAME_CLIMB_DUP_MESSAGE = 'We already have this video linked for this climb. Try a different post or reel.';
 const crossClimbDupMessage = (
   otherClimbName: string,
@@ -135,9 +175,9 @@ export type BetaLinkInsertPlan =
   // Insert the row. For non-Instagram URLs (TikTok et al.) the enrichment
   // fields are null — the read-time resolver will fill them in lazily.
   | { action: 'insert'; thumbnail: string | null; foreignUsername: string | null }
-  // The canonical video is already attached to *this* climb. saveTick treats this
-  // as a silent skip (the user logged a climb; the video URL is incidental
-  // and the existing row covers it). attachBetaLink should pass
+  // The canonical video is already attached to *this* climb, or an admin took it
+  // off. saveTick treats both as a silent skip (the user logged a climb; the video
+  // URL is incidental, and a log never fails over it). attachBetaLink should pass
   // `onSameClimbDup: 'throw'` and never observe this case.
   | { action: 'skip-existing' }
   // The caller never had a URL to attach (e.g. saveTick on `attempt` status,
@@ -149,8 +189,8 @@ export type BetaLinkInsertPlan =
   | { action: 'no-url' };
 
 export type ValidateAndEnrichOptions = {
-  // Decides whether a same-climb video duplicate is fatal (attachBetaLink)
-  // or a silent skip (saveTick).
+  // Decides whether a same-climb video duplicate, or a video that an admin took
+  // off, is fatal (attachBetaLink) or a silent skip (saveTick).
   onSameClimbDup: 'throw' | 'skip';
   // Decides what happens when the same video is attached to a *different board
   // type* (e.g. the video is on a Kilter climb and saveTick is for a Tension
@@ -168,15 +208,18 @@ export type ValidateAndEnrichOptions = {
 //      probe video existence at scale via the dedup query below.
 //      The limit gates the DB probe, the outbound IG fetch, AND non-IG
 //      (TikTok et al.) write paths so every beta-link attach burns budget.
-//   2. Run the cross-climb dedup check. Cross-climb dup -> friendly error
+//   2. Refuse a video that an admin took off, here or everywhere. It goes before
+//      the dedup check: the row it was on is still there, and "already attached"
+//      would name a climb where nobody sees it.
+//   3. Run the cross-climb dedup check. Cross-climb dup -> friendly error
 //      via InstagramBetaValidationError. Same-climb dup -> branch on the
 //      caller's `onSameClimbDup`.
-//   3. Non-Instagram URLs (TikTok, etc.) return `action: 'insert'` with null
+//   4. Non-Instagram URLs (TikTok, etc.) return `action: 'insert'` with null
 //      enrichment after dedup — the read-time `betaLinks` resolver enriches
 //      them lazily.
-//   4. Fetch the canonical post page, validate it's public + the caption
+//   5. Fetch the canonical post page, validate it's public + the caption
 //      mentions the climb name.
-//   5. Eagerly cache the thumbnail to S3 if configured (best-effort; the
+//   6. Eagerly cache the thumbnail to S3 if configured (best-effort; the
 //      read resolver still has the lazy fallback).
 //
 // Exported for testing.
@@ -193,6 +236,14 @@ export async function validateAndEnrichBetaLinkInsert(
   // attached anywhere?" by watching the error variant (cross-climb vs
   // same-climb vs none) without consuming budget. See review of PR #1745.
   await applyRateLimit(ctx, 30, 'beta-link-validation');
+
+  const removalReach = await findCoveringRemoval(boardType, climbUuid, url);
+  if (removalReach) {
+    if (options.onSameClimbDup === 'throw') {
+      throw takenOffError(removalReach);
+    }
+    return { action: 'skip-existing' };
+  }
 
   const conflict = await findBetaLinkIdentityConflict(boardType, climbUuid, url, ctx.userId);
   if (conflict.kind === 'cross-climb') {

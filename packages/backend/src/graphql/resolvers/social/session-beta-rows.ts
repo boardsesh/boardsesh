@@ -1,5 +1,6 @@
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { rowsFromResult } from '@boardsesh/db/client';
+import { betaLinkShownCondition } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { BetaLinksGqlRow } from '@boardsesh/shared-schema';
 import { dbRead } from '../../../db/client';
@@ -77,7 +78,8 @@ export async function blankHiddenBetaBoards<T extends { boardId: number | null }
  * to exactly one ascent (one user, one session), this returns ONLY the clips the
  * session's own climbers attached to their sends here — not every community clip
  * for the climbs. `board_beta_links_tick_uuid_unique` means at most one clip per
- * tick. Keeps the is_listed + KayaClimb gates.
+ * tick. Keeps the is_listed + KayaClimb gates, and leaves out what an admin took
+ * off or this viewer reported.
  *
  * Returns a Map keyed by `tickUuid`, so each tick reads an O(1) entry. The
  * carousel attributes each clip to the participant who logged that tick.
@@ -115,6 +117,7 @@ export async function fetchBetaLinksByTick(
         // Match the featured-beta KayaClimb exclusion: drop links pointing at
         // kayaclimb.com (and any subdomain), which aren't shareable video beta.
         sql`${dbSchema.boardBetaLinks.link} !~* '^https?://([a-z0-9-]+\\.)*kayaclimb\\.com/'`,
+        betaLinkShownCondition(viewerUserId),
       ),
     )
     .orderBy(desc(dbSchema.boardBetaLinks.createdAt));
@@ -135,7 +138,8 @@ export async function fetchBetaLinksByTick(
   return map;
 }
 
-export function betaCandidateJoinSql() {
+/** The clips that can stand for a tick `t`, as `bl`. A clip this viewer shouldn't see never competes. */
+export function betaCandidateJoinSql(viewerUserId: string | null | undefined) {
   return sql`
     LEFT JOIN board_climb_aliases bca_video
       ON bca_video.board_type = t.board_type
@@ -153,6 +157,11 @@ export function betaCandidateJoinSql() {
       )
       AND bl.is_listed IS TRUE
       AND bl.link !~* '^https?://([a-z0-9-]+\\.)*kayaclimb\\.com/'
+      AND ${betaLinkShownCondition(viewerUserId, {
+        boardType: sql`bl.board_type`,
+        climbUuid: sql`bl.climb_uuid`,
+        link: sql`bl.link`,
+      })}
   `;
 }
 
