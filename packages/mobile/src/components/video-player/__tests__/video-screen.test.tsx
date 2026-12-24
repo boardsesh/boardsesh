@@ -183,6 +183,28 @@ describe("someone else's video", () => {
     expect(screen.getByTestId('masked').contains(screen.getByTestId('frames'))).toBe(true);
   });
 
+  it('goes on by itself after a wait for the network, however long it was', async () => {
+    await watch();
+    await plays();
+    const stream = newest(STREAM);
+    const goes = (status: string, playing: boolean) =>
+      act(() => {
+        Object.assign(stream, { status, playing });
+        stream.emit('statusChange');
+        stream.emit('playingChange');
+      });
+    goes('loading', false);
+    await pass(3_000);
+    expect(buttons()).toContain('Pause');
+    goes('readyToPlay', true);
+    await pass(3_000);
+    expect(buttons()).toContain('Pause');
+    // One that stands still without loading was stopped, by a call or by headphones that came out.
+    goes('readyToPlay', false);
+    await pass(3_000);
+    expect(buttons()).toContain('Play');
+  });
+
   it('only shows a spinner for a pause that lasts', async () => {
     await watch();
     await plays();
@@ -243,11 +265,17 @@ describe('a video that does not come', () => {
     };
     await watch();
     expect(text()).toContain('The video didn’t load.');
+    expect(native.said).toEqual(['The video didn’t load.']);
+    press('Try again');
+    await settled();
+    // Said again for every try that ends the same way.
+    expect(native.said).toHaveLength(2);
     app.links = works;
     press('Try again');
     await settled();
     await plays();
     expect(newest(STREAM).playing).toBe(true);
+    expect(native.said).toHaveLength(2);
   });
 
   it('can be tried again when this phone could not play it', async () => {
@@ -269,6 +297,7 @@ describe('a video that does not come', () => {
     };
     await watch();
     expect(text()).toContain('This video isn’t available any more.');
+    expect(native.said).toEqual(['This video isn’t available any more.']);
     expect(buttons()).toEqual(['Close']);
   });
 });

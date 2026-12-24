@@ -204,7 +204,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
       case 'failed':
         return { words: t('player.notHere'), tryAgain: source.tryAgain };
       case 'nothing':
-        return { words: [own?.line, own?.note].filter(Boolean).join(' ') };
+        return { words: [own?.line, own?.note].filter(Boolean).join(' '), isReadOut: true };
       default:
         return isCovered ? null : 'loading';
     }

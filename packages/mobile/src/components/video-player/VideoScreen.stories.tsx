@@ -77,11 +77,12 @@ function PlayerStory({ video, moment, at = 0, onReady, onError }: PlayerStoryPro
     />
   );
   const label = isMine ? t('card.yours') : t('card.by', { name: climberName });
+  // A story opens on its words, so none of them are news.
   const notices = {
     loading: 'loading',
     expired: 'loading',
-    error: { words: t('player.notHere'), tryAgain: noop },
-    gone: { words: own?.line ?? t('player.gone') },
+    error: { words: t('player.notHere'), tryAgain: noop, isReadOut: true },
+    gone: { words: own?.line ?? t('player.gone'), isReadOut: true },
   } as const;
   return (
     <WatchPage {...bar}>
