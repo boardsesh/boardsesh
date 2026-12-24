@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { LogbookNoteSheetView, type NoteStarter } from './LogbookNoteSheetView';
+import { LogbookNoteSheetView } from './LogbookNoteSheetView';
 import { ledgerDayKeys } from './day-label';
 import {
   formatLogPlace,
@@ -8,8 +8,9 @@ import {
   formatNoteAudience,
   formatNoteQuestion,
   formatClimbSubtitle,
+  formatNoteStarters,
 } from './log-lines';
-import { insertStarter, isNoteChanged, logStatus, noteStarters, type NoteStarterId } from './logbook-note';
+import { insertStarter, isNoteChanged, logStatus } from './logbook-note';
 import type { LogbookNoteTarget } from './use-logbook-note-sheet';
 import type { NoteDrafts } from './use-note-drafts';
 import { statsAreFromAnotherSprayAngle } from '../spray-stats-angle';
@@ -123,21 +124,7 @@ export function LogbookNoteSheet({
     return formatGrade(resolveTickDefaultGradeName(climb, boardseshActive, boardName) ?? climb.difficulty, boardName);
   };
   const grade = resolveGrade();
-  const starters = useMemo<NoteStarter[]>(() => {
-    const words = (id: NoteStarterId): string => {
-      switch (id) {
-        case 'crux':
-          return t('mobile.logbook.note.starterCrux');
-        case 'reachy':
-          return t('mobile.logbook.note.starterReachy');
-        case 'soft':
-          return t('mobile.logbook.note.starterSoft', { grade });
-        case 'nextTime':
-          return t('mobile.logbook.note.starterNextTime');
-      }
-    };
-    return noteStarters(grade).map((id) => ({ id, text: words(id) }));
-  }, [grade, t]);
+  const starters = useMemo(() => formatNoteStarters(grade, t), [grade, t]);
 
   if (!shown || !entry) {
     return null;

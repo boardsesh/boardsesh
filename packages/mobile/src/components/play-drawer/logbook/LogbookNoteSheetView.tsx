@@ -8,17 +8,11 @@ import { Text } from '../../Text';
 import { TickNoteField } from '../../tick/TickNoteField';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../../sheet-snap-points';
 import { LogbookHeadline } from './LogbookHeadline';
-import type { NoteStarterId } from './logbook-note';
+import type { NoteStarter } from './log-lines';
 import type { PresenterGroup } from '../../../providers/sheet-presentation-provider';
 import type { AscentStatusValue } from '../../../lib/ascent-status-utils';
 import { useTheme } from '../../../providers/theme-provider';
 import { borderRadius, spacing } from '../../../theme/tokens';
-
-export type NoteStarter = {
-  id: NoteStarterId;
-  /** The words it puts in the field, trailing space included. */
-  text: string;
-};
 
 export type LogbookNoteSheetViewProps = {
   visible: boolean;
