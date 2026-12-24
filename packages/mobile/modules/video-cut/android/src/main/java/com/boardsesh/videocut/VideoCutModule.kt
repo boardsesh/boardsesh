@@ -1,16 +1,42 @@
 package com.boardsesh.videocut
 
 import android.net.Uri
+import android.view.View
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.functions.Coroutine
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+
+internal class FrameRecord : Record {
+    @Field val width: Int = 0
+    @Field val height: Int = 0
+    @Field val fill: Boolean = true
+    @Field val focusX: Double = 0.5
+    @Field val focusY: Double = 0.5
+
+    fun toFrame() = VideoFrame(width, height, fill, focusX, focusY)
+}
+
+internal class LayerRecord : Record {
+    @Field val imageUri: String = ""
+    @Field val centerX: Double = 0.5
+    @Field val centerY: Double = 0.5
+    @Field val width: Double = 0.0
+    @Field val rotationDegrees: Double = 0.0
+    @Field val startSeconds: Double = 0.0
+    @Field val endSeconds: Double? = null
+
+    fun toLayer() = VideoLayer(imageUri, centerX, centerY, width, rotationDegrees, startSeconds, endSeconds)
+}
 
 class VideoCutModule : Module() {
     private val jobs = ConcurrentHashMap<String, Job>()
@@ -28,7 +54,19 @@ class VideoCutModule : Module() {
         }
 
         AsyncFunction("cut") Coroutine { id: String, sourceUri: String, start: Double, end: Double, muted: Boolean ->
-            cut(id, sourceUri, start, end, muted)
+            cut(id, sourceUri, start, end, muted, VideoEdit())
+        }
+
+        // Its own function and not more arguments for `cut`: JS tells by its presence whether this
+        // build can draw layers. An older build refuses more arguments, but not in a way JS can tell apart.
+        AsyncFunction("edit") Coroutine {
+            id: String, sourceUri: String, start: Double, end: Double, muted: Boolean,
+            frame: FrameRecord?, layers: List<LayerRecord> ->
+            cut(id, sourceUri, start, end, muted, VideoEdit(frame?.toFrame(), layers.map(LayerRecord::toLayer)))
+        }
+
+        AsyncFunction("snapshotView") Coroutine { tag: Int, width: Int ->
+            snapshotView(tag, width)
         }
 
         // Safe for an id that has finished: it only drops the reservation.
@@ -43,16 +81,16 @@ class VideoCutModule : Module() {
     }
 
     private suspend fun cut(
-        id: String, sourceUri: String, start: Double, end: Double, muted: Boolean
+        id: String, sourceUri: String, start: Double, end: Double, muted: Boolean, edit: VideoEdit
     ): Map<String, Any> {
         val job = jobs[id] ?: throw cancelledError()
         val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
         val output = File(context.cacheDir, "video-cut/${UUID.randomUUID()}.mp4")
         try {
             val cut = withContext(job) {
-                val source = localFile(sourceUri, listOf(context.cacheDir, context.filesDir))
+                val source = localFile(sourceUri, ownFolders(context))
                 output.parentFile?.mkdirs()
-                VideoCutter(context).cut(source, output, start, end, muted) { fraction ->
+                VideoCutter(context).cut(source, output, start, end, muted, edit) { fraction ->
                     sendEvent("onCutProgress", mapOf("id" to id, "fraction" to fraction))
                 }
             }
@@ -68,6 +106,22 @@ class VideoCutModule : Module() {
             throw if (failure is CancellationException || job.isCancelled) cancelledError() else cutError(failure)
         } finally {
             jobs.remove(id)
+        }
+    }
+
+    private suspend fun snapshotView(tag: Int, width: Int): Map<String, Any> {
+        val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+        val output = File(context.cacheDir, "view-snapshot/${UUID.randomUUID()}.png")
+        try {
+            val picture = withContext(Dispatchers.Main) {
+                val view = appContext.findView<View>(tag) ?: throw snapshotError("The view is not on the screen")
+                drawView(view, width)
+            }
+            withContext(Dispatchers.IO) { picture.writePng(output) }
+            return mapOf("uri" to Uri.fromFile(output).toString(), "width" to picture.width, "height" to picture.height)
+        } catch (failure: Throwable) {
+            output.delete()
+            throw cutError(failure)
         }
     }
 }

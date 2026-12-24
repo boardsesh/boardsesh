@@ -42,6 +42,15 @@ internal fun readingRange(context: Context, file: File, clip: VideoClip, range: 
         readingRange(range, clip.soundRunInUs, extractor.timesAround(range.startUs), extractor.timesAround(range.endUs))
     }
 
+/** The rule and the reasons are in VideoLayerPlan.kt. */
+internal fun repeatedFrames(
+    context: Context, file: File, cut: CutRange, reading: CutRange, layers: List<VideoLayer>
+): List<RepeatedFrame> = inspect(context, file) { extractor, _ ->
+    layers.flatMap { listOfNotNull(it.start, it.end) }.distinct().sorted().mapNotNull { change ->
+        repeatedFrame(change, cut, reading, extractor.timesAround(cut.startUs + (change * 1_000_000).toLong()))
+    }
+}
+
 /** Frame times as stored, from the keyframe before `timeUs` until every frame up to `timeUs` has passed. */
 private fun MediaExtractorCompat.timesAround(timeUs: Long): List<Long> {
     seekTo(timeUs, MediaExtractorCompat.SEEK_TO_PREVIOUS_SYNC)

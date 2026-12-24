@@ -6,12 +6,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.HandlerThread
 import androidx.annotation.OptIn
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.Clock
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MatrixTransformation
+import androidx.media3.effect.OverlayEffect
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultDecoderFactory
@@ -27,9 +29,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+
+/** The only folders a video or a layer may come from. */
+internal fun ownFolders(context: Context): List<File> = listOf(context.cacheDir, context.filesDir)
 
 internal data class VideoCutResult(val file: File, val clip: VideoClip)
 
@@ -44,21 +50,49 @@ internal object FitCutSize : MatrixTransformation {
     override fun getMatrix(presentationTimeUs: Long) = Matrix()
 }
 
+/** Without a frame the clip keeps its own shape. Layers are drawn in order, the last one on top. */
+internal data class VideoEdit(val frame: VideoFrame? = null, val layers: List<VideoLayer> = emptyList())
+
 internal class VideoCutter(private val context: Context) {
     /** Writes `output`. The caller removes that file when this throws, a cancel included. */
     suspend fun cut(
-        source: File, output: File, start: Double, end: Double, muted: Boolean, onProgress: (Double) -> Unit
+        source: File, output: File, start: Double, end: Double, muted: Boolean, edit: VideoEdit,
+        onProgress: (Double) -> Unit
     ): VideoCutResult {
+        edit.frame?.check()
         val clip = withContext(Dispatchers.IO) { readClip(context, source) }
         val range = cutRange(start, end, clip)
         val reading = withContext(Dispatchers.IO) { readingRange(context, source, clip, range) }
-        val composition = composition(source, reading, keepSound = clip.hasSound && !muted)
-        export(composition, output, cutTiming(clip, range, reading), onProgress)
+        val timing = cutTiming(clip, range, reading)
+        val fit = edit.frame?.let { FrameFit(it, clip) } ?: FitCutSize
+        suspend fun export(effects: List<Effect>) = export(
+            composition(source, reading, effects, keepSound = clip.hasSound && !muted), output, timing, onProgress
+        )
+        if (edit.layers.isEmpty()) {
+            export(listOf(fit))
+        } else {
+            val (width, height) = edit.frame?.let { it.width to it.height } ?: cutSize(clip.width, clip.height)
+            val painter = withContext(Dispatchers.IO) { LayerPainter(edit.layers, width, height, ownFolders(context)) }
+            try {
+                val repeats = withContext(Dispatchers.IO) {
+                    // Decodes every picture once, so a broken one stops the cut before it starts.
+                    for (index in edit.layers.indices) {
+                        ensureActive()
+                        painter.picture(index)
+                    }
+                    repeatedFrames(context, source, range, reading, edit.layers)
+                }
+                val overlay = OverlayEffect(listOf(LayerOverlay(painter, timing.pictureLeadUs)))
+                export(if (repeats.isEmpty()) listOf(fit, overlay) else listOf(fit, RepeatFrames(repeats), overlay))
+            } finally {
+                painter.close()
+            }
+        }
         return VideoCutResult(output, withContext(Dispatchers.IO) { readClip(context, output) })
     }
 
     @OptIn(UnstableApi::class)
-    private fun composition(source: File, reading: CutRange, keepSound: Boolean): Composition {
+    private fun composition(source: File, reading: CutRange, effects: List<Effect>, keepSound: Boolean): Composition {
         val clipping = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionUs(reading.startUs)
             .setEndPositionUs(reading.endUs)
@@ -67,7 +101,7 @@ internal class VideoCutter(private val context: Context) {
             MediaItem.Builder().setUri(Uri.fromFile(source)).setClippingConfiguration(clipping).build()
         )
             .setRemoveAudio(!keepSound)
-            .setEffects(Effects(emptyList(), listOf(FitCutSize)))
+            .setEffects(Effects(emptyList(), effects))
             .build()
         // Asking for sound on a clip without any would add a silent track.
         val sequence = if (keepSound) {

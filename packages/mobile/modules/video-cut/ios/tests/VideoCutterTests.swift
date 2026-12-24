@@ -1,20 +1,20 @@
 import AVFoundation
 import Foundation
 
-// Compiled on macOS together with the production VideoCutter.swift. Every frame
-// of the generated clip carries its own number as brightness, so a cut can be
-// checked frame by frame and not just by its length.
+// Compiled on macOS together with the production cutter and VideoLayersTests.swift.
+// Every frame of the generated clip carries its own number as brightness, so a cut
+// can be checked frame by frame and not just by its length.
 
 private let frameRate: Int32 = 30
 private let clipFrames = 120
 
-private func expect(_ condition: Bool, _ message: String, line: UInt = #line) {
+func expect(_ condition: Bool, _ message: String, line: UInt = #line) {
     precondition(condition, "line \(line): \(message)")
 }
 
-private func brightness(ofFrame frame: Int) -> UInt8 { UInt8(20 + frame) }
+func brightness(ofFrame frame: Int) -> UInt8 { UInt8(20 + frame) }
 
-private func scratchFolder(_ name: String) throws -> URL {
+func scratchFolder(_ name: String) throws -> URL {
     let folder = FileManager.default.temporaryDirectory
         .appendingPathComponent("video-cut-tests-\(UUID().uuidString)")
         .appendingPathComponent(name)
@@ -24,15 +24,15 @@ private func scratchFolder(_ name: String) throws -> URL {
 
 /// 4 seconds, landscape samples flagged as portrait, one keyframe, with a tone when asked.
 /// A frame left out of `frames` keeps the one before it on screen, or delays the start of the picture.
-private func makeClip(
-    in folder: URL, sound: Bool, frames: [Int] = Array(0..<clipFrames)
+func makeClip(
+    in folder: URL, sound: Bool, frames: [Int] = Array(0..<clipFrames), colour: [String: String] = [:]
 ) async throws -> URL {
     let url = folder.appendingPathComponent("\(sound ? "with sound" : "silent") \(UUID().uuidString).mp4")
     let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
     let picture = AVAssetWriterInput(mediaType: .video, outputSettings: [
         AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: 320, AVVideoHeightKey: 240,
         AVVideoCompressionPropertiesKey: [AVVideoMaxKeyFrameIntervalKey: clipFrames],
-    ])
+    ].merging(colour.isEmpty ? [:] : [AVVideoColorPropertiesKey: colour]) { old, _ in old })
     picture.transform = CGAffineTransform(rotationAngle: .pi / 2)
     let pixels = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: picture, sourcePixelBufferAttributes: [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
@@ -114,7 +114,7 @@ private func storedFrames(_ url: URL) async throws -> [UInt8] {
     return found
 }
 
-private func code(_ body: () async throws -> Void) async -> String {
+func code(_ body: () async throws -> Void) async -> String {
     do {
         try await body()
         return "none"
@@ -267,6 +267,7 @@ private struct VideoCutterTests {
         testErrors()
         try await testCut()
         try await testUnevenPicture()
+        try await testLayers()
         print("VideoCutterTests passed")
     }
 }

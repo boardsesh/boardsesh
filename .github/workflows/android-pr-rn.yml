@@ -121,7 +121,7 @@ jobs:
         # keyboard-shortcut matcher), climb-overlay-gpu (rendering lifecycle and
         # motion policy), wifi-join (hotspot join/bind/release state machine),
         # mobile-diagnostics (atomic abort ordering), video-cut (range, size and source-folder
-        # rules, reading clips), plus patched ble-plx disconnect diagnostics.
+        # rules, reading clips, drawing layers), plus patched ble-plx disconnect diagnostics.
         # The gradle project path for an Expo local module
         # is autolinking-derived, so discover it rather than hardcode.
         run: |

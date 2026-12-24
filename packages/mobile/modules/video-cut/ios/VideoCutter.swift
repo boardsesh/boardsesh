@@ -9,6 +9,9 @@ enum VideoCutError: Error {
     case range(String)
     case cancelled
     case noSpace
+    case frame(String)
+    case layer(String)
+    case snapshot(String)
     case cut(String)
 
     var code: String {
@@ -17,13 +20,18 @@ enum VideoCutError: Error {
         case .range: return "ERR_RANGE"
         case .cancelled: return "ERR_CANCELLED"
         case .noSpace: return "ERR_NO_SPACE"
+        case .frame: return "ERR_FRAME"
+        case .layer: return "ERR_LAYER"
+        case .snapshot: return "ERR_SNAPSHOT"
         case .cut: return "ERR_CUT"
         }
     }
 
     var message: String {
         switch self {
-        case .source(let reason), .range(let reason), .cut(let reason): return reason
+        case .source(let reason), .range(let reason), .frame(let reason), .layer(let reason),
+             .snapshot(let reason), .cut(let reason):
+            return reason
         case .cancelled: return "The cut was cancelled"
         case .noSpace: return "Not enough free space to write the video"
         }
@@ -53,9 +61,13 @@ struct VideoCutRequest {
     let start: Double
     let end: Double
     let muted: Bool
-    /// Folders the source may live in. Anything else is refused.
+    /// Folders the source and the layers may live in. Anything else is refused.
     let sourceRoots: [URL]
     let outputFolder: URL
+    /// nil keeps the clip's own shape.
+    var frame: VideoFrame?
+    /// Drawn in this order, the last one on top.
+    var layers: [VideoLayer] = []
 }
 
 struct VideoCutResult {
@@ -234,20 +246,20 @@ struct VideoCutEdit {
         // of an H.264 clip that already fits, and the cut then depends on an edit
         // list that other apps are free to ignore.
         let upright = CGRect(origin: .zero, size: size).applying(transform)
-        let target = Self.renderSize(for: upright.size)
+        try request.frame?.check()
+        let target = request.frame?.size ?? Self.renderSize(for: upright.size)
+        let toFrame = transform
+            .concatenating(CGAffineTransform(translationX: -upright.minX, y: -upright.minY))
+            .concatenating(request.frame?.placement(of: upright.size)
+                ?? CGAffineTransform(scaleX: target.width / upright.width, y: target.height / upright.height))
         let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
-        layer.setTransform(
-            transform
-                .concatenating(CGAffineTransform(translationX: -upright.minX, y: -upright.minY))
-                .concatenating(CGAffineTransform(scaleX: target.width / upright.width, y: target.height / upright.height)),
-            at: .zero
-        )
+        layer.setTransform(toFrame, at: .zero)
         let instruction = AVMutableVideoCompositionInstruction()
         instruction.timeRange = CMTimeRange(start: .zero, duration: composition.duration)
         let steadyFrame = CMTime(value: 1, timescale: 30)
         videoComposition.frameDuration = minFrame.isNumeric
             ? min(max(minFrame, CMTime(value: 1, timescale: 60)), steadyFrame) : steadyFrame
-        if try await Self.endsOnStill(track, end: window.end) {
+        if try await Self.needsSteadyFrames(track, window: window, layers: request.layers) {
             // AVFoundation writes nothing after the last new frame, so the picture would stop
             // before the sound. At a steady frame rate it repeats the still up to the end, but
             // only when each frame differs from the one before: hence a fade too small to see.
@@ -258,10 +270,36 @@ struct VideoCutEdit {
         }
         instruction.layerInstructions = [layer]
         videoComposition.instructions = [instruction]
+        if !request.layers.isEmpty {
+            videoComposition.customVideoCompositorClass = LayerCompositor.self
+            videoComposition.instructions = [LayerInstruction(
+                timeRange: instruction.timeRange, track: video.trackID, clipSize: size, toFrame: toFrame, frame: target,
+                painter: try LayerPainter(request.layers, frame: target, roots: request.sourceRoots),
+                opening: try await OpeningFrame.read(video, of: composition)
+            )]
+        }
         videoComposition.renderSize = target
         // No colour properties on purpose. The H.264 preset already turns HDR into
         // BT.709, and asking for BT.709 here as well leaves the first frame of an
         // HDR clip unconverted, which shows as a flash.
+    }
+
+    /// Whether the cut ends on a still, or a layer comes or goes during one. The clip's own frames
+    /// would then end too soon, or show the change only once the picture moves again.
+    private static func needsSteadyFrames(
+        _ track: AVAssetTrack, window: CMTimeRange, layers: [VideoLayer]
+    ) async throws -> Bool {
+        if try await endsOnStill(track, end: window.end) { return true }
+        let changes = Set(layers.flatMap { [$0.start, $0.end ?? 0] }).filter { $0 > 0 && $0 < window.duration.seconds }
+        for change in changes {
+            let time = try await track.loadSamplePresentationTime(
+                forTrackTime: window.start + CMTime(seconds: change, preferredTimescale: 60_000)
+            )
+            guard let next = track.makeSampleCursor(presentationTimeStamp: time) else { continue }
+            if next.stepInPresentationOrder(byCount: 1) == 1,
+               (next.presentationTimeStamp - time).seconds > heldFrameSeconds { return true }
+        }
+        return false
     }
 
     /// Whether the frame on screen at `end` came up well before it, as in a still part of a screen recording.

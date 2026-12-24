@@ -23,8 +23,9 @@ internal fun cancelledError() = VideoCutException("ERR_CANCELLED", "The cut was 
 
 /** A full disk surfaces as the message of an IOException deep inside the muxer's error. */
 internal fun cutError(failure: Throwable): VideoCutException {
-    if (failure is VideoCutException) return failure
     val chain = generateSequence(failure) { it.cause }.take(MAX_CAUSES).toList()
+    // A layer that breaks while the video is being drawn comes back inside media3's own error.
+    chain.firstNotNullOfOrNull { it as? VideoCutException }?.let { return it }
     val diskFull = chain.any { cause ->
         cause.message?.let { "ENOSPC" in it || "No space left" in it } == true
     }
@@ -115,9 +116,9 @@ private const val MICROS = 1_000_000.0
 
 /** Clip lengths reach JS rounded, so an end this far past the clip means "to the end". */
 private const val END_TOLERANCE_SECONDS = 0.1
-private const val MAX_SHORT_EDGE = 1080.0
+internal const val MAX_SHORT_EDGE = 1080.0
 
 /** The box of the iOS 1080p export preset, so both platforms return the same size. */
-private const val MAX_LONG_EDGE = 1920.0
+internal const val MAX_LONG_EDGE = 1920.0
 private const val ROUNDING = 1e-6
 private const val MAX_CAUSES = 10

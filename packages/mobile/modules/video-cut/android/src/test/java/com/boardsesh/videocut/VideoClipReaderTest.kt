@@ -102,6 +102,20 @@ class VideoClipReaderTest {
     }
 
     @Test
+    fun `finds the layers that come and go during a still`() {
+        fun layer(start: Double, end: Double?) = VideoLayer("", 0.5, 0.5, 0.2, 0.0, start, end)
+        // The frame at 0.9 s stays up until 3 s. The cut starts at 0.5 s.
+        val file = clip((0 until 10) + (30 until 40), soundTenths = emptyList())
+        val range = CutRange(500_000, 3_500_000)
+        fun repeats(vararg layers: VideoLayer) = repeatedFrames(context, file, range, range, layers.toList())
+        val found = repeats(layer(1.0, 2.0), layer(1.0, null), layer(0.1, 2.8))
+        assertEquals(listOf(1_000_000L, 2_000_000L), found.map { it.atUs })
+        found.forEach { assertMicros(400_000, it.frameUs) }
+        // Up before the cut starts, gone after it ends, and never in it at all.
+        assertEquals(emptyList<RepeatedFrame>(), repeats(layer(-9.0, 40.0), layer(1e12, 1e13), layer(-1e13, -1e12)))
+    }
+
+    @Test
     fun `refuses a file without a picture`() {
         val soundOnly = clip(pictureTenths = emptyList(), soundTenths = 0 until 10)
         val noVideo = folder.newFile().apply { writeText("not a video") }
