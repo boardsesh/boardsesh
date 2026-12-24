@@ -126,13 +126,16 @@ climb (`packages/mobile/src/components/play-drawer/climbers/`). What the server 
 and why the list opens on everybody, is in
 [everyone's logs on a climb](../../product/climb-logs.md).
 
-- It always opens on everybody, newest first. "You follow" and "14 shared sends" are marks
+- It always opens on everybody, newest first. "Following" and "14 shared sends" are marks
   on a row. They never decide who is listed or in what order.
 - The header carries how many other climbers logged it, for a screen reader too.
-- Two notes, or three when you have not logged the climb. Each has the climber, result,
-  the log's own angle, their grade and their stars, then the note.
+- Two notes, or three when you have not logged the climb. Each has the climber, the
+  result, the log's own angle, their grade when it differs from the climb's at your angle,
+  then the note.
 - "Climb like you": up to two climbers who share sends with you, with the number.
-- A climb with no notes shows its newest four logs two to a line.
+- A climb with no notes shows its newest four logs two to a line. A climber two to a line
+  has one line under the name: shared sends, or the result when there are none, then
+  "Following". Screen readers hear the result as well.
 - Nobody is listed twice, and your own log is not listed. It has the card above.
 - "See all N climbers" opens the Everyone list.
 
@@ -141,6 +144,9 @@ three requests go out together: the newest logs with the count, the newest logs 
 note, and the climbers like you. Only the first can hold the card back. Without the second,
 notes come from the first page. Without the third, "Climb like you" is not there. The third
 is not sent signed out or on a spray wall.
+
+A server with no `climbLogs` query at all has nobody to list, so the section is not drawn
+(`useClimbLogsServed`). It never says that nobody logged the climb on a guess.
 
 ### The Everyone list
 
@@ -151,6 +157,7 @@ at large text sizes. The second read starts only when the notes have no more pag
 - Chips: Like you, With notes, the board's angle, and Sends only. They filter on the
   server, and they are off again the next time the list opens. "Like you" is hidden signed
   out, on a spray wall and on an older server.
+- When the chips match nobody, "Clear filters" under the line turns them all off.
 - A climber who shares sends with you and is not followed gets a Follow button. A private
   climber's button then says you asked.
 - The list, its chips and its thread belong to one climb. When the climb on show changes,
@@ -161,6 +168,11 @@ at large text sizes. The second read starts only when the notes have no more pag
 Tapping a log anywhere opens `LogThreadSheet.tsx`: the app's comment sheet with the log on
 top. Any log has one, with a note or without. The heart sits on the row as well.
 
+- It opens at the large detent, so the first reply is in view under the log. Comment sheets
+  without a log on top still open at half height.
+- Likes and replies are read again each time a thread opens. Until the likes are in, it
+  shows the numbers of the row you tapped.
+- The bar names the climb, grade first: a long name is cut, the grade never is.
 - iOS presents one sheet per presenter. From the card the thread is a sheet of the player;
   from the Everyone list it is mounted inside that list, with the list as its parent.
 - Opening a profile, or signing in, closes the sheets first and then moves on. A route
