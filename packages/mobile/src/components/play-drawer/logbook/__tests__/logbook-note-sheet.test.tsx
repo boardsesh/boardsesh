@@ -63,6 +63,8 @@ vi.mock('../LogbookNoteSheetView', () => ({
 }));
 
 import { LogbookNoteSheet } from '../LogbookNoteSheet';
+import { useNoteDrafts } from '../use-note-drafts';
+import type { LogbookNoteTarget } from '../use-logbook-note-sheet';
 
 const climb = { uuid: 'climb-1', name: 'Guessing Games', difficulty: '6c/V5' } as unknown as Climb;
 
@@ -87,13 +89,14 @@ function makeEntry(overrides: Partial<LogbookEntry> = {}): LogbookEntry {
 }
 
 const onClose = vi.fn();
+// The words outlive the sheet, so its host keeps them (LogbookSheets).
+function Composer({ target }: { target: LogbookNoteTarget | null }) {
+  return createElement(LogbookNoteSheet, { target, drafts: useNoteDrafts(), boardseshActive: false, onClose });
+}
 type Shown = { climb?: Partial<Climb>; angle?: number; boardName?: 'kilter' | 'spray' };
 const sheet = (entry: LogbookEntry | null, { climb: overrides, angle = 40, boardName = 'kilter' }: Shown = {}) =>
-  createElement(LogbookNoteSheet, {
-    target: entry ? { entry, climb: { ...climb, ...overrides }, boardName, angle } : null,
-    boardseshActive: false,
-    surface: 'player_card',
-    onClose,
+  createElement(Composer, {
+    target: entry ? { entry, climb: { ...climb, ...overrides }, boardName, angle, surface: 'player_card' } : null,
   });
 
 function viewProps(): LogbookNoteSheetViewProps {

@@ -330,7 +330,6 @@
       "seeAllLogs_one": "Alle {{count}} Einträge ansehen",
       "seeAllLogs_other": "Alle {{count}} Einträge ansehen",
       "seeFullLogbookPlain": "Ganzes Routenbuch ansehen",
-      "closeFullLogbook": "Routenbuch schließen",
       "offlineEarlier": "Deine früheren Einträge an diesem Boulder brauchen Netz zum Laden.",
       "loadFailedRetry": "Deine früheren Einträge konnten nicht geladen werden. Tippe für einen neuen Versuch.",
       "signedOut": "Melde dich an, um deine Versuche an diesem Boulder zu sehen.",
@@ -349,6 +348,7 @@
         "questionAttempt": "An welchem Zug hing's?",
         "questionSend": "Was hat's gebracht?",
         "questionFlash": "Wie klettert er sich?",
+        "add": "Notiz hinzufügen",
         "addHint": "Fügt diesem Eintrag eine Notiz hinzu",
         "editHint": "Bearbeitet deine Notiz",
         "audiencePublic": "Alle, die diesen Boulder öffnen, können sie lesen.",
@@ -362,6 +362,26 @@
         "saveFailed": "Nicht gespeichert. Deine Notiz ist noch da.",
         "lateFailureTitle": "Notiz nicht gespeichert",
         "lateFailureMessage": "Deine Notiz zu {{climb}} wurde nicht gespeichert."
+      },
+      "project": {
+        "title": "Dein Routenbuch",
+        "notSent_one": "{{count}} Tag dran, noch nicht getoppt",
+        "notSent_other": "{{count}} Tage dran, noch nicht getoppt",
+        "triesOverWeeks_one": "{{tries}} über {{count}} Woche",
+        "triesOverWeeks_other": "{{tries}} über {{count}} Wochen",
+        "triesOverMonths_one": "{{tries}} über {{count}} Monat",
+        "triesOverMonths_other": "{{tries}} über {{count}} Monate",
+        "triesOverYears_one": "{{tries}} über {{count}} Jahr",
+        "triesOverYears_other": "{{tries}} über {{count}} Jahre",
+        "chartA11y": "Versuche pro Tag",
+        "chartNotedDays_one": "{{count}} Tag mit Notiz",
+        "chartNotedDays_other": "{{count}} Tage mit Notiz",
+        "chartLegend": "Tag mit Notiz",
+        "chartNewestDays": "Die letzten {{shown}} von {{total}} Tagen",
+        "dayNumber": "Tag {{day}}",
+        "dayRange": "Tag {{from}} bis {{to}}",
+        "resultAtAngle": "{{result}} bei {{angle}}°",
+        "byAngle": "Nach Winkel"
       }
     },
     "climberLogs": {

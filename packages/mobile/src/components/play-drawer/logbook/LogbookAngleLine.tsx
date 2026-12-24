@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { LedgerAngleSection } from '@boardsesh/profile-stats';
 import { Text } from '../../Text';
@@ -7,17 +7,17 @@ import { formatAngleResult } from './angle-result';
 import { useTheme } from '../../../providers/theme-provider';
 import { spacing } from '../../../theme/tokens';
 
-type LogbookAngleHeaderProps = {
+type LogbookAngleLineProps = {
   section: LedgerAngleSection<unknown>;
   /** The board is set to this section's angle. */
   isBoardAngle: boolean;
 };
 
 /**
- * Heads one angle's days as plain text: the angle, "board is here" when the
- * board is set to it, and that angle's story.
+ * How the climb went at one angle, as plain text: the angle, "board is here" when
+ * the board is set to it, and that angle's own story and totals.
  */
-export const LogbookAngleHeader = memo(function LogbookAngleHeader({ section, isBoardAngle }: LogbookAngleHeaderProps) {
+export const LogbookAngleLine = memo(function LogbookAngleLine({ section, isBoardAngle }: LogbookAngleLineProps) {
   const { t } = useTranslation('session');
   const { systemColors } = useTheme();
 
@@ -35,26 +35,22 @@ export const LogbookAngleHeader = memo(function LogbookAngleHeader({ section, is
   const angleLabel = `${section.angle}°`;
 
   return (
-    // The rule sits on a View: a per-side border on a Text does not draw on iOS.
-    <View
-      accessible
-      accessibilityRole="header"
+    <Text
+      variant="footnote"
+      color={systemColors.secondaryLabel}
       accessibilityLabel={[angleLabel, ...parts].join(', ')}
-      style={[styles.header, { borderTopColor: systemColors.separator }]}
+      style={styles.line}
     >
-      <Text variant="footnote" color={systemColors.secondaryLabel}>
-        <Text emphasized variant="footnote" color={systemColors.label}>
-          {angleLabel}
-        </Text>
-        {parts.map((part) => ` · ${part}`).join('')}
+      <Text emphasized variant="footnote" color={systemColors.label}>
+        {angleLabel}
       </Text>
-    </View>
+      {parts.map((part) => ` · ${part}`).join('')}
+    </Text>
   );
 });
 
 const styles = StyleSheet.create({
-  header: {
-    paddingTop: spacing[3],
-    borderTopWidth: StyleSheet.hairlineWidth,
+  line: {
+    paddingVertical: spacing[1],
   },
 });

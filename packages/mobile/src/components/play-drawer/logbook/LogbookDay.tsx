@@ -2,66 +2,105 @@ import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
-import type { LedgerDay } from '@boardsesh/profile-stats';
+import type { TimelineDay } from '@boardsesh/profile-stats';
+import { COUNT_BADGE_MAX_FONT_SCALE } from '../../count-badge-style';
+import { readableTextColor } from '../../grade/grade-chip-colors';
 import { Text } from '../../Text';
-import { LogbookEntryRow } from '../LogbookEntryRow';
+import { LogbookEntryRow, type LogbookEntryRowProps } from '../LogbookEntryRow';
+import { LOGBOOK_GUTTER } from './logbook-gutter';
 import { useTheme } from '../../../providers/theme-provider';
-import { spacing } from '../../../theme/tokens';
+import { borderRadius, spacing } from '../../../theme/tokens';
 
-type LogbookDayProps = {
-  day: LedgerDay<LogbookEntry>;
-  /** "Today", "Yesterday" or a date, resolved by the caller. */
-  dayLabel: string;
-  showMirrorTag: boolean;
-  /**
-   * Prints the day's try count beside the day. Callers pass true only when the
-   * angle has more than one day: with a single day the count repeats the
-   * angle's own line.
-   */
-  showDayTries: boolean;
-  /** The climb's board; see `LogbookEntryRow`. */
-  boardName?: string | null;
+type LogbookDayProps = Pick<
+  LogbookEntryRowProps,
+  'boardName' | 'dayLabel' | 'onNotePromptSeen' | 'onWriteNote' | 'showMirrorTag'
+> & {
+  day: TimelineDay<LogbookEntry>;
+  /** The one log whose note is asked for, or null. */
+  promptUuid: string | null;
+  /** Large text: the day's number goes over its logs, not beside them. */
+  stacked: boolean;
 };
 
-/** One day on the climb: the day as a bold line, then that day's logs as words. */
+/** One day on the climb: its number, then that day's logs, newest first. */
 export const LogbookDay = memo(function LogbookDay({
   day,
   dayLabel,
+  promptUuid,
+  stacked,
   showMirrorTag,
-  showDayTries,
   boardName,
+  onWriteNote,
+  onNotePromptSeen,
 }: LogbookDayProps) {
   const { t } = useTranslation('session');
-  const { systemColors } = useTheme();
-
-  const triesLabel = showDayTries ? t('mobile.logbook.tries', { count: day.totalTries }) : null;
+  const { brandColors, systemColors } = useTheme();
+  const dayNumberLabel = t('mobile.logbook.project.dayNumber', { day: day.dayNumber });
 
   return (
-    <View testID="logbook-day">
-      <View accessible accessibilityLabel={triesLabel ? `${dayLabel}, ${triesLabel}` : dayLabel} style={styles.header}>
-        <Text emphasized variant="footnote">
-          {dayLabel}
-        </Text>
-        {triesLabel ? (
+    <View testID="logbook-day" style={stacked ? styles.stacked : styles.beside}>
+      {/* The first log says the day's number, so a screen reader hears it once. */}
+      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {stacked ? (
           <Text variant="footnote" color={systemColors.secondaryLabel}>
-            {triesLabel}
+            {dayNumberLabel}
           </Text>
-        ) : null}
+        ) : (
+          <View style={[styles.number, { backgroundColor: day.sent ? brandColors.success : systemColors.fill }]}>
+            <Text
+              emphasized
+              numeric
+              variant="subheadline"
+              maxFontSizeMultiplier={COUNT_BADGE_MAX_FONT_SCALE}
+              color={day.sent ? readableTextColor(brandColors.success) : systemColors.label}
+            >
+              {day.dayNumber}
+            </Text>
+          </View>
+        )}
       </View>
-      {day.entries.map((entry) => (
-        <LogbookEntryRow key={entry.uuid} entry={entry} showMirrorTag={showMirrorTag} boardName={boardName} />
-      ))}
+      <View style={stacked ? styles.logs : [styles.logs, styles.logsBeside]}>
+        {day.entries.map((entry, index) => (
+          <LogbookEntryRow
+            key={entry.uuid}
+            entry={entry}
+            showMirrorTag={showMirrorTag}
+            boardName={boardName}
+            dayNumberLabel={dayNumberLabel}
+            dayLabel={dayLabel}
+            leadsDay={index === 0}
+            asksForNote={entry.uuid === promptUuid}
+            onWriteNote={onWriteNote}
+            onNotePromptSeen={onNotePromptSeen}
+          />
+        ))}
+      </View>
     </View>
   );
 });
 
 const styles = StyleSheet.create({
-  header: {
+  beside: {
     flexDirection: 'row',
-    // Wraps at accessibility type sizes instead of squeezing the count off.
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    columnGap: spacing[2],
+    gap: spacing[3],
+    paddingVertical: spacing[3],
+  },
+  stacked: {
+    gap: 2,
+    paddingVertical: spacing[3],
+  },
+  number: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: LOGBOOK_GUTTER,
+    height: LOGBOOK_GUTTER,
+    borderRadius: borderRadius.full,
+  },
+  // Room for the 44pt target of "Add a note" between two logs of one day.
+  logs: {
+    gap: spacing[4],
+  },
+  logsBeside: {
+    flex: 1,
   },
 });

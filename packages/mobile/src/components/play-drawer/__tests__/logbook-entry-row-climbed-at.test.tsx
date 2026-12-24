@@ -28,7 +28,8 @@ vi.mock('react-native', () => ({
 vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
-vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
+vi.mock('../../TextAction', () => ({ TextAction: () => null }));
+vi.mock('../logbook/LogbookNotePrompt', () => ({ LogbookNote: () => null, LogbookNoteGap: () => null }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('../../../providers/theme-provider', () => ({
   useTheme: () => ({ colorScheme: 'light', brandColors: {}, systemColors: {} }),
@@ -38,8 +39,8 @@ vi.mock('../../../hooks/use-grade-format', () => ({
     formatGradeByDifficultyId: (id: number | null | undefined) => (id == null ? null : `V${id}`),
   }),
 }));
-// The row prints the time of day only (the day line above it names the
-// day), so hour and minute are the whole assertion.
+// The row prints the time of day only (the day's first line names the day), so
+// hour and minute are the whole assertion.
 // Stand-in for the real Intl formatter that reads the Date's LOCAL getters
 // directly. This keeps the assertion decoupled from host ICU locale/format
 // quirks (see the "never pass locale: undefined" convention documented in
@@ -80,6 +81,19 @@ function makeEntry(overrides: Partial<LogbookEntry>): LogbookEntry {
   };
 }
 
+const noop = () => {};
+const row = (climbedAt: string) =>
+  createElement(LogbookEntryRow, {
+    entry: makeEntry({ climbed_at: climbedAt }),
+    showMirrorTag: false,
+    dayNumberLabel: 'Day 1',
+    dayLabel: 'Today',
+    leadsDay: true,
+    asksForNote: false,
+    onWriteNote: noop,
+    onNotePromptSeen: noop,
+  });
+
 describe('LogbookEntryRow climbed-at display (#3569)', () => {
   it('renders the tick in local wall-clock time, not the raw stored UTC digits', () => {
     // `boardsesh_ticks.climbed_at` is a naive-but-UTC string with no `Z`
@@ -88,17 +102,12 @@ describe('LogbookEntryRow climbed-at display (#3569)', () => {
     // "...T15:14:00". Pre-fix, `formatClimbedAt` parsed that string with a
     // bare `new Date(iso)`, which V8/Hermes treat as already-local — so the
     // row displayed the raw "15:14" digits unchanged instead of "8:14".
-    const { getByText } = render(
-      createElement(LogbookEntryRow, {
-        entry: makeEntry({ climbed_at: '2026-07-24T15:14:00' }),
-        showMirrorTag: false,
-      }),
-    );
+    const { getByText } = render(row('2026-07-24T15:14:00'));
     expect(getByText('8:14')).toBeTruthy();
   });
 
-  it('asks for the time of day only: the day line above names the day', () => {
-    render(createElement(LogbookEntryRow, { entry: makeEntry({}), showMirrorTag: false }));
+  it('asks for the time of day only: the first line of the day names the day', () => {
+    render(row('2026-07-24T15:14:00'));
     expect(formatter.options.at(-1)).toEqual({ hour: 'numeric', minute: '2-digit' });
   });
 
@@ -108,12 +117,7 @@ describe('LogbookEntryRow climbed-at display (#3569)', () => {
     // check doesn't share a blind spot with the explicit case above.
     const localWallClock = new Date(2026, 0, 15, 21, 5, 0); // Jan 15, 9:05 PM local
     const storedNaiveUtc = localWallClock.toISOString().slice(0, 19);
-    const { getByText } = render(
-      createElement(LogbookEntryRow, {
-        entry: makeEntry({ climbed_at: storedNaiveUtc }),
-        showMirrorTag: false,
-      }),
-    );
+    const { getByText } = render(row(storedNaiveUtc));
     expect(getByText('21:05')).toBeTruthy();
   });
 });

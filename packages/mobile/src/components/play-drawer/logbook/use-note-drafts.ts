@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useUpdateTick } from '@boardsesh/board-react';
-import { logbookNoteSaved, type LogbookNoteSurface } from '@boardsesh/analytics';
+import { logbookNoteSaved } from '@boardsesh/analytics';
 import { clampNote, isNoteChanged, logStatus, minutesSinceLog, noteText } from './logbook-note';
 import type { LogbookNoteTarget } from './use-logbook-note-sheet';
 import { track } from '../../../lib/analytics';
@@ -11,6 +11,13 @@ import { getCredentialGeneration } from '../../../lib/privacy/privacy-cache';
 import { useConfirm } from '../../../providers/dialog-provider';
 
 type Drafts = Readonly<Record<string, string>>;
+
+export type OpenComposer = {
+  /** The log it is open on. */
+  uuid: string;
+  /** That log was saved while it was still open. */
+  onSaved: (comment: string) => void;
+};
 
 function withoutDraft(drafts: Drafts, uuid: string): Drafts {
   const { [uuid]: _dropped, ...rest } = drafts;
@@ -29,17 +36,9 @@ function withoutUuid(uuids: ReadonlySet<string>, uuid: string): ReadonlySet<stri
  * The unsaved words of every log written about since the player opened, and the
  * saves in flight. Everything is keyed by the log's uuid: a crew can move the
  * climber on mid-save, so one log's words, wait or failure must never show on
- * another's.
+ * another's. One store for the player, over both places the composer opens from.
  */
-export function useNoteDrafts({
-  openUuid,
-  onSaved,
-}: {
-  /** The log the composer is open on, or null. */
-  openUuid: string | null;
-  /** The log the composer is still open on was saved. */
-  onSaved: (comment: string) => void;
-}) {
+export function useNoteDrafts() {
   const { t } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
   const confirm = useConfirm();
@@ -51,17 +50,21 @@ export function useNoteDrafts({
   const [failedUuids, setFailedUuids] = useState<ReadonlySet<string>>(() => new Set<string>());
 
   // Read when a save lands, which can be long after the render that sent it.
-  const latest = useRef({ drafts, onSaved, confirm });
-  latest.current = { drafts, onSaved, confirm };
+  const latest = useRef({ drafts, confirm });
+  latest.current = { drafts, confirm };
   const inFlight = useRef(new Set<string>());
-  // Null once the player is gone too, so a save that fails after that still says so.
-  const open = useRef<string | null>(null);
-  useEffect(() => {
-    open.current = openUuid;
+  // The composer on screen. Null once the player is gone too, so a save that
+  // fails after that still says so.
+  const open = useRef<OpenComposer | null>(null);
+  const attach = useCallback((composer: OpenComposer) => {
+    open.current = composer;
     return () => {
-      open.current = null;
+      // The other home's composer may have opened since.
+      if (open.current === composer) {
+        open.current = null;
+      }
     };
-  }, [openUuid]);
+  }, []);
 
   const write = useCallback((uuid: string, text: string) => {
     setDrafts((current) => ({ ...current, [uuid]: clampNote(text) }));
@@ -74,8 +77,8 @@ export function useNoteDrafts({
   }, []);
 
   const save = useCallback(
-    async function saveNote(target: LogbookNoteTarget, text: string, surface: LogbookNoteSurface): Promise<void> {
-      const { entry, climb } = target;
+    async function saveNote(target: LogbookNoteTarget, text: string): Promise<void> {
+      const { entry, climb, surface } = target;
       const { uuid } = entry;
       if (!isNoteChanged(text, entry) || inFlight.current.has(uuid)) {
         return;
@@ -109,8 +112,8 @@ export function useNoteDrafts({
           track(event.name, event.properties);
         }
         setDrafts((current) => withoutDraft(current, uuid));
-        if (open.current === uuid) {
-          latest.current.onSaved(comment);
+        if (open.current?.uuid === uuid) {
+          open.current.onSaved(comment);
         }
         return;
       }
@@ -118,7 +121,7 @@ export function useNoteDrafts({
       // The words stay in their draft either way.
       setFailedUuids((current) => withUuid(current, uuid));
       hapticError();
-      if (open.current === uuid) {
+      if (open.current?.uuid === uuid) {
         return;
       }
       // A dialog, not a toast: iOS toasts draw behind `/play`.
@@ -130,11 +133,16 @@ export function useNoteDrafts({
       });
       const draft = latest.current.drafts[uuid];
       if (again && draft !== undefined && generation === getCredentialGeneration()) {
-        await saveNote(target, draft, surface);
+        await saveNote(target, draft);
       }
     },
     [updateTick, t, tCommon],
   );
 
-  return { drafts, savingUuids, failedUuids, write, discard, save };
+  return useMemo(
+    () => ({ drafts, savingUuids, failedUuids, write, discard, save, attach }),
+    [drafts, savingUuids, failedUuids, write, discard, save, attach],
+  );
 }
+
+export type NoteDrafts = ReturnType<typeof useNoteDrafts>;

@@ -1,14 +1,12 @@
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
-import type { LogbookNoteSurface } from '@boardsesh/analytics';
 import { useMountedOnFirstOpen } from '../../hooks/use-mounted-on-first-open';
 import { resolveTickDefaultGradeName } from '../../lib/boardsesh-grade-display';
 import { LogAscentSheet } from '../LogAscentSheet';
 import { PlayDrawerSectionsSheet } from './PlayDrawerSectionsSheet';
 import { AddBetaVideoSheet } from '../AddBetaVideoSheet';
 import { AddToPlaylistSheet } from '../AddToPlaylistSheet';
-import { LogbookFullSheet } from './logbook/LogbookFullSheet';
-import { LogbookNoteSheet } from './logbook/LogbookNoteSheet';
-import type { LogbookNoteTarget } from './logbook/use-logbook-note-sheet';
+import { LogbookSheets } from './logbook/LogbookSheets';
+import type { FullLogbookActions, LogbookNoteTarget } from './logbook/use-logbook-note-sheet';
 import { EveryoneSheet } from './climbers/EveryoneSheet';
 import { LogThreadSheet } from './climbers/LogThreadSheet';
 import type { ClimbersSheets } from './climbers/use-climbers-sheets';
@@ -43,7 +41,8 @@ export type PlayCoreSheetHostsProps = {
   fullLogbookClimbUuid: string | null;
   /** The log whose note is being written; null while the composer is closed. */
   noteTarget: LogbookNoteTarget | null;
-  noteSurface: LogbookNoteSurface;
+  /** What the full logbook's rows ask of the player. */
+  fullLogbookActions: FullLogbookActions;
   /** The Climbers card's full list and the thread under one log. */
   climbersSheets: ClimbersSheets;
   isAuthenticated: boolean;
@@ -101,7 +100,7 @@ export function PlayCoreSheetHosts({
   addToPlaylistOpen,
   fullLogbookClimbUuid,
   noteTarget,
-  noteSurface,
+  fullLogbookActions,
   climbersSheets,
   isAuthenticated,
   reportClimbOpen,
@@ -135,8 +134,7 @@ export function PlayCoreSheetHosts({
   const mountAddBetaVideo = useMountedOnFirstOpen(addBetaVideoOpen);
   const mountAddToPlaylist = useMountedOnFirstOpen(addToPlaylistOpen);
   const fullLogbookOpen = fullLogbookClimbUuid !== null;
-  const mountFullLogbook = useMountedOnFirstOpen(fullLogbookOpen);
-  const mountNote = useMountedOnFirstOpen(noteTarget !== null);
+  const mountLogbookSheets = useMountedOnFirstOpen(fullLogbookOpen || noteTarget !== null);
   const mountEveryone = useMountedOnFirstOpen(climbersSheets.everyoneOpen);
   const mountLogThread = useMountedOnFirstOpen(climbersSheets.thread !== null);
   const mountReportClimb = useMountedOnFirstOpen(reportClimbOpen);
@@ -198,29 +196,22 @@ export function PlayCoreSheetHosts({
         />
       )}
 
-      {/* Sub-drawer: the climber's full history on this climb, opened from the
-          Logbook card when it holds more than one log. Mounted on first open. */}
-      {mountFullLogbook && (
-        <LogbookFullSheet
-          visible={fullLogbookOpen}
-          climbUuid={fullLogbookClimbUuid}
+      {/* Sub-drawers: the climber's full history on this climb, and the note
+          composer for one of its logs, opened from the Logbook card (in the
+          player or in the landscape iPad's panel) or from that history. Keyed on
+          the credential scope: they hold unsaved words. */}
+      {mountLogbookSheets && (
+        <LogbookSheets
+          key={`logbook-${composerCredentialScope}`}
+          fullLogbookClimb={fullLogbookOpen ? (displayedClimb ?? null) : null}
           boardName={boardName as BoardName}
           layoutId={layoutId}
           angle={angle}
-          onClose={handleCloseFullLogbook}
-        />
-      )}
-
-      {/* Sub-drawer: the note composer for one of the climber's own logs, opened
-          from the Logbook card in the player or in the landscape iPad's panel.
-          Keyed on the credential scope: it holds unsaved words. */}
-      {mountNote && (
-        <LogbookNoteSheet
-          key={`note-${composerCredentialScope}`}
-          target={noteTarget}
+          noteTarget={noteTarget}
+          fullLogbookActions={fullLogbookActions}
           boardseshActive={boardseshActive}
-          surface={noteSurface}
-          onClose={handleCloseNote}
+          onCloseFullLogbook={handleCloseFullLogbook}
+          onCloseNote={handleCloseNote}
         />
       )}
 

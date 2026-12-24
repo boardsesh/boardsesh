@@ -330,7 +330,6 @@
       "seeAllLogs_one": "查看全部 {{count}} 条记录",
       "seeAllLogs_other": "查看全部 {{count}} 条记录",
       "seeFullLogbookPlain": "查看完整攀爬日志",
-      "closeFullLogbook": "关闭攀爬日志",
       "offlineEarlier": "此线路更早的记录需要联网加载。",
       "loadFailedRetry": "无法加载更早的记录，点一下重试。",
       "signedOut": "登录查看你在此线路上的尝试。",
@@ -349,6 +348,7 @@
         "questionAttempt": "卡在哪个动作？",
         "questionSend": "靠什么完攀的？",
         "questionFlash": "爬起来怎么样？",
+        "add": "添加备注",
         "addHint": "为这条记录添加备注",
         "editHint": "编辑你的备注",
         "audiencePublic": "打开这条线路的人都能看到。",
@@ -362,6 +362,26 @@
         "saveFailed": "没有保存，备注还在这里。",
         "lateFailureTitle": "备注未保存",
         "lateFailureMessage": "你在 {{climb}} 上的备注没有保存。"
+      },
+      "project": {
+        "title": "你的攀爬日志",
+        "notSent_one": "磕了 {{count}} 天，尚未完攀",
+        "notSent_other": "磕了 {{count}} 天，尚未完攀",
+        "triesOverWeeks_one": "{{count}} 周内 {{tries}}",
+        "triesOverWeeks_other": "{{count}} 周内 {{tries}}",
+        "triesOverMonths_one": "{{count}} 个月内 {{tries}}",
+        "triesOverMonths_other": "{{count}} 个月内 {{tries}}",
+        "triesOverYears_one": "{{count}} 年内 {{tries}}",
+        "triesOverYears_other": "{{count}} 年内 {{tries}}",
+        "chartA11y": "每天的尝试次数",
+        "chartNotedDays_one": "{{count}} 天有备注",
+        "chartNotedDays_other": "{{count}} 天有备注",
+        "chartLegend": "有备注的日子",
+        "chartNewestDays": "最近 {{shown}} 天，共 {{total}} 天",
+        "dayNumber": "第 {{day}} 天",
+        "dayRange": "第 {{from}} 至 {{to}} 天",
+        "resultAtAngle": "{{angle}}° · {{result}}",
+        "byAngle": "按角度"
       }
     },
     "climberLogs": {

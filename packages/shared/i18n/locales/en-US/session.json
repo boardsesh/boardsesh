@@ -330,7 +330,6 @@
       "seeAllLogs_one": "See all {{count}} logs",
       "seeAllLogs_other": "See all {{count}} logs",
       "seeFullLogbookPlain": "See full logbook",
-      "closeFullLogbook": "Close logbook",
       "offlineEarlier": "Your earlier logs on this climb need signal to load.",
       "loadFailedRetry": "Couldn't load your earlier logs. Tap to try again.",
       "signedOut": "Sign in to see your tries on this climb.",
@@ -349,6 +348,7 @@
         "questionAttempt": "Which move stopped you?",
         "questionSend": "What made it go?",
         "questionFlash": "How does it climb?",
+        "add": "Add a note",
         "addHint": "Adds a note to this log",
         "editHint": "Edits your note",
         "audiencePublic": "Anyone who opens this climb can read it.",
@@ -362,6 +362,26 @@
         "saveFailed": "Couldn't save. Your note is still here.",
         "lateFailureTitle": "Note not saved",
         "lateFailureMessage": "Your note on {{climb}} didn't save."
+      },
+      "project": {
+        "title": "Your logbook",
+        "notSent_one": "{{count}} day on it, not sent yet",
+        "notSent_other": "{{count}} days on it, not sent yet",
+        "triesOverWeeks_one": "{{tries}} over {{count}} week",
+        "triesOverWeeks_other": "{{tries}} over {{count}} weeks",
+        "triesOverMonths_one": "{{tries}} over {{count}} month",
+        "triesOverMonths_other": "{{tries}} over {{count}} months",
+        "triesOverYears_one": "{{tries}} over {{count}} year",
+        "triesOverYears_other": "{{tries}} over {{count}} years",
+        "chartA11y": "Tries per day",
+        "chartNotedDays_one": "{{count}} day with a note",
+        "chartNotedDays_other": "{{count}} days with a note",
+        "chartLegend": "Day with a note",
+        "chartNewestDays": "Last {{shown}} of {{total}} days",
+        "dayNumber": "Day {{day}}",
+        "dayRange": "Days {{from}} to {{to}}",
+        "resultAtAngle": "{{result}} at {{angle}}°",
+        "byAngle": "By angle"
       }
     },
     "climberLogs": {
