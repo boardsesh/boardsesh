@@ -12,10 +12,20 @@ const { phone } = vi.hoisted(() => ({
     hasPlayer: true,
     generation: 1,
     changed: () => {},
-    answer: { canPost: true, canWatch: true },
+    answer: { canPost: true, canWatch: true } as { canPost: boolean; canWatch: boolean } | null,
     asked: 0,
+    account: 'alex',
+    kept: new Map<string, string>(),
   },
 }));
+vi.mock('react-native-mmkv', () => ({
+  createMMKV: () => ({
+    getString: (key: string) => phone.kept.get(key),
+    set: (key: string, text: string) => void phone.kept.set(key, text),
+    remove: (key: string) => phone.kept.delete(key),
+  }),
+}));
+vi.mock('../../../hooks/use-current-user-id', () => ({ useStoredUserId: () => ({ userId: phone.account }) }));
 vi.mock('../../../lib/auth-store', () => ({
   captureAuthCredentialGeneration: () => phone.generation,
   subscribeAuthCredentialGenerationChanges: (listener: () => void) => {
@@ -37,19 +47,32 @@ vi.mock('../../../providers/feature-flags-provider', () => ({
 vi.mock('../../../lib/video-post/climb-video-requests', () => ({
   climbVideoAccess: async () => {
     phone.asked += 1;
+    if (phone.answer === null) {
+      throw new Error('No signal');
+    }
     return phone.answer;
   },
 }));
+import { clearAccountScopedCaches } from '../../../lib/account-scoped-caches';
 import { useClimbVideoAccess } from '../use-climb-video-access';
 
-const NOTHING = { canPost: false, canWatch: false };
-const EVERYTHING = { canPost: true, canWatch: true };
+const NOTHING = { canPost: false, canWatch: false, isAsking: false };
+const EVERYTHING = { canPost: true, canWatch: true, isAsking: false };
 function ask() {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
   return renderHook(() => useClimbVideoAccess(), { wrapper });
+}
+/** The app is closed, and starts again without a signal. */
+async function startWithoutSignal() {
+  cleanup();
+  phone.answer = null;
+  const { result } = ask();
+  // The request has failed by then.
+  await act(() => new Promise((resolve) => setTimeout(resolve, 10)));
+  return result.current;
 }
 
 beforeEach(() => {
@@ -61,6 +84,8 @@ beforeEach(() => {
     generation: 1,
     answer: EVERYTHING,
     asked: 0,
+    account: 'alex',
+    kept: new Map(),
   });
 });
 afterEach(cleanup);
@@ -68,7 +93,7 @@ afterEach(cleanup);
 describe('useClimbVideoAccess', () => {
   it('is what the server says, and nothing until it has said it', async () => {
     const { result } = ask();
-    expect(result.current).toEqual(NOTHING);
+    expect(result.current).toEqual({ ...NOTHING, isAsking: true });
     await waitFor(() => expect(result.current).toEqual(EVERYTHING));
   });
 
@@ -91,11 +116,12 @@ describe('useClimbVideoAccess', () => {
     phone.answer = NOTHING;
     act(() => {
       phone.generation = 2;
+      phone.account = 'kim';
       phone.changed();
     });
-    expect(result.current).toEqual(NOTHING);
+    expect(result.current).toEqual({ ...NOTHING, isAsking: true });
     await waitFor(() => expect(phone.asked).toBe(2));
-    expect(result.current).toEqual(NOTHING);
+    await waitFor(() => expect(result.current).toEqual(NOTHING));
   });
 
   it('takes the ways in away again when the flag goes off', async () => {
@@ -104,5 +130,34 @@ describe('useClimbVideoAccess', () => {
     phone.isTester = false;
     rerender();
     expect(result.current).toEqual(NOTHING);
+  });
+
+  it('still knows the last answer after a start without a signal', async () => {
+    const { result } = ask();
+    await waitFor(() => expect(result.current).toEqual(EVERYTHING));
+    expect(await startWithoutSignal()).toEqual(EVERYTHING);
+  });
+
+  it('goes by the server again as soon as that answers', async () => {
+    const { result } = ask();
+    await waitFor(() => expect(result.current).toEqual(EVERYTHING));
+    cleanup();
+    phone.answer = { canPost: false, canWatch: true };
+    const next = ask();
+    expect(next.result.current).toEqual(EVERYTHING);
+    await waitFor(() => expect(next.result.current.canPost).toBe(false));
+    expect(await startWithoutSignal()).toMatchObject({ canPost: false, canWatch: true });
+  });
+
+  it.each([
+    ['another account', () => (phone.account = 'kim')],
+    ['the same one after a sign-out', clearAccountScopedCaches],
+    ['a record it can not read', () => phone.kept.set('access', '{')],
+  ])('keeps nothing for %s', async (_who, change) => {
+    const { result } = ask();
+    await waitFor(() => expect(result.current).toEqual(EVERYTHING));
+    cleanup();
+    change();
+    expect(await startWithoutSignal()).toEqual(NOTHING);
   });
 });
