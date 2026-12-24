@@ -344,15 +344,12 @@ describe('the default climb row', () => {
     expect(container.querySelector('[data-icon="favorite.fill"]')?.getAttribute('data-size')).toBe('16');
     expect(container.querySelector('[data-icon="tick.outline"]')?.getAttribute('data-size')).toBe('16');
     expect(container.querySelector('[data-icon="person"]')?.getAttribute('data-size')).toBe('13');
-    expect(
-      [...container.querySelectorAll('[aria-label]')].map((node) => [
-        node.getAttribute('data-role') ?? 'text',
-        node.getAttribute('aria-label'),
-      ]),
-    ).toEqual([
+    const spoken = (node: Element) => [node.getAttribute('data-role') ?? 'text', node.getAttribute('aria-label')];
+    expect([...container.querySelectorAll('[aria-label]')].map(spoken)).toEqual([
       ['text', 'mobile.climbRow.setAngleMarkerAria · mobile.climbRow.communityGradeAria · 12 sends · 4.5★ · setterx'],
       ['image', 'mobile.climbRow.favorited'],
       ['image', 'mobile.climbRow.ascentStatus.send'],
+      ['image', 'boardseshGrade.yours.label'],
     ]);
   });
 

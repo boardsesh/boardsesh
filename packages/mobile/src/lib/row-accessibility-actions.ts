@@ -36,3 +36,22 @@ export const ACTIVATE_ACCESSIBILITY_ACTIONS = ACTIVATE_ACTIONS.length > 0 ? ACTI
 export function rowAccessibilityActionsWith(...nestedActions: AccessibilityActionInfo[]): AccessibilityActionInfo[] {
   return [...ACTIVATE_ACTIONS, ...nestedActions];
 }
+
+/** The swipes a row's menu does not already publish as an action of the same name. */
+export function swipeActionsMissingFrom(
+  menuActions: readonly AccessibilityActionInfo[],
+  swipeActions: readonly (AccessibilityActionInfo | false)[],
+): AccessibilityActionInfo[] {
+  return swipeActions.filter(
+    (swipe): swipe is AccessibilityActionInfo =>
+      swipe !== false && !menuActions.some((action) => action.name === swipe.name),
+  );
+}
+
+// A labelled group inside a row (the progress line, a mirror board's status pair).
+// iOS and the browser keep it as an element of its own: VoiceOver never enters
+// the row anyway, and a host that is not one element still needs the group.
+// On Android `accessible` makes the group a separate TalkBack stop and drops it
+// from the row's spoken name. Without it, a labelled view is read as part of the
+// row, or on its own where no row claims it.
+export const ROW_GROUP_ACCESSIBLE = Platform.OS !== 'android';

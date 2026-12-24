@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from 'vitest';
 const platform = vi.hoisted(() => ({ OS: 'android' }));
 vi.mock('react-native', () => ({ Platform: platform }));
 
-const { ACTIVATE_ACCESSIBILITY_ACTIONS, rowAccessibilityActionsWith } = await import('../row-accessibility-actions');
+const { ACTIVATE_ACCESSIBILITY_ACTIONS, rowAccessibilityActionsWith, swipeActionsMissingFrom } =
+  await import('../row-accessibility-actions');
 
 describe('rowAccessibilityActionsWith', () => {
   it('prepends activate to a single nested action', () => {
@@ -34,5 +35,19 @@ describe('rowAccessibilityActionsWith', () => {
 
   it('exposes the shared activate-only list for rows with no nested button', () => {
     expect(ACTIVATE_ACCESSIBILITY_ACTIONS).toEqual([{ name: 'activate' }]);
+  });
+});
+
+describe('swipeActionsMissingFrom', () => {
+  const playNext = { name: 'playNext', label: 'Play next' };
+  const playlist = { name: 'playlist', label: 'Add to Playlist' };
+
+  it('leaves out a swipe the menu already publishes, so it is never read twice', () => {
+    expect(swipeActionsMissingFrom([{ name: 'queue' }, playlist], [playNext, playlist])).toEqual([playNext]);
+  });
+
+  it('publishes both swipes on a row with no menu, and none the row does not have', () => {
+    expect(swipeActionsMissingFrom([], [playNext, playlist])).toEqual([playNext, playlist]);
+    expect(swipeActionsMissingFrom([], [false, playlist])).toEqual([playlist]);
   });
 });
