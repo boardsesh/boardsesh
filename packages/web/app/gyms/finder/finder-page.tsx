@@ -62,7 +62,7 @@ function facetTexts(text: (facet: DirectoryFacet) => string): Record<DirectoryFa
 }
 
 /**
- * `/gyms` and its facet routes behind `gym-finder-v2-web`: the full-viewport
+ * `/gyms` and its facet routes outside claim mode: the full-viewport
  * map with the gym list in a floating panel (desktop) or a snap sheet (phone).
  *
  * The crawl contract is the server's half: the h1 and the lead, the board chips
