@@ -3,10 +3,10 @@ import { takenDown } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule } from '../../dev/stories/types';
 import type { TakenDown } from '../../lib/climb-videos/shown-video';
 import type { RulesTrouble } from '../../lib/video-post/video-rules';
+import type { ReportState } from '../report-problem/use-report';
 import BeforeYouPostSheet from '../video-post/BeforeYouPostSheet';
 import ReportVideoSheet from './ReportVideoSheet';
 import TakenDownSheet from './TakenDownSheet';
-import type { ReportState } from './use-report-video';
 
 // The sheets about being fine with a video (#9077). Nothing in them is sent anywhere.
 
