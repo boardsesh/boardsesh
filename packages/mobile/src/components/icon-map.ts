@@ -285,6 +285,8 @@ export const iconMap = {
   camera: { ios: 'camera', android: 'camera-outline' },
   video: { ios: 'video', android: 'video-outline' },
   'video.fill': { ios: 'video.fill', android: 'video' },
+  // Two videos side by side.
+  compare: { ios: 'rectangle.split.2x1', android: 'compare' },
   instagram: { ios: 'camera.fill', android: 'instagram' },
   // MaterialCommunityIcons has no standalone tiktok glyph — `play-box` is the
   // closest neutral "short-form video clip" cue and matches our visual

@@ -57,7 +57,7 @@ vi.mock('../../TextAction', () => ({
   ),
 }));
 
-import { CompareDeck, OPENING_VIEW } from '../compare-deck';
+import { CompareDeck, FROM_THE_START, viewAt } from '../compare-deck';
 import { CompareStatus } from '../CompareStatus';
 import { LineUpHint } from '../LineUpHint';
 import { useLineUp } from '../use-line-up';
@@ -90,7 +90,7 @@ function setUp({ at, dot = null }: { at: number; dot?: number | null }) {
     resume,
     moves: MOVES,
     view: {
-      ...OPENING_VIEW,
+      ...viewAt(FROM_THE_START),
       dot,
     },
     standBy: () => deck.standBy(),

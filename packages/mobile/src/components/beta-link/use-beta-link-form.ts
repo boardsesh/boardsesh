@@ -20,13 +20,11 @@ type BetaLinkFormOptions = {
   /** Null while there is no climb to put it on. */
   target: BetaLinkTarget | null;
   visible: boolean;
-  /** Something else on the sheet is busy, so the link has to wait. */
-  held?: boolean;
   onAttached: () => void;
 };
 
 /** An Instagram or TikTok link on its way to a climb: what is typed, whether it can go, and sending it. */
-export function useBetaLinkForm({ target, visible, held = false, onAttached }: BetaLinkFormOptions) {
+export function useBetaLinkForm({ target, visible, onAttached }: BetaLinkFormOptions) {
   const { t } = useTranslation('session');
   const attach = useAttachBetaLink();
   const [url, setUrl] = useState('');
@@ -36,7 +34,7 @@ export function useBetaLinkForm({ target, visible, held = false, onAttached }: B
   );
   const link = url.trim();
   const isValid = link.length > 0 && isBetaVideoUrl(link);
-  const canSubmit = isValid && !attach.isPending && !held;
+  const canSubmit = isValid && !attach.isPending;
 
   const change = useCallback(
     (next: string) => {

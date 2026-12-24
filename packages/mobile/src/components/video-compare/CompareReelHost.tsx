@@ -1,12 +1,11 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
-import { isSameOther } from '../../lib/video-compare/comparison';
 import { useReportRoutePlayerBusy } from '../play-drawer/route-player-handoff';
 import { openCompare } from './open-compare';
 import { trackOpened } from './track-opened';
 import { useCompareReelSheet } from './use-compare-reel-sheet';
 import { useCompareTriesOn } from './use-compare-tries-on';
-import { savedComparisons } from './use-comparisons';
+import { findSaved } from './find-saved';
 import type { ReelToCompare } from './use-reel-pair';
 
 const CompareReelContext = createContext<((reel: ReelToCompare) => void) | null>(null);
@@ -32,14 +31,7 @@ export function CompareReelHost({ isPane = false, children }: { isPane?: boolean
       return null;
     }
     const savedOrNew = async (reel: ReelToCompare) => {
-      const saved = await savedComparisons(userId).catch(() => []);
-      const last = saved.find(
-        ({ comparison: { climb, other }, playable }) =>
-          playable &&
-          isSameOther(other, { kind: 'climber', name: reel.name, reel: reel.link }) &&
-          climb.uuid === reel.climb.uuid &&
-          climb.boardName === reel.climb.boardName,
-      )?.comparison;
+      const last = await findSaved(userId, reel.climb, { kind: 'climber', name: reel.name, reel: reel.link });
       if (last) {
         trackOpened('reel', 'saved', last);
         openCompare(last.id, false);

@@ -1,0 +1,113 @@
+import type { ReactNode } from 'react';
+import type { VideoFile } from '../../../lib/climb-videos/video-file';
+import type { ClimbVideo } from '../../../lib/video-post/climb-video-requests';
+import type { PostView } from '../../../lib/video-post/post-views';
+import type { CompareTopBarProps } from '../../video-compare/CompareTopBar';
+
+type Question = { title: string; message?: string; confirmLabel: string };
+type Get = { id: string; use: (file: VideoFile) => Promise<void> };
+
+const untouched = () => ({
+  account: 1,
+  focused: true,
+  /** This phone's queue, and the server's list for the climb. */
+  posts: [] as PostView[],
+  rows: [] as ClimbVideo[],
+  askedForRows: [] as boolean[],
+  links: async (): Promise<unknown> => null,
+  linksAsked: 0,
+  deleted: [] as string[],
+  remove: async () => true as unknown,
+  done: [] as string[],
+  asked: [] as Question[],
+  answers: [] as boolean[],
+  /** Downloads that were asked for. A test ends them by hand. */
+  gets: [] as Get[],
+  isGetting: false,
+  compare: null as (() => void) | null,
+  reel: null as Record<string, unknown> | null,
+  shared: [] as unknown[],
+  dismissed: 'dismissed',
+  still: null as string | null,
+  me: { username: 'Robin', avatarUrl: 'robin.jpg' },
+});
+
+/** What the player's tests read back from the app around it, and what they set in it. */
+export const app = untouched();
+export const resetApp = () => void Object.assign(app, untouched());
+
+/** Stand-ins for the modules around the player, by what they are. */
+export const modules = {
+  me: { usePartyProfile: () => app.me },
+  authStore: {
+    captureAuthCredentialGeneration: () => app.account,
+    isAuthCredentialGenerationCurrent: (generation: number) => generation === app.account,
+  },
+  requests: {
+    climbVideoPlayback: () => {
+      app.linksAsked += 1;
+      return app.links();
+    },
+    deleteClimbVideo: (id: string) => {
+      app.deleted.push(id);
+      return app.remove();
+    },
+  },
+  posts: {
+    useVideoPost: (id: string) => app.posts.find((post) => post.id === id) ?? null,
+    useVideoPosts: () => app.posts,
+    videoPostActions: {
+      discard: (id: string) => app.done.push(`discard ${id}`),
+      allowMobileData: (id: string) => app.done.push(`mobile data for ${id}`),
+      tryAgain: (id: string) => {
+        app.done.push(`again ${id}`);
+        return 'video-2';
+      },
+    },
+  },
+  hosted: {
+    useHostedOnClimb: (_board: string, _climb: string, enabled: boolean) => {
+      app.askedForRows.push(enabled);
+      return { rows: enabled ? app.rows : [] };
+    },
+  },
+  getVideo: {
+    useGetVideo: () => ({
+      isGetting: app.isGetting,
+      cancel: () => app.done.push('stop the download'),
+      get: async (id: string, use: Get['use']) => void app.gets.push({ id, use }),
+    }),
+  },
+  dialogs: {
+    useConfirm: () => async (question: Question) => {
+      app.asked.push(question);
+      return app.answers.shift() ?? false;
+    },
+  },
+  topBar: {
+    CompareTopBar: ({ title, subtitle, menu, onClose }: CompareTopBarProps) => (
+      <header>
+        <h1>{title}</h1>
+        <h2>{subtitle}</h2>
+        <button onClick={onClose}>Close</button>
+        {menu.map(({ label, onSelect }) => (
+          <button key={label} onClick={onSelect}>
+            {label}
+          </button>
+        ))}
+      </header>
+    ),
+  },
+  scrubber: {
+    CompareScrubber: ({ elapsed, total, onSeek }: { elapsed: number; total: number; onSeek: (to: number) => void }) => (
+      <div data-testid="scrubber">
+        {`${elapsed} of ${total}`}
+        <button onClick={() => onSeek(9)}>go to 9</button>
+      </div>
+    ),
+  },
+  button: {
+    Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
+  },
+  compareText: { CompareText: ({ children }: { children: ReactNode }) => <span>{children}</span> },
+};

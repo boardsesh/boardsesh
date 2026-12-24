@@ -22,6 +22,9 @@ describe('views', () => {
     expect(list.map(({ id }) => id)).toEqual([first, second]);
     expect(otherList.map(({ id }) => id)).toEqual([other]);
     expect(app.views.onClimb('kilter', 'climb-1')).toBe(list);
+    const everything = app.views.all();
+    expect(everything.map(({ id }) => id)).toEqual([first, second, other]);
+    expect(app.views.all()).toBe(everything);
 
     await wait(PART_MS / 2);
     expect(app.view(first)).not.toBe(before.first);

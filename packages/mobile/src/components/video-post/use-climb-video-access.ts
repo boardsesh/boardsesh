@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
-import { captureAuthCredentialGeneration, subscribeAuthCredentialGenerationChanges } from '../../lib/auth-store';
 import { canCompareVideos } from '../../lib/video-compare/can-compare';
 import { climbVideoAccess, type ClimbVideoAccess } from '../../lib/video-post/climb-video-requests';
 import { keepAccess, readKeptAccess } from '../../lib/video-post/kept-access';
@@ -22,8 +22,7 @@ export function useClimbVideoAccess(): ClimbVideoAccess & {
 } {
   const isTester = useFeatureFlag('hosted-beta') === true;
   const { isAuthenticated, isLoading: isSigningIn } = useAuth();
-  // The next account on this phone never inherits an answer.
-  const generation = useSyncExternalStore(subscribeAuthCredentialGenerationChanges, captureAuthCredentialGeneration);
+  const generation = useAuthGeneration();
   const enabled = canCompareVideos && isTester && isAuthenticated && !isSigningIn;
   const { userId } = useStoredUserId(enabled);
   const { data, isLoading } = useQuery({

@@ -1,0 +1,56 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defaultEdit } from '@boardsesh/video-edit';
+
+type Listener = (event: { status: string }) => void;
+const { phone } = vi.hoisted(() => ({
+  phone: { made: [] as { uri: string; released: boolean }[], loads: 'readyToPlay', times: [] as number[] },
+}));
+vi.mock('expo-video', () => ({
+  createVideoPlayer: (uri: string) => {
+    const made = { uri, released: false };
+    phone.made.push(made);
+    let tell: Listener = () => {};
+    queueMicrotask(() => tell({ status: phone.loads }));
+    return {
+      status: 'loading',
+      addListener: (_event: string, listener: Listener) => {
+        tell = listener;
+        return { remove: () => {} };
+      },
+      generateThumbnailsAsync: async ([at]: number[]) => {
+        phone.times.push(at);
+        return [{ still: uri }];
+      },
+      release: () => {
+        made.released = true;
+      },
+    };
+  },
+}));
+
+import { readOwnStill } from '../own-still';
+
+beforeEach(() => {
+  Object.assign(phone, { made: [], loads: 'readyToPlay', times: [] });
+});
+
+describe('the picture of a video that is only on this phone', () => {
+  it('is the frame they chose, read once for every card that shows it', async () => {
+    const post = { uri: 'chosen.mp4', edit: { ...defaultEdit(20_000), coverAtMs: 4_500 } };
+    const [first, second] = await Promise.all([readOwnStill(post), readOwnStill(post)]);
+    expect(first).toEqual({ still: 'chosen.mp4' });
+    expect(second).toBe(first);
+    expect(phone.times).toEqual([4.5]);
+    expect(phone.made).toEqual([{ uri: 'chosen.mp4', released: true }]);
+  });
+
+  it('is tried again for a file that was not there yet, but not for ever', async () => {
+    phone.loads = 'error';
+    const post = { uri: 'broken.mp4', edit: defaultEdit(20_000) };
+    for (let tries = 0; tries < 5; tries += 1) {
+      expect(await readOwnStill(post)).toBeNull();
+    }
+    expect(phone.made).toHaveLength(3);
+    expect(phone.made.every(({ released }) => released)).toBe(true);
+  });
+});

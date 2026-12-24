@@ -7,7 +7,7 @@ import { useHeaderBlurEffect } from '../../hooks/use-header-blur-effect';
 import { useTheme } from '../../providers/theme-provider';
 
 /** These paint a fixed dark page whatever the app's theme. */
-const DARK_PATHS = new Set(['/profile-recap', '/compare', '/post-video']);
+const DARK_PATHS = new Set(['/profile-recap', '/compare', '/video', '/post-video']);
 
 // Subscribe here, below SQLiteProvider's memo boundary. Android reapplies window
 // traits from attached underlying screens during transparent-modal rotation, so

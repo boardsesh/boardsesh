@@ -33,6 +33,12 @@ export const fullScreenCovers = [
     name="compare"
     options={{ presentation: 'transparentModal', headerShown: false, gestureEnabled: false, animation: 'fade' }}
   />,
+  // One video posted here, with Compare's scrubber.
+  <Stack.Screen
+    key="video"
+    name="video"
+    options={{ presentation: 'transparentModal', headerShown: false, gestureEnabled: false, animation: 'fade' }}
+  />,
   // Posting a video to a climb: a trim strip is a drag, and leaving can ask first. Presented like New climb,
   // so a card on an iPad, decided when the route is pushed.
   <Stack.Screen

@@ -85,6 +85,9 @@ vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(as
 vi.mock('../../../lib/analytics', () => ({ track: vi.fn() }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../lib/sentry', () => ({ captureToSentry: vi.fn() }));
+// Null for whoever can't post a video here.
+const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void; picking: boolean } | null }));
+vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => posting.now }));
 vi.mock('../use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn(async () => {}) }));
 
 import { ClimbMenu, ClimbMenusProvider, useClimbMenu } from '../ClimbActionsMenu';
@@ -113,6 +116,7 @@ beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
   unregister?.();
   unregister = undefined;
+  posting.now = null;
   cleanup();
 });
 
@@ -182,5 +186,40 @@ describe('climb menu commands through the root command host', () => {
     await waitFor(() => expect(openPlaylistInRoute).toHaveBeenCalledExactlyOnceWith(climb, board));
     expect(openers.openAddToPlaylist).not.toHaveBeenCalled();
     expect(presenters.playlist).not.toHaveBeenCalled();
+  });
+
+  describe('Add beta video', () => {
+    const add = () => fireEvent.click(screen.getByText('mobile.climbActions.addBetaVideo'));
+
+    it('goes straight to the picker for whoever can post here, once the sheet it came from is gone', async () => {
+      const order: string[] = [];
+      posting.now = { picking: false, pick: (target) => order.push(JSON.stringify(target)) };
+      const dismissSourceSheet = async () => {
+        order.push('dismiss');
+        return { status: 'dismissed' as const };
+      };
+      renderRow({ climb: { ...climb, mirrored: true }, boardConfig: { ...board, angle: 25 }, dismissSourceSheet });
+      add();
+      await waitFor(() => expect(order).toHaveLength(2));
+      expect(order[0]).toBe('dismiss');
+      expect(JSON.parse(order[1] ?? '')).toMatchObject({ climb: { uuid: 'climb-1', angle: 25, isMirror: true } });
+      expect(openers.openAddBetaVideo).not.toHaveBeenCalled();
+    });
+
+    it('does not open the picker over a sheet that stays', async () => {
+      const pick = vi.fn();
+      posting.now = { picking: false, pick };
+      const dismissSourceSheet = vi.fn(async () => ({ status: 'aborted' as const }));
+      renderRow({ climb, boardConfig: board, dismissSourceSheet });
+      add();
+      await waitFor(() => expect(dismissSourceSheet).toHaveBeenCalledOnce());
+      expect(pick).not.toHaveBeenCalled();
+    });
+
+    it('opens the sheet it always opened for everyone else', async () => {
+      renderRow({ climb, boardConfig: board });
+      add();
+      await waitFor(() => expect(openers.openAddBetaVideo).toHaveBeenCalledOnce());
+    });
   });
 });

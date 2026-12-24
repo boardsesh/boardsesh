@@ -79,6 +79,9 @@ export function useSentWords({ status, percent, audience, wasInInstagram }: Sent
     }
     case 'failed': {
       const line = reasons[status.reason];
+      if (status.reason === 'removed') {
+        return { title: t('card.short.deleted'), line, note: null, spoken: line };
+      }
       return { title: t('sent.failed'), line, note: null, spoken: `${t('sent.failed')}. ${line}` };
     }
   }

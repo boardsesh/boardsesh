@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo } from 'react';
-import { useVideoPlayer, type VideoPlayer } from 'expo-video';
+import { useVideoPlayer, type VideoPlayer, type VideoSource } from 'expo-video';
 import {
   buildTimeline,
   matchingTime,
@@ -12,10 +12,21 @@ import {
 import type { Opening } from './compare-deck';
 import { preparePlayer, useDeck, type Playback } from './use-deck';
 
-/** One video on its own clock, with its lined-up moves still marked. */
-function timelineAlone(side: Side, seconds: SideTimes, moves: readonly LinedUpMove[]): Timeline {
-  const alone = { a: 0, b: 0, [side]: seconds[side] };
-  return { ...buildTimeline({ seconds: alone, moves: [] }), dots: moves.map(({ at }) => at[side]) };
+/** The seconds of a file that are kept, when the rest of it is not for watching. */
+export type KeptPart = { start: number; end: number };
+
+/** One video on its own clock, with its lined-up moves still marked. The clock starts where the kept part does. */
+function timelineAlone(side: Side, seconds: SideTimes, moves: readonly LinedUpMove[], kept: KeptPart | null): Timeline {
+  const whole = seconds[side];
+  const start = kept ? Math.min(kept.start, whole) : 0;
+  const end = kept ? Math.min(kept.end, whole) : whole;
+  const { total, legs } = buildTimeline({ seconds: { a: 0, b: 0, [side]: end - start }, moves: [] });
+  const inFile = (times: SideTimes) => ({ ...times, [side]: times[side] + start });
+  return {
+    total,
+    legs: legs.map((leg) => ({ ...leg, from: inFile(leg.from), to: inFile(leg.to) })),
+    dots: moves.map(({ at }) => at[side]),
+  };
 }
 
 export type OnePlayer = Playback & {
@@ -24,13 +35,17 @@ export type OnePlayer = Playback & {
   leave: () => Opening;
 };
 
-/** One video at a time. `source`, `side` and `opening` belong to this mount: the next climber gets a player of their own. */
+/**
+ * One video at a time. `source`, `side`, `opening` and `kept` belong to this mount: the next climber gets
+ * a player of their own.
+ */
 export function useOnePlayer(
   side: Side,
-  source: string,
+  source: VideoSource,
   stated: SideTimes,
   moves: readonly LinedUpMove[],
   opening: Opening,
+  kept: KeptPart | null = null,
 ): OnePlayer {
   const player = useVideoPlayer(source, preparePlayer);
   const players = useMemo(() => ({ [side]: player }), [side, player]);
@@ -41,8 +56,11 @@ export function useOnePlayer(
   const { together, timeline } = useMemo(() => {
     const seconds = { a: secondsA, b: secondsB };
     const usable = usableMoves({ seconds, moves });
-    return { together: buildTimeline({ seconds, moves: usable }), timeline: timelineAlone(side, seconds, usable) };
-  }, [side, secondsA, secondsB, moves]);
+    return {
+      together: buildTimeline({ seconds, moves: usable }),
+      timeline: timelineAlone(side, seconds, usable, kept),
+    };
+  }, [side, secondsA, secondsB, moves, kept]);
   useEffect(() => {
     if (ready) {
       deck.load(timeline, opening);

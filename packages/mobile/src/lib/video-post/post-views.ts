@@ -12,6 +12,8 @@ export type PostView = Pick<VideoPost, 'id' | 'climb' | 'edit' | 'clipMs' | 'byt
 };
 
 export type PostViews = {
+  /** Every video in the queue, whatever its climb. */
+  all: () => readonly PostView[];
   onClimb: (boardName: string, climbUuid: string) => readonly PostView[];
   byId: (id: string) => PostView | null;
 };
@@ -28,9 +30,9 @@ const isSameStatus = (left: PostStatus, right: PostStatus) =>
 export function createPostViews(getState: () => PostsState, uriOf: (post: VideoPost) => string): PostViews {
   let seen: PostsState | null = null;
   let made = new Map<string, { post: VideoPost; view: PostView }>();
-  const perClimb = new Map<string, readonly PostView[]>();
+  const lists = new Map<string, readonly PostView[]>();
 
-  const all = () => {
+  const read = () => {
     const state = getState();
     if (state === seen) {
       return made;
@@ -55,19 +57,20 @@ export function createPostViews(getState: () => PostsState, uriOf: (post: VideoP
     return made;
   };
 
+  const list = (key: string, belongs: (view: PostView) => boolean) => {
+    const now = [...read().values()].flatMap(({ view }) => (belongs(view) ? [view] : []));
+    const before = lists.get(key) ?? NO_POSTS;
+    if (now.length === before.length && now.every((view, index) => view === before[index])) {
+      return before;
+    }
+    lists.set(key, now);
+    return now;
+  };
+
   return {
-    byId: (id) => all().get(id)?.view ?? null,
-    onClimb(boardName, climbUuid) {
-      const key = `${boardName}:${climbUuid}`;
-      const now = [...all().values()].flatMap(({ view }) =>
-        view.climb.boardName === boardName && view.climb.uuid === climbUuid ? [view] : [],
-      );
-      const before = perClimb.get(key) ?? NO_POSTS;
-      if (now.length === before.length && now.every((view, index) => view === before[index])) {
-        return before;
-      }
-      perClimb.set(key, now);
-      return now;
-    },
+    all: () => list('', () => true),
+    byId: (id) => read().get(id)?.view ?? null,
+    onClimb: (boardName, climbUuid) =>
+      list(`${boardName}:${climbUuid}`, ({ climb }) => climb.boardName === boardName && climb.uuid === climbUuid),
   };
 }

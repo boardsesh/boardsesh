@@ -116,6 +116,9 @@ vi.mock('../../../lib/graphql/hooks', () => ({
 }));
 vi.mock('../../../lib/ble/bluetooth-status-store', () => ({ useBluetoothConnectedStatus: () => false }));
 vi.mock('../../../hooks/use-share-climb', () => ({ useShareClimb: () => vi.fn(async () => {}) }));
+// Null for whoever can't post a video here.
+const posting = vi.hoisted(() => ({ now: null as { pick: (target: unknown) => void; picking: boolean } | null }));
+vi.mock('../../video-post/video-posting', () => ({ useVideoPosting: () => posting.now }));
 vi.mock('../../climb-actions/use-delete-climb-action', () => ({ useDeleteClimbAction: () => vi.fn() }));
 vi.mock('../../create-climb/use-create-climb-navigation', () => ({
   useCreateClimbNavigation: () => ({ openRemix: vi.fn(), openEdit: vi.fn(), resetActionGuard: vi.fn() }),
@@ -183,6 +186,7 @@ function tap(container: HTMLElement, label: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   menu.props = null;
+  posting.now = null;
   bar.isFavorited = false;
   bar.isMirrored = false;
   route.segments = ['(tabs)', 'climbs'];
@@ -354,6 +358,15 @@ describe('MiniPlayerActionsMenu', () => {
     expect(rootOpeners.openReportClimb).toHaveBeenCalledWith(CLIMB, TENSION);
     tap(container, 'session:playView.actionBar.changeAngle');
     expect(rootOpeners.openAnglePicker).toHaveBeenCalledWith('climb-1');
+  });
+
+  it('goes straight to the picker for whoever can post a video here', () => {
+    const pick = vi.fn();
+    posting.now = { pick, picking: false };
+    const { container } = renderMenu();
+    tap(container, 'mobile.climbActions.addBetaVideo');
+    expect(pick.mock.calls[0]?.[0]).toMatchObject({ climb: { boardName: 'tension', uuid: 'climb-1', angle: 35 } });
+    expect(rootOpeners.openAddBetaVideo).not.toHaveBeenCalled();
   });
 
   it('opens Climb view settings in the tab the bar sits over', () => {

@@ -3,26 +3,13 @@ vi.mock('../AccessibleBottomSheetTextInput', async () => {
   const { BottomSheetTextInput } = await import('@expo/ui/community/bottom-sheet');
   return { AccessibleBottomSheetTextInput: BottomSheetTextInput };
 });
-vi.mock('../../providers/dialog-provider', () => ({ useConfirm: () => hosted.confirm }));
+vi.mock('../../providers/dialog-provider', () => ({ useConfirm: () => async () => false }));
 vi.mock('../../lib/announce-queued', () => ({ announceQueued: vi.fn() }));
-import { act, fireEvent, render } from '@testing-library/react';
-import { createElement, type ReactNode, type ComponentProps } from 'react';
-import type PrivateBetaSection from '../hosted-beta/PrivateBetaSection';
+import { act, render } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
-const hosted = vi.hoisted(() => ({ enabled: false, section: vi.fn(), confirm: vi.fn(async () => false) }));
-vi.mock('../../providers/feature-flag-context', () => ({
-  useFeatureFlag: (key: string) => (key === 'hosted-beta' && hosted.enabled ? true : undefined),
-}));
-vi.mock('../hosted-beta/PrivateBetaSection', () => ({
-  default: (props: ComponentProps<typeof PrivateBetaSection>) => {
-    hosted.section(props);
-    return props.launcher
-      ? createElement('button', { onClick: props.launcher.onOpen, disabled: props.launcher.disabled }, 'private beta')
-      : createElement('button', { onClick: () => props.onUploadChange('paused') }, 'private clip list');
-  },
-}));
 const highlight = vi.hoisted(() => ({ enabled: false, launcher: vi.fn() }));
 vi.mock('../../hooks/use-highlight-share', () => ({ useHighlightShare: () => (highlight.enabled ? vi.fn() : null) }));
 vi.mock('../highlight-share/BetaReelLauncher', () => ({
@@ -133,9 +120,6 @@ const CLIMB = {
 } as unknown as Parameters<typeof AddBetaVideoSheet>[0]['climb'];
 
 beforeEach(() => {
-  hosted.enabled = false;
-  hosted.section.mockClear();
-  hosted.confirm.mockClear();
   highlight.enabled = false;
   highlight.launcher.mockClear();
   analytics.track.mockClear();
@@ -173,58 +157,6 @@ function typeAndSubmit(url: string) {
 }
 
 describe('AddBetaVideoSheet attach analytics', () => {
-  it('keeps the private video section unmounted until explicitly enabled', async () => {
-    const sheet = renderSheet();
-    expect(sheet.queryByText('private beta')).toBeNull();
-    expect(hosted.section).not.toHaveBeenCalled();
-    sheet.unmount();
-    hosted.enabled = true;
-    const enabledSheet = renderSheet();
-    await enabledSheet.findByText('private beta');
-    expect(hosted.section).toHaveBeenCalledWith(
-      expect.objectContaining({
-        target: { boardName: 'kilter', climbUuid: 'climb-1', angle: 40, isMirror: false },
-      }),
-    );
-  });
-
-  it('uses one scroll owner per step and keeps a pasted link when returning from videos', async () => {
-    hosted.enabled = true;
-    const sheet = renderSheet();
-    const url = 'https://www.instagram.com/reel/ABC123/';
-    act(() => captured.onChangeText?.(url));
-    const modal = sheet.getByTestId('sheet');
-    expect(modal.getAttribute('data-scrollable')).toBe('true');
-    fireEvent.click(await sheet.findByText('private beta'));
-    expect(modal.getAttribute('data-scrollable')).toBe('false');
-    expect(sheet.queryByText('mobile.betaVideos.pasteSectionLabel')).toBeNull();
-    expect(sheet.getByText('private clip list')).toBeTruthy();
-    fireEvent.click(sheet.getByTestId('sheet-top-bar-leading'));
-    expect(hosted.confirm).not.toHaveBeenCalled();
-    expect(modal.getAttribute('data-scrollable')).toBe('true');
-    fireEvent.click(sheet.getByTestId('sheet-top-bar-trailing'));
-    expect(attach.mutate).toHaveBeenCalledWith(expect.objectContaining({ link: url }), expect.anything());
-  });
-
-  it('guards both a swipe and the back button while an upload is paused', async () => {
-    hosted.enabled = true;
-    const sheet = renderSheet();
-    fireEvent.click(await sheet.findByText('private beta'));
-    fireEvent.click(sheet.getByText('private clip list'));
-    expect(sheet.getByTestId('sheet').getAttribute('data-pan')).toBe('false');
-    const back = sheet.getByTestId('sheet-top-bar-leading');
-    await act(async () => {
-      fireEvent.click(back);
-    });
-    expect(hosted.confirm).toHaveBeenCalledOnce();
-    expect(sheet.getByText('private clip list')).toBeTruthy();
-    hosted.confirm.mockResolvedValueOnce(true);
-    await act(async () => {
-      fireEvent.click(back);
-    });
-    expect(sheet.getByText('mobile.betaVideos.pasteSectionLabel')).toBeTruthy();
-  });
-
   it('keeps manual caption copy before the camera when stickers are unavailable', async () => {
     const sheet = renderSheet();
     const copy = sheet.getByText('mobile.betaVideos.copyCaption');

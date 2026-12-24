@@ -27,7 +27,7 @@ export type ReelShare = Pick<ReelHandoff, 'state' | 'choices'> & {
   share: () => void;
 };
 
-type ReelSource = {
+export type ReelSource = {
   target: VideoPostTarget;
   /** The picker's file, in the cache. It stays for as long as the screen does. */
   pickedUri: string;

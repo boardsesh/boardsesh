@@ -40,7 +40,7 @@ import { ToastProvider } from './providers/toast-provider';
 import { ToastOffsetPublisher } from './components/ToastOffsetPublisher';
 import { QueueProvider } from './providers/queue-provider';
 import { QueueSnackbarProvider } from './providers/queue-snackbar-provider';
-import { DrawerHostProvider } from './providers/drawer-host-provider';
+import { ClimbMenuHosts } from './providers/climb-menu-hosts';
 import { BleControlSheetProvider } from './providers/ble-control-sheet-provider';
 import { DeepLinkProvider } from './providers/deep-link-provider';
 import { ShareTargetProvider } from './providers/share-target-provider';
@@ -365,7 +365,7 @@ function RootLayout() {
                                                           <BottomChromeMetricsProvider>
                                                             <LogbookDeleteProvider>
                                                               <ShareTargetProvider recordedSession={!!integrationSmoke}>
-                                                                <DrawerHostProvider>
+                                                                <ClimbMenuHosts>
                                                                   <IntegrationSmokeBoundary>
                                                                     <DeepLinkProvider>
                                                                       <TabBarHeightProvider>
@@ -759,7 +759,7 @@ function RootLayout() {
                                                                       <KeychainNamespaceMigration />
                                                                     </DeepLinkProvider>
                                                                   </IntegrationSmokeBoundary>
-                                                                </DrawerHostProvider>
+                                                                </ClimbMenuHosts>
                                                               </ShareTargetProvider>
                                                             </LogbookDeleteProvider>
                                                             {/* Carries the toast offset up to ToastProvider, whose

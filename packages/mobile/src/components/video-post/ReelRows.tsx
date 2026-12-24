@@ -9,6 +9,7 @@ import { InsetGroupedActionRow } from '../InsetGroupedActionRow';
 import { InsetGroupedList, insetGroupedRowStyles } from '../InsetGroupedList';
 import { SegmentedControl } from '../SegmentedControl';
 import { storyColors } from '../story-player/story-palette';
+import type { SheetTopBarTrailing } from '../SheetTopBar';
 import { Text } from '../Text';
 import type { StickerChoice } from './use-reel-handoff';
 import type { ReelShare } from './use-reel-share';
@@ -21,6 +22,20 @@ export type ReelRowsProps = {
   onCopyCaption: () => void;
   onAddLink: () => void;
 };
+
+/** The bar's own Share. Undefined while there is nothing to share it with, and once Instagram has been open. */
+export function useReelShareAction({
+  state,
+  plan,
+  hasOpened,
+  isSharing,
+  share,
+}: ReelShare): SheetTopBarTrailing | undefined {
+  const { t } = useTranslation('video');
+  return reelObstacle(state, plan) === null && !hasOpened
+    ? { kind: 'send', label: t('sent.share'), prominent: true, loading: isSharing, onPress: share }
+    : undefined;
+}
 
 /** What Instagram gets, in plain words. We can only open it: whether they share it there we never know. */
 function useReelLine({ state, plan }: ReelShare): string | null {

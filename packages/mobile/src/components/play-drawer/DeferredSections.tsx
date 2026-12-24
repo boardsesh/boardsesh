@@ -22,7 +22,7 @@ import { SetterNotesSection } from './SetterNotesSection';
 import { ActiveHoldsSection } from './ActiveHoldsSection';
 import { useAuth } from '../../providers/auth-provider';
 import { useBoardseshGradeEnabled } from '../../providers/feature-flags-provider';
-import { useBetaLinks, useBoardseshGrade, useClimbStatsHistory, useFollowingClimbLogs } from '../../lib/graphql/hooks';
+import { useBoardseshGrade, useClimbStatsHistory, useFollowingClimbLogs } from '../../lib/graphql/hooks';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useClimbLogsServed } from '../../lib/graphql/hooks/climb-logs-support';
 import { useFollowedAuthorsSnapshot } from '../../lib/graphql/hooks/use-followed-authors';
@@ -286,21 +286,8 @@ export const DeferredSections = memo(function DeferredSections({
     return busiest ? t('mobile.community.collapsedSummary', { angle: busiest.angle }) : null;
   }, [history, gradeFormat, boardName, t]);
 
-  // Beta Videos' collapsed line: how many there are, so an empty shelf is never
-  // opened for nothing. Same hook and key as the shelf, which reads it on open.
-  const { data: betaLinks } = useBetaLinks(boardName, climb.uuid, peekMayFetch('betaVideos') && !isOffline);
-  const resolveBetaVideosSummary = () => {
-    if (betaLinks) {
-      if (betaLinks.length > 0) {
-        return t('mobile.betaVideos.videoCount', {
-          count: betaLinks.length,
-        });
-      }
-      return t('mobile.betaVideos.collapsedEmpty');
-    }
-    return null;
-  };
-  const betaVideosSummary = resolveBetaVideosSummary();
+  // Asked for here, so an empty shelf is never opened for nothing. The card writes the line itself.
+  const mayAskForBetaLine = peekMayFetch('betaVideos') && !isOffline;
 
   // Similar climbs' collapsed line: the closest match by name.
   const [similarPeek, setSimilarPeek] = useState<SimilarClimbsPeek | null>(null);
@@ -393,10 +380,11 @@ export const DeferredSections = memo(function DeferredSections({
               angle={angle}
               isMirrored={isMirrored}
               readyToRender={readyToRender}
-              summary={betaVideosSummary}
+              mayAskForLine={mayAskForBetaLine}
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
               onAdd={isAuthenticated ? onAddBetaVideo : undefined}
+              onOpenClimberProfile={climbersCardActions?.onOpenProfile}
             />
           );
           break;
@@ -490,7 +478,7 @@ export const DeferredSections = memo(function DeferredSections({
       setIds,
       angle,
       logbookSummary,
-      betaVideosSummary,
+      mayAskForBetaLine,
       boardseshSummary,
       communitySummary,
       similarSummary,

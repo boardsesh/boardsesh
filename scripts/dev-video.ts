@@ -107,7 +107,7 @@ function main(): void {
     '[dev:video] For phone tests, start Metro on the video client branch using the "[dev] Backend:" address.',
   );
   console.info('  EXPO_PUBLIC_BACKEND_URL=<that address> vp run dev:mobile');
-  console.info('[dev:video] Then turn on Private beta videos in Settings > Developer > Feature Flags.');
+  console.info('[dev:video] Then turn on Videos on climbs in Settings > Developer > Feature Flags.');
 
   const wrangler = spawn(
     'vp',

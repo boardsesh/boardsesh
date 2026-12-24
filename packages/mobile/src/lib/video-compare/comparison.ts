@@ -37,14 +37,16 @@ export type ComparedWith =
       name: string | null;
       /** The reel's own page, when their video was saved from one. */
       reel: string | null;
+      /** The id of their video, when it was posted here. */
+      video?: string;
     };
 
 const reelIdentity = ({ reel }: { reel: string | null }) => (reel === null ? null : betaLinkIdentity(reel));
 
-/** Whether both are the climber's own tries, or both are of the same reel. */
+/** Whether both are the climber's own tries, or both are of the same video by somebody else. */
 export const isSameOther = (one: ComparedWith, another: ComparedWith): boolean =>
   one.kind === 'climber' && another.kind === 'climber'
-    ? reelIdentity(one) === reelIdentity(another)
+    ? reelIdentity(one) === reelIdentity(another) && one.video === another.video
     : one.kind === another.kind;
 
 /**

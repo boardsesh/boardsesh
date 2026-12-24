@@ -2,7 +2,6 @@ import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../hooks/use-grade-format';
-import { reelObstacle } from '../../lib/video-post/reel-plan';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { CardActionRow } from '../CardActionRow';
@@ -12,7 +11,7 @@ import { storyColors } from '../story-player/story-palette';
 import { Text } from '../Text';
 import { climbLine } from '../video-compare/climb-line';
 import { PostPage } from './PostPage';
-import { ReelRows, type ReelRowsProps } from './ReelRows';
+import { ReelRows, useReelShareAction, type ReelRowsProps } from './ReelRows';
 import type { SentWords } from './use-sent-words';
 import type { VideoPostTarget } from './video-post-target';
 
@@ -54,22 +53,13 @@ export function OnItsWay({
   const { formatGrade } = useGradeFormat();
   const isStacked = useWindowDimensions().fontScale >= STACK_FROM_SCALE;
   const { climb, difficulty } = target;
-  const { reel } = rows;
-  const showsShare = reelObstacle(reel.state, reel.plan) === null && !reel.hasOpened;
+  const share = useReelShareAction(rows.reel);
   return (
     <PostPage
       bar={{
         title: words.title,
         leading: { kind: 'close', onPress: onClose },
-        trailing: showsShare
-          ? {
-              kind: 'send',
-              label: t('sent.share'),
-              prominent: true,
-              loading: reel.isSharing,
-              onPress: reel.share,
-            }
-          : undefined,
+        trailing: share,
       }}
     >
       <View style={isStacked ? styles.stacked : styles.beside}>

@@ -124,6 +124,7 @@ describe('root modal routes and the launch update gate', () => {
       'share-beta',
       'spray-led-fullscreen',
       'user-drawer',
+      'video',
       'wall-display',
     ]);
   });

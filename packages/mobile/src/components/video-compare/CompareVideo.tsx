@@ -2,9 +2,10 @@ import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { StyleSheet, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
-import { VideoView, type VideoPlayer } from 'expo-video';
+import type { VideoPlayer } from 'expo-video';
 import type { GhostPlacement } from '@boardsesh/video-compare';
 import type { VideoCrop } from '../../lib/video-compare/comparison';
+import { PlainVideo } from './PlainVideo';
 import { cropAfter, fillFrame, fitInside, type Rect } from './stage-layout';
 
 /** Laid over the other video: where it sits, and how strongly it shows. */
@@ -132,16 +133,7 @@ export const CompareVideo = memo(function CompareVideo({
           // Always on: it costs nothing at full strength, and Android ignores a change until the next redraw.
           needsOffscreenAlphaCompositing
         >
-          <VideoView
-            player={player}
-            style={[styles.fill, flipped ? styles.flipped : null]}
-            contentFit="contain"
-            nativeControls={false}
-            // Android can only fade, move and flip a video drawn into a texture.
-            surfaceType="textureView"
-            // iOS would put its Live Text button on every paused video.
-            allowsVideoFrameAnalysis={false}
-          />
+          <PlainVideo player={player} style={flipped ? styles.flipped : null} />
         </Animated.View>
       </Animated.View>
     </GestureDetector>
@@ -151,6 +143,5 @@ export const CompareVideo = memo(function CompareVideo({
 const styles = StyleSheet.create({
   frame: { position: 'absolute', overflow: 'hidden' },
   video: { position: 'absolute' },
-  fill: { width: '100%', height: '100%' },
   flipped: { transform: [{ scaleX: -1 }] },
 });
