@@ -4,6 +4,7 @@
  * separate entry points.
  */
 export * from './privacy/account';
+export * from './privacy/blocks';
 export * from './privacy/entity-owners';
 export * from './privacy/resources';
 export * from './privacy/session-members';

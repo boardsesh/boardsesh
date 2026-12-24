@@ -1,4 +1,5 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
+import { notBlockedCondition } from './blocks';
 import { resourceAccessCondition } from './resources';
 import type { ViewerId } from './viewer';
 
@@ -25,7 +26,10 @@ function authorActedOnBoardCondition(
       WHERE ${event}.board_id = ${boardIdSql} AND ${event}.user_id = ${authorIdColumn} ${inSession(event)}))`;
 }
 
-/** Names inside a restricted board may be shared with its current approved members. */
+/**
+ * Names inside a restricted board may be shared with its current approved
+ * members, except between two climbers when one blocks the other.
+ */
 export function restrictedBoardMemberIdentityCondition(
   authorIdColumn: SQLWrapper,
   boardIdColumn: SQLWrapper,
@@ -35,7 +39,7 @@ export function restrictedBoardMemberIdentityCondition(
   if (!viewerId) {
     return sql<boolean>`false`;
   }
-  return sql<boolean>`EXISTS (SELECT 1 FROM user_boards identity_member_board
+  return sql<boolean>`(EXISTS (SELECT 1 FROM user_boards identity_member_board
     LEFT JOIN resource_privacy identity_member_policy ON identity_member_policy.kind = 'board'
       AND identity_member_policy.resource_id = identity_member_board.uuid
     WHERE identity_member_board.id = (${boardIdColumn})::bigint AND identity_member_board.deleted_at IS NULL
@@ -48,7 +52,8 @@ export function restrictedBoardMemberIdentityCondition(
           AND identity_member_grant.resource_id = identity_member_board.uuid
           AND identity_member_grant.user_id = ${viewerId} AND identity_member_grant.status = 'approved'))
       AND ${resourceAccessCondition('board', sql`identity_member_board.uuid`, viewerId, { allowUnlistedLink: false })}
-      AND ${authorActedOnBoardCondition(authorIdColumn, sql`identity_member_board.id`, sessionIdColumn, 'identity_author')})`;
+      AND ${authorActedOnBoardCondition(authorIdColumn, sql`identity_member_board.id`, sessionIdColumn, 'identity_author')})
+    AND ${notBlockedCondition(authorIdColumn, viewerId)})`;
 }
 
 /**
@@ -117,7 +122,8 @@ function sessionMemberCondition(
  * member who was removed, or lost access when its audience narrowed to Only me,
  * stops seeing names. A signed-out viewer never is one. A permanent session
  * (`is_permanent`) names nobody this way: it behaves like a gym wall, and its
- * membership has no end.
+ * membership has no end. Two members who block each other stay in the session,
+ * unnamed to one another.
  *
  * Pass a bound session id, and the viewer's half is evaluated once per
  * statement; pass a column (a page of session cards) and it is checked per row.
@@ -135,7 +141,8 @@ export function sessionCoMemberCondition(
       WHERE co_member_session.id = ${sessionIdColumn} AND NOT co_member_session.is_permanent)
     AND ${sessionMemberCondition(sql`${viewerId}::text`, sessionIdColumn, 'co_viewer')}
     AND ${resourceAccessCondition('session', sessionIdColumn, viewerId)}
-    AND ${sessionMemberCondition(climberIdColumn, sessionIdColumn, 'co_climber')})`;
+    AND ${sessionMemberCondition(climberIdColumn, sessionIdColumn, 'co_climber')}
+    AND ${notBlockedCondition(climberIdColumn, viewerId)})`;
 }
 
 /**

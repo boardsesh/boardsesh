@@ -1,5 +1,6 @@
 import { sql, type SQL, type SQLWrapper } from 'drizzle-orm';
 import { approvedFollowerCondition } from './account';
+import { notBlockedCondition } from './blocks';
 import type { ViewerId } from './viewer';
 
 type PrivacyResourceKind = 'board' | 'session';
@@ -43,12 +44,22 @@ export function resourceAccessCondition(
     return sql`COALESCE(privacy_override.audience, privacy_resource.audience) IN ('public', 'unlisted')`;
   };
   const audienceIsPublic = resolveAudienceIsPublic();
+  // A block closes the host's sessions to the other climber, except one they
+  // already joined: that one is their own history, and cutting a live crew in
+  // half would tell them who blocked them. A board is a place, not a person:
+  // blockUser takes back the grants, and a public board stays public.
+  const openDespiteBlock =
+    kind === 'session' && viewerId
+      ? sql`(${notBlockedCondition(sql`privacy_resource.owner_id`, viewerId)} OR EXISTS (
+          SELECT 1 FROM board_session_participants block_joined
+          WHERE block_joined.session_id = privacy_resource.id AND block_joined.user_id = ${viewerId})) AND `
+      : sql``;
   const resourceCondition = sql`EXISTS (SELECT 1 FROM (${source}) privacy_resource
     LEFT JOIN resource_privacy privacy_override ON privacy_override.kind = ${kind} AND privacy_override.resource_id = privacy_resource.id
     LEFT JOIN resource_grants privacy_grant ON privacy_grant.kind = ${kind} AND privacy_grant.resource_id = privacy_resource.id AND privacy_grant.user_id = ${viewerId ?? null}
     WHERE privacy_resource.id = ${resourceIdColumn} AND (
       privacy_resource.owner_id = ${viewerId ?? null} OR (
-        COALESCE(privacy_grant.status, 'pending') <> 'revoked' AND (
+        COALESCE(privacy_grant.status, 'pending') <> 'revoked' AND ${openDespiteBlock}(
           ${audienceIsPublic} OR (
             COALESCE(privacy_override.audience, privacy_resource.audience) <> 'only_me' AND (
               privacy_grant.status = 'approved' OR ${kind === 'session' ? sql`(privacy_override.resource_id IS NULL AND EXISTS (SELECT 1 FROM board_session_participants legacy_participant WHERE legacy_participant.session_id = privacy_resource.id AND legacy_participant.user_id = ${viewerId ?? null}))` : sql`false`} OR (
