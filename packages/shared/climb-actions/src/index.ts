@@ -8,4 +8,9 @@ export {
   playlistMembershipStore,
   type ClimbPlaylistMembershipEntry,
 } from './playlist-membership-store';
-export { buildInstagramCaption, getBoardDisplayName, type InstagramCaptionInput } from './instagram-caption';
+export {
+  buildInstagramCaption,
+  getBoardDisplayName,
+  matchesInstagramCaptionTitle,
+  type InstagramCaptionInput,
+} from './instagram-caption';

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildInstagramCaption, getBoardDisplayName } from '../instagram-caption';
+import { buildInstagramCaption, getBoardDisplayName, matchesInstagramCaptionTitle } from '../instagram-caption';
 
 describe('buildInstagramCaption', () => {
   it('builds the Kilter caption when boardType is omitted', () => {
@@ -60,5 +60,41 @@ describe('getBoardDisplayName', () => {
 
   it('capitalises an unknown boardType', () => {
     expect(getBoardDisplayName('futureboard')).toBe('Futureboard');
+  });
+});
+
+describe('matchesInstagramCaptionTitle', () => {
+  const ascent = { climbName: 'Texas Sun', angle: 35, boardType: 'kilter' };
+
+  it.each(['kilter', 'tension', 'decoy', 'touchstone', 'grasshopper', 'soill', 'woods', 'quantum'])(
+    'recognizes the actual %s share caption with added prose',
+    (boardType) => {
+      const send = { ...ascent, boardType };
+      expect(matchesInstagramCaptionTitle(`Finally! ${buildInstagramCaption(send)} 🔥`, send)).toBe(true);
+    },
+  );
+
+  it('accepts smart quotes, case and whitespace changes', () => {
+    expect(matchesInstagramCaptionTitle('“TEXAS Sun”  @ 35° on the Kilter Board', ascent)).toBe(true);
+  });
+
+  it.each([
+    'Sent "Texas Sun" today',
+    '"Texas Sun" @ 35°',
+    '"Texas Sun" @ 40° on the Kilter Board.',
+    '"Texas Sun" @ 35° on the Tension Board.',
+    '"Texas Sunset" @ 35° on the Kilter Board.',
+    '"Texas Sun" @ 35° on the Kilter Board Homewall.',
+    '"Texas Sun" @ 35° on the Kilter Board. Also "Second climb"!',
+    '"Texas Sun" @ 35° on the Kilter Board. Also tried 45°.',
+  ])('leaves incomplete or conflicting details to the picker: %s', (caption) => {
+    expect(matchesInstagramCaptionTitle(caption, ascent)).toBe(false);
+  });
+
+  it('does not infer Kilter for an unrecognized board or an unquoted MoonBoard caption', () => {
+    for (const boardType of ['unknown', 'moonboard']) {
+      const send = { ...ascent, boardType };
+      expect(matchesInstagramCaptionTitle(buildInstagramCaption(send), send)).toBe(false);
+    }
   });
 });
