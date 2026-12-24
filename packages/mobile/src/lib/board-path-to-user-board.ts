@@ -46,7 +46,8 @@ export type ResolveBoardDeps = {
    * resolves by slug and never reads the owned list.
    */
   loadOwnedBoards: () => Promise<OwnedBoardSnapshot>;
-  /** For a session, use the viewer-authorized spray wall itself, even when it belongs to someone else. */
+  /** Session joins need the authorized Spraywall and its actual angle for
+   * geometry validation. Ordinary board links keep their requested angle. */
   fetchSprayBoardByLayout?: (layoutId: number) => Promise<UserBoard | null>;
   /** Persists a new board server-side and returns the full UserBoard. */
   createBoard: (input: CreateBoardInput) => Promise<UserBoard>;
@@ -154,7 +155,7 @@ export async function resolveBoardForSession(boardPath: string, deps: ResolveBoa
       throw new Error(`Cannot resolve a board from session boardPath: ${boardPath}`);
     }
     assertBoardAvailable(board);
-    if (board.boardType === 'spray') {
+    if (board.boardType === 'spray' && deps.fetchSprayBoardByLayout) {
       return board;
     }
     const angle = named.angle ?? board.angle;

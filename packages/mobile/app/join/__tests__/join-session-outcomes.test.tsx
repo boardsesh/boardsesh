@@ -73,7 +73,8 @@ vi.mock('expo-router', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, options?: Record<string, unknown>) => (options?.host ? `${key}:${String(options.host)}` : key),
+    t: (key: string, options?: Record<string, unknown>) =>
+      typeof options?.host === 'string' ? `${key}:${options.host}` : key,
   }),
 }));
 vi.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
