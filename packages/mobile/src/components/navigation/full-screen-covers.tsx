@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { createClimbRouteAnimation, createClimbUsesModalCard } from '../create-climb/create-climb-presentation';
 
 /**
  * Root routes that cover the live tabs, each over an opaque backing it paints
@@ -31,5 +32,17 @@ export const fullScreenCovers = [
     key="compare"
     name="compare"
     options={{ presentation: 'transparentModal', headerShown: false, gestureEnabled: false, animation: 'fade' }}
+  />,
+  // Posting a video to a climb: a trim strip is a drag, and leaving can ask first. Presented like New climb,
+  // so a card on an iPad, decided when the route is pushed.
+  <Stack.Screen
+    key="post-video"
+    name="post-video"
+    options={() => ({
+      presentation: createClimbUsesModalCard() ? 'modal' : 'transparentModal',
+      headerShown: false,
+      gestureEnabled: false,
+      ...createClimbRouteAnimation(),
+    })}
   />,
 ];

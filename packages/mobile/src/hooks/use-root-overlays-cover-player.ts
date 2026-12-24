@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import { useSegments } from 'expo-router';
-import { isCompareRoute, isPlayerRoute } from '../lib/route-segments';
+import { isPlayerRoute, isVideoRoute } from '../lib/route-segments';
 
 /**
  * True while an overlay mounted at the app root would draw over the player's
@@ -13,13 +13,13 @@ import { isCompareRoute, isPlayerRoute } from '../lib/route-segments';
  *
  * Compare (`/compare`) is the same kind of cover, with its scrubber and play
  * button down there. Everything it shows is on the phone, so it has no outage to
- * report.
+ * report. Posting a video (`/post-video`) says for itself when it waits for signal.
  *
- * False on iOS: both are native modals above the root view there, so these
+ * False on iOS: all of them are native modals above the root view there, so these
  * overlays sit behind them with the tabs, and removing them would show as a pop
  * under the open and swipe-to-close animations.
  */
 export function useRootOverlaysCoverPlayer(): boolean {
   const segments = useSegments();
-  return (isPlayerRoute(segments) || isCompareRoute(segments)) && Platform.OS !== 'ios';
+  return (isPlayerRoute(segments) || isVideoRoute(segments)) && Platform.OS !== 'ios';
 }

@@ -17,7 +17,8 @@ export type SavedPair = {
 
 export type VideosModelInput = {
   t: SettingsTranslate;
-  offer: { shown: boolean; onChange: (shown: boolean) => void };
+  /** `adds`: the row has Add video in it too. */
+  offer: { shown: boolean; adds: boolean; onChange: (shown: boolean) => void };
   /** Newest first. Null until they are read from the phone. */
   pairs: readonly SavedPair[] | null;
   /** How many of them to list. The phone never forgets one by itself, so there can be a lot. */
@@ -52,7 +53,7 @@ export function buildVideosModel(input: VideosModelInput): MoreFormModel {
         {
           kind: 'toggle',
           key: 'logbookCompareOfferShown',
-          label: t('video:settings.offer'),
+          label: offer.adds ? t('video:settings.offerVideos') : t('video:settings.offer'),
           value: offer.shown,
           onValueChange: offer.onChange,
         },

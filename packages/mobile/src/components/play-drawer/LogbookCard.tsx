@@ -2,6 +2,7 @@ import type { ComponentProps } from 'react';
 import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
+import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { spacing } from '../../theme/tokens';
 import { CollapsibleSection } from '../CollapsibleSection';
 import { CompareOffer } from '../video-compare/CompareOffer';
@@ -9,11 +10,12 @@ import { DeferredLogbookBody } from './logbook/DeferredLogbookBody';
 import { LogbookSection } from './LogbookSection';
 
 type LogbookCardProps = Pick<ComponentProps<typeof CollapsibleSection>, 'summary' | 'onHeaderLayout' | 'onToggle'> &
-  Pick<ComponentProps<typeof LogbookSection>, 'layoutId' | 'isMirrored' | 'onOpenFullLogbook' | 'cardActions'> &
-  Pick<ComponentProps<typeof DeferredLogbookBody>, 'sectionsReady'> & {
+  Pick<ComponentProps<typeof LogbookSection>, 'onOpenFullLogbook' | 'cardActions'> &
+  Pick<ComponentProps<typeof DeferredLogbookBody>, 'sectionsReady'> &
+  Omit<BoardConfig, 'boardName'> & {
     climb: Climb;
     boardName: BoardName;
-    angle: number;
+    isMirrored: boolean;
     /** The player is open. Until then the card is only its header. */
     enabled: boolean;
     /** The first section below the board, so its top shows on the first screen. */
@@ -24,7 +26,11 @@ type LogbookCardProps = Pick<ComponentProps<typeof CollapsibleSection>, 'summary
 export function LogbookCard({
   climb,
   boardName,
+  layoutId,
+  sizeId,
+  setIds,
   angle,
+  isMirrored,
   summary,
   onHeaderLayout,
   onToggle,
@@ -44,7 +50,18 @@ export function LogbookCard({
       onHeaderLayout={onHeaderLayout}
       onToggle={onToggle}
       footer={
-        enabled ? <CompareOffer climb={climb} boardName={boardName} angle={angle} style={styles.offer} /> : undefined
+        enabled ? (
+          <CompareOffer
+            climb={climb}
+            boardName={boardName}
+            layoutId={layoutId}
+            sizeId={sizeId}
+            setIds={setIds}
+            angle={angle}
+            isMirrored={isMirrored}
+            style={styles.offer}
+          />
+        ) : undefined
       }
     >
       <DeferredLogbookBody
@@ -55,7 +72,9 @@ export function LogbookCard({
         <LogbookSection
           climbUuid={climb.uuid}
           boardName={boardName}
+          layoutId={layoutId}
           angle={angle}
+          isMirrored={isMirrored}
           userAscents={climb.userAscents}
           userAttempts={climb.userAttempts}
           {...section}

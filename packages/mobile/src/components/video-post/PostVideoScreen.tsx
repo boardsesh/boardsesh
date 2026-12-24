@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react';
+import { captureAuthCredentialGeneration } from '../../lib/auth-store';
+import { usePrivacySettings } from '../../lib/graphql/hooks/use-privacy';
+import { audienceOf } from './audience';
+import { videoDraft, type VideoDraft } from './open-post-video';
+import { PostStep } from './PostStep';
+import { SentStep } from './SentStep';
+import { usePosting } from './use-posting';
+
+export type PostVideoScreenProps = { id: string | undefined; onClose: () => void };
+
+/** Post, and then On its way. A draft lives only as long as the app does, so an old link closes again. */
+export function PostVideoScreen({ id, onClose }: PostVideoScreenProps) {
+  const [draft] = useState(() => videoDraft(id));
+  const isGone = draft === null;
+  useEffect(() => {
+    if (isGone) {
+      onClose();
+    }
+  }, [isGone, onClose]);
+  return draft && id !== undefined ? <OpenDraft id={id} draft={draft} onClose={onClose} /> : null;
+}
+
+function OpenDraft({ id, draft, onClose }: { id: string; draft: VideoDraft; onClose: () => void }) {
+  // The account that picked it. Nothing here outlives its sign-out.
+  const [generation] = useState(captureAuthCredentialGeneration);
+  const { data: account } = usePrivacySettings();
+  const audience = audienceOf(draft.target, account);
+  const { sent, isPosting, problem, post, markHandedOver } = usePosting(id, draft, generation);
+  if (!sent) {
+    return (
+      <PostStep
+        draft={draft}
+        audience={audience}
+        isPosting={isPosting}
+        problem={problem}
+        onPost={post}
+        onClose={onClose}
+      />
+    );
+  }
+  return (
+    <SentStep
+      draft={draft}
+      sent={sent}
+      audience={audience}
+      generation={generation}
+      onHandedOver={markHandedOver}
+      onClose={onClose}
+    />
+  );
+}

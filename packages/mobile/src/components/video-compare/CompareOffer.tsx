@@ -6,10 +6,13 @@ import { parseTickTime } from '@boardsesh/profile-stats';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { nowMs } from '../../lib/clock';
+import type { BoardConfig } from '../../providers/drawer-host-provider';
 import { useTheme } from '../../providers/theme-provider';
 import { useSetting } from '../../settings';
-import { CardActionRow } from '../CardActionRow';
+import { CardActionRow, type CardAction } from '../CardActionRow';
 import { Text } from '../Text';
+import { videoPostTarget } from '../video-post/video-post-target';
+import { useVideoPosting, type VideoPosting } from '../video-post/video-posting';
 import { openCompare } from './open-compare';
 import { trackOpened } from './track-opened';
 import { useCompareTries } from './use-compare-tries';
@@ -20,40 +23,57 @@ import { useComparisons } from './use-comparisons';
 export const OFFERED_FOR_DAYS = 7;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type CompareOfferProps = {
+type CompareOfferProps = Omit<BoardConfig, 'boardName'> & {
   climb: Climb;
   boardName: BoardName;
-  angle: number;
+  isMirrored: boolean;
   /** The room around the row. */
   style: StyleProp<ViewStyle>;
 };
 
 /**
- * The Logbook card's last row: compare two tries on this climb. There for a
- * week after a log here, and for as long as a pair of videos is on the phone.
+ * The Logbook card's last row: compare two tries on this climb, and for whoever
+ * can post a video here, add one. There for a week after a log here, and for as
+ * long as a pair of videos is on the phone.
  */
 export const CompareOffer = memo(function CompareOffer(props: CompareOfferProps) {
-  const on = useCompareTriesOn();
+  const on = useCompareTriesOn() === true;
+  const posting = useVideoPosting();
   const [wanted] = useSetting('logbookCompareOfferShown');
-  if (!on || !wanted) {
+  if (!(on || posting) || !wanted) {
     return null;
   }
   // Videos picked for one climb must not open over the next one without asking.
-  return <Offer key={`${props.boardName}:${props.climb.uuid}`} {...props} />;
+  return <Offer key={`${props.boardName}:${props.climb.uuid}`} {...props} compares={on} posting={posting} />;
 });
 
-function Offer({ climb, boardName, angle, style }: CompareOfferProps) {
+type OfferProps = CompareOfferProps & { compares: boolean; posting: VideoPosting | null };
+
+function Offer({
+  climb,
+  boardName,
+  layoutId,
+  sizeId,
+  setIds,
+  angle,
+  isMirrored,
+  style,
+  compares,
+  posting,
+}: OfferProps) {
   const { t } = useTranslation('video');
   const { systemColors } = useTheme();
   const { userId } = useStoredUserId(true);
   const { uuid, name, difficulty } = climb;
   const comparisons = useComparisons(userId);
   // One with a reel opens from that reel. Here it would take the place of picking two tries.
-  const last = comparisons?.find(
-    ({ comparison: { climb: compared, other }, playable }) =>
-      playable && other.kind === 'try' && compared.uuid === uuid && compared.boardName === boardName,
-  )?.comparison;
-  const loggedLately = useLoggedLately(boardName, uuid);
+  const last = compares
+    ? comparisons?.find(
+        ({ comparison: { climb: compared, other }, playable }) =>
+          playable && other.kind === 'try' && compared.uuid === uuid && compared.boardName === boardName,
+      )?.comparison
+    : undefined;
+  const lately = useLoggedLately(boardName, uuid);
 
   const compared = useMemo(
     () => ({ boardName, uuid, name, difficulty: difficulty || null, angle }),
@@ -74,7 +94,13 @@ function Offer({ climb, boardName, angle, style }: CompareOfferProps) {
     openCompare(last.id, false);
   }, [last, pick]);
 
-  if (!comparisons || !(last || loggedLately || picking)) {
+  const isAdding = posting?.picking === true;
+  const add = useCallback(
+    () => posting?.pick(videoPostTarget(climb, { boardName, layoutId, sizeId, setIds, angle }, isMirrored)),
+    [posting, climb, boardName, layoutId, sizeId, setIds, angle, isMirrored],
+  );
+
+  if (!comparisons || !(last || lately || picking)) {
     return null;
   }
   const line = () => {
@@ -82,11 +108,38 @@ function Offer({ climb, boardName, angle, style }: CompareOfferProps) {
       return t('offer.getting');
     }
     if (!last) {
-      return t('offer.filmed');
+      return posting ? t('offer.filmedIt') : t('offer.filmed');
     }
     return last.moves.length === 0 ? t('lineUp.atStart') : t('lineUp.onMoves', { count: last.moves.length });
   };
   const words = line();
+  const compareAction: CardAction | null = compares
+    ? {
+        title: t('offer.compare'),
+        onPress: press,
+        loading: picking,
+        disabled: isAdding,
+        // VoiceOver comes back to the button when the picker closes. Android reads the live region above.
+        accessibilityLabel: picking && Platform.OS === 'ios' ? words : undefined,
+      }
+    : null;
+  const addAction: CardAction | null =
+    posting && lately
+      ? {
+          title: t('offer.addVideo'),
+          onPress: add,
+          loading: isAdding,
+          disabled: picking,
+          accessibilityLabel: isAdding && Platform.OS === 'ios' ? t('post.getting') : undefined,
+        }
+      : null;
+  // A send is for showing. A try is for working out the next one.
+  const [first, second] = lately === 'send' ? [addAction, compareAction] : [compareAction, addAction];
+  const primary = first ?? second;
+  const secondary = first && second;
+  if (!primary) {
+    return null;
+  }
   return (
     <View style={style}>
       <CardActionRow
@@ -96,29 +149,31 @@ function Offer({ climb, boardName, angle, style }: CompareOfferProps) {
           </Text>
         }
         leadingKey={words}
-        primary={{
-          title: t('offer.compare'),
-          onPress: press,
-          variant: 'tonal',
-          size: 'small',
-          loading: picking,
-          // VoiceOver comes back to the button when the picker closes. Android reads the live region above.
-          accessibilityLabel: picking && Platform.OS === 'ios' ? words : undefined,
-        }}
+        secondary={secondary ? { ...secondary, variant: 'text', size: 'small' } : undefined}
+        primary={{ ...primary, variant: 'tonal', size: 'small' }}
         testID="compare-offer"
       />
     </View>
   );
 }
 
-/** The same rows, and the same request, as the Logbook card this sits in. */
-function useLoggedLately(boardName: BoardName, climbUuid: string): boolean {
+/**
+ * What the climber's newest log of the past week here was, or null without one.
+ * The same rows, and the same request, as the Logbook card this sits in.
+ */
+function useLoggedLately(boardName: BoardName, climbUuid: string): 'send' | 'try' | null {
   const climbs = useMemo(() => [climbUuid], [climbUuid]);
   const { logbook } = useLogbook(boardName, climbs);
   return useMemo(() => {
-    const since = nowMs() - OFFERED_FOR_DAYS * DAY_MS;
-    return logbook.some(
-      ({ climb_uuid: logged, climbed_at: at }) => logged === climbUuid && parseTickTime(at).valueOf() >= since,
-    );
+    let newest = nowMs() - OFFERED_FOR_DAYS * DAY_MS;
+    let latest: 'send' | 'try' | null = null;
+    for (const { climb_uuid: logged, climbed_at: at, is_ascent: isSend } of logbook) {
+      const loggedAt = logged === climbUuid ? parseTickTime(at).valueOf() : NaN;
+      if (loggedAt >= newest) {
+        newest = loggedAt;
+        latest = isSend ? 'send' : 'try';
+      }
+    }
+    return latest;
   }, [logbook, climbUuid]);
 }

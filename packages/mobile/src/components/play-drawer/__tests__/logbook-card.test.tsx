@@ -8,6 +8,7 @@ const handed = vi.hoisted(() => ({
   card: null as Record<string, unknown> | null,
   body: null as Record<string, unknown> | null,
   logbook: null as Record<string, unknown> | null,
+  offer: null as Record<string, unknown> | null,
 }));
 vi.mock('react-native', () => ({
   Platform: { OS: 'android', select: (options: Record<string, unknown>) => options.android ?? options.default },
@@ -42,9 +43,10 @@ vi.mock('../LogbookSection', () => ({
   },
 }));
 vi.mock('../../video-compare/CompareOffer', () => ({
-  CompareOffer: ({ climb, boardName, angle }: { climb: Climb; boardName: string; angle: number }) => (
-    <div data-testid="compare-offer">{`${boardName} ${climb.uuid} ${angle}`}</div>
-  ),
+  CompareOffer: ({ climb, ...offer }: { climb: Climb } & Record<string, unknown>) => {
+    handed.offer = { climbUuid: climb.uuid, ...offer };
+    return <div data-testid="compare-offer" />;
+  },
 }));
 
 import { LogbookCard } from '../LogbookCard';
@@ -59,6 +61,8 @@ const show = (over: { enabled?: boolean; isFirst?: boolean } = {}) =>
       climb={climb}
       boardName="kilter"
       layoutId={1}
+      sizeId={10}
+      setIds="1,20"
       angle={40}
       isMirrored
       summary="40° · 2 sends"
@@ -75,6 +79,7 @@ describe('LogbookCard', () => {
     handed.card = null;
     handed.body = null;
     handed.logbook = null;
+    handed.offer = null;
   });
   afterEach(cleanup);
 
@@ -117,7 +122,16 @@ describe('LogbookCard', () => {
   it('ends on the offer to compare videos, once the player is open', () => {
     show();
     expect(screen.getByTestId('compare-offer').closest('footer')).not.toBeNull();
-    expect(screen.getByTestId('compare-offer').textContent).toBe('kilter climb-1 40');
+    // The whole board, so a video added from here is posted to the climb as it was shown.
+    expect(handed.offer).toMatchObject({
+      climbUuid: 'climb-1',
+      boardName: 'kilter',
+      layoutId: 1,
+      sizeId: 10,
+      setIds: '1,20',
+      angle: 40,
+      isMirrored: true,
+    });
     cleanup();
     // A closed player asks for nothing, and the offer reads the logbook.
     show({ enabled: false });

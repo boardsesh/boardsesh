@@ -3400,15 +3400,13 @@ export function PlayCore({
       displayedClimb
         ? {
             climb: displayedClimb,
-            boardName,
-            layoutId,
-            angle,
+            ...renderBoardConfig,
             isMirrored,
             onOpenFullLogbook: handleOpenFullLogbook,
             logbookCardActions: noteSheet.cardActions,
           }
         : null,
-    [displayedClimb, boardName, layoutId, angle, isMirrored, handleOpenFullLogbook, noteSheet.cardActions],
+    [displayedClimb, renderBoardConfig, isMirrored, handleOpenFullLogbook, noteSheet.cardActions],
   );
 
   // The controls region sits under the board, or between the header and the

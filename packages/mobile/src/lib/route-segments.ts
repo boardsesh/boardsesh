@@ -26,6 +26,8 @@ const PROFILE_RECAP_ROUTE = 'profile-recap';
 const GYM_MAP_ROUTE = 'gym-map';
 // Two videos of one climb. Another transparentModal, opened from its logbook.
 const COMPARE_ROUTE = 'compare';
+// Posting a video to a climb. Another transparentModal, opened from the same places. A card on an iPad.
+const POST_VIDEO_ROUTE = 'post-video';
 
 /** True when the focused route lives inside the bottom-tab navigator. */
 export function isTabsRoute(segments: Segments): boolean {
@@ -80,6 +82,7 @@ export function isTabsChromeRoute(segments: Segments): boolean {
     segments[0] === PROFILE_RECAP_ROUTE ||
     segments[0] === GYM_MAP_ROUTE ||
     segments[0] === COMPARE_ROUTE ||
+    segments[0] === POST_VIDEO_ROUTE ||
     segments[0] === 'privacy-consent'
   );
 }
@@ -108,9 +111,9 @@ export function isPlayerRoute(segments: Segments): boolean {
   return segments[0] === PLAYER_ROUTE;
 }
 
-/** True when two videos are being compared (`/compare`), which covers the whole screen. */
-export function isCompareRoute(segments: Segments): boolean {
-  return segments[0] === COMPARE_ROUTE;
+/** True on the screens about the climber's own videos (`/compare`, `/post-video`), which cover the whole screen. */
+export function isVideoRoute(segments: Segments): boolean {
+  return segments[0] === COMPARE_ROUTE || segments[0] === POST_VIDEO_ROUTE;
 }
 
 /**

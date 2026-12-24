@@ -11,6 +11,8 @@ class FakePlayer {
   currentTime = 0;
   playing = false;
   playbackRate = 1;
+  muted = false;
+  generateThumbnailsAsync = async (_times: number[]): Promise<unknown[]> => [];
   private readonly listeners = new Map<string, Set<Listener>>();
 
   constructor(public source: string) {

@@ -7,7 +7,7 @@ import { nearestStop } from './nearest-stop';
 /** A finger this close to a stop means that stop. */
 const STOP_REACH = 10;
 /** Seeking on every frame of a drag asks more of a decoder than it can show. */
-const SEEK_EVERY_MS = 60;
+export const SEEK_EVERY_MS = 60;
 
 type Scrub = {
   /** Room beside the track that takes a finger too, for a thumb at either end. */

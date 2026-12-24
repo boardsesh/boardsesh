@@ -1,0 +1,185 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Image, StyleSheet, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
+import { buildInstagramCaption } from '@boardsesh/climb-actions';
+import type { StoryModule, StoryRenderControls } from '../../dev/stories/types';
+import type { PostStatus } from '../../lib/video-post/post-queue';
+import { AlwaysDark } from '../../providers/theme-provider';
+import type { Audience } from './audience';
+import { OnItsWay } from './OnItsWay';
+import { PostForm } from './PostForm';
+import { ReelLinkSheetView } from './ReelLinkSheet';
+import type { ReelShare } from './use-reel-share';
+import { useSentWords } from './use-sent-words';
+import { useVideoEdit } from './use-video-edit';
+import { VideoFrame } from './VideoFrame';
+import type { VideoPostTarget } from './video-post-target';
+
+// Posting a video (#9073). One flat colour stands in for the footage and for the sticker the server draws.
+
+const FLAT =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAMAAAAECAIAAADETxJQAAAAEElEQVR42mOY3vIfghjwsgDztxk5SUaN/wAAAABJRU5ErkJggg==';
+const PORTRAIT = 9 / 16;
+const noop = () => {};
+
+const target = (boardName: string, name: string): VideoPostTarget => ({
+  climb: { boardName, uuid: 'story', name, angle: 40, isMirror: false },
+  difficulty: '7a/V6',
+  isHidden: false,
+  sticker: null,
+  caption: buildInstagramCaption({ climbName: name, angle: 40, boardType: boardName, grade: '7a/V6', setter: 'maya' }),
+});
+const ON_KILTER = target('kilter', 'Left Hand First');
+const ON_A_WALL = target('spray', 'Past the door');
+
+const styles = StyleSheet.create({ footage: { width: '100%', height: '100%', backgroundColor: '#4A6A73' } });
+const flat = () => <View style={styles.footage} />;
+const footage = <VideoFrame aspect={PORTRAIT}>{flat()}</VideoFrame>;
+
+type PostStoryProps = { on?: VideoPostTarget; audience?: Audience; clipMs?: number };
+
+function PostStory({ on = ON_KILTER, audience = 'everyone', clipMs = 24_000 }: PostStoryProps) {
+  const editor = useVideoEdit(clipMs, noop);
+  const playhead = useSharedValue(editor.edit.trim.startMs);
+  return (
+    <AlwaysDark>
+      <PostForm
+        target={on}
+        audience={audience}
+        clipMs={clipMs}
+        editor={editor}
+        playback={{ isPlaying: false, playhead, toggle: noop, look: noop }}
+        video={footage}
+        stills={flat}
+        isPosting={false}
+        problem={null}
+        onCancel={noop}
+        onPost={noop}
+      />
+    </AlwaysDark>
+  );
+}
+
+type SentStoryProps = Pick<StoryRenderControls, 'onReady' | 'onError'> & {
+  status: PostStatus;
+  percent?: number;
+  hasOpened?: boolean;
+};
+
+function SentStory({ status, percent = 100, hasOpened = false, onReady, onError }: SentStoryProps) {
+  // The sticker is an image, so it has to be there before the picture is taken.
+  useEffect(() => Image.getSize(FLAT, onReady, onError), [onReady, onError]);
+  const [choice, choose] = useState<ReelShare['choice']>('beta');
+  const reel: ReelShare = {
+    state: 'ready',
+    choices: ['beta', 'text', 'none'],
+    choice,
+    choose,
+    stickerImage: FLAT,
+    plan: { cut: true, extra: 'none', fit: 'ok' },
+    isSharing: false,
+    failure: null,
+    hasOpened,
+    share: noop,
+  };
+  return (
+    <AlwaysDark>
+      <OnItsWay
+        target={ON_KILTER}
+        words={useSentWords({ status, percent, audience: 'everyone', wasInInstagram: hasOpened })}
+        still={footage}
+        askAbout={null}
+        failed={status.kind === 'failed' ? status : null}
+        onUseMobileData={noop}
+        onWaitForWifi={noop}
+        onTryAgain={noop}
+        onRemove={noop}
+        onClose={noop}
+        reel={reel}
+        caption={ON_KILTER.caption}
+        isCaptionCopied={false}
+        isLinkAdded={false}
+        onCopyCaption={noop}
+        onAddLink={noop}
+      />
+    </AlwaysDark>
+  );
+}
+
+function LinkStory({ onReady }: Pick<StoryRenderControls, 'onReady'>) {
+  const [visible, setVisible] = useState(true);
+  const [url, setUrl] = useState('');
+  const close = useCallback(() => setVisible(false), []);
+  const form = {
+    url,
+    change: setUrl,
+    reset: useCallback(() => setUrl(''), []),
+    invalid: false,
+    canSubmit: url.length > 0,
+    isPending: false,
+    submit: close,
+    submitError: null,
+    setSubmitError: noop,
+  };
+  return (
+    <ReelLinkSheetView
+      form={form}
+      scope="story"
+      visible={visible}
+      onClose={close}
+      onFullyDismissed={noop}
+      onPresented={onReady}
+    />
+  );
+}
+
+const stories: StoryModule = {
+  title: 'Beta videos / Post a video',
+  stories: {
+    post: { name: 'Post', layout: 'fullscreen', render: () => <PostStory /> },
+    long: { name: 'Post: a video of 1:30', layout: 'fullscreen', render: () => <PostStory clipMs={90_000} /> },
+    private: {
+      name: 'Post: a private account',
+      layout: 'fullscreen',
+      render: () => <PostStory audience="followers" />,
+    },
+    spray: {
+      name: 'Post: a spray wall',
+      layout: 'fullscreen',
+      render: () => <PostStory on={ON_A_WALL} audience="wall" />,
+    },
+    uploading: {
+      name: 'On its way: 62%',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => (
+        <SentStory
+          {...controls}
+          status={{ kind: 'uploading', safeToLeave: true, pausedWhileAway: false }}
+          percent={62}
+        />
+      ),
+    },
+    live: {
+      name: 'Live, and back from Instagram',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <SentStory {...controls} status={{ kind: 'live' }} hasOpened />,
+    },
+    failed: {
+      name: 'Did not make it',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => (
+        <SentStory {...controls} status={{ kind: 'failed', reason: 'kept-dropping', canTryAgain: true }} percent={62} />
+      ),
+    },
+    link: {
+      name: 'Add a reel link',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: ({ onReady }) => <LinkStory onReady={onReady} />,
+    },
+  },
+};
+export default stories;

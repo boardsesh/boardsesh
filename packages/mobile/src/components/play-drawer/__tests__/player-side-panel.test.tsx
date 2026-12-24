@@ -105,6 +105,8 @@ const displayed: PlayerSidePanelClimb = {
   climb: { uuid: 'climb-1', userAscents: 1, userAttempts: 3 } as Climb,
   boardName: 'kilter',
   layoutId: 1,
+  sizeId: 10,
+  setIds: '1,2',
   angle: 40,
   isMirrored: false,
   onOpenFullLogbook: vi.fn(),

@@ -1,15 +1,12 @@
-import { PressableSurface } from '../PressableSurface';
 import { memo, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { View, StyleSheet, type LayoutChangeEvent } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import * as Haptics from 'expo-haptics';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useLogbook } from '@boardsesh/board-react';
 import { getBoardCapabilities } from '@boardsesh/board-config';
 import { deriveAngleTickCounts, deriveOtherAngleActivity, formatLogbookSummary } from './logbook-summary';
 import { deriveCrewCounts } from './crew-counts';
 import { CollapsibleSection } from '../CollapsibleSection';
-import { Icon } from '../Icon';
 import { LogbookCard } from './LogbookCard';
 import { ClimbersSection } from './climbers/ClimbersSection';
 import type { ClimbersCardActions } from './climbers/use-climbers-sheets';
@@ -20,19 +17,18 @@ import { CommunitySection } from './CommunitySection';
 import { BoardseshGradeSection } from './BoardseshGradeSection';
 import { buildBoardseshGradeView, buildBoardseshGradeSummary } from './boardsesh-grade-utils';
 import { buildAngleGradeBars, type AngleGradeBar } from './community-utils';
-import { BetaVideosSection } from './BetaVideosSection';
+import { BetaVideosCard } from './BetaVideosCard';
 import { SetterNotesSection } from './SetterNotesSection';
 import { ActiveHoldsSection } from './ActiveHoldsSection';
 import { useAuth } from '../../providers/auth-provider';
 import { useBoardseshGradeEnabled } from '../../providers/feature-flags-provider';
-import { useTheme } from '../../providers/theme-provider';
 import { useBetaLinks, useBoardseshGrade, useClimbStatsHistory, useFollowingClimbLogs } from '../../lib/graphql/hooks';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useClimbLogsServed } from '../../lib/graphql/hooks/climb-logs-support';
 import { useFollowedAuthorsSnapshot } from '../../lib/graphql/hooks/use-followed-authors';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { getDifficultyIdForGradeName } from '../../lib/grade-label';
-import { spacing, borderRadius } from '../../theme/tokens';
+import { spacing } from '../../theme/tokens';
 import { useDeferredAfterInteractions } from '../../hooks/use-deferred-after-interactions';
 import { useClimbSettled } from '../../hooks/use-climb-settled';
 import { useSectionExpanded } from '../../lib/section-expand-store';
@@ -109,7 +105,6 @@ export const DeferredSections = memo(function DeferredSections({
   const { t } = useTranslation('session');
   const { t: tClimbs } = useTranslation('climbs');
   const { isAuthenticated } = useAuth();
-  const { brandColors, systemColors } = useTheme();
   const { gradeFormat } = useGradeFormat();
   const boardseshGradeEnabled = useBoardseshGradeEnabled();
   const climbLogsServed = useClimbLogsServed();
@@ -127,11 +122,6 @@ export const DeferredSections = memo(function DeferredSections({
   );
   const visibleSectionSet = useMemo(() => new Set(visibleSections), [visibleSections]);
   const firstSectionId = visibleSections[0];
-
-  const handleAddBetaVideoPress = useCallback(() => {
-    void Haptics.selectionAsync();
-    onAddBetaVideo?.();
-  }, [onAddBetaVideo]);
 
   const handleFirstSectionLayout = useCallback(
     (event: LayoutChangeEvent) => {
@@ -349,6 +339,8 @@ export const DeferredSections = memo(function DeferredSections({
               climb={climb}
               boardName={boardName}
               layoutId={layoutId}
+              sizeId={sizeId}
+              setIds={setIds}
               angle={angle}
               isMirrored={isMirrored}
               summary={logbookSummary}
@@ -391,32 +383,21 @@ export const DeferredSections = memo(function DeferredSections({
           break;
         case 'betaVideos':
           section = (
-            <CollapsibleSection
-              title={t('mobile.betaVideos.title')}
+            <BetaVideosCard
+              {...LINE_SECTION_EXPANSION.betaVideos}
+              climb={climb}
+              boardName={boardName}
+              layoutId={layoutId}
+              sizeId={sizeId}
+              setIds={setIds}
+              angle={angle}
+              isMirrored={isMirrored}
+              readyToRender={readyToRender}
               summary={betaVideosSummary}
-              defaultExpanded={LINE_SECTION_EXPANSION.betaVideos.defaultExpanded}
-              persistKey={LINE_SECTION_EXPANSION.betaVideos.persistKey}
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
-              headerAction={
-                isAuthenticated && onAddBetaVideo ? (
-                  <PressableSurface
-                    onPress={handleAddBetaVideoPress}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('mobile.betaVideos.addButton')}
-                    hitSlop={8}
-                    style={({ pressed }) => [
-                      styles.addButton,
-                      pressed && { backgroundColor: `${brandColors.primary}1A` },
-                    ]}
-                  >
-                    <Icon name="add" size={22} color={systemColors.accent} />
-                  </PressableSurface>
-                ) : undefined
-              }
-            >
-              {readyToRender && <BetaVideosSection climb={climb} boardName={boardName} angle={angle} />}
-            </CollapsibleSection>
+              onAdd={isAuthenticated ? onAddBetaVideo : undefined}
+            />
           );
           break;
         case 'boardseshGrade':
@@ -517,9 +498,7 @@ export const DeferredSections = memo(function DeferredSections({
       climbGradeId,
       settled,
       isAuthenticated,
-      brandColors.primary,
       onAddBetaVideo,
-      handleAddBetaVideoPress,
       onOpenFullLogbook,
       climbersCardActions,
       onSimilarClimbPress,
@@ -553,12 +532,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing[4],
     paddingTop: spacing[3],
     paddingBottom: spacing[4],
-  },
-  addButton: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: borderRadius.full,
   },
 });

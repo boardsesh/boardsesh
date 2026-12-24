@@ -20,7 +20,7 @@ export const FEATURE_FLAG_DEFINITIONS = [
     key: 'hosted-beta',
     label: 'Private beta videos',
     description:
-      'Upload and watch private clips from Add beta video on supported native builds. Requires server access.',
+      'Upload and watch private clips from Add beta video, and post a video to a climb from + on Beta Videos (#9083). Needs a build with the video player. The server decides who gets each of them.',
     defaultEnabled: false,
   },
   {

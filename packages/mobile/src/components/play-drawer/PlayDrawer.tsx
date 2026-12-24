@@ -1,4 +1,5 @@
 import { CompareReelHost } from '../video-compare/CompareReelHost';
+import { VideoPostHost } from '../video-post/VideoPostHost';
 import { PlayCore, type PlayDrawerProps } from './PlayCore';
 
 export { SHARED_BROWSE_LATCH_RELEASE_MS, type PlayDrawerOpenOptions, type PlayDrawerOpenTarget } from './PlayCore';
@@ -11,7 +12,9 @@ export function PlayDrawer(props: PlayDrawerProps) {
   }
   return (
     <CompareReelHost>
-      <PlayCore {...props} />
+      <VideoPostHost>
+        <PlayCore {...props} />
+      </VideoPostHost>
     </CompareReelHost>
   );
 }

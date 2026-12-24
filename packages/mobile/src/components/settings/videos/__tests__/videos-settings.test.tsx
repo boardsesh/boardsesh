@@ -11,6 +11,7 @@ const { phone } = vi.hoisted(() => ({
     model: null as MoreFormModel | null,
     saved: null as SavedComparison[] | null,
     shown: true,
+    posts: false,
     sure: true,
     broken: false,
     deleted: [] as string[],
@@ -71,6 +72,9 @@ vi.mock('../../../MoreForm', () => ({
 }));
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
+vi.mock('../../../video-post/use-climb-video-access', () => ({
+  useClimbVideoAccess: () => ({ canPost: phone.posts }),
+}));
 
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
 import { formatStorageSize } from '../../../../lib/format-storage-size';
@@ -95,6 +99,7 @@ beforeEach(() => {
       { comparison: comparison({ id: 'old', other: { kind: 'try' }, moves: [] }), playable: false },
     ],
     shown: true,
+    posts: false,
     sure: true,
     broken: false,
     deleted: [],
@@ -143,6 +148,14 @@ describe('Settings › Videos', () => {
     expect(keys()).toEqual(upTo(45));
     await act(async () => row('button', 'deleteAll').onPress());
     expect(phone.deleted).toHaveLength(45);
+  });
+
+  it('names everything its switch hides in the Logbook', () => {
+    const { rerender } = render(<VideosSettingsScreen />);
+    expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offer');
+    phone.posts = true;
+    rerender(<VideosSettingsScreen />);
+    expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offerVideos');
   });
 
   it('does not pass a reel off as your own try when nobody knows who posted it', () => {

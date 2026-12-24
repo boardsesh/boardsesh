@@ -16,6 +16,7 @@ import { climbLine } from '../../video-compare/climb-line';
 import { trackOpened } from '../../video-compare/track-opened';
 import { useCompareTriesOn } from '../../video-compare/use-compare-tries-on';
 import { useComparisons } from '../../video-compare/use-comparisons';
+import { useClimbVideoAccess } from '../../video-post/use-climb-video-access';
 import { buildVideosModel } from './videos-model';
 
 /** Android draws a whole section at once, so a long history comes in pages. */
@@ -40,6 +41,7 @@ function VideosSettings() {
   const { userId } = useStoredUserId(isAuthenticated);
   const saved = useComparisons(userId);
   const [offerShown, setOfferShown] = useSetting('logbookCompareOfferShown');
+  const { canPost } = useClimbVideoAccess();
   const [deleting, setDeleting] = useState(false);
   const [listed, setListed] = useState(PAGE);
   const onShowMore = useCallback(() => setListed((already) => already + PAGE), []);
@@ -109,7 +111,7 @@ function VideosSettings() {
       withSettingTracking(
         buildVideosModel({
           t,
-          offer: { shown: offerShown, onChange: onOfferChange },
+          offer: { shown: offerShown, adds: canPost, onChange: onOfferChange },
           pairs,
           listed,
           onShowMore,
@@ -120,7 +122,7 @@ function VideosSettings() {
         }),
         'videos',
       ),
-    [t, offerShown, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
+    [t, offerShown, canPost, onOfferChange, pairs, listed, onShowMore, bytes, deleting, onOpen, onDeleteAll],
   );
   return <MoreForm model={model} />;
 }

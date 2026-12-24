@@ -119,6 +119,8 @@ export type PlayerSidePanelClimb = {
   /** The board the climb renders on (it can differ from the active board). */
   boardName: string;
   layoutId: number;
+  sizeId: number;
+  setIds: string;
   angle: number;
   /** The player shows the climb mirrored. */
   isMirrored: boolean;
