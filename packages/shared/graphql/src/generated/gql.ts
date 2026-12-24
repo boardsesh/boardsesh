@@ -82,6 +82,14 @@ type Documents = {
   '\n  query GymOwnershipLookup($input: GymOwnershipLookupInput!) {\n    gymOwnershipLookup(input: $input) {\n      gym {\n        gymUuid\n        slug\n        name\n        currentOwnerId\n        currentOwnerLabel\n        currentOwnerIsSystem\n        syncFrozenAt\n        isDeleted\n        isMerged\n      }\n      newOwner {\n        userId\n        label\n        email\n      }\n    }\n  }\n': typeof types.GymOwnershipLookupDocument;
   '\n  mutation ReassignGymOwner($input: ReassignGymOwnerInput!) {\n    reassignGymOwner(input: $input) {\n      gymUuid\n      gymName\n      previousOwnerId\n      newOwnerId\n      syncFrozenAt\n    }\n  }\n': typeof types.ReassignGymOwnerDocument;
   '\n  query HoldHeatmap($input: ClimbSearchInput!) {\n    holdHeatmap(input: $input) {\n      holdId\n      totalUses\n      startingUses\n      handUses\n      footUses\n      finishUses\n      totalAscents\n      averageDifficulty\n    }\n  }\n': typeof types.HoldHeatmapDocument;
+  '\n  query HostedBetaEnabled {\n    hostedBetaEnabled\n  }\n': typeof types.HostedBetaEnabledDocument;
+  '\n  query HostedBetaVideos($boardName: String!, $climbUuid: String!) {\n    hostedBetaVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n': typeof types.HostedBetaVideosDocument;
+  '\n  query MyHostedBetaVideos {\n    myHostedBetaVideos {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n': typeof types.MyHostedBetaVideosDocument;
+  '\n  query HostedBetaPlayback($id: ID!) {\n    hostedBetaPlayback(id: $id) {\n      url\n    }\n  }\n': typeof types.HostedBetaPlaybackDocument;
+  '\n  mutation BeginHostedBetaUpload($input: BeginHostedBetaUploadInput!) {\n    beginHostedBetaUpload(input: $input) {\n      id\n      partSize\n      urls\n    }\n  }\n': typeof types.BeginHostedBetaUploadDocument;
+  '\n  mutation ResumeHostedBetaUpload($id: ID!) {\n    resumeHostedBetaUpload(id: $id) {\n      id\n      partSize\n      urls\n    }\n  }\n': typeof types.ResumeHostedBetaUploadDocument;
+  '\n  mutation FinishHostedBetaUpload($id: ID!, $etags: [String!]!) {\n    finishHostedBetaUpload(id: $id, etags: $etags)\n  }\n': typeof types.FinishHostedBetaUploadDocument;
+  '\n  mutation DeleteHostedBetaVideo($id: ID!) {\n    deleteHostedBetaVideo(id: $id)\n  }\n': typeof types.DeleteHostedBetaVideoDocument;
   '\n  mutation CreateInstagramArtwork($input: InstagramArtworkInput!) {\n    createInstagramArtwork(input: $input)\n  }\n': typeof types.CreateInstagramArtworkDocument;
   '\n  fragment LiveSessionFields on LiveSession {\n    sessionId\n    name\n    goal\n    color\n    startedAt\n    lastActivity\n    host {\n      userId\n      displayName\n      avatarUrl\n    }\n    participants {\n      userId\n      displayName\n      avatarUrl\n    }\n    participantCount\n    followedParticipantIds\n    viewerIsMember\n    isPublic\n    board {\n      uuid\n      name\n      slug\n      boardType\n      gymName\n    }\n    boardType\n    angle\n    sendCount\n    flashCount\n    hardestSendGrade\n    currentClimb {\n      name\n      grade\n    }\n    reasons\n  }\n': typeof types.LiveSessionFieldsFragmentDoc;
   '\n  query FollowedLiveSessions($boardUuid: ID, $limit: Int) {\n    followedLiveSessions(boardUuid: $boardUuid, limit: $limit) {\n      ...LiveSessionFields\n    }\n  }\n  \n': typeof types.FollowedLiveSessionsDocument;
@@ -384,6 +392,21 @@ const documents: Documents = {
     types.ReassignGymOwnerDocument,
   '\n  query HoldHeatmap($input: ClimbSearchInput!) {\n    holdHeatmap(input: $input) {\n      holdId\n      totalUses\n      startingUses\n      handUses\n      footUses\n      finishUses\n      totalAscents\n      averageDifficulty\n    }\n  }\n':
     types.HoldHeatmapDocument,
+  '\n  query HostedBetaEnabled {\n    hostedBetaEnabled\n  }\n': types.HostedBetaEnabledDocument,
+  '\n  query HostedBetaVideos($boardName: String!, $climbUuid: String!) {\n    hostedBetaVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n':
+    types.HostedBetaVideosDocument,
+  '\n  query MyHostedBetaVideos {\n    myHostedBetaVideos {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n':
+    types.MyHostedBetaVideosDocument,
+  '\n  query HostedBetaPlayback($id: ID!) {\n    hostedBetaPlayback(id: $id) {\n      url\n    }\n  }\n':
+    types.HostedBetaPlaybackDocument,
+  '\n  mutation BeginHostedBetaUpload($input: BeginHostedBetaUploadInput!) {\n    beginHostedBetaUpload(input: $input) {\n      id\n      partSize\n      urls\n    }\n  }\n':
+    types.BeginHostedBetaUploadDocument,
+  '\n  mutation ResumeHostedBetaUpload($id: ID!) {\n    resumeHostedBetaUpload(id: $id) {\n      id\n      partSize\n      urls\n    }\n  }\n':
+    types.ResumeHostedBetaUploadDocument,
+  '\n  mutation FinishHostedBetaUpload($id: ID!, $etags: [String!]!) {\n    finishHostedBetaUpload(id: $id, etags: $etags)\n  }\n':
+    types.FinishHostedBetaUploadDocument,
+  '\n  mutation DeleteHostedBetaVideo($id: ID!) {\n    deleteHostedBetaVideo(id: $id)\n  }\n':
+    types.DeleteHostedBetaVideoDocument,
   '\n  mutation CreateInstagramArtwork($input: InstagramArtworkInput!) {\n    createInstagramArtwork(input: $input)\n  }\n':
     types.CreateInstagramArtworkDocument,
   '\n  fragment LiveSessionFields on LiveSession {\n    sessionId\n    name\n    goal\n    color\n    startedAt\n    lastActivity\n    host {\n      userId\n      displayName\n      avatarUrl\n    }\n    participants {\n      userId\n      displayName\n      avatarUrl\n    }\n    participantCount\n    followedParticipantIds\n    viewerIsMember\n    isPublic\n    board {\n      uuid\n      name\n      slug\n      boardType\n      gymName\n    }\n    boardType\n    angle\n    sendCount\n    flashCount\n    hardestSendGrade\n    currentClimb {\n      name\n      grade\n    }\n    reasons\n  }\n':
@@ -1137,6 +1160,54 @@ export function graphql(
 export function graphql(
   source: '\n  query HoldHeatmap($input: ClimbSearchInput!) {\n    holdHeatmap(input: $input) {\n      holdId\n      totalUses\n      startingUses\n      handUses\n      footUses\n      finishUses\n      totalAscents\n      averageDifficulty\n    }\n  }\n',
 ): (typeof documents)['\n  query HoldHeatmap($input: ClimbSearchInput!) {\n    holdHeatmap(input: $input) {\n      holdId\n      totalUses\n      startingUses\n      handUses\n      footUses\n      finishUses\n      totalAscents\n      averageDifficulty\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query HostedBetaEnabled {\n    hostedBetaEnabled\n  }\n',
+): (typeof documents)['\n  query HostedBetaEnabled {\n    hostedBetaEnabled\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query HostedBetaVideos($boardName: String!, $climbUuid: String!) {\n    hostedBetaVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n',
+): (typeof documents)['\n  query HostedBetaVideos($boardName: String!, $climbUuid: String!) {\n    hostedBetaVideos(boardName: $boardName, climbUuid: $climbUuid) {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query MyHostedBetaVideos {\n    myHostedBetaVideos {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n',
+): (typeof documents)['\n  query MyHostedBetaVideos {\n    myHostedBetaVideos {\n      id\n      status\n      createdAt\n      angle\n      isMirror\n      bytes\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query HostedBetaPlayback($id: ID!) {\n    hostedBetaPlayback(id: $id) {\n      url\n    }\n  }\n',
+): (typeof documents)['\n  query HostedBetaPlayback($id: ID!) {\n    hostedBetaPlayback(id: $id) {\n      url\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation BeginHostedBetaUpload($input: BeginHostedBetaUploadInput!) {\n    beginHostedBetaUpload(input: $input) {\n      id\n      partSize\n      urls\n    }\n  }\n',
+): (typeof documents)['\n  mutation BeginHostedBetaUpload($input: BeginHostedBetaUploadInput!) {\n    beginHostedBetaUpload(input: $input) {\n      id\n      partSize\n      urls\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation ResumeHostedBetaUpload($id: ID!) {\n    resumeHostedBetaUpload(id: $id) {\n      id\n      partSize\n      urls\n    }\n  }\n',
+): (typeof documents)['\n  mutation ResumeHostedBetaUpload($id: ID!) {\n    resumeHostedBetaUpload(id: $id) {\n      id\n      partSize\n      urls\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation FinishHostedBetaUpload($id: ID!, $etags: [String!]!) {\n    finishHostedBetaUpload(id: $id, etags: $etags)\n  }\n',
+): (typeof documents)['\n  mutation FinishHostedBetaUpload($id: ID!, $etags: [String!]!) {\n    finishHostedBetaUpload(id: $id, etags: $etags)\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  mutation DeleteHostedBetaVideo($id: ID!) {\n    deleteHostedBetaVideo(id: $id)\n  }\n',
+): (typeof documents)['\n  mutation DeleteHostedBetaVideo($id: ID!) {\n    deleteHostedBetaVideo(id: $id)\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

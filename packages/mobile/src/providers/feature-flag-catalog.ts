@@ -17,6 +17,13 @@ export const FEATURE_FLAG_DEFINITIONS = [
     defaultEnabled: false,
   },
   {
+    key: 'hosted-beta',
+    label: 'Private beta videos',
+    description:
+      'Upload and watch private clips from Add beta video on supported native builds. Requires server access.',
+    defaultEnabled: false,
+  },
+  {
     key: QUANTUM_BOARD_FLAG,
     label: 'Quantum Board',
     description: 'Show Quantum Board in board discovery and setup. Off or unresolved keeps it hidden.',

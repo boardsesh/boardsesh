@@ -115,6 +115,7 @@
     "expo-store-review": "58.0.3",
     "expo-symbols": "58.0.5",
     "expo-updates": "58.0.24",
+    "expo-video": "58.0.14",
     "expo-web-browser": "58.1.0",
     "graphql": "^16.14.2",
     "graphql-request": "^7.4.0",
