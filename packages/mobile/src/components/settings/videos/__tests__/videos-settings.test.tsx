@@ -12,6 +12,7 @@ const { phone } = vi.hoisted(() => ({
     saved: null as SavedComparison[] | null,
     shown: true,
     posts: false,
+    asking: false,
     sure: true,
     broken: false,
     deleted: [] as string[],
@@ -73,7 +74,7 @@ vi.mock('../../../MoreForm', () => ({
 vi.mock('../../../video-compare/use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
 vi.mock('../../../video-compare/use-comparisons', () => ({ useComparisons: () => phone.saved }));
 vi.mock('../../../video-post/use-climb-video-access', () => ({
-  useClimbVideoAccess: () => ({ canPost: phone.posts }),
+  useClimbVideoAccess: () => ({ canPost: phone.posts, isAsking: phone.asking }),
 }));
 
 import { comparison } from '../../../../lib/video-compare/__tests__/comparison-fixture';
@@ -100,6 +101,7 @@ beforeEach(() => {
     ],
     shown: true,
     posts: false,
+    asking: false,
     sure: true,
     broken: false,
     deleted: [],
@@ -112,11 +114,14 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('Settings › Videos', () => {
-  it('sends a link back to Settings when this climber can not compare videos, once that is known', () => {
+  it('sends a link back to Settings when this climber can do nothing with videos, once that is known', () => {
     phone.on = undefined;
     const { container, rerender } = render(<VideosSettingsScreen />);
     expect([container.textContent, phone.model]).toEqual(['', null]);
-    phone.on = false;
+    Object.assign(phone, { on: false, asking: true });
+    rerender(<VideosSettingsScreen />);
+    expect([container.textContent, phone.model]).toEqual(['', null]);
+    phone.asking = false;
     rerender(<VideosSettingsScreen />);
     expect([container.textContent, phone.model]).toEqual(['to /settings', null]);
   });
@@ -156,6 +161,16 @@ describe('Settings › Videos', () => {
     phone.posts = true;
     rerender(<VideosSettingsScreen />);
     expect(row('toggle', 'logbookCompareOfferShown').label).toBe('video:settings.offerVideos');
+  });
+
+  it('has only the switch for Add video for someone who can not compare', () => {
+    Object.assign(phone, { on: false, posts: true });
+    render(<VideosSettingsScreen />);
+    expect(phone.model?.sections).toMatchObject([
+      { key: 'offer', footer: 'video:settings.offerAddVideoFooter', rows: [{ label: 'video:settings.offerAddVideo' }] },
+    ]);
+    act(() => row('toggle', 'logbookCompareOfferShown').onValueChange(false));
+    expect(phone.shown).toBe(false);
   });
 
   it('does not pass a reel off as your own try when nobody knows who posted it', () => {
