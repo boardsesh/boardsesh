@@ -67,7 +67,8 @@ long. When the phone doesn't say how large a file is, it starts a new comparison
 
 A sheet with three steps: save the reel in Instagram (Share, then Download), pick it, pick your try.
 The two videos are picked one at a time, so we know whose is whose and can put the poster's name on
-theirs. The comparison remembers the reel's link (`other.reel`), and nothing else about it.
+theirs. The comparison remembers the reel's link (`other.reel`) and the poster's
+name (`other.name`), and nothing else about either.
 
 **Instagram does the download. We never do**, not on the phone and not on a server. App Review
 guideline 5.2.3 bars apps that save media from another service without its permission. Instagram has
@@ -76,8 +77,10 @@ app, not on its website. We can't tell which it is, so the sheet names both and 
 
 Only Instagram reels get the ⋯. TikTok has a save button of its own, so it could follow.
 
-- `CompareReelHost` wraps the whole player and holds the sheet. The shelf goes away while another
-  climb settles, and the crew can put one up while the climber is over in Instagram.
+- `CompareReelHost` holds the sheet, so it is still there when the climber comes back from Instagram.
+  It wraps the whole player: the shelf goes away while another climb settles, and the crew can put one
+  up meanwhile. Where the player is a pane (an Android tablet, an unfolded iPhone Duo), turning or
+  folding the device takes the player away too, so that one wraps the tabs (`app/(tabs)/_layout.tsx`).
 - `/compare` opens once the sheet is fully gone. iOS drops a screen opened over a closing sheet.
 - "Pick other videos" on a comparison with a reel comes back to this sheet.
 - An open sheet keeps the player route busy (`useReportRoutePlayerBusy`). Otherwise unfolding an iPhone
@@ -85,8 +88,8 @@ Only Instagram reels get the ⋯. TikTok has a save button of its own, so it cou
 
 ## What is saved, and where
 
-- The record is in AsyncStorage under `boardsesh_comparison:<id>`: climb, layout, crops, flips and
-  lined-up moves. It carries its owner, and another account on the phone never sees it.
+- The record is in AsyncStorage under `boardsesh_comparison:<id>`: climb, layout, crops, flips,
+  lined-up moves and, for a reel, its link and the poster's name. It carries its owner, and another account on the phone never sees it.
 - The two videos are in `compared-videos/` in the app's cache. The 5 newest pairs keep theirs
   (`KEPT_WITH_VIDEOS`). Older pairs, and any the system clears, keep their moves and ask for the
   videos again.

@@ -18,6 +18,8 @@ type ReelStepProps = {
   /** What came of the last tap. It takes the line's place, and is read out. */
   news?: string | null;
   failed?: boolean;
+  /** Another step reads out the same news. */
+  quiet?: boolean;
   /** What a tap does: `open.external` leaves the app, `chevron.right` opens the picker. */
   icon: IconName;
   done: boolean;
@@ -35,6 +37,7 @@ export const ReelStep = memo(function ReelStep({
   line,
   news = null,
   failed = false,
+  quiet = false,
   icon,
   done,
   busy = false,
@@ -45,11 +48,12 @@ export const ReelStep = memo(function ReelStep({
   const { systemColors, selection } = useTheme();
   useEffect(() => {
     // Android reads the line itself, as a live region.
-    if (news && Platform.OS === 'ios') {
+    if (news && !quiet && Platform.OS === 'ios') {
       announceQueued(`${title}. ${news}`);
     }
-  }, [title, news]);
+  }, [title, news, quiet]);
   const shown = news ?? line;
+  const isNews = !quiet && (busy || news !== null);
   return (
     <PressableSurface
       testID={testID}
@@ -57,7 +61,8 @@ export const ReelStep = memo(function ReelStep({
       accessibilityLabel={`${number}. ${title}. ${shown}`}
       accessibilityState={{ busy, checked: done || undefined }}
       onPress={onPress}
-      disabled={busy || disabled}
+      // The one that is loading stays bright: it says what we are waiting for.
+      disabled={disabled && !busy}
       feedback="opacity"
       style={insetGroupedRowStyles.row}
     >
@@ -77,7 +82,7 @@ export const ReelStep = memo(function ReelStep({
         <Text
           variant="subheadline"
           color={failed ? systemColors.error : systemColors.secondaryLabel}
-          accessibilityLiveRegion="polite"
+          accessibilityLiveRegion={isNews ? 'polite' : 'none'}
         >
           {shown}
         </Text>

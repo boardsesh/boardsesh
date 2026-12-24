@@ -54,41 +54,57 @@ export function useReelPair(reel: ReelToCompare, owner: string, onKept: (kept: K
     };
   }, [reel, hold]);
 
-  const run = useCallback(async (what: Side | 'both', work: () => Promise<ComparePickFailure | null>) => {
-    if (working.current) {
-      return;
-    }
-    working.current = true;
-    setBusy(what);
-    setFailure(null);
-    const failed = await work().catch((error: unknown): ComparePickFailure => {
-      reportError(error);
-      return 'error';
-    });
-    working.current = false;
-    setBusy(null);
-    if (failed) {
-      setFailure({ at: what, reason: failed });
-      const event = comparePickFailed(failed);
-      track(event.name, event.properties);
-    }
-  }, []);
+  const run = useCallback(
+    async (what: Side | 'both', work: () => Promise<ComparePickFailure | null>) => {
+      if (working.current) {
+        return;
+      }
+      working.current = true;
+      setBusy(what);
+      setFailure(null);
+      const failed = await work().catch((error: unknown): ComparePickFailure => {
+        reportError(error);
+        return 'error';
+      });
+      working.current = false;
+      setBusy(null);
+      if (failed) {
+        if (shown.current === reel) {
+          setFailure({ at: what, reason: failed });
+        }
+        const event = comparePickFailed(failed);
+        track(event.name, event.properties);
+      }
+    },
+    [reel],
+  );
 
   const pick = useCallback(
     (side: Side) =>
       run(side, async () => {
-        const [asset] = await pickVideos(1);
+        // Also with null: whoever picks another is done with the first, even when the new one is no use.
+        const swap = (video: PickedVideo | null) => {
+          giveUp({ ...NOTHING, [side]: files.current[side] });
+          hold({ ...files.current, [side]: video });
+        };
+        const [asset] = await pickVideos(1).catch((error: unknown) => {
+          if (shown.current === reel) {
+            swap(null);
+          }
+          throw error;
+        });
         if (!asset) {
           return null;
         }
         const video = usableVideo(asset);
-        if (!video || shown.current !== reel) {
+        const wanted = shown.current === reel;
+        if (!video || !wanted) {
           discardVideo(asset.uri);
-          return video ? null : 'unreadable';
         }
-        giveUp({ ...NOTHING, [side]: files.current[side] });
-        hold({ ...files.current, [side]: video });
-        return null;
+        if (wanted) {
+          swap(video);
+        }
+        return video ? null : 'unreadable';
       }),
     [run, hold, reel],
   );

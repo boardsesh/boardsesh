@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { isInstagramUrl, type BetaLink, type Climb } from '@boardsesh/shared-schema';
 import { AlwaysDark } from '../../providers/theme-provider';
+import { iosSystemColors } from '../../theme/ios-colors';
 import { borderRadius } from '../../theme/tokens';
 import { AppMenu } from '../AppMenu';
 import { BetaVideoCard } from '../play-drawer/BetaVideoCard';
@@ -42,6 +43,7 @@ export const ReelCard = memo(function ReelCard({ link, climb, boardName, angle }
           <AppMenu
             iconName="more"
             iconAppearance="plain"
+            iconColor={iosSystemColors.white}
             accessibilityLabel={name ? t('reel.more', { name }) : t('reel.moreUnknown')}
             actions={actions}
             onSelectIndex={onSelect}

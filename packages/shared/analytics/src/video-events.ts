@@ -12,12 +12,14 @@ export const COMPARE_EVENTS = {
   // visit found again, `saved` a pair that was still on the phone.
   Opened: 'Compare Opened',
   // The "Compare with this reel" sheet was opened: from the ⋯ on a reel, or from
-  // "Pick other videos" on a pair that has one. Set against `Compare Opened` from
-  // the `reel` surface, the first says how many get through saving it in Instagram.
+  // "Pick other videos" on a pair that has one. Set the first against `Compare Opened`
+  // from the `reel` surface with source `new` or `restored`, to see how many get through
+  // saving it in Instagram. `saved` never opened the sheet, so leave that out.
   ReelStarted: 'Compare Reel Started',
   // A move was lined up and saved.
   MoveLinedUp: 'Compare Move Lined Up',
-  // Two videos were chosen and we could not use them.
+  // A video could not be read or fetched, or a pair not saved. Once per attempt, and a
+  // reel and a try are picked one at a time, so one visit can send several.
   PickFailed: 'Compare Pick Failed',
   // This phone could not play both, so Compare shows one climber at a time.
   FellBack: 'Compare Fell Back',

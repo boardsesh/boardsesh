@@ -1,28 +1,33 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { createContext, useContext, type ReactNode } from 'react';
-import { expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-const Hosted = createContext<boolean | null>(null);
+const Hosted = createContext(false);
 vi.mock('../../video-compare/CompareReelHost', () => ({
-  CompareReelHost: ({ isPane, children }: { isPane: boolean; children: ReactNode }) => (
-    <Hosted.Provider value={isPane}>{children}</Hosted.Provider>
-  ),
+  CompareReelHost: ({ children }: { children: ReactNode }) => <Hosted.Provider value>{children}</Hosted.Provider>,
 }));
 vi.mock('../PlayCore', () => ({
   PlayCore: function PlayCore() {
-    const isPane = useContext(Hosted);
-    return <p>{isPane === null ? 'not hosted' : `hosted, pane: ${isPane}`}</p>;
+    return <p>{useContext(Hosted) ? 'hosted here' : 'hosted elsewhere'}</p>;
   },
 }));
 
 import type { PlayDrawerProps } from '../PlayCore';
 import { PlayDrawer } from '../PlayDrawer';
 
-// Without the host every reel on the shelf quietly loses its menu.
-it('holds the sheet for comparing a reel above the whole player', () => {
-  const { rerender } = render(<PlayDrawer {...({} as PlayDrawerProps)} />);
-  expect(screen.getByText('hosted, pane: false')).toBeTruthy();
-  rerender(<PlayDrawer {...({ presentation: 'pane' } as PlayDrawerProps)} />);
-  expect(screen.getByText('hosted, pane: true')).toBeTruthy();
+const player = (props: Partial<PlayDrawerProps>) => <PlayDrawer {...(props as PlayDrawerProps)} />;
+afterEach(cleanup);
+
+// Without a host every reel on the shelf quietly loses its menu.
+describe('the sheet for comparing a reel', () => {
+  it('sits above the whole player when that is a screen of its own', () => {
+    render(player({}));
+    expect(screen.getByText('hosted here')).toBeTruthy();
+  });
+
+  it('is up in the tabs for a pane, which goes away when the device is turned or folded', () => {
+    render(player({ presentation: 'pane' }));
+    expect(screen.getByText('hosted elsewhere')).toBeTruthy();
+  });
 });

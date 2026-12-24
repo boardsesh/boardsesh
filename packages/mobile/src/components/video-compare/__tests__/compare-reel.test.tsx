@@ -117,9 +117,6 @@ vi.mock('../../AppMenu', () => ({
   ),
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => <i data-icon={name} /> }));
-vi.mock('../../InlineSheetError', () => ({
-  InlineSheetError: ({ message }: { message: string | null }) => (message ? <p role="alert">{message}</p> : null),
-}));
 vi.mock('../../InsetGroupedList', () => ({
   InsetGroupedList: ({ children }: HostProps) => <div>{children}</div>,
   insetGroupedRowStyles: {},
@@ -147,7 +144,7 @@ vi.mock('../../PressableSurface', () => ({
     disabled,
     onPress,
     accessibilityLabel,
-  }: HostProps & { testID: string; disabled: boolean; onPress: () => void; accessibilityLabel: string }) => (
+  }: HostProps & { testID: string; disabled: boolean; onPress?: () => void; accessibilityLabel: string }) => (
     <button data-testid={testID} disabled={disabled} onClick={onPress} aria-label={accessibilityLabel}>
       {children}
     </button>
@@ -167,12 +164,16 @@ vi.mock('../../SheetTopBar', () => ({
     </header>
   ),
 }));
-vi.mock('../../Text', () => ({ Text: ({ children }: HostProps) => <span>{children}</span> }));
+vi.mock('../../Text', () => ({
+  Text: ({ children, accessibilityLiveRegion }: HostProps & { accessibilityLiveRegion?: 'polite' | 'none' }) => (
+    <span aria-live={accessibilityLiveRegion === 'polite' ? 'polite' : undefined}>{children}</span>
+  ),
+}));
 vi.mock('../../play-drawer/BetaVideoCard', () => ({
   BetaVideoCard: ({ link }: { link: BetaLink }) => <p>{link.link}</p>,
 }));
 vi.mock('../use-compare-tries-on', () => ({ useCompareTriesOn: () => phone.on }));
-vi.mock('../use-comparisons', () => ({ useComparisons: (owner?: string) => (owner ? phone.saved : null) }));
+vi.mock('../use-comparisons', () => ({ savedComparisons: async () => phone.saved }));
 
 import { comparison } from '../../../lib/video-compare/__tests__/comparison-fixture';
 import { resetRoutePlayerHandoffForTests, useRoutePlayerBusy } from '../../play-drawer/route-player-handoff';
@@ -185,11 +186,8 @@ const beta = (link = REEL, foreign_username: string | null = 'samclimbs') => ({ 
 const mine: Asset = { uri: 'mine.mov', width: 1080, height: 1920, duration: 12000 };
 const theirs: Asset = { uri: 'reel.mp4', width: 720, height: 1280, duration: 21000 };
 
-const page = (link = beta(), isPane = false) => (
-  <CompareReelHost isPane={isPane}>
-    <ReelCard link={link} climb={climb} boardName="kilter" angle={40} />
-  </CompareReelHost>
-);
+const card = (link = beta()) => <ReelCard link={link} climb={climb} boardName="kilter" angle={40} />;
+const page = (link = beta()) => <CompareReelHost>{card(link)}</CompareReelHost>;
 const more = (name = 'reel.more @samclimbs') => screen.queryByRole('button', { name });
 /** Any button, by its text or its test id. */
 const press = (which: HTMLElement | null) =>
@@ -197,6 +195,9 @@ const press = (which: HTMLElement | null) =>
     fireEvent.click(which as HTMLElement);
   });
 const step = (name: 'save' | 'theirs' | 'yours') => screen.getByTestId<HTMLButtonElement>(`compare-reel-${name}`);
+const ticked = (name: 'save' | 'theirs' | 'yours') => step(name).querySelector('[data-icon="check.small"]') !== null;
+/** What TalkBack reads by itself. */
+const live = () => [...document.querySelectorAll('[aria-live]')].map(({ textContent }) => textContent);
 const compare = () => screen.getByText<HTMLButtonElement>('compare');
 async function openSheet(shown = page()) {
   const view = render(shown);
@@ -347,6 +348,7 @@ describe('Compare with this reel', () => {
     await press(step('yours'));
     await press(step('theirs'));
     // On the row that was tapped: at large text sizes the top of the sheet is out of view.
+    expect(live()).toEqual(['reel.unreadable', 'reel.picked 0:12']);
     expect(step('theirs').textContent).toContain('reel.unreadable');
     expect(step('yours').textContent).toContain('reel.picked 0:12');
     expect(phone.discarded).toEqual(['reel.mp4']);
@@ -359,7 +361,6 @@ describe('Compare with this reel', () => {
     phone.picks = [[theirs]];
     await press(step('theirs'));
     expect(step('theirs').textContent).toContain('reel.picked 0:21');
-    expect(screen.queryByRole('alert')).toBeNull();
     expect(compare().disabled).toBe(false);
   });
 
@@ -368,9 +369,14 @@ describe('Compare with this reel', () => {
     await openSheet();
     await pickBoth();
     await press(compare());
-    expect(screen.getByRole('alert').textContent).toBe('reel.failed');
+    expect([step('theirs').textContent, step('yours').textContent]).toEqual([
+      expect.stringContaining('reel.failed'),
+      expect.stringContaining('reel.failed'),
+    ]);
+    // Said once, for both.
+    expect(live()).toEqual(['reel.failed']);
     expect(phone.discarded).toEqual(['mine.mov', 'reel.mp4']);
-    expect(compare().disabled).toBe(true);
+    expect([ticked('theirs'), ticked('yours'), compare().disabled]).toEqual([false, false, true]);
     expect(screen.getByTestId('sheet').hidden).toBe(false);
   });
 
@@ -395,11 +401,43 @@ describe('Compare with this reel', () => {
     let arrive = (_asset: Asset) => {};
     phone.picks = [new Promise<Asset[]>((resolve) => (arrive = (asset) => resolve([asset])))];
     await press(step('theirs'));
-    expect(step('theirs').textContent).toContain('reel.getting');
-    expect([step('theirs').disabled, step('yours').disabled]).toEqual([true, true]);
+    expect(live()).toEqual(['reel.getting']);
+    // The one that is loading isn't dimmed, but a tap on it does nothing.
+    expect([step('theirs').disabled, step('yours').disabled]).toEqual([false, true]);
+    await press(step('theirs'));
+    expect(phone.limits).toEqual([1]);
     expect(step('save').disabled).toBe(false);
     await act(async () => arrive(theirs));
     expect([step('theirs').disabled, step('yours').disabled]).toEqual([false, false]);
+  });
+
+  it('forgets a video the climber wanted another one for, when that one is no use', async () => {
+    for (const another of [[{ ...theirs, uri: 'other.mp4', duration: null }], new Error('no signal')]) {
+      phone.discarded = [];
+      await openSheet();
+      await pickBoth();
+      phone.picks = [another];
+      await press(step('theirs'));
+      expect([ticked('theirs'), ticked('yours'), compare().disabled]).toEqual([false, true, true]);
+      expect(phone.discarded).toContain('reel.mp4');
+      cleanup();
+    }
+  });
+
+  it('reads out nothing when the climber comes back without a video', async () => {
+    await openSheet();
+    await press(step('theirs'));
+    expect(phone.limits).toEqual([1]);
+    expect(live()).toEqual([]);
+  });
+
+  it('is still there when the player next to it goes away', async () => {
+    const tabs = (player: boolean) => <CompareReelHost isPane>{player ? card() : null}</CompareReelHost>;
+    const { rerender } = await openSheet(tabs(true));
+    await pickBoth();
+    rerender(tabs(false));
+    expect(screen.getByTestId('sheet').hidden).toBe(false);
+    expect([phone.discarded, compare().disabled]).toEqual([[], false]);
   });
 
   it('starts empty when it is opened again before it has slid away', async () => {
@@ -426,7 +464,7 @@ describe('Compare with this reel', () => {
     const player = (isPane: boolean) => (
       <>
         <Busy />
-        {page(beta(), isPane)}
+        <CompareReelHost isPane={isPane}>{card()}</CompareReelHost>
       </>
     );
     await openSheet(player(false));

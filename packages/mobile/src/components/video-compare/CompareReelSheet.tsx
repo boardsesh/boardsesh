@@ -6,7 +6,6 @@ import type { Side } from '@boardsesh/video-compare';
 import { openValidatedUrl } from '../../lib/open-external-link';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
-import { InlineSheetError } from '../InlineSheetError';
 import { InsetGroupedList } from '../InsetGroupedList';
 import { ModalSheet } from '../ModalSheet';
 import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
@@ -52,7 +51,8 @@ export default function CompareReelSheet({
   const pickOwn = useCallback(() => void pick('a'), [pick]);
 
   const video = (side: Side, how: string) => {
-    const failed = failure?.at === side;
+    // A pair that could not be saved is gone, so both have to be picked again.
+    const failed = failure !== null && (failure.at === side || failure.at === 'both');
     const kept = picked[side];
     const outcome = () => {
       if (failed) {
@@ -64,6 +64,7 @@ export default function CompareReelSheet({
       line: busy === side ? t('reel.getting') : how,
       news: outcome(),
       failed,
+      quiet: failure?.at === 'both' && side === 'b',
       done: kept !== null,
       busy: busy === side,
       disabled: busy !== null,
@@ -94,11 +95,6 @@ export default function CompareReelSheet({
       }
     >
       <View style={styles.body}>
-        <InlineSheetError
-          message={failure?.at === 'both' ? t('reel.failed') : null}
-          visible={visible}
-          scope={reel.link}
-        />
         <InsetGroupedList>
           <ReelStep
             number={1}

@@ -5,8 +5,12 @@ export { SHARED_BROWSE_LATCH_RELEASE_MS, type PlayDrawerOpenOptions, type PlayDr
 
 /** Route and persistent pane share one authoritative player core. */
 export function PlayDrawer(props: PlayDrawerProps) {
+  if (props.presentation === 'pane') {
+    // Hosted by the tabs: turning or folding the device can take the pane away.
+    return <PlayCore {...props} />;
+  }
   return (
-    <CompareReelHost isPane={props.presentation === 'pane'}>
+    <CompareReelHost>
       <PlayCore {...props} />
     </CompareReelHost>
   );
