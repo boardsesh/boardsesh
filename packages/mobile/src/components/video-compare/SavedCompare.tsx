@@ -13,6 +13,7 @@ import { climbLine } from './climb-line';
 import { ComparePage, ComparePageText } from './ComparePage';
 import type { CompareMenuAction } from './CompareTopBar';
 import { CompareView } from './CompareView';
+import { useCompareReelSheet } from './use-compare-reel-sheet';
 import { useCompareTries } from './use-compare-tries';
 
 export type OpenedComparison = {
@@ -47,12 +48,20 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
   }, [comparison, first]);
 
   const { climb, other, moves } = comparison;
-  const { picking, pick } = useCompareTries({
+  const { picking, pick: pickTries } = useCompareTries({
     climb,
     owner: comparison.owner,
     surface: 'compare',
     onReady: onPicked,
   });
+  const { open: openReel, sheet, isOpen: reelOpen } = useCompareReelSheet(comparison.owner, 'compare', onPicked);
+  const pick = useCallback(() => {
+    if (other.kind === 'climber' && other.reel) {
+      openReel({ climb, link: other.reel, name: other.name });
+    } else {
+      void pickTries();
+    }
+  }, [other, climb, openReel, pickTries]);
   const remove = useCallback(async () => {
     const ask = (title: string) =>
       confirm({
@@ -81,7 +90,7 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
         label: t('compare.pickOthers'),
         systemIcon: 'photo.on.rectangle',
         dividerBefore: true,
-        onSelect: () => void pick(),
+        onSelect: pick,
       },
       { label: t('compare.delete'), systemIcon: 'trash', destructive: true, onSelect: () => void remove() },
     ],
@@ -103,18 +112,9 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
       <ComparePageText>{t('offer.getting')}</ComparePageText>
     </ComparePage>
   ) : null;
-  if (!sources) {
-    return (
-      getting ?? (
-        <ComparePage {...bar} menu={actions}>
-          <ComparePageText alert>{t('compare.missing')}</ComparePageText>
-          {moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
-          <Button title={t('compare.pickAgain')} onPress={() => void pick()} />
-        </ComparePage>
-      )
-    );
-  }
-  return (
+  // Both videos stop under the sheet, and are back where they were if it is closed again.
+  const underSheet = reelOpen ? <ComparePage {...bar} menu={[]} /> : null;
+  const page = sources ? (
     <CompareView
       {...bar}
       comparison={comparison}
@@ -123,7 +123,21 @@ export function SavedCompare({ comparison: first, sources, startLiningUp, onClos
       actions={actions}
       onChange={change}
       startLiningUp={startLiningUp && moves.length === 0}
-      inPlaceOfVideos={getting}
+      inPlaceOfVideos={getting ?? underSheet}
     />
+  ) : (
+    (getting ?? (
+      <ComparePage {...bar} menu={actions}>
+        <ComparePageText alert>{t('compare.missing')}</ComparePageText>
+        {moves.length > 0 ? <ComparePageText>{t('compare.missingMoves')}</ComparePageText> : null}
+        <Button title={t('compare.pickAgain')} onPress={pick} />
+      </ComparePage>
+    ))
+  );
+  return (
+    <>
+      {page}
+      {sheet}
+    </>
   );
 }

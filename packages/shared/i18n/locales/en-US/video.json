@@ -88,6 +88,24 @@
     "readyBody": "You can also open them later from Settings › Videos.",
     "notNow": "Not now"
   },
+  "reel": {
+    "more": "More about {{name}}’s reel",
+    "moreUnknown": "More about this reel",
+    "compare": "Compare with this reel",
+    "title": "Compare with {{name}}",
+    "save": "Save the reel",
+    "saveHow": "In Instagram, tap Share, then Download.",
+    "theirs": "Pick the reel",
+    "theirsHow": "It’s in your photos once you’ve saved it.",
+    "yours": "Pick your try",
+    "yoursHow": "Any video of you on {{climb}}.",
+    "picked": "{{length}} long. Tap to change.",
+    "getting": "Getting your video",
+    "note": "No Download there? The person who posted it turned it off, so try another reel. Both videos stay on this phone.",
+    "unreadable": "We can’t read that video. Pick another.",
+    "failed": "That didn’t work. Check your signal and the free space on this phone, then pick again.",
+    "unopened": "Instagram didn’t open. Try again."
+  },
   "settings": {
     "title": "Videos",
     "offer": "Compare tries in the Logbook",
@@ -97,7 +115,7 @@
     "showMore": "Show more",
     "gone": "Videos cleared from this phone",
     "none": "Nothing compared yet",
-    "noneBody": "Log a climb, then tap Compare tries in its Logbook.",
+    "noneBody": "Log a climb, then tap Compare tries in its Logbook. Or tap ⋯ on a reel in its Beta Videos.",
     "size": "Space used",
     "deleteAll": "Delete all comparisons",
     "deleteAllTitle": "Delete all comparisons?",

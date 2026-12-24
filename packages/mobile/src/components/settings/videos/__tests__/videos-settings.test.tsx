@@ -92,7 +92,7 @@ beforeEach(() => {
     model: null,
     saved: [
       { comparison: comparison(), playable: true },
-      { comparison: comparison({ id: 'old', moves: [] }), playable: false },
+      { comparison: comparison({ id: 'old', other: { kind: 'try' }, moves: [] }), playable: false },
     ],
     shown: true,
     sure: true,
@@ -121,7 +121,7 @@ describe('Settings › Videos', () => {
     expect(sections()).toEqual(['offer', 'pairs', 'room']);
     expect(row('nav', 'one')).toMatchObject({
       label: 'Proud Mary',
-      subtitle: 'V5 · video:compare.angle 40 · video:lineUp.onMoves 1',
+      subtitle: 'V5 · video:compare.angle 40 · @samclimbs · video:lineUp.onMoves 1',
     });
     expect(row('nav', 'old').subtitle).toBe('V5 · video:compare.angle 40 · video:settings.gone');
     expect(row('value', 'size').value).toBe(formatStorageSize(160_000_000));
@@ -154,7 +154,7 @@ describe('Settings › Videos', () => {
       { pathname: '/compare', params: { id: 'old' } },
     ]);
     expect(phone.tracked).toEqual([
-      ['Compare Opened', { surface: 'settings', source: 'saved', mode: 'split', moves: 1 }],
+      ['Compare Opened', { surface: 'settings', source: 'saved', against: 'climber', mode: 'split', moves: 1 }],
     ]);
   });
 

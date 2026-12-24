@@ -9,18 +9,20 @@ import { View, StyleSheet } from 'react-native';
 import { ScrollView } from 'react-native-gesture-handler';
 import { useTranslation } from 'react-i18next';
 import * as Haptics from 'expo-haptics';
-import { betaLinkIdentity } from '@boardsesh/shared-schema';
+import { betaLinkIdentity, type Climb } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { useBetaLinks } from '../../lib/graphql/hooks';
 import { useIsOffline } from '../../hooks/use-is-offline';
 import { useTheme } from '../../providers/theme-provider';
 import { opacity, spacing, borderRadius } from '../../theme/tokens';
-import { BetaVideoCard, BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
+import { ReelCard } from '../video-compare/ReelCard';
+import { BETA_CARD_WIDTH, BETA_CARD_HEIGHT } from './BetaVideoCard';
 
 type BetaVideosSectionProps = {
-  climbUuid: string;
+  climb: Climb;
   boardName: string;
+  angle: number;
 };
 
 const SKELETON_COUNT = 3;
@@ -29,7 +31,7 @@ const CARD_GAP = spacing[3];
 // The "+" add button now lives in the section header (DeferredSections passes it
 // as the CollapsibleSection headerAction, so it sits to the right of the "Beta
 // Videos" title). This component just renders the count + carousel + states.
-export const BetaVideosSection = memo(function BetaVideosSection({ climbUuid, boardName }: BetaVideosSectionProps) {
+export const BetaVideosSection = memo(function BetaVideosSection({ climb, boardName, angle }: BetaVideosSectionProps) {
   const { t } = useTranslation('session');
   const { t: tCommon } = useTranslation('common');
   const { brandColors, systemColors } = useTheme();
@@ -37,7 +39,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({ climbUuid, bo
   // the play drawer, and subscribing to every probe result and failure-counter
   // tick would re-render it for changes it does not read.
   const effectiveOffline = useIsOffline();
-  const { data: links, isLoading, isError, refetch, isRefetching } = useBetaLinks(boardName, climbUuid);
+  const { data: links, isLoading, isError, refetch, isRefetching } = useBetaLinks(boardName, climb.uuid);
 
   const handleRetry = useCallback(() => {
     void Haptics.selectionAsync();
@@ -136,7 +138,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({ climbUuid, bo
         snapToAlignment="start"
       >
         {links.map((link) => (
-          <BetaVideoCard key={betaLinkIdentity(link.link)} link={link} />
+          <ReelCard key={betaLinkIdentity(link.link)} link={link} climb={climb} boardName={boardName} angle={angle} />
         ))}
       </ScrollView>
     );

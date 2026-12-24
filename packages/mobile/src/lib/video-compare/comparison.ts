@@ -27,6 +27,17 @@ export type ComparedClimb = {
   angle: number | null;
 };
 
+/** Who is on side `b`: another try by the same climber, or somebody else. */
+export type ComparedWith =
+  | { kind: 'try' }
+  | {
+      kind: 'climber';
+      /** As it is shown: a reel's poster keeps their @. */
+      name: string | null;
+      /** The reel's own page, when their video was saved from one. */
+      reel: string | null;
+    };
+
 /**
  * Two videos of one climb and the moves lined up between them. It lives on this
  * phone only: neither the videos nor this record are ever sent anywhere.
@@ -36,8 +47,8 @@ export type Comparison = {
   id: string;
   /** The account that made it. Nobody else who signs in on this phone gets to see it. */
   owner: string;
-  /** Side `a` is always the climber's own try. `b` is another try, or someone else. */
-  other: { kind: 'try' } | { kind: 'climber'; name: string | null };
+  /** Side `a` is always the climber's own try. */
+  other: ComparedWith;
   climb: ComparedClimb;
   mode: CompareMode;
   videos: Record<Side, ComparedVideo>;

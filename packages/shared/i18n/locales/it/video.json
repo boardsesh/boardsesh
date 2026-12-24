@@ -88,6 +88,24 @@
     "readyBody": "Puoi aprirli anche più tardi da Impostazioni › Video.",
     "notNow": "Non ora"
   },
+  "reel": {
+    "more": "Altro sul reel di {{name}}",
+    "moreUnknown": "Altro su questo reel",
+    "compare": "Confronta con questo reel",
+    "title": "Confronta con {{name}}",
+    "save": "Salva il reel",
+    "saveHow": "In Instagram tocca Condividi, poi Scarica.",
+    "theirs": "Scegli il reel",
+    "theirsHow": "Una volta salvato, è nelle tue foto.",
+    "yours": "Scegli il tuo tentativo",
+    "yoursHow": "Un tuo video qualsiasi su {{climb}}.",
+    "picked": "Dura {{length}}. Tocca per cambiarlo.",
+    "getting": "Preparo il tuo video",
+    "note": "Non c’è Scarica? Chi l’ha pubblicato l’ha disattivato, quindi prova un altro reel. I due video restano su questo telefono.",
+    "unreadable": "Non riusciamo a leggere quel video. Scegline un altro.",
+    "failed": "Non ha funzionato. Controlla la connessione e lo spazio libero su questo telefono, poi scegli di nuovo.",
+    "unopened": "Instagram non si è aperto. Riprova."
+  },
   "settings": {
     "title": "Video",
     "offer": "Confronta i tentativi nel Diario",
@@ -97,7 +115,7 @@
     "showMore": "Mostra altri",
     "gone": "Video eliminati da questo telefono",
     "none": "Ancora nessun confronto",
-    "noneBody": "Registra un blocco, poi tocca Confronta i tentativi nel suo Diario.",
+    "noneBody": "Registra un blocco, poi tocca Confronta i tentativi nel suo Diario. Oppure tocca ⋯ su un reel tra i suoi Video della beta.",
     "size": "Spazio usato",
     "deleteAll": "Elimina tutti i confronti",
     "deleteAllTitle": "Eliminare tutti i confronti?",

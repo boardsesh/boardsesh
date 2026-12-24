@@ -1,6 +1,6 @@
 # Compare tries
 
-Two videos of one climb, played side by side (**Split**) or one over the other (**Ghost**), and
+Two videos of one climb, two tries of your own or your try and somebody's reel, played side by side (**Split**) or one over the other (**Ghost**), and
 lined up on the same moves (#9043). The faster climber waits at each lined-up move. It is behind the
 mobile flag `compare-tries`.
 
@@ -17,7 +17,9 @@ a video, a file name or a moment. Keep it that way: it is what lets this ship be
 | Both videos at once | `CompareTogether.tsx`, `use-synced-players.ts`, `compare-deck.ts` |
 | One climber at a time | `CompareAlone.tsx`, `use-one-player.ts` |
 | The Line up step | `use-line-up.ts`, `LineUpStrips.tsx`, `VideoStrip.tsx` |
-| The Logbook row and the picker | `CompareOffer.tsx`, `use-compare-tries.ts` |
+| The Logbook row and picking two tries | `CompareOffer.tsx`, `use-compare-tries.ts` |
+| "Compare with this reel" | `ReelCard.tsx`, `CompareReelHost.tsx`, `CompareReelSheet.tsx`, `use-reel-pair.ts` |
+| Saving a picked pair, for both of those | `keep-pair.ts` in `packages/mobile/src/lib/video-compare/` |
 | Settings › Videos | `packages/mobile/src/components/settings/videos/` |
 | Events | `packages/shared/analytics/src/video-events.ts` |
 
@@ -26,12 +28,15 @@ a video, a file name or a moment. Keep it that way: it is what lets this ship be
 - **The Logbook card's last row**, "Compare tries". It shows for 7 days after a log on that climb
   (`OFFERED_FOR_DAYS`), and for as long as a pair for that climb has its videos on the phone. It
   stays in view while the card is folded (`CollapsibleSection`'s `footer`). Climbers turn it off in
-  Settings › Videos (`logbookCompareOfferShown`).
+  Settings › Videos (`logbookCompareOfferShown`). Pairs with a reel don't count here: they would take
+  the place of picking two tries.
+- **⋯ on an Instagram card in a climb's Beta Videos**, "Compare with this reel". It opens the pair
+  with that reel when its videos are still on the phone, and the sheet below when not.
 - **Settings › Videos** lists every saved pair.
 - **The route** `/compare?id=…`, a full-screen cover. `lineUp=1` opens on the Line up step when the
   pair has no lined-up move yet.
 
-The row and the settings page need the flag, a signed-in climber and a build with the `ExpoVideo`
+The row, the ⋯ and the settings page need the flag, a signed-in climber and a build with the `ExpoVideo`
 native module: `useCompareTriesOn()`. An older build can receive the flag over the air, so it checks
 the module too. The web never shows them.
 
@@ -51,10 +56,29 @@ pair is saved either way, and we ask before opening it over the new climb.
 climber who comes back without picking any is where they were.
 
 Two tries of your own open in Ghost, because they were most likely filmed from about the same spot.
+A reel opens in Split.
 
 Picking the same two videos again finds their lined-up moves. `comparisonFor` matches on climb, board,
-and each video's length, dimensions and size in bytes, in either order. When the phone doesn't say how
-large a file is, it starts a new comparison: two clips cut to the same length would look the same.
+and each video's length, dimensions and size in bytes. Two tries match in either order, a reel only on
+its own side. When the phone doesn't say how large a file is, it starts a new comparison: two clips cut
+to the same length would look the same.
+
+## Comparing with a reel
+
+A sheet with three steps: save the reel in Instagram (Share, then Download), pick it, pick your try.
+The two videos are picked one at a time, so we know whose is whose and can put the poster's name on
+theirs. The comparison remembers the reel's link (`other.reel`), and nothing else about it.
+
+**Instagram does the download. We never do**, not on the phone and not on a server. App Review
+guideline 5.2.3 bars apps that save media from another service without its permission. Instagram has
+Download on public reels, unless the poster turned it off. The sheet says so.
+
+Only Instagram reels get the ⋯. TikTok has a save button of its own, so it could follow.
+
+- `CompareReelHost` wraps the whole player and holds the sheet. The shelf goes away while another
+  climb settles, and the crew can put one up while the climber is over in Instagram.
+- `/compare` opens once the sheet is fully gone. iOS drops a screen opened over a closing sheet.
+- "Pick other videos" on a comparison with a reel comes back to this sheet.
 
 ## What is saved, and where
 
@@ -90,9 +114,12 @@ drift. That is a limit of placing by hand.
 
 ## Events
 
-`Compare Opened` (surface, source, layout, number of moves), `Compare Move Lined Up`,
-`Compare Pick Failed` and `Compare Fell Back`. Closed values and small counts only: no climb,
-climber, file or length.
+`Compare Opened` (surface, source, against a try or a climber, layout, number of moves),
+`Compare Reel Started`, `Compare Move Lined Up`, `Compare Pick Failed` and `Compare Fell Back`.
+Closed values and small counts only: no climb, climber, reel, file or length.
+
+`Compare Reel Started` against `Compare Opened` from the `reel` surface (source `new` or `restored`)
+says how many get through the detour to Instagram.
 
 ## Not proven yet
 

@@ -1,5 +1,5 @@
 import { usableMoves, type LinedUpMove, type Side } from '@boardsesh/video-compare';
-import type { ComparedClimb, ComparedVideo, Comparison, VideoCrop } from './comparison';
+import type { ComparedClimb, ComparedVideo, ComparedWith, Comparison, VideoCrop } from './comparison';
 
 type Fields = Record<string, unknown>;
 
@@ -59,6 +59,9 @@ function parseClimb(stored: unknown): ComparedClimb | null {
   };
 }
 
+const parseOther = ({ kind, name, reel }: Fields): ComparedWith =>
+  kind === 'climber' ? { kind, name: textOrNull(name), reel: textOrNull(reel) } : { kind: 'try' };
+
 /** A stored comparison, or null when it is not one this version can open. */
 export function parseComparison(stored: unknown): Comparison | null {
   const saved = fields(stored);
@@ -79,7 +82,7 @@ export function parseComparison(stored: unknown): Comparison | null {
     version: 1,
     id: saved.id,
     owner: saved.owner,
-    other: other.kind === 'climber' ? { kind: 'climber', name: textOrNull(other.name) } : { kind: 'try' },
+    other: parseOther(other),
     climb,
     mode: saved.mode === 'ghost' ? 'ghost' : 'split',
     videos: { a, b },

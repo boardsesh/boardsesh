@@ -150,7 +150,7 @@ export const PlayerSidePanel = memo(
                 />
               </>
             ) : (
-              <BetaVideosSection climbUuid={displayed.climb.uuid} boardName={displayed.boardName} />
+              <BetaVideosSection climb={displayed.climb} boardName={displayed.boardName} angle={displayed.angle} />
             )}
           </ScrollView>
         ) : null}

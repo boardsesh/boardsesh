@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { randomUUID } from 'expo-crypto';
-import { launchImageLibraryAsync, UIImagePickerPreferredAssetRepresentationMode } from 'expo-image-picker';
 import { useTranslation } from 'react-i18next';
-import { compareOpened, comparePickFailed, type ComparePickFailure, type CompareSurface } from '@boardsesh/analytics';
+import { comparePickFailed, type ComparePickFailure, type CompareSurface } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
-import { nowMs } from '../../lib/clock';
 import { reportError } from '../../lib/error-reporting';
 import type { ComparedClimb, Comparison } from '../../lib/video-compare/comparison';
-import { addComparison, discardVideo, dropOldVideos, listComparisons } from '../../lib/video-compare/comparison-store';
-import { comparisonFor, usableVideo, type PickedVideo } from '../../lib/video-compare/new-comparison';
+import { discardVideo } from '../../lib/video-compare/comparison-store';
+import { keepPair } from '../../lib/video-compare/keep-pair';
+import { usableVideo } from '../../lib/video-compare/new-comparison';
 import { useConfirm } from '../../providers/dialog-provider';
 import { openCompare } from './open-compare';
+import { pickVideos } from './pick-videos';
+import { trackOpened } from './track-opened';
 
 type CompareTries = {
   climb: ComparedClimb;
@@ -20,19 +20,6 @@ type CompareTries = {
   /** Opens the comparison, on lining up its first move unless it already has some. */
   onReady: (id: string, lineUp: boolean) => void;
 };
-
-/** The phone's own picker, for one or two videos. The files come back as copies in the app's cache. */
-async function pickVideos(most: 1 | 2) {
-  const { assets } = await launchImageLibraryAsync({
-    mediaTypes: ['videos'],
-    allowsMultipleSelection: most > 1,
-    selectionLimit: most,
-    orderedSelection: true,
-    // As it was filmed. The default makes a compatible copy first, which takes about as long as the video.
-    preferredAssetRepresentationMode: UIImagePickerPreferredAssetRepresentationMode.Current,
-  });
-  return (assets ?? []).slice(0, most);
-}
 
 /** From "Compare tries" to a saved comparison: pick two videos, keep them, open them. */
 export function useCompareTries({ climb, owner, surface, onReady }: CompareTries) {
@@ -72,24 +59,8 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
     [climb, confirm, t, common],
   );
 
-  const keep = useCallback(
-    async (picked: readonly [PickedVideo, PickedVideo], forOwner: string, account: number) => {
-      const known = await listComparisons(forOwner);
-      const found = comparisonFor({ id: randomUUID(), owner: forOwner, climb, picked, known, now: nowMs() });
-      const { comparison, pair, restored } = found;
-      const same = () => isAuthCredentialGenerationCurrent(account);
-      if (!(await addComparison(comparison, { a: pair.a.uri, b: pair.b.uri }, same))) {
-        return null;
-      }
-      // Only frees up room, so it may fail without anybody missing anything.
-      dropOldVideos().catch(() => {});
-      return { comparison, restored };
-    },
-    [climb],
-  );
-
   const open = useCallback(
-    async ({ id, mode, moves }: Comparison, restored: boolean, account: number) => {
+    async (comparison: Comparison, restored: boolean, account: number) => {
       // Someone in the crew can put up another climb while the videos are on their way.
       const stayed = here.current;
       const wanted =
@@ -103,9 +74,8 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
       if (!wanted || !isAuthCredentialGenerationCurrent(account)) {
         return;
       }
-      const opened = compareOpened({ surface, source: restored ? 'restored' : 'new', mode, moves: moves.length });
-      track(opened.name, opened.properties);
-      (stayed ? onReady : openCompare)(id, moves.length === 0);
+      trackOpened(surface, restored ? 'restored' : 'new', comparison);
+      (stayed ? onReady : openCompare)(comparison.id, comparison.moves.length === 0);
     },
     [climb, confirm, surface, onReady, t],
   );
@@ -123,7 +93,13 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
         if (!first || !second) {
           return 'unreadable';
         }
-        const kept = await keep([first, second], forOwner, account);
+        const kept = await keepPair({
+          owner: forOwner,
+          climb,
+          picked: [first, second],
+          other: { kind: 'try' },
+          stillWanted: () => isAuthCredentialGenerationCurrent(account),
+        });
         if (!kept) {
           return null;
         }
@@ -137,7 +113,7 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
         left.forEach(discardVideo);
       }
     },
-    [pickTwo, keep, open],
+    [climb, pickTwo, open],
   );
 
   const pick = useCallback(async () => {

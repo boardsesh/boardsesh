@@ -129,7 +129,9 @@ describe('useCompareTries', () => {
     expect(saved).toMatchObject({ id: 'new', owner: 'me', climb, savedAt: 5000 });
     expect(uris).toEqual({ a: '1.mov', b: '2.mov' });
     expect(onReady).toHaveBeenCalledWith('new', true);
-    expect(phone.tracked).toEqual([['Compare Opened', { surface: 'logbook', source: 'new', mode: 'ghost', moves: 0 }]]);
+    expect(phone.tracked).toEqual([
+      ['Compare Opened', { surface: 'logbook', source: 'new', against: 'try', mode: 'ghost', moves: 0 }],
+    ]);
     expect(phone.cleanups).toBe(1);
     // The kept files are the comparison's now.
     expect(phone.discarded).toEqual([]);
@@ -150,7 +152,7 @@ describe('useCompareTries', () => {
     expect(saved.moves).toEqual(known.moves);
     expect(uris).toEqual({ a: '1.mov', b: '2.mov' });
     expect(phone.tracked).toEqual([
-      ['Compare Opened', { surface: 'logbook', source: 'restored', mode: 'split', moves: 1 }],
+      ['Compare Opened', { surface: 'logbook', source: 'restored', against: 'climber', mode: 'split', moves: 1 }],
     ]);
   });
 

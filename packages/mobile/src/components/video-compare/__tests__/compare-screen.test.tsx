@@ -69,14 +69,20 @@ vi.mock('../../../providers/dialog-provider', () => ({ useConfirm: () => async (
 vi.mock('../../Button', () => ({
   Button: ({ title, onPress }: { title: string; onPress: () => void }) => <button onClick={onPress}>{title}</button>,
 }));
-vi.mock('../use-compare-tries', () => ({
-  useCompareTries: function useCompareTries() {
-    const [picking, setPicking] = useState(false);
-    const pick = useCallback(async () => {
-      setPicking(true);
-      phone.closePicker = () => setPicking(false);
-    }, []);
-    return { picking, pick };
+/** Two tries are picked in the phone's own picker, a reel and a try in a sheet of ours. */
+function usePicker() {
+  const [picking, setPicking] = useState(false);
+  const pick = useCallback(async () => {
+    setPicking(true);
+    phone.closePicker = () => setPicking(false);
+  }, []);
+  return { picking, pick };
+}
+vi.mock('../use-compare-tries', () => ({ useCompareTries: () => usePicker() }));
+vi.mock('../use-compare-reel-sheet', () => ({
+  useCompareReelSheet: () => {
+    const { picking, pick } = usePicker();
+    return { open: pick, sheet: null, isOpen: picking };
   },
 }));
 vi.mock('../CompareStage', () => ({ CompareStage: () => <div data-testid="both" /> }));
@@ -347,7 +353,7 @@ describe('CompareScreen', () => {
   });
 
   it('comes back to the same moment, and not to lining up, when no other videos were picked', async () => {
-    phone.saved = comparison({ moves: [] });
+    phone.saved = comparison({ other: { kind: 'try' }, moves: [] });
     render(<CompareScreen id="one" startLiningUp onClose={() => {}} onPicked={() => {}} />);
     await waitFor(() => expect(players.map(({ heard }) => heard)).toEqual([true, true]));
     const loaded = () => {

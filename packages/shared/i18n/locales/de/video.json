@@ -88,6 +88,24 @@
     "readyBody": "Du kannst sie auch später unter Einstellungen › Videos öffnen.",
     "notNow": "Jetzt nicht"
   },
+  "reel": {
+    "more": "Mehr zum Reel von {{name}}",
+    "moreUnknown": "Mehr zu diesem Reel",
+    "compare": "Mit diesem Reel vergleichen",
+    "title": "Mit {{name}} vergleichen",
+    "save": "Reel speichern",
+    "saveHow": "Tipp in Instagram auf Teilen, dann auf Herunterladen.",
+    "theirs": "Reel auswählen",
+    "theirsHow": "Nach dem Speichern liegt es in deinen Fotos.",
+    "yours": "Deinen Versuch auswählen",
+    "yoursHow": "Irgendein Video von dir in {{climb}}.",
+    "picked": "{{length}} lang. Zum Ändern tippen.",
+    "getting": "Dein Video wird geholt",
+    "note": "Kein Herunterladen zu sehen? Dann wurde es für dieses Reel ausgeschaltet. Nimm ein anderes. Beide Videos bleiben auf diesem Handy.",
+    "unreadable": "Dieses Video können wir nicht lesen. Wähl ein anderes aus.",
+    "failed": "Das hat nicht geklappt. Prüf deine Verbindung und den freien Speicher auf diesem Handy und wähl dann noch mal aus.",
+    "unopened": "Instagram ließ sich nicht öffnen. Versuch’s noch mal."
+  },
   "settings": {
     "title": "Videos",
     "offer": "Versuche vergleichen im Routenbuch",
@@ -97,7 +115,7 @@
     "showMore": "Mehr anzeigen",
     "gone": "Videos von diesem Handy gelöscht",
     "none": "Noch nichts verglichen",
-    "noneBody": "Trag einen Boulder ein und tipp dann im Routenbuch auf Versuche vergleichen.",
+    "noneBody": "Trag einen Boulder ein und tipp dann im Routenbuch auf Versuche vergleichen. Oder tipp bei seinen Beta-Videos auf ⋯ an einem Reel.",
     "size": "Belegter Speicher",
     "deleteAll": "Alle Vergleiche löschen",
     "deleteAllTitle": "Alle Vergleiche löschen?",

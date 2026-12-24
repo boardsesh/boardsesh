@@ -1,18 +1,17 @@
 import { memo, useCallback, useMemo } from 'react';
 import { Platform, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { compareOpened } from '@boardsesh/analytics';
 import { useLogbook } from '@boardsesh/board-react';
 import { parseTickTime } from '@boardsesh/profile-stats';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useStoredUserId } from '../../hooks/use-current-user-id';
-import { track } from '../../lib/analytics';
 import { nowMs } from '../../lib/clock';
 import { useTheme } from '../../providers/theme-provider';
 import { useSetting } from '../../settings';
 import { CardActionRow } from '../CardActionRow';
 import { Text } from '../Text';
 import { openCompare } from './open-compare';
+import { trackOpened } from './track-opened';
 import { useCompareTries } from './use-compare-tries';
 import { useCompareTriesOn } from './use-compare-tries-on';
 import { useComparisons } from './use-comparisons';
@@ -49,9 +48,10 @@ function Offer({ climb, boardName, angle, style }: CompareOfferProps) {
   const { userId } = useStoredUserId(true);
   const { uuid, name, difficulty } = climb;
   const comparisons = useComparisons(userId);
+  // One with a reel opens from that reel. Here it would take the place of picking two tries.
   const last = comparisons?.find(
-    ({ comparison, playable }) =>
-      playable && comparison.climb.uuid === uuid && comparison.climb.boardName === boardName,
+    ({ comparison: { climb: compared, other }, playable }) =>
+      playable && other.kind === 'try' && compared.uuid === uuid && compared.boardName === boardName,
   )?.comparison;
   const loggedLately = useLoggedLately(boardName, uuid);
 
@@ -70,10 +70,8 @@ function Offer({ climb, boardName, angle, style }: CompareOfferProps) {
       void pick();
       return;
     }
-    const { id, mode, moves } = last;
-    const opened = compareOpened({ surface: 'logbook', source: 'saved', mode, moves: moves.length });
-    track(opened.name, opened.properties);
-    openCompare(id, false);
+    trackOpened('logbook', 'saved', last);
+    openCompare(last.id, false);
   }, [last, pick]);
 
   if (!comparisons || !(last || loggedLately || picking)) {

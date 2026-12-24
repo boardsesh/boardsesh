@@ -416,6 +416,7 @@ export {
   compareMoveLinedUp,
   compareOpened,
   comparePickFailed,
+  type CompareAgainst,
   type CompareEventName,
   type CompareModeProperty,
   type CompareMoveLinedUpProps,
