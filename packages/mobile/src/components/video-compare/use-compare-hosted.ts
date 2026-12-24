@@ -2,7 +2,6 @@ import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { comparePickFailed, type ComparePickFailure, type CompareSurface } from '@boardsesh/analytics';
 import { track } from '../../lib/analytics';
-import { isAuthCredentialGenerationCurrent } from '../../lib/auth-store';
 import { reportError } from '../../lib/error-reporting';
 import type { ComparedClimb, ComparedWith } from '../../lib/video-compare/comparison';
 import { discardVideo } from '../../lib/video-compare/comparison-store';
@@ -86,7 +85,7 @@ export function useCompareHosted(
       });
       await get(
         id,
-        async (file) => {
+        async (file, stillWanted) => {
           picked ??= pickTry();
           const mine = await picked;
           if (!mine) {
@@ -97,7 +96,6 @@ export function useCompareHosted(
           picked = null;
           try {
             const theirs = { uri: file.uri, seconds, width, height, bytes: file.bytes };
-            const stillWanted = () => isAuthCredentialGenerationCurrent(generation);
             const kept = await keepPair({ owner, climb, picked: [mine, theirs], other, stillWanted });
             if (!kept) {
               discardVideo(mine.uri);
@@ -121,7 +119,7 @@ export function useCompareHosted(
         discardVideo(unused.uri);
       }
     },
-    [owner, generation, isGetting, pickTry, cancel, get, surface, onReady],
+    [owner, isGetting, pickTry, cancel, get, surface, onReady],
   );
   return useMemo(
     () => ({ isGetting, cancel, start: (hosted: HostedToCompare) => void start(hosted) }),

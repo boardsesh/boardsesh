@@ -82,7 +82,7 @@ describe('getting a video from the server', () => {
     await act(async () => {
       await Promise.all([result.current.get('one', use), result.current.get('two', use)]);
     });
-    expect(use.mock.calls).toEqual([[file]]);
+    expect(use.mock.calls.map(([given]) => given)).toEqual([file]);
     expect(result.current.isGetting).toBe(false);
   });
 
@@ -134,6 +134,23 @@ describe('getting a video from the server', () => {
     act(() => void result.current.get('one', async () => {}));
     unmount();
     expect(phone.signals[0]?.aborted).toBe(true);
+  });
+
+  it.each<[string, (hook: ReturnType<typeof get>) => void]>([
+    ['they stopped it', ({ result }) => result.current.cancel()],
+    ['the screen went', ({ unmount }) => unmount()],
+    ['somebody else signed in', () => (phone.account = 2)],
+  ])('tells whoever uses the file that %s', async (_, happens) => {
+    const hook = get();
+    const wanted: boolean[] = [];
+    await act(() =>
+      hook.result.current.get('one', async (_file, isWanted) => {
+        wanted.push(isWanted());
+        happens(hook);
+        wanted.push(isWanted());
+      }),
+    );
+    expect(wanted).toEqual([true, false]);
   });
 
   it('gives nothing to the next account', async () => {

@@ -24,8 +24,8 @@ const { phone } = vi.hoisted(() => ({
     saved: [] as [comparison: Comparison, uris: Uris][],
     /** How many times there is no room to keep a pair. */
     full: 0,
-    /** Somebody else signs in while the pair is being saved. */
-    signsOver: false,
+    /** What happens while the pair is being saved. */
+    whileSaving: () => {},
     discarded: [] as string[],
     tracked: [] as unknown[],
   },
@@ -58,7 +58,7 @@ vi.mock('../../../lib/video-compare/comparison-store', () => ({
       phone.full -= 1;
       throw new Error('no space');
     }
-    phone.account += phone.signsOver ? 1 : 0;
+    phone.whileSaving();
     if (stillWanted()) {
       phone.saved.push([comparison, uris]);
     }
@@ -119,7 +119,7 @@ beforeEach(() => {
     known: [],
     saved: [],
     full: 0,
-    signsOver: false,
+    whileSaving: () => {},
     discarded: [],
     tracked: [],
   });
@@ -222,9 +222,14 @@ describe('comparing a video that was posted here with a try of your own', () => 
     expect(onReady).not.toHaveBeenCalled();
   });
 
-  it('opens nothing when somebody else signs in while the two are being saved', async () => {
-    phone.signsOver = true;
-    const { compare, onReady } = start();
+  it.each<[string, (hook: ReturnType<typeof start>) => void]>([
+    ['somebody else signs in', () => (phone.account = 2)],
+    ['they stop it', ({ result }) => result.current.cancel()],
+    ['they close the player', ({ unmount }) => unmount()],
+  ])('keeps and opens nothing when %s while the two are being saved', async (_, happens) => {
+    const hook = start();
+    phone.whileSaving = () => happens(hook);
+    const { compare, onReady } = hook;
     await compare();
     expect([phone.saved, phone.discarded, phone.released]).toEqual([[], ['mine.mov'], [false]]);
     expect([phone.asked, phone.tracked]).toEqual([[], []]);

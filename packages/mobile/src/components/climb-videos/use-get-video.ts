@@ -18,9 +18,14 @@ export type GetVideo = {
   cancel: () => void;
   /**
    * Downloads a video and gives it to `use`, which has to release it. What goes wrong is asked about in
-   * a dialog, once `meanwhile` is over: nothing can open over the phone's own picker.
+   * a dialog, once `meanwhile` is over: nothing can open over the phone's own picker. A `use` that takes a
+   * while asks `isWanted` before it shows or keeps anything: they can stop it, leave or sign out until then.
    */
-  get: (id: string, use: (file: VideoFile) => Promise<void>, meanwhile?: Promise<unknown>) => Promise<void>;
+  get: (
+    id: string,
+    use: (file: VideoFile, isWanted: () => boolean) => Promise<void>,
+    meanwhile?: Promise<unknown>,
+  ) => Promise<void>;
 };
 
 /** One download at a time. It stops when the climber says so, when the screen goes and when the account does. */
@@ -65,17 +70,18 @@ export function useGetVideo(generation: number): GetVideo {
       }
       const controller = new AbortController();
       const { signal } = controller;
+      const isWanted = () => !signal.aborted && isAuthCredentialGenerationCurrent(generation);
       flight.current = controller;
       setGetting(true);
       const once = async (): Promise<VideoFileProblem | null> => {
         try {
           const file = await fetchVideoFile(id, generation, signal);
           await meanwhile;
-          if (signal.aborted || !isAuthCredentialGenerationCurrent(generation)) {
+          if (!isWanted()) {
             file.release(false);
             return null;
           }
-          await use(file);
+          await use(file, isWanted);
           return null;
         } catch (error) {
           await meanwhile;
@@ -87,13 +93,7 @@ export function useGetVideo(generation: number): GetVideo {
         }
       };
       let problem = await once();
-      while (
-        problem !== null &&
-        !signal.aborted &&
-        isAuthCredentialGenerationCurrent(generation) &&
-        (await askAgain(problem)) &&
-        !signal.aborted
-      ) {
+      while (problem !== null && isWanted() && (await askAgain(problem)) && !signal.aborted) {
         problem = await once();
       }
       if (flight.current === controller) {
