@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, beforeEach, vi } from 'vite-plus/test';
 import { inArray } from 'drizzle-orm';
 import { REFERRAL_DISPLAY_FLOOR, RUNG_FLOORS } from '@boardsesh/contribution-points';
-import { contributionTotals, referrals, userFollows, userProfiles, users } from '@boardsesh/db/schema';
+import { contributionTotals, referrals, userBlocks, userFollows, userProfiles, users } from '@boardsesh/db/schema';
 import { db } from '../../../../db/client';
 import { setupWorkerDatabase } from '../../../../__tests__/worker-db';
 import {
@@ -103,6 +103,7 @@ async function clearFixtures(): Promise<void> {
   await db.delete(contributionTotals).where(inArray(contributionTotals.userId, LONG_LIST_OWNERS));
   await db.delete(userFollows).where(inArray(userFollows.followingId, LONG_LIST_OWNERS));
   await db.delete(userProfiles).where(inArray(userProfiles.userId, ACCOUNTS));
+  await db.delete(userBlocks).where(inArray(userBlocks.blockerId, ACCOUNTS));
 }
 
 /** Seed the accounts once, stub PostHog and clear the fixtures before each test. */

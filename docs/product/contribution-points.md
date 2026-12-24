@@ -353,7 +353,8 @@ The field is null unless all of these hold:
   out (#8415). There is no separate "hide my rung" switch: going private is it;
 - the viewer may see the owner's activity, the profile's own check
   (`userActivityVisibilityCondition`), so it never shows where the profile
-  withholds the climber;
+  withholds the climber. That check includes blocks: when either climber has
+  blocked the other, neither sees the other's rung ([blocking](blocking.md));
 - the owner is on a rung (25 points or more) after the referral display
   floor. Below it the field is null: "First rung at 25 points" on someone
   else's page would read as a put-down.

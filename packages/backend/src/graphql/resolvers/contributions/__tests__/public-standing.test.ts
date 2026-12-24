@@ -6,6 +6,7 @@
  * read waits on and costs is in public-standing-costs.test.ts.
  *
  * - A private account shows nothing, even to an approved follower or itself.
+ * - A block, either way round, hides the rung between the two climbers only.
  * - Below the first rung shows nothing.
  * - Below 5 counted signups community points are left out of the total and the rung.
  * - Excluded referrals are not counted signups.
@@ -22,7 +23,7 @@ import { makeExecutableSchema } from '@graphql-tools/schema';
 import { isObjectType } from 'graphql';
 import { REFERRAL_DISPLAY_FLOOR, RUNG_FLOORS, rungFor } from '@boardsesh/contribution-points';
 import { typeDefs } from '@boardsesh/shared-schema';
-import { referrals, userFollows } from '@boardsesh/db/schema';
+import { referrals, userBlocks, userFollows } from '@boardsesh/db/schema';
 import { db } from '../../../../db/client';
 import {
   __resetContributionPointsFlagForTests,
@@ -76,6 +77,21 @@ describe('PublicUserProfile.contributionStanding', () => {
     expect(await publicStandingOf(OWNER, THIRD_OWNER)).toBeNull();
     expect(await publicStandingOf(OWNER, null)).toBeNull();
     expect(await publicStandingOf(OWNER, OWNER)).toBeNull();
+  });
+
+  it('shows nothing between two climbers when either one blocked the other', async () => {
+    await setTotals(OWNER, ON_RUNG_TOTALS);
+    flagsOnFor.add(SIGNED_OUT);
+    await db.insert(userBlocks).values({ blockerId: OWNER, blockedId: VIEWER });
+    expect(await publicStandingOf(OWNER, VIEWER)).toBeNull();
+    // Only the blocked pair: anyone else, signed in or out, still sees the rung.
+    expect(await publicStandingOf(OWNER, THIRD_OWNER)).not.toBeNull();
+    expect(await publicStandingOf(OWNER, null)).not.toBeNull();
+
+    await db.delete(userBlocks).where(inArray(userBlocks.blockerId, [OWNER]));
+    await db.insert(userBlocks).values({ blockerId: VIEWER, blockedId: OWNER });
+    expect(await publicStandingOf(OWNER, VIEWER)).toBeNull();
+    expect(await publicStandingOf(OWNER, OWNER)).not.toBeNull();
   });
 
   it('shows nothing below the first rung, or with no totals row', async () => {

@@ -32,7 +32,8 @@ import { countedReferralSignupsByUser } from './referral-floor';
  *   approved follower, as leaderboards will leave it out (#8415);
  * - the viewer may see the owner's activity (`userActivityVisibilityCondition`,
  *   the profile's own check), so the field never shows where the profile
- *   withholds the climber's activity;
+ *   withholds the climber's activity. That check also hides the rung between
+ *   two climbers when either has blocked the other (docs/product/blocking.md);
  * - the owner is on a rung. "First rung at 25 points" on someone else's page
  *   would read as a put-down.
  *
