@@ -1,6 +1,34 @@
 {
-  "generatedAt": "2026-12-23T21:13:40.322Z",
+  "generatedAt": "2026-12-24T02:59:14.818Z",
   "entries": [
+    {
+      "prNumber": 7890,
+      "category": "fixed",
+      "title": "Your Garmin finds your sessions after an expired login without pairing again.",
+      "mergedAt": "2026-12-24T02:49:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7890"
+    },
+    {
+      "prNumber": 7983,
+      "category": "fixed",
+      "title": "Your queue keeps its order after reconnecting during an app update.",
+      "mergedAt": "2026-12-24T02:48:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7983"
+    },
+    {
+      "prNumber": 9045,
+      "category": "fixed",
+      "title": "Climb-name search keeps every letter you type",
+      "mergedAt": "2026-12-24T02:42:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9045"
+    },
+    {
+      "prNumber": 9048,
+      "category": "fixed",
+      "title": "Fixed a memory build-up on Android when you leave Climbs before it finishes loading",
+      "mergedAt": "2026-12-24T02:42:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9048"
+    },
     {
       "prNumber": 9049,
       "category": "fixed",

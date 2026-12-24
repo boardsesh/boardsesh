@@ -4,6 +4,15 @@ User-facing changes to Boardsesh, newest first. Auto-generated from the "Release
 Notes" section of merged pull requests — do not edit by hand (a CI check rejects
 manual changes). See docs/operations/mobile-ota-updates.md.
 
+## 2026-12-24
+
+### Fixed
+
+- Your Garmin finds your sessions after an expired login without pairing again. ([#7890](https://github.com/boardsesh/boardsesh/pull/7890))
+- Your queue keeps its order after reconnecting during an app update. ([#7983](https://github.com/boardsesh/boardsesh/pull/7983))
+- Climb-name search keeps every letter you type ([#9045](https://github.com/boardsesh/boardsesh/pull/9045))
+- Fixed a memory build-up on Android when you leave Climbs before it finishes loading ([#9048](https://github.com/boardsesh/boardsesh/pull/9048))
+
 ## 2026-12-23
 
 ### Improved
