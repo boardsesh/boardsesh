@@ -265,7 +265,7 @@ describe('mobile-ota-unlock.yml', () => {
     }
   });
 
-  it('is awaited by direct production, backport and staged publishers only', () => {
+  it('is awaited by direct production, backport, staged and maintenance publishers only', () => {
     const callers = readdirSync(WORKFLOWS_DIR)
       .filter((file) => file !== 'mobile-ota-unlock.yml')
       .filter((file) => withoutComments(readWorkflow(file)).includes('mobile-ota-unlock'));
@@ -273,6 +273,7 @@ describe('mobile-ota-unlock.yml', () => {
       'mobile-ota-backport.yml',
       'mobile-ota-production.yml',
       'mobile-ota-promote-staged.yml',
+      'mobile-release-ota.yml',
     ]);
     const production = withoutComments(readWorkflow('mobile-ota-production.yml'));
     expect(production).toContain('node scripts/mobile-ota-unlock-wait.mjs');

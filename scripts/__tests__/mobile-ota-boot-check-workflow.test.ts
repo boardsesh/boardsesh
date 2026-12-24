@@ -35,6 +35,7 @@ interface Step {
 }
 interface Job {
   if?: string;
+  env?: Record<string, string>;
   needs?: string | string[];
   'runs-on': string;
   'timeout-minutes'?: number;
@@ -70,8 +71,9 @@ const indexOfStep = (job: Job, name: string): number => job.steps.indexOf(stepNa
 describe('mobile-ota-boot-check.yml', () => {
   it('can be called, dispatched, and runs itself on a PR that edits it', () => {
     // `called` exists only on workflow_call, so a dispatch can be told apart from a call.
-    expect(Object.keys(workflow.on.workflow_call.inputs)).toEqual(['ref', 'branch', 'receipt_json', 'called']);
-    expect(Object.keys(workflow.on.workflow_dispatch.inputs)).toEqual(['ref', 'branch', 'receipt_json']);
+    const dispatchInputs = ['ref', 'branch', 'receipt_json'];
+    expect(Object.keys(workflow.on.workflow_call.inputs)).toEqual([...dispatchInputs, 'release_platform', 'called']);
+    expect(Object.keys(workflow.on.workflow_dispatch.inputs)).toEqual(dispatchInputs);
     expect(workflow.on.workflow_call.inputs.branch.default).toBe('pr-staging');
     expect(workflow.on.workflow_call.outputs.passed.value).toBe('${{ jobs.verdict.outputs.passed }}');
     expect(workflow.on.pull_request.paths).toEqual([
@@ -153,7 +155,11 @@ describe('mobile-ota-boot-check.yml', () => {
     for (const platform of ['ios', 'android'] as const) {
       const restore = stepNamed(workflow.jobs[platform], 'Restore exact generated source');
       expect(restore.run).toContain('mobile-ota-preview-source.ts');
-      expect(restore.run).toContain(platform);
+      expect(restore.run).toContain('"$BOOT_PLATFORM"');
+      expect(workflow.jobs[platform].env?.BOOT_PLATFORM).toBe(platform);
+      expect(workflow.jobs[platform].env?.SOURCE_BUNDLE).toBe(
+        '${{ needs.resolve.outputs.' + platform + '_source_bundle }}',
+      );
       expect(indexOfStep(workflow.jobs[platform], 'Restore exact generated source')).toBeLessThan(
         indexOfStep(workflow.jobs[platform], 'Compute the binary cache key'),
       );
@@ -240,11 +246,11 @@ describe('mobile-ota-boot-check.yml', () => {
     it('builds from the commit under test and runs the check from this workflow', () => {
       expect(job.steps[0]).toMatchObject({
         name: 'Check out the commit under test',
-        with: { ref: '${{ needs.resolve.outputs.commit }}' },
+        with: { ref: '${{ needs.resolve.outputs.commit }}', 'persist-credentials': false },
       });
       expect(job.steps[1]).toMatchObject({
         name: 'Check out the boot check',
-        with: { path: '.boot-check', 'sparse-checkout': 'scripts' },
+        with: { path: '.boot-check', 'sparse-checkout': 'scripts', 'persist-credentials': false },
       });
     });
 
@@ -311,7 +317,7 @@ describe('mobile-ota-boot-check.yml', () => {
   it('fails normal calls, dispatches and previews unless both platforms succeeded and passed', () => {
     const verdict = workflow.jobs.verdict;
     expect(verdict.needs).toEqual(['resolve', 'ios', 'android']);
-    const step = stepNamed(verdict, 'Require both platforms');
+    const step = stepNamed(verdict, 'Require every selected platform');
     expect(step.env).toMatchObject({
       RESOLVE_RESULT: '${{ needs.resolve.result }}',
       IOS_RESULT: '${{ needs.ios.result }}',
@@ -353,7 +359,7 @@ describe('mobile-ota-boot-check.yml', () => {
   });
 
   it('requires a passed iOS job and an intentionally skipped Android job for an attested PR release', () => {
-    const step = stepNamed(workflow.jobs.verdict, 'Require both platforms');
+    const step = stepNamed(workflow.jobs.verdict, 'Require every selected platform');
     const releaseVerdict = {
       RESOLVE_RESULT: 'success',
       EVENT_NAME: 'pull_request',
@@ -382,7 +388,7 @@ describe('mobile-ota-boot-check.yml', () => {
       expect(runVerdict({ ANDROID_RESULT: result }).status, result).toBe(1);
     }
     expect(runVerdict({ IOS_PASSED: 'false' }).status).toBe(1);
-    expect(workflow.jobs.android.if).toBe("needs.resolve.outputs.ios_only_release != 'true'");
+    expect(workflow.jobs.android.if).toContain("needs.resolve.outputs.ios_only_release != 'true'");
     expect(step.env?.IOS_ONLY_RELEASE).toBe('${{ needs.resolve.outputs.ios_only_release }}');
     expect(step.env?.EVENT_NAME).toBe('${{ github.event_name }}');
   });

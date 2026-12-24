@@ -68,7 +68,9 @@ const ALLOWED: Record<string, string> = {
   'e2e-tests.yml ${{ inputs.ref }}':
     'Only mobile-e2e-gate.yml passes a ref, after its resolve job checked it; a dispatch leaves it empty (the run ref).',
   'mobile-ota-boot-check.yml ${{ needs.resolve.outputs.commit }}':
-    "On main or release/*, a dispatch's commit must be an ancestor of the run commit; the daily stable call passes a staged main commit.",
+    'Protected dispatches require ancestry. Stable passes a staged main commit. Release OTA passes a verified, merged release PR.',
+  'mobile-release-ota.yml ${{ needs.target.outputs.commit }}':
+    'Trusted main validates the merged PR, source tree, branch protection and exact CI before the read-only export. No unmerged checkout.',
   'mobile-screenshots-ios.yml ${{ needs.setup.outputs.source_sha }}':
     'An exact immutable uploaded-build receipt binds the source to a trusted main native workflow and main ancestry; a dispatch uses its own run commit.',
   'mobile-screenshots-android.yml ${{ needs.gate.outputs.source_sha }}':
@@ -145,7 +147,6 @@ function runsInDefaultBranchContext(workflow: Workflow): boolean {
   );
 }
 
-/** Terms of a `${{ a || b && 'c' }}` expression, or null for a literal ref. */
 function expressionTerms(ref: string): string[] | null {
   const expressions = [...ref.matchAll(/\$\{\{([\s\S]*?)\}\}/g)].map((match) => match[1] ?? '');
   if (expressions.length === 0) {
@@ -157,7 +158,6 @@ function expressionTerms(ref: string): string[] | null {
     .filter((term) => term.length > 0 && !/^'[^']*'$/.test(term) && term !== 'true' && term !== 'false');
 }
 
-/** A scalar `with:` input as written ('' when absent); YAML may hand back a number or boolean. */
 function scalarInput(step: Step, name: string): string {
   const input = step.with?.[name];
   return typeof input === 'string' || typeof input === 'number' || typeof input === 'boolean'

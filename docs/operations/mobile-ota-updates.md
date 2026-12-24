@@ -1316,8 +1316,8 @@ runtime change on an active participant reconciles the owned release; a change
 on an excluded sibling does not interrupt it. External publications remain protected.
 Staging, early updates and eligible unreleased native publication continue through
 their existing paths. Older store binaries retain their last compatible OTA;
-there are no automatic backports. An urgent older-fleet fix uses the explicit
-backport workflow.
+a main merge never backports changes. Merging a requested
+[platform release PR](mobile-ota-maintenance.md) publishes to that approved runtime.
 
 The deployments Discord channel receives frozen-candidate QA results, canary
 starts, rollout percentage changes, completion, rollback, abort and failures.
@@ -2207,6 +2207,13 @@ monitor never infers Android approval from Apple's state and never falls back to
 the latest Android build.
 
 ### Backport runbook
+
+Use [OTA maintenance branches](mobile-ota-maintenance.md) for requested fixes, including
+release-specific changes. A merge runs publication for one platform and retains earlier fixes.
+
+The **manual recovery workflow** below predates those branches. It requires commits on main
+and cannot reconstruct release-only history. Do not replace a maintained runtime with an
+older main tree. A change to live bytes outside the branch requires source reconciliation.
 
 1. Land the JS-only fix on `main` as normal (get its commit SHA). It also ships to current-`main`
    installs via the usual production OTA. The workflow refuses any SHA that is not already on
