@@ -1,12 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { boardClimbs, climbVideoNotices as contexts, notifications, type HostedBetaRow } from '@boardsesh/db/schema';
-import type { ClimbVideoNotice, Notification } from '@boardsesh/shared-schema';
+import type { ClimbVideoNotice } from '@boardsesh/shared-schema';
 import { db } from '../../db/client';
-import { afterCommit, type DbTransaction } from '../../db/after-commit';
+import type { DbTransaction } from '../../db/after-commit';
 import { CLIMB_VIDEO_NOTICE_TYPES } from '../../graphql/resolvers/shared/notification-feed-types';
-import { pubsub } from '../../pubsub/index';
-import { logger } from '../../utils/logger';
+import { publishNamelessNotices } from '../nameless-notices';
 import { openableClimbCondition } from './admission';
 
 // What climbers hear about reports on a video (docs/product/video-moderation.md).
@@ -58,21 +57,7 @@ export async function sendVideoNotices(
       reportOutcome,
     })),
   );
-  afterCommit(tx, () => {
-    void publish(written).catch(() => {
-      // They are in the feed the next time it loads.
-      logger.warn('[HostedBeta] Could not send video notices live', { notices: written.length });
-    });
-  });
-}
-
-async function publish(rows: (typeof notifications.$inferSelect)[]) {
-  for (const { uuid, type, recipientId, entityId, createdAt } of rows) {
-    const base = { uuid, type, entityId, entityType: null, actorId: null, isRead: false };
-    const notification: Notification = { ...base, createdAt: createdAt.toISOString() };
-    await enrichVideoNotices([notification], recipientId);
-    pubsub.publishNotificationEvent(recipientId, { notification });
-  }
+  publishNamelessNotices(tx, written, enrichVideoNotices);
 }
 
 type ClimbFields = {

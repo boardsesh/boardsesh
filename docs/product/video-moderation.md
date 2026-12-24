@@ -6,7 +6,7 @@ wall. This page covers the backend (#9076). The screens and the words for the no
 are stored and played is in [hosted-beta.md](../operations/hosted-beta.md#videos-on-a-climb).
 
 Beta links have nothing to do with this. Climbs have [their own reports](climb-moderation.md), and so do
-[boards and gyms](directory-reports.md).
+[boards and gyms](directory-reports.md) and [climbers](climber-reports.md).
 
 ## The reasons
 

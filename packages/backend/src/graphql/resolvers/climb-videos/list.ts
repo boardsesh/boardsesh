@@ -10,6 +10,15 @@ import { consensusDifficultyExpr } from '../shared/sql-expressions';
 
 type Page = { limit: number; offset?: number };
 
+/** What `describeClimber` wants of an account. Join `users` and, if they have one, `userProfiles`. */
+export const accountFields = {
+  id: users.id,
+  name: users.name,
+  image: users.image,
+  displayName: userProfiles.displayName,
+  avatarUrl: userProfiles.avatarUrl,
+};
+
 /**
  * Videos with everything that a ClimbVideo says. Add the WHERE. Without
  * `opensClimb` the name and the grade of the climb are always there.
@@ -22,13 +31,7 @@ export function selectVideos(isWatchable: SQL<boolean>, opensClimb?: SQL) {
         isWatchable,
         climbName: boardClimbs.name,
         difficulty: consensusDifficultyExpr,
-        climber: {
-          id: users.id,
-          name: users.name,
-          image: users.image,
-          displayName: userProfiles.displayName,
-          avatarUrl: userProfiles.avatarUrl,
-        },
+        climber: accountFields,
       })
       .from(videos)
       .innerJoin(users, eq(users.id, videos.userId))

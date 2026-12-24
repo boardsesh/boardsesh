@@ -6,6 +6,8 @@ One climber blocks another, and from then on neither finds the other in Boardses
 
 The person who is blocked is never told. Whatever they try, they get the answer a private or missing account gives today.
 
+A block is not a report. It is between two people and no admin hears of it, while [a report](climber-reports.md) goes to the admins and hides nobody. Somebody you block can still be reported.
+
 ## What a block does
 
 1. **Hides each from the other.** Logs, beta links, comments and replies, playlists, sessions, search results, follower and following rows, notifications and the profile itself.
