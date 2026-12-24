@@ -89,48 +89,36 @@ Before activating the pilot, check the following on the deployed revision.
    r2.dev access. The source bucket expires completed objects under `uploads/`
    after seven days as a backstop.
 
-**Activate separately.** The pilot needs one new shared secret, three ordinary backend
+**Activate separately.** The pilot needs one shared secret, three ordinary backend
 settings and a mobile flag. The secret authenticates the backend to the Worker and signs
-media grants. Store it only as a Worker secret and a Railway backend secret. The
-Cloudflare deployment token stays separate. No R2 credentials belong in the app or backend.
+media grants. Keep the Cloudflare deployment token separate. No R2 credentials belong
+in the app or backend.
 
-Use an account with [Cloudflare Containers](https://developers.cloudflare.com/containers/get-started/)
-enabled, Docker running and Wrangler authenticated to the intended account.
-
-1. If bucket setup failed or was skipped, check the account ID and R2 permissions, then
-   review the [zone plan](cloudflare.md) with `vp run cf:apply`. Inspect the complete plan
-   before a manual `vp run cf:apply -- --apply`, which applies zone-wide changes.
-2. From the repo root, check the pinned Wrangler build. This builds the Linux image locally.
-   The [Wrangler manifest](../../infra/video/wrangler.json) owns the Worker, custom domain,
-   Queue producer and consumer, retry settings, SQLite Durable Object and container image.
-
-   ```sh
-   vp dlx wrangler@4.177.0 deploy --config infra/video/wrangler.json --dry-run
-   ```
-
-3. On first deployment, [list queues](https://developers.cloudflare.com/workers/wrangler/commands/queues/)
-   and create only the missing names, including the dead letter queue. Deploy the Worker.
-   Set the secret interactively to a fresh, random value of at least 32 characters.
-   Requests fail closed until it is set. Keep the same value in the backend secret store.
-   Later code changes require only the deploy command.
-
-   ```sh
-   vp dlx wrangler@4.177.0 queues list
-   vp dlx wrangler@4.177.0 queues create boardsesh-beta-failures
-   vp dlx wrangler@4.177.0 queues create boardsesh-beta-encode
-   vp dlx wrangler@4.177.0 deploy --config infra/video/wrangler.json
-   vp dlx wrangler@4.177.0 secret put HOSTED_BETA_SERVICE_TOKEN --config infra/video/wrangler.json
-   ```
-
-4. On the Railway backend set
-   `HOSTED_BETA_WORKER_URL=https://video.boardsesh.com`, the shared `HOSTED_BETA_SERVICE_TOKEN`,
-   `HOSTED_BETA_USER_IDS` to a comma-separated list of tester account IDs, and
-   `HOSTED_BETA_ENABLED=true`. Deploy the settings and check that the tester receives
-   `hostedBetaEnabled: true` over GraphQL. An empty list, missing configuration or
-   disabled switch denies access.
-5. Install a new native build containing `expo-video`. Enable the default-off `hosted-beta`
-   PostHog flag for the same testers. Older binaries without ExpoVideo hide the feature,
-   including after an OTA update. Keep the cohort small until the phone checks below pass.
+1. Use a Cloudflare account with [Containers](https://developers.cloudflare.com/containers/get-started/)
+   enabled. The GitHub `Production` environment needs `CLOUDFLARE_ACCOUNT_ID` and
+   `CLOUDFLARE_API_TOKEN` with zone and DNS read access plus permissions to manage R2,
+   Workers, custom domains, Queues and Containers.
+   If the buckets are missing, resolve the skipped [zone deployment](cloudflare.md) first.
+2. Save the same random `HOSTED_BETA_SERVICE_TOKEN` (at least 32 printable ASCII characters
+   without spaces or line breaks) in the Railway
+   backend and GitHub `Production` secrets. Set `HOSTED_BETA_WORKER_URL=https://video.boardsesh.com`
+   on Railway. Keep `HOSTED_BETA_ENABLED=false` through the first deployment.
+3. Run [Deploy private beta videos](../../.github/workflows/deploy-hosted-beta.yml) from
+   Actions on `main`. The job checks both private buckets and the hostname, applies and
+   verifies the seven-day expiry, and creates missing queues. It stops on a conflicting
+   DNS record or a paused queue. Wrangler deploys the
+   [Worker and encoder](../../infra/video/wrangler.json) with the shared secret. The job
+   verifies the custom domain, an unsigned rejection and an authenticated status request
+   for an unused ID. This does not test encoding. Repeat this workflow for Worker or
+   encoder changes. If certificate issuance takes longer than the probe window, confirm
+   the custom domain is active and rerun the workflow.
+4. After the job passes, set `HOSTED_BETA_USER_IDS` on Railway to a comma-separated
+   snapshot of the tester account IDs and set `HOSTED_BETA_ENABLED=true`. Deploy the settings.
+   Check that a tester receives `hostedBetaEnabled: true` over GraphQL and a non-tester
+   receives `false`. An empty list, missing configuration or disabled switch denies access.
+5. Install a native build containing `expo-video`. Enable the default-off `hosted-beta`
+   PostHog flag for the same testers. Refresh both lists when membership changes.
+   Older binaries without ExpoVideo hide the feature, including after an OTA update.
 
 ### Phone checks
 
@@ -168,7 +156,7 @@ ownership independently of the rollout switches.
 
 ```sh
 vp run typecheck:video-worker
-vp test run --project scripts scripts/__tests__/hosted-beta-worker.test.ts scripts/cloudflare-apply.test.ts scripts/dev-video.test.ts --reporter=agent
+vp test run --project scripts scripts/__tests__/hosted-beta-worker.test.ts scripts/cloudflare-apply.test.ts scripts/hosted-beta-deploy.test.ts scripts/dev-video.test.ts --reporter=agent
 vp test run --project backend hosted-beta.test.ts --reporter=agent
 vp exec python3 -B -m unittest discover -s infra/video/encoder -v
 ```

@@ -1,0 +1,58 @@
+name: Deploy private beta videos
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hosted-beta
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.repository == 'boardsesh/boardsesh' && github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: Production
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
+        with:
+          node-version: '22.x'
+          cache: false
+      - run: vp install --frozen-lockfile
+      - name: Check private buckets, upload expiry and queues
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HOSTED_BETA_SERVICE_TOKEN: ${{ secrets.HOSTED_BETA_SERVICE_TOKEN }}
+        run: vp exec tsx scripts/hosted-beta-deploy.ts prepare
+      - name: Deploy the video Worker and encoder
+        shell: bash
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HOSTED_BETA_SERVICE_TOKEN: ${{ secrets.HOSTED_BETA_SERVICE_TOKEN }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: |
+          set -euo pipefail
+          umask 077
+          secret_file=$(mktemp --suffix=.json "$RUNNER_TEMP/hosted-beta.XXXXXXXX")
+          trap 'rm -f -- "$secret_file"' EXIT
+          node -e '
+            const secret = process.env.HOSTED_BETA_SERVICE_TOKEN;
+            if (!secret || !/^[!-~]{32,}$/.test(secret)) throw Error("Invalid video service secret");
+            require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ HOSTED_BETA_SERVICE_TOKEN: secret }));
+          ' "$secret_file"
+          unset HOSTED_BETA_SERVICE_TOKEN
+          vp dlx -- wrangler@4.177.0 deploy --config infra/video/wrangler.json --secrets-file "$secret_file"
+      - name: Verify video hostname and authenticated Worker status
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          HOSTED_BETA_SERVICE_TOKEN: ${{ secrets.HOSTED_BETA_SERVICE_TOKEN }}
+        run: vp exec tsx scripts/hosted-beta-deploy.ts verify
