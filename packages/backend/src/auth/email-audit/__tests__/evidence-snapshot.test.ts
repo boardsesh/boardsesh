@@ -22,6 +22,7 @@ import {
   writeEvidenceWorksheet,
   runAccountEmailEvidenceCli,
 } from '../../../scripts/account-email-evidence';
+import { EVIDENCE_SCHEMA } from './fixtures/evidence-schema';
 
 /**
  * Runs the evidence report against its own throwaway database holding only
@@ -44,52 +45,6 @@ const outputDirectory = mkdtempSync(join(tmpdir(), 'boardsesh-email-evidence-'))
 const marker = `ev${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 const secretCanary = `never-selected-${marker}`;
 
-const SCHEMA = `
-CREATE TABLE users (id text PRIMARY KEY, name text, email text NOT NULL, "emailVerified" timestamp, image text,
-  created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now());
-CREATE TABLE accounts ("userId" text NOT NULL REFERENCES users(id), type text NOT NULL, provider text NOT NULL,
-  "providerAccountId" text NOT NULL, access_token text, refresh_token text, id_token text,
-  PRIMARY KEY (provider, "providerAccountId"));
-CREATE TABLE user_credentials (user_id text PRIMARY KEY REFERENCES users(id), password_hash text NOT NULL);
-CREATE TABLE user_profiles (user_id text PRIMARY KEY REFERENCES users(id), display_name text);
-CREATE TABLE sessions ("sessionToken" text PRIMARY KEY, "userId" text NOT NULL REFERENCES users(id), expires timestamp NOT NULL);
-CREATE TABLE mobile_refresh_tokens (id text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id),
-  token_hash text NOT NULL, expires_at timestamp NOT NULL, created_at timestamp NOT NULL DEFAULT now(), revoked_at timestamp);
-CREATE TABLE "verificationTokens" (identifier text NOT NULL, token text NOT NULL, expires timestamp NOT NULL,
-  PRIMARY KEY (identifier, token));
-CREATE TABLE auth_email_verification_tokens (token_hash text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id),
-  expires_at timestamptz NOT NULL, consumed_at timestamptz, superseded_at timestamptz);
-CREATE TABLE auth_password_recovery_tokens (token_hash text PRIMARY KEY, user_id text NOT NULL REFERENCES users(id),
-  expires_at timestamptz NOT NULL, consumed_at timestamptz, superseded_at timestamptz);
-CREATE TABLE user_climb_percentiles (user_id text PRIMARY KEY REFERENCES users(id), percentile integer NOT NULL DEFAULT 50);
-CREATE TABLE community_roles (id bigserial PRIMARY KEY, user_id text NOT NULL REFERENCES users(id), role text NOT NULL,
-  board_type text, granted_by text REFERENCES users(id));
-CREATE TABLE gyms (id bigserial PRIMARY KEY, owner_id text NOT NULL REFERENCES users(id), deleted_at timestamp);
-CREATE TABLE gym_members (id bigserial PRIMARY KEY, gym_id bigint NOT NULL REFERENCES gyms(id),
-  user_id text NOT NULL REFERENCES users(id), role text NOT NULL);
-CREATE TABLE user_activity_days (user_id text NOT NULL REFERENCES users(id), day date NOT NULL,
-  platform text NOT NULL DEFAULT 'ios', PRIMARY KEY (user_id, day, platform));
-CREATE TABLE boardsesh_ticks (id bigserial PRIMARY KEY, user_id text NOT NULL REFERENCES users(id),
-  climbed_at timestamp NOT NULL DEFAULT now());
-CREATE INDEX boardsesh_ticks_user_idx ON boardsesh_ticks (user_id);
-CREATE TABLE playlists (id bigserial PRIMARY KEY, owner_id text REFERENCES users(id));
-CREATE TABLE user_follows (id bigserial PRIMARY KEY, follower_id text NOT NULL REFERENCES users(id),
-  following_id text NOT NULL REFERENCES users(id));
-CREATE TABLE feed_items (id bigserial PRIMARY KEY, recipient_id text NOT NULL REFERENCES users(id), actor_id text REFERENCES users(id));
-CREATE TABLE notifications (id bigserial PRIMARY KEY, recipient_id text NOT NULL REFERENCES users(id), actor_id text REFERENCES users(id));
--- Partitioned and unindexed: counted once, through the parent.
-CREATE TABLE board_climb_events (user_id text REFERENCES users(id), created_at timestamp NOT NULL) PARTITION BY RANGE (created_at);
-CREATE TABLE board_climb_events_2025 PARTITION OF board_climb_events FOR VALUES FROM ('2025-01-01') TO ('2026-01-01');
-CREATE TABLE board_climb_events_2026 PARTITION OF board_climb_events FOR VALUES FROM ('2026-01-01') TO ('2027-01-01');
--- Outside the public schema.
-CREATE SCHEMA archive;
-CREATE TABLE archive.legacy_notes (id bigserial PRIMARY KEY, author_id text NOT NULL REFERENCES public.users(id));
-CREATE TABLE user_follow_requests (requester_id text NOT NULL REFERENCES users(id), recipient_id text NOT NULL REFERENCES users(id),
-  created_at timestamp NOT NULL DEFAULT now(), PRIMARY KEY (requester_id, recipient_id));
-CREATE TABLE resource_grants (kind text NOT NULL, resource_id text NOT NULL, user_id text NOT NULL REFERENCES users(id),
-  status text NOT NULL DEFAULT 'pending', invited_by text REFERENCES users(id), PRIMARY KEY (kind, resource_id, user_id));
-`;
-
 type OwnKind =
   | 'tick'
   | 'playlist'
@@ -108,6 +63,7 @@ type ExcludedKind =
   | 'web-session'
   | 'staged-token'
   | 'follow-request-received'
+  | 'blocked'
   | 'role-granted'
   | 'pending-invite';
 
@@ -183,7 +139,12 @@ function auditShapedGroups(): GroupSpec[] {
         {
           stamped: true,
           password: true,
-          excluded: ['followed', 'follow-request-received', ...(index === 0 ? (['role-granted'] as const) : [])],
+          excluded: [
+            'followed',
+            'follow-request-received',
+            'blocked',
+            ...(index === 0 ? (['role-granted'] as const) : []),
+          ],
         },
       ],
     });
@@ -315,6 +276,9 @@ async function insertExcluded(kind: ExcludedKind, userId: string, otherUserId: s
   if (kind === 'follow-request-received') {
     await writer`INSERT INTO user_follow_requests (requester_id, recipient_id) VALUES (${otherUserId}, ${userId})`;
   }
+  if (kind === 'blocked') {
+    await writer`INSERT INTO user_blocks (blocker_id, blocked_id) VALUES (${otherUserId}, ${userId})`;
+  }
   if (kind === 'role-granted') {
     await writer`INSERT INTO community_roles (user_id, role, granted_by) VALUES (${userId}, 'admin', ${otherUserId})`;
   }
@@ -418,7 +382,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
     await admin.unsafe(`DROP DATABASE IF EXISTS "${databaseName}" WITH (FORCE)`);
     await admin.unsafe(`CREATE DATABASE "${databaseName}"`);
     writer = postgres(databaseUrl, { max: 1, onnotice: () => {} });
-    await writer.unsafe(SCHEMA);
+    await writer.unsafe(EVIDENCE_SCHEMA);
 
     // Five ordinary users other people's rows point at, and the fixed system accounts with no login.
     const others: string[] = [];
@@ -476,11 +440,11 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       members: { total: 66, withPendingLink: 2 },
       // 27 foreign keys to users: partitions and the archive schema are found from the catalog.
       catalog: {
-        referencingColumns: 27,
-        referencingTables: 21,
-        ownDataColumns: 14,
-        excludedColumns: 13,
-        unindexedColumns: 21,
+        referencingColumns: 29,
+        referencingTables: 22,
+        ownDataColumns: 15,
+        excludedColumns: 14,
+        unindexedColumns: 22,
       },
       checks: { kindsSumToGroups: true, sqlLowerMatchesJs: true, noLoginRowsAreFixedSystemAccounts: true },
     });
@@ -517,12 +481,13 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
     expect(byUser.get(firstGroupMemberIds[9]?.[0] ?? '')?.member.ownData.rows).toEqual({
       'public.resource_grants.user_id': 1,
     });
-    // Rows others caused: a role granted, a follow request received, a pending invite from someone else.
+    // Rows others caused: a role granted, a follow request or a block received, a pending invite from someone else.
     const receivedOnly = byUser.get(firstGroupMemberIds[17]?.[1] ?? '');
     expect(receivedOnly?.group.kind).toBe('B');
     expect(receivedOnly?.member).toMatchObject({ hasOwnData: false, roles: { community: ['admin:global'] } });
     expect(receivedOnly?.member.excludedRows).toMatchObject({
       'public.community_roles.user_id': 1,
+      'public.user_blocks.blocked_id': 1,
       'public.user_follow_requests.recipient_id': 1,
       'public.user_follows.following_id': 1,
     });
@@ -667,7 +632,7 @@ describe('account email evidence on real Postgres', { concurrent: false }, () =>
       groups: 31,
       groupsByKind: { A: 18, B: 3, C: 4, D: 5, E: 1 },
       contactEmails: 18,
-      catalog: { referencingColumns: 28, ownDataColumns: 15 },
+      catalog: { referencingColumns: 30, ownDataColumns: 16 },
       login: { usersWithoutLoginMethod: 4, fixedSystemAccountsWithoutLogin: 3 },
       addresses: {
         nonAscii: 1,

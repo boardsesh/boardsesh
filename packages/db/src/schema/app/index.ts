@@ -58,6 +58,7 @@ export * from './climb-mutation-receipts';
 export * from './notification-devices';
 
 export * from './privacy';
+export * from './user-blocks';
 export * from './board-share-links';
 export * from './public-share-links';
 export * from './analytics-consent';
