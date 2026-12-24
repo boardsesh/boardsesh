@@ -320,8 +320,9 @@ jobs:
               - '.github/workflows/background-worker-image.yml'
               - 'scripts/__tests__/homelab-dispatch-workflow.test.ts'
               # When the video server deploys, and what counts as a change to it.
-              # The spec reads both, and the imports of the Worker, via readFileSync.
+              # The spec reads all of these, and the imports of the Worker, via readFileSync.
               - '.github/workflows/deploy-hosted-beta.yml'
+              - '.github/workflows/hosted-beta-video.yml'
               - 'infra/video/**'
               - 'scripts/__tests__/video-deploy-changes.test.ts'
             # Everything scripts/store-metadata-limits.test.ts reads via fs at

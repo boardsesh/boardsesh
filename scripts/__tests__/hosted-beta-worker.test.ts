@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { videoBuckets } from '../../infra/cloudflare/video-buckets';
-import { DAY, MAX_OUTPUT_SIZE, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
+import { ATTEMPT_MS, DAY, MAX_OUTPUT_SIZE, MAX_SIZE, PART_SIZE } from '../../infra/video/worker/env';
 import config from '../../infra/video/wrangler.json';
 import { edit, files, fixture, id, media } from './fixtures/video-worker';
 
@@ -33,6 +33,14 @@ describe('private beta Worker', () => {
       max_concurrency: 2,
       max_retries: 3,
     });
+  });
+
+  it('lets an encode that is running end before a deploy restarts its Durable Object', () => {
+    // Wrangler drops the delay without a word in any other mode.
+    const { mode, max_delay } = config.durable_objects.code_update_strategy;
+    expect(mode).toBe('deferred');
+    // The container still has to start before an attempt, and to stop after it.
+    expect(max_delay * 1000).toBeGreaterThanOrEqual(ATTEMPT_MS + 120_000);
   });
 
   it('fails closed without service credentials, at other origins and outside size limits', async () => {

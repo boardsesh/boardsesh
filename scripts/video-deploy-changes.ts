@@ -15,9 +15,10 @@ const FULL_SHA = /^[0-9a-f]{40}$/;
 export const NOT_SHIPPED = ['infra/video/.gitignore', 'infra/video/encoder/test_encoder.py'];
 
 /**
- * The Worker imports no package and the encoder's image copies only its own folder, so nothing outside
- * infra/video ends up in them, the lockfile included. The tests fail when that changes. The workflow
- * counts because it holds the version of Wrangler, which bundles the Worker.
+ * The Worker imports no package and the encoder's image copies only its own folder, so no file of this repo
+ * outside infra/video ends up in them, the lockfile included. The tests fail when that changes. The workflow
+ * counts because it holds the version of Wrangler, which bundles the Worker. No file says which ffmpeg the
+ * image gets: that is the one Debian has when it is built.
  */
 export function isVideoServerFile(filePath: string) {
   return (
@@ -57,18 +58,30 @@ export function decideVideoDeploy({ commit, startedByHand, runs, git }: Question
   // A skipped run is one that production-deploy.yml ended badly for. It looked at nothing.
   const finished = runs
     .filter((run) => run.head_branch === 'main' && run.status === 'completed' && run.conclusion !== 'skipped')
-    .sort((left, right) => right.id - left.id);
-  const succeeded = finished.filter((run) => run.conclusion === 'success');
-  const out = [...new Set(succeeded.map(commitOf))].filter((earlier) => earlier && git.commitExists(earlier));
+    .sort((left, right) => right.id - left.id)
+    .map((run) => ({ id: run.id, isGreen: run.conclusion === 'success', shipped: commitOf(run) }));
+  const succeeded = finished.filter(({ isGreen, shipped }) => isGreen && shipped && git.commitExists(shipped));
+  const isPassed = (older: string, byRuns: typeof succeeded) =>
+    byRuns.some(({ shipped }) => shipped !== older && git.isAncestor(older, shipped));
 
   // Somebody can start a deploy by hand while production is still busy with an older commit.
-  if (out.some((earlier) => git.isAncestor(commit, earlier))) {
-    return { deploy: false, reason: 'This commit or a newer one is out already.' };
+  if (isPassed(commit, succeeded)) {
+    return { deploy: false, reason: 'A newer commit is out already.' };
   }
+  // A run that stopped right here is green too. It tried nothing, so it can't hide the failure before it.
+  const lastTry = finished.find(
+    ({ id, isGreen, shipped }) =>
+      !isGreen ||
+      !isPassed(
+        shipped,
+        succeeded.filter((run) => run.id < id),
+      ),
+  );
   // It may have changed the Worker before it failed. Without this, a revert would look like no change.
-  if (finished.length > 0 && finished[0].conclusion !== 'success') {
-    return { deploy: true, reason: `Run ${finished[0].id} did not finish.` };
+  if (lastTry && !lastTry.isGreen) {
+    return { deploy: true, reason: `Run ${lastTry.id} did not finish.` };
   }
+  const out = [...new Set(succeeded.map(({ shipped }) => shipped))];
   const older = out.filter((earlier) => git.isAncestor(earlier, commit));
   if (older.length === 0) {
     return { deploy: true, reason: 'No earlier deploy to compare with.' };

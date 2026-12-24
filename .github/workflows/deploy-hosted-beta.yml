@@ -91,6 +91,16 @@ jobs:
         with:
           ref: ${{ needs.changes.outputs.commit }}
           persist-credentials: false
+      # A pull request can merge while its encoder test is red, and every build installs the ffmpeg that Debian
+      # has at that moment. So test the image itself, before anything changes. Wrangler builds on the same Docker
+      # and takes these layers over. Its log says CACHED for each.
+      - name: Build the same Linux image as Wrangler
+        run: docker build --platform linux/amd64 --tag boardsesh-encoder:test infra/video/encoder
+      - name: Check sizes, trims, sound, covers, HDR and rejected inputs
+        run: |
+          docker run --rm --network none --cpus 2 --memory 8g --entrypoint python3 \
+            --mount "type=bind,src=$PWD/infra/video/encoder/test_encoder.py,dst=/app/test_encoder.py,readonly" \
+            boardsesh-encoder:test -B -m unittest -v --durations 10
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1
         with:
           node-version: '22.x'
@@ -125,7 +135,14 @@ jobs:
             require("node:fs").writeFileSync(process.argv[1], JSON.stringify(secrets));
           ' "$secret_file"
           unset HOSTED_BETA_SERVICE_TOKEN HOSTED_BETA_PLAYBACK_KEY
-          vp dlx -- wrangler@4.177.0 deploy --config infra/video/wrangler.json --secrets-file "$secret_file"
+          # A new secret goes out by hand. A Durable Object that is busy would go on signing links with the old one,
+          # and the new Worker turns those down. So don't wait for it then, as wrangler.json says to.
+          update_mode=()
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            update_mode=(--durable-objects-code-update-mode immediate)
+          fi
+          vp dlx -- wrangler@4.177.0 deploy --config infra/video/wrangler.json --secrets-file "$secret_file" \
+            "${update_mode[@]}"
       - name: Verify video hostname, authenticated Worker status and playback key
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

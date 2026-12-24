@@ -73,6 +73,23 @@ describe('whether the video server needs a deploy', () => {
     expect(decide(5, [run(2), run(3, 'failure'), run(4)]).deploy).toBe(false);
   });
 
+  it('goes back to the version before a failed deploy, when production does', () => {
+    const redeployed = [run(2), run(3, 'failure')];
+    expect(decide(2, redeployed).deploy).toBe(true);
+    // Now commit 2 is out again, so taking commit 3 back changes nothing.
+    expect(decide(4, [...redeployed, run(2)]).deploy).toBe(false);
+  });
+
+  it('remembers a failed deploy by hand after a run that had nothing newer to ship', () => {
+    const byHand = { event: 'workflow_dispatch', head_sha: sha(3) };
+    const newSecretFailed = [run(2), run(3, 'success', byHand), run(3, 'failure', byHand)];
+    // Production was still busy with commit 2 all that time.
+    expect(decide(2, newSecretFailed).deploy).toBe(false);
+    expect(decide(3, [...newSecretFailed, run(2)]).deploy).toBe(true);
+    expect(decide(5, [...newSecretFailed, run(2), run(2)]).deploy).toBe(true);
+    expect(decide(5, [...newSecretFailed, run(2), run(4)]).deploy).toBe(false);
+  });
+
   it('never puts an older version over one that somebody deployed by hand', () => {
     const byHand = run(3, 'success', { event: 'workflow_dispatch', head_sha: sha(3) });
     expect(decide(1, [run(0), byHand]).deploy).toBe(false);
@@ -136,7 +153,13 @@ describe('what ends up in the Worker and the encoder', () => {
   });
 });
 
-type Step = { name?: string; uses?: string; env?: Record<string, string>; with?: Record<string, unknown> };
+type Step = {
+  name?: string;
+  uses?: string;
+  run?: string;
+  env?: Record<string, string>;
+  with?: Record<string, unknown>;
+};
 type Job = { if?: string; needs?: unknown; environment?: string; env?: unknown; steps: Step[]; permissions?: unknown };
 type Workflow = {
   name: string;
@@ -177,6 +200,15 @@ describe('the workflow that deploys the video server', () => {
     expect(deploy.if).toBe("needs.changes.outputs.deploy == 'true'");
     const checkout = deploy.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
     expect(checkout?.with).toEqual({ ref: '${{ needs.changes.outputs.commit }}', 'persist-credentials': false });
+  });
+
+  it('tests the encoder like a pull request does, before anything changes', () => {
+    const { encoder } = (parse(read('.github/workflows/hosted-beta-video.yml')) as Workflow).jobs;
+    const isEncoderTest = ({ run }: Step) => run?.includes('docker') === true;
+    const tests = encoder.steps.filter(isEncoderTest);
+    expect(tests).toHaveLength(2);
+    const firstChange = deploy.steps.findIndex(({ run }) => run?.includes('hosted-beta-deploy.ts prepare'));
+    expect(deploy.steps.slice(0, firstChange).filter(isEncoderTest)).toEqual(tests);
   });
 
   it('runs one at a time and drops nobody who waits', () => {

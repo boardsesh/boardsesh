@@ -636,12 +636,15 @@ The other way around works too: a new Worker with an old backend serves the pilo
 
 [Video Server Deploy](../../.github/workflows/deploy-hosted-beta.yml) starts after every
 [Production Deploy](production-deploy.md) that succeeded. It ships the commit that run shipped, so **the backend is
-always out first**. From the merge it takes as long as the production deploy, usually 12 to 40 minutes, and 4 more.
-Nothing happens when the Worker and the encoder are the same as in the last deploy that worked:
+always out first**. From the merge it takes as long as the production deploy, usually 12 to 40 minutes, and 5 more.
+Before anything changes it runs the encoder's tests in the image it is about to ship. Nothing happens when the Worker
+and the encoder are the same as in the last deploy that worked:
 
-- Everything in `infra/video` counts, but for `encoder/test_encoder.py` and `.gitignore`. Nothing from outside that
-  folder ends up in the Worker or the encoder. The lockfile doesn't either.
+- Everything in `infra/video` counts, but for `encoder/test_encoder.py` and `.gitignore`. No other file of this repo
+  ends up in the Worker or the encoder. The lockfile doesn't either.
 - The workflow itself counts, because it holds the version of Wrangler.
+- **ffmpeg doesn't count.** Every deploy installs the one that Debian has at that moment, also when only the Worker
+  changed. For a security fix in ffmpeg, start a deploy by hand. Or it waits for the next change to the Worker.
 
 `scripts/video-deploy-changes.ts` decides, and its test fails when the Worker starts to import something from
 elsewhere.
@@ -651,32 +654,40 @@ elsewhere.
 | A production deploy fails or is cancelled | The video server waits. The next one that succeeds takes its changes along |
 | A video deploy fails | Discord hears it. The old or the new version can be live. The backend, www and the app updates have their own run and go on. The next production deploy that succeeds tries again, whatever it contains, so a revert goes out as well |
 | A secret is missing or wrong | The same, before anything changed. The log says which one |
+| The encoder fails its tests | The same, before anything changed |
 | Two deploys at once | The second waits for the first. None is dropped |
 | Somebody presses **Re-run** on an old run | It stops when a newer run has succeeded. Start a new one instead |
 
 **Deploying is safe at any time**, also while somebody uploads or a video is being encoded. The links stay good, and
-where a video is up to is in storage, never only in memory. A Durable Object that is busy keeps its old code for
-[up to five minutes](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/) and
-then restarts:
+where a video is up to is in storage, never only in memory. A Durable Object that is busy keeps its old code until it
+has nothing to do, for
+[up to 15 minutes](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/)
+(`max_delay` in `wrangler.json`), and then restarts. That is longer than an encode may take:
 
 - **Uploading:** a part can get a 503 at that moment. The phone asks which parts are there and sends that one again.
 - **Encoding:** a container
-  [isn't replaced by a deploy](https://developers.cloudflare.com/containers/configuration/rollouts/), but an encode
-  that outlasts those five minutes is cut off. The queue sends it again and it starts over. That takes one of its
-  [four attempts](#recovery-and-rollback). A minute of 4K takes about two minutes, so most encodes are done by then.
+  [isn't replaced by a deploy](https://developers.cloudflare.com/containers/configuration/rollouts/), so one that is
+  running can finish. Cloudflare doesn't promise it. An encode that is cut off comes back from the queue and starts over,
+  which takes one of its [four attempts](#recovery-and-rollback).
 - **Watching:** a request can fail once at that moment.
 
 **What to keep in mind for a change to the Worker:**
 
-- For those five minutes the new Worker talks to Durable Objects with the old code. What `index.ts` and `media.ts`
+- **The backend and the app update of the same merge are out before the Worker.** Expect about 15 minutes, and until the
+  next deploy that works when this one fails. So both have to work with the old Worker. It answers 404 to what it
+  doesn't know. At the start of a post that is final: the backend says `CLIMB_VIDEO_ID_REUSED` and the phone doesn't try
+  again. When one of them needs something new, merge the Worker first and the rest after "Video server deployed".
+- For up to 15 minutes the new Worker talks to Durable Objects with the old code. What `index.ts` and `media.ts`
   ask of `job.ts` has to work both ways. So does what `job.ts` stores, because the old code began the videos that
   are halfway.
-- The deploy checks that the Worker answers. It encodes nothing. The encoder job on the pull request is the only test
-  of that, and GitHub lets you merge while it is red.
+- GitHub lets you merge while the encoder job is red. The deploy then stops at the same tests. What it doesn't try is an
+  encode on Cloudflare.
 
 **By hand:** **Run workflow** on `main` always deploys, and takes the newest commit. Check that its backend is out. You
 need this after changing a secret. You also need it when the last production deploy was started by its watchdog,
-because GitHub starts nothing after a run like that. Otherwise the next merge catches up.
+because GitHub starts nothing after a run like that. Otherwise the next merge catches up. A deploy by hand doesn't wait
+for Durable Objects that are busy, because they would go on signing links with the old secret. An encode that is running
+starts over.
 
 **To hold it**, run `gh workflow disable deploy-hosted-beta.yml`, and `gh workflow enable` to go on. The next production
 deploy then takes along what was missed. Do this before you put an older version back in the Cloudflare dashboard, or the
