@@ -60,6 +60,11 @@ export type VideoPost = {
   /** The name of the copy in the app's own folder. Never a path: the folder moves with an app update. */
   file: string;
   bytes: number;
+  /**
+   * This phone made the file for this post: only what is kept is in it, and no sound when `edit` has none.
+   * False for a video that went up as it was picked, however little of it is kept.
+   */
+  isCut: boolean;
   stage: PostStage;
   /** 0 to 99 while it uploads, and it never goes down. For showing only: it counts what is still in the air. */
   percent: number;

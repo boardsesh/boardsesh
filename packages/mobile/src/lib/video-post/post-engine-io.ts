@@ -1,7 +1,6 @@
-import type { VideoEdit } from '@boardsesh/video-edit';
 import type { PostSituation, Posts } from './post-queue';
 import type { PartSender, UploadTicket } from './post-upload';
-import type { MobileData, PhoneState, PostedClimb, PostFailure, VideoPost } from './video-post';
+import type { MobileData, PhoneState, PostFailure, VideoPost } from './video-post';
 
 /** What a failed request means for the post it was about. */
 export type Trouble =
@@ -55,12 +54,9 @@ export type PostEngineIO = {
   report: (error: unknown) => void;
 };
 
-export type NewPost = {
-  /** The picked video, wherever the picker put it. */
+export type NewPost = Pick<VideoPost, 'climb' | 'edit' | 'clipMs' | 'isCut'> & {
+  /** The picked video, wherever the picker put it, or the copy that was made of it. */
   uri: string;
-  climb: PostedClimb;
-  edit: VideoEdit;
-  clipMs: number;
 };
 
 /** Why a video could not even be queued. Nothing was kept, and the picked video is untouched. */

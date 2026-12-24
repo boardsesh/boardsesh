@@ -348,6 +348,13 @@ screen below adds to it.
   opened, so it never says that something was posted there. On an iPhone the video travels on the
   clipboard and takes the caption's place there. The caption is therefore copied after Instagram has
   opened, and **Copy caption** is back once it has.
+- **A cut for Instagram** is only made when it has to be: for the part that is kept, a video without its sound,
+  or on an iPhone one of 50 MiB or more. A cut that already went up as [the smaller copy](#a-large-video) of a
+  large video is not made twice. The queue remembers that it got one (`isCut`), and Instagram gets a copy of that
+  file, here and in the player. The queue deletes its own in its own time. When it has, the picked video is cut.
+- **Making your video.** A cut that takes longer than a second gets a row with how far it is and **Cancel**, and
+  the phone doesn't lock meanwhile. iOS stops the work when the climber answers a message. It starts over when
+  they are back, at most twice.
 - **What a build can hand over.** Sending a video without a sticker needs `openReelVideo`, and sending
   only the kept part needs the `VideoCut` module. Both are checked when the screen opens. Without the
   first there is no **None**, and no sharing from a spray wall or a draft, because those have no
@@ -359,9 +366,9 @@ screen below adds to it.
   of a large video that copy is only the part that was kept. An app that is killed leaves the picked file behind.
   A start at least an hour later deletes it, unless another video has been picked by then
   (`sweep-clip-leftovers.ts`).
-- **A copy with stickers in it** is made on this phone when they tap Share to Reels, not before. The row
-  shows how far it is and has **Cancel**. When it fails, the screen offers **Try again** and **Share
-  without them**: a video never goes to Instagram silently missing its stickers.
+- **A copy with stickers in it** is made on this phone when they tap Share to Reels, not before. It has the
+  same row, from the start. When it fails, also because the climber went to another app, the screen offers **Try
+  again** and **Share without them**: a video never goes to Instagram silently missing its stickers.
 
 ### A large video
 
@@ -373,13 +380,14 @@ copy first (#9134). `lib/video-post/smaller-copy.ts` decides, `use-smaller-copy.
   the video is quicker than waiting for a copy.
 - **What.** Only the part that is kept, with or without its sound, at the size and bit rate that the module also
   makes for Instagram. The queue gets that file with the edit that fits it, `editOfCut()`: all of the copy, and
-  the cover on the same picture. The server never sees the rest of the clip. Instagram still gets the picked
-  video with the edit the climber made.
+  the cover on the same picture. The server never sees the rest of the clip. When Instagram needs a cut too, it
+  gets this one. Stickers and a layout are drawn on the picked video, with the edit the climber made.
 - **On the screen.** A line under the bar says how far it is and to keep Boardsesh open. The phone doesn't lock
   meanwhile. **Cancel**, and Android's Back, stop the copy and leave the page as it was. For 0.6 seconds after
   that they do nothing, so a double tap doesn't give up the video. Once the copy is made they do nothing either,
   as with a small video. If it fails, the reason is where the percentage was.
-- **In another app.** iOS stops the work. It starts over by itself when the climber is back, at most twice.
+- **In another app.** iOS stops the work. It starts over by itself when the climber is back, at most twice
+  (`cut-again.ts`, which a cut for Instagram uses too).
 - **When there is no copy**, or it is no smaller, the picked video goes up if it is at most 250 MiB. If not, the
   screen says to pick a shorter part, or that the phone is full.
 - **Clean-up.** The copy goes once the queue has its own, and also after a failure, Cancel, closing the screen and

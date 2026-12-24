@@ -26,11 +26,10 @@ export type ReelShare = Pick<ReelHandoff, 'state' | 'choices'> & {
   /** Instagram opened with the video. Only Instagram knows whether it was posted. */
   hasOpened: boolean;
   share: () => void;
+  /** The copy for Instagram, while it is being made. Null too for one that is ready in a moment. */
+  making: { percent: number; stop: () => void } | null;
   /** Only for a video with something from the editor on it. */
   drawn?: {
-    /** How far the copy is. Null while none is being made. */
-    percent: number | null;
-    stop: () => void;
     /** The same video without any of it, for when it can't be put on. */
     sharePlain: () => void;
   };
@@ -40,7 +39,7 @@ export type ReelSource = {
   target: VideoPostTarget;
   /** The picker's file, in the cache. It stays for as long as the screen does. */
   pickedUri: string;
-  /** For when the phone has cleared the cache. */
+  /** The cut that went up, when this phone made one. Any other is for when the phone has cleared the cache. */
   kept: KeptClip | null;
   /** For the picked file. */
   edit: VideoEdit;
@@ -211,6 +210,7 @@ export function useReelShare(source: ReelSource): ReelShare {
     failure,
     hasOpened,
     share,
-    drawn: isDrawn ? { percent, stop, sharePlain } : undefined,
+    making: percent === null ? null : { percent, stop },
+    drawn: isDrawn ? { sharePlain } : undefined,
   };
 }

@@ -1,10 +1,17 @@
 import { AppState } from 'react-native';
 import { videoMadeSmaller } from '@boardsesh/analytics';
-import { cutVideo, isVideoCutAvailable, type VideoCutOptions } from '../../../modules/video-cut/src';
+import {
+  cutVideo,
+  isVideoCutAvailable,
+  type VideoCutOptions,
+  type VideoCutRequest,
+  type VideoCutResult,
+} from '../../../modules/video-cut/src';
 import { track } from '../analytics';
 import { isAuthCredentialGenerationCurrent, subscribeAuthCredentialGenerationChanges } from '../auth-store';
 import { reportHandledError } from '../error-reporting';
 import { releaseClip } from '../temporary-share-image';
+import { cutAgainWhenBack, type CutterIO } from './cut-again';
 import { keptVideos } from './kept-videos';
 import { PostNotQueued } from './post-engine-io';
 import {
@@ -17,10 +24,8 @@ import {
 
 export const isCopiedSmaller = (bytes: number) => needsSmallerCopy(bytes, isVideoCutAvailable());
 
-const onThisPhone = (generation: number): SmallerCopyIO => ({
+const cutter = (): CutterIO => ({
   cut: cutVideo,
-  sizeOf: keptVideos.sizeOf,
-  discard: (uri) => releaseClip(uri, generation, false),
   app: {
     isActive: () => AppState.currentState === 'active',
     subscribe: (changed) => {
@@ -28,6 +33,24 @@ const onThisPhone = (generation: number): SmallerCopyIO => ({
       return () => subscription.remove();
     },
   },
+});
+
+/** `cutVideo`, also for a climber who answers a message meanwhile. */
+export async function cutVideoAgainWhenBack(
+  request: VideoCutRequest,
+  options: Required<VideoCutOptions>,
+): Promise<VideoCutResult> {
+  const attempt = await cutAgainWhenBack(request, options, cutter());
+  if (attempt.copy) {
+    return attempt.copy;
+  }
+  throw attempt.error;
+}
+
+const onThisPhone = (generation: number): SmallerCopyIO => ({
+  ...cutter(),
+  sizeOf: keptVideos.sizeOf,
+  discard: (uri) => releaseClip(uri, generation, false),
   now: Date.now,
   report: (error) => reportHandledError(error, { tags: { source: 'video-post', op: 'smaller-copy' } }),
   count: (copy) => {

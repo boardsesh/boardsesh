@@ -22,6 +22,7 @@ const post = (change: Partial<VideoPost> = {}): VideoPost => ({
   clipMs: 20_000,
   file: 'a.mp4',
   bytes: 80 * MB,
+  isCut: false,
   stage: { kind: 'uploading' },
   percent: 40,
   landed: 32 * MB,

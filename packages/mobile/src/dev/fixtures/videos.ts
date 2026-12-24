@@ -57,6 +57,7 @@ export function ownVideo(stage: VideoStage, percent = 0): ShownVideo {
     edit: defaultEdit(24_000),
     clipMs: 24_000,
     bytes: 42 * 1024 * 1024,
+    isCut: false,
     status: stage,
     percent,
     uri: 'story.mp4',

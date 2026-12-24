@@ -3,7 +3,7 @@ import { statusOf, type PostStatus } from './post-queue';
 import type { VideoPost } from './video-post';
 
 /** One post as a screen shows it. */
-export type PostView = Pick<VideoPost, 'id' | 'climb' | 'edit' | 'clipMs' | 'bytes'> & {
+export type PostView = Pick<VideoPost, 'id' | 'climb' | 'edit' | 'clipMs' | 'bytes' | 'isCut'> & {
   status: PostStatus;
   /** 0 to 99 for the upload, 100 once it is live. Never goes down. */
   percent: number;
@@ -48,9 +48,9 @@ export function createPostViews(getState: () => PostsState, uriOf: (post: VideoP
         next.set(post.id, before);
         continue;
       }
-      const { id, climb, edit, clipMs, bytes } = post;
+      const { id, climb, edit, clipMs, bytes, isCut } = post;
       const percent = status.kind === 'live' ? 100 : post.percent;
-      next.set(id, { post, view: { id, climb, edit, clipMs, bytes, status, percent, uri: uriOf(post) } });
+      next.set(id, { post, view: { id, climb, edit, clipMs, bytes, isCut, status, percent, uri: uriOf(post) } });
     }
     seen = state;
     made = next;

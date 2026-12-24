@@ -75,7 +75,8 @@ export const ReelRows = memo(function ReelRows({
 }: ReelRowsProps) {
   const { t } = useTranslation('video');
   const { brandColors } = useTheme();
-  const { state, choices, choice, choose, stickerImage, plan, failure, hasOpened, isSharing, share, drawn } = reel;
+  const { state, choices, choice, choose, stickerImage, plan, failure, hasOpened, isSharing, share, making, drawn } =
+    reel;
   const canShare = reelObstacle(state, plan) === null;
   const line = useReelLine(reel);
   const names: Record<StickerChoice, string> = {
@@ -98,7 +99,6 @@ export const ReelRows = memo(function ReelRows({
     }[failure];
   };
   const wrong = canShare ? problem() : null;
-  const isMaking = isSharing && drawn !== undefined && drawn.percent !== null;
   const isStuck = canShare && drawn !== undefined && (failure === 'drawing' || failure === 'phone-full');
   return (
     <View style={styles.rows}>
@@ -123,7 +123,7 @@ export const ReelRows = memo(function ReelRows({
           {line}
         </Text>
       ) : null}
-      {isMaking ? <MakingRow percent={drawn.percent ?? 0} onStop={drawn.stop} /> : null}
+      {making ? <MakingRow percent={making.percent} onStop={making.stop} /> : null}
       {wrong ? (
         <Text variant="footnote" color={brandColors.error} accessibilityRole="alert">
           {wrong}
@@ -168,7 +168,7 @@ export const ReelRows = memo(function ReelRows({
   );
 });
 
-/** The copy with the stickers on it, on its way. It stops when the phone locks, so the screen stays on. */
+/** The copy for Instagram, on its way. It stops when the phone locks, so the screen stays on. */
 function MakingRow({ percent, onStop }: { percent: number; onStop: () => void }) {
   const { t } = useTranslation('video');
   const { t: common } = useTranslation('common');
