@@ -1,76 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { files, preferences, phone } = vi.hoisted(() => ({
-  files: new Set<string>(),
-  preferences: new Map<string, string>(),
-  phone: { full: false, whileSaving: null as (() => void) | null },
-}));
-
 vi.mock('expo-crypto', () => {
   let made = 0;
   return { randomUUID: () => `copy-${(made += 1)}` };
 });
-vi.mock('expo-file-system', () => {
-  const join = (parts: (string | { uri: string })[]) =>
-    parts.map((part) => (typeof part === 'string' ? part : part.uri)).join('/');
-  class File {
-    readonly uri: string;
-    constructor(...parts: (string | { uri: string })[]) {
-      this.uri = join(parts);
-    }
-    get name() {
-      return this.uri.slice(this.uri.lastIndexOf('/') + 1);
-    }
-    get exists() {
-      return files.has(this.uri);
-    }
-    get size() {
-      return 1000;
-    }
-    delete() {
-      files.delete(this.uri);
-    }
-    moveSync(target: File) {
-      files.delete(this.uri);
-      files.add(target.uri);
-    }
-  }
-  class Directory {
-    readonly uri: string;
-    constructor(...parts: (string | { uri: string })[]) {
-      this.uri = join(parts);
-    }
-    private get inside() {
-      return [...files].filter((uri) => uri.startsWith(`${this.uri}/`));
-    }
-    get exists() {
-      return this.inside.length > 0;
-    }
-    create() {}
-    delete() {
-      this.inside.forEach((uri) => files.delete(uri));
-    }
-    list() {
-      return this.inside.map((uri) => new File(uri));
-    }
-  }
-  return { File, Directory, Paths: { cache: { uri: 'cache' } } };
-});
-vi.mock('@react-native-async-storage/async-storage', () => ({
-  default: {
-    getItem: async (key: string) => preferences.get(key) ?? null,
-    setItem: async (key: string, text: string) => {
-      if (phone.full) {
-        throw new Error('no space');
-      }
-      phone.whileSaving?.();
-      preferences.set(key, text);
-    },
-    removeItem: async (key: string) => void preferences.delete(key),
-    getAllKeys: async () => [...preferences.keys()],
-    multiRemove: async (keys: string[]) => keys.forEach((key) => preferences.delete(key)),
-    removeMany: async (keys: string[]) => keys.forEach((key) => preferences.delete(key)),
-  },
+vi.mock('expo-file-system', async () => (await import('./fake-phone')).fileSystem);
+vi.mock('@react-native-async-storage/async-storage', async () => ({
+  default: (await import('./fake-phone')).asyncStorage,
 }));
 
 import {
@@ -88,6 +24,7 @@ import {
   videoUri,
 } from '../comparison-store';
 import { comparison } from './comparison-fixture';
+import { emptyPhone, files, phone, preferences } from './fake-phone';
 
 const FOLDER = 'cache/compared-videos';
 
@@ -104,12 +41,7 @@ async function kept(id: string, savedAt: number) {
   return saved;
 }
 
-beforeEach(() => {
-  files.clear();
-  preferences.clear();
-  phone.full = false;
-  phone.whileSaving = null;
-});
+beforeEach(emptyPhone);
 
 describe('comparisons on this phone', () => {
   it('takes the picked file over instead of copying it, and finds it again', async () => {
@@ -224,11 +156,11 @@ describe('comparisons on this phone', () => {
     expect([...files]).toEqual(Object.values(PICKED));
   });
 
-  it('brings nothing back when the climber signs out during the save', async () => {
+  it.each([null, 'someone-else'])('brings nothing back when %s is signed in by the end of the save', async (now) => {
     let signedIn = true;
-    phone.whileSaving = () => {
+    phone.beforeWrite = async () => {
       signedIn = false;
-      clearComparisons();
+      clearComparisons(now);
     };
     Object.values(PICKED).forEach((uri) => files.add(uri));
     expect(await addComparison(comparison(), PICKED, () => signedIn)).toBe(false);
@@ -239,8 +171,29 @@ describe('comparisons on this phone', () => {
   it('leaves nothing behind when the climber signs out', async () => {
     await kept('one', 1);
     preferences.set('boardsesh_other', '{}');
-    clearComparisons();
+    clearComparisons(null);
     await vi.waitFor(() => expect([...preferences.keys()]).toEqual(['boardsesh_other']));
     expect(files.size).toBe(0);
+  });
+
+  it('tells whoever listens once the others are gone', async () => {
+    await kept('one', 1);
+    const heard = vi.fn(() => expect(preferences.size).toBe(0));
+    const stop = onComparisonsChange(heard);
+    clearComparisons('someone-else');
+    await vi.waitFor(() => expect(heard).toHaveBeenCalledTimes(1));
+    stop();
+  });
+
+  it('leaves a pair alone whose record is still being written', async () => {
+    await kept('one', 1);
+    let written = () => {};
+    phone.beforeWrite = () => new Promise((resolve) => (written = resolve));
+    const saving = kept('two', 2);
+    await dropOldVideos();
+    written();
+    const { videos } = await saving;
+    expect(videoUri(videos.a)).not.toBeNull();
+    expect(videoUri(videos.b)).not.toBeNull();
   });
 });

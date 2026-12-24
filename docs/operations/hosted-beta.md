@@ -77,6 +77,46 @@ for a failed one. Clips encoded before this existed have neither `media` nor MP4
 - Manage all private videos from any accessible climb to remove an incomplete clip or a
   clip on a wall whose access has changed. Losing access prevents new playback grants.
 
+## How the phone keeps an upload going
+
+`packages/mobile/src/lib/video-post/` holds the queue for posting a video to a climb. It is built
+ahead of its screen (#9072), so nothing in the app adds to it yet. The private list above still
+uploads its own way.
+
+- The queue is one saved record per account and one copy of each video, in the app's documents
+  folder. It sends one video at a time, in the order they were posted. The upload links are never saved.
+- The phone makes the video's id and asks `postClimbVideo` with it. The same request again answers
+  which parts arrived, with fresh links. That one request covers a lost answer, an app that was
+  closed and links that ran out. The server finishes the upload itself when the last part lands.
+- **iPhone:** every part that is left is written to a file and handed to the system at once, so it
+  carries on while the climber is in another app. Swiping Boardsesh away stops it until the next
+  start. After a restart only the server knows which parts landed, so the queue asks, and waits
+  while the number still grows. After 15 seconds without a new part it sends two parts itself. If
+  only those two land, the system has stopped and the queue sends the rest. If others land too, it
+  leaves the system to it and looks again after twice as long.
+- **Android:** nothing runs in the background. The upload pauses, two parts at a time, and carries on
+  when the app is back on screen.
+- **Mobile data:** with over 50 MiB left to send, the climber is asked first. After "Wait for Wi-Fi"
+  an iPhone gets no parts to send alone, because it would finish them over mobile data. Only what
+  the server confirmed counts as sent. Android also counts a hotspot as mobile data. On an iPhone
+  the network library does not tell a hotspot from other Wi-Fi, so there it goes without asking.
+- **Signing out** first asks the server to delete every video that is not there in full, for at most
+  3 seconds, and then removes the queue and its videos. A delete that did not get through stays on
+  the phone as a short record and is sent when that account signs in again.
+- **A session that ran out** keeps the videos for the same account. Another account signing in
+  removes them, apart from the deletes that account still owes the server.
+- **A video taken back** stays on the list, unseen, until the server says it is deleted. A refusal
+  is tried again.
+- **A video the climb does not list** is not taken for deleted. After three looks the queue asks
+  about its id, and only that answer counts.
+- **An upload that expired** on the server starts over by itself, once, under a new id. After that
+  the climber sees it as failed. One the server did not take for a while (`unavailable`) gets
+  another go at the next start.
+- **A record this version can't read**, because a newer version wrote it, stays with its video for
+  when that version is back. It is not shown and not sent.
+- A connection that drops is tried again after 1, 3, 8, 20, 45 and 60 seconds. If no part lands in
+  any of them, the video shows as failed, and **Try again** or the next start picks it up.
+
 ## Run it on your machine
 
 `dev:video` and the backend can run independently of the app. For the phone steps,

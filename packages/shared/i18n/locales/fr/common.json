@@ -484,6 +484,8 @@
         "failedMessage_other": "{{count}} modifications n'ont pas pu se synchroniser, et la déconnexion les supprime. Annule et lance Réessayer la synchronisation d'abord si tu veux les garder.",
         "compTapsMessage_one": "1 touche de la compétition n'est pas encore envoyée. Elle reste sur ce téléphone et part quand tu te reconnectes avec ce compte.",
         "compTapsMessage_other": "{{count}} touches de la compétition ne sont pas encore envoyées. Elles restent sur ce téléphone et partent quand tu te reconnectes avec ce compte.",
+        "videosMessage_one": "1 vidéo est encore en route vers un bloc. Si tu te déconnectes, elle s'arrête. Ta propre copie reste sur ce téléphone.",
+        "videosMessage_other": "{{count}} vidéos sont encore en route vers un bloc. Si tu te déconnectes, elles s'arrêtent. Tes propres copies restent sur ce téléphone.",
         "confirm": "Se déconnecter",
         "cancel": "Annuler",
         "downgradeMessage": "Ce téléphone attend une mise à jour de l'app pour pouvoir ouvrir tes données hors ligne. Si quelqu'un d'autre se connecte ici avant cette mise à jour, les croix encore en attente de synchronisation sur ce téléphone sont perdues.",

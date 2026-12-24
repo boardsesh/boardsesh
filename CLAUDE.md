@@ -63,6 +63,7 @@ We'll always create a PR, never asks if a PR should be created, open as a draft.
     /profile-stats/ # Pure climbing-stats aggregation for the You page / profile (chart builders, deriveProfileViewModel)
     /ble-protocol/  # Bluetooth LED control protocol
     /video-compare/ # Compare tries: one clock for two videos lined up on the same moves, plus the playback engine
+    /video-edit/    # A climb video's trim, sound and cover as data: limits, nudges, spoken values, what is posted, reading it back
   /db/              # Shared database schema, client, migrations (drizzle)
 ```
 
