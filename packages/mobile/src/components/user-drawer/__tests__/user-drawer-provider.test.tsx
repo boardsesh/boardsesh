@@ -256,9 +256,8 @@ vi.mock('../../../settings/hooks', () => ({
   useSetting: (key: string) => [key === 'qaVerdictSubmittedKey' ? qaState.verdictSubmittedKey : null, vi.fn()],
 }));
 vi.mock('../../../lib/support-asks', () => ({ useAccountSupportRowShown: () => supportState.allowed }));
-vi.mock('../SupportAsksWarmup', () => ({ SupportAsksWarmup: () => null }));
-// donation-links probes the Storefront native module at import; only its URL
-// builder runs here.
+vi.mock('../SupportAsksWarmup', () => ({ SupportAsksWarmup: () => createElement('i', { 'data-warmup': '' }) }));
+// donation-links probes the Storefront native module at import; only its URL builder runs here.
 vi.mock('expo-modules-core', () => ({ requireOptionalNativeModule: () => null }));
 vi.mock('../../../lib/graphql/hooks/use-is-admin', () => ({
   useIsAdmin: () => ({ isAdmin: false, isLoading: false }),
@@ -1267,6 +1266,7 @@ describe('user-drawer Support Boardsesh row', () => {
   it('is absent wherever support asks are not allowed (Android, non-US iPhones, the switch off)', () => {
     const { container } = render(<Harness showScreen />);
     expect(rowTitles(container)).not.toContain('Support Boardsesh');
+    expect(container.querySelector('[data-warmup]')).not.toBeNull();
   });
 
   it('is the first row, above Change board, where support asks are allowed', () => {
