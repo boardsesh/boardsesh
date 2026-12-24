@@ -161,6 +161,24 @@ describe('the climbs somebody set', () => {
     }
   });
 
+  it('answer a list by account as for an account that does not exist', async () => {
+    const climbsOf = (viewerId: string | null, userId: string) =>
+      ask('userClimbs', viewerId, { args: `input: { userId: "${userId}" }`, depth: 2 });
+    const missing = await climbsOf(CARA, 'blk-nobody');
+    expect(missing).toMatchObject({ climbs: [], totalCount: 0, hasMore: false });
+    for (const viewerId of [ANNA, BEN]) {
+      expect(await climbsOf(viewerId, other(viewerId))).toMatchObject({ totalCount: 1 });
+    }
+    await block();
+    for (const viewerId of [ANNA, BEN]) {
+      expect(await climbsOf(viewerId, other(viewerId))).toEqual(missing);
+      expect(await climbsOf(viewerId, viewerId)).toMatchObject({ totalCount: 1 });
+      for (const reader of [CARA, null]) {
+        expect(await climbsOf(reader, viewerId)).toMatchObject({ totalCount: 1 });
+      }
+    }
+  });
+
   it('name no account on the setter page or beside the setter’s avatar', async () => {
     await expectHiddenBetween((viewerId, userId) =>
       ask('setterProfile', viewerId, { args: `input: { username: "setter ${userId.toUpperCase()}" }` }),

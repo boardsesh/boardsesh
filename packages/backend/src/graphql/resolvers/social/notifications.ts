@@ -787,29 +787,21 @@ export const socialNotificationMutations = {
     await applyRateLimit(ctx, 60, 'markGroupNotificationsRead');
     const userId = ctx.userId!;
 
-    // Build conditions for the group
-    const conditions = [
-      eq(dbSchema.notifications.recipientId, userId),
-      sql`${dbSchema.notifications.type} = ${type}`,
-      isNull(dbSchema.notifications.readAt),
-    ];
-
-    if (entityType != null) {
-      conditions.push(sql`${dbSchema.notifications.entityType} = ${entityType}`);
-    } else {
-      conditions.push(sql`${dbSchema.notifications.entityType} IS NULL`);
-    }
-
-    if (entityId != null) {
-      conditions.push(sql`${dbSchema.notifications.entityId} = ${entityId}`);
-    } else {
-      conditions.push(sql`${dbSchema.notifications.entityId} IS NULL`);
-    }
-
+    const { notifications } = dbSchema;
     const result = await db
-      .update(dbSchema.notifications)
+      .update(notifications)
       .set({ readAt: new Date() })
-      .where(and(...conditions))
+      .where(
+        and(
+          eq(notifications.recipientId, userId),
+          sql`${notifications.type} = ${type}`,
+          isNull(notifications.readAt),
+          entityType == null ? isNull(notifications.entityType) : sql`${notifications.entityType} = ${entityType}`,
+          entityId == null ? isNull(notifications.entityId) : eq(notifications.entityId, entityId),
+          // The count must not give away a notification the inbox leaves out.
+          notificationPrivacyCondition(userId),
+        ),
+      )
       .returning();
 
     return result.length;

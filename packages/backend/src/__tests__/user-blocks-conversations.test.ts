@@ -231,6 +231,30 @@ describe('the inbox', () => {
   });
 });
 
+describe('marking one item’s notifications read', () => {
+  it('neither counts nor touches one the block hides', async () => {
+    for (const viewerId of PAIR) {
+      await notificationsFrom(other(viewerId), viewerId);
+    }
+    const unread = (viewerId: string) => ask('unreadNotificationCount', viewerId);
+    const before = new Map(await Promise.all(PAIR.map(async (userId) => [userId, await unread(userId)] as const)));
+    const markVotesRead = (viewerId: string) =>
+      runField('mutation', 'markGroupNotificationsRead', viewerId, {
+        args: `type: vote_on_tick, entityType: tick, entityId: "${tickOf(viewerId)}"`,
+      });
+    await block();
+    for (const viewerId of PAIR) {
+      expect(await markVotesRead(viewerId)).toEqual({ answer: 0, errors: [] });
+    }
+    // Still unread once the block is lifted, and then the same call finds it.
+    await clearBlocks();
+    for (const viewerId of PAIR) {
+      expect(await unread(viewerId)).toBe(before.get(viewerId));
+      expect(await markVotesRead(viewerId)).toEqual({ answer: 1, errors: [] });
+    }
+  });
+});
+
 /** Drive the worker the way production does: `start()` hands its handler to the broker. */
 function workerHandler(): (event: SocialEvent) => Promise<void> {
   let handler: ((event: SocialEvent) => Promise<void>) | undefined;
