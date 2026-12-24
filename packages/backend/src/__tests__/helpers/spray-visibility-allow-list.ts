@@ -113,6 +113,8 @@ export const NOT_APPLICABLE: Record<string, string> = {
   // --- session readers --------------------------------------------------------
   'Query.session': 'live room state held in Redis, not a climb read; membership-gated',
   'Query.eventsReplay': 'the event buffer requires Redis, which the sweep does not run',
+  'Query.sessionInvitePreview':
+    'Always anonymous, even for the owner. session-invite-preview.test.ts covers private spray walls.',
   'Query.sessionStatus': 'one enum: whether the session is active',
   'Query.followedLiveSessions':
     'lists only LIVE sessions (a live connection, or a Redis session key), and the sweep opens neither; the spray gates (followed/selected wall, board name, current climb) are pinned by the spray-wall block in live-sessions.test.ts',

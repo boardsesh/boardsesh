@@ -11889,6 +11889,8 @@ export type Query = {
   sessionHealthExport?: Maybe<SessionHealthExport>;
   /** The caller's durable export result for a session; null before export. */
   sessionIntegrationExport?: Maybe<IntegrationExportResult>;
+  /** Rate-limited public invite details, including dormant sessions with an empty roster. */
+  sessionInvitePreview: SessionInvitePreview;
   /**
    * Geometry of an accessible session's current board, including when its live
    * roster is empty. Returns null when the target cannot be disclosed or resolved.
@@ -13070,6 +13072,11 @@ export type QuerySessionHealthExportArgs = {
 /** Root query type for all read operations. */
 export type QuerySessionIntegrationExportArgs = {
   provider: IntegrationProvider;
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySessionInvitePreviewArgs = {
   sessionId: Scalars['ID']['input'];
 };
 
@@ -14638,6 +14645,45 @@ export type SessionHealthExportLap = {
   /** Tick UUID */
   tickUuid: Scalars['ID']['output'];
 };
+
+/**
+ * The public face of a session invite: only what an invite page needs to say
+ * whose session it is and where. Readable without signing in by anyone holding
+ * the session id, so it carries no roster, no user ids, no email and no queue.
+ * Host, board and gym fields are null unless the state is live or dormant.
+ */
+export type SessionInvitePreview = {
+  __typename?: 'SessionInvitePreview';
+  /** Name of the board the session runs on. Null when no board is attached or the board is not public. */
+  boardName?: Maybe<Scalars['String']['output']>;
+  /** Board path the session runs on, the same value Session.boardPath returns to a link holder */
+  boardPath?: Maybe<Scalars['String']['output']>;
+  /** Name of the gym the board belongs to. Null when the board has no gym or the gym is not public. */
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Display name of whoever started the session. Null when they have none, or the session was started signed out. */
+  hostName?: Maybe<Scalars['String']['output']>;
+  /** True for a joinable permanent gym session, false for every other state */
+  isPermanent: Scalars['Boolean']['output'];
+  /** The session id that was asked about */
+  sessionId: Scalars['ID']['output'];
+  /** Where the session is in its life */
+  state: SessionInviteState;
+};
+
+/**
+ * What a session invite link resolves to, for a page that has to explain the
+ * invite to someone who may not have the app. Lowercase values, same convention
+ * as SessionStatus.
+ */
+export type SessionInviteState =
+  /** The session is running but nobody is connected right now (the host's phone is asleep or offline). Still joinable. */
+  | 'dormant'
+  /** The session was ended by its host or by the inactivity sweep */
+  | 'ended'
+  /** The session is running and at least one climber is connected */
+  | 'live'
+  /** No joinable session has this id */
+  | 'not_found';
 
 /**
  * Event when the session's title changes (via updateSession). Recipients update
@@ -23627,15 +23673,6 @@ export type GetUserDataExportDownloadQuery = {
     expiresAt: string;
     filename: string;
   };
-};
-
-export type JoinRedirectSessionBoardPathQueryVariables = Exact<{
-  sessionId: Scalars['ID']['input'];
-}>;
-
-export type JoinRedirectSessionBoardPathQuery = {
-  __typename?: 'Query';
-  session?: { __typename?: 'Session'; boardPath: string } | null;
 };
 
 export const SessionFeedItemFieldsFragmentDoc = {
@@ -38269,40 +38306,3 @@ export const GetUserDataExportDownloadDocument = {
     },
   ],
 } as unknown as DocumentNode<GetUserDataExportDownloadQuery, GetUserDataExportDownloadQueryVariables>;
-export const JoinRedirectSessionBoardPathDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'JoinRedirectSessionBoardPath' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'session' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'sessionId' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [{ kind: 'Field', name: { kind: 'Name', value: 'boardPath' } }],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<JoinRedirectSessionBoardPathQuery, JoinRedirectSessionBoardPathQueryVariables>;
