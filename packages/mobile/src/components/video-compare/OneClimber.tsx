@@ -6,7 +6,7 @@ import type { Side } from '@boardsesh/video-compare';
 import { CENTRED_CROP, type Comparison } from '../../lib/video-compare/comparison';
 import { spacing } from '../../theme/tokens';
 import { storyColors } from '../story-player/story-palette';
-import { Text } from '../Text';
+import { CompareText } from './CompareText';
 import type { Opening } from './compare-deck';
 import { CompareControls } from './CompareControls';
 import { CompareNotice } from './CompareNotice';
@@ -68,9 +68,9 @@ export function OneClimber({ ref, comparison, side, source, name, opening, onLos
         {ready && !failed ? null : <CompareNotice failed={failed} loading={t('compare.loadingOne')} />}
       </PostHogMaskView>
       <View style={styles.why}>
-        <Text variant="footnote" color={storyColors.secondaryLabel}>
+        <CompareText variant="footnote" color={storyColors.secondaryLabel}>
           {t('compare.oneAtATime')}
-        </Text>
+        </CompareText>
       </View>
       <CompareControls {...playback} />
     </>

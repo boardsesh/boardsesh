@@ -11,7 +11,7 @@ import { OneClimber, type OneClimberHandle } from './OneClimber';
 type Visit = { count: number; side: Side; opening: Opening };
 
 /** For phones that can't play two videos at once: one climber, and a switch to the other at the same move. */
-export function CompareAlone({ comparison, sources, names }: Omit<CompareBodyProps, 'onChange'>) {
+export function CompareAlone({ bar, comparison, sources, names }: Omit<CompareBodyProps, 'onChange'>) {
   const { t } = useTranslation('video');
   const [{ count, side, opening }, setVisit] = useState<Visit>({ count: 0, side: 'a', opening: FROM_THE_START });
   const climber = useRef<OneClimberHandle>(null);
@@ -37,6 +37,7 @@ export function CompareAlone({ comparison, sources, names }: Omit<CompareBodyPro
   );
   return (
     <>
+      {bar}
       <View style={compareStyles.choice}>
         <SegmentedControl
           options={climbers}

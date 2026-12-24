@@ -6,8 +6,8 @@ export const CLOSEST_MOVES = 0.2;
 
 export type PlacedMove =
   | { ok: true; moves: LinedUpMove[] }
-  /** `clash` is already lined up too close, or the other way round in one of the videos. */
-  | { ok: false; clash: LinedUpMove };
+  /** `clash` is lined up too `close` to this one, or in the other `order` in one of the videos. */
+  | { ok: false; clash: LinedUpMove; reason: 'close' | 'order' };
 
 /**
  * Adds a move, or changes the one with the same id. Climbers don't go
@@ -16,12 +16,14 @@ export type PlacedMove =
  */
 export function placeMove(moves: readonly LinedUpMove[], placed: LinedUpMove): PlacedMove {
   const others = moves.filter((move) => move.id !== placed.id);
-  const clash = others.find((move) => {
-    const gaps = { a: placed.at.a - move.at.a, b: placed.at.b - move.at.b };
-    return Math.sign(gaps.a) !== Math.sign(gaps.b) || SIDES.some((side) => Math.abs(gaps[side]) < CLOSEST_MOVES);
-  });
-  if (clash) {
-    return { ok: false, clash };
+  for (const clash of others) {
+    const gaps = { a: placed.at.a - clash.at.a, b: placed.at.b - clash.at.b };
+    if (SIDES.some((side) => Math.abs(gaps[side]) < CLOSEST_MOVES)) {
+      return { ok: false, clash, reason: 'close' };
+    }
+    if (Math.sign(gaps.a) !== Math.sign(gaps.b)) {
+      return { ok: false, clash, reason: 'order' };
+    }
   }
   return { ok: true, moves: [...others, placed].sort((left, right) => left.at.a - right.at.a) };
 }
@@ -36,6 +38,16 @@ export function usableMoves({ seconds, moves }: LinedUpPair): LinedUpMove[] {
     const placed = inside ? placeMove(kept, move) : null;
     return placed?.ok ? placed.moves : kept;
   }, []);
+}
+
+/**
+ * Placements for when video `b` is flipped. Flipping `b` is flipping the whole
+ * picture and then flipping `a` back, and flipping `a` moves nothing, so
+ * flipping both ends up as an exact mirror image.
+ */
+export function mirrorGhosts(moves: readonly LinedUpMove[]): LinedUpMove[] {
+  // `0 -` and not a minus sign, which would turn a zero into -0.
+  return moves.map((move) => ({ ...move, ghost: { ...move.ghost, x: 0 - move.ghost.x, turn: 0 - move.ghost.turn } }));
 }
 
 /** The ghost glides from one move's placement to the next. */
@@ -62,14 +74,18 @@ export function ghostAt(moves: readonly LinedUpMove[], dots: readonly number[], 
   return ghostBetween(moves[next - 1].ghost, moves[next].ghost, share);
 }
 
+/** The ghost placed less than this apart for two moves is one spot, placed by hand twice. */
+const SAME_SPOT = { share: 0.08, degrees: 3 };
+
 /** True when the ghost had to be placed somewhere else for another move, so a camera moved. */
-export function cameraMoved(moves: readonly LinedUpMove[], tolerance = 0.08): boolean {
+export function cameraMoved(moves: readonly LinedUpMove[]): boolean {
   return moves.some((move, index) => {
     const before = moves[index - 1]?.ghost;
     return (
       before !== undefined &&
-      (Math.hypot(move.ghost.x - before.x, move.ghost.y - before.y) > tolerance ||
-        Math.abs(move.ghost.scale - before.scale) > tolerance)
+      (Math.hypot(move.ghost.x - before.x, move.ghost.y - before.y) > SAME_SPOT.share ||
+        Math.abs(move.ghost.scale - before.scale) > SAME_SPOT.share ||
+        Math.abs(move.ghost.turn - before.turn) > SAME_SPOT.degrees)
     );
   });
 }

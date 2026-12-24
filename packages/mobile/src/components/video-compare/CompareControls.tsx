@@ -15,13 +15,11 @@ export function CompareControls({ deck, timeline, view, ready, playhead }: Playb
     wasPlaying.current = phase.current === 'running';
     deck.pause();
   }, [deck]);
-  const { total } = timeline;
   const release = useCallback(() => {
-    // Let go at the very end, play would start over from the beginning.
-    if (wasPlaying.current && deck.playhead < total) {
-      deck.send({ type: 'play' });
+    if (wasPlaying.current) {
+      deck.playOn();
     }
-  }, [deck, total]);
+  }, [deck]);
   return (
     <>
       <CompareScrubber

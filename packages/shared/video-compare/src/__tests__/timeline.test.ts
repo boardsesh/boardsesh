@@ -6,8 +6,10 @@ import {
   ghostAt,
   loopAround,
   matchingTime,
+  mirrorGhosts,
   placeMove,
   playheadFor,
+  playheadForBoth,
   timesAt,
   usableMoves,
   type LinedUpMove,
@@ -105,13 +107,13 @@ describe('placeMove', () => {
   });
 
   it('names the move it would cross', () => {
-    expect(placeMove(placed, move('new', 12, 8))).toEqual({ ok: false, clash: placed[0] });
-    expect(placeMove(placed, move('new', 15, 15))).toEqual({ ok: false, clash: placed[1] });
+    expect(placeMove(placed, move('new', 12, 8))).toEqual({ ok: false, clash: placed[0], reason: 'order' });
+    expect(placeMove(placed, move('new', 15, 15))).toEqual({ ok: false, clash: placed[1], reason: 'order' });
   });
 
   it('refuses a move on top of another one in either video', () => {
-    expect(placeMove(placed, move('new', 10.1, 14)).ok).toBe(false);
-    expect(placeMove(placed, move('new', 12, 10)).ok).toBe(false);
+    expect(placeMove(placed, move('new', 10.1, 14))).toEqual({ ok: false, clash: placed[0], reason: 'close' });
+    expect(placeMove(placed, move('new', 12, 10))).toEqual({ ok: false, clash: placed[0], reason: 'close' });
   });
 });
 
@@ -119,6 +121,17 @@ describe('usableMoves', () => {
   it('drops saved moves that no longer fit the videos', () => {
     const moves = [move('hold', 10, 10), move('back', 12, 8), move('late', 14, 20)];
     expect(usableMoves({ seconds: { a: 15, b: 15 }, moves }).map((each) => each.id)).toEqual(['hold']);
+  });
+});
+
+describe('mirrorGhosts', () => {
+  it('mirrors the placements, and twice puts them back', () => {
+    const moves = [move('hold', 1, 1, { x: 0.2, y: 0.1, scale: 1.1, turn: 4 }), move('top', 5, 5)];
+    expect(mirrorGhosts(moves).map(({ ghost }) => ghost)).toEqual([
+      { x: -0.2, y: 0.1, scale: 1.1, turn: -4 },
+      GHOST_AT_REST,
+    ]);
+    expect(mirrorGhosts(mirrorGhosts(moves))).toEqual(moves);
   });
 });
 
@@ -132,6 +145,26 @@ describe('playheadFor', () => {
       expect(timesAt(after, playheadFor(after, 'a', at)).a).toBeCloseTo(at);
     }
     expect(playheadFor(buildTimeline({ seconds: { a: 0, b: 0 }, moves: [] }), 'a', 3)).toBe(0);
+  });
+});
+
+describe('playheadForBoth', () => {
+  const seconds = { a: 20, b: 30 };
+  const timeline = buildTimeline({ seconds, moves: [move('hold', 5, 5), move('top', 7, 15)] });
+
+  it('is the way back from any moment, also while one climber waits', () => {
+    // Waiting before the first move, at the second, and after the end.
+    const late = buildTimeline({ seconds, moves: [move('hold', 2, 5), move('top', 7, 15)] });
+    for (const playhead of [0, 1, 4, 5, 6, 10, 15, 18, 29, 30]) {
+      expect(playheadForBoth(timeline, timesAt(timeline, playhead))).toBeCloseTo(playhead);
+      expect(playheadForBoth(late, timesAt(late, playhead))).toBeCloseTo(playhead);
+    }
+  });
+
+  it('goes by whoever takes longer when the two do not match yet', () => {
+    expect(playheadForBoth(timeline, { a: 6, b: 10 })).toBe(10);
+    expect(playheadForBoth(timeline, { a: 6, b: 20 })).toBe(15);
+    expect(playheadForBoth(buildTimeline({ seconds: { a: 0, b: 0 }, moves: [] }), { a: 1, b: 1 })).toBe(0);
   });
 });
 
@@ -151,6 +184,9 @@ describe('the ghost', () => {
   it('notices that a camera moved', () => {
     expect(cameraMoved(moves)).toBe(true);
     expect(cameraMoved([moves[0], move('near', 12, 12, { ...low, x: 0.05 })])).toBe(false);
+    // Only tilted, as when the phone slips against a bag.
+    expect(cameraMoved([moves[0], move('tilted', 12, 12, { ...low, turn: -4 })])).toBe(true);
+    expect(cameraMoved([moves[0], move('level', 12, 12, { ...low, turn: 3 })])).toBe(false);
     expect(cameraMoved([])).toBe(false);
   });
 });

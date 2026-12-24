@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, type AccessibilityActionEvent, type AccessibilityActionInfo } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { VideoView, type VideoPlayer } from 'expo-video';
@@ -21,6 +21,8 @@ type CompareVideoProps = {
   onCrop: (crop: VideoCrop) => void;
   ghost?: GhostLook | null;
   accessibilityLabel: string;
+  actions?: AccessibilityActionInfo[];
+  onAction?: (event: AccessibilityActionEvent) => void;
 };
 
 /**
@@ -37,6 +39,8 @@ export const CompareVideo = memo(function CompareVideo({
   onCrop,
   ghost = null,
   accessibilityLabel,
+  actions,
+  onAction,
 }: CompareVideoProps) {
   const shown = useSharedValue(crop);
   const start = useSharedValue(crop);
@@ -118,6 +122,8 @@ export const CompareVideo = memo(function CompareVideo({
         accessible
         accessibilityRole="image"
         accessibilityLabel={accessibilityLabel}
+        accessibilityActions={actions}
+        onAccessibilityAction={onAction}
         pointerEvents={ghost ? 'none' : 'auto'}
       >
         <Animated.View style={[styles.video, videoStyle]}>

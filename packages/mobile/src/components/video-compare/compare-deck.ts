@@ -30,15 +30,21 @@ export type DeckView = {
   waiting: Side | null;
   rate: number;
   loop: PlaybackState['loop'];
+  /** The lined-up move the videos are stopped on, as its place in the list. */
+  dot: number | null;
   /** Whole seconds, for the clock under the scrubber. */
   elapsed: number;
 };
 
-export const OPENING_VIEW: DeckView = { phase: 'paused', waiting: null, rate: 1, loop: null, elapsed: 0 };
+export const OPENING_VIEW: DeckView = { phase: 'paused', waiting: null, rate: 1, loop: null, dot: null, elapsed: 0 };
+/** Half a frame. Frames never land exactly on a time. */
+const ON_THE_DOT = 0.02;
 
 /** Where a new deck starts. */
 export type Opening = { at: number; rate: number };
 export const FROM_THE_START: Opening = { at: 0, rate: 1 };
+/** Closer to the end than this, play starts over from the beginning. */
+const NOTHING_LEFT = 0.1;
 
 type DeckListener = {
   /** Every report. `steady` is false when the playhead jumped or stands still. */
@@ -53,6 +59,8 @@ export class CompareDeck {
   private state: PlaybackState | null = null;
   private view: DeckView | null = null;
   private patience: ReturnType<typeof setTimeout> | null = null;
+  /** Where it stood when it was last put on stand-by, and what it was looping on which line-up. */
+  private rested: Opening & { timeline?: Timeline; loop?: PlaybackState['loop'] } = FROM_THE_START;
 
   constructor(
     /** With only one player, the engine sees the other climber as already done. */
@@ -62,7 +70,8 @@ export class CompareDeck {
 
   /**
    * Starts on a new line-up, paused, once the videos are loaded. A deck that was
-   * already going stays on the frame it shows. A new one opens at `first`.
+   * already going stays on the frame it shows. A new one opens at `first`, and
+   * goes on looping when it rested on the same line-up.
    */
   load(timeline: Timeline, first: Opening = FROM_THE_START) {
     const { state } = this;
@@ -71,6 +80,10 @@ export class CompareDeck {
     this.timeline = timeline;
     this.view = null;
     this.carryOut(openAt(timeline, state ? kept : first.at, state?.rate ?? first.rate));
+    const { loop = null } = this.rested;
+    if (!state && loop && this.rested.timeline === timeline) {
+      this.send({ type: 'loop', loop });
+    }
   }
 
   send(event: PlaybackEvent) {
@@ -80,11 +93,11 @@ export class CompareDeck {
   }
 
   get playhead(): number {
-    return this.timeline && this.state ? playheadOf(this.timeline, this.state) : 0;
+    return this.timeline && this.state ? playheadOf(this.timeline, this.state) : this.rested.at;
   }
 
   get rate(): number {
-    return this.state?.rate ?? 1;
+    return this.state?.rate ?? this.rested.rate;
   }
 
   /** Whether this player was told to play and has not been stopped since. */
@@ -93,6 +106,12 @@ export class CompareDeck {
   }
 
   toggle = () => this.send({ type: this.state?.phase === 'running' ? 'pause' : 'play' });
+  /** Plays on from here. At the very end it stays there. */
+  playOn = () => {
+    if (this.timeline && this.timeline.total - this.playhead > NOTHING_LEFT) {
+      this.send({ type: 'play' });
+    }
+  };
   pause = () => this.send({ type: 'pause' });
   seek = (to: number) => this.send({ type: 'seek', to });
   setRate = (rate: number) => this.send({ type: 'rate', rate });
@@ -108,6 +127,18 @@ export class CompareDeck {
       this.send({ type: 'loop', loop: this.state.loop ? null : loopAround(this.timeline, this.playhead) });
     }
   };
+
+  /** Hands both players over, paused, and ignores what they report until the next `load`. */
+  standBy() {
+    this.pause();
+    this.rested = {
+      at: this.playhead,
+      rate: this.rate,
+      loop: this.state?.loop,
+      timeline: this.timeline ?? undefined,
+    };
+    this.dispose();
+  }
 
   dispose() {
     this.stopWaiting();
@@ -131,11 +162,13 @@ export class CompareDeck {
 
     const { playhead } = this;
     this.listener.onClock(playhead, state.phase === 'running' && !seeking);
+    const dot = this.timeline.dots.findIndex((time) => Math.abs(time - playhead) < ON_THE_DOT);
     const view: DeckView = {
       phase: state.phase,
       waiting: waitingSide(this.timeline, state),
       rate: state.rate,
       loop: state.loop,
+      dot: state.phase === 'running' || dot === -1 ? null : dot,
       elapsed: Math.floor(playhead + 0.001),
     };
     if ((Object.keys(view) as (keyof DeckView)[]).some((key) => view[key] !== this.view?.[key])) {

@@ -22,10 +22,10 @@ async function openComparison(id: string | null, owner: string | undefined): Pro
   return comparison && a && b ? { comparison, sources: { a, b } } : null;
 }
 
-export type CompareScreenProps = { id: string | null; onClose: () => void };
+export type CompareScreenProps = { id: string | null; startLiningUp?: boolean; onClose: () => void };
 
 /** Opens a saved comparison and keeps what the climber changes. */
-export function CompareScreen({ id, onClose }: CompareScreenProps) {
+export function CompareScreen({ id, startLiningUp, onClose }: CompareScreenProps) {
   const { t } = useTranslation('video');
   const { formatGrade } = useGradeFormat();
   const insets = useSafeAreaInsets();
@@ -103,6 +103,7 @@ export function CompareScreen({ id, onClose }: CompareScreenProps) {
       subtitle={subtitle.length > 0 ? subtitle.join(' · ') : null}
       onChange={change}
       onClose={onClose}
+      startLiningUp={startLiningUp}
     />
   );
 }

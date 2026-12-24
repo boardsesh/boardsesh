@@ -90,6 +90,17 @@ export function playheadFor(timeline: Timeline, side: Side, at: number): number 
 }
 
 /**
+ * The shared clock for two videos that were each moved on their own. A climber
+ * who waits at a move is at the end of one stretch and the start of the next,
+ * so it is the earlier stretch, timed by whoever is still climbing in it.
+ */
+export function playheadForBoth(timeline: Timeline, times: SideTimes): number {
+  const legs = SIDES.map((side) => legOf(timeline, side, times[side])).filter((leg) => leg !== undefined);
+  const leg = legs.sort((left, right) => left.start - right.start).at(0);
+  return leg ? playheadInLeg(leg, times) : 0;
+}
+
+/**
  * The same point of the climb in the other video, for showing one climber at a
  * time. Between two moves it is the same share of the way there. Outside them
  * there is nothing to measure against, so it is the same number of seconds from

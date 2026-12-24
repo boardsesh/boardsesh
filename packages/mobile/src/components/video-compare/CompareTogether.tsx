@@ -1,22 +1,30 @@
-import { useCallback, useEffect, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useSharedValue } from 'react-native-reanimated';
 import { PostHogMaskView } from 'posthog-react-native';
-import type { Side } from '@boardsesh/video-compare';
+import type { LinedUpMove, Side } from '@boardsesh/video-compare';
+import { announceQueued } from '../../lib/announce-queued';
 import type { Comparison, ComparisonChange, CompareMode, VideoCrop } from '../../lib/video-compare/comparison';
 import { SegmentedControl } from '../SegmentedControl';
+import { SheetTopBar } from '../SheetTopBar';
 import type { Opening } from './compare-deck';
 import { CompareControls } from './CompareControls';
 import { CompareNames } from './CompareNames';
 import { CompareNotice } from './CompareNotice';
 import { CompareStage } from './CompareStage';
+import { CompareStatus } from './CompareStatus';
 import { compareStyles } from './compare-styles';
+import { LineUpHint } from './LineUpHint';
+import { LineUpStrips } from './LineUpStrips';
+import { useLineUp } from './use-line-up';
 import { useSyncedPlayers } from './use-synced-players';
 
 const HALF = 0.5;
 
 export type CompareBodyProps = {
+  /** The screen's own top bar. Lining up puts Cancel and Save in its place. */
+  bar: ReactNode;
   comparison: Comparison;
   /** Where each video is on this phone now. */
   sources: Record<Side, string>;
@@ -30,10 +38,12 @@ type CompareTogetherProps = CompareBodyProps & {
   onFailed: () => void;
   /** The system took the videos away. Mount this again to go on from there. */
   onLost: (at: Opening) => void;
+  startLiningUp: boolean;
 };
 
 /** Both videos at once: side by side or as a ghost. */
 export function CompareTogether({
+  bar,
   comparison,
   sources,
   names,
@@ -41,17 +51,30 @@ export function CompareTogether({
   onChange,
   onFailed,
   onLost,
+  startLiningUp,
 }: CompareTogetherProps) {
   const { t } = useTranslation('video');
   const { mode, moves, other, videos } = comparison;
-  const { players, ghost, ...playback } = useSyncedPlayers(
-    sources,
-    { a: videos.a.seconds, b: videos.b.seconds },
-    moves,
-    opening,
-  );
+  const synced = useSyncedPlayers(sources, { a: videos.a.seconds, b: videos.b.seconds }, moves, opening);
+  const { players, ghost, failed, lost, ready, view } = synced;
   const fade = useSharedValue(HALF);
-  const { failed, lost, ready, view } = playback;
+  const keepMoves = useCallback((next: LinedUpMove[]) => onChange({ moves: next }), [onChange]);
+  const keepLinedUp = useCallback(
+    (next: LinedUpMove[]) => {
+      keepMoves(next);
+      // The button that had the focus closes with the step.
+      announceQueued(t('lineUp.onMoves', { count: next.length }));
+    },
+    [keepMoves, t],
+  );
+  const { lineUp, open } = useLineUp(synced, keepLinedUp);
+  const opensLiningUp = useRef(startLiningUp);
+  useEffect(() => {
+    if (ready && opensLiningUp.current) {
+      opensLiningUp.current = false;
+      open();
+    }
+  }, [ready, open]);
   useEffect(() => {
     if (failed) {
       onFailed();
@@ -76,16 +99,47 @@ export function CompareTogether({
     [onChange, videos],
   );
 
+  const clash = lineUp?.clash;
+  const problem = () => {
+    if (!clash) {
+      return null;
+    }
+    const { number, reason } = clash;
+    return reason === 'close' ? t('lineUp.tooClose', { number }) : t('lineUp.wrongOrder', { number });
+  };
+  const cannotSave = problem();
+
+  // The stage keeps its place between the two, so its videos never reload.
   return (
     <>
-      <View style={compareStyles.choice}>
-        <SegmentedControl
-          options={modes}
-          selectedKey={mode}
-          onSelect={chooseMode}
-          accessibilityLabel={t('compare.layout')}
+      {lineUp ? (
+        <SheetTopBar
+          title={lineUp.changing === null ? t('lineUp.title') : t('lineUp.titleChange', { number: lineUp.changing })}
+          leading={{ kind: 'cancel', onPress: lineUp.cancel }}
+          trailing={{
+            label: t('lineUp.save'),
+            kind: 'confirm',
+            prominent: true,
+            disabled: cannotSave !== null,
+            accessibilityHint: cannotSave ?? undefined,
+            onPress: lineUp.save,
+          }}
         />
-      </View>
+      ) : (
+        bar
+      )}
+      {lineUp ? (
+        <LineUpHint mode={mode} problem={cannotSave} />
+      ) : (
+        <View style={compareStyles.choice}>
+          <SegmentedControl
+            options={modes}
+            selectedKey={mode}
+            onSelect={chooseMode}
+            accessibilityLabel={t('compare.layout')}
+          />
+        </View>
+      )}
       {/* Session recordings copy the screen, and masking images leaves videos in the picture. */}
       <PostHogMaskView style={styles.stage}>
         <CompareStage
@@ -96,17 +150,40 @@ export function CompareTogether({
           ghost={ghost}
           fade={fade}
           onCrop={crop}
+          onPlace={lineUp?.onPlace ?? null}
         />
         {ready ? null : <CompareNotice failed={failed} loading={t('compare.loading')} />}
       </PostHogMaskView>
-      <CompareNames
-        mode={mode}
-        names={names}
-        waiting={view.waiting}
-        fade={fade}
-        fadeLabel={other.kind === 'climber' ? t('compare.fadeYours') : t('compare.fade', { name: names.a })}
-      />
-      <CompareControls {...playback} />
+      {lineUp ? (
+        <LineUpStrips
+          players={players}
+          videos={videos}
+          names={names}
+          seconds={synced.seconds}
+          at={lineUp.draft.at}
+          onSeek={lineUp.seek}
+        />
+      ) : (
+        <>
+          <CompareNames
+            mode={mode}
+            names={names}
+            waiting={view.waiting}
+            fade={fade}
+            fadeLabel={other.kind === 'climber' ? t('compare.fadeYours') : t('compare.fade', { name: names.a })}
+          />
+          <CompareStatus
+            mode={mode}
+            moves={synced.moves}
+            mirrored={videos.b.flipped}
+            dot={view.dot}
+            ready={ready}
+            onLineUp={open}
+            onMoves={keepMoves}
+          />
+          <CompareControls {...synced} />
+        </>
+      )}
     </>
   );
 }

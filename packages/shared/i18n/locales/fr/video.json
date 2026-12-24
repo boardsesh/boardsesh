@@ -32,5 +32,38 @@
     "missing": "Ces vidéos ne sont plus sur ce téléphone.",
     "climber": "Grimpeur",
     "oneAtATime": "Ce téléphone lit une seule vidéo à la fois."
+  },
+  "lineUp": {
+    "title": "Caler un mouvement",
+    "titleChange": "Modifier le mouvement {{number}}",
+    "hint": "Arrête les deux vidéos sur le même mouvement.",
+    "hintGhost": "Arrête les deux sur le même mouvement. Puis fais glisser la vidéo transparente jusqu’à ce que les prises coïncident.",
+    "tooClose": "C’est juste à côté du mouvement {{number}}. Choisis un autre moment.",
+    "wrongOrder": "Le mouvement {{number}} vient avant dans une vidéo et après dans l’autre.",
+    "save": "Enregistrer ce mouvement",
+    "atStart": "Calées au début",
+    "onMoves_one": "Calées sur {{count}} mouvement",
+    "onMoves_other": "Calées sur {{count}} mouvements",
+    "onMove": "Mouvement {{number}} sur {{total}}",
+    "start": "Caler",
+    "change": "Modifier",
+    "remove": "Retirer",
+    "removed": "Mouvement retiré",
+    "undo": "Annuler",
+    "cameraMoved": "Une caméra a bougé, le fantôme peut donc se décaler entre les mouvements.",
+    "moment": "Moment dans {{name}}",
+    "frameBack": "{{name}}, reculer d’une image",
+    "frameForward": "{{name}}, avancer d’une image",
+    "placed": "{{across}} % en largeur, {{down}} % en hauteur, taille {{size}} %, rotation {{turn}}°",
+    "nudge": {
+      "left": "Déplacer à gauche",
+      "right": "Déplacer à droite",
+      "up": "Déplacer vers le haut",
+      "down": "Déplacer vers le bas",
+      "bigger": "Agrandir",
+      "smaller": "Réduire",
+      "turnLeft": "Tourner à gauche",
+      "turnRight": "Tourner à droite"
+    }
   }
 }
