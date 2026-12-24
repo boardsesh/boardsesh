@@ -8,6 +8,9 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### New
 
+- Your logbook on a climb now shows the whole project, day by day ([#9102](https://github.com/boardsesh/boardsesh/pull/9102))
+  Add a note to any old log, not just the newest
+- Open your Boardsesh invitation and verify your email on the website, even if you usually climb with the app. ([#9003](https://github.com/boardsesh/boardsesh/pull/9003))
 - Like and reply to any climber's log, right from the climb ([#9098](https://github.com/boardsesh/boardsesh/pull/9098))
   See everyone who logged a climb, and who climbs like you
 - Say what made it go: add a note to your newest log right from the climb ([#9090](https://github.com/boardsesh/boardsesh/pull/9090))
@@ -18,6 +21,8 @@ manual changes). See docs/operations/mobile-ota-updates.md.
 
 ### Fixed
 
+- Tap Mirror to switch the lit holds while the board stays still. ([#9091](https://github.com/boardsesh/boardsesh/pull/9091))
+- Importing MoonBoard attempts keeps your newer stars and cleared ratings intact. ([#9099](https://github.com/boardsesh/boardsesh/pull/9099))
 - New MoonBoard 2024 problems show up again, with up-to-date grades and repeats ([#9089](https://github.com/boardsesh/boardsesh/pull/9089))
 - Your stars and grades stay in sync when you import a MoonBoard logbook. Climbs created in Boardsesh keep their own star ratings after a Kilter sync. ([#9085](https://github.com/boardsesh/boardsesh/pull/9085))
 - Your spray wall’s board sheet hides Share and Reset when the wall is hidden. ([#9061](https://github.com/boardsesh/boardsesh/pull/9061))

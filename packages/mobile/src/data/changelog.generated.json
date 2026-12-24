@@ -1,6 +1,35 @@
 {
-  "generatedAt": "2026-12-24T07:50:29.310Z",
+  "generatedAt": "2026-12-24T09:09:47.568Z",
   "entries": [
+    {
+      "prNumber": 9102,
+      "category": "new",
+      "title": "Your logbook on a climb now shows the whole project, day by day",
+      "mergedAt": "2026-12-24T08:55:24Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9102",
+      "body": "Add a note to any old log, not just the newest"
+    },
+    {
+      "prNumber": 9003,
+      "category": "new",
+      "title": "Open your Boardsesh invitation and verify your email on the website, even if you usually climb with the app.",
+      "mergedAt": "2026-12-24T08:41:00Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9003"
+    },
+    {
+      "prNumber": 9091,
+      "category": "fixed",
+      "title": "Tap Mirror to switch the lit holds while the board stays still.",
+      "mergedAt": "2026-12-24T08:40:29Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9091"
+    },
+    {
+      "prNumber": 9099,
+      "category": "fixed",
+      "title": "Importing MoonBoard attempts keeps your newer stars and cleared ratings intact.",
+      "mergedAt": "2026-12-24T08:06:36Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9099"
+    },
     {
       "prNumber": 9098,
       "category": "new",
