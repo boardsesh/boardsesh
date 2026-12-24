@@ -71,6 +71,9 @@ export async function inOpinionFixture(
           board_type text, alias_uuid text, canonical_uuid text, PRIMARY KEY (board_type, alias_uuid)
         )
       `);
+      // Create the extension before any callback can acquire the rollout lock.
+      // Parallel stats and history suites must take these in the same order.
+      await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
       await check(tx);
       throw rollback;
     });
@@ -95,7 +98,6 @@ export async function withHistory(
       async (tx) => {
         await tx.execute(sql`CREATE TEMP TABLE users (id text PRIMARY KEY)`);
         await tx.execute(sql`INSERT INTO users VALUES ('climber')`);
-        await tx.execute(sql`CREATE EXTENSION IF NOT EXISTS "uuid-ossp"`);
         await tx.execute(
           sql`CREATE TEMP TABLE moonboard_logbook_entries (
           tick_uuid text, user_id text, account_id text, entry_id text, created_at timestamptz DEFAULT '2025-01-04T00:00Z'

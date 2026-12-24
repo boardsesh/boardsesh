@@ -26,9 +26,13 @@ export const YEAR_RECAP_PUSH_QUEUE = 'year-recap-push';
  */
 export const COMP_STALE_SWEEP_QUEUE = 'comp-stale-sweep';
 
+/** Reconcile votes from the independent MoonBoard importer every five minutes. */
+export const MOONBOARD_OPINION_REPAIR_QUEUE = 'moonboard-opinion-repair';
+
 /** Every queue here, created with PUSH_SWEEP_QUEUE_OPTIONS. */
 export const PRODUCT_SWEEP_QUEUES = [
   LOGBOOK_ARRIVAL_SWEEP_QUEUE,
+  MOONBOARD_OPINION_REPAIR_QUEUE,
   YEAR_RECAP_PUSH_QUEUE,
   COMP_STALE_SWEEP_QUEUE,
 ] as const;
