@@ -1,5 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DAY, PART_SIZE } from '../../infra/video/worker/env';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DAY, PART_SIZE, UPLOAD_MS } from '../../infra/video/worker/env';
 import { edit, fixture, id } from './fixtures/video-worker';
 
 vi.mock('cloudflare:workers', () => ({
@@ -11,11 +11,6 @@ vi.mock('cloudflare:workers', () => ({
   },
 }));
 
-// Copies of a part are kept apart by a random number. Never the same one here.
-beforeEach(() => {
-  let draws = 0;
-  vi.spyOn(Math, 'random').mockImplementation(() => (draws++ + 0.5) / 300);
-});
 afterEach(() => vi.restoreAllMocks());
 
 const first = 'a'.repeat(PART_SIZE);
@@ -94,6 +89,52 @@ describe('an upload that finishes without the app', () => {
     expect((await put(urls[1], 'tail')).status).toBe(200);
     expect(await status()).toEqual({ status: 'processing' });
     expect(sources.contents.get(source)).toBe(first + 'tail');
+  });
+
+  it('stores every copy under a number of its own, in the order of the parts', async () => {
+    const { begin, job, put, sources } = fixture();
+    const urls = await begin(size);
+    const grant = new URL(urls[0]).pathname.split('/')[3];
+    const [left, right] = await Promise.all([job.partSession(grant, 1), job.partSession(grant, 1)]);
+    expect(left).not.toEqual(right);
+    const { uploadPart } = sources.multipart;
+    uploadPart.mockRejectedValue(new Error('Unavailable'));
+    const sendOften = async (url: string, body: string, times: number) => {
+      uploadPart.mockClear();
+      await Promise.all(Array.from({ length: times }, () => put(url, body)));
+      return uploadPart.mock.calls.map(([partNumber]) => partNumber);
+    };
+    const tails = await sendOften(urls[1], 'tail', 400);
+    const firsts = await sendOften(urls[0], first, 3);
+    expect(new Set(firsts).size).toBe(3);
+    // There are 300, and a copy that fails takes two. Then they come round again,
+    // when nobody can still be sending under them.
+    expect(new Set(tails.slice(0, 150)).size).toBe(150);
+    expect(Math.max(...firsts)).toBeLessThan(Math.min(...tails));
+    // R2 takes numbers up to 10,000, and 250 MiB is 32 parts.
+    expect((Math.max(...tails) / 2) * 32).toBeLessThanOrEqual(10_000);
+    expect((await put(urls[1].replace(/2$/, '3'), 'tail')).status).toBe(404);
+  });
+
+  it('asks for the parts again when storage no longer has one of them', async () => {
+    const { urls, put, call, send, reserve, sources, status, storage, restart } = await halfway();
+    const { complete, uploadPart } = sources.multipart;
+    complete.mockRejectedValueOnce(new Error('One or more of the specified parts could not be found. (10025)'));
+    const before = Date.now();
+    expect((await put(urls[1], 'tail')).status).toBe(200);
+    expect(await status()).toEqual({ status: 'uploading' });
+    expect((await reserve(size, edit)).uploadedParts).toEqual([]);
+    expect((await call('finish')).status).toBe(404);
+    // It keeps the time it had. An early alarm would take the upload away.
+    expect(storage.setAlarm.mock.lastCall?.[0]).toBeGreaterThan(before + UPLOAD_MS - 60_000);
+    await put(urls[0], first);
+    await put(urls[1], 'tail');
+    expect(await status()).toEqual({ status: 'processing' });
+    expect(send).toHaveBeenCalledOnce();
+    expect(sources.contents.get(source)).toBe(first + 'tail');
+    // The numbers go on, so a copy from before cannot take the place of a new one.
+    expect(new Set(uploadPart.mock.calls.map(([partNumber]) => partNumber)).size).toBe(4);
+    expect(restart).not.toHaveBeenCalled();
   });
 
   it('accepts a copy that arrives while another one completes the upload', async () => {
@@ -187,7 +228,9 @@ describe('an upload that finishes without the app', () => {
 
   it('does not count a part it could not write down', async () => {
     const { urls, put, reserve, storage, status } = await halfway();
-    storage.put.mockRejectedValueOnce(new Error('Unavailable'));
+    const write = storage.put.getMockImplementation()!;
+    // The first write gives the copy its number.
+    storage.put.mockImplementationOnce(write).mockRejectedValueOnce(new Error('Unavailable'));
     expect((await put(urls[1], 'tail')).status).toBe(503);
     expect((await reserve(size, edit)).uploadedParts).toEqual([1]);
     expect((await put(urls[1], 'tail')).status).toBe(200);

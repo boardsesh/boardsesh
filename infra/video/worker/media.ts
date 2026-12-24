@@ -11,13 +11,6 @@ const MIME_TYPES: Record<string, string> = {
   m3u8: 'application/vnd.apple.mpegurl',
 };
 
-// Every request stores its bytes under a part number of its own. A phone can send
-// the same part twice at once, and R2 then keeps only the copy it stored last,
-// which need not be the one we heard about last. Completion names the first copy
-// of each part, and R2 drops the rest. R2 allows 10,000 numbers, with gaps.
-const COPIES = 300;
-const storedAs = (part: number) => (part - 1) * COPIES + 1 + Math.floor(Math.random() * COPIES);
-
 async function storePart(env: Env, id: string, grant: string, part: number, request: Request) {
   if (!request.body) {
     return denied();
@@ -28,7 +21,7 @@ async function storePart(env: Env, id: string, grant: string, part: number, requ
     return denied();
   }
   const size = Math.min(PART_SIZE, upload.sizeBytes - (part - 1) * PART_SIZE);
-  if (size <= 0 || request.headers.get('content-length') !== String(size)) {
+  if (request.headers.get('content-length') !== String(size)) {
     return new Response(null, { status: 400 });
   }
   const accepted = (etag: string) => new Response(null, { headers: { ETag: '"' + etag + '"' } });
@@ -38,7 +31,7 @@ async function storePart(env: Env, id: string, grant: string, part: number, requ
   }
   try {
     const { partNumber, etag } = await env.SOURCES.resumeMultipartUpload(sourceKey(id), upload.uploadId).uploadPart(
-      storedAs(part),
+      upload.partNumber,
       request.body,
     );
     return (await job.recordPart(part, { partNumber, etag })) ? accepted(etag) : denied();

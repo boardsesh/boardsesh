@@ -16,6 +16,8 @@ type Upload = Begun & {
   grant: string;
   expires?: number;
   parts?: Record<number, R2UploadedPart>;
+  /** How often each part was sent. Never starts over. */
+  copies?: Record<number, number>;
 };
 type State =
   | Upload
@@ -28,6 +30,15 @@ const begun = ({ id, sizeBytes, edit, grant }: State): Begun => ({ id, sizeBytes
 const partCount = (sizeBytes: number) => Math.ceil(sizeBytes / PART_SIZE);
 const partsOf = ({ parts }: Upload) => Object.keys(parts ?? {}).map(Number);
 const isWhole = (upload: Upload) => partsOf(upload).length === partCount(upload.sizeBytes);
+// Every copy of a part is stored under a number of its own. A phone can send the
+// same part twice at once, and under one number R2 keeps only the copy it stored
+// last, which need not be the one we heard about last. Completion names the first
+// copy of each part, and R2 drops the rest. R2 allows 10,000 numbers, with gaps,
+// and joins the parts in their order.
+const COPIES = 300;
+const numberOf = (part: number, copy: number) => (part - 1) * COPIES + 1 + (copy % COPIES);
+// R2: "One or more of the specified parts could not be found."
+const isPartGone = (error: unknown) => error instanceof Error && error.message.endsWith('(10025)');
 const DISPATCH_RETRY = 15_000;
 const COMPLETE_RETRY = 15_000;
 const CLEANUP_RETRY = 5 * 60_000;
@@ -78,16 +89,26 @@ export class VideoJob extends DurableObject<Env> {
 
   /** Where a part goes, or the tag of the copy that is here already. Null when nobody may send it. */
   async partSession(grant: string, part: number) {
-    const state = await this.state();
-    if (!state || state.status === 'deleted' || state.grant !== grant || !state.sizeBytes) {
-      return null;
-    }
-    const { sizeBytes } = state;
-    if (state.status !== 'uploading') {
-      return { sizeBytes, etag: 'complete' };
-    }
-    const stored = state.parts?.[part];
-    return stored ? { sizeBytes, etag: stored.etag } : { sizeBytes, uploadId: state.uploadId };
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const state = await this.state();
+      if (!state || state.status === 'deleted' || state.grant !== grant || !state.sizeBytes) {
+        return null;
+      }
+      const { sizeBytes } = state;
+      if (part > partCount(sizeBytes)) {
+        return null;
+      }
+      if (state.status !== 'uploading') {
+        return { sizeBytes, etag: 'complete' };
+      }
+      const stored = state.parts?.[part];
+      if (stored) {
+        return { sizeBytes, etag: stored.etag };
+      }
+      const copy = state.copies?.[part] ?? 0;
+      await this.ctx.storage.put<State>('video', { ...state, copies: { ...state.copies, [part]: copy + 1 } });
+      return { sizeBytes, uploadId: state.uploadId, partNumber: numberOf(part, copy) };
+    });
   }
 
   /** Remember a stored part. The last one completes the upload, so the phone has nothing left to say. */
@@ -126,12 +147,12 @@ export class VideoJob extends DurableObject<Env> {
     });
   }
 
+  /** Null when the phone has to send the parts again. */
   private async complete(upload: Upload) {
-    const key = sourceKey(upload.id);
-    // Completion may have succeeded before the previous invocation stopped.
-    const object =
-      (await this.env.SOURCES.head(key)) ??
-      (await this.env.SOURCES.resumeMultipartUpload(key, upload.uploadId).complete(Object.values(upload.parts ?? {})));
+    const object = await this.assemble(upload);
+    if (!object) {
+      return null;
+    }
     if (object.size !== upload.sizeBytes) {
       await this.save({ ...begun(upload), status: 'failed', reason: 'internal' }, DAY);
       return { status: 'failed' };
@@ -140,6 +161,27 @@ export class VideoJob extends DurableObject<Env> {
     await this.save({ ...begun(upload), status: 'processing', since: Date.now(), attempts: 0 }, DISPATCH_RETRY);
     await this.dispatch(upload.id);
     return { status: 'processing' };
+  }
+
+  private async assemble(upload: Upload) {
+    const { id, uploadId, parts = {}, expires = Date.now() + UPLOAD_MS } = upload;
+    const key = sourceKey(id);
+    // Completion may have succeeded before the previous invocation stopped.
+    const finished = await this.env.SOURCES.head(key);
+    if (finished) {
+      return finished;
+    }
+    try {
+      return await this.env.SOURCES.resumeMultipartUpload(key, uploadId).complete(Object.values(parts));
+    } catch (error) {
+      if (!isPartGone(error)) {
+        throw error;
+      }
+      // Asking again would fail in the same way for ever, and R2 does not say
+      // which part it misses. Without any written down, begin asks for them all.
+      await this.save({ ...upload, parts: {} }, expires - Date.now());
+      return null;
+    }
   }
 
   private async dispatch(id: string) {
