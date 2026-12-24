@@ -1,0 +1,32 @@
+{
+  "compare": {
+    "title": "Compare",
+    "layout": "Layout",
+    "split": "Split",
+    "ghost": "Ghost",
+    "you": "You",
+    "otherClimber": "Other climber",
+    "firstTry": "Try 1",
+    "secondTry": "Try 2",
+    "waiting": "waiting",
+    "fade": "How strongly {{name}} shows",
+    "fadeValue": "{{percent}}%",
+    "angle": "{{angle}}°",
+    "options": "Options",
+    "flip": "Flip {{name}}",
+    "position": "Position",
+    "play": "Play",
+    "pause": "Pause",
+    "playAgain": "Play again",
+    "frameBack": "Back one frame",
+    "frameForward": "Forward one frame",
+    "loop": "Loop this part",
+    "speed": "Speed",
+    "speedValue": "{{rate}}×",
+    "loading": "Getting both videos ready",
+    "failed": "This phone can’t play this video.",
+    "missing": "These videos aren’t on this phone any more.",
+    "climber": "Climber",
+    "oneAtATime": "This phone plays one video at a time."
+  }
+}

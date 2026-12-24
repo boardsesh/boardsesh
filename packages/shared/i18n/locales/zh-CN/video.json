@@ -1,0 +1,32 @@
+{
+  "compare": {
+    "title": "对比",
+    "layout": "布局",
+    "split": "分屏",
+    "ghost": "重影",
+    "you": "你",
+    "otherClimber": "另一位岩友",
+    "firstTry": "第 1 次",
+    "secondTry": "第 2 次",
+    "waiting": "等待中",
+    "fade": "{{name}} 的显示强度",
+    "fadeValue": "{{percent}}%",
+    "angle": "{{angle}}°",
+    "options": "选项",
+    "flip": "翻转{{name}}",
+    "position": "位置",
+    "play": "播放",
+    "pause": "暂停",
+    "playAgain": "重新播放",
+    "frameBack": "后退一帧",
+    "frameForward": "前进一帧",
+    "loop": "循环这一段",
+    "speed": "速度",
+    "speedValue": "{{rate}}×",
+    "loading": "正在准备两段视频",
+    "failed": "这部手机无法播放这段视频。",
+    "missing": "这两段视频已不在这部手机上。",
+    "climber": "岩友",
+    "oneAtATime": "这部手机一次只能播放一段视频。"
+  }
+}

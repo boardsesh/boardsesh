@@ -986,6 +986,9 @@ importers:
       '@boardsesh/velvet-tokens':
         specifier: workspace:*
         version: link:../shared/velvet-tokens
+      '@boardsesh/video-compare':
+        specifier: workspace:*
+        version: link:../shared/video-compare
       '@boardsesh/watch-pairing':
         specifier: workspace:*
         version: link:../shared/watch-pairing

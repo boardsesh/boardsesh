@@ -24,6 +24,8 @@ const PROFILE_RECAP_ROUTE = 'profile-recap';
 // The full-screen gym map (#8961). Another transparentModal, opened from Home
 // straight over the live tabs (and over the board picker's sheet).
 const GYM_MAP_ROUTE = 'gym-map';
+// Two videos of one climb. Another transparentModal, opened from its logbook.
+const COMPARE_ROUTE = 'compare';
 
 /** True when the focused route lives inside the bottom-tab navigator. */
 export function isTabsRoute(segments: Segments): boolean {
@@ -77,6 +79,7 @@ export function isTabsChromeRoute(segments: Segments): boolean {
     segments[0] === WALL_DISPLAY_ROUTE ||
     segments[0] === PROFILE_RECAP_ROUTE ||
     segments[0] === GYM_MAP_ROUTE ||
+    segments[0] === COMPARE_ROUTE ||
     segments[0] === 'privacy-consent'
   );
 }

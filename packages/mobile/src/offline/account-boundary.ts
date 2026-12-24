@@ -7,7 +7,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { beginGlobalPurge } from '@boardsesh/offline-sync';
 import { clearUserData } from '../db';
-import { clearStoredSprayPhotos } from '../lib/spray/spray-photo-store';
+import { clearAccountFiles } from '../lib/account-files';
 import { clearOfflineBoards, clearOwnedSprayWallPins, setSetting } from '../settings';
 import { resetSyncStatus } from '../sync/sync-status';
 import { forgetAbandonedDownloads } from './abandoned-download-terminals';
@@ -65,7 +65,7 @@ export async function wipePreviousAccountLocalData(db: SQLiteDatabase): Promise<
   // the sign-out that should have run did not (#5448). Wiping the rows and leaving
   // the files would keep the other account's wall decodable with nothing on disk
   // left to say whose it was.
-  clearStoredSprayPhotos();
+  clearAccountFiles();
   // Which owned spray walls were pinned offline, and for whom. Last, after the
   // rows are gone. `OwnedSprayWallsOfflinePin` does not wait for the owner check,
   // so on a contended launch it can pin the signed-in account's own walls before

@@ -1,0 +1,32 @@
+{
+  "compare": {
+    "title": "Comparar",
+    "layout": "Vista",
+    "split": "Dividida",
+    "ghost": "Fantasma",
+    "you": "Tú",
+    "otherClimber": "Otra persona",
+    "firstTry": "Intento 1",
+    "secondTry": "Intento 2",
+    "waiting": "esperando",
+    "fade": "Intensidad de {{name}}",
+    "fadeValue": "{{percent}} %",
+    "angle": "{{angle}}°",
+    "options": "Opciones",
+    "flip": "Voltear {{name}}",
+    "position": "Posición",
+    "play": "Reproducir",
+    "pause": "Pausar",
+    "playAgain": "Reproducir de nuevo",
+    "frameBack": "Retroceder un fotograma",
+    "frameForward": "Avanzar un fotograma",
+    "loop": "Repetir esta parte",
+    "speed": "Velocidad",
+    "speedValue": "{{rate}}×",
+    "loading": "Preparando los dos vídeos",
+    "failed": "Este teléfono no puede reproducir este vídeo.",
+    "missing": "Estos vídeos ya no están en este teléfono.",
+    "climber": "Escalador",
+    "oneAtATime": "Este teléfono reproduce un vídeo a la vez."
+  }
+}

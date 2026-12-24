@@ -1,0 +1,65 @@
+import { memo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { spacing } from '../../theme/tokens';
+import { AppMenu } from '../AppMenu';
+import type { AppMenuAction } from '../AppMenu.types';
+import { ChromeIconButton } from '../ChromeIconButton';
+import { SHEET_TOP_BAR_HEIGHT } from '../SheetTopBar';
+import { storyColors } from '../story-player/story-palette';
+import { Text } from '../Text';
+
+export type CompareMenuAction = AppMenuAction & { onSelect: () => void };
+
+type CompareTopBarProps = {
+  title: string;
+  /** Grade and angle, on their own line so a long climb name never cuts the grade. */
+  subtitle: string | null;
+  menu: CompareMenuAction[];
+  onClose: () => void;
+};
+
+export const CompareTopBar = memo(function CompareTopBar({ title, subtitle, menu, onClose }: CompareTopBarProps) {
+  const { t } = useTranslation('video');
+  const { t: common } = useTranslation('common');
+  return (
+    <View style={styles.bar}>
+      <View style={styles.side}>
+        <ChromeIconButton icon="close" onPress={onClose} accessibilityLabel={common('actions.close')} />
+      </View>
+      <View style={styles.titles} accessible accessibilityRole="header">
+        <Text variant="headline" color={storyColors.label} numberOfLines={1}>
+          {title}
+        </Text>
+        {subtitle ? (
+          <Text variant="footnote" color={storyColors.secondaryLabel} numberOfLines={1}>
+            {subtitle}
+          </Text>
+        ) : null}
+      </View>
+      <View style={[styles.side, styles.trailing]}>
+        {menu.length > 0 ? (
+          <AppMenu
+            iconName="more"
+            accessibilityLabel={t('compare.options')}
+            actions={menu}
+            onSelectIndex={(index) => menu[index]?.onSelect()}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+});
+
+const styles = StyleSheet.create({
+  bar: {
+    minHeight: SHEET_TOP_BAR_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    paddingHorizontal: spacing[4],
+  },
+  side: { width: 48 },
+  trailing: { alignItems: 'flex-end' },
+  titles: { flex: 1, alignItems: 'center' },
+});

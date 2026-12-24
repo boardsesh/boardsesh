@@ -67,7 +67,7 @@ import {
 import { clearUserData, purgeLocalDataForSignOut, getDatabaseHandle } from '../db';
 import { STORED_USER_ID_QUERY_KEY } from '../hooks/use-current-user-id';
 import { AUTH_TOKEN_QUERY_KEY } from '../lib/graphql/use-auth-token';
-import { clearStoredSprayPhotos } from '../lib/spray/spray-photo-store';
+import { clearAccountFiles } from '../lib/account-files';
 import { clearSprayWallPrivateCaches } from '../lib/spray/spray-privacy-cleanup';
 import { dropSprayWallViewerAccess, refreshSprayWallViewerAccess } from '../lib/spray/spray-wall-loader';
 import { resetOfflineAccountSettings } from '../offline/account-boundary';
@@ -387,7 +387,7 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // No database to clean (init failed, or the file belongs to a newer bundle
       // and is refused), but the wall photographs are plain files and need none:
       // see the `finally` below for why they must not outlive a sign-out.
-      clearStoredSprayPhotos();
+      clearAccountFiles();
       return;
     }
 
@@ -421,7 +421,7 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // in durable storage on a shared phone. The filesystem wipe does not need
       // the database to have succeeded, and it is the half that cannot be
       // recovered later: once `spray_walls` is gone, nothing names the files.
-      clearStoredSprayPhotos();
+      clearAccountFiles();
       setSigningOut(false);
     }
   }, []);

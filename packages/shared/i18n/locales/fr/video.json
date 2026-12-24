@@ -1,0 +1,32 @@
+{
+  "compare": {
+    "title": "Comparer",
+    "layout": "Affichage",
+    "split": "Côte à côte",
+    "ghost": "Fantôme",
+    "you": "Toi",
+    "otherClimber": "Autre grimpeur",
+    "firstTry": "Essai 1",
+    "secondTry": "Essai 2",
+    "waiting": "en attente",
+    "fade": "Intensité de {{name}}",
+    "fadeValue": "{{percent}} %",
+    "angle": "{{angle}}°",
+    "options": "Options",
+    "flip": "Retourner {{name}}",
+    "position": "Position",
+    "play": "Lire",
+    "pause": "Pause",
+    "playAgain": "Relire",
+    "frameBack": "Reculer d’une image",
+    "frameForward": "Avancer d’une image",
+    "loop": "Répéter ce passage",
+    "speed": "Vitesse",
+    "speedValue": "{{rate}}×",
+    "loading": "Préparation des deux vidéos",
+    "failed": "Ce téléphone ne peut pas lire cette vidéo.",
+    "missing": "Ces vidéos ne sont plus sur ce téléphone.",
+    "climber": "Grimpeur",
+    "oneAtATime": "Ce téléphone lit une seule vidéo à la fois."
+  }
+}

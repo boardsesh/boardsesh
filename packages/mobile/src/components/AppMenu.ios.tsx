@@ -64,7 +64,7 @@ const ICON_ANCHOR_GLYPH_SIZE = topBarByVariant.liquidGlass.glyphSize;
 
 export function AppMenu(props: AppMenuProps) {
   const { actions, onSelectIndex, maxWidth, accessibilityLabel, accessibilityHint, style } = props;
-  const { systemColors } = useTheme();
+  const { systemColors, colorScheme } = useTheme();
   const fillColor = systemColors.fill;
   const resolved = useMemo(() => resolveMenuActions(actions), [actions]);
   const paletteCount = useMemo(() => paletteRowCount(actions), [actions]);
@@ -339,6 +339,7 @@ export function AppMenu(props: AppMenuProps) {
   return (
     <Host
       matchContents
+      colorScheme={colorScheme}
       ignoreSafeArea="all"
       style={[styles.host, props.anchorSize != null && { minHeight: props.anchorSize }, style]}
     >
