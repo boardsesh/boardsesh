@@ -815,7 +815,8 @@ Three events from `packages/mobile/src/components/you/use-logbook-filters.ts` an
 `packages/mobile/src/components/you/LogbookScreen.tsx`, all built by
 `packages/shared/analytics/src/logbook-events.ts`. None carries the typed text, a grade, a date, a
 setter name or a user id. The two note events come from the play drawer
-(`components/play-drawer/logbook/`) and never carry the note, its length or the climb.
+(`components/play-drawer/logbook/`) and never carry the note, its length or the climb. The thread event
+(`components/play-drawer/climbers/`) never says whose log it is.
 
 | Event | Properties | When |
 | --- | --- | --- |
@@ -825,6 +826,7 @@ setter name or a user id. The two note events come from the play drawer
 | `Logbook Sort Changed` | `preset` (`recent` / `hardest` / `easiest` / `custom`), `sortKey`, `direction`, `surface` (`capsule` / `sheet` / `token`), `own` | Every committed sort change |
 | `Logbook Note Prompt Seen` | `surface` (`player_card` / `side_panel`), `result` (`flash` / `send` / `attempt`), `minutesSinceLog` | The player's Logbook card showed the question under a newest log with no note: the card open and at least half the field on screen, or tapped. At most once per climb open |
 | `Logbook Note Saved` | `surface`, `result`, `minutesSinceLog` (both as above), `edited` (the log already had a note) | The note composer saved a note, or queued it offline. Clearing a note sends nothing |
+| `Climb Log Thread Opened` | `surface` (`card`: the player's Climbers card / `everyone`: its full list / `own_log`: the likes and replies on the climber's own newest log), `hasNote` | A log's likes and replies were opened from the player. Once per tap. Read it with `Logbook Note Saved` to see whether being answered leads to more notes. Likes and replies themselves have no event: count them in the database |
 
 `own` (#8682) is `true` when the viewer owns the logbook (the Profile tab, or their own public
 profile page) and `false` on another climber's, matching `own` on the Profile events. Events from

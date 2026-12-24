@@ -1,4 +1,4 @@
-import { type RefObject, useState } from 'react';
+import { type ReactNode, type RefObject, useCallback, useState } from 'react';
 import type { BottomSheet } from '../sheet-presentation';
 import { useTranslation } from 'react-i18next';
 import type { SocialEntityType } from '@boardsesh/shared-schema';
@@ -10,10 +10,23 @@ import { PressableAvatar } from '../PressableAvatar';
 import { useComments, useAddComment } from '../../lib/graphql/hooks';
 import { formatRelativeTime } from '../../lib/format-relative-time';
 import { hapticLight } from '../../lib/haptics';
-import { CommentSheetView, type CommentSheetComment } from './CommentSheetView';
+import { CommentSheetView, type CommentSheetComment, type CommentSheetViewProps } from './CommentSheetView';
 
-type CommentSheetProps = {
-  sheetRef: RefObject<BottomSheet | null>;
+type CommentSheetProps = Pick<
+  CommentSheetViewProps,
+  | 'visible'
+  | 'header'
+  | 'lead'
+  | 'emptyText'
+  | 'placeholder'
+  | 'signInPrompt'
+  | 'onSignIn'
+  | 'presenterGroup'
+  | 'parentSheetId'
+  | 'onFullyDismissed'
+> & {
+  /** Drives the sheet by hand. Left out by a caller that passes `visible`. */
+  sheetRef?: RefObject<BottomSheet | null>;
   /** The commented entity (a session or a tick); `null` while closed. */
   entityId: string | null;
   /** Defaults to `'session'` so existing session call sites stay unchanged. */
@@ -22,6 +35,8 @@ type CommentSheetProps = {
    *  so the session/tick call sites keep their composer untouched. Playlist
    *  threads are readable while logged out, hence the read-only state. */
   canComment?: boolean;
+  /** Opens a commenter's profile. Left out, the avatar pushes the route itself. */
+  onOpenProfile?: (userId: string) => void;
   onClose: () => void;
 };
 
@@ -31,14 +46,19 @@ export function CommentSheet({
   entityId,
   entityType = 'session',
   canComment = true,
+  onOpenProfile,
   onClose,
+  ...sheet
 }: CommentSheetProps) {
   const { t } = useTranslation('you');
   const { submitError, setSubmitError } = useScopedSheetError(`${entityType}:${entityId ?? ''}`, !!entityId);
-  const [draft, setDraft] = useState('');
+  // Kept with the thread it was typed in: this sheet stays mounted while the
+  // screen under it moves from one thread to the next.
+  const [typed, setTyped] = useState<{ entityId: string; body: string } | null>(null);
+  const draft = typed && typed.entityId === entityId ? typed.body : '';
   const privacy = usePublicationAudience(entityId ?? '', !!entityId);
 
-  const commentsQuery = useComments(entityType, entityId ?? undefined, !!entityId);
+  const commentsQuery = useComments(entityType, entityId ?? undefined, !!entityId, { freshOnOpen: true });
   const addComment = useAddComment();
   const comments = commentsQuery.data?.comments ?? [];
 
@@ -55,14 +75,28 @@ export function CommentSheet({
     addComment.mutate(
       { entityType, entityId, body, ...(privacy.publication ? { privacy: privacy.publication } : {}) },
       {
-        onSuccess: () => setDraft(''),
+        onSuccess: () => setTyped((current) => (current?.entityId === entityId ? null : current)),
         onError: () => setSubmitError(t('mobile.comments.sendError')),
       },
     );
   };
 
+  const renderAvatar = useCallback(
+    (comment: CommentSheetComment): ReactNode => (
+      <PressableAvatar
+        userId={comment.userId}
+        uri={comment.userAvatarUrl}
+        name={comment.userDisplayName}
+        size={32}
+        onOpenProfile={onOpenProfile}
+      />
+    ),
+    [onOpenProfile],
+  );
+
   return (
     <CommentSheetView
+      {...sheet}
       sheetRef={sheetRef}
       comments={comments}
       loading={commentsQuery.isPending && !!entityId}
@@ -73,11 +107,13 @@ export function CommentSheet({
       errorVisible={!!entityId}
       errorScope={`${entityType}:${entityId ?? ''}`}
       audiencePicker={<PublicationAudiencePicker privacy={privacy} disabled={addComment.isPending} />}
-      renderAvatar={renderCommentAvatar}
+      renderAvatar={renderAvatar}
       renderAudienceControl={renderCommentAudience}
       formatTime={formatRelativeTime}
       onChangeDraft={(next) => {
-        setDraft(next);
+        if (entityId) {
+          setTyped({ entityId, body: next });
+        }
         setSubmitError(null);
       }}
       onSubmit={submit}
@@ -85,9 +121,6 @@ export function CommentSheet({
     />
   );
 }
-const renderCommentAvatar = (comment: CommentSheetComment) => (
-  <PressableAvatar userId={comment.userId} uri={comment.userAvatarUrl} name={comment.userDisplayName} size={32} />
-);
 const renderCommentAudience = (comment: CommentSheetComment) => (
   <ContentAudienceControl entityType="comment" entityId={comment.uuid} />
 );

@@ -9,7 +9,7 @@ import { Text } from '../Text';
 import { Icon } from '../Icon';
 import { PressableSurface } from '../PressableSurface';
 import { LogbookHeadline } from './logbook/LogbookHeadline';
-import { LogbookNewestLog, type NewestLogNote } from './logbook/LogbookNewestLog';
+import { LogbookNewestLog, type NewestLogNote, type NewestLogSocial } from './logbook/LogbookNewestLog';
 import { LogbookUntried } from './logbook/LogbookUntried';
 import { ledgerDayKeys } from './logbook/day-label';
 import { formatLogHeadline, formatLogPlace, formatNoteQuestion, formatStoryLine } from './logbook/log-lines';
@@ -23,6 +23,7 @@ import {
 } from './logbook/logbook-note';
 import { useClimbLedger } from './logbook/use-climb-ledger';
 import type { LogbookCardActions } from './logbook/use-logbook-note-sheet';
+import { ownLogAsClimberLog } from './climbers/climber-log-model';
 import { useLocalPendingTicks } from '../../hooks/use-local-ticks';
 import { nowMs } from '../../lib/clock';
 import { useProfile } from '../../lib/graphql/hooks';
@@ -144,6 +145,7 @@ export const LogbookSection = memo(function LogbookSection({
       <View style={styles.container}>
         {pendingRow}
         <NewestLog
+          climbUuid={climbUuid}
           newest={newest}
           ledger={ledger}
           complete={fetched}
@@ -224,12 +226,14 @@ export const LogbookSection = memo(function LogbookSection({
  * Every other log is in the virtualised full logbook.
  */
 function NewestLog({
+  climbUuid,
   newest: { entry, count },
   ledger,
   complete,
   onOpenFullLogbook,
   cardActions,
 }: {
+  climbUuid: string;
   newest: NewestLogEntry;
   ledger: ClimbLedger<LogbookEntry>;
   /** The climb's whole history has loaded, so `count` is every log. */
@@ -262,6 +266,32 @@ function NewestLog({
     return { kind: 'none' };
   };
 
+  const resolveSocial = (): NewestLogSocial | null => {
+    const onOpenThread = cardActions?.onOpenThread;
+    if (!onOpenThread || !profile || (entry.upvotes <= 0 && entry.commentCount <= 0)) {
+      return null;
+    }
+    const label = [
+      entry.upvotes > 0 ? t('mobile.climberLogs.likeCount', { count: entry.upvotes }) : null,
+      entry.commentCount > 0 ? t('mobile.climberLogs.replyCount', { count: entry.commentCount }) : null,
+    ]
+      .filter((part) => part !== null)
+      .join(' · ');
+    return {
+      label,
+      accessibilityLabel: t('mobile.climberLogs.thread.openOwnA11y', { summary: label }),
+      onPress: () =>
+        onOpenThread(
+          ownLogAsClimberLog(entry, {
+            id: profile.id,
+            displayName: profile.displayName ?? null,
+            avatarUrl: profile.avatarUrl ?? null,
+          }),
+          climbUuid,
+        ),
+    };
+  };
+
   // Read on every render rather than memoised, so the labels cannot go stale
   // across midnight.
   const dayKeys = ledgerDayKeys(nowMs());
@@ -281,6 +311,7 @@ function NewestLog({
       place={formatLogPlace(entry, dayKeys, t)}
       story={story}
       note={resolveNote()}
+      social={resolveSocial()}
       seeAll={onOpenFullLogbook ? { label: resolveSeeAllLabel(), onPress: onOpenFullLogbook } : null}
     />
   );

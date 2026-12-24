@@ -36,10 +36,18 @@ const onLogTry = () => {};
 
 type Shown = { displayedClimb: Climb | null; angle?: number; hasSidePanel?: boolean };
 
+const onOpenThread = vi.fn();
+
 function renderNoteSheet() {
   return renderHook(
     ({ displayedClimb, angle = 40, hasSidePanel = false }: Shown) =>
-      useLogbookNoteSheet({ displayedClimb, boardConfig: { boardName: 'kilter', angle }, hasSidePanel, onLogTry }),
+      useLogbookNoteSheet({
+        displayedClimb,
+        boardConfig: { boardName: 'kilter', angle },
+        hasSidePanel,
+        onLogTry,
+        onOpenThread,
+      }),
     { initialProps: { displayedClimb: climb } as Shown },
   );
 }
@@ -54,6 +62,11 @@ describe('useLogbookNoteSheet', () => {
     expect(result.current.target).toEqual({ entry, climb, boardName: 'kilter', angle: 40 });
     act(() => result.current.close());
     expect(result.current.target).toBeNull();
+  });
+
+  it("hands the card the way to its log's likes and replies", () => {
+    const { result } = renderNoteSheet();
+    expect(result.current.cardActions.onOpenThread).toBe(onOpenThread);
   });
 
   // The climb it holds was graded at that angle, whatever the board is set to next.

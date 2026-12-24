@@ -12,7 +12,7 @@ import {
   formatLogPlace,
   formatLogResult,
   formatNoteQuestion,
-  formatNoteSubtitle,
+  formatClimbSubtitle,
 } from './logbook/log-lines';
 import { insertStarter, logStatus, noteText } from './logbook/logbook-note';
 
@@ -49,7 +49,15 @@ const SEND_WITH_NOTE = storyEntry({ tries: 3, comment: 'Left heel on before the 
 // 45 characters: long enough to cut on any phone.
 const LONG_NAME = 'The Unreasonably Long Name of a Short Problem';
 
-type LogCardProps = { entry: LogbookEntry; count: number; sends?: number; tries?: number; story?: string | null };
+type LogCardProps = {
+  entry: LogbookEntry;
+  count: number;
+  sends?: number;
+  tries?: number;
+  story?: string | null;
+  likes?: number;
+  replies?: number;
+};
 
 const ONE_LOG = storyEntry({
   comment:
@@ -58,13 +66,19 @@ const ONE_LOG = storyEntry({
 });
 
 /** The card as the player draws it, open, with one log on top. */
-function LogCard({ entry, count, sends = 1, tries = 0, story = null }: LogCardProps) {
+function LogCard({ entry, count, sends = 1, tries = 0, story = null, likes = 0, replies = 0 }: LogCardProps) {
   const { t } = useTranslation('session');
   const counts = [
     sends > 0 ? t('mobile.logbook.sendCount', { count: sends }) : null,
     tries > 0 ? t('mobile.logbook.attemptCount', { count: tries }) : null,
   ];
   const summary = ['40°', ...counts.filter((part) => part !== null)].join(' · ');
+  const socialLabel = [
+    likes > 0 ? t('mobile.climberLogs.likeCount', { count: likes }) : null,
+    replies > 0 ? t('mobile.climberLogs.replyCount', { count: replies }) : null,
+  ]
+    .filter((part) => part !== null)
+    .join(' · ');
   const status = logStatus(entry);
   const written = noteText(entry);
   const note: NewestLogNote =
@@ -81,6 +95,15 @@ function LogCard({ entry, count, sends = 1, tries = 0, story = null }: LogCardPr
         place={formatLogPlace(entry, DAY_KEYS, t)}
         story={story}
         note={note}
+        social={
+          socialLabel
+            ? {
+                label: socialLabel,
+                accessibilityLabel: t('mobile.climberLogs.thread.openOwnA11y', { summary: socialLabel }),
+                onPress: noop,
+              }
+            : null
+        }
         seeAll={{
           label: count === 1 ? t('mobile.logbook.seeYourLog') : t('mobile.logbook.seeAllLogs', { count }),
           onPress: noop,
@@ -121,7 +144,7 @@ function ComposerStory({ onReady, failed = false, climbName = 'Guessing Games' }
   return (
     <LogbookNoteSheetView
       visible={visible}
-      subtitle={formatNoteSubtitle(climbName, grade)}
+      subtitle={formatClimbSubtitle(climbName, grade)}
       status="send"
       result={formatLogResult(SEND, t)}
       place={formatLogPlace(SEND, DAY_KEYS, t)}
@@ -157,6 +180,10 @@ const stories: StoryModule = {
     withNote: {
       name: 'A log with a note',
       render: () => <LogCard entry={SEND_WITH_NOTE} count={4} sends={2} tries={2} />,
+    },
+    withLikes: {
+      name: 'A log other climbers have liked and replied to',
+      render: () => <LogCard entry={SEND_WITH_NOTE} count={4} sends={2} tries={2} likes={3} replies={1} />,
     },
     oneLog: { name: 'One log, with a long note', render: () => <LogCard entry={ONE_LOG} count={1} /> },
     untried: { name: 'Never tried', render: () => <UntriedCard /> },

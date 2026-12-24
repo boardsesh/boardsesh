@@ -6,6 +6,8 @@
 // Logbook screen's mount (packages/mobile/src/components/you/LogbookScreen.tsx).
 // `Logbook Note Prompt Seen` and `Logbook Note Saved` come from the play drawer's
 // Logbook card and its note composer (packages/mobile/src/components/play-drawer/logbook/).
+// `Climb Log Thread Opened` is the thread under any climber's log
+// (packages/mobile/src/components/play-drawer/climbers/).
 //
 // The contract:
 //
@@ -14,7 +16,8 @@
 //  * Privacy: field names, a length, the sort choice and where the screen was
 //    opened from only. Never the typed text, a grade, a date, a setter name or a
 //    user id. The note events add a result and an age in minutes, never the note,
-//    its length or the climb.
+//    its length or the climb. The thread event adds only where it opened from and
+//    whether the log has a note, never whose log it is.
 //  * `surface` says which control made the change.
 //  * `own` (#8682) is true when the viewer owns the logbook (the Profile tab, or
 //    their own public profile page), false on another climber's. Matches `own` on
@@ -191,5 +194,26 @@ export function logbookNoteSaved(
       minutesSinceLog: input.minutesSinceLog,
       edited: input.edited,
     },
+  };
+}
+
+/** Where a log's thread was opened: the Climbers card, the Everyone list, or the viewer's own Logbook card. */
+export type ClimbLogThreadSurface = 'card' | 'everyone' | 'own_log';
+
+export type ClimbLogThreadOpenedInput = {
+  surface: ClimbLogThreadSurface;
+  /** The log has a note. */
+  hasNote: boolean;
+};
+
+export type ClimbLogThreadOpenedProps = ClimbLogThreadOpenedInput;
+
+/** A log's likes and replies opened from the player, once per tap. Asks whether being answered leads to more notes. */
+export function climbLogThreadOpened(
+  input: ClimbLogThreadOpenedInput,
+): LogbookEventPayload<typeof SHARED_EVENTS.ClimbLogThreadOpened, ClimbLogThreadOpenedProps> {
+  return {
+    name: SHARED_EVENTS.ClimbLogThreadOpened,
+    properties: { surface: input.surface, hasNote: input.hasNote },
   };
 }

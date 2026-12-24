@@ -201,6 +201,7 @@ export {
   logbookSessionOpened,
   logbookNotePromptSeen,
   logbookNoteSaved,
+  climbLogThreadOpened,
   type LogbookOpenSource,
   type LogbookOpenedInput,
   type LogbookOpenedProps,
@@ -222,6 +223,9 @@ export {
   type LogbookNotePromptSeenProps,
   type LogbookNoteSavedInput,
   type LogbookNoteSavedProps,
+  type ClimbLogThreadSurface,
+  type ClimbLogThreadOpenedInput,
+  type ClimbLogThreadOpenedProps,
 } from './logbook-events';
 export {
   PROFILE_TAB_IDS,

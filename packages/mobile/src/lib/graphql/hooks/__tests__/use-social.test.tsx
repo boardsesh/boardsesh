@@ -38,6 +38,7 @@ vi.mock('../../client', () => ({
   getHttpClient: () => ({ request: requestMock }),
 }));
 
+import { climbLogsQueryKey } from '../../query-keys';
 import { useBulkVoteSummaries, useFollowers, useFollowing, useSearchUsers, useToggleUserFollow } from '../use-social';
 
 function makeWrapper() {
@@ -283,6 +284,27 @@ describe('useToggleUserFollow', () => {
     });
 
     expect(requestMock).toHaveBeenCalledWith(UNFOLLOW_USER, { input: { userId: 'target-user' } });
+  });
+});
+
+describe('a follow sent as a request', () => {
+  // With the privacy settings on, a follow goes through `requestFollow`, past the
+  // author follow that refreshes what a follow opens up.
+  it.each([
+    ['said yes to at once', true],
+    ['still waiting for an answer', false],
+  ])("refreshes a climb's logs only when it was %s", async (_label, isFollowing) => {
+    requestMock.mockResolvedValue({ requestFollow: { isFollowing } });
+    const { queryClient, Wrapper } = makeWrapper();
+    queryClient.setQueryData(['privacySettings', 'me'], { enabled: true });
+    const logs = climbLogsQueryKey('me', 'kilter', 'c1', { angle: undefined, withNotes: false, sendsOnly: false });
+    queryClient.setQueryData(logs, { pages: [], pageParams: [] });
+
+    const { result } = renderHook(() => useToggleUserFollow('me'), { wrapper: Wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ userId: 'private-climber', isFollowedByMe: false });
+    });
+    expect(queryClient.getQueryState(logs)?.isInvalidated).toBe(isFollowing);
   });
 });
 

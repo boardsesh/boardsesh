@@ -25,6 +25,9 @@ export type NewestLogNote =
     }
   | { kind: 'none' };
 
+/** Likes and replies other climbers left on the log, and the way to read them. */
+export type NewestLogSocial = { label: string; accessibilityLabel: string; onPress: () => void };
+
 export type LogbookNewestLogProps = {
   climberName: string | null;
   avatarUrl: string | null;
@@ -36,6 +39,8 @@ export type LogbookNewestLogProps = {
   /** What the newest log alone would hide, or null. */
   story: string | null;
   note: NewestLogNote;
+  /** Left out when nobody has liked the log or replied to it. */
+  social?: NewestLogSocial | null;
   /** The full history's row, or null where there is no sheet to open. */
   seeAll: { label: string; onPress: () => void } | null;
 };
@@ -52,6 +57,7 @@ export const LogbookNewestLog = memo(function LogbookNewestLog({
   place,
   story,
   note,
+  social = null,
   seeAll,
 }: LogbookNewestLogProps) {
   const { systemColors } = useTheme();
@@ -82,6 +88,22 @@ export const LogbookNewestLog = memo(function LogbookNewestLog({
               viewRef={note.viewRef}
               onLayout={note.onLayout}
             />
+          ) : null}
+          {social ? (
+            <PressableSurface
+              testID="logbook-social"
+              onPress={social.onPress}
+              feedback="opacity"
+              accessibilityRole="button"
+              accessibilityLabel={social.accessibilityLabel}
+              style={styles.social}
+            >
+              <Icon name="favorite" size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
+              <Text variant="footnote" color={systemColors.secondaryLabel} style={styles.seeAllLabel}>
+                {social.label}
+              </Text>
+              <Icon name="chevron.right" size={CHEVRON_SIZE} color={systemColors.secondaryLabel} />
+            </PressableSurface>
           ) : null}
         </View>
       </View>
@@ -116,6 +138,12 @@ const styles = StyleSheet.create({
   },
   lines: {
     gap: 2,
+  },
+  social: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing[2],
+    minHeight: 44,
   },
   seeAll: {
     flexDirection: 'row',

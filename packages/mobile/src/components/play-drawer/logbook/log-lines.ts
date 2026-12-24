@@ -36,8 +36,11 @@ export function formatLogHeadline(
   return formatLogResult(entry, t);
 }
 
-/** The composer's subtitle. The grade leads, so a long name is what gets cut, never the grade. */
-export function formatNoteSubtitle(climbName: string, grade: string | null): string {
+/**
+ * The climb in a sheet's top bar: the note composer, the Everyone list, a log's
+ * thread. The grade leads, so a long name is what gets cut, never the grade.
+ */
+export function formatClimbSubtitle(climbName: string, grade: string | null): string {
   return grade ? `${grade} · ${climbName}` : climbName;
 }
 

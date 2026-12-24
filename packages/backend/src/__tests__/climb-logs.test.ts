@@ -75,11 +75,11 @@ type Item = {
   comment: string;
   climbedAt: string;
 };
-type Answer = { items: Item[]; cursor: string | null; hasMore: boolean };
+type Answer = { items: Item[]; cursor: string | null; hasMore: boolean; climberCount: number | null };
 type Filters = Omit<ClimbLogsInput, 'boardType' | 'climbUuid'>;
 
 /** What "nothing to show" looks like, whatever the reason. */
-const EMPTY_ANSWER: Answer = { items: [], cursor: null, hasMore: false };
+const EMPTY_ANSWER: Answer = { items: [], cursor: null, hasMore: false, climberCount: 0 };
 
 const ctxFor = (userId: string | null): ConnectionContext =>
   ({

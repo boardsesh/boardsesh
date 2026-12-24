@@ -61,6 +61,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetBoardUpcomingComp', // Gym comps (gym-comps flag, off in every capture).
   'GetBoardsBySerialNumbers',
   'GetClimbLogs',
+  // Only a server from before likes and replies on climb logs is asked with this one.
+  'GetClimbLogsWithoutSocial',
   'GetClimbLostHolds',
   'GetClimbProposals',
   'GetComments',

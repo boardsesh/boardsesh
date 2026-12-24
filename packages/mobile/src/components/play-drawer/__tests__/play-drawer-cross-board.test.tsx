@@ -17,6 +17,7 @@ import type { SwitchBoardTarget } from '../../../lib/boards/switch-board-target'
 import type { SwitchBoardOutcome } from '../../../lib/boards/use-switch-board';
 import type { SwipePager } from '../use-swipe-pager';
 import { publishHingeStatus, resetHingeStatusForTests } from '../../../lib/device-hinge-store';
+import './helpers/unopened-player-sheets';
 vi.mock('../SharedClimbNotice', () => ({ SharedClimbNotice: () => null }));
 type Props = Record<string, unknown>;
 vi.mock('../use-comp-wall-control', () => ({ useCompWallControl: (model: unknown) => model }));
@@ -466,9 +467,6 @@ vi.mock('../../AddToPlaylistSheet', () => ({
     return null;
   },
 }));
-vi.mock('../logbook/LogbookNoteSheet', () => ({ LogbookNoteSheet: () => null }));
-vi.mock('../logbook/LogbookFullSheet', () => ({ LogbookFullSheet: () => null }));
-vi.mock('../ClimberLogsSheet', () => ({ ClimberLogsSheet: () => null }));
 vi.mock('../../report-climb/ReportClimbSheet', () => ({
   ReportClimbSheet: (props: Props) => {
     recorded.pinnedSheets.set('report', props);

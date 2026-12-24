@@ -19,7 +19,7 @@ import { QueryClient, QueryClientProvider, QueryObserver } from '@tanstack/react
 import type { ReactNode } from 'react';
 import { useFollowedAuthors, useFollowedAuthorsSnapshot, useToggleAuthorFollow } from '../use-followed-authors';
 import { FOLLOWING_CATALOGUE_QUERY_KEYS } from '../../author-query-invalidation';
-import { CLIMB_LOGS_PREVIEW_QUERY_KEY, CLIMB_LOGS_QUERY_KEY, FOLLOWING_CLIMB_LOGS_QUERY_KEY } from '../../query-keys';
+import { CLIMB_LOGS_QUERY_KEY, FOLLOWING_CLIMB_LOGS_QUERY_KEY } from '../../query-keys';
 
 const request = vi.hoisted(() => vi.fn());
 const offline = vi.hoisted(() => ({ enabled: false, removedUserIds: [] as string[] }));
@@ -137,8 +137,8 @@ describe('followed author invalidation', () => {
   it('retries only Following catalogue queries after the first author snapshot becomes available', async () => {
     const { client, wrapper } = createHarness();
     const queries = observeCatalogueQueries(client);
-    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_PREVIEW_QUERY_KEY].map(
-      (queryHead) => observeFreshQuery(client, [queryHead, 'viewer']),
+    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_QUERY_KEY].map((queryHead) =>
+      observeFreshQuery(client, [queryHead, 'viewer']),
     );
     const { result } = renderHook(() => useFollowedAuthors(), { wrapper });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -153,8 +153,8 @@ describe('followed author invalidation', () => {
     const { client, wrapper } = createHarness();
     client.setQueryData(['followedAuthors', 'viewer'], authors);
     const queries = observeCatalogueQueries(client);
-    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_PREVIEW_QUERY_KEY].map(
-      (queryHead) => observeFreshQuery(client, [queryHead, 'viewer']),
+    const feeds = ['crewFeed', FOLLOWING_CLIMB_LOGS_QUERY_KEY, CLIMB_LOGS_QUERY_KEY].map((queryHead) =>
+      observeFreshQuery(client, [queryHead, 'viewer']),
     );
     const { result } = renderHook(() => useFollowedAuthors(), { wrapper });
     request.mockResolvedValue({ followedAuthors: { setterUsernames: ['accountless', 'new-setter'], users: [] } });
@@ -232,15 +232,16 @@ describe('followed author invalidation', () => {
     });
   });
 
-  // The play drawer's "Climber logs" card shows the logs of whoever you follow,
-  // so every follow change has to drop what it cached.
+  // The Logbook card's crew line counts the logs of whoever you follow, so every
+  // follow change has to drop what it cached. The Climbers card lists everybody,
+  // but a private climber only for the people they let follow them.
   it.each([
     ['a user follow', 'user', true, false],
     ['a user unfollow', 'user', false, false],
     ['a queued user follow', 'user', true, true],
     ['a queued user unfollow', 'user', false, true],
     ['a setter follow', 'setter', true, false],
-  ] as const)('drops cached climber logs after %s', async (_label, kind, follow, queued) => {
+  ] as const)('drops the logs a climb shows after %s', async (_label, kind, follow, queued) => {
     offline.enabled = queued;
     const { invalidate, wrapper } = createHarness();
     const { result } = renderHook(() => useToggleAuthorFollow(), { wrapper });
@@ -248,9 +249,7 @@ describe('followed author invalidation', () => {
       await result.current.mutateAsync({ kind, identifier: 'friend', follow });
     });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['followingClimbLogs'] });
-    // Everyone's logs leave out the people you follow, so they move with it.
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['climbLogs'] });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['climbLogsPreview'] });
   });
 
   it('leaves user profile invalidation to the outer social mutation', async () => {

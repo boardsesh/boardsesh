@@ -43,6 +43,8 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
   //   re-graded climb in the band it just left.
   // ['sessionWorkouts'] — a session's workout blocks (#6903) are tallied from
   //   its ticks on read, so a tick landing, edited or deleted moves them.
+  // ['climbLogs'] — everyone's logs on a climb hold the viewer's own row, so a
+  //   queued save changes it once the server has it.
   boardsesh_ticks: [
     ['logbook'],
     ['localTicks'],
@@ -54,6 +56,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['infiniteSearchClimbs'],
     ['searchClimbsCount'],
     ['sessionWorkouts'],
+    ['climbLogs'],
     ['smartPlaylist', 'RECOMMENDED_AT_LEVEL'],
     ['smartPlaylist', 'RECOMMENDED_CROWD_FAVORITES'],
     ['smartPlaylist', 'RECOMMENDED_HIDDEN_GEMS'],
@@ -114,13 +117,15 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['following'],
     ['followedAuthors'],
     ['crewFeed'],
+    ['climbLogs'],
     ['setterStats'],
     ['searchClimbs'],
     ['infiniteSearchClimbs'],
     ['searchClimbsCount'],
   ],
 
-  // Following-only catalogue reads, Crew and the complete author snapshot.
+  // Following-only catalogue reads, Crew, everyone's logs on a climb (a private
+  // climber's are there only for their followers) and the complete author snapshot.
   // Setter identities can be accountless OR linked: followSetter/unfollowSetter
   // also insert/delete user_follows for a linked Boardsesh account. Keep profile
   // and user-follow queries fresh after that server-side side effect lands.
@@ -131,6 +136,7 @@ export const TABLE_INVALIDATE_KEYS: Record<string, InvalidateKeys> = {
     ['searchUsers'],
     ['followedAuthors'],
     ['crewFeed'],
+    ['climbLogs'],
     ['setterStats'],
     ['searchClimbs'],
     ['infiniteSearchClimbs'],

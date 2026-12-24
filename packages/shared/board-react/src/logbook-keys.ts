@@ -161,7 +161,8 @@ export function withTickRevisions(
  * (`mergeTickRevision`). A current, non-invalidated answer can also refresh
  * effectiveQuality when its raw quality agrees with the cached row. This lets
  * a cleared personal rating acquire the server's actual synced fallback,
- * without letting an older personal rating overwrite the mutation's result.
+ * without letting an older personal rating overwrite the mutation's result. The
+ * same answer refreshes the likes and replies on the row, which other climbers move.
  * Returns the same array when nothing changed.
  */
 export function mergeLogbookEntries(
@@ -200,7 +201,14 @@ export function mergeLogbookEntries(
       options?.refreshEffectiveQuality && later.currentOpinion !== undefined
         ? later.currentOpinion
         : entry.currentOpinion;
+    // Likes and replies come from other climbers, so only a later read knows them.
+    const socialMoved =
+      options?.refreshEffectiveQuality === true &&
+      (later.upvotes !== entry.upvotes ||
+        later.downvotes !== entry.downvotes ||
+        later.commentCount !== entry.commentCount);
     if (
+      !socialMoved &&
       revision === entry.climb_revision &&
       effectiveQuality === entry.effectiveQuality &&
       currentOpinion === entry.currentOpinion
@@ -213,6 +221,7 @@ export function mergeLogbookEntries(
       ...(currentOpinion === entry.currentOpinion ? {} : { currentOpinion }),
       ...(revision === entry.climb_revision ? {} : { climb_revision: revision }),
       ...(effectiveQuality === entry.effectiveQuality ? {} : { effectiveQuality }),
+      ...(socialMoved ? { upvotes: later.upvotes, downvotes: later.downvotes, commentCount: later.commentCount } : {}),
     };
   });
 

@@ -461,9 +461,8 @@ export const SHARED_EVENTS = {
   // never carried it. The CTA href itself stays UTM-free — attribution is
   // these properties, because the app route has to match the bare pathname.
   ClimbHandoffClicked: 'Climb Handoff Clicked',
-  // The playlist page's sibling of `Climb Handoff Clicked`: a reader on
-  // www's /playlists/{uuid} taps "Open in your browser" (on a phone, the text
-  // link under the store button). Props: {
+  // The playlist page's sibling of `Climb Handoff Clicked`: a reader on www's /playlists/{uuid}
+  // taps "Open in your browser" (on a phone, the text link under the store button). Props: {
   // environment: 'production-web', surface: 'playlist_front_door', boardName
   // (the playlist's board type), layoutId (null for a synced circuit),
   // isPublic, playlistUuid (public playlists only), locale, campaign:
@@ -479,9 +478,10 @@ export const SHARED_EVENTS = {
   LogbookFilterChanged: 'Logbook Filter Changed',
   LogbookSortChanged: 'Logbook Sort Changed',
   LogbookSessionOpened: 'Logbook Session Opened',
-  // The play drawer's note prompt (never the note's text): LogbookNote* builders in logbook-events.ts.
+  // The play drawer's note prompt and log threads (never the note's text, or whose log): logbook-events.ts.
   LogbookNotePromptSeen: 'Logbook Note Prompt Seen',
   LogbookNoteSaved: 'Logbook Note Saved',
+  ClimbLogThreadOpened: 'Climb Log Thread Opened',
   // Logbook entry mutations. Props: { method } only, never the entry's content. Deleted: 'swipe' |
   // 'sheet' | 'a11y' (three commit paths). Edited: always 'sheet'; swipe and a11y only OPEN that sheet.
   LogbookEntryEdited: 'Logbook Entry Edited',

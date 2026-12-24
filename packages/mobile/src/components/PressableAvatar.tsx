@@ -15,6 +15,11 @@ type PressableAvatarProps = {
   name?: string | null;
   size?: number;
   /**
+   * Opens the profile some other way. For an avatar on a sheet: a route pushed
+   * while the sheet is up lands under it, so the owner closes the sheet first.
+   */
+  onOpenProfile?: (userId: string) => void;
+  /**
    * Overrides the default "View {name}'s profile" press label — e.g. to add the
    * driver context the avatar replaces. Also labels the non-interactive avatar
    * when there's no `userId`, so the meaning survives an anonymous holder.
@@ -36,6 +41,7 @@ export const PressableAvatar = memo(function PressableAvatar({
   uri,
   name,
   size = 40,
+  onOpenProfile,
   accessibilityLabel,
   testID,
 }: PressableAvatarProps) {
@@ -47,8 +53,12 @@ export const PressableAvatar = memo(function PressableAvatar({
       return;
     }
     hapticLight();
+    if (onOpenProfile) {
+      onOpenProfile(userId);
+      return;
+    }
     router.push({ pathname: '/users/[userId]', params: { userId } });
-  }, [router, userId]);
+  }, [router, userId, onOpenProfile]);
 
   if (!userId) {
     return <Avatar testID={testID} uri={uri} name={name} size={size} accessibilityLabel={accessibilityLabel} />;

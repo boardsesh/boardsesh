@@ -75,3 +75,33 @@ Privacy:
 - A row still needs a log on this climb that the caller may read.
 - Spray walls have no shared sends. All walls are one board type, so a count would
   add up sends from walls where that climber asked not to be named.
+
+## In the app
+
+The player's Climbers card and its Everyone list are the readers. What each shows is in
+[the logbook screen doc](../mobile/screens/19-logbook.md#the-players-climbers-card).
+
+- **An app talking to an older server.** GraphQL refuses the whole document over one
+  unknown field. The app then asks with the older document, and shows no likes, replies,
+  count or "Climb like you". It remembers the refusal for 15 minutes, so the refused
+  document is not sent once per climb (`climb-logs-support.ts`). A server with no
+  `climbLogs` at all gets no Climbers section.
+- **A like is a toggle on the server.** `vote` takes back a like when it is sent again. The
+  app therefore says which way the tap meant it. When the answer is the opposite, because
+  the heart on screen was stale, it sends the vote once more. A second tap while the first
+  is on its way does nothing.
+- **One log, several places.** A log can be on the card, in the list at each filter, in
+  "Climb like you" and on your own Logbook card at once. A like or a reply is written into
+  all of them (`tick-social-cache.ts`). It costs no request: a list that does not hold the
+  log is not touched, one that does stays as old as it was, and a page still loading gets
+  the change when it lands (`patch-query-data.ts`).
+- **What asks for the logs again.** Saving, editing or deleting your own log, so your row
+  never shows an old note. Following, unfollowing or a follow request said yes to at once,
+  because a private climber's logs are there only for the people they let follow them.
+- **Your own log.** It is never in the list and never in the count, on the app's side:
+  the server counts you, and the app takes one off when your row is on the first page.
+- **Anonymous on a spray wall.** The author id is made up for each log and the name is
+  missing. Such a row has no profile, no follow button, no heart and no thread. The
+  shared comment tables know nothing of that anonymity: a reply from that climber would
+  carry their name. An unnamed climber who is not anonymous looks the same here and is
+  treated the same.
