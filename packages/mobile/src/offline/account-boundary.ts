@@ -38,9 +38,9 @@ export function resetOfflineAccountSettings(): void {
  * failed, a locked database (#4314), a crash mid-sign-out, or a restored backup.
  *
  * Does what the forced sign-outs do to local data. Downloaded catalogue rows and
- * board checkpoints stay (#6545).
+ * board checkpoints stay (#6545). `signedIn` is the account that is here now.
  */
-export async function wipePreviousAccountLocalData(db: SQLiteDatabase): Promise<void> {
+export async function wipePreviousAccountLocalData(db: SQLiteDatabase, signedIn: string): Promise<void> {
   // First, as every other wipe path does (sign-out uses setSigningOut, a board
   // removal uses beginScopePurge). Since #6824 nothing should be mid-cycle here:
   // the bridge starts the scheduler only after this wipe and the new stamp, and
@@ -65,7 +65,7 @@ export async function wipePreviousAccountLocalData(db: SQLiteDatabase): Promise<
   // the sign-out that should have run did not (#5448). Wiping the rows and leaving
   // the files would keep the other account's wall decodable with nothing on disk
   // left to say whose it was.
-  clearAccountFiles();
+  clearAccountFiles({ signedIn });
   // Which owned spray walls were pinned offline, and for whom. Last, after the
   // rows are gone. `OwnedSprayWallsOfflinePin` does not wait for the owner check,
   // so on a contended launch it can pin the signed-in account's own walls before

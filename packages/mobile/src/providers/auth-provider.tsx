@@ -67,7 +67,7 @@ import {
 import { clearUserData, purgeLocalDataForSignOut, getDatabaseHandle } from '../db';
 import { STORED_USER_ID_QUERY_KEY } from '../hooks/use-current-user-id';
 import { AUTH_TOKEN_QUERY_KEY } from '../lib/graphql/use-auth-token';
-import { clearAccountFiles } from '../lib/account-files';
+import { clearAccountFiles, takeBackVideoPosts } from '../lib/account-files';
 import { clearSprayWallPrivateCaches } from '../lib/spray/spray-privacy-cleanup';
 import { dropSprayWallViewerAccess, refreshSprayWallViewerAccess } from '../lib/spray/spray-wall-loader';
 import { resetOfflineAccountSettings } from '../offline/account-boundary';
@@ -1230,7 +1230,7 @@ export function AuthProvider({ children, onReady }: AuthProviderProps) {
       // which never reach this function; a second call is idempotent, so it
       // neither writes the setting nor files a second event.
       setOfflineMode(false, 'sign_out');
-      await drainLocalMutationQueueBestEffort();
+      await Promise.all([drainLocalMutationQueueBestEffort(), takeBackVideoPosts()]);
 
       // A login in this or another tab supersedes the old account's intent. Do
       // not let a delayed queue drain sign out or clean the newer owner.
