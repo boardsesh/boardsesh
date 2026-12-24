@@ -8,7 +8,15 @@ import { listPlaybackObjects } from './playback';
 // What began the video. Kept until deletion, so a begin or a part that comes
 // again later still finds its video, and a take-down lasts through encoding.
 // Objects stored before this, edits, media and reasons existed lack those fields.
-type Begun = { id: string; sizeBytes?: number; edit?: Edit | null; grant?: string; hidden?: boolean };
+type Begun = {
+  id: string;
+  sizeBytes?: number;
+  edit?: Edit | null;
+  /** The encoder refuses any other shape. For videos on a climb, never for a pilot clip. */
+  portraitOnly?: boolean;
+  grant?: string;
+  hidden?: boolean;
+};
 type Upload = Begun & {
   status: 'uploading';
   uploadId: string;
@@ -26,7 +34,14 @@ type State =
   | (Begun & { status: 'failed'; reason?: FailureReason })
   | (Begun & { status: 'deleted' });
 
-const begun = ({ id, sizeBytes, edit, grant, hidden }: State): Begun => ({ id, sizeBytes, edit, grant, hidden });
+const begun = ({ id, sizeBytes, edit, portraitOnly, grant, hidden }: State): Begun => ({
+  id,
+  sizeBytes,
+  edit,
+  portraitOnly,
+  grant,
+  hidden,
+});
 const partCount = (sizeBytes: number) => Math.ceil(sizeBytes / PART_SIZE);
 const partsOf = ({ parts }: Upload) => Object.keys(parts ?? {}).map(Number);
 const isWhole = (upload: Upload) => partsOf(upload).length === partCount(upload.sizeBytes);
@@ -60,14 +75,16 @@ export class VideoJob extends DurableObject<Env> {
     });
   }
 
-  // Asking again changes nothing. It answers with fresh links and what is there.
-  async begin(id: string, sizeBytes: number, edit: Edit | null) {
+  // Asking again changes nothing. It answers with fresh links and what is there. So a
+  // video that began before `portraitOnly` existed goes on without it, in any shape.
+  async begin(id: string, sizeBytes: number, edit: Edit | null, portraitOnly: boolean) {
     return this.ctx.blockConcurrencyWhile(async () => {
       let state = await this.state();
       if (!state) {
         const { uploadId } = await this.env.SOURCES.createMultipartUpload(sourceKey(id));
         const grant = crypto.randomUUID();
-        state = { id, status: 'uploading', sizeBytes, edit, uploadId, grant, expires: Date.now() + UPLOAD_MS };
+        const expires = Date.now() + UPLOAD_MS;
+        state = { id, status: 'uploading', sizeBytes, edit, portraitOnly, uploadId, grant, expires };
         await this.save(state, UPLOAD_MS);
       }
       if (
@@ -260,7 +277,8 @@ export class VideoJob extends DurableObject<Env> {
       throw new Error('Encoder binding missing');
     }
     const generation = crypto.randomUUID();
-    const result = await encode(this.env, container, job.id, generation, job.edit ?? null);
+    const wanted = { edit: job.edit ?? null, portraitOnly: job.portraitOnly ?? false };
+    const result = await encode(this.env, container, job.id, generation, wanted);
     await this.ctx.blockConcurrencyWhile(async () => {
       const state = await this.state();
       if (state?.status !== 'processing' || state.attempts !== job.attempts) {

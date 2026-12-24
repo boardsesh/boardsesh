@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 
 from source import (
-    DEMUXER_OPTIONS, MAX_BYTES, MAX_PIXELS, Clip, Edit, InvalidMedia, Part, kept_part, probe, run,
+    DEMUXER_OPTIONS, MAX_BYTES, MAX_PIXELS, Clip, Edit, InvalidMedia, Part, kept_part, probe,
+    require_portrait, run,
 )
 
 
@@ -216,9 +217,12 @@ def write_posters(directory: Path, movie: str, variant: Variant, seconds: float,
     return posters
 
 
-def write_output(source: Path, directory: Path, edit: Edit, deadline: float) -> tuple[list[Path], dict]:
+def write_output(source: Path, directory: Path, edit: Edit, portrait_only: bool,
+                 deadline: float) -> tuple[list[Path], dict]:
     source = source.resolve()
     clip = probe(source, deadline)
+    if portrait_only:
+        require_portrait(clip)
     part = kept_part(clip, edit)
     variants = ladder(clip)
     largest = variants[-1]
@@ -253,10 +257,11 @@ def write_output(source: Path, directory: Path, edit: Edit, deadline: float) -> 
     }
 
 
-def encode(source: Path, directory: Path, edit: Edit, deadline: float) -> tuple[list[Path], dict]:
+def encode(source: Path, directory: Path, edit: Edit, portrait_only: bool,
+           deadline: float) -> tuple[list[Path], dict]:
     """Write flat, relative HLS playlists, MP4s and posters into a fresh directory."""
     try:
-        return write_output(source, directory, edit, deadline)
+        return write_output(source, directory, edit, portrait_only, deadline)
     except (TimeoutError, subprocess.TimeoutExpired) as exc:
         # Another attempt gets the same file, the same limit and the same result.
         raise InvalidMedia("timeout") from exc

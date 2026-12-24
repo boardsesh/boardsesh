@@ -18,12 +18,16 @@ async function internal(env: Env, request: Request, path: string[]) {
   const job = env.VIDEOS.getByName(id);
   switch (action) {
     case 'begin': {
-      const { sizeBytes, edit: requested } = await request.json<{ sizeBytes: number; edit?: unknown }>();
+      const {
+        sizeBytes,
+        edit: requested,
+        portraitOnly,
+      } = await request.json<{ sizeBytes: number; edit?: unknown; portraitOnly?: unknown }>();
       const edit = parseEdit(requested);
       if (!Number.isSafeInteger(sizeBytes) || sizeBytes <= 0 || sizeBytes > MAX_SIZE || edit === undefined) {
         return null;
       }
-      return job.begin(id, sizeBytes, edit);
+      return job.begin(id, sizeBytes, edit, portraitOnly === true);
     }
     // The pilot screens still ask. The last part has usually done it already.
     case 'finish':

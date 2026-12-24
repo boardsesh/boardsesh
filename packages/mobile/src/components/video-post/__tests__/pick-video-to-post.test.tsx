@@ -10,6 +10,8 @@ const { phone } = vi.hoisted(() => ({
     sizes: {} as Record<string, number>,
     generation: 1,
     questions: [] as string[],
+    explained: [] as (string | undefined)[],
+    buttons: [] as string[],
     answers: [] as boolean[],
     opened: [] as unknown[],
     discarded: [] as string[],
@@ -34,8 +36,11 @@ vi.mock('../../../lib/video-post/kept-videos', () => ({
   keptVideos: { sizeOf: (uri: string) => phone.sizes[uri] ?? null },
 }));
 vi.mock('../../../providers/dialog-provider', () => {
-  const confirm = async ({ title }: { title: string }) => {
+  type Question = { title: string; message?: string; confirmLabel: string; cancelLabel: string };
+  const confirm = async ({ title, message, confirmLabel, cancelLabel }: Question) => {
     phone.questions.push(title);
+    phone.explained.push(message);
+    phone.buttons.push(cancelLabel, confirmLabel);
     return phone.answers.shift() ?? false;
   };
   return { useConfirm: () => confirm };
@@ -87,6 +92,8 @@ beforeEach(() => {
     },
     generation: 1,
     questions: [],
+    explained: [],
+    buttons: [],
     answers: [],
     opened: [],
     discarded: [],
@@ -133,9 +140,47 @@ describe('usePickVideoToPost', () => {
     expect(phone.opened).toMatchObject([{ video: { uri: '3k.mov' }, bytes: 513 * MB }]);
   });
 
+  const SIDEWAYS = 'This one was filmed sideways. Hold your phone upright next time, or pick another.';
+  const NOT_9_16 = 'This one isn’t 9:16. Crop it to 9:16 in your photos, or pick another.';
+  it.each([
+    ['landscape', 3840, 2160, SIDEWAYS],
+    ['square', 1080, 1080, NOT_9_16],
+    ['3:4', 1080, 1440, NOT_9_16],
+    ['taller than 9:16', 886, 1920, NOT_9_16],
+    ['just too wide', 1102, 1920, NOT_9_16],
+  ])('says why it takes no %s video, and offers the picker again', async (_shape, width, height, why) => {
+    phone.picks = [[asset('second.mov', { width, height })], [asset('good.mov')]];
+    phone.answers = [true];
+    await pick();
+    expect(phone.questions).toEqual(['Videos need to be full-screen portrait']);
+    expect([phone.explained, phone.buttons]).toEqual([[why], ['Cancel', 'Pick another']]);
+    expect(phone.discarded).toEqual(['second.mov']);
+    expect(phone.opened).toMatchObject([{ video: { uri: 'good.mov' } }]);
+  });
+
+  it.each([
+    [1728, 3072],
+    [2160, 3840],
+    [1101, 1920],
+    [1059, 1920],
+  ])('takes a video of %i x %i', async (width, height) => {
+    phone.picks = [[asset('good.mov', { width, height })]];
+    await pick();
+    expect([phone.questions, phone.discarded]).toEqual([[], []]);
+    expect(phone.opened).toMatchObject([{ video: { width, height } }]);
+  });
+
+  it('talks about the shape and not the size of a video that has both wrong', async () => {
+    phone.picks = [[asset('huge.mov', { width: 3840, height: 2160 })]];
+    await pick();
+    expect([phone.explained, phone.discarded, phone.opened]).toEqual([[SIDEWAYS], ['huge.mov'], []]);
+  });
+
   it.each([
     ['a file that is gone', asset('gone.mov')],
     ['a file without a length', asset('good.mov', { duration: null })],
+    // Never told that it was filmed wrong, because nobody knows.
+    ['a file without a size in pixels', asset('good.mov', { width: 0, height: 0 })],
   ])('can not use %s, and leaves it at that when the climber does', async (_what, picked) => {
     phone.picks = [[picked]];
     await pick();

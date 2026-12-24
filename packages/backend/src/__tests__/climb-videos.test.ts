@@ -106,7 +106,8 @@ describe('postClimbVideo', () => {
     expect((await stored(input.id)).postedAt).toBeInstanceOf(Date);
     const sent = JSON.parse(worker.fetch.mock.lastCall![1].body);
     const { trimStartMs, trimEndMs, muted, coverAtMs } = input;
-    expect(sent).toEqual({ sizeBytes: input.bytes, edit: { trimStartMs, trimEndMs, muted, coverAtMs } });
+    const edit = { trimStartMs, trimEndMs, muted, coverAtMs };
+    expect(sent).toEqual({ sizeBytes: input.bytes, edit, portraitOnly: true });
   });
 
   it('follows the upload to the end without anyone calling finish', async () => {

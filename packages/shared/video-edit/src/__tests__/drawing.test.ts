@@ -5,6 +5,7 @@ import {
   cleanEdit,
   defaultEdit,
   drawingOf,
+  isFullScreenPortrait,
   layoutOf,
   newSticker,
   onTopOf,
@@ -24,6 +25,33 @@ const FRAME = { width: 1080, height: 1920 };
 const TRIMMED: VideoEdit = { ...defaultEdit(19_000), trim: { startMs: 5_000, endMs: 15_000 } };
 const withStickers = (...made: NewSticker[]): VideoEdit =>
   made.reduce((edit, each, index) => addSticker(edit, newSticker(`${index + 1}`, each)), TRIMMED);
+
+describe('isFullScreenPortrait', () => {
+  // 1080 wide is 1920 high. 2% off that is 1058.4 and 1101.6.
+  it.each([
+    [1080, 1920, true],
+    [1728, 3072, true],
+    [2160, 3840, true],
+    [1088, 1920, true],
+    [1059, 1920, true],
+    [1101, 1920, true],
+    [1058, 1920, false],
+    [1102, 1920, false],
+    [3840, 2160, false],
+    [1080, 1080, false],
+    [1080, 1440, false],
+    [886, 1920, false],
+    [0, 1920, false],
+    [1080, 0, false],
+    [0, 0, false],
+  ])('%i x %i: %s', (width, height, fits) => {
+    expect(isFullScreenPortrait({ width, height })).toBe(fits);
+    // The editor starts on Fill for the same videos.
+    if (width > 0 && height > 0) {
+      expect(layoutOf({}, width / height).fit).toBe(fits ? 'fill' : 'fit');
+    }
+  });
+});
 
 describe('how the clip sits in the frame', () => {
   it('fills it with a clip of the same shape, give or take a line of pixels, and shows all of any other', () => {

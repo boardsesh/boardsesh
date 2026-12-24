@@ -82,6 +82,8 @@ def execute(job: dict) -> dict:
         edit = parse_edit(job.get("edit"))
     except ValueError as exc:
         raise InvalidJob from exc
+    # A Worker from before this rule doesn't send it, nor does it for a pilot clip.
+    portrait_only = job.get("portraitOnly") is True
     started = time.monotonic()
     with tempfile.TemporaryDirectory(prefix="beta-") as scratch:
         root = Path(scratch)
@@ -92,7 +94,8 @@ def execute(job: dict) -> dict:
         finally:
             connection.close()
 
-        files, media = encode(source, root / "output", edit, time.monotonic() + ENCODE_SECONDS)
+        deadline = time.monotonic() + ENCODE_SECONDS
+        files, media = encode(source, root / "output", edit, portrait_only, deadline)
         connection = http.client.HTTPSConnection(worker.netloc, timeout=25)
         try:
             for file in files:

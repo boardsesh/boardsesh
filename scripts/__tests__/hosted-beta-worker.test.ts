@@ -149,6 +149,41 @@ describe('private beta Worker', () => {
     expect(transcode.mock.lastCall?.[2]).toBeNull();
   });
 
+  it('tells the encoder to take portrait only for a video that began that way, through every retry', async () => {
+    const { call, finish, consume, transcode, status } = fixture();
+    expect((await call('begin', { sizeBytes: 4, edit, portraitOnly: true })).status).toBe(200);
+    // Begins again without it, like a backend from before this rule would.
+    await finish(edit);
+    transcode.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    await expect(consume()).rejects.toThrow('Encoder unavailable');
+    transcode.mockResolvedValueOnce(Response.json({ reason: 'unreadable' }, { status: 422 }));
+    await consume();
+    expect(transcode.mock.calls.map(([, , , portraitOnly]) => portraitOnly)).toEqual([true, true]);
+    expect(await status()).toEqual({ status: 'failed', reason: 'unreadable' });
+  });
+
+  it.each([
+    ['a pilot clip', undefined],
+    ['anything but true', 'yes'],
+  ])('leaves every shape to %s, also when it is asked again with the rule', async (_what, portraitOnly) => {
+    const { call, consume, put, transcode, status } = fixture();
+    const [url] = (await (await call('begin', { sizeBytes: 4, portraitOnly })).json()).partUrls;
+    expect((await call('begin', { sizeBytes: 4, portraitOnly: true })).status).toBe(200);
+    await put(url, 'clip');
+    await consume();
+    expect(transcode.mock.lastCall?.[3]).toBe(false);
+    expect(await status()).toMatchObject({ status: 'ready' });
+  });
+
+  it('has the same portrait rule in the encoder as in the app', () => {
+    const encoder = readFileSync(new URL('../../infra/video/encoder/source.py', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../../packages/shared/video-edit/src/drawing.ts', import.meta.url), 'utf8');
+    const [, width, height] = /^PORTRAIT = \((\d+), (\d+)\)$/m.exec(encoder)!;
+    expect(app).toContain(`DRAWN_FRAME: Size = { width: ${width}, height: ${height} }`);
+    const [, tolerance] = /^PORTRAIT_TOLERANCE = ([\d.]+)$/m.exec(encoder)!;
+    expect(app).toContain(`const NEARLY = ${tolerance};`);
+  });
+
   it('stores a full minute at 1080 and has the same file limit as the encoder', async () => {
     const { finish, consume, request, transcode } = fixture();
     await finish();
@@ -194,7 +229,7 @@ describe('private beta Worker', () => {
     sources.contents.set('uploads/' + id, 'clip');
     storage.state = { id, status: 'processing', since: Date.now(), attempts: 0 };
     await consume();
-    expect(transcode.mock.lastCall?.[2]).toBeNull();
+    expect(transcode.mock.lastCall?.slice(2)).toEqual([null, false]);
     expect(await (await call('status')).json()).toMatchObject({ status: 'ready', media });
   });
 

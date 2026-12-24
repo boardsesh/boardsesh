@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from encode import MAX_OBJECT_BYTES, ladder
 from server import Encoder
-from source import MAX_BYTES, MAX_SECONDS, Clip
+from source import MAX_BYTES, MAX_SECONDS, Clip, InvalidMedia, require_portrait
 
 
 WORKER = "https://video.example.test"
@@ -379,6 +379,40 @@ class TestRejections(EncoderTest):
         self.assert_rejected("too_large", b"", size=MAX_BYTES + 1)
         with patch("source.MAX_SOURCE_SECONDS", 3):
             self.assert_rejected("too_long", moov_first, cut=edit(0, 1000))
+
+    def test_a_video_on_a_climb_has_to_be_full_screen_portrait(self):
+        for size in ("768x432", "432x432", "432x576", "432x936"):
+            with self.subTest(size=size):
+                clip = fixture(size=size, duration=0.1)
+                self.assert_rejected("unreadable", clip, portraitOnly=True)
+                # A pilot clip, and a Worker that doesn't know the rule yet.
+                self.encode(clip, portraitOnly=False)
+                self.encode(clip)
+
+    def test_portrait_counts_after_rotation(self):
+        # What an Osmo Pocket films, and a phone held upright: stored on its side.
+        for size, rotation in (("1728x3072", False), ("3840x2160", True)):
+            with self.subTest(size=size):
+                reply = self.encode(fixture(size=size, duration=0.1, rotation=rotation), portraitOnly=True)
+                self.assertEqual((reply.body["media"]["width"], reply.body["media"]["height"]), (1080, 1920))
+        self.assert_rejected("unreadable", fixture(size="432x768", duration=0.1, rotation=True), portraitOnly=True)
+
+    def test_portrait_has_two_percent_to_either_side(self):
+        # The same sizes as in packages/shared/video-edit/src/__tests__/drawing.test.ts.
+        for width, height, fits in (
+            (1080, 1920, True), (1728, 3072, True), (2160, 3840, True), (1088, 1920, True), (1059, 1920, True),
+            (1101, 1920, True), (1058, 1920, False), (1102, 1920, False), (3840, 2160, False), (1080, 1080, False),
+            (1080, 1440, False), (886, 1920, False),
+        ):
+            with self.subTest(size=(width, height)):
+                clip = Clip(width, height, start=0, seconds=1, first_picture=0, high_fps=False, hdr=False, video=0,
+                            audio=None)
+                if fits:
+                    require_portrait(clip)
+                else:
+                    with self.assertRaises(InvalidMedia) as refusal:
+                        require_portrait(clip)
+                    self.assertEqual(refusal.exception.reason, "unreadable")
 
     def test_only_the_encode_itself_can_time_out_for_good(self):
         clip = fixture(size="432x768", duration=5)

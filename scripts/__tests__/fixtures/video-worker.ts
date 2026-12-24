@@ -114,7 +114,7 @@ export function fixture(pageSize?: number) {
     deleteAlarm: vi.fn(),
     transaction: (action: (transaction: unknown) => Promise<void>) => action(storage),
   };
-  const transcode = vi.fn(async (source: string, output: string, _edit: unknown) => {
+  const transcode = vi.fn(async (source: string, output: string, _edit: unknown, _portraitOnly: unknown) => {
     expect(await (await request(source)).text()).toBe('clip');
     for (const name of files) {
       expect((await put(output + '/' + name, name)).status).toBe(204);
@@ -136,8 +136,8 @@ export function fixture(pageSize?: number) {
         if (url.endsWith('/health')) {
           return new Response(null);
         }
-        const { sourceUrl, outputBaseUrl, edit: requested } = JSON.parse(options.body);
-        return transcode(sourceUrl, outputBaseUrl, requested);
+        const { sourceUrl, outputBaseUrl, edit: requested, portraitOnly } = JSON.parse(options.body);
+        return transcode(sourceUrl, outputBaseUrl, requested, portraitOnly);
       },
     }),
   };
