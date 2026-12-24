@@ -2,11 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import * as schema from '@boardsesh/db/schema';
+import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../db/client';
 import { climbVideoQueries } from '../graphql/resolvers/climb-videos';
 import { canSignPlayback, signPlayback } from '../services/hosted-beta/playback-links';
 import {
   climbVideoWorld,
+  signedOut,
   switchVideosOn,
   videoOrigin,
   viewer,
@@ -21,8 +23,8 @@ const workerCalls = vi.fn();
 
 const watcher = () => viewer(world.people.stranger);
 const climber = () => viewer(world.people.owner);
-const onClimb = (ctx = watcher()) => climbVideoQueries.climbVideos(null, on, ctx);
-const onProfile = (page: { limit?: number | null; offset?: number | null } = {}, ctx = watcher()) =>
+const onClimb = (ctx: ConnectionContext = watcher()) => climbVideoQueries.climbVideos(null, on, ctx);
+const onProfile = (page: { limit?: number | null; offset?: number | null } = {}, ctx: ConnectionContext = watcher()) =>
   climbVideoQueries.userVideos(null, { userId: world.people.owner, ...page }, ctx);
 const playback = (id: string, ctx = watcher()) => climbVideoQueries.climbVideoPlayback(null, { id }, ctx);
 const unavailable = { message: 'Video unavailable', extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } };
@@ -148,6 +150,21 @@ describe('a list of climb videos', () => {
     await expect(onProfile()).resolves.toHaveLength(12);
     expect(select).toHaveBeenCalledTimes(2);
     expect(workerCalls).not.toHaveBeenCalled();
+  });
+
+  it('answers one address 300 times a minute, both lists together', async () => {
+    const from = (clientIp: string) => ({ ...signedOut(), clientIp });
+    const gym = () => from('203.0.113.90');
+    await world.addVideo(on);
+    const lists = await Promise.all(Array.from({ length: 150 }, () => [onClimb(gym()), onProfile({}, gym())]).flat());
+    expect(lists.every((list) => list.length === 1)).toBe(true);
+    const select = vi.spyOn(db, 'select');
+    const tooMany = { extensions: { code: 'RATE_LIMITED' } };
+    await expect(onClimb(gym())).rejects.toMatchObject(tooMany);
+    await expect(onProfile({}, gym())).rejects.toMatchObject(tooMany);
+    expect(select).not.toHaveBeenCalled();
+    await expect(onClimb(from('203.0.113.91'))).resolves.toHaveLength(1);
+    await expect(onClimb(watcher())).resolves.toHaveLength(1);
   });
 });
 

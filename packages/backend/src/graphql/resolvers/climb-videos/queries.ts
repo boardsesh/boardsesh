@@ -13,6 +13,12 @@ import { listVideos } from './list';
 
 const PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
+/**
+ * Both lists together. Whoever is signed out is counted by IP address, and at a gym
+ * many phones can share one. It keeps the database free. It does not stop anybody
+ * from collecting public videos.
+ */
+const LISTS_A_MINUTE = 300;
 
 export const climbVideoQueries = {
   climbVideoAccess: async (_: unknown, _args: unknown, ctx: ConnectionContext): Promise<ClimbVideoAccess> => {
@@ -36,6 +42,7 @@ export const climbVideoQueries = {
     if (!(await canWatch(ctx))) {
       return [];
     }
+    await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
     const { boardName, climbUuid } = validateInput(ClimbTargetSchema, args);
     const onClimb = and(eq(videos.boardName, boardName), eq(videos.climbUuid, climbUuid));
     return listVideos(viewerOf(ctx), onClimb, { limit: PAGE_SIZE });
@@ -49,6 +56,7 @@ export const climbVideoQueries = {
     if (!(await canWatch(ctx))) {
       return [];
     }
+    await applyRateLimit(ctx, LISTS_A_MINUTE, 'climb-video-list');
     return listVideos(viewerOf(ctx), eq(videos.userId, userId), {
       limit: Math.min(Math.max(limit ?? PAGE_SIZE, 1), MAX_PAGE_SIZE),
       offset: Math.max(offset ?? 0, 0),
