@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { ModalSheet } from '../ModalSheet';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,7 @@ import { hapticSelection } from '../../lib/haptics';
 import { spacing, borderRadius } from '../../theme/tokens';
 import { buildSessionShareUrl } from '../../lib/session-share';
 import { buildSessionInviteOgImageUrl } from '../../lib/share-prewarm';
+import { trackSessionInviteShared, trackSessionInviteSheetOpened } from '../../lib/session-invite-analytics';
 import { useShareLinkAction } from '../../hooks/use-share-link-action';
 
 type InviteSheetProps = {
@@ -37,16 +38,34 @@ export function InviteSheet({ visible, onDismiss, sessionId }: InviteSheetProps)
 
   const shareUrl = useMemo(() => buildSessionShareUrl(sessionId), [sessionId]);
 
+  // The sheet is always mounted and toggled through `visible`, so "opened" is
+  // the false -> true edge, once per open. Showing the QR is part of opening:
+  // the code is on screen the moment the sheet is, and a scan leaves no trace
+  // on this phone, so there is no separate QR event to fire.
+  useEffect(() => {
+    if (visible && sessionId) {
+      trackSessionInviteSheetOpened(sessionId);
+    }
+  }, [visible, sessionId]);
+
   const handleCopyLink = useCallback(() => {
     hapticSelection();
-    void Clipboard.setStringAsync(shareUrl).then(() => {
-      showToast(t('mobile.session.inviteCopied'), 'success');
-    });
-  }, [shareUrl, showToast, t]);
+    void Clipboard.setStringAsync(shareUrl)
+      .catch(() => false)
+      .then((copied) => {
+        if (!copied) {
+          showToast(t('detail.shareError'), 'error');
+          return;
+        }
+        showToast(t('mobile.session.inviteCopied'), 'success');
+        trackSessionInviteShared(sessionId, 'copied');
+      });
+  }, [sessionId, shareUrl, showToast, t]);
 
   const handleShare = useShareLinkAction({
     url: shareUrl,
     shorten: false,
+    onComplete: (method, activityType) => trackSessionInviteShared(sessionId, method, activityType),
     message: shareUrl,
     copiedMessage: t('mobile.session.inviteCopied'),
     errorMessage: t('detail.shareError'),

@@ -87,7 +87,7 @@ import {
 } from '../../../../../../scripts/lib/screenshot-fixtures';
 import { fixtureSnapshotDirectory } from '../../../../../../scripts/lib/screenshot-fixture-snapshot';
 import { checkSelectionCoverage } from './fixture-selection-coverage';
-import { QUERIES_NO_CAPTURE_SENDS } from './screenshot-unsent-queries';
+import { containsAuroraDisplay, QUERIES_NO_CAPTURE_SENDS } from './screenshot-unsent-queries';
 
 const MOBILE_OPERATIONS_PATH = 'packages/mobile/src/lib/graphql/operations.ts';
 const MOBILE_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -967,16 +967,6 @@ describe('queries the capture flows can reach', () => {
     ]);
     const recordedWallFeeds = manifest.graphql.filter((entry) => wallFeeds.has(entry.operationName));
     expect(recordedWallFeeds.length).toBeGreaterThan(0);
-    const containsAuroraDisplay = (input: unknown): boolean => {
-      if (Array.isArray(input)) {
-        return input.some(containsAuroraDisplay);
-      }
-      if (!input || typeof input !== 'object') {
-        return false;
-      }
-      const record = input as Record<string, unknown>;
-      return record.source === 'aurora' || Object.values(record).some(containsAuroraDisplay);
-    };
     expect(recordedWallFeeds.filter((entry) => containsAuroraDisplay(readFixture(entry.file).response))).toEqual([]);
   });
 
@@ -992,6 +982,15 @@ describe('queries the capture flows can reach', () => {
         'recorded data, add it to REPLAY_DEFAULT_RESPONSES in scripts/lib/screenshot-fixtures.ts. Otherwise the set ' +
         'needs it recorded — see "When to re-record" in docs/qa/mobile-screenshot-fixtures.md.',
     ).toEqual([]);
+  });
+
+  it('keeps captured join sessions live so invite fallback remains unsent', () => {
+    const sessionFixtures = manifest.graphql.filter((entry) => entry.operationName === 'GetSession');
+    expect(sessionFixtures.length).toBeGreaterThan(0);
+    for (const entry of sessionFixtures) {
+      const response = readFixture(entry.file).response as { data?: { session?: unknown } };
+      expect(response.data?.session, entry.file).toBeTruthy();
+    }
   });
 
   it('keeps the unsent list to queries that are still unrecorded and still sent by the app', () => {

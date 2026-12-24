@@ -132,6 +132,8 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   'GetSessionDetailWithArtwork',
   'GetSessionHealthExport',
   'GetSessionIntegrationExport',
+  // Captures join recorded live sessions. Only a null GetSession asks for the invite.
+  'GetSessionInvitePreview',
   // F3 resync (#6666): only in now-slot mode. Screenshot mode runs no PostHog and pins no env value for queue-now-slot.
   'GetSessionQueueStateNowSlot',
   // Discover's setter row photos (#8475): only the Discover hub sends it, and no capture flow
@@ -208,3 +210,15 @@ export const QUERIES_NO_CAPTURE_SENDS: readonly string[] = [
   // Capture flows never open the nested board picker in the logbook edit sheet.
   'TickBoardOptions',
 ];
+
+/** Aurora wall feed entries trigger the otherwise unsent grade query. */
+export const containsAuroraDisplay = (input: unknown): boolean => {
+  if (Array.isArray(input)) {
+    return input.some(containsAuroraDisplay);
+  }
+  if (!input || typeof input !== 'object') {
+    return false;
+  }
+  const record = input as Record<string, unknown>;
+  return record.source === 'aurora' || Object.values(record).some(containsAuroraDisplay);
+};

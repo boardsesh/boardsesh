@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import type { ShareLinkOptions } from '../lib/share-link';
 import { hapticSelection } from '../lib/haptics';
 import { prewarmShareCaches } from '../lib/share-prewarm';
 import { useHighlightShare, type HighlightTarget } from './use-highlight-share';
@@ -16,6 +17,7 @@ export type ShareLinkActionOptions = {
   errorMessage: string;
   /** A share is tracked as an intent, before the recipient is chosen. */
   onShare?: () => void;
+  onComplete?: ShareLinkOptions['onComplete'];
   prewarmOgImageUrl?: string | null;
   /**
    * Runs first, after the tap's haptic: the sheet opens only if it resolves
@@ -34,6 +36,7 @@ export function useShareLinkAction({
   copiedMessage,
   errorMessage,
   onShare,
+  onComplete,
   prewarmOgImageUrl,
   prepare,
 }: ShareLinkActionOptions): () => void {
@@ -54,7 +57,7 @@ export function useShareLinkAction({
       if (prewarmOgImageUrl) {
         void prewarmShareCaches(url, prewarmOgImageUrl);
       }
-      void shareLink({ url, message }, shorten).then(
+      void shareLink({ url, message, onComplete }, shorten).then(
         (result) => {
           if (result === 'copied') {
             showToast(copiedMessage, 'success');
@@ -81,6 +84,7 @@ export function useShareLinkAction({
     copiedMessage,
     errorMessage,
     onShare,
+    onComplete,
     prewarmOgImageUrl,
     prepare,
     showToast,

@@ -258,15 +258,13 @@ export function useSessionCommands({
           if (!isPartnerScopeCurrent()) {
             return null;
           }
+          const isPublic = config?.appWorkoutSeed ? response.createSession.isPublic : config?.isPublic !== false;
           // What the creator chose, so the in-session switch can show it while
           // the `session` query still returns null (empty roster right after
           // Start). Best-effort like the provenance above: losing it only hides
           // the switch until the server can answer.
           try {
-            await setStoredSessionVisibility(
-              newId,
-              config?.appWorkoutSeed ? response.createSession.isPublic : config?.isPublic !== false,
-            );
+            await setStoredSessionVisibility(newId, isPublic);
           } catch (visibilityError) {
             if (__DEV__) {
               console.warn('[queue] session visibility write failed', visibilityError);
@@ -343,9 +341,10 @@ export function useSessionCommands({
           }
           setSessionId(newId);
           track(SHARED_EVENTS.SessionStarted, {
+            sessionId: newId,
             boardName: activeBoard.boardType,
             hasGoal: !!config?.goal,
-            isDiscoverable: config?.discoverable ?? false,
+            isPublic,
           });
           return newId;
         } catch (error) {
