@@ -2,8 +2,10 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 import { captureAuthCredentialGeneration, isAuthCredentialGenerationCurrent } from '../auth-store';
 import { goneVideos } from '../climb-videos/gone-videos';
 import { reportHandledError } from '../error-reporting';
+import { RECENT_BETA_LINKS_QUERY_KEY } from '../graphql/query-keys';
 import { isTouchedByOwnChange, refreshAfterOwnPrivacyChange } from '../privacy/privacy-cache';
 import { blockTrouble, type BlockTrouble } from './block-trouble';
+import { dropTheirRows } from './their-rows';
 import { blockUser, unblockUser, type BlockedUser } from './user-block-requests';
 
 const ROOT = 'blockedUsers';
@@ -19,6 +21,8 @@ type Blocked = readonly BlockedUser[];
 
 const isAbout = (userId: string) => (query: Query) =>
   query.queryKey[0] !== ROOT && JSON.stringify(query.queryKey).includes(userId);
+/** Reels on climbs. Their rows don't say who added them, so one of theirs can't be picked out. */
+const isAnonymous = ({ queryKey }: Query) => queryKey[0] === 'betaLinks' || queryKey[0] === RECENT_BETA_LINKS_QUERY_KEY;
 
 /**
  * What was asked before a block or an unblock is stopped: that answer would still have them, or still
@@ -26,7 +30,8 @@ const isAbout = (userId: string) => (query: Query) =>
  */
 async function forgetThem(client: Client, userId: string): Promise<void> {
   await client.cancelQueries({ predicate: isTouchedByOwnChange });
-  client.removeQueries({ type: 'inactive', predicate: isAbout(userId) });
+  const isTheirs = isAbout(userId);
+  client.removeQueries({ type: 'inactive', predicate: (query) => isTheirs(query) || isAnonymous(query) });
 }
 
 /** One block or unblock changes nearly every list there is, so everything on screen is asked for again. */
@@ -59,6 +64,7 @@ export async function block(client: Client, climber: Omit<BlockedUser, 'blockedA
   if (trouble === null && isAuthCredentialGenerationCurrent(account)) {
     goneVideos.hideClimber(id);
     await forgetThem(client, id);
+    dropTheirRows(client, id);
     setBlocked(client, account, (blocked) => [
       { ...climber, blockedAt: new Date().toISOString() },
       ...blocked.filter((each) => each.id !== id),

@@ -49,6 +49,7 @@ The two sides open the same profile and get different answers. The person who bl
 
 - **A number of comments** goes through `countComments` (`packages/backend/src/graphql/resolvers/shared/comment-counts.ts`) with the rule its thread is read with. A count above what the thread shows tells somebody that a comment was hidden from them.
 - **A write that gives one climber something of another's** (a follow, a place on a board) starts its transaction with `lockReachableAccount` (`packages/backend/src/services/user-blocks.ts`), before any row lock. It takes the lock `blockUser` takes. Without it, a block at the same moment sees nothing to take back, and the grant outlives it.
+- **A list in the app whose rows are people** (what they wrote, logged or did) needs its query key in `LISTS_OF_PEOPLE` (`packages/mobile/src/lib/user-blocks/their-rows.ts`). A block takes their rows out of the answers the phone already has, because without signal those stay on screen.
 
 ### What it costs
 
