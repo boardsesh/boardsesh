@@ -19,7 +19,7 @@ import type { BetaLink, Climb } from '@boardsesh/shared-schema';
 
 // Regression guard for the Android nested-scroll fix (issue #3506): the play
 // drawer's outer scroll is a react-native-gesture-handler ScrollView, so the
-// horizontal beta strip must scroll with RNGH's ScrollView too — a plain
+// horizontal beta strip must scroll with RNGH's lists too — a plain
 // react-native ScrollView isn't in RNGH's gesture tree and Android's outer scroll
 // swallows its horizontal pans. Two distinct stubs let us assert which module the
 // strip came from, so a refactor back to the RN ScrollView fails here.
@@ -40,7 +40,18 @@ vi.mock('react-native', () => ({
 vi.mock('react-native-gesture-handler', () => ({
   ScrollView: ({ children }: { children?: ReactNode }) =>
     createElement('div', { 'data-testid': 'rngh-scroll' }, children),
+  FlatList: ({ data, renderItem, keyExtractor }: ListProps) =>
+    createElement(
+      'div',
+      { 'data-testid': 'rngh-scroll' },
+      data.map((item) => createElement('div', { key: keyExtractor(item) }, renderItem({ item }))),
+    ),
 }));
+type ListProps = {
+  data: unknown[];
+  renderItem: (row: { item: unknown }) => ReactNode;
+  keyExtractor: (item: unknown) => string;
+};
 
 const betaLinks = vi.hoisted(() => ({
   data: undefined as BetaLink[] | undefined,
@@ -154,7 +165,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('BetaVideosSection', () => {
-  it('scrolls the loaded beta strip with the gesture-handler ScrollView (Android nested-scroll fix)', () => {
+  it('scrolls the loaded beta strip with a gesture-handler list (Android nested-scroll fix)', () => {
     betaLinks.data = [betaLink('https://www.instagram.com/reel/aaa/'), betaLink('https://www.tiktok.com/@u/video/1')];
 
     const { getByTestId, queryByTestId, getAllByTestId } = render(section());

@@ -44,12 +44,16 @@ vi.mock('../../play-drawer/BetaVideoCard', () => ({
 vi.mock('../../HorizontalScrollSection', () => ({
   HorizontalScrollSection: ({
     title,
-    children,
+    items,
+    renderItem,
+    keyExtractor,
     disclosure,
     actionLabel,
   }: {
     title: string;
-    children?: ReactNode;
+    items: unknown[];
+    renderItem: (row: { item: unknown }) => ReactNode;
+    keyExtractor: (item: unknown) => string;
     disclosure?: { expanded: boolean };
     actionLabel?: string;
   }) =>
@@ -57,7 +61,13 @@ vi.mock('../../HorizontalScrollSection', () => ({
       'div',
       null,
       createElement('div', { 'data-testid': 'section-header', 'data-action': actionLabel }, title),
-      disclosure?.expanded === false ? null : createElement('div', { 'data-testid': 'shelf-scroll' }, children),
+      disclosure?.expanded === false
+        ? null
+        : createElement(
+            'div',
+            { 'data-testid': 'shelf-scroll' },
+            items.map((item) => createElement('div', { key: keyExtractor(item) }, renderItem({ item }))),
+          ),
     ),
 }));
 

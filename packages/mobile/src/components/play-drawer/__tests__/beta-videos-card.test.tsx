@@ -20,6 +20,8 @@ vi.mock('react-native-reanimated', async () => ({
 }));
 vi.mock('react-native-gesture-handler', async () => ({
   ScrollView: (await import('../../video-post/__tests__/fake-native')).Box,
+  FlatList: ({ data, renderItem }: { data: { key: string }[]; renderItem: (row: { item: unknown }) => ReactNode }) =>
+    data.map((item) => <div key={item.key}>{renderItem({ item })}</div>),
 }));
 vi.mock('expo-router', () => ({ useIsFocused: () => phone.focused }));
 vi.mock('react-i18next', async () => {

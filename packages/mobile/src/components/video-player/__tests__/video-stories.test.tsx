@@ -39,7 +39,13 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../climb-videos/use-own-still', () => ({ useOwnStill: () => null }));
 vi.mock('../../play-drawer/BetaVideoCard', () => ({ BetaVideoCard: () => null }));
 vi.mock('../../you/ProfileBetaShelfView', () => ({
-  ProfileBetaShelfView: ({ children }: { children: ReactNode }) => children,
+  ProfileBetaShelfView: ({
+    items,
+    renderItem,
+  }: {
+    items: unknown[];
+    renderItem: (row: { item: unknown }) => ReactNode;
+  }) => items.map((item, index) => <div key={index}>{renderItem({ item })}</div>),
 }));
 vi.mock('../../Avatar', () => ({ Avatar: () => null }));
 vi.mock('../../Button', async () => (await import('./fake-app')).modules.button);

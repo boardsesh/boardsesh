@@ -1,11 +1,11 @@
 import { memo, useCallback, useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 // The play drawer's outer scroll is a react-native-gesture-handler ScrollView, so
-// a nested horizontal shelf must also be RNGH's ScrollView — otherwise on Android
+// a nested horizontal shelf must also scroll with RNGH's — otherwise on Android
 // the outer scroll's native gesture handler swallows the horizontal pans and this
 // strip never scrolls (a plain RN ScrollView isn't in RNGH's gesture tree). Same
 // pattern as SimilarClimbsSection.
-import { ScrollView } from 'react-native-gesture-handler';
+import { FlatList, ScrollView } from 'react-native-gesture-handler';
 import { useTranslation } from 'react-i18next';
 import type { Climb } from '@boardsesh/shared-schema';
 import { Text } from '../Text';
@@ -20,7 +20,7 @@ import { useTheme } from '../../providers/theme-provider';
 import { opacity, spacing, borderRadius } from '../../theme/tokens';
 import { HostedVideoCard } from '../climb-videos/HostedVideoCard';
 import { useAddVideo } from '../climb-videos/use-add-video';
-import { useBetaVideos } from '../climb-videos/use-beta-videos';
+import { useBetaVideos, type BetaVideos } from '../climb-videos/use-beta-videos';
 import { VideosLine } from '../climb-videos/VideosLine';
 import { ReelCard } from '../video-compare/ReelCard';
 import { openVideo } from '../video-player/open-video';
@@ -36,6 +36,12 @@ type BetaVideosSectionProps = BoardConfig & {
 
 const SKELETON_COUNT = 3;
 const CARD_GAP = spacing[3];
+const CARD_STEP = BETA_CARD_WIDTH + CARD_GAP;
+
+type CardItem = BetaVideos['items'][number];
+const keyOf = ({ key }: CardItem) => key;
+const placeOf = (_items: unknown, index: number) => ({ length: CARD_STEP, offset: CARD_STEP * index, index });
+const CardGap = () => <View style={styles.cardGap} />;
 
 // The "+" is in the section's header (BetaVideosCard and PanelBetaVideos put it
 // there, and read out what changes). This is the line, the cards and the states
@@ -75,6 +81,16 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     [climb, board, onOpenClimberProfile],
   );
   const page = useMemo(() => ({ page: 'climb', angle }) as const, [angle]);
+
+  const renderCard = useCallback(
+    ({ item }: { item: CardItem }) =>
+      item.kind === 'video' ? (
+        <HostedVideoCard video={item.video} on={page} onOpen={open} />
+      ) : (
+        <ReelCard link={item.link} climb={climb} boardName={boardName} angle={angle} />
+      ),
+    [page, open, climb, boardName, angle],
+  );
 
   const hasContent = items.length > 0;
 
@@ -168,23 +184,23 @@ export const BetaVideosSection = memo(function BetaVideosSection({
       );
     }
     return (
-      <ScrollView
+      <FlatList
         horizontal
         nestedScrollEnabled
+        data={items}
+        renderItem={renderCard}
+        keyExtractor={keyOf}
+        getItemLayout={placeOf}
+        ItemSeparatorComponent={CardGap}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-        snapToInterval={BETA_CARD_WIDTH + CARD_GAP}
+        contentContainerStyle={styles.cards}
+        snapToInterval={CARD_STEP}
         decelerationRate="fast"
         snapToAlignment="start"
-      >
-        {items.map((item) =>
-          item.kind === 'video' ? (
-            <HostedVideoCard key={item.key} video={item.video} on={page} onOpen={open} />
-          ) : (
-            <ReelCard key={item.key} link={item.link} climb={climb} boardName={boardName} angle={angle} />
-          ),
-        )}
-      </ScrollView>
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={3}
+      />
     );
   };
   return (
@@ -201,6 +217,8 @@ const styles = StyleSheet.create({
     gap: CARD_GAP,
     paddingVertical: spacing[1],
   },
+  cards: { paddingVertical: spacing[1] },
+  cardGap: { width: CARD_GAP },
   skeletonCard: {
     width: BETA_CARD_WIDTH,
     height: BETA_CARD_HEIGHT,

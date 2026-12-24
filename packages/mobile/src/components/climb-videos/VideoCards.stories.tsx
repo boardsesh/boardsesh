@@ -85,23 +85,28 @@ const yours = (name: string, stage: VideoStage, percent?: number) =>
 const POSTING: VideoStage = { kind: 'uploading', safeToLeave: true, pausedWhileAway: false };
 const FAILED: VideoStage = { kind: 'failed', reason: 'kept-dropping', canTryAgain: true };
 
+const ON_THE_SHELF = [ownVideo(POSTING, 43), theirs, steeper, reel];
+const shelfKeyOf = (item: ShownVideo | BetaLink) => ('link' in item ? item.link : item.id);
+const renderOnShelf = ({ item }: { item: ShownVideo | BetaLink }) =>
+  'link' in item ? (
+    <BetaVideoCardView link={item} size="compact" onPress={noop} />
+  ) : (
+    <HostedVideoCard video={item} size="compact" on={ON_SHELF} onOpen={noop} />
+  );
+
 function Shelf() {
-  const videos = [ownVideo(POSTING, 43), theirs, steeper];
   return (
     <ProfileBetaShelfView
-      count={videos.length + 1}
+      items={ON_THE_SHELF}
+      renderItem={renderOnShelf}
+      keyExtractor={shelfKeyOf}
       isLoading={false}
       isLoadingMore={false}
       expanded
       onToggle={noop}
       onLoadMore={noop}
       onSeeAll={noop}
-    >
-      {videos.map((video) => (
-        <HostedVideoCard key={video.id} video={video} size="compact" on={ON_SHELF} onOpen={noop} />
-      ))}
-      <BetaVideoCardView link={reel} size="compact" onPress={noop} />
-    </ProfileBetaShelfView>
+    />
   );
 }
 
