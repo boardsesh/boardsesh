@@ -110,7 +110,7 @@ describe('beta links', () => {
 });
 
 describe('lockAccounts', () => {
-  it('keeps every account it names, and only from being deleted', async () => {
+  it('keeps every account it names from being deleted, or locked by a sign-out', async () => {
     await db.transaction(async (tx) => {
       await lockAccounts(tx, [other, null, climber, undefined]);
       const elsewhere = (work: (tx: Parameters<typeof lockAccounts>[0]) => Promise<unknown>) =>
@@ -119,9 +119,12 @@ describe('lockAccounts', () => {
           await work(second);
         });
       for (const id of [climber, other]) {
-        await expect(elsewhere((second) => second.delete(users).where(eq(users.id, id)))).rejects.toMatchObject({
-          cause: { code: '55P03' },
-        });
+        const account = eq(users.id, id);
+        const timedOut = { cause: { code: '55P03' } };
+        await expect(elsewhere((second) => second.delete(users).where(account))).rejects.toMatchObject(timedOut);
+        await expect(
+          elsewhere((second) => second.select().from(users).where(account).for('update')),
+        ).rejects.toMatchObject(timedOut);
       }
       await elsewhere((second) => second.update(users).set({ name: 'renamed' }).where(eq(users.id, climber)));
       await elsewhere((second) => lockAccounts(second, [climber, other]));

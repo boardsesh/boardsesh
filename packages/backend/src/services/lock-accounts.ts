@@ -3,8 +3,10 @@ import { users } from '@boardsesh/db/schema';
 import type { DbTransaction } from '../db/after-commit';
 
 /**
- * These accounts, held until the transaction ends. They can't be deleted meanwhile,
- * and nothing else about them has to wait. Null is an account that is gone already.
+ * These accounts, held until the transaction ends. They can't be deleted meanwhile.
+ * A new name or picture doesn't wait for this, but signing out or a new password
+ * does, because those lock the account themselves: never call anything outside the
+ * database while it is held. Null is an account that is gone already.
  *
  * Start every write about a report with this, for everybody it writes about: who it
  * is about, who reported, who gets a notice, and the admin. Deleting an account locks
