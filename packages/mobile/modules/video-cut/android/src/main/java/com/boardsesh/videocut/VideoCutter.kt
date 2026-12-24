@@ -8,10 +8,13 @@ import android.os.HandlerThread
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.util.Clock
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.MatrixTransformation
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultAssetLoaderFactory
+import androidx.media3.transformer.DefaultDecoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
 import androidx.media3.transformer.Effects
@@ -88,9 +91,11 @@ internal class VideoCutter(private val context: Context) {
             // The muxer copies the source's metadata, which can hold where it was filmed.
             // Without a length, a still at the end stays up only as long as the frame before it.
             val muxers = InAppMp4Muxer.Factory { entries -> entries.clear() }.setVideoDurationUs(timing.lengthUs)
+            val decoders = StoppableDecoders(DefaultDecoderFactory.Builder(context).build())
             val transformer = Transformer.Builder(context)
                 .setVideoMimeType(MimeTypes.VIDEO_H264)
                 .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                .setAssetLoaderFactory(DefaultAssetLoaderFactory(context, decoders, Clock.DEFAULT, null))
                 .setMuxerFactory(CutMuxer.Factory(muxers, timing))
                 .addListener(object : Transformer.Listener {
                     override fun onCompleted(composition: Composition, exportResult: ExportResult) {
@@ -113,6 +118,7 @@ internal class VideoCutter(private val context: Context) {
                     }
                 }
             } catch (cancellation: CancellationException) {
+                decoders.stop()
                 // Blocks until the codecs and the output file are closed. It throws when closing
                 // one of them fails, which must not turn a cancel into a failed cut.
                 runCatching { transformer.cancel() }
