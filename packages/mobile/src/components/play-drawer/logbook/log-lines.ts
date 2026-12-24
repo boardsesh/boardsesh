@@ -21,6 +21,26 @@ export function formatLogResult(entry: Pick<LogbookEntry, 'status' | 'is_ascent'
   }
 }
 
+/**
+ * The card's headline over its quiet line. Every such line names a send, so a
+ * try above it is only counted: "5 tries, no send" would deny the line below.
+ */
+export function formatLogHeadline(
+  entry: Pick<LogbookEntry, 'status' | 'is_ascent' | 'tries'>,
+  story: string | null,
+  t: SessionT,
+): string {
+  if (story !== null && logStatus(entry) === 'attempt') {
+    return t('mobile.logbook.tries', { count: logTries(entry) });
+  }
+  return formatLogResult(entry, t);
+}
+
+/** The composer's subtitle. The grade leads, so a long name is what gets cut, never the grade. */
+export function formatNoteSubtitle(climbName: string, grade: string | null): string {
+  return grade ? `${grade} · ${climbName}` : climbName;
+}
+
 /** What to ask about a log, by how it went. */
 export function formatNoteQuestion(status: AscentStatusValue, t: SessionT): string {
   switch (status) {

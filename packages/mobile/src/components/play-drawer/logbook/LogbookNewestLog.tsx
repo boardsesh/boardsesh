@@ -36,7 +36,7 @@ export type LogbookNewestLogProps = {
   /** What the newest log alone would hide, or null. */
   story: string | null;
   note: NewestLogNote;
-  /** The full history's row, or null when this is the only log. */
+  /** The full history's row, or null where there is no sheet to open. */
   seeAll: { label: string; onPress: () => void } | null;
 };
 

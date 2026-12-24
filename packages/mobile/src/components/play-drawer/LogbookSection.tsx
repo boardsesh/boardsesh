@@ -12,7 +12,7 @@ import { LogbookHeadline } from './logbook/LogbookHeadline';
 import { LogbookNewestLog, type NewestLogNote } from './logbook/LogbookNewestLog';
 import { LogbookUntried } from './logbook/LogbookUntried';
 import { ledgerDayKeys } from './logbook/day-label';
-import { formatLogPlace, formatLogResult, formatNoteQuestion, formatStoryLine } from './logbook/log-lines';
+import { formatLogHeadline, formatLogPlace, formatNoteQuestion, formatStoryLine } from './logbook/log-lines';
 import {
   canWriteNote,
   isNoteMissing,
@@ -41,7 +41,7 @@ type LogbookSectionProps = {
   isMirrored?: boolean;
   userAscents: number | null | undefined;
   userAttempts: number | null | undefined;
-  /** Opens the virtualised full-history sheet. Offered when there is more than the newest log. */
+  /** Opens the virtualised full-history sheet: each log's own grade, stars, time and direction. */
   onOpenFullLogbook?: () => void;
   /** The player's note composer, prompt event and Log a try. Without it the card only reads. */
   cardActions?: LogbookCardActions;
@@ -265,17 +265,23 @@ function NewestLog({
   // Read on every render rather than memoised, so the labels cannot go stale
   // across midnight.
   const dayKeys = ledgerDayKeys(nowMs());
-  const seeAllLabel = complete ? t('mobile.logbook.seeAllLogs', { count }) : t('mobile.logbook.seeFullLogbookPlain');
+  const story = formatStoryLine(ledger, entry, dayKeys, t);
+  const resolveSeeAllLabel = () => {
+    if (!complete) {
+      return t('mobile.logbook.seeFullLogbookPlain');
+    }
+    return count === 1 ? t('mobile.logbook.seeYourLog') : t('mobile.logbook.seeAllLogs', { count });
+  };
   return (
     <LogbookNewestLog
       climberName={profile?.displayName ?? null}
       avatarUrl={profile?.avatarUrl ?? null}
       status={status}
-      result={formatLogResult(entry, t)}
+      result={formatLogHeadline(entry, story, t)}
       place={formatLogPlace(entry, dayKeys, t)}
-      story={formatStoryLine(ledger, entry, dayKeys, t)}
+      story={story}
       note={resolveNote()}
-      seeAll={count > 1 && onOpenFullLogbook ? { label: seeAllLabel, onPress: onOpenFullLogbook } : null}
+      seeAll={onOpenFullLogbook ? { label: resolveSeeAllLabel(), onPress: onOpenFullLogbook } : null}
     />
   );
 }

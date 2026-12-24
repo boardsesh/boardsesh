@@ -79,6 +79,8 @@ const pinnedBoard = { boardName: 'tension', layoutId: 2, sizeId: 20, setIds: '2'
 const noAction = () => {};
 const noteTarget: PlayCoreSheetHostsProps['noteTarget'] = {
   climb: pinnedClimb,
+  boardName: 'kilter',
+  angle: 40,
   entry: {
     uuid: 'log-1',
     climb_uuid: pinnedClimb.uuid,

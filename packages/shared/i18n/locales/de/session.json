@@ -326,6 +326,7 @@
       "entryNoSend_other": "{{count}} Versuche, nicht getoppt",
       "starsA11y_one": "{{count}} Stern",
       "starsA11y_other": "{{count}} Sterne",
+      "seeYourLog": "Deinen Eintrag ansehen",
       "seeAllLogs_one": "Alle {{count}} Einträge ansehen",
       "seeAllLogs_other": "Alle {{count}} Einträge ansehen",
       "seeFullLogbookPlain": "Ganzes Routenbuch ansehen",
@@ -358,7 +359,9 @@
         "starterReachy": "Braucht Reichweite",
         "starterSoft": "Leicht für {{grade}}",
         "starterNextTime": "Beim nächsten Mal ",
-        "saveFailed": "Nicht gespeichert. Deine Notiz ist noch da."
+        "saveFailed": "Nicht gespeichert. Deine Notiz ist noch da.",
+        "lateFailureTitle": "Notiz nicht gespeichert",
+        "lateFailureMessage": "Deine Notiz zu {{climb}} wurde nicht gespeichert."
       }
     },
     "climberLogs": {

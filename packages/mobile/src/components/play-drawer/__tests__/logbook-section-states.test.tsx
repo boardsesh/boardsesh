@@ -6,7 +6,7 @@
 // this climb's entry in `fetchedUuids` instead. What the card says about a log it
 // holds is in logbook-section-newest-log.test.tsx.
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, fireEvent } from '@testing-library/react';
+import { render, renderHook, fireEvent } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { LogbookEntry } from '@boardsesh/board-react';
 
@@ -111,6 +111,7 @@ vi.mock('../../../lib/clock', () => ({ nowMs: () => Date.parse('2026-06-22T12:00
 vi.mock('../../../providers/auth-provider', () => ({ useAuth: () => ({ isAuthenticated: true }) }));
 
 import { LogbookSection } from '../LogbookSection';
+import { useClimbLedger } from '../logbook/use-climb-ledger';
 
 function makeEntry(overrides: Partial<LogbookEntry>): LogbookEntry {
   return {
@@ -153,7 +154,7 @@ function renderSection(options: RenderOptions = {}) {
   );
 }
 
-/** The row to the full logbook before the climb's own fetch lands. One log alone never gets a row. */
+/** The row to the full logbook before the climb's own fetch lands. */
 const SEE_ALL_BEFORE_FETCH = 'mobile.logbook.seeFullLogbookPlain';
 
 beforeEach(() => {
@@ -208,11 +209,9 @@ describe('LogbookSection: the phone’s own rows while the fetch is in flight', 
     logbookState.fetchedUuids = new Set();
     logbookState.logbook = [makeEntry({ uuid: 'saved-now', climbed_at: '2026-06-22T11:00:00' })];
     localTicks.entries = [makeEntry({ uuid: 'saved-now', climbed_at: '2026-06-22T11:00:00' })];
-    const { container } = renderSection({ onOpenFullLogbook: vi.fn() });
+    const { result } = renderHook(() => useClimbLedger('kilter', 'climb-1', 40));
 
-    expect(container.textContent).toContain('mobile.logbook.entrySentIn');
-    // Counted twice, it would offer a row to a second log.
-    expect(container.textContent).not.toContain(SEE_ALL_BEFORE_FETCH);
+    expect(result.current.ledger.angles.flatMap(({ days }) => days.flatMap(({ entries }) => entries))).toHaveLength(1);
   });
 
   it('replaces them with the server’s rows once the fetch lands', () => {

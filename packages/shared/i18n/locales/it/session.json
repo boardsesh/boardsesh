@@ -276,7 +276,7 @@
     "logbook": {
       "title": "Diario",
       "untriedTitle": "Ci hai provato? Racconta com'è andata.",
-      "untriedBody": "La nota finisce nella registrazione.",
+      "untriedBody": "La nota va con la salita.",
       "logTry": "Registra un tentativo",
       "sendCount_one": "{{count}} ripetizione",
       "sendCount_other": "{{count}} ripetizioni",
@@ -326,8 +326,9 @@
       "entryNoSend_other": "{{count}} tentativi, non chiuso",
       "starsA11y_one": "{{count}} stella",
       "starsA11y_other": "{{count}} stelle",
-      "seeAllLogs_one": "Vedi tutte le {{count}} registrazioni",
-      "seeAllLogs_other": "Vedi tutte le {{count}} registrazioni",
+      "seeYourLog": "Vedi la tua salita",
+      "seeAllLogs_one": "Vedi tutte le {{count}} salite",
+      "seeAllLogs_other": "Vedi tutte le {{count}} salite",
       "seeFullLogbookPlain": "Vedi tutto il diario",
       "closeFullLogbook": "Chiudi il diario",
       "offlineEarlier": "Per caricare le tue registrazioni precedenti su questo blocco serve il segnale.",
@@ -348,7 +349,7 @@
         "questionAttempt": "Quale movimento ti ha fermato?",
         "questionSend": "Cosa ha fatto la differenza?",
         "questionFlash": "Com'è da scalare?",
-        "addHint": "Aggiunge una nota a questa registrazione",
+        "addHint": "Aggiunge una nota a questa salita",
         "editHint": "Modifica la tua nota",
         "audiencePublic": "Chiunque apra questo blocco può leggerla.",
         "audienceFollowers": "Può leggerla solo chi ti segue.",
@@ -358,7 +359,9 @@
         "starterReachy": "Serve allungo",
         "starterSoft": "Morbido per {{grade}}",
         "starterNextTime": "La prossima volta ",
-        "saveFailed": "Non salvata. La tua nota è ancora qui."
+        "saveFailed": "Non salvata. La tua nota è ancora qui.",
+        "lateFailureTitle": "Nota non salvata",
+        "lateFailureMessage": "La tua nota su {{climb}} non è stata salvata."
       }
     },
     "climberLogs": {

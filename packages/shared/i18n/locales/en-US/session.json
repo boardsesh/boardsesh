@@ -326,6 +326,7 @@
       "entryNoSend_other": "{{count}} tries, no send",
       "starsA11y_one": "{{count}} star",
       "starsA11y_other": "{{count}} stars",
+      "seeYourLog": "See your log",
       "seeAllLogs_one": "See all {{count}} logs",
       "seeAllLogs_other": "See all {{count}} logs",
       "seeFullLogbookPlain": "See full logbook",
@@ -358,7 +359,9 @@
         "starterReachy": "Reachy",
         "starterSoft": "Soft for {{grade}}",
         "starterNextTime": "Next time ",
-        "saveFailed": "Couldn't save. Your note is still here."
+        "saveFailed": "Couldn't save. Your note is still here.",
+        "lateFailureTitle": "Note not saved",
+        "lateFailureMessage": "Your note on {{climb}} didn't save."
       }
     },
     "climberLogs": {

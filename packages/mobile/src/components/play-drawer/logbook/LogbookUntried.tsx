@@ -31,7 +31,9 @@ export const LogbookUntried = memo(function LogbookUntried({ onLogTry }: Logbook
     <CardActionRow
       leading={words}
       leadingKey={`${title}\n${body}`}
-      primary={{ title: t('mobile.logbook.logTry'), onPress: onLogTry, variant: 'tonal', size: 'small' }}
+      // `over: 'glass'` draws the secondary button's solid neutral capsule. Its Liquid Glass one
+      // takes its body from what is behind it, and on this card's own fill only a hairline shows.
+      primary={{ title: t('mobile.logbook.logTry'), onPress: onLogTry, variant: 'tonal', over: 'glass' }}
     />
   );
 });

@@ -147,7 +147,7 @@ vi.mock('../../../lib/section-expand-store', () => ({
   }),
 }));
 
-// Draws the line only while collapsed, as the real header does. Children always
+// Draws the line only while collapsed, or when asked to keep it, as the real header does. Children always
 // render, so the body tests can see what each section is handed.
 vi.mock('../../CollapsibleSection', () => ({
   CollapsibleSection: ({
@@ -157,6 +157,7 @@ vi.mock('../../CollapsibleSection', () => ({
     onHeaderLayout,
     persistKey,
     defaultExpanded = false,
+    keepSummaryWhenExpanded = false,
   }: {
     title: string;
     summary?: string | null;
@@ -164,14 +165,12 @@ vi.mock('../../CollapsibleSection', () => ({
     onHeaderLayout?: (height: number) => void;
     persistKey?: string;
     defaultExpanded?: boolean;
+    keepSummaryWhenExpanded?: boolean;
   }) => {
     onHeaderLayout?.(44);
     const expanded = (persistKey ? expandState.map[persistKey] : undefined) ?? defaultExpanded;
-    return createElement(
-      'section',
-      { 'data-title': title, 'data-summary': expanded ? undefined : (summary ?? undefined) },
-      children,
-    );
+    const line = expanded && !keepSummaryWhenExpanded ? undefined : (summary ?? undefined);
+    return createElement('section', { 'data-title': title, 'data-summary': line, 'data-open': expanded }, children);
   },
 }));
 
@@ -364,15 +363,17 @@ describe('DeferredSections', () => {
 
   it('hands the Logbook card the board angle and the full-logbook opener', () => {
     const onOpenFullLogbook = vi.fn();
-    renderSections({ onOpenFullLogbook });
+    deferred.ready = true;
+    renderSections({ onOpenFullLogbook, contentEnabled: true });
 
     expect(logbookSection.props).toMatchObject({ climbUuid: 'climb-1', angle: 40, onOpenFullLogbook });
   });
 
-  it('keeps the Logbook eager (the scroll hint) while heavier sections wait for scroll and interaction readiness', () => {
+  it('shows only the Logbook header (the scroll hint) while every body waits for scroll and interaction readiness', () => {
     renderSections({ contentEnabled: false });
 
-    expect(screen.getByTestId('logbook')).not.toBeNull();
+    expect(document.querySelector('section')?.getAttribute('data-title')).toBe('mobile.logbook.title');
+    expect(screen.queryByTestId('logbook')).toBeNull();
     expect(screen.queryByTestId('beta-videos')).toBeNull();
     expect(screen.queryByTestId('community')).toBeNull();
     expect(screen.queryByTestId('similar-climbs')).toBeNull();
@@ -382,7 +383,7 @@ describe('DeferredSections', () => {
   it('still waits for the interaction defer after the content is requested', () => {
     renderSections({ contentEnabled: true });
 
-    expect(screen.getByTestId('logbook')).not.toBeNull();
+    expect(screen.queryByTestId('logbook')).toBeNull();
     expect(screen.queryByTestId('beta-videos')).toBeNull();
     expect(deferred.calls.at(-1)).toEqual({ active: true, resetKey: 'climb-1' });
   });
@@ -727,7 +728,7 @@ describe('DeferredSections', () => {
     });
   });
 
-  describe('the crew mention on the collapsed Logbook line', () => {
+  describe('the crew mention on the Logbook line', () => {
     const logged = { userAscents: 2, userAttempts: 3 };
     const sentAt45 = { climb_uuid: 'climb-1', angle: 45, status: 'send', tries: 1, climbed_at: '2026-01-01T00:00:00Z' };
 
@@ -742,16 +743,14 @@ describe('DeferredSections', () => {
       i18n.locale = 'en-US';
       auth.isAuthenticated = true;
       logbook.entries = [sentAt45];
-      // Folded by this climber: the card opens by default and draws no line then.
-      expandState.map = { logbook: false };
     });
 
-    // An open header draws no summary line, which is how the stand-in shows its state.
-    it('starts open for a climber who never folded the card, and respects a saved fold', () => {
-      crewQuery.data = undefined;
-      expect(logbookSummary()).not.toBeNull();
-      expandState.map = {};
-      expect(logbookSummary()).toBeNull();
+    // The first screen shows the header alone, so the line may not wait for a fold or a body.
+    it.each(['true', 'false'])('stays on while open is %s', (open) => {
+      expandState.map = open === 'true' ? {} : { logbook: false };
+      renderSections();
+      expect(document.querySelector('section')?.getAttribute('data-open')).toBe(open);
+      expect(logbookSummary()).toContain('40° · 2 sends');
     });
 
     it('reads exactly as before when there is no crew to mention', () => {

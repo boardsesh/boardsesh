@@ -34,6 +34,8 @@ type TickNoteFieldProps = {
   submitBehavior?: 'blurAndSubmit' | 'newline';
   /** For a sheet that focuses the field once it has presented. */
   inputRef?: Ref<TextInputInstance>;
+  /** False while the words in the field are being saved. */
+  editable?: boolean;
 };
 
 export const TickNoteField = React.memo(function TickNoteField({
@@ -45,6 +47,7 @@ export const TickNoteField = React.memo(function TickNoteField({
   onFocus,
   submitBehavior = 'blurAndSubmit',
   inputRef,
+  editable = true,
 }: TickNoteFieldProps) {
   const { systemColors, brandColors, borderRadius, spacing, textStyles, variant, m3 } = useTheme();
   const [focused, setFocused] = useState(false);
@@ -60,6 +63,7 @@ export const TickNoteField = React.memo(function TickNoteField({
     <BottomSheetTextInput
       ref={inputRef}
       multiline
+      editable={editable}
       returnKeyType={submitBehavior === 'newline' ? undefined : 'done'}
       submitBehavior={submitBehavior}
       value={value}

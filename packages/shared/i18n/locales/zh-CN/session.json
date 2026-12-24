@@ -326,6 +326,7 @@
       "entryNoSend_other": "{{count}} 次尝试，尚未完攀",
       "starsA11y_one": "{{count}} 星",
       "starsA11y_other": "{{count}} 星",
+      "seeYourLog": "查看你的记录",
       "seeAllLogs_one": "查看全部 {{count}} 条记录",
       "seeAllLogs_other": "查看全部 {{count}} 条记录",
       "seeFullLogbookPlain": "查看完整攀爬日志",
@@ -358,7 +359,9 @@
         "starterReachy": "很吃臂展",
         "starterSoft": "作为 {{grade}} 偏简单",
         "starterNextTime": "下次",
-        "saveFailed": "没有保存，备注还在这里。"
+        "saveFailed": "没有保存，备注还在这里。",
+        "lateFailureTitle": "备注未保存",
+        "lateFailureMessage": "你在 {{climb}} 上的备注没有保存。"
       }
     },
     "climberLogs": {

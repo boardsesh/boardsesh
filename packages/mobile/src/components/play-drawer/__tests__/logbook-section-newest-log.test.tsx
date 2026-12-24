@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
 import type { LogbookEntry } from '@boardsesh/board-react';
+import type { CardAction } from '../../CardActionRow';
 
 // react-native isn't satisfiable under jsdom; stub the surface the card touches.
 vi.mock('react-native', () => ({
@@ -19,24 +20,30 @@ vi.mock('react-native', () => ({
   PlatformColor: (name: string) => name,
 }));
 vi.mock('../../Text', () => ({
-  Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
+  Text: ({ children, numberOfLines }: { children?: ReactNode; numberOfLines?: number }) =>
+    createElement('span', { 'data-lines': numberOfLines }, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => createElement('i', null) }));
 vi.mock('../../Avatar', () => ({
   Avatar: ({ name }: { name?: string | null }) => createElement('b', { 'data-avatar': name ?? '' }),
 }));
+const cardAction = vi.hoisted(() => ({ primary: null as CardAction | null }));
 vi.mock('../../CardActionRow', () => ({
-  CardActionRow: ({ leading, primary }: { leading?: ReactNode; primary: { title: string; onPress: () => void } }) =>
-    createElement(
+  CardActionRow: ({ leading, primary }: { leading?: ReactNode; primary: CardAction }) => {
+    cardAction.primary = primary;
+    return createElement(
       'div',
       null,
       leading,
       createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
-    ),
+    );
+  },
 }));
 vi.mock('../../../lib/graphql/hooks', () => ({
   useProfile: () => ({ data: { displayName: 'Robin Kay', avatarUrl: null } }),
 }));
+type SurfaceProps = { children?: ReactNode; onPress?: () => void; testID?: string; accessibilityLabel?: string };
+
 // Records what the card asks to be measured; a test calls `onExposed` itself.
 const exposure = vi.hoisted(() => ({ enabled: false, onExposed: () => {} }));
 vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
@@ -47,8 +54,12 @@ vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
   },
 }));
 vi.mock('../../PressableSurface', () => ({
-  PressableSurface: ({ children, onPress, testID }: { children?: ReactNode; onPress?: () => void; testID?: string }) =>
-    createElement('button', { type: 'button', onClick: onPress, 'data-testid': testID }, children),
+  PressableSurface: ({ children, onPress, testID, accessibilityLabel }: SurfaceProps) =>
+    createElement(
+      'button',
+      { type: 'button', onClick: onPress, 'data-testid': testID, 'aria-label': accessibilityLabel },
+      children,
+    ),
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -165,10 +176,14 @@ describe('LogbookSection: the newest log', () => {
     expect(onOpenFullLogbook).toHaveBeenCalledTimes(1);
   });
 
-  it('offers no row to the rest for a single log', () => {
+  // The sheet is the only place that shows a log's own grade, stars, time and direction.
+  it('offers the full sheet for a single log too, in words for one', () => {
     logbookState.logbook = [makeEntry({})];
-    const { queryByTestId } = renderSection({ onOpenFullLogbook: vi.fn() });
-    expect(queryByTestId('logbook-see-all')).toBeNull();
+    const onOpenFullLogbook = vi.fn();
+    const { getByTestId } = renderSection({ onOpenFullLogbook });
+    expect(getByTestId('logbook-see-all').textContent).toBe('mobile.logbook.seeYourLog');
+    fireEvent.click(getByTestId('logbook-see-all'));
+    expect(onOpenFullLogbook).toHaveBeenCalledTimes(1);
   });
 
   it('takes the newest log across angles, not the board angle’s own', () => {
@@ -184,7 +199,9 @@ describe('LogbookSection: the newest log', () => {
       }),
     ];
     const { container } = renderSection();
-    expect(container.textContent).toContain('mobile.logbook.entryNoSend(count=4)');
+    // Counted only: "no send" would deny the line under it.
+    expect(container.textContent).toContain('mobile.logbook.tries(count=4)');
+    expect(container.textContent).not.toContain('mobile.logbook.entryNoSend');
     expect(container.textContent).toContain('50° · mobile.logbook.dayToday');
     // The earlier send is not lost behind the try.
     expect(container.textContent).toContain('mobile.logbook.verdictSend(angle=40,when=');
@@ -250,6 +267,16 @@ describe('LogbookSection: the note', () => {
     expect(cardActions.onWriteNote).toHaveBeenCalledWith(entry);
   });
 
+  it('cuts a long note at three lines and keeps all of it for a screen reader', () => {
+    const comment = 'Left heel, then go. '.repeat(20).trim();
+    logbookState.logbook = [makeEntry({ comment })];
+    const { getByTestId } = renderSection({ cardActions: makeCardActions() });
+
+    const note = getByTestId('logbook-note');
+    expect(note.querySelector('span')?.getAttribute('data-lines')).toBe('3');
+    expect(note.getAttribute('aria-label')).toBe(comment);
+  });
+
   // The server has not named this row yet, so there is nothing to edit.
   it('draws no gap on a log that is still saving, and asks once it has its uuid', () => {
     logbookState.logbook = [makeEntry({ uuid: 'temp-1' })];
@@ -285,6 +312,9 @@ describe('LogbookSection: untried', () => {
   it('offers to log a try, through the player’s own log sheet', () => {
     const cardActions = makeCardActions();
     const { getByText } = renderSection({ cardActions });
+    // The solid neutral capsule at full size: the glass one is a hairline on this card.
+    expect(cardAction.primary).toMatchObject({ variant: 'tonal', over: 'glass' });
+    expect(cardAction.primary?.size).toBeUndefined();
     fireEvent.click(getByText('mobile.logbook.logTry'));
     expect(cardActions.onLogTry).toHaveBeenCalledTimes(1);
   });

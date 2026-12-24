@@ -9,6 +9,8 @@ import { borderRadius, spacing } from '../../../theme/tokens';
 
 const EDIT_GLYPH_SIZE = 18;
 const TARGET = 44;
+/** On the card only: the composer holds all of it, and a screen reader hears all of it. */
+const CARD_NOTE_LINES = 3;
 
 type LogbookNoteGapProps = {
   /** "What made it go?", from `formatNoteQuestion`. */
@@ -61,7 +63,11 @@ type LogbookNoteProps = {
 export const LogbookNote = memo(function LogbookNote({ note, onPress }: LogbookNoteProps) {
   const { t } = useTranslation('session');
   if (!onPress) {
-    return <Text variant="subheadline">{note}</Text>;
+    return (
+      <Text variant="subheadline" numberOfLines={CARD_NOTE_LINES} accessibilityLabel={note}>
+        {note}
+      </Text>
+    );
   }
   return (
     <PressableSurface
@@ -73,7 +79,9 @@ export const LogbookNote = memo(function LogbookNote({ note, onPress }: LogbookN
       accessibilityHint={t('mobile.logbook.note.editHint')}
       style={styles.note}
     >
-      <Text variant="subheadline">{note}</Text>
+      <Text variant="subheadline" numberOfLines={CARD_NOTE_LINES}>
+        {note}
+      </Text>
     </PressableSurface>
   );
 });

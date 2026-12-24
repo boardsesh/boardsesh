@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { TFunction } from 'i18next';
 import { deriveClimbLedger } from '@boardsesh/profile-stats';
 import type { LogbookEntry } from '@boardsesh/board-react';
-import { formatLogPlace, formatLogResult, formatNoteAudience, formatNoteQuestion, formatStoryLine } from '../log-lines';
+import {
+  formatLogHeadline,
+  formatLogPlace,
+  formatLogResult,
+  formatNoteAudience,
+  formatNoteQuestion,
+  formatNoteSubtitle,
+  formatStoryLine,
+} from '../log-lines';
 import { logStatus, newestLog } from '../logbook-note';
 
 const t = ((key: string, options?: Record<string, unknown>) =>
@@ -50,6 +58,21 @@ describe('formatLogResult', () => {
     expect(formatLogResult(makeEntry({ status: 'flash' }), t)).toBe('mobile.logbook.entryFlash');
     expect(formatLogResult(makeEntry({ tries: 3 }), t)).toBe('mobile.logbook.entrySentIn(count=3)');
     expect(formatLogResult(attempt({ tries: 0 }), t)).toBe('mobile.logbook.entryNoSend(count=1)');
+  });
+});
+
+describe('formatLogHeadline', () => {
+  it('only counts a try that stands over a line about a send', () => {
+    expect(formatLogHeadline(attempt({ tries: 5 }), 'Sent at 40° yesterday', t)).toBe('mobile.logbook.tries(count=5)');
+    expect(formatLogHeadline(attempt({ tries: 5 }), null, t)).toBe('mobile.logbook.entryNoSend(count=5)');
+    expect(formatLogHeadline(makeEntry({ tries: 3 }), 'Sent both ways', t)).toBe('mobile.logbook.entrySentIn(count=3)');
+  });
+});
+
+describe('formatNoteSubtitle', () => {
+  it('leads with the grade, so a long name cannot push it off the line', () => {
+    expect(formatNoteSubtitle('Guessing Games', 'V5')).toBe('V5 · Guessing Games');
+    expect(formatNoteSubtitle('Guessing Games', null)).toBe('Guessing Games');
   });
 });
 

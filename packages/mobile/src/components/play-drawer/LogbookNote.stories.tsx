@@ -7,7 +7,13 @@ import { LogbookNewestLog, type NewestLogNote } from './logbook/LogbookNewestLog
 import { LogbookNoteSheetView } from './logbook/LogbookNoteSheetView';
 import { LogbookUntried } from './logbook/LogbookUntried';
 import { ledgerDayKeys } from './logbook/day-label';
-import { formatLogPlace, formatLogResult, formatNoteQuestion } from './logbook/log-lines';
+import {
+  formatLogHeadline,
+  formatLogPlace,
+  formatLogResult,
+  formatNoteQuestion,
+  formatNoteSubtitle,
+} from './logbook/log-lines';
 import { insertStarter, logStatus, noteText } from './logbook/logbook-note';
 
 const noop = () => {};
@@ -40,9 +46,25 @@ const FLASH = storyEntry({ status: 'flash', climbed_at: '2026-11-02T10:00:00' })
 const TRY = storyEntry({ status: 'attempt', is_ascent: false, tries: 5, climbed_at: '2026-11-01T18:00:00' });
 const SEND_WITH_NOTE = storyEntry({ tries: 3, comment: 'Left heel on before the big move, then it is over.' });
 
+// 45 characters: long enough to cut on any phone.
+const LONG_NAME = 'The Unreasonably Long Name of a Short Problem';
+
+type LogCardProps = { entry: LogbookEntry; count: number; sends?: number; tries?: number; story?: string | null };
+
+const ONE_LOG = storyEntry({
+  comment:
+    'Left heel on before the big move, then it is over. Right hand wants the back of the pinch, not the front. ' +
+    'Breathe at the rail. Do not match, bump straight to the lip and swing the feet out wide before the top.',
+});
+
 /** The card as the player draws it, open, with one log on top. */
-function LogCard({ entry, count, story = null }: { entry: LogbookEntry; count: number; story?: string | null }) {
+function LogCard({ entry, count, sends = 1, tries = 0, story = null }: LogCardProps) {
   const { t } = useTranslation('session');
+  const counts = [
+    sends > 0 ? t('mobile.logbook.sendCount', { count: sends }) : null,
+    tries > 0 ? t('mobile.logbook.attemptCount', { count: tries }) : null,
+  ];
+  const summary = ['40°', ...counts.filter((part) => part !== null)].join(' · ');
   const status = logStatus(entry);
   const written = noteText(entry);
   const note: NewestLogNote =
@@ -50,16 +72,19 @@ function LogCard({ entry, count, story = null }: { entry: LogbookEntry; count: n
       ? { kind: 'gap', question: formatNoteQuestion(status, t), onPress: noop }
       : { kind: 'note', text: written, onPress: noop };
   return (
-    <CollapsibleSection title={t('mobile.logbook.title')} defaultExpanded>
+    <CollapsibleSection title={t('mobile.logbook.title')} summary={summary} keepSummaryWhenExpanded defaultExpanded>
       <LogbookNewestLog
         climberName="Robin Kay"
         avatarUrl={null}
         status={status}
-        result={formatLogResult(entry, t)}
+        result={formatLogHeadline(entry, story, t)}
         place={formatLogPlace(entry, DAY_KEYS, t)}
         story={story}
         note={note}
-        seeAll={count > 1 ? { label: t('mobile.logbook.seeAllLogs', { count }), onPress: noop } : null}
+        seeAll={{
+          label: count === 1 ? t('mobile.logbook.seeYourLog') : t('mobile.logbook.seeAllLogs', { count }),
+          onPress: noop,
+        }}
       />
     </CollapsibleSection>
   );
@@ -68,19 +93,26 @@ function LogCard({ entry, count, story = null }: { entry: LogbookEntry; count: n
 function TryAfterSend() {
   const { t } = useTranslation('session');
   const when = t('mobile.logbook.whenYesterday');
-  return <LogCard entry={TRY} count={6} story={t('mobile.logbook.verdictSend', { angle: 40, when })} />;
+  return <LogCard entry={TRY} count={6} tries={5} story={t('mobile.logbook.verdictSend', { angle: 40, when })} />;
 }
 
 function UntriedCard() {
   const { t } = useTranslation('session');
   return (
-    <CollapsibleSection title={t('mobile.logbook.title')} defaultExpanded>
+    <CollapsibleSection
+      title={t('mobile.logbook.title')}
+      summary={t('mobile.logbook.summaryAnglePrefix', { angle: 40, body: t('mobile.logbook.summaryUntried') })}
+      keepSummaryWhenExpanded
+      defaultExpanded
+    >
       <LogbookUntried onLogTry={noop} />
     </CollapsibleSection>
   );
 }
 
-function ComposerStory({ onReady, failed = false }: StoryRenderControls & { failed?: boolean }) {
+type ComposerStoryProps = StoryRenderControls & { failed?: boolean; climbName?: string };
+
+function ComposerStory({ onReady, failed = false, climbName = 'Guessing Games' }: ComposerStoryProps) {
   const { t } = useTranslation('session');
   const [visible, setVisible] = useState(true);
   const [text, setText] = useState('Left heel on before the big move');
@@ -89,7 +121,7 @@ function ComposerStory({ onReady, failed = false }: StoryRenderControls & { fail
   return (
     <LogbookNoteSheetView
       visible={visible}
-      subtitle={`Guessing Games · ${grade}`}
+      subtitle={formatNoteSubtitle(climbName, grade)}
       status="send"
       result={formatLogResult(SEND, t)}
       place={formatLogPlace(SEND, DAY_KEYS, t)}
@@ -119,10 +151,14 @@ function ComposerStory({ onReady, failed = false }: StoryRenderControls & { fail
 const stories: StoryModule = {
   title: 'Play drawer / Logbook note',
   stories: {
-    sendGap: { name: 'A send with no note', render: () => <LogCard entry={SEND} count={4} /> },
+    sendGap: { name: 'A send with no note', render: () => <LogCard entry={SEND} count={4} sends={2} tries={2} /> },
     flashGap: { name: 'A flash with no note', render: () => <LogCard entry={FLASH} count={1} /> },
-    tryGap: { name: 'A try with no note', render: () => <LogCard entry={TRY} count={2} /> },
-    withNote: { name: 'A log with a note', render: () => <LogCard entry={SEND_WITH_NOTE} count={4} /> },
+    tryGap: { name: 'A try with no note', render: () => <LogCard entry={TRY} count={2} sends={0} tries={8} /> },
+    withNote: {
+      name: 'A log with a note',
+      render: () => <LogCard entry={SEND_WITH_NOTE} count={4} sends={2} tries={2} />,
+    },
+    oneLog: { name: 'One log, with a long note', render: () => <LogCard entry={ONE_LOG} count={1} /> },
     untried: { name: 'Never tried', render: () => <UntriedCard /> },
     tryAfterSend: { name: 'A try on top of an older send', render: () => <TryAfterSend /> },
     composer: {
@@ -136,6 +172,12 @@ const stories: StoryModule = {
       layout: 'fullscreen',
       readiness: 'explicit',
       render: (controls) => <ComposerStory {...controls} failed />,
+    },
+    longName: {
+      name: 'The composer on a climb with a long name',
+      layout: 'fullscreen',
+      readiness: 'explicit',
+      render: (controls) => <ComposerStory {...controls} climbName={LONG_NAME} />,
     },
   },
 };

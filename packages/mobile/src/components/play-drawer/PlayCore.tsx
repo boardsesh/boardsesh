@@ -2877,11 +2877,11 @@ export function PlayCore({
     open: handleOpenFullLogbook,
     close: handleCloseFullLogbook,
   } = useFullLogbookSheet(displayedClimbUuid);
-  // The same card's note composer, its prompt event and Log a try. On a landscape
-  // iPad the card sits in the side panel instead of the player's column.
+  // The same card's note composer, its prompt event and Log a try.
   const noteSheet = useLogbookNoteSheet({
     displayedClimb,
-    surface: hasSidePanel ? 'side_panel' : 'player_card',
+    boardConfig: renderBoardConfig,
+    hasSidePanel,
     onLogTry: handleLogTry,
   });
   // Climber logs card: "See all logs" opens the virtualised list; a row opens

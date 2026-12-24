@@ -10,6 +10,7 @@ import { LogbookFullSheet } from './logbook/LogbookFullSheet';
 import { LogbookNoteSheet } from './logbook/LogbookNoteSheet';
 import type { LogbookNoteTarget } from './logbook/use-logbook-note-sheet';
 import { ClimberLogsSheet } from './ClimberLogsSheet';
+import { statsAreFromAnotherSprayAngle } from './spray-stats-angle';
 import { ReportClimbSheet } from '../report-climb/ReportClimbSheet';
 import { AngleSelectorSheet } from './AngleSelectorSheet';
 import { BleControlSheetHost } from '../ble/BleControlSheetHost';
@@ -144,7 +145,7 @@ export function PlayCoreSheetHosts({
   const tickClimb = tickTarget?.climb ?? displayedClimb;
   const tickBoard = tickTarget?.boardConfig.boardName ?? boardName;
   const tickAngle = tickTarget?.boardConfig.angle ?? angle;
-  const otherSprayAngle = tickBoard === 'spray' && tickClimb?.statsAngle != null && tickClimb.statsAngle !== tickAngle;
+  const otherSprayAngle = statsAreFromAnotherSprayAngle(tickBoard, tickClimb, tickAngle);
 
   return (
     <>
@@ -215,8 +216,6 @@ export function PlayCoreSheetHosts({
         <LogbookNoteSheet
           key={`note-${composerCredentialScope}`}
           target={noteTarget}
-          boardName={boardName as BoardName}
-          angle={angle}
           boardseshActive={boardseshActive}
           surface={noteSurface}
           onClose={handleCloseNote}

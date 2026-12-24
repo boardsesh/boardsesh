@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef } from 'react';
-import type { Climb } from '@boardsesh/shared-schema';
+import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { logbookNotePromptSeen, type LogbookNoteSurface } from '@boardsesh/analytics';
 import { usePrivacyScopedState } from '../../../hooks/use-privacy-scoped-state';
@@ -20,6 +20,9 @@ export type LogbookCardActions = {
 export type LogbookNoteTarget = {
   entry: LogbookEntry;
   climb: Climb;
+  /** The board and angle `climb` was shown at when the composer opened: what its grade belongs to. */
+  boardName: BoardName;
+  angle: number;
 };
 
 /**
@@ -33,11 +36,15 @@ export type LogbookNoteTarget = {
  */
 export function useLogbookNoteSheet({
   displayedClimb,
-  surface,
+  boardConfig,
+  hasSidePanel,
   onLogTry,
 }: {
   displayedClimb: Climb | null | undefined;
-  surface: LogbookNoteSurface;
+  /** The board and angle the climb is drawn at. */
+  boardConfig: { boardName: string; angle: number };
+  /** On a landscape iPad the card sits in the side panel, not in the player's column. */
+  hasSidePanel: boolean;
   onLogTry: () => void;
 }): {
   target: LogbookNoteTarget | null;
@@ -45,6 +52,9 @@ export function useLogbookNoteSheet({
   close: () => void;
   cardActions: LogbookCardActions;
 } {
+  const { angle } = boardConfig;
+  const boardName = boardConfig.boardName as BoardName;
+  const surface: LogbookNoteSurface = hasSidePanel ? 'side_panel' : 'player_card';
   const displayedClimbUuid = displayedClimb?.uuid ?? null;
   // Dropped with the account, like the player's other composers' targets.
   const [opened, setOpened] = usePrivacyScopedState<LogbookNoteTarget>(null);
@@ -66,10 +76,10 @@ export function useLogbookNoteSheet({
   const onWriteNote = useCallback(
     (entry: LogbookEntry) => {
       if (displayedClimb && entry.climb_uuid === displayedClimb.uuid) {
-        setOpened({ entry, climb: displayedClimb });
+        setOpened({ entry, climb: displayedClimb, boardName, angle });
       }
     },
-    [displayedClimb, setOpened],
+    [displayedClimb, boardName, angle, setOpened],
   );
   const onNotePromptSeen = useCallback(
     (entry: LogbookEntry) => {

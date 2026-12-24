@@ -21,7 +21,7 @@ export type NoteStarter = {
 
 export type LogbookNoteSheetViewProps = {
   visible: boolean;
-  /** "Guessing Games · V4+". */
+  /** "V4+ · Guessing Games". */
   subtitle: string;
   status: AscentStatusValue;
   /** "Sent in 3". */
@@ -122,6 +122,7 @@ export function LogbookNoteSheetView({
         <TickNoteField
           inputRef={inputRef}
           submitBehavior="newline"
+          editable={!saving}
           value={text}
           onChangeText={onChangeText}
           placeholder=""

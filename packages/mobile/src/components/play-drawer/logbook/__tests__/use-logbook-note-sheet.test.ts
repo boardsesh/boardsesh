@@ -34,11 +34,13 @@ const entry: LogbookEntry = {
 };
 const onLogTry = () => {};
 
+type Shown = { displayedClimb: Climb | null; angle?: number; hasSidePanel?: boolean };
+
 function renderNoteSheet() {
   return renderHook(
-    ({ displayedClimb }: { displayedClimb: Climb | null }) =>
-      useLogbookNoteSheet({ displayedClimb, surface: 'player_card', onLogTry }),
-    { initialProps: { displayedClimb: climb as Climb | null } },
+    ({ displayedClimb, angle = 40, hasSidePanel = false }: Shown) =>
+      useLogbookNoteSheet({ displayedClimb, boardConfig: { boardName: 'kilter', angle }, hasSidePanel, onLogTry }),
+    { initialProps: { displayedClimb: climb } as Shown },
   );
 }
 
@@ -49,9 +51,24 @@ describe('useLogbookNoteSheet', () => {
     const { result } = renderNoteSheet();
     expect(result.current.target).toBeNull();
     act(() => result.current.cardActions.onWriteNote(entry));
-    expect(result.current.target).toEqual({ entry, climb });
+    expect(result.current.target).toEqual({ entry, climb, boardName: 'kilter', angle: 40 });
     act(() => result.current.close());
     expect(result.current.target).toBeNull();
+  });
+
+  // The climb it holds was graded at that angle, whatever the board is set to next.
+  it('keeps the angle it was opened at', () => {
+    const { result, rerender } = renderNoteSheet();
+    act(() => result.current.cardActions.onWriteNote(entry));
+    rerender({ displayedClimb: climb, angle: 55 });
+    expect(result.current.target?.angle).toBe(40);
+  });
+
+  it('knows which column the card is in', () => {
+    const { result, rerender } = renderNoteSheet();
+    expect(result.current.surface).toBe('player_card');
+    rerender({ displayedClimb: climb, hasSidePanel: true });
+    expect(result.current.surface).toBe('side_panel');
   });
 
   it('closes when the displayed climb changes, and stays closed on the way back', () => {

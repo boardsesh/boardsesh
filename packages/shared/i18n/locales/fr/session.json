@@ -326,6 +326,7 @@
       "entryNoSend_other": "{{count}} essais, pas enchaîné",
       "starsA11y_one": "{{count}} étoile",
       "starsA11y_other": "{{count}} étoiles",
+      "seeYourLog": "Voir ton entrée",
       "seeAllLogs_one": "Voir les {{count}} entrées",
       "seeAllLogs_other": "Voir les {{count}} entrées",
       "seeFullLogbookPlain": "Voir tout le carnet",
@@ -358,7 +359,9 @@
         "starterReachy": "Demande de l'allonge",
         "starterSoft": "Facile pour {{grade}}",
         "starterNextTime": "La prochaine fois ",
-        "saveFailed": "Pas enregistré. Ta note est toujours là."
+        "saveFailed": "Pas enregistré. Ta note est toujours là.",
+        "lateFailureTitle": "Note non enregistrée",
+        "lateFailureMessage": "Ta note sur {{climb}} n'a pas été enregistrée."
       }
     },
     "climberLogs": {

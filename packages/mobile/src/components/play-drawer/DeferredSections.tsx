@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
 import { useLogbook } from '@boardsesh/board-react';
 import { getBoardCapabilities } from '@boardsesh/board-config';
-import { deriveAngleTickCounts, deriveOtherAngleActivity } from './logbook-summary';
+import { deriveAngleTickCounts, deriveOtherAngleActivity, formatLogbookSummary } from './logbook-summary';
 import { deriveCrewCounts } from './climber-logs';
 import { CollapsibleSection } from '../CollapsibleSection';
 import { Icon } from '../Icon';
@@ -293,8 +293,9 @@ export const DeferredSections = memo(function DeferredSections({
     [followState, crewLogs, angle],
   );
 
-  // The one-line summary on the collapsed Logbook header — the scroll hint the
-  // user peeks at the fold. The current-angle counts read the denormalised
+  // The one-line summary on the Logbook header, folded or open: the scroll hint
+  // the user peeks at the fold, and all of the card the first screen shows.
+  // The current-angle counts read the denormalised
   // userAscents/userAttempts (both angle-scoped, disjoint), so the line renders
   // and measures instantly. Prefixed with the board's angle, then — once the
   // logbook lands — a concise clause flags other angles the climb was sent or
@@ -312,70 +313,16 @@ export const DeferredSections = memo(function DeferredSections({
     if (!isAuthenticated) {
       return null;
     }
-    const sends = Math.max(climb.userAscents ?? 0, angleTickCounts.sends);
-    const attempts = Math.max(climb.userAttempts ?? 0, angleTickCounts.attempts);
-    const sendsLabel = t('mobile.logbook.sendCount', { count: sends });
-    const attemptsLabel = t('mobile.logbook.attemptCount', { count: attempts });
-    let body: string;
-    if (sends > 0 && attempts > 0) {
-      body = t('mobile.logbook.summarySendsAndAttempts', { sends: sendsLabel, attempts: attemptsLabel });
-    } else if (sends > 0) {
-      body = sendsLabel;
-    }
-    // Attempts but no send yet — the "how often did I fight this" case, named as
-    // unfinished business to invite the return.
-    else if (attempts > 0) {
-      body = t('mobile.logbook.summaryAttemptsNoSend', { attempts: attemptsLabel });
-    } else {
-      body = t('mobile.logbook.summaryUntried');
-    }
-
-    const line = t('mobile.logbook.summaryAnglePrefix', { angle, body });
-    // Followed climbers who sent it at this angle. The climber's own status
-    // stays first, so the one-line clamp never cuts it.
-    const lead =
-      crew && crew.sendersAtAngle > 0
-        ? t('mobile.logbook.summaryWithCrew', {
-            body: line,
-            crew: t('mobile.logbook.crewSent', { count: crew.sendersAtAngle }),
-          })
-        : line;
-
-    const { sentAngles, triedAngles } = otherAngleActivity;
-    const formatAngles = (angles: number[]) => angles.map((otherAngle) => `${otherAngle}°`).join(', ');
-    // At most 2 angles inline, then collapse to a count so the one line stays
-    // scannable. A send elsewhere is the achievement, so its clause leads.
-    const resolveSentClause = () => {
-      if (sentAngles.length === 0) {
-        return null;
-      }
-      if (sentAngles.length <= 2) {
-        return t('mobile.logbook.otherAnglesSent', {
-          angles: formatAngles(sentAngles),
-        });
-      }
-      return t('mobile.logbook.otherAnglesSentCount', {
-        count: sentAngles.length,
-      });
-    };
-    const sentClause = resolveSentClause();
-    const resolveTriedClause = () => {
-      if (triedAngles.length === 0) {
-        return null;
-      }
-      if (triedAngles.length <= 2) {
-        return t('mobile.logbook.otherAnglesTried', {
-          angles: formatAngles(triedAngles),
-        });
-      }
-      return t('mobile.logbook.otherAnglesTriedCount', {
-        count: triedAngles.length,
-      });
-    };
-    const triedClause = resolveTriedClause();
-    const clause = [sentClause, triedClause].filter(Boolean).join(' · ');
-
-    return clause ? t('mobile.logbook.summaryWithOtherAngles', { body: lead, clause }) : lead;
+    return formatLogbookSummary(
+      {
+        angle,
+        sends: Math.max(climb.userAscents ?? 0, angleTickCounts.sends),
+        attempts: Math.max(climb.userAttempts ?? 0, angleTickCounts.attempts),
+        crewSenders: crew?.sendersAtAngle ?? 0,
+        otherAngles: otherAngleActivity,
+      },
+      t,
+    );
   }, [isAuthenticated, angleTickCounts, climb.userAscents, climb.userAttempts, angle, otherAngleActivity, crew, t]);
 
   const climberLogsSummary = useMemo(
@@ -477,22 +424,27 @@ export const DeferredSections = memo(function DeferredSections({
             <CollapsibleSection
               title={t('mobile.logbook.title')}
               summary={logbookSummary}
+              keepSummaryWhenExpanded
               defaultExpanded
               persistKey="logbook"
               onHeaderLayout={onHeaderLayout}
               onToggle={onToggle}
             >
-              <LogbookSection
-                climbUuid={climb.uuid}
-                boardName={boardName}
-                layoutId={layoutId}
-                angle={angle}
-                isMirrored={isMirrored}
-                userAscents={climb.userAscents}
-                userAttempts={climb.userAttempts}
-                onOpenFullLogbook={onOpenFullLogbook}
-                cardActions={logbookCardActions}
-              />
+              {readyToRender ? (
+                <LogbookSection
+                  climbUuid={climb.uuid}
+                  boardName={boardName}
+                  layoutId={layoutId}
+                  angle={angle}
+                  isMirrored={isMirrored}
+                  userAscents={climb.userAscents}
+                  userAttempts={climb.userAttempts}
+                  onOpenFullLogbook={onOpenFullLogbook}
+                  cardActions={logbookCardActions}
+                />
+              ) : (
+                <View testID="logbook-placeholder" style={styles.logbookPlaceholder} />
+              )}
             </CollapsibleSection>
           );
           break;
@@ -696,6 +648,11 @@ export const DeferredSections = memo(function DeferredSections({
 });
 
 const styles = StyleSheet.create({
+  // Holds the open card's place until its body mounts: one log with the gap
+  // under it, so the sections below move little when the body arrives.
+  logbookPlaceholder: {
+    minHeight: 96,
+  },
   container: {
     gap: spacing[3],
     paddingHorizontal: spacing[4],
