@@ -147,7 +147,13 @@ async function loadCanonicalMap(db: DrizzleDb, layoutId: number): Promise<Map<st
   const climbRows = await db
     .select({ uuid: boardClimbs.uuid })
     .from(boardClimbs)
-    .where(and(eq(boardClimbs.boardType, KILTER), eq(boardClimbs.layoutId, layoutId)));
+    .where(
+      and(
+        eq(boardClimbs.boardType, KILTER),
+        eq(boardClimbs.layoutId, layoutId),
+        sql`${boardClimbs.isDraft} IS NOT TRUE`,
+      ),
+    );
 
   for (const row of climbRows) {
     map.set(row.uuid.toLowerCase(), row.uuid);
@@ -166,7 +172,13 @@ async function loadCanonicalMap(db: DrizzleDb, layoutId: number): Promise<Map<st
         eq(boardClimbs.uuid, boardClimbAliases.canonicalUuid),
       ),
     )
-    .where(and(eq(boardClimbAliases.boardType, KILTER), eq(boardClimbs.layoutId, layoutId)));
+    .where(
+      and(
+        eq(boardClimbAliases.boardType, KILTER),
+        eq(boardClimbs.layoutId, layoutId),
+        sql`${boardClimbs.isDraft} IS NOT TRUE`,
+      ),
+    );
 
   for (const row of aliasRows) {
     map.set(row.aliasUuid.toLowerCase(), row.canonicalUuid);
