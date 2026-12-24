@@ -1,4 +1,5 @@
-import { LONGEST_MS, SHORTEST_MS, type VideoEdit, type VideoLayer, type VideoTrim } from './types';
+import { asSticker, isOurs } from './stickers';
+import { LONGEST_MS, SHORTEST_MS, type VideoEdit, type VideoLayer, type VideoLayout, type VideoTrim } from './types';
 
 type Fields = Record<string, unknown>;
 
@@ -6,6 +7,7 @@ const fields = (stored: unknown): Fields | null =>
   typeof stored === 'object' && stored !== null && !Array.isArray(stored) ? (stored as Fields) : null;
 /** Every moment is a whole number of milliseconds. */
 const moment = (stored: unknown): stored is number => Number.isSafeInteger(stored) && (stored as number) >= 0;
+const share = (stored: unknown): stored is number => typeof stored === 'number' && stored >= 0 && stored <= 1;
 const name = (stored: unknown): stored is string => typeof stored === 'string' && stored !== '';
 
 function parseTrim(stored: unknown, clipMs: number): VideoTrim | null {
@@ -24,7 +26,28 @@ function parseLayer(stored: unknown): VideoLayer | null {
   if (!layer || !name(layer.id) || !name(layer.kind) || !moment(layer.version)) {
     return null;
   }
-  return { id: layer.id, kind: layer.kind, version: layer.version, content: layer.content };
+  const read = { id: layer.id, kind: layer.kind, version: layer.version, content: layer.content };
+  // One of ours has to be right. What a newer version wrote is kept as it is.
+  return isOurs(read) && !asSticker(read) ? null : read;
+}
+
+/** Null for one that can't be read. Nothing for an edit that has none, as every edit before the editor. */
+function parseLayout(stored: unknown): { layout?: VideoLayout } | null {
+  if (stored === undefined) {
+    return {};
+  }
+  const { fit, focusX, focusY } = fields(stored) ?? {};
+  if ((fit !== 'fill' && fit !== 'fit') || !share(focusX) || !share(focusY)) {
+    return null;
+  }
+  return { layout: { fit, focusX, focusY } };
+}
+
+/** Every layer has its own id, and there is at most one board, with nothing on top of it. */
+function areInOrder(layers: readonly VideoLayer[]): boolean {
+  const isBoard = ({ kind }: VideoLayer) => kind === 'board';
+  const board = layers.findIndex(isBoard);
+  return new Set(layers.map(({ id }) => id)).size === layers.length && (board < 0 || board === layers.length - 1);
 }
 
 /**
@@ -42,5 +65,8 @@ export function parseVideoEdit(stored: unknown, clipMs: number): VideoEdit | nul
     return null;
   }
   const layers = edit.layers.map(parseLayer);
-  return layers.every((layer) => layer !== null) ? { version: 1, trim, muted, coverAtMs, layers } : null;
+  const layout = parseLayout(edit.layout);
+  return layout && layers.every((layer) => layer !== null) && areInOrder(layers)
+    ? { version: 1, trim, muted, coverAtMs, layers, ...layout }
+    : null;
 }
