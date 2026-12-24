@@ -48,7 +48,8 @@ describe('useFollowedPost', () => {
   it('goes along when the upload starts over by itself under a new id', () => {
     queue.posts = [post('one', UPLOADING)];
     const { result, rerender } = follow();
-    queue.posts = [post('other', UPLOADING, { bytes: 7 }), post('two', UPLOADING)];
+    // The other one is the same clip, posted twice.
+    queue.posts = [post('other', UPLOADING), post('two', UPLOADING, { uri: 'kept/one' })];
     rerender();
     expect(result.current.post?.id).toBe('two');
     queue.posts = [post('two', { kind: 'live' })];

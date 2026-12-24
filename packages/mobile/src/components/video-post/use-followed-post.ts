@@ -14,10 +14,8 @@ export function useFollowedPost(id: string, { boardName, uuid }: Pick<PostedClim
   const known = useVideoPost(followed);
   const onClimb = useVideoPosts({ boardName, climbUuid: uuid });
   const isOver = last === null || last.status.kind === 'live';
-  const again =
-    known === null && !isOver
-      ? onClimb.find(({ clipMs, bytes }) => clipMs === last.clipMs && bytes === last.bytes)
-      : undefined;
+  // The new id keeps the phone's copy. Two posts of one clip are as long and as large, but never share a copy.
+  const again = known === null && !isOver ? onClimb.find(({ uri }) => uri === last.uri) : undefined;
   if (again) {
     follow(again.id);
   }
