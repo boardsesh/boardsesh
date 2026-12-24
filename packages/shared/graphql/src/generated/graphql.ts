@@ -1938,6 +1938,8 @@ export type ClimbLogItem = {
   climbedAt: Scalars['String']['output'];
   /** The climber's note, empty when there is none */
   comment: Scalars['String']['output'];
+  /** Replies on this log that the caller may read */
+  commentCount: Scalars['Int']['output'];
   /** Personal grade id, null when none was given */
   difficulty?: Maybe<Scalars['Int']['output']>;
   /** Raw quality, or the climber's synced star rating for this climb and angle when the log has none. Sends and flashes only. */
@@ -1946,14 +1948,20 @@ export type ClimbLogItem = {
   isMirror: Scalars['Boolean']['output'];
   /** Star rating given on the log itself */
   quality?: Maybe<Scalars['Int']['output']>;
+  /** Climbs both this climber and the caller have sent on this board. Only set with input.likeMe. */
+  sharedSends?: Maybe<Scalars['Int']['output']>;
   /** flash, send or attempt */
   status: Scalars['String']['output'];
+  /** Likes on this log */
+  upvotes: Scalars['Int']['output'];
   /** Avatar URL of the user */
   userAvatarUrl?: Maybe<Scalars['String']['output']>;
   /** Display name of the user */
   userDisplayName?: Maybe<Scalars['String']['output']>;
   /** User who logged it */
   userId: Scalars['ID']['output'];
+  /** The caller's own like: 1 when they liked it, else 0 */
+  userVote: Scalars['Int']['output'];
   /** Tick UUID */
   uuid: Scalars['ID']['output'];
 };
@@ -1966,12 +1974,18 @@ export type ClimbLogsInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID */
   climbUuid: Scalars['String']['input'];
-  /** Opaque keyset cursor from the previous page */
+  /** Opaque keyset cursor from the previous page. Ignored with likeMe. */
   cursor?: InputMaybe<Scalars['String']['input']>;
   /** Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous. */
   excludeFollowed?: InputMaybe<Scalars['Boolean']['input']>;
   /** One row per climber: their newest log that passes the filters above. */
   latestPerClimber?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Signed-in callers only: climbers who sent the same climbs as the caller on
+   * this board, most shared sends first, one row each. One page and no cursor.
+   * Empty when signed out and on spray walls.
+   */
+  likeMe?: InputMaybe<Scalars['Boolean']['input']>;
   /** 1 to 50, default 20 */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Only flashes and sends. */
@@ -1983,6 +1997,8 @@ export type ClimbLogsInput = {
 /** One page of logs on a climb, newest first. */
 export type ClimbLogsResult = {
   __typename?: 'ClimbLogsResult';
+  /** How many climbers have a log that passes the filters. Null past the first page, with likeMe, and when the count could not be read in time. */
+  climberCount?: Maybe<Scalars['Int']['output']>;
   /** Pass back as input.cursor for the next page. Null on the last page. */
   cursor?: Maybe<Scalars['String']['output']>;
   /** Whether another page exists */
@@ -18773,6 +18789,36 @@ export type BoardseshGradesForAnglesQuery = {
   }>;
 };
 
+export type GetClimbLogsQueryVariables = Exact<{
+  input: ClimbLogsInput;
+}>;
+
+export type GetClimbLogsQuery = {
+  __typename?: 'Query';
+  climbLogs: {
+    __typename?: 'ClimbLogsResult';
+    cursor?: string | null;
+    hasMore: boolean;
+    items: Array<{
+      __typename?: 'ClimbLogItem';
+      uuid: string;
+      userId: string;
+      userDisplayName?: string | null;
+      userAvatarUrl?: string | null;
+      climbUuid: string;
+      angle: number;
+      isMirror: boolean;
+      status: string;
+      attemptCount: number;
+      quality?: number | null;
+      effectiveQuality?: number | null;
+      difficulty?: number | null;
+      comment: string;
+      climbedAt: string;
+    }>;
+  };
+};
+
 export type ClimbStatsForAnglesQueryVariables = Exact<{
   boardName: Scalars['String']['input'];
   climbUuid: Scalars['ID']['input'];
@@ -22851,36 +22897,6 @@ export type GetFollowingClimbAscentsQuery = {
   };
 };
 
-export type GetClimbLogsQueryVariables = Exact<{
-  input: ClimbLogsInput;
-}>;
-
-export type GetClimbLogsQuery = {
-  __typename?: 'Query';
-  climbLogs: {
-    __typename?: 'ClimbLogsResult';
-    cursor?: string | null;
-    hasMore: boolean;
-    items: Array<{
-      __typename?: 'ClimbLogItem';
-      uuid: string;
-      userId: string;
-      userDisplayName?: string | null;
-      userAvatarUrl?: string | null;
-      climbUuid: string;
-      angle: number;
-      isMirror: boolean;
-      status: string;
-      attemptCount: number;
-      quality?: number | null;
-      effectiveQuality?: number | null;
-      difficulty?: number | null;
-      comment: string;
-      climbedAt: string;
-    }>;
-  };
-};
-
 export type FollowSetterMutationVariables = Exact<{
   input: FollowSetterInput;
 }>;
@@ -26099,6 +26115,69 @@ export const BoardseshGradesForAnglesDocument = {
     },
   ],
 } as unknown as DocumentNode<BoardseshGradesForAnglesQuery, BoardseshGradesForAnglesQueryVariables>;
+export const GetClimbLogsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetClimbLogs' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbLogsInput' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbLogs' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userDisplayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userAvatarUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'effectiveQuality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'comment' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'cursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetClimbLogsQuery, GetClimbLogsQueryVariables>;
 export const ClimbStatsForAnglesDocument = {
   kind: 'Document',
   definitions: [
@@ -36381,69 +36460,6 @@ export const GetFollowingClimbAscentsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetFollowingClimbAscentsQuery, GetFollowingClimbAscentsQueryVariables>;
-export const GetClimbLogsDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'GetClimbLogs' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbLogsInput' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'climbLogs' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'input' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                {
-                  kind: 'Field',
-                  name: { kind: 'Name', value: 'items' },
-                  selectionSet: {
-                    kind: 'SelectionSet',
-                    selections: [
-                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'userDisplayName' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'userAvatarUrl' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'effectiveQuality' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'comment' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
-                    ],
-                  },
-                },
-                { kind: 'Field', name: { kind: 'Name', value: 'cursor' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<GetClimbLogsQuery, GetClimbLogsQueryVariables>;
 export const FollowSetterDocument = {
   kind: 'Document',
   definitions: [

@@ -21,7 +21,8 @@ import { singleFlight } from './single-flight';
  */
 export async function readThroughRedis<Value>(options: {
   key: string;
-  ttlSeconds: number;
+  /** A function when the loaded value decides how long it is worth keeping. */
+  ttlSeconds: number | ((loaded: Value) => number);
   /** Log prefix, e.g. `BoardDiscovery`. */
   label: string;
   load: () => Promise<Value>;
@@ -44,7 +45,8 @@ export async function readThroughRedis<Value>(options: {
 
     if (redisClientManager.isRedisConnected()) {
       try {
-        await redisClientManager.getClients().publisher.set(key, JSON.stringify(loaded), 'EX', ttlSeconds);
+        const seconds = typeof ttlSeconds === 'function' ? ttlSeconds(loaded) : ttlSeconds;
+        await redisClientManager.getClients().publisher.set(key, JSON.stringify(loaded), 'EX', seconds);
       } catch (error) {
         logger.error(`[${label}] Redis write failed:`, error);
       }

@@ -15,6 +15,7 @@ export * from './social';
 export * from './notifications';
 export * from './comments';
 export * from './activity-feed';
+export * from './climb-logs';
 export * from './proposals';
 export * from './events';
 export * from './new-climb-feed';
