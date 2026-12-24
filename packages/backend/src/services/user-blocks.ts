@@ -1,4 +1,6 @@
-import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
+import { GraphQLError } from 'graphql';
+import { notBlockedCondition } from '@boardsesh/db/queries';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { deleteFollowRequestNotifications, lockFollowRequestPair } from '../events/follow-request-notifications';
@@ -14,19 +16,25 @@ import { hasBlocked, setterNamesOf } from './block-checks';
 
 type BlockTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-/** A block list longer than this is cut: nobody scrolls that far, and it bounds the answer. */
-const BLOCK_LIST_LIMIT = 1000;
+/**
+ * The most people one account can block. Every read compares its rows with the
+ * reader's whole list, so this bounds what one account can make a feed cost.
+ * Counted without a lock on the account, so blocks sent at the same moment can
+ * pass it by a few: the block list is therefore never cut at it.
+ */
+export const BLOCK_LIMIT = 1000;
 
 /**
- * Block an account, and take back what the two held of each other. Repeating it
- * changes nothing. Returns false when there is no such account to block: it does
- * not exist, or it already blocks the caller, for whom it no longer exists.
+ * Block an account, and take back what the two held of each other. Blocking
+ * somebody again adds nothing and takes back whatever is left between the two.
+ * Returns false when there is no such account to block: it does not exist, or it
+ * already blocks the caller, for whom it no longer exists.
  */
 export async function blockUser(blockerId: string, blockedId: string): Promise<boolean> {
   return db.transaction(async (transaction) => {
     // Both directions, in one order whoever blocks first, and before any row
-    // lock: see lockFollowRequestPair. A follow in flight waits here and then
-    // reads the block.
+    // lock: see lockFollowRequestPair. A follow, an invite or a share link in
+    // flight waits here and then reads the block.
     const directions = [
       [blockerId, blockedId],
       [blockedId, blockerId],
@@ -34,24 +42,57 @@ export async function blockUser(blockerId: string, blockedId: string): Promise<b
     for (const [requesterId, recipientId] of directions) {
       await lockFollowRequestPair(transaction, requesterId, recipientId);
     }
-    if (await hasBlocked(blockerId, blockedId, transaction)) {
-      return true;
+    if (!(await hasBlocked(blockerId, blockedId, transaction))) {
+      const [account] = await transaction
+        .select({ id: schema.users.id })
+        .from(schema.users)
+        .where(eq(schema.users.id, blockedId))
+        .limit(1);
+      if (!account || (await hasBlocked(blockedId, blockerId, transaction))) {
+        return false;
+      }
+      await assertRoomForBlock(transaction, blockerId);
+      await transaction.insert(schema.userBlocks).values({ blockerId, blockedId }).onConflictDoNothing();
     }
-    const [account] = await transaction
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(eq(schema.users.id, blockedId))
-      .limit(1);
-    if (!account || (await hasBlocked(blockedId, blockerId, transaction))) {
-      return false;
-    }
-    await transaction.insert(schema.userBlocks).values({ blockerId, blockedId }).onConflictDoNothing();
     for (const [holderId, otherId] of directions) {
       await removeFollows(transaction, holderId, otherId);
       await removeResourceAccess(transaction, holderId, otherId);
     }
     return true;
   });
+}
+
+async function assertRoomForBlock(transaction: BlockTransaction, blockerId: string): Promise<void> {
+  const [blocks] = await transaction
+    .select({ total: count() })
+    .from(schema.userBlocks)
+    .where(eq(schema.userBlocks.blockerId, blockerId));
+  if (blocks.total >= BLOCK_LIMIT) {
+    throw new GraphQLError(`You can block up to ${BLOCK_LIMIT.toLocaleString('en-US')} climbers. Unblock one first.`, {
+      extensions: { code: 'BLOCK_LIMIT_REACHED' },
+    });
+  }
+}
+
+/**
+ * Whether `accountId` is somebody `actorId` can give something to, or take
+ * something from: the account exists, and neither blocks the other. It takes the
+ * lock `blockUser` takes, so a block at the same moment either shows here, or
+ * waits for this transaction and then takes back what it gave. Call it before
+ * any row lock in the transaction: see lockFollowRequestPair.
+ */
+export async function lockReachableAccount(
+  transaction: BlockTransaction,
+  accountId: string,
+  actorId: string,
+): Promise<boolean> {
+  await lockFollowRequestPair(transaction, actorId, accountId);
+  const [account] = await transaction
+    .select({ id: schema.users.id })
+    .from(schema.users)
+    .where(and(eq(schema.users.id, accountId), notBlockedCondition(schema.users.id, actorId)))
+    .limit(1);
+  return !!account;
 }
 
 /** Lift a block. Nothing it removed comes back: the two start over as strangers. */
@@ -61,7 +102,7 @@ export async function unblockUser(blockerId: string, blockedId: string): Promise
     .where(and(eq(schema.userBlocks.blockerId, blockerId), eq(schema.userBlocks.blockedId, blockedId)));
 }
 
-/** Who a climber blocks, latest first. Never who blocks them. */
+/** Everyone a climber blocks, latest first. Never who blocks them. */
 export async function listBlockedUsers(blockerId: string) {
   const blocks = await db
     .select({
@@ -74,8 +115,7 @@ export async function listBlockedUsers(blockerId: string) {
     .innerJoin(schema.users, eq(schema.users.id, schema.userBlocks.blockedId))
     .leftJoin(schema.userProfiles, eq(schema.userProfiles.userId, schema.userBlocks.blockedId))
     .where(eq(schema.userBlocks.blockerId, blockerId))
-    .orderBy(desc(schema.userBlocks.createdAt), schema.userBlocks.blockedId)
-    .limit(BLOCK_LIST_LIMIT);
+    .orderBy(desc(schema.userBlocks.createdAt), schema.userBlocks.blockedId);
   return blocks.map(({ createdAt, ...block }) => ({ ...block, blockedAt: createdAt.toISOString() }));
 }
 

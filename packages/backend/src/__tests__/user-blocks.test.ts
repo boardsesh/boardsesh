@@ -5,11 +5,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { count } from 'drizzle-orm';
+import { count, sql } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import { db } from '../db/client';
 import { requestPrivacyFollow } from '../graphql/resolvers/privacy/follows';
-import { blockUser } from '../services/user-blocks';
+import { BLOCK_LIMIT, blockUser } from '../services/user-blocks';
 import {
   ANNA,
   BEN,
@@ -133,6 +133,33 @@ describe('blockUser', () => {
     } finally {
       vi.stubEnv('BOARDSESH_PRIVACY_ENABLED', '1');
     }
+  });
+});
+
+describe('how many people one climber can block', () => {
+  const strangers = (total: number) =>
+    db.execute(sql`INSERT INTO users (id, email, name)
+      SELECT 'blk-stranger-' || n, 'blk-stranger-' || n || '@test.com', 'Stranger ' || n
+      FROM generate_series(1, ${total}::int) n ON CONFLICT (id) DO NOTHING`);
+
+  it('stops at the limit, where every block can still be found and lifted', async () => {
+    await strangers(BLOCK_LIMIT);
+    await db.execute(sql`INSERT INTO user_blocks (blocker_id, blocked_id)
+      SELECT ${ANNA}, 'blk-stranger-' || n FROM generate_series(1, ${BLOCK_LIMIT - 1}::int) n`);
+    expect(await act('blockUser', ANNA, BEN)).toEqual({ answer: true, errors: [] });
+    expect(await refusal('blockUser', ANNA, CARA)).toEqual([
+      { message: 'You can block up to 1,000 climbers. Unblock one first.', code: 'BLOCK_LIMIT_REACHED' },
+    ]);
+    expect(await ask('blockedUsers', ANNA)).toHaveLength(BLOCK_LIMIT);
+
+    // Someone already blocked is no new block, and an account that is not there still reads as missing.
+    expect(await act('blockUser', ANNA, BEN)).toEqual({ answer: true, errors: [] });
+    expect(await refusal('blockUser', ANNA, 'blk-nobody')).toEqual([{ message: 'Not found', code: 'NOT_FOUND' }]);
+    // Being blocked by many takes nothing from your own allowance.
+    expect(await act('blockUser', CARA, ANNA)).toEqual({ answer: true, errors: [] });
+
+    await act('unblockUser', ANNA, BEN);
+    expect(await act('blockUser', ANNA, 'blk-stranger-1000')).toEqual({ answer: true, errors: [] });
   });
 });
 

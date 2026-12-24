@@ -15904,8 +15904,9 @@ extend type Mutation {
   """
   Block a climber: neither sees the other anywhere, and follows and follow
   requests between the two are removed. They are not told. Blocking someone
-  already blocked changes nothing. BAD_USER_INPUT for yourself, NOT_FOUND for
-  an account whose profile the caller cannot open.
+  already blocked is fine, and removes whatever is left between the two.
+  BAD_USER_INPUT for yourself, NOT_FOUND for an account whose profile the
+  caller cannot open, BLOCK_LIMIT_REACHED for one more than 1,000.
   """
   blockUser(userId: ID!): Boolean!
   """

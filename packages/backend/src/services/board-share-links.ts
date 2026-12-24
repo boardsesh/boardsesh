@@ -4,7 +4,7 @@ import { GraphQLError } from 'graphql';
 import * as schema from '@boardsesh/db/schema';
 import type { PrivacyResourceAudience } from '@boardsesh/privacy';
 import { db } from '../db/client';
-import { isBlockedBetween } from './block-checks';
+import { lockReachableAccount } from './user-blocks';
 import { getPostgresErrorCode } from '../utils/postgres-errors';
 
 /**
@@ -37,6 +37,8 @@ import { getPostgresErrorCode } from '../utils/postgres-errors';
  *    the owner's `users` row, then the board row. The link and grant inserts
  *    take a key-share lock on the owner's row through their foreign keys, so
  *    taking the board first would deadlock against an audience change.
+ *    Redeeming asks about a block before either: that takes the pair lock,
+ *    which comes before every row lock.
  */
 
 /** The query parameter the link carries the token in. */
@@ -249,8 +251,8 @@ export async function saveToYourBoards(
  * board to their Your boards.
  *
  * NOT_FOUND, with nothing written, for: a malformed, unknown or revoked token;
- * a deleted board; a board that is no longer Followers or Invite-only; and a
- * climber the owner removed. The owner opening their own link is a no-op.
+ * a deleted board; a board that is no longer Followers or Invite-only; a climber
+ * the owner removed; and one in a block with the owner. The owner opening their own link is a no-op.
  */
 export async function redeemBoardShareLink(token: string, userId: string): Promise<BoardShareLinkRedemption> {
   if (!isBoardShareTokenShape(token)) {
@@ -269,6 +271,9 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
       if (!link) {
         notFound();
       }
+      if (!(await lockReachableAccount(transaction, link.ownerId, userId))) {
+        notFound();
+      }
       const board = await lockBoardForSharing(transaction, link.boardUuid, link.ownerId);
       if (!board || !board.shareable) {
         notFound();
@@ -285,9 +290,6 @@ export async function redeemBoardShareLink(token: string, userId: string): Promi
       }
       if (board.ownerId === userId) {
         return { boardUuid: board.uuid, slug: board.slug, granted: false };
-      }
-      if (await isBlockedBetween(board.ownerId, userId, transaction)) {
-        notFound();
       }
 
       const [grant] = await transaction

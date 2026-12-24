@@ -19,6 +19,7 @@ import {
   setContentPrivacy,
 } from '../../../services/privacy';
 import { isShareLinkAudience, revokeBoardShareLinks, saveToYourBoards } from '../../../services/board-share-links';
+import { lockReachableAccount } from '../../../services/user-blocks';
 import { deleteFollowRequestNotifications, lockFollowRequestPair } from '../../../events/follow-request-notifications';
 import {
   deleteBoardAccessRequestNotifications,
@@ -817,15 +818,10 @@ export const privacyMutations = {
   ) => {
     const ownerId = await privacyActor(ctx);
     await requireResourceOwner(input.kind, input.resourceId, ownerId);
-    const [invitee] = await db
-      .select({ id: schema.users.id })
-      .from(schema.users)
-      .where(and(eq(schema.users.id, input.userId), notBlockedCondition(schema.users.id, ownerId)))
-      .limit(1);
-    if (!invitee) {
-      notFound();
-    }
     await db.transaction(async (transaction) => {
+      if (!(await lockReachableAccount(transaction, input.userId, ownerId))) {
+        notFound();
+      }
       await lockOwnedResource(transaction, input.kind, input.resourceId, ownerId);
       await transaction
         .insert(schema.resourceGrants)
