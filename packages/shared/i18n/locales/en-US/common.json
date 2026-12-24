@@ -1114,7 +1114,8 @@
     "back": "Back",
     "done": "Done",
     "retry": "Try again",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "ok": "OK"
   },
   "ariaLabels": {
     "close": "Close",

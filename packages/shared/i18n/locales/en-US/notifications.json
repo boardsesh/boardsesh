@@ -102,7 +102,21 @@
     "gymReportOpenedGeneric": "A climber flagged a gym you run",
     "gymReportResolvedGeneric": "A gym listing you reported was sorted",
     "gymClaimedWithYourBoardGeneric": "A gym with one of your boards is now run by its staff",
-    "gymClaimDeniedGeneric": "We couldn't confirm your gym claim. Reply to our email if we got it wrong."
+    "gymClaimDeniedGeneric": "We couldn't confirm your gym claim. Reply to our email if we got it wrong.",
+    "climbVideoHidden": "Your video on {{climb}} is hidden while we check a report",
+    "climbVideoHiddenGeneric": "One of your videos is hidden while we check a report",
+    "climbVideoTakenDown": "We took down your video on {{climb}}",
+    "climbVideoTakenDownGeneric": "We took down one of your videos",
+    "climbVideoOffWall": "The owner of the Spraywall removed your video on {{climb}}",
+    "climbVideoOffWallGeneric": "The owner of a Spraywall removed your video",
+    "climbVideoStaysDown": "We looked again: your video on {{climb}} stays down",
+    "climbVideoStaysDownGeneric": "We looked again: your video stays down",
+    "climbVideoRestored": "Your video on {{climb}} is back up",
+    "climbVideoRestoredGeneric": "Your video is back up",
+    "climbVideoReportTakenDown": "We took down the video you reported on {{climb}}",
+    "climbVideoReportLeftUp": "We checked the video you reported on {{climb}}. It stays up, but you won't see it",
+    "climbVideoReportGone": "The video you reported on {{climb}} is gone",
+    "climbVideoReportGeneric": "We checked the video you reported"
   },
   "followRequest": {
     "approve": "Approve",
@@ -164,6 +178,10 @@
     "boardDeletedBody": "It's gone for every climber who saved it. Your logged sends stay in your logbook.",
     "claimDeniedTitle": "We couldn't confirm your claim",
     "claimDeniedBody": "We couldn't confirm you run {{gym}}. Reply to our email if we got it wrong.",
-    "ok": "OK"
+    "ok": "OK",
+    "videoGoneTitle": "This video is gone",
+    "videoGoneBody": "It was deleted, so there's nothing left to see.",
+    "videoFailedTitle": "That didn't open",
+    "videoFailedBody": "Check your signal and try again."
   }
 }

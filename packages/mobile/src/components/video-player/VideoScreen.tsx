@@ -6,6 +6,7 @@ import { useAuthGeneration } from '../../hooks/use-auth-generation';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { captureAuthCredentialGeneration } from '../../lib/auth-store';
 import { posterOf } from '../../lib/climb-videos/poster';
+import { isOnServer } from '../../lib/climb-videos/shown-video';
 import { usePartyProfile } from '../../providers/party-profile-provider';
 import { useGetVideo } from '../climb-videos/use-get-video';
 import { useOwnStill } from '../climb-videos/use-own-still';
@@ -13,6 +14,7 @@ import { usePlayerDismissAndWait } from '../create-climb/use-player-dismiss-and-
 import { climbLine } from '../video-compare/climb-line';
 import { FROM_THE_START } from '../video-compare/compare-deck';
 import { CompareGetting } from '../video-compare/ComparePage';
+import type { CompareMenuAction } from '../video-compare/CompareTopBar';
 import type { ReelSource } from '../video-post/use-reel-share';
 import { targetWithoutClimb, videoPostTarget } from '../video-post/video-post-target';
 import { IdlePlayer } from './IdlePlayer';
@@ -23,6 +25,7 @@ import { useDeleteVideo } from './use-delete-video';
 import { useOwnWords } from './use-own-words';
 import { saveVideo, useShareVideoLink } from './use-share-video';
 import { useVideoMenu } from './use-video-menu';
+import { useVideoTrust } from './use-video-trust';
 import { hasSound, useWatchSource } from './use-watch-source';
 import { useWatchedVideo } from './use-watched-video';
 import { WatchPage } from './WatchPage';
@@ -49,6 +52,8 @@ export function VideoScreen({ id, onClose }: VideoScreenProps) {
   return toWatch ? <OpenVideo toWatch={toWatch} onClose={onClose} /> : null;
 }
 
+const NO_MENU: CompareMenuAction[] = [];
+
 /** A file for Instagram: this phone's own, or a download that goes when this screen does. */
 type ReelFile = Pick<ReelSource, 'pickedUri' | 'keptUri' | 'edit' | 'clipMs' | 'bytes'> & {
   release: (handedOver: boolean) => void;
@@ -66,11 +71,11 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     }
   }, [isTheirs, onClose]);
 
-  const { climb: wholeClimb, board, onOpenClimberProfile } = toWatch;
+  const { climb: wholeClimb, board, onOpenClimberProfile, whyFirst, review } = toWatch;
   const { video, follow } = useWatchedVideo(toWatch.video);
   const { id, isMine, climb, climber, stage, post, seconds, posterUrl } = video;
   const isLive = stage.kind === 'live';
-  const source = useWatchSource(video);
+  const source = useWatchSource(video, review?.askForLinks);
 
   const compare = useCompareVideo(video, generation);
   const { get, isGetting, cancel } = useGetVideo(generation);
@@ -141,13 +146,30 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   };
   const canPlay = source.kind !== 'gone' && source.kind !== 'nothing';
   const shareLink = useShareVideoLink({ video, climb: wholeClimb, board });
+  // Not for one that was taken down: somebody in it may not want it seen.
+  const canShareReel = canPlay && stage.kind !== 'taken-down' && (post !== null || seconds !== null);
+  const saveIt = canPlay && isOnServer(video) ? save : null;
+  const trust = useVideoTrust({
+    video,
+    board,
+    whyFirst,
+    review,
+    generation,
+    canReport: source.kind !== 'gone',
+    save: saveIt,
+    remove: remove.run,
+    onClose,
+  });
   const menu = useVideoMenu({
     isMine,
     climberName: name,
-    shareToReels: canPlay && (post !== null || seconds !== null) ? shareToReels : null,
-    save: canPlay && isLive ? save : null,
-    shareLink: isLive && source.kind !== 'gone' ? shareLink : null,
+    shareToReels: canShareReel ? shareToReels : null,
+    save: saveIt,
+    shareLink: isLive && source.kind !== 'gone' && !review ? shareLink : null,
     openProfile,
+    report: trust.report,
+    block: trust.block,
+    takeOffWall: trust.takeOffWall,
     remove,
   });
 
@@ -162,8 +184,8 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   const place = useRef<ReadPlace>(() => ({ opening: FROM_THE_START, runs: true }));
   const [visit, setVisit] = useState(0);
   const reopen = useCallback(() => setVisit((last) => last + 1), []);
-  const isWorking = isGetting || compare.isGetting || remove.isDeleting;
-  const isCovered = !useIsFocused() || isWorking || reel !== null;
+  const isWorking = isGetting || compare.isGetting || remove.isDeleting || trust.working !== null;
+  const isCovered = !useIsFocused() || isWorking || reel !== null || trust.isCovered;
   useEffect(() => {
     if (isCovered) {
       // Back from there, it stands where they left it.
@@ -172,7 +194,7 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
     }
   }, [isCovered]);
 
-  const own = useOwnWords(video, follow);
+  const own = useOwnWords(video, { follow, seeRules: trust.seeRules, seeWhy: trust.seeWhy });
   const ownStill = useOwnStill(post);
   const still = useMemo(() => {
     if (ownStill) {
@@ -190,78 +212,96 @@ function OpenVideo({ toWatch, onClose }: { toWatch: VideoToWatch; onClose: () =>
   );
   const bar = { title: climb.name ?? t('card.yours'), subtitle: line, menu, onClose };
 
-  if (reel) {
-    return (
-      <ShareReelStep {...reel} target={target} generation={generation} onOpened={markHandedOver} onBack={closeReel} />
-    );
-  }
-  if (isWorking) {
-    return remove.isDeleting ? (
-      <CompareGetting {...bar} words={t('player.deleting')} />
-    ) : (
-      <CompareGetting {...bar} words={t('player.getting')} onCancel={compare.isGetting ? compare.cancel : cancel} />
-    );
-  }
-
-  const label = isMine ? t('card.yours') : t('card.by', { name });
-  const notice = (): StageNotice | null => {
-    switch (source.kind) {
-      case 'gone':
-        return { words: t('player.gone') };
-      case 'failed':
-        return { words: t('player.notHere'), tryAgain: source.tryAgain };
-      case 'nothing':
-        return { words: [own?.line, own?.note].filter(Boolean).join(' '), isReadOut: true };
-      default:
-        return isCovered ? null : 'loading';
+  const page = () => {
+    if (reel) {
+      return (
+        <ShareReelStep {...reel} target={target} generation={generation} onOpened={markHandedOver} onBack={closeReel} />
+      );
     }
-  };
-  const isSaidOnStage = source.kind === 'nothing';
-  const action = () => {
-    if (own?.action) {
-      return own.action;
-    }
-    return compare.start && canPlay
-      ? { title: t('compare.title'), icon: 'compare' as const, onPress: compare.start }
-      : null;
-  };
-  const whose = (
-    <WhoseVideo
-      name={isMine ? t('compare.you') : name}
-      face={face}
-      line={isSaidOnStage ? null : own?.line}
-      note={isSaidOnStage ? null : own?.note}
-      isWrong={own?.isWrong}
-      action={action()}
-    />
-  );
-  return (
-    <WatchPage {...bar}>
-      {source.kind === 'ready' && !isCovered ? (
-        <WatchPlayer
-          key={`${source.watchable.key}-${visit}`}
-          watchable={source.watchable}
-          label={label}
-          still={still}
-          sound={sound}
-          place={place}
-          onLost={reopen}
-        >
-          {whose}
-        </WatchPlayer>
+    if (isWorking) {
+      const words = remove.isDeleting ? t('player.deleting') : trust.working;
+      return words ? (
+        <CompareGetting {...bar} words={words} />
       ) : (
-        <IdlePlayer
-          label={label}
-          still={still}
-          notice={notice()}
-          seconds={seconds ?? 0}
-          sound={sound}
-          place={place}
-          hasControls={canPlay}
-        >
-          {whose}
-        </IdlePlayer>
-      )}
-    </WatchPage>
+        <CompareGetting {...bar} words={t('player.getting')} onCancel={compare.isGetting ? compare.cancel : cancel} />
+      );
+    }
+
+    if (trust.isHidden) {
+      return (
+        <WatchPage {...bar} menu={NO_MENU}>
+          {null}
+        </WatchPage>
+      );
+    }
+
+    const label = isMine ? t('card.yours') : t('card.by', { name });
+    const notice = (): StageNotice | null => {
+      switch (source.kind) {
+        case 'gone':
+          return { words: t('player.gone') };
+        case 'failed':
+          return { words: t('player.notHere'), tryAgain: source.tryAgain };
+        case 'nothing':
+          return { words: [own?.line, own?.note].filter(Boolean).join(' '), isReadOut: true };
+        default:
+          return isCovered ? null : 'loading';
+      }
+    };
+    const isSaidOnStage = source.kind === 'nothing';
+    const action = () => {
+      if (own?.action) {
+        return own.action;
+      }
+      return compare.start && canPlay && !review
+        ? { title: t('compare.title'), icon: 'compare' as const, onPress: compare.start }
+        : null;
+    };
+    const whose = (
+      <WhoseVideo
+        name={isMine ? t('compare.you') : name}
+        face={face}
+        line={isSaidOnStage ? null : own?.line}
+        note={isSaidOnStage ? null : own?.note}
+        isWrong={own?.isWrong}
+        action={action()}
+      />
+    );
+    return (
+      <WatchPage {...bar}>
+        {source.kind === 'ready' && !isCovered ? (
+          <WatchPlayer
+            key={`${source.watchable.key}-${visit}`}
+            watchable={source.watchable}
+            label={label}
+            still={still}
+            sound={sound}
+            place={place}
+            onLost={reopen}
+          >
+            {whose}
+          </WatchPlayer>
+        ) : (
+          <IdlePlayer
+            label={label}
+            still={still}
+            notice={notice()}
+            seconds={seconds ?? 0}
+            sound={sound}
+            place={place}
+            hasControls={canPlay}
+          >
+            {whose}
+          </IdlePlayer>
+        )}
+      </WatchPage>
+    );
+  };
+  // The sheets stay where they are in the tree while the page behind them changes, or they would close.
+  return (
+    <>
+      {page()}
+      {trust.sheets}
+    </>
   );
 }

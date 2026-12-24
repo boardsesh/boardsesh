@@ -80,6 +80,10 @@ export const BetaVideosSection = memo(function BetaVideosSection({
     (video: ShownVideo) => openVideo({ video, climb, board, onOpenClimberProfile }),
     [climb, board, onOpenClimberProfile],
   );
+  const seeWhy = useCallback(
+    (video: ShownVideo) => openVideo({ video, climb, board, onOpenClimberProfile, whyFirst: true }),
+    [climb, board, onOpenClimberProfile],
+  );
   const page = useMemo(() => ({ page: 'climb', angle }) as const, [angle]);
 
   const renderCard = useCallback(
@@ -205,7 +209,7 @@ export const BetaVideosSection = memo(function BetaVideosSection({
   };
   return (
     <View>
-      {hasContent && <VideosLine {...videos} onOpen={open} />}
+      {hasContent && <VideosLine {...videos} onSeeWhy={seeWhy} />}
       {resolveBetaVideosSection()}
       {effectiveOffline ? null : <ReelLinkLine boardName={boardName} climbUuid={climb.uuid} angle={angle} />}
     </View>

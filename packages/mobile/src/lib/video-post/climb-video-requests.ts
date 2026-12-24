@@ -1,6 +1,9 @@
-// Every request about climb videos, as the server understands them. Not connected yet: the operations
-// come with #9070. Until then each one answers like a server with the feature switched off. Replace
-// the bodies below and nothing else has to change.
+import { unavailable } from './request-unavailable';
+
+// Every request about climb videos, as the server understands them. Those about reports are in
+// `climb-video-report-requests.ts`. Not connected yet: the operations come with #9070, #9071, #9076 and
+// #9078. Until then each one answers like a server with the feature switched off. Replace the bodies
+// below and nothing else has to change.
 
 /**
  * `PostClimbVideoInput`. The same input again, with the same id, is how an upload resumes. The id of a
@@ -41,6 +44,21 @@ export type ClimbVideoUpload = {
 /** `ClimbVideoClimber`. */
 export type ClimbVideoClimber = { id: string; displayName: string | null; avatarUrl: string | null };
 
+/** `ClimbVideoReportReason`. What a report can say, gravest first. */
+export type ClimbVideoReportReason =
+  | 'DID_NOT_AGREE'
+  | 'ABUSE'
+  | 'CHILD_OR_PRIVATE'
+  | 'NOT_THEIRS'
+  | 'NOT_THE_CLIMB'
+  | 'OTHER';
+
+/** `ClimbVideoRemovedReason`. `CHECKING` is hidden while a report is checked: the server never says which one. */
+export type ClimbVideoRemovedReason = 'CHECKING' | ClimbVideoReportReason | 'WALL_OWNER';
+
+/** `ClimbVideoAppeal`. Whether its climber can ask for another look, and what became of it. */
+export type ClimbVideoAppeal = 'AVAILABLE' | 'WAITING' | 'DECLINED';
+
 /** `ClimbVideo`. Anyone but its own climber only ever sees one that is `READY`. */
 export type ClimbVideo = {
   id: string;
@@ -63,24 +81,42 @@ export type ClimbVideo = {
   hasAudio: boolean | null;
   /** Small and signed. Only for one that is `READY`. */
   posterUrl: string | null;
+  /** Null while it is up, and for everybody but its own climber and the admins' queue. It stays `READY`. */
+  removedReason: ClimbVideoRemovedReason | null;
+  /** When its files go. Null while `CHECKING`, and while an appeal waits. */
+  removedUntil: string | null;
+  /** Null unless it was taken down, and for one that the owner of the Spraywall took off. */
+  appeal: ClimbVideoAppeal | null;
 };
 
 /** `ClimbVideoPlayback`. The links are keys: they run out at `expiresAt`, and are never kept or logged. */
 export type ClimbVideoPlayback = { hlsUrl: string; mp4Url: string; posterUrl: string; expiresAt: string };
 
 /** `ClimbVideoAccess`. */
-export type ClimbVideoAccess = { canPost: boolean; canWatch: boolean };
-
-/** What a refused request looks like from the GraphQL client. */
-const unavailable = (operation: string) => {
-  const message = `${operation}: climb videos are not available`;
-  return Object.assign(new Error(message), {
-    response: { status: 200, errors: [{ message, extensions: { code: 'CLIMB_VIDEO_UNAVAILABLE' } }] },
-  });
+export type ClimbVideoAccess = {
+  canPost: boolean;
+  canWatch: boolean;
+  /** They agreed to the version of the rules that counts now. It can be false while `canPost` is true. */
+  rulesAccepted: boolean;
+  /** The version that counts now. Agreeing to any other one fails. */
+  rulesVersion: number;
+  /** An admin stopped this climber from posting. `canPost` is false too. */
+  postingStopped: boolean;
 };
 
 /** `query climbVideoAccess`. Whether the signed-in climber may post and watch. */
-export const climbVideoAccess = async (): Promise<ClimbVideoAccess> => ({ canPost: false, canWatch: false });
+export const climbVideoAccess = async (): Promise<ClimbVideoAccess> => ({
+  canPost: false,
+  canWatch: false,
+  rulesAccepted: false,
+  rulesVersion: 1,
+  postingStopped: false,
+});
+
+/** `mutation acceptClimbVideoRules(version)`. True again for who agreed already. An old version fails with `CLIMB_VIDEO_RULES`. */
+export const acceptClimbVideoRules = async (_version: number): Promise<boolean> => {
+  throw unavailable('acceptClimbVideoRules');
+};
 
 /** `mutation postClimbVideo(input)` */
 export const postClimbVideo = async (_input: PostClimbVideoInput): Promise<ClimbVideoUpload> => {

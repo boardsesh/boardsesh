@@ -1,16 +1,30 @@
 import { trimLength } from '@boardsesh/video-edit';
-import type { ClimbVideo, ClimbVideoClimber } from '../video-post/climb-video-requests';
+import type {
+  ClimbVideo,
+  ClimbVideoAppeal,
+  ClimbVideoClimber,
+  ClimbVideoRemovedReason,
+} from '../video-post/climb-video-requests';
 import type { PostStatus } from '../video-post/post-queue';
 import type { PostView } from '../video-post/post-views';
 import { serverFailures } from '../video-post/server-failures';
+
+/** Why a video is off the climb, for its own climber and the admins. Nobody else hears about it. */
+export type TakenDown = {
+  /** `CHECKING`: hidden while we check a report. */
+  because: ClimbVideoRemovedReason;
+  /** When its files go. */
+  until: string | null;
+  appeal: ClimbVideoAppeal | null;
+};
 
 /** Where a video is, for the card, the line above the cards and the player. */
 export type VideoStage =
   | PostStatus
   /** Being sent by another phone of theirs, or by this one before the app was installed again. */
   | { kind: 'elsewhere' }
-  /** Taken off the climb by us. Only its own climber still sees it. The app does not ask the server about this yet. */
-  | { kind: 'taken-down' };
+  /** Off the climb, for a while or for good. The server still has it, so its climber can still watch it. */
+  | ({ kind: 'taken-down' } & TakenDown);
 
 /**
  * One hosted video as every card and the player show it, whoever knows about it: this phone's queue,
@@ -49,7 +63,8 @@ function stageOf(post: PostView | null, row: ClimbVideo | null): VideoStage {
   }
   // Whoever hears it first is right: the queue asks every few seconds, a list only now and then.
   if (row?.state === 'READY') {
-    return { kind: 'live' };
+    const { removedReason: because, removedUntil: until, appeal } = row;
+    return because ? { kind: 'taken-down', because, until, appeal } : { kind: 'live' };
   }
   if (post) {
     return post.status;
@@ -102,6 +117,10 @@ function shownOnce(source: PostView | ClimbVideo, post: PostView | null, row: Cl
 /** The same object for as long as neither side of it changed, so a card draws again only for its own news. */
 export const shownPost = (post: PostView, row: ClimbVideo | null = null): ShownVideo => shownOnce(post, post, row);
 export const shownRow = (row: ClimbVideo): ShownVideo => shownOnce(row, null, row);
+
+/** The server has it ready to play. That stays so after it was taken down. */
+export const isOnServer = ({ stage }: Pick<ShownVideo, 'stage'>) =>
+  stage.kind === 'live' || stage.kind === 'taken-down';
 
 /** Not on the climb for others yet, or not any more. */
 export const isUnfinished = ({ stage }: Pick<ShownVideo, 'stage'>) => stage.kind !== 'live';

@@ -10,6 +10,10 @@ type VideoActions = {
   save: (() => void) | null;
   shareLink: (() => void) | null;
   openProfile: (() => void) | null;
+  report: (() => void) | null;
+  block: { label: string; run: () => void } | null;
+  /** For the owner of the Spraywall it is on. */
+  takeOffWall: (() => void) | null;
   remove: { label: string; run: () => void };
 };
 
@@ -21,9 +25,14 @@ export function useVideoMenu({
   save,
   shareLink,
   openProfile,
+  report,
+  block,
+  takeOffWall,
   remove: { label: removeLabel, run: remove },
 }: VideoActions): CompareMenuAction[] {
   const { t } = useTranslation('video');
+  const blockLabel = block?.label;
+  const runBlock = block?.run;
   return useMemo(() => {
     const row = (label: string, systemIcon: string, onSelect: (() => void) | null): CompareMenuAction[] =>
       onSelect ? [{ label, systemIcon, onSelect }] : [];
@@ -35,10 +44,29 @@ export function useVideoMenu({
         { label: removeLabel, systemIcon: 'trash', destructive: true, dividerBefore: true, onSelect: remove },
       ];
     }
+    const against = [
+      ...row(t('report.title'), 'flag', report),
+      ...row(blockLabel ?? '', 'nosign', runBlock ?? null).map((block) => ({ ...block, destructive: true })),
+      ...row(t('wall.takeOff'), 'rectangle.badge.minus', takeOffWall).map((off) => ({ ...off, destructive: true })),
+    ];
     return [
       ...row(t('player.profile', { name: climberName }), 'person.crop.circle', openProfile),
       ...row(t('player.shareLink'), 'link', shareLink),
-      // Report and Block (#9077) go here, after a divider.
+      ...against.map((action, index) => ({ ...action, dividerBefore: index === 0 })),
     ];
-  }, [t, isMine, climberName, shareToReels, save, shareLink, openProfile, removeLabel, remove]);
+  }, [
+    t,
+    isMine,
+    climberName,
+    shareToReels,
+    save,
+    shareLink,
+    openProfile,
+    report,
+    blockLabel,
+    runBlock,
+    takeOffWall,
+    removeLabel,
+    remove,
+  ]);
 }

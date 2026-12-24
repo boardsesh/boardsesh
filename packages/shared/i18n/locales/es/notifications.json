@@ -102,7 +102,21 @@
     "gymReportOpenedGeneric": "Un escalador señaló un rocódromo que gestionas",
     "gymReportResolvedGeneric": "Se resolvió un rocódromo que reportaste",
     "gymClaimedWithYourBoardGeneric": "Un rocódromo con uno de tus plafones ya lo gestiona su personal",
-    "gymClaimDeniedGeneric": "No pudimos confirmar tu solicitud del rocódromo. Responde a nuestro correo si nos equivocamos."
+    "gymClaimDeniedGeneric": "No pudimos confirmar tu solicitud del rocódromo. Responde a nuestro correo si nos equivocamos.",
+    "climbVideoHidden": "Tu vídeo en {{climb}} está oculto mientras revisamos una denuncia",
+    "climbVideoHiddenGeneric": "Uno de tus vídeos está oculto mientras revisamos una denuncia",
+    "climbVideoTakenDown": "Hemos retirado tu vídeo en {{climb}}",
+    "climbVideoTakenDownGeneric": "Hemos retirado uno de tus vídeos",
+    "climbVideoOffWall": "El dueño del Spraywall ha quitado tu vídeo en {{climb}}",
+    "climbVideoOffWallGeneric": "El dueño de un Spraywall ha quitado tu vídeo",
+    "climbVideoStaysDown": "Lo hemos revisado otra vez: tu vídeo en {{climb}} sigue retirado",
+    "climbVideoStaysDownGeneric": "Lo hemos revisado otra vez: tu vídeo sigue retirado",
+    "climbVideoRestored": "Tu vídeo en {{climb}} vuelve a estar publicado",
+    "climbVideoRestoredGeneric": "Tu vídeo vuelve a estar publicado",
+    "climbVideoReportTakenDown": "Hemos retirado el vídeo que denunciaste en {{climb}}",
+    "climbVideoReportLeftUp": "Hemos revisado el vídeo que denunciaste en {{climb}}. Se queda, pero tú no lo verás",
+    "climbVideoReportGone": "El vídeo que denunciaste en {{climb}} ya no está",
+    "climbVideoReportGeneric": "Hemos revisado el vídeo que denunciaste"
   },
   "followRequest": {
     "approve": "Aprobar",
@@ -164,6 +178,10 @@
     "boardDeletedBody": "Ya no está para ningún escalador que lo guardó. Tus encadenes registrados siguen en tu registro.",
     "claimDeniedTitle": "No pudimos confirmar tu reclamación",
     "claimDeniedBody": "No pudimos confirmar que gestionas {{gym}}. Responde a nuestro correo si nos equivocamos.",
-    "ok": "Entendido"
+    "ok": "Entendido",
+    "videoGoneTitle": "Este vídeo ya no está",
+    "videoGoneBody": "Se eliminó, así que no queda nada que ver.",
+    "videoFailedTitle": "No se ha abierto",
+    "videoFailedBody": "Comprueba tu cobertura e inténtalo de nuevo."
   }
 }

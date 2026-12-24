@@ -3,9 +3,13 @@
 
 import type { NotificationType } from '@boardsesh/shared-schema';
 import type { IconName } from '../icon-map';
+import { isVideoNoticeType, videoNoticeIcon } from './video-notice';
 
 /** The leading glyph for a row, matching web's icon choice per type. */
 export function notificationIconName(type: NotificationType): IconName {
+  if (isVideoNoticeType(type)) {
+    return videoNoticeIcon(type);
+  }
   switch (type) {
     case 'app_feedback_reply':
       return 'comment';

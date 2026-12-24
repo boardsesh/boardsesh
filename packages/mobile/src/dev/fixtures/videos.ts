@@ -1,5 +1,5 @@
 import { defaultEdit } from '@boardsesh/video-edit';
-import type { ShownVideo, VideoStage } from '../../lib/climb-videos/shown-video';
+import type { ShownVideo, TakenDown, VideoStage } from '../../lib/climb-videos/shown-video';
 
 // One flat colour stands in for the footage of a video, here and in its poster.
 export const FLAT_STILL =
@@ -14,6 +14,15 @@ const CLIMB = {
   isMirror: false,
 };
 const LIVE: VideoStage = { kind: 'live' };
+
+/** Off the climb. Without anything else to say, its climber can still ask for another look. */
+export const takenDown = (because: TakenDown['because'], changes: Partial<TakenDown> = {}) => ({
+  kind: 'taken-down' as const,
+  because,
+  until: because === 'CHECKING' ? null : '2099-01-23T12:00:00.000Z',
+  appeal: because === 'CHECKING' || because === 'WALL_OWNER' ? null : ('AVAILABLE' as const),
+  ...changes,
+});
 
 /** Somebody else's video. */
 export const theirVideo = (changes: Partial<ShownVideo> = {}): ShownVideo => ({

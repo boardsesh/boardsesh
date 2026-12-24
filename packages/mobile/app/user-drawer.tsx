@@ -22,7 +22,8 @@ import { latestEntryDate } from '../src/lib/changelog';
 import { getLastSeenChangelogDate, hasUnseenChangelog } from '../src/lib/changelog-seen';
 import { hasUnseenOfflineSpotlight } from '../src/lib/offline-nudges/spotlight-unseen';
 import { hasUnseenPreviewFirstSpotlight } from '../src/lib/preview-first-spotlight';
-import { useClimbModerationEnabled, useOfflineDownloadsEnabled } from '../src/providers/feature-flags-provider';
+import { useOfflineDownloadsEnabled } from '../src/providers/feature-flags-provider';
+import { useHasModeration } from '../src/components/moderation/use-has-moderation';
 import { useActiveBoard } from '../src/lib/graphql/use-active-board';
 import { useQaMenu } from '../src/lib/qa/use-qa-menu';
 import { holdUntilLaunchReady } from '../src/components/launch-update/hold-until-launch-ready';
@@ -74,8 +75,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
   // the card names a board, so someone who has never picked one would carry the
   // pill forever.
   const offlineEngineEnabled = useOfflineDownloadsEnabled();
-  // Kill switch for the whole community-moderation surface. Off hides the way in.
-  const climbModerationEnabled = useClimbModerationEnabled();
+  const hasModeration = useHasModeration();
   const { data: activeBoard } = useActiveBoard();
   const spotlightReachable = offlineEngineEnabled && !!activeBoard;
   const [changelogUnseen, setChangelogUnseen] = useState(false);
@@ -408,7 +408,7 @@ export function UserDrawerScreen({ presentation = 'drawer' }: { presentation?: '
         ) : null}
         {/* Not gated on sign-in: anyone can read what the crew is deciding, and
                 the vote buttons handle the signed-out case themselves. */}
-        {climbModerationEnabled ? (
+        {hasModeration ? (
           <DrawerRow
             icon="moderation"
             title={t('climbs:mobile.moderation.title')}

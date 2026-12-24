@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { FLAT_STILL, ownVideo, theirVideo } from '../../dev/fixtures/videos';
+import { FLAT_STILL, ownVideo, takenDown, theirVideo } from '../../dev/fixtures/videos';
 import type { ComponentStory, StoryModule, StoryRenderControls } from '../../dev/stories/types';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { posterOf } from '../../lib/climb-videos/poster';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { AlwaysDark } from '../../providers/theme-provider';
+import { useBlockWords } from '../user-blocks/use-block-words';
 import { climbLine } from '../video-compare/climb-line';
 import { CompareControls } from '../video-compare/CompareControls';
 import { CompareGetting } from '../video-compare/ComparePage';
@@ -50,6 +51,7 @@ function PlayerStory({ video, moment, at = 0, onReady, onError }: PlayerStoryPro
 
   const canPlay = moment !== 'gone';
   const isLive = stage.kind === 'live';
+  const blockWords = useBlockWords(climberName);
   const menu = useVideoMenu({
     isMine,
     climberName,
@@ -57,9 +59,12 @@ function PlayerStory({ video, moment, at = 0, onReady, onError }: PlayerStoryPro
     save: canPlay && isLive ? noop : null,
     shareLink: canPlay && isLive ? noop : null,
     openProfile: noop,
+    report: noop,
+    block: { label: blockWords.block, run: noop },
+    takeOffWall: null,
     remove: { label: common('actions.delete'), run: noop },
   });
-  const own = useOwnWords(video, noop);
+  const own = useOwnWords(video, { follow: noop, seeRules: noop, seeWhy: noop });
   const bar = { title: climb.name ?? '', subtitle: climbLine(climb, formatGrade, t), menu, onClose: noop };
   if (moment === 'getting') {
     return <CompareGetting {...bar} words={t('player.getting')} onCancel={noop} />;
@@ -126,6 +131,7 @@ const player = (name: string, video: ShownVideo, moment: Moment, at?: number): C
 const theirs = theirVideo();
 const posting = ownVideo({ kind: 'uploading', safeToLeave: true, pausedWhileAway: false }, 43);
 const failed = ownVideo({ kind: 'failed', reason: 'kept-dropping', canTryAgain: true }, 43);
+const needsRules = ownVideo({ kind: 'failed', reason: 'rules', canTryAgain: true });
 
 const stories: StoryModule = {
   title: 'Beta videos / Player',
@@ -139,7 +145,9 @@ const stories: StoryModule = {
     yours: player('Yours', ownVideo({ kind: 'live' }), 'paused', 7),
     posting: player('Yours: posting, 43%', posting, 'paused', 7),
     failed: player('Yours: did not post', failed, 'paused'),
-    takenDown: player('Yours: taken down', ownVideo({ kind: 'taken-down' }), 'gone'),
+    hidden: player('Yours: hidden while we check', ownVideo(takenDown('CHECKING')), 'paused', 7),
+    takenDown: player('Yours: taken down', ownVideo(takenDown('DID_NOT_AGREE')), 'paused', 7),
+    needsRules: player('Yours: the rules come first', needsRules, 'paused'),
   },
 };
 export default stories;

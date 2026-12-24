@@ -1047,5 +1047,34 @@
       "titlePick": "In welcher App hast du geloggt?",
       "bodyPick": "Hol die Begehungen rüber, die du vor Boardsesh geloggt hast, damit deine Pyramide da anfängt, wo du wirklich stehst."
     }
+  },
+  "block": {
+    "block": "{{name}} blockieren",
+    "blockUnknown": "Diese Person blockieren",
+    "confirm": "Blockieren",
+    "ask": "{{name}} blockieren?",
+    "askUnknown": "Diese Person blockieren?",
+    "body": "Ihr seht gegenseitig keine Videos, Kommentare und Profile mehr. {{name}} erfährt nichts davon.",
+    "bodyUnknown": "Ihr seht gegenseitig keine Videos, Kommentare und Profile mehr. Die Person erfährt nichts davon.",
+    "working": "Wird blockiert",
+    "done": "{{name}} ist blockiert. Aufheben kannst du das jederzeit unter Einstellungen › Privatsphäre.",
+    "doneUnknown": "Diese Person ist blockiert. Aufheben kannst du das jederzeit unter Einstellungen › Privatsphäre.",
+    "youBlocked": "Du hast {{name}} blockiert",
+    "youBlockedUnknown": "Du hast diese Person blockiert",
+    "unblock": "Freigeben",
+    "unblockNamed": "{{name}} freigeben",
+    "unblockUnknown": "Diese Person freigeben",
+    "unblocked": "{{name}} ist nicht mehr blockiert.",
+    "unblockedUnknown": "Diese Person ist nicht mehr blockiert.",
+    "more": "Mehr zu {{name}}",
+    "limit": "Du kannst bis zu 1.000 Personen blockieren. Gib zuerst jemanden frei.",
+    "gone": "Diese Person ist nicht mehr hier.",
+    "busy": "Das war viel auf einmal. Versuch es in einer Minute wieder.",
+    "failed": "Das hat nicht geklappt. Versuch es noch mal.",
+    "listTitle": "Blockierte Personen",
+    "nobody": "Du hast niemanden blockiert",
+    "nobodyBody": "Blockieren kannst du über das ⋯ im Profil oder bei einem Video der Person.",
+    "listFooter": "Niemand erfährt davon. Falls ihr euch gefolgt seid, kommt das beim Freigeben nicht zurück.",
+    "offline": "Verbinde dich, um jemanden freizugeben."
   }
 }

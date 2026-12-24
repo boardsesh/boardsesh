@@ -1,5 +1,6 @@
 import type { ClimbVideo } from '../video-post/climb-video-requests';
 import type { PostView } from '../video-post/post-views';
+import { isHidden } from './gone-videos';
 import { isUnfinished, shownPost, shownRow, type ShownVideo, type VideoStage } from './shown-video';
 
 /** One card in a row or a grid. */
@@ -13,7 +14,7 @@ type VideosToMerge<Link> = {
   posts: readonly PostView[];
   /** The server's list, in its own order. */
   rows: readonly ClimbVideo[];
-  /** Deleted or taken back on this phone. The server's list can be older than that. */
+  /** Deleted, reported or blocked on this phone (`goneVideos`). The server's list can be older than that. */
   gone: ReadonlySet<string>;
   links: readonly Link[];
   linkKey: (link: Link) => string;
@@ -48,7 +49,7 @@ export function mergeVideos<Link>({
     ...onServer.filter((video) => !ownUnfinished(video)),
   ];
   return [
-    ...hosted.flatMap((video) => (gone.has(video.id) ? [] : { kind: 'video' as const, key: video.id, video })),
+    ...hosted.flatMap((video) => (isHidden(gone, video) ? [] : { kind: 'video' as const, key: video.id, video })),
     ...(hasMoreRows ? [] : links.map((link) => ({ kind: 'link' as const, key: linkKey(link), link }))),
   ];
 }

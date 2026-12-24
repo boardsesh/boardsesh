@@ -183,7 +183,9 @@
       "limit": "Du hast das Limit für Videos erreicht. Versuch es morgen wieder oder lösch ein älteres.",
       "keptDropping": "Die Verbindung ist immer wieder abgebrochen.",
       "fileGone": "Dieses Video ist nicht mehr auf diesem Handy. Wähl es noch mal aus.",
-      "phoneFull": "Dieses Handy ist voll. Mach Platz und versuch es noch mal."
+      "phoneFull": "Dieses Handy ist voll. Mach Platz und versuch es noch mal.",
+      "rules": "Lies zuerst die Regeln für Videos.",
+      "stopped": "Wir haben dir das Posten von Videos gesperrt. Was schon oben ist, bleibt."
     },
     "tryAgain": "Noch mal versuchen",
     "remove": "Dieses Video entfernen",
@@ -246,8 +248,10 @@
       "waiting": "Wartet",
       "almostLive": "Fast fertig",
       "deleted": "Gelöscht",
-      "takenDown": "Entfernt"
-    }
+      "takenDown": "Entfernt",
+      "hidden": "Ausgeblendet"
+    },
+    "hidden": "Deins ist ausgeblendet, solange wir es prüfen."
   },
   "player": {
     "soundOn": "Ton einschalten",
@@ -265,7 +269,8 @@
     "deleting": "Dein Video wird gelöscht",
     "getting": "Das Video wird geholt",
     "gone": "Dieses Video ist nicht mehr verfügbar.",
-    "notHere": "Das Video wurde nicht geladen."
+    "notHere": "Das Video wurde nicht geladen.",
+    "hidden": "Dieses Video ist ausgeblendet, solange wir eine Meldung prüfen."
   },
   "settings": {
     "title": "Videos",
@@ -284,5 +289,112 @@
     "deleteAll": "Alle Vergleiche löschen",
     "deleteAllTitle": "Alle Vergleiche löschen?",
     "deleteAllBody": "Deine abgeglichenen Züge gehen mit verloren. Die Videos in deinen Fotos bleiben."
+  },
+  "report": {
+    "title": "Video melden",
+    "subject": "Video von {{name}} bei {{climb}}",
+    "reason": {
+      "didNotAgree": "Ich bin zu sehen und war nicht einverstanden",
+      "abuse": "Nacktheit, Hass oder Belästigung",
+      "childOrPrivate": "Zeigt ein Kind oder private Daten",
+      "notTheirs": "Das Video gehört jemand anderem",
+      "notTheClimb": "Falscher Boulder oder kein Klettern",
+      "other": "Etwas anderes"
+    },
+    "noteNeeded": "Sag uns, was falsch ist (mindestens 10 Zeichen)",
+    "alsoBlock": "{{name}} auch blockieren",
+    "alsoBlockUnknown": "Diese Person auch blockieren",
+    "whoSees": "Das Boardsesh-Team prüft es. {{name}} erfährt nicht, dass du es warst.",
+    "whoSeesUnknown": "Das Boardsesh-Team prüft es. Die Person erfährt nicht, dass du es warst.",
+    "sent": "Danke. Du siehst dieses Video nicht mehr.",
+    "wasGone": "Dieses Video ist schon weg.",
+    "blockFailed": "Das Blockieren hat nicht geklappt.",
+    "busy": "Das waren viele Meldungen auf einmal. Versuch es später wieder.",
+    "failed": "Deine Meldung ging nicht raus. Versuch es noch mal."
+  },
+  "rules": {
+    "title": "Bevor du postest",
+    "agree": "Zustimmen",
+    "public": "Videos sind öffentlich, außer dein Konto oder die Spraywall ist privat.",
+    "people": "Frag alle, die man erkennen kann. Bei Kindern frag ein Elternteil.",
+    "reports": "Alle können ein Video melden. Verstößt es gegen die Regeln, entfernen wir es.",
+    "read": "Regeln lesen",
+    "see": "Regeln ansehen",
+    "newer": "Die Regeln haben sich gerade geändert. Lies sie und stimm dann zu.",
+    "busy": "Das war viel auf einmal. Versuch es in einer Minute wieder.",
+    "failed": "Das wurde nicht gespeichert. Versuch es noch mal.",
+    "offline": "Verbinde dich, um zuzustimmen."
+  },
+  "takenDown": {
+    "title": "Entfernt",
+    "checkingTitle": "Vorerst ausgeblendet",
+    "checking": "Wir prüfen eine Meldung. Du hörst auf jeden Fall von uns.",
+    "onlyYou": "Bis dahin siehst nur du es.",
+    "didNotAgree": "Jemand im Video war nicht einverstanden.",
+    "abuse": "Es zeigt Nacktheit, Hass oder Belästigung.",
+    "childOrPrivate": "Es zeigt ein Kind oder private Daten.",
+    "notTheirs": "Das Video gehört jemand anderem.",
+    "notTheClimb": "Es zeigt einen anderen Boulder oder kein Klettern.",
+    "other": "Es verstößt gegen die Regeln für Videos.",
+    "wallOwner": "Die Person, der die Spraywall gehört, hat es runtergenommen.",
+    "waiting": "Wir schauen es uns noch mal an. So lange siehst nur du es.",
+    "deletingSoon": "Wir löschen es gerade.",
+    "until": "Nur du siehst es, bis wir es am {{day}} löschen.",
+    "declined": "Wir haben noch mal geschaut, es bleibt entfernt.",
+    "ask": "Noch mal prüfen lassen",
+    "askTitle": "Noch mal prüfen",
+    "note": "Warum sollte es wieder rein? (optional)",
+    "askNote": "Das liest das Boardsesh-Team.",
+    "askFailed": "Das ging nicht raus. Versuch es noch mal.",
+    "closed": "Das ist schon entschieden. Schließ das hier, dann siehst du den Stand.",
+    "offline": "Verbinde dich, um es zu senden.",
+    "deleteNow": "Jetzt löschen"
+  },
+  "wall": {
+    "takeOff": "Von meiner Spraywall nehmen",
+    "ask": "Dieses Video von {{wall}} nehmen?",
+    "askUnknown": "Dieses Video von deiner Spraywall nehmen?",
+    "body": "Wir sagen {{name}} Bescheid. Das lässt sich nicht rückgängig machen.",
+    "bodyUnknown": "Wir sagen der Person Bescheid. Das lässt sich nicht rückgängig machen.",
+    "confirm": "Runternehmen",
+    "failed": "Das hat nicht geklappt. Noch mal versuchen?",
+    "working": "Wird von deiner Spraywall genommen"
+  },
+  "review": {
+    "title": "Gemeldete Videos",
+    "empty": "Keine Videos warten",
+    "adminsOnly": "Das sehen nur Admins.",
+    "loadFailed": "Die Meldungen wurden nicht geladen.",
+    "up": "Gerade beim Boulder zu sehen",
+    "hidden": "Ausgeblendet, solange wir prüfen",
+    "offWall": "Runtergenommen von der Person, der die Spraywall gehört",
+    "down": "Entfernt",
+    "count_one": "{{count}} Meldung",
+    "count_other": "{{count}} Meldungen",
+    "since": "Eingegangen {{when}}",
+    "stopped": "{{name}} kann keine Videos posten",
+    "stops": "Können keine Videos posten",
+    "appeal": "{{name}} bittet um eine zweite Prüfung",
+    "decide": "Entscheiden",
+    "takeDown": "Entfernen",
+    "keepDown": "Entfernt lassen",
+    "leaveUp": "Stehen lassen",
+    "putBack": "Wieder zeigen",
+    "close": "Meldungen schließen",
+    "stop": "Posten für {{name}} sperren",
+    "stopTitle": "Posten für {{name}} sperren?",
+    "stopBody": "Videos, die schon oben sind, bleiben.",
+    "stopConfirm": "Posten sperren",
+    "allow": "{{name}} wieder posten lassen",
+    "allowShort": "Wieder erlauben",
+    "tookDown": "Entfernt",
+    "leftUp": "Blieb stehen",
+    "deletedAccount": "Gelöschtes Konto",
+    "tell": "Was sagen wir {{name}}?",
+    "tellUnknown": "Was sagen wir der Person?",
+    "tellNote": "Wer es gemeldet hat, erfährt sie nie.",
+    "changed": "Es ist etwas Neues dazugekommen. Schau noch mal und entscheide dann.",
+    "failed": "Das wurde nicht gespeichert. Versuch es noch mal.",
+    "gone": "Die Person hat dieses Video gelöscht."
   }
 }

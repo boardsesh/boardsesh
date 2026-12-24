@@ -61,6 +61,12 @@ export function explainTrouble(error: unknown): Trouble {
   if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_LIMIT')) {
     return { kind: 'refused', reason: 'limit' };
   }
+  if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_RULES')) {
+    return { kind: 'refused', reason: 'rules' };
+  }
+  if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_POSTING_STOPPED')) {
+    return { kind: 'refused', reason: 'stopped' };
+  }
   // The server knows this id as another video. Only a new id can help, which is what "internal" gets.
   if (hasGraphqlErrorCode(error, 'CLIMB_VIDEO_ID_REUSED')) {
     return { kind: 'refused', reason: 'internal' };

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useGradeFormat } from '../../hooks/use-grade-format';
+import type { PostFailure } from '../../lib/video-post/video-post';
 import { useTheme } from '../../providers/theme-provider';
 import { spacing } from '../../theme/tokens';
 import { CardActionRow } from '../CardActionRow';
@@ -26,7 +27,7 @@ export type OnItsWayProps = ReelRowsProps & {
   /** While mobile data keeps it waiting: how big it is, and whether they already said to wait for Wi-Fi. */
   mobileData: { size: string; waits: boolean } | null;
   /** What can be done about a video that did not make it. Null while there is nothing wrong. */
-  failed: { canTryAgain: boolean } | null;
+  failed: { canTryAgain: boolean; reason: PostFailure } | null;
   onUseMobileData: () => void;
   onWaitForWifi: () => void;
   onTryAgain: () => void;
@@ -107,7 +108,11 @@ export function OnItsWay({
         <>
           <InsetGroupedList>
             {failed.canTryAgain ? (
-              <InsetGroupedActionRow icon="refresh" label={t('sent.tryAgain')} onPress={onTryAgain} />
+              <InsetGroupedActionRow
+                icon={failed.reason === 'rules' ? 'visibility' : 'refresh'}
+                label={failed.reason === 'rules' ? t('rules.see') : t('sent.tryAgain')}
+                onPress={onTryAgain}
+              />
             ) : null}
             <InsetGroupedActionRow icon="delete" label={t('sent.remove')} onPress={onRemove} destructive />
           </InsetGroupedList>

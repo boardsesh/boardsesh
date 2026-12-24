@@ -12,8 +12,8 @@ import { spacing } from '../../theme/tokens';
 import { HIDDEN_HEADER_TITLE_STYLE } from '../chrome/hidden-header-title';
 import { EmptyState } from '../EmptyState';
 import { ReadableColumn } from '../ReadableColumn';
-import { ShareIconButton } from '../ShareIconButton';
 import { PublicProfileHeaderBlock } from '../you/PublicProfileHeaderBlock';
+import { useProfileHeaderActions } from './ProfileHeaderActions';
 import { ProfileScreen } from './ProfileScreen';
 import { ProfileSummarySkeleton } from './ProfileSummarySkeleton';
 import { ProfileVisibilityGate } from './ProfileVisibilityGate';
@@ -22,15 +22,15 @@ import { useProfileOwnership } from './use-profile-ownership';
 /**
  * A climber's profile pushed from anywhere (`/users/[userId]`), as the one-scroll Profile (#8682): the
  * same page as your own tab, with their name, avatar and Follow at the top of the hero. The bar carries
- * Share and no title: the hero names them, so nothing is said twice, and the back menu still reads the
- * name. Your own profile opened this way is your own page; anyone else's follows their privacy, and a
+ * Share, ⋯ on anybody else's, and no title: the hero names them, so nothing is said twice, and the back
+ * menu still reads the name. Your own profile opened this way is your own page; anyone else's follows their privacy, and a
  * private one keeps its name and Request to follow over the lock.
  */
 export function PublicProfileSummaryScreen({ userId }: { userId: string | undefined }) {
   const { systemColors } = useTheme();
   const nativeRootHeader = useNativeRootHeader();
   const { known, own, viewerId } = useProfileOwnership(userId);
-  usePublicProfileHeader(userId);
+  usePublicProfileHeader(userId, viewerId);
 
   const renderPrivate = useCallback(
     (profile: PublicUserProfile) => <PrivateProfile profile={profile} viewerId={viewerId} />,
@@ -61,7 +61,7 @@ export function PublicProfileSummaryScreen({ userId }: { userId: string | undefi
 }
 
 /** An opaque bar, like the other pushed profile screens: the page lays out below it. */
-function usePublicProfileHeader(userId: string | undefined) {
+function usePublicProfileHeader(userId: string | undefined, viewerId: string | undefined) {
   const { t } = useTranslation('you');
   const navigation = useNavigation();
   const publicProfile = usePublicProfile(userId);
@@ -74,19 +74,19 @@ function usePublicProfileHeader(userId: string | undefined) {
     displayName: profile?.displayName,
     isPrivate: profile?.isPrivate,
   });
+  const headerRight = useProfileHeaderActions({ profile, viewerId, share });
   const title = profile?.displayName || t('mobile.profile.title');
 
   useEffect(() => {
-    const shareUrl = share.url;
     navigation.setOptions({
       headerShown: true,
       headerTransparent: false,
       headerBlurEffect: undefined,
       title,
       headerTitleStyle: HIDDEN_HEADER_TITLE_STYLE,
-      headerRight: shareUrl ? () => <ShareIconButton {...share} url={shareUrl} appearance="nativeHeader" /> : undefined,
+      headerRight,
     });
-  }, [navigation, title, share]);
+  }, [navigation, title, headerRight]);
   // The tabbed profile that may replace this one (the flag turned off) sets no title style of its own.
   useEffect(() => () => navigation.setOptions({ headerTitleStyle: undefined }), [navigation]);
 }

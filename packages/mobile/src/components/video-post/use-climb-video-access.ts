@@ -5,10 +5,17 @@ import { useStoredUserId } from '../../hooks/use-current-user-id';
 import { canCompareVideos } from '../../lib/video-compare/can-compare';
 import { climbVideoAccess, type ClimbVideoAccess } from '../../lib/video-post/climb-video-requests';
 import { keepAccess, readKeptAccess } from '../../lib/video-post/kept-access';
+import { videoAccessKey } from '../../lib/video-post/video-access-key';
 import { useAuth } from '../../providers/auth-provider';
 import { useFeatureFlag } from '../../providers/feature-flags-provider';
 
-const NO_ACCESS: ClimbVideoAccess = { canPost: false, canWatch: false };
+const NO_ACCESS: ClimbVideoAccess = {
+  canPost: false,
+  canWatch: false,
+  rulesAccepted: false,
+  rulesVersion: 0,
+  postingStopped: false,
+};
 const STALE_AFTER_MS = 5 * 60_000;
 
 /**
@@ -26,7 +33,7 @@ export function useClimbVideoAccess(): ClimbVideoAccess & {
   const enabled = canCompareVideos && isTester && isAuthenticated && !isSigningIn;
   const { userId } = useStoredUserId(enabled);
   const { data, isLoading } = useQuery({
-    queryKey: ['climbVideoAccess', generation],
+    queryKey: videoAccessKey(generation),
     queryFn: climbVideoAccess,
     enabled,
     staleTime: STALE_AFTER_MS,

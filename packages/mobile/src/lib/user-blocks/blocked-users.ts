@@ -1,0 +1,76 @@
+import type { Query, QueryClient } from '@tanstack/react-query';
+import { goneVideos } from '../climb-videos/gone-videos';
+import { reportHandledError } from '../error-reporting';
+import { isTouchedByOwnChange, refreshAfterOwnPrivacyChange } from '../privacy/privacy-cache';
+import { blockTrouble, type BlockTrouble } from './block-trouble';
+import { blockUser, unblockUser, type BlockedUser } from './user-block-requests';
+
+const ROOT = 'blockedUsers';
+
+/** `generation` is `useAuthGeneration`'s: a block belongs to the account that made it. */
+export const blockedUsersKey = (generation: number) => [ROOT, generation] as const;
+
+type Client = Pick<
+  QueryClient,
+  'cancelQueries' | 'invalidateQueries' | 'refetchQueries' | 'removeQueries' | 'setQueriesData'
+>;
+type Blocked = readonly BlockedUser[];
+
+const isAbout = (userId: string) => (query: Query) =>
+  query.queryKey[0] !== ROOT && JSON.stringify(query.queryKey).includes(userId);
+
+/**
+ * What was asked before a block or an unblock is stopped: that answer would still have them, or still
+ * miss them. Their own pages, kept for the next visit, would show for a moment before the new answer.
+ */
+async function forgetThem(client: Client, userId: string): Promise<void> {
+  await client.cancelQueries({ predicate: isTouchedByOwnChange });
+  client.removeQueries({ type: 'inactive', predicate: isAbout(userId) });
+}
+
+/** One block or unblock changes nearly every list there is, so everything on screen is asked for again. */
+function setBlocked(client: Client, change: (blocked: Blocked) => Blocked): void {
+  client.setQueriesData<Blocked>({ queryKey: [ROOT] }, (blocked) => blocked && change(blocked));
+  void refreshAfterOwnPrivacyChange(client);
+}
+
+async function troubleWith(op: 'block' | 'unblock', request: Promise<boolean>): Promise<BlockTrouble | null> {
+  try {
+    await request;
+    return null;
+  } catch (error) {
+    const trouble = blockTrouble(error);
+    if (trouble === 'failed') {
+      reportHandledError(error, { tags: { source: 'user-blocks', op } });
+    }
+    return trouble;
+  }
+}
+
+/** Resolves why it did not work, or null once they are blocked and off every screen. */
+export async function block(client: Client, climber: Omit<BlockedUser, 'blockedAt'>): Promise<BlockTrouble | null> {
+  const { id } = climber;
+  const trouble = await troubleWith('block', blockUser(id));
+  if (trouble === null) {
+    goneVideos.hide([id]);
+    await forgetThem(client, id);
+    setBlocked(client, (blocked) => [
+      { ...climber, blockedAt: new Date().toISOString() },
+      ...blocked.filter((each) => each.id !== id),
+    ]);
+  }
+  return trouble;
+}
+
+/** Resolves why it did not work, or null once they are unblocked. */
+export async function unblock(client: Client, id: string): Promise<BlockTrouble | null> {
+  const trouble = await troubleWith('unblock', unblockUser(id));
+  if (trouble === null) {
+    goneVideos.show(id);
+    await forgetThem(client, id);
+    // Their open profile first: with the answer from before, it would look like a private one.
+    await client.refetchQueries({ type: 'active', predicate: isAbout(id) });
+    setBlocked(client, (blocked) => blocked.filter((each) => each.id !== id));
+  }
+  return trouble;
+}

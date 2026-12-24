@@ -1047,5 +1047,34 @@
       "titlePick": "Su quale app registravi?",
       "bodyPick": "Porta qui le ripetizioni che registravi prima di Boardsesh, così la tua piramide parte da dove sei davvero."
     }
+  },
+  "block": {
+    "block": "Blocca {{name}}",
+    "blockUnknown": "Blocca questa persona",
+    "confirm": "Blocca",
+    "ask": "Bloccare {{name}}?",
+    "askUnknown": "Bloccare questa persona?",
+    "body": "Non vedrete più i video, i commenti e i profili l'uno dell'altro. {{name}} non lo saprà.",
+    "bodyUnknown": "Non vedrete più i video, i commenti e i profili l'uno dell'altro. Questa persona non lo saprà.",
+    "working": "Blocco in corso",
+    "done": "Hai bloccato {{name}}. Puoi sbloccare quando vuoi in Impostazioni › Privacy.",
+    "doneUnknown": "Hai bloccato questa persona. Puoi sbloccare quando vuoi in Impostazioni › Privacy.",
+    "youBlocked": "Hai bloccato {{name}}",
+    "youBlockedUnknown": "Hai bloccato questa persona",
+    "unblock": "Sblocca",
+    "unblockNamed": "Sblocca {{name}}",
+    "unblockUnknown": "Sblocca questa persona",
+    "unblocked": "Hai sbloccato {{name}}.",
+    "unblockedUnknown": "Hai sbloccato questa persona.",
+    "more": "Altro su {{name}}",
+    "limit": "Puoi bloccare fino a 1000 persone. Prima sbloccane una.",
+    "gone": "Questa persona non è più qui.",
+    "busy": "Troppo in una volta. Riprova tra un minuto.",
+    "failed": "Non ha funzionato. Riprova.",
+    "listTitle": "Persone bloccate",
+    "nobody": "Non hai bloccato nessuno",
+    "nobodyBody": "Puoi bloccare qualcuno dal ⋯ del suo profilo o di uno dei suoi video.",
+    "listFooter": "Nessuno viene avvisato. Se vi seguivate, sbloccare non lo ripristina.",
+    "offline": "Connettiti per sbloccare qualcuno."
   }
 }

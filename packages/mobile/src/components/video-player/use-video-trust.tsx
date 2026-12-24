@@ -1,0 +1,122 @@
+import { lazy, Suspense, useCallback, useMemo, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useTell } from '../../hooks/use-tell';
+import type { ShownVideo } from '../../lib/climb-videos/shown-video';
+import { useConnectivity } from '../../lib/connectivity/use-connectivity';
+import { useBlockClimber } from '../user-blocks/use-block-climber';
+import { useVideoRules } from '../video-post/use-video-rules';
+import type { VideoToWatch } from './open-video';
+import { useReportVideo } from './use-report-video';
+import { useTakeOffWall } from './use-take-off-wall';
+import { useTakenDown } from './use-taken-down';
+
+const ReportVideoSheet = lazy(() => import('./ReportVideoSheet'));
+const TakenDownSheet = lazy(() => import('./TakenDownSheet'));
+
+type VideoTrustOptions = Pick<VideoToWatch, 'board' | 'whyFirst' | 'review'> & {
+  video: ShownVideo;
+  generation: number;
+  canReport: boolean;
+  /** Both are for its own climber, from the page that says why it was taken down. */
+  save: (() => void) | null;
+  remove: () => void;
+  onClose: () => void;
+};
+
+/**
+ * Everything about a video that is about being fine with it: Report, Block and Take off my wall on
+ * somebody else's, and on their own why it was taken down, and the rules. `sheets` has to be rendered by
+ * whoever calls this.
+ */
+export function useVideoTrust({
+  video,
+  board,
+  whyFirst = false,
+  review,
+  generation,
+  canReport,
+  save,
+  remove,
+  onClose,
+}: VideoTrustOptions) {
+  const { t } = useTranslation('video');
+  const { t: settings } = useTranslation('settings');
+  const { effectiveOffline } = useConnectivity();
+  const tell = useTell();
+  const { climber, climb, isMine } = video;
+  const isTheirs = !isMine && climber !== null && review === undefined;
+
+  const report = useReportVideo(video, generation, onClose);
+  const wall = useTakeOffWall(video, review ? undefined : board, generation, onClose);
+  const rules = useVideoRules();
+  const why = useTakenDown(video, generation, whyFirst);
+
+  const { words, askToBlock, isWorking: isBlocking } = useBlockClimber(isTheirs ? climber : null);
+  const block = useCallback(async () => {
+    if (await askToBlock()) {
+      // The page goes first. What it says next is true everywhere.
+      onClose();
+      await tell(words.done);
+    }
+  }, [askToBlock, onClose, tell, words]);
+
+  const { ask: askRules } = rules;
+  const seeRules = useCallback(() => askRules(() => {}), [askRules]);
+  const { leaveFor } = why;
+  const sheets: ReactNode = (
+    <>
+      {report.isOpen ? (
+        <Suspense fallback={null}>
+          <ReportVideoSheet
+            climbName={climb.name ?? t('card.climb')}
+            climberName={climber?.displayName?.trim() || null}
+            state={report.state}
+            isOffline={effectiveOffline}
+            onSend={report.send}
+            onBlockAgain={report.blockAgain}
+            onClose={report.close}
+          />
+        </Suspense>
+      ) : null}
+      {why.takenDown ? (
+        <Suspense fallback={null}>
+          <TakenDownSheet
+            takenDown={why.takenDown}
+            visible={why.isOpen}
+            isOffline={effectiveOffline}
+            isAsking={why.isAsking}
+            trouble={why.trouble}
+            onSave={save && (() => leaveFor(save))}
+            onAsk={why.ask}
+            onDelete={() => leaveFor(remove)}
+            onClose={why.close}
+            onFullyDismissed={why.onFullyDismissed}
+          />
+        </Suspense>
+      ) : null}
+      {rules.sheet}
+    </>
+  );
+  const working = () => {
+    if (isBlocking) {
+      return settings('block.working');
+    }
+    return wall.isWorking ? t('wall.working') : null;
+  };
+  return {
+    report: isTheirs && canReport ? report.open : null,
+    block: useMemo(
+      () => (isTheirs ? { label: words.block, run: () => void block() } : null),
+      [isTheirs, words.block, block],
+    ),
+    takeOffWall: wall.run,
+    seeWhy: why.open,
+    seeRules,
+    /** What to say while it takes the whole page. */
+    working: working(),
+    /** Reported: out of their sight from the moment they send it. */
+    isHidden: report.isHidden,
+    isCovered: report.isOpen || why.isOpen || rules.isOpen,
+    sheets,
+  };
+}

@@ -211,6 +211,8 @@ export const iconMap = {
   // "active board" on the same 168pt thumb, and two checkmarks 82pt apart
   // meaning different things is unreadable.
   'person.check': { ios: 'person.crop.circle.badge.checkmark', android: 'account-check-outline' },
+  // "You blocked Sam", and the climbers you blocked.
+  blocked: { ios: 'nosign', android: 'cancel' },
   people: { ios: 'person.2', android: 'account-multiple-outline' },
   'people.fill': { ios: 'person.2.fill', android: 'account-multiple' },
   discord: { ios: 'bubble.left.and.bubble.right.fill', android: 'message-text' },

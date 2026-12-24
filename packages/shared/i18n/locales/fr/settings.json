@@ -1047,5 +1047,34 @@
       "titlePick": "Sur quelle app notiez-vous vos croix ?",
       "bodyPick": "Importez les croix que vous notiez avant Boardsesh : votre pyramide part de votre vrai niveau."
     }
+  },
+  "block": {
+    "block": "Bloquer {{name}}",
+    "blockUnknown": "Bloquer cette personne",
+    "confirm": "Bloquer",
+    "ask": "Bloquer {{name}} ?",
+    "askUnknown": "Bloquer cette personne ?",
+    "body": "Vous ne verrez plus vos vidéos, commentaires et profils respectifs. {{name}} n’en saura rien.",
+    "bodyUnknown": "Vous ne verrez plus vos vidéos, commentaires et profils respectifs. Cette personne n’en saura rien.",
+    "working": "Blocage",
+    "done": "{{name}} : c’est bloqué. Tu peux débloquer à tout moment dans Paramètres › Confidentialité.",
+    "doneUnknown": "C’est bloqué. Tu peux débloquer à tout moment dans Paramètres › Confidentialité.",
+    "youBlocked": "Tu as bloqué {{name}}",
+    "youBlockedUnknown": "Tu as bloqué cette personne",
+    "unblock": "Débloquer",
+    "unblockNamed": "Débloquer {{name}}",
+    "unblockUnknown": "Débloquer cette personne",
+    "unblocked": "Tu as débloqué {{name}}.",
+    "unblockedUnknown": "Tu as débloqué cette personne.",
+    "more": "Plus sur {{name}}",
+    "limit": "Tu peux bloquer jusqu’à 1 000 personnes. Débloque d’abord quelqu’un.",
+    "gone": "Cette personne n’est plus là.",
+    "busy": "Ça fait beaucoup d’un coup. Réessaie dans une minute.",
+    "failed": "Ça n’a pas marché. Réessaie.",
+    "listTitle": "Personnes bloquées",
+    "nobody": "Tu n’as bloqué personne",
+    "nobodyBody": "Tu peux bloquer quelqu’un depuis le ⋯ de son profil ou d’une de ses vidéos.",
+    "listFooter": "Personne n’est prévenu. Si vous vous suiviez, débloquer ne le rétablit pas.",
+    "offline": "Connecte-toi à internet pour débloquer quelqu’un."
   }
 }
