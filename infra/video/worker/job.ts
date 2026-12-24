@@ -6,9 +6,9 @@ import { encode, type FailureReason, type Media } from './encode';
 import { listPlaybackObjects } from './playback';
 
 // What began the video. Kept until deletion, so a begin or a part that comes
-// again later still finds its video. Objects stored before this, edits, media
-// and reasons existed lack those fields.
-type Begun = { id: string; sizeBytes?: number; edit?: Edit | null; grant?: string };
+// again later still finds its video, and a take-down lasts through encoding.
+// Objects stored before this, edits, media and reasons existed lack those fields.
+type Begun = { id: string; sizeBytes?: number; edit?: Edit | null; grant?: string; hidden?: boolean };
 type Upload = Begun & {
   status: 'uploading';
   uploadId: string;
@@ -26,7 +26,7 @@ type State =
   | (Begun & { status: 'failed'; reason?: FailureReason })
   | (Begun & { status: 'deleted' });
 
-const begun = ({ id, sizeBytes, edit, grant }: State): Begun => ({ id, sizeBytes, edit, grant });
+const begun = ({ id, sizeBytes, edit, grant, hidden }: State): Begun => ({ id, sizeBytes, edit, grant, hidden });
 const partCount = (sizeBytes: number) => Math.ceil(sizeBytes / PART_SIZE);
 const partsOf = ({ parts }: Upload) => Object.keys(parts ?? {}).map(Number);
 const isWhole = (upload: Upload) => partsOf(upload).length === partCount(upload.sizeBytes);
@@ -206,12 +206,29 @@ export class VideoJob extends DurableObject<Env> {
     }
   }
 
+  /** Null when nobody can watch it. */
   async playback() {
     const state = await this.state();
-    if (state?.status !== 'ready') {
+    if (state?.status !== 'ready' || state.hidden) {
       return null;
     }
     return { url: (await issue(this.env, 'play', state.id, state.generation, 300000)) + '/master.m3u8' };
+  }
+
+  /** Asked for every file somebody plays, so links that are out end with a take-down or a delete. */
+  async isPlayable(generation: string, evenHidden: boolean) {
+    const state = await this.state();
+    return state?.status === 'ready' && state.generation === generation && (evenHidden || !state.hidden);
+  }
+
+  async setHidden(hidden: boolean) {
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const state = await this.state();
+      if (state) {
+        await this.ctx.storage.put<State>('video', { ...state, hidden });
+      }
+      return { status: state?.status ?? 'missing' };
+    });
   }
 
   async processVideo() {
@@ -250,9 +267,9 @@ export class VideoJob extends DurableObject<Env> {
         return;
       }
       if (result.status === 'ready') {
-        await this.save({ ...begun(job), status: 'ready', generation, media: result.media }, DAY);
+        await this.save({ ...begun(state), status: 'ready', generation, media: result.media }, DAY);
       } else {
-        await this.save({ ...begun(job), status: 'failed', reason: result.reason }, DAY);
+        await this.save({ ...begun(state), status: 'failed', reason: result.reason }, DAY);
       }
     });
   }

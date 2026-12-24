@@ -6,6 +6,13 @@ import { db } from '../../db/client';
 export type ClimbTarget = { boardName: string; climbUuid: string };
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** This climber may open the climb in `board_climbs`, and see its name. */
+export const openableClimbCondition = (userId: string | null | undefined) =>
+  and(
+    climbReferenceReadableCondition({ boardType: boardClimbs.boardType, climbUuid: boardClimbs.uuid }, userId),
+    sprayClimbVisibilityCondition(boardClimbs, userId),
+  );
+
 /** Finds the climb only while this climber may open it. */
 export function readableClimbQuery(
   database: Pick<typeof db, 'select'>,
@@ -15,14 +22,7 @@ export function readableClimbQuery(
   return database
     .select({ uuid: boardClimbs.uuid })
     .from(boardClimbs)
-    .where(
-      and(
-        eq(boardClimbs.boardType, boardName),
-        eq(boardClimbs.uuid, climbUuid),
-        climbReferenceReadableCondition({ boardType: boardClimbs.boardType, climbUuid: boardClimbs.uuid }, userId),
-        sprayClimbVisibilityCondition(boardClimbs, userId),
-      ),
-    )
+    .where(and(eq(boardClimbs.boardType, boardName), eq(boardClimbs.uuid, climbUuid), openableClimbCondition(userId)))
     .limit(1);
 }
 

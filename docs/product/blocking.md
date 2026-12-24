@@ -96,7 +96,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | The climbs an account set (`userClimbs`) | Yes: an empty list. The same climbs stay in the catalogue and under their setter name | `shared/user-climbs.ts` |
 | Everyone's logs on a climb, climbers like you, reply counts on a log | Yes: the ranking of climbers like you is cached for 12 hours, and each read asks the rule again | Shared rule (`climb-log-query.ts`, `climb-logs.ts`) |
 | Beta links on a climb, on a profile, recent, featured | Yes | Shared rule (`betaPrivacyCondition`) |
-| Hosted climb videos | Nothing to hide yet: every read is the owner's own. A read that opens them to others must use `userActivityVisibilityCondition` | `beta-videos/hosted.ts` |
+| Videos on a climb, on a profile, by their link | Yes. A link that is already open plays until it runs out, at most two hours | Shared rule (`climbVideoWatchableCondition` in `packages/db/src/queries/climb-videos.ts`) |
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
 | Comment counts on logs, gyms and proposals | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |
 | Writing a comment, a reply or a vote | Yes: refused as on a private item | Shared rule (`canReadSocialEntity`) |
@@ -142,6 +142,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | --- | --- |
 | `user-blocks.test.ts` | The mutations, the limit, what a block takes back, two people blocking at once, a follow at the same moment |
 | `user-blocks-people.test.ts` | Profiles, lists of people, search, setters, following |
+| `climb-video-viewers.test.ts` | Videos on a climb and on a private wall, on a profile and by their link, from both sides |
 | `user-blocks-content.test.ts` | Logs, profile statistics, beta, playlists, proposals, feeds, leaderboards |
 | `user-blocks-conversations.test.ts` | Comments, votes, the inbox, the worker and the inline writer |
 | `user-blocks-comment-counts.test.ts` | Every comment count against the thread behind it, and replies under a hidden comment |

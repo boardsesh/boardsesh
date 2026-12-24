@@ -4,7 +4,7 @@ import { z } from 'zod';
 export const PART_BYTES = 8 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 250 * 1024 * 1024;
 
-function config() {
+export function workerConfig() {
   const token = process.env.HOSTED_BETA_SERVICE_TOKEN?.trim();
   const base = process.env.HOSTED_BETA_WORKER_URL;
   if (!base || !token || token.length < 32 || !URL.canParse(base)) {
@@ -22,7 +22,7 @@ export function hostedBetaEnabled(userId?: string | null): boolean {
     userId &&
     process.env.HOSTED_BETA_ENABLED === 'true' &&
     process.env.HOSTED_BETA_USER_IDS?.split(',').some((allowedId) => allowedId.trim() === userId) &&
-    config(),
+    workerConfig(),
   );
 }
 
@@ -43,7 +43,7 @@ async function askWorker<T>(
   responseSchema: z.ZodType<T>,
 ): Promise<T | null> {
   const unavailable = serviceUnavailable();
-  const worker = config();
+  const worker = workerConfig();
   if (!worker) {
     throw unavailable;
   }
@@ -77,7 +77,7 @@ async function callWorker<T>(...request: Parameters<typeof askWorker<T>>): Promi
 
 const grantUrl = z.url().refine((raw) => {
   const url = new URL(raw);
-  return url.protocol === 'https:' && url.origin === config()?.origin && !url.username && !url.password;
+  return url.protocol === 'https:' && url.origin === workerConfig()?.origin && !url.username && !url.password;
 });
 
 export const partCount = (bytes: number) => Math.ceil(bytes / PART_BYTES);

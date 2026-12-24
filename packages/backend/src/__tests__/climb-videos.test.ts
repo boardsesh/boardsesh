@@ -60,6 +60,7 @@ beforeEach(async () => {
   vi.stubEnv('HOSTED_BETA_USER_IDS', [owner.userId, other.userId].join(','));
   vi.stubEnv('HOSTED_BETA_WORKER_URL', origin);
   vi.stubEnv('HOSTED_BETA_SERVICE_TOKEN', 'a'.repeat(32));
+  vi.stubEnv('HOSTED_BETA_PLAYBACK_KEY', 'b'.repeat(32));
   vi.stubGlobal('fetch', worker.fetch);
   await db.delete(videos);
   await db.insert(users).values([owner, other].map(({ userId }) => ({ id: userId, email: userId + '@example.test' })));

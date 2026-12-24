@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
+import { canSignPlayback } from '../../../services/hosted-beta/playback-links';
 import { hostedBetaEnabled } from '../../../services/hosted-beta/worker';
 
 const refusals = {
@@ -13,6 +14,9 @@ const refusals = {
 
 export const refusal = (code: keyof typeof refusals) => new GraphQLError(refusals[code], { extensions: { code } });
 
-/** Testers only, for posting and watching alike, until #9078 brings the switches. */
+/** Testers only, until #9078 brings the switches. */
 export const isTester = ({ isAuthenticated, userId }: ConnectionContext) =>
   Boolean(isAuthenticated && hostedBetaEnabled(userId));
+
+/** Without a key for the links there is nothing to watch, so say so. */
+export const canWatch = (ctx: ConnectionContext) => isTester(ctx) && canSignPlayback();

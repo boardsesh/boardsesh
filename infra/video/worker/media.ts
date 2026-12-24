@@ -1,5 +1,5 @@
 import { type Env, MAX_OUTPUT_SIZE, OUTPUT_FILE, PART_SIZE, sourceKey, VIDEO_ID } from './env';
-import { valid } from './grants';
+import { isPlayRole, valid } from './grants';
 
 const denied = () => new Response(null, { status: 404 });
 
@@ -58,10 +58,10 @@ async function unsatisfiable(bucket: R2Bucket, key: string, headers: Headers) {
   return new Response(null, { status: 416, headers });
 }
 
-async function read(request: Request, bucket: R2Bucket, key: string, type: string) {
+async function read(request: Request, bucket: R2Bucket, key: string, type: string, caching = 'private, no-store') {
   const headers = new Headers({
     'Content-Type': type,
-    'Cache-Control': 'private, no-store',
+    'Cache-Control': caching,
     'Accept-Ranges': 'bytes',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
@@ -142,8 +142,12 @@ export async function serveMedia(env: Env, request: Request, path: string[]) {
     await env.PLAYBACK.put(key, request.body);
     return new Response(null, { status: 204 });
   }
-  if (role !== 'play') {
+  if (!isPlayRole(role) || !(await env.VIDEOS.getByName(id).isPlayable(generation, role === 'review'))) {
     return denied();
   }
-  return read(request, env.PLAYBACK, key, MIME_TYPES[file.slice(file.lastIndexOf('.') + 1)]);
+  const type = MIME_TYPES[file.slice(file.lastIndexOf('.') + 1)];
+  // Lists show the same covers again and again, under a link that stays the same
+  // within the hour. Only the phone that asked may keep them. Footage is never kept.
+  const isCover = role === 'play' && type === MIME_TYPES.jpg;
+  return read(request, env.PLAYBACK, key, type, isCover ? 'private, max-age=3600' : undefined);
 }

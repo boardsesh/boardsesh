@@ -1,5 +1,5 @@
 import { parseEdit } from './edit';
-import { type Env, MAX_SIZE, VIDEO_ID } from './env';
+import { type Env, isStrong, MAX_SIZE, VIDEO_ID } from './env';
 import { equal } from './grants';
 import { serveMedia } from './media';
 export { VideoJob } from './job';
@@ -32,6 +32,11 @@ async function internal(env: Env, request: Request, path: string[]) {
       return job.status();
     case 'playback':
       return job.playback();
+    // A take-down that can be undone. The files stay.
+    case 'hide':
+      return job.setHidden(true);
+    case 'show':
+      return job.setHidden(false);
     case 'delete':
       return job.discard(id);
     default:
@@ -42,11 +47,7 @@ async function internal(env: Env, request: Request, path: string[]) {
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (
-      url.origin !== env.WORKER_ORIGIN ||
-      !env.HOSTED_BETA_SERVICE_TOKEN ||
-      env.HOSTED_BETA_SERVICE_TOKEN.length < 32
-    ) {
+    if (url.origin !== env.WORKER_ORIGIN || !isStrong(env.HOSTED_BETA_SERVICE_TOKEN)) {
       return new Response(null, { status: 503 });
     }
     const path = url.pathname.slice(1).split('/');

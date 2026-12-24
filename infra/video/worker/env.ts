@@ -3,12 +3,16 @@ import type { VideoJob } from './job';
 export interface Env {
   WORKER_ORIGIN: string;
   HOSTED_BETA_SERVICE_TOKEN: string;
+  /** Signs links to finished videos, and nothing else. The backend has it too. */
+  HOSTED_BETA_PLAYBACK_KEY: string;
   SOURCES: R2Bucket;
   PLAYBACK: R2Bucket;
   VIDEOS: DurableObjectNamespace<VideoJob>;
   ENCODE: Queue<string>;
 }
 
+/** A shorter one can be guessed, and a missing one would let anybody sign. */
+export const isStrong = (secret: string | undefined) => (secret?.length ?? 0) >= 32;
 export const PART_SIZE = 8 * 1024 * 1024;
 export const MAX_SIZE = 250 * 1024 * 1024;
 // 60 s at 1080 is about 33 MiB. The encoder has the same limit.
