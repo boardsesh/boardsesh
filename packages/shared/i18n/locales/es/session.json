@@ -114,8 +114,35 @@
       "subtitle": "No se pudo encontrar esta sesión. Puede que haya sido eliminada."
     }
   },
-  "join": {
-    "joining": "Uniéndote a la sesión..."
+  "invitePage": {
+    "eyebrow": "Invitación a una sesión",
+    "headingWithHost": "{{name}} te quiere en la pared",
+    "headingDefault": "Te han invitado a escalar",
+    "leadLive": "La sesión está en directo. Consigue la app para unirte.",
+    "leadDormant": "La sesión sigue abierta. Ahora mismo no hay nadie conectado, pero puedes unirte.",
+    "detailsHeading": "La sesión",
+    "hostLabel": "Iniciada por",
+    "boardLabel": "Plafón",
+    "gymLabel": "Rocódromo",
+    "installHeading": "Únete desde el móvil",
+    "installBody": "Consigue la app de Boardsesh y vuelve a abrir este enlace. Entrarás en la sesión con la cola del grupo ya lista.",
+    "haveApp": "¿Ya tienes la app en este móvil? Abre la sesión en ella. Si estás en un ordenador, abre este enlace en el móvil.",
+    "openInApp": "Abrir en la app",
+    "getAppHeading": "Empieza tu propia sesión",
+    "getAppBody": "Consigue la app de Boardsesh para empezar una sesión e invitar al grupo.",
+    "ended": {
+      "title": "Esta sesión ha terminado",
+      "lead": "El grupo ya ha dejado la pared."
+    },
+    "notFound": {
+      "title": "No encontramos esta sesión",
+      "lead": "Puede que el enlace esté incompleto o que la sesión terminara hace tiempo. Pide una invitación nueva a quien te la envió."
+    },
+    "unavailable": {
+      "lead": "No hemos podido cargar los detalles de la sesión. La invitación sigue funcionando en la app."
+    },
+    "learnMore": "Descubre qué hace Boardsesh",
+    "boardAtAngle": "{{boardLabel}} a {{angle}}°"
   },
   "creation": {
     "form": {
@@ -248,7 +275,9 @@
   "mobile": {
     "logbook": {
       "title": "Registro",
-      "noEntries": "Aún sin intentos. A por ello.",
+      "untriedTitle": "¿Le has dado? Cuenta cómo fue.",
+      "untriedBody": "Tu nota se guarda con el registro.",
+      "logTry": "Registrar un intento",
       "sendCount_one": "{{count}} encadene",
       "sendCount_other": "{{count}} encadenes",
       "attemptCount_one": "{{count}} intento",
@@ -280,15 +309,11 @@
       "lifetimeRecap": "{{tries}} {{sessions}}",
       "verdictFlash": "Flash a {{angle}}° {{when}}",
       "verdictSend": "Encadenado a {{angle}}° {{when}}",
-      "verdictAttempt": "Aún sin encadenar a {{angle}}°, último intento {{when}}",
       "whenToday": "hoy",
       "whenYesterday": "ayer",
       "whenOnDate": "el {{date}}",
       "dayToday": "Hoy",
       "dayYesterday": "Ayer",
-      "statRecap": "{{tries}}, {{sends}} {{sessions}}",
-      "statLineAllAngles": "Todos los ángulos · {{recap}}",
-      "statLineWithGrade": "{{line}} · tu grado: {{grade}}",
       "angleBoardIsHere": "el plafón está aquí",
       "angleLine": "{{result}} · {{recap}}",
       "angleFlashed": "Flash",
@@ -301,10 +326,9 @@
       "entryNoSend_other": "{{count}} intentos, sin encadenar",
       "starsA11y_one": "{{count}} estrella",
       "starsA11y_other": "{{count}} estrellas",
-      "moreLogsThatDay_one": "+{{count}} registro más ese día",
-      "moreLogsThatDay_other": "+{{count}} registros más ese día",
-      "seeFullLogbook_one": "Ver el registro completo ({{count}} sesión más)",
-      "seeFullLogbook_other": "Ver el registro completo ({{count}} sesiones más)",
+      "seeYourLog": "Ver tu registro",
+      "seeAllLogs_one": "Ver los {{count}} registros",
+      "seeAllLogs_other": "Ver los {{count}} registros",
       "seeFullLogbookPlain": "Ver el registro completo",
       "closeFullLogbook": "Cerrar el registro",
       "offlineEarlier": "Tus registros anteriores de este bloque necesitan conexión para cargarse.",
@@ -319,7 +343,26 @@
       "otherMirrorSent": "espejo encadenado a {{angle}}° {{when}}",
       "otherOriginalSent": "original encadenado a {{angle}}° {{when}}",
       "otherMirrorFlashed": "espejo al flash a {{angle}}° {{when}}",
-      "otherOriginalFlashed": "original al flash a {{angle}}° {{when}}"
+      "otherOriginalFlashed": "original al flash a {{angle}}° {{when}}",
+      "note": {
+        "title": "Tu nota",
+        "questionAttempt": "¿Qué movimiento te frenó?",
+        "questionSend": "¿Qué fue la clave?",
+        "questionFlash": "¿Qué tal se escala?",
+        "addHint": "Añade una nota a este registro",
+        "editHint": "Edita tu nota",
+        "audiencePublic": "Cualquiera que abra este bloque puede leerla.",
+        "audienceFollowers": "Solo quienes te siguen pueden leerla.",
+        "audienceOnlyMe": "Solo tú puedes leerla.",
+        "startersAria": "Formas de empezar tu nota",
+        "starterCrux": "El paso clave es ",
+        "starterReachy": "De alcance",
+        "starterSoft": "Blando para {{grade}}",
+        "starterNextTime": "La próxima vez ",
+        "saveFailed": "No se ha guardado. Tu nota sigue aquí.",
+        "lateFailureTitle": "Nota no guardada",
+        "lateFailureMessage": "Tu nota sobre {{climb}} no se ha guardado."
+      }
     },
     "climberLogs": {
       "title": "Registros de escaladores",
@@ -1250,11 +1293,16 @@
     "loading": "Cargando sesión…",
     "notFound": "Sesión no encontrada",
     "ended": "Esta sesión ha terminado",
+    "hostAway": "La sesión sigue en marcha, pero no hay nadie conectado",
+    "hostAwayBody": "Pídele a {{host}} que abra Boardsesh y vuelve a intentarlo.",
+    "hostAwayBodyNoHost": "Pídele a quien te invitó que abra Boardsesh y vuelve a intentarlo.",
     "error": "No se pudo cargar esta sesión",
     "retry": "Reintentar",
     "confirmTitle": "¿Unirte a la sesión de {{host}}?",
     "boardLabel": "{{board}} · {{count}} escalando",
+    "namesMayBeVisible": "Los demás participantes de esta sesión podrían ver tu nombre y tus encadenes.",
     "namesVisible": "Todos en esta sesión ven tu nombre y tus encadenes.",
+    "boardLabelDormant": "{{board}} · nadie conectado ahora mismo",
     "join": "Unirse a la sesión",
     "cancel": "Cancelar",
     "switchTitle": "¿Salir de tu sesión actual?",

@@ -1,5 +1,6 @@
 import { useNativeRootHeader } from '../../hooks/use-native-root-header';
 import { ScrollEdgeListReset, type ScrollEdgeBackdrop } from '../../hooks/use-scroll-edge-backdrop';
+import { useEndReachedWhileFocused } from '../../hooks/use-end-reached-while-focused';
 import { useHideOnScroll } from '../../hooks/use-hide-on-scroll';
 import { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -141,11 +142,11 @@ export function ProfileClimbsTab({ userId, topInset = 0, scrollEdge }: ProfileCl
     [getClimbActions],
   );
 
-  const handleEndReached = useCallback(() => {
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (feed.hasNextPage && !feed.isFetchingNextPage) {
       void feed.fetchNextPage();
     }
-  }, [feed]);
+  });
 
   const renderItem = useCallback(
     ({ item }: { item: Climb }) => {

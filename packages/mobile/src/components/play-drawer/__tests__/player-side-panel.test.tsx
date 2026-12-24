@@ -74,8 +74,20 @@ vi.mock('../QueueListBody', () => ({
     }),
 }));
 vi.mock('../LogbookSection', () => ({
-  LogbookSection: ({ climbUuid, angle }: { climbUuid: string; angle: number }) =>
-    createElement('div', { 'data-testid': 'logbook', 'data-climb': climbUuid, 'data-angle': String(angle) }),
+  LogbookSection: ({
+    climbUuid,
+    angle,
+    cardActions,
+  }: {
+    climbUuid: string;
+    angle: number;
+    cardActions: PlayerSidePanelClimb['logbookCardActions'];
+  }) =>
+    createElement(
+      'div',
+      { 'data-testid': 'logbook', 'data-climb': climbUuid, 'data-angle': String(angle) },
+      createElement('button', { type: 'button', onClick: cardActions.onLogTry }, 'log a try'),
+    ),
 }));
 vi.mock('../BetaVideosSection', () => ({
   BetaVideosSection: ({ climbUuid }: { climbUuid: string }) =>
@@ -92,6 +104,7 @@ const displayed: PlayerSidePanelClimb = {
   angle: 40,
   isMirrored: false,
   onOpenFullLogbook: vi.fn(),
+  logbookCardActions: { onWriteNote: vi.fn(), onNotePromptSeen: vi.fn(), onLogTry: vi.fn() },
 };
 
 function renderPanel(
@@ -145,6 +158,15 @@ describe('PlayerSidePanel', () => {
     const logbook = screen.getByTestId('logbook');
     expect(logbook.getAttribute('data-climb')).toBe('climb-1');
     expect(logbook.getAttribute('data-angle')).toBe('40');
+  });
+
+  // The landscape iPad shows the Logbook here alone, so the player's composer
+  // and log sheet have to answer from this copy of the card.
+  it('hands the logbook the player’s note and log actions', () => {
+    renderPanel();
+    tapSegment('logbook');
+    fireEvent.click(screen.getByText('log a try'));
+    expect(displayed.logbookCardActions.onLogTry).toHaveBeenCalledTimes(1);
   });
 
   it('mounts the beta videos only on the Beta segment', () => {

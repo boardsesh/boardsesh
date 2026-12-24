@@ -19,6 +19,24 @@ vi.mock('../../Text', () => ({
   Text: ({ children }: { children?: ReactNode }) => createElement('span', null, children),
 }));
 vi.mock('../../Icon', () => ({ Icon: ({ name }: { name: string }) => createElement('i', { 'data-icon': name }) }));
+vi.mock('../../Avatar', () => ({
+  Avatar: ({ name }: { name?: string | null }) => createElement('b', { 'data-avatar': name ?? '' }),
+}));
+vi.mock('../../CardActionRow', () => ({
+  CardActionRow: ({ leading, primary }: { leading?: ReactNode; primary: { title: string; onPress: () => void } }) =>
+    createElement(
+      'div',
+      null,
+      leading,
+      createElement('button', { type: 'button', onClick: primary.onPress }, primary.title),
+    ),
+}));
+vi.mock('../../../lib/graphql/hooks', () => ({
+  useProfile: () => ({ data: { displayName: 'Robin Kay', avatarUrl: null } }),
+}));
+vi.mock('../../../lib/offline-nudges/use-viewport-exposure', () => ({
+  useViewportExposure: () => ({ viewRef: { current: null }, onLayout: () => {} }),
+}));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({ children, onPress }: { children?: ReactNode; onPress?: () => void }) =>
     createElement('button', { type: 'button', onClick: onPress }, children),
@@ -48,21 +66,6 @@ vi.mock('../../../providers/theme-provider', () => ({
       accent: '#accent',
     },
   }),
-}));
-vi.mock('../../../hooks/use-grade-format', () => ({
-  useGradeFormat: () => ({
-    formatGradeByDifficultyId: (id: number | null | undefined) => (id == null ? null : `V${id}`),
-  }),
-}));
-
-// Capture stub: records each row's props so passthrough is assertable without
-// rendering the real row.
-const rows = vi.hoisted(() => ({ props: [] as Array<Record<string, unknown>> }));
-vi.mock('../LogbookEntryRow', () => ({
-  LogbookEntryRow: (props: Record<string, unknown>) => {
-    rows.props.push(props);
-    return createElement('div', { 'data-testid': 'entry-row' });
-  },
 }));
 
 const logbookState = vi.hoisted(() => ({
@@ -126,19 +129,11 @@ function renderSection(options: { boardName?: BoardName; layoutId?: number; isMi
   );
 }
 
-// The headline is the one header in the card; its glyph says whether the shown direction is sent.
-function headline(container: HTMLElement) {
-  const text = container.textContent ?? '';
-  const glyph = container.querySelector('[data-icon="check.small"], [data-icon="minus"]')?.getAttribute('data-icon');
-  return { text, glyph };
-}
-
 const sentAt = (key: 'verdictSend' | 'verdictFlash') =>
   `mobile.logbook.${key}(angle=40,when=mobile.logbook.whenYesterday)`;
 const withOther = (lead: string, tail: string) => `mobile.logbook.verdictWithOther(lead=${lead},tail=${tail})`;
 
 beforeEach(() => {
-  rows.props = [];
   logbookState.logbook = [];
   logbookState.fetchedUuids = new Set(['climb-1']);
   logbookState.error = null;
@@ -146,37 +141,33 @@ beforeEach(() => {
   connectivity.effectiveOffline = false;
 });
 
-describe('LogbookSection: the verdict names both directions on a board that mirrors', () => {
+describe('LogbookSection: a quiet line names both directions on a board that mirrors', () => {
   it('leads with the original sent and says the mirror is not', () => {
     logbookState.logbook = [makeEntry({})];
-    const { text, glyph } = headline(renderSection().container);
+    const text = renderSection().container.textContent ?? '';
     expect(text).toContain(withOther(sentAt('verdictSend'), 'mobile.logbook.otherMirrorNotSent'));
-    expect(glyph).toBe('check.small');
   });
 
   it('flips with the toggle: the mirror leads, not sent, the original sent', () => {
     logbookState.logbook = [makeEntry({})];
-    const { text, glyph } = headline(renderSection({ isMirrored: true }).container);
+    const text = renderSection({ isMirrored: true }).container.textContent ?? '';
     expect(text).toContain(
       withOther(
         'mobile.logbook.shownMirrorNotSent',
         'mobile.logbook.otherOriginalSent(angle=40,when=mobile.logbook.whenYesterday)',
       ),
     );
-    // The headline's sent glyph follows the direction on the board.
-    expect(glyph).toBe('minus');
   });
 
   it('says a shown mirror flash like a send', () => {
     logbookState.logbook = [makeEntry({ is_mirror: true, status: 'flash' })];
-    const { text, glyph } = headline(renderSection({ isMirrored: true }).container);
+    const text = renderSection({ isMirrored: true }).container.textContent ?? '';
     expect(text).toContain(withOther(sentAt('verdictFlash'), 'mobile.logbook.otherOriginalNotSent'));
-    expect(glyph).toBe('check.small');
   });
 
   it('names an original flash when the mirror is shown and unsent', () => {
     logbookState.logbook = [makeEntry({ status: 'flash' })];
-    const { text } = headline(renderSection({ isMirrored: true }).container);
+    const text = renderSection({ isMirrored: true }).container.textContent ?? '';
     expect(text).toContain(
       withOther(
         'mobile.logbook.shownMirrorNotSent',
@@ -187,16 +178,15 @@ describe('LogbookSection: the verdict names both directions on a board that mirr
 
   it('says both ways once both directions are sent', () => {
     logbookState.logbook = [makeEntry({ uuid: 'a' }), makeEntry({ uuid: 'b', is_mirror: true })];
-    const { text, glyph } = headline(renderSection().container);
+    const text = renderSection().container.textContent ?? '';
     expect(text).toContain('mobile.logbook.verdictBothWays(angle=40)');
-    expect(glyph).toBe('check.small');
   });
 
-  it('keeps the plain no-send line when neither direction is sent', () => {
+  it('adds no line when neither direction is sent', () => {
     logbookState.logbook = [makeEntry({ status: 'attempt', is_ascent: false, is_mirror: true })];
-    const { text } = headline(renderSection().container);
-    expect(text).toContain('mobile.logbook.verdictAttempt(angle=40,when=mobile.logbook.whenYesterday)');
-    expect(text).not.toContain('verdictWithOther');
+    const text = renderSection().container.textContent ?? '';
+    expect(text).toContain('mobile.logbook.entryNoSend(count=1)');
+    expect(text).not.toContain('mobile.logbook.verdict');
   });
 });
 
@@ -204,11 +194,10 @@ describe('LogbookSection: a board that cannot mirror', () => {
   it.each([
     { boardName: 'kilter' as const, layoutId: 1 },
     { boardName: 'tension' as const, layoutId: 11 },
-  ])('keeps the one-direction verdict on $boardName layout $layoutId', ({ boardName, layoutId }) => {
+  ])('adds no direction line on $boardName layout $layoutId', ({ boardName, layoutId }) => {
     logbookState.logbook = [makeEntry({ is_mirror: true })];
-    const { text } = headline(renderSection({ boardName, layoutId, isMirrored: true }).container);
-    expect(text).toContain(sentAt('verdictSend'));
-    expect(text).not.toContain('verdictWithOther');
-    expect(text).not.toContain('verdictBothWays');
+    const text = renderSection({ boardName, layoutId, isMirrored: true }).container.textContent ?? '';
+    expect(text).toContain('mobile.logbook.entrySentIn(count=1)');
+    expect(text).not.toContain('mobile.logbook.verdict');
   });
 });

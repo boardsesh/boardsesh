@@ -69,7 +69,7 @@ const BOARDSESH_GRADE_TICK_JOIN = boardseshGradeTickJoin({
 });
 import type { z } from 'zod';
 import { getMyClimbOpinion, matchesOwnerClimb, ownerClimbAliases, ownerTickOpinions } from './climb-opinion-reads';
-import { logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
+import { logbookBoardJoin, logbookClimbJoinVisibility, logbookTickRowConditions } from './logbook-visibility';
 
 import {
   GetTicksInputSchema,
@@ -460,18 +460,13 @@ export const tickQueries = {
     info?: GraphQLResolveInfo,
   ): Promise<unknown[]> => {
     validateInput(BoardNameSchema, boardType, 'boardType');
-    // The two per-tick grade/quality joins are only paid for when the client asks
-    // for their fields. On a heavy logbook they are a third of the query's
-    // buffers: board_climb_grades is the largest single probe, and the
-    // board_climb_ratings join plans as a full seq scan on every call.
-    // GET_USER_TICKS uses effectiveDifficulty and skips both joins. With no
-    // resolve info (a direct call) both stay on so a caller never loses a field.
+    // Skip unused 1:1 joins. The grade and rating lookups alone account for a
+    // third of buffers on a heavy logbook. Direct callers still get every field.
     const selected = selectedFieldNames(info);
     const needsGrades =
       isFieldSelected(selected, 'boardseshDifficulty') || isFieldSelected(selected, 'boardseshConfidence');
     const needsRatings = isFieldSelected(selected, 'effectiveQuality');
-    // Public query, no authentication required — so an absent context is an
-    // ANONYMOUS reader, never a hopeful value.
+    const needsBoard = isFieldSelected(selected, 'boardDisplayName');
     const viewerUserId = ctx?.isAuthenticated ? (ctx.userId ?? null) : null;
 
     const conditions = [
@@ -481,24 +476,14 @@ export const tickQueries = {
       eq(dbSchema.boardseshTicks.boardType, boardType),
     ];
 
-    // Fetch ticks with layoutId from unified board_climbs table. We surface
-    // `difficulty` as the raw user override (preserving the field's pre-fix
-    // contract so optimistic writes don't flicker), and an additional
-    // `effectiveDifficulty` that COALESCEs with the climb's consensus grade
-    // for chart-bucket / aggregation consumers. NULL difficulty means "use
-    // consensus" — see docs/data/ascents-and-attempts.md.
-    // Unbounded (no LIMIT) over one user's whole logbook, fanning out through
-    // five LEFT JOINs — board_climbs and board_climb_stats are the big ones.
-    // Production picks a parallel hash join for that shape, and enough
-    // concurrent profile loads exhaust Postgres's DSM on Railway's small
-    // /dev/shm (Sentry BOARDSESH-AK, pgCode 53100 — the largest remaining
-    // source of it, #4528). Same guard the You-page fan-out below uses; a
-    // serial plan only costs latency, it can't change the rows.
+    // Keep raw difficulty for optimistic writes and consensus fallback for charts.
+    // Parallel hash joins on a whole logbook can exhaust Postgres DSM (#4528).
     const results = await withSerialPlan(db, (transactionDb) => {
       const query = transactionDb
         .select({
           tick: dbSchema.boardseshTicks,
           layoutId: dbSchema.boardClimbs.layoutId,
+          boardDisplayName: needsBoard ? dbSchema.userBoards.name : sql<null>`NULL`,
           effectiveDifficulty: sql<
             number | null
           >`COALESCE(${dbSchema.boardseshTicks.difficulty}, ${consensusDifficultyExpr})`,
@@ -534,10 +519,9 @@ export const tickQueries = {
           ),
         )
         .$dynamic();
-      // Both joins are 1:1 (grades PK / ratings unique index on the join key), so
-      // leaving one out never changes the row set — only the fields it feeds.
-      // Boardsesh grade at the tick's OWN angle (aliases resolved above). LEFT JOIN
-      // so an ungraded climb still returns; the grade fields come back NULL.
+      if (needsBoard) {
+        query.leftJoin(dbSchema.userBoards, logbookBoardJoin(viewerUserId));
+      }
       if (needsGrades) {
         query.leftJoin(dbSchema.boardClimbGrades, BOARDSESH_GRADE_TICK_JOIN);
       }
@@ -549,7 +533,15 @@ export const tickQueries = {
     });
 
     return results.map(
-      ({ tick, layoutId, effectiveDifficulty, boardseshDifficulty, boardseshConfidence, effectiveQuality }) => ({
+      ({
+        tick,
+        layoutId,
+        effectiveDifficulty,
+        boardseshDifficulty,
+        boardseshConfidence,
+        effectiveQuality,
+        boardDisplayName,
+      }) => ({
         uuid: tick.uuid,
         userId: tick.userId,
         boardType: tick.boardType,
@@ -577,6 +569,7 @@ export const tickQueries = {
         auroraId: tick.auroraId,
         auroraSyncedAt: tick.auroraSyncedAt,
         layoutId,
+        boardDisplayName,
       }),
     );
   },

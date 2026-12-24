@@ -919,6 +919,14 @@ export type BanPartnerDeveloperInput = {
   reason: Scalars['String']['input'];
 };
 
+export type BeginHostedBetaUploadInput = {
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  bytes: Scalars['Int']['input'];
+  climbUuid: Scalars['String']['input'];
+  isMirror: Scalars['Boolean']['input'];
+};
+
 /**
  * An external Instagram or TikTok beta link attached to a climb.
  * Thumbnail (when present) is served from our own S3 bucket.
@@ -1938,6 +1946,8 @@ export type ClimbLogItem = {
   climbedAt: Scalars['String']['output'];
   /** The climber's note, empty when there is none */
   comment: Scalars['String']['output'];
+  /** Replies on this log that the caller may read */
+  commentCount: Scalars['Int']['output'];
   /** Personal grade id, null when none was given */
   difficulty?: Maybe<Scalars['Int']['output']>;
   /** Raw quality, or the climber's synced star rating for this climb and angle when the log has none. Sends and flashes only. */
@@ -1946,14 +1956,20 @@ export type ClimbLogItem = {
   isMirror: Scalars['Boolean']['output'];
   /** Star rating given on the log itself */
   quality?: Maybe<Scalars['Int']['output']>;
+  /** Climbs both this climber and the caller have sent on this board. Only set with input.likeMe. */
+  sharedSends?: Maybe<Scalars['Int']['output']>;
   /** flash, send or attempt */
   status: Scalars['String']['output'];
+  /** Likes on this log */
+  upvotes: Scalars['Int']['output'];
   /** Avatar URL of the user */
   userAvatarUrl?: Maybe<Scalars['String']['output']>;
   /** Display name of the user */
   userDisplayName?: Maybe<Scalars['String']['output']>;
   /** User who logged it */
   userId: Scalars['ID']['output'];
+  /** The caller's own like: 1 when they liked it, else 0 */
+  userVote: Scalars['Int']['output'];
   /** Tick UUID */
   uuid: Scalars['ID']['output'];
 };
@@ -1966,12 +1982,18 @@ export type ClimbLogsInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID */
   climbUuid: Scalars['String']['input'];
-  /** Opaque keyset cursor from the previous page */
+  /** Opaque keyset cursor from the previous page. Ignored with likeMe. */
   cursor?: InputMaybe<Scalars['String']['input']>;
   /** Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous. */
   excludeFollowed?: InputMaybe<Scalars['Boolean']['input']>;
   /** One row per climber: their newest log that passes the filters above. */
   latestPerClimber?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Signed-in callers only: climbers who sent the same climbs as the caller on
+   * this board, most shared sends first, one row each. One page and no cursor.
+   * Empty when signed out and on spray walls.
+   */
+  likeMe?: InputMaybe<Scalars['Boolean']['input']>;
   /** 1 to 50, default 20 */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Only flashes and sends. */
@@ -1983,6 +2005,8 @@ export type ClimbLogsInput = {
 /** One page of logs on a climb, newest first. */
 export type ClimbLogsResult = {
   __typename?: 'ClimbLogsResult';
+  /** How many climbers have a log that passes the filters. Null past the first page, with likeMe, and when the count could not be read in time. */
+  climberCount?: Maybe<Scalars['Int']['output']>;
   /** Pass back as input.cursor for the next page. Null on the last page. */
   cursor?: Maybe<Scalars['String']['output']>;
   /** Whether another page exists */
@@ -6163,6 +6187,31 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+/** A short-lived HLS grant. Never store it in an offline cache. */
+export type HostedBetaPlayback = {
+  __typename?: 'HostedBetaPlayback';
+  url: Scalars['String']['output'];
+};
+
+/** One short-lived URL per part, in upload order. Do not persist these URLs. */
+export type HostedBetaUpload = {
+  __typename?: 'HostedBetaUpload';
+  id: Scalars['ID']['output'];
+  partSize: Scalars['Int']['output'];
+  urls: Array<Scalars['String']['output']>;
+};
+
+/** Private beta for the authenticated owner. The clip never changes the logbook. */
+export type HostedBetaVideo = {
+  __typename?: 'HostedBetaVideo';
+  angle: Scalars['Int']['output'];
+  bytes: Scalars['Int']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  isMirror: Scalars['Boolean']['output'];
+  status: Scalars['String']['output'];
+};
+
 export type ImportCompLadderInput = {
   categoryUuid: Scalars['ID']['input'];
   /** A playlist the caller can read. Its climbs are copied; later playlist edits do not change the comp. */
@@ -6814,6 +6863,7 @@ export type Mutation = {
   attachBoardToGym: Scalars['Boolean']['output'];
   authorizeControllerForSession: Scalars['Boolean']['output'];
   banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
+  beginHostedBetaUpload: HostedBetaUpload;
   /** Cancel a draft or scheduled comp. Hosts only. */
   cancelComp: CompSetup;
   cancelFollowRequest: Scalars['Boolean']['output'];
@@ -7015,6 +7065,7 @@ export type Mutation = {
    * nothing to remove.
    */
   deleteHoldOutlineOverride: Scalars['Boolean']['output'];
+  deleteHostedBetaVideo: Scalars['Boolean']['output'];
   /** Delete the signed-in developer's app and end every climber connection to it. False when there was no such app. */
   deleteOAuthClient: Scalars['Boolean']['output'];
   /** Delete a playlist (owner only). */
@@ -7103,6 +7154,7 @@ export type Mutation = {
   finaliseCncOrder: CncCheckoutSession;
   /** Queue the caller's opted-in exports after their device has saved the session's pending records. */
   finalizeIntegrationSession: Scalars['Boolean']['output'];
+  finishHostedBetaUpload: Scalars['Boolean']['output'];
   /** Follow a board. */
   followBoard: Scalars['Boolean']['output'];
   /** Follow a gym. */
@@ -7508,6 +7560,7 @@ export type Mutation = {
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
   resumeCompCategory: CompControlResult;
+  resumeHostedBetaUpload: HostedBetaUpload;
   /**
    * Update the triage status of a feedback row from the admin dashboard. Admin
    * only. Moving to `resolved`/`wont_fix` stamps the resolver + timestamp;
@@ -7978,6 +8031,11 @@ export type MutationBanPartnerDeveloperArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationBeginHostedBetaUploadArgs = {
+  input: BeginHostedBetaUploadInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationCancelCompArgs = {
   compUuid: Scalars['ID']['input'];
 };
@@ -8187,6 +8245,11 @@ export type MutationDeleteHoldOutlineOverrideArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationDeleteHostedBetaVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationDeleteOAuthClientArgs = {
   clientId: Scalars['ID']['input'];
 };
@@ -8262,6 +8325,12 @@ export type MutationFinaliseCncOrderArgs = {
 /** Root mutation type for all write operations. */
 export type MutationFinalizeIntegrationSessionArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationFinishHostedBetaUploadArgs = {
+  etags: Array<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8733,6 +8802,11 @@ export type MutationResolveProposalArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResumeCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResumeHostedBetaUploadArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11563,6 +11637,9 @@ export type Query = {
    * board). Read-only; the editor renders both and offers a revert.
    */
   holdOutlines: BoardHoldOutlines;
+  hostedBetaEnabled: Scalars['Boolean']['output'];
+  hostedBetaPlayback: HostedBetaPlayback;
+  hostedBetaVideos: Array<HostedBetaVideo>;
   incomingFollowRequests: Array<PrivacyFollowRequest>;
   /**
    * Resolve scraped Instagram posts against Boardsesh: which beta videos are
@@ -11650,6 +11727,8 @@ export type Query = {
    * Requires authentication.
    */
   myGyms: GymConnection;
+  /** Owner inventory for deletion. Refreshes the accessible pending upload when possible. */
+  myHostedBetaVideos: Array<HostedBetaVideo>;
   /**
    * Get the current user's new climb subscriptions.
    * Requires authentication.
@@ -11889,6 +11968,8 @@ export type Query = {
   sessionHealthExport?: Maybe<SessionHealthExport>;
   /** The caller's durable export result for a session; null before export. */
   sessionIntegrationExport?: Maybe<IntegrationExportResult>;
+  /** Rate-limited public invite details, including dormant sessions with an empty roster. */
+  sessionInvitePreview: SessionInvitePreview;
   /**
    * Geometry of an accessible session's current board, including when its live
    * roster is empty. Returns null when the target cannot be disclosed or resolved.
@@ -12756,6 +12837,17 @@ export type QueryHoldOutlinesArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryHostedBetaPlaybackArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryHostedBetaVideosArgs = {
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryInstagramBetaScanArgs = {
   input: InstagramBetaScanInput;
 };
@@ -13070,6 +13162,11 @@ export type QuerySessionHealthExportArgs = {
 /** Root query type for all read operations. */
 export type QuerySessionIntegrationExportArgs = {
   provider: IntegrationProvider;
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySessionInvitePreviewArgs = {
   sessionId: Scalars['ID']['input'];
 };
 
@@ -14638,6 +14735,45 @@ export type SessionHealthExportLap = {
   /** Tick UUID */
   tickUuid: Scalars['ID']['output'];
 };
+
+/**
+ * The public face of a session invite: only what an invite page needs to say
+ * whose session it is and where. Readable without signing in by anyone holding
+ * the session id, so it carries no roster, no user ids, no email and no queue.
+ * Host, board and gym fields are null unless the state is live or dormant.
+ */
+export type SessionInvitePreview = {
+  __typename?: 'SessionInvitePreview';
+  /** Name of the board the session runs on. Null when no board is attached or the board is not public. */
+  boardName?: Maybe<Scalars['String']['output']>;
+  /** Board path the session runs on, the same value Session.boardPath returns to a link holder */
+  boardPath?: Maybe<Scalars['String']['output']>;
+  /** Name of the gym the board belongs to. Null when the board has no gym or the gym is not public. */
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Display name of whoever started the session. Null when they have none, or the session was started signed out. */
+  hostName?: Maybe<Scalars['String']['output']>;
+  /** True for a joinable permanent gym session, false for every other state */
+  isPermanent: Scalars['Boolean']['output'];
+  /** The session id that was asked about */
+  sessionId: Scalars['ID']['output'];
+  /** Where the session is in its life */
+  state: SessionInviteState;
+};
+
+/**
+ * What a session invite link resolves to, for a page that has to explain the
+ * invite to someone who may not have the app. Lowercase values, same convention
+ * as SessionStatus.
+ */
+export type SessionInviteState =
+  /** The session is running but nobody is connected right now (the host's phone is asleep or offline). Still joinable. */
+  | 'dormant'
+  /** The session was ended by its host or by the inactivity sweep */
+  | 'ended'
+  /** The session is running and at least one climber is connected */
+  | 'live'
+  /** No joinable session has this id */
+  | 'not_found';
 
 /**
  * Event when the session's title changes (via updateSession). Recipients update
@@ -16765,7 +16901,7 @@ export type Tick = {
   auroraSyncedAt?: Maybe<Scalars['String']['output']>;
   /** Type of Aurora sync ('bid' or 'ascent') */
   auroraType?: Maybe<Scalars['String']['output']>;
-  /** Physical board name, populated by updateTick for immediate editor refresh. */
+  /** The wall's own name (user_boards.name), e.g. Garage for a spray wall. Served by userTicks (charts label a runtime-created wall with it) and by updateTick for an immediate editor refresh. Null when the tick has no board, or when the viewer may not see the board's identity. */
   boardDisplayName?: Maybe<Scalars['String']['output']>;
   /** Board entity ID if tick was associated with a board */
   boardId?: Maybe<Scalars['Int']['output']>;
@@ -18725,6 +18861,36 @@ export type BoardseshGradesForAnglesQuery = {
     modelVersion: string;
     computedAt: string;
   }>;
+};
+
+export type GetClimbLogsQueryVariables = Exact<{
+  input: ClimbLogsInput;
+}>;
+
+export type GetClimbLogsQuery = {
+  __typename?: 'Query';
+  climbLogs: {
+    __typename?: 'ClimbLogsResult';
+    cursor?: string | null;
+    hasMore: boolean;
+    items: Array<{
+      __typename?: 'ClimbLogItem';
+      uuid: string;
+      userId: string;
+      userDisplayName?: string | null;
+      userAvatarUrl?: string | null;
+      climbUuid: string;
+      angle: number;
+      isMirror: boolean;
+      status: string;
+      attemptCount: number;
+      quality?: number | null;
+      effectiveQuality?: number | null;
+      difficulty?: number | null;
+      comment: string;
+      climbedAt: string;
+    }>;
+  };
 };
 
 export type ClimbStatsForAnglesQueryVariables = Exact<{
@@ -22805,36 +22971,6 @@ export type GetFollowingClimbAscentsQuery = {
   };
 };
 
-export type GetClimbLogsQueryVariables = Exact<{
-  input: ClimbLogsInput;
-}>;
-
-export type GetClimbLogsQuery = {
-  __typename?: 'Query';
-  climbLogs: {
-    __typename?: 'ClimbLogsResult';
-    cursor?: string | null;
-    hasMore: boolean;
-    items: Array<{
-      __typename?: 'ClimbLogItem';
-      uuid: string;
-      userId: string;
-      userDisplayName?: string | null;
-      userAvatarUrl?: string | null;
-      climbUuid: string;
-      angle: number;
-      isMirror: boolean;
-      status: string;
-      attemptCount: number;
-      quality?: number | null;
-      effectiveQuality?: number | null;
-      difficulty?: number | null;
-      comment: string;
-      climbedAt: string;
-    }>;
-  };
-};
-
 export type FollowSetterMutationVariables = Exact<{
   input: FollowSetterInput;
 }>;
@@ -23225,6 +23361,7 @@ export type GetUserTicksQuery = {
     effectiveDifficulty?: number | null;
     climbedAt: string;
     layoutId?: number | null;
+    boardDisplayName?: string | null;
   }>;
 };
 
@@ -23627,15 +23764,6 @@ export type GetUserDataExportDownloadQuery = {
     expiresAt: string;
     filename: string;
   };
-};
-
-export type JoinRedirectSessionBoardPathQueryVariables = Exact<{
-  sessionId: Scalars['ID']['input'];
-}>;
-
-export type JoinRedirectSessionBoardPathQuery = {
-  __typename?: 'Query';
-  session?: { __typename?: 'Session'; boardPath: string } | null;
 };
 
 export const SessionFeedItemFieldsFragmentDoc = {
@@ -26061,6 +26189,69 @@ export const BoardseshGradesForAnglesDocument = {
     },
   ],
 } as unknown as DocumentNode<BoardseshGradesForAnglesQuery, BoardseshGradesForAnglesQueryVariables>;
+export const GetClimbLogsDocument = {
+  kind: 'Document',
+  definitions: [
+    {
+      kind: 'OperationDefinition',
+      operation: 'query',
+      name: { kind: 'Name', value: 'GetClimbLogs' },
+      variableDefinitions: [
+        {
+          kind: 'VariableDefinition',
+          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbLogsInput' } } },
+        },
+      ],
+      selectionSet: {
+        kind: 'SelectionSet',
+        selections: [
+          {
+            kind: 'Field',
+            name: { kind: 'Name', value: 'climbLogs' },
+            arguments: [
+              {
+                kind: 'Argument',
+                name: { kind: 'Name', value: 'input' },
+                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
+              },
+            ],
+            selectionSet: {
+              kind: 'SelectionSet',
+              selections: [
+                {
+                  kind: 'Field',
+                  name: { kind: 'Name', value: 'items' },
+                  selectionSet: {
+                    kind: 'SelectionSet',
+                    selections: [
+                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userDisplayName' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'userAvatarUrl' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'effectiveQuality' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'comment' } },
+                      { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
+                    ],
+                  },
+                },
+                { kind: 'Field', name: { kind: 'Name', value: 'cursor' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  ],
+} as unknown as DocumentNode<GetClimbLogsQuery, GetClimbLogsQueryVariables>;
 export const ClimbStatsForAnglesDocument = {
   kind: 'Document',
   definitions: [
@@ -36343,69 +36534,6 @@ export const GetFollowingClimbAscentsDocument = {
     },
   ],
 } as unknown as DocumentNode<GetFollowingClimbAscentsQuery, GetFollowingClimbAscentsQueryVariables>;
-export const GetClimbLogsDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'GetClimbLogs' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ClimbLogsInput' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'climbLogs' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'input' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'input' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [
-                {
-                  kind: 'Field',
-                  name: { kind: 'Name', value: 'items' },
-                  selectionSet: {
-                    kind: 'SelectionSet',
-                    selections: [
-                      { kind: 'Field', name: { kind: 'Name', value: 'uuid' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'userId' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'userDisplayName' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'userAvatarUrl' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'climbUuid' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'angle' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'isMirror' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'status' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'attemptCount' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'quality' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'effectiveQuality' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'difficulty' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'comment' } },
-                      { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
-                    ],
-                  },
-                },
-                { kind: 'Field', name: { kind: 'Name', value: 'cursor' } },
-                { kind: 'Field', name: { kind: 'Name', value: 'hasMore' } },
-              ],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<GetClimbLogsQuery, GetClimbLogsQueryVariables>;
 export const FollowSetterDocument = {
   kind: 'Document',
   definitions: [
@@ -37308,6 +37436,7 @@ export const GetUserTicksDocument = {
                 { kind: 'Field', name: { kind: 'Name', value: 'effectiveDifficulty' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'climbedAt' } },
                 { kind: 'Field', name: { kind: 'Name', value: 'layoutId' } },
+                { kind: 'Field', name: { kind: 'Name', value: 'boardDisplayName' } },
               ],
             },
           },
@@ -38269,40 +38398,3 @@ export const GetUserDataExportDownloadDocument = {
     },
   ],
 } as unknown as DocumentNode<GetUserDataExportDownloadQuery, GetUserDataExportDownloadQueryVariables>;
-export const JoinRedirectSessionBoardPathDocument = {
-  kind: 'Document',
-  definitions: [
-    {
-      kind: 'OperationDefinition',
-      operation: 'query',
-      name: { kind: 'Name', value: 'JoinRedirectSessionBoardPath' },
-      variableDefinitions: [
-        {
-          kind: 'VariableDefinition',
-          variable: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
-          type: { kind: 'NonNullType', type: { kind: 'NamedType', name: { kind: 'Name', value: 'ID' } } },
-        },
-      ],
-      selectionSet: {
-        kind: 'SelectionSet',
-        selections: [
-          {
-            kind: 'Field',
-            name: { kind: 'Name', value: 'session' },
-            arguments: [
-              {
-                kind: 'Argument',
-                name: { kind: 'Name', value: 'sessionId' },
-                value: { kind: 'Variable', name: { kind: 'Name', value: 'sessionId' } },
-              },
-            ],
-            selectionSet: {
-              kind: 'SelectionSet',
-              selections: [{ kind: 'Field', name: { kind: 'Name', value: 'boardPath' } }],
-            },
-          },
-        ],
-      },
-    },
-  ],
-} as unknown as DocumentNode<JoinRedirectSessionBoardPathQuery, JoinRedirectSessionBoardPathQueryVariables>;

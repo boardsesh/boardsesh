@@ -124,7 +124,6 @@ import {
   homeReadyMarkerCount,
   metroDevClientUrl,
   portInUse,
-  prewarmMetroBundle,
   readinessServerReachable,
   screenshotReadinessCount,
   startMetro,
@@ -136,6 +135,7 @@ import {
   metroLogOffset,
   waitForPortToClose,
 } from './lib/metro-dev-server';
+import { prewarmMetroBundle } from './lib/metro-prewarm';
 import {
   connectDevClient,
   installDevClient,

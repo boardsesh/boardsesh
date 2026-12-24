@@ -27,6 +27,7 @@ export type {
   ScopeDownloadLifecycleReporter,
 } from './sync/download-lifecycle';
 export {
+  SnapshotPostTransferError,
   SnapshotTransferError,
   classifySnapshotTransferFailure,
   isSnapshotBackgroundDecodeError,

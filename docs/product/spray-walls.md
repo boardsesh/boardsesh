@@ -2291,6 +2291,18 @@ mobile's `useSprayLabelOptions`): `formatBoardDisplayName` is deliberately Engli
 because it spells brand names, and "Spray wall" is the one value it returns that
 is not a brand. www passes nothing and keeps the English default.
 
+**Profile charts and Logbook rows name the wall (#5487).** The bundled
+catalogue cannot name a layout created at runtime. For spray walls,
+`getLayoutDisplayName` uses the visible board name to show `Spray wall · Garage`.
+Charts append the layout number when resets or different walls share a name.
+Catalogue boards keep their layout names.
+
+`userTicks` returns `Tick.boardDisplayName` from `user_boards.name` when requested.
+The climber sees their own board name. Other viewers need permission under
+`boardIdentityVisibleCondition`, as in the ascent feeds. A spray tick with
+no visible layout gets no name. When the name is missing, the label falls
+back to the layout number or the unknown-layout label.
+
 **An empty wall is not an empty search.** `shouldShowUnsetWallEmptyState` puts
 "No one's set on this wall yet" and the door to the first climb on the Climbs tab
 — but only with no query and no filters on. A wall with forty climbs, filtered to
@@ -2345,7 +2357,8 @@ this wall?" first, fire `Spray Wall Reset Started` once per confirm tap, then
 open `/boards/spray/new?resetOf=<wallUuid>`. The wizard fires nothing.
 
 The owner of a wall an admin hid after a report (`SprayWall.hiddenAt`) is told
-so above these rows (`sprayHidden.*`); nobody else can see the wall to be told.
+so above these rows (`sprayHidden.*`). The owner can still edit holds, but a
+hidden wall cannot be shared or reset. Nobody else can see the wall.
 
 `SprayWallActions` renders these rows in the live `BoardSheet` list header,
 alongside sharing for public and unlisted walls. The kiosk column has no account
@@ -2380,8 +2393,11 @@ a wall today, reset it and crop the new photo.
 Maintenance navigation and sharing wait for `BoardSheet.dismissAndWait()` to
 settle. `DrawerHostProvider` owns the share snapshot and sibling share sheet, so
 the panel's normal dismissal/unmount cannot lose it. A board switch, changed
-permissions/visibility or reopening cancels a pending handoff. The share payload
-stays mounted through its own closing animation.
+permissions/visibility or reopening cancels a pending handoff. The sheet checks
+the registered wall again after reset confirmation and after dismissal, so a
+change to the viewer, archive or moderation state can cancel the action even
+after the panel unmounts. A withdrawn link closes the QR sheet. Its payload
+stays mounted through the closing animation.
 
 ## Editing the holds of a live wall
 
@@ -4816,8 +4832,10 @@ The registered wall is re-read whenever its owner saves the edit screen
 change moves what Share sends straight away instead of after the registry's
 10-minute revalidation. An admin-hidden wall (`SprayWall.hiddenAt`, only set for
 the owner) registers with no share fields at all, because hidden means exactly
-what private means. The wall-level share row (`sprayShareTarget`) reads a
-`UserBoard`, which carries no `hiddenAt`, so it does not apply that rule yet.
+what private means. The live wall sheet checks the active board and its matching
+registered wall. Both must allow sharing, and the link includes the wall UUID
+if either reports an unlisted wall. The Boards picker still reads only the
+`UserBoard`, which carries no `hiddenAt`.
 
 ### The card and the sitemap
 

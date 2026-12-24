@@ -1,8 +1,9 @@
 import { Text } from './Text';
 import { memo } from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon } from './Icon';
+import { SpokenGlyph } from './SpokenGlyph';
 import { useTheme } from '../providers/theme-provider';
 import { resolveClimbAttributes, type ClimbAttributeInput } from './climb-attribute-labels';
 import { benchmarkAttributeLabel } from '../lib/benchmark-term';
@@ -48,14 +49,14 @@ export const ClimbAttributeIcons = memo(function ClimbAttributeIcons({
   return (
     <>
       {isBenchmark ? (
-        <View accessibilityRole="image" accessibilityLabel={benchmarkAttributeLabel(boardName, t)} style={styles.icon}>
+        <SpokenGlyph label={benchmarkAttributeLabel(boardName, t)} style={styles.icon}>
           <Icon name="benchmark" size={size} color={theme.systemColors.secondaryLabel} />
-        </View>
+        </SpokenGlyph>
       ) : null}
       {isNoMatchClimb ? (
-        <View accessibilityRole="image" accessibilityLabel={t('mobile.climbRow.noMatch')} style={styles.icon}>
+        <SpokenGlyph label={t('mobile.climbRow.noMatch')} style={styles.icon}>
           <Icon name="no.match" size={size} color={theme.systemColors.secondaryLabel} />
-        </View>
+        </SpokenGlyph>
       ) : null}
       {method ? (
         <Text emphasized variant="caption1" color={theme.systemColors.secondaryLabel} style={styles.method}>

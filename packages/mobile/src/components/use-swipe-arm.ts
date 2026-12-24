@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SwipeDirection } from './swipe-action-model';
 
 /**
  * Lazy-mount state machine for a swipeable row's animated action panels.
@@ -21,10 +22,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  *   becomes visible (restarting its animated values from zero). Reading the ref
  *   keeps the callbacks dep-free while the `armed` state change drives the
  *   re-render, so the shell→inner swap happens in place.
+ *
+ * `openSideRef` is the swipe direction the row has settled open on, null while
+ * it is shut or being dragged. `settle()` sets it, and it re-renders and resets
+ * the same way, so a panel can tell a screen reader when it is on show.
  */
 export function useSwipeArm(resetKey: string) {
   const [armed, setArmed] = useState(false);
   const armedRef = useRef(false);
+  const [, setOpenSide] = useState<SwipeDirection | null>(null);
+  const openSideRef = useRef<SwipeDirection | null>(null);
 
   const arm = useCallback(() => {
     if (armedRef.current) {
@@ -40,6 +47,18 @@ export function useSwipeArm(resetKey: string) {
     }
     armedRef.current = false;
     setArmed(false);
+    openSideRef.current = null;
+    setOpenSide(null);
+  }, []);
+
+  // Only a drag on this climb can open the row. An open event that lands after a
+  // recycle finds the row disarmed and is dropped.
+  const settle = useCallback((side: SwipeDirection) => {
+    if (!armedRef.current) {
+      return;
+    }
+    openSideRef.current = side;
+    setOpenSide(side);
   }, []);
 
   // Recycle: FlashList reuses the row instance for a new climb. Drop back to the
@@ -48,5 +67,5 @@ export function useSwipeArm(resetKey: string) {
     disarm();
   }, [resetKey, disarm]);
 
-  return { armed, armedRef, arm, disarm };
+  return { armed, armedRef, openSideRef, arm, settle, disarm };
 }

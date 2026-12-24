@@ -134,7 +134,7 @@ vi.mock('../../../providers/theme-provider', () => ({
 vi.mock('../../../hooks/use-deferred-after-interactions', () => ({
   useDeferredAfterInteractions: (active: boolean, resetKey?: string | number) => {
     deferred.calls.push({ active, resetKey });
-    return deferred.ready;
+    return active && deferred.ready;
   },
 }));
 
@@ -147,7 +147,7 @@ vi.mock('../../../lib/section-expand-store', () => ({
   }),
 }));
 
-// Draws the line only while collapsed, as the real header does. Children always
+// Draws the line only while collapsed, or when asked to keep it, as the real header does. Children always
 // render, so the body tests can see what each section is handed.
 vi.mock('../../CollapsibleSection', () => ({
   CollapsibleSection: ({
@@ -157,6 +157,7 @@ vi.mock('../../CollapsibleSection', () => ({
     onHeaderLayout,
     persistKey,
     defaultExpanded = false,
+    keepSummaryWhenExpanded = false,
   }: {
     title: string;
     summary?: string | null;
@@ -164,14 +165,12 @@ vi.mock('../../CollapsibleSection', () => ({
     onHeaderLayout?: (height: number) => void;
     persistKey?: string;
     defaultExpanded?: boolean;
+    keepSummaryWhenExpanded?: boolean;
   }) => {
     onHeaderLayout?.(44);
     const expanded = (persistKey ? expandState.map[persistKey] : undefined) ?? defaultExpanded;
-    return createElement(
-      'section',
-      { 'data-title': title, 'data-summary': expanded ? undefined : (summary ?? undefined) },
-      children,
-    );
+    const line = expanded && !keepSummaryWhenExpanded ? undefined : (summary ?? undefined);
+    return createElement('section', { 'data-title': title, 'data-summary': line, 'data-open': expanded }, children);
   },
 }));
 
@@ -278,6 +277,7 @@ vi.mock('../../../hooks/use-grade-format', () => ({
 }));
 
 import { DeferredSections } from '../DeferredSections';
+import { crewAnswer } from './helpers/crew-answer';
 import { PlaybackFrameContext } from '../playback-frame-context';
 import {
   DEFAULT_PLAY_DRAWER_SECTIONS,
@@ -361,27 +361,29 @@ describe('DeferredSections', () => {
     vi.unstubAllEnvs();
   });
 
-  it('hands the Logbook card the board angle and the full-logbook opener', () => {
+  it('fills in the first-screen Logbook card before any scroll, with the angle and the full-logbook opener', () => {
     const onOpenFullLogbook = vi.fn();
-    renderSections({ onOpenFullLogbook });
+    deferred.ready = true;
+    renderSections({ onOpenFullLogbook, contentEnabled: false });
 
     expect(logbookSection.props).toMatchObject({ climbUuid: 'climb-1', angle: 40, onOpenFullLogbook });
   });
 
-  it('keeps the Logbook eager (the scroll hint) while heavier sections wait for scroll and interaction readiness', () => {
+  it('shows only the Logbook header (the scroll hint) while every body waits for scroll and interaction readiness', () => {
     renderSections({ contentEnabled: false });
 
-    expect(screen.getByTestId('logbook')).not.toBeNull();
+    expect(document.querySelector('section')?.getAttribute('data-title')).toBe('mobile.logbook.title');
+    expect(screen.queryByTestId('logbook')).toBeNull();
     expect(screen.queryByTestId('beta-videos')).toBeNull();
     expect(screen.queryByTestId('community')).toBeNull();
     expect(screen.queryByTestId('similar-climbs')).toBeNull();
-    expect(deferred.calls.at(-1)).toEqual({ active: false, resetKey: 'climb-1' });
+    expect(deferred.calls[0]).toEqual({ active: false, resetKey: 'climb-1' });
   });
 
   it('still waits for the interaction defer after the content is requested', () => {
     renderSections({ contentEnabled: true });
 
-    expect(screen.getByTestId('logbook')).not.toBeNull();
+    expect(screen.queryByTestId('logbook')).toBeNull();
     expect(screen.queryByTestId('beta-videos')).toBeNull();
     expect(deferred.calls.at(-1)).toEqual({ active: true, resetKey: 'climb-1' });
   });
@@ -726,19 +728,7 @@ describe('DeferredSections', () => {
     });
   });
 
-  describe('the crew mention on the collapsed Logbook line', () => {
-    const crewAnswer = (sendersAt40: number) => ({
-      items: [],
-      hasMore: false,
-      summary: {
-        climberCount: 5,
-        senderCount: 4,
-        byAngle: [
-          { angle: 40, climberCount: 4, senderCount: sendersAt40 },
-          { angle: 45, climberCount: 2, senderCount: 2 },
-        ],
-      },
-    });
+  describe('the crew mention on the Logbook line', () => {
     const logged = { userAscents: 2, userAttempts: 3 };
     const sentAt45 = { climb_uuid: 'climb-1', angle: 45, status: 'send', tries: 1, climbed_at: '2026-01-01T00:00:00Z' };
 
@@ -753,6 +743,14 @@ describe('DeferredSections', () => {
       i18n.locale = 'en-US';
       auth.isAuthenticated = true;
       logbook.entries = [sentAt45];
+    });
+
+    // The first screen shows the header alone, so the line may not wait for a fold or a body.
+    it.each(['true', 'false'])('stays on while open is %s', (open) => {
+      expandState.map = open === 'true' ? {} : { logbook: false };
+      renderSections();
+      expect(document.querySelector('section')?.getAttribute('data-open')).toBe(open);
+      expect(logbookSummary()).toContain('40° · 2 sends');
     });
 
     it('reads exactly as before when there is no crew to mention', () => {

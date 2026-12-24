@@ -75,7 +75,6 @@ import {
   metroLogOffset,
   metroLogPathForPort,
   portInUse,
-  prewarmMetroBundle,
   shotsMetroWatch,
   startMetro,
   stopMetro,
@@ -83,6 +82,7 @@ import {
   waitForMetro,
   waitForMetroLogLine,
 } from './lib/metro-dev-server';
+import { prewarmMetroBundle } from './lib/metro-prewarm';
 import {
   STORY_THEMES,
   STORY_VARIANTS,

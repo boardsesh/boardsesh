@@ -1,4 +1,5 @@
 import type { BoardName, Climb } from '@boardsesh/shared-schema';
+import type { LogbookNoteSurface } from '@boardsesh/analytics';
 import { useMountedOnFirstOpen } from '../../hooks/use-mounted-on-first-open';
 import { resolveTickDefaultGradeName } from '../../lib/boardsesh-grade-display';
 import { LogAscentSheet } from '../LogAscentSheet';
@@ -6,7 +7,10 @@ import { PlayDrawerSectionsSheet } from './PlayDrawerSectionsSheet';
 import { AddBetaVideoSheet } from '../AddBetaVideoSheet';
 import { AddToPlaylistSheet } from '../AddToPlaylistSheet';
 import { LogbookFullSheet } from './logbook/LogbookFullSheet';
+import { LogbookNoteSheet } from './logbook/LogbookNoteSheet';
+import type { LogbookNoteTarget } from './logbook/use-logbook-note-sheet';
 import { ClimberLogsSheet } from './ClimberLogsSheet';
+import { statsAreFromAnotherSprayAngle } from './spray-stats-angle';
 import { ReportClimbSheet } from '../report-climb/ReportClimbSheet';
 import { AngleSelectorSheet } from './AngleSelectorSheet';
 import { BleControlSheetHost } from '../ble/BleControlSheetHost';
@@ -35,6 +39,9 @@ export type PlayCoreSheetHostsProps = {
   addBetaVideoOpen: boolean;
   addToPlaylistOpen: boolean;
   fullLogbookClimbUuid: string | null;
+  /** The log whose note is being written; null while the composer is closed. */
+  noteTarget: LogbookNoteTarget | null;
+  noteSurface: LogbookNoteSurface;
   climberLogsOpen: boolean;
   reportClimbOpen: boolean;
   angleSelectorVisible: boolean;
@@ -58,6 +65,7 @@ export type PlayCoreSheetHostsProps = {
   handleCloseAddBetaVideo: () => void;
   handleCloseAddToPlaylist: () => void;
   handleCloseFullLogbook: () => void;
+  handleCloseNote: () => void;
   handleCloseClimberLogs: () => void;
   handleOpenClimberProfile: (userId: string) => void;
   handleCloseReportClimb: () => void;
@@ -90,6 +98,8 @@ export function PlayCoreSheetHosts({
   addBetaVideoOpen,
   addToPlaylistOpen,
   fullLogbookClimbUuid,
+  noteTarget,
+  noteSurface,
   climberLogsOpen,
   reportClimbOpen,
   angleSelectorVisible,
@@ -111,6 +121,7 @@ export function PlayCoreSheetHosts({
   handleCloseAddBetaVideo,
   handleCloseAddToPlaylist,
   handleCloseFullLogbook,
+  handleCloseNote,
   handleCloseClimberLogs,
   handleOpenClimberProfile,
   handleCloseReportClimb,
@@ -124,6 +135,7 @@ export function PlayCoreSheetHosts({
   const mountAddToPlaylist = useMountedOnFirstOpen(addToPlaylistOpen);
   const fullLogbookOpen = fullLogbookClimbUuid !== null;
   const mountFullLogbook = useMountedOnFirstOpen(fullLogbookOpen);
+  const mountNote = useMountedOnFirstOpen(noteTarget !== null);
   const mountClimberLogs = useMountedOnFirstOpen(climberLogsOpen);
   const mountReportClimb = useMountedOnFirstOpen(reportClimbOpen);
   const mountAngleSelector = useMountedOnFirstOpen(angleSelectorVisible);
@@ -133,7 +145,7 @@ export function PlayCoreSheetHosts({
   const tickClimb = tickTarget?.climb ?? displayedClimb;
   const tickBoard = tickTarget?.boardConfig.boardName ?? boardName;
   const tickAngle = tickTarget?.boardConfig.angle ?? angle;
-  const otherSprayAngle = tickBoard === 'spray' && tickClimb?.statsAngle != null && tickClimb.statsAngle !== tickAngle;
+  const otherSprayAngle = statsAreFromAnotherSprayAngle(tickBoard, tickClimb, tickAngle);
 
   return (
     <>
@@ -185,7 +197,7 @@ export function PlayCoreSheetHosts({
       )}
 
       {/* Sub-drawer: the climber's full history on this climb, opened from the
-          Logbook card when it has more than the card shows. Mounted on first open. */}
+          Logbook card when it holds more than one log. Mounted on first open. */}
       {mountFullLogbook && (
         <LogbookFullSheet
           visible={fullLogbookOpen}
@@ -194,6 +206,19 @@ export function PlayCoreSheetHosts({
           layoutId={layoutId}
           angle={angle}
           onClose={handleCloseFullLogbook}
+        />
+      )}
+
+      {/* Sub-drawer: the note composer for one of the climber's own logs, opened
+          from the Logbook card in the player or in the landscape iPad's panel.
+          Keyed on the credential scope: it holds unsaved words. */}
+      {mountNote && (
+        <LogbookNoteSheet
+          key={`note-${composerCredentialScope}`}
+          target={noteTarget}
+          boardseshActive={boardseshActive}
+          surface={noteSurface}
+          onClose={handleCloseNote}
         />
       )}
 

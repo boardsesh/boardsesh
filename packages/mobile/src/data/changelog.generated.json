@@ -1,6 +1,101 @@
 {
-  "generatedAt": "2026-12-23T12:58:08.893Z",
+  "generatedAt": "2026-12-24T04:57:33.555Z",
   "entries": [
+    {
+      "prNumber": 9061,
+      "category": "fixed",
+      "title": "Your spray wall’s board sheet hides Share and Reset when the wall is hidden.",
+      "mergedAt": "2026-12-24T04:39:12Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9061"
+    },
+    {
+      "prNumber": 8815,
+      "category": "fixed",
+      "title": "Your recaps now include finished MoonBoard V1 and V2 benchmark grades.",
+      "mergedAt": "2026-12-24T04:37:11Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8815"
+    },
+    {
+      "prNumber": 8672,
+      "category": "fixed",
+      "title": "Board downloads check for enough room to finish importing.",
+      "mergedAt": "2026-12-24T04:36:47Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/8672",
+      "body": "If space runs low, a verified board file can be reused when you retry."
+    },
+    {
+      "prNumber": 9047,
+      "category": "fixed",
+      "title": "TalkBack no longer stops on hidden swipe buttons in your climb lists and Logbook",
+      "mergedAt": "2026-12-24T04:35:48Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9047",
+      "body": "Benchmark and No matching are now read out in words"
+    },
+    {
+      "prNumber": 6086,
+      "category": "new",
+      "title": "Session invites show whose crew you’re joining and where to get Boardsesh.",
+      "mergedAt": "2026-12-24T04:27:07Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/6086",
+      "body": "Join an open session even when everyone’s phone is asleep."
+    },
+    {
+      "prNumber": 9054,
+      "category": "fixed",
+      "title": "Your year recap and the board look picker close properly again",
+      "mergedAt": "2026-12-24T04:26:12Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9054"
+    },
+    {
+      "prNumber": 6035,
+      "category": "fixed",
+      "title": "See your spray wall’s name in your Logbook and Progress charts.",
+      "mergedAt": "2026-12-24T04:25:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/6035"
+    },
+    {
+      "prNumber": 6080,
+      "category": "new",
+      "title": "New here? Climbs opens on a real board with its most sent climb lit.",
+      "mergedAt": "2026-12-24T03:29:39Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/6080",
+      "body": "Scroll the top 30, or search a climb by name, before you pick your board."
+    },
+    {
+      "prNumber": 7890,
+      "category": "fixed",
+      "title": "Your Garmin finds your sessions after an expired login without pairing again.",
+      "mergedAt": "2026-12-24T02:49:08Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7890"
+    },
+    {
+      "prNumber": 7983,
+      "category": "fixed",
+      "title": "Your queue keeps its order after reconnecting during an app update.",
+      "mergedAt": "2026-12-24T02:48:59Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/7983"
+    },
+    {
+      "prNumber": 9045,
+      "category": "fixed",
+      "title": "Climb-name search keeps every letter you type",
+      "mergedAt": "2026-12-24T02:42:58Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9045"
+    },
+    {
+      "prNumber": 9048,
+      "category": "fixed",
+      "title": "Fixed a memory build-up on Android when you leave Climbs before it finishes loading",
+      "mergedAt": "2026-12-24T02:42:51Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9048"
+    },
+    {
+      "prNumber": 9049,
+      "category": "fixed",
+      "title": "Fixed a memory build-up on Android when you leave a long playlist before it finishes loading",
+      "mergedAt": "2026-12-23T21:10:53Z",
+      "prUrl": "https://github.com/boardsesh/boardsesh/pull/9049"
+    },
     {
       "prNumber": 9044,
       "category": "fixed",

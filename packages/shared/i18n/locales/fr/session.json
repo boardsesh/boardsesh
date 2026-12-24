@@ -114,8 +114,35 @@
       "subtitle": "Cette session est introuvable. Elle a peut-être été supprimée."
     }
   },
-  "join": {
-    "joining": "On te connecte…"
+  "invitePage": {
+    "eyebrow": "Invitation à une session",
+    "headingWithHost": "{{name}} t'attend au mur",
+    "headingDefault": "On t'attend au mur",
+    "leadLive": "La session est en direct. Prends l'appli pour la rejoindre.",
+    "leadDormant": "La session est toujours ouverte. Personne n'est connecté pour l'instant, mais tu peux la rejoindre.",
+    "detailsHeading": "La session",
+    "hostLabel": "Lancée par",
+    "boardLabel": "Board",
+    "gymLabel": "Salle",
+    "installHeading": "Rejoins depuis ton téléphone",
+    "installBody": "Prends l'appli Boardsesh, puis rouvre ce lien. Tu arrives dans la session, avec la file d'attente de la crew déjà prête.",
+    "haveApp": "Tu as déjà l'appli sur ce téléphone ? Ouvre la session dedans. Sur un ordinateur, ouvre ce lien sur ton téléphone.",
+    "openInApp": "Ouvrir dans l'appli",
+    "getAppHeading": "Lance ta propre session",
+    "getAppBody": "Prends l'appli Boardsesh pour lancer une session et inviter la crew.",
+    "ended": {
+      "title": "Cette session est terminée",
+      "lead": "La crew a quitté le mur."
+    },
+    "notFound": {
+      "title": "Session introuvable",
+      "lead": "Le lien est peut-être incomplet, ou la session est terminée depuis longtemps. Demande une nouvelle invitation à la personne qui te l'a envoyée."
+    },
+    "unavailable": {
+      "lead": "Impossible de charger les détails de la session pour l'instant. L'invitation fonctionne toujours dans l'appli."
+    },
+    "learnMore": "Découvre ce que fait Boardsesh",
+    "boardAtAngle": "{{boardLabel}} à {{angle}}°"
   },
   "creation": {
     "form": {
@@ -248,7 +275,9 @@
   "mobile": {
     "logbook": {
       "title": "Carnet",
-      "noEntries": "Pas encore d'essai. Lance-toi.",
+      "untriedTitle": "Tu l'as essayé ? Raconte.",
+      "untriedBody": "Ta note s'ajoute à l'entrée du carnet.",
+      "logTry": "Enregistrer un essai",
       "sendCount_one": "{{count}} croix",
       "sendCount_other": "{{count}} croix",
       "attemptCount_one": "{{count}} essai",
@@ -280,15 +309,11 @@
       "pendingSync_other": "{{count}} en attente de synchronisation",
       "verdictFlash": "Flashé à {{angle}}° {{when}}",
       "verdictSend": "Enchaîné à {{angle}}° {{when}}",
-      "verdictAttempt": "Pas encore enchaîné à {{angle}}°, dernier essai {{when}}",
       "whenToday": "aujourd'hui",
       "whenYesterday": "hier",
       "whenOnDate": "le {{date}}",
       "dayToday": "Aujourd'hui",
       "dayYesterday": "Hier",
-      "statRecap": "{{tries}}, {{sends}} {{sessions}}",
-      "statLineAllAngles": "Tous les angles · {{recap}}",
-      "statLineWithGrade": "{{line}} · ta cotation : {{grade}}",
       "angleBoardIsHere": "la board est ici",
       "angleLine": "{{result}} · {{recap}}",
       "angleFlashed": "Flashé",
@@ -301,10 +326,9 @@
       "entryNoSend_other": "{{count}} essais, pas enchaîné",
       "starsA11y_one": "{{count}} étoile",
       "starsA11y_other": "{{count}} étoiles",
-      "moreLogsThatDay_one": "+{{count}} autre entrée ce jour-là",
-      "moreLogsThatDay_other": "+{{count}} autres entrées ce jour-là",
-      "seeFullLogbook_one": "Voir tout le carnet ({{count}} session de plus)",
-      "seeFullLogbook_other": "Voir tout le carnet ({{count}} sessions de plus)",
+      "seeYourLog": "Voir ton entrée",
+      "seeAllLogs_one": "Voir les {{count}} entrées",
+      "seeAllLogs_other": "Voir les {{count}} entrées",
       "seeFullLogbookPlain": "Voir tout le carnet",
       "closeFullLogbook": "Fermer le carnet",
       "offlineEarlier": "Tes entrées précédentes sur ce bloc ont besoin de réseau pour se charger.",
@@ -319,7 +343,26 @@
       "otherMirrorSent": "miroir enchaîné à {{angle}}° {{when}}",
       "otherOriginalSent": "original enchaîné à {{angle}}° {{when}}",
       "otherMirrorFlashed": "miroir flashé à {{angle}}° {{when}}",
-      "otherOriginalFlashed": "original flashé à {{angle}}° {{when}}"
+      "otherOriginalFlashed": "original flashé à {{angle}}° {{when}}",
+      "note": {
+        "title": "Ta note",
+        "questionAttempt": "Sur quel mouvement ça a coincé ?",
+        "questionSend": "Qu'est-ce qui a fait la différence ?",
+        "questionFlash": "Il se grimpe comment ?",
+        "addHint": "Ajoute une note à cette entrée",
+        "editHint": "Modifie ta note",
+        "audiencePublic": "Toute personne qui ouvre ce bloc peut la lire.",
+        "audienceFollowers": "Seules les personnes qui te suivent peuvent la lire.",
+        "audienceOnlyMe": "Personne d'autre que toi ne peut la lire.",
+        "startersAria": "Débuts de phrase pour ta note",
+        "starterCrux": "Le crux, c'est ",
+        "starterReachy": "Demande de l'allonge",
+        "starterSoft": "Facile pour {{grade}}",
+        "starterNextTime": "La prochaine fois ",
+        "saveFailed": "Pas enregistré. Ta note est toujours là.",
+        "lateFailureTitle": "Note non enregistrée",
+        "lateFailureMessage": "Ta note sur {{climb}} n'a pas été enregistrée."
+      }
     },
     "climberLogs": {
       "title": "Entrées des grimpeurs",
@@ -1250,11 +1293,16 @@
     "loading": "Chargement de la session…",
     "notFound": "Session introuvable",
     "ended": "Cette session est terminée",
+    "hostAway": "La session est en cours, mais personne n'est connecté",
+    "hostAwayBody": "Demandez à {{host}} d'ouvrir Boardsesh, puis réessayez.",
+    "hostAwayBodyNoHost": "Demandez à la personne qui vous a invité d'ouvrir Boardsesh, puis réessayez.",
     "error": "Impossible de charger cette session",
     "retry": "Réessayer",
     "confirmTitle": "Rejoindre la session de {{host}} ?",
     "boardLabel": "{{board}} · {{count}} en train de grimper",
+    "namesMayBeVisible": "Les autres membres de cette session peuvent voir ton nom et tes croix selon les réglages de confidentialité.",
     "namesVisible": "Tout le monde dans cette session voit ton nom et tes croix.",
+    "boardLabelDormant": "{{board}} · personne de connecté pour l'instant",
     "join": "Rejoindre la session",
     "cancel": "Annuler",
     "switchTitle": "Quitter votre session actuelle ?",

@@ -102,6 +102,8 @@ export type StoreLinkInput = {
    * `utm_campaign`.
    */
   campaign?: string;
+  /** Optional Play-only attribution, such as the session id on an invite. */
+  linkDetail?: string;
   /**
    * The printed medium the page was reached through, from `parseGymQrLanding`.
    * `null` or absent for a visit that did not come off a code.
@@ -119,7 +121,7 @@ export type StoreLinkAttribution = {
   source: string;
   medium: string;
   campaign: string;
-  /** The link id. `<placement>`, or `<placement>.<printed medium>` after a scan. */
+  /** Play link id, including an optional QR medium or invite detail. */
   content: string;
   /** Whether the visitor's own tags set any of source, medium or campaign. */
   inboundTagged: boolean;
@@ -143,6 +145,12 @@ export function gymInstallCampaign(gymSlug: string): string {
  */
 export function storeLinkId(placement: string, qrMedium?: string | null): string {
   return qrMedium ? `${placement}.${qrMedium}` : placement;
+}
+
+/** Play carries the session id in the install referrer as join-page.<session id>. */
+export function playStoreLinkId(input: Pick<StoreLinkInput, 'placement' | 'qrMedium' | 'linkDetail'>): string {
+  const linkId = storeLinkId(input.placement, input.qrMedium);
+  return input.linkDetail && /^[A-Za-z0-9-]+$/.test(input.linkDetail) ? `${linkId}.${input.linkDetail}` : linkId;
 }
 
 /**
@@ -208,7 +216,7 @@ export function resolveStoreLinkAttribution(input: StoreLinkInput): StoreLinkAtt
     source: inboundSource ?? STORE_LINK_SOURCE,
     medium: inboundMedium ?? ownMedium,
     campaign: inboundCampaign ?? ownCampaign,
-    content: storeLinkId(input.placement, input.qrMedium),
+    content: playStoreLinkId(input),
     inboundTagged: inboundSource !== undefined || inboundMedium !== undefined || inboundCampaign !== undefined,
     inboundNamed: inboundSource !== undefined || inboundCampaign !== undefined,
   };
@@ -282,14 +290,16 @@ function toCampaignToken(rawToken: string): string {
  */
 export function appStoreCampaignToken(input: StoreLinkInput): string {
   const attribution = resolveStoreLinkAttribution(input);
+  // App Analytics needs an aggregate campaign. Keep invite ids out of its token.
+  const linkId = storeLinkId(input.placement, input.qrMedium);
   if (!attribution.inboundNamed) {
-    return toCampaignToken(attribution.content);
+    return toCampaignToken(linkId);
   }
 
   const inboundName = input.inbound?.utm_campaign
     ? `${attribution.source}-${attribution.campaign}`
     : attribution.source;
-  return toCampaignToken(inboundName) || toCampaignToken(attribution.content);
+  return toCampaignToken(inboundName) || toCampaignToken(linkId);
 }
 
 /**

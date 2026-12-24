@@ -448,9 +448,8 @@ vi.mock('../PlayDrawerActionsMenu', () => ({
     return null;
   },
 }));
-// The lost-hold banner and the Remix handoff behind it, stubbed like every
-// other collaborator above. Both reach native modules this suite has no runtime
-// for: the banner through the design-system Button, the handoff through Sentry.
+// The lost-hold banner and the Remix handoff behind it reach native modules this suite has
+// no runtime for: the banner through the design-system Button, the handoff through Sentry.
 vi.mock('../LostHoldsBanner', () => ({ LostHoldsBanner: () => null }));
 vi.mock('../../create-climb/use-create-climb-navigation', () => ({
   useCreateClimbNavigation: () => ({ openRemix: vi.fn(), openEdit: vi.fn(), resetActionGuard: vi.fn() }),
@@ -467,6 +466,7 @@ vi.mock('../../AddToPlaylistSheet', () => ({
     return null;
   },
 }));
+vi.mock('../logbook/LogbookNoteSheet', () => ({ LogbookNoteSheet: () => null }));
 vi.mock('../logbook/LogbookFullSheet', () => ({ LogbookFullSheet: () => null }));
 vi.mock('../ClimberLogsSheet', () => ({ ClimberLogsSheet: () => null }));
 vi.mock('../../report-climb/ReportClimbSheet', () => ({

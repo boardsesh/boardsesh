@@ -48,4 +48,6 @@ export const recentMigrationsSQL = `
   ${migration('0387_gym_comps')};
   ${withoutEnumChanges(migration('0388_comp_logbook_ticks'))};
   ${migration('0389_native_climb_grade_totals')};
+  DROP TABLE IF EXISTS hosted_beta_videos;
+  ${migration('0390_hosted_beta_videos')};
 `;

@@ -442,7 +442,8 @@ import {
   type BoardConfig,
 } from '../drawer-host-provider';
 import type { BoardSheetClimbAction } from '../../components/board-presence/BoardSheet';
-import { clearSprayWallRegistry, registerSprayWall } from '../../lib/spray/spray-wall-registry';
+import { clearSprayWallRegistry } from '../../lib/spray/spray-wall-registry';
+import { registerSheetWall } from '../../lib/spray/__tests__/register-sheet-wall';
 import { invalidateCredentialSnapshots } from '../../lib/privacy/privacy-cache';
 import { resetAllSettings } from '../../settings/hooks';
 import {
@@ -1072,20 +1073,8 @@ describe('DrawerHostProvider spray-wall sheet wiring', () => {
     activeBoard.stored = { ...sprayWall };
     boardSheet.props = null;
     boardSheet.present.mockClear();
-    // The rows wait for the wall's archive state, which the registry holds.
     clearSprayWallRegistry();
-    registerSprayWall(sprayWall.layoutId, {
-      wallUuid: sprayWall.uuid,
-      angle: 40,
-      version: 1,
-      versionId: 1,
-      photoWidth: 100,
-      photoHeight: 100,
-      photoUrl: 'https://example.invalid/wall.jpg',
-      photoThumbUrl: null,
-      photoExpiresAt: '2099-01-01T00:00:00.000Z',
-      holds: [],
-    });
+    registerSheetWall(sprayWall);
     if (!sprayWall.ownerId) {
       throw new Error('Expected the fixture to have an owner');
     }
@@ -1143,6 +1132,7 @@ describe('DrawerHostProvider spray-wall sheet wiring', () => {
     'opens the %s share sibling with the selected wall snapshot through closing',
     async (visibility) => {
       activeBoard.stored = { ...sprayWall, isPublic: visibility === 'public', isUnlisted: visibility === 'unlisted' };
+      registerSheetWall(activeBoard.stored);
       const hosts: HostValue[] = [];
       const { container } = renderHost((host) => hosts.push(host));
       await waitFor(() => expect(boardSheet.props).not.toBeNull());

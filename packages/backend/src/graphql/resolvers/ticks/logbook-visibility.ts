@@ -1,7 +1,7 @@
-import { and, eq, isNotNull, or, type SQL } from 'drizzle-orm';
+import { and, eq, isNotNull, ne, or, type SQL } from 'drizzle-orm';
 import * as dbSchema from '@boardsesh/db/schema';
 import { notAuroraTwinDuplicate, sprayClimbVisibilityCondition } from '@boardsesh/db/queries';
-import { climbDraftVisibilityCondition } from '../../../services/privacy';
+import { boardIdentityVisibleCondition, climbDraftVisibilityCondition } from '../../../services/privacy';
 import { tickPrivacyCondition } from '../shared/activity-privacy';
 import { sprayTickClimbExistsCondition } from '../shared/spray-tick-visibility';
 
@@ -77,4 +77,15 @@ export function logbookTickRowConditions(userId: string, viewerUserId: string | 
     sprayTickClimbExistsCondition(viewerUserId),
     tickPrivacyCondition(viewerUserId, dbSchema.boardseshTicks, true),
   ];
+}
+
+/** Restrict the name in the LEFT JOIN so a hidden board never hides a tick.
+ * A spray tick may outlive its visible climb. Never name a missing layout. */
+export function logbookBoardJoin(viewerUserId: string | null): SQL {
+  const { boardseshTicks, boardClimbs, userBoards } = dbSchema;
+  return and(
+    eq(boardseshTicks.boardId, userBoards.id),
+    or(ne(boardseshTicks.boardType, 'spray'), isNotNull(boardClimbs.layoutId)),
+    boardIdentityVisibleCondition(boardseshTicks.boardId, viewerUserId, boardseshTicks.userId),
+  )!;
 }

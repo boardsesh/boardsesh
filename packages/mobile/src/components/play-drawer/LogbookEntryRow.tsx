@@ -4,7 +4,8 @@ import { useTranslation } from 'react-i18next';
 import type { LogbookEntry } from '@boardsesh/board-react';
 import { parseTickTime } from '@boardsesh/profile-stats';
 import { Text } from '../Text';
-import { normalizeAscentStatus } from '../../lib/ascent-status-utils';
+import { formatLogResult } from './logbook/log-lines';
+import { logStatus } from './logbook/logbook-note';
 import { getCachedDateTimeFormat } from '../../lib/intl-formatter-cache';
 import { useGradeFormat } from '../../hooks/use-grade-format';
 import { useTheme } from '../../providers/theme-provider';
@@ -62,20 +63,8 @@ export const LogbookEntryRow = memo(function LogbookEntryRow({
   const { systemColors } = useTheme();
   const { formatGradeByDifficultyId } = useGradeFormat();
 
-  const status = normalizeAscentStatus({ status: entry.status, isAscent: entry.is_ascent, tries: entry.tries });
-  // Imported ticks can carry zero tries; a logged row is always at least one.
-  const tries = Math.max(1, entry.tries);
-  let result: string;
-  switch (status) {
-    case 'flash':
-      result = t('mobile.logbook.entryFlash');
-      break;
-    case 'send':
-      result = t('mobile.logbook.entrySentIn', { count: tries });
-      break;
-    default:
-      result = t('mobile.logbook.entryNoSend', { count: tries });
-  }
+  const status = logStatus(entry);
+  const result = formatLogResult(entry, t);
 
   const climbedAtLabel = useMemo(() => formatClimbedAt(entry.climbed_at), [entry.climbed_at]);
 

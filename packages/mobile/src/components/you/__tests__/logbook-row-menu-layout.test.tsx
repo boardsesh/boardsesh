@@ -45,7 +45,13 @@ vi.mock('../../use-full-swipe', () => ({
   useFullSwipe: () => ({ gesture: {}, onOpened: () => {}, onClosed: () => {} }),
 }));
 vi.mock('../../use-swipe-arm', () => ({
-  useSwipeArm: () => ({ armedRef: { current: false }, arm: () => {}, disarm: () => {} }),
+  useSwipeArm: () => ({
+    armedRef: { current: false },
+    openSideRef: { current: null },
+    arm: () => {},
+    settle: () => {},
+    disarm: () => {},
+  }),
 }));
 vi.mock('../../use-swipe-direction-lock', () => ({ useSwipeDirectionLock: () => ({}) }));
 vi.mock('../../PressableSurface', () => {

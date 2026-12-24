@@ -1,11 +1,13 @@
 import { StyleSheet, View } from 'react-native';
-import type { ClimbVerdict, LedgerDirections } from '@boardsesh/profile-stats';
+import { useTranslation } from 'react-i18next';
+import type { LedgerDirections } from '@boardsesh/profile-stats';
 import type { StoryModule } from '../dev/stories/types';
 import { StoryPage, StoryPageLabel } from '../dev/stories/StoryPage';
 import { spacing } from '../theme/tokens';
 import { ActionButton } from './drawer-action-bar/DrawerActionBar';
 import { DirectionStatusPair } from './DirectionStatusPair';
-import { LogbookVerdict } from './play-drawer/logbook/LogbookVerdict';
+import { formatDirectionSplit } from './play-drawer/logbook/log-lines';
+import { Text } from './Text';
 import { ToggleStatusBadge } from './ToggleStatusBadge';
 import type { AscentStatusValue } from '../lib/ascent-status-utils';
 
@@ -25,19 +27,7 @@ const ROW_PAIRS: readonly { label: string; original: AscentStatusValue | null; m
 
 const BADGE_STATES: readonly (AscentStatusValue | null)[] = [null, 'attempt', 'send', 'flash'];
 
-function verdictCase(
-  shown: 'original' | 'mirror',
-  original: LedgerDirections['original'],
-  mirror: LedgerDirections['mirror'],
-): { verdict: ClimbVerdict; directions: LedgerDirections } {
-  const newest = [original, mirror].filter((result) => result !== null).at(0);
-  const verdict: ClimbVerdict = newest
-    ? { kind: newest.status, angle: 40, climbedAt: newest.climbedAt }
-    : { kind: 'untried' };
-  return { verdict, directions: { angle: 40, shown, original, mirror } };
-}
-
-const VERDICTS: readonly {
+const SPLITS: readonly {
   label: string;
   shown: 'original' | 'mirror';
   original: LedgerDirections['original'];
@@ -70,6 +60,7 @@ const VERDICTS: readonly {
 ];
 
 function MirrorDirectionStates() {
+  const { t } = useTranslation('session');
   return (
     <StoryPage ground="grouped">
       <StoryPageLabel>Climb rows: original, then mirror</StoryPageLabel>
@@ -98,17 +89,18 @@ function MirrorDirectionStates() {
       ))}
 
       <StoryPageLabel>Player logbook line</StoryPageLabel>
-      {VERDICTS.map(({ label, shown, original, mirror }) => {
-        const { verdict, directions } = verdictCase(shown, original, mirror);
+      {SPLITS.map(({ label, shown, original, mirror }) => {
+        const line = formatDirectionSplit(
+          { angle: 40, shown, original, mirror },
+          { todayKey: TODAY_KEY, yesterdayKey: YESTERDAY_KEY },
+          t,
+        );
         return (
-          <View key={label} style={styles.verdict}>
+          <View key={label} style={styles.split}>
             <StoryPageLabel>{label}</StoryPageLabel>
-            <LogbookVerdict
-              verdict={verdict}
-              directions={directions}
-              todayKey={TODAY_KEY}
-              yesterdayKey={YESTERDAY_KEY}
-            />
+            <Text variant="footnote" tone="secondary">
+              {line}
+            </Text>
           </View>
         );
       })}
@@ -129,7 +121,7 @@ const styles = StyleSheet.create({
     gap: spacing[5],
     paddingHorizontal: spacing[4],
   },
-  verdict: {
+  split: {
     paddingHorizontal: spacing[4],
   },
 });

@@ -34,8 +34,8 @@ vi.mock('@/app/components/site-chrome/site-footer', () => ({ default: () => null
 // A signed-in visitor with a token, and a backend that would answer with their
 // gyms: the real `useOwnGyms` runs, so the HTML shows what reaches the edge.
 const viewer = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock('next-auth/react', () => ({
-  useSession: () => ({ status: 'authenticated', data: { user: { id: 'user-1' } } }),
+vi.mock('@/app/components/providers/session-provider', () => ({
+  useBrowserSession: () => ({ status: 'authenticated', data: { user: { id: 'user-1' } } }),
 }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({
   useWsAuthToken: () => ({ token: 'token-1', isLoading: false, error: null }),

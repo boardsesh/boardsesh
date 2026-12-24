@@ -114,8 +114,35 @@
       "subtitle": "找不到此活动，它可能已被移除。"
     }
   },
-  "join": {
-    "joining": "正在加入攀爬活动…"
+  "invitePage": {
+    "eyebrow": "攀爬活动邀请",
+    "headingWithHost": "{{name}} 邀你一起攀爬",
+    "headingDefault": "来一起攀爬吧",
+    "leadLive": "攀爬活动正在进行。下载应用即可加入。",
+    "leadDormant": "活动还没结束。现在没有人在线，你仍然可以加入。",
+    "detailsHeading": "活动详情",
+    "hostLabel": "发起人",
+    "boardLabel": "训练板",
+    "gymLabel": "岩馆",
+    "installHeading": "用手机加入",
+    "installBody": "下载 Boardsesh 应用，再次打开这个链接即可加入活动，和岩友一起使用队列。",
+    "haveApp": "手机上已经安装了应用？直接在应用中打开活动。如果你正在用电脑，请用手机打开这个链接。",
+    "openInApp": "在应用中打开",
+    "getAppHeading": "发起自己的攀爬活动",
+    "getAppBody": "下载 Boardsesh 应用，发起攀爬活动并邀请岩友。",
+    "ended": {
+      "title": "这场攀爬活动已结束",
+      "lead": "岩友们已经结束了攀爬。"
+    },
+    "notFound": {
+      "title": "未找到攀爬活动",
+      "lead": "链接可能不完整，或者活动早已结束。请让邀请你的人重新发个邀请。"
+    },
+    "unavailable": {
+      "lead": "暂时无法加载活动详情。你仍然可以在应用中打开邀请。"
+    },
+    "learnMore": "了解 Boardsesh 能做什么",
+    "boardAtAngle": "{{boardLabel}} · {{angle}}°"
   },
   "creation": {
     "form": {
@@ -248,7 +275,9 @@
   "mobile": {
     "logbook": {
       "title": "攀爬日志",
-      "noEntries": "还没尝试过，上墙试试。",
+      "untriedTitle": "试过了吗？说说爬得怎么样。",
+      "untriedBody": "备注会随攀爬记录一起保存。",
+      "logTry": "记录尝试",
       "sendCount_one": "{{count}} 次完攀",
       "sendCount_other": "{{count}} 次完攀",
       "attemptCount_one": "{{count}} 次尝试",
@@ -280,15 +309,11 @@
       "lifetimeRecap": "{{tries}} {{sessions}}",
       "verdictFlash": "{{when}}在 {{angle}}° Flash",
       "verdictSend": "{{when}}在 {{angle}}° 完攀",
-      "verdictAttempt": "在 {{angle}}° 尚未完攀，上次尝试于{{when}}",
       "whenToday": "今天",
       "whenYesterday": "昨天",
       "whenOnDate": "{{date}}",
       "dayToday": "今天",
       "dayYesterday": "昨天",
-      "statRecap": "{{tries}}，{{sends}} {{sessions}}",
-      "statLineAllAngles": "所有角度 · {{recap}}",
-      "statLineWithGrade": "{{line}} · 你的难度评价为 {{grade}}",
       "angleBoardIsHere": "训练板当前角度",
       "angleLine": "{{result}} · {{recap}}",
       "angleFlashed": "Flash",
@@ -301,10 +326,9 @@
       "entryNoSend_other": "{{count}} 次尝试，尚未完攀",
       "starsA11y_one": "{{count}} 星",
       "starsA11y_other": "{{count}} 星",
-      "moreLogsThatDay_one": "当天还有 {{count}} 条记录",
-      "moreLogsThatDay_other": "当天还有 {{count}} 条记录",
-      "seeFullLogbook_one": "查看完整攀爬日志（还有 {{count}} 场活动）",
-      "seeFullLogbook_other": "查看完整攀爬日志（还有 {{count}} 场活动）",
+      "seeYourLog": "查看你的记录",
+      "seeAllLogs_one": "查看全部 {{count}} 条记录",
+      "seeAllLogs_other": "查看全部 {{count}} 条记录",
       "seeFullLogbookPlain": "查看完整攀爬日志",
       "closeFullLogbook": "关闭攀爬日志",
       "offlineEarlier": "此线路更早的记录需要联网加载。",
@@ -319,7 +343,26 @@
       "otherMirrorSent": "镜像{{when}}在 {{angle}}° 完攀",
       "otherOriginalSent": "原版{{when}}在 {{angle}}° 完攀",
       "otherMirrorFlashed": "镜像{{when}}在 {{angle}}° Flash",
-      "otherOriginalFlashed": "原版{{when}}在 {{angle}}° Flash"
+      "otherOriginalFlashed": "原版{{when}}在 {{angle}}° Flash",
+      "note": {
+        "title": "你的备注",
+        "questionAttempt": "卡在哪个动作？",
+        "questionSend": "靠什么完攀的？",
+        "questionFlash": "爬起来怎么样？",
+        "addHint": "为这条记录添加备注",
+        "editHint": "编辑你的备注",
+        "audiencePublic": "打开这条线路的人都能看到。",
+        "audienceFollowers": "只有关注你的人能看到。",
+        "audienceOnlyMe": "只有你能看到。",
+        "startersAria": "备注开头",
+        "starterCrux": "难点是",
+        "starterReachy": "很吃臂展",
+        "starterSoft": "作为 {{grade}} 偏简单",
+        "starterNextTime": "下次",
+        "saveFailed": "没有保存，备注还在这里。",
+        "lateFailureTitle": "备注未保存",
+        "lateFailureMessage": "你在 {{climb}} 上的备注没有保存。"
+      }
     },
     "climberLogs": {
       "title": "攀岩者记录",
@@ -1254,6 +1297,7 @@
     "retry": "重试",
     "confirmTitle": "加入 {{host}} 的攀爬活动？",
     "boardLabel": "{{board}} · {{count}} 人正在攀爬",
+    "namesMayBeVisible": "活动中的其他人可能会看到你的姓名和完攀记录。",
     "namesVisible": "活动中的所有人都能看到你的姓名和完攀记录。",
     "join": "加入攀爬活动",
     "cancel": "取消",
@@ -1263,7 +1307,11 @@
     "signIn": "登录",
     "joinError": "无法加入活动",
     "offlineError": "你处于离线状态，请重新联网以加入此活动",
-    "hostFallback": "一位攀岩者"
+    "hostFallback": "一位攀岩者",
+    "hostAway": "活动仍在进行，但现在没有人在线",
+    "hostAwayBody": "请让 {{host}} 打开 Boardsesh，然后重试。",
+    "hostAwayBodyNoHost": "请让邀请你的人打开 Boardsesh，然后重试。",
+    "boardLabelDormant": "{{board}} · 目前没有人在线"
   },
   "workout": {
     "unknownBlock": "阶段",

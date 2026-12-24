@@ -76,7 +76,7 @@ import { createFilterPickerHandoffId } from '../lib/filter-picker-handoff-id';
 import { playlistSetterSourceParams } from '../lib/playlists/playlist-setter-source';
 import type { PlaylistSetterSource } from '@boardsesh/playlists-react';
 import { buildCountPreviewInput } from '../lib/climb-count-preview-input';
-import { visibleSearchTextNeedsSync } from '../lib/search-name';
+import { useSearchNameDraft } from '../hooks/use-search-name-draft';
 import { useAuth } from '../providers/auth-provider';
 import { hapticSelection } from '../lib/haptics';
 import { spacing } from '../theme/tokens';
@@ -231,6 +231,9 @@ export type ClimbFilterSheetProps = {
    *  for the same reason as `onNameChange`: without it, clearing would blank the
    *  field while the committed search term quietly survived. */
   onClearName: () => void;
+  /** The name as typed but not yet committed, else the committed one, so a commit
+   *  that renders late never overwrites newer typing. */
+  readPendingName?: () => string;
   /** The saved searches, newest first, shown as chips under Recent. */
   recentFilters?: readonly RecentFilter[];
   /**
@@ -309,6 +312,7 @@ export function ClimbFilterSheet({
   onSelectionChange,
   onNameChange,
   onClearName,
+  readPendingName,
   recentFilters = NO_RECENT_FILTERS,
   onApplyRecent,
   lockedDimensions = NO_LOCKED_DIMENSIONS,
@@ -396,20 +400,7 @@ export function ClimbFilterSheet({
   const normalizationRef = useRef({ isAuthenticated, lockedDimensions });
   normalizationRef.current = { isAuthenticated, lockedDimensions };
 
-  // Only the name field keeps a display draft, so the parent's debounce does not
-  // strip a trailing space while the climber types.
-  const [nameDraft, setNameDraft] = useState(searchName ?? '');
-  const nameDraftRef = useRef(nameDraft);
-  nameDraftRef.current = nameDraft;
-  // Resync the field from an external `searchName` change (board switch, recent
-  // search, the list's name token) — but ignore a trim-only difference, so a
-  // mid-typing space isn't yanked out from under the cursor.
-  useEffect(() => {
-    if (!visibleSearchTextNeedsSync(nameDraftRef.current, searchName ?? '')) {
-      return;
-    }
-    setNameDraft(searchName ?? '');
-  }, [searchName]);
+  const { nameDraft, nameDraftRef, setNameDraft } = useSearchNameDraft({ name: searchName ?? '', readPendingName });
   const router = useRouter();
 
   const isCurrentPresentation = useCallback(
@@ -669,7 +660,6 @@ export function ClimbFilterSheet({
       if (!isCurrentPresentation() || closingRef.current) {
         return;
       }
-      nameDraftRef.current = text;
       setNameDraft(text);
       onNameChange(text);
     },
@@ -683,7 +673,6 @@ export function ClimbFilterSheet({
     if (!isCurrentPresentation() || closingRef.current) {
       return;
     }
-    nameDraftRef.current = '';
     setNameDraft('');
     onClearName();
   }, [isCurrentPresentation, onClearName]);
@@ -851,7 +840,6 @@ export function ClimbFilterSheet({
     if (resetList) {
       // The list resets everything it owns (filters, sort, name) in one go; the
       // field only drops its own draft.
-      nameDraftRef.current = '';
       setNameDraft('');
       resetList();
       return;

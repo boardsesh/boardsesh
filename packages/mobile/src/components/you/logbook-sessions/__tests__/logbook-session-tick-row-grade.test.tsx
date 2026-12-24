@@ -42,7 +42,9 @@ vi.mock('../../../ClimbListItemContent', async () => {
     ClimbListItemContent: ({
       climb,
       leaves,
+      subtitleDetailParts,
     }: {
+      subtitleDetailParts: string[];
       climb: { uuid: string };
       leaves?: { Grade?: Leaf; Subtitle?: Leaf };
     }) => {
@@ -51,6 +53,7 @@ vi.mock('../../../ClimbListItemContent', async () => {
       return createElement(
         'div',
         null,
+        createElement('span', { 'data-testid': 'details' }, subtitleDetailParts.join(' · ')),
         createElement(Grade, { climb, climbUuid: climb.uuid, setAtAngle: null, reserveSetAngleLine: false }),
         createElement(Subtitle, { climbUuid: climb.uuid, place: 'detailLine', showCommunityGrade: true }),
       );
@@ -126,6 +129,11 @@ describe('LogbookSessionTickRow grade', () => {
   beforeEach(() => {
     liveReads.useMyGrade.mockClear();
     liveReads.useEffectiveClimbStats.mockClear();
+  });
+
+  it('includes the spray wall name in the visible session row', () => {
+    renderRow(ascent({ boardType: 'spray', layoutId: 62, boardDisplayName: 'Testmike' }));
+    expect(screen.getByTestId('details').textContent).toContain('Spray wall · Testmike · 40°');
   });
 
   it('shows the grade the ascent was logged with, with the crowd grade beside it', () => {

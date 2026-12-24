@@ -7,7 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { adbPath, resolveAndroidHome } from './lib/android-sdk';
 import { acquireSimulatorLease } from './lib/ios-simulator-lease';
-import { prewarmMetroBundle } from './lib/metro-dev-server';
+import { prewarmMetroBundle } from './lib/metro-prewarm';
 
 import {
   assertQaRunContinuity,

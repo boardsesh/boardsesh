@@ -225,3 +225,15 @@ describe('v-grade format comparison (default behavior)', () => {
     expect(labels).not.toContain('7A');
   });
 });
+
+it('labels a spray layout with the wall name from the caller lookup (#5487)', () => {
+  const profileStats = {
+    totalDistinctClimbs: 6,
+    layoutStats: [
+      { layoutKey: 'spray-941', boardType: 'spray', layoutId: 941, distinctClimbCount: 6, gradeCounts: [] },
+    ],
+  };
+  const names = new Map([['spray-941', 'Garage']]);
+  const { layoutPercentages } = buildStatisticsSummary(profileStats, 'v-grade', names);
+  expect(layoutPercentages[0].displayName).toBe('Spray wall · Garage');
+});

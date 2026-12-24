@@ -210,6 +210,22 @@ describe('CollapsibleSection body rendering', () => {
     expect(queryByText(BODY)).toBeTruthy();
   });
 
+  it('drops the summary while open, unless asked to keep it', () => {
+    const section = (keepSummaryWhenExpanded: boolean) =>
+      createElement(CollapsibleSection, {
+        title: 'Logbook',
+        summary: '40° · 2 sends',
+        defaultExpanded: true,
+        keepSummaryWhenExpanded,
+        children: createElement('span', null, BODY),
+      });
+    const { queryByText, rerender } = render(section(false));
+    expect(queryByText('40° · 2 sends')).toBeNull();
+    rerender(section(true));
+    expect(queryByText('40° · 2 sends')).toBeTruthy();
+    expect(queryByText(BODY)).toBeTruthy();
+  });
+
   it('lets a headerAction press through without folding the section', () => {
     // The Beta Videos "+" lives in this slot. It must add a video, not collapse
     // the section out from under the user (#4229).

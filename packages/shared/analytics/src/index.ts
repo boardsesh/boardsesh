@@ -199,6 +199,8 @@ export {
   logbookFilterChanged,
   logbookSortChanged,
   logbookSessionOpened,
+  logbookNotePromptSeen,
+  logbookNoteSaved,
   type LogbookOpenSource,
   type LogbookOpenedInput,
   type LogbookOpenedProps,
@@ -214,6 +216,12 @@ export {
   type LogbookSessionOpenSource,
   type LogbookSessionOpenedInput,
   type LogbookSessionOpenedProps,
+  type LogbookNoteSurface,
+  type LogbookNoteResult,
+  type LogbookNotePromptSeenInput,
+  type LogbookNotePromptSeenProps,
+  type LogbookNoteSavedInput,
+  type LogbookNoteSavedProps,
 } from './logbook-events';
 export {
   PROFILE_TAB_IDS,

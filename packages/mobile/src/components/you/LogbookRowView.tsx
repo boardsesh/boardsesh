@@ -120,12 +120,11 @@ export const LogbookRowView = memo(function LogbookRowView({
   const quality = normalizeLogbookQuality(ascent.effectiveQuality ?? ascent.quality);
   const hasNote = logbookNoteIsVisible(ascent.comment);
   const hasBetaVideo = ascent.hasBetaVideo === true;
-  // Canonical identity stays visible even under a named-wall heading, so a
-  // mixed logbook always names the board each climb belongs to. A custom wall
-  // name remains extra personal context and stays in the accessibility label.
-  const layoutLabel = getLayoutDisplayName(ascent.boardType, ascent.layoutId);
+  // Spray names are part of the layout label even under a named day header.
+  // Only catalogue boards need a separate personal wall name.
+  const layoutLabel = getLayoutDisplayName(ascent.boardType, ascent.layoutId, ascent.boardDisplayName);
   const boardAngleLabel = `${layoutLabel} · ${ascent.angle}°`;
-  const namedWall = ascent.boardDisplayName?.trim();
+  const namedWall = ascent.boardType === 'spray' ? null : ascent.boardDisplayName?.trim();
   const wallContext = showBoardInMeta && namedWall && namedWall !== layoutLabel ? namedWall : null;
   const attempts = logbookAttemptsText(ascent.status, ascent.attemptCount, groupTries, t);
   const attemptsLabel = attempts.label;

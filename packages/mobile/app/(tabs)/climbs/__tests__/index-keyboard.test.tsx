@@ -368,7 +368,9 @@ vi.mock('react-native-safe-area-context', () => ({
 
 vi.mock('expo-router', async () => {
   const { useEffect: useMountEffect } = await import('react');
+  const navigation = { isFocused: () => mocks.isFocused };
   return {
+    useNavigation: () => navigation,
     Stack: {
       Screen: ({ options }: { options: NativeStackNavigationOptions }) => {
         mocks.stackOptions.push(options);
@@ -378,11 +380,9 @@ vi.mock('expo-router', async () => {
     useRouter: () => ({ push: mocks.push }),
     useLocalSearchParams: () => mocks.searchParams,
     useIsFocused: () => mocks.isFocused,
-    // Off unless a case asks: only the one-shot tips arm on focus, and most
-    // cases are about something else.
-    useFocusEffect: (effect: () => void | (() => void)) => {
-      useMountEffect(() => (mocks.runFocusEffects ? effect() : undefined), [effect]);
-    },
+    // Off unless a case asks: most cases are not about gaining focus.
+    useFocusEffect: (effect: () => void | (() => void)) =>
+      useMountEffect(() => (mocks.runFocusEffects ? effect() : undefined), [effect]),
   };
 });
 vi.mock('expo-router/react-navigation', async () => {
@@ -502,14 +502,10 @@ vi.mock('../../../../src/providers/climb-list-tick-display-provider', () => ({
     return children;
   },
 }));
-// Rows and their tick leaves are stubbed in this keyboard/layout harness, which
-// mounts no query/auth providers. The real loader has its own integration suite.
 vi.mock('../../../../src/providers/climb-progress-provider', () => ({
   ClimbProgressProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
-// Reads mocks.searchState (mutated per-test) instead of the real reducer, so a
-// test can force a specific filter/name without driving the UI through it.
 vi.mock('../../../../src/providers/climb-search-provider', async () => {
   const { useSyncExternalStore } = await import('react');
   const subscribe = (listener: () => void) => {
@@ -862,9 +858,12 @@ vi.mock('../../../../src/hooks/use-bottom-chrome-metrics', () => ({
 vi.mock('../../../../src/lib/graphql/hooks', () => ({
   useGrades: () => ({ data: mocks.grades, isSuccess: mocks.gradesLoaded, isPlaceholderData: mocks.gradesPlaceholder }),
   useMyBoards: () => ({ data: undefined }),
+  useProfile: () => ({ data: undefined, isPending: false, isFetching: false }),
+  usePopularBoardConfigs: () => ({ data: undefined, isError: false }),
 }));
-// Screenshot-only board roster. Real in a capture build; here it would be the
-// screen's only live useQuery, and this test renders without a QueryClientProvider.
+vi.mock('../../../../src/components/no-board/NoBoardClimbsPreview', () => ({
+  NoBoardClimbsPreview: () => null,
+}));
 vi.mock('../../../../src/hooks/use-grade-format', () => ({
   useGradeFormat: () => ({
     gradeFormat: 'v-grade',
@@ -1670,7 +1669,7 @@ describe('ClimbList with no board bound', () => {
 
     fireEvent.click(await findByRole('button', { name: 'mobile.emptyState.noBoard.cta' }));
 
-    expect(mocks.push).toHaveBeenCalledWith({ pathname: '/boards', params: { source: 'no_board' } });
+    expect(mocks.push).toHaveBeenCalledWith({ pathname: '/boards', params: { source: 'no_board', trigger: 'cta' } });
   });
 });
 

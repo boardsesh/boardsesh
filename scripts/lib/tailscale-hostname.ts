@@ -25,7 +25,7 @@ function normalizeHostname(value: string): string | null {
   return trimmed.toLowerCase();
 }
 
-export function resolveTailscaleHostname(): TailscaleHostResolution {
+export function resolveTailscaleHostname(command = 'tailscale'): TailscaleHostResolution {
   const envHostnameRaw = process.env.TAILSCALE_HOSTNAME;
   if (envHostnameRaw !== undefined) {
     const envHostname = normalizeHostname(envHostnameRaw);
@@ -42,7 +42,7 @@ export function resolveTailscaleHostname(): TailscaleHostResolution {
 
   let statusJson: string;
   try {
-    statusJson = execFileSync('tailscale', ['status', '--json'], {
+    statusJson = execFileSync(command, ['status', '--json'], {
       encoding: 'utf8',
       timeout: TAILSCALE_STATUS_TIMEOUT_MS,
       stdio: ['ignore', 'pipe', 'pipe'],

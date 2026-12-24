@@ -186,8 +186,10 @@ same adapted response the replay server sends.
 
 The pinned `GetUserTicks` recordings include two grade fields the logbook
 no longer requests. Replay drops only `boardseshDifficulty` and
-`boardseshConfidence` between `effectiveDifficulty` and `climbedAt`. It preserves
-the effective grade and recorded errors. A different selection or argument
+`boardseshConfidence` between `effectiveDifficulty` and `climbedAt`. When the
+recording also predates `boardDisplayName`, replay supplies null after `layoutId`
+so the charts keep their recorded fallback labels. It preserves the effective
+grade and recorded errors. A different selection or argument
 still requires a matching recording.
 
 The pinned `GetTicks` responses predate current climb opinions. Replay accepts the

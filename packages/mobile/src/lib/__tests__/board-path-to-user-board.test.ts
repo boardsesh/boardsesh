@@ -260,6 +260,18 @@ describe('resolveBoardForSession', () => {
   });
 
   describe('named-board (/b/{slug}) paths', () => {
+    it('retains fixed geometry for a named Spraywall join and the requested angle for a board link', async () => {
+      const wall = makeBoard({ boardType: 'spray', slug: 'shared-wall', angle: 25, isAngleAdjustable: false });
+      const deps = {
+        loadOwnedBoards: async () => ownedSnapshot([]),
+        createBoard: vi.fn(),
+        fetchBoardBySlug: vi.fn().mockResolvedValue(wall),
+      };
+      const path = '/b/shared-wall/40';
+      expect(await resolveBoardForSession(path, { ...deps, fetchSprayBoardByLayout: vi.fn() })).toBe(wall);
+      expect(await resolveBoardForSession(path, deps)).toMatchObject({ angle: 40 });
+    });
+
     it('resolves a named board via fetchBoardBySlug, applying the path angle', async () => {
       const namedBoard = makeBoard({ uuid: 'named-uuid', boardType: 'moonboard', slug: 'my-gym-moonboard', angle: 25 });
       const fetchBoardBySlug = vi.fn().mockResolvedValue(namedBoard);

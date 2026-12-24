@@ -922,6 +922,14 @@ export type BanPartnerDeveloperInput = {
   reason: Scalars['String']['input'];
 };
 
+export type BeginHostedBetaUploadInput = {
+  angle: Scalars['Int']['input'];
+  boardName: Scalars['String']['input'];
+  bytes: Scalars['Int']['input'];
+  climbUuid: Scalars['String']['input'];
+  isMirror: Scalars['Boolean']['input'];
+};
+
 /**
  * An external Instagram or TikTok beta link attached to a climb.
  * Thumbnail (when present) is served from our own S3 bucket.
@@ -1941,6 +1949,8 @@ export type ClimbLogItem = {
   climbedAt: Scalars['String']['output'];
   /** The climber's note, empty when there is none */
   comment: Scalars['String']['output'];
+  /** Replies on this log that the caller may read */
+  commentCount: Scalars['Int']['output'];
   /** Personal grade id, null when none was given */
   difficulty?: Maybe<Scalars['Int']['output']>;
   /** Raw quality, or the climber's synced star rating for this climb and angle when the log has none. Sends and flashes only. */
@@ -1949,14 +1959,20 @@ export type ClimbLogItem = {
   isMirror: Scalars['Boolean']['output'];
   /** Star rating given on the log itself */
   quality?: Maybe<Scalars['Int']['output']>;
+  /** Climbs both this climber and the caller have sent on this board. Only set with input.likeMe. */
+  sharedSends?: Maybe<Scalars['Int']['output']>;
   /** flash, send or attempt */
   status: Scalars['String']['output'];
+  /** Likes on this log */
+  upvotes: Scalars['Int']['output'];
   /** Avatar URL of the user */
   userAvatarUrl?: Maybe<Scalars['String']['output']>;
   /** Display name of the user */
   userDisplayName?: Maybe<Scalars['String']['output']>;
   /** User who logged it */
   userId: Scalars['ID']['output'];
+  /** The caller's own like: 1 when they liked it, else 0 */
+  userVote: Scalars['Int']['output'];
   /** Tick UUID */
   uuid: Scalars['ID']['output'];
 };
@@ -1969,12 +1985,18 @@ export type ClimbLogsInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID */
   climbUuid: Scalars['String']['input'];
-  /** Opaque keyset cursor from the previous page */
+  /** Opaque keyset cursor from the previous page. Ignored with likeMe. */
   cursor?: InputMaybe<Scalars['String']['input']>;
   /** Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous. */
   excludeFollowed?: InputMaybe<Scalars['Boolean']['input']>;
   /** One row per climber: their newest log that passes the filters above. */
   latestPerClimber?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Signed-in callers only: climbers who sent the same climbs as the caller on
+   * this board, most shared sends first, one row each. One page and no cursor.
+   * Empty when signed out and on spray walls.
+   */
+  likeMe?: InputMaybe<Scalars['Boolean']['input']>;
   /** 1 to 50, default 20 */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Only flashes and sends. */
@@ -1986,6 +2008,8 @@ export type ClimbLogsInput = {
 /** One page of logs on a climb, newest first. */
 export type ClimbLogsResult = {
   __typename?: 'ClimbLogsResult';
+  /** How many climbers have a log that passes the filters. Null past the first page, with likeMe, and when the count could not be read in time. */
+  climberCount?: Maybe<Scalars['Int']['output']>;
   /** Pass back as input.cursor for the next page. Null on the last page. */
   cursor?: Maybe<Scalars['String']['output']>;
   /** Whether another page exists */
@@ -6166,6 +6190,31 @@ export type HoldStat = {
   totalUses: Scalars['Int']['output'];
 };
 
+/** A short-lived HLS grant. Never store it in an offline cache. */
+export type HostedBetaPlayback = {
+  __typename?: 'HostedBetaPlayback';
+  url: Scalars['String']['output'];
+};
+
+/** One short-lived URL per part, in upload order. Do not persist these URLs. */
+export type HostedBetaUpload = {
+  __typename?: 'HostedBetaUpload';
+  id: Scalars['ID']['output'];
+  partSize: Scalars['Int']['output'];
+  urls: Array<Scalars['String']['output']>;
+};
+
+/** Private beta for the authenticated owner. The clip never changes the logbook. */
+export type HostedBetaVideo = {
+  __typename?: 'HostedBetaVideo';
+  angle: Scalars['Int']['output'];
+  bytes: Scalars['Int']['output'];
+  createdAt: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  isMirror: Scalars['Boolean']['output'];
+  status: Scalars['String']['output'];
+};
+
 export type ImportCompLadderInput = {
   categoryUuid: Scalars['ID']['input'];
   /** A playlist the caller can read. Its climbs are copied; later playlist edits do not change the comp. */
@@ -6817,6 +6866,7 @@ export type Mutation = {
   attachBoardToGym: Scalars['Boolean']['output'];
   authorizeControllerForSession: Scalars['Boolean']['output'];
   banPartnerDeveloper: AdminPartnerDeveloperModerationResult;
+  beginHostedBetaUpload: HostedBetaUpload;
   /** Cancel a draft or scheduled comp. Hosts only. */
   cancelComp: CompSetup;
   cancelFollowRequest: Scalars['Boolean']['output'];
@@ -7018,6 +7068,7 @@ export type Mutation = {
    * nothing to remove.
    */
   deleteHoldOutlineOverride: Scalars['Boolean']['output'];
+  deleteHostedBetaVideo: Scalars['Boolean']['output'];
   /** Delete the signed-in developer's app and end every climber connection to it. False when there was no such app. */
   deleteOAuthClient: Scalars['Boolean']['output'];
   /** Delete a playlist (owner only). */
@@ -7106,6 +7157,7 @@ export type Mutation = {
   finaliseCncOrder: CncCheckoutSession;
   /** Queue the caller's opted-in exports after their device has saved the session's pending records. */
   finalizeIntegrationSession: Scalars['Boolean']['output'];
+  finishHostedBetaUpload: Scalars['Boolean']['output'];
   /** Follow a board. */
   followBoard: Scalars['Boolean']['output'];
   /** Follow a gym. */
@@ -7511,6 +7563,7 @@ export type Mutation = {
   resolveProposal: Proposal;
   /** paused to live. Hosts only. */
   resumeCompCategory: CompControlResult;
+  resumeHostedBetaUpload: HostedBetaUpload;
   /**
    * Update the triage status of a feedback row from the admin dashboard. Admin
    * only. Moving to `resolved`/`wont_fix` stamps the resolver + timestamp;
@@ -7981,6 +8034,11 @@ export type MutationBanPartnerDeveloperArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationBeginHostedBetaUploadArgs = {
+  input: BeginHostedBetaUploadInput;
+};
+
+/** Root mutation type for all write operations. */
 export type MutationCancelCompArgs = {
   compUuid: Scalars['ID']['input'];
 };
@@ -8190,6 +8248,11 @@ export type MutationDeleteHoldOutlineOverrideArgs = {
 };
 
 /** Root mutation type for all write operations. */
+export type MutationDeleteHostedBetaVideoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
 export type MutationDeleteOAuthClientArgs = {
   clientId: Scalars['ID']['input'];
 };
@@ -8265,6 +8328,12 @@ export type MutationFinaliseCncOrderArgs = {
 /** Root mutation type for all write operations. */
 export type MutationFinalizeIntegrationSessionArgs = {
   sessionId: Scalars['ID']['input'];
+};
+
+/** Root mutation type for all write operations. */
+export type MutationFinishHostedBetaUploadArgs = {
+  etags: Array<Scalars['String']['input']>;
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -8736,6 +8805,11 @@ export type MutationResolveProposalArgs = {
 /** Root mutation type for all write operations. */
 export type MutationResumeCompCategoryArgs = {
   input: CompControlInput;
+};
+
+/** Root mutation type for all write operations. */
+export type MutationResumeHostedBetaUploadArgs = {
+  id: Scalars['ID']['input'];
 };
 
 /** Root mutation type for all write operations. */
@@ -11566,6 +11640,9 @@ export type Query = {
    * board). Read-only; the editor renders both and offers a revert.
    */
   holdOutlines: BoardHoldOutlines;
+  hostedBetaEnabled: Scalars['Boolean']['output'];
+  hostedBetaPlayback: HostedBetaPlayback;
+  hostedBetaVideos: Array<HostedBetaVideo>;
   incomingFollowRequests: Array<PrivacyFollowRequest>;
   /**
    * Resolve scraped Instagram posts against Boardsesh: which beta videos are
@@ -11653,6 +11730,8 @@ export type Query = {
    * Requires authentication.
    */
   myGyms: GymConnection;
+  /** Owner inventory for deletion. Refreshes the accessible pending upload when possible. */
+  myHostedBetaVideos: Array<HostedBetaVideo>;
   /**
    * Get the current user's new climb subscriptions.
    * Requires authentication.
@@ -11892,6 +11971,8 @@ export type Query = {
   sessionHealthExport?: Maybe<SessionHealthExport>;
   /** The caller's durable export result for a session; null before export. */
   sessionIntegrationExport?: Maybe<IntegrationExportResult>;
+  /** Rate-limited public invite details, including dormant sessions with an empty roster. */
+  sessionInvitePreview: SessionInvitePreview;
   /**
    * Geometry of an accessible session's current board, including when its live
    * roster is empty. Returns null when the target cannot be disclosed or resolved.
@@ -12759,6 +12840,17 @@ export type QueryHoldOutlinesArgs = {
 };
 
 /** Root query type for all read operations. */
+export type QueryHostedBetaPlaybackArgs = {
+  id: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QueryHostedBetaVideosArgs = {
+  boardName: Scalars['String']['input'];
+  climbUuid: Scalars['String']['input'];
+};
+
+/** Root query type for all read operations. */
 export type QueryInstagramBetaScanArgs = {
   input: InstagramBetaScanInput;
 };
@@ -13073,6 +13165,11 @@ export type QuerySessionHealthExportArgs = {
 /** Root query type for all read operations. */
 export type QuerySessionIntegrationExportArgs = {
   provider: IntegrationProvider;
+  sessionId: Scalars['ID']['input'];
+};
+
+/** Root query type for all read operations. */
+export type QuerySessionInvitePreviewArgs = {
   sessionId: Scalars['ID']['input'];
 };
 
@@ -14641,6 +14738,45 @@ export type SessionHealthExportLap = {
   /** Tick UUID */
   tickUuid: Scalars['ID']['output'];
 };
+
+/**
+ * The public face of a session invite: only what an invite page needs to say
+ * whose session it is and where. Readable without signing in by anyone holding
+ * the session id, so it carries no roster, no user ids, no email and no queue.
+ * Host, board and gym fields are null unless the state is live or dormant.
+ */
+export type SessionInvitePreview = {
+  __typename?: 'SessionInvitePreview';
+  /** Name of the board the session runs on. Null when no board is attached or the board is not public. */
+  boardName?: Maybe<Scalars['String']['output']>;
+  /** Board path the session runs on, the same value Session.boardPath returns to a link holder */
+  boardPath?: Maybe<Scalars['String']['output']>;
+  /** Name of the gym the board belongs to. Null when the board has no gym or the gym is not public. */
+  gymName?: Maybe<Scalars['String']['output']>;
+  /** Display name of whoever started the session. Null when they have none, or the session was started signed out. */
+  hostName?: Maybe<Scalars['String']['output']>;
+  /** True for a joinable permanent gym session, false for every other state */
+  isPermanent: Scalars['Boolean']['output'];
+  /** The session id that was asked about */
+  sessionId: Scalars['ID']['output'];
+  /** Where the session is in its life */
+  state: SessionInviteState;
+};
+
+/**
+ * What a session invite link resolves to, for a page that has to explain the
+ * invite to someone who may not have the app. Lowercase values, same convention
+ * as SessionStatus.
+ */
+export type SessionInviteState =
+  /** The session is running but nobody is connected right now (the host's phone is asleep or offline). Still joinable. */
+  | 'dormant'
+  /** The session was ended by its host or by the inactivity sweep */
+  | 'ended'
+  /** The session is running and at least one climber is connected */
+  | 'live'
+  /** No joinable session has this id */
+  | 'not_found';
 
 /**
  * Event when the session's title changes (via updateSession). Recipients update
@@ -16768,7 +16904,7 @@ export type Tick = {
   auroraSyncedAt?: Maybe<Scalars['String']['output']>;
   /** Type of Aurora sync ('bid' or 'ascent') */
   auroraType?: Maybe<Scalars['String']['output']>;
-  /** Physical board name, populated by updateTick for immediate editor refresh. */
+  /** The wall's own name (user_boards.name), e.g. Garage for a spray wall. Served by userTicks (charts label a runtime-created wall with it) and by updateTick for an immediate editor refresh. Null when the tick has no board, or when the viewer may not see the board's identity. */
   boardDisplayName?: Maybe<Scalars['String']['output']>;
   /** Board entity ID if tick was associated with a board */
   boardId?: Maybe<Scalars['Int']['output']>;
@@ -17953,6 +18089,7 @@ export type ResolversTypes = ResolversObject<{
   AuroraCredentialStatus: ResolverTypeWrapper<AuroraCredentialStatus>;
   AutoApprovedGymClaimsInput: AutoApprovedGymClaimsInput;
   BanPartnerDeveloperInput: BanPartnerDeveloperInput;
+  BeginHostedBetaUploadInput: BeginHostedBetaUploadInput;
   BetaLink: ResolverTypeWrapper<BetaLink>;
   BetaLinkPreview: ResolverTypeWrapper<BetaLinkPreview>;
   BoardCandidate: ResolverTypeWrapper<BoardCandidate>;
@@ -18299,6 +18436,9 @@ export type ResolversTypes = ResolversObject<{
   HoldOutlineKind: HoldOutlineKind;
   HoldOutlineOverride: ResolverTypeWrapper<HoldOutlineOverride>;
   HoldStat: ResolverTypeWrapper<HoldStat>;
+  HostedBetaPlayback: ResolverTypeWrapper<HostedBetaPlayback>;
+  HostedBetaUpload: ResolverTypeWrapper<HostedBetaUpload>;
+  HostedBetaVideo: ResolverTypeWrapper<HostedBetaVideo>;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
   ImportCompLadderInput: ImportCompLadderInput;
   InstagramArtworkInput: InstagramArtworkInput;
@@ -18567,6 +18707,8 @@ export type ResolversTypes = ResolversObject<{
   SessionHardestClimb: ResolverTypeWrapper<SessionHardestClimb>;
   SessionHealthExport: ResolverTypeWrapper<SessionHealthExport>;
   SessionHealthExportLap: ResolverTypeWrapper<SessionHealthExportLap>;
+  SessionInvitePreview: ResolverTypeWrapper<SessionInvitePreview>;
+  SessionInviteState: SessionInviteState;
   SessionNameChanged: ResolverTypeWrapper<SessionNameChanged>;
   SessionParticipant: ResolverTypeWrapper<SessionParticipant>;
   SessionRestCadence: ResolverTypeWrapper<SessionRestCadence>;
@@ -18814,6 +18956,7 @@ export type ResolversParentTypes = ResolversObject<{
   AuroraCredentialStatus: AuroraCredentialStatus;
   AutoApprovedGymClaimsInput: AutoApprovedGymClaimsInput;
   BanPartnerDeveloperInput: BanPartnerDeveloperInput;
+  BeginHostedBetaUploadInput: BeginHostedBetaUploadInput;
   BetaLink: BetaLink;
   BetaLinkPreview: BetaLinkPreview;
   BoardCandidate: BoardCandidate;
@@ -19098,6 +19241,9 @@ export type ResolversParentTypes = ResolversObject<{
   HoldOutlineConfigInput: HoldOutlineConfigInput;
   HoldOutlineOverride: HoldOutlineOverride;
   HoldStat: HoldStat;
+  HostedBetaPlayback: HostedBetaPlayback;
+  HostedBetaUpload: HostedBetaUpload;
+  HostedBetaVideo: HostedBetaVideo;
   ID: Scalars['ID']['output'];
   ImportCompLadderInput: ImportCompLadderInput;
   InstagramArtworkInput: InstagramArtworkInput;
@@ -19332,6 +19478,7 @@ export type ResolversParentTypes = ResolversObject<{
   SessionHardestClimb: SessionHardestClimb;
   SessionHealthExport: SessionHealthExport;
   SessionHealthExportLap: SessionHealthExportLap;
+  SessionInvitePreview: SessionInvitePreview;
   SessionNameChanged: SessionNameChanged;
   SessionParticipant: SessionParticipant;
   SessionRestCadence: SessionRestCadence;
@@ -20629,14 +20776,18 @@ export type ClimbLogItemResolvers<
   climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   comment?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   effectiveQuality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   quality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  sharedSends?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   userAvatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  userVote?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -20645,6 +20796,7 @@ export type ClimbLogsResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ClimbLogsResult'] = ResolversParentTypes['ClimbLogsResult'],
 > = ResolversObject<{
+  climberCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   cursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['ClimbLogItem']>, ParentType, ContextType>;
@@ -22817,6 +22969,37 @@ export type HoldStatResolvers<
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type HostedBetaPlaybackResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['HostedBetaPlayback'] = ResolversParentTypes['HostedBetaPlayback'],
+> = ResolversObject<{
+  url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type HostedBetaUploadResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['HostedBetaUpload'] = ResolversParentTypes['HostedBetaUpload'],
+> = ResolversObject<{
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  partSize?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  urls?: Resolver<Array<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type HostedBetaVideoResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['HostedBetaVideo'] = ResolversParentTypes['HostedBetaVideo'],
+> = ResolversObject<{
+  angle?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  bytes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  createdAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type InstagramBetaAmbiguousResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['InstagramBetaAmbiguous'] = ResolversParentTypes['InstagramBetaAmbiguous'],
@@ -23282,6 +23465,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationBanPartnerDeveloperArgs, 'input'>
   >;
+  beginHostedBetaUpload?: Resolver<
+    ResolversTypes['HostedBetaUpload'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationBeginHostedBetaUploadArgs, 'input'>
+  >;
   cancelComp?: Resolver<
     ResolversTypes['CompSetup'],
     ParentType,
@@ -23517,6 +23706,12 @@ export type MutationResolvers<
     ContextType,
     RequireFields<MutationDeleteHoldOutlineOverrideArgs, 'input'>
   >;
+  deleteHostedBetaVideo?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationDeleteHostedBetaVideoArgs, 'id'>
+  >;
   deleteOAuthClient?: Resolver<
     ResolversTypes['Boolean'],
     ParentType,
@@ -23607,6 +23802,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationFinalizeIntegrationSessionArgs, 'sessionId'>
+  >;
+  finishHostedBetaUpload?: Resolver<
+    ResolversTypes['Boolean'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationFinishHostedBetaUploadArgs, 'etags' | 'id'>
   >;
   followBoard?: Resolver<
     ResolversTypes['Boolean'],
@@ -24114,6 +24315,12 @@ export type MutationResolvers<
     ParentType,
     ContextType,
     RequireFields<MutationResumeCompCategoryArgs, 'input'>
+  >;
+  resumeHostedBetaUpload?: Resolver<
+    ResolversTypes['HostedBetaUpload'],
+    ParentType,
+    ContextType,
+    RequireFields<MutationResumeHostedBetaUploadArgs, 'id'>
   >;
   retryAppBugReportMessage?: Resolver<
     ResolversTypes['AppBugReportMessage'],
@@ -26374,6 +26581,19 @@ export type QueryResolvers<
     ContextType,
     RequireFields<QueryHoldOutlinesArgs, 'input'>
   >;
+  hostedBetaEnabled?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  hostedBetaPlayback?: Resolver<
+    ResolversTypes['HostedBetaPlayback'],
+    ParentType,
+    ContextType,
+    RequireFields<QueryHostedBetaPlaybackArgs, 'id'>
+  >;
+  hostedBetaVideos?: Resolver<
+    Array<ResolversTypes['HostedBetaVideo']>,
+    ParentType,
+    ContextType,
+    RequireFields<QueryHostedBetaVideosArgs, 'boardName' | 'climbUuid'>
+  >;
   incomingFollowRequests?: Resolver<Array<ResolversTypes['PrivacyFollowRequest']>, ParentType, ContextType>;
   instagramBetaScan?: Resolver<
     ResolversTypes['InstagramBetaScanResult'],
@@ -26455,6 +26675,7 @@ export type QueryResolvers<
   >;
   myDraftClimbCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   myGyms?: Resolver<ResolversTypes['GymConnection'], ParentType, ContextType, Partial<QueryMyGymsArgs>>;
+  myHostedBetaVideos?: Resolver<Array<ResolversTypes['HostedBetaVideo']>, ParentType, ContextType>;
   myNewClimbSubscriptions?: Resolver<Array<ResolversTypes['NewClimbSubscription']>, ParentType, ContextType>;
   myOAuthClients?: Resolver<Array<ResolversTypes['OAuthClient']>, ParentType, ContextType>;
   myPinnedPlaylists?: Resolver<
@@ -26742,6 +26963,12 @@ export type QueryResolvers<
     ParentType,
     ContextType,
     RequireFields<QuerySessionIntegrationExportArgs, 'provider' | 'sessionId'>
+  >;
+  sessionInvitePreview?: Resolver<
+    ResolversTypes['SessionInvitePreview'],
+    ParentType,
+    ContextType,
+    RequireFields<QuerySessionInvitePreviewArgs, 'sessionId'>
   >;
   sessionRestoreBoardPath?: Resolver<
     Maybe<ResolversTypes['String']>,
@@ -27682,6 +27909,20 @@ export type SessionHealthExportLapResolvers<
   grade?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   tickUuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SessionInvitePreviewResolvers<
+  ContextType = ConnectionContext,
+  ParentType extends ResolversParentTypes['SessionInvitePreview'] = ResolversParentTypes['SessionInvitePreview'],
+> = ResolversObject<{
+  boardName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  boardPath?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  gymName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  hostName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  isPermanent?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  sessionId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  state?: Resolver<ResolversTypes['SessionInviteState'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -29235,6 +29476,9 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   GymTopClimb?: GymTopClimbResolvers<ContextType>;
   HoldOutlineOverride?: HoldOutlineOverrideResolvers<ContextType>;
   HoldStat?: HoldStatResolvers<ContextType>;
+  HostedBetaPlayback?: HostedBetaPlaybackResolvers<ContextType>;
+  HostedBetaUpload?: HostedBetaUploadResolvers<ContextType>;
+  HostedBetaVideo?: HostedBetaVideoResolvers<ContextType>;
   InstagramBetaAmbiguous?: InstagramBetaAmbiguousResolvers<ContextType>;
   InstagramBetaCandidate?: InstagramBetaCandidateResolvers<ContextType>;
   InstagramBetaMatch?: InstagramBetaMatchResolvers<ContextType>;
@@ -29389,6 +29633,7 @@ export type Resolvers<ContextType = ConnectionContext> = ResolversObject<{
   SessionHardestClimb?: SessionHardestClimbResolvers<ContextType>;
   SessionHealthExport?: SessionHealthExportResolvers<ContextType>;
   SessionHealthExportLap?: SessionHealthExportLapResolvers<ContextType>;
+  SessionInvitePreview?: SessionInvitePreviewResolvers<ContextType>;
   SessionNameChanged?: SessionNameChangedResolvers<ContextType>;
   SessionParticipant?: SessionParticipantResolvers<ContextType>;
   SessionRestCadence?: SessionRestCadenceResolvers<ContextType>;

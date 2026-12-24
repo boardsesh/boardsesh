@@ -114,8 +114,35 @@
       "subtitle": "Diese Session gibt es nicht. Vielleicht wurde sie gelöscht."
     }
   },
-  "join": {
-    "joining": "Session wird betreten…"
+  "invitePage": {
+    "eyebrow": "Session-Einladung",
+    "headingWithHost": "{{name}} will dich an der Wand sehen",
+    "headingDefault": "Du bist zum Klettern eingeladen",
+    "leadLive": "Die Session läuft gerade. Hol dir die App und mach mit.",
+    "leadDormant": "Die Session ist noch offen. Gerade ist niemand verbunden, du kannst trotzdem beitreten.",
+    "detailsHeading": "Die Session",
+    "hostLabel": "Gestartet von",
+    "boardLabel": "Board",
+    "gymLabel": "Halle",
+    "installHeading": "Mach vom Handy aus mit",
+    "installBody": "Hol dir die Boardsesh-App und öffne diesen Link noch einmal. Du landest direkt in der Session, die Warteschlange der Crew ist schon da.",
+    "haveApp": "Du hast die App schon auf diesem Handy? Öffne die Session darin. Am Computer? Öffne diesen Link auf deinem Handy.",
+    "openInApp": "In der App öffnen",
+    "getAppHeading": "Starte deine eigene Session",
+    "getAppBody": "Hol dir die Boardsesh-App, starte eine Session und lade die Crew ein.",
+    "ended": {
+      "title": "Diese Session ist beendet",
+      "lead": "Die Crew ist nicht mehr an der Wand."
+    },
+    "notFound": {
+      "title": "Diese Session finden wir nicht",
+      "lead": "Vielleicht ist der Link unvollständig, oder die Session ist schon lange vorbei. Frag nach einer neuen Einladung."
+    },
+    "unavailable": {
+      "lead": "Die Details zur Session konnten gerade nicht geladen werden. In der App funktioniert die Einladung weiterhin."
+    },
+    "learnMore": "Sieh dir an, was Boardsesh kann",
+    "boardAtAngle": "{{boardLabel}} bei {{angle}}°"
   },
   "creation": {
     "form": {
@@ -248,7 +275,9 @@
   "mobile": {
     "logbook": {
       "title": "Routenbuch",
-      "noEntries": "Noch keine Versuche. Los geht's.",
+      "untriedTitle": "Schon probiert? Erzähl, wie's lief.",
+      "untriedBody": "Deine Notiz kommt mit in den Eintrag.",
+      "logTry": "Versuch eintragen",
       "sendCount_one": "{{count}} Begehung",
       "sendCount_other": "{{count}} Begehungen",
       "attemptCount_one": "{{count}} Versuch",
@@ -280,15 +309,11 @@
       "lifetimeRecap": "{{tries}} {{sessions}}",
       "verdictFlash": "Geflasht bei {{angle}}° {{when}}",
       "verdictSend": "Getoppt bei {{angle}}° {{when}}",
-      "verdictAttempt": "Bei {{angle}}° noch nicht getoppt, letzter Versuch {{when}}",
       "whenToday": "heute",
       "whenYesterday": "gestern",
       "whenOnDate": "am {{date}}",
       "dayToday": "Heute",
       "dayYesterday": "Gestern",
-      "statRecap": "{{tries}}, {{sends}} {{sessions}}",
-      "statLineAllAngles": "Alle Winkel · {{recap}}",
-      "statLineWithGrade": "{{line}} · dein Grad: {{grade}}",
       "angleBoardIsHere": "Board steht hier",
       "angleLine": "{{result}} · {{recap}}",
       "angleFlashed": "Geflasht",
@@ -301,10 +326,9 @@
       "entryNoSend_other": "{{count}} Versuche, nicht getoppt",
       "starsA11y_one": "{{count}} Stern",
       "starsA11y_other": "{{count}} Sterne",
-      "moreLogsThatDay_one": "+{{count}} weiterer Eintrag an dem Tag",
-      "moreLogsThatDay_other": "+{{count}} weitere Einträge an dem Tag",
-      "seeFullLogbook_one": "Ganzes Routenbuch ansehen ({{count}} weitere Session)",
-      "seeFullLogbook_other": "Ganzes Routenbuch ansehen ({{count}} weitere Sessions)",
+      "seeYourLog": "Deinen Eintrag ansehen",
+      "seeAllLogs_one": "Alle {{count}} Einträge ansehen",
+      "seeAllLogs_other": "Alle {{count}} Einträge ansehen",
       "seeFullLogbookPlain": "Ganzes Routenbuch ansehen",
       "closeFullLogbook": "Routenbuch schließen",
       "offlineEarlier": "Deine früheren Einträge an diesem Boulder brauchen Netz zum Laden.",
@@ -319,7 +343,26 @@
       "otherMirrorSent": "gespiegelt getoppt bei {{angle}}° {{when}}",
       "otherOriginalSent": "Original getoppt bei {{angle}}° {{when}}",
       "otherMirrorFlashed": "gespiegelt geflasht bei {{angle}}° {{when}}",
-      "otherOriginalFlashed": "Original geflasht bei {{angle}}° {{when}}"
+      "otherOriginalFlashed": "Original geflasht bei {{angle}}° {{when}}",
+      "note": {
+        "title": "Deine Notiz",
+        "questionAttempt": "An welchem Zug hing's?",
+        "questionSend": "Was hat's gebracht?",
+        "questionFlash": "Wie klettert er sich?",
+        "addHint": "Fügt diesem Eintrag eine Notiz hinzu",
+        "editHint": "Bearbeitet deine Notiz",
+        "audiencePublic": "Alle, die diesen Boulder öffnen, können sie lesen.",
+        "audienceFollowers": "Nur wer dir folgt, kann sie lesen.",
+        "audienceOnlyMe": "Nur du kannst sie lesen.",
+        "startersAria": "Satzanfänge für deine Notiz",
+        "starterCrux": "Die Crux ist ",
+        "starterReachy": "Braucht Reichweite",
+        "starterSoft": "Leicht für {{grade}}",
+        "starterNextTime": "Beim nächsten Mal ",
+        "saveFailed": "Nicht gespeichert. Deine Notiz ist noch da.",
+        "lateFailureTitle": "Notiz nicht gespeichert",
+        "lateFailureMessage": "Deine Notiz zu {{climb}} wurde nicht gespeichert."
+      }
     },
     "climberLogs": {
       "title": "Einträge von Kletterer*innen",
@@ -1250,11 +1293,16 @@
     "loading": "Session wird geladen…",
     "notFound": "Session nicht gefunden",
     "ended": "Diese Session ist beendet",
+    "hostAway": "Die Session läuft, aber gerade ist niemand verbunden",
+    "hostAwayBody": "Bitte {{host}}, Boardsesh zu öffnen, und versuch es dann nochmal.",
+    "hostAwayBodyNoHost": "Bitte die Person, die dich eingeladen hat, Boardsesh zu öffnen, und versuch es dann nochmal.",
     "error": "Diese Session konnte nicht geladen werden",
     "retry": "Nochmal versuchen",
     "confirmTitle": "Session von {{host}} beitreten?",
     "boardLabel": "{{board}} · {{count}} dabei",
+    "namesMayBeVisible": "Andere in dieser Session können deinen Namen und deine Begehungen möglicherweise sehen.",
     "namesVisible": "Alle in dieser Session sehen deinen Namen und deine Begehungen.",
+    "boardLabelDormant": "{{board}} · gerade niemand verbunden",
     "join": "Session beitreten",
     "cancel": "Abbrechen",
     "switchTitle": "Aktuelle Session verlassen?",

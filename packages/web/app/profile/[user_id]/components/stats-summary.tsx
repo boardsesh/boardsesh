@@ -209,7 +209,12 @@ export default function StatsSummary({
                   >
                     {layout.percentage >= 15 && (
                       <span className={styles.percentageLabel}>
-                        {layout.displayName.split(' ').slice(-1)[0]} {layout.percentage}%
+                        {layout.boardType === 'spray' ? (
+                          <span className={styles.percentageName}>{layout.displayName}</span>
+                        ) : (
+                          layout.displayName.split(' ').at(-1)
+                        )}{' '}
+                        {layout.percentage}%
                       </span>
                     )}
                   </div>

@@ -57,7 +57,10 @@ vi.mock('../../../PressableSurface', () => ({
 }));
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, opts?: { count?: number }) => (opts?.count === undefined ? key : `${key}:${opts.count}`),
+    t: (key: string, opts?: { count?: number; result?: string; session?: number }) => {
+      const detail = opts?.count ?? opts?.result ?? opts?.session;
+      return detail === undefined ? key : `${key}:${detail}`;
+    },
   }),
 }));
 vi.mock('../../../../providers/theme-provider', () => ({
@@ -74,10 +77,11 @@ vi.mock('../../../../lib/clock', () => ({ nowMs: () => Date.parse('2026-06-22T12
 vi.mock('../../../../lib/connectivity/use-connectivity', () => ({ useConnectivityField: () => false }));
 vi.mock('../../../../hooks/use-local-climb-ticks', () => ({ useLocalClimbTicks: () => undefined }));
 
-const rows = vi.hoisted(() => ({ uuids: [] as string[] }));
+const rows = vi.hoisted(() => ({ uuids: [] as string[], mirrorTags: [] as boolean[] }));
 vi.mock('../../LogbookEntryRow', () => ({
-  LogbookEntryRow: ({ entry }: { entry: { uuid: string } }) => {
+  LogbookEntryRow: ({ entry, showMirrorTag }: { entry: { uuid: string }; showMirrorTag: boolean }) => {
     rows.uuids.push(entry.uuid);
+    rows.mirrorTags.push(showMirrorTag);
     return createElement('div', { 'data-testid': 'entry-row' });
   },
 }));
@@ -143,6 +147,7 @@ function renderSheet(overrides: SheetOverrides = {}) {
 beforeEach(() => {
   list.renders = [];
   rows.uuids = [];
+  rows.mirrorTags = [];
   logbookCalls.climbUuids = [];
   sheet.props = null;
   logbookState.logbook = [];
@@ -188,6 +193,28 @@ describe('LogbookFullSheet', () => {
     const text = single.container.textContent ?? '';
     expect(text).toContain('40° · mobile.logbook.angleBoardIsHere · mobile.logbook.angleLine');
     expect(text).toContain('45° · mobile.logbook.angleLine');
+  });
+
+  it('says how each angle went: the session the send came in, a flash, or no send', () => {
+    logbookState.logbook = [
+      makeEntry({ uuid: 'try-40', climbed_at: '2026-06-01T12:00:00' }),
+      makeEntry({ uuid: 'send-40', status: 'send', is_ascent: true, climbed_at: '2026-06-03T12:00:00' }),
+      makeEntry({ uuid: 'flash-30', angle: 30, status: 'flash', is_ascent: true }),
+      makeEntry({ uuid: 'try-45', angle: 45 }),
+    ];
+    const text = renderSheet().container.textContent ?? '';
+    expect(text).toContain('mobile.logbook.angleLine:mobile.logbook.angleSentInSession:2');
+    expect(text).toContain('30° · mobile.logbook.angleLine:mobile.logbook.angleFlashed');
+    expect(text).toContain('45° · mobile.logbook.angleLine:mobile.logbook.angleNoSend');
+  });
+
+  it.each([
+    ['kilter', false],
+    ['tension', true],
+  ] as const)('tags mirrored rows on %s: %s', (boardName, expected) => {
+    logbookState.logbook = [makeEntry({})];
+    renderSheet({ boardName });
+    expect(rows.mirrorTags).toEqual([expected]);
   });
 
   it('prints a day’s try count only under an angle with more than one day', () => {

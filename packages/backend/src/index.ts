@@ -22,9 +22,11 @@ import { startBatchSchedules } from './services/batch-schedules';
 import { db } from './db/client';
 import { startPopularBoardConfigsRefresh } from './services/popular-board-configs';
 import { startClimbPopularityRefresh } from './services/climb-popularity-refresh';
+import { startMoonBoardOpinionRepair } from './services/moonboard-opinion-repair';
 import { startDirectoryReportSweep } from './services/directory-report-sweep';
 import { startLogbookArrivalSweep } from './services/logbook-import/arrival-sweep';
 import { startYearRecapPushSweep } from './services/year-recap-push/sweep';
+import { startHostedBetaCleanup } from './services/hosted-beta/lifecycle';
 import { startCompStaleSweep } from './services/comp-stale-sweep';
 import { startCompLogbookWorker } from './services/comp-logbook/worker';
 import { startDirectoryReportsFlagRefresh } from './services/directory-reports-flag';
@@ -106,6 +108,9 @@ async function main() {
   await startClimbPopularityRefresh(jobQueue).catch((error: unknown) => {
     logger.error('[ClimbPopularity] Could not register the refresh job', { error });
   });
+  await startMoonBoardOpinionRepair(jobQueue).catch(() => {
+    logger.error('[MoonBoardOpinions] Could not register the repair job');
+  });
   // Not fatal: without the sweep, reports wait for the next replica that
   // registers it: no reminders, no hand-off to the admin queue, no digest.
   await startDirectoryReportSweep(jobQueue).catch((error: unknown) => {
@@ -119,6 +124,9 @@ async function main() {
   // Not fatal: without it no year recap push goes out until a replica registers it.
   await startYearRecapPushSweep(jobQueue).catch((error: unknown) => {
     logger.error('[YearRecapPush] Could not register the sweep job', { error });
+  });
+  await startHostedBetaCleanup(jobQueue).catch((error: unknown) => {
+    logger.error('[HostedBeta] Could not register cleanup', { error });
   });
   // Not fatal: without it a comp category nobody ended stays live until a host ends it.
   await startCompStaleSweep(jobQueue).catch((error: unknown) => {

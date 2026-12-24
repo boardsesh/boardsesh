@@ -42,6 +42,7 @@ import { useTheme } from '../../../src/providers/theme-provider';
 import { useGrades, useProfile } from '../../../src/lib/graphql/hooks';
 import { useActiveBoard } from '../../../src/lib/graphql/use-active-board';
 import { useBottomChromeMetrics } from '../../../src/hooks/use-bottom-chrome-metrics';
+import { useEndReachedWhileFocused } from '../../../src/hooks/use-end-reached-while-focused';
 import { usePullRefresh } from '../../../src/hooks/use-pull-refresh';
 import { useGradeFormat } from '../../../src/hooks/use-grade-format';
 import { usePlaylistGradeBand } from '../../../src/hooks/use-playlist-grade-band';
@@ -306,13 +307,12 @@ export default function CommunityPlaylistsScreen() {
     [activeBoard, formatPlaylistGradeBand, t, widened],
   );
 
-  // One page per end-reach. The hook ignores a call while a page is in flight
-  // or once the list is exhausted.
-  const handleEndReached = useCallback(() => {
+  // One page per end-reach; `loadMore` ignores a call while a page is in flight.
+  const handleEndReached = useEndReachedWhileFocused(() => {
     if (hasMore) {
       loadMore();
     }
-  }, [hasMore, loadMore]);
+  });
 
   // Until the board and viewer are known the hook is idle, which is still a load
   // from the climber's side, not an empty community.

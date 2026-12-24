@@ -9,6 +9,7 @@ import { DirectionStatusPair, formatDirectionPairLabel } from './DirectionStatus
 import { useTheme } from '../providers/theme-provider';
 import { useClimbProgressStore } from '../lib/climb-progress-context';
 import { useClimbProgress, useBoardClimbProgress } from '../hooks/use-climb-progress';
+import { ROW_GROUP_ACCESSIBLE } from '../lib/row-accessibility-actions';
 import { nowMs } from '../lib/clock';
 import {
   climbProgressTokenBudget,
@@ -113,7 +114,7 @@ export const ClimbProgressView = memo(function ClimbProgressView({
     <View
       testID="climb-row-personal-line"
       style={styles.row}
-      accessible
+      accessible={ROW_GROUP_ACCESSIBLE}
       accessibilityRole="text"
       accessibilityLabel={wording.accessibilityLabel}
     >

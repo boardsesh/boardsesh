@@ -1,3 +1,5 @@
+import { SESSION_EVENTS } from './session-events';
+
 // Cross-platform event names fired by BOTH web and mobile. Defining them once
 // here is the whole point of the package: it stops the two platforms drifting on
 // a name (`"Tick Logged"` vs `"Tick logged"`) which would silently split one
@@ -417,20 +419,7 @@ export const SHARED_EVENTS = {
   AppWorkoutOpened: 'App Workout Opened',
   AppWorkoutStarted: 'App Workout Started',
   AppWorkoutCompleted: 'App Workout Completed',
-  // Deep-link session join
-  SessionJoined: 'Session Joined',
-  // Live sessions ("Climbing now" rail on Home, "Climbing here now" block in
-  // the board sheet). `surface` is 'home_rail' | 'board_sheet' on all four
-  // surface events. Funnel: Shelf Viewed { surface, count, state } → Card
-  // Tapped { surface, reason, viewerIsMember, participantCount } → Live Session
-  // Joined { source } (fired by the join screen, so it only counts joins that
-  // started on a live-session card). Start Session Prompt Tapped { surface,
-  // variant } is the empty-state invitation; Home's Session card (#6289) sends
-  // it with surface and variant 'home_session_card'.
-  LiveSessionsShelfViewed: 'Live Sessions Shelf Viewed',
-  LiveSessionCardTapped: 'Live Session Card Tapped',
-  LiveSessionJoined: 'Live Session Joined',
-  StartSessionPromptTapped: 'Start Session Prompt Tapped',
+  ...SESSION_EVENTS,
   // A tap inside one of Home's sections (#7689). { section: 'week' | 'session'
   // | 'projects' | 'newBenchmarks' | 'playlists' | 'yearRecap', target }: `target` names what
   // was tapped ('record', 'start', 'open', 'climb', 'all', or a smart
@@ -490,11 +479,11 @@ export const SHARED_EVENTS = {
   LogbookFilterChanged: 'Logbook Filter Changed',
   LogbookSortChanged: 'Logbook Sort Changed',
   LogbookSessionOpened: 'Logbook Session Opened',
-  // Logbook entry mutations — the redesign's edit/delete UX previously had zero baseline telemetry.
-  // Props: { method } for how the mutation was initiated; never the entry's content. Deleted:
-  // 'swipe' | 'sheet' | 'a11y' (three distinct commit paths). Edited: always 'sheet' today — swipe
-  // and the a11y action only OPEN the edit sheet, and the save is committed there, so the
-  // initiation isn't tracked separately.
+  // The play drawer's note prompt (never the note's text): LogbookNote* builders in logbook-events.ts.
+  LogbookNotePromptSeen: 'Logbook Note Prompt Seen',
+  LogbookNoteSaved: 'Logbook Note Saved',
+  // Logbook entry mutations. Props: { method } only, never the entry's content. Deleted: 'swipe' |
+  // 'sheet' | 'a11y' (three commit paths). Edited: always 'sheet'; swipe and a11y only OPEN that sheet.
   LogbookEntryEdited: 'Logbook Entry Edited',
   LogbookEntryDeleted: 'Logbook Entry Deleted',
   // Ticks / logbook
@@ -507,7 +496,7 @@ export const SHARED_EVENTS = {
   // — the sheet opening — so one name covered two meanings across platforms.
   //
   // Fired at every explicit tick-sheet open, with a `source` prop: mobile
-  // 'play_fab' | 'climb_actions' | 'queue_bar', web 'climb_actions' |
+  // 'play_fab' | 'logbook_card' | 'climb_actions' | 'queue_bar', web 'climb_actions' |
   // 'logbook_tick_button'. The tab-bar accessory platter's tick also sends
   // `placement` ('regular' | 'inline') beside 'queue_bar'. Gives the invariant Dismissed + Logged <= Opened; a
   // violation means the sheet presented without user intent (the phantom-reopen
@@ -1068,6 +1057,9 @@ export const SHARED_EVENTS = {
   // unknown), crossBoard (true when the draft is on a different board type or
   // layout than the active board) }.
   ClimbDraftOpened: 'Climb Draft Opened',
+  // No-board exposure and tap properties are documented in POSTHOG_INVENTORY.md.
+  ClimbsNoBoardStateViewed: 'Climbs No Board State Viewed',
+  NoBoardPreviewClimbTapped: 'No Board Preview Climb Tapped',
   BetaVideoAdded: 'Beta Video Added',
   // Board ENTITY creation — adding a wall to your boards (distinct from the
   // board-presence events below, which are about being on one). Added with
@@ -1284,15 +1276,10 @@ export const SHARED_EVENTS = {
   // add-a-board wizard's Whose board? reached from Manage boards or an old
   // link; reached from the picker it reports no opening, the picker did).
   // hadActiveBoard is null when storage could not be read, not false.
-  // locationStatus (from 2026-11): idle | loading | granted | denied |
-  // unavailable, as known at the opening. Until the location re-ask OTA it was
-  // sent before the "already allowed?" read came back, so it always read idle;
-  // since then the opening waits for that read (outside "Where do you climb?",
-  // which reads nothing on open), so an allowed climber reads loading or
-  // granted and everyone else idle. locationPermission (from the same OTA):
-  // unknown | ask | blocked | granted, the read itself; unknown under "Where
-  // do you climb?" or when the read failed. The gym finder's own opening
-  // carries neither.
+  // locationStatus and locationPermission are sampled after the opening
+  // permission check. The gym finder omits both, and the first-board picker
+  // skips the check (idle and unknown). Older clients sampled before the read.
+  // Mobile no_board trigger = cta, preview_row or preview_hero.
   BoardPickerOpened: 'Board Picker Opened',
   // Existing-board selection in that picker, only after a successful write.
   // sameBoard compares UUIDs; sameConfig compares board type/layout/size/sets.

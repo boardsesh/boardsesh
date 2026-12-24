@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useEffect, useLayoutEffect } from 'react';
+import { useFocusEffect, useNavigation } from 'expo-router';
 import { type FlashListRef, type ViewToken } from '@shopify/flash-list';
 import type { Climb } from '@boardsesh/shared-schema';
 import { type ClimbListColumns } from '../../components/climb-list-thumbnail-metrics';
@@ -31,6 +32,12 @@ export function useClimbsListLifecycle(options: Options) {
   const { searchKey, listColumns, listRef, resetScrollToTop } = options;
   const latest = useRef(options);
   latest.current = options;
+  // Android hides an inactive tab with `display: none` but keeps it mounted, and
+  // every row there measures 0pt tall. FlashList then sees an empty screen: it
+  // mounts all loaded rows and reports the end after each page, so the list kept
+  // loading behind another tab and native memory climbed with it (#8886). Read at
+  // call time: `useIsFocused` would re-render the hidden list.
+  const navigation = useNavigation();
   const visibleRowsStore = useMemo(() => createVisibleRowsStore(), []);
   const generation = useRef(0);
   const isLoadingMoreRef = useRef(false);
@@ -62,6 +69,9 @@ export function useClimbsListLifecycle(options: Options) {
   );
   const maybeFetchNextPage = useCallback(
     (trigger: NextPageTrigger) => {
+      if (!navigation.isFocused()) {
+        return;
+      }
       const pagination = latest.current;
       const failedAt = lastNextPageFailureAtRef.current;
       if (
@@ -102,9 +112,10 @@ export function useClimbsListLifecycle(options: Options) {
           }
         });
     },
-    [visibleRowsStore],
+    [navigation, visibleRowsStore],
   );
   const handleEndReached = useCallback(() => {
+    // Remembered even while hidden: FlashList reports an end once per content size.
     const pagination = latest.current;
     if (pagination.hasNextPage && !pagination.isPlaceholderData) {
       endReachedPendingRef.current = true;
@@ -133,6 +144,9 @@ export function useClimbsListLifecycle(options: Options) {
   }, [listRef]);
   const handleViewableItemsChanged = useCallback(
     ({ viewableItems }: { viewableItems: ViewToken<Climb>[] }) => {
+      if (!navigation.isFocused()) {
+        return;
+      }
       let firstVisibleIndex = Number.POSITIVE_INFINITY;
       let lastVisibleIndex = -1;
       for (const viewable of viewableItems) {
@@ -152,7 +166,7 @@ export function useClimbsListLifecycle(options: Options) {
       visibleRowsStore.set(firstVisibleIndex, lastVisibleIndex);
       maybeFetchNextPage('scroll');
     },
-    [visibleRowsStore, maybeFetchNextPage],
+    [navigation, visibleRowsStore, maybeFetchNextPage],
   );
 
   useEffect(() => {
@@ -176,6 +190,8 @@ export function useClimbsListLifecycle(options: Options) {
     options.isRefetching,
     options.loadedCount,
   ]);
+  // A page that was due when the climber left is asked for when they return.
+  useFocusEffect(useCallback(() => maybeFetchNextPage('settle'), [maybeFetchNextPage]));
   const resetPendingFetch = useCallback(() => {
     generation.current += 1;
     isLoadingMoreRef.current = false;

@@ -110,7 +110,6 @@ const VERDICTS: Record<string, Verdict> = {
   'app/api/internal/climb-search-cache/revalidate/route.ts': 'keep-caller',
   'app/api/internal/controllers/route.ts': 'keep-caller',
   'app/api/internal/set-password/route.ts': 'keep-caller',
-  'app/api/internal/join/[sessionId]/route.ts': 'keep-caller',
   // GET only, and the caller is /settings. The caller-less PUT that used to sit
   // beside it is deleted (#4662): it was never published in the OpenAPI
   // document, so it had no third-party contract to wind down the way the Aurora
@@ -283,6 +282,7 @@ describe('REST surface inventory (issue #1889)', () => {
     // provider-security route; B5e2 the first-password route.
     // #8140 adds the retained Next asset redirect used by the filesystem-miss rewrite.
     // #8870 adds marketing invalidation for directory writes and production deploys.
-    expect(derived.size).toBe(45);
+    // #6004 retires the internal session redirect in favor of the invite page.
+    expect(derived.size).toBe(44);
   });
 });

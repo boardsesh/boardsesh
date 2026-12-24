@@ -41,6 +41,7 @@ type Documents = {
   '\n  query InstagramBetaScan($input: InstagramBetaScanInput!) {\n    instagramBetaScan(input: $input) {\n      scanned\n      parsed\n      missing {\n        shortcode\n        link\n        climbUuid\n        climbName\n        boardType\n        angle\n      }\n      alreadyLinked {\n        shortcode\n        link\n        climbUuid\n        climbName\n        boardType\n        angle\n      }\n      ambiguous {\n        shortcode\n        link\n        parsedName\n        boardType\n        angle\n        candidates {\n          climbUuid\n          name\n          layoutId\n          setterUsername\n        }\n      }\n      unmatched {\n        shortcode\n        link\n        parsedName\n        reason\n      }\n    }\n  }\n': typeof types.InstagramBetaScanDocument;
   '\n  query BoardseshGrade($boardName: String!, $climbUuid: String!, $angle: Int!) {\n    boardseshGrade(boardName: $boardName, climbUuid: $climbUuid, angle: $angle) {\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n': typeof types.BoardseshGradeDocument;
   '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n': typeof types.BoardseshGradesForAnglesDocument;
+  '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n': typeof types.GetClimbLogsDocument;
   '\n  query ClimbStatsForAngles($boardName: String!, $climbUuid: ID!) {\n    climbStatsForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsForAnglesDocument;
   '\n  subscription ClimbStatsUpdated($boardType: String!, $layoutId: Int!) {\n    climbStatsUpdated(boardType: $boardType, layoutId: $layoutId) {\n      boardType\n      layoutId\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsUpdatedDocument;
   '\n  query ClimbStatsForClimbs($boardName: String!, $climbUuids: [ID!]!) {\n    climbStatsForClimbs(boardName: $boardName, climbUuids: $climbUuids) {\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n': typeof types.ClimbStatsForClimbsDocument;
@@ -217,7 +218,6 @@ type Documents = {
   '\n  query GetFollowingAscentsFeed($input: FollowingAscentsFeedInput) {\n    followingAscentsFeed(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        climbName\n        setterUsername\n        boardType\n        layoutId\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        difficulty\n        difficultyName\n        isBenchmark\n        isNoMatch\n        comment\n        climbedAt\n        frames\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetFollowingAscentsFeedDocument;
   '\n  query GetGlobalAscentsFeed($input: FollowingAscentsFeedInput) {\n    globalAscentsFeed(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        climbName\n        setterUsername\n        boardType\n        layoutId\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        difficulty\n        difficultyName\n        isBenchmark\n        isNoMatch\n        comment\n        climbedAt\n        frames\n      }\n      totalCount\n      hasMore\n    }\n  }\n': typeof types.GetGlobalAscentsFeedDocument;
   '\n  query GetFollowingClimbAscents($input: FollowingClimbAscentsInput!) {\n    followingClimbAscents(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n        upvotes\n        downvotes\n        commentCount\n      }\n      hasMore\n      summary {\n        climberCount\n        senderCount\n        byAngle {\n          angle\n          climberCount\n          senderCount\n        }\n      }\n    }\n  }\n': typeof types.GetFollowingClimbAscentsDocument;
-  '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n': typeof types.GetClimbLogsDocument;
   '\n  mutation FollowSetter($input: FollowSetterInput!) {\n    followSetter(input: $input)\n  }\n': typeof types.FollowSetterDocument;
   '\n  mutation UnfollowSetter($input: FollowSetterInput!) {\n    unfollowSetter(input: $input)\n  }\n': typeof types.UnfollowSetterDocument;
   '\n  query GetSetterProfile($input: SetterProfileInput!) {\n    setterProfile(input: $input) {\n      username\n      climbCount\n      boardTypes\n      followerCount\n      isFollowedByMe\n      linkedUserId\n      linkedUserDisplayName\n      linkedUserAvatarUrl\n    }\n  }\n': typeof types.GetSetterProfileDocument;
@@ -232,7 +232,7 @@ type Documents = {
   '\n  query SprayWallImportProgress($wallUuids: [ID!]!) {\n    sprayWallImportProgress(wallUuids: $wallUuids) {\n      wallUuid\n      versionId\n      detectionId\n      stage\n      queuePosition\n      retryAt\n      resetOfWallUuid\n    }\n  }\n': typeof types.SprayWallImportProgressDocument;
   '\n  query GetMyClimbOpinion($boardType: String!, $climbUuid: String!, $angle: Int!) {\n    getMyClimbOpinion(boardType: $boardType, climbUuid: $climbUuid, angle: $angle) {\n      boardType\n      climbUuid\n      angle\n      quality\n      difficulty\n      ratingUpdatedAt\n      difficultyUpdatedAt\n      updatedAt\n    }\n  }\n': typeof types.GetMyClimbOpinionDocument;
   '\n  query GetTicks($input: GetTicksInput!) {\n    ticks(input: $input) {\n      uuid\n      climbUuid\n      angle\n      isMirror\n      status\n      attemptCount\n      quality\n      currentOpinion {\n        boardType\n        climbUuid\n        angle\n        quality\n        difficulty\n        ratingUpdatedAt\n        difficultyUpdatedAt\n        updatedAt\n      }\n      effectiveQuality\n      difficulty\n      boardseshDifficulty\n      boardseshConfidence\n      isBenchmark\n      comment\n      climbedAt\n      upvotes\n      downvotes\n      commentCount\n    }\n  }\n': typeof types.GetTicksDocument;
-  '\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n    }\n  }\n': typeof types.GetUserTicksDocument;
+  '\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n      boardDisplayName\n    }\n  }\n': typeof types.GetUserTicksDocument;
   '\n  query GetUserTickCountsByBoard($userId: ID!) {\n    userTickCountsByBoard(userId: $userId) {\n      boardType\n      count\n    }\n  }\n': typeof types.GetUserTickCountsByBoardDocument;
   '\n  mutation SaveTick($input: SaveTickInput!) {\n    saveTick(input: $input) {\n      uuid\n      climbUuid\n      angle\n      isMirror\n      status\n      attemptCount\n      quality\n      difficulty\n      comment\n      climbedAt\n    }\n  }\n': typeof types.SaveTickDocument;
   '\n  mutation DeleteTick($uuid: ID!) {\n    deleteTick(uuid: $uuid)\n  }\n': typeof types.DeleteTickDocument;
@@ -248,7 +248,6 @@ type Documents = {
   '\n  query GetUserDataExport($boardType: String!, $period: String) {\n    userDataExport(boardType: $boardType, period: $period) {\n      ...UserDataExportStatusFields\n    }\n  }\n  \n': typeof types.GetUserDataExportDocument;
   '\n  mutation RequestUserDataExport($boardType: String!) {\n    requestUserDataExport(boardType: $boardType) {\n      ...UserDataExportStatusFields\n    }\n  }\n  \n': typeof types.RequestUserDataExportDocument;
   '\n  query GetUserDataExportDownload($boardType: String!, $period: String!, $format: UserDataExportFormat!) {\n    userDataExportDownload(boardType: $boardType, period: $period, format: $format) {\n      url\n      expiresAt\n      filename\n    }\n  }\n': typeof types.GetUserDataExportDownloadDocument;
-  '\n  query JoinRedirectSessionBoardPath($sessionId: ID!) {\n    session(sessionId: $sessionId) {\n      boardPath\n    }\n  }\n': typeof types.JoinRedirectSessionBoardPathDocument;
 };
 const documents: Documents = {
   '\n  query GetAuthenticatedUserId {\n    authenticatedUserId\n  }\n': types.GetAuthenticatedUserIdDocument,
@@ -304,6 +303,8 @@ const documents: Documents = {
     types.BoardseshGradeDocument,
   '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n':
     types.BoardseshGradesForAnglesDocument,
+  '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n':
+    types.GetClimbLogsDocument,
   '\n  query ClimbStatsForAngles($boardName: String!, $climbUuid: ID!) {\n    climbStatsForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n':
     types.ClimbStatsForAnglesDocument,
   '\n  subscription ClimbStatsUpdated($boardType: String!, $layoutId: Int!) {\n    climbStatsUpdated(boardType: $boardType, layoutId: $layoutId) {\n      boardType\n      layoutId\n      climbUuid\n      angle\n      ascensionistCount\n      qualityAverage\n      difficultyAverage\n      displayDifficulty\n      difficulty\n      faUsername\n      faAt\n      syncSeq\n    }\n  }\n':
@@ -650,8 +651,6 @@ const documents: Documents = {
     types.GetGlobalAscentsFeedDocument,
   '\n  query GetFollowingClimbAscents($input: FollowingClimbAscentsInput!) {\n    followingClimbAscents(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n        upvotes\n        downvotes\n        commentCount\n      }\n      hasMore\n      summary {\n        climberCount\n        senderCount\n        byAngle {\n          angle\n          climberCount\n          senderCount\n        }\n      }\n    }\n  }\n':
     types.GetFollowingClimbAscentsDocument,
-  '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n':
-    types.GetClimbLogsDocument,
   '\n  mutation FollowSetter($input: FollowSetterInput!) {\n    followSetter(input: $input)\n  }\n':
     types.FollowSetterDocument,
   '\n  mutation UnfollowSetter($input: FollowSetterInput!) {\n    unfollowSetter(input: $input)\n  }\n':
@@ -680,7 +679,7 @@ const documents: Documents = {
     types.GetMyClimbOpinionDocument,
   '\n  query GetTicks($input: GetTicksInput!) {\n    ticks(input: $input) {\n      uuid\n      climbUuid\n      angle\n      isMirror\n      status\n      attemptCount\n      quality\n      currentOpinion {\n        boardType\n        climbUuid\n        angle\n        quality\n        difficulty\n        ratingUpdatedAt\n        difficultyUpdatedAt\n        updatedAt\n      }\n      effectiveQuality\n      difficulty\n      boardseshDifficulty\n      boardseshConfidence\n      isBenchmark\n      comment\n      climbedAt\n      upvotes\n      downvotes\n      commentCount\n    }\n  }\n':
     types.GetTicksDocument,
-  '\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n    }\n  }\n':
+  '\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n      boardDisplayName\n    }\n  }\n':
     types.GetUserTicksDocument,
   '\n  query GetUserTickCountsByBoard($userId: ID!) {\n    userTickCountsByBoard(userId: $userId) {\n      boardType\n      count\n    }\n  }\n':
     types.GetUserTickCountsByBoardDocument,
@@ -711,8 +710,6 @@ const documents: Documents = {
     types.RequestUserDataExportDocument,
   '\n  query GetUserDataExportDownload($boardType: String!, $period: String!, $format: UserDataExportFormat!) {\n    userDataExportDownload(boardType: $boardType, period: $period, format: $format) {\n      url\n      expiresAt\n      filename\n    }\n  }\n':
     types.GetUserDataExportDownloadDocument,
-  '\n  query JoinRedirectSessionBoardPath($sessionId: ID!) {\n    session(sessionId: $sessionId) {\n      boardPath\n    }\n  }\n':
-    types.JoinRedirectSessionBoardPathDocument,
 };
 
 /**
@@ -891,6 +888,12 @@ export function graphql(
 export function graphql(
   source: '\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n',
 ): (typeof documents)['\n  query BoardseshGradesForAngles($boardName: String!, $climbUuid: String!) {\n    boardseshGradesForAngles(boardName: $boardName, climbUuid: $climbUuid) {\n      angle\n      localGrade\n      universalGrade\n      contentGrade\n      gradeLow\n      gradeHigh\n      confidence\n      ascensionistCount\n      modelVersion\n      computedAt\n    }\n  }\n'];
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(
+  source: '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n',
+): (typeof documents)['\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -1951,12 +1954,6 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n',
-): (typeof documents)['\n  query GetClimbLogs($input: ClimbLogsInput!) {\n    climbLogs(input: $input) {\n      items {\n        uuid\n        userId\n        userDisplayName\n        userAvatarUrl\n        climbUuid\n        angle\n        isMirror\n        status\n        attemptCount\n        quality\n        effectiveQuality\n        difficulty\n        comment\n        climbedAt\n      }\n      cursor\n      hasMore\n    }\n  }\n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
   source: '\n  mutation FollowSetter($input: FollowSetterInput!) {\n    followSetter(input: $input)\n  }\n',
 ): (typeof documents)['\n  mutation FollowSetter($input: FollowSetterInput!) {\n    followSetter(input: $input)\n  }\n'];
 /**
@@ -2041,8 +2038,8 @@ export function graphql(
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(
-  source: '\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n    }\n  }\n',
-): (typeof documents)['\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n    }\n  }\n'];
+  source: '\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n      boardDisplayName\n    }\n  }\n',
+): (typeof documents)['\n  query GetUserTicks($userId: ID!, $boardType: String!) {\n    userTicks(userId: $userId, boardType: $boardType) {\n      climbUuid\n      angle\n      status\n      attemptCount\n      difficulty\n      effectiveDifficulty\n      climbedAt\n      layoutId\n      boardDisplayName\n    }\n  }\n'];
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
@@ -2133,12 +2130,6 @@ export function graphql(
 export function graphql(
   source: '\n  query GetUserDataExportDownload($boardType: String!, $period: String!, $format: UserDataExportFormat!) {\n    userDataExportDownload(boardType: $boardType, period: $period, format: $format) {\n      url\n      expiresAt\n      filename\n    }\n  }\n',
 ): (typeof documents)['\n  query GetUserDataExportDownload($boardType: String!, $period: String!, $format: UserDataExportFormat!) {\n    userDataExportDownload(boardType: $boardType, period: $period, format: $format) {\n      url\n      expiresAt\n      filename\n    }\n  }\n'];
-/**
- * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
- */
-export function graphql(
-  source: '\n  query JoinRedirectSessionBoardPath($sessionId: ID!) {\n    session(sessionId: $sessionId) {\n      boardPath\n    }\n  }\n',
-): (typeof documents)['\n  query JoinRedirectSessionBoardPath($sessionId: ID!) {\n    session(sessionId: $sessionId) {\n      boardPath\n    }\n  }\n'];
 
 export function graphql(source: string) {
   return (documents as any)[source] ?? {};

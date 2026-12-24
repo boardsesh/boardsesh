@@ -114,8 +114,35 @@
       "subtitle": "Impossibile trovare questa session. Potrebbe essere stata rimossa."
     }
   },
-  "join": {
-    "joining": "Ingresso nella session…"
+  "invitePage": {
+    "eyebrow": "Invito alla session",
+    "headingWithHost": "{{name}} ti invita a scalare",
+    "headingDefault": "Vieni a scalare con noi",
+    "leadLive": "La session è in corso. Scarica l’app per partecipare.",
+    "leadDormant": "La session è ancora aperta. Al momento non è connesso nessuno, ma puoi unirti lo stesso.",
+    "detailsHeading": "La session",
+    "hostLabel": "Avviata da",
+    "boardLabel": "Pannello",
+    "gymLabel": "Palestra",
+    "installHeading": "Partecipa dal telefono",
+    "installBody": "Scarica l’app Boardsesh e riapri questo link. Troverai la coda del gruppo pronta nella session.",
+    "haveApp": "Hai già l’app sul telefono? Apri la session nell’app. Se sei al computer, apri questo link sul telefono.",
+    "openInApp": "Apri nell’app",
+    "getAppHeading": "Inizia la tua session",
+    "getAppBody": "Scarica l’app Boardsesh per iniziare una session e invitare il gruppo.",
+    "ended": {
+      "title": "Questa session è terminata",
+      "lead": "Il gruppo ha finito di scalare."
+    },
+    "notFound": {
+      "title": "Session non trovata",
+      "lead": "Il link potrebbe essere incompleto o la session potrebbe essere terminata da tempo. Chiedi un nuovo invito a chi te l’ha mandato."
+    },
+    "unavailable": {
+      "lead": "Al momento non riusciamo a caricare i dettagli della session. Puoi comunque aprire l’invito nell’app."
+    },
+    "learnMore": "Scopri cosa puoi fare con Boardsesh",
+    "boardAtAngle": "{{boardLabel}} a {{angle}}°"
   },
   "creation": {
     "form": {
@@ -248,7 +275,9 @@
   "mobile": {
     "logbook": {
       "title": "Diario",
-      "noEntries": "Ancora nessun tentativo. Provaci.",
+      "untriedTitle": "Ci hai provato? Racconta com'è andata.",
+      "untriedBody": "La nota va con la salita.",
+      "logTry": "Registra un tentativo",
       "sendCount_one": "{{count}} ripetizione",
       "sendCount_other": "{{count}} ripetizioni",
       "attemptCount_one": "{{count}} tentativo",
@@ -280,15 +309,11 @@
       "lifetimeRecap": "{{tries}} {{sessions}}",
       "verdictFlash": "Flash a {{angle}}° {{when}}",
       "verdictSend": "Chiuso a {{angle}}° {{when}}",
-      "verdictAttempt": "Non ancora chiuso a {{angle}}°, ultimo tentativo {{when}}",
       "whenToday": "oggi",
       "whenYesterday": "ieri",
       "whenOnDate": "il {{date}}",
       "dayToday": "Oggi",
       "dayYesterday": "Ieri",
-      "statRecap": "{{tries}}, {{sends}} {{sessions}}",
-      "statLineAllAngles": "Tutte le inclinazioni · {{recap}}",
-      "statLineWithGrade": "{{line}} · gli hai dato {{grade}}",
       "angleBoardIsHere": "il pannello è qui",
       "angleLine": "{{result}} · {{recap}}",
       "angleFlashed": "Flash",
@@ -301,10 +326,9 @@
       "entryNoSend_other": "{{count}} tentativi, non chiuso",
       "starsA11y_one": "{{count}} stella",
       "starsA11y_other": "{{count}} stelle",
-      "moreLogsThatDay_one": "+{{count}} registrazione in più quel giorno",
-      "moreLogsThatDay_other": "+{{count}} registrazioni in più quel giorno",
-      "seeFullLogbook_one": "Vedi tutto il diario ({{count}} session in più)",
-      "seeFullLogbook_other": "Vedi tutto il diario ({{count}} session in più)",
+      "seeYourLog": "Vedi la tua salita",
+      "seeAllLogs_one": "Vedi tutte le {{count}} salite",
+      "seeAllLogs_other": "Vedi tutte le {{count}} salite",
       "seeFullLogbookPlain": "Vedi tutto il diario",
       "closeFullLogbook": "Chiudi il diario",
       "offlineEarlier": "Per caricare le tue registrazioni precedenti su questo blocco serve il segnale.",
@@ -319,7 +343,26 @@
       "otherMirrorSent": "specchio chiuso a {{angle}}° {{when}}",
       "otherOriginalSent": "originale chiuso a {{angle}}° {{when}}",
       "otherMirrorFlashed": "specchio chiuso in flash a {{angle}}° {{when}}",
-      "otherOriginalFlashed": "originale chiuso in flash a {{angle}}° {{when}}"
+      "otherOriginalFlashed": "originale chiuso in flash a {{angle}}° {{when}}",
+      "note": {
+        "title": "La tua nota",
+        "questionAttempt": "Quale movimento ti ha fermato?",
+        "questionSend": "Cosa ha fatto la differenza?",
+        "questionFlash": "Com'è da scalare?",
+        "addHint": "Aggiunge una nota a questa salita",
+        "editHint": "Modifica la tua nota",
+        "audiencePublic": "Chiunque apra questo blocco può leggerla.",
+        "audienceFollowers": "Può leggerla solo chi ti segue.",
+        "audienceOnlyMe": "Puoi leggerla solo tu.",
+        "startersAria": "Modi per iniziare la nota",
+        "starterCrux": "Il passo chiave è ",
+        "starterReachy": "Serve allungo",
+        "starterSoft": "Morbido per {{grade}}",
+        "starterNextTime": "La prossima volta ",
+        "saveFailed": "Non salvata. La tua nota è ancora qui.",
+        "lateFailureTitle": "Nota non salvata",
+        "lateFailureMessage": "La tua nota su {{climb}} non è stata salvata."
+      }
     },
     "climberLogs": {
       "title": "Registrazioni dei climber",
@@ -1254,6 +1297,7 @@
     "retry": "Riprova",
     "confirmTitle": "Vuoi unirti alla session di {{host}}?",
     "boardLabel": "{{board}} · {{count}} in arrampicata",
+    "namesMayBeVisible": "Chi partecipa alla session potrebbe vedere il tuo nome e le tue ripetizioni.",
     "namesVisible": "Tutti in questa session vedono il tuo nome e le tue ripetizioni.",
     "join": "Unisciti alla session",
     "cancel": "Annulla",
@@ -1263,7 +1307,11 @@
     "signIn": "Accedi",
     "joinError": "Impossibile unirsi alla session",
     "offlineError": "Sei offline: riconnettiti per unirti a questa session",
-    "hostFallback": "un climber"
+    "hostFallback": "un climber",
+    "hostAway": "La session è in corso, ma non è connesso nessuno",
+    "hostAwayBody": "Chiedi a {{host}} di aprire Boardsesh, poi riprova.",
+    "hostAwayBodyNoHost": "Chiedi a chi ti ha invitato di aprire Boardsesh, poi riprova.",
+    "boardLabelDormant": "{{board}} · nessuno connesso al momento"
   },
   "workout": {
     "unknownBlock": "Fase",

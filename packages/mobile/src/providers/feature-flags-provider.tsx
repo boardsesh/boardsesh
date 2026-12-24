@@ -400,15 +400,13 @@ export function useSendRecoveryGateEnabled(): boolean {
   return useFeatureFlag('send-recovery-gate-kill') !== true;
 }
 
-/**
- * Kill switch for the picker `OnboardingGate` opens by itself for a new account
- * with no board (#5654). It ships to every new account with no experiment, so
- * this is the only way to take it back without a release. Unresolved reads as
- * "not killed", and the gate waits for `useFeatureFlagsResolved()` before it
- * pushes, so a switch flipped in PostHog lands before the push.
- */
+// OnboardingGate waits for resolved flags before opening the first-board picker (#5654).
 export function useFirstBoardPickerEnabled(): boolean {
   return useFeatureFlag('first-board-picker-kill') !== true;
+}
+
+export function useNoBoardPreviewEnabled(): boolean {
+  return useFeatureFlag('no-board-preview-kill') !== true;
 }
 
 /**

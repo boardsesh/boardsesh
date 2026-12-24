@@ -39,9 +39,12 @@ when changing queue events that released clients or the Live Activity consume.
 ## Routes and related contracts
 
 Historical session detail routes are shared by Home and Profile stacks, while
-`app/join/[sessionId].tsx` handles incoming app invitations. The website preserves
-public session/share links and its join compatibility route; do not recreate the
-old web Start Session drawer.
+`app/join/[sessionId].tsx` handles incoming app invitations. When the live roster
+is empty, the app asks for the invite preview. An active session with a visible
+board can still be joined. If the public preview withholds the path, the app
+checks the signed-in climber’s access. Spraywall joins use the existing wall
+and verify its fixed angle. If the session type is private, the join screen
+warns that others may see the climber’s name and sends.
 
 See [WebSocket architecture](../../backend/websocket-implementation.md),
 [workout stages](../../product/workout-stages.md), [rest timer](../../product/rest-timer.md), and

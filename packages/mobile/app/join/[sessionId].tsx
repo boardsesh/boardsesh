@@ -14,6 +14,12 @@ import {
 } from '@boardsesh/board-config';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { track } from '../../src/lib/analytics';
+import {
+  isSessionPreviewEnded,
+  isSessionPreviewHostAway,
+  trackSessionJoinOutcome,
+} from '../../src/lib/session-join-analytics';
+import { useSessionJoinOutcomeTracking } from '../../src/hooks/use-session-join-outcome-tracking';
 import { Text } from '../../src/components/Text';
 import { Card } from '../../src/components/Card';
 import { Avatar } from '../../src/components/Avatar';
@@ -28,7 +34,7 @@ import { isNetworkError } from '@boardsesh/offline-sync/error-classification';
 import { useSessionPreview, useCreateBoard, useBoardBySlug, fetchBoardBySlug } from '../../src/lib/graphql/hooks';
 import { fetchAllMyOwnedBoards } from '../../src/lib/graphql/hooks/fetch-all-my-owned-boards';
 import { createBoardOrAdoptDuplicate } from '../../src/lib/graphql/create-board-or-adopt-duplicate';
-import { readSessionRestoreBoard } from '../../src/lib/boards/session-restore-board';
+import { readSessionRestoreBoard, readSessionSprayBoard } from '../../src/lib/boards/session-restore-board';
 import { resolveBoardForSession } from '../../src/lib/board-path-to-user-board';
 import { spacing, cardCorners } from '../../src/theme/tokens';
 import { holdUntilLaunchReady } from '../../src/components/launch-update/hold-until-launch-ready';
@@ -80,7 +86,7 @@ function JoinSessionScreen() {
   activeSessionIdRef.current = activeSessionId;
   const { joinSession } = useQueueActions();
 
-  const preview = useSessionPreview(sessionId);
+  const preview = useSessionPreview(isAuthenticated ? sessionId : undefined, { inviteFallback: true });
   const createBoard = useCreateBoard();
 
   const [isJoining, setIsJoining] = useState(false);
@@ -147,6 +153,12 @@ function JoinSessionScreen() {
   const targetBoard = session && (namedBoard ? slugBoard.data : parseBoardPath(session.boardPath));
   const blockedBoard = targetBoard != null && !isBoardConfigVisible(targetBoard);
   blockedBoardRef.current = blockedBoard;
+  useSessionJoinOutcomeTracking(sessionId, {
+    isAuthenticated,
+    isLoading: preview.isLoading,
+    isError: preview.isError || blockedBoard,
+    session,
+  });
   const boardLabel = useMemo(() => {
     if (namedBoard && slugBoard.data) {
       const name = formatBoardDisplayName(slugBoard.data.boardType);
@@ -185,6 +197,7 @@ function JoinSessionScreen() {
           // `myBoards` includes followed boards as well as owned boards; this
           // loader verifies the signed-in profile and returns only its ownerId rows.
           loadOwnedBoards: fetchAllMyOwnedBoards,
+          fetchSprayBoardByLayout: (layoutId) => readSessionSprayBoard(layoutId, isCurrent),
           // Absorbs the narrow race the walk can't: a board with this config
           // created on another device since the walk comes back as
           // BOARD_DUPLICATE_CONFIG naming the board to join on instead.
@@ -216,23 +229,20 @@ function JoinSessionScreen() {
         if (!joined || !isCurrent()) {
           return;
         }
-        // Web fires `Session Joined` on a genuine new-session entry (board-session-
-        // bridge). The mobile equivalent is a successful deep-link join — the
-        // queue provider only emits Session Started/Ended, never Joined. Mirror
-        // web's props (session_id, board_name, layout_id). Derive from the resolved
-        // board so the event still fires for named-board (`/b/{slug}`) sessions,
-        // whose path can't be parsed.
-        const parsedBoard = parseBoardPath(operation.boardPath);
-        track(SHARED_EVENTS.SessionJoined, {
-          session_id: operation.sessionId,
-          board_name: parsedBoard?.boardName ?? userBoard.boardType,
-          layout_id: parsedBoard?.layoutId ?? userBoard.layoutId,
-        });
-        // The last step of the live-sessions funnel (Shelf Viewed → Card Tapped →
-        // Live Session Joined). Only joins that started on a live-session card
-        // carry a source; invite links don't.
-        if (operation.liveSessionSource && operation.previousSessionId !== operation.sessionId) {
-          track(SHARED_EVENTS.LiveSessionJoined, { source: operation.liveSessionSource });
+        // Only count a new entry. Named board paths have no config, so use
+        // the resolved board for those and preserve both analytics ID keys.
+        if (operation.previousSessionId !== operation.sessionId) {
+          const parsedBoard = parseBoardPath(operation.boardPath);
+          track(SHARED_EVENTS.SessionJoined, {
+            session_id: operation.sessionId,
+            sessionId: operation.sessionId,
+            board_name: parsedBoard?.boardName ?? userBoard.boardType,
+            layout_id: parsedBoard?.layoutId ?? userBoard.layoutId,
+          });
+          // Only joins that started on a live-session card carry a source.
+          if (operation.liveSessionSource) {
+            track(SHARED_EVENTS.LiveSessionJoined, { source: operation.liveSessionSource });
+          }
         }
         // Land on the Record tab so the user drops straight into the joined session.
         router.replace('/(tabs)/record');
@@ -243,6 +253,7 @@ function JoinSessionScreen() {
         if (__DEV__) {
           console.warn('[join] failed to join session', error);
         }
+        trackSessionJoinOutcome(operation.sessionId, 'error', 'join');
         // Resolving the session's board needs the network, so a join attempted with
         // no signal fails on the transport rather than on anything the climber did.
         // Saying so is the difference between "move to where you have bars" and a
@@ -344,7 +355,9 @@ function JoinSessionScreen() {
     );
   }
 
-  // Not found (session query resolved to null).
+  // Not found: neither the live session query nor the invite preview knows
+  // this id. A running session with nobody connected is NOT this branch; the
+  // invite fallback turns it into a joinable preview.
   if (!session) {
     return (
       <JoinSessionFrame onClose={close}>
@@ -364,7 +377,24 @@ function JoinSessionScreen() {
     );
   }
 
-  if (session.endedAt != null) {
+  if (isSessionPreviewHostAway(session)) {
+    return (
+      <JoinSessionFrame
+        onClose={close}
+        trailing={{ kind: 'forward', label: t('mobileJoin.retry'), onPress: () => void preview.refetch() }}
+      >
+        <JoinSessionNotice icon="clock" iconColor={secondaryLabel} title={t('mobileJoin.hostAway')}>
+          <Text variant="subheadline" color={secondaryLabel} style={styles.boardLabel}>
+            {session.invite?.hostName
+              ? t('mobileJoin.hostAwayBody', { host: session.invite.hostName })
+              : t('mobileJoin.hostAwayBodyNoHost')}
+          </Text>
+        </JoinSessionNotice>
+      </JoinSessionFrame>
+    );
+  }
+
+  if (isSessionPreviewEnded(session)) {
     return (
       <JoinSessionFrame onClose={close}>
         <JoinSessionNotice icon="clock" iconColor={secondaryLabel} title={t('mobileJoin.ended')} />
@@ -372,7 +402,16 @@ function JoinSessionScreen() {
     );
   }
 
-  // Loaded + active — confirmation card, Join in the top bar.
+  // A fallback preview has no roster. A live invite can be a host who
+  // reconnected mid-load, so don't show a count of zero.
+  let boardLine: string;
+  if (session.invite?.state === 'dormant') {
+    boardLine = t('mobileJoin.boardLabelDormant', { board: boardLabel });
+  } else if (session.invite?.state === 'live') {
+    boardLine = boardLabel;
+  } else {
+    boardLine = t('mobileJoin.boardLabel', { board: boardLabel, count: session.users.length });
+  }
   return (
     <JoinSessionFrame
       onClose={close}
@@ -389,10 +428,10 @@ function JoinSessionScreen() {
       <View style={styles.confirmContainer}>
         <Card style={styles.card}>
           <Text variant="title2" style={styles.cardTitle}>
-            {t('mobileJoin.confirmTitle', { host: hostName })}
+            {t('mobileJoin.confirmTitle', { host: session.invite?.hostName ?? hostName })}
           </Text>
           <Text variant="subheadline" color={secondaryLabel} style={styles.boardLabel}>
-            {t('mobileJoin.boardLabel', { board: boardLabel, count: session.users.length })}
+            {boardLine}
           </Text>
 
           <View style={styles.avatarRow}>
@@ -405,7 +444,7 @@ function JoinSessionScreen() {
               follow each climber's privacy settings, so the line would overstate. */}
           {session.isPermanent ? null : (
             <Text variant="footnote" color={secondaryLabel} style={styles.namesVisible}>
-              {t('mobileJoin.namesVisible')}
+              {session.invite?.permanenceUnknown ? t('mobileJoin.namesMayBeVisible') : t('mobileJoin.namesVisible')}
             </Text>
           )}
         </Card>

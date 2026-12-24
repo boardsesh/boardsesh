@@ -9,11 +9,9 @@
 //   lives apart from the filters, so a list's own sorts never reach `SortOption`.
 // - Live sheet edits through useLiveClimbFilters: the query waits out a 250 ms
 //   debounce while the sheet is open, and a sheet from an old scope cannot write.
-// - The name search, typed in the Filters sheet and debounced 300 ms like the
-//   Climbs list's. Clearing it applies at once.
-// - The grade rail's open state, held here and never in the global
-//   `gradeRowShown` setting, so opening it in a playlist leaves Climbs alone.
-//   A regular-width iPad shows it as a popover on the Grade chip.
+// - The name search, debounced 300 ms in the Filters sheet. Clearing applies at once.
+// - The grade rail's open state, never the global `gradeRowShown` setting, so opening
+//   it here leaves Climbs alone. A regular-width iPad shows it as a popover.
 // - The board the hold and zone picks belong to: a different board drops them
 //   (render time, like the screens' settled view), so hold ids picked on one
 //   board never filter another.
@@ -281,6 +279,7 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
     schedule: handleNameChange,
     cancel: cancelPendingName,
     clear: handleClearName,
+    read: readPendingName,
   } = useDebouncedSearchName({ scopeKey, name: session.name, onCommit: commitName, commitEmptyImmediately: true });
 
   const clearFilters = useCallback(() => {
@@ -314,9 +313,8 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
   }, [session.sort, session.pausedSort]);
 
   // --- Sheet session ---------------------------------------------------------
-  // The sort and "Fits my board" ride in the live selection, so with the sheet
-  // open they wait out the same debounce as the filters: a filter tap then a
-  // sort tap (or Reset, which changes both) is one request, not two.
+  // The sort and "Fits my board" ride in the live selection, so with the sheet open they
+  // share the filters' debounce: a filter tap then a sort tap (or Reset) is one request.
   const liveSelection = useMemo(
     () => ({ filters, boardFilters, sort: session.sort, boardFit }),
     [filters, boardFilters, session.sort, boardFit],
@@ -675,6 +673,7 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
             onSelectionChange: handleSheetSelectionChange,
             onNameChange: handleNameChange,
             onClearName: handleClearName,
+            readPendingName,
             pins: sheetPins,
             sections,
             liveCount: sheetLiveCount,
@@ -698,6 +697,7 @@ export function useClimbFilterSession<K extends string, P extends FilterChipKind
       handleSheetSelectionChange,
       handleNameChange,
       handleClearName,
+      readPendingName,
       sheetPins,
       sections,
       sheetLiveCount,

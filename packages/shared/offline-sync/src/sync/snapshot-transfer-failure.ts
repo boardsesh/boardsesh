@@ -16,6 +16,14 @@ export type SnapshotTransferFailure = {
 
 type NormalizedTransferReason = 'network' | 'http-range' | 'artifact-missing';
 
+/** A verified download failed during handoff to the importer. Keep the storage error for retry classification. */
+export class SnapshotPostTransferError extends Error {
+  constructor(cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.name = 'SnapshotPostTransferError';
+  }
+}
+
 /** Snapshot-only classification must not change the mutation outbox's replay policy. */
 export class SnapshotTransferError extends Error {
   readonly reason: NormalizedTransferReason;

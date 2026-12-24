@@ -39,6 +39,8 @@ import {
   SWIPE_ACTIVATION_OFFSET,
   SWIPE_FRICTION,
   SWIPE_REVEAL_THRESHOLD,
+  swipePanelAccessibility,
+  type SwipeDirection,
 } from '../swipe-action-model';
 import { Text } from '../Text';
 import { useFullSwipe } from '../use-full-swipe';
@@ -99,6 +101,7 @@ function SwipeActionInner({ translation, icon }: { translation: SharedValue<numb
 function SwipeAction({
   translation,
   active,
+  revealed,
   icon,
   side,
   onPress,
@@ -106,6 +109,8 @@ function SwipeAction({
 }: {
   translation: SharedValue<number>;
   active: boolean;
+  /** The row has settled open on this side, so the button can be seen. */
+  revealed: boolean;
   icon: IconName;
   side: 'left' | 'right';
   onPress: () => void;
@@ -114,6 +119,7 @@ function SwipeAction({
   const ActionSurface = active ? PressableSurface : StaticPressableSurface;
   return (
     <ActionSurface
+      {...swipePanelAccessibility(revealed)}
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -149,7 +155,7 @@ export function LogbookSwipeShell({
 
   // Lazy swipe panels: the heavy animated inner only mounts once a drag starts
   // on this row. The hook resets the machine on recycle (ascent.uuid).
-  const { armedRef: dragArmedRef, arm, disarm } = useSwipeArm(ascent.uuid);
+  const { armedRef: dragArmedRef, openSideRef, arm, settle, disarm } = useSwipeArm(ascent.uuid);
 
   // FlashList recycles rows (same instance, new ascent). Snap any open swipe
   // shut so a recycled row never shows the previous ascent's open panel.
@@ -218,6 +224,13 @@ export function LogbookSwipeShell({
     fullSwipe.onClosed();
     disarm();
   }, [fullSwipe.onClosed, disarm]);
+  const handleSwipeableOpened = useCallback(
+    (direction: SwipeDirection) => {
+      settle(direction);
+      fullSwipe.onOpened();
+    },
+    [settle, fullSwipe.onOpened],
+  );
   const handleSwipeStartDrag = useCallback(() => {
     arm();
   }, [arm]);
@@ -250,26 +263,28 @@ export function LogbookSwipeShell({
       <SwipeAction
         translation={translation}
         active={dragArmedRef.current}
+        revealed={openSideRef.current === 'right'}
         icon="edit"
         side="left"
         onPress={pressLeadingAction}
         label={editActionLabel}
       />
     ),
-    [dragArmedRef, pressLeadingAction, editActionLabel],
+    [dragArmedRef, openSideRef, pressLeadingAction, editActionLabel],
   );
   const renderRightActions = useCallback(
     (_progress: SharedValue<number>, translation: SharedValue<number>) => (
       <SwipeAction
         translation={translation}
         active={dragArmedRef.current}
+        revealed={openSideRef.current === 'left'}
         icon="delete"
         side="right"
         onPress={pressTrailingAction}
         label={deleteActionLabel}
       />
     ),
-    [dragArmedRef, pressTrailingAction, deleteActionLabel],
+    [dragArmedRef, openSideRef, pressTrailingAction, deleteActionLabel],
   );
 
   // The swipe-only affordances as accessibility actions, otherwise edit and
@@ -316,7 +331,7 @@ export function LogbookSwipeShell({
       renderLeftActions={onEdit ? renderLeftActions : undefined}
       renderRightActions={onDeleteRequest ? renderRightActions : undefined}
       onSwipeableOpenStartDrag={handleSwipeStartDrag}
-      onSwipeableOpen={fullSwipe.onOpened}
+      onSwipeableOpen={handleSwipeableOpened}
       onSwipeableClose={handleSwipeableClosed}
     >
       {/* touchAction="pan-y" (web only): without it RNGH defaults the row's DOM

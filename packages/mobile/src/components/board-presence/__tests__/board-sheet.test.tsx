@@ -405,29 +405,8 @@ vi.mock('../../../theme/tokens', () => ({
 
 import { BoardSheet, type BoardSheetHandle, type BoardSheetClimbAction } from '../BoardSheet';
 import type { ClimbActionsTarget } from '../../../providers/drawer-host-provider';
-import {
-  clearSprayWallRegistry,
-  LIVE_SPRAY_WALL_ARCHIVE_STATE,
-  registerSprayWall,
-  type SprayWallArchiveState,
-} from '../../../lib/spray/spray-wall-registry';
-
-/** Register a spray wall in the real registry, so the sheet knows whether it is archived. */
-function registerSprayWallFixture(layoutId: number, wallUuid: string, archive: Partial<SprayWallArchiveState> = {}) {
-  registerSprayWall(layoutId, {
-    wallUuid,
-    angle: 40,
-    version: 1,
-    versionId: 1,
-    photoWidth: 100,
-    photoHeight: 100,
-    photoUrl: 'https://example.invalid/wall.jpg',
-    photoThumbUrl: null,
-    photoExpiresAt: '2099-01-01T00:00:00.000Z',
-    holds: [],
-    archive: { ...LIVE_SPRAY_WALL_ARCHIVE_STATE, ...archive },
-  });
-}
+import { clearSprayWallRegistry } from '../../../lib/spray/spray-wall-registry';
+import { registerSheetWall } from '../../../lib/spray/__tests__/register-sheet-wall';
 import { SHARED_EVENTS } from '@boardsesh/analytics';
 import { GET_CLIMB } from '../../../lib/graphql/operations';
 
@@ -550,7 +529,7 @@ describe('BoardSheet', () => {
       canEdit: true,
     };
     clearSprayWallRegistry();
-    registerSprayWallFixture(4242, activeSprayWall.uuid);
+    registerSheetWall(activeSprayWall);
     const ref = createRef<BoardSheetHandle>();
     const onOpenSprayMaintenance = vi.fn();
     const onShareSprayWall = vi.fn();

@@ -8,9 +8,11 @@ const mocks = vi.hoisted(() => ({
   share: vi.fn(async () => ({ action: 'sharedAction' })),
   setStringAsync: vi.fn(async () => true),
   showToast: vi.fn(),
+  track: vi.fn(),
   prewarmShareCaches: vi.fn(async () => {}),
 }));
 
+vi.mock('../../../lib/analytics', () => ({ track: mocks.track }));
 vi.mock('react-native', () => ({
   Platform: mocks.platform,
   Share: { share: mocks.share, dismissedAction: 'dismissedAction' },
@@ -57,6 +59,7 @@ beforeEach(() => {
   mocks.platform.OS = 'ios';
   mocks.share.mockReset().mockResolvedValue({ action: 'sharedAction' });
   mocks.setStringAsync.mockReset().mockResolvedValue(true);
+  mocks.track.mockClear();
   mocks.showToast.mockReset();
   mocks.prewarmShareCaches.mockClear();
 });
@@ -91,6 +94,7 @@ describe('InviteSheet sharing', () => {
     await vi.waitFor(() => expect(mocks.showToast).toHaveBeenCalledWith('mobile.session.inviteCopied', 'success'));
     expect(mocks.setStringAsync).toHaveBeenCalledWith(url);
     expect(mocks.share).not.toHaveBeenCalled();
+    expect(mocks.track).toHaveBeenCalledWith('Session Invite Shared', { sessionId: 'session-1', method: 'copy_link' });
   });
 
   it('reports a failed native share instead of leaving a rejected promise', async () => {

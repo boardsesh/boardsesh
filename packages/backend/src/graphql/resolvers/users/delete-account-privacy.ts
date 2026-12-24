@@ -1,4 +1,4 @@
-import { and, eq, exists, or, sql } from 'drizzle-orm';
+import { and, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import * as schema from '@boardsesh/db/schema';
 import type { Database } from '../../../db/client';
 import { GraphQLError } from 'graphql';
@@ -55,6 +55,17 @@ export async function withdrawDeletedAccountContent(tx: Transaction, userId: str
   // (`privateSafeFirstAscentName`), and keeps the climb out of the snapshot
   // artifacts.
   await tx.update(schema.boardClimbs).set({ isBoardseshAuthored: true }).where(eq(schema.boardClimbs.userId, userId));
+
+  // Another climber can upload to a shared spray draft. Block new FOR KEY
+  // SHARE reservations before deleteAccount checks for ticks and detaches
+  // clips. Its next READ COMMITTED statement sees any writer we waited for.
+  const climbs = schema.boardClimbs;
+  await tx
+    .select({ uuid: climbs.uuid })
+    .from(climbs)
+    .where(and(eq(climbs.userId, userId), eq(climbs.isDraft, true), isNull(climbs.publishedAt)))
+    .orderBy(climbs.boardType, climbs.uuid)
+    .for('update');
 
   // Personal media URLs remain identifying after creator/tick FKs become NULL.
   // Withdraw them even when currently public; imported vendor beta is untouched.

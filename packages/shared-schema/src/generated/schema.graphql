@@ -1038,6 +1038,50 @@ enum SessionStatus {
   ended
 }
 
+extend type Query {
+  "Rate-limited public invite details, including dormant sessions with an empty roster."
+  sessionInvitePreview(sessionId: ID!): SessionInvitePreview!
+}
+
+"""
+What a session invite link resolves to, for a page that has to explain the
+invite to someone who may not have the app. Lowercase values, same convention
+as SessionStatus.
+"""
+enum SessionInviteState {
+  "The session is running and at least one climber is connected"
+  live
+  "The session is running but nobody is connected right now (the host's phone is asleep or offline). Still joinable."
+  dormant
+  "The session was ended by its host or by the inactivity sweep"
+  ended
+  "No joinable session has this id"
+  not_found
+}
+
+"""
+The public face of a session invite: only what an invite page needs to say
+whose session it is and where. Readable without signing in by anyone holding
+the session id, so it carries no roster, no user ids, no email and no queue.
+Host, board and gym fields are null unless the state is live or dormant.
+"""
+type SessionInvitePreview {
+  "The session id that was asked about"
+  sessionId: ID!
+  "Where the session is in its life"
+  state: SessionInviteState!
+  "True for a joinable permanent gym session, false for every other state"
+  isPermanent: Boolean!
+  "Display name of whoever started the session. Null when they have none, or the session was started signed out."
+  hostName: String
+  "Name of the board the session runs on. Null when no board is attached or the board is not public."
+  boardName: String
+  "Board path the session runs on, the same value Session.boardPath returns to a link holder"
+  boardPath: String
+  "Name of the gym the board belongs to. Null when the board has no gym or the gym is not public."
+  gymName: String
+}
+
 """
 A session that can be discovered by nearby users via GPS.
 """
@@ -1808,7 +1852,7 @@ type Tick {
   layoutId: Int
   "Board entity ID if tick was associated with a board"
   boardId: Int
-  "Physical board name, populated by updateTick for immediate editor refresh."
+  "The wall's own name (user_boards.name), e.g. Garage for a spray wall. Served by userTicks (charts label a runtime-created wall with it) and by updateTick for an immediate editor refresh. Null when the tick has no board, or when the viewer may not see the board's identity."
   boardDisplayName: String
   # Social aggregates are only populated by read queries (e.g. `ticks`).
   # Mutation resolvers (`saveTick`, `updateTick`) don't compute them so they
@@ -2400,82 +2444,6 @@ type FollowingClimbAscentsResult {
   summary: FollowingClimbAscentsSummary!
 }
 
-"""
-Input for one page of everyone's logs on a climb.
-"""
-input ClimbLogsInput {
-  "Board type (kilter, tension, moonboard, spray, ...)"
-  boardType: String!
-  "Climb UUID"
-  climbUuid: String!
-  "Only logs at this angle. Omit for every angle."
-  angle: Int
-  "Only logs with a non-empty note."
-  withNotes: Boolean
-  "Only flashes and sends."
-  sendsOnly: Boolean
-  "Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous."
-  excludeFollowed: Boolean
-  "One row per climber: their newest log that passes the filters above."
-  latestPerClimber: Boolean
-  "1 to 50, default 20"
-  limit: Int
-  "Opaque keyset cursor from the previous page"
-  cursor: String
-}
-
-"""
-One climber's log on a climb, as the public per-climb list returns it.
-"""
-type ClimbLogItem {
-  "Tick UUID"
-  uuid: ID!
-  "User who logged it"
-  userId: ID!
-  "Display name of the user"
-  userDisplayName: String
-  "Avatar URL of the user"
-  userAvatarUrl: String
-  "UUID of the climb the log is stored under"
-  climbUuid: String!
-  "Board type"
-  boardType: String!
-  "Board angle"
-  angle: Int!
-  "Whether the climb was mirrored"
-  isMirror: Boolean!
-  "flash, send or attempt"
-  status: String!
-  "Number of tries"
-  attemptCount: Int!
-  "Star rating given on the log itself"
-  quality: Int
-  "Raw quality, or the climber's synced star rating for this climb and angle when the log has none. Sends and flashes only."
-  effectiveQuality: Int
-  "Personal grade id, null when none was given"
-  difficulty: Int
-  "The climber's note, empty when there is none"
-  comment: String!
-  "When the climb was logged"
-  climbedAt: String!
-  "The climb revision this was logged against. 1 on a climb nobody has edited; null when it is not known (imports, and logs older than the field)."
-  climbRevision: Int
-  "Always null. Revision history was retired, so no log is marked as made on an earlier version."
-  climbCurrentRevision: Int @deprecated(reason: "Climb revision history was retired. Always null.")
-}
-
-"""
-One page of logs on a climb, newest first.
-"""
-type ClimbLogsResult {
-  "Newest first (climbed at, then id)"
-  items: [ClimbLogItem!]!
-  "Pass back as input.cursor for the next page. Null on the last page."
-  cursor: String
-  "Whether another page exists"
-  hasMore: Boolean!
-}
-
 # ============================================
 # Materialized Activity Feed Types
 # ============================================
@@ -2776,6 +2744,98 @@ type SessionDetail {
   voteScore: Int!
   commentCount: Int!
   healthKitWorkoutId: String
+}
+
+"""
+Input for one page of everyone's logs on a climb.
+"""
+input ClimbLogsInput {
+  "Board type (kilter, tension, moonboard, spray, ...)"
+  boardType: String!
+  "Climb UUID"
+  climbUuid: String!
+  "Only logs at this angle. Omit for every angle."
+  angle: Int
+  "Only logs with a non-empty note."
+  withNotes: Boolean
+  "Only flashes and sends."
+  sendsOnly: Boolean
+  "Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous."
+  excludeFollowed: Boolean
+  "One row per climber: their newest log that passes the filters above."
+  latestPerClimber: Boolean
+  """
+  Signed-in callers only: climbers who sent the same climbs as the caller on
+  this board, most shared sends first, one row each. One page and no cursor.
+  Empty when signed out and on spray walls.
+  """
+  likeMe: Boolean
+  "1 to 50, default 20"
+  limit: Int
+  "Opaque keyset cursor from the previous page. Ignored with likeMe."
+  cursor: String
+}
+
+"""
+One climber's log on a climb, as the public per-climb list returns it.
+"""
+type ClimbLogItem {
+  "Tick UUID"
+  uuid: ID!
+  "User who logged it"
+  userId: ID!
+  "Display name of the user"
+  userDisplayName: String
+  "Avatar URL of the user"
+  userAvatarUrl: String
+  "UUID of the climb the log is stored under"
+  climbUuid: String!
+  "Board type"
+  boardType: String!
+  "Board angle"
+  angle: Int!
+  "Whether the climb was mirrored"
+  isMirror: Boolean!
+  "flash, send or attempt"
+  status: String!
+  "Number of tries"
+  attemptCount: Int!
+  "Star rating given on the log itself"
+  quality: Int
+  "Raw quality, or the climber's synced star rating for this climb and angle when the log has none. Sends and flashes only."
+  effectiveQuality: Int
+  "Personal grade id, null when none was given"
+  difficulty: Int
+  "The climber's note, empty when there is none"
+  comment: String!
+  "When the climb was logged"
+  climbedAt: String!
+  "The climb revision this was logged against. 1 on a climb nobody has edited; null when it is not known (imports, and logs older than the field)."
+  climbRevision: Int
+  "Always null. Revision history was retired, so no log is marked as made on an earlier version."
+  climbCurrentRevision: Int @deprecated(reason: "Climb revision history was retired. Always null.")
+  "Likes on this log"
+  upvotes: Int!
+  "The caller's own like: 1 when they liked it, else 0"
+  userVote: Int!
+  "Replies on this log that the caller may read"
+  commentCount: Int!
+  "Climbs both this climber and the caller have sent on this board. Only set with input.likeMe."
+  sharedSends: Int
+}
+
+"""
+One page of logs on a climb, newest first.
+"""
+type ClimbLogsResult {
+  "Newest first (climbed at, then id)"
+  items: [ClimbLogItem!]!
+  "Pass back as input.cursor for the next page. Null on the last page."
+  cursor: String
+  "Whether another page exists"
+  hasMore: Boolean!
+  "How many climbers have a log that passes the filters. Null past the first page, with likeMe, and when the count could not be read in time."
+  climberCount: Int
 }
 
 # ============================================
@@ -8041,6 +8101,51 @@ type InstagramBetaScanResult {
   alreadyLinked: [InstagramBetaMatch!]!
   ambiguous: [InstagramBetaAmbiguous!]!
   unmatched: [InstagramBetaUnmatched!]!
+}
+
+"Private beta for the authenticated owner. The clip never changes the logbook."
+type HostedBetaVideo {
+  id: ID!
+  status: String!
+  createdAt: String!
+  angle: Int!
+  isMirror: Boolean!
+  bytes: Int!
+}
+
+input BeginHostedBetaUploadInput {
+  boardName: String!
+  climbUuid: String!
+  angle: Int!
+  isMirror: Boolean!
+  bytes: Int!
+}
+
+"One short-lived URL per part, in upload order. Do not persist these URLs."
+type HostedBetaUpload {
+  id: ID!
+  partSize: Int!
+  urls: [String!]!
+}
+
+"A short-lived HLS grant. Never store it in an offline cache."
+type HostedBetaPlayback {
+  url: String!
+}
+
+extend type Query {
+  hostedBetaEnabled: Boolean!
+  "Owner inventory for deletion. Refreshes the accessible pending upload when possible."
+  myHostedBetaVideos: [HostedBetaVideo!]!
+  hostedBetaVideos(boardName: String!, climbUuid: String!): [HostedBetaVideo!]!
+  hostedBetaPlayback(id: ID!): HostedBetaPlayback!
+}
+
+extend type Mutation {
+  beginHostedBetaUpload(input: BeginHostedBetaUploadInput!): HostedBetaUpload!
+  resumeHostedBetaUpload(id: ID!): HostedBetaUpload!
+  finishHostedBetaUpload(id: ID!, etags: [String!]!): Boolean!
+  deleteHostedBetaVideo(id: ID!): Boolean!
 }
 
 # ============================================

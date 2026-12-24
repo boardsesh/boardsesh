@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
   createClient: vi.fn(),
 }));
-vi.mock('next-auth/react', () => ({ useSession: () => mocks.session }));
+vi.mock('@/app/components/providers/session-provider', () => ({ useBrowserSession: () => mocks.session }));
 vi.mock('@/app/hooks/use-ws-auth-token', () => ({
   useWsAuthToken: (enabled: boolean) => ({ token: enabled ? mocks.token : null, isLoading: false, error: null }),
 }));

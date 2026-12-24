@@ -10,6 +10,7 @@ import { userTypeDefs } from './user';
 import { favoritesTypeDefs } from './favorites';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
+import { climbLogsTypeDefs } from './climb-logs';
 import { profileStatsTypeDefs } from './profile-stats';
 import { profileSummaryTypeDefs } from './profile-summary';
 import { profileBenchmarksTypeDefs } from './profile-benchmarks';
@@ -32,6 +33,7 @@ import { boardPresenceTypeDefs } from './board-presence';
 import { controllerTypeDefs } from './controller';
 import { feedbackTypeDefs } from './feedback';
 import { qaTypeDefs } from './qa';
+import { hostedBetaTypeDefs } from './hosted-beta';
 import { betaLinksTypeDefs } from './beta-links';
 import { integrationsTypeDefs } from './integrations';
 import { syncTypeDefs } from './sync';
@@ -80,6 +82,7 @@ export const typeDefs = [
   favoritesTypeDefs,
   ticksTypeDefs,
   activityFeedTypeDefs,
+  climbLogsTypeDefs,
   profileStatsTypeDefs,
   profileSummaryTypeDefs,
   instagramArtworkTypeDefs,
@@ -96,6 +99,7 @@ export const typeDefs = [
   newClimbFeedTypeDefs,
   publicClimbRelatedContentTypeDefs,
   betaLinksTypeDefs,
+  hostedBetaTypeDefs,
   integrationsTypeDefs,
   syncTypeDefs,
   locationSyncAdminTypeDefs,

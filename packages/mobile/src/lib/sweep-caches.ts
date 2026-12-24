@@ -54,7 +54,7 @@ import {
   resetOverlayWriteOdometer,
 } from './overlay-index';
 import { track } from './analytics';
-import { SNAPSHOT_DIR_NAME } from '../offline/snapshot-paths';
+import { isSnapshotInUse, SNAPSHOT_DIR_NAME } from '../offline/snapshot-paths';
 import { SPRAY_PHOTO_CACHE_DIR_NAME } from './spray/spray-photo-keys';
 import { clearSprayPhotoPathCache, liveSprayPhotoFileNames } from './spray/spray-photo-cache';
 
@@ -164,7 +164,9 @@ export async function sweepSnapshotLeftovers(options?: { maxAgeMs?: number }): P
     return 0;
   }
   const plan = planStaleArtifactSweep({
-    entries: walk.entries,
+    // Reusing a verified layout does not refresh its modification time.
+    // Check ownership after the async walk and before synchronous deletion.
+    entries: walk.entries.filter((entry) => !isSnapshotInUse(entry.name)),
     nowMs: Date.now(),
     maxAgeMs: options?.maxAgeMs ?? SNAPSHOT_LEFTOVER_MAX_AGE_MS,
   });

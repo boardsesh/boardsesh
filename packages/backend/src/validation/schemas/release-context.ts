@@ -1,11 +1,14 @@
 import { z } from 'zod';
+import { PostgresTextSchema } from './primitives';
 
 // Diagnostics never cost the report when an optional field is malformed.
+const releaseText = PostgresTextSchema.trim().min(1).max(128).nullish().catch(null);
+
 export const ReleaseContextInputSchema = z.object({
-  channel: z.string().trim().min(1).max(128).nullish().catch(null),
-  branch: z.string().trim().min(1).max(128).nullish().catch(null),
-  updateId: z.string().trim().min(1).max(128).nullish().catch(null),
-  runtimeVersion: z.string().trim().min(1).max(128).nullish().catch(null),
+  channel: releaseText,
+  branch: releaseText,
+  updateId: releaseText,
+  runtimeVersion: releaseText,
   isEmbeddedLaunch: z.boolean().nullish().catch(null),
 });
 
