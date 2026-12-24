@@ -10,6 +10,7 @@ import { userTypeDefs } from './user';
 import { favoritesTypeDefs } from './favorites';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
+import { climbLogsTypeDefs } from './climb-logs';
 import { profileStatsTypeDefs } from './profile-stats';
 import { profileSummaryTypeDefs } from './profile-summary';
 import { profileBenchmarksTypeDefs } from './profile-benchmarks';
@@ -80,6 +81,7 @@ export const typeDefs = [
   favoritesTypeDefs,
   ticksTypeDefs,
   activityFeedTypeDefs,
+  climbLogsTypeDefs,
   profileStatsTypeDefs,
   profileSummaryTypeDefs,
   instagramArtworkTypeDefs,

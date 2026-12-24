@@ -22,6 +22,7 @@ a production rollout or a physical-device result.
 | --- | --- |
 | [Climb list rows](climb-list-rows.md) | `climb-list-rows.md` |
 | [Climb lists, the player and the queue](climb-lists-and-queue.md) | `climb-lists-and-queue.md` |
+| [Everyone's logs on a climb](climb-logs.md) | `climb-logs.md` |
 | [Climb moderation: reporting and hiding climbs](climb-moderation.md) | `climb-moderation.md` |
 | [Climb view options](climb-view-options.md) | `climb-view-options.md` |
 | [CNC build packs](cnc-packs.md) | `cnc-packs.md` |

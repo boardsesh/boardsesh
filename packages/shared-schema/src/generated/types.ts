@@ -1941,6 +1941,8 @@ export type ClimbLogItem = {
   climbedAt: Scalars['String']['output'];
   /** The climber's note, empty when there is none */
   comment: Scalars['String']['output'];
+  /** Replies on this log that the caller may read */
+  commentCount: Scalars['Int']['output'];
   /** Personal grade id, null when none was given */
   difficulty?: Maybe<Scalars['Int']['output']>;
   /** Raw quality, or the climber's synced star rating for this climb and angle when the log has none. Sends and flashes only. */
@@ -1949,14 +1951,20 @@ export type ClimbLogItem = {
   isMirror: Scalars['Boolean']['output'];
   /** Star rating given on the log itself */
   quality?: Maybe<Scalars['Int']['output']>;
+  /** Climbs both this climber and the caller have sent on this board. Only set with input.likeMe. */
+  sharedSends?: Maybe<Scalars['Int']['output']>;
   /** flash, send or attempt */
   status: Scalars['String']['output'];
+  /** Likes on this log */
+  upvotes: Scalars['Int']['output'];
   /** Avatar URL of the user */
   userAvatarUrl?: Maybe<Scalars['String']['output']>;
   /** Display name of the user */
   userDisplayName?: Maybe<Scalars['String']['output']>;
   /** User who logged it */
   userId: Scalars['ID']['output'];
+  /** The caller's own like: 1 when they liked it, else 0 */
+  userVote: Scalars['Int']['output'];
   /** Tick UUID */
   uuid: Scalars['ID']['output'];
 };
@@ -1969,12 +1977,18 @@ export type ClimbLogsInput = {
   boardType: Scalars['String']['input'];
   /** Climb UUID */
   climbUuid: Scalars['String']['input'];
-  /** Opaque keyset cursor from the previous page */
+  /** Opaque keyset cursor from the previous page. Ignored with likeMe. */
   cursor?: InputMaybe<Scalars['String']['input']>;
   /** Signed-in callers only: drop the caller's own logs and logs by people they follow. Ignored when anonymous. */
   excludeFollowed?: InputMaybe<Scalars['Boolean']['input']>;
   /** One row per climber: their newest log that passes the filters above. */
   latestPerClimber?: InputMaybe<Scalars['Boolean']['input']>;
+  /**
+   * Signed-in callers only: climbers who sent the same climbs as the caller on
+   * this board, most shared sends first, one row each. One page and no cursor.
+   * Empty when signed out and on spray walls.
+   */
+  likeMe?: InputMaybe<Scalars['Boolean']['input']>;
   /** 1 to 50, default 20 */
   limit?: InputMaybe<Scalars['Int']['input']>;
   /** Only flashes and sends. */
@@ -1986,6 +2000,8 @@ export type ClimbLogsInput = {
 /** One page of logs on a climb, newest first. */
 export type ClimbLogsResult = {
   __typename?: 'ClimbLogsResult';
+  /** How many climbers have a log that passes the filters. Null past the first page and with likeMe. */
+  climberCount?: Maybe<Scalars['Int']['output']>;
   /** Pass back as input.cursor for the next page. Null on the last page. */
   cursor?: Maybe<Scalars['String']['output']>;
   /** Whether another page exists */
@@ -20629,14 +20645,18 @@ export type ClimbLogItemResolvers<
   climbUuid?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   climbedAt?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   comment?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  commentCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   difficulty?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   effectiveQuality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   isMirror?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   quality?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  sharedSends?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   status?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  upvotes?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   userAvatarUrl?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userDisplayName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   userId?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  userVote?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   uuid?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -20645,6 +20665,7 @@ export type ClimbLogsResultResolvers<
   ContextType = ConnectionContext,
   ParentType extends ResolversParentTypes['ClimbLogsResult'] = ResolversParentTypes['ClimbLogsResult'],
 > = ResolversObject<{
+  climberCount?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   cursor?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   hasMore?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   items?: Resolver<Array<ResolversTypes['ClimbLogItem']>, ParentType, ContextType>;

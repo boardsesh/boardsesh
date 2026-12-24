@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { sql } from 'drizzle-orm';
 import type * as GraphQLModule from 'graphql';
 import type { ClimbLogsInput, ConnectionContext } from '@boardsesh/shared-schema';
-import { GET_CLIMB_LOGS } from '@boardsesh/graphql/operations/social';
+import { GET_CLIMB_LOGS } from '@boardsesh/graphql/operations/climb-logs';
 import * as dbSchema from '@boardsesh/db/schema';
 
 /**

@@ -1,10 +1,11 @@
-import { and, desc, eq, ne, notExists, sql, type AnyColumn, type SQL } from 'drizzle-orm';
+import { and, countDistinct, desc, eq, inArray, ne, notExists, sql, type AnyColumn, type SQL } from 'drizzle-orm';
 import { aliasedTable } from 'drizzle-orm/alias';
-import { GraphQLError } from 'graphql';
+import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import type { ClimbLogsInput, ConnectionContext } from '@boardsesh/shared-schema';
 import * as dbSchema from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { applyRateLimit, validateInput } from '../shared/helpers';
+import { isFieldSelected, selectedFieldNames, selectedFieldNamesAt } from '../shared/selected-fields';
 import { logSlowRead } from '../shared/slow-read-log';
 import { boardClimbRatingsJoinCondition } from '../shared/sql-expressions';
 import {
@@ -14,6 +15,8 @@ import {
   sentStatusCondition,
   toClimbLogBase,
 } from './climb-log-query';
+import { climbLogSocialCounts, NO_CLIMB_LOG_SOCIAL } from './climb-log-social';
+import { sharedSendsByClimber, SHARED_SENDS_LIST_SIZE } from './shared-sends';
 import { ClimbLogsInputSchema } from '../../../validation/schemas';
 import { decodeClimbLogsCursor, encodeClimbLogsCursor, type ClimbLogsCursor } from '../../../utils/climb-logs-cursor';
 import { logger } from '../../../utils/logger';
@@ -27,6 +30,8 @@ type ClimbLogFilters = {
   withNotes?: boolean | null;
   sendsOnly?: boolean | null;
   excludeFollowed?: boolean | null;
+  /** Only these climbers. Left out means everybody. */
+  climberIds?: readonly string[];
 };
 
 /**
@@ -36,7 +41,7 @@ type ClimbLogFilters = {
  */
 function climbLogFilterConditions(
   ticks: TicksTable,
-  { angle, withNotes, sendsOnly, excludeFollowed }: ClimbLogFilters,
+  { angle, withNotes, sendsOnly, excludeFollowed, climberIds }: ClimbLogFilters,
   viewerUserId: string | null,
 ): SQL[] {
   const conditions: SQL[] = [];
@@ -50,6 +55,9 @@ function climbLogFilterConditions(
   // tabs is still no note. A null comment is no match.
   if (withNotes) {
     conditions.push(sql`${ticks.comment} ~ '\\S'`);
+  }
+  if (climberIds) {
+    conditions.push(inArray(ticks.userId, [...climberIds]));
   }
   // Needs somebody to exclude FOR: an anonymous caller follows nobody and has
   // no logs of their own, so the flag does nothing for them.
@@ -173,6 +181,61 @@ export function buildClimbLogsQuery({
     .orderBy(desc(ticks.climbedAt), desc(ticks.id));
 }
 
+/** How many climbers have a log on this climb that the viewer may read and that passes the filters. */
+async function countClimbLogClimbers({
+  boardType,
+  canonicalClimbUuid,
+  viewerUserId,
+  filters,
+}: Pick<ClimbLogsQueryArgs, 'boardType' | 'canonicalClimbUuid' | 'viewerUserId' | 'filters'>): Promise<number> {
+  const ticks = dbSchema.boardseshTicks;
+  const [row] = await db
+    .select({ climbers: countDistinct(ticks.userId) })
+    .from(ticks)
+    .where(
+      and(
+        ...climbLogConditions({ boardType, canonicalClimbUuid, viewerUserId, ticks }),
+        ...climbLogFilterConditions(ticks, filters, viewerUserId),
+      ),
+    );
+  return Number(row?.climbers ?? 0);
+}
+
+/**
+ * The climbers on this climb who share sends with the viewer, most first, one
+ * newest log each. The ranking comes from the viewer's cached list, so this
+ * reads only the climb's own logs. Ties go to the newer log.
+ */
+async function readLogsLikeMe(
+  args: Omit<ClimbLogsQueryArgs, 'cursor' | 'latestPerClimber' | 'viewerUserId'> & { viewerUserId: string },
+) {
+  const sharedSends = await sharedSendsByClimber(args.viewerUserId, args.boardType);
+  if (sharedSends.size === 0) {
+    return { rows: [], sharedSends };
+  }
+  const rows = await buildClimbLogsQuery({
+    ...args,
+    filters: { ...args.filters, climberIds: [...sharedSends.keys()] },
+    latestPerClimber: true,
+    // Every listed climber on this climb: the order is not the query's.
+    limit: SHARED_SENDS_LIST_SIZE,
+    cursor: null,
+  });
+  const sharedWith = (row: (typeof rows)[number]) => sharedSends.get(row.tick.userId) ?? 0;
+  // `sort` is stable, and the rows arrive newest first.
+  return { rows: rows.sort((left, right) => sharedWith(right) - sharedWith(left)).slice(0, args.limit), sharedSends };
+}
+
+/** The rows of one answer. `sharedSends` is null unless they were ranked by it. */
+async function readClimbLogRows(args: ClimbLogsQueryArgs, likeMe: boolean) {
+  if (!likeMe) {
+    return { rows: await buildClimbLogsQuery(args), sharedSends: null };
+  }
+  const { viewerUserId } = args;
+  // Nobody to be like: a signed-out caller has no sends.
+  return viewerUserId ? readLogsLikeMe({ ...args, viewerUserId }) : { rows: [], sharedSends: null };
+}
+
 /**
  * A spray-wall climb's logs are board-facing: the wall is a board, and a
  * climber who stays anonymous on boards they don't own is unnamed on its logs
@@ -210,7 +273,12 @@ export const climbLogsQueries = {
    * not belong to all return an empty page, never an error, so a private wall
    * is not observable through the shape of the response.
    */
-  climbLogs: async (_: unknown, { input }: { input: ClimbLogsInput }, ctx: ConnectionContext) => {
+  climbLogs: async (
+    _: unknown,
+    { input }: { input: ClimbLogsInput },
+    ctx: ConnectionContext,
+    info?: GraphQLResolveInfo,
+  ) => {
     const validatedInput = validateInput(ClimbLogsInputSchema, input, 'input');
     await applyRateLimit(ctx, 60, 'climbLogs');
 
@@ -218,7 +286,8 @@ export const climbLogsQueries = {
     // mistake, not a DB error, and it must not quietly restart at page one.
     // Nullish, not falsy: an empty string is a cursor the caller sent, and it
     // decodes to nothing like any other broken one.
-    const hasCursor = validatedInput.cursor != null;
+    const likeMe = validatedInput.likeMe === true;
+    const hasCursor = !likeMe && validatedInput.cursor != null;
     const cursor = hasCursor ? decodeClimbLogsCursor(validatedInput.cursor ?? '') : null;
     if (hasCursor && !cursor) {
       throw new GraphQLError('Invalid cursor', { extensions: { code: 'BAD_USER_INPUT' } });
@@ -234,20 +303,18 @@ export const climbLogsQueries = {
       // The climb's canonical uuid, so logs stored under a uuid that was
       // deduplicated into this climb are found too.
       const canonicalClimbUuid = await resolveClimbLogUuid(boardType, validatedInput.climbUuid);
-      const rows = await buildClimbLogsQuery({
-        boardType,
-        canonicalClimbUuid,
-        viewerUserId,
-        filters: validatedInput,
-        latestPerClimber: validatedInput.latestPerClimber === true,
-        limit,
-        cursor,
-      });
+      const query = { boardType, canonicalClimbUuid, viewerUserId, filters: validatedInput, limit };
+      const wantsClimberCount = !likeMe && !hasCursor && isFieldSelected(selectedFieldNames(info), 'climberCount');
+      const [{ rows, sharedSends }, climberCount] = await Promise.all([
+        readClimbLogRows({ ...query, latestPerClimber: validatedInput.latestPerClimber === true, cursor }, likeMe),
+        wantsClimberCount ? countClimbLogClimbers(query) : null,
+      ]);
 
       logSlowRead('climbLogs', startedAt, {
         boardType,
         climbUuid: canonicalClimbUuid,
         latestPerClimber: validatedInput.latestPerClimber === true,
+        likeMe,
         paged: hasCursor,
         rows: rows.length,
       });
@@ -255,12 +322,19 @@ export const climbLogsQueries = {
       const hasMore = rows.length > limit;
       const pageRows = hasMore ? rows.slice(0, limit) : rows;
       const lastTick = pageRows.at(-1)?.tick;
-      const anonymous = await anonymousSprayWallClimbers(
-        boardType,
-        canonicalClimbUuid,
-        pageRows.map((row) => row.tick.userId),
-        viewerUserId,
-      );
+      const [anonymous, social] = await Promise.all([
+        anonymousSprayWallClimbers(
+          boardType,
+          canonicalClimbUuid,
+          pageRows.map((row) => row.tick.userId),
+          viewerUserId,
+        ),
+        climbLogSocialCounts(
+          pageRows.map((row) => row.tick.uuid),
+          viewerUserId,
+          selectedFieldNamesAt(info, ['items']),
+        ),
+      ]);
 
       return {
         items: pageRows.map((row) => {
@@ -268,7 +342,12 @@ export const climbLogsQueries = {
           const { isBenchmark: _isBenchmark, ...item } = toClimbLogBase(row);
           // Retired with revision history: null hides an older app's "Earlier
           // version" tag (docs/product/spray-walls.md, "What an older app gets back").
-          const log = { ...item, climbCurrentRevision: null };
+          const log = {
+            ...item,
+            climbCurrentRevision: null,
+            ...(social.get(row.tick.uuid) ?? NO_CLIMB_LOG_SOCIAL),
+            sharedSends: sharedSends?.get(row.tick.userId) ?? null,
+          };
           return anonymous.has(row.tick.userId)
             ? {
                 ...log,
@@ -281,6 +360,7 @@ export const climbLogsQueries = {
         }),
         cursor: hasMore && lastTick ? encodeClimbLogsCursor({ climbedAt: lastTick.climbedAt, id: lastTick.id }) : null,
         hasMore,
+        climberCount,
       };
     } catch (err) {
       // A read that timed out is the slowest read there is.
