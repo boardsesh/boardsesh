@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const { files, preferences, phone } = vi.hoisted(() => ({
   files: new Set<string>(),
   preferences: new Map<string, string>(),
-  phone: { full: false },
+  phone: { full: false, whileSaving: null as (() => void) | null },
 }));
 
 vi.mock('expo-crypto', () => {
@@ -63,6 +63,7 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
       if (phone.full) {
         throw new Error('no space');
       }
+      phone.whileSaving?.();
       preferences.set(key, text);
     },
     removeItem: async (key: string) => void preferences.delete(key),
@@ -95,7 +96,7 @@ const PICKED = { a: 'cache/ImagePicker/IMG_1.MOV', b: 'cache/ImagePicker/downloa
 /** Picks two videos and saves them as a comparison. */
 async function kept(id: string, savedAt: number) {
   Object.values(PICKED).forEach((uri) => files.add(uri));
-  await addComparison(comparison({ id, savedAt }), PICKED);
+  await addComparison(comparison({ id, savedAt }), PICKED, () => true);
   const saved = await readComparison(id, 'me');
   if (!saved) {
     throw new Error('nothing saved');
@@ -107,6 +108,7 @@ beforeEach(() => {
   files.clear();
   preferences.clear();
   phone.full = false;
+  phone.whileSaving = null;
 });
 
 describe('comparisons on this phone', () => {
@@ -206,6 +208,32 @@ describe('comparisons on this phone', () => {
     stop();
     await kept('two', 2);
     expect(heard).toHaveBeenCalledTimes(4);
+  });
+
+  it('says it kept one that is still wanted', async () => {
+    Object.values(PICKED).forEach((uri) => files.add(uri));
+    expect(await addComparison(comparison(), PICKED, () => true)).toBe(true);
+    expect(files.size).toBe(2);
+  });
+
+  it('takes over nothing for a climber who has signed out by then', async () => {
+    Object.values(PICKED).forEach((uri) => files.add(uri));
+    expect(await addComparison(comparison(), PICKED, () => false)).toBe(false);
+    expect([...preferences.keys()]).toEqual([]);
+    // Still the picker's, so whoever picked them gives them up.
+    expect([...files]).toEqual(Object.values(PICKED));
+  });
+
+  it('brings nothing back when the climber signs out during the save', async () => {
+    let signedIn = true;
+    phone.whileSaving = () => {
+      signedIn = false;
+      clearComparisons();
+    };
+    Object.values(PICKED).forEach((uri) => files.add(uri));
+    expect(await addComparison(comparison(), PICKED, () => signedIn)).toBe(false);
+    expect([...preferences.keys()]).toEqual([]);
+    expect(files.size).toBe(0);
   });
 
   it('leaves nothing behind when the climber signs out', async () => {

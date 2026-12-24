@@ -73,11 +73,14 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
   );
 
   const keep = useCallback(
-    async (picked: readonly [PickedVideo, PickedVideo], account: string) => {
-      const known = await listComparisons(account);
-      const found = comparisonFor({ id: randomUUID(), owner: account, climb, picked, known, now: nowMs() });
+    async (picked: readonly [PickedVideo, PickedVideo], forOwner: string, account: number) => {
+      const known = await listComparisons(forOwner);
+      const found = comparisonFor({ id: randomUUID(), owner: forOwner, climb, picked, known, now: nowMs() });
       const { comparison, pair, restored } = found;
-      await addComparison(comparison, { a: pair.a.uri, b: pair.b.uri });
+      const same = () => isAuthCredentialGenerationCurrent(account);
+      if (!(await addComparison(comparison, { a: pair.a.uri, b: pair.b.uri }, same))) {
+        return null;
+      }
       // Only frees up room, so it may fail without anybody missing anything.
       dropOldVideos().catch(() => {});
       return { comparison, restored };
@@ -120,9 +123,12 @@ export function useCompareTries({ climb, owner, surface, onReady }: CompareTries
         if (!first || !second) {
           return 'unreadable';
         }
-        const { comparison, restored } = await keep([first, second], forOwner);
+        const kept = await keep([first, second], forOwner, account);
+        if (!kept) {
+          return null;
+        }
         left.length = 0;
-        await open(comparison, restored, account);
+        await open(kept.comparison, kept.restored, account);
         return null;
       } catch (error) {
         reportError(error);

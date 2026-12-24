@@ -17,6 +17,8 @@ const { phone } = vi.hoisted(() => ({
     asked: [] as ConfirmOptions[],
     account: 1,
     known: [] as Comparison[],
+    /** Somebody else signs in while the saved comparisons are being read. */
+    signsOverReading: false,
     saved: [] as [comparison: Comparison, uris: { a: string; b: string }][],
     full: false,
     discarded: [] as string[],
@@ -52,17 +54,23 @@ vi.mock('../../../lib/auth-store', () => ({
 vi.mock('../../../lib/clock', () => ({ nowMs: () => 5000 }));
 vi.mock('../../../lib/error-reporting', () => ({ reportError: () => {} }));
 vi.mock('../../../lib/video-compare/comparison-store', () => ({
-  addComparison: async (comparison: Comparison, uris: { a: string; b: string }) => {
+  addComparison: async (comparison: Comparison, uris: { a: string; b: string }, stillWanted: () => boolean) => {
     if (phone.full) {
       throw new Error('no space');
     }
-    phone.saved.push([comparison, uris]);
+    if (stillWanted()) {
+      phone.saved.push([comparison, uris]);
+    }
+    return stillWanted();
   },
   discardVideo: (uri: string) => phone.discarded.push(uri),
   dropOldVideos: async () => {
     phone.cleanups += 1;
   },
-  listComparisons: async () => phone.known,
+  listComparisons: async () => {
+    phone.account += phone.signsOverReading ? 1 : 0;
+    return phone.known;
+  },
 }));
 vi.mock('../../../providers/dialog-provider', () => ({
   useConfirm: () => async (options: ConfirmOptions) => {
@@ -94,6 +102,7 @@ beforeEach(() => {
     asked: [],
     account: 1,
     known: [],
+    signsOverReading: false,
     saved: [],
     full: false,
     discarded: [],
@@ -218,6 +227,19 @@ describe('useCompareTries', () => {
     expect(phone.saved).toEqual([]);
     expect(phone.discarded).toEqual(['1.mov', '2.mov']);
     expect(onReady).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing for a climber who signs out while the saved comparisons are read', async () => {
+    phone.picks = [[asset('1.mov'), asset('2.mov')]];
+    phone.signsOverReading = true;
+    const { pick, onReady, result } = start();
+    await pick();
+    expect(phone.saved).toEqual([]);
+    expect(phone.discarded).toEqual(['1.mov', '2.mov']);
+    expect(onReady).not.toHaveBeenCalled();
+    // Nothing went wrong, so nothing is said or counted.
+    expect([phone.asked, phone.tracked, phone.cleanups]).toEqual([[], [], 0]);
+    expect(result.current.picking).toBe(false);
   });
 
   it('does not try again for a climber who has signed out by then', async () => {

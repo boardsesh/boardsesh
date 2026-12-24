@@ -89,8 +89,19 @@ export async function saveComparison(comparison: Comparison): Promise<void> {
   tellEveryone();
 }
 
-/** Saves a new comparison and takes over its two picked videos. All of it, or nothing. */
-export async function addComparison({ videos, ...comparison }: Comparison, uris: Record<Side, string>): Promise<void> {
+/**
+ * Saves a new comparison and takes over its two picked videos. All of it, or nothing. A sign-out clears
+ * this phone without waiting for anybody, so `stillWanted` is asked before the save and again after it:
+ * nothing may come back then. Resolves whether it was kept.
+ */
+export async function addComparison(
+  { videos, ...comparison }: Comparison,
+  uris: Record<Side, string>,
+  stillWanted: () => boolean,
+): Promise<boolean> {
+  if (!stillWanted()) {
+    return false;
+  }
   const kept: File[] = [];
   const take = (side: Side): ComparedVideo => {
     const file = keepVideo(uris[side]);
@@ -98,7 +109,13 @@ export async function addComparison({ videos, ...comparison }: Comparison, uris:
     return { ...videos[side], file: file.name };
   };
   try {
-    await saveComparison({ ...comparison, videos: { a: take('a'), b: take('b') } });
+    const saved = { ...comparison, videos: { a: take('a'), b: take('b') } };
+    await saveComparison(saved);
+    if (stillWanted()) {
+      return true;
+    }
+    await deleteComparison(saved);
+    return false;
   } catch (error) {
     // Nothing names them, and a phone without room for the record needs theirs back.
     kept.forEach(removeQuietly);

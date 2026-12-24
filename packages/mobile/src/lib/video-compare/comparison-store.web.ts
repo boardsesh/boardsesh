@@ -5,7 +5,11 @@ import type { Comparison } from './comparison';
 
 export const KEPT_WITH_VIDEOS = 0;
 
-export async function addComparison(_comparison: Comparison, _uris: Record<Side, string>): Promise<void> {
+export async function addComparison(
+  _comparison: Comparison,
+  _uris: Record<Side, string>,
+  _stillWanted: () => boolean,
+): Promise<boolean> {
   throw new Error('Comparing videos needs the phone app');
 }
 export function discardVideo(_uri: string): void {}
