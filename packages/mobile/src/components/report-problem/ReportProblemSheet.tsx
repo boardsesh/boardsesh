@@ -2,7 +2,7 @@
 // wall. The board and gym reports (ReportDirectorySheet) and the Spraywall
 // report (ReportSprayWallSheet) each own their reasons, their mutation and
 // their copy, and hand this sheet the result. It owns the chrome: the top bar
-// (Cancel / title / ✓ Send, then Done), the native reason picker, the unsaved
+// (Cancel / title / ✓ Send, then Done), the reason picker, the unsaved
 // guard, and the offline, error and done lines.
 //
 // Controlled on purpose: the sheet holds no report state, so a caller can lock
@@ -12,7 +12,7 @@
 import type { ReactNode, Ref } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { MEDIUM_LARGE_SNAP_POINTS } from '../sheet-snap-points';
+import { LARGE_SNAP_POINTS } from '../sheet-snap-points';
 import { useUnsavedSheetGuard } from '../../hooks/use-unsaved-sheet-guard';
 import { ModalSheet } from '../ModalSheet';
 import { Text } from '../Text';
@@ -65,6 +65,8 @@ export type ReportProblemSheetProps<R extends string> = {
    * away before the next surface presents (`dismissManagedSheetAndWait`).
    */
   sheetRef?: Ref<ManagedSheetHandle>;
+  /** It is all the way up. */
+  onPresented?: () => void;
   testID?: string;
 };
 
@@ -90,6 +92,7 @@ export function ReportProblemSheet<R extends string>({
   dirty,
   onClose,
   sheetRef,
+  onPresented,
   testID,
 }: ReportProblemSheetProps<R>) {
   const { t: tCommon } = useTranslation('common');
@@ -149,11 +152,8 @@ export function ReportProblemSheet<R extends string>({
             {question}
           </Text>
         ) : null}
-        {/* The app's native RadioGroup (SwiftUI inline Picker / Compose RadioButtons)
-              instead of a hand-drawn list: brand-tinted checkmark, platform picker a11y.
-              Locked while the report is in flight. The iOS inline Picker ignores a
-              per-option `disabled`, so the whole group stops taking touches and the
-              caller refuses a change too. */}
+        {/* Locked while the report is in flight: the whole group stops taking touches,
+              and the caller refuses a change too. */}
         <View
           pointerEvents={pending ? 'none' : 'auto'}
           accessibilityState={{
@@ -174,13 +174,15 @@ export function ReportProblemSheet<R extends string>({
     <ModalSheet
       ref={sheetRef}
       visible
-      snapPoints={MEDIUM_LARGE_SNAP_POINTS}
+      // Not medium first: that height ends on a row's edge, so the reasons below it look absent.
+      snapPoints={LARGE_SNAP_POINTS}
       androidContentSized
       scrollable
       onDisplaced={onClose}
       onClose={guard.requestClose}
       onRequestClose={guard.requestClose}
       enablePanDownToClose={guard.enablePanDownToClose}
+      onPresented={onPresented}
       contentContainerStyle={styles.body}
       header={header}
     >
