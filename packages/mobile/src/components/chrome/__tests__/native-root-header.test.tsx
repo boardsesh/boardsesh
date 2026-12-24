@@ -112,8 +112,8 @@ vi.mock('../../PressableSurface', () => ({
     ),
 }));
 vi.mock('react-native-paper', () => ({ Appbar: { Action: () => null } }));
-vi.mock('../../../lib/graphql/hooks', () => ({
-  useProfile: () => ({ data: { displayName: 'Marco', avatarUrl: 'avatar.png' } }),
+vi.mock('../../user-drawer/use-header-profile', () => ({
+  useHeaderProfile: () => ({ name: 'Marco', avatarUrl: null }),
 }));
 vi.mock('../../user-drawer/UserDrawerProvider', () => ({
   useUserDrawer: () => ({ openUserDrawer: controls.openUserDrawer }),

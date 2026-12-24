@@ -22,6 +22,7 @@ import { reconcileAnalyticsIdentity, buildCohortPersonProperties } from '@boards
 import { toBoardName } from '@boardsesh/board-config';
 import { partyProfileStorage } from '../lib/party-profile-store';
 import { getAnalyticsIdentity, identify, onAnalyticsReady, reset, setPersonProperties } from '../lib/analytics';
+import { useKeepHeaderProfile } from '../hooks/use-keep-header-profile';
 import { useProfile } from '../lib/graphql/hooks';
 import { useHomeBoard } from '../lib/graphql/hooks/use-home-board';
 import { useIntegrationStatuses } from '../lib/graphql/hooks/use-integrations';
@@ -50,6 +51,7 @@ export function PartyProfileProvider({ children }: { children: ReactNode }) {
   // so signed-out launches don't fire the query. Shared `['profile']` query key,
   // so this dedupes with the profile/discover screens that also read it.
   const { data: userProfile } = useProfile({ enabled: isAuthenticated });
+  useKeepHeaderProfile({ isAuthLoading, isAuthenticated, profile: userProfile });
   const { board: homeBoard } = useHomeBoard();
   const { data: integrationStatuses } = useIntegrationStatuses();
 

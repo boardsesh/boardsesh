@@ -2,6 +2,7 @@ import { clearDownloadRequestAttribution } from '../offline/download-request-tel
 import { clearSprayWallArchives } from '../settings';
 import { clearRecentPlaylistSearches } from './discover/playlist-search';
 import { clearGymSearchRecents } from './gym-map/gym-search-recents';
+import { clearHeaderProfile } from './header-profile-store';
 import { clearProfileSummaryCache } from './profile-summary/cache';
 import { clearRememberedProfileSummary } from './profile-summary/choice-store';
 
@@ -26,4 +27,6 @@ export function clearAccountScopedCaches(): void {
   clearProfileSummaryCache();
   // Which Profile it drew last (`profile-summary`): flags are per account.
   clearRememberedProfileSummary();
+  // The name and photo the header avatar opens with.
+  clearHeaderProfile();
 }
