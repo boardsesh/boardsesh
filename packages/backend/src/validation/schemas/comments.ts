@@ -31,17 +31,23 @@ export const SortModeSchema = z.enum(['new', 'top', 'controversial', 'hot']);
 export const TimePeriodSchema = z.enum(['hour', 'day', 'week', 'month', 'year', 'all']);
 
 /**
+ * What somebody wrote. Without NULs, which Postgres refuses: the failed query would go
+ * to the error log with the whole comment in it.
+ */
+const CommentBodySchema = z
+  .string()
+  .transform((body) => body.replaceAll('\0', ''))
+  .pipe(z.string().min(1, 'Comment body cannot be empty').max(2000, 'Comment body too long'));
+
+/**
  * Add comment input validation schema
  */
 export const AddCommentInputSchema = z.object({
   privacy: PrivacyPublicationInputSchema.optional(),
-  // Comments on videos open in a later step, behind `climb-video-comments`.
-  entityType: SocialEntityTypeSchema.refine((entityType) => entityType !== 'climb_video', {
-    message: 'Videos take no comments yet',
-  }),
+  entityType: SocialEntityTypeSchema,
   entityId: z.string().min(1, 'Entity ID cannot be empty').max(200, 'Entity ID too long'),
   parentCommentUuid: z.string().uuid('Invalid UUID format').optional(),
-  body: z.string().min(1, 'Comment body cannot be empty').max(2000, 'Comment body too long'),
+  body: CommentBodySchema,
 });
 
 /**
@@ -50,7 +56,7 @@ export const AddCommentInputSchema = z.object({
 export const UpdateCommentInputSchema = z.object({
   privacy: PrivacyPublicationInputSchema.optional(),
   commentUuid: z.string().uuid('Invalid UUID format'),
-  body: z.string().min(1, 'Comment body cannot be empty').max(2000, 'Comment body too long'),
+  body: CommentBodySchema,
 });
 
 /**

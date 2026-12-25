@@ -345,8 +345,8 @@
   },
   "videoRules": {
     "title": "Normas para los vídeos",
-    "version": "Versión {{version}}, 24 de diciembre de 2026",
-    "intro": "En Boardsesh puedes publicar un vídeo en un bloque. Aceptas estas normas una sola vez, antes de tu primer vídeo. Si hay algo nuevo que aceptar, te volvemos a preguntar antes del siguiente.",
+    "version": "Versión {{version}}, 25 de diciembre de 2026",
+    "intro": "En Boardsesh puedes publicar un vídeo en un bloque y comentar los vídeos. Aceptas estas normas una sola vez, antes de tu primer vídeo o comentario. Si hay algo nuevo que aceptar, te volvemos a preguntar antes del siguiente.",
     "opening": "Estamos abriendo los vídeos a unos pocos escaladores cada vez, así que puede que aún no los veas en tu app.",
     "post": {
       "title": "Qué publicar",
@@ -372,6 +372,13 @@
       "remove": "Puedes eliminar tu vídeo cuando quieras. Si alguien guardó una copia, esa no la podemos borrar.",
       "contact": "¿No encuentras tu vídeo en la app? Escríbenos desde el correo de tu cuenta y lo borramos por ti:"
     },
+    "comments": {
+      "title": "Comentarios",
+      "read": "Quien puede ver un vídeo puede leer sus comentarios.",
+      "rules": "Nada de contenido sexual, odio, amenazas ni acoso, nada de datos privados y nada de publicidad ni spam. Retiramos los comentarios que no lo cumplan.",
+      "remove": "Puedes eliminar tu comentario cuando quieras. Quien publicó el vídeo puede quitar cualquier comentario de él.",
+      "report": "En la app puedes denunciar un comentario. No volverás a verlo y un admin lo revisa. No le decimos a quien lo escribió quién lo denunció."
+    },
     "report": {
       "title": "Denunciar un vídeo",
       "how": "En la app puedes denunciar un vídeo que no cumpla estas normas, o uno en el que sales sin haber dado permiso. No volverás a ver ese vídeo.",
@@ -384,7 +391,7 @@
       "tell": "Lo retiramos y te decimos por qué.",
       "again": "Puedes pedirnos una vez que lo revisemos de nuevo.",
       "delete": "Lo borramos 30 días después de retirarlo. Si nos pediste otra revisión, lo guardamos al menos hasta responderte.",
-      "stop": "Si es grave, o vuelve a pasar, podemos impedir que publiques vídeos.",
+      "stop": "Si es grave, o vuelve a pasar, podemos impedir que publiques vídeos y que los comentes.",
       "wall": "Quien es dueño de un Spraywall puede quitar tu vídeo de su Spraywall. Es su decisión, así que no podemos volver a ponerlo. Lo borramos 30 días después."
     },
     "rights": {

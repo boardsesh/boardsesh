@@ -3,8 +3,8 @@ import { GraphQLError } from 'graphql';
 import { climbVideoPostingStops } from '@boardsesh/db/schema';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 import { db } from '../../../db/client';
-import { canSignPlayback } from '../../../services/hosted-beta/playback-links';
-import { postingSwitch, watchingSwitch } from '../../../services/hosted-beta/switches';
+import { acceptedRulesVersion, countsAsAccepted } from '../../../services/hosted-beta/rules';
+import { areCommentsOpenFor, isWatchingOpenFor, postingSwitch } from '../../../services/hosted-beta/switches';
 
 const refusals = {
   /** Not for this climber, or not on this climb. */
@@ -14,6 +14,8 @@ const refusals = {
   /** The Worker did not answer. The same request can work in a moment. */
   CLIMB_VIDEO_BUSY: 'Video service unavailable',
   CLIMB_VIDEO_POSTING_STOPPED: "You can't post videos any more",
+  /** Comments on videos are not on for this climber. */
+  CLIMB_VIDEO_COMMENTS_OFF: "You can't comment on videos right now",
   /** Not accepted yet, or an older version. Once they accept, the same request works. */
   CLIMB_VIDEO_RULES: 'Accept the video rules first',
   /** Reporting your own video, or taking it off a wall. Deleting it is what they want. */
@@ -35,11 +37,23 @@ export async function isPostingOpen(ctx: ConnectionContext): Promise<boolean> {
   return viewerId !== null && (await postingSwitch.isOnFor(viewerId));
 }
 
-/** Without a key for the links there is nothing to watch, so say so. */
-export const canWatch = async (ctx: ConnectionContext) =>
-  canSignPlayback() && (await watchingSwitch.isOnFor(viewerOf(ctx)));
+export const canWatch = (ctx: ConnectionContext) => isWatchingOpenFor(viewerOf(ctx));
+export const areCommentsOpen = (ctx: ConnectionContext) => areCommentsOpenFor(viewerOf(ctx));
 
-/** An admin stopped this climber posting. What they posted before stays up. */
+/** What a climber needs before they write on a video, or change what they wrote there. */
+export async function requireVideoCommenting(ctx: ConnectionContext, userId: string) {
+  if (!(await areCommentsOpen(ctx))) {
+    throw refusal('CLIMB_VIDEO_COMMENTS_OFF');
+  }
+  if (await isPostingStopped(userId)) {
+    throw refusal('CLIMB_VIDEO_POSTING_STOPPED');
+  }
+  if (!countsAsAccepted(await acceptedRulesVersion(userId))) {
+    throw refusal('CLIMB_VIDEO_RULES');
+  }
+}
+
+/** An admin stopped this climber posting, comments on videos too. What they posted before stays up. */
 export async function isPostingStopped(userId: string) {
   const [stop] = await db
     .select({ userId: climbVideoPostingStops.userId })

@@ -81,6 +81,7 @@ describe('a list of climb videos', () => {
       namesLostBoard: false,
       likeCount: 0,
       viewerLiked: false,
+      commentCount: 0,
       removedReason: null,
       removedUntil: null,
       appeal: null,

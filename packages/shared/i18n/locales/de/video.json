@@ -502,17 +502,26 @@
     "failed": "Deine Meldung ging nicht raus. Versuch es noch mal."
   },
   "linkReport": {
+    "action": "Diesen Link melden",
+    "title": "Link melden",
+    "more": "Mehr zu diesem Video",
     "reason": {
       "spam": "Spam oder Werbung"
     },
-    "wasSpam": "Es ist Spam oder Werbung."
+    "whoSees": "Das Boardsesh-Team prüft deine Meldung, und sonst erfährt niemand, dass du es warst. Auf {{site}} bleibt das Video so oder so online.",
+    "sent": "Danke. Du siehst diesen Link nicht mehr.",
+    "sentThisClimb": "Danke. Du siehst diesen Link bei diesem Boulder nicht mehr.",
+    "wasGone": "Dieser Link ist schon weg.",
+    "wasSpam": "Es ist Spam oder Werbung.",
+    "takenOff": "Wir haben dieses Video von Boardsesh entfernt. Es lässt sich bei keinem Boulder hinzufügen.",
+    "notThisClimb": "Dieses Video zeigt nicht diesen Boulder. Füg es bei dem Boulder hinzu, den es zeigt."
   },
   "rules": {
     "title": "Bevor du postest",
     "agree": "Zustimmen",
-    "public": "Videos sind öffentlich, außer dein Konto oder die Spraywall ist privat.",
+    "public": "Videos und Kommentare sind öffentlich, außer dein Konto oder die Spraywall ist privat.",
     "people": "Frag alle, die man erkennen kann. Bei Kindern frag ein Elternteil.",
-    "reports": "Alle können ein Video melden. Verstößt es gegen die Regeln, entfernen wir es.",
+    "reports": "Alle können ein Video oder einen Kommentar melden. Was gegen die Regeln verstößt, entfernen wir.",
     "read": "Regeln lesen",
     "see": "Regeln ansehen",
     "newer": "Die Regeln haben sich gerade geändert. Lies sie und stimm dann zu.",

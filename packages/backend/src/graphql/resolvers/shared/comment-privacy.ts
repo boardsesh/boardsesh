@@ -31,27 +31,39 @@ const ancestorsOf = (parentCommentId: SQLWrapper): SQL => sql`privacy_ancestors 
       WHERE child.depth < 32
     )`;
 
-/** Of `privacy_ancestors`, none was written by somebody in a block with the viewer. */
-const noAncestorBlocked = (viewerId: string): SQL => sql`NOT EXISTS (
-      SELECT 1 FROM privacy_ancestors blocked_ancestor WHERE NOT ${notBlockedCondition(sql`blocked_ancestor.user_id`, viewerId)}
+/**
+ * The viewer didn't report this comment (docs/product/comment-reports.md). An array
+ * without an outer column, for the reason in `notBlockedCondition`.
+ */
+const notReportedCondition = (commentUuid: SQLWrapper, viewerId: string): SQL =>
+  sql`(${commentUuid} <> ALL (ARRAY(
+    SELECT own_report.comment_uuid FROM comment_reports own_report WHERE own_report.reporter_id = ${viewerId}
+  )))`;
+
+/** Of `privacy_ancestors`, the viewer reported none, and is in a block with nobody who wrote one. */
+const noAncestorOutOfSight = (viewerId: string): SQL => sql`NOT EXISTS (
+      SELECT 1 FROM privacy_ancestors unseen_ancestor
+      WHERE NOT ${notBlockedCondition(sql`unseen_ancestor.user_id`, viewerId)}
+        OR NOT ${notReportedCondition(sql`unseen_ancestor.uuid`, viewerId)}
     )`;
 
 /**
- * The block half of `commentPrivacyCondition` on its own: neither this comment
- * nor any above it was written by somebody in a block with the viewer. The
- * viewer's own reply under such a comment is hidden from them as well, because
- * the thread it is in is. For a count whose comments are otherwise all readable.
+ * What the viewer put out of their own sight, or was put out of: neither this
+ * comment nor any above it was reported by them, or written by somebody in a block
+ * with them. Their own reply under such a comment is hidden from them as well,
+ * because the thread it is in is. This half of `commentPrivacyCondition` is for a
+ * count whose comments are otherwise all readable.
  */
-export function commentNotBlockedCondition(
+export function commentInSightCondition(
   viewerId: string | null | undefined,
-  comment: Pick<CommentPrivacyColumns, 'userId' | 'parentCommentId'> = schema.comments,
+  comment: Pick<CommentPrivacyColumns, 'uuid' | 'userId' | 'parentCommentId'> = schema.comments,
 ): SQL {
   if (!viewerId) {
     return sql`true`;
   }
-  return sql`(${notBlockedCondition(comment.userId, viewerId)} AND (${comment.parentCommentId} IS NULL OR (
+  return sql`(${notBlockedCondition(comment.userId, viewerId)} AND ${notReportedCondition(comment.uuid, viewerId)} AND (${comment.parentCommentId} IS NULL OR (
     WITH RECURSIVE ${ancestorsOf(comment.parentCommentId)}
-    SELECT ${noAncestorBlocked(viewerId)}
+    SELECT ${noAncestorOutOfSight(viewerId)}
   )))`;
 }
 
@@ -68,9 +80,10 @@ export function commentNotBlockedCondition(
  * - An ancestor row that no longer exists is readable. Deleting an account
  *   cascades its comments, and that must not orphan the replies under them.
  *
- * None of them reaches across a block (`commentNotBlockedCondition`): a comment
- * by someone the viewer blocks, or who blocks the viewer, is hidden on the
- * viewer's own items and threads too, and everything under it goes with it.
+ * None of them reaches across a block or past the viewer's own report
+ * (`commentInSightCondition`): a comment they reported, or by someone they block or
+ * who blocks them, is hidden on the viewer's own items and threads too, and
+ * everything under it goes with it.
  *
  * Pass `item` whenever the statement reads comments on one known item. A
  * comment and its ancestors always share their item, so the walk then starts
@@ -126,7 +139,7 @@ export function commentPrivacyCondition(
             SELECT 1 FROM comments privacy_gone_ancestor WHERE privacy_gone_ancestor.id = privacy_chain_end.parent_comment_id
           ))
       )
-    )${viewerId ? sql` AND ${noAncestorBlocked(viewerId)}` : sql``} AND (
+    )${viewerId ? sql` AND ${notReportedCondition(comment.uuid, viewerId)} AND ${noAncestorOutOfSight(viewerId)}` : sql``} AND (
       (${entityOwnerCondition(comment.entityType, comment.entityId, viewerId)} AND ${notBlockedCondition(comment.userId, viewerId)})
       OR (
         ${readable(comment.uuid, comment.userId)}

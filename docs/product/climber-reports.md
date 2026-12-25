@@ -5,8 +5,8 @@ somebody else. An admin looks, does what is needed, and answers. Both are in the
 [#9121](https://github.com/boardsesh/boardsesh/issues/9121).
 
 A report hides nobody. Whoever wants somebody out of their sight [blocks them](blocking.md), and the two go
-together well. Videos, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
-[Instagram and TikTok links](beta-link-reports.md), [climbs](climb-moderation.md),
+together well. Videos, comments, links, climbs, boards and gyms have reports of their own: [videos](video-moderation.md),
+[comments](comment-reports.md), [Instagram and TikTok links](beta-link-reports.md), [climbs](climb-moderation.md),
 [boards and gyms](directory-reports.md).
 
 ## The reasons
@@ -89,8 +89,9 @@ What an admin can do about a climber today:
 - Stop them posting videos (`setClimbVideoPosting`). The item says when that is so already.
 - Take down [a video](video-moderation.md#for-admins) or hide [a climb](climb-moderation.md).
 - Take off [an Instagram or TikTok link](beta-link-reports.md), once somebody reported it.
+- Remove [a comment](comment-reports.md#for-admins) that somebody reported.
 
-There is no way yet to take away a name or a picture, to freeze an account or to delete somebody else's comment.
+There is no way yet to take away a name or a picture, or to freeze an account.
 
 ### In the app
 
@@ -134,9 +135,10 @@ looked at your report about a climber. Thanks for telling us", and a tap opens t
 | What we did | Yes | Only by what it does | Never |
 
 The log says `Climber reported` with the climber and the reason, never who reported it. Nothing is counted in
-analytics. When a report, the block that goes with it or an answer fails, Sentry and Observe get the server's code
-and nothing of the request (`lib/graphql/without-request.ts` in `packages/mobile/src`). graphql-request writes all of it into its error, the note
-included. The [data export](user-data-exports.md) doesn't have these reports, and neither should it: somebody who
+analytics. When a report, the block that goes with it or an answer fails, Sentry and Observe get the operation and the
+server's code and nothing of the request, as for
+[every failed request of the app](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request).
+The [data export](user-data-exports.md) doesn't have these reports, and neither should it: somebody who
 finds a report in their own export can often guess who made it.
 
 **Deleting an account.** The reports about a climber go with their account, and whoever waited for an answer hears

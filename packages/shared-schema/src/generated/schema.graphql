@@ -6781,6 +6781,13 @@ type Notification {
   entityId: String
   "Preview of comment body (for comment notifications)"
   commentBody: String
+  """
+  The comment this is about, so an app can open the thread at it. Only for a comment
+  or a reply on a climb_video. entityId is the video.
+  """
+  commentUuid: ID
+  "The comment that a reply answers. Null for a comment that is no reply."
+  parentCommentUuid: ID
   "Name of the climb (for climb-related notifications)"
   climbName: String
   "UUID of the climb (for navigation)"
@@ -6850,6 +6857,13 @@ type GroupedNotification {
   actors: [GroupedNotificationActor!]!
   "Preview of comment body"
   commentBody: String
+  """
+  The newest comment in the group, so an app can open the thread at it. Only for
+  comments and replies on a climb_video. entityId is the video.
+  """
+  commentUuid: ID
+  "The comment that a reply answers. Null for a comment that is no reply."
+  parentCommentUuid: ID
   "Climb name"
   climbName: String
   "Climb UUID"
@@ -8281,6 +8295,11 @@ type ClimbVideoAccess {
   "Posting is open to this climber. They may still have to accept the rules first."
   canPost: Boolean!
   canWatch: Boolean!
+  """
+  Comments on videos are on for this viewer. Signed out they can be read and not
+  written. Whoever writes one has to accept the rules first, as for a video.
+  """
+  commentsOpen: Boolean!
   "Whether they accepted the rules for videos that count now."
   rulesAccepted: Boolean!
   "The version that counts now. Send it with acceptClimbVideoRules."
@@ -8402,6 +8421,11 @@ type ClimbVideo {
   likeCount: Int!
   "Whether this viewer liked it. False signed out."
   viewerLiked: Boolean!
+  """
+  How many comments and replies this viewer can read under it. 0 while commentsOpen is
+  false. Read them with comments: entityType climb_video, and the id.
+  """
+  commentCount: Int!
 }
 
 "Links to one video. They give access until they end, so never save or share them."
@@ -8421,9 +8445,52 @@ type ClimbVideoPlaybackItem {
   playback: ClimbVideoPlayback!
 }
 
+"Why a video is in the feed. The first one that fits. An app that doesn't know one says nothing about it."
+enum ClimbVideoFeedReason {
+  "They tried the climb and never sent it."
+  TRIED
+  "They follow the climber."
+  FOLLOWED
+  "On their layout, within 5 degrees of the angle asked for and around what they send."
+  YOUR_LEVEL
+  YOUR_LAYOUT
+  YOUR_BOARD_TYPE
+}
+
+type ClimbVideoFeedItem {
+  video: ClimbVideo!
+  reason: ClimbVideoFeedReason!
+}
+
+"One page of videos on many climbs (docs/product/video-feed.md)."
+type ClimbVideoFeed {
+  items: [ClimbVideoFeedItem!]!
+  "For the next page. Null on the last one."
+  endCursor: String
+  hasMore: Boolean!
+  "Enough is posted on this type of board for a place on Home. With false there are no items."
+  openForHome: Boolean!
+}
+
 extend enum SocialEntityType {
-  "A video on a climb, by its id. It takes likes and no downvotes, and no comments yet."
+  """
+  A video on a climb, by its id. It takes likes and no downvotes. It takes comments, and
+  replies to those but not to a reply. addComment and updateComment on one can fail with
+  CLIMB_VIDEO_COMMENTS_OFF, CLIMB_VIDEO_RULES (accept the rules, then send the same
+  again) and CLIMB_VIDEO_POSTING_STOPPED.
+  """
   climb_video
+}
+
+# Not in the main list, because the app has no words for it yet and its test wants
+# them for every type there. Move it with those words (#9147).
+extend enum NotificationType {
+  """
+  To the climber who posted a video: somebody commented on it, or replied to a comment
+  there. A reply to their own comment is a comment_reply, like everywhere. The climb is
+  in the notification, and commentUuid says which comment.
+  """
+  comment_on_climb_video
 }
 
 extend type Query {
@@ -8444,6 +8511,13 @@ extend type Query {
   once. One with nothing to watch is left out. More than 10 ids is an error.
   """
   climbVideoPlaybacks(ids: [ID!]!): [ClimbVideoPlaybackItem!]!
+  """
+  Videos on climbs of one type of board, for this viewer: what they haven't watched
+  first. The order is made with the first page and stays as it was then. At most 20 at a
+  time, and 10 when first is left out. A cursor only works for the viewer, the board, the
+  layout and the angle it came from, and is BAD_USER_INPUT with anything else.
+  """
+  climbVideoFeed(boardName: String!, layoutId: Int!, angle: Int!, first: Int, after: String): ClimbVideoFeed!
   "Which boards a video of this climb can name. At most 5 in alsoBoardUuids."
   climbVideoBoards(boardName: String!, climbUuid: String!, alsoBoardUuids: [ID!]): ClimbVideoBoardChoices!
 }
@@ -8466,6 +8540,12 @@ extend type Mutation {
   deleteClimbVideo(id: ID!): Boolean!
   "Say on which board your video was filmed. Null, or a board that does not fit, leaves it out."
   setClimbVideoBoard(id: ID!, boardUuid: ID): ClimbVideo!
+  """
+  Take somebody's comment off your own video. Replies to it stay, under an empty place,
+  as when its writer deletes it. The writer isn't told. True again after that. NOT_FOUND
+  for a comment that isn't on a video of yours.
+  """
+  removeCommentFromClimbVideo(commentUuid: ID!): Boolean!
 }
 
 """
@@ -8713,6 +8793,32 @@ extend type Mutation {
   clearClimbVideoWatches: Boolean!
 }
 
+"All on until the climber switches one off. Saved with the account, for all their phones."
+type ClimbVideoNotificationSettings {
+  "Likes on their videos, in the inbox. Never a push."
+  likes: Boolean!
+  "Comments on their videos and replies to their comments on any video, in the inbox. Off means no push either."
+  comments: Boolean!
+  "A push for the same. The value stays while comments is off, and does nothing then."
+  commentPushes: Boolean!
+}
+
+"Only what changes. What is left out or null stays as it is."
+input ClimbVideoNotificationSettingsInput {
+  likes: Boolean
+  comments: Boolean
+  commentPushes: Boolean
+}
+
+extend type Query {
+  climbVideoNotificationSettings: ClimbVideoNotificationSettings!
+}
+
+extend type Mutation {
+  "Gives back all three as they are now. What is in the inbox already stays."
+  setClimbVideoNotificationSettings(input: ClimbVideoNotificationSettingsInput!): ClimbVideoNotificationSettings!
+}
+
 "What is wrong with a climber, the gravest first."
 enum ClimberReportReason {
   "A name or a picture that isn't OK."
@@ -8920,8 +9026,101 @@ extend type Mutation {
   resolveBetaLinkReports(input: ResolveBetaLinkReportsInput!): Boolean!
 }
 
-# Here and not in the main list, because the app has no words for them yet. Its test
-# wants words for every type in that list.
+"What is wrong with a comment."
+enum CommentReportReason {
+  "Hate, threats or bullying."
+  ABUSE
+  "Nudity or sex."
+  SEXUAL
+  "About a child, or private details."
+  CHILD_OR_PRIVATE
+  SPAM
+  "Something else. Needs a note."
+  OTHER
+}
+
+enum CommentReportDecision {
+  "Take the comment away for everybody."
+  REMOVE
+  "Leave it up. It stays gone for whoever reported it."
+  KEEP
+}
+
+"One climber's report of a comment. For admins."
+type CommentReport {
+  id: ID!
+  reason: CommentReportReason!
+  note: String
+  "Null when the reporter deleted their account."
+  reporter: ClimbVideoClimber
+  "The words the reporter read. Null when they are still the same."
+  bodyThen: String
+  createdAt: String!
+  "Null while the report waits."
+  outcome: CommentReportDecision
+  resolvedAt: String
+}
+
+"A comment with a report that waits for an admin."
+type CommentReviewItem {
+  commentUuid: ID!
+  "What the comment is on."
+  entityType: SocialEntityType!
+  entityId: String!
+  author: ClimbVideoClimber!
+  "The words now. Null when its author deleted it, or whatever it was on is gone."
+  body: String
+  "The words of the comment that this one answers, while both are there."
+  repliesTo: String
+  "Null when the comment is gone."
+  commentedAt: String
+  "At most 50. First the ones that wait, oldest first, then the newest answered."
+  reports: [CommentReport!]!
+  "How many reports wait for an answer. Can be more than the 50 in here."
+  waitingReports: Int!
+  "The first report that nobody has answered yet."
+  waitingSince: String!
+  "The last report in here that waits. Pass this with the decision."
+  upTo: ID!
+  "An admin stopped the author posting videos and commenting on them."
+  postingStopped: Boolean!
+}
+
+type CommentReviewPage {
+  items: [CommentReviewItem!]!
+  "For the next page. Null on the last one."
+  nextCursor: String
+  "Every comment that waits, on all pages."
+  totalCount: Int!
+}
+
+extend type Query {
+  """
+  For admins. The longest waiting first, 20 at a time, at most 50. Never a comment by
+  the admin who asks: a report about one waits for another admin.
+  """
+  commentReports(limit: Int, cursor: String): CommentReviewPage!
+}
+
+extend type Mutation {
+  """
+  Report a comment. It is gone for the reporter at once and for good, with everything
+  under it. For everybody else nothing changes until an admin decides. Once per
+  comment, and true as well when they reported it before.
+  BAD_USER_INPUT for their own comment, NOT_FOUND for one they cannot read. A note has
+  at most 500 characters, and at least 10 for OTHER.
+  """
+  reportComment(commentUuid: ID!, reason: CommentReportReason!, note: String): Boolean!
+  """
+  For admins. REMOVE deletes the comment and answers every report on it. KEEP answers
+  the ones up to the last that the admin saw. Later ones keep waiting, and so does the
+  comment then.
+  COMMENT_REPORTS_CHANGED when none of them waits any more: load the queue again.
+  """
+  resolveCommentReports(commentUuid: ID!, decision: CommentReportDecision!, upTo: ID!): Boolean!
+}
+
+# Next to the reports they answer, and not in the main list. The app has words for all four.
 extend enum NotificationType {
   "To everyone who reported a climber: we looked at it. Never what we did."
   climber_report_answered
@@ -8929,7 +9128,7 @@ extend enum NotificationType {
   beta_link_taken_off
   "To everyone who reported a link: we took it off."
   beta_link_report_taken_off
-  "To everyone who reported a link: it stays on, and they still don't see it."
+  "To everyone who reported a link: we didn't take it off, and they still don't see it."
   beta_link_report_left_on
 }
 

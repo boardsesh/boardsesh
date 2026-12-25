@@ -21,8 +21,8 @@ they write anything.
 - **Banter, advice and denials.** "I'll kill you if you spoil the beta" is a friend. Any other word in the sentence
   lets a threat through, and a comma is not the end of a sentence.
 - **Anything we aren't sure of.** Refusing a kind comment costs a climber who did nothing wrong, and they can't argue
-  with it. For what gets through there is [blocking](blocking.md) today. Reports on comments are still being built
-  (#9146).
+  with it. For what gets through there are [blocking](blocking.md) and
+  [reports](comment-reports.md).
 - **What somebody says about themselves.** The filter can't help them, and refusing it would only shut them up.
 
 It doesn't try to be clever. Letters with dots or spaces between them, stars, other alphabets that look like
@@ -43,8 +43,9 @@ the code shows its usual line about a comment that didn't send. The app and www 
 except for a reply on www, where the field is emptied after every error.
 
 The server's own logs say `[CommentFilter] Refused a comment` and which list it was, such as `de`. Never the text,
-never who. **That holds for the server only.** An installed app sends the request that failed to our error tracking,
-with the text in it. Keeping it out of there is a change in the app.
+never who. The app's error tracking gets the operation and the code, not the comment
+([what a report says about a failed request](../analytics/mobile-error-telemetry.md#what-a-report-says-about-a-failed-request)).
+That part came with an app update, so a phone on an older one doesn't have it yet.
 
 ## How it reads
 

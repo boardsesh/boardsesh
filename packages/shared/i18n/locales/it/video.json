@@ -502,17 +502,26 @@
     "failed": "La segnalazione non è partita. Riprova."
   },
   "linkReport": {
+    "action": "Segnala questo link",
+    "title": "Segnala il link",
+    "more": "Altro su questo video",
     "reason": {
       "spam": "Spam o pubblicità"
     },
-    "wasSpam": "È spam o pubblicità."
+    "whoSees": "Il team di Boardsesh controlla la segnalazione e nessun altro saprà che è tua. Su {{site}} il video resta comunque online.",
+    "sent": "Grazie. Non vedrai più questo link.",
+    "sentThisClimb": "Grazie. Non vedrai più questo link su questo blocco.",
+    "wasGone": "Questo link non c’è già più.",
+    "wasSpam": "È spam o pubblicità.",
+    "takenOff": "Abbiamo rimosso questo video da Boardsesh, quindi non si può aggiungere a nessun blocco.",
+    "notThisClimb": "Questo video non mostra questo blocco. Aggiungilo al blocco che mostra."
   },
   "rules": {
     "title": "Prima di pubblicare",
     "agree": "Accetta",
-    "public": "I video sono pubblici, a meno che il tuo account o la Spraywall siano privati.",
+    "public": "I video e i commenti sono pubblici, a meno che il tuo account o la Spraywall siano privati.",
     "people": "Chiedi a tutti quelli che si riconoscono. Per i bambini, chiedi a un genitore.",
-    "reports": "Chiunque può segnalare un video. Rimuoviamo quelli che violano le regole.",
+    "reports": "Chiunque può segnalare un video o un commento. Rimuoviamo quelli che violano le regole.",
     "read": "Leggi le regole",
     "see": "Vedi le regole",
     "newer": "Le regole sono appena cambiate. Leggile, poi accetta.",

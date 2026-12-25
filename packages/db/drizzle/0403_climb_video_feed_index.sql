@@ -1,0 +1,1 @@
+CREATE INDEX "hosted_beta_videos_feed_idx" ON "hosted_beta_videos" USING btree ("board_name","posted_at" DESC NULLS FIRST,"id" DESC NULLS FIRST) WHERE "hosted_beta_videos"."posted_at" IS NOT NULL AND "hosted_beta_videos"."status" = 'READY' AND "hosted_beta_videos"."hidden_at" IS NULL;

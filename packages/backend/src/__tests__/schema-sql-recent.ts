@@ -62,5 +62,10 @@ export const recentMigrationsSQL = `
   ${migration('0397_user_climb_later')};
   ${migration('0398_climb_video_board')};
   ${migration('0400_climb_video_watches')};
-  ${migration('0401_consent_copy_version')};
+  DROP TABLE IF EXISTS comment_reports;
+  ${migration('0402_comment_reports')};
+  ${migration('0403_climb_video_feed_index')};
+  DROP TABLE IF EXISTS climb_video_comment_pushes, climb_video_notification_settings;
+  ${withoutEnumChanges(migration('0404_climb_video_comment_notices'))};
+  ${migration('0405_consent_copy_version')};
 `;

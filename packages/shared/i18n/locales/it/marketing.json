@@ -345,8 +345,8 @@
   },
   "videoRules": {
     "title": "Regole per i video",
-    "version": "Versione {{version}}, 24 dicembre 2026",
-    "intro": "Su Boardsesh puoi pubblicare un video su un blocco. Accetti queste regole una volta sola, prima del tuo primo video. Se c’è qualcosa di nuovo da accettare, te lo chiediamo di nuovo prima del successivo.",
+    "version": "Versione {{version}}, 25 dicembre 2026",
+    "intro": "Su Boardsesh puoi pubblicare un video su un blocco e commentare i video. Accetti queste regole una volta sola, prima del tuo primo video o commento. Se c’è qualcosa di nuovo da accettare, te lo chiediamo di nuovo prima del successivo.",
     "opening": "Stiamo aprendo i video a pochi scalatori alla volta, quindi potresti non vederli ancora nella tua app.",
     "post": {
       "title": "Cosa pubblicare",
@@ -372,6 +372,13 @@
       "remove": "Puoi eliminare il tuo video quando vuoi. Se qualcuno ne ha salvato una copia, quella non possiamo eliminarla.",
       "contact": "Non trovi il tuo video nell’app? Scrivici dall’indirizzo email del tuo account e lo eliminiamo noi:"
     },
+    "comments": {
+      "title": "Commenti",
+      "read": "Chi può vedere un video può leggerne i commenti.",
+      "rules": "Niente contenuti sessuali, odio, minacce o bullismo, niente dati privati, niente pubblicità né spam. Rimuoviamo i commenti che non lo rispettano.",
+      "remove": "Puoi eliminare il tuo commento quando vuoi. Chi ha pubblicato il video può togliere qualsiasi commento.",
+      "report": "Nell’app puoi segnalare un commento. Non lo vedrai più e un admin lo guarda. Non diciamo a chi l’ha scritto chi l’ha segnalato."
+    },
     "report": {
       "title": "Segnalare un video",
       "how": "Nell’app puoi segnalare un video che non rispetta queste regole, o uno in cui compari senza aver dato il consenso. Non vedrai più quel video.",
@@ -384,7 +391,7 @@
       "tell": "Lo rimuoviamo e ti diciamo perché.",
       "again": "Puoi chiederci una volta di riguardarlo.",
       "delete": "Lo eliminiamo 30 giorni dopo averlo rimosso. Se ci hai chiesto di riguardarlo, lo teniamo almeno finché non ti rispondiamo.",
-      "stop": "Se è grave, o succede di nuovo, possiamo impedirti di pubblicare video.",
+      "stop": "Se è grave, o succede di nuovo, possiamo impedirti di pubblicare video e di commentarli.",
       "wall": "Chi possiede una Spraywall può togliere il tuo video dalla sua Spraywall. La decisione è sua, quindi non possiamo rimetterlo. Lo eliminiamo 30 giorni dopo."
     },
     "rights": {

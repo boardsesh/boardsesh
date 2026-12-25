@@ -15,6 +15,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { readRequestNotification } from '../../../services/request-notification-push';
 import { notificationPrivacyCondition } from '../shared/activity-privacy';
+import { THREAD_NOTICE_TYPES } from '../shared/notification-feed-types';
 
 type NotificationRow = {
   uuid: string;
@@ -188,7 +189,7 @@ export const socialNotificationQueries = {
       FROM "notifications" n
       LEFT JOIN "users" u ON n."actor_id" = u."id"
       LEFT JOIN "user_profiles" up ON n."actor_id" = up."user_id"
-      LEFT JOIN "comments" c ON n."comment_id" = c."id"
+      LEFT JOIN "comments" c ON n."comment_id" = c."id" AND c."deleted_at" IS NULL
       WHERE n."recipient_id" = ${userId}
         AND ${privacyFilter}
         ${unreadFilter}
@@ -259,7 +260,7 @@ export const socialNotificationQueries = {
           (array_agg(c."body" ORDER BY n."created_at" DESC))[1] as "commentBody",
           (array_agg(DISTINCT n."actor_id") FILTER (WHERE n."actor_id" IS NOT NULL))[1:3] as "actorIds"
         FROM "notifications" n
-        LEFT JOIN "comments" c ON n."comment_id" = c."id"
+        LEFT JOIN "comments" c ON n."comment_id" = c."id" AND c."deleted_at" IS NULL
         WHERE n."recipient_id" = ${userId}
           AND ${notificationPrivacyCondition(userId, alias(dbSchema.notifications, 'n'))}
         GROUP BY n."type", n."entity_type", n."entity_id"
@@ -345,19 +346,6 @@ export const socialNotificationQueries = {
       'proposal_vote',
     ];
     const climbTypes = ['new_climb', 'new_climb_global'];
-    // The types that hang off a comment thread. Clients open the thread for
-    // these rather than a climb, so they need `threadEntityType`/`threadEntityId`.
-    const threadTypes = [
-      'comment_reply',
-      'comment_on_tick',
-      'comment_on_climb',
-      'comment_on_session',
-      'comment_on_playlist',
-      'comment_on_board',
-      'comment_on_gym',
-      'vote_on_tick',
-      'vote_on_comment',
-    ];
 
     // Collect entity IDs by type
     const climbEntityIds: string[] = [];
@@ -378,7 +366,7 @@ export const socialNotificationQueries = {
         gymEntityIds.push(group.entityId);
       } else if (BOARD_ACCESS_TYPES.has(group.type)) {
         boardEntityIds.push(group.entityId);
-      } else if (threadTypes.includes(group.type)) {
+      } else if (THREAD_NOTICE_TYPES.includes(group.type)) {
         // A vote on a comment names the COMMENT; the thread it lives in is the
         // comment's own entity, one hop away. Every other thread type already
         // names the commented-on entity.
@@ -571,7 +559,7 @@ export const socialNotificationQueries = {
             applyClimbBoardFields(group, climb);
           }
         }
-      } else if (threadTypes.includes(group.type)) {
+      } else if (THREAD_NOTICE_TYPES.includes(group.type)) {
         let thread: { entityType: string; entityId: string } | undefined;
         if (group.entityType === 'comment') {
           thread = commentThreadMap.get(group.entityId);
