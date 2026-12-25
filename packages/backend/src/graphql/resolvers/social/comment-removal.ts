@@ -13,6 +13,7 @@ import { pubsub } from '../../../pubsub/index';
  */
 export async function removeComment(tx: DbTransaction, commentUuid: string, allowed: SQL): Promise<boolean> {
   // Held until the end, so no reply can come in between counting them and deleting.
+  // Whatever deletes a whole thread holds its comments before the notices too.
   const [comment] = await tx
     .select()
     .from(comments)
