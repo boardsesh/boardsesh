@@ -12,6 +12,17 @@ A new version shipped to the App Store and Play Store.
 
 ### New
 
+- Pick up the climbs you saved for later right from Home ([#9201](https://github.com/boardsesh/boardsesh/pull/9201))
+  Your three newest saves show there, on whatever board they belong to
+  Hide or move the section in Customize Home
+- See a send you want to try? Tap the bookmark beside it to save it for later. ([#9203](https://github.com/boardsesh/boardsesh/pull/9203))
+  It is on your crew's sessions and new climbs on Home, and in other climbers' logbooks.
+- Climbs you saved for later now greet you above the climb list, once a day ([#9192](https://github.com/boardsesh/boardsesh/pull/9192))
+  Only climbs that fit your board show up. Hide the row for good with the ✕
+- Save a climb for later with one tap in the climb player ([#9211](https://github.com/boardsesh/boardsesh/pull/9211))
+  Add a Climb later button to the player or the mini player in View options
+- Save any climb for later from its menu, and find it in your Climb later list. ([#9200](https://github.com/boardsesh/boardsesh/pull/9200))
+  The list keeps the angle you saw it at, and a climb leaves it once you send it.
 - Your points live on your Profile now: tap the Points shelf to see your rung and history ([#9232](https://github.com/boardsesh/boardsesh/pull/9232))
 - Start your Instagram video with the board: tap the board sticker, then Before ([#9193](https://github.com/boardsesh/boardsesh/pull/9193))
   Pick how long it shows, from 1 to 5 seconds
