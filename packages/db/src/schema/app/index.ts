@@ -10,6 +10,7 @@ export * from './board-moderation-events';
 export * from './board-serials';
 export * from './sessions';
 export * from './favorites';
+export * from './climb-later';
 export * from './ascents';
 export * from './board-climb-events';
 export * from './playlists';

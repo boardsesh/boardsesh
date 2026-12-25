@@ -8,6 +8,7 @@ import { sessionTypeDefs } from './session';
 import { boardConfigTypeDefs } from './board-config';
 import { userTypeDefs } from './user';
 import { favoritesTypeDefs } from './favorites';
+import { climbLaterTypeDefs } from './climb-later';
 import { ticksTypeDefs } from './ticks';
 import { activityFeedTypeDefs } from './activity-feed';
 import { climbLogsTypeDefs } from './climb-logs';
@@ -15,6 +16,7 @@ import { profileStatsTypeDefs } from './profile-stats';
 import { profileSummaryTypeDefs } from './profile-summary';
 import { profileBenchmarksTypeDefs } from './profile-benchmarks';
 import { playlistsTypeDefs } from './playlists';
+import { smartPlaylistsTypeDefs } from './smart-playlists';
 import { boardEntitiesTypeDefs } from './board-entities';
 import { gymsTypeDefs } from './gyms';
 import { gymKiosksTypeDefs } from './gym-kiosks';
@@ -85,6 +87,7 @@ export const typeDefs = [
   boardConfigTypeDefs,
   userTypeDefs,
   favoritesTypeDefs,
+  climbLaterTypeDefs,
   ticksTypeDefs,
   activityFeedTypeDefs,
   climbLogsTypeDefs,
@@ -93,6 +96,7 @@ export const typeDefs = [
   instagramArtworkTypeDefs,
   profileBenchmarksTypeDefs,
   playlistsTypeDefs,
+  smartPlaylistsTypeDefs,
   boardEntitiesTypeDefs,
   gymsTypeDefs,
   gymKiosksTypeDefs,

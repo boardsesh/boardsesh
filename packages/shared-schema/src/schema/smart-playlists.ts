@@ -1,0 +1,128 @@
+export const smartPlaylistsTypeDefs = /* GraphQL */ `
+  # ============================================
+  # Smart (computed) Playlist Types
+  # ============================================
+
+  """
+  A computed playlist generated from a user's logbook or favourites, or a
+  recommendation computed from the catalog for the user's board.
+  CREATED_CLIMBS is the owner's published work, including linked setter
+  accounts, and is private to that owner. It supports board geometry scoping
+  for playback but does not accept a sort/filter view.
+
+  Logbook-derived:
+  - FIVE_STARS: climbs the user has rated 5/5
+  - MOST_REPEATED: climbs the user has logged the most attempts on
+  - PROJECTS: climbs with the most attempts that have never been sent
+  - LIKED_CLIMBS: climbs the user has favourited
+  - CLIMB_LATER: climbs the user saved for later and has not flashed or sent
+    since. Private to that user: anyone else gets an empty list. It is never in
+    mySmartPlaylistCounts, since apps from before it cannot read the value.
+
+  Recommendations (ranked within climbs that fit the user's biggest board,
+  excluding ones they've already sent):
+  - RECOMMENDED_CROWD_FAVORITES: proven classics for the board (ascents × rating)
+  - RECOMMENDED_HIDDEN_GEMS: highly rated but low-ascent climbs
+  - RECOMMENDED_AT_LEVEL: climbs near the user's grade band
+  - RECOMMENDED_FRESH: recently set climbs, weighted toward popular setters
+  """
+  enum SmartPlaylistType {
+    FIVE_STARS
+    MOST_REPEATED
+    PROJECTS
+    LIKED_CLIMBS
+    CREATED_CLIMBS
+    CLIMB_LATER
+    RECOMMENDED_CROWD_FAVORITES
+    RECOMMENDED_HIDDEN_GEMS
+    RECOMMENDED_AT_LEVEL
+    RECOMMENDED_FRESH
+  }
+
+  """
+  Metadata about a smart playlist (the user it belongs to + counts).
+  """
+  type SmartPlaylistMeta {
+    "Smart playlist type"
+    type: SmartPlaylistType!
+    "User the playlist was generated for"
+    userId: ID!
+    "Display name of the user"
+    userName: String!
+    "Avatar URL of the user (or null)"
+    userAvatar: String
+    "Total number of climbs in the playlist. Under a view, read it from page 0: there it is the climbs the list shows with no view filter applied; a later page of a filtering view carries the filtered count."
+    climbCount: Int!
+  }
+
+  """
+  Result of a smart playlist query.
+  """
+  type SmartPlaylistResult {
+    "Playlist metadata"
+    meta: SmartPlaylistMeta!
+    "Page of climbs with full data"
+    climbs: [Climb!]!
+    "Total number of climbs. Under a view, the climbs that match its filters."
+    totalCount: Int!
+    "Climbs the playlist shows with no view filter applied. Set on page 0 of a view that carries a filter; null otherwise (a sort alone, and later pages)."
+    unfilteredCount: Int
+    "Whether more pages are available"
+    hasMore: Boolean!
+  }
+
+  """
+  Input for fetching a smart playlist.
+  """
+  input GetSmartPlaylistInput {
+    "Smart playlist type"
+    type: SmartPlaylistType!
+    "User whose logbook (or board) to compute from"
+    userId: ID!
+    "Filter to a board type (optional)"
+    boardName: String
+    "Recommendation: the specific owned board (uuid) to recommend for"
+    boardUuid: String
+    "Recommendation board-size override (the size the user is browsing)"
+    sizeId: Int
+    "Recommendation board-angle override"
+    angle: Int
+    "Active board type, for the view's active-board filters. Needs activeAngle."
+    activeBoardName: String
+    "Active board's wall angle, for the view's active-board filters. Needs activeBoardName."
+    activeAngle: Int
+    "Active board layout, for the view's active-board filters. Needs activeBoardName."
+    activeLayoutId: Int
+    "Active board size, for the view's active-board filters. Needs activeBoardName."
+    activeSizeId: Int
+    "Active board's comma-separated set IDs, for the view's active-board filters. Needs activeBoardName."
+    activeSetIds: String
+    """
+    Sort and filters, on the logbook lists only (FIVE_STARS, MOST_REPEATED,
+    PROJECTS, LIKED_CLIMBS, CLIMB_LATER). The RECOMMENDED_* lists are already ranked for the
+    climber and reject a view with BAD_USER_INPUT. Omitted means the list's own
+    order with no filter. The position sort is the list's own order: latest
+    five-star climb first, most attempts first, or most recently liked or saved
+    first. added is when the climb entered the list where the list records it (the
+    like on LIKED_CLIMBS, the save on CLIMB_LATER), and the list's own order
+    elsewhere. Grades and stats read the angle each row displays: activeAngle on
+    activeBoardName's board type, else the angle the climb was saved at on
+    CLIMB_LATER, else the most-ascended angle (the lower angle on a tie).
+    """
+    view: PlaylistClimbViewInput
+    "Page number"
+    page: Int
+    "Page size"
+    pageSize: Int
+  }
+
+  """
+  Climb count for a single smart playlist type (used to render library cards).
+  """
+  type SmartPlaylistCount {
+    "Smart playlist type"
+    type: SmartPlaylistType!
+    "Number of climbs the smart playlist would contain"
+    count: Int!
+  }
+`;

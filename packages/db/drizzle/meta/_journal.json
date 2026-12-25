@@ -2780,6 +2780,13 @@
       "when": 1798144518610,
       "tag": "0396_climber_and_beta_link_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 397,
+      "version": "7",
+      "when": 1798162602296,
+      "tag": "0397_user_climb_later",
+      "breakpoints": true
     }
   ]
 }

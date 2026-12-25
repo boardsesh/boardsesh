@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
  * see docs/data/sync-table-manifest.md "Del:" lines per table. Examples:
  *   boardsesh_ticks  -> OLD.uuid
  *   user_favorites   -> board_name:climb_uuid:angle
+ *   user_climb_later -> board_type:climb_uuid
  *   board_climb_stats-> board_type:climb_uuid:angle
  *
  * `user_id` scopes user-owned deletions for privacy; it is NULL for reference
