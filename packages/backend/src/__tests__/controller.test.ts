@@ -13,6 +13,7 @@ vi.mock('../db/queries/climbs', async (importOriginal) => {
 import { db } from '../db/client';
 import { matchClimbByFrames, getClimbByUuid } from '../db/queries/climbs';
 import { createMockRedis } from './helpers/mock-redis';
+import { registerSessionController, seedControllerClimb, seedControllerSession } from './helpers/controller-session';
 import { esp32Controllers } from '@boardsesh/db/schema/app';
 import { eq, sql } from 'drizzle-orm';
 import { controllerMutations } from '../graphql/resolvers/controller/mutations';
@@ -35,23 +36,6 @@ function createMockContext(overrides: Partial<ConnectionContext> = {}): Connecti
     isAuthenticated: true,
     userId: TEST_USER_ID,
     sessionId: undefined,
-    ...overrides,
-  };
-}
-
-// Helper to create a mock controller context (with API key auth)
-function createControllerContext(
-  controllerId: string,
-  controllerApiKey: string,
-  overrides: Partial<ConnectionContext> = {},
-): ConnectionContext {
-  return {
-    connectionId: `conn-${Date.now()}`,
-    isAuthenticated: false,
-    userId: undefined,
-    sessionId: undefined,
-    controllerId,
-    controllerApiKey,
     ...overrides,
   };
 }
@@ -246,7 +230,7 @@ describe('Controller Mutations', () => {
         ctx,
       );
 
-      // Authorize for session
+      await seedControllerSession(TEST_SESSION_ID, TEST_USER_ID);
       const result = await controllerMutations.authorizeControllerForSession(
         undefined,
         { controllerId: registered.controllerId, sessionId: TEST_SESSION_ID },
@@ -294,14 +278,15 @@ describe('Controller Mutations', () => {
         ctx1,
       );
 
-      // Try to authorize as user-2
+      // user-2 owns the board and session but cannot assign user-1's controller.
+      await seedControllerSession(TEST_SESSION_ID, 'user-2');
       await expect(
         controllerMutations.authorizeControllerForSession(
           undefined,
           { controllerId: registered.controllerId, sessionId: TEST_SESSION_ID },
           ctx2,
         ),
-      ).rejects.toThrow('Controller not found or not owned by user');
+      ).rejects.toMatchObject({ extensions: { code: 'FORBIDDEN' } });
 
       // Cleanup
       await db.execute(sql`DELETE FROM esp32_controllers WHERE user_id = 'user-1'`);
@@ -334,13 +319,17 @@ describe('Controller Mutations', () => {
         ctx,
       );
 
-      // Create controller context
-      const controllerCtx = createControllerContext(registered.controllerId, registered.apiKey);
-
       const result = await controllerMutations.controllerHeartbeat(
         undefined,
         { sessionId: TEST_SESSION_ID },
-        controllerCtx,
+        {
+          connectionId: 'heartbeat-device',
+          transport: 'ws',
+          isAuthenticated: false,
+          controllerId: registered.controllerId,
+          controllerApiKey: registered.apiKey,
+          controllerOwnerUserId: TEST_USER_ID,
+        },
       );
 
       expect(result).toBe(true);
@@ -357,23 +346,9 @@ describe('Controller Mutations', () => {
 
   describe('setClimbFromLedPositions', () => {
     it('publishes raw frames for an unknown BLE climb so controllers can render a thumbnail', async () => {
-      const ctx = createMockContext();
-      const registered = await controllerMutations.registerController(
-        undefined,
-        {
-          input: {
-            boardName: 'kilter',
-            layoutId: 1,
-            sizeId: 10,
-            setIds: '1,2,3',
-          },
-        },
-        ctx,
-      );
+      const controller = await registerSessionController(TEST_SESSION_ID, TEST_USER_ID);
       const publishSpy = vi.spyOn(pubsub, 'publishQueueEvent').mockImplementation(() => {});
-      const controllerCtx = createControllerContext(registered.controllerId, registered.apiKey, {
-        controllerMac: 'AA:BB:CC:DD:EE:FF',
-      });
+      const controllerCtx = { ...controller, controllerMac: 'AA:BB:CC:DD:EE:FF' };
       const frames = 'p999991r42,p999992r43';
 
       const result = await controllerMutations.setClimbFromLedPositions(
@@ -428,16 +403,7 @@ describe('Controller Mutations', () => {
         const upNext = Array.from({ length: 500 }, (_, index) => makeItem(index));
         await roomManager.updateQueueState(sessionId, upNext, null, undefined, 0);
 
-        const registered = await controllerMutations.registerController(
-          undefined,
-          { input: { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2,3' } },
-          createMockContext(),
-        );
-        await controllerMutations.authorizeControllerForSession(
-          undefined,
-          { controllerId: registered.controllerId, sessionId },
-          createMockContext(),
-        );
+        const controller = await registerSessionController(sessionId, TEST_USER_ID);
         const readClimb = makeItem(9999).climb;
         vi.mocked(matchClimbByFrames).mockResolvedValueOnce({ uuid: readClimb.uuid, name: readClimb.name } as Awaited<
           ReturnType<typeof matchClimbByFrames>
@@ -448,7 +414,7 @@ describe('Controller Mutations', () => {
         const result = await controllerMutations.setClimbFromLedPositions(
           undefined,
           { sessionId, frames: readClimb.frames },
-          createControllerContext(registered.controllerId, registered.apiKey, { controllerMac: 'AA:BB:CC:DD:EE:FF' }),
+          { ...controller, controllerMac: 'AA:BB:CC:DD:EE:FF' },
         );
 
         expect(result.matched).toBe(true);
@@ -474,15 +440,11 @@ describe('Controller Mutations', () => {
     it.each(['current', 'full', 'clear'] as const)(
       'preserves %s LED state through queue overflow behind a blocked queue lookup',
       async (eventKind) => {
-        const registered = await controllerMutations.registerController(
-          undefined,
-          { input: { boardName: 'kilter', layoutId: 1, sizeId: 10, setIds: '1,2,3' } },
-          createMockContext(),
-        );
+        const controller = await registerSessionController(TEST_SESSION_ID, TEST_USER_ID);
         const iterator = controllerSubscriptions.controllerEvents.subscribe(
           undefined,
           { sessionId: TEST_SESSION_ID },
-          createControllerContext(registered.controllerId, registered.apiKey),
+          controller,
         );
         const lookupStarted = createBarrier();
         const finishLookup = createValueBarrier<QueueState>();
@@ -506,6 +468,7 @@ describe('Controller Mutations', () => {
           tickedBy: [],
           suggested: false,
         };
+        await seedControllerClimb(item.climb.uuid);
         const queueState: QueueState = {
           queue: [item],
           currentClimbQueueItem: eventKind === 'clear' ? null : item,
@@ -577,20 +540,7 @@ describe('Controller Mutations', () => {
     );
 
     it('sends flattened frames for unknown BLE climb thumbnails', async () => {
-      const ctx = createMockContext();
-      const registered = await controllerMutations.registerController(
-        undefined,
-        {
-          input: {
-            boardName: 'kilter',
-            layoutId: 1,
-            sizeId: 10,
-            setIds: '1,2,3',
-          },
-        },
-        ctx,
-      );
-      const controllerCtx = createControllerContext(registered.controllerId, registered.apiKey);
+      const controllerCtx = await registerSessionController(TEST_SESSION_ID, TEST_USER_ID);
       const stream = controllerSubscriptions.controllerEvents.subscribe(
         undefined,
         { sessionId: TEST_SESSION_ID },

@@ -3773,7 +3773,7 @@ export type ConsentRegion = {
 };
 
 /**
- * One board owned by the account a controller API key belongs to, for a wall
+ * One board owned by or explicitly shared with the key owner, for a wall
  * device's setup screen (`controllerBoards`). Read-only identity and config.
  */
 export type ControllerBoard = {
@@ -12026,7 +12026,7 @@ export type Query = {
   consentRegion: ConsentRegion;
   contentAudience: PrivacyContentAudience;
   /**
-   * The boards the controller API key's owner owns (home boards and spray walls,
+   * Boards owned by or explicitly shared with the key owner (including spray walls,
    * deleted and archived ones left out), so a wall device can let its owner pick
    * one. Requires a WebSocket connected with `connectionParams.controllerApiKey`;
    * without one it fails UNAUTHENTICATED, signed in or not.

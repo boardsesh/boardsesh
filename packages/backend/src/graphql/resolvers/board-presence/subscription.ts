@@ -58,6 +58,7 @@ export const boardPresenceSubscriptions = {
             boardType: dbSchema.userBoards.boardType,
             layoutId: dbSchema.userBoards.layoutId,
             ownerId: dbSchema.userBoards.ownerId,
+            uuid: dbSchema.userBoards.uuid,
           })
           .from(dbSchema.userBoards)
           .where(and(eq(dbSchema.userBoards.id, boardId), isNull(dbSchema.userBoards.deletedAt)))
@@ -68,22 +69,14 @@ export const boardPresenceSubscriptions = {
       // change hands and the controller can be deleted while the socket is open.
       const isKeyReader = !ctx.userId && ctx.controllerOwnerUserId !== undefined;
       const presenceBoard = await loadBoard();
-      // Read access for the gates and the climb half of the redaction: the
-      // signed-in user, or a wall device's key owner on a board that owner owns.
-      // The rate limit above, the Kilter live-sync lease and the names in the
-      // redaction below stay on ctx.userId, so a key reads its owner's own boards
-      // and nothing more.
+      // Devices may follow owned, explicitly shared or public boards.
+      // Names, rate limits and live-sync leases stay on ctx.userId.
       const readerId = await readViewerIdForBoard(ctx, presenceBoard);
-      // Validates the id and applies the board gate: the no-link reading for the
-      // id alone (not a private or Unlisted wall reached by counting ids), the
-      // link reading when `boardUuid` is this board's own.
-      await requireAnonReadableBoard(boardId, readerId, boardUuid);
-      // …and the wall's own rule on top, because the board policy above does not
-      // know the spray wall rule and `boardId` is a small integer. The events on this
-      // channel carry the climb's name and frames (`reportBoardClimb`, and the
-      // hardest-send name in `publishBoardStats`), so without this a signed-in
-      // caller could walk the ids and watch a private spray wall live. The sibling
-      // QUERIES were patched for exactly this; the subscription was missed.
+      // Devices already passed the narrower board policy. A human can also
+      // hold a link or a live membership. Both paths still need the spray gate.
+      if (!isKeyReader) {
+        await requireAnonReadableBoard(boardId, readerId, boardUuid);
+      }
       if (presenceBoard) {
         await assertSprayBoardIsReadable(presenceBoard, readerId, boardUuid, db);
       }
@@ -125,9 +118,12 @@ export const boardPresenceSubscriptions = {
       // that is already running. Ending the iterator is the subscription's empty
       // page — no error naming a wall the caller may no longer see.
       for await (const event of asyncIterator) {
-        const eventReaderId = isKeyReader ? await readViewerIdForBoard(ctx, await loadBoard()) : readerId;
-        await requireAnonReadableBoard(boardId, eventReaderId, boardUuid);
-        const gate = sprayStreamGate(presenceBoard?.boardType, presenceBoard?.layoutId, eventReaderId, boardUuid, db);
+        const eventBoard = isKeyReader ? await loadBoard() : presenceBoard;
+        const eventReaderId = isKeyReader ? await readViewerIdForBoard(ctx, eventBoard) : readerId;
+        if (!isKeyReader) {
+          await requireAnonReadableBoard(boardId, eventReaderId, boardUuid);
+        }
+        const gate = sprayStreamGate(eventBoard?.boardType, eventBoard?.layoutId, eventReaderId, boardUuid, db);
         if (gate && !(await gate())) {
           return;
         }

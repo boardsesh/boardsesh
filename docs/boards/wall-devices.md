@@ -24,8 +24,10 @@ The GraphQL operations run on `wss://ws.boardsesh.com/graphql` with the key in
 The pages promise these errors: `UNAUTHENTICATED` from `controllerBoards`, `Board not found`
 (`NOT_FOUND`), `RATE_LIMITED` with `extensions.retryAfterSeconds`, and on the download `429` with
 `Retry-After` and `409` for a stale `v`. Renaming any of these, or changing an argument, a returned
-field, a limit or an error code, breaks devices already on walls. The server does not refuse other
-operations on a key socket; devices are only told not to build on them.
+field, a limit or an error code, breaks devices already on walls. The WebSocket restricts device operations and the fields available on
+shared types in `packages/backend/src/websocket/controller-operations.ts`. It checks the whole GraphQL
+document, including aliases and fragments, before execution. Operations outside that list return
+`FORBIDDEN`. The public contract is the subset above.
 
 The pages also quote the 12 s ping (graphql-ws `useServer`'s default `keepAlive`; `WS_PING_INTERVAL_MS`'s 30 s sweep is the backstop), the 30 s revocation window
 (`CONTROLLER_RECHECK_MS`), query depth 10, 50 recent climbs over seven days (`BOARD_HISTORY_SIZE`,
@@ -41,22 +43,26 @@ path: a Spraywall key stores layout 0, size 0 and no sets (`SPRAY_CONTROLLER_CON
 `packages/web/app/api/internal/controllers/route.ts`), because the device picks its board when it
 subscribes.
 
-`readViewerIdForBoard` in `packages/backend/src/graphql/resolvers/climbs/spray-read-access.ts` is the
-only place the owner counts. It returns the owner only when the board's `ownerId` is
-`controllerOwnerUserId` and the registration (same id and key) still exists. A board the owner follows,
-was invited to or reaches through a gym stays at the signed-out reading, so a key opens exactly what
-`controllerBoards` lists. Callers today: the `boardNowPlaying` access gates and the climb half of its
-redaction, `boardRecentClimbs`, `boardRecentHistory`, `boardPresenceClimbGrades`, and the visibility
-check of `sprayWall` and `sprayWallRenderData`. Use it only to answer "may this caller read this board's
-climbs and holds".
+The socket refuses a user token alongside a controller key. An invalid key still gets a connection
+acknowledgement, but GraphQL operations return `UNAUTHENTICATED` until the client reconnects.
+If the registration lookup fails at connect, the socket closes with `1013` so the device can retry.
 
-The registration is read from the primary at most once per `CONTROLLER_RECHECK_MS` (30 s) per
-controller and cached in memory: the "within 30 seconds" on the help page. `controllerBoards` re-reads
-it on every call. `boardNowPlaying` re-judges a key reader on every event (`isKeyReader`): it reloads
-the board row and asks `readViewerIdForBoard` again, so a board that changes owner, or a deleted
-controller, ends the stream at the next event.
+The board picker lists owned boards and boards explicitly shared with the key owner through
+an approved board grant. A device can also monitor a public board by ID. Public reads use
+signed-out visibility. A share link, follower status, session invitation or gym role alone
+cannot grant device access. A revoked grant or a change to Only me blocks the device on a
+board it does not own. These rules apply to current climbs, recent displays, grades and
+published spray wall geometry. They confer no access to party queues or device writes.
+See `packages/backend/src/graphql/resolvers/controller/board-access.ts`. A denied presence read
+returns `Board not found`. The nullable spray wall queries return `null`.
 
-These stay on `ctx.userId`, the signed-out reading for a key, on purpose. So does anything that writes.
+`boardNowPlaying` reloads the board on each event. The feed, recent climbs, recent history, grades
+and spray wall queries cache the registration on that socket for at most `CONTROLLER_RECHECK_MS`
+(30 seconds). `controllerBoards`, gym manifests, telemetry and session operations check the current
+registration on every request. The [session checks](../backend/websocket-implementation.md#authorization-flow)
+also run before every controller event and queue write attempt.
+
+The following checks use `ctx.userId`, which stays signed out for a key.
 
 - Sender identity: `redactBoardClimbs` in `packages/backend/src/services/board-session-privacy.ts`
   takes the viewer for names and a separate `contentViewerId` for name, frames and grade.
@@ -65,12 +71,6 @@ These stay on `ctx.userId`, the signed-out reading for a key, on purpose. So doe
 - Rate-limit buckets: `applyRateLimit` keys on `ctx.userId` or the client IP, so a key shares its IP
   bucket with every signed-out client behind the same address.
 - The Kilter live-sync lease: `kilterLiveSync.watch` runs only with `ctx.userId`.
-
-A key that fails does not fail the handshake. `validateControllerApiKey` returns null for an unknown
-key and when the lookup throws, and `onConnect` carries on without the controller fields, so the socket
-stays anonymous until it reconnects. No comment or commit records why; it matches the user-token branch
-just above, which keeps realtime connected when an optional token fails. The handshake never tells a
-device its key is bad, so the help page says to reconnect on `UNAUTHENTICATED` or `Board not found`.
 
 ## Allowing a device's user agent
 
@@ -102,10 +102,9 @@ and `lzrvision-projector` is on the list.
   only `BoardClimbSet` and `BoardClimbCleared` and says the union has other members.
 - **MoonBoard role codes 45 to 48.** Only Boardsesh's own ESP32 firmware emits them, back to the app;
   `MOONBOARD_ROLE_MAP` stops at 44. The page lists 42 to 44.
-- **The same key's ESP32 powers.** `controllerEvents`, `navigateQueue`, `setClimbFromLedPositions`,
-  `controllerGymManifest`, `controllerHeartbeat` and `sendDeviceLogs` all accept the key, and two of
-  them act on a party session's queue. So the page says a key cannot log climbs, edit a board or read
-  the account, and never calls it read-only.
+- **ESP32 operations.** `controllerEvents`, `navigateQueue` and `setClimbFromLedPositions` require
+  an eligible session assignment. `controllerGymManifest` requires a gym owner or admin and returns
+  only that account's boards. `controllerHeartbeat` and `sendDeviceLogs` update the device's last seen time.
 - **`sprayWall(uuid)`.** It reads through `loadVisibleWallForReader`, so it works on a key socket, but
   it is not in the contract. The page uses `sprayWallRenderData` alone.
 - **Decoy and Woods mirroring.** `boardSupportsMirroring` is true for both, and `controllerBoards`

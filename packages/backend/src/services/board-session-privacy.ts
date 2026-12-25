@@ -658,15 +658,16 @@ export async function canReadClimbContent(
 }
 
 export async function redactQueueClimb(climb: Climb, viewerId: string | null | undefined): Promise<Climb> {
-  if (await canReadClimbContent(climb.uuid, viewerId)) {
-    return climb;
-  }
+  return (await canReadClimbContent(climb.uuid, viewerId)) ? climb : hiddenQueueClimb(climb.uuid, climb.angle);
+}
+
+export function hiddenQueueClimb(uuid: string, angle: number): Climb {
   return {
-    uuid: climb.uuid,
+    uuid,
     name: '',
     setter_username: '',
     frames: '',
-    angle: climb.angle,
+    angle,
     ascensionist_count: 0,
     difficulty: '',
     quality_average: '',
@@ -681,11 +682,7 @@ export function queueItemUserIds(items: readonly ClimbQueueItem[]): (string | nu
   return items.flatMap((item) => [item.addedByUser?.id ?? item.addedBy, ...(item.tickedBy ?? [])]);
 }
 
-/**
- * `sessionId` is the session the item belongs to (null outside one); pass the
- * precomputed `visibleUserIds` (`sessionVisibleUserIds` over `queueItemUserIds`)
- * when redacting a whole queue.
- */
+/** Pass the session id (null outside one) and precompute visibleUserIds for a whole queue. */
 export async function redactQueueItem(
   item: ClimbQueueItem,
   viewerId: ViewerId,

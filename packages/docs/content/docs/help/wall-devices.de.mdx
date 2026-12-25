@@ -16,13 +16,13 @@ Bau nur auf diesen Operationen auf:
 
 | Operation | Was du bekommst |
 | --- | --- |
-| `controllerBoards` | Die Boards, die der Besitzer\*in des Keys gehören, für deinen Einrichtungsbildschirm. |
+| `controllerBoards` | Deine eigenen und ausdrücklich für dich freigegebenen Boards für den Einrichtungsbildschirm. |
 | `boardNowPlaying` | Ein Live-Stream dessen, was an der Wand eines Boards läuft. |
 | `boardRecentClimbs` | Die Boulder, die zuletzt an diesem Board geleuchtet haben, als Startpunkt. |
 | `sprayWallRenderData` | Griffe und Foto einer Spraywall. Siehe [Spraywalls](/de/help/wall-device-holds#spray-coordinates). |
 | `/render/controller-preview` | Griffpositionen für ein Kilter-, Tension- oder MoonBoard-Setup. Siehe [Kilter, Tension und MoonBoard](/de/help/wall-device-holds#board-coordinates). |
 
-Der Rest des GraphQL-Schemas ist intern für die Boardsesh-Apps und kann sich ohne Ankündigung ändern, also bau nicht darauf auf.
+Mit einem Controller-Key kannst du nur die GraphQL-Operationen nutzen, die Boardsesh für Geräte freigibt. Die Tabelle zeigt, welche davon Boardsesh für externe Hardware unterstützt.
 
 ## Woher die Boulder kommen [#source]
 
@@ -41,7 +41,7 @@ Kletterer\*innen an diesem Board tippen dann auf Wand übernehmen, statt sich zu
 
 ## Hol dir einen Controller-Key [#key]
 
-Das Gerät meldet sich nie als Person an. Es nutzt einen Controller-Key, den die Besitzer\*in des Boards auf der Website erstellt.
+Erstelle auf der Website mit deinem Konto einen Controller-Key. Das Gerät nutzt diesen Key für die Verbindung und meldet sich dabei nicht mit deinem Konto an.
 
 <Steps>
 <Step>Melde dich auf [boardsesh.com/settings](https://www.boardsesh.com/settings) an.</Step>
@@ -51,12 +51,14 @@ Das Gerät meldet sich nie als Person an. Es nutzt einen Controller-Key, den die
 </Steps>
 
 - Der Key wird nur einmal angezeigt. Hast du ihn verloren, tipp auf Controller löschen, dann auf Ja, löschen, und registrier einen neuen.
-- Board-Typ schränkt den Key nicht ein. Bei Spraywall wird nichts weiter abgefragt. Kilter und Tension fragen nach Layout, Größe und Griff-Sets, und jede gültige Wahl funktioniert. Welchem Board das Gerät folgt, ergibt sich aus der Board-ID, die es abonniert.
-- Der Key gehört dem Konto, das ihn erstellt hat. Bei den eigenen Boards dieses Kontos liest er, was auch die Besitzer\*in liest, private Spraywalls eingeschlossen. Jedes andere Board liest sich wie für eine abgemeldete Person, auch eines, dem die Besitzer\*in folgt oder das sie über eine Halle erreicht.
-- Der Key kann keine Boulder loggen, kein Board bearbeiten und das Konto nicht lesen.
-- Behandle ihn wie ein Passwort. Controller löschen in den Einstellungen widerruft ihn. Ein Socket, der schon offen ist, verliert die Boards der Besitzer\*in innerhalb von 30 Sekunden. Ein neuer Socket mit diesem Key verbindet sich zwar noch, aber nur als abgemeldete Person.
+- Für die Anzeige funktioniert jede gültige Kombination aus Board-Typ, Layout, Größe und Griff-Sets. Bei einer Spraywall genügt der Board-Typ.
+- Dein Gerät kann deine eigenen Boards einschließlich privater Spraywalls anzeigen. Das gilt auch für öffentliche Boards und Boards, die ausdrücklich für dein Konto freigegeben wurden. Ein Link, das Folgen eines Boards oder eine Rolle in einer Halle allein reichen dafür nicht aus.
+- Bei fremden Boards hat der Controller nur Lesezugriff. Er kann die Warteschlange nur in einer für ihn freigegebenen Session an einem deiner eigenen Boards lesen oder ändern. Er kann keine Boulder loggen, keine Boards bearbeiten und keine Kontodaten lesen.
+- Behandle den Key wie ein Passwort. Tippe in den Einstellungen auf Controller löschen, um ihn zu widerrufen. Offene Feeds verlieren innerhalb von 30 Sekunden den Zugriff.
 
 ## Verbinden [#connect]
+
+Verwende zur Anmeldung nur `controllerApiKey`. Boardsesh lehnt Verbindungen ab, die zusätzlich ein Benutzertoken enthalten.
 
 | Einstellung | Wert |
 | --- | --- |
@@ -77,9 +79,9 @@ Das Node-Paket `ws` sendet keinen User-Agent und kommt durch. Python-`websockets
 
 ### Ein falscher Key verbindet trotzdem [#bad-key]
 
-Ein falscher oder gelöschter Key lässt die Verbindung nicht scheitern. Ein Serverfehler bei der Prüfung des Keys auch nicht. Du bekommst einen funktionierenden Socket, der als abgemeldete Person gilt: `controllerBoards` antwortet mit `UNAUTHENTICATED`, ein privates Board antwortet mit `Board not found`, und öffentliche Boards funktionieren weiter.
+Der Socket kann sich auch mit einem falschen oder gelöschten Key verbinden. GraphQL antwortet dann mit `UNAUTHENTICATED`, auch bei öffentlichen Boards. Wenn der Server den Key nicht prüfen kann, schließt er den Socket mit dem Code `1013`. Versuche es später erneut.
 
-Der Socket bleibt so, bis er sich neu verbindet. Nimm jede der beiden Antworten als Grund, dich mit Backoff erneut zu verbinden.
+Prüf den Key und verbinde dich mit Backoff erneut. Boardsesh prüft den Key bei jeder neuen Verbindung.
 
 ### Ein funktionierender Client [#example]
 
@@ -177,9 +179,9 @@ Ein Socket führt das Abo und die Abfragen aus, dein Gerät braucht also keine z
 
 ## Finde das Board [#find-board]
 
-Das Gerät listet die Boards der Besitzer\*in selbst auf, niemand muss eine ID abtippen. Führ das in deinem Einrichtungsbildschirm aus, sobald der Socket verbunden ist, zeig die Namen und lass die Besitzer\*in eines wählen.
+Führe diese Abfrage im Einrichtungsbildschirm aus, sobald der Socket verbunden ist. So lässt sich das Board anhand seines Namens auswählen.
 
-```graphql title="Die Boards der Besitzer*in"
+```graphql title="Eigene und freigegebene Boards"
 query MyBoards {
   controllerBoards {
     boardId
@@ -195,13 +197,12 @@ query MyBoards {
 }
 ```
 
-- Es liefert jedes Board, das der Besitzer\*in des Keys gehört, auch private.
-- Gelöschte Boards und archivierte Spraywalls (die alte Spraywall nach einem Zurücksetzen) fehlen. Ebenso Boards, denen die Besitzer\*in nur folgt oder zu denen sie eingeladen wurde.
-- Wird eine Spraywall zurückgesetzt, entsteht eine neue Spraywall mit neuer `boardId` und neuer `uuid`, und die alte wird archiviert, sobald die neue veröffentlicht ist. Nichts im Feed der alten Spraywall verweist auf die neue. Führ diese Abfrage bei jedem Start des Geräts aus, und fehlt die gespeicherte `boardId`, bitte die Besitzer\*in, neu zu wählen. Die neue Spraywall behält den Namen der alten.
+- `controllerBoards` listet deine eigenen Boards und Boards mit bestätigter Freigabe für dein Konto auf. Gelöschte Boards und archivierte Spraywalls fehlen.
+- Kennst du die numerische `boardId` eines öffentlichen Boards, kannst du es auch dann anzeigen, wenn es in der Liste fehlt. Übergib die ID an `boardNowPlaying` und `boardRecentClimbs`. Die `boardUuid` ist optional.
+- Beim Zurücksetzen einer Spraywall entstehen eine neue `boardId` und eine neue `uuid`. Sobald du die neue Spraywall veröffentlichst, wird die alte archiviert. Ruf `controllerBoards` bei jedem Start ab. Fehlt das zuvor aus der Liste gewählte Board, wähle erneut. Die neue Spraywall behält den alten Namen.
 - Es funktioniert nur auf einem Socket, der mit einem gültigen Controller-Key verbunden ist. Alles andere bekommt `UNAUTHENTICATED`, auch ein gelöschter Key auf einem offenen Socket.
-- Die Apps zeigen die numerische `boardId` eines Boards nicht an, also bekommt ein Gerät sie über diese Abfrage.
 
-Speicher `boardId` und `uuid` des gewählten Boards und sende beide an `boardNowPlaying` und `boardRecentClimbs`. Eine Spraywall hat `boardType: "spray"`, und ihre `uuid` ist der Schlüssel für `sprayWallRenderData`. Bei jedem anderen Board braucht der [Download der Griffpositionen](/de/help/wall-device-holds#board-coordinates) `boardType`, `layoutId`, `sizeId` und `setIds`. `setIds` ist ein kommagetrennter String.
+Wählst du ein Board aus `controllerBoards`, speichere `boardId` und `uuid` und sende beide an `boardNowPlaying` und `boardRecentClimbs`. Eine Spraywall hat `boardType: "spray"`, und ihre `uuid` ist der Schlüssel für `sprayWallRenderData`. Bei jedem anderen Board braucht der [Download der Griffpositionen](/de/help/wall-device-holds#board-coordinates) `boardType`, `layoutId`, `sizeId` und `setIds`. `setIds` ist ein kommagetrennter String.
 
 ## Folge der Wand [#follow]
 
@@ -239,8 +240,8 @@ Um den aktuellen Boulder sofort zu zeigen, lies `boardRecentClimbs(boardId, boar
 
 ### Wenn der Feed endet [#feed-ends]
 
-- `Board not found` (Code `NOT_FOUND`) heißt, der Key darf dieses Board nicht lesen oder das Board gibt es nicht. Prüf die `boardId` gegen `controllerBoards`: Das Board kann gelöscht worden sein. Der Socket kann auch abgemeldet sein (siehe [Ein falscher Key verbindet trotzdem](#bad-key)), also verbinde dich nochmal, bevor du entscheidest.
-- Verliert der Key während des Abos den Zugriff, zum Beispiel weil das Board die Besitzer\*in wechselt, endet der Feed beim nächsten Event. Er endet mit `Board not found` oder ganz ohne Fehler (`complete`). Verbinde dich nicht in einer engen Schleife neu. Warte und versuch es dann mit Backoff nochmal.
+- `Board not found` (Code `NOT_FOUND`) bedeutet, dass das Board fehlt oder der Key es nicht lesen darf. Prüfe die `boardId` und ob das Board noch öffentlich ist oder in `controllerBoards` erscheint. Bei `UNAUTHENTICATED` siehe [Ein falscher Key verbindet trotzdem](#bad-key).
+- Wird die Freigabe widerrufen oder verliert der Key aus einem anderen Grund den Zugriff, endet der Feed beim nächsten Event mit `Board not found` oder `complete`. Warte vor dem erneuten Verbinden und verlängere die Pause mit jedem Versuch.
 
 Gibt es nichts mehr zu hören, schließt graphql-ws den Socket, der neue Versuch öffnet also einen neuen und der Key wird erneut geprüft. Hält dein Client den Socket offen, schließ ihn vorher selbst.
 

@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
 
+// The room manager in setup imports controller access before this file mocks the database.
+vi.hoisted(() => vi.resetModules());
+
 const mocked = vi.hoisted(() => ({
   select: vi.fn(),
   requireGymOwnerOrAdmin: vi.fn(),
@@ -54,6 +57,7 @@ const context = {
   isAuthenticated: false,
   controllerId: 'controller-id',
   controllerApiKey: 'registered-key',
+  controllerOwnerUserId: 'maintainer-user',
 } as ConnectionContext;
 
 function rows(...responses: unknown[][]) {
@@ -107,7 +111,7 @@ describe('controller gym manifest', () => {
   });
 
   it('refuses editor-only or stranger registrations before returning serials or building art', async () => {
-    rows([{ userId: 'editor-user' }]);
+    rows([{ userId: 'maintainer-user' }]);
     mocked.requireGymOwnerOrAdmin.mockRejectedValueOnce(new Error('Not authorized: must be gym owner or admin'));
     await expect(controllerGymQueries.controllerGymManifest(null, { gymRef: gym.uuid }, context)).rejects.toMatchObject(
       {
@@ -201,6 +205,25 @@ describe('controller gym manifest', () => {
       29,
     );
     expect(() => validateControllerGymBoards([{ ...board, serialNumber: 'A'.repeat(15) }])).toThrow('advertisement');
+  });
+
+  it('keeps the key out of registration query errors without revoking access on an outage', async () => {
+    mocked.select.mockImplementationOnce(() => ({
+      from: () => ({
+        where: () => ({
+          limit: async () => {
+            throw new Error('Failed query with params: registered-key');
+          },
+        }),
+      }),
+    }));
+    await expect(controllerGymQueries.controllerGymManifest(null, { gymRef: gym.slug }, context)).rejects.toMatchObject(
+      {
+        extensions: { code: 'SERVICE_UNAVAILABLE' },
+        message: 'Controller storage temporarily unavailable',
+      },
+    );
+    expect(mocked.preview).not.toHaveBeenCalled();
   });
 
   it('does not turn a storage outage into an explicit permission revocation', async () => {

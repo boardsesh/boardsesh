@@ -47,7 +47,7 @@ import { db, queueDatabaseEffect } from '../../../db/client';
 import { transactionWithAfterCommit } from '../../../db/after-commit';
 import { logger } from '../../../utils/logger';
 import { applyRateLimit, requireAuthenticated, validateInput } from '../shared/helpers';
-import { readViewerIdForBoard } from '../climbs/spray-read-access';
+import { boardContentReader } from '../climbs/spray-read-access';
 import {
   canEditBoard,
   enrichBoards,
@@ -523,13 +523,7 @@ async function loadVisibleWall(uuid: string, userId: string | null | undefined):
   return (await viewerCanSeeSprayWall(loaded.wall, loaded.board, userId)) ? loaded : undefined;
 }
 
-/**
- * `loadVisibleWall` for a read a wall device's controller key may make: the
- * visibility check reads as `readViewerIdForBoard` (the key's owner, on a wall
- * that owner owns), and the reader it used comes back so the caller can let the
- * board enrichment past the same check. Everything the response PROJECTS for a
- * viewer stays on `ctx.userId`: a key is not signed in.
- */
+// Device ownership applies to wall content only. Project editor fields for ctx.userId.
 async function loadVisibleWallForReader(
   uuid: string,
   ctx: ConnectionContext,
@@ -538,7 +532,10 @@ async function loadVisibleWallForReader(
   if (!loaded) {
     return undefined;
   }
-  const readerId = await readViewerIdForBoard(ctx, loaded.board);
+  const readerId = await boardContentReader(ctx, loaded.board);
+  if (readerId === null) {
+    return undefined;
+  }
   return (await viewerCanSeeSprayWall(loaded.wall, loaded.board, readerId)) ? { loaded, readerId } : undefined;
 }
 
@@ -783,7 +780,7 @@ async function toGraphQLWall(
   preloadedDeltas?: Map<number, { added: number; removed: number }>,
   preloadedArchiveFacts?: SprayWallArchiveFacts,
   // Who already passed the wall's visibility check, when that is not `userId`: a
-  // wall device's key owner (readViewerIdForBoard). Used ONLY so the board
+  // wall device's key owner (boardContentReader). Used ONLY so the board
   // enrichment's access filter does not drop a private board the caller was
   // let in to; every owner-only field below stays on `userId`.
   accessUserId?: string,

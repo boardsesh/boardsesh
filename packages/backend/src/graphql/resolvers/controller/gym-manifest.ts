@@ -3,10 +3,11 @@ import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import { parseQuantumDeviceSerial } from '@boardsesh/ble-protocol/quantum';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { esp32Controllers, userBoards } from '@boardsesh/db/schema';
+import { userBoards } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { BoardSerialSchema } from '../../../validation/schemas/primitives';
-import { applyRateLimit, requireControllerAuth } from '../shared/helpers';
+import { applyRateLimit } from '../shared/helpers';
+import { registeredControllerOwner } from './access';
 import { requireGymOwnerOrAdmin, resolveCanonicalGymBySlug, resolveCanonicalGymByUuid } from '../social/gyms';
 import {
   controllerPreviewDescriptor,
@@ -77,19 +78,11 @@ export function validateControllerGymBoards(boards: ManifestBoardInput[]) {
 
 export const controllerGymQueries = {
   controllerGymManifest: async (_: unknown, { gymRef }: { gymRef: string }, ctx: ConnectionContext) => {
-    if (!ctx.controllerId || !ctx.controllerApiKey) {
-      throw new GraphQLError('Controller authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
-    }
-    const { controllerId, controllerApiKey } = requireControllerAuth(ctx);
     await applyRateLimit(ctx, 20, 'controllerGymManifest');
     const reference = z.string().trim().min(1).max(120).parse(gymRef);
     // Re-read the registration, so revocation takes effect on an existing WS too.
-    const [controller] = await db
-      .select({ userId: esp32Controllers.userId })
-      .from(esp32Controllers)
-      .where(and(eq(esp32Controllers.id, controllerId), eq(esp32Controllers.apiKey, controllerApiKey)))
-      .limit(1);
-    if (!controller?.userId) {
+    const ownerId = await registeredControllerOwner(ctx);
+    if (!ownerId) {
       throw new GraphQLError('Registered controller owner required', { extensions: { code: 'FORBIDDEN' } });
     }
     const gym = z.string().uuid().safeParse(reference).success
@@ -99,7 +92,7 @@ export const controllerGymQueries = {
       throw new GraphQLError('Gym not found', { extensions: { code: 'NOT_FOUND' } });
     }
     try {
-      await requireGymOwnerOrAdmin(gym.uuid, controller.userId);
+      await requireGymOwnerOrAdmin(gym.uuid, ownerId);
     } catch (error) {
       if (error instanceof Error && error.message === 'Not authorized: must be gym owner or admin') {
         throw new GraphQLError('Gym owner or admin required', { extensions: { code: 'FORBIDDEN' } });
@@ -111,7 +104,7 @@ export const controllerGymQueries = {
     const rows = await db
       .select()
       .from(userBoards)
-      .where(and(eq(userBoards.gymId, gym.id), isNull(userBoards.deletedAt)))
+      .where(and(eq(userBoards.gymId, gym.id), eq(userBoards.ownerId, ownerId), isNull(userBoards.deletedAt)))
       .orderBy(asc(userBoards.boardType), asc(userBoards.uuid))
       .limit(MAX_GYM_BOARDS + 1);
     let validated;

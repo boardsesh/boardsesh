@@ -58,7 +58,7 @@ import { logger } from '../../../utils/logger';
 import { markErrorReported } from '../../../utils/sentry-dedupe';
 import type { CreateSessionInput } from '../shared/types';
 import { db, runWithDatabaseTransaction } from '../../../db/client';
-import { esp32Controllers } from '@boardsesh/db/schema/app';
+import { assignControllersOnJoin } from '../controller/access';
 import { sessionBoards, sessions } from '../../../db/schema';
 import {
   AppWorkoutError,
@@ -91,25 +91,6 @@ import { composeQueuePayload, maxPayloadItems } from '../queue/now-slot-payload'
  * to all members with no gate). The session-scoped wall-disconnect signal is
  * `reportWallDisconnect`, which publishes `WallDisconnected`.
  */
-
-/**
- * Auto-authorize all controllers owned by a user for a session.
- * Called when user joins a session to allow their ESP32 devices to connect.
- */
-async function authorizeUserControllersForSession(userId: string, sessionId: string): Promise<void> {
-  try {
-    // Update all controllers owned by this user to be authorized for this session
-    await db
-      .update(esp32Controllers)
-      .set({ authorizedSessionId: sessionId })
-      .where(eq(esp32Controllers.userId, userId));
-
-    logger.info(`[Session] Auto-authorized user ${userId}'s controllers for session ${sessionId}`);
-  } catch (error) {
-    // Log but don't fail the join - controller auth is a bonus feature
-    logger.error('[Session] Failed to auto-authorize controllers:', error);
-  }
-}
 
 // Debug logging flag - only log in development
 const DEBUG = process.env.NODE_ENV === 'development';
@@ -291,10 +272,7 @@ export const sessionMutations = {
       publishSessionDeparture(result.previousMembership, ctx.connectionId);
     }
 
-    // Auto-authorize user's ESP32 controllers for this session (if authenticated)
-    if (ctx.isAuthenticated && ctx.userId) {
-      void authorizeUserControllersForSession(ctx.userId, sessionId);
-    }
+    await assignControllersOnJoin(ctx, sessionId);
 
     // Notify session about new or reconnected participant
     const sessionUser = result.users.find((user) => user.id === result.participantId) ?? {
@@ -526,6 +504,7 @@ export const sessionMutations = {
         }
 
         updateContext(ctx.connectionId, { sessionId, participantId: result.participantId });
+        await assignControllersOnJoin(ctx, sessionId);
 
         return {
           id: sessionId,

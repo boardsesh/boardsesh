@@ -1,9 +1,11 @@
-import { and, asc, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm';
 import { GraphQLError } from 'graphql';
 import type { ConnectionContext } from '@boardsesh/shared-schema';
-import { esp32Controllers, sprayWalls, userBoards } from '@boardsesh/db/schema';
+import { sprayWalls, userBoards } from '@boardsesh/db/schema';
 import { db } from '../../../db/client';
 import { applyRateLimit } from '../shared/helpers';
+import { registeredControllerOwner } from './access';
+import { controllerPickerUuids } from './board-access';
 
 export type ControllerBoardRow = {
   boardId: number;
@@ -19,7 +21,7 @@ export type ControllerBoardRow = {
 
 export const controllerBoardQueries = {
   /**
-   * The key owner's own boards, for a wall device's setup screen
+   * Owned and explicitly shared boards for a wall device's setup screen
    * (docs/boards/wall-devices.md). Without it the owner had nowhere to read a board's
    * id: no screen shows it, and a private wall has no share link.
    *
@@ -28,29 +30,16 @@ export const controllerBoardQueries = {
    * is WS-only by construction, and a signed-in user without a key is refused:
    * their own boards are already on `myBoards`.
    *
-   * Lists only boards the owner OWNS, never boards they merely follow or were
-   * granted: the key opens those for reading too, but this is "pick your wall",
-   * not a directory of everything the owner can see.
+   * A device can follow a public board by ID without listing the entire catalogue.
    */
   controllerBoards: async (_: unknown, __: unknown, ctx: ConnectionContext): Promise<ControllerBoardRow[]> => {
-    if (!ctx.controllerId || !ctx.controllerApiKey) {
-      throw new GraphQLError('Controller authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
-    }
     await applyRateLimit(ctx, 60, 'controllerBoards');
     // Re-read the registration rather than trusting the owner stamped at connect,
     // so a controller deleted in Settings stops listing on an open socket too.
-    const [controller] = await db
-      .select({ userId: esp32Controllers.userId })
-      .from(esp32Controllers)
-      .where(and(eq(esp32Controllers.id, ctx.controllerId), eq(esp32Controllers.apiKey, ctx.controllerApiKey)))
-      .limit(1);
-    if (!controller) {
+    const ownerId = await registeredControllerOwner(ctx);
+    if (!ownerId) {
       throw new GraphQLError('Controller authentication required', { extensions: { code: 'UNAUTHENTICATED' } });
     }
-    if (!controller.userId) {
-      return [];
-    }
-
     const rows = await db
       .select({
         boardId: userBoards.id,
@@ -69,7 +58,8 @@ export const controllerBoardQueries = {
       .leftJoin(sprayWalls, eq(sprayWalls.boardUuid, userBoards.uuid))
       .where(
         and(
-          eq(userBoards.ownerId, controller.userId),
+          inArray(userBoards.uuid, controllerPickerUuids(ownerId)),
+          or(eq(userBoards.ownerId, ownerId), isNull(sprayWalls.hiddenAt)),
           isNull(userBoards.deletedAt),
           isNull(sprayWalls.archivedAt),
           isNull(sprayWalls.deletedAt),

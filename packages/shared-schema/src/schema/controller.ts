@@ -25,7 +25,7 @@ export const controllerTypeDefs = /* GraphQL */ `
   }
 
   """
-  One board owned by the account a controller API key belongs to, for a wall
+  One board owned by or explicitly shared with the key owner, for a wall
   device's setup screen (\`controllerBoards\`). Read-only identity and config.
   """
   type ControllerBoard {

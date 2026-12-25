@@ -472,7 +472,7 @@ Board presence powers the mobile "now on the wall" feed, board sheet history, an
 
 The web gym kiosk (`/kiosk/{gym-slug}`, `packages/web/app/components/kiosk/presence/kiosk-presence-hub.tsx`) is a second consumer of the same feed: one graphql-ws client per TV (`connectionName: 'kiosk'`) multiplexes one `boardNowPlaying` subscription per kiosk board through one `BoardPresenceProvider` each. It never resolves board ids itself — the `gymKiosk` query returns each board's presence-channel `boardId` pre-resolved (public boards only for anonymous viewers). Since #4408 that client is **login-less**: the default `KioskPresenceHub` the display routes mount connects with `authToken: null` and never touches `/api/internal/ws-auth` at all, and its presence client is read-only (writes reject with `KioskReadOnlyPresenceError`). The one authenticated consumer of the same hub is the gym-manage kiosk preview, which mounts `ViewerKioskPresenceHub` (`kiosk/presence/viewer-kiosk-presence-hub.tsx`) because `gymKiosk`'s edit branch hands it private gym boards that an anonymous read masks as `NOT_FOUND`. Kiosk reliability (5-minute manual catch-ups, config-poll reload) sits on top of the same reconnect/catch-up machinery described below. Since W-16 (#4435) the kiosk client is the only web graphql-ws consumer besides `social/comment-section.tsx` and `hooks/use-notification-subscription.ts` — the root `'session'` client that used to open a second socket on every route, kiosk TVs included, came out with `PersistentSessionWrapper`, so an anonymous kiosk TV now holds exactly one socket and an `/embed/…` page holds none. A _signed-in_ viewer additionally holds the notification socket: `NotificationSubscriptionManager` is mounted at the root on every route (`app/layout.tsx`) and `use-notification-subscription.ts` opens its own client whenever there is an auth token — unchanged by W-16, and irrelevant to the kiosk/embed case, which is anonymous.
 
-External wall devices (laser projectors, custom LED rigs) are a third consumer: they subscribe with an ESP32 controller API key in `connectionParams.controllerApiKey`. The key's owner rides in the read-only `controllerOwnerUserId` context field, which only `readViewerIdForBoard` honours, and only on a board that owner owns while the controller registration still exists (re-read at most every 30 s, so deleting a controller cuts an open socket within that window). It feeds the access gates and the climb-content half of the redaction of `boardNowPlaying` (re-judged per event) and the `boardRecentClimbs` / `boardRecentHistory` backfill, and the visibility check of `sprayWall` / `sprayWallRenderData`. Sender names, owner-only wall fields, rate-limit buckets and the Kilter live-sync lease stay on the signed-out reading. `controllerBoards` lists the owner's own boards for a device's setup screen. The socket keeps no `userId`, so the key cannot write or read account data. The developer guide is the public help page [help/wall-devices](https://docs.boardsesh.com/en/help/wall-devices); maintainer notes are in `docs/boards/wall-devices.md`.
+External wall devices (laser projectors, custom LED rigs) connect with a controller API key in `connectionParams.controllerApiKey`. The key can list and follow boards the registering account owns or has an approved share for, including private spray walls. It can also follow public boards by ID. Shared and public monitoring grants no queue access. The device keeps signed-out sender visibility, rate limits and live-sync behavior. The [wall device guide](https://docs.boardsesh.com/en/help/wall-devices) covers the public contract. See [wall device access](../boards/wall-devices.md) for the operation allowlist and the 30-second registration recheck on board feeds.
 
 Mobile resolves the feed board id in this order:
 
@@ -2026,32 +2026,17 @@ Controllers authenticate using API keys passed in the WebSocket connection param
 }
 ```
 
-The backend extracts this from `connectionParams.controllerApiKey` during the `onConnect` hook and stores `controllerId` and `controllerApiKey` in the connection context.
+Use the key alone. Combining it with a user token refuses the connection. A device has its own identity and can only run operations allowed by `packages/backend/src/websocket/controller-operations.ts`.
 
 ### Authorization Flow
 
-1. **User Registration** (Web UI)
-   - User visits Settings > ESP32 Controllers
-   - Clicks "Add Controller" and configures board type, layout, size, sets
-   - Receives a 64-character hex API key (shown once, must save it)
+1. The signed-in owner registers an ESP32 controller in Settings with its board type, layout, size and hold sets. The API returns the key once.
+2. When the owner joins or creates a session over WebSocket, the backend assigns matching controllers to it. The session must be active, explicit and bound through `board_sessions.board_id` to a saved board the owner still owns. A plain configuration path or an additional board attached to the party cannot authorize a controller. Hold set order does not matter.
+3. The owner needs a recorded participant row and permission under the session's current resource policy. The backend checks both when it assigns the device and on every use of the assignment. The key cannot select its own session.
+4. `controllerEvents` checks the live key, assignment and eligibility before subscribing and before delivering each queue or LED update. Revocation stops the stream on its next delivery. Unreadable climbs and climbs from other layouts keep their queue position with blank display fields and no LED commands.
+5. `navigateQueue` and `setClimbFromLedPositions` check access before reading the queue and again on every write attempt, including unmatched LED broadcasts. A denied operation returns `FORBIDDEN`. The controller heartbeat and diagnostic log upload only need a live registration.
 
-2. **Session Authorization** (Automatic)
-   - When user calls `joinSession` mutation (authenticated)
-   - Backend auto-authorizes all user's controllers for that session
-   - Sets `authorizedSessionId` column in database
-
-3. **Controller Connection** (ESP32)
-   - ESP32 connects with API key in `connection_init` payload
-   - Backend validates key and populates context with controller info
-
-4. **Subscription Authorization**
-   - Controller subscribes to `controllerEvents(sessionId)`
-   - Backend verifies controller is authorized for that session
-   - Throws error if not: "Controller not authorized for session"
-
-5. **Mutation Authorization**
-   - Controller calls `setClimbFromLedPositions(sessionId, frames)`
-   - Backend verifies session authorization before processing
+Projectors that use `boardNowPlaying` need no session assignment. See [wall devices](../boards/wall-devices.md).
 
 ### Controller Subscription
 
@@ -2176,7 +2161,7 @@ The `navigateQueue` mutation allows ESP32 controllers to browse the queue via ha
 
 ### Manual Authorization
 
-If auto-authorization doesn't apply (e.g., controller owner is not in session), use:
+If you registered the controller after joining the session, rejoin or use your signed-in account to assign it.
 
 ```graphql
 mutation AuthorizeController($controllerId: ID!, $sessionId: ID!) {
@@ -2184,7 +2169,7 @@ mutation AuthorizeController($controllerId: ID!, $sessionId: ID!) {
 }
 ```
 
-Requires user authentication and controller ownership.
+The same board ownership, hardware, session and participation checks apply to manual assignment.
 
 ---
 

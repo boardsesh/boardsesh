@@ -12,6 +12,7 @@ import * as Sentry from '@sentry/node';
 import { schema } from '../graphql/index';
 import { createContext, removeContext, getContext } from '../graphql/context';
 import { validateOperation } from '../graphql/query-validation';
+import { controllerOperationError } from './controller-operations';
 import { roomManager } from '../services/room-manager';
 import { kilterLiveSync } from '../services/kilter-live-sync';
 import { auroraLiveSync } from '../services/aurora-live-sync';
@@ -321,11 +322,11 @@ export function setupWebSocketServer(httpServer: HttpServer): {
       validate: validateOperation,
       // onConnect is called ONCE when client connects and sends ConnectionInit
       onConnect: async (ctx: ServerContext) => {
-        // Extract and validate auth token
-        const token = extractAuthToken(
-          ctx.connectionParams as Record<string, unknown> | undefined,
-          ctx.extra.request?.url,
-        );
+        const connectionParams = ctx.connectionParams;
+        const token = extractAuthToken(connectionParams, ctx.extra.request?.url);
+        if (token !== null && connectionParams?.controllerApiKey != null) {
+          return false;
+        }
 
         let isAuthenticated = false;
         let authenticatedUserId: string | undefined;
@@ -363,58 +364,39 @@ export function setupWebSocketServer(httpServer: HttpServer): {
           }
         }
 
-        // Check for controller API key authentication
-        let controllerId: string | undefined;
-        let controllerApiKey: string | undefined;
-        let controllerMac: string | undefined;
-        let controllerOwnerUserId: string | undefined;
-        const connectionParams = ctx.connectionParams as Record<string, unknown> | undefined;
-        const extractedControllerApiKey = extractControllerApiKey(connectionParams);
-
-        if (extractedControllerApiKey) {
-          const controllerResult = await validateControllerApiKey(extractedControllerApiKey);
-          if (controllerResult) {
-            controllerId = controllerResult.controllerId;
-            controllerApiKey = controllerResult.controllerApiKey;
-            // Read-only: lets the key see its owner's private spray walls via
-            // readViewerIdForBoard. Deliberately not authenticatedUserId, so the key
-            // still cannot call mutations or read account data.
-            controllerOwnerUserId = controllerResult.userId ?? undefined;
-            logger.info(`[Auth] Authenticated controller: ${controllerId}`);
-          }
+        const apiKey = extractControllerApiKey(connectionParams);
+        const controller = apiKey ? await validateControllerApiKey(apiKey) : null;
+        if (controller === 'unavailable') {
+          // Gym controllers discard their cached setup on credential refusal.
+          closeAdmission(ctx.extra.socket, true);
+          return false;
         }
-
-        // Extract controller MAC address from connection params (used as clientId for BLE disconnect logic)
-        if (connectionParams?.controllerMac && typeof connectionParams.controllerMac === 'string') {
-          controllerMac = connectionParams.controllerMac.slice(0, CONTROLLER_MAC_LENGTH);
+        const mac = connectionParams?.controllerMac;
+        const controllerMac = typeof mac === 'string' && mac ? mac.slice(0, CONTROLLER_MAC_LENGTH) : undefined;
+        if (controllerMac) {
           logger.info(`[Auth] Controller MAC: ${controllerMac}`);
         }
 
-        // Rate-limit identity for anonymous callers. Without this every
-        // reconnect got a fresh uuidv4 connectionId and therefore a fresh
-        // bucket, which defeated the tier-1 limiter entirely (issue #2863).
+        // Keep anonymous rate limits stable across reconnects with new connection IDs (#2863).
         const upgradeRequest = ctx.extra.request;
         const clientIp = resolveWebSocketClientIp(upgradeRequest);
         const socketPeerIp = resolveWebSocketSocketPeerIp(upgradeRequest);
         const trustedClientIp = upgradeRequest ? getTrustedClientIp(upgradeRequest) : undefined;
 
-        // Which client app this is (identification only, gates nothing).
-        // Browsers cannot set headers on the upgrade request, so every platform
-        // sends it as a connectionParam; resolveClientIdentity ignores a
-        // non-string value the same way controllerMac does above.
+        // Browsers cannot set upgrade headers. All platforms identify the app
+        // in connectionParams for logging only. Non-string values are ignored.
         const { clientIdentity, clientIdentityRaw } = resolveClientIdentity(
           connectionParams?.[CLIENT_IDENTITY_CONNECTION_PARAM],
         );
 
-        // Create context on initial connection with auth info
         const context = createContext({
           isAuthenticated,
           userId: authenticatedUserId,
           credentialExpiresAt,
-          controllerId,
-          controllerApiKey,
+          controllerId: controller?.controllerId,
+          controllerApiKey: controller?.controllerApiKey,
           controllerMac,
-          controllerOwnerUserId,
+          controllerOwnerUserId: controller?.userId ?? undefined,
           clientIp,
           socketPeerIp,
           trustedClientIp,
@@ -426,7 +408,7 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         // Authenticated users and validated API-key controllers are exempt —
         // controllers never set isAuthenticated, so a gym's wall controller
         // would otherwise compete with phones browsing on the same NAT.
-        const isExemptFromAnonCap = isAuthenticated || controllerId !== undefined;
+        const isExemptFromAnonCap = isAuthenticated || controller !== null;
         if (!isExemptFromAnonCap) {
           // No await between this decision and the acquisition, or interleaved
           // onConnect runs would over-admit past the cap.
@@ -662,7 +644,14 @@ export function setupWebSocketServer(httpServer: HttpServer): {
         // parse/validate/context flow with our shared operation limits.
         if (payload.query) {
           try {
-            parse(payload.query);
+            const document = parse(payload.query);
+            // A failed key lookup must never fall back to public app operations.
+            if (ctx.connectionParams?.controllerApiKey != null) {
+              const denial = controllerOperationError(schema, document, ctx.extra.context);
+              if (denial) {
+                return [denial];
+              }
+            }
           } catch (error: unknown) {
             // A thrown parse error escapes into graphql-ws' generic server
             // logger. Return a safe error before its token-bearing source does.

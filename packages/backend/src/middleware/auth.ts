@@ -371,9 +371,9 @@ export function extractControllerApiKey(connectionParams?: Record<string, unknow
 
 /**
  * Validate a controller API key and return controller info.
- * Returns null if the API key is invalid or not found.
+ * Returns null for an unknown key, or 'unavailable' if the device should retry.
  */
-export async function validateControllerApiKey(apiKey: string): Promise<ControllerAuthResult | null> {
+export async function validateControllerApiKey(apiKey: string): Promise<ControllerAuthResult | null | 'unavailable'> {
   try {
     const [controller] = await db.select().from(esp32Controllers).where(eq(esp32Controllers.apiKey, apiKey)).limit(1);
 
@@ -392,10 +392,9 @@ export async function validateControllerApiKey(apiKey: string): Promise<Controll
       sizeId: controller.sizeId,
       setIds: controller.setIds,
     };
-  } catch (error) {
-    if (error instanceof Error) {
-      logger.warn('[Auth] Controller validation failed:', error.message);
-    }
-    return null;
+  } catch {
+    // The database error can contain the supplied key in its parameters.
+    logger.warn('[Auth] Controller validation failed');
+    return 'unavailable';
   }
 }

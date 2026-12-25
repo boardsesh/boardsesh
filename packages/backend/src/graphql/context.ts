@@ -25,8 +25,8 @@ export type CreateContextOptions = {
   controllerApiKey?: string;
   controllerMac?: string;
   /**
-   * Owner of the validated controller API key. Read-only identity for
-   * `readViewerIdForBoard`; never copied into `userId`.
+   * Owner of the validated controller key, for device-specific access checks only.
+   * Never copied into `userId`.
    */
   controllerOwnerUserId?: string;
   /** Rate-limit identity for anonymous callers; see websocket/client-ip.ts. */

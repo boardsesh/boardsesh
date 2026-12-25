@@ -16,13 +16,13 @@ Costruisci solo su queste operazioni:
 
 | Operazione | Cosa ti dà |
 | --- | --- |
-| `controllerBoards` | I pannelli di cui è proprietario il titolare della chiave, per la tua schermata di configurazione. |
+| `controllerBoards` | I tuoi pannelli e quelli condivisi esplicitamente con te, per la schermata di configurazione. |
 | `boardNowPlaying` | Un flusso in tempo reale di ciò che succede sulla parete di un pannello. |
 | `boardRecentClimbs` | I blocchi illuminati da poco su quel pannello, da cui partire. |
 | `sprayWallRenderData` | Le prese e la foto di una Spraywall. Vedi [Spraywall](/it/help/wall-device-holds#spray-coordinates). |
 | `/render/controller-preview` | Le posizioni delle prese per una configurazione Kilter, Tension o MoonBoard. Vedi [Kilter, Tension e MoonBoard](/it/help/wall-device-holds#board-coordinates). |
 
-Il resto dello schema GraphQL è interno alle app Boardsesh e può cambiare senza preavviso, quindi non costruirci sopra.
+La chiave del controller permette solo le operazioni GraphQL che Boardsesh autorizza per i dispositivi. La tabella indica quali sono supportate per i dispositivi di terze parti.
 
 ## Da dove arrivano i blocchi [#source]
 
@@ -41,7 +41,7 @@ I climber di quel pannello toccano allora Prendi il pannello invece di connetter
 
 ## Ottieni una chiave del controller [#key]
 
-Il dispositivo non accede mai come persona. Usa una chiave del controller che il proprietario del pannello crea sul sito.
+Crea una chiave del controller sul sito con il tuo account. Il dispositivo si collega con quella chiave senza accedere come utente.
 
 <Steps>
 <Step>Accedi su [boardsesh.com/settings](https://www.boardsesh.com/settings).</Step>
@@ -51,12 +51,14 @@ Il dispositivo non accede mai come persona. Usa una chiave del controller che il
 </Steps>
 
 - La chiave si vede una volta sola. Se la perdi, tocca Elimina controller, poi Sì, elimina, e registrane una nuova.
-- Tipo di pannello non limita la chiave. Spraywall non chiede altro. Kilter e Tension chiedono Layout, Dimensione e Set di prese, e va bene qualsiasi scelta valida. Il pannello che il dispositivo segue dipende dall'id del pannello a cui si iscrive.
-- La chiave appartiene all'account che l'ha creata. Sui pannelli di quell'account legge ciò che legge il proprietario, comprese le Spraywall private. Qualsiasi altro pannello si legge come lo vedrebbe un visitatore senza accesso, anche se il proprietario lo segue o ci arriva tramite una palestra.
-- La chiave non può registrare blocchi, modificare un pannello né leggere l'account del proprietario.
-- Trattala come una password. Elimina controller nelle Impostazioni la revoca. Un socket già aperto perde i pannelli del proprietario entro 30 secondi. Un nuovo socket con quella chiave si connette ancora, ma solo come visitatore senza accesso.
+- Per seguire l'attività va bene qualsiasi combinazione valida di tipo di pannello, layout, dimensione e set di prese. Per una Spraywall basta il tipo.
+- Il dispositivo può mostrare l'attività dei tuoi pannelli, comprese le Spraywall private. Può anche seguire i pannelli pubblici e quelli condivisi esplicitamente con il tuo account. Avere un link, seguire un pannello o avere un ruolo in palestra non basta per dare accesso al dispositivo.
+- L'accesso ai pannelli altrui è di sola lettura. Il controller può leggere o modificare la coda solo in una session autorizzata su un pannello di tua proprietà. Non può registrare blocchi, modificare pannelli o leggere dati dell'account.
+- Proteggi la chiave come una password. Per revocarla, tocca Elimina controller nelle Impostazioni. I feed aperti perdono l'accesso entro 30 secondi.
 
 ## Connettiti [#connect]
+
+Usa `controllerApiKey` come unica credenziale. Boardsesh rifiuta le connessioni che includono anche un token utente.
 
 | Impostazione | Valore |
 | --- | --- |
@@ -77,9 +79,9 @@ Il pacchetto `ws` di Node non invia nessuno user agent, quindi passa. `websocket
 
 ### Una chiave sbagliata si connette comunque [#bad-key]
 
-Una chiave sbagliata o eliminata non fa fallire la connessione. Nemmeno un errore del server durante il controllo della chiave. Ottieni un socket funzionante che si legge come visitatore senza accesso: `controllerBoards` risponde `UNAUTHENTICATED`, un pannello privato risponde `Board not found` e i pannelli pubblici continuano a funzionare.
+Il socket può aprirsi anche con una chiave errata o eliminata. Le operazioni GraphQL restituiscono `UNAUTHENTICATED`, anche per i pannelli pubblici. Se il server non può verificare la chiave, chiude il socket con il codice `1013`. Riprova più tardi.
 
-Il socket resta così finché non si riconnette. Considera entrambe le risposte un motivo per connetterti di nuovo, con backoff.
+Controlla la chiave e riconnettiti con intervalli di attesa crescenti. Boardsesh verifica la chiave a ogni nuova connessione.
 
 ### Un client funzionante [#example]
 
@@ -177,9 +179,9 @@ Un solo socket esegue la subscription e le query, quindi il dispositivo non ha b
 
 ## Trova il pannello [#find-board]
 
-Il dispositivo elenca da sé i pannelli del suo proprietario, quindi nessuno deve copiare un id. Esegui questa query nella tua schermata di configurazione una volta connesso il socket, mostra i nomi e lascia scegliere al proprietario.
+Quando il socket si connette, esegui questa query nella schermata di configurazione per permettere di scegliere il pannello per nome.
 
-```graphql title="I pannelli del proprietario"
+```graphql title="I tuoi pannelli e quelli condivisi con te"
 query MyBoards {
   controllerBoards {
     boardId
@@ -195,13 +197,12 @@ query MyBoards {
 }
 ```
 
-- Restituisce ogni pannello di cui è proprietario il titolare della chiave, compresi quelli privati.
-- I pannelli eliminati e le Spraywall archiviate (la vecchia Spraywall dopo un reset) sono esclusi. Lo sono anche i pannelli che il proprietario segue soltanto o a cui è stato invitato.
-- Reimpostare una Spraywall crea una nuova Spraywall con un nuovo `boardId` e un nuovo `uuid`, e archivia la vecchia appena la nuova viene pubblicata. Niente nel feed della vecchia Spraywall rimanda alla nuova. Esegui questa query a ogni avvio del dispositivo e, se il `boardId` salvato non c'è più, chiedi al proprietario di scegliere di nuovo. La nuova Spraywall mantiene il nome della vecchia.
+- `controllerBoards` elenca i tuoi pannelli e quelli per cui il proprietario ha approvato esplicitamente l'accesso del tuo account. Esclude i pannelli eliminati e le Spraywall archiviate.
+- Se conosci il `boardId` numerico di un pannello pubblico, puoi seguirne l'attività anche se non compare nell'elenco. Passa questo ID a `boardNowPlaying` e `boardRecentClimbs`. Il `boardUuid` è facoltativo.
+- Reimpostare una Spraywall crea un nuovo `boardId` e un nuovo `uuid`. Quando pubblichi la nuova Spraywall, la precedente viene archiviata. Esegui `controllerBoards` a ogni avvio. Se il pannello che avevi scelto dall'elenco non compare più, scegli di nuovo. La nuova Spraywall mantiene il nome della precedente.
 - Funziona solo su un socket connesso con una chiave del controller valida. Qualsiasi altro caso ottiene `UNAUTHENTICATED`, e lo stesso vale per una chiave eliminata, anche su un socket già aperto.
-- Le app non mostrano il `boardId` numerico di un pannello, quindi questa query è il modo in cui un dispositivo lo ottiene.
 
-Salva il `boardId` e l'`uuid` del pannello scelto, e invia entrambi a `boardNowPlaying` e `boardRecentClimbs`. Una Spraywall ha `boardType: "spray"`, e il suo `uuid` è la chiave per `sprayWallRenderData`. Per qualsiasi altro pannello, servono `boardType`, `layoutId`, `sizeId` e `setIds` per il [download delle posizioni delle prese](/it/help/wall-device-holds#board-coordinates). `setIds` è una stringa separata da virgole.
+Se scegli un pannello da `controllerBoards`, salva il suo `boardId` e il suo `uuid` e invia entrambi a `boardNowPlaying` e `boardRecentClimbs`. Una Spraywall ha `boardType: "spray"`, e il suo `uuid` è la chiave per `sprayWallRenderData`. Per qualsiasi altro pannello, servono `boardType`, `layoutId`, `sizeId` e `setIds` per il [download delle posizioni delle prese](/it/help/wall-device-holds#board-coordinates). `setIds` è una stringa separata da virgole.
 
 ## Segui la parete [#follow]
 
@@ -239,8 +240,8 @@ Per mostrare subito il blocco attuale, leggi `boardRecentClimbs(boardId, boardUu
 
 ### Quando il feed finisce [#feed-ends]
 
-- `Board not found` (codice `NOT_FOUND`) vuol dire che la chiave non può leggere questo pannello, oppure che il pannello non esiste. Controlla il `boardId` con `controllerBoards`: il pannello potrebbe essere stato eliminato. Il socket potrebbe anche essere senza accesso (vedi [Una chiave sbagliata si connette comunque](#bad-key)), quindi connettiti di nuovo prima di decidere.
-- Se la chiave perde l'accesso mentre sei iscritto, per esempio quando il pannello cambia proprietario, il feed finisce all'evento successivo. Finisce con `Board not found` oppure senza nessun errore (`complete`). Non riconnetterti in un ciclo stretto. Aspetta, poi riprova con backoff.
+- `Board not found` (codice `NOT_FOUND`) significa che il pannello non esiste o che la chiave non può leggerlo. Verifica il `boardId` e controlla se il pannello è ancora pubblico o compare in `controllerBoards`. Se ricevi `UNAUTHENTICATED`, consulta [Una chiave sbagliata si connette comunque](#bad-key).
+- Se il proprietario revoca il tuo accesso o la chiave perde i permessi per un altro motivo, il feed termina all'evento successivo con `Board not found` o `complete`. Aspetta prima di riconnetterti e aumenta la pausa tra i tentativi.
 
 Quando non c'è più niente da ascoltare, graphql-ws chiude il socket, quindi il nuovo tentativo apre un socket nuovo e la chiave viene controllata di nuovo. Se il tuo client tiene aperto il socket, chiudilo tu prima.
 

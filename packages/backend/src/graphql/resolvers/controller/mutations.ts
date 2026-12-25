@@ -14,12 +14,13 @@ import { findClimbIndex } from './navigation-helpers';
 import { db } from '../../../db/client';
 import { esp32Controllers } from '@boardsesh/db/schema/app';
 import { eq, and } from 'drizzle-orm';
+import { requireAuthenticated, applyRateLimit } from '../shared/helpers';
 import {
-  requireAuthenticated,
-  applyRateLimit,
-  requireControllerAuth,
+  assignControllers,
+  controllerStorageUnavailable,
   requireControllerAuthorizedForSession,
-} from '../shared/helpers';
+  touchController,
+} from './access';
 import { withQueueVersionRetry } from '../shared/queue-retry';
 import { capHistory, historyLine, normaliseOrphanCurrent, placeOnWall, upNextStart } from '@boardsesh/queue';
 import { isNowSlotSession } from '../../../services/queue-now-slot-rollout';
@@ -30,11 +31,7 @@ import { roomManager } from '../../../services/room-manager';
 import { pubsub } from '../../../pubsub';
 import { buildFramesString } from '@boardsesh/board-constants/led-placements';
 import { forwardLogs, type DeviceLog } from '../../../services/axiom';
-import {
-  queueItemUserIds,
-  redactQueueAttribution,
-  sessionVisibleUserIds,
-} from '../../../services/board-session-privacy';
+import { projectControllerItems } from './queue-content';
 
 /**
  * Generate a secure random API key
@@ -74,7 +71,8 @@ export const controllerMutations = {
         sizeId: input.sizeId,
         setIds: input.setIds,
       })
-      .returning();
+      .returning({ id: esp32Controllers.id })
+      .catch(controllerStorageUnavailable);
 
     return {
       apiKey,
@@ -129,18 +127,9 @@ export const controllerMutations = {
   ): Promise<ClimbMatchResult> => {
     await applyRateLimit(ctx, 30, 'setClimbFromLedPositions'); // Moderate limit for LED position updates
 
-    // Verify controller is authenticated and authorized for this session
-    const { controllerId } = await requireControllerAuthorizedForSession(ctx, sessionId);
-
-    // Get controller details
-    const [controller] = await db.select().from(esp32Controllers).where(eq(esp32Controllers.id, controllerId)).limit(1);
-
-    if (!controller) {
-      throw new Error('Controller not found');
-    }
-
-    // Update lastSeenAt
-    await db.update(esp32Controllers).set({ lastSeenAt: new Date() }).where(eq(esp32Controllers.id, controller.id));
+    const controller = await requireControllerAuthorizedForSession(ctx, sessionId);
+    const controllerId = controller.id;
+    await touchController(ctx);
 
     // Require either frames or positions
     if (!frames && (!positions || positions.length === 0)) {
@@ -193,6 +182,7 @@ export const controllerMutations = {
     if (!match) {
       logger.info(`[Controller] No climb found matching frames for session ${sessionId}`);
 
+      await requireControllerAuthorizedForSession(ctx, sessionId);
       // Publish event so ESP32 display shows "Unknown Climb" with ability to navigate back
       // Use controllerMac as clientId so ESP32 can compare with its own MAC address
       const clientIdForEvent = ctx.controllerMac || controllerId;
@@ -278,6 +268,7 @@ export const controllerMutations = {
           historyCount = insertIndex;
         }
 
+        await requireControllerAuthorizedForSession(ctx, sessionId);
         const updated = await roomManager.updateQueueState(
           sessionId,
           nextQueue,
@@ -329,15 +320,7 @@ export const controllerMutations = {
   ): Promise<boolean> => {
     await applyRateLimit(ctx, 120, 'controllerHeartbeat'); // Allow frequent heartbeats
 
-    // Validate API key authentication via context
-    const { controllerApiKey } = requireControllerAuth(ctx);
-
-    // Update lastSeenAt
-    await db
-      .update(esp32Controllers)
-      .set({ lastSeenAt: new Date() })
-      .where(eq(esp32Controllers.apiKey, controllerApiKey));
-
+    await touchController(ctx);
     return true;
   },
 
@@ -358,23 +341,7 @@ export const controllerMutations = {
       throw new Error('User ID not available');
     }
 
-    // Verify the user owns this controller
-    const [controller] = await db
-      .select()
-      .from(esp32Controllers)
-      .where(and(eq(esp32Controllers.id, controllerId), eq(esp32Controllers.userId, ctx.userId)))
-      .limit(1);
-
-    if (!controller) {
-      throw new Error('Controller not found or not owned by user');
-    }
-
-    // Update the controller's authorized session
-    await db
-      .update(esp32Controllers)
-      .set({ authorizedSessionId: sessionId })
-      .where(eq(esp32Controllers.id, controllerId));
-
+    await assignControllers(ctx.userId, sessionId, controllerId);
     logger.info(`[Controller] Controller ${controllerId} authorized for session ${sessionId}`);
     return true;
   },
@@ -402,7 +369,7 @@ export const controllerMutations = {
     await applyRateLimit(ctx, 30, 'navigateQueue');
 
     // Verify controller is authenticated and authorized for this session
-    await requireControllerAuthorizedForSession(ctx, sessionId);
+    const controller = await requireControllerAuthorizedForSession(ctx, sessionId);
 
     // The whole navigation decision is recomputed per attempt against freshly
     // read state, and the write is version-guarded, so a queue mutation landing
@@ -415,6 +382,7 @@ export const controllerMutations = {
     // the write publishes a `FullSync` instead of the pointer event. Next and
     // Previous land on the same climb either way.
     const outcome = await withQueueVersionRetry('navigateQueue', sessionId, async (storedState) => {
+      await requireControllerAuthorizedForSession(ctx, sessionId);
       if (storedState.queue.length === 0) {
         logger.info(`[Controller] Navigate: queue is empty`);
         return { item: null, update: null, queue: storedState.queue, normalised: false };
@@ -528,42 +496,34 @@ export const controllerMutations = {
       return { item: newCurrentClimb, update: updated, queue, normalised: currentState.normalised };
     });
 
-    // A controller's context has no session of its own, so the item's
-    // attribution is projected here, against the session it came from.
-    const projectedItem =
-      outcome.item &&
-      redactQueueAttribution(
-        outcome.item,
-        await sessionVisibleUserIds(queueItemUserIds([outcome.item]), ctx.userId, sessionId),
-      );
-    if (!outcome.item || !outcome.update) {
-      return projectedItem;
+    if (!outcome.item) {
+      return null;
     }
 
     // A move that also normalised an orphan reshaped the array: FullSync, then
     // the same-sequence trailing CurrentClimbChanged (clientId null, so the
     // ESP32 still gets its LedUpdate).
-    if (outcome.normalised) {
+    if (outcome.update && outcome.normalised) {
       publishFullSync(pubsub, sessionId, outcome.update, outcome.queue, outcome.item);
       publishTrailingCurrentClimb(pubsub, sessionId, outcome.update, outcome.item, null);
-      return projectedItem;
+    } else if (outcome.update) {
+      // Publish CurrentClimbChanged event WITHOUT clientId
+      // Unlike setClimbFromLedPositions (where we skip because ESP32 already has LEDs from BLE),
+      // navigation NEEDS to send LedUpdate back to the ESP32 since it's moving to a different climb
+      pubsub.publishQueueEvent(sessionId, {
+        __typename: 'CurrentClimbChanged',
+        sequence: outcome.update.sequence,
+        stateHash: outcome.update.stateHash,
+        stateHashOrdered: outcome.update.stateHashOrdered,
+        item: outcome.item,
+        clientId: null, // Don't skip - ESP32 needs the new climb data
+        correlationId: null,
+        currentChangedBy: outcome.update.currentChangedBy ?? null,
+      });
     }
 
-    // Publish CurrentClimbChanged event WITHOUT clientId
-    // Unlike setClimbFromLedPositions (where we skip because ESP32 already has LEDs from BLE),
-    // navigation NEEDS to send LedUpdate back to the ESP32 since it's moving to a different climb
-    pubsub.publishQueueEvent(sessionId, {
-      __typename: 'CurrentClimbChanged',
-      sequence: outcome.update.sequence,
-      stateHash: outcome.update.stateHash,
-      stateHashOrdered: outcome.update.stateHashOrdered,
-      item: outcome.item,
-      clientId: null, // Don't skip - ESP32 needs the new climb data
-      correlationId: null,
-      currentChangedBy: outcome.update.currentChangedBy ?? null,
-    });
-
-    return projectedItem;
+    // Notify the room of a committed move before looking up device visibility.
+    return (await projectControllerItems(controller, [outcome.item]))[0];
   },
 
   /**
@@ -577,7 +537,7 @@ export const controllerMutations = {
   ): Promise<SendDeviceLogsResponse> => {
     await applyRateLimit(ctx, 100, 'sendDeviceLogs'); // Allow frequent log batches
 
-    const { controllerId } = requireControllerAuth(ctx);
+    const { id: controllerId } = await touchController(ctx);
 
     // Enrich logs with controller ID and convert to Axiom format
     const enrichedLogs: DeviceLog[] = input.logs.map((log) => {
@@ -591,12 +551,12 @@ export const controllerMutations = {
       }
 
       return {
+        ...metadata,
         _time: new Date(log.ts).toISOString(),
         controller_id: controllerId,
         level: log.level,
         component: log.component,
         message: log.message,
-        ...metadata,
       };
     });
 
