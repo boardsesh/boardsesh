@@ -20,14 +20,23 @@ const mocks = vi.hoisted(() => ({
   track: vi.fn(),
   exposure: vi.fn(),
   isShared: false,
+  fontScale: 1,
 }));
 
 type Box = { children?: ReactNode; testID?: string; accessibilityLabel?: string; onPress?: () => void };
-const box = ({ children, testID, accessibilityLabel }: Box) =>
-  createElement('div', { 'data-testid': testID, 'aria-label': accessibilityLabel }, children);
+const box = ({ children, testID, accessibilityLabel, style }: Box & { style?: unknown }) => {
+  const { minHeight } = Object.assign({}, ...[style].flat()) as { minHeight?: number };
+  return createElement(
+    'div',
+    { 'data-testid': testID, 'aria-label': accessibilityLabel, 'data-min-height': minHeight },
+    children,
+  );
+};
 
 vi.mock('react-native', () => ({
   View: box,
+  Platform: { OS: 'ios' },
+  useWindowDimensions: () => ({ fontScale: mocks.fontScale }),
   StyleSheet: { create: (styles: Record<string, unknown>) => styles },
 }));
 vi.mock('expo-router', () => ({ useRouter: () => ({ push: mocks.push }) }));
@@ -47,7 +56,12 @@ vi.mock('react-i18next', () => {
 vi.mock('../../../theme/tokens', () => ({ spacing: { 1: 4, 2: 8, 3: 12, 4: 16 }, borderRadius: { lg: 12 } }));
 vi.mock('../../../theme/variants/select-by-variant', () => ({ selectByVariant: () => null }));
 vi.mock('../../../providers/theme-provider', () => ({
-  useTheme: () => ({ variant: 'liquidGlass', systemColors: {}, m3SurfaceContainers: {} }),
+  useTheme: () => ({
+    variant: 'liquidGlass',
+    systemColors: {},
+    m3SurfaceContainers: {},
+    textStyles: { caption1: { fontSize: 12, lineHeight: 16 } },
+  }),
 }));
 vi.mock('../../../providers/queue-provider', () => ({ useIsSharedSession: () => mocks.isShared }));
 vi.mock('../../../hooks/use-display-grade', () => ({
@@ -80,7 +94,11 @@ vi.mock('../../ClimbListThumbnail', () => ({
     createElement('div', { 'data-testid': `art-${climbUuid}`, 'data-mirrored': String(mirrored) }),
 }));
 vi.mock('../../Icon', () => ({ Icon: () => null }));
-vi.mock('../../Text', () => ({ Text: ({ children }: Box) => createElement('span', null, children) }));
+vi.mock('../../../hooks/use-bold-text', () => ({ useBoldText: () => false }));
+vi.mock('../../Text', () => ({
+  Text: ({ children, numberOfLines }: Box & { numberOfLines?: number }) =>
+    createElement('span', { 'data-lines': numberOfLines }, children),
+}));
 vi.mock('../../PressableSurface', () => ({
   PressableSurface: ({ children, testID, accessibilityLabel, onPress }: Box) =>
     createElement('button', { 'data-testid': testID, 'aria-label': accessibilityLabel, onClick: onPress }, children),
@@ -157,6 +175,7 @@ describe('ClimbsClimbLaterShelf', () => {
     cleanup();
     vi.clearAllMocks();
     mocks.isShared = false;
+    mocks.fontScale = 1;
   });
 
   it('draws one card per save that fits, and no See all when they are all there', () => {
@@ -191,8 +210,29 @@ describe('ClimbsClimbLaterShelf', () => {
     renderShelf(3, [save(0), save(1, { angle: 25 }), save(2, { angle: null })]);
     const labels = cards().map((card) => card.getAttribute('aria-label'));
     expect(labels).toEqual(['Climb 0, V5', 'Climb 1, V5, climbLater.shelf.savedAt 25', 'Climb 2, V5']);
-    // The neighbours keep the line's height.
-    expect(cards()[0]?.textContent).toBe('Climb 0V5 ');
+  });
+
+  const savedLineRoom = () =>
+    cards().map((card) => card.querySelector('[data-min-height]')?.getAttribute('data-min-height') ?? null);
+
+  it('keeps the same room for the saved angle on every card, and never cuts it', () => {
+    renderShelf(3, [save(0), save(1, { angle: 25 }), save(2, { angle: null })]);
+    const [one, ...others] = savedLineRoom();
+    expect(Number(one)).toBeGreaterThan(0);
+    expect(others).toEqual([one, one]);
+    expect(screen.getByText('climbLater.shelf.savedAt 25').hasAttribute('data-lines')).toBe(false);
+    cleanup();
+
+    mocks.fontScale = 1.353;
+    renderShelf(3, [save(0), save(1, { angle: 25 }), save(2, { angle: null })]);
+    const [larger, ...rest] = savedLineRoom();
+    expect(Number(larger)).toBeGreaterThan(Number(one));
+    expect(rest).toEqual([larger, larger]);
+  });
+
+  it('keeps no room for it when every climb was saved at the wall’s angle', () => {
+    renderShelf(2, [save(0), save(1)]);
+    expect(savedLineRoom()).toEqual([null, null]);
   });
 
   it('plays a tapped climb from the list that fits, and counts its place', () => {

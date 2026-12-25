@@ -240,6 +240,13 @@ describe('useClimbsClimbLater', () => {
       expect(climbs.shelf.visible).toBe(true);
     });
 
+    it('leaves a save from minutes ago alone on a first open', () => {
+      mocks.fits.set('kilter', ['fresh']);
+      hold(save('fresh', at(25, 9, 50)));
+      expect(openClimbs().shelf).toMatchObject({ visible: false, pending: false });
+      expect(shownEvents()).toHaveLength(0);
+    });
+
     it('puts a new save in front while it is up', () => {
       const climbs = openClimbs();
       climbs.see();

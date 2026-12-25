@@ -1,11 +1,13 @@
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import type { BoardName } from '@boardsesh/shared-schema';
 import { memo, useCallback, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useBoldText } from '../../hooks/use-bold-text';
 import { hapticLight } from '../../lib/haptics';
 import { useTheme } from '../../providers/theme-provider';
 import { borderRadius, spacing } from '../../theme/tokens';
+import { textStyles as fallbackTextStyles } from '../../theme/typography';
 import { selectByVariant } from '../../theme/variants/select-by-variant';
 import { ClimbArtCard, climbArtForWidth, type ClimbArtThumbnail } from '../ClimbArtCard';
 import { Icon } from '../Icon';
@@ -13,13 +15,12 @@ import { PressableSurface } from '../PressableSurface';
 import { ShelfDismissButton } from '../ShelfDismissButton';
 import { ShelfSection } from '../ShelfHeader';
 import { Text } from '../Text';
+import { savedLineHeight } from './saved-line-height';
 
 /** Three across a phone, like the gym's "New here?" cards. */
 const CARD_ART = climbArtForWidth(104);
 /** The arrow's share of the tile's width. */
 const GLYPH_SHARE = 0.3;
-/** Holds the line's height on a card whose neighbours say where they were saved. */
-const BLANK_LINE = ' ';
 
 /** One saved climb, ready to draw. */
 export type ClimbLaterShelfClimb = {
@@ -53,14 +54,14 @@ const ClimbLaterCard = memo(function ClimbLaterCard({
   climb,
   position,
   board,
-  keepsSavedLine,
+  savedLineRoom,
   onOpen,
   Thumbnail,
 }: {
   climb: ClimbLaterShelfClimb;
   position: number;
   board: ClimbLaterShelfBoard;
-  keepsSavedLine: boolean;
+  savedLineRoom: number;
   onOpen: (position: number) => void;
   Thumbnail: ClimbArtThumbnail;
 }) {
@@ -79,7 +80,8 @@ const ClimbLaterCard = memo(function ClimbLaterCard({
       mirrored={climb.mirrored}
       gradeLabel={climb.gradeLabel}
       gradeColor={climb.gradeColor}
-      detail={savedAt ?? (keepsSavedLine ? BLANK_LINE : undefined)}
+      detail={savedAt ?? undefined}
+      detailHeight={savedLineRoom}
       accessibilityLabel={[climb.name, climb.gradeLabel, savedAt].filter(Boolean).join(', ')}
       onPress={handlePress}
       Thumbnail={Thumbnail}
@@ -88,6 +90,23 @@ const ClimbLaterCard = memo(function ClimbLaterCard({
     />
   );
 });
+
+/** The room every card keeps for where a climb was saved, at the climber's text size. */
+function useSavedLineRoom(climbs: readonly ClimbLaterShelfClimb[]): number {
+  const { t } = useTranslation('common');
+  const { textStyles } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const boldText = useBoldText();
+  return useMemo(() => {
+    const lines = climbs.flatMap(({ savedAngle }) =>
+      savedAngle === null ? [] : [t('climbLater.shelf.savedAt', { angle: savedAngle })],
+    );
+    const { fontSize = fallbackTextStyles.caption1.fontSize, lineHeight = fallbackTextStyles.caption1.lineHeight } =
+      textStyles.caption1;
+    const reading = { fontScale, platform: Platform.OS, boldText };
+    return savedLineHeight(lines, CARD_ART.width, { fontSize, lineHeight }, reading);
+  }, [climbs, t, textStyles, fontScale, boldText]);
+}
 
 /** The last tile, a card's size: the whole list, on every board. */
 const SeeAllCard = memo(function SeeAllCard({ count, onPress }: { count: number; onPress: () => void }) {
@@ -152,7 +171,7 @@ export const ClimbLaterShelfView = memo(function ClimbLaterShelfView({
     const cards: ShelfItem[] = climbs.map((climb, position) => ({ kind: 'climb', climb, position }));
     return savedCount > climbs.length ? [...cards, { kind: 'all', count: savedCount }] : cards;
   }, [climbs, savedCount]);
-  const keepsSavedLine = useMemo(() => climbs.some((climb) => climb.savedAngle !== null), [climbs]);
+  const savedLineRoom = useSavedLineRoom(climbs);
   const handleSeeAll = useCallback(() => {
     hapticLight();
     onSeeAll();
@@ -166,12 +185,12 @@ export const ClimbLaterShelfView = memo(function ClimbLaterShelfView({
           climb={item.climb}
           position={item.position}
           board={board}
-          keepsSavedLine={keepsSavedLine}
+          savedLineRoom={savedLineRoom}
           onOpen={onOpen}
           Thumbnail={Thumbnail}
         />
       ),
-    [board, keepsSavedLine, onOpen, handleSeeAll, Thumbnail],
+    [board, savedLineRoom, onOpen, handleSeeAll, Thumbnail],
   );
   const dismissLabel = t('climbLater.shelf.dismissAria');
   const dismissButton = useMemo(

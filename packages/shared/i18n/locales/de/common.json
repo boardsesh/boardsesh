@@ -1475,7 +1475,7 @@
     "shelf": {
       "caption_one": "{{count}} passt auf {{board}}",
       "caption_other": "{{count}} passen auf {{board}}",
-      "savedAt": "Gemerkt: {{angle}}°",
+      "savedAt": "Gespeichert: {{angle}}°",
       "seeAll_one": "{{count}} ansehen",
       "seeAll_other": "Alle {{count}} ansehen",
       "hiddenToast": "Ausgeblendet. Du kannst es in den Ansichtsoptionen wieder einschalten.",

@@ -37,8 +37,10 @@ export type ClimbArtCardProps = {
   gradeColor?: string;
   /** Beside the grade. */
   meta?: string;
-  /** A line of its own under the grade. A space keeps its height next to cards that have one. */
+  /** Text of its own under the grade. It wraps and is never cut. */
   detail?: string;
+  /** The room kept for `detail`, also on a card without one, so a shelf's cards stay level. */
+  detailHeight?: number;
   accessibilityLabel: string;
   onPress: () => void;
   Thumbnail: ClimbArtThumbnail;
@@ -60,6 +62,7 @@ export const ClimbArtCard = memo(function ClimbArtCard({
   gradeColor,
   meta,
   detail,
+  detailHeight = 0,
   accessibilityLabel,
   onPress,
   Thumbnail,
@@ -102,10 +105,14 @@ export const ClimbArtCard = memo(function ClimbArtCard({
           </Text>
         ) : null}
       </View>
-      {detail ? (
-        <Text variant="caption1" tone="secondary" numberOfLines={1} maxFontSizeMultiplier={1.5} style={styles.detail}>
-          {detail}
-        </Text>
+      {detail || detailHeight > 0 ? (
+        <View style={[styles.detail, { minHeight: detailHeight }]}>
+          {detail ? (
+            <Text variant="caption1" tone="secondary" maxFontSizeMultiplier={1.5}>
+              {detail}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
     </PressableSurface>
   );

@@ -161,7 +161,7 @@ const stories: StoryModule = {
       shown: 3,
       fitCount: 3,
       savedCount: 3,
-      below: <ClimbsGymPicksShelf picks={GYM_PICKS} gymName="Toolbox" onOpenPick={noop} onDismiss={noop} />,
+      below: <ClimbsGymPicksShelf picks={GYM_PICKS} gymName="Rock Cellar" onOpenPick={noop} onDismiss={noop} />,
     }),
   },
 };
