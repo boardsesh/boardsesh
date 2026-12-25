@@ -4,13 +4,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { app } from './fake-app';
 import { finger } from './fake-gestures';
 import { list } from './fake-list';
-import { has, plays, press, settled, startOver, watch } from './watching';
+import { alive, has, player, plays, press, settled, startOver, watch } from './watching';
 
 import { myRow, post, row, UPLOADING } from '../../../lib/climb-videos/__tests__/fixture';
 import { shownPost, shownRow } from '../../../lib/climb-videos/shown-video';
 import { videoCommentCounts } from '../../../lib/climb-videos/video-comment-counts';
 import { RAIL_BUTTON_IDS, videoRailStore, type RailButtonId } from '../../../lib/video-rail';
-import { styleOf } from '../../video-post/__tests__/fake-native';
+import { players } from '../../video-compare/__tests__/fake-video';
+import { native, styleOf } from '../../video-post/__tests__/fake-native';
 import { openVideo } from '../open-video';
 import { VideoScreen } from '../VideoScreen';
 
@@ -75,6 +76,25 @@ describe('an order of their own', () => {
     act(() => videoRailStore.restoreDefaults());
     expect(rail()).toEqual(['like', 'comments', 'compare', 'climb']);
   });
+
+  it('never starts the video again', async () => {
+    await watch(video);
+    await plays();
+    const [playing, made, pageBefore] = [player(), players.length, page()];
+    const changes = [
+      () => videoRailStore.move('climb', -1),
+      () => videoRailStore.setVisible('like', false),
+      () => videoRailStore.setAllVisible(false),
+      () => videoRailStore.restoreDefaults(),
+    ];
+    for (const change of changes) {
+      act(change);
+      await settled();
+      // The same page with the same player in it, and no other was made on the way.
+      expect([page() === pageBefore, alive().includes(playing), playing.playing]).toEqual([true, true, true]);
+      expect(players).toHaveLength(made);
+    }
+  });
 });
 
 describe('a button they hid', () => {
@@ -123,6 +143,42 @@ describe('a button they hid', () => {
     press('Remove like, 13 likes');
     await settled();
     expect([app.votes, menu()[0]]).toEqual([[true, false], 'Like, 12 likes']);
+  });
+
+  it('says how many likes there are after one from ⋯, and nothing after one on the rail', async () => {
+    await watch(video);
+    press('Like, 12 likes');
+    press('Remove like, 13 likes');
+    expect(native.said).toEqual([]);
+    hide('like');
+    press('Like, 12 likes');
+    expect(native.said).toEqual(['13 likes']);
+    press('Remove like, 13 likes');
+    expect(native.said).toEqual(['13 likes', '12 likes']);
+  });
+
+  it('says no number for a like that can’t go out', async () => {
+    app.isOffline = true;
+    hide('like');
+    await watch(video);
+    press('Like, 12 likes');
+    await settled();
+    expect([native.said, menu()[0]]).toEqual([[], 'Like, 12 likes']);
+  });
+
+  it('opens no comments later for a tap that came in after the page went', async () => {
+    hide('comments');
+    const videos = [video, shownRow(row({ id: 'video-2', commentCount: 1 }))];
+    openVideo({ video, list: { videos, from: { kind: 'climber', userId: 'kim' } } });
+    render(<VideoScreen id="video-1" onClose={() => {}} />);
+    await settled();
+    const oldRow = screen.getByRole('button', { name: '3 comments' });
+    await list.dragsTo(1);
+    act(() => oldRow.click());
+    await list.dragsTo(0);
+    expect(screen.queryByRole('region')).toBeNull();
+    press('3 comments');
+    expect(screen.getByRole('region').getAttribute('aria-label')).toBe('Comments on video-1');
   });
 });
 

@@ -21,10 +21,10 @@ export const compareButton = (onPress: () => void, t: TFunction<'video'>): RailB
 });
 
 /** A hidden button as a row in ⋯, in the words a screen reader gets, so a like can be taken back there too. */
-const asMenuRow = ({ icon, label, count, spoken, selected, onPress }: RailButton): CompareMenuAction => ({
+const asMenuRow = ({ icon, label, count, spoken, selected, onPress, onMenuPress }: RailButton): CompareMenuAction => ({
   label: count || selected ? (spoken ?? label) : label,
   systemIcon: iconMap[icon].ios,
-  onSelect: onPress,
+  onSelect: onMenuPress ?? onPress,
 });
 
 /**

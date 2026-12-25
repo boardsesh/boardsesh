@@ -54,11 +54,12 @@ export function useVideoComments({ video, canComment, isActive, leave }: VideoCo
   const { closeRules } = write;
   useEffect(() => {
     if (!isOpen) {
-      // Also when the video went, or its page did. It doesn't come back with those.
+      // Also when the video went, or its page did. It doesn't come back with those, and a tap in ⋯ that comes in
+      // after the page went is not kept for later either.
       setWantsOpen(false);
       closeRules();
     }
-  }, [isOpen, closeRules]);
+  }, [isOpen, wantsOpen, closeRules]);
 
   // A screen reader goes on from the button that opened them.
   const button = useRef<ViewInstance>(null);

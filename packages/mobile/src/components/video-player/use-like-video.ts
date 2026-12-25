@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useTell } from '../../hooks/use-tell';
+import { announceQueued } from '../../lib/announce-queued';
 import type { ShownVideo } from '../../lib/climb-videos/shown-video';
 import { useVideoLike } from '../../lib/climb-videos/use-video-like';
 import { refreshVideoLists } from '../../lib/climb-videos/video-lists';
@@ -36,6 +37,7 @@ export function useLikeVideo({ video, canLike, isActive, leave }: LikeVideoOptio
 } {
   const { t } = useTranslation('video');
   const { t: feedText } = useTranslation('feed');
+  const { t: sessionText } = useTranslation('session');
   const { id, like: listed } = video;
   const like = useVideoLike(video);
   const { isAuthenticated } = useAuth();
@@ -79,7 +81,13 @@ export function useLikeVideo({ video, canLike, isActive, leave }: LikeVideoOptio
     [isAuthenticated, leave, tell, t, vote, id, listed, client],
   );
   const isLiked = useCallback(() => (videoLikes.get(id) ?? listed).liked, [id, listed]);
-  const toggle = useCallback(() => void wish(!isLiked()), [wish, isLiked]);
+  const toggle = useCallback(() => wish(!isLiked()), [wish, isLiked]);
+  const toggleInMenu = useCallback(() => {
+    if (toggle()) {
+      const { count } = videoLikes.get(id) ?? listed;
+      announceQueued(sessionText('mobile.climberLogs.likeCount', { count }));
+    }
+  }, [toggle, id, listed, sessionText]);
   const onDoubleTap = useCallback(() => {
     // Never takes a like back: a second heart says the same as the first.
     if (isLiked()) {
@@ -89,7 +97,7 @@ export function useLikeVideo({ video, canLike, isActive, leave }: LikeVideoOptio
     return wish(true);
   }, [wish, isLiked]);
   return {
-    button: canLike ? likeButton(like, toggle, t, feedText) : null,
+    button: canLike ? { ...likeButton(like, toggle, t, feedText), onMenuPress: toggleInMenu } : null,
     onDoubleTap: canLike ? onDoubleTap : null,
   };
 }

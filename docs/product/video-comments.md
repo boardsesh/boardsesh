@@ -173,6 +173,8 @@ A part of the player, not the native sheet. Why is in
 - What they typed is kept until they leave the page, also when they close the panel. A comment that is on its way goes on
   without the panel: what went up is out of the field when they come back, and a refusal is there with its words.
 - When the video goes, or they report it, the panel goes too, and the rules with it.
+- After closing, a screen reader goes on from the button that opened them. Known gap: when that was the row in ⋯, there is
+  no button to go back to, and the phone picks where it goes on.
 - 20 comments at a time, newest first. Replies are closed until they ask, and then the 100 newest are there, oldest
   first. An answer to a reply goes under the same comment.
 

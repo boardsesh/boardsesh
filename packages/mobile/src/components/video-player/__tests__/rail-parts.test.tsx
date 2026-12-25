@@ -49,6 +49,15 @@ describe('what a climber chose for the rail, on one video', () => {
     ]);
   });
 
+  it('does there what a button has for ⋯, when that is not the same as on the rail', () => {
+    const onMenuPress = vi.fn();
+    const like = { ...BUTTONS.like, onMenuPress } as RailButtons['like'];
+    const { defaults } = RAIL_BUTTONS;
+    const layout = { ...defaults, visible: { ...defaults.visible, like: false } };
+    const { menu } = railParts(layout, { comments: true, compare: true }, { ...BUTTONS, like }, []);
+    expect(menu.map(({ onSelect: does }) => does)).toEqual([onMenuPress]);
+  });
+
   it('has no line where ⋯ has nothing else', () => {
     expect(parts(['compare'], []).menu).toEqual([
       { label: 'Compare', systemIcon: 'rectangle.split.2x1', onSelect: onPress },

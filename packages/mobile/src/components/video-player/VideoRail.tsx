@@ -20,6 +20,8 @@ export type RailButton = {
   /** What a screen reader says, when the word and the whole number are not enough. */
   spoken?: string;
   onPress: () => void;
+  /** The same from ⋯, where they can't see or hear the button change. Without it ⋯ does `onPress`. */
+  onMenuPress?: () => void;
   /** Only for what can be on or off. On is red. */
   selected?: boolean;
   /** To send a screen reader back to it. */
