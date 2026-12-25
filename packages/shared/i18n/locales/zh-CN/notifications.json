@@ -10,6 +10,7 @@
     "manyOne": "{{first}} 和另外 1 人"
   },
   "items": {
+    "referralMilestone": "你已达成邀请目标。",
     "newFollower": "{{actor}} 开始关注你",
     "followRequest": "{{actor}} 想关注你",
     "commentReplyWithBody": "{{actor}} 回复：“{{body}}”",
@@ -171,7 +172,22 @@
     "videoCommentTitle": "视频有新动态",
     "videoCommentBody": "{{name}} 评论了你的视频",
     "videoCommentsBody": "你的视频有 {{count}} 条新评论",
-    "videoReplyBody": "{{name}} 回复了你"
+    "videoReplyBody": "{{name}} 回复了你",
+    "referralTitle": "我的邀请",
+    "referralHalf": "邀请目标已完成一半",
+    "referralNear": "快达成目标了！",
+    "referralSignup_one": "再有 {{count}} 人注册就能达成下一个目标。",
+    "referralSignup_other": "再有 {{count}} 人注册就能达成下一个目标。",
+    "referralRemaining": "再完成 {{count}} 个就能达成下一个邀请目标。",
+    "referralReached": "你解锁了邀请成就，去看看下一个目标吧。",
+    "referralPending": "你已达成目标，奖金待审核。",
+    "referralMultiplePending": "你已达成多个目标，去看看哪些奖金待审核。",
+    "referralMultiple": "你已达成多个邀请目标，去看看进度吧。",
+    "referralContributorsHalf": "「社区建设者」已完成一半",
+    "referralContributorsNear": "快要成为「社区建设者」了",
+    "referralContributors_one": "再有 {{count}} 个邀请为你赢得积分，就能获得「社区建设者」。",
+    "referralContributors_other": "再有 {{count}} 个邀请为你赢得积分，就能获得「社区建设者」。",
+    "referralContributorsReached": "你解锁了「社区建设者」，你的邀请正在为你赢得积分。"
   },
   "setupChange": {
     "now": "现在为 {{setup}}",

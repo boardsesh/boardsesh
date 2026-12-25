@@ -23,6 +23,7 @@
  *   }));
  */
 
+import enReferralAdmin from '@boardsesh/i18n/locales/en-US/referralAdmin.json';
 import enAdmin from '@boardsesh/i18n/locales/en-US/admin.json';
 import enAurora from '@boardsesh/i18n/locales/en-US/aurora.json';
 import enAuth from '@boardsesh/i18n/locales/en-US/auth.json';
@@ -49,6 +50,7 @@ import enYou from '@boardsesh/i18n/locales/en-US/you.json';
 
 const CATALOGS: Record<string, unknown> = {
   admin: enAdmin,
+  referralAdmin: enReferralAdmin,
   aurora: enAurora,
   auth: enAuth,
   boards: enBoards,

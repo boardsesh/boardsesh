@@ -101,11 +101,19 @@ export interface RateLimitUsage {
 /** A paused Redis would otherwise hold the request until the socket gives up. */
 const REDIS_DEADLINE_MS = 100;
 
-/** Rejects when Redis has not answered within 100 ms. The command may still run later. */
+/** The rejection of `withRedisDeadline`, so a caller can tell a slow Redis from a failed command. */
+export class RedisDeadlineError extends Error {
+  constructor() {
+    super('Redis did not answer in time');
+    this.name = 'RedisDeadlineError';
+  }
+}
+
+/** Rejects with `RedisDeadlineError` when Redis has not answered within 100 ms. The command may still run later. */
 export function withRedisDeadline<Result>(command: Promise<Result>): Promise<Result> {
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const timedOut = new Promise<never>((_resolve, reject) => {
-    deadline = setTimeout(() => reject(new Error('Redis did not answer in time')), REDIS_DEADLINE_MS);
+    deadline = setTimeout(() => reject(new RedisDeadlineError()), REDIS_DEADLINE_MS);
     deadline.unref();
   });
   return Promise.race([command, timedOut]).finally(() => clearTimeout(deadline));

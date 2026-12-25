@@ -207,6 +207,13 @@ export function EditProfileScreen() {
             returnKeyType="done"
           />
 
+          <Button
+            title={t('referralMobile:username')}
+            variant="outlined"
+            icon="person.badge.plus"
+            disabled={isSaving}
+            onPress={() => router.push({ pathname: '/referrals', params: { edit: 'username' } })}
+          />
           <AuthTextInput
             label={t('profile.email.label')}
             profileDiagnosticField="read-only-email"
