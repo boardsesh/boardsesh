@@ -666,7 +666,9 @@ What climbers can do about a video or about each other, and what the admins do w
 | Shared with other reports: sending one, its sheet with Also block, its note, its lines in a queue, a queue that loads or can't | `components/report-problem/use-report.ts`, `ReportSheet.tsx`, `ReportNote.tsx`, `components/moderation/ReportLines.tsx`, `use-queue-placard.tsx` |
 | Shared by the queues: a card with its menu, how far each decision is, stopping somebody from posting, the bar of the page | `components/moderation/ReviewCard.tsx`, `use-queue-decisions.ts`, `use-change-posting.ts`, `ModerationHeader.tsx` |
 | Shared by the queues: taking an answered card off the pages, also when another one is still loading | `lib/moderation/change-pages.ts` |
+| Shared by the queues for climbers and links: the pages, an answer and what can go wrong with it, the list | `lib/moderation/use-review-queue.ts`, `components/moderation/use-queue-pages.tsx`, `ReviewQueueList.tsx` |
 | What a notice says and opens | `components/notifications/video-notice.ts`, `use-open-video-notice.ts` |
+| Shared with the notice about a link: a tap that asks the server first | `components/notifications/use-ask-on-tap.ts` |
 
 The profile's ⋯ and Settings › Privacy › **Blocked climbers** have no switch in front of them. The
 notification feed asks for `climbVideoNotice`, so this app only works with a backend that knows it.
@@ -719,7 +721,7 @@ notification feed asks for `climbVideoNotice`, so this app only works with a bac
 
 Not there yet: reporting an Instagram or TikTok link on a climb
 ([#9124](https://github.com/boardsesh/boardsesh/issues/9124)). [The server](../product/beta-link-reports.md) takes
-it, but the app has no way to send one and admins have no queue for it. Settle that before posting opens to
+it and admins have a queue for it, but the app has no way to send one. Settle that before posting opens to
 everybody.
 
 The states are in `VideoTrust.stories.tsx`, `ReportClimber.stories.tsx`, `BlockedClimbers.stories.tsx` and
