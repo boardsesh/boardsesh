@@ -1936,10 +1936,11 @@ which `next.config.mjs` adds to its `headers()`.
   that redirect under the URL of the file. A cache rule for one of these paths
   needs the same exclusion as the HTML rules:
   `not (any(http.request.headers["rsc"][*] != ""))`.
-- The icon's link tag has a content hash in its query, so a new icon is a new
-  URL. A plain `/favicon.ico`, `/icon.png` and the manifest are at most a day
-  behind a deploy. To replace Cloudflare's copy sooner, purge the URL in the
-  dashboard: Caching, Configuration, Custom Purge.
+- The link tag of `/favicon.ico` has a content hash in its query, so a new
+  favicon is a new URL. The link tags of `/icon.png` and the manifest have none,
+  so those two and a plain `/favicon.ico` are at most a day behind a deploy. To
+  replace Cloudflare's copy sooner, purge the URL in the dashboard: Caching,
+  Configuration, Custom Purge.
 - A manifest from an earlier deploy keeps working. The icons it names have
   permanent URLs on the static asset host; see
   [static-assets.md](static-assets.md#recovery-and-retention).
