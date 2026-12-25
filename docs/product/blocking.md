@@ -98,7 +98,7 @@ Comment counts ask per comment, because a reply also depends on what is above it
 | Ticks, logbook, ascent feeds, "who you follow logged this" | Yes | Shared rule |
 | The climbs an account set (`userClimbs`) | Yes: an empty list. The same climbs stay in the catalogue and under their setter name | `shared/user-climbs.ts` |
 | Everyone's logs on a climb, climbers like you, reply counts on a log | Yes: the ranking of climbers like you is cached for 12 hours, and each read asks the rule again | Shared rule (`climb-log-query.ts`, `climb-logs.ts`) |
-| Beta links on a climb, on a profile, recent, featured | Yes | Shared rule (`betaPrivacyCondition`) |
+| Beta links on a climb, on a profile, recent, on a session page, featured on a session card | Yes. On a card another clip stands in | Shared rule (`betaPrivacyCondition`) |
 | Videos on a climb, on a profile, by their link | Yes. A link that is already open plays until it runs out, at most two hours | Shared rule (`climbVideoWatchableCondition` in `packages/db/src/queries/climb-videos.ts`) |
 | Comments, replies, reply counts, the global comment feed, live comments | Yes, with everything under a hidden comment | `shared/comment-privacy.ts`: the exemptions for your own item and your own thread also ask |
 | Comment counts on logs, gyms and proposals | Yes: the count matches the thread | `shared/comment-counts.ts`, with the rule of the thread |

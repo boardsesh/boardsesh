@@ -1,11 +1,13 @@
 import { and, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { rowsFromResult } from '@boardsesh/db/client';
-import { betaLinkShownCondition } from '@boardsesh/db/queries';
 import * as dbSchema from '@boardsesh/db/schema';
 import type { BetaLinksGqlRow } from '@boardsesh/shared-schema';
 import { dbRead } from '../../../db/client';
 import { normalizeBetaThumbnailUrl } from '../../../lib/beta-link-thumbnails';
 import { visibleBoardIdentityIds } from '../../../services/privacy';
+import { tickPrivacyCondition } from '../shared/activity-privacy';
+import { betaPrivacyCondition } from '../shared/beta-privacy';
 
 type BetaLinkRow = {
   climbUuid: string;
@@ -78,8 +80,10 @@ export async function blankHiddenBetaBoards<T extends { boardId: number | null }
  * to exactly one ascent (one user, one session), this returns ONLY the clips the
  * session's own climbers attached to their sends here — not every community clip
  * for the climbs. `board_beta_links_tick_uuid_unique` means at most one clip per
- * tick. Keeps the is_listed + KayaClimb gates, and leaves out what an admin took
- * off or this viewer reported.
+ * tick. Keeps the is_listed + KayaClimb gates, and `betaPrivacyCondition` like
+ * every other list of beta: a session page the viewer may open doesn't open the
+ * clips of an author, a log or a climb they may not see. Nor does a log its private
+ * climber showed to everybody: the clip on it has an audience of its own.
  *
  * Returns a Map keyed by `tickUuid`, so each tick reads an O(1) entry. The
  * carousel attributes each clip to the participant who logged that tick.
@@ -117,7 +121,7 @@ export async function fetchBetaLinksByTick(
         // Match the featured-beta KayaClimb exclusion: drop links pointing at
         // kayaclimb.com (and any subdomain), which aren't shareable video beta.
         sql`${dbSchema.boardBetaLinks.link} !~* '^https?://([a-z0-9-]+\\.)*kayaclimb\\.com/'`,
-        betaLinkShownCondition(viewerUserId),
+        betaPrivacyCondition(viewerUserId),
       ),
     )
     .orderBy(desc(dbSchema.boardBetaLinks.createdAt));
@@ -138,7 +142,15 @@ export async function fetchBetaLinksByTick(
   return map;
 }
 
-/** The clips that can stand for a tick `t`, as `bl`. A clip this viewer shouldn't see never competes. */
+/**
+ * The clips that can stand for a tick `t`, as `bl`. A clip this viewer shouldn't
+ * see never competes, so the next one stands in for it.
+ *
+ * `betaPrivacyCondition` asks about the log a clip is attached to. A guessed clip
+ * has none, so the last line asks about the log it would be shown with. That is a
+ * line of its own, not a part of the match above it, so that the match stays cheap
+ * to test and PostgreSQL is free to do it before it asks about privacy.
+ */
 export function betaCandidateJoinSql(viewerUserId: string | null | undefined) {
   return sql`
     LEFT JOIN board_climb_aliases bca_video
@@ -157,11 +169,8 @@ export function betaCandidateJoinSql(viewerUserId: string | null | undefined) {
       )
       AND bl.is_listed IS TRUE
       AND bl.link !~* '^https?://([a-z0-9-]+\\.)*kayaclimb\\.com/'
-      AND ${betaLinkShownCondition(viewerUserId, {
-        boardType: sql`bl.board_type`,
-        climbUuid: sql`bl.climb_uuid`,
-        link: sql`bl.link`,
-      })}
+      AND ${betaPrivacyCondition(viewerUserId, alias(dbSchema.boardBetaLinks, 'bl'))}
+      AND (bl.tick_uuid IS NOT NULL OR ${tickPrivacyCondition(viewerUserId, alias(dbSchema.boardseshTicks, 't'))})
   `;
 }
 

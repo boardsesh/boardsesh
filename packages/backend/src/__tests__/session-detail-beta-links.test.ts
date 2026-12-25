@@ -157,6 +157,7 @@ function conditionToParams(node: unknown): unknown[] {
 const { sessionDetail } = await import('../graphql/resolvers/social/session-feed').then(
   (module) => module.sessionFeedQueries,
 );
+const { betaPrivacyCondition } = await import('../graphql/resolvers/shared/beta-privacy');
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -336,6 +337,10 @@ describe('sessionDetail per-tick betaLinks (tick-scoped to the crew)', () => {
     expect(betaWhereText).toContain('tick_uuid');
     expect(betaWhereText).toContain('is_listed');
     expect(betaWhereText.toLowerCase()).toContain('kayaclimb');
+    // The rules of every other list of beta: author, log and climb. A parameter's
+    // number depends on what comes before it.
+    const withoutNumbers = (text: string) => text.replaceAll(/\$\d+/g, '$');
+    expect(withoutNumbers(betaWhereText)).toContain(withoutNumbers(conditionToText(betaPrivacyCondition(null))));
     // The session's tick uuids are bound as the IN-list params.
     const betaParams = betaLinkTestState.betaLinkWhereClauses.flatMap(conditionToParams);
     expect(betaParams).toContain('tick-1');
